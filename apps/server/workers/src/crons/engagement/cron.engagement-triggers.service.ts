@@ -35,6 +35,10 @@ import {
   buildEngagementSweepWorkflowDefinition,
   ENGAGEMENT_SWEEP_ACTION_IDS,
 } from '@workers/crons/engagement/engagement-sweep-workflow-definition';
+import {
+  readSweepPages,
+  SWEEP_PAGE_SIZE,
+} from '@workers/scheduling/read-sweep-pages.util';
 import { sweepExpiryMs } from '@workers/scheduling/sweep-expiry.util';
 
 const REPOST_PLATFORMS = new Set<string>([
@@ -221,32 +225,41 @@ export class CronEngagementTriggersService implements OnModuleInit {
   }
 
   private async findArmedRuleRequests(): Promise<RuleRequest[]> {
-    // tenant-scope-ignore: rule discovery sweeps every organization; each rule is then handled with its own organizationId
-    const rules = await this.prisma.engagementRule.findMany({
-      select: { id: true, organizationId: true, userId: true },
-      where: {
-        isDeleted: false,
-        isEnabled: true,
-        state: EngagementRuleState.ARMED,
-      },
-    });
+    const pages = readSweepPages(
+      (after) =>
+        // tenant-scope-ignore: rule discovery sweeps every organization; each rule is then handled with its own organizationId
+        this.prisma.engagementRule.findMany({
+          orderBy: { id: 'asc' },
+          select: { id: true, organizationId: true, userId: true },
+          take: SWEEP_PAGE_SIZE,
+          where: {
+            isDeleted: false,
+            isEnabled: true,
+            state: EngagementRuleState.ARMED,
+            ...(after ? { id: { gt: after } } : {}),
+          },
+        }),
+      ({ id }) => id,
+    );
     const discoveryByOrganization = new Map<string, boolean>();
     const requests: RuleRequest[] = [];
-    for (const rule of rules) {
-      let hasDiscovery = discoveryByOrganization.get(rule.organizationId);
-      if (hasDiscovery === undefined) {
-        hasDiscovery = await this.moduleAccess.canStartWork(
-          rule.organizationId,
-          'discovery',
-        );
-        discoveryByOrganization.set(rule.organizationId, hasDiscovery);
-      }
-      if (hasDiscovery) {
-        requests.push({
-          organizationId: rule.organizationId,
-          ruleId: rule.id,
-          userId: rule.userId,
-        });
+    for await (const rules of pages) {
+      for (const rule of rules) {
+        let hasDiscovery = discoveryByOrganization.get(rule.organizationId);
+        if (hasDiscovery === undefined) {
+          hasDiscovery = await this.moduleAccess.canStartWork(
+            rule.organizationId,
+            'discovery',
+          );
+          discoveryByOrganization.set(rule.organizationId, hasDiscovery);
+        }
+        if (hasDiscovery) {
+          requests.push({
+            organizationId: rule.organizationId,
+            ruleId: rule.id,
+            userId: rule.userId,
+          });
+        }
       }
     }
     return requests;
