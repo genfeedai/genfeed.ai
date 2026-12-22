@@ -11,6 +11,7 @@ import {
   readThreadAssetCandidates,
 } from '@api/collections/agent-threads/utils/agent-thread-list-reads.util';
 import { readThreadWorkflowSnapshot } from '@api/collections/agent-threads/utils/reconcile-thread-workflow-snapshot';
+import { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import { PerformanceSummaryService } from '@api/collections/content-performance/services/performance-summary.service';
 import { ContextEmbeddingWriteService } from '@api/collections/contexts/services/context-embedding-write.service';
 import { softDeleteContextEntries } from '@api/collections/contexts/utils/knowledge-chunk.util';
@@ -24,6 +25,7 @@ import { LinkResultsService } from '@api/collections/tracked-links/services/link
 import { TrackedLinksService } from '@api/collections/tracked-links/services/tracked-links.service';
 import { TrendReferenceCorpusService } from '@api/collections/trends/services/trend-reference-corpus.service';
 import { readTotalWorkflowExecutionCharges } from '@api/collections/workflow-executions/services/workflow-execution-charges.util';
+import { writeWorkflowPollState } from '@api/collections/workflows/services/workflow-poll-state';
 import { AccountAnalyticsService } from '@api/endpoints/analytics/account-analytics.service';
 import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import { EntityLeaderboardService } from '@api/endpoints/analytics/entity-leaderboard.service';
@@ -648,6 +650,58 @@ describe.skipIf(!connectionString)(
           }),
         ),
       ).resolves.toBe(1);
+    });
+
+    it('reads brand kit pictures of the key brands only', async () => {
+      for (const side of ['a', 'b']) {
+        await (bare as PrismaClient).asset.create({
+          data: {
+            category: 'LOGO',
+            cloudObjectKey: id(`kit-${side}`),
+            parentBrandId: id(`brand-${side}`),
+            parentOrgId: organizationId,
+            parentType: 'BRAND',
+            userId,
+          },
+        });
+      }
+      const assets = new BrandKitAssetsService(
+        db(),
+        {} as never,
+        {} as never,
+        { cdnUrl: 'https://cdn.test' } as never,
+      );
+      const read = async () => [
+        ...(await assets.resolveBrandKitAssetsForBrands(
+          [id('brand-a'), id('brand-b')],
+          organizationId,
+        )),
+      ];
+
+      expect(serialize(await unlimited(read))).toContain(id('kit-b'));
+      const narrowed = serialize(await limited(read));
+      expect(narrowed).toContain(id('kit-a'));
+      expect(narrowed).not.toContain(id('kit-b'));
+    });
+
+    it('still records a workflow poll for a limited key', async () => {
+      await limited(() =>
+        writeWorkflowPollState(db(), {
+          lastEventId: 'event-1',
+          nodeId: 'trigger',
+          organizationId,
+          polledAt: new Date().toISOString(),
+          workflowId: id('workflow'),
+        }),
+      );
+
+      const workflow = await (bare as PrismaClient).workflow.findUniqueOrThrow({
+        select: { config: true },
+        where: { id: id('workflow') },
+      });
+      expect(workflow.config).toMatchObject({
+        metadata: { pollState: { trigger: 'event-1' } },
+      });
     });
 
     it('counts and marks only inbox tasks inside the limit', async () => {

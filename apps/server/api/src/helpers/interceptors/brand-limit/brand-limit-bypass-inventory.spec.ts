@@ -91,6 +91,15 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'collections/contexts/utils/knowledge-chunk.util.ts': {
     'checked-records': 1,
   },
+  'collections/brands/services/brand-kit-assets.service.ts': {
+    'brand-filtered': 1,
+  },
+  'collections/contexts/services/knowledge-embedding-completion.service.ts': {
+    'checked-records': 2,
+  },
+  'collections/workflows/services/workflow-poll-state.ts': {
+    'checked-records': 1,
+  },
   'collections/review-inbox/services/review-inbox.service.ts': {
     'checked-records': 1,
   },
