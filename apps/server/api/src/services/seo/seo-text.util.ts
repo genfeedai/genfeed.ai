@@ -1,5 +1,5 @@
+import { loadMarkup } from '@api/shared/utils/load-markup/load-markup.util';
 import { stripHtmlTags } from '@genfeedai/contracts/constants';
-import * as cheerio from 'cheerio';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 const WHITESPACE_RUN_PATTERN = /\s+/;
@@ -18,8 +18,7 @@ export function stripHtmlToText(html: string): string {
   }
   // cheerio gives accurate text extraction; fall back to regex if parse fails.
   try {
-    return cheerio
-      .load(html)
+    return loadMarkup(html)
       .root()
       .text()
       .replace(WHITESPACE_RUNS_PATTERN, ' ')
