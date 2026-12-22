@@ -5,6 +5,12 @@ import {
 import { formatAgentError } from '@genfeedai/agent/server';
 import { WorkflowNotificationDeliveryService } from './workflow-notification-delivery.service';
 
+const runtime = vi.hoisted(() => ({ cloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.cloud,
+}));
+
 describe('WorkflowNotificationDeliveryService', () => {
   it('marks delivery complete only after Resend returns its message id', async () => {
     const prisma = {
@@ -608,6 +614,39 @@ describe('agent completion and review notifications', () => {
       expect(notifications.deliverEmail).toHaveBeenCalledOnce();
     },
   );
+
+  it('limits a hosted member with no assigned brand to brandless strategies', async () => {
+    const { service, prisma } = setup(completion);
+    prisma.member.findFirst.mockResolvedValue({
+      id: 'selected-member',
+      role: { key: 'member' },
+      brands: [],
+    });
+    runtime.cloud = true;
+    try {
+      await service.deliver('delivery');
+    } finally {
+      runtime.cloud = false;
+    }
+    expect(prisma.agentStrategy.findFirst.mock.calls[0][0].where.OR).toEqual([
+      { brandId: null },
+      {
+        brand: {
+          is: {
+            organizationId: 'org',
+            isDeleted: false,
+            members: {
+              some: {
+                id: 'selected-member',
+                organizationId: 'org',
+                isDeleted: false,
+              },
+            },
+          },
+        },
+      },
+    ]);
+  });
 
   it.each([
     {

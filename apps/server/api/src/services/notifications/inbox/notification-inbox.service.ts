@@ -1,3 +1,4 @@
+import { isHeldToAssignedBrands } from '@api/authorization/brand-access/held-to-assigned-brands.util';
 import { summarizeMcpApproval } from '@api/collections/mcp-approvals/utils/mcp-approval-summary.util';
 import { readAvatarTwinPayload } from '@api/services/notifications/inbox/inbox-avatar-twin.util';
 import {
@@ -13,7 +14,7 @@ import { readDraftsReadyPayload } from '@api/services/notifications/inbox/inbox-
 import { withoutHiddenYoutubeAlerts } from '@api/services/notifications/inbox/inbox-hidden-youtube.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import { ActivityKey, MemberRole } from '@genfeedai/contracts';
+import { ActivityKey } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createLibraryAssetRoute,
@@ -244,14 +245,10 @@ async function loadVisibleBrandSlugs(input: {
   if (brandIds.length === 0) {
     return new Map();
   }
-  const isAdmin =
-    member.role.key === MemberRole.OWNER ||
-    member.role.key === MemberRole.ADMIN;
   const assigned = member.brands.map((brand) => brand.id);
-  const visibleIds =
-    !isAdmin && assigned.length > 0
-      ? brandIds.filter((id) => assigned.includes(id))
-      : brandIds;
+  const visibleIds = isHeldToAssignedBrands(member.role.key, assigned.length)
+    ? brandIds.filter((id) => assigned.includes(id))
+    : brandIds;
   if (visibleIds.length === 0) {
     return new Map();
   }
@@ -823,10 +820,10 @@ async function loadInboxAssociations<
   userId: string;
 }) {
   const { member, organizationId, page, prisma, userId } = input;
-  const isAdmin =
-    member.role.key === MemberRole.OWNER ||
-    member.role.key === MemberRole.ADMIN;
-  const restrictToAssignedBrands = !isAdmin && member.brands.length > 0;
+  const restrictToAssignedBrands = isHeldToAssignedBrands(
+    member.role.key,
+    member.brands.length,
+  );
   const sourceAccessWhere = {
     organizationId,
     isDeleted: false,

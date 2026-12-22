@@ -1,3 +1,4 @@
+import { isHeldToAssignedBrands } from '@api/authorization/brand-access/held-to-assigned-brands.util';
 import { AgentReportDeliveryService } from '@api/services/agent-reports/agent-report-delivery.service';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import {
@@ -22,11 +23,7 @@ import { readWorkflowNotificationPayload } from '@api/services/notifications/wor
 import { WorkflowNotificationQueueService } from '@api/services/notifications/workflow-notifications/workflow-notification-queue.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import {
-  ActivityKey,
-  MemberRole,
-  NotificationDeliveryStatus,
-} from '@genfeedai/contracts';
+import { ActivityKey, NotificationDeliveryStatus } from '@genfeedai/contracts';
 import {
   CHANNEL_MESSAGE_TYPES,
   type IChannelMessage,
@@ -745,10 +742,10 @@ export class WorkflowNotificationDeliveryService {
     });
     if (!member) return false;
     if (!strategyId) return true;
-    const restrictBrands =
-      member.role.key !== MemberRole.OWNER &&
-      member.role.key !== MemberRole.ADMIN &&
-      member.brands.length > 0;
+    const restrictBrands = isHeldToAssignedBrands(
+      member.role.key,
+      member.brands.length,
+    );
     const strategy = await this.prisma.agentStrategy.findFirst({
       where: scopedWhere(organizationId, {
         id: strategyId,
