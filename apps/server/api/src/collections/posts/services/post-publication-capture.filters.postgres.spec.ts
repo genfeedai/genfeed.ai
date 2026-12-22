@@ -51,6 +51,9 @@ describe.skipIf(!connectionString)(
     const foreignOrganizationId = randomUUID();
     const foreignBrandId = randomUUID();
     const foreignCredentialId = randomUUID();
+    const removedCredentialId = randomUUID();
+    const otherChannelCredentialId = randomUUID();
+    const unidentifiedCredentialId = randomUUID();
     const due = new Date('2026-01-01T00:00:00Z');
     const cutoff = new Date('2026-01-02T00:00:00Z');
     const future = new Date('2026-02-01T00:00:00Z');
@@ -66,6 +69,7 @@ describe.skipIf(!connectionString)(
         enabled?: boolean;
         visibility?: string | null;
         deleted?: boolean;
+        credential?: string;
         foreign?: boolean;
         future?: boolean;
         publishedAt?: Date;
@@ -85,7 +89,9 @@ describe.skipIf(!connectionString)(
             ? foreignOrganizationId
             : organizationId,
           brandId: options.foreign ? foreignBrandId : brandId,
-          credentialId: options.foreign ? foreignCredentialId : credentialId,
+          credentialId: options.foreign
+            ? foreignCredentialId
+            : (options.credential ?? credentialId),
           description: `capture fixture ${name}`,
           platform: 'youtube',
           externalId: `V${String(++token).padStart(10, '0')}`,
@@ -136,10 +142,28 @@ describe.skipIf(!connectionString)(
             organizationId: org,
             brandId: brand,
             platform: CredentialPlatform.YOUTUBE,
+            externalId: 'channel-1',
             isConnected: true,
           },
         });
       }
+      for (const [id, externalId] of [
+        [removedCredentialId, 'channel-1'],
+        [otherChannelCredentialId, 'channel-2'],
+        [unidentifiedCredentialId, null],
+      ] as const)
+        await db().credential.create({
+          data: {
+            id,
+            userId,
+            organizationId,
+            brandId,
+            platform: CredentialPlatform.YOUTUBE,
+            externalId,
+            isConnected: false,
+            isDeleted: true,
+          },
+        });
       // Post.targetSettings is nonnullable JSON: SQL NULL is not legal and is never manufactured.
       // JSON null and every absent/null nested path are separate legal fixtures.
       const legacy: Array<
@@ -206,6 +230,22 @@ describe.skipIf(!connectionString)(
           status: 'draft',
         },
       );
+      // Published before the channel was removed and connected again.
+      await add(
+        'same-channel-removed-credential',
+        {},
+        { credential: removedCredentialId, analytics: true, publicInbox: true },
+      );
+      await add(
+        'other-channel',
+        {},
+        { credential: otherChannelCredentialId, analytics: true },
+      );
+      await add(
+        'unidentified-channel',
+        {},
+        { credential: unidentifiedCredentialId, analytics: true },
+      );
       await add('foreign', {}, { foreign: true });
       await add('deleted', {}, { deleted: true });
       await add('future', {}, { future: true });
@@ -244,7 +284,15 @@ describe.skipIf(!connectionString)(
             where: {
               organizationId: org,
               userId,
-              id: { in: [credentialId, foreignCredentialId] },
+              id: {
+                in: [
+                  credentialId,
+                  foreignCredentialId,
+                  removedCredentialId,
+                  otherChannelCredentialId,
+                  unidentifiedCredentialId,
+                ],
+              },
             },
           });
           await db().brand.deleteMany({
@@ -299,7 +347,13 @@ describe.skipIf(!connectionString)(
       const posts = await db().post.findMany({
         where: scopedWhere(
           organizationId,
-          publicYoutubeInboxPostFilter({ id: credentialId, brandId }),
+          publicYoutubeInboxPostFilter({
+            brandId,
+            externalId: 'channel-1',
+            id: credentialId,
+            organizationId,
+            platform: CredentialPlatform.YOUTUBE,
+          }),
         ),
         take: 20,
         orderBy: OWNED_INBOX_POST_ORDER_BY,

@@ -41,7 +41,7 @@ import {
   Platform,
   SocialConversationType,
 } from '@genfeedai/contracts';
-import { CredentialPlatform as PrismaCredentialPlatform } from '@genfeedai/prisma';
+import { CredentialPlatform } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
@@ -134,9 +134,36 @@ type StoreMessage = {
   updatedAt: Date;
 };
 
+type StoreCredential = {
+  brandId: string;
+  externalId: string | null;
+  grantedScopes: string[];
+  id: string;
+  isConnected: boolean;
+  isDeleted: boolean;
+  organizationId: string;
+  platform: CredentialPlatform;
+};
+
+type StorePost = {
+  brandId: string;
+  credentialId: string;
+  description: string;
+  externalId: string;
+  id: string;
+  isDeleted: boolean;
+  organizationId: string;
+  platform: string;
+  source: string | null;
+  status: string;
+};
+
 type PrismaMock = {
   $transaction: ReturnType<typeof vi.fn>;
-  credential: { findMany: ReturnType<typeof vi.fn> };
+  credential: {
+    findFirst: ReturnType<typeof vi.fn>;
+    findMany: ReturnType<typeof vi.fn>;
+  };
   post: { findMany: ReturnType<typeof vi.fn> };
   socialConversation: {
     count: ReturnType<typeof vi.fn>;
@@ -163,11 +190,13 @@ type TestContext = {
     releaseOwnedClaim: ReturnType<typeof vi.fn>;
   };
   conversations: StoreConversation[];
+  credentials: StoreCredential[];
   logger: {
     error: ReturnType<typeof vi.fn>;
     warn: ReturnType<typeof vi.fn>;
   };
   messages: StoreMessage[];
+  posts: StorePost[];
   notificationsPublisher: {
     emit: ReturnType<typeof vi.fn>;
   };
@@ -250,7 +279,8 @@ function matchesWhere<T extends Record<string, unknown>>(
     if (resolveRelation) {
       const related = resolveRelation(item);
       return Boolean(
-        related && matchesWhere(related, value as Record<string, unknown>),
+        related &&
+          matchesWhere(related, value as Record<string, unknown>, relations),
       );
     }
 
@@ -336,9 +366,13 @@ function createContext(): TestContext {
   const settings: Record<string, string> = {};
   const conversations: StoreConversation[] = [];
   const messages: StoreMessage[] = [];
-  const messageRelations: RelationResolvers = {
+  const credentials: StoreCredential[] = [];
+  const posts: StorePost[] = [];
+  const relations: RelationResolvers = {
     conversation: (message) =>
       conversations.find((item) => item.id === message.conversationId),
+    credential: (row) =>
+      credentials.find((item) => item.id === row.credentialId),
   };
   let conversationCounter = 0;
   let messageCounter = 0;
@@ -346,17 +380,37 @@ function createContext(): TestContext {
   const prisma = {
     $transaction: vi.fn(),
     credential: {
-      findMany: vi.fn().mockResolvedValue([]),
+      findFirst: vi
+        .fn()
+        .mockImplementation(({ where }) =>
+          Promise.resolve(
+            credentials.find((item) => matchesWhere(item, where)) ?? null,
+          ),
+        ),
+      findMany: vi
+        .fn()
+        .mockImplementation(({ where }) =>
+          Promise.resolve(
+            credentials.filter((item) => matchesWhere(item, where)),
+          ),
+        ),
     },
     post: {
-      findMany: vi.fn().mockResolvedValue([]),
+      findMany: vi
+        .fn()
+        .mockImplementation(({ where }) =>
+          Promise.resolve(
+            posts.filter((item) => matchesWhere(item, where, relations)),
+          ),
+        ),
     },
     socialConversation: {
       count: vi
         .fn()
         .mockImplementation(({ where }) =>
           Promise.resolve(
-            conversations.filter((item) => matchesWhere(item, where)).length,
+            conversations.filter((item) => matchesWhere(item, where, relations))
+              .length,
           ),
         ),
       create: vi.fn().mockImplementation(({ data }) => {
@@ -409,12 +463,14 @@ function createContext(): TestContext {
         .fn()
         .mockImplementation(({ where }) =>
           Promise.resolve(
-            conversations.find((item) => matchesWhere(item, where)) ?? null,
+            conversations.find((item) =>
+              matchesWhere(item, where, relations),
+            ) ?? null,
           ),
         ),
       findMany: vi.fn().mockImplementation(({ orderBy, take, where }) => {
         const matched = conversations.filter((item) =>
-          matchesWhere(item, where),
+          matchesWhere(item, where, relations),
         );
         if (orderBy?.id === 'asc') {
           matched.sort((left, right) => (left.id < right.id ? -1 : 1));
@@ -443,7 +499,7 @@ function createContext(): TestContext {
       }),
       updateMany: vi.fn().mockImplementation(({ data, where }) => {
         const matched = conversations.filter((item) =>
-          matchesWhere(item, where),
+          matchesWhere(item, where, relations),
         );
         for (const conversation of matched) {
           Object.assign(conversation, {
@@ -467,7 +523,8 @@ function createContext(): TestContext {
         .fn()
         .mockImplementation(({ where }) =>
           Promise.resolve(
-            messages.filter((item) => matchesWhere(item, where)).length,
+            messages.filter((item) => matchesWhere(item, where, relations))
+              .length,
           ),
         ),
       create: vi.fn().mockImplementation(({ data }) => {
@@ -524,7 +581,9 @@ function createContext(): TestContext {
         return Promise.resolve(message);
       }),
       findFirst: vi.fn().mockImplementation(({ orderBy, where }) => {
-        const matched = messages.filter((item) => matchesWhere(item, where));
+        const matched = messages.filter((item) =>
+          matchesWhere(item, where, relations),
+        );
         if (orderBy?.createdAt === 'desc') {
           matched.sort(
             (left, right) =>
@@ -535,7 +594,7 @@ function createContext(): TestContext {
       }),
       findMany: vi.fn().mockImplementation(({ take, where }) => {
         const matched = messages.filter((item) =>
-          matchesWhere(item, where, messageRelations),
+          matchesWhere(item, where, relations),
         );
         return Promise.resolve(
           typeof take === 'number' ? matched.slice(0, take) : matched,
@@ -550,7 +609,9 @@ function createContext(): TestContext {
         return Promise.resolve(message);
       }),
       updateMany: vi.fn().mockImplementation(({ data, where }) => {
-        const matched = messages.filter((item) => matchesWhere(item, where));
+        const matched = messages.filter((item) =>
+          matchesWhere(item, where, relations),
+        );
         for (const message of matched) {
           Object.assign(message, data, { updatedAt: new Date() });
         }
@@ -674,6 +735,7 @@ function createContext(): TestContext {
   return {
     cacheService,
     conversations,
+    credentials,
     facebookInboxService,
     facebookService,
     instagramService,
@@ -681,6 +743,7 @@ function createContext(): TestContext {
     logger,
     messages,
     notificationsPublisher,
+    posts,
     prisma: prisma as unknown as PrismaMock,
     queueService,
     service: new MemberSocialInboxService(
@@ -2541,6 +2604,8 @@ describe('SocialInboxService', () => {
           externalName: 'Channel',
           id: 'credential-1',
           label: 'Channel',
+          organizationId: 'org-1',
+          platform: CredentialPlatform.YOUTUBE,
           userId: 'user-1',
           username: 'channel',
         },
@@ -2634,6 +2699,9 @@ describe('SocialInboxService', () => {
           ...publicYoutubeInboxPostFilter({
             id: 'credential-1',
             brandId: 'brand-1',
+            externalId: 'channel-1',
+            organizationId: 'org-1',
+            platform: CredentialPlatform.YOUTUBE,
           }),
         },
       });
@@ -2894,7 +2962,7 @@ describe('SocialInboxService', () => {
           isConnected: true,
           isDeleted: false,
           organizationId: 'org-1',
-          platform: PrismaCredentialPlatform.INSTAGRAM,
+          platform: CredentialPlatform.INSTAGRAM,
         }),
       });
 
@@ -3716,6 +3784,16 @@ describe('SocialInboxService', () => {
     ];
 
     function seedSweep(context: TestContext): void {
+      context.credentials.push({
+        brandId: 'brand-1',
+        externalId: 'brand-user-id',
+        grantedScopes: [],
+        id: 'credential-x',
+        isConnected: true,
+        isDeleted: false,
+        organizationId: 'org-1',
+        platform: CredentialPlatform.TWITTER,
+      });
       context.prisma.credential.findMany.mockResolvedValue([
         {
           brandId: 'brand-1',
@@ -3724,6 +3802,8 @@ describe('SocialInboxService', () => {
           externalName: 'Genfeed',
           id: 'credential-x',
           label: 'X',
+          organizationId: 'org-1',
+          platform: CredentialPlatform.TWITTER,
           userId: 'user-1',
           username: 'genfeedai',
         },
@@ -3771,7 +3851,7 @@ describe('SocialInboxService', () => {
           isConnected: true,
           isDeleted: false,
           organizationId: 'org-1',
-          platform: PrismaCredentialPlatform.TWITTER,
+          platform: CredentialPlatform.TWITTER,
         }),
       });
     });
@@ -4330,6 +4410,341 @@ describe('SocialInboxService', () => {
     });
   });
 
+  describe('an account removed and connected again', () => {
+    const scope = {
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    };
+
+    function addCredential(
+      context: TestContext,
+      id: string,
+      platform: CredentialPlatform,
+      overrides: Partial<StoreCredential> = {},
+    ): void {
+      context.credentials.push({
+        brandId: 'brand-1',
+        externalId: 'account-1',
+        grantedScopes: [],
+        id,
+        isConnected: true,
+        isDeleted: false,
+        organizationId: 'org-1',
+        platform,
+        ...overrides,
+      });
+    }
+
+    /**
+     * `removed` and `current` are the same account before and after a
+     * reconnect. The others must never be mistaken for it.
+     */
+    function seedReconnect(
+      context: TestContext,
+      platform: CredentialPlatform,
+    ): void {
+      const gone = { isConnected: false, isDeleted: true };
+      addCredential(context, 'removed', platform, gone);
+      addCredential(context, 'current', platform);
+      addCredential(context, 'other-account', platform, {
+        ...gone,
+        externalId: 'account-2',
+      });
+      addCredential(context, 'other-brand', platform, {
+        ...gone,
+        brandId: 'brand-2',
+      });
+      addCredential(context, 'other-org', platform, {
+        ...gone,
+        organizationId: 'org-2',
+      });
+      addCredential(context, 'unidentified', platform, {
+        ...gone,
+        externalId: null,
+      });
+    }
+
+    function seedPosts(context: TestContext, platform: Platform): void {
+      for (const credential of context.credentials) {
+        context.posts.push({
+          brandId: credential.brandId,
+          credentialId: credential.id,
+          description: 'A post',
+          externalId: `content-${credential.id}`,
+          id: `post-${credential.id}`,
+          isDeleted: false,
+          organizationId: credential.organizationId,
+          platform,
+          source: null,
+          status: 'public',
+        });
+      }
+    }
+
+    function ingest(
+      service: SocialInboxService,
+      platform: Platform,
+      overrides: Partial<
+        Parameters<SocialInboxService['ingestInboundMessage']>[0]
+      > = {},
+    ) {
+      return service.ingestInboundMessage({
+        accountExternalId: 'account-1',
+        body: 'Hello',
+        brandId: 'brand-1',
+        conversationType: SocialConversationType.COMMENT,
+        createdAt: new Date(),
+        credentialId: 'removed',
+        externalConversationId: 'thread-1',
+        externalMessageId: 'comment-1',
+        externalParentId: 'comment-1',
+        organizationId: 'org-1',
+        participantExternalId: 'fan-1',
+        platform,
+        sourceContentId: 'content-removed',
+        ...overrides,
+      });
+    }
+
+    it('imports a YouTube comment on a video published before the reconnect', async () => {
+      const context = createContext();
+      seedReconnect(context, CredentialPlatform.YOUTUBE);
+      seedPosts(context, Platform.YOUTUBE);
+      context.youtubeService.listVideoComments.mockImplementation(
+        async (_organizationId: string, _brandId: string, videoId: string) => [
+          {
+            authorChannelId: 'fan-1',
+            commentId: `comment-${videoId}`,
+            createdAt: new Date(),
+            text: 'New comment',
+            threadId: `thread-${videoId}`,
+          },
+        ],
+      );
+
+      await context.service.ingestYoutubeComments(scope);
+
+      expect(context.messages.map((message) => message.postId).sort()).toEqual([
+        'post-current',
+        'post-removed',
+      ]);
+      // Read with the connection that works now.
+      expect(context.messages.map((message) => message.credentialId)).toEqual([
+        'current',
+        'current',
+      ]);
+    });
+
+    it('reads comments on earlier Instagram, X and LinkedIn posts too', async () => {
+      const instagram = createContext();
+      seedReconnect(instagram, CredentialPlatform.INSTAGRAM);
+      seedPosts(instagram, Platform.INSTAGRAM);
+      instagram.instagramService.listMediaComments.mockResolvedValue([]);
+      await instagram.service.ingestInstagramComments(scope);
+
+      const x = createContext();
+      seedReconnect(x, CredentialPlatform.TWITTER);
+      seedPosts(x, Platform.TWITTER);
+      x.twitterService.listMentions.mockResolvedValue([]);
+      x.twitterService.listPostReplies.mockResolvedValue([]);
+      await x.service.ingestXComments(scope);
+
+      const linkedIn = createContext();
+      seedReconnect(linkedIn, CredentialPlatform.LINKEDIN);
+      seedPosts(linkedIn, Platform.LINKEDIN);
+      linkedIn.linkedInService.listPostComments.mockResolvedValue([]);
+      await linkedIn.service.ingestLinkedInComments(scope);
+
+      for (const read of [
+        instagram.instagramService.listMediaComments,
+        x.twitterService.listPostReplies,
+        linkedIn.linkedInService.listPostComments,
+      ]) {
+        const contentIds = read.mock.calls.map((call) =>
+          call.find(
+            (value) =>
+              typeof value === 'string' && value.startsWith('content-'),
+          ),
+        );
+        expect(contentIds.sort()).toEqual([
+          'content-current',
+          'content-removed',
+        ]);
+      }
+    });
+
+    it('continues an X post from the last reply stored before the reconnect', async () => {
+      const context = createContext();
+      seedReconnect(context, CredentialPlatform.TWITTER);
+      seedPosts(context, Platform.TWITTER);
+      await ingest(context.service, Platform.TWITTER, {
+        externalMessageId: 'tweet-9',
+        postId: 'post-removed',
+      });
+      context.twitterService.listMentions.mockResolvedValue([]);
+      context.twitterService.listPostReplies.mockResolvedValue([]);
+
+      await context.service.ingestXComments(scope);
+
+      const call = context.twitterService.listPostReplies.mock.calls.find(
+        (args) => args.includes('content-removed'),
+      );
+      expect(call?.[3]).toMatchObject({ sinceId: 'tweet-9' });
+    });
+
+    it('answers an earlier comment with the current connection', async () => {
+      const context = createContext();
+      seedReconnect(context, CredentialPlatform.YOUTUBE);
+      const inbound = await ingest(context.service, Platform.YOUTUBE);
+
+      await context.service.postReply(scope, inbound.conversationId, {
+        idempotencyKey: 'reply',
+        text: 'Thanks',
+      });
+
+      expect(context.youtubeService.postCommentReply.mock.calls[0]?.[4]).toBe(
+        'current',
+      );
+    });
+
+    it('answers an earlier Instagram DM with the current connection', async () => {
+      const context = createContext();
+      seedReconnect(context, CredentialPlatform.INSTAGRAM);
+      const inbound = await ingest(context.service, Platform.INSTAGRAM, {
+        conversationType: SocialConversationType.DM,
+      });
+
+      await context.service.sendDm(scope, inbound.conversationId, {
+        idempotencyKey: 'dm',
+        text: 'Thanks',
+      });
+
+      expect(
+        context.instagramService.sendDirectMessage.mock.calls[0]?.[4],
+      ).toBe('current');
+    });
+
+    it.each(['other-account', 'other-brand', 'other-org', 'unidentified'])(
+      'never answers a conversation of the removed %s with this account',
+      async (credentialId) => {
+        const context = createContext();
+        seedReconnect(context, CredentialPlatform.YOUTUBE);
+        const inbound = await ingest(context.service, Platform.YOUTUBE, {
+          credentialId,
+        });
+
+        await context.service.postReply(scope, inbound.conversationId, {
+          idempotencyKey: 'reply',
+          text: 'Thanks',
+        });
+
+        expect(context.youtubeService.postCommentReply.mock.calls[0]?.[4]).toBe(
+          credentialId,
+        );
+      },
+    );
+
+    it('lists and marks read the earlier conversations of the selected account only', async () => {
+      const context = createContext();
+      seedReconnect(context, CredentialPlatform.YOUTUBE);
+      for (const credentialId of ['removed', 'current', 'other-account']) {
+        await ingest(context.service, Platform.YOUTUBE, {
+          credentialId,
+          externalConversationId: `thread-${credentialId}`,
+          externalMessageId: `comment-${credentialId}`,
+        });
+      }
+
+      const page = await runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+        context.service.listConversations(scope, { credentialId: 'current' }),
+      );
+      await runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+        context.service.markAllConversationsRead(scope, {
+          credentialId: 'current',
+        }),
+      );
+
+      expect(page.docs.map((item) => item.credentialId).sort()).toEqual([
+        'current',
+        'removed',
+      ]);
+      expect(
+        context.conversations
+          .filter((item) => item.unreadCount > 0)
+          .map((item) => item.credentialId),
+      ).toEqual(['other-account']);
+    });
+
+    it('does not answer a commenter again because the account was reconnected', async () => {
+      const context = createContext();
+      seedReconnect(context, CredentialPlatform.YOUTUBE);
+      const before = await ingest(context.service, Platform.YOUTUBE);
+      const after = await ingest(context.service, Platform.YOUTUBE, {
+        credentialId: 'current',
+        externalConversationId: 'thread-2',
+        externalMessageId: 'comment-2',
+      });
+      const answer = (conversationId: string, run: string) =>
+        runWithActionOrigin({ origin: ActionOrigin.WORKFLOW }, () =>
+          context.service.postWorkflowReply(scope, conversationId, {
+            hasMemberConsent: true,
+            idempotencyKey: `workflow:${run}:reply`,
+            isAutoSendEnabled: true,
+            text: 'Here is the guide',
+            workflowRunId: run,
+          }),
+        );
+
+      await answer(before.conversationId, 'run-1');
+      const repeat = await answer(after.conversationId, 'run-2');
+
+      expect(repeat).toEqual({ reason: 'already_replied', status: 'skipped' });
+      const [first, second] =
+        context.cacheService.acquireOwnedClaim.mock.calls.map(([key]) => key);
+      expect(second).toBe(first);
+    });
+
+    it('keeps the reply claims of two brands on the same account apart', async () => {
+      const context = createContext();
+      seedReconnect(context, CredentialPlatform.YOUTUBE);
+      addCredential(context, 'second-brand', CredentialPlatform.YOUTUBE, {
+        brandId: 'brand-2',
+      });
+      const inbounds = [
+        await ingest(context.service, Platform.YOUTUBE, {
+          credentialId: 'current',
+        }),
+        await ingest(context.service, Platform.YOUTUBE, {
+          brandId: 'brand-2',
+          credentialId: 'second-brand',
+          externalConversationId: 'thread-2',
+          externalMessageId: 'comment-2',
+        }),
+      ];
+
+      for (const [index, inbound] of inbounds.entries()) {
+        await runWithActionOrigin({ origin: ActionOrigin.WORKFLOW }, () =>
+          context.service.postWorkflowReply(
+            { ...scope, brandId: `brand-${index + 1}` },
+            inbound.conversationId,
+            {
+              hasMemberConsent: true,
+              idempotencyKey: `workflow:run-${index}:reply`,
+              isAutoSendEnabled: true,
+              text: 'Here is the guide',
+              workflowRunId: `run-${index}`,
+            },
+          ),
+        );
+      }
+
+      const [first, second] =
+        context.cacheService.acquireOwnedClaim.mock.calls.map(([key]) => key);
+      expect(second).not.toBe(first);
+    });
+  });
+
   describe('workflow comment replies', () => {
     const scope = {
       brandId: 'brand-1',
@@ -4660,7 +5075,7 @@ describe('SocialInboxService', () => {
         where: expect.objectContaining({
           isConnected: true,
           organizationId: 'org-1',
-          platform: PrismaCredentialPlatform.LINKEDIN,
+          platform: CredentialPlatform.LINKEDIN,
         }),
       });
     });
