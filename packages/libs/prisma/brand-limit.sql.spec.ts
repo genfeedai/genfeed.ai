@@ -41,6 +41,7 @@ describe('isRowLock', () => {
     'SELECT id FROM posts WHERE id =  FOR NO KEY UPDATE',
     '  SELECT p."id" FROM "posts" p WHERE p."id" IN () ORDER BY p."id" FOR SHARE',
     'SELECT "id" FROM "posts" WHERE "organizationId" =  FOR UPDATE SKIP LOCKED',
+    'SELECT id FROM brands WHERE id= AND "organizationId"=  FOR KEY SHARE',
   ])('accepts a statement that only locks rows: %s', (statement) => {
     expect(isRowLock(statement)).toBe(true);
   });

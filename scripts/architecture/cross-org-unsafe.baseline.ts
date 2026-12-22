@@ -359,7 +359,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // an organization.
     {
       file: 'apps/server/api/src/collections/tracked-links/services/tracked-links.service.ts',
-      line: 168,
+      line: 169,
     },
     // #6120: superadmin platform-wide announcement history.
     {
@@ -483,7 +483,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // and wallets.
     {
       file: 'apps/server/api/src/collections/subscriptions/controllers/subscriptions.controller.ts',
-      line: 327,
+      line: 338,
     },
     // #6120: a granted reference lives in the owning organization; used only
     // when grantedOwners.has(id).

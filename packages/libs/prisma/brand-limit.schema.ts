@@ -103,7 +103,9 @@ export function brandScope(
     clauses.push(
       cardinality === 'required'
         ? { [field]: { is: scope } }
-        : { OR: [{ [field]: { is: null } }, { [field]: { is: scope } }] },
+        : // "No related record" is read from the key column: with a compound
+          // key, `is: null` never matches while its other column is set.
+          { OR: [{ [key]: null }, { [field]: { is: scope } }] },
     );
   }
   if (clauses.length === 0) {
