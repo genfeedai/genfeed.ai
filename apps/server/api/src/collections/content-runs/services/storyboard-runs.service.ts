@@ -37,6 +37,10 @@ import {
   storyboardJson,
 } from '@api/collections/content-runs/services/storyboard-run-store.service';
 import { StoryboardSourceService } from '@api/collections/content-runs/services/storyboard-source.service';
+import {
+  assertContentRunAvailable,
+  visibleContentRunWhere,
+} from '@api/collections/content-runs/utils/youtube-content-run.util';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentRunStatus } from '@genfeedai/contracts';
@@ -232,6 +236,7 @@ export class StoryboardRunsService {
               }),
             });
             if (existing) {
+              assertContentRunAvailable(existing.config);
               const saved = storyboardRunConfigSchema.parse(existing.config);
               if (saved.submittedInputHash !== submittedInputHash)
                 throw new ConflictException(
@@ -324,11 +329,14 @@ export class StoryboardRunsService {
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       skip: (input.page - 1) * input.limit,
       take: input.limit,
-      where: scopedWhere(organizationId, {
-        brandId,
-        contract: STORYBOARD_RUN_CONTRACT,
-        ...contentRunTitleSearch(['plan', 'title'], input.search),
-      }),
+      where: scopedWhere(
+        organizationId,
+        visibleContentRunWhere({
+          brandId,
+          contract: STORYBOARD_RUN_CONTRACT,
+          ...contentRunTitleSearch(['plan', 'title'], input.search),
+        }),
+      ),
     });
     return records.flatMap((record) => {
       const parsed = storyboardStoredRunConfigSchema.safeParse(record.config);

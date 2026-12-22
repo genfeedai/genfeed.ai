@@ -1,4 +1,10 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { ContentRunsService } from '@api/collections/content-runs/services/content-runs.service';
+import { visibleContentRunWhere } from '@api/collections/content-runs/utils/youtube-content-run.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ContentRunSource, ContentRunStatus } from '@genfeedai/contracts';
 import type {
@@ -515,5 +521,94 @@ describe('ContentRunsService', () => {
       status: ContentRunStatus.PENDING,
       variants: baseConfig.variants,
     });
+  });
+
+  describe('YouTube runs', () => {
+    const youtubeConfig = {
+      ...baseConfig,
+      input: { platform: 'youtube' },
+    };
+    const youtubeBrief = {
+      platform: 'youtube',
+      trendTopic: 'AI strategy',
+    } as Parameters<ContentRunsService['createBriefRun']>[2];
+    const refused = { response: { code: 'youtube_app_only' }, status: 403 };
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses to open, change or start one for %s',
+      (_caller, origin) =>
+        runWithActionOrigin(origin, async () => {
+          contentRun.findFirst.mockResolvedValue(
+            makeRun({ config: youtubeConfig }),
+          );
+
+          await expect(
+            service.getRunById('org-1', 'run-1'),
+          ).rejects.toMatchObject(refused);
+          await expect(
+            service.patchRun('org-1', 'run-1', { input: {} }),
+          ).rejects.toMatchObject(refused);
+          await expect(
+            service.createRemixPack('org-1', 'run-1'),
+          ).rejects.toMatchObject(refused);
+          await expect(
+            service.createBriefRun('org-1', 'brand-1', youtubeBrief),
+          ).rejects.toMatchObject(refused);
+          expect(contentRun.update).not.toHaveBeenCalled();
+          expect(contentRun.create).not.toHaveBeenCalled();
+        }),
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses a patch from %s that aims a run at YouTube',
+      (_caller, origin) =>
+        runWithActionOrigin(origin, async () => {
+          contentRun.findFirst.mockResolvedValue(makeRun());
+
+          await expect(
+            service.patchRun('org-1', 'run-1', {
+              publish: { platform: 'youtube' },
+            }),
+          ).rejects.toMatchObject(refused);
+          expect(contentRun.update).not.toHaveBeenCalled();
+        }),
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves them out of the page and its count for %s',
+      (_caller, origin) =>
+        runWithActionOrigin(origin, async () => {
+          contentRun.findMany.mockResolvedValue([]);
+          contentRun.count.mockResolvedValue(0);
+
+          await service.listByBrand('org-1', 'brand-1', undefined, undefined, {
+            limit: 20,
+            page: 1,
+            skip: 0,
+          });
+
+          const where = {
+            ...visibleContentRunWhere({ brandId: 'brand-1' }),
+            isDeleted: false,
+            organizationId: 'org-1',
+          };
+          expect(contentRun.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({ where }),
+          );
+          expect(contentRun.count).toHaveBeenCalledWith({ where });
+        }),
+    );
+
+    it.each(IN_APP_CALLERS)('opens one for %s', (_caller, origin) =>
+      runWithActionOrigin(origin, async () => {
+        contentRun.findFirst.mockResolvedValue(
+          makeRun({ config: youtubeConfig }),
+        );
+
+        await expect(
+          service.getRunById('org-1', 'run-1'),
+        ).resolves.toMatchObject({ input: { platform: 'youtube' } });
+      }),
+    );
   });
 });
