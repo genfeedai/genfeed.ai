@@ -9,18 +9,30 @@ import {
 } from '@api/collections/workflows/system-workflow.contract';
 import type { SystemWorkflowGraphDefinition } from '@api/collections/workflows/system-workflow-definition';
 import {
+  WORKFLOW_FOR_EACH_ACTION_ID,
+  WORKFLOW_RUN_CHILD_ACTION_ID,
+} from '@api/collections/workflows/system-workflow-for-each.util';
+import {
+  isCatalogChildStart,
+  listCatalogChildFeeds,
+  listFeedRecords,
+  recordFeedOutput,
+} from '@api/collections/workflows/utils/catalog-child-feed.util';
+import {
   findTenantActionViolation,
   readPinnedChildWorkflow,
 } from '@api/collections/workflows/utils/tenant-action-policy.util';
 import { buildWorkflowVersionDefinition } from '@api/collections/workflows/workflow-version-definition';
+import { CacheService } from '@api/services/cache/cache.service';
 import { CONTENT_PIPELINE_WORKFLOW_ID_PREFIX } from '@api/services/content-orchestration/content-pipeline-workflow-definition';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { readRecord } from '@genfeedai/utils/data/extract.util';
+import { readRecord, readString } from '@genfeedai/utils/data/extract.util';
 import {
   type ActionAdmission,
   buildActionExecutionInput,
   type ExecutionContext,
 } from '@genfeedai/workflows/engine';
+import type { ModuleRef } from '@nestjs/core';
 
 type AdmissionRequest = Parameters<ActionAdmission>[0];
 type Definitions = ReadonlyMap<string, SystemWorkflowGraphDefinition>;
@@ -151,6 +163,33 @@ async function assertRegisteredClipperExecution(
     );
 }
 
+/** A for-each or run-child of a child that only takes discovered records. */
+function readFedChildStart({
+  actionId,
+  node,
+  inputs,
+}: AdmissionRequest): Record<string, unknown> | undefined {
+  if (
+    actionId !== WORKFLOW_FOR_EACH_ACTION_ID &&
+    actionId !== WORKFLOW_RUN_CHILD_ACTION_ID
+  ) {
+    return undefined;
+  }
+  const input = buildActionExecutionInput(node.config, inputs);
+  // Read the id the way the runner does, so padding cannot hide it.
+  const childWorkflowId = readString(input.childWorkflowId);
+  return childWorkflowId && listCatalogChildFeeds().has(childWorkflowId)
+    ? input
+    : undefined;
+}
+
+function childStartRefusal(
+  actionId: string,
+  input: Record<string, unknown>,
+): string {
+  return `Action ${actionId} cannot start workflow ${String(input.childWorkflowId)} with these items`;
+}
+
 /** What a tenant graph is held to for this node. */
 function readTenantLimits({
   actionId,
@@ -183,6 +222,12 @@ export const admitTenantActionsOnly: ActionAdmission = async (request) => {
         `Action ${request.actionId} requires a registered system workflow`,
     );
   }
+  // Nothing is recorded yet, so only an empty fan-out can start such a child.
+  const fedChild = readFedChildStart(request);
+  if (fedChild && !(Array.isArray(fedChild.items) && !fedChild.items.length)) {
+    throw new Error(childStartRefusal(request.actionId, fedChild));
+  }
+  return undefined;
 };
 
 /**
@@ -193,7 +238,9 @@ export const admitTenantActionsOnly: ActionAdmission = async (request) => {
 export function createSystemActionAdmission(
   prisma: PrismaService,
   definitions: Definitions,
+  moduleRef: ModuleRef,
 ): ActionAdmission {
+  const readFeedStore = () => moduleRef.get(CacheService, { strict: false });
   const rememberedNodes = new Map<string, Promise<ReadonlySet<string>>>();
 
   /** One lookup per execution; only a positive answer is kept. */
@@ -223,30 +270,44 @@ export function createSystemActionAdmission(
     const { actionId, node, context } = request;
     if (actionId.startsWith(CLIPPER_ACTION_PREFIX)) {
       await assertRegisteredClipperExecution(prisma, definitions, request);
-      return;
+      return undefined;
     }
     const { pinnedChild, violation } = readTenantLimits(request);
-    if (!pinnedChild && !violation) return;
-    const systemNodes = await readSystemActionNodes(context);
-    if (systemNodes.has(`${node.id}:${actionId}`)) return;
-    if (violation) throw new Error(violation);
-    if (!pinnedChild) return;
-    const ownVersion = await prisma.workflowVersion.findFirst({
-      select: { id: true },
-      where: {
-        id: pinnedChild.workflowVersionId,
-        organizationId: context.organizationId,
-        workflow: {
-          isDeleted: false,
-          organizationId: context.organizationId,
-        },
-        workflowId: pinnedChild.workflowId,
-      },
-    });
-    if (!ownVersion) {
-      throw new Error(
-        `Action ${actionId} can only run a workflow version of this organization`,
-      );
+    const fedChild = readFedChildStart(request);
+    const records = listFeedRecords(actionId);
+    if (!pinnedChild && !violation && !fedChild && !records.length) {
+      return undefined;
     }
+    const systemNodes = await readSystemActionNodes(context);
+    if (systemNodes.has(`${node.id}:${actionId}`)) return undefined;
+    if (violation) throw new Error(violation);
+    if (
+      fedChild &&
+      !(await isCatalogChildStart(readFeedStore(), context, actionId, fedChild))
+    ) {
+      throw new Error(childStartRefusal(actionId, fedChild));
+    }
+    if (pinnedChild) {
+      const ownVersion = await prisma.workflowVersion.findFirst({
+        select: { id: true },
+        where: {
+          id: pinnedChild.workflowVersionId,
+          organizationId: context.organizationId,
+          workflow: {
+            isDeleted: false,
+            organizationId: context.organizationId,
+          },
+          workflowId: pinnedChild.workflowId,
+        },
+      });
+      if (!ownVersion) {
+        throw new Error(
+          `Action ${actionId} can only run a workflow version of this organization`,
+        );
+      }
+    }
+    return records.length
+      ? (output) => recordFeedOutput(readFeedStore(), context, records, output)
+      : undefined;
   };
 }

@@ -18,6 +18,7 @@ import {
   type RunSystemWorkflowInput,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
+import { listFeedRecords } from '@api/collections/workflows/utils/catalog-child-feed.util';
 import { SystemWorkflowRetention } from '@api/collections/workflows/workflow-execution-retention.contract';
 import { buildWorkflowVersionDefinition } from '@api/collections/workflows/workflow-version-definition';
 import {
@@ -30,6 +31,7 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
 import { AgentScopeContextService } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { CacheService } from '@api/services/cache/cache.service';
 import { WorkflowEventWebhookService } from '@api/services/webhook-client/workflow-event-webhook.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockConfigService } from '@api-test/mocks/external-services.mocks';
@@ -87,7 +89,9 @@ function sample(schema: unknown, key = ''): unknown {
   if (node.type === 'boolean') return true;
   if (node.type === 'integer' || node.type === 'number') return 0;
   if (node.type === 'string') {
-    return key === 'organizationId' ? organizationId : 'sample';
+    return ['organizationId', 'orgId'].includes(key)
+      ? organizationId
+      : 'sample';
   }
   return Object.fromEntries(
     (node.required ?? []).map((name) => [
@@ -96,6 +100,23 @@ function sample(schema: unknown, key = ''): unknown {
     ]),
   );
 }
+
+/** A discovery stub returns one record, so every catalog fan-out has work. */
+function stubOutput(actionId: string): unknown {
+  const schema = getActionDefinition(actionId)?.outputSchema as
+    | { properties?: Record<string, { items?: unknown }> }
+    | undefined;
+  const output = sample(schema) as Record<string, unknown>;
+  for (const { handle } of listFeedRecords(actionId)) {
+    output[handle] =
+      handle === 'baseInput'
+        ? { organizationId }
+        : [sample(schema?.properties?.[handle]?.items ?? { type: 'object' })];
+  }
+  return output;
+}
+
+const cached = new Map<string, unknown>();
 
 /** Every action any installable catalog graph uses, minus the runner's own. */
 const catalogConfigs = listInstallableSystemWorkflowCatalog().flatMap((entry) =>
@@ -158,6 +179,49 @@ const forbiddenNodes = [
       itemInputKey: 'request',
     }),
     'Action workflow.for-each cannot start workflow review-gate.timeout.resolve',
+  ],
+] as const;
+
+const discoveryAction = 'campaign.dispatch.discover';
+const childId = 'campaign.reply.process-pending-targets';
+const authoredRecord = { campaignId: 'authored', organizationId };
+
+function fanOut(parameters: Record<string, unknown>) {
+  return createGenfeedActionNode({
+    actionId: 'workflow.for-each',
+    id: 'fan-out',
+    inputVariableKeys: [],
+    parameters: {
+      childWorkflowId: childId,
+      itemInputKey: 'request',
+      mode: 'scheduled',
+      ...parameters,
+    },
+    position: { x: 0, y: 0 },
+  });
+}
+
+const unrecordedStarts = [
+  ['authored records', [fanOut({ items: [authoredRecord] })], [], []],
+  [
+    'records locked into the discovery step',
+    [
+      {
+        ...actionNode(discoveryAction),
+        cachedOutput: { dmItems: [], replyItems: [authoredRecord] },
+      },
+      fanOut({}),
+    ],
+    [
+      {
+        id: 'items',
+        source: 'act',
+        sourceHandle: 'replyItems',
+        target: 'fan-out',
+        targetHandle: 'items',
+      },
+    ],
+    ['act'],
   ],
 ] as const;
 
@@ -277,6 +341,16 @@ describe('system action admission over HTTP (real PostgreSQL)', () => {
           },
         },
         { provide: AgentStrategiesService, useValue: {} },
+        {
+          provide: CacheService,
+          useValue: {
+            get: async (key: string) => cached.get(key) ?? null,
+            set: async (key: string, value: unknown) => {
+              cached.set(key, value);
+              return true;
+            },
+          },
+        },
         { provide: AgentScopeContextService, useValue: {} },
         { provide: WorkflowRunControlService, useValue: {} },
         { provide: WorkflowSchedulerService, useValue: {} },
@@ -325,17 +399,26 @@ describe('system action admission over HTTP (real PostgreSQL)', () => {
     const adapter = app.get(WorkflowEngineAdapterService);
     for (const actionId of catalogActionIds) {
       if (adapter.getRegisteredActionIds().includes(actionId)) continue;
-      const outputSchema = getActionDefinition(actionId)?.outputSchema;
-      runner.registerAction(actionId, async () => sample(outputSchema));
+      runner.registerAction(actionId, async () => stubOutput(actionId));
     }
     // Child workflows owned by modules this app does not load.
     for (const canonicalId of catalogChildIds) {
       if (runner.getWorkflow(canonicalId)) continue;
+      // A collected batch is checked against what its own child action returns.
+      const ownActionId = canonicalId.replace(/-item$/, '');
+      const childActionId = getActionDefinition(ownActionId)
+        ? ownActionId
+        : (catalogActionIds[0] as string);
+      if (!adapter.getRegisteredActionIds().includes(childActionId)) {
+        runner.registerAction(childActionId, async () =>
+          stubOutput(childActionId),
+        );
+      }
       runner.registerWorkflow({
         canonicalId,
         definition: {
           edges: [],
-          nodes: [actionNode(catalogActionIds[0] as string)],
+          nodes: [actionNode(childActionId)],
         },
         description: canonicalId,
         label: canonicalId,
@@ -412,6 +495,53 @@ describe('system action admission over HTTP (real PostgreSQL)', () => {
     },
   );
 
+  it.each(unrecordedStarts)(
+    'refuses to start a child with %s',
+    async (_name, nodes, edges, lock) => {
+      const workflowId = await createWorkflow({
+        edges: [],
+        label: 'Customer workflow',
+        nodes: [gateNode],
+      });
+      const saved = buildWorkflowVersionDefinition({
+        edges: [...edges],
+        inputVariables: [],
+        nodes: [...nodes],
+      });
+      const version = await prisma.workflowVersion.create({
+        data: {
+          contentHash: saved.contentHash,
+          graph: toPrismaJson(saved.graph),
+          inputSchema: toPrismaJson(saved.inputSchema),
+          organizationId,
+          userId,
+          version: 2,
+          workflowId,
+        },
+      });
+      await prisma.workflow.update({
+        data: { currentVersionId: version.id },
+        where: { id: workflowId },
+      });
+      if (lock.length > 0) {
+        await request(app.getHttpServer())
+          .patch(`/workflows/${workflowId}/nodes`)
+          .send({ lock })
+          .expect(200);
+      }
+      const queuedBefore = queuedSystemRuns.length;
+
+      const execution = await execute(workflowId);
+
+      expect(execution.status).toBe('FAILED');
+      expect(execution.error).toContain(
+        `cannot start workflow ${childId} with these items`,
+      );
+      expect(execution.failure).toMatchObject({ title: REFUSAL_TITLE });
+      expect(queuedSystemRuns).toHaveLength(queuedBefore);
+    },
+  );
+
   it('runs an ordinary customer workflow and resolves its overdue gate by the sweep', async () => {
     const workflowId = await createWorkflow({
       edges: [],
@@ -462,5 +592,17 @@ describe('system action admission over HTTP (real PostgreSQL)', () => {
 
     expect(execution.failure).not.toMatchObject({ title: REFUSAL_TITLE });
     expect(execution.status, String(execution.error)).toBe('COMPLETED');
+    // Every fan-out fed by a discovery step really started a child.
+    const fanOuts =
+      listInstallableSystemWorkflowCatalog()
+        .find((entry) => entry.canonicalId === canonicalId)
+        ?.edges?.filter((edge) => edge.targetHandle === 'items')
+        .map((edge) => edge.target) ?? [];
+    const results = await prisma.workflowExecutionNodeResult.findMany({
+      where: { executionId: execution.id, nodeId: { in: fanOuts } },
+    });
+    expect(results.map((result) => result.output)).toEqual(
+      fanOuts.map(() => expect.objectContaining({ count: 1 })),
+    );
   });
 });
