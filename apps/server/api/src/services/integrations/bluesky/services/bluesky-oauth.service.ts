@@ -6,18 +6,16 @@ import {
 import { CacheService } from '@api/services/cache/cache.service';
 import { BlueskyOAuthKeyService } from '@api/services/integrations/bluesky/services/bluesky-oauth-key.service';
 import { BLUESKY_DEFAULT_SERVICE_URL } from '@api/services/integrations/bluesky/utils/bluesky-service-url.util';
-import {
+import type {
   NodeOAuthClient,
-  type NodeSavedSession,
-  type NodeSavedSessionStore,
-  type NodeSavedState,
-  type NodeSavedStateStore,
-  type OAuthClientMetadataInput,
-  type OAuthSession,
-  type RuntimeLock,
-  requestLocalLock,
+  NodeSavedSession,
+  NodeSavedSessionStore,
+  NodeSavedState,
+  NodeSavedStateStore,
+  OAuthClientMetadataInput,
+  OAuthSession,
+  RuntimeLock,
 } from '@atproto/oauth-client-node';
-import { safeFetchWrap } from '@atproto-labs/fetch-node';
 import { sleep } from '@genfeedai/helpers/async/sleep';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
@@ -117,6 +115,7 @@ export class BlueskyOAuthService {
         REFRESH_LOCK_TTL_SECONDS,
       );
       if (claim === 'unavailable') {
+        const { requestLocalLock } = await import('@atproto/oauth-client-node');
         return requestLocalLock(name, fn);
       }
       if (claim === 'claimed') {
@@ -137,8 +136,12 @@ export class BlueskyOAuthService {
     sessionStore: NodeSavedSessionStore;
     stateStore: NodeSavedStateStore;
   }): Promise<NodeOAuthClient> {
+    const [{ NodeOAuthClient: Client }, { safeFetchWrap }] = await Promise.all([
+      import('@atproto/oauth-client-node'),
+      import('@atproto-labs/fetch-node'),
+    ]);
     const key = await this.keyService.getKey();
-    return new NodeOAuthClient({
+    return new Client({
       clientMetadata: await this.getClientMetadata(),
       // The sign-in resolves the account's server from its DID document, which
       // the account controls: requests may not reach private addresses.
