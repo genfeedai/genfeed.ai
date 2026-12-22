@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { hiddenYoutubeChannelWhere } from '@api/action-origin/youtube-app-only.policy';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import type { BookCalendarSlotDto } from '@api/collections/posting-cadences/dto/calendar-slot-action.dto';
@@ -124,6 +125,7 @@ export class PostingCadencesService {
       where: scopedWhere(organizationId, {
         brandId,
         status: PostingCadenceStatus.ACTIVE,
+        ...hiddenYoutubeChannelWhere(),
       }),
     });
     return rows.map(toCadence);
@@ -196,6 +198,7 @@ export class PostingCadencesService {
           gte: new Date(startDate),
           lte: new Date(endDate),
         },
+        ...hiddenYoutubeChannelWhere(),
       }),
     });
     const reservationByKey = new Map(
@@ -423,7 +426,10 @@ export class PostingCadencesService {
     organizationId: string,
     identityKey: string,
   ): Promise<ICalendarSlot> {
-    const existing = await this.findReservation(organizationId, identityKey);
+    const existing = await this.findAvailableReservation(
+      organizationId,
+      identityKey,
+    );
     if (
       existing?.state === CalendarSlotState.FILLED &&
       existing.generatedItemId
@@ -469,7 +475,10 @@ export class PostingCadencesService {
     organizationId: string,
     identityKey: string,
   ): Promise<ICalendarSlot> {
-    const existing = await this.findReservation(organizationId, identityKey);
+    const existing = await this.findAvailableReservation(
+      organizationId,
+      identityKey,
+    );
     if (!existing || existing.state !== CalendarSlotState.GENERATING) {
       throw new BadRequestException(
         'Only an in-flight generate can be cancelled.',
@@ -607,7 +616,10 @@ export class PostingCadencesService {
     apiKeyContext?: ApiKeyPublishingContext,
     campaignId?: string,
   ): Promise<ICalendarSlotFillResult> {
-    const existing = await this.findReservation(organizationId, identityKey);
+    const existing = await this.findAvailableReservation(
+      organizationId,
+      identityKey,
+    );
     if (existing?.state === CalendarSlotState.SKIPPED) {
       throw new BadRequestException('This slot was skipped.');
     }
@@ -765,7 +777,26 @@ export class PostingCadencesService {
     if (!cadence) {
       throw new NotFoundException('Posting cadence', cadenceId);
     }
+    await this.validationService.assertChannelAvailable(
+      organizationId,
+      cadence.credentialId,
+    );
     return projectedSlot(toCadence(cadence), identityKey, instant);
+  }
+
+  /** The stored slot, refused to a caller who may not act on its channel. */
+  private async findAvailableReservation(
+    organizationId: string,
+    identityKey: string,
+  ): Promise<ReservationRecord | null> {
+    const reservation = await this.findReservation(organizationId, identityKey);
+    if (reservation) {
+      await this.validationService.assertChannelAvailable(
+        organizationId,
+        reservation.credentialId,
+      );
+    }
+    return reservation;
   }
 
   private findReservation(

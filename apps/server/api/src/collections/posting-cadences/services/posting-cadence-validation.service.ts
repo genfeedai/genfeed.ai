@@ -39,7 +39,8 @@ export class PostingCadenceValidationService {
     if (!isYoutubeHiddenFrom()) return;
     const credential = await this.prisma.credential.findFirst({
       select: { platform: true },
-      where: scopedWhere(organizationId, { id: credentialId }),
+      // A disconnected channel is still YouTube.
+      where: { id: credentialId, organizationId },
     });
     assertPlatformAvailable(credential?.platform);
   }

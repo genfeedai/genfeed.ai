@@ -1,6 +1,12 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { TrackSubscriptionDto } from '@api/collections/subscription-attributions/dto/track-subscription.dto';
 import { Timeframe } from '@genfeedai/contracts';
-import type { SubscriptionAttribution } from '@genfeedai/prisma';
+import type { Prisma, SubscriptionAttribution } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SubscriptionAttributionsService } from './subscription-attributions.service';
@@ -68,6 +74,7 @@ function metadataFromCall(call: unknown): Record<string, unknown> {
 
 describe('SubscriptionAttributionsService', () => {
   let delegate: AttributionDelegate;
+  let findPost: MockFn;
   let queryRaw: MockFn;
   let service: SubscriptionAttributionsService;
 
@@ -77,10 +84,12 @@ describe('SubscriptionAttributionsService', () => {
       findUnique: vi.fn().mockResolvedValue(null),
       update: vi.fn(),
     };
+    findPost = vi.fn().mockResolvedValue(null);
     queryRaw = vi.fn().mockResolvedValue([]);
     service = new SubscriptionAttributionsService(
       asPrismaService({
         $queryRaw: queryRaw,
+        post: { findFirst: findPost },
         subscriptionAttribution: delegate,
       }),
     );
@@ -387,6 +396,52 @@ describe('SubscriptionAttributionsService', () => {
         id: 'attr_winner',
         stripeSubscriptionId: 'sub_1',
       });
+    });
+  });
+
+  describe('subscriptions that came from YouTube', () => {
+    const stats = () =>
+      service.getContentSubscriptionStats('post_1', ORGANIZATION_ID);
+    const top = () =>
+      service.getTopContentBySubscriptions({ organizationId: ORGANIZATION_ID });
+    const readSql = () => {
+      const query: Prisma.Sql | undefined = queryRaw.mock.calls[0]?.[0];
+      return query?.sql ?? '';
+    };
+
+    it.each(OUTSIDE_CALLERS)('are left out for %s', async (_name, caller) => {
+      for (const read of [stats, top]) {
+        queryRaw.mockClear();
+        await runWithActionOrigin<Promise<unknown>>(caller, read);
+        expect(readSql()).toMatch(/\("channel"\)::text[^\n]*<> 'youtube'/u);
+        expect(readSql()).toContain(
+          `(metadata#>>'{source,platform}')::text, '')) <> 'youtube'`,
+        );
+        expect(readSql()).toContain(
+          'youtube_post."id" = "subscription_attributions"."sourceContentId"',
+        );
+      }
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'are refused to %s for a post on a YouTube channel',
+      async (_name, caller) => {
+        findPost.mockResolvedValue({
+          credential: { platform: 'YOUTUBE' },
+          platform: null,
+        });
+        await expect(runWithActionOrigin(caller, stats)).rejects.toBeInstanceOf(
+          YoutubeAppOnlyException,
+        );
+        expect(queryRaw).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(IN_APP_CALLERS)('are counted for %s', async (_name, caller) => {
+      findPost.mockResolvedValue({ platform: 'youtube' });
+      await runWithActionOrigin(caller, stats);
+      expect(readSql()).toContain('subscription_attributions');
+      expect(readSql()).not.toContain('youtube');
     });
   });
 
