@@ -8,6 +8,8 @@ export interface AgentRoomDocument extends Omit<PrismaAgentThread, 'config'> {
   config?: Record<string, unknown>;
   /** What was picked per content type, read from `config` for responses. */
   modelChoices?: ModelChoices;
+  /** The thread list's picture: a thumbnail of the last generated asset. */
+  lastGeneratedAssetThumbnailUrl?: string;
   [key: string]: unknown;
 }
 

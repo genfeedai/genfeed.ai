@@ -911,20 +911,6 @@
     {
       "category": "unbounded-read",
       "count": 1,
-      "file": "apps/server/api/src/collections/agent-threads/services/agent-threads.service.ts",
-      "growth": "growing",
-      "target": "agentThreadSnapshot"
-    },
-    {
-      "category": "unbounded-read",
-      "count": 1,
-      "file": "apps/server/api/src/collections/agent-threads/services/agent-threads.service.ts",
-      "growth": "growing",
-      "target": "ingredient"
-    },
-    {
-      "category": "unbounded-read",
-      "count": 1,
       "file": "apps/server/api/src/collections/agent-transfers/services/agent-transfers.service.ts",
       "growth": "growing",
       "target": "agentTransfer"
