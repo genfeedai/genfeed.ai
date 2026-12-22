@@ -4,11 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import * as dotenv from 'dotenv';
 import type { Request, Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  bootstrap,
-  setupGracefulShutdown,
-  setupServiceShell,
-} from './env-loader';
+import { bootstrap, setupServiceShell } from './env-loader';
 
 vi.mock('node:fs', () => ({
   existsSync: vi.fn(),
@@ -122,42 +118,6 @@ describe('bootstrap', () => {
   });
 });
 
-describe('setupGracefulShutdown', () => {
-  it('registers SIGTERM and SIGINT handlers that exit cleanly', () => {
-    const handlers = new Map<string, () => void>();
-    const onSpy = vi
-      .spyOn(process, 'on')
-      .mockImplementation((event: string | symbol, listener: unknown) => {
-        handlers.set(String(event), listener as () => void);
-        return process;
-      });
-    const exitSpy = vi
-      .spyOn(process, 'exit')
-      .mockImplementation(() => undefined as never);
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-    setupGracefulShutdown();
-
-    expect(handlers.has('SIGTERM')).toBe(true);
-    expect(handlers.has('SIGINT')).toBe(true);
-
-    handlers.get('SIGTERM')?.();
-    expect(warnSpy).toHaveBeenCalledWith(
-      'Received SIGTERM, shutting down gracefully',
-    );
-    expect(exitSpy).toHaveBeenCalledWith(0);
-
-    handlers.get('SIGINT')?.();
-    expect(warnSpy).toHaveBeenCalledWith(
-      'Received SIGINT, shutting down gracefully',
-    );
-
-    onSpy.mockRestore();
-    exitSpy.mockRestore();
-    warnSpy.mockRestore();
-  });
-});
-
 describe('setupServiceShell', () => {
   interface MockExpressApp {
     enableShutdownHooks: ReturnType<typeof vi.fn>;
@@ -198,7 +158,7 @@ describe('setupServiceShell', () => {
     expect(app.use).not.toHaveBeenCalled();
   });
 
-  it('configures trust proxy and shutdown hooks without redirects by default', () => {
+  it('configures trust proxy and leaves signals to the graceful drain', () => {
     vi.stubEnv('GENFEED_CLOUD', 'true');
     vi.stubEnv('TRUST_PROXY', '');
     const serverGet = vi.fn();
@@ -207,7 +167,7 @@ describe('setupServiceShell', () => {
     setupServiceShell(app as unknown as NestExpressApplication);
 
     expect(app.set).toHaveBeenCalledWith('trust proxy', 1);
-    expect(app.enableShutdownHooks).toHaveBeenCalledOnce();
+    expect(app.enableShutdownHooks).not.toHaveBeenCalled();
     expect(serverGet).not.toHaveBeenCalled();
   });
 

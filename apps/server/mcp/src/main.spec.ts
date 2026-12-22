@@ -12,7 +12,8 @@ import express from 'express';
 vi.mock('@libs/bootstrap', () => ({
   bootstrap: vi.fn(),
   configureLoadBalancerKeepAlive: vi.fn(),
-  setupGracefulShutdown: vi.fn(),
+  HTTP_DRAIN_TIMEOUT_MS: 10_000,
+  registerGracefulDrain: vi.fn(),
   setupServiceShell: vi.fn(),
 }));
 vi.mock('@mcp/instrument', () => ({}));

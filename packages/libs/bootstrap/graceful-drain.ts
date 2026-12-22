@@ -17,10 +17,22 @@ export interface DrainLogger {
 
 export interface RegisterGracefulDrainOptions {
   app: DrainableApplication;
-  httpServer: Pick<Server, 'close'>;
+  /**
+   * How long open requests may take to finish before their connections are
+   * dropped and the app is closed. Without it the drain waits for every
+   * connection, so a stream that never ends holds it until the SIGKILL.
+   */
+  httpDrainTimeoutMs?: number;
+  httpServer: Pick<Server, 'close' | 'closeAllConnections'>;
   logger: DrainLogger;
   serviceName: string;
 }
+
+/**
+ * Drain bound for services on the 30 s ECS stopTimeout: it leaves 20 s for the
+ * Nest destroy hooks.
+ */
+export const HTTP_DRAIN_TIMEOUT_MS = 10_000;
 
 export interface DrainHttpApplicationOptions
   extends RegisterGracefulDrainOptions {
@@ -36,10 +48,24 @@ function isHttpServerAlreadyClosed(error: unknown): boolean {
   );
 }
 
-function closeHttpServer(httpServer: Pick<Server, 'close'>): Promise<void> {
+function closeHttpServer(
+  httpServer: Pick<Server, 'close' | 'closeAllConnections'>,
+  timeoutMs: number | undefined,
+): Promise<void> {
   return new Promise<void>((resolve, reject) => {
+    // Resolve without waiting for the close callback: an upgraded (WebSocket)
+    // connection keeps the server open until `app.close()` disconnects it.
+    const deadline =
+      timeoutMs === undefined
+        ? undefined
+        : setTimeout(() => {
+            httpServer.closeAllConnections();
+            resolve();
+          }, timeoutMs);
+
     try {
       httpServer.close((error) => {
+        clearTimeout(deadline);
         if (!error || isHttpServerAlreadyClosed(error)) {
           resolve();
           return;
@@ -48,6 +74,7 @@ function closeHttpServer(httpServer: Pick<Server, 'close'>): Promise<void> {
         reject(error);
       });
     } catch (error: unknown) {
+      clearTimeout(deadline);
       if (isHttpServerAlreadyClosed(error)) {
         resolve();
         return;
@@ -59,21 +86,23 @@ function closeHttpServer(httpServer: Pick<Server, 'close'>): Promise<void> {
 }
 
 /**
- * Drain an HTTP Nest service the way workers already do:
- * SIGTERM/SIGINT → close HTTP → `app.close()` (BullMQ OnModuleDestroy) → exit.
+ * Drain an HTTP Nest service:
+ * SIGTERM/SIGINT → close HTTP → `app.close()` (Nest destroy hooks) → exit.
  *
- * Do not use `setupGracefulShutdown()` here. That helper `process.exit(0)`s
- * immediately, so Nest and BullMQ never drain in-flight jobs.
+ * This must be the only signal path. Do not add `app.enableShutdownHooks()`:
+ * it destroys providers as soon as the signal arrives, while requests are still
+ * in flight.
  */
 export async function drainHttpApplication(
   options: DrainHttpApplicationOptions,
 ): Promise<void> {
-  const { app, httpServer, logger, serviceName, signal } = options;
+  const { app, httpDrainTimeoutMs, httpServer, logger, serviceName, signal } =
+    options;
 
   logger.warn(`Received ${signal}, shutting down ${serviceName} gracefully`);
 
   try {
-    await closeHttpServer(httpServer);
+    await closeHttpServer(httpServer, httpDrainTimeoutMs);
     await app.close();
     process.exit(0);
   } catch (error: unknown) {
