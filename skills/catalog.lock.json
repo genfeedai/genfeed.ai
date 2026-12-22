@@ -941,15 +941,15 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "26ca6882b8c32e8f81584b414c7f37f55fa437950e1fdfbd7f5db97dd3984bad"
+          "sha256": "7b35915f71e92faa4a02fa2a743dfb81f4faa28161a427707669dc63b52c0eef"
         },
         {
           "path": "metadata.json",
           "sha256": "cdc28b24700128d586a8687d07c9a182f41f7da56f877649f134c0026064e007"
         }
       ],
-      "packageHash": "3eb456363889d11480df5e12164da566cd0032dde24f496cf6a714664892681a",
-      "instructionsHash": "636f395ac7ddb00752de22e1087b4d35d3895a440e4a86eb9f832f28f105d999",
+      "packageHash": "223ca320fdc310a3f95d189385944e6f800142cde14b110dbc8bb51df8c1e057",
+      "instructionsHash": "00414f2556464e08c2344804c3073a787e73fb18c5424a34453d360afdf46846",
       "excludedReferences": []
     },
     {
