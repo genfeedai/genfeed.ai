@@ -27,4 +27,13 @@ describe('CreateDistributionDto', () => {
       transform({ ...message, chatId: '-100999' }),
     ).resolves.not.toHaveProperty('chatId');
   });
+
+  it.each(['brandId', 'credentialId'])(
+    'rejects a %s that is not an entity id',
+    async (field) => {
+      await expect(
+        transform({ ...message, [field]: 'not-an-id' }),
+      ).rejects.toThrow();
+    },
+  );
 });
