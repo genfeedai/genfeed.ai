@@ -325,6 +325,12 @@ export class PlatformWorkflowSchedulesService {
   }
 
   /**
+   * The three lookups below `groupBy` the page's organization IDs, which runs
+   * in the database and returns one row per organization. `findMany` with
+   * `distinct` loads every matching row first.
+   */
+
+  /**
    * Organizations (within this sweep page) with at least one published,
    * non-deleted post that has an external id, so the platform can be asked
    * about it. With `dueBy`, only a post whose next collection is due by then
@@ -336,7 +342,8 @@ export class PlatformWorkflowSchedulesService {
     dueBy: Date | null,
   ): Promise<Set<string>> {
     if (organizationIds.length === 0) return new Set();
-    const posts = await this.prisma.post.findMany({
+    const posts = await this.prisma.post.groupBy({
+      by: ['organizationId'],
       where: {
         organizationId: { in: organizationIds },
         isDeleted: false,
@@ -344,8 +351,6 @@ export class PlatformWorkflowSchedulesService {
         targetExecutionState: TargetExecutionState.PUBLISHED,
         analyticsNextCollectAt: dueBy ? { lte: dueBy } : undefined,
       },
-      distinct: ['organizationId'],
-      select: { organizationId: true },
     });
     return new Set(posts.map((post) => post.organizationId));
   }
@@ -416,7 +421,8 @@ export class PlatformWorkflowSchedulesService {
     if (organizationIds.length === 0) return new Set();
     // Paused and soft-deleted installations remain explicit tenant controls.
     // tenant-scope-ignore: D1 treats deleted installations as tenant opt-out controls; the organization filter remains mandatory
-    const installed = await this.prisma.workflow.findMany({
+    const installed = await this.prisma.workflow.groupBy({
+      by: ['organizationId'],
       where: {
         organizationId: { in: organizationIds },
         OR: [
@@ -426,9 +432,6 @@ export class PlatformWorkflowSchedulesService {
           },
         ],
       },
-      distinct: ['organizationId'],
-      select: { organizationId: true },
-      take: organizationIds.length,
     });
     return new Set(installed.map((workflow) => workflow.organizationId));
   }
@@ -444,7 +447,8 @@ export class PlatformWorkflowSchedulesService {
     inFlightSince: Date,
   ): Promise<Set<string>> {
     if (organizationIds.length === 0) return new Set();
-    const inFlight = await this.prisma.workflowExecution.findMany({
+    const inFlight = await this.prisma.workflowExecution.groupBy({
+      by: ['organizationId'],
       where: {
         isDeleted: false,
         organizationId: { in: organizationIds },
@@ -457,9 +461,6 @@ export class PlatformWorkflowSchedulesService {
         },
         createdAt: { gte: inFlightSince },
       },
-      distinct: ['organizationId'],
-      select: { organizationId: true },
-      take: organizationIds.length,
     });
     return new Set(inFlight.map((execution) => execution.organizationId));
   }
