@@ -1,6 +1,7 @@
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { Credential } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 
 export type AccountIdentity = Pick<
   Credential,
@@ -53,16 +54,19 @@ function findCredential(
 }
 
 /** {@link sameAccountWhere} for a caller that holds only the credential id. */
-export async function findSameAccountWhere(
-  prisma: CredentialReader,
-  organizationId: string,
-  credentialId: string | null,
-): Promise<SameAccountWhere> {
-  const credential =
-    credentialId &&
-    (await findCredential(prisma, organizationId, credentialId));
-  return credential ? sameAccountWhere(credential) : { credentialId };
-}
+export const findSameAccountWhere = traced(
+  'findSameAccountWhere',
+  async (
+    prisma: CredentialReader,
+    organizationId: string,
+    credentialId: string | null,
+  ): Promise<SameAccountWhere> => {
+    const credential =
+      credentialId &&
+      (await findCredential(prisma, organizationId, credentialId));
+    return credential ? sameAccountWhere(credential) : { credentialId };
+  },
+);
 
 /**
  * The credential to act with for a row saved under `credentialId`: itself, or,
@@ -70,25 +74,28 @@ export async function findSameAccountWhere(
  * one the saved id is returned, so the provider call reports the missing
  * connection instead of another account answering.
  */
-export async function resolveCurrentCredentialId(
-  prisma: CredentialReader,
-  organizationId: string,
-  credentialId: string | null,
-): Promise<string | null> {
-  if (!credentialId) return null;
-  const saved = await findCredential(prisma, organizationId, credentialId);
-  if (!saved?.isDeleted || !saved.brandId || !saved.externalId) {
-    return credentialId;
-  }
+export const resolveCurrentCredentialId = traced(
+  'resolveCurrentCredentialId',
+  async (
+    prisma: CredentialReader,
+    organizationId: string,
+    credentialId: string | null,
+  ): Promise<string | null> => {
+    if (!credentialId) return null;
+    const saved = await findCredential(prisma, organizationId, credentialId);
+    if (!saved?.isDeleted || !saved.brandId || !saved.externalId) {
+      return credentialId;
+    }
 
-  const current = await prisma.credential.findFirst({
-    select: { id: true },
-    where: scopedWhere(organizationId, {
-      brandId: saved.brandId,
-      externalId: saved.externalId,
-      isConnected: true,
-      platform: saved.platform,
-    }),
-  });
-  return current?.id ?? credentialId;
-}
+    const current = await prisma.credential.findFirst({
+      select: { id: true },
+      where: scopedWhere(organizationId, {
+        brandId: saved.brandId,
+        externalId: saved.externalId,
+        isConnected: true,
+        platform: saved.platform,
+      }),
+    });
+    return current?.id ?? credentialId;
+  },
+);
