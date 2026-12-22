@@ -43,7 +43,7 @@ export interface AgentThreadMember {
 }
 
 /** The part of a brand a thread row shows. */
-export interface AgentThreadBrand {
+interface AgentThreadBrand {
   id: string;
   label?: string | null;
   logoUrl?: string | null;

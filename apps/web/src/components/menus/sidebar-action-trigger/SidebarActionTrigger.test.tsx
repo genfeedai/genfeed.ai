@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { Plus } from 'lucide-react';
 
 import { describe, expect, it, vi } from 'vitest';
+import { SIDEBAR_ROW_CLASS } from '@/components/menus/item/sidebar-row.constant';
 import SidebarActionTrigger from './SidebarActionTrigger';
 
 describe('SidebarActionTrigger', () => {
@@ -19,7 +20,8 @@ describe('SidebarActionTrigger', () => {
     expect(button).toBeInTheDocument();
     expect(screen.getByText('New Task')).toHaveClass('min-w-0', 'flex-1');
     // The box of a page's row, so the icons and names below it line up.
-    expect(button).toHaveClass('h-8', 'gap-3', 'px-2.5', 'rounded');
-    expect(button.firstElementChild).toHaveClass('size-5');
+    expect(button).toHaveClass(SIDEBAR_ROW_CLASS);
+    expect(button.firstElementChild).toHaveClass('gap-3');
+    expect(button.firstElementChild?.firstElementChild).toHaveClass('size-5');
   });
 });

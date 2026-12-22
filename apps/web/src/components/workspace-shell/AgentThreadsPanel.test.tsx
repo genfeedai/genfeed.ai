@@ -576,7 +576,10 @@ describe('AgentThreadsPanel', () => {
       { id: 'brand-a', label: 'Moonrise', logoUrl: '/moonrise.png' },
       { id: 'brand-b', label: 'Second' },
     ];
-    const words = { attentionState: 'updated', lastAssistantPreview: 'Done' };
+    const words = {
+      attentionState: 'updated',
+      lastAssistantPreview: 'Done',
+    } as const;
     renderPanel({
       brands,
       threads: [

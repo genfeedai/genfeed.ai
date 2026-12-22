@@ -9,7 +9,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@ui/primitives/popover';
-import { sidebarRowStateClassName } from '@ui/primitives/sidebar-active-highlight';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import {
@@ -23,7 +22,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { SIDEBAR_ROW_CLASS } from '@/components/menus/item/sidebar-row.constant';
+import SidebarActionTrigger from '@/components/menus/sidebar-action-trigger/SidebarActionTrigger';
 import { useKeepRoutesPrefetched } from '@/hooks/navigation/use-keep-routes-prefetched/use-keep-routes-prefetched';
 import { useIsDesktopNavigation } from '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation';
 import type {
@@ -146,46 +145,34 @@ export default function AppSidebarMore({
     <>
       <Popover onOpenChange={setIsOpen} open={isOpen}>
         <PopoverTrigger asChild>
-          <Button
+          <SidebarActionTrigger
             ariaLabel={
               hasUnread
                 ? `${translate('more')}, ${unreadLabels.join(', ')}`
                 : translate('more')
             }
-            className={cn(
-              SIDEBAR_ROW_CLASS,
-              sidebarRowStateClassName(false, ''),
-              'mt-px cursor-pointer',
-              isOpen && 'bg-foreground/5',
-            )}
+            className="mt-px"
             data-testid="app-sidebar-more"
-            textTransform="none"
-            type="button"
-            variant={ButtonVariant.UNSTYLED}
-            withWrapper={false}
-          >
-            <span className="flex w-full items-center gap-3">
-              <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground group-hover:text-foreground/80">
-                <Ellipsis aria-hidden="true" className="size-4" />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground/90">
-                {translate('more')}
-              </span>
-              {hasUnread ? (
-                <Badge
+            icon={<Ellipsis aria-hidden="true" className="size-4" />}
+            label={translate('more')}
+            trailing={
+              <>
+                {hasUnread ? (
+                  <Badge
+                    aria-hidden="true"
+                    isDot
+                    shape="pill"
+                    size="sm"
+                    variant="info"
+                  />
+                ) : null}
+                <ChevronRight
                   aria-hidden="true"
-                  isDot
-                  shape="pill"
-                  size="sm"
-                  variant="info"
+                  className="size-3.5 shrink-0 text-muted-foreground max-md:rotate-90"
                 />
-              ) : null}
-              <ChevronRight
-                aria-hidden="true"
-                className="size-3.5 shrink-0 text-muted-foreground max-md:rotate-90"
-              />
-            </span>
-          </Button>
+              </>
+            }
+          />
         </PopoverTrigger>
         <PopoverContent
           align="start"
@@ -214,24 +201,18 @@ export default function AppSidebarMore({
           })}
           {onKeepChange ? (
             <Button
-              className={cn(
-                'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-foreground/5',
-                hiddenPages.length > 0 && 'mt-1.5',
-                SHELL_CHROME_FOCUS_CLASS,
-              )}
+              className={cn('w-full', hiddenPages.length > 0 && 'mt-1.5')}
               onClick={() => {
                 setIsOpen(false);
                 setIsCustomizing(true);
               }}
+              size={ButtonSize.SM}
               textTransform="none"
               type="button"
-              variant={ButtonVariant.UNSTYLED}
+              variant={ButtonVariant.GHOST}
               withWrapper={false}
             >
-              <SlidersHorizontal
-                aria-hidden="true"
-                className="size-4 shrink-0 text-muted-foreground"
-              />
+              <SlidersHorizontal aria-hidden="true" className="size-4" />
               {translate('customize')}
             </Button>
           ) : null}

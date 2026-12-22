@@ -589,7 +589,6 @@ export default function AgentThreadsPanel({
                 </h2>
                 <Button
                   ariaLabel={translate('search')}
-                  className="text-muted-foreground"
                   data-testid="agent-threads-panel-search"
                   icon={<Search aria-hidden="true" className="size-4" />}
                   onClick={openSearch}

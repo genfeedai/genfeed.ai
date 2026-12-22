@@ -72,7 +72,7 @@ export default function AgentThreadPicture({
             className="absolute inset-0 flex items-center justify-center bg-background/50"
             data-testid="agent-thread-picture-running"
           >
-            <Spinner className="text-foreground" size={ComponentSize.SM} />
+            <Spinner tone="foreground" size={ComponentSize.SM} />
           </span>
         ) : null}
       </Avatar>

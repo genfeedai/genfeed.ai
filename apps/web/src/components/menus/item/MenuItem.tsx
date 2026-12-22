@@ -146,15 +146,11 @@ export default function MenuItem({
             )}
           />
         ) : shouldRenderBadge ? (
-          <Badge
-            className={cn(
-              'ml-auto min-w-5 justify-center',
-              badgeYieldClassName,
-            )}
-            variant="destructive"
-          >
-            {badgeCount}
-          </Badge>
+          <span className={cn('ml-auto flex shrink-0', badgeYieldClassName)}>
+            <Badge className="min-w-5 justify-center" variant="destructive">
+              {badgeCount}
+            </Badge>
+          </span>
         ) : null}
         {shouldRenderCount ? (
           <span className="ml-auto shrink-0 text-2xs font-medium tabular-nums text-muted-foreground">
