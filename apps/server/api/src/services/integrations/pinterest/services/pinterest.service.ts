@@ -1,9 +1,12 @@
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
+import type { ConditionalCredentialWriter } from '@api/collections/credentials/credentials.port';
+import { refreshWithPolicy } from '@api/collections/credentials/utils/credential-refresh-policy.util';
 import { recordTrendProviderOutcome } from '@api/collections/trends/utils/trend-refresh-evidence.util';
 import {
   SERVER_TOKENS,
   type ServerCredentialStore,
 } from '@api/server.dependencies';
+import { isPinterestRefreshRefusedError } from '@api/services/integrations/pinterest/utils/pinterest-refresh-error.util';
 import { CredentialPlatform, OAuthGrantType } from '@genfeedai/contracts';
 import {
   captureLearningMetrics,
@@ -59,7 +62,8 @@ export class PinterestService {
   constructor(
     private readonly configService: ConfigService,
     @Inject(SERVER_TOKENS.credentials)
-    private readonly credentialsService: ServerCredentialStore,
+    private readonly credentialsService: ServerCredentialStore &
+      ConditionalCredentialWriter,
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
   ) {}
@@ -158,43 +162,55 @@ export class PinterestService {
         credential.refreshToken,
       );
 
-      const clientId = this.configService.get('PINTEREST_CLIENT_ID');
-      const clientSecret = this.configService.get('PINTEREST_CLIENT_SECRET');
+      return await refreshWithPolicy({
+        brandId,
+        credential,
+        isRefused: isPinterestRefreshRefusedError,
+        organizationId,
+        platform: CredentialPlatform.PINTEREST,
+        refresh: async () => {
+          const clientId = this.configService.get('PINTEREST_CLIENT_ID');
+          const clientSecret = this.configService.get(
+            'PINTEREST_CLIENT_SECRET',
+          );
 
-      const auth = Buffer.from(`${clientId}:${clientSecret}`).toString(
-        'base64',
-      );
+          const auth = Buffer.from(`${clientId}:${clientSecret}`).toString(
+            'base64',
+          );
 
-      const response = await firstValueFrom(
-        this.httpService.post(
-          `${this.baseUrl}/oauth/token`,
-          {
-            grant_type: OAuthGrantType.REFRESH_TOKEN,
-            refresh_token: decryptedRefreshToken,
-          },
-          {
-            headers: {
-              Authorization: `Basic ${auth}`,
-            },
-          },
-        ),
-      );
+          const response = await firstValueFrom(
+            this.httpService.post(
+              `${this.baseUrl}/oauth/token`,
+              {
+                grant_type: OAuthGrantType.REFRESH_TOKEN,
+                refresh_token: decryptedRefreshToken,
+              },
+              {
+                headers: {
+                  Authorization: `Basic ${auth}`,
+                },
+              },
+            ),
+          );
 
-      const { access_token, refresh_token, expires_in } = response.data;
+          const { access_token, refresh_token, expires_in } = response.data;
 
-      this.loggerService.log(`${url} success`, {
-        credentialId: credential.id,
-        hasNewRefreshToken: !!refresh_token,
-      });
+          this.loggerService.log(`${url} success`, {
+            credentialId: credential.id,
+            hasNewRefreshToken: !!refresh_token,
+          });
 
-      return this.credentialsService.patch(credential.id, {
-        accessToken: access_token,
-        accessTokenExpiry: expires_in
-          ? new Date(Date.now() + expires_in * 1000)
-          : undefined,
-        isConnected: true,
-        isDeleted: false,
-        refreshToken: refresh_token || credential.refreshToken,
+          return this.credentialsService.patch(credential.id, {
+            accessToken: access_token,
+            accessTokenExpiry: expires_in
+              ? new Date(Date.now() + expires_in * 1000)
+              : undefined,
+            isConnected: true,
+            isDeleted: false,
+            refreshToken: refresh_token || credential.refreshToken,
+          });
+        },
+        store: this.credentialsService,
       });
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
