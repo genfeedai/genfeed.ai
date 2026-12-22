@@ -23,7 +23,11 @@ function setup(enhancement: { result: string } | Error) {
       ['prompt', { status: PromptStatus.PROCESSING }],
     ]),
     refunds: [] as unknown[][],
-    socketEvents: [] as Array<{ payload: unknown; path: string }>,
+    socketEvents: [] as Array<{
+      audience: unknown;
+      payload: unknown;
+      path: string;
+    }>,
   };
   const deps = {
     creditsUtilsService: {
@@ -47,8 +51,8 @@ function setup(enhancement: { result: string } | Error) {
       },
     },
     websocketService: {
-      emit: async (path: string, payload: unknown) => {
-        state.socketEvents.push({ path, payload });
+      emit: async (path: string, payload: unknown, audience: unknown) => {
+        state.socketEvents.push({ audience, path, payload });
       },
     },
   };
@@ -82,6 +86,7 @@ describe('enhanceCreatedPrompt', () => {
     });
     expect(state.socketEvents).toEqual([
       {
+        audience: { organizationId: 'org' },
         path: WebSocketPaths.prompt('prompt'),
         payload: { result: 'Shared enhanced result', status: Status.COMPLETED },
       },
@@ -112,6 +117,7 @@ describe('enhanceCreatedPrompt', () => {
     });
     expect(state.socketEvents).toEqual([
       {
+        audience: { organizationId: 'org' },
         path: WebSocketPaths.prompt('prompt'),
         payload: { error: 'Enhancement unavailable', status: Status.FAILED },
       },

@@ -104,6 +104,19 @@ describe('TaskActionsService', () => {
     vi.clearAllMocks();
   });
 
+  it('addresses task events to the organization that owns the task', async () => {
+    const audiences: unknown[] = [];
+    notificationsPublisher.emit.mockImplementation(
+      async (_path: string, _payload: unknown, audience: unknown) => {
+        audiences.push(audience);
+      },
+    );
+
+    await service.approve(taskId, organizationId, reviewerUserId);
+
+    expect(audiences).toEqual([{ organizationId }, { organizationId }]);
+  });
+
   it('captures approval feedback memory with the reviewer user id', async () => {
     await service.approve(taskId, organizationId, reviewerUserId);
 
