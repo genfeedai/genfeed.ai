@@ -301,8 +301,18 @@ export class CronIngredientsService {
   }
 
   private timeoutFilter() {
+    // An accepted video waits for its provider while the recovery reads below
+    // still ask about it. Past that window nobody does, so it fails as well.
+    const createdAt = {
+      gte: new Date(
+        Date.now() - CronIngredientsService.TIMEOUT_RECOVERY_WINDOW_MS,
+      ),
+    };
     return {
-      NOT: [CINEMA_STUDIO_REQUEST_FILTER, ACCEPTED_VIDEO_REQUEST_FILTER],
+      NOT: [
+        { ...CINEMA_STUDIO_REQUEST_FILTER, createdAt },
+        { ...ACCEPTED_VIDEO_REQUEST_FILTER, createdAt },
+      ],
       OR: [
         // An image comes back in seconds to a couple of minutes, so one
         // that has not by now is not coming: fail it fast so a caller
