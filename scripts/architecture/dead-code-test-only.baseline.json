@@ -14,11 +14,7 @@
     "apps/server/api/src/collections/skills/services/skill-authorized-version.ts",
     "apps/server/api/src/collections/tags/entities/tag.entity.ts",
     "apps/server/api/src/collections/videos/tenant-read-content.registry.ts",
-    "apps/server/api/src/helpers/exceptions/base/base.exception.ts",
-    "apps/server/api/src/helpers/utils/brand-filter/brand-filter.util.ts",
     "apps/server/api/src/helpers/utils/credits/storyboard-prepared-media.schema.ts",
-    "apps/server/api/src/helpers/utils/string/string.util.ts",
-    "apps/server/api/src/helpers/utils/validation.util.ts",
     "apps/server/api/src/services/brand-validation/brand-validation-literal-matcher.util.ts",
     "apps/server/api/src/services/generation-brief/generation-brief-eval-corpus.ts",
     "apps/server/api/src/services/generation-brief/schnell-live-ablation.ts",
@@ -27,7 +23,6 @@
     "apps/server/api/src/services/moderation/moderation-calibration.util.ts",
     "apps/server/api/src/services/shared/viral-scoring.util.ts",
     "apps/server/api/src/shared/controllers/base-integration/base-integration.controller.ts",
-    "apps/server/api/src/shared/factories/service/service.factory.ts",
     "apps/server/api/src/workers-domain.module.ts",
     "apps/web/src/features/articles/analytics/article-traffic-chart.tsx",
     "apps/web/src/features/articles/analytics/article-traffic-panel.tsx",
@@ -45,16 +40,7 @@
     "packages/models/content/rss-source.model.ts",
     "packages/services/ai/contexts.service.ts",
     "packages/services/ai/optimizers.service.ts",
-    "packages/services/ai/profiles.service.ts",
     "packages/services/analytics/subscription-attribution.service.ts",
-    "packages/services/automation/monitored-accounts.service.ts",
-    "packages/services/automation/schedules.service.ts",
-    "packages/services/content/agent-publish-audits.service.ts",
-    "packages/services/content/schedules.service.ts",
-    "packages/services/core/raw-fetch-client.ts",
-    "packages/services/ingredients/avatars.service.ts",
-    "packages/services/integrations/elevenlabs.service.ts",
-    "packages/services/organization/integrations.service.ts",
-    "packages/services/social/votes.service.ts"
+    "packages/services/core/raw-fetch-client.ts"
   ]
 }
