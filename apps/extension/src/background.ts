@@ -1,9 +1,5 @@
 import { IngredientStatus } from '@genfeedai/contracts';
 import {
-  AGENT_THREAD_EVENTS_HAS_MORE_HEADER,
-  AGENT_THREAD_EVENTS_MAX_PAGE_SIZE,
-} from '@genfeedai/contracts/constants/agent-thread-events.constant';
-import {
   REPLY_VARIANT_TONES,
   TEXT_ACTION_MODES,
 } from '@genfeedai/contracts/constants/text-action.constant';
@@ -66,6 +62,10 @@ import type {
   ReplyVariantsRequest,
   TextActionRequest,
 } from '~types/extension';
+import {
+  hasUnreadThreadEvents,
+  threadEventsUrl,
+} from '~utils/agent-thread-events.util';
 import {
   extractKnowledgeSnapshot,
   prepareKnowledgeSnapshot,
@@ -1334,7 +1334,7 @@ async function handleChatSendMessage(
     const startedAt = Date.now();
     while (Date.now() - startedAt < 120_000) {
       const eventsResponse = await workspaceFetch(
-        `${API_BASE}/agent/threads/${payload.threadId}/events?afterSequence=${afterSequence}&limit=${AGENT_THREAD_EVENTS_MAX_PAGE_SIZE}`,
+        threadEventsUrl(API_BASE, payload.threadId, afterSequence),
         { headers },
       );
       if (!eventsResponse.ok) {
@@ -1377,13 +1377,7 @@ async function handleChatSendMessage(
           return;
         }
       }
-      // More events are already stored: read them before waiting for new ones.
-      if (
-        events.length > 0 &&
-        eventsResponse.headers.get(AGENT_THREAD_EVENTS_HAS_MORE_HEADER) ===
-          'true'
-      )
-        continue;
+      if (hasUnreadThreadEvents(eventsResponse, events)) continue;
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
     throw new Error(

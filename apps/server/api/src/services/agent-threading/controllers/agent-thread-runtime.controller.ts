@@ -31,9 +31,9 @@ import {
   toInputRequestResponse,
 } from '@api/services/agent-threading/utils/agent-input-request-response.util';
 import {
-  AGENT_THREAD_EVENTS_HAS_MORE_HEADER,
-  AGENT_THREAD_EVENTS_MAX_PAGE_SIZE,
-} from '@genfeedai/contracts/constants/agent-thread-events.constant';
+  resolveEventPageSize,
+  toThreadEventPage,
+} from '@api/services/agent-threading/utils/agent-thread-event-page.util';
 import { AgentThreadSerializer } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -49,14 +49,6 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
-
-/** A requested page is never larger than the maximum; anything else means it. */
-function resolveEventPageSize(limit: string): number {
-  const requested = Number.parseInt(limit, 10);
-  return requested > 0
-    ? Math.min(requested, AGENT_THREAD_EVENTS_MAX_PAGE_SIZE)
-    : AGENT_THREAD_EVENTS_MAX_PAGE_SIZE;
-}
 
 @ApiTags('Agent Threads')
 @FeatureFlag('agent')
@@ -220,10 +212,7 @@ export class AgentThreadRuntimeController {
         organizationId,
         threadId,
       );
-      // Paging is opt-in: a caller that sends no `limit` does not read the
-      // has-more header, so it keeps receiving the whole log.
-      const pageSize =
-        limit === undefined ? undefined : resolveEventPageSize(limit);
+      const pageSize = resolveEventPageSize(limit);
       const events = await this.agentThreadEngineService.listEvents(
         threadId,
         organizationId,
@@ -232,25 +221,8 @@ export class AgentThreadRuntimeController {
         // One extra row says whether another page follows.
         pageSize === undefined ? undefined : pageSize + 1,
       );
-      if (pageSize !== undefined) {
-        response.setHeader(
-          AGENT_THREAD_EVENTS_HAS_MORE_HEADER,
-          String(events.length > pageSize),
-        );
-      }
 
-      return events.slice(0, pageSize).map((event) => ({
-        commandId: event.commandId,
-        eventId: event.eventId,
-        metadata: event.metadata ?? {},
-        occurredAt: event.occurredAt ?? null,
-        payload: event.payload ?? {},
-        runId: event.runId ?? null,
-        sequence: event.sequence,
-        threadId,
-        type: event.type,
-        userId: event.userId ?? null,
-      }));
+      return toThreadEventPage(threadId, events, pageSize, response);
     } catch (error: unknown) {
       return ErrorResponse.handle(
         error,
