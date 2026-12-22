@@ -817,6 +817,31 @@ describe('WorkflowExecutionsService', () => {
     );
   });
 
+  it.each([
+    { expected: undefined, trigger: WorkflowExecutionTrigger.MANUAL },
+    { expected: ['brand-1'], trigger: WorkflowExecutionTrigger.SCHEDULED },
+    { expected: ['brand-1'], trigger: WorkflowExecutionTrigger.EVENT },
+  ])(
+    'holds a $trigger run of a version a limited key saved to $expected',
+    async ({ expected, trigger }) => {
+      const { prisma, service } = makeService();
+      prisma.workflowVersion.findFirst.mockResolvedValue({
+        graph: { brandLimit: ['brand-1'] },
+      });
+
+      await service.createExecution('user-1', 'org-1', {
+        trigger,
+        workflowId: 'workflow-1',
+        workflowVersionId: 'version-1',
+      });
+
+      const data = prisma.workflowExecution.create.mock.calls[0]?.[0]?.data as {
+        result: { metadata?: { brandLimit?: string[] } };
+      };
+      expect(data.result.metadata?.brandLimit).toEqual(expected);
+    },
+  );
+
   it('stores the background run retention policy as scalar state', async () => {
     const { prisma, service } = makeService();
 

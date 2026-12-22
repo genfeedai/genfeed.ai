@@ -79,9 +79,11 @@ const readActorBrandLimit = traced(
 );
 
 /**
- * The brands a new run is held to: those of the request or run that starts it,
- * of the key that saved the workflow version, and of the key a scheduled,
- * autonomous or queued turn acts for. Undefined when none of them is limited.
+ * The brands a new run is held to: those of the request or run that starts it
+ * and of the key a queued turn acts for. A run nobody starts by hand is also
+ * held to the key that saved the workflow version, the schedule or the
+ * strategy. A manual run follows the person who starts it. Undefined when none
+ * of these is limited.
  */
 export const resolveRunBrandLimit = traced(
   'resolveRunBrandLimit',
@@ -91,20 +93,23 @@ export const resolveRunBrandLimit = traced(
     run: RunSource,
   ): Promise<string[] | undefined> => {
     const current = getBrandLimit();
+    const isManual = run.trigger === WorkflowExecutionTrigger.MANUAL;
     // These lookups decide the limit, so the current one must not hide them.
     const stored = await runAcrossBrands(async () => {
-      const version = await prisma.workflowVersion.findFirst({
-        select: { graph: true },
-        where: {
-          graph: { not: Prisma.AnyNull, path: [STORED_BRAND_LIMIT_KEY] },
-          id: run.workflowVersionId,
-          organizationId,
-        },
-      });
+      const version = isManual
+        ? null
+        : await prisma.workflowVersion.findFirst({
+            select: { graph: true },
+            where: {
+              graph: { not: Prisma.AnyNull, path: [STORED_BRAND_LIMIT_KEY] },
+              id: run.workflowVersionId,
+              organizationId,
+            },
+          });
       const request = readRecord(readRecord(run.inputValues).request);
       const strategyId = readRecord(run.metadata).strategyId;
       const strategy =
-        typeof strategyId === 'string'
+        !isManual && typeof strategyId === 'string'
           ? await prisma.agentStrategy.findFirst({
               select: { scheduleInitiatingActor: true },
               where: scopedWhere(organizationId, { id: strategyId }),
