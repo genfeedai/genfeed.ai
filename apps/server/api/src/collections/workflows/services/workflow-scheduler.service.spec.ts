@@ -733,25 +733,72 @@ describe('scheduled Automation admission', () => {
     ).toHaveBeenCalledTimes(1);
   });
 
-  it('fails the fire on unavailable admission without creating an execution or disabling the saved schedule', async () => {
-    const {
-      moduleAccess,
-      service,
-      prisma,
-      workflowExecutorService,
-      queueService,
-    } = scheduledFixture();
-    moduleAccess.assertAccess.mockRejectedValueOnce(
-      new HttpException('Module access unavailable', 503),
-    );
-    await expect(
-      service.executeScheduledWorkflow('wf-1', 'job-1'),
-    ).rejects.toThrow('Module access unavailable');
-    expect(prisma.workflow.update).not.toHaveBeenCalled();
-    expect(
-      workflowExecutorService.executeManualWorkflowDocument,
-    ).not.toHaveBeenCalled();
-    expect(queueService.removeWorkflowScheduler).not.toHaveBeenCalled();
+  describe('access that cannot be verified for a moment (#14198)', () => {
+    const unavailable = () =>
+      new HttpException('Module access unavailable', 503);
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('recovers the same fire and dispatches it once', async () => {
+      const { moduleAccess, service, workflowExecutorService } =
+        scheduledFixture();
+      moduleAccess.assertAccess.mockRejectedValueOnce(unavailable());
+
+      const fire = service.executeScheduledWorkflow('wf-1', 'job-1');
+      fire.catch(() => undefined);
+      await vi.runAllTimersAsync();
+      await fire;
+
+      expect(
+        workflowExecutorService.executeManualWorkflowDocument,
+      ).toHaveBeenCalledTimes(1);
+    });
+
+    it('skips the fire when the repeated check refuses access', async () => {
+      const { moduleAccess, service, prisma, workflowExecutorService } =
+        scheduledFixture();
+      moduleAccess.assertAccess
+        .mockRejectedValueOnce(unavailable())
+        .mockRejectedValueOnce(new HttpException('Subscription expired', 403));
+
+      const fire = service.executeScheduledWorkflow('wf-1', 'job-1');
+      fire.catch(() => undefined);
+      await vi.runAllTimersAsync();
+      await fire;
+
+      expect(prisma.workflow.update).not.toHaveBeenCalled();
+      expect(
+        workflowExecutorService.executeManualWorkflowDocument,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('fails the fire without creating an execution or disabling the saved schedule when access stays unavailable', async () => {
+      const {
+        moduleAccess,
+        service,
+        prisma,
+        workflowExecutorService,
+        queueService,
+      } = scheduledFixture();
+      moduleAccess.assertAccess.mockRejectedValue(unavailable());
+
+      const fire = expect(
+        service.executeScheduledWorkflow('wf-1', 'job-1'),
+      ).rejects.toThrow('Module access unavailable');
+      await vi.runAllTimersAsync();
+      await fire;
+
+      expect(prisma.workflow.update).not.toHaveBeenCalled();
+      expect(
+        workflowExecutorService.executeManualWorkflowDocument,
+      ).not.toHaveBeenCalled();
+      expect(queueService.removeWorkflowScheduler).not.toHaveBeenCalled();
+    });
   });
 
   describe('write conflict before dispatch (#13558)', () => {

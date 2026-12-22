@@ -22,6 +22,7 @@ import {
 import { hydrateWorkflowDefinition } from '@api/collections/workflows/workflow-version-definition';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { runWithOrganizationModule } from '@api/common/organization-modules/organization-module-execution.context';
+import { assertScheduledAutomationAccess } from '@api/common/organization-modules/scheduled-module-access.util';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
@@ -269,7 +270,7 @@ export class WorkflowSchedulerService implements OnModuleInit {
     }
 
     try {
-      await this.moduleAccess.assertAccess(wOrgId, 'automation');
+      await assertScheduledAutomationAccess(this.moduleAccess, wOrgId);
     } catch (error: unknown) {
       if (error instanceof HttpException && error.getStatus() === 403) {
         this.logger.debug(

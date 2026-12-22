@@ -8,6 +8,7 @@ import {
 } from '@api/collections/scheduled-conversations/services/scheduled-conversations.service';
 import type { WorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
+import { assertScheduledAutomationAccess } from '@api/common/organization-modules/scheduled-module-access.util';
 import { AgentTurnAcceptanceService } from '@api/services/agent-orchestrator/agent-turn-acceptance.service';
 import type { AgentTurnAcknowledgement } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -77,7 +78,10 @@ export class ScheduledConversationRunnerService {
     }
 
     try {
-      await this.moduleAccess.assertAccess(row.organizationId, 'automation');
+      await assertScheduledAutomationAccess(
+        this.moduleAccess,
+        row.organizationId,
+      );
     } catch (error: unknown) {
       if (error instanceof HttpException && error.getStatus() === 403) {
         this.logger.debug(

@@ -8,7 +8,11 @@ import type {
   AgentChatContext,
   AgentChatRequest,
 } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpException,
+} from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const runtime = vi.hoisted(() => ({ cloud: false }));
@@ -131,6 +135,25 @@ describe('ScheduledConversationRunnerService', () => {
       threadId: 'thread-1',
     });
     expect(listed.lastRunAt).toBeInstanceOf(Date);
+  });
+
+  it('still sends the prompt when access could not be verified for a moment (#14198)', async () => {
+    const schedule = await sundayPlan();
+    moduleAccess.assertAccess.mockRejectedValueOnce(
+      new HttpException('Module access unavailable', 503),
+    );
+
+    vi.useFakeTimers();
+    try {
+      const fire = runner.executeScheduledFire(schedule.id, ORG, 'tick-1');
+      fire.catch(() => undefined);
+      await vi.runAllTimersAsync();
+      await fire;
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(turns).toHaveLength(1);
   });
 
   it('starts a new thread when the schedule thread was archived', async () => {
