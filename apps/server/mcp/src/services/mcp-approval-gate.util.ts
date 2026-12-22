@@ -104,13 +104,13 @@ export async function requiresMcpToolApproval(
 export async function readMcpScheduleApproval(
   client: Pick<ClientService, 'readScheduleApproval'>,
   name: string,
-  args: Record<string, unknown> | undefined,
+  args: Record<string, unknown>,
 ): Promise<{
-  args: Record<string, unknown> | undefined;
+  args: Record<string, unknown>;
   isRequired: boolean;
 }> {
   if (!canStartPublishingSchedule(name)) return { args, isRequired: false };
-  const { [WORKFLOW_FINGERPRINT_ARGUMENT]: _sent, ...sent } = args ?? {};
+  const { [WORKFLOW_FINGERPRINT_ARGUMENT]: _sent, ...sent } = args;
   const { requiresApproval, workflowFingerprint } =
     await client.readScheduleApproval(name, sent);
   return {
@@ -130,5 +130,5 @@ export async function hasScheduledWorkflowChanged(
   const approved = approvedArgs[WORKFLOW_FINGERPRINT_ARGUMENT];
   if (typeof approved !== 'string') return false;
   const current = await readMcpScheduleApproval(client, name, approvedArgs);
-  return current.args?.[WORKFLOW_FINGERPRINT_ARGUMENT] !== approved;
+  return current.args[WORKFLOW_FINGERPRINT_ARGUMENT] !== approved;
 }
