@@ -10,9 +10,10 @@ import { outlierBlockKey } from '@api/collections/outlier-library/outlier-creato
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
 import { TagsService } from '@api/collections/tags/services/tags.service';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
-import type { ConfigService } from '@api/config/config.service';
 import { PublicBrandsController } from '@api/endpoints/public/controllers/brands/public.brands.controller';
+import { Platform } from '@genfeedai/contracts';
 import { AssetScope, type Prisma, PrismaClient } from '@genfeedai/prisma';
+import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -254,9 +255,9 @@ describe.skipIf(!connectionString)(
       const handle = `jane_doe${suffix}`;
 
       await expect(
-        library.listCreatorBaselines('twitter', [handle]),
+        library.listCreatorBaselines(Platform.TWITTER, [handle]),
       ).resolves.toEqual([]);
-      await library.removeCreator({ handle, platform: 'twitter' });
+      await library.removeCreator({ handle, platform: Platform.TWITTER });
 
       await expect(
         database().outlierCreator.findUnique({ where: { id: lookAlike.id } }),
