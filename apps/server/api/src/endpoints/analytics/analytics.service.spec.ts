@@ -1177,6 +1177,14 @@ describe('AnalyticsService', () => {
     });
 
     it.each(OUTSIDE_CALLERS)(
+      'leaves unmeasured posts on a YouTube channel out of top content for %s',
+      async (_caller, context) => {
+        const [query] = await runReads(reads[1][1], context);
+        expect(query).toContain('FROM "credentials" AS youtube_channel');
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
       'refuses an explicit YouTube top-content request for %s',
       async (_caller, context) => {
         captureQueryRawCalls();
