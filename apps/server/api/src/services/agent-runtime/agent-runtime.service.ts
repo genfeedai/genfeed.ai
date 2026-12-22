@@ -1,4 +1,5 @@
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
+import { AGENT_RUNTIME_TURN_SOURCE } from '@api/collections/workflows/system-workflow-definition';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
 import { AgentThreadStatus } from '@genfeedai/contracts';
@@ -61,11 +62,13 @@ export class AgentRuntimeService {
           ...(input.metadata ?? {}),
           ...(input.campaignId ? { campaignId: input.campaignId } : {}),
           label: input.label,
-          source: input.campaignId ? 'campaign' : 'runtime',
+          // With the source below, what lets the turn run under the strategy's
+          // limits.
+          strategyId: input.strategyId,
           threadId,
         },
         organizationId: input.organizationId,
-        source: 'AgentRuntimeService.startTurn',
+        source: AGENT_RUNTIME_TURN_SOURCE,
         userId: input.userId,
       },
       { dispatchClass: input.dispatchClass },
