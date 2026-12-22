@@ -84,8 +84,11 @@ function recipientSections(
   image: string | undefined,
 ): GiftSections {
   const { hero } = sections;
-  if (!image || hero?.video) return sections;
-  return { ...sections, hero: { ...hero, image, caption: undefined } };
+  if (!image) return sections;
+  return {
+    ...sections,
+    hero: { ...hero, image, video: undefined, caption: undefined },
+  };
 }
 
 export function giftHub(locale: GiftLocale) {
@@ -137,7 +140,7 @@ export function giftPages({ occasions, home }: GiftManifest) {
           locale,
           ogImage,
           deadline: offer,
-          sections: recipientSections(sections, link.image),
+          sections: recipientSections(sections, link.image ?? ogImage),
           order: order && {
             ...order,
             recipient: EVENT_PAGES[order.slug].film.recipients.find(

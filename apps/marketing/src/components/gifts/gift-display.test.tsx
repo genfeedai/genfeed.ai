@@ -206,6 +206,22 @@ describe('event page', () => {
     expect(html).not.toContain('href="#recipients"');
   });
 
+  it('opens a recipient page on its own picture, not on the film of the occasion', () => {
+    const hero = (recipient: object) => {
+      const partner = { title: 'P', prompt: 'Q', ...recipient };
+      const copy = { ...filled, clips: undefined, recipients: { partner } };
+      return render('/valentines-day/partner', [
+        occasion('valentines-day', [], copy),
+      ]);
+    };
+    for (const key of ['image', 'ogImage']) {
+      const html = hero({ [key]: '/assets/sample/partner.jpg' });
+      expect(html).toContain('partner.jpg');
+      expect(html).not.toContain(video);
+    }
+    expect(hero({})).toContain(video);
+  });
+
   it('keeps selling after the date and the deadline have passed', () => {
     const past = {
       ...occasion('valentines-day', ['2027-02-14'], filled),

@@ -25,11 +25,13 @@ async function draw(
   workflowKey: string,
   position: number,
   sourceKeys: string[],
-  items: object[] = stills,
+  { items = stills as object[], attempts = 0, failure = '' } = {},
 ) {
   const generateImage = vi.fn(
-    async (_request: { input: Record<string, unknown> }) =>
-      Buffer.from('picture'),
+    async (_request: { input: Record<string, unknown> }) => {
+      if (failure) throw new Error(failure);
+      return Buffer.from('picture');
+    },
   );
   const kinds: string[] = [];
   const service = new EventFilmMediaService(
@@ -54,10 +56,11 @@ async function draw(
     {} as never,
     {} as never,
   );
-  await service.execute(
+  const output = await service.execute(
     {
       id: 'order',
       film: {
+        attempts,
         phase,
         sourceKeys,
         tier: 'classic',
@@ -86,7 +89,7 @@ async function draw(
       workflowKey,
     },
   );
-  return { input: generateImage.mock.calls[0]?.[0].input, kinds };
+  return { input: generateImage.mock.calls[0]?.[0].input, kinds, output };
 }
 
 describe('the pictures of a story film', () => {
@@ -129,7 +132,34 @@ describe('the pictures of a story film', () => {
 
   it('refuses a wide picture of a scene that was never drawn', async () => {
     await expect(
-      draw('render', 'story-film-widescreen', 2, [], stills.slice(0, 2)),
+      draw('render', 'story-film-widescreen', 2, [], {
+        items: stills.slice(0, 2),
+      }),
     ).rejects.toThrow('Missing approved scene');
+  });
+
+  it('keeps the approved scene when its wide picture is refused or an outage lasts', async () => {
+    const wide = (failure: string, attempts: number) =>
+      draw('render', 'story-film-widescreen', 2, [], { attempts, failure });
+    const approved = {
+      imageUrl: 'https://signed.test/ingredients/images/still-2.jpg',
+    };
+    expect((await wide('flagged as sensitive', 0)).output).toMatchObject(
+      approved,
+    );
+    expect((await wide('provider is down', 4)).output).toMatchObject(approved);
+    // A short outage is waited out, so the TV film still gets its picture.
+    await expect(wide('provider is down', 3)).rejects.toThrow(
+      'provider is down',
+    );
+  });
+
+  it('never replaces a scene of the film itself after a refusal', async () => {
+    await expect(
+      draw('scenes', 'story-film-scenes', 1, [], {
+        attempts: 5,
+        failure: 'flagged as sensitive',
+      }),
+    ).rejects.toThrow('flagged as sensitive');
   });
 });

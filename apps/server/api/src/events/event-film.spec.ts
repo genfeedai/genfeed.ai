@@ -141,7 +141,7 @@ describe('story film contracts', () => {
           id: `${kind}${position}`,
           position,
           kind,
-          storageKey: 'ingredients/images/stored',
+          storageKey: `ingredients/images/${kind}${position}`,
           durationMs: 3500,
         }),
       ),
@@ -163,6 +163,15 @@ describe('story film contracts', () => {
     expect(pictures(true).every((c) => c.stillMotion === 'cover')).toBe(true);
     expect(pictures(false).some(({ id }) => id.startsWith('wide'))).toBe(false);
     expect(pictures(false).some(({ id }) => id.startsWith('clip'))).toBe(true);
+
+    // A scene that could not be redrawn holds its approved picture, uncropped.
+    const undrawn = items.find(({ id }) => id === 'wide0');
+    if (undrawn) undrawn.storageKey = 'ingredients/images/still0';
+    expect(pictures(true)[0]).toMatchObject({
+      id: 'still0',
+      stillMotion: 'contain',
+    });
+    expect(pictures(true)[1].id).toBe('wide1');
   });
   it('credits an attribution-licensed score under the closing names', () => {
     const { scenes } = CHRISTMAS_FILM.tiers.classic;

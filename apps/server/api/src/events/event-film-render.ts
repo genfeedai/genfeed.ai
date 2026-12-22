@@ -190,13 +190,16 @@ export function filmRender(
       card('letter', film.letter ?? '', cursor, frames, tv ? 40 : 44);
     } else {
       // The moving clips are vertical, so a widescreen picture replaces both.
-      const wide = tv ? find('wide', index) : undefined;
+      // One that could not be drawn holds the approved scene and changes nothing.
+      const still = find('still', index);
+      const drawn = tv ? find('wide', index) : undefined;
+      const wide = drawn?.storageKey === still?.storageKey ? undefined : drawn;
       const clip = wide ? undefined : find('clip', index);
       const moving = clip
         ? Math.min(frames, Math.floor(((clip.durationMs ?? 5000) * FPS) / 1000))
         : 0;
       const hold = frames - moving;
-      if (hold > 0) asset(video, wide ?? find('still', index), cursor, hold);
+      if (hold > 0) asset(video, wide ?? still, cursor, hold);
       if (clip) asset(video, clip, cursor + hold, moving);
     }
     cursor += frames;
