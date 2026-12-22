@@ -64,6 +64,11 @@ const MOCK_TOOLS: Record<
     name: 'control_remix_generation',
     surfaces: { mcp: true },
   },
+  set_workflow_schedule: {
+    mutationPolicy: 'direct',
+    name: 'set_workflow_schedule',
+    surfaces: { mcp: true },
+  },
   create_post: {
     creditCost: 1,
     mutationPolicy: 'approval-required',
@@ -150,6 +155,15 @@ function build(
       .mockResolvedValue({ id: 'apr-1', status: 'APPROVED' }),
     claimApprovalExecution: vi.fn().mockResolvedValue(true),
     isApprovalRequired: vi.fn().mockResolvedValue(true),
+    readScheduleApproval: vi
+      .fn<
+        () => Promise<{
+          requiresApproval: boolean;
+          workflowFingerprint?: string;
+        }>
+      >()
+      .mockResolvedValue({ requiresApproval: false }),
+    setWorkflowSchedule: vi.fn().mockResolvedValue({ id: 'workflow-1' }),
     runConfirmed: vi.fn(async (work: () => Promise<unknown>) => work()),
     runYoutubeApproved: vi.fn(
       async (_approvalId: string, work: () => Promise<unknown>) => work(),
@@ -1488,6 +1502,97 @@ describe('ToolRegistryService — approval queue', () => {
       'apr-1',
       expect.objectContaining({ error: expect.stringContaining('boom') }),
     );
+  });
+
+  describe('a schedule that publishes', () => {
+    const args = {
+      workflowId: 'workflow-1',
+      enabled: true,
+      schedule: '0 9 * * *',
+    };
+    const queued = { ...args, workflowFingerprint: 'graph-1' };
+    const approve = {
+      name: 'resolve_approval',
+      arguments: { approvalId: 'apr-1', decision: 'approve' },
+    };
+
+    function buildPublishing(current: string | undefined) {
+      const built = build();
+      built.client.readScheduleApproval.mockResolvedValue({
+        requiresApproval: Boolean(current),
+        ...(current ? { workflowFingerprint: current } : {}),
+      });
+      built.client.getApproval.mockResolvedValue({
+        arguments: queued,
+        id: 'apr-1',
+        status: McpApprovalStatus.APPROVED,
+        toolName: 'set_workflow_schedule',
+      });
+      return built;
+    }
+
+    it('waits for approval with the workflow as it is now', async () => {
+      const { client, registry } = buildPublishing('graph-1');
+      client.isApprovalRequired.mockResolvedValue(false);
+
+      await registry.handleToolCall({
+        name: 'set_workflow_schedule',
+        // A fingerprint the caller sends is replaced by the server's.
+        arguments: { ...args, workflowFingerprint: 'forged' },
+      });
+
+      expect(client.createApproval).toHaveBeenCalledWith(
+        'set_workflow_schedule',
+        queued,
+      );
+      expect(client.setWorkflowSchedule).not.toHaveBeenCalled();
+    });
+
+    it('runs the approved schedule', async () => {
+      const { client, registry } = buildPublishing('graph-1');
+
+      await registry.handleToolCall(approve);
+
+      expect(client.setWorkflowSchedule).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      ['still publishes', 'graph-2'],
+      ['no longer publishes', undefined],
+    ])('schedules nothing when the changed workflow %s', async (_how, now) => {
+      const { client, registry } = buildPublishing(now);
+
+      const result = await registry.handleToolCall(approve);
+
+      expect(JSON.stringify(result)).toContain('changed after this was');
+      expect(client.setWorkflowSchedule).not.toHaveBeenCalled();
+      expect(client.claimApprovalExecution).not.toHaveBeenCalled();
+    });
+
+    it('runs at once a schedule that publishes nothing', async () => {
+      const { client, registry } = build();
+
+      await registry.handleToolCall({
+        name: 'set_workflow_schedule',
+        arguments: args,
+      });
+
+      expect(client.createApproval).not.toHaveBeenCalled();
+      expect(client.setWorkflowSchedule).toHaveBeenCalledOnce();
+    });
+
+    it('runs nothing when the check cannot be made', async () => {
+      const { client, registry } = build();
+      client.readScheduleApproval.mockRejectedValue(new Error('unavailable'));
+
+      const result = (await registry.handleToolCall({
+        name: 'set_workflow_schedule',
+        arguments: args,
+      })) as { isError?: boolean };
+
+      expect(result.isError).toBe(true);
+      expect(client.setWorkflowSchedule).not.toHaveBeenCalled();
+    });
   });
 
   describe('approval redemption failures', () => {

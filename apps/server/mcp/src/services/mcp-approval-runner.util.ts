@@ -9,6 +9,7 @@ import {
   settleApprovalAnswer,
 } from '@mcp/services/mcp-approval-answer.util';
 import {
+  hasScheduledWorkflowChanged,
   isMcpApprovalRedeemable,
   requiresMcpAgentConfirmation,
 } from '@mcp/services/mcp-approval-gate.util';
@@ -213,6 +214,24 @@ export class McpApprovalRunner {
     // a malformed record schedules nothing and keeps the approval redeemable.
     const recordedArgs = approval.arguments ?? {};
     const exclusions = approvedExclusions(recordedArgs) ?? excludedIndexes;
+
+    // The API checks an agent-executor tool's workflow as it runs it; a
+    // direct-dispatch schedule is checked here, before it takes the claim.
+    if (
+      !apiOwnsOutcome &&
+      (await hasScheduledWorkflowChanged(
+        this.deps.client,
+        approval.toolName,
+        recordedArgs,
+      ))
+    ) {
+      return mcpToolErrorResult({
+        approvalId,
+        code: 'approval_stale',
+        message:
+          'The workflow changed after this was approved, so nothing was scheduled. Request it again to approve the current version.',
+      });
+    }
 
     // Direct-dispatch tools have no API-side fence, so they take the
     // execution claim here: whoever loses it must not run the tool again.
