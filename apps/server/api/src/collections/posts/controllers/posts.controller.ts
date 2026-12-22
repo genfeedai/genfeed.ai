@@ -41,6 +41,7 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BrandScopeQueryDto } from '@api/helpers/dto/brand-scope-query.dto';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
   API_KEY_POST_READ_SCOPES,
   assertApiKeyPublishingScope,
@@ -260,6 +261,11 @@ export class PostsController extends BaseCRUDController<
       if (scope.organizationId) {
         matchFilter.organizationId = scope.organizationId;
       }
+    }
+
+    // A brand-restricted API key lists only its own brands' posts (#9130).
+    if (!matchFilter.brandId) {
+      Object.assign(matchFilter, brandRestrictionWhere(user));
     }
 
     if (query.source) matchFilter.source = query.source;

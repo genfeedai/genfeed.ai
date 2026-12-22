@@ -211,13 +211,15 @@ describe('CredentialsService', () => {
 
   describe('tenant-scoped lookups', () => {
     it('scopes handle reads to active credentials in the caller organization', async () => {
-      await service.findByHandle('@acme', orgId);
+      await service.findConnectedByHandle('@acme', orgId);
 
-      expect(prisma.credential.findFirst).toHaveBeenCalledWith({
+      expect(prisma.credential.findMany).toHaveBeenCalledWith({
         where: {
-          externalHandle: { contains: 'acme', mode: 'insensitive' },
           isConnected: true,
           isDeleted: false,
+          OR: ['acme', '@acme'].map((equals) => ({
+            externalHandle: { equals, mode: 'insensitive' },
+          })),
           organizationId: orgId,
         },
       });

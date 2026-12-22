@@ -73,7 +73,6 @@ class MockFFmpegService {
   convertToGif = vi.fn().mockResolvedValue(undefined);
   addCaptions = vi.fn().mockResolvedValue(undefined);
   convertVideoToAudio = vi.fn().mockResolvedValue(undefined);
-  extractFrame = vi.fn().mockResolvedValue(undefined);
   getVideoMetadata = vi.fn().mockResolvedValue({
     codec: 'h264',
     duration: 10,
@@ -383,17 +382,6 @@ describe('VideoProcessor', () => {
       expect(ffmpegService.convertVideoToAudio).toHaveBeenCalled();
     });
 
-    it('should route EXTRACT_FRAMES job correctly', async () => {
-      const data = createMockJobData({
-        params: { inputPath: '/tmp/input.mp4' },
-      });
-      const job = createMockJob(JOB_TYPES.EXTRACT_FRAMES, data);
-
-      await processor.process(job);
-
-      expect(ffmpegService.extractFrame).toHaveBeenCalled();
-    });
-
     it('should route EXTRACT_REFERENCE_FRAMES job correctly', async () => {
       const data = createMockJobData({
         params: {
@@ -415,16 +403,17 @@ describe('VideoProcessor', () => {
       });
     });
 
-    it('should route GET_VIDEO_METADATA job correctly', async () => {
-      const data = createMockJobData({
-        params: { videoPath: '/tmp/input.mp4' },
-      });
-      const job = createMockJob(JOB_TYPES.GET_VIDEO_METADATA, data);
+    it.each(['extract-frames', 'get-video-metadata'])(
+      'fails a queued %s job without running it',
+      async (name) => {
+        const job = createMockJob(name, createMockJobData());
 
-      await processor.process(job);
-
-      expect(ffmpegService.getVideoMetadata).toHaveBeenCalled();
-    });
+        await expect(processor.process(job)).rejects.toThrow(
+          `Unknown video job type: ${name}`,
+        );
+        expect(s3Service.downloadFile).not.toHaveBeenCalled();
+      },
+    );
 
     it('should throw error for unknown job type', async () => {
       const job = createMockJob('UNKNOWN_JOB_TYPE', createMockJobData());
@@ -1129,6 +1118,11 @@ describe('VideoProcessor', () => {
         encode: 'repostVariantVideo',
         handler: 'handleRepostVariant',
         type: JOB_TYPES.REPOST_VARIANT_VIDEO,
+      },
+      {
+        encode: 'convertToPortrait',
+        handler: 'handlePortraitConversion',
+        type: JOB_TYPES.CONVERT_TO_PORTRAIT,
       },
     ] as const;
 
@@ -1878,103 +1872,6 @@ describe('VideoProcessor', () => {
   });
 
   // ==========================================================================
-  // handleExtractFrames
-  // ==========================================================================
-  describe('handleExtractFrames', () => {
-    it('should extract frames successfully', async () => {
-      const data = createMockJobData({
-        params: { inputPath: '/tmp/video.mp4' },
-      });
-      const job = createMockJob(JOB_TYPES.EXTRACT_FRAMES, data);
-
-      const result = await processor.handleExtractFrames(job);
-
-      expect(result.success).toBe(true);
-      expect(result.frameCount).toBe(5);
-      expect(ffmpegService.extractFrame).toHaveBeenCalledTimes(5);
-    });
-
-    it('should use custom output directory when provided', async () => {
-      const data = createMockJobData({
-        params: { inputPath: '/tmp/video.mp4', outputDir: '/custom/output' },
-      });
-      const job = createMockJob(JOB_TYPES.EXTRACT_FRAMES, data);
-
-      const result = await processor.handleExtractFrames(job);
-
-      expect(result.outputPath).toBe('/custom/output');
-    });
-
-    it('should handle frame extraction errors', async () => {
-      const data = createMockJobData({
-        params: { inputPath: '/tmp/video.mp4' },
-      });
-      const job = createMockJob(JOB_TYPES.EXTRACT_FRAMES, data, 'job-123', {
-        attemptsMade: 2,
-      });
-      ffmpegService.extractFrame.mockRejectedValue(
-        new Error('Frame extraction failed'),
-      );
-
-      await expect(processor.handleExtractFrames(job)).rejects.toThrow(
-        'Frame extraction failed',
-      );
-      expect(completionPublisher.publish).toHaveBeenCalledWith(
-        expect.objectContaining({
-          status: 'failed',
-        }),
-      );
-    });
-  });
-
-  // ==========================================================================
-  // handleGetVideoMetadata
-  // ==========================================================================
-  describe('handleGetVideoMetadata', () => {
-    it('should get video metadata successfully', async () => {
-      const data = createMockJobData({
-        params: { videoPath: '/tmp/video.mp4' },
-      });
-      const job = createMockJob(JOB_TYPES.GET_VIDEO_METADATA, data);
-
-      const result = await processor.handleGetVideoMetadata(job);
-
-      expect(result.success).toBe(true);
-      expect(result.metadata).toMatchObject({
-        codec: 'h264',
-        duration: 10,
-        fps: 30,
-        height: 1080,
-        width: 1920,
-      });
-      expect(ffmpegService.getVideoMetadata).toHaveBeenCalledWith(
-        '/tmp/video.mp4',
-      );
-    });
-
-    it('should handle metadata extraction errors', async () => {
-      const data = createMockJobData({
-        params: { videoPath: '/tmp/video.mp4' },
-      });
-      const job = createMockJob(JOB_TYPES.GET_VIDEO_METADATA, data, 'job-123', {
-        attemptsMade: 2,
-      });
-      ffmpegService.getVideoMetadata.mockRejectedValue(
-        new Error('Metadata failed'),
-      );
-
-      await expect(processor.handleGetVideoMetadata(job)).rejects.toThrow(
-        'Metadata failed',
-      );
-      expect(completionPublisher.publish).toHaveBeenCalledWith(
-        expect.objectContaining({
-          status: 'failed',
-        }),
-      );
-    });
-  });
-
-  // ==========================================================================
   // Edge Cases
   // ==========================================================================
   describe('Edge Cases', () => {
@@ -2055,26 +1952,6 @@ describe('VideoProcessor', () => {
       run: (job: Job<VideoJobData>) => Promise<unknown>;
       data: VideoJobData;
     }> = [
-      {
-        arrange: () =>
-          ffmpegService.getVideoMetadata.mockRejectedValue(
-            new Error('ffprobe failed'),
-          ),
-        data: createMockJobData({ params: { inputPath: '/tmp/input.mp4' } }),
-        jobType: JOB_TYPES.EXTRACT_FRAMES as JobType,
-        name: 'handleExtractFrames',
-        run: (job) => processor.handleExtractFrames(job),
-      },
-      {
-        arrange: () =>
-          ffmpegService.getVideoMetadata.mockRejectedValue(
-            new Error('ffprobe failed'),
-          ),
-        data: createMockJobData({ params: { videoPath: '/tmp/input.mp4' } }),
-        jobType: JOB_TYPES.GET_VIDEO_METADATA as JobType,
-        name: 'handleGetVideoMetadata',
-        run: (job) => processor.handleGetVideoMetadata(job),
-      },
       {
         arrange: () =>
           hookRemixService.processHookRemix.mockRejectedValue(

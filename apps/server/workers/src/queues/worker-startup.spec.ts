@@ -166,6 +166,7 @@ async function createStartupFixture(
       {
         provide: WORKFLOW_ENGINE_ADAPTER,
         useValue: {
+          useActionAdmission: vi.fn(),
           getRegisteredActionIds: () => [...actionIds],
           registerExecutor: (actionId: string) => {
             actionIds.add(actionId);

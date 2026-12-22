@@ -1,17 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
-import process from 'node:process';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { ModelsService } from '@api/collections/models/services/models.service';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import type { CreateTrainingDto } from '@api/collections/trainings/dto/create-training.dto';
 import type { UpdateTrainingDto } from '@api/collections/trainings/dto/update-training.dto';
 import type { TrainingDocument } from '@api/collections/trainings/schemas/training.schema';
+import { zipTrainingImages } from '@api/collections/trainings/utils/training-archive.util';
 import { MemoryMonitorService } from '@api/helpers/memory/monitor/memory-monitor.service';
 import { scopedWhere } from '@api/index';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { requireStoredMediaKey } from '@api/services/media-urls/media-delivery-policy.util';
@@ -30,6 +27,10 @@ import {
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import {
+  downloadBounded,
+  publisherMediaDestination,
+} from '@libs/security/bounded-download';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import {
@@ -38,11 +39,10 @@ import {
   Injectable,
   Optional,
 } from '@nestjs/common';
-import type * as archiver from 'archiver';
 
-type ZipArchiveConstructor = new (options: {
-  zlib: { level: number };
-}) => archiver.Archiver;
+const TRAINING_SOURCE_MAX_BYTES = 50 * 1024 * 1024;
+const TRAINING_SOURCE_TIMEOUT_MS = 30_000;
+const TRAINING_SOURCE_URL_TTL_SECONDS = 300;
 
 export interface TrainingSourceImage {
   id: string;
@@ -72,7 +72,6 @@ export class TrainingsService extends BaseService<
     public readonly logger: LoggerService,
     private readonly configService: ConfigService,
     private readonly filesClientService: FilesClientService,
-    private readonly fileQueueService: FileQueueService,
     private readonly ingredientsService: IngredientsService,
     private readonly modelsService: ModelsService,
     private readonly replicateService: ReplicateService,
@@ -429,39 +428,12 @@ export class TrainingsService extends BaseService<
       sourceImages,
       organizationId,
     );
-    // archiver@8 exports ZipArchive at runtime; some bundled type surfaces omit it.
-    const { ZipArchive } = (await import('archiver')) as typeof archiver & {
-      ZipArchive: ZipArchiveConstructor;
-    };
     // Monitor memory before starting
     this.memoryMonitorService.checkMemory();
 
-    const zipFileName = `${trainingId}.zip`;
-    const tmpDir = path.join(
-      process.cwd(),
-      'public',
-      'tmp',
-      'trainings',
-      trainingId,
-    );
-    // Ensure directory exists
-    if (!fs.existsSync(tmpDir)) {
-      fs.mkdirSync(tmpDir, { recursive: true });
-    }
-    const zipPath = path.join(tmpDir, zipFileName);
-
-    const output = fs.createWriteStream(zipPath);
-    const archive = new ZipArchive({
-      zlib: { level: 9 },
-    });
-
-    archive.pipe(output);
-
-    // Track successful downloads
-    let successfulDownloads = 0;
+    const images: Buffer[] = [];
     const supportedFormats = ['jpg', 'jpeg', 'png', 'webp'];
 
-    // Filter to only required fields and download via FilesService
     for (let i = 0; i < sourceImages.length; i++) {
       const img = sourceImages[i];
       const id = img.id;
@@ -479,59 +451,10 @@ export class TrainingsService extends BaseService<
           continue;
         }
 
-        // Queue download file operation in files.genfeed service
-        const downloadJob = await this.fileQueueService.processFile({
-          ingredientId: trainingId,
-          organizationId: this.configService.isAuthorizedMediaDeliveryEnabled
-            ? (organizationId ?? 'system')
-            : 'system',
-          params: {
-            index: i,
-            type: 'trainings',
-            ...(sourceKeys.has(id)
-              ? { sourceStorageKey: sourceKeys.get(id) }
-              : {
-                  url: `${this.configService.ingredientsEndpoint}/images/${id}`,
-                }),
-          },
-          type: 'download-file',
-          userId: 'system',
-        });
-        const result = await this.fileQueueService.waitForJob(
-          downloadJob.jobId,
-          30_000,
-        );
-
-        // Use the returned file path from the download job
-        const filePath =
-          typeof result?.outputPath === 'string'
-            ? result.outputPath
-            : undefined;
-        if (!filePath) {
-          this.logger.warn(`No output path returned for image ${i}`);
-          continue;
-        }
-
-        if (!fs.existsSync(filePath)) {
-          this.logger.warn(`Skipping missing image ${i} at ${filePath}`);
-          continue;
-        }
-
-        const stats = fs.statSync(filePath);
-        if (stats.size === 0) {
-          this.logger.warn(`Skipping empty image ${i}`);
-          continue;
-        }
-
-        // Stream the file directly to archive instead of loading into memory
-        archive.append(fs.createReadStream(filePath), {
-          name: `training/image_${successfulDownloads + 1}.jpeg`,
-        });
-
-        successfulDownloads++;
+        images.push(await this.readTrainingImage(id, sourceKeys.get(id)));
 
         // Monitor memory every 10 images
-        if (successfulDownloads % 10 === 0) {
+        if (images.length % 10 === 0) {
           this.memoryMonitorService.checkMemory();
         }
       } catch (error: unknown) {
@@ -540,29 +463,64 @@ export class TrainingsService extends BaseService<
     }
 
     // Ensure we have minimum required images
-    if (successfulDownloads < 10) {
+    if (images.length < 10) {
       throw new Error(
-        `Failed to download minimum required images. Got ${successfulDownloads}, need at least 10`,
+        `Failed to download minimum required images. Got ${images.length}, need at least 10`,
       );
     }
 
-    // Finalize the archive
-    await new Promise<void>((resolve, reject) => {
-      output.on('close', () => resolve());
-      output.on('error', reject);
-      void archive.finalize();
-    });
-
-    const uploadedUrl = await this.uploadTrainingArchive(
+    return this.uploadTrainingArchive(
       trainingId,
-      zipFileName,
-      zipPath,
+      await zipTrainingImages(images),
     );
+  }
 
-    // Clean up temp file
-    fs.unlinkSync(zipPath);
-
-    return uploadedUrl;
+  /**
+   * The files service runs on its own disk, so no path crosses between the two:
+   * the source is fetched here, and its pixels are prepared over there.
+   */
+  private async readTrainingImage(
+    id: string,
+    storageKey?: string,
+  ): Promise<Buffer> {
+    const url = storageKey
+      ? await this.filesClientService.getPresignedDownloadUrlForObjectKey(
+          storageKey,
+          TRAINING_SOURCE_URL_TTL_SECONDS,
+        )
+      : `${this.configService.ingredientsEndpoint}/images/${id}`;
+    const { data } = await downloadBounded(url, {
+      createError: (reason, response) =>
+        new Error(
+          reason === 'too-large'
+            ? 'Training source exceeds the size limit'
+            : `Training source is unavailable (HTTP ${response?.status ?? 'unknown'})`,
+        ),
+      deadlineMs: TRAINING_SOURCE_TIMEOUT_MS,
+      destination: publisherMediaDestination(
+        url,
+        this.configService.cdnUrl,
+        true,
+      ),
+      maxBytes: TRAINING_SOURCE_MAX_BYTES,
+      timeoutError: new Error('Training source download timed out'),
+    });
+    const { outputs } = await this.filesClientService.processImage(data, {
+      outputs: [
+        {
+          encode: { format: 'jpeg', quality: 80 },
+          steps: [
+            { op: 'rotate' },
+            { op: 'resize', width: 1080, withoutEnlargement: true },
+          ],
+        },
+      ],
+    });
+    const prepared = outputs[0]?.data;
+    if (!prepared?.length) {
+      throw new Error('Training source could not be prepared');
+    }
+    return prepared;
   }
 
   private async readTrainingSourceKeys(
@@ -590,19 +548,19 @@ export class TrainingsService extends BaseService<
 
   private async uploadTrainingArchive(
     trainingId: string,
-    zipFileName: string,
-    zipPath: string,
+    archive: Buffer,
   ): Promise<string> {
     // Upload zip to S3 under trainings/<trainingId>.
     const s3Key = this.configService.isAuthorizedMediaDeliveryEnabled
       ? `${trainingId}/${randomUUID()}.zip`
-      : `${trainingId}/${zipFileName}`;
+      : `${trainingId}/${trainingId}.zip`;
     const uploaded = await this.filesClientService.uploadToS3(
       s3Key,
       'trainings',
       {
-        path: zipPath,
-        type: FileInputType.FILE,
+        contentType: 'application/zip',
+        data: archive,
+        type: FileInputType.BUFFER,
       },
     );
 

@@ -4,6 +4,7 @@ import type { UserSetupService } from '@api/collections/users/services/user-setu
 import { EventCheckoutService } from '@api/events/event-checkout.service';
 import { EventClaimService } from '@api/events/event-claim.service';
 import { EventDeliveryEmailService } from '@api/events/event-delivery-email.service';
+import type { EventFilmDiscountService } from '@api/events/event-film-discount.service';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { EventLibraryImportService } from '@api/events/event-library-import.service';
 import {
@@ -198,6 +199,10 @@ describe.skipIf(!connectionString)(
     const db = asPrismaService(prisma);
     const links = new EventOrderLinkService(config);
     const uploads = new EventUploadsService(db, files, logger);
+    let signedInUserId: string | null = null;
+    const sessions = {
+      readSessionUserId: async () => signedInUserId,
+    } as unknown as BetterAuthService;
     const checkout = new EventCheckoutService(
       db,
       stripe,
@@ -205,6 +210,9 @@ describe.skipIf(!connectionString)(
       links,
       uploads,
       logger,
+      sessions,
+      // Photo purchases never ask for a film discount.
+      {} as EventFilmDiscountService,
     );
     const captured: Array<{
       distinctId: string;
@@ -479,6 +487,7 @@ describe.skipIf(!connectionString)(
       redisOffline = false;
       captured.length = 0;
       magicLinks.length = 0;
+      signedInUserId = null;
       replicate.reset();
     });
 
@@ -887,6 +896,40 @@ describe.skipIf(!connectionString)(
       const { orderId } = await payFor([LOOK_A]);
       await settle(orderId);
       await library.importForUser(account.userId);
+
+      expect(
+        (await prisma.eventOrder.findUniqueOrThrow({ where: { id: orderId } }))
+          .claimedUserId,
+      ).toBeNull();
+    });
+
+    it('keeps a paid order apart from an account whose address only resembles it', async () => {
+      const { orderId } = await payFor([LOOK_A]);
+      await settle(orderId);
+      // `_` stands for any one character in an SQL pattern: here, the `-`.
+      const account = await createAccount({
+        email: email.replace('-', '_'),
+        emailVerified: true,
+      });
+
+      await library.importForUser(account.userId);
+
+      expect(
+        (await prisma.eventOrder.findUniqueOrThrow({ where: { id: orderId } }))
+          .claimedUserId,
+      ).toBeNull();
+    });
+
+    it('attaches a ready order only to the account with exactly its address', async () => {
+      const { orderId } = await payFor([LOOK_A]);
+      await settle(orderId);
+      await createAccount({ emailVerified: true });
+      await prisma.eventOrder.update({
+        data: { email: email.replace('-', '_') },
+        where: { id: orderId },
+      });
+
+      await library.attachReadyOrder(orderId);
 
       expect(
         (await prisma.eventOrder.findUniqueOrThrow({ where: { id: orderId } }))
@@ -1416,7 +1459,8 @@ describe.skipIf(!connectionString)(
       expect(fallback.locale).toBe('fr');
     });
 
-    it('puts every purchase of an address on one named Stripe customer and one named product', async () => {
+    it('puts every purchase of a signed-in buyer on one named Stripe customer and one named product', async () => {
+      signedInUserId = (await createAccount({ emailVerified: true })).userId;
       customersCreate.mockClear();
       productsCreate.mockClear();
       knownProducts.clear();
@@ -1446,6 +1490,12 @@ describe.skipIf(!connectionString)(
       expect(customersCreate).toHaveBeenCalledTimes(1);
       expect(productsCreate).toHaveBeenCalledTimes(1);
       expect(second.params).toMatchObject({ customer: 'cus_existing_buyer' });
+
+      // Without that session the same address pays as a guest.
+      signedInUserId = null;
+      const guest = await startCheckout([LOOK_A], 1);
+      expect(guest.params).toMatchObject({ customer_email: email });
+      expect(guest.params).not.toHaveProperty('customer');
       customerSearchHit = null;
     });
 

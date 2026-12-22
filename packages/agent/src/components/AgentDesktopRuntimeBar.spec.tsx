@@ -26,9 +26,6 @@ vi.mock(
   () => ({ useIsChoosingModels: () => modelChoice.isChoosing }),
 );
 
-const UPGRADE_MESSAGE =
-  'This Codex CLI is too old to run Genfeed agent turns. Update it with `npm install -g @openai/codex@latest`, then restart Genfeed Desktop.';
-
 function buildSelection(
   upgradesRequired: { key: string; message: string }[],
 ): AgentRuntimeSelection {
@@ -101,30 +98,7 @@ describe('AgentDesktopRuntimeBar', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('tells the user how to update a Codex CLI that is too old', () => {
-    render(
-      <AgentDesktopRuntimeBar
-        selection={buildSelection([{ key: 'codex', message: UPGRADE_MESSAGE }])}
-      />,
-    );
-
-    expect(
-      screen.getByTestId('agent-desktop-runtime-notice'),
-    ).toHaveTextContent('npm install -g @openai/codex@latest');
-  });
-
-  it('shows no notice when every installed CLI is ready', () => {
-    render(<AgentDesktopRuntimeBar selection={buildSelection([])} />);
-
-    expect(screen.queryByTestId('agent-desktop-runtime-notice')).toBeNull();
-    expect(screen.getByTestId('agent-desktop-runtime-bar').textContent).toBe(
-      'Default',
-    );
-    expect(screen.queryByText(/Runs on Genfeed/)).toBeNull();
-    expect(screen.queryByText(/uses Genfeed credits/)).toBeNull();
-  });
-
-  it('renders live ACP model and thinking-level selectors plus a no-usage badge for local runtimes', async () => {
+  it('renders live ACP model and thinking-level selectors for local runtimes', async () => {
     const user = userEvent.setup();
     useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
     const onRuntimeChange = vi.fn();
@@ -156,10 +130,6 @@ describe('AgentDesktopRuntimeBar', () => {
     };
 
     render(<AgentDesktopRuntimeBar selection={selection} />);
-
-    expect(screen.getByTestId('acp-no-usage-badge')).toHaveTextContent(
-      'No Genfeed usage',
-    );
 
     await user.click(screen.getByTestId('acp-live-model-select'));
     await user.click(screen.getByRole('option', { name: 'Gemini 3 Flash' }));

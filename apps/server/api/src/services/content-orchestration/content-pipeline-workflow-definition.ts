@@ -8,6 +8,9 @@ import type {
 } from '@api/services/content-orchestration/pipeline.interfaces';
 import { createGenfeedActionNode } from '@genfeedai/actions';
 
+/** Pipelines are built per run, so their canonical ids are never registered. */
+export const CONTENT_PIPELINE_WORKFLOW_ID_PREFIX = 'content-pipeline:';
+
 const PIPELINE_ACTION_BY_STEP_TYPE = {
   'image-to-video': 'content.pipeline.generate-video',
   'text-to-image': 'content.pipeline.generate-image',
@@ -105,7 +108,7 @@ export function buildContentPipelineWorkflowDefinition(
     config.idempotencyKey ?? contentHash.replace('sha256:v1:', '');
 
   return {
-    canonicalId: `content-pipeline:${config.personaId ?? config.brandId}:${identity}`,
+    canonicalId: `${CONTENT_PIPELINE_WORKFLOW_ID_PREFIX}${config.personaId ?? config.brandId}:${identity}`,
     definition,
     description:
       'Generates, persists, and publishes one action-backed content pipeline.',

@@ -986,6 +986,24 @@ Tweet 3: Tech innovation is changing the world.`,
       });
     });
 
+    it('refuses an account outside the brands of a brand-limited key', async () => {
+      const accountBrandId = testId('brand');
+      mockCredentialsService.findOne.mockImplementationOnce(
+        async (where: { brandId?: { in: string[] } }) =>
+          !where.brandId || where.brandId.in.includes(accountBrandId)
+            ? mockCredential
+            : null,
+      );
+
+      await expect(
+        controller.batchUpdate(mockRequest, turboRunScheduleDto, {
+          ...mockUser,
+          allowedBrandIds: [testId('other-brand')],
+        }),
+      ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
+      expect(mockPostsService.batchSchedule).not.toHaveBeenCalled();
+    });
+
     it('should schedule the whole batch with one service call', async () => {
       const result = await controller.batchUpdate(
         mockRequest,

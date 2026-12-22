@@ -8,6 +8,7 @@ import {
   assertWarmupMutable,
   lockWarmup,
   reconcileWarmupWorkspace,
+  warmupDiagnostics,
   warmupReadiness,
   warmupReadinessBatch,
 } from '@api/endpoints/admin/warmup-accounts/warmup-workspace';
@@ -16,6 +17,7 @@ import type { PageWindow } from '@api/helpers/dto/pagination-query.dto';
 import { buildPaginatedResult } from '@api/helpers/utils/paginated-result/paginated-result.util';
 import { buildSearchWhere } from '@api/helpers/utils/search-where/search-where.util';
 import { scopedWhere } from '@api/index';
+import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util';
 import {
@@ -54,6 +56,9 @@ type WarmupAccountView = IWarmupAccount;
 type WarmupTransaction = Prisma.TransactionClient;
 type RoleAssignment = Pick<Role, 'id' | 'key'>;
 type CustomerUser = Pick<User, 'id'>;
+
+/** Extended by the lock while the action runs; bounds a crashed holder. */
+const INVITATION_LOCK_TTL_SECONDS = 120;
 
 const ACTIVE_WARMUP_STATUSES: WarmupAccountStatus[] = [
   WarmupAccountStatus.FAILED,
@@ -144,6 +149,7 @@ export class AdminWarmupAccountsService {
     private readonly prisma: PrismaService,
     private readonly invitationService: InvitationService,
     private readonly logger: LoggerService,
+    private readonly cacheService: CacheService,
   ) {}
 
   async create(
@@ -190,13 +196,30 @@ export class AdminWarmupAccountsService {
     id: string,
     actorUserId: string,
   ): Promise<WarmupAccountView> {
-    return this.prisma.$transaction(
-      async (tx) => {
-        await lockWarmup(tx, id);
-        return this.sendInvitationLocked(id, actorUserId);
-      },
-      { timeout: 120000 },
+    return this.withInvitationLock(id, () =>
+      this.sendInvitationLocked(id, actorUserId),
     );
+  }
+
+  /**
+   * One invitation action per warm-up at a time. The lock lives in Redis so the
+   * email is dispatched with no database transaction open: every row written
+   * before it is already committed, and a failed delivery stays retryable.
+   */
+  private async withInvitationLock(
+    id: string,
+    action: () => Promise<WarmupAccountView>,
+  ): Promise<WarmupAccountView> {
+    const view = await this.cacheService.withLock(
+      `warmup:invitation:${id}`,
+      action,
+      INVITATION_LOCK_TTL_SECONDS,
+    );
+    if (!view)
+      throw new ConflictException(
+        'This invitation is updating. Try again in a moment.',
+      );
+    return view;
   }
 
   private async sendInvitationLocked(
@@ -235,12 +258,8 @@ export class AdminWarmupAccountsService {
     id: string,
     actorUserId: string,
   ): Promise<WarmupAccountView> {
-    return this.prisma.$transaction(
-      async (tx) => {
-        await lockWarmup(tx, id);
-        return this.resendInvitationLocked(id, actorUserId);
-      },
-      { timeout: 120000 },
+    return this.withInvitationLock(id, () =>
+      this.resendInvitationLocked(id, actorUserId),
     );
   }
 
@@ -272,12 +291,8 @@ export class AdminWarmupAccountsService {
     id: string,
     actorUserId: string,
   ): Promise<WarmupAccountView> {
-    return this.prisma.$transaction(
-      async (tx) => {
-        await lockWarmup(tx, id);
-        return this.revokeInvitationLocked(id, actorUserId);
-      },
-      { timeout: 120000 },
+    return this.withInvitationLock(id, () =>
+      this.revokeInvitationLocked(id, actorUserId),
     );
   }
 
@@ -455,30 +470,22 @@ export class AdminWarmupAccountsService {
         message: 'Warm-up account is not ready to invite',
         blockers: readiness.blockers,
       });
-    await this.prisma.warmupAccount.update({
-      where: {
-        id: account.id,
-        organizationId: account.organizationId,
-        isDeleted: false,
-      },
-      data: {
-        diagnostics: toPrismaJson({
-          ...(account.diagnostics as Prisma.JsonObject),
-          preparation: {
-            ...(account.diagnostics as unknown as IWarmupAccountDiagnostics)
-              .preparation,
-            invitationReadiness: readiness,
-          },
-        }),
-        auditEvents: toPrismaJson(
-          this.appendAuditEvent(
-            account,
-            actorUserId,
-            'Verified readiness before explicit invitation dispatch.',
-          ),
+    await this.updateMutableAccount(account, (current) => ({
+      diagnostics: toPrismaJson({
+        ...(current.diagnostics as Prisma.JsonObject),
+        preparation: {
+          ...warmupDiagnostics(current).preparation,
+          invitationReadiness: readiness,
+        },
+      }),
+      auditEvents: toPrismaJson(
+        this.appendAuditEvent(
+          current,
+          actorUserId,
+          'Verified readiness before explicit invitation dispatch.',
         ),
-      },
-    });
+      ),
+    }));
   }
 
   /**
@@ -697,27 +704,36 @@ export class AdminWarmupAccountsService {
       status?: WarmupAccountStatus;
     },
   ): Promise<WarmupAccount> {
-    const organizationId = this.assertOrganizationId(account);
+    return this.updateMutableAccount(account, (current) => ({
+      auditEvents: toPrismaJson(
+        this.appendAuditEvent(current, input.actorUserId, input.auditMessage),
+      ),
+      diagnostics: toPrismaJson(
+        this.appendDiagnosticStep(
+          current,
+          input.diagnosticStatus,
+          input.diagnosticMessage,
+          input.error,
+        ),
+      ),
+      ...(input.invitationId ? { invitationId: input.invitationId } : {}),
+      ...(input.status ? { status: input.status } : {}),
+    }));
+  }
 
-    const current = await this.getAccount(account.id);
-    assertWarmupMutable(current);
-    return this.prisma.warmupAccount.update({
-      data: {
-        auditEvents: toPrismaJson(
-          this.appendAuditEvent(current, input.actorUserId, input.auditMessage),
-        ),
-        diagnostics: toPrismaJson(
-          this.appendDiagnosticStep(
-            current,
-            input.diagnosticStatus,
-            input.diagnosticMessage,
-            input.error,
-          ),
-        ),
-        ...(input.invitationId ? { invitationId: input.invitationId } : {}),
-        ...(input.status ? { status: input.status } : {}),
-      },
-      where: scopedWhere(organizationId, { id: account.id }),
+  /** Re-read and write under the warm-up row lock, so claim and archive win. */
+  private async updateMutableAccount(
+    account: WarmupAccount,
+    changes: (current: WarmupAccount) => Prisma.WarmupAccountUpdateInput,
+  ): Promise<WarmupAccount> {
+    const where = scopedWhere(this.assertOrganizationId(account), {
+      id: account.id,
+    });
+    return this.prisma.$transaction(async (tx) => {
+      await lockWarmup(tx, account.id);
+      const current = await tx.warmupAccount.findFirstOrThrow({ where });
+      assertWarmupMutable(current);
+      return tx.warmupAccount.update({ data: changes(current), where });
     });
   }
 

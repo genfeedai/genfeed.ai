@@ -1,5 +1,6 @@
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { PlatformWorkflowSchedulesService } from '@workers/scheduling/platform-workflow-schedules.service';
+import { pagedDelegate } from '@workers/testing/paged-delegate';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('PlatformWorkflowSchedulesService', () => {
@@ -7,10 +8,10 @@ describe('PlatformWorkflowSchedulesService', () => {
     agentStrategy: { findMany: vi.fn() },
     member: { findMany: vi.fn() },
     organization: { findMany: vi.fn() },
-    post: { findMany: vi.fn() },
+    post: { groupBy: vi.fn() },
     session: { findMany: vi.fn() },
-    workflow: { findMany: vi.fn() },
-    workflowExecution: { findMany: vi.fn() },
+    workflow: { groupBy: vi.fn() },
+    workflowExecution: { groupBy: vi.fn() },
   };
   const runner = { enqueueWorkflow: vi.fn() };
   const logger = { error: vi.fn(), log: vi.fn() };
@@ -32,10 +33,10 @@ describe('PlatformWorkflowSchedulesService', () => {
     prisma.organization.findMany.mockResolvedValue([
       { id: 'org-1', userId: 'owner-1' },
     ]);
-    prisma.workflow.findMany.mockResolvedValue([]);
-    prisma.workflowExecution.findMany.mockResolvedValue([]);
+    prisma.workflow.groupBy.mockResolvedValue([]);
+    prisma.workflowExecution.groupBy.mockResolvedValue([]);
     // The default organization also has a published post that is due.
-    prisma.post.findMany.mockResolvedValue([{ organizationId: 'org-1' }]);
+    prisma.post.groupBy.mockResolvedValue([{ organizationId: 'org-1' }]);
     // Due by default (empty config: no failures, no manual-reactivation gate,
     // no future nextRunAt) so existing proactive-agent-strategies assertions
     // below keep exercising the installed-workflow branch they target.
@@ -46,6 +47,13 @@ describe('PlatformWorkflowSchedulesService', () => {
     // The default organization result also represents a recently active page.
     moduleAccess.canStartWork.mockResolvedValue(true);
   });
+
+  // The recovery lookup is the first execution query of a proactive sweep; the
+  // in-flight lookup follows it.
+  const mockPendingRecovery = () =>
+    prisma.workflowExecution.groupBy.mockResolvedValueOnce([
+      { organizationId: 'org-1' },
+    ]);
 
   describe('active Discovery gate (#5634)', () => {
     const gated = ['content-learning.reconcile'] as const;
@@ -97,7 +105,7 @@ describe('PlatformWorkflowSchedulesService', () => {
         expect(prisma.member.findMany).not.toHaveBeenCalled();
         expect(prisma.session.findMany).not.toHaveBeenCalled();
         expect(moduleAccess.canStartWork).not.toHaveBeenCalled();
-        expect(prisma.workflow.findMany).not.toHaveBeenCalled();
+        expect(prisma.workflow.groupBy).not.toHaveBeenCalled();
         expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
       },
     );
@@ -203,18 +211,17 @@ describe('PlatformWorkflowSchedulesService', () => {
     it.each(measured)(
       'skips %s for an organization with no published post',
       async (template) => {
-        prisma.post.findMany.mockResolvedValue([]);
+        prisma.post.groupBy.mockResolvedValue([]);
         await service.sweep(template, 0);
         expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
-        expect(prisma.workflow.findMany).not.toHaveBeenCalled();
+        expect(prisma.workflow.groupBy).not.toHaveBeenCalled();
       },
     );
 
     it('asks for a published, external-id post of this page, tenant-scoped', async () => {
       await service.sweep('analytics-sync', 0);
-      expect(prisma.post.findMany).toHaveBeenCalledWith({
-        distinct: ['organizationId'],
-        select: { organizationId: true },
+      expect(prisma.post.groupBy).toHaveBeenCalledWith({
+        by: ['organizationId'],
         where: {
           externalId: { not: null },
           isDeleted: false,
@@ -227,7 +234,7 @@ describe('PlatformWorkflowSchedulesService', () => {
     it('collects from the platforms only for a post whose collection is due', async () => {
       const now = Date.UTC(2026, 10, 24, 10);
       await service.sweep('analytics-collect', now);
-      expect(prisma.post.findMany).toHaveBeenCalledWith(
+      expect(prisma.post.groupBy).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             analyticsNextCollectAt: { lte: new Date(now) },
@@ -249,7 +256,7 @@ describe('PlatformWorkflowSchedulesService', () => {
         { id: 'org-2', userId: 'owner-2' },
         { id: 'org-3', userId: 'owner-3' },
       ]);
-      prisma.post.findMany.mockResolvedValue([
+      prisma.post.groupBy.mockResolvedValue([
         { organizationId: 'org-3' },
         { organizationId: 'org-1' },
       ]);
@@ -264,12 +271,12 @@ describe('PlatformWorkflowSchedulesService', () => {
     it('does not read posts for an empty organization page', async () => {
       prisma.organization.findMany.mockResolvedValueOnce([]);
       await service.sweep('analytics-collect', 0);
-      expect(prisma.post.findMany).not.toHaveBeenCalled();
+      expect(prisma.post.groupBy).not.toHaveBeenCalled();
     });
 
     it('preserves a post lookup failure without dispatching work', async () => {
       const unavailable = new Error('posts database unavailable');
-      prisma.post.findMany.mockRejectedValue(unavailable);
+      prisma.post.groupBy.mockRejectedValue(unavailable);
       await expect(service.sweep('analytics-collect', 0)).rejects.toBe(
         unavailable,
       );
@@ -278,7 +285,7 @@ describe('PlatformWorkflowSchedulesService', () => {
 
     it('promotes winners for an organization with measured posts and no recent session', async () => {
       await service.sweep('content-loop-autopilot', 120001);
-      expect(prisma.post.findMany).toHaveBeenCalledOnce();
+      expect(prisma.post.groupBy).toHaveBeenCalledOnce();
       expect(moduleAccess.canStartWork).not.toHaveBeenCalled();
       expect(runner.enqueueWorkflow).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -290,7 +297,7 @@ describe('PlatformWorkflowSchedulesService', () => {
     });
 
     it('skips winner promotion for an organization with no published post', async () => {
-      prisma.post.findMany.mockResolvedValue([]);
+      prisma.post.groupBy.mockResolvedValue([]);
       await service.sweep('content-loop-autopilot', 120001);
       expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
     });
@@ -302,7 +309,7 @@ describe('PlatformWorkflowSchedulesService', () => {
       'leaves %s outside the published-post gate',
       async (template) => {
         await service.sweep(template, 120001);
-        expect(prisma.post.findMany).not.toHaveBeenCalled();
+        expect(prisma.post.groupBy).not.toHaveBeenCalled();
       },
     );
   });
@@ -346,10 +353,10 @@ describe('PlatformWorkflowSchedulesService', () => {
   ] as const)(
     'respects installed, paused and deleted tenant controls for %s',
     async (template) => {
-      prisma.workflow.findMany.mockResolvedValue([{ organizationId: 'org-1' }]);
+      prisma.workflow.groupBy.mockResolvedValue([{ organizationId: 'org-1' }]);
       await service.sweep(template, 120000);
       expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
-      expect(prisma.workflow.findMany).toHaveBeenCalledWith(
+      expect(prisma.workflow.groupBy).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             organizationId: { in: ['org-1'] },
@@ -357,21 +364,21 @@ describe('PlatformWorkflowSchedulesService', () => {
           }),
         }),
       );
-      expect(
-        prisma.workflow.findMany.mock.calls[0][0].where,
-      ).not.toHaveProperty('isDeleted');
+      expect(prisma.workflow.groupBy.mock.calls[0][0].where).not.toHaveProperty(
+        'isDeleted',
+      );
     },
   );
 
   it.each(['analytics-sync', 'content-loop-autopilot'] as const)(
     'does not enqueue a second dispatch for %s while the previous one is still PENDING/RUNNING (#5252 minor)',
     async (template) => {
-      prisma.workflowExecution.findMany.mockResolvedValue([
+      prisma.workflowExecution.groupBy.mockResolvedValue([
         { organizationId: 'org-1' },
       ]);
       await service.sweep(template, 0);
       expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
-      expect(prisma.workflowExecution.findMany).toHaveBeenCalledWith(
+      expect(prisma.workflowExecution.groupBy).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             organizationId: { in: ['org-1'] },
@@ -384,7 +391,7 @@ describe('PlatformWorkflowSchedulesService', () => {
   );
 
   it('still dispatches once the previous run has left PENDING/RUNNING', async () => {
-    prisma.workflowExecution.findMany.mockResolvedValue([]);
+    prisma.workflowExecution.groupBy.mockResolvedValue([]);
     await service.sweep('analytics-sync', 0);
     expect(runner.enqueueWorkflow).toHaveBeenCalledOnce();
   });
@@ -397,7 +404,7 @@ describe('PlatformWorkflowSchedulesService', () => {
     // apply: the row only counts as in-flight while it is younger than the
     // sweep's own in-flight window.
     const staleRowCreatedAt = new Date(0);
-    prisma.workflowExecution.findMany.mockImplementation(
+    prisma.workflowExecution.groupBy.mockImplementation(
       async ({ where }: { where: { createdAt?: { gte: Date } } }) => {
         const bound = where.createdAt?.gte;
         return bound && staleRowCreatedAt < bound
@@ -420,12 +427,12 @@ describe('PlatformWorkflowSchedulesService', () => {
     // proactive-agent-strategies' own interval is 60s; without a floor,
     // 2×interval (2 minutes) would treat almost any genuinely in-progress
     // run as stale.
-    prisma.workflowExecution.findMany.mockResolvedValue([
+    prisma.workflowExecution.groupBy.mockResolvedValue([
       { organizationId: 'org-1' },
     ]);
     await service.sweep('proactive-agent-strategies', 59 * 60 * 1000); // 59 minutes in
     expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
-    expect(prisma.workflowExecution.findMany).toHaveBeenCalledWith(
+    expect(prisma.workflowExecution.groupBy).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
           createdAt: { gte: new Date(59 * 60 * 1000 - 60 * 60 * 1000) },
@@ -440,7 +447,7 @@ describe('PlatformWorkflowSchedulesService', () => {
     expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
     // The whole point of the gate: skip before the installed-workflow lookup
     // too, so a strategy-less org costs one query per sweep, not two.
-    expect(prisma.workflow.findMany).not.toHaveBeenCalled();
+    expect(prisma.workflow.groupBy).not.toHaveBeenCalled();
     expect(prisma.agentStrategy.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
@@ -481,13 +488,12 @@ describe('PlatformWorkflowSchedulesService', () => {
         config: { nextRunAt: '2099-01-01T00:00:00.000Z' },
       },
     ]);
-    prisma.workflowExecution.findMany
-      .mockResolvedValueOnce([{ organizationId: 'org-1' }])
-      .mockResolvedValueOnce([]);
+    mockPendingRecovery();
 
     await service.sweep('proactive-agent-strategies', 120001);
 
-    expect(prisma.workflowExecution.findMany).toHaveBeenNthCalledWith(1, {
+    expect(prisma.workflowExecution.groupBy).toHaveBeenNthCalledWith(1, {
+      by: ['organizationId'],
       where: {
         organizationId: { in: ['org-1'] },
         isDeleted: false,
@@ -496,7 +502,6 @@ describe('PlatformWorkflowSchedulesService', () => {
         source: 'proactive',
         OR: [{ organizationId: 'org-1', strategyId: 'strategy-1' }],
       },
-      select: { organizationId: true },
     });
     expect(runner.enqueueWorkflow).toHaveBeenCalledOnce();
   });
@@ -511,13 +516,13 @@ describe('PlatformWorkflowSchedulesService', () => {
           config: { ...config, nextRunAt: '2099-01-01T00:00:00.000Z' },
         },
       ]);
-      prisma.workflowExecution.findMany.mockResolvedValue([
+      prisma.workflowExecution.groupBy.mockResolvedValue([
         { organizationId: 'org-1' },
       ]);
 
       await service.sweep('proactive-agent-strategies', 120001);
 
-      expect(prisma.workflowExecution.findMany).not.toHaveBeenCalled();
+      expect(prisma.workflowExecution.groupBy).not.toHaveBeenCalled();
       expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
     },
   );
@@ -530,16 +535,37 @@ describe('PlatformWorkflowSchedulesService', () => {
         config: { nextRunAt: '2099-01-01T00:00:00.000Z' },
       },
     ]);
-    prisma.workflowExecution.findMany.mockResolvedValue([
-      { organizationId: 'org-1' },
-    ]);
-    prisma.workflow.findMany.mockResolvedValue([{ organizationId: 'org-1' }]);
+    mockPendingRecovery();
+    prisma.workflow.groupBy.mockResolvedValue([{ organizationId: 'org-1' }]);
 
     await service.sweep('proactive-agent-strategies', 120001);
 
-    expect(prisma.workflowExecution.findMany).toHaveBeenCalledOnce();
-    expect(prisma.workflow.findMany).toHaveBeenCalledOnce();
+    expect(prisma.workflowExecution.groupBy).toHaveBeenCalledOnce();
+    expect(prisma.workflow.groupBy).toHaveBeenCalledOnce();
     expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('reads due strategies in bounded pages and reaches a tenant on a later page', async () => {
+    const strategies = pagedDelegate(
+      Array.from({ length: 251 }, (_, index) => ({
+        id: `strategy-${String(index).padStart(3, '0')}`,
+        organizationId: index === 250 ? 'org-late' : 'org-1',
+        config: index === 250 ? {} : { consecutiveFailures: 5 },
+      })),
+      'id',
+    );
+    prisma.organization.findMany.mockResolvedValue([
+      { id: 'org-1', userId: 'owner-1' },
+      { id: 'org-late', userId: 'owner-2' },
+    ]);
+    prisma.agentStrategy.findMany.mockImplementation(strategies.findMany);
+
+    await service.sweep('proactive-agent-strategies', 120001);
+
+    expect(Math.max(...strategies.pageSizes)).toBe(100);
+    expect(
+      runner.enqueueWorkflow.mock.calls.map(([input]) => input.organizationId),
+    ).toEqual(['org-late']);
   });
 
   it.each(['analytics-sync', 'content-loop-autopilot'] as const)(
@@ -559,19 +585,19 @@ describe('PlatformWorkflowSchedulesService', () => {
       { id: 'org-ready-a', userId: 'owner-3' },
       { id: 'org-ready-b', userId: 'owner-4' },
     ]);
-    prisma.post.findMany.mockResolvedValue([
+    prisma.post.groupBy.mockResolvedValue([
       { organizationId: 'org-installed' },
       { organizationId: 'org-in-flight' },
       { organizationId: 'org-ready-a' },
       { organizationId: 'org-ready-b' },
     ]);
-    prisma.workflow.findMany.mockImplementation(
+    prisma.workflow.groupBy.mockImplementation(
       async ({ where }: { where: { organizationId: { in: string[] } } }) =>
         where.organizationId.in.includes('org-installed')
           ? [{ organizationId: 'org-installed' }]
           : [],
     );
-    prisma.workflowExecution.findMany.mockImplementation(
+    prisma.workflowExecution.groupBy.mockImplementation(
       async ({ where }: { where: { organizationId: { in: string[] } } }) =>
         where.organizationId.in.includes('org-in-flight')
           ? [{ organizationId: 'org-in-flight' }]
@@ -590,7 +616,7 @@ describe('PlatformWorkflowSchedulesService', () => {
       { id: 'a', userId: 'u' },
       { id: 'b', userId: 'v' },
     ]);
-    prisma.post.findMany.mockResolvedValue([
+    prisma.post.groupBy.mockResolvedValue([
       { organizationId: 'a' },
       { organizationId: 'b' },
     ]);
@@ -647,7 +673,7 @@ describe('PlatformWorkflowSchedulesService', () => {
     prisma.organization.findMany
       .mockResolvedValueOnce(page)
       .mockResolvedValueOnce([]);
-    prisma.post.findMany.mockResolvedValue([]);
+    prisma.post.groupBy.mockResolvedValue([]);
     await service.sweep('analytics-sync', 0);
     expect(prisma.organization.findMany).toHaveBeenCalledTimes(2);
     expect(prisma.organization.findMany).toHaveBeenNthCalledWith(
@@ -656,7 +682,7 @@ describe('PlatformWorkflowSchedulesService', () => {
         where: { isDeleted: false, id: { gt: 'org-99' } },
       }),
     );
-    expect(prisma.post.findMany).toHaveBeenCalledOnce();
+    expect(prisma.post.groupBy).toHaveBeenCalledOnce();
   });
 
   it('runs the workspace task rollup recovery sweep', async () => {

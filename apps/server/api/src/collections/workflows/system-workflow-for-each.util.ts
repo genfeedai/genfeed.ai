@@ -7,6 +7,7 @@ import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 
 export const WORKFLOW_FOR_EACH_ACTION_ID = 'workflow.for-each';
+export const WORKFLOW_RUN_CHILD_ACTION_ID = 'workflow.run-child';
 
 const MAX_FOR_EACH_CONCURRENCY = 10;
 const MAX_FOR_EACH_ITEMS = 500;

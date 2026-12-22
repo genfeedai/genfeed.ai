@@ -8,12 +8,43 @@ import {
 import type { TimelineStreaming } from '@genfeedai/agent/utils/derive-timeline';
 import { stripKnowledgeCitationMarkers } from '@genfeedai/agent/utils/strip-knowledge-citation-markers';
 import { summarizeStreamingProgress } from '@genfeedai/agent/utils/summarize-streaming-progress';
+import {
+  readGenerationClockTick,
+  subscribeGenerationClock,
+} from '@ui/feedback/generation-placeholder/generation-clock';
 import { StatusDot } from '@ui/primitives/status-dot';
 import { Clock, Sparkles } from 'lucide-react';
-import { type ReactElement, useMemo } from 'react';
+import { type ReactElement, useMemo, useSyncExternalStore } from 'react';
 
 interface TimelineStreamingRowProps {
   entry: TimelineStreaming;
+}
+
+/**
+ * Elapsed run time. It owns the clock subscription so that only this text
+ * re-renders while a turn runs.
+ */
+function RunElapsedTime({
+  prefix = '',
+  startedAtMs,
+}: {
+  prefix?: string;
+  startedAtMs: number;
+}): string {
+  // Re-renders on the shared clock's tick; the time itself is read below.
+  useSyncExternalStore(
+    subscribeGenerationClock,
+    readGenerationClockTick,
+    readGenerationClockTick,
+  );
+
+  const totalSeconds = Math.floor(Math.max(0, Date.now() - startedAtMs) / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+
+  return minutes <= 0
+    ? `${prefix}${seconds}s`
+    : `${prefix}${minutes}m ${seconds}s`;
 }
 
 /**
@@ -23,7 +54,7 @@ interface TimelineStreamingRowProps {
 export function TimelineStreamingRow({
   entry,
 }: TimelineStreamingRowProps): ReactElement | null {
-  const { streamState, workEvents, runDurationLabel, isStalled } = entry;
+  const { streamState, workEvents, runStartedAt, isStalled } = entry;
   const progressSummary = useMemo(
     () => summarizeStreamingProgress(streamState, workEvents),
     [streamState, workEvents],
@@ -90,18 +121,17 @@ export function TimelineStreamingRow({
   // carries the timer; the "Working for …" footer only exists when tools or
   // text already own the turn, so the two never show together. A stalled turn
   // swaps the endless timer for the composer's notice.
-  const hasRunDuration =
-    !isStalled && runDurationLabel != null && runDurationLabel.length > 0;
+  const startedAtMs = runStartedAt ? Date.parse(runStartedAt) : Number.NaN;
+  const hasRunDuration = !isStalled && !Number.isNaN(startedAtMs);
   const durationFooter =
-    isStalled || showStatusHeader
-      ? null
-      : hasRunDuration
-        ? streamState.isStreaming
-          ? `Working for ${runDurationLabel}`
-          : `Worked for ${runDurationLabel}`
-        : streamState.isStreaming
-          ? 'Working…'
-          : null;
+    isStalled || showStatusHeader ? null : hasRunDuration ? (
+      <RunElapsedTime
+        prefix={streamState.isStreaming ? 'Working for ' : 'Worked for '}
+        startedAtMs={startedAtMs}
+      />
+    ) : streamState.isStreaming ? (
+      'Working…'
+    ) : null;
 
   return (
     <div className="mb-2 flex min-w-0 w-full justify-start motion-reduce:animate-none animate-in fade-in slide-in-from-bottom-1 duration-200 ease-out">
@@ -115,7 +145,7 @@ export function TimelineStreamingRow({
             />
             {hasRunDuration && streamState.isStreaming ? (
               <span className="shrink-0 tabular-nums text-gray-800">
-                {runDurationLabel}
+                <RunElapsedTime startedAtMs={startedAtMs} />
               </span>
             ) : null}
           </div>

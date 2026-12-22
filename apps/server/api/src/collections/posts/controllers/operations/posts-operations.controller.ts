@@ -15,6 +15,7 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
   API_KEY_POST_CREATION_SCOPES,
   API_KEY_POST_DRAFTING_SCOPES,
@@ -154,6 +155,7 @@ export class PostsOperationsController {
           id: dto.credentialId,
           isConnected: true,
           organizationId: user.organizationId,
+          ...brandRestrictionWhere(user),
         },
         { platform: true },
       );

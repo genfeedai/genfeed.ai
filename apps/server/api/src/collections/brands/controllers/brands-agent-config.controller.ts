@@ -26,6 +26,7 @@ import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.in
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import type { ITenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.types';
+import { ReturnsFreshVoice } from '@api/helpers/interceptors/voice-samples/voice-samples.interceptor';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import {
   RateLimit,
@@ -286,6 +287,7 @@ export class BrandsAgentConfigController {
   })
   @UseGuards(CreditsGuard)
   @UseInterceptors(CreditsInterceptor)
+  @ReturnsFreshVoice()
   // The global filter rewrites `code` to the numeric status and drops `meta`,
   // so a classified failure needs this one to keep them for the client.
   @UseFilters(BrandVoiceGenerationExceptionFilter)

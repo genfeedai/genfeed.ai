@@ -291,15 +291,28 @@ describe('CronIngredientsService', () => {
     });
 
     it.each([
-      ['a Replicate upscale', 'replicate', []],
-      ['a fal generation', 'fal', []],
-      ['a HeyGen lip sync', 'heygen', []],
-      ['a job with no saved provider', null, ['workflow-video']],
+      ['spares a Replicate upscale', 'replicate', 45 * 60 * 1000, []],
+      ['spares a fal generation', 'fal', 45 * 60 * 1000, []],
+      ['spares a HeyGen lip sync', 'heygen', 45 * 60 * 1000, []],
+      [
+        'fails a job with no saved provider',
+        null,
+        45 * 60 * 1000,
+        ['workflow-video'],
+      ],
+      [
+        'fails a fal generation nobody asks about after 14 days',
+        'fal',
+        15 * 24 * 60 * 60 * 1000,
+        ['workflow-video'],
+      ],
     ])(
-      'after 30 minutes, fails %s only when nothing names its provider',
-      async (_case, externalProvider, failedIds) => {
+      'past the 30-minute timeout, %s',
+      async (_case, externalProvider, ageMs, failedIds) => {
+        const createdAt = new Date(Date.now() - ageMs);
         interface AcceptedVideoFilter {
           category?: string;
+          createdAt?: { gte: Date };
           metadata?: {
             is: {
               externalId: { not: null };
@@ -312,8 +325,9 @@ describe('CronIngredientsService', () => {
           where: { NOT?: AcceptedVideoFilter[] };
         }) => {
           const isSpared = query.where.NOT?.some(
-            ({ category, metadata }) =>
+            ({ category, createdAt: window, metadata }) =>
               category === IngredientCategory.VIDEO &&
+              (!window || createdAt >= window.gte) &&
               externalProvider !== null &&
               metadata?.is.externalProvider?.in.includes(externalProvider),
           );
@@ -324,7 +338,7 @@ describe('CronIngredientsService', () => {
                 ? [
                     {
                       category: IngredientCategory.VIDEO,
-                      createdAt: new Date(Date.now() - 45 * 60 * 1000),
+                      createdAt,
                       id: 'workflow-video',
                       metadata: { externalId: 'job-1', externalProvider },
                       status: IngredientStatus.PROCESSING,

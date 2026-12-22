@@ -1,4 +1,14 @@
+import {
+  isYoutubePlatform,
+  runWithYoutubeExclusion,
+  YOUTUBE_SPELLINGS,
+} from '@api/action-origin/youtube-app-only.policy';
+import {
+  findPostIdsKnownOffYoutube,
+  hasHiddenYoutubeHistory,
+} from '@api/action-origin/youtube-app-only.records';
 import { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
+import type { DailyMemoryAudience } from '@api/collections/brand-memory/utils/daily-memory.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -95,7 +105,7 @@ export class BrandMemorySyncService {
         ? 'no reported views'
         : `${engagementRate.toFixed(2)}% engagement rate`;
 
-    await this.brandMemoryService.logEntry(organizationId, brandId, {
+    const entry = {
       content: `Post ${postId}${platformLabel} reached ${totalEngagement} engagements with ${rateLabel}.`,
       key: `post_performance:${postId}`,
       metadata: {
@@ -107,23 +117,88 @@ export class BrandMemorySyncService {
       },
       timestamp: measuredAt,
       type: 'post_performance',
-    });
+    };
+    await this.brandMemoryService.logEntry(
+      organizationId,
+      brandId,
+      entry,
+      'app',
+    );
 
-    await this.syncDailyMetrics(organizationId, brandId, measuredAt);
+    const measurement = {
+      engagementRate,
+      hookUsed: data.hookUsed,
+      measuredAt,
+      platform,
+    };
+    await this.syncDailyMetrics(organizationId, brandId, measuredAt, 'app');
+    await this.emitWinnerInsight(
+      organizationId,
+      brandId,
+      postId,
+      measurement,
+      'app',
+    );
 
-    if (engagementRate !== undefined) {
-      await this.emitWinnerInsight(organizationId, brandId, postId, {
-        engagementRate,
-        hookUsed: data.hookUsed,
+    await this.syncWithoutYoutube(organizationId, brandId, async () => {
+      await this.syncDailyMetrics(
+        organizationId,
+        brandId,
         measuredAt,
-        platform,
-      });
-    }
+        'outside',
+      );
+      const known = await findPostIdsKnownOffYoutube(
+        this.prisma,
+        organizationId,
+        [postId],
+      );
+      if (known.has(postId) && !isYoutubePlatform(platform)) {
+        await this.emitWinnerInsight(
+          organizationId,
+          brandId,
+          postId,
+          measurement,
+          'outside',
+        );
+      }
+    });
+  }
+
+  /**
+   * YouTube is available only in the Genfeed app. When a brand has any, the
+   * same figures are computed a second time without it for outside callers.
+   */
+  private syncWithoutYoutube(
+    organizationId: string,
+    brandId: string,
+    sync: () => Promise<unknown>,
+  ): Promise<void> {
+    return runWithYoutubeExclusion(true, async () => {
+      if (await hasHiddenYoutubeHistory(this.prisma, organizationId, brandId)) {
+        await sync();
+      }
+    });
   }
 
   async detectThresholdAlerts(
     organizationId: string,
     brandId: string,
+  ): Promise<PerformanceThresholdAlert[]> {
+    const alerts = await this.recordThresholdAlerts(
+      organizationId,
+      brandId,
+      'app',
+    );
+    await this.syncWithoutYoutube(organizationId, brandId, () =>
+      this.recordThresholdAlerts(organizationId, brandId, 'outside'),
+    );
+    return alerts;
+  }
+
+  private async recordThresholdAlerts(
+    organizationId: string,
+    brandId: string,
+    audience: DailyMemoryAudience,
   ): Promise<PerformanceThresholdAlert[]> {
     const now = new Date();
     const recentStart = new Date(now.getTime() - 3 * DAY_MS);
@@ -131,14 +206,24 @@ export class BrandMemorySyncService {
     const baselineEnd = recentStart;
 
     const [recent, baseline] = await Promise.all([
-      this.findLatestMeasuredPerPost(organizationId, brandId, {
-        gte: recentStart,
-        lte: now,
-      }),
-      this.findLatestMeasuredPerPost(organizationId, brandId, {
-        gte: baselineStart,
-        lt: baselineEnd,
-      }),
+      this.findLatestMeasuredPerPost(
+        organizationId,
+        brandId,
+        {
+          gte: recentStart,
+          lte: now,
+        },
+        audience,
+      ),
+      this.findLatestMeasuredPerPost(
+        organizationId,
+        brandId,
+        {
+          gte: baselineStart,
+          lt: baselineEnd,
+        },
+        audience,
+      ),
     ]);
 
     const recentAverage = this.averageRate(recent);
@@ -159,13 +244,18 @@ export class BrandMemorySyncService {
       return [];
     }
 
-    await this.brandMemoryService.addInsight(organizationId, brandId, {
-      category: 'performance',
-      confidence: Math.min(1, recent.length / 10),
-      createdAt: now,
-      insight: `Engagement ${type}: recent posts averaged ${recentAverage.toFixed(2)}% engagement versus ${baselineAverage.toFixed(2)}% in the preceding baseline (${ratio.toFixed(2)}x).`,
-      source: `analytics-threshold:engagementRate:${now.toISOString().slice(0, 10)}`,
-    });
+    await this.brandMemoryService.addInsight(
+      organizationId,
+      brandId,
+      {
+        category: 'performance',
+        confidence: Math.min(1, recent.length / 10),
+        createdAt: now,
+        insight: `Engagement ${type}: recent posts averaged ${recentAverage.toFixed(2)}% engagement versus ${baselineAverage.toFixed(2)}% in the preceding baseline (${ratio.toFixed(2)}x).`,
+        source: `analytics-threshold:engagementRate:${now.toISOString().slice(0, 10)}`,
+      },
+      audience,
+    );
 
     return [
       { baselineAverage, metric: 'engagementRate', ratio, recentAverage, type },
@@ -180,6 +270,7 @@ export class BrandMemorySyncService {
     organizationId: string,
     brandId: string,
     measuredAt: Date,
+    audience: DailyMemoryAudience,
   ): Promise<void> {
     const dayStart = new Date(measuredAt);
     dayStart.setHours(0, 0, 0, 0);
@@ -191,6 +282,7 @@ export class BrandMemorySyncService {
       take: MAX_ROWS_PER_WINDOW,
       where: scopedWhere(organizationId, {
         brandId,
+        ...this.measuredWhere(audience),
         measuredAt: { gte: dayStart, lt: dayEnd },
       }),
     });
@@ -208,17 +300,22 @@ export class BrandMemorySyncService {
       .map(([format, values]) => ({ format, rate: this.mean(values) }))
       .sort((left, right) => right.rate - left.rate)[0]?.format;
 
-    await this.brandMemoryService.updateMetrics(organizationId, brandId, {
-      ...(rates.length
-        ? { avgEngagementRate: this.mean(rates.map(({ rate }) => rate)) }
-        : {}),
-      postsPublished: rows.length,
-      ...(topFormat ? { topPerformingFormat: topFormat } : {}),
-      totalEngagement: rows.reduce(
-        (sum, row) => sum + this.totalEngagement(row),
-        0,
-      ),
-    });
+    await this.brandMemoryService.updateMetrics(
+      organizationId,
+      brandId,
+      {
+        ...(rates.length
+          ? { avgEngagementRate: this.mean(rates.map(({ rate }) => rate)) }
+          : {}),
+        postsPublished: rows.length,
+        ...(topFormat ? { topPerformingFormat: topFormat } : {}),
+        totalEngagement: rows.reduce(
+          (sum, row) => sum + this.totalEngagement(row),
+          0,
+        ),
+      },
+      audience,
+    );
   }
 
   private async emitWinnerInsight(
@@ -226,37 +323,50 @@ export class BrandMemorySyncService {
     brandId: string,
     postId: string,
     measurement: {
-      engagementRate: number;
+      engagementRate: number | undefined;
       hookUsed?: string;
       measuredAt: Date;
       platform?: string | null;
     },
+    audience: DailyMemoryAudience,
   ): Promise<void> {
+    const { engagementRate } = measurement;
+    if (engagementRate === undefined) return;
     const baseline = (
-      await this.findLatestMeasuredPerPost(organizationId, brandId, {
-        gte: new Date(
-          measurement.measuredAt.getTime() - WINNER_BASELINE_DAYS * DAY_MS,
-        ),
-        lte: measurement.measuredAt,
-      })
+      await this.findLatestMeasuredPerPost(
+        organizationId,
+        brandId,
+        {
+          gte: new Date(
+            measurement.measuredAt.getTime() - WINNER_BASELINE_DAYS * DAY_MS,
+          ),
+          lte: measurement.measuredAt,
+        },
+        audience,
+      )
     ).filter((row) => row.postId !== postId);
     if (baseline.length < MIN_WINNER_BASELINE_POSTS) return;
     const baselineAverage = this.averageRate(baseline);
     if (baselineAverage === undefined || baselineAverage <= 0) return;
-    const ratio = measurement.engagementRate / baselineAverage;
+    const ratio = engagementRate / baselineAverage;
     if (ratio < WINNER_RATIO) return;
 
     const platformLabel = measurement.platform
       ? ` on ${measurement.platform}`
       : '';
     const hook = measurement.hookUsed?.trim().slice(0, MAX_HOOK_LENGTH);
-    await this.brandMemoryService.addInsight(organizationId, brandId, {
-      category: 'performance',
-      confidence: Math.min(1, baseline.length / 10),
-      createdAt: new Date(),
-      insight: `Winning post${platformLabel}: ${measurement.engagementRate.toFixed(2)}% engagement versus a ${baselineAverage.toFixed(2)}% baseline across ${baseline.length} recent posts (${ratio.toFixed(2)}x).${hook ? ` Hook: "${hook}"` : ''}`,
-      source: `analytics-winner:${postId}`,
-    });
+    await this.brandMemoryService.addInsight(
+      organizationId,
+      brandId,
+      {
+        category: 'performance',
+        confidence: Math.min(1, baseline.length / 10),
+        createdAt: new Date(),
+        insight: `Winning post${platformLabel}: ${engagementRate.toFixed(2)}% engagement versus a ${baselineAverage.toFixed(2)}% baseline across ${baseline.length} recent posts (${ratio.toFixed(2)}x).${hook ? ` Hook: "${hook}"` : ''}`,
+        source: `analytics-winner:${postId}`,
+      },
+      audience,
+    );
   }
 
   /** Latest measured row per post with reported views inside the window. */
@@ -264,6 +374,7 @@ export class BrandMemorySyncService {
     organizationId: string,
     brandId: string,
     measuredAt: { gte: Date; lt?: Date; lte?: Date },
+    audience: DailyMemoryAudience,
   ): Promise<MeasuredPerformanceRow[]> {
     return this.prisma.contentPerformance.findMany({
       distinct: ['postId'],
@@ -271,10 +382,18 @@ export class BrandMemorySyncService {
       take: MAX_ROWS_PER_WINDOW,
       where: scopedWhere(organizationId, {
         brandId,
+        ...this.measuredWhere(audience),
         measuredAt,
         views: { gt: 0 },
       }),
     });
+  }
+
+  /** A measurement with no platform may be on YouTube, so it stays out too. */
+  private measuredWhere(audience: DailyMemoryAudience): {
+    platform?: { notIn: string[] };
+  } {
+    return audience === 'app' ? {} : { platform: { notIn: YOUTUBE_SPELLINGS } };
   }
 
   /** Engagement rate only when views were reported; never a fabricated 0. */

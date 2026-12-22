@@ -18,6 +18,7 @@ import {
   writeVerifiedKeyCache,
 } from '@api/collections/api-keys/utils/api-key-verify-cache.util';
 import { assertBrandKitWriteGrant } from '@api/collections/api-keys/utils/brand-kit-write-grant.util';
+import { findRecordOutsideBrands } from '@api/collections/api-keys/utils/find-record-outside-brands.util';
 import {
   isStandardMcpGrant,
   withoutModuleScopes,
@@ -200,6 +201,20 @@ export class ApiKeysService extends BaseService<
     });
     const live = new Set(brands.map((brand) => brand.id));
     return allowedBrandIds.filter((brandId) => live.has(brandId));
+  }
+
+  /** A post or ingredient among `ids` that is another brand's, by kind. */
+  findRecordOutsideBrands(
+    organizationId: string,
+    allowedBrandIds: readonly string[],
+    ids: readonly string[],
+  ): Promise<'Ingredient' | 'Post' | null> {
+    return findRecordOutsideBrands(
+      this.prisma,
+      organizationId,
+      allowedBrandIds,
+      ids,
+    );
   }
 
   /**

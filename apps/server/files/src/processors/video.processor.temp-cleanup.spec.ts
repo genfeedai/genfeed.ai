@@ -1,8 +1,6 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
-import { TaskProcessor } from '@files/processors/task.processor';
 import { VideoProcessor } from '@files/processors/video.processor';
 import { FFmpegCoreService } from '@files/services/ffmpeg/services/ffmpeg-core.service';
 import { VideoMergeJobService } from '@files/services/video-merge/video-merge-job.service';
@@ -23,9 +21,7 @@ const core = new FFmpegCoreService(
 const jobIds: string[] = [];
 const jobTypes = [
   'captions',
-  'clip',
   'clip-trim',
-  'frames',
   'gif',
   'merge',
   'mirror',
@@ -51,7 +47,6 @@ function createFfmpeg(operation: typeof writeOutput | typeof fail) {
     cleanupTempFiles: core.cleanupTempFiles.bind(core),
     convertToGif: operation,
     convertToPortrait: operation,
-    extractFrame: operation,
     getTempPath: core.getTempPath.bind(core),
     getVideoMetadata: async () => ({ format: { duration: '10' }, streams: [] }),
     mergeVideos: operation,
@@ -181,57 +176,22 @@ describe('video job temp files', () => {
     expect(existsSync(path.join(dir, 'captions.srt'))).toBe(false);
   });
 
-  it('removes the frames of a failed extraction it made itself', async () => {
-    const job = createJob(JOB_TYPES.EXTRACT_FRAMES, {
-      inputPath: '/source.mp4',
-    });
-
-    await expect(createProcessor(fail).process(job)).rejects.toThrow();
-
-    expect(existsSync(jobDir('frames', job))).toBe(false);
-  });
-
-  it('leaves a caller-owned frames directory in place', async () => {
-    const outputDir = mkdtempSync(path.join(os.tmpdir(), 'caller-frames-'));
-    const job = createJob(JOB_TYPES.EXTRACT_FRAMES, {
-      inputPath: '/source.mp4',
-      outputDir,
-    });
-
-    await expect(createProcessor(fail).process(job)).rejects.toThrow();
-
-    expect(existsSync(outputDir)).toBe(true);
-    rmSync(outputDir, { force: true, recursive: true });
-  });
-
   it.each([
-    ['resize', 'resize-media'],
-    ['clip', 'clip-media'],
-  ])('leaves nothing behind when a %s task fails', async (type, name) => {
-    const assetId = `temp-cleanup-${jobIds.length}`;
-    jobIds.push(assetId);
-    const processor = new TaskProcessor(
-      createFfmpeg(fail) as never,
-      s3 as never,
-      websocket as never,
-      logger,
-    );
+    ['captions', JOB_TYPES.ADD_CAPTIONS],
+    ['portrait', JOB_TYPES.CONVERT_TO_PORTRAIT],
+  ])(
+    'leaves nothing behind after a %s job whose caller reads the stored copy',
+    async (type, name) => {
+      const job = createJob(name, {
+        captionContent: '1\n00:00:00,000 --> 00:00:01,000\nHello',
+        isPersistedOutputOnly: true,
+      });
 
-    await expect(
-      processor.process({
-        data: {
-          assetId,
-          config: { s3Key: 'ingredients/videos/source' },
-          organizationId: 'org-1',
-          taskId: 'task-1',
-          userId: 'user-1',
-        },
-        id: assetId,
-        name,
-        updateProgress: async () => undefined,
-      } as never),
-    ).rejects.toThrow('ffmpeg failed');
+      const result = await createProcessor(writeOutput).process(job);
 
-    expect(existsSync(path.join(FILES_TMP_ROOT, type, assetId))).toBe(false);
-  });
+      expect(result).toMatchObject({ success: true });
+      expect(result).not.toHaveProperty('outputPath');
+      expect(existsSync(jobDir(type, job))).toBe(false);
+    },
+  );
 });

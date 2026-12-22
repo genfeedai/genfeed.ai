@@ -8,6 +8,7 @@ import {
   getOrgSwitchHref,
   normalizeBrandHandle,
 } from '@genfeedai/contracts/constants';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
@@ -101,7 +102,7 @@ export default function OrganizationIdentityCard({
         attempt < LOGO_POLL_ATTEMPTS && mounted.current;
         attempt += 1
       ) {
-        await new Promise((resolve) => setTimeout(resolve, LOGO_POLL_MS));
+        await sleep(LOGO_POLL_MS);
         await refreshOrganizations();
         if (logoUrlRef.current !== previousLogoUrl) {
           break;

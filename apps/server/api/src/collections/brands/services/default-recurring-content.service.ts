@@ -17,6 +17,7 @@ import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { GENFEED_ACTION_NODE_TYPE } from '@genfeedai/actions';
 import { WorkflowStatus } from '@genfeedai/contracts';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -483,9 +484,7 @@ export class DefaultRecurringContentService {
             },
           );
           // Small exponential backoff: 50 ms, 100 ms (avoids thundering-herd).
-          await new Promise<void>((resolve) =>
-            setTimeout(resolve, 50 * (attempt + 1)),
-          );
+          await sleep(50 * (attempt + 1));
           continue;
         }
 

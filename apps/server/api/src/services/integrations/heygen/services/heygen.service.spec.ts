@@ -21,6 +21,11 @@ vi.mock(
   }),
 );
 
+// Retries back off for seconds; no case here asserts the delay.
+vi.mock('@genfeedai/helpers/async/sleep', () => ({
+  sleep: vi.fn().mockResolvedValue(undefined),
+}));
+
 describe('HeyGenService', () => {
   let service: HeyGenService;
 
@@ -265,10 +270,6 @@ describe('HeyGenService', () => {
         (value: unknown): value is never =>
           (value as { isAxiosError?: boolean } | null)?.isAxiosError === true,
       );
-      vi.spyOn(
-        service as unknown as { delay: (ms: number) => Promise<void> },
-        'delay',
-      ).mockResolvedValue(undefined);
     });
 
     afterEach(() => {

@@ -154,6 +154,17 @@ describe('buildCodexCliArgs', () => {
     );
   });
 
+  it('passes no experimental setting, which newer Codex releases refuse', () => {
+    const args = buildCodexCliArgs({
+      localTurn: LOCAL_TURN,
+      mcpEndpoint: 'https://mcp.genfeed.ai/mcp',
+      resumeSessionId: null,
+    });
+
+    // Codex 0.179 ends the turn on a removed `-c` key instead of ignoring it.
+    expect(args.filter((arg) => arg.startsWith('experimental_'))).toEqual([]);
+  });
+
   it('removes every Codex tool that reaches local files or the shell', () => {
     const args = buildCodexCliArgs({
       localTurn: LOCAL_TURN,

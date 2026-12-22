@@ -1,6 +1,9 @@
+import { hasHiddenYoutubeHistory } from '@api/action-origin/youtube-app-only.records';
 import type { EffectiveBrandAgentConfig } from '@api/collections/brands/utils/brand-agent-config-resolution.util';
+import { withoutVoiceSamples } from '@api/helpers/interceptors/voice-samples/voice-samples.util';
 import { readApprovedBrandOsVoice } from '@api/services/harness/brand-os-voice.util';
 import type { IBrandOsRevision } from '@genfeedai/contracts/interfaces';
+import { traced } from '@libs/tracing/traced';
 import type { AssembledBrandContext } from './interfaces/context-assembly.interface';
 
 /**
@@ -74,3 +77,24 @@ export function applyBrandGuidance(
     context.layersUsed.push('brandGuidance');
   }
 }
+
+/**
+ * A saved voice quotes past posts without saying where they were published, so
+ * an outside caller reads the voice of a brand on YouTube without its samples.
+ */
+export const hideVoiceSamples = traced(
+  'hideVoiceSamples',
+  async (
+    client: Parameters<typeof hasHiddenYoutubeHistory>[0],
+    organizationId: string,
+    brandId: string,
+    context: AssembledBrandContext,
+  ): Promise<void> => {
+    if (
+      context.voice &&
+      (await hasHiddenYoutubeHistory(client, organizationId, brandId))
+    ) {
+      context.voice = withoutVoiceSamples(context.voice, () => true);
+    }
+  },
+);

@@ -23,6 +23,7 @@ import {
   CreditTransactionCategory,
 } from '@genfeedai/contracts';
 import type { IMarketplaceCreditPurchaseResult } from '@genfeedai/contracts/interfaces/billing';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -393,12 +394,7 @@ export class MarketplaceCreditPurchaseService {
         ) {
           throw error;
         }
-        await new Promise((resolve) =>
-          setTimeout(
-            resolve,
-            LEDGER_CONFLICT_BACKOFF_MS * attempt * (1 + Math.random()),
-          ),
-        );
+        await sleep(LEDGER_CONFLICT_BACKOFF_MS * attempt * (1 + Math.random()));
       }
     }
   }

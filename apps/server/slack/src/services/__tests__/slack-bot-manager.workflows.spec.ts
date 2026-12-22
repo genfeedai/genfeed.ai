@@ -1451,8 +1451,8 @@ describe('SlackBotManager workflows', () => {
     });
   });
 
-  describe('getInternalApiHeaders', () => {
-    it('omits the Authorization header when no API key is configured', async () => {
+  describe('workflow execution authorization', () => {
+    it('sends the Authorization header only when an API key is configured', async () => {
       const module: TestingModule = await Test.createTestingModule({
         providers: [
           SlackBotManager,
@@ -1467,10 +1467,24 @@ describe('SlackBotManager workflows', () => {
       }).compile();
       const keylessService = module.get<SlackBotManager>(SlackBotManager);
 
-      expect(keylessService['getInternalApiHeaders']()).toBeUndefined();
-      expect(service['getInternalApiHeaders']()).toEqual({
-        Authorization: 'Bearer test-key',
-      });
+      httpService.patch.mockReturnValue(of({ data: {} }));
+
+      await keylessService['workflowExecutions'].cancel('org-1', 'exec-1');
+      await service['workflowExecutions'].cancel('org-1', 'exec-1');
+
+      const url = `${API_URL}/v1/internal/orgs/org-1/workflow-executions/exec-1`;
+      expect(httpService.patch).toHaveBeenNthCalledWith(
+        1,
+        url,
+        { status: 'cancelled' },
+        undefined,
+      );
+      expect(httpService.patch).toHaveBeenNthCalledWith(
+        2,
+        url,
+        { status: 'cancelled' },
+        { headers: { Authorization: 'Bearer test-key' } },
+      );
     });
   });
 });

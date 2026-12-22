@@ -123,17 +123,9 @@ export class FilesController {
           job = await this.videoQueueService.addClipTrimJob(jobData);
           break;
 
-        case JOB_TYPES.EXTRACT_FRAMES:
-          job = await this.videoQueueService.addExtractFramesJob(jobData);
-          break;
-
         case JOB_TYPES.EXTRACT_REFERENCE_FRAMES:
           job =
             await this.videoQueueService.addExtractReferenceFramesJob(jobData);
-          break;
-
-        case JOB_TYPES.GET_VIDEO_METADATA:
-          job = await this.videoQueueService.addGetVideoMetadataJob(jobData);
           break;
 
         case JOB_TYPES.HOOK_REMIX:
@@ -205,9 +197,6 @@ export class FilesController {
         case 'portrait-blur':
           job = await this.imageQueueService.addPortraitBlurJob(jobData);
           break;
-        case 'resize-image':
-          job = await this.imageQueueService.addResizeImageJob(jobData);
-          break;
         default:
           throw new HttpException(
             `Unknown image processing type: ${body.type}`,
@@ -238,8 +227,6 @@ export class FilesController {
     try {
       const jobData = {
         createdAt: new Date(),
-        delay: body.delay,
-        filePath: body.filePath,
         id: body.id || `file-${Date.now()}`,
         ingredientId: body.ingredientId,
         metadata: {
@@ -260,21 +247,6 @@ export class FilesController {
       switch (body.type) {
         case 'download-file':
           job = await this.fileQueueService.addDownloadJob(jobData);
-          break;
-        case 'cleanup-temp-files':
-          job = await this.fileQueueService.addCleanupJob(jobData);
-          break;
-        case 'upload-to-s3':
-          job = await this.fileQueueService.addUploadToS3Job(jobData);
-          break;
-        case 'add-watermark':
-          job = await this.fileQueueService.addWatermarkJob(jobData);
-          break;
-        case 'create-clips':
-          job = await this.fileQueueService.addClipsJob(jobData);
-          break;
-        case 'add-captions-overlay':
-          job = await this.fileQueueService.addCaptionsOverlayJob(jobData);
           break;
         default:
           throw new HttpException(

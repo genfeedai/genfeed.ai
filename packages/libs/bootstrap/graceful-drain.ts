@@ -39,6 +39,17 @@ export interface DrainHttpApplicationOptions
   signal: string;
 }
 
+let isDraining = false;
+
+/**
+ * True once this process has started to shut down. A connection that closes
+ * from then on may be the drain's own doing, so it says nothing about what the
+ * client wants.
+ */
+export function isShutdownDraining(): boolean {
+  return isDraining;
+}
+
 function isHttpServerAlreadyClosed(error: unknown): boolean {
   return (
     typeof error === 'object' &&
@@ -99,6 +110,7 @@ export async function drainHttpApplication(
   const { app, httpDrainTimeoutMs, httpServer, logger, serviceName, signal } =
     options;
 
+  isDraining = true;
   logger.warn(`Received ${signal}, shutting down ${serviceName} gracefully`);
 
   try {
@@ -117,12 +129,12 @@ export async function drainHttpApplication(
 export function registerGracefulDrain(
   options: RegisterGracefulDrainOptions,
 ): void {
-  let isDraining = false;
+  let hasStarted = false;
   const shutdown = (signal: string) => {
-    if (isDraining) {
+    if (hasStarted) {
       return;
     }
-    isDraining = true;
+    hasStarted = true;
     void drainHttpApplication({ ...options, signal });
   };
 

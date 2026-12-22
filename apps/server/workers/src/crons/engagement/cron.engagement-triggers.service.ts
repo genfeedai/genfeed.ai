@@ -36,6 +36,7 @@ import {
   ENGAGEMENT_SWEEP_ACTION_IDS,
 } from '@workers/crons/engagement/engagement-sweep-workflow-definition';
 import {
+  nextSweepCursor,
   readSweepPages,
   SWEEP_PAGE_SIZE,
 } from '@workers/scheduling/read-sweep-pages.util';
@@ -58,6 +59,8 @@ const EMPTY_SNAPSHOT: EngagementMetricSnapshot = {
 };
 
 const ENGAGEMENT_SWEEP_INTERVAL_MS = 15 * 60 * 1000;
+/** Gap between two pages of one sweep, so their rules do not all run at once. */
+const ENGAGEMENT_PAGE_DELAY_MS = 60 * 1000;
 const SYSTEM_MAINTENANCE_PRINCIPAL_ID = 'genfeed-public-tools';
 
 type StoredRule = {
@@ -85,6 +88,12 @@ type PublisherWithComment = {
     message: string,
     credentialId: string,
   ) => Promise<unknown>;
+};
+
+type SweepRequest = {
+  /** Id of the last rule of the previous page. */
+  after?: string;
+  requestedAt: string;
 };
 
 type RuleRequest = {
@@ -145,28 +154,39 @@ export class CronEngagementTriggersService implements OnModuleInit {
    * a sweep execution row is written (#5634).
    */
   async processArmedRules(): Promise<void> {
-    if ((await this.findArmedRuleRequests()).length === 0) {
+    if (!(await this.hasArmedRule())) {
       return;
     }
+    await this.queueSweep({ requestedAt: new Date().toISOString() });
+  }
+
+  /** Queues the sweep of one page of rules. */
+  private async queueSweep(
+    request: SweepRequest,
+    delayMs?: number,
+  ): Promise<void> {
     const definition = buildEngagementSweepWorkflowDefinition();
-    const bucket = Math.floor(Date.now() / ENGAGEMENT_SWEEP_INTERVAL_MS);
+    const bucket = Math.floor(
+      Date.parse(request.requestedAt) / ENGAGEMENT_SWEEP_INTERVAL_MS,
+    );
+    const page = request.after ? `-after-${request.after}` : '';
     await this.workflowQueue.queueSystemWorkflow(
       {
         actionType: definition.canonicalId,
         canonicalId: definition.canonicalId,
-        inputValues: {
-          request: { requestedAt: new Date().toISOString() },
-        },
+        inputValues: { request },
         organizationId: SYSTEM_MAINTENANCE_PRINCIPAL_ID,
         source: 'engagement_rule_sweep',
         trigger: WorkflowExecutionTrigger.SCHEDULED,
         userId: SYSTEM_MAINTENANCE_PRINCIPAL_ID,
       },
-      `engagement-sweep-${bucket}`,
+      `engagement-sweep-${bucket}${page}`,
       {
         attempts: 3,
         dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-        expireAfterMs: sweepExpiryMs(ENGAGEMENT_SWEEP_INTERVAL_MS),
+        ...(delayMs ? { delayMs } : {}),
+        expireAfterMs:
+          (delayMs ?? 0) + sweepExpiryMs(ENGAGEMENT_SWEEP_INTERVAL_MS),
       },
     );
   }
@@ -174,7 +194,7 @@ export class CronEngagementTriggersService implements OnModuleInit {
   private registerActions(): void {
     this.systemWorkflowRunner.registerAction(
       ENGAGEMENT_SWEEP_ACTION_IDS.DISCOVER,
-      () => this.discoverRules(),
+      ({ input }) => this.discoverRules(input.request as SweepRequest),
     );
     this.systemWorkflowRunner.registerAction(
       ENGAGEMENT_SWEEP_ACTION_IDS.EVALUATE,
@@ -220,46 +240,69 @@ export class CronEngagementTriggersService implements OnModuleInit {
     );
   }
 
-  private async discoverRules(): Promise<{ items: RuleRequest[] }> {
-    return { items: await this.findArmedRuleRequests() };
+  /**
+   * One page of rules per sweep execution. The next page is queued before this
+   * one is checked or processed, so a rule that keeps failing cannot keep the
+   * pages after it from running.
+   */
+  private async discoverRules(
+    request: SweepRequest,
+  ): Promise<{ items: RuleRequest[] }> {
+    const rules = await this.readArmedRulePage(request.after);
+    const after = nextSweepCursor(rules, ({ id }) => id);
+    if (after) {
+      await this.queueSweep({ ...request, after }, ENGAGEMENT_PAGE_DELAY_MS);
+    }
+    return { items: await this.toEntitledRequests(rules) };
   }
 
-  private async findArmedRuleRequests(): Promise<RuleRequest[]> {
+  private async hasArmedRule(): Promise<boolean> {
     const pages = readSweepPages(
-      (after) =>
-        // tenant-scope-ignore: rule discovery sweeps every organization; each rule is then handled with its own organizationId
-        this.prisma.engagementRule.findMany({
-          orderBy: { id: 'asc' },
-          select: { id: true, organizationId: true, userId: true },
-          take: SWEEP_PAGE_SIZE,
-          where: {
-            isDeleted: false,
-            isEnabled: true,
-            state: EngagementRuleState.ARMED,
-            ...(after ? { id: { gt: after } } : {}),
-          },
-        }),
+      (after) => this.readArmedRulePage(after),
       ({ id }) => id,
     );
+    for await (const rules of pages) {
+      if ((await this.toEntitledRequests(rules)).length > 0) return true;
+    }
+    return false;
+  }
+
+  private readArmedRulePage(after: string | undefined) {
+    // tenant-scope-ignore: rule discovery sweeps every organization; each rule is then handled with its own organizationId
+    return this.prisma.engagementRule.findMany({
+      orderBy: { id: 'asc' },
+      select: { id: true, organizationId: true, userId: true },
+      take: SWEEP_PAGE_SIZE,
+      where: {
+        isDeleted: false,
+        isEnabled: true,
+        state: EngagementRuleState.ARMED,
+        ...(after ? { id: { gt: after } } : {}),
+      },
+    });
+  }
+
+  /** The rules whose organization can use Discovery. */
+  private async toEntitledRequests(
+    rules: { id: string; organizationId: string; userId: string }[],
+  ): Promise<RuleRequest[]> {
     const discoveryByOrganization = new Map<string, boolean>();
     const requests: RuleRequest[] = [];
-    for await (const rules of pages) {
-      for (const rule of rules) {
-        let hasDiscovery = discoveryByOrganization.get(rule.organizationId);
-        if (hasDiscovery === undefined) {
-          hasDiscovery = await this.moduleAccess.canStartWork(
-            rule.organizationId,
-            'discovery',
-          );
-          discoveryByOrganization.set(rule.organizationId, hasDiscovery);
-        }
-        if (hasDiscovery) {
-          requests.push({
-            organizationId: rule.organizationId,
-            ruleId: rule.id,
-            userId: rule.userId,
-          });
-        }
+    for (const rule of rules) {
+      let hasDiscovery = discoveryByOrganization.get(rule.organizationId);
+      if (hasDiscovery === undefined) {
+        hasDiscovery = await this.moduleAccess.canStartWork(
+          rule.organizationId,
+          'discovery',
+        );
+        discoveryByOrganization.set(rule.organizationId, hasDiscovery);
+      }
+      if (hasDiscovery) {
+        requests.push({
+          organizationId: rule.organizationId,
+          ruleId: rule.id,
+          userId: rule.userId,
+        });
       }
     }
     return requests;

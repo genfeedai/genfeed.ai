@@ -52,9 +52,10 @@ import {
   parseForEachOptions,
   scheduleForEach,
   WORKFLOW_FOR_EACH_ACTION_ID,
+  WORKFLOW_RUN_CHILD_ACTION_ID,
 } from '@api/collections/workflows/system-workflow-for-each.util';
 import { ensureHiddenSystemWorkflowMirror } from '@api/collections/workflows/system-workflow-mirror.util';
-import { assertReservedSystemActionAdmission } from '@api/collections/workflows/utils/reserved-system-action-admission.util';
+import { createSystemActionAdmission } from '@api/collections/workflows/utils/reserved-system-action-admission.util';
 import {
   WORKFLOW_ENGINE_ADAPTER,
   WORKFLOW_EXECUTOR,
@@ -84,7 +85,6 @@ import { ModuleRef } from '@nestjs/core';
 
 export { WORKFLOW_FOR_EACH_ACTION_ID };
 export const WORKFLOW_FOR_EACH_TENANT_ACTION_ID = 'workflow.for-each-tenant';
-export const WORKFLOW_RUN_CHILD_ACTION_ID = 'workflow.run-child';
 const MAX_NESTED_WORKFLOW_DEPTH = 8;
 
 export type {
@@ -118,6 +118,11 @@ export class SystemWorkflowRunnerService
   ) {}
 
   onModuleInit(): void {
+    // Installed before any executor registers, so none is ever reachable
+    // without it.
+    this.getEngineAdapter().useActionAdmission(
+      createSystemActionAdmission(this.prisma, this.workflowDefinitions),
+    );
     this.registerAction(WORKFLOW_FOR_EACH_ACTION_ID, (request) =>
       this.executeForEach(request),
     );
@@ -204,11 +209,6 @@ export class SystemWorkflowRunnerService
       this.getEngineAdapter().registerExecutor(
         actionId,
         async (node, inputs, context) => {
-          await assertReservedSystemActionAdmission(
-            this.prisma,
-            this.workflowDefinitions,
-            { actionId, nodeId: node.id, context },
-          );
           const moduleContext = getOrganizationModuleExecutionContext();
           if (moduleContext) {
             if (moduleContext.organizationId !== context.organizationId) {

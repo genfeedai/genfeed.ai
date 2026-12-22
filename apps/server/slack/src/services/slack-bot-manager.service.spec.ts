@@ -1,28 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@genfeedai/integrations', () => ({
-  BaseBotManager: class {
-    protected readonly logger: unknown;
-    protected bots = new Map();
-    constructor(logger: unknown) {
-      this.logger = logger;
-    }
-    protected sanitizeErrorForLog(error: unknown) {
-      return {
-        message: error instanceof Error ? error.message : String(error),
-      };
-    }
-    protected getActiveCount() {
-      return this.bots.size;
-    }
-    protected async addIntegration(_: unknown) {}
-    protected async updateIntegration(_: unknown) {}
-    protected async removeIntegration(_: unknown) {}
-    protected async handleRedisEvent(
-      _event: unknown,
-      _data: unknown,
-    ): Promise<void> {}
-  },
+vi.mock('@genfeedai/integrations', async (importOriginal) => ({
+  // The real base class: its lifecycle is what these managers run on.
+  ...(await importOriginal<typeof import('@genfeedai/integrations')>()),
+  BotWorkflowExecutionClient: class {},
   BotInternalApiClient: class {
     fetchActiveIntegrations = vi.fn().mockResolvedValue([]);
     fetchIntegration = vi.fn().mockResolvedValue(null);
@@ -30,43 +11,9 @@ vi.mock('@genfeedai/integrations', () => ({
     fetchWorkflow = vi.fn().mockResolvedValue(null);
   },
   IMAGE_MODELS: ['flux-pro', 'sdxl'],
-  IntegrationEvent: {},
-  OrgIntegration: {},
-  REDIS_EVENTS: {
-    INTEGRATION_CREATED: 'integration:created',
-    INTEGRATION_DELETED: 'integration:deleted',
-    INTEGRATION_UPDATED: 'integration:updated',
-  },
-  UserSettings: {},
   VIDEO_MODELS: ['runway', 'kling'],
-  WorkflowDefinition: {},
-  WorkflowInput: {},
-  WorkflowSession: {},
-  extractWorkflowExecutionSnapshot: vi.fn(),
   extractWorkflowInputs: vi.fn().mockReturnValue([]),
   extractWorkflowOutputsFromExecution: vi.fn().mockReturnValue([]),
-  isBotOpenToAllUsers: vi.fn(
-    (config: { allowedUserIds?: string[]; isOpenToAllUsers?: boolean }) =>
-      (config.allowedUserIds?.length ?? 0) === 0 &&
-      config.isOpenToAllUsers === true,
-  ),
-  isBotUserAuthorized: vi.fn(
-    (
-      config: {
-        allowedUserIds?: string[];
-        isOpenToAllUsers?: boolean;
-      },
-      userId?: string | null,
-    ) => {
-      const normalizedUserId = userId?.trim();
-      if (!normalizedUserId) return false;
-      const allowedUserIds = config.allowedUserIds ?? [];
-      return allowedUserIds.length > 0
-        ? allowedUserIds.includes(normalizedUserId)
-        : config.isOpenToAllUsers === true;
-    },
-  ),
-  isWorkflowExecutionTerminalStatus: vi.fn().mockReturnValue(false),
 }));
 
 vi.mock('@slack/bolt', () => ({

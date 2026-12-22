@@ -18,6 +18,7 @@ import {
   requestLocalLock,
 } from '@atproto/oauth-client-node';
 import { safeFetchWrap } from '@atproto-labs/fetch-node';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -57,10 +58,6 @@ export interface BlueskySessionBinding {
   read: () => Promise<NodeSavedSession | undefined>;
   remove: () => Promise<void>;
   write: (session: NodeSavedSession) => Promise<void>;
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
