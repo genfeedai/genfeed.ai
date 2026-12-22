@@ -99,7 +99,7 @@ describe('CreditDeductionQueueService', () => {
           data,
           id: jobId,
           name,
-          opts: { jobId },
+          opts: expect.objectContaining({ jobId }),
           state: 'waiting',
         },
       ]);
@@ -107,18 +107,25 @@ describe('CreditDeductionQueueService', () => {
   );
 
   it.each([
-    ['queueDeduction', 'deduct-credits'],
-    ['queueByokUsage', 'record-byok-usage'],
+    ['queueDeduction', 'deduct-credits', 'a usage charge', {}],
+    ['queueByokUsage', 'record-byok-usage', 'a BYOK usage record', {}],
+    ['queueDeduction', 'deduct-credits', 'an accepted generation', accepted],
+    ['queueByokUsage', 'record-byok-usage', 'accepted BYOK usage', accepted],
   ] as const)(
-    '%s retains accepted generation charges with bounded failed-job retention and the seven day retry window',
-    async (method, name) => {
-      await service[method](charge({ ...accepted, type: name }));
+    '%s (%s: %s) keeps retrying for seven days and keeps the failed job',
+    async (method, name, _label, fields) => {
+      await service[method](charge({ ...fields, type: name }));
 
-      expect(jobs[0]?.opts).toMatchObject({
-        attempts: 20_160,
-        backoff: { delay: 30_000, type: 'fixed' },
-        removeOnFail: { age: 30 * 24 * 3600, count: 5000 },
-      });
+      const opts = jobs[0]?.opts as {
+        attempts?: number;
+        backoff?: { delay: number; type: string };
+        removeOnFail?: unknown;
+      };
+      expect(opts.backoff?.type).toBe('fixed');
+      expect(
+        (opts.attempts ?? 0) * (opts.backoff?.delay ?? 0),
+      ).toBeGreaterThanOrEqual(7 * 24 * 3600 * 1000);
+      expect(opts.removeOnFail).toEqual({ age: 30 * 24 * 3600, count: 5000 });
     },
   );
 

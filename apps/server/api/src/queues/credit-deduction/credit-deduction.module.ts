@@ -8,13 +8,7 @@ import { Module } from '@nestjs/common';
   imports: [
     BullModule.registerQueue({
       defaultJobOptions: {
-        attempts: 3,
-        backoff: {
-          delay: 2000,
-          type: 'exponential',
-        },
         removeOnComplete: 100,
-        removeOnFail: 200,
       },
       name: CREDIT_DEDUCTION_QUEUE,
     }),
