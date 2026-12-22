@@ -43,12 +43,14 @@ function matches(row: Row, where: Row): boolean {
 describe('livestream workflow actions act on stored records', () => {
   let deliveries: Array<{ bot: Row; target: Row }>;
   let syncedBots: Row[];
+  let session: Row;
   let service: LivestreamBotWorkflowService;
 
   beforeEach(() => {
     deliveries = [];
     syncedBots = [];
-    const session: Row = {
+    const locks = new Set<string>();
+    session = {
       botId: 'bot-1',
       data: { status: 'active' },
       id: 'session-1',
@@ -63,7 +65,7 @@ describe('livestream workflow actions act on stored records', () => {
       livestreamBotSession: {
         findFirst: async ({ where }: { where: Row }) =>
           matches(session, where) ? session : null,
-        update: async ({ data }: { data: Row }) => ({ ...session, ...data }),
+        update: async ({ data }: { data: Row }) => Object.assign(session, data),
       },
     };
     const restreamChatService = {
@@ -87,7 +89,16 @@ describe('livestream workflow actions act on stored records', () => {
     );
     service = new LivestreamBotWorkflowService(
       livestreamService,
-      {} as never,
+      {
+        acquireLock: async (key: string) => {
+          if (locks.has(key)) return false;
+          locks.add(key);
+          return true;
+        },
+        releaseLock: async (key: string) => {
+          locks.delete(key);
+        },
+      } as never,
       {
         findOne: async (where: Row) =>
           matches(storedBot, where) ? storedBot : null,
@@ -157,6 +168,65 @@ describe('livestream workflow actions act on stored records', () => {
 
     expect(result).toMatchObject({ status: 'skipped' });
     expect(deliveries).toEqual([]);
+  });
+
+  const deliverStoredTarget = () =>
+    service.deliverActiveSessionTarget('org-1', {
+      item: storedTarget,
+      sessionId: 'session-1',
+    });
+
+  const minutesAgo = (minutes: number) =>
+    new Date(Date.now() - minutes * 60_000).toISOString();
+
+  it.each(['paused', 'stopped'])(
+    'does not post in a %s session',
+    async (status) => {
+      session.data = { status };
+
+      await expect(deliverStoredTarget()).resolves.toMatchObject({
+        status: 'skipped',
+      });
+      expect(deliveries).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['inside the message gap', { lastPostedAt: minutesAgo(1) }],
+    ['inside the posting cadence', { lastPostedAt: minutesAgo(5) }],
+    [
+      'at the hourly cap',
+      {
+        hourWindowStartedAt: minutesAgo(30),
+        hourlyPostCount: 6,
+        lastPostedAt: minutesAgo(20),
+      },
+    ],
+  ])('does not post to a platform %s', async (_limit, state) => {
+    session.data = {
+      platformStates: [{ hourlyPostCount: 1, platform: 'twitch', ...state }],
+      status: 'active',
+    };
+
+    await expect(deliverStoredTarget()).resolves.toMatchObject({
+      status: 'skipped',
+    });
+    expect(deliveries).toEqual([]);
+  });
+
+  it('posts once when the same target is delivered repeatedly', async () => {
+    const together = await Promise.all([
+      deliverStoredTarget(),
+      deliverStoredTarget(),
+    ]);
+    const after = await deliverStoredTarget();
+
+    expect([...together, after].map((result) => result.status)).toEqual([
+      'processed',
+      'skipped',
+      'skipped',
+    ]);
+    expect(deliveries).toHaveLength(1);
   });
 
   it('runs the chat sync on the stored bot named by id', async () => {

@@ -109,7 +109,16 @@ export class LivestreamBotWorkflowService {
     organizationId: string,
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
+    // One delivery per session at a time, so each one reads the limits the
+    // last one wrote.
+    const lockKey = `${AUTOMATION_WORKFLOW_IDS.LIVESTREAM_TARGET}:${organizationId}:${String(input.sessionId)}`;
+    let isLocked = false;
     try {
+      isLocked = await this.cacheService.acquireLock(
+        lockKey,
+        LIVESTREAM_BOT_LOCK_TTL_SECONDS,
+      );
+      if (!isLocked) return { status: 'skipped' };
       return await this.requireLivestreamService().deliverActiveSessionTarget(
         organizationId,
         input,
@@ -119,6 +128,8 @@ export class LivestreamBotWorkflowService {
         error: error instanceof Error ? error.message : String(error),
         status: 'failed',
       };
+    } finally {
+      if (isLocked) await this.cacheService.releaseLock(lockKey);
     }
   }
 

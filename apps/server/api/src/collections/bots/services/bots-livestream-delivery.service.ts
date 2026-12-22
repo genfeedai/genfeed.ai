@@ -8,6 +8,7 @@ import { brandScope, scopedWhere } from '@api/index';
 import { createYoutubeClient } from '@api/services/integrations/youtube/utils/youtube-client.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
+import { CredentialPlatform } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -87,10 +88,15 @@ export class BotsLivestreamDeliveryService {
     const organizationId = bot.organizationId;
 
     const credential = await this.prisma.credential.findFirst({
-      // A brand's bot posts only from that brand's accounts.
+      // A brand's bot posts only from that brand's accounts, and each chat only
+      // from an account of its own platform.
       where: scopedWhere(organizationId, {
         id: credentialId,
         isConnected: true,
+        platform:
+          target.platform === Platform.YOUTUBE
+            ? CredentialPlatform.YOUTUBE
+            : CredentialPlatform.TWITCH,
         ...brandScope(bot.brandId),
       }),
     });
