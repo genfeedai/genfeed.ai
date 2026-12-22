@@ -9,7 +9,8 @@ import {
 import { asYoutubeRequestAuth } from '@api/services/integrations/youtube/services/modules/youtube-api-auth.util';
 import { isYoutubePermissionDeniedError } from '@api/services/integrations/youtube/services/modules/youtube-api-failure.util';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
-import { youtube, type youtube_v3 } from '@googleapis/youtube';
+import { lazyYoutubeClient } from '@api/services/integrations/youtube/utils/youtube-client.util';
+import type { youtube_v3 } from '@googleapis/youtube';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -46,8 +47,8 @@ const OWNED_PLAYLIST_MAX_PAGES = 4;
 @Injectable()
 export class YoutubeMetadataService {
   private readonly constructorName = this.constructor.name;
-  private readonly youtubeAPI: youtube_v3.Youtube;
-  private readonly youtubeDataAPI: youtube_v3.Youtube;
+  private readonly youtubeAPI = lazyYoutubeClient({ version: 'v3' });
+  private readonly youtubeDataAPI: () => Promise<youtube_v3.Youtube>;
   private readonly isApiKeySet: boolean;
 
   constructor(
@@ -55,15 +56,13 @@ export class YoutubeMetadataService {
     private readonly youtubeAuthService: YoutubeAuthService,
     private readonly configService: ConfigService,
   ) {
-    this.youtubeAPI = youtube({ version: 'v3' });
-
     const apiKey = this.configService.get<string>('YOUTUBE_API_KEY');
     const auth =
       typeof apiKey === 'string' && apiKey.trim().length > 0
         ? apiKey
         : undefined;
     this.isApiKeySet = auth !== undefined;
-    this.youtubeDataAPI = youtube({
+    this.youtubeDataAPI = lazyYoutubeClient({
       auth,
       version: 'v3',
     });
@@ -75,7 +74,7 @@ export class YoutubeMetadataService {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const response = await this.youtubeDataAPI.videos.list({
+      const response = await (await this.youtubeDataAPI()).videos.list({
         id: [videoId],
         part: ['snippet', 'statistics', 'contentDetails'],
       });
@@ -127,7 +126,7 @@ export class YoutubeMetadataService {
         credentialId,
       ),
     );
-    const response = await this.youtubeAPI.videos.list({
+    const response = await (await this.youtubeAPI()).videos.list({
       auth,
       id: [videoId],
       part: ['snippet', 'statistics', 'contentDetails'],
@@ -158,7 +157,7 @@ export class YoutubeMetadataService {
         credentialId,
       ),
     );
-    const current = await this.youtubeAPI.videos.list({
+    const current = await (await this.youtubeAPI()).videos.list({
       auth,
       id: [videoId],
       part: ['snippet'],
@@ -167,7 +166,7 @@ export class YoutubeMetadataService {
     if (!snippet?.categoryId) {
       throw new Error('YouTube video not found for the connected channel');
     }
-    await this.youtubeAPI.videos.update({
+    await (await this.youtubeAPI()).videos.update({
       auth,
       part: ['snippet'],
       requestBody: {
@@ -208,7 +207,7 @@ export class YoutubeMetadataService {
         ),
       );
 
-      const response = await this.youtubeAPI.videos.list({
+      const response = await (await this.youtubeAPI()).videos.list({
         auth,
         id: [videoId],
         part: ['status'],
@@ -273,7 +272,7 @@ export class YoutubeMetadataService {
       timeout: PROVIDER_VERIFICATION_REQUEST_TIMEOUT_MS,
     };
 
-    const channels = await this.youtubeAPI.channels.list(
+    const channels = await (await this.youtubeAPI()).channels.list(
       { auth, mine: true, part: ['contentDetails'] },
       options,
     );
@@ -286,7 +285,7 @@ export class YoutubeMetadataService {
       throw new Error('YouTube verification channel unavailable or changed');
     }
 
-    const playlist = await this.youtubeAPI.playlistItems.list(
+    const playlist = await (await this.youtubeAPI()).playlistItems.list(
       {
         auth,
         maxResults: YOUTUBE_VERIFICATION_PAGE_SIZE,
@@ -304,7 +303,7 @@ export class YoutubeMetadataService {
       return { items: [], nextCursor: page.nextCursor };
     }
 
-    const videos = await this.youtubeAPI.videos.list(
+    const videos = await (await this.youtubeAPI()).videos.list(
       {
         auth,
         id: page.entries.map((entry) => entry.videoId),
@@ -340,7 +339,7 @@ export class YoutubeMetadataService {
     const playlists: YoutubeOwnedPlaylist[] = [];
     let pageToken: string | undefined;
     for (let page = 0; page < OWNED_PLAYLIST_MAX_PAGES; page += 1) {
-      const response = await this.youtubeAPI.playlists.list({
+      const response = await (await this.youtubeAPI()).playlists.list({
         auth,
         maxResults: OWNED_PLAYLIST_PAGE_SIZE,
         mine: true,
