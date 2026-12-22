@@ -583,8 +583,11 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_READ_VIDEOS,
-      (node, inputs) =>
-        service.readTrendSummaryVideos(actionInputs(node.config, inputs)),
+      (node, inputs, context) =>
+        service.readTrendSummaryVideos(
+          context.organizationId,
+          actionInputs(node.config, inputs),
+        ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_READ_HASHTAGS,
@@ -596,32 +599,36 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_RENDER,
-      (node, inputs) =>
+      (node, inputs, context) =>
         service.renderTrendSummaryNotifications(
+          context,
           actionInputs(node.config, inputs),
         ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_DELIVER_TELEGRAM,
-      (node, inputs) =>
+      (node, inputs, context) =>
         service.deliverTrendSummaryChannel(
           'telegram',
+          context,
           actionInputs(node.config, inputs),
         ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_DELIVER_EMAIL,
-      (node, inputs) =>
+      (node, inputs, context) =>
         service.deliverTrendSummaryChannel(
           'email',
+          context,
           actionInputs(node.config, inputs),
         ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_DELIVER_IN_APP,
-      (node, inputs) =>
+      (node, inputs, context) =>
         service.deliverTrendSummaryChannel(
           'inApp',
+          context,
           actionInputs(node.config, inputs),
         ),
     );

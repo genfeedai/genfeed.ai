@@ -49,11 +49,35 @@ const CADENCE_TO_FREQUENCY: Record<
 
 /** Most topics one summary lists, after the ones already sent are left out. */
 const SUMMARY_ITEM_LIMIT = 10;
+/** Outlives any pause a run can take between rendering and sending. */
+const RENDERED_SUMMARY_TTL_SECONDS = 31 * 24 * 60 * 60;
 
 type DeliveryChannels = {
   email: boolean;
   inApp: boolean;
   telegram: boolean;
+};
+
+type TrendSummaryRun = { executionId: string; organizationId: string };
+
+/** Who gets the summary of one organization and cadence, as of now. */
+type SummaryTarget = {
+  channels: DeliveryChannels;
+  emailAddress: string | null;
+  markerKey: string;
+  markerTtlSeconds: number;
+  minViralScore: number;
+  ownerUserId: string;
+  telegramChatId: string | null;
+};
+
+/** What a run rendered. Delivery sends this, not what the graph hands in. */
+type RenderedSummary = {
+  markerKey: string;
+  minViralScore: number;
+  summaryHtml: string;
+  summaryMessage: string;
+  trends: TrendDigestItem[];
 };
 
 export interface TrendNotificationWorkflowResult {
@@ -87,54 +111,15 @@ export class TrendNotificationWorkflowService {
     organizationId: string,
     cadence: TrendNotificationCadence,
   ): Promise<Record<string, unknown>> {
-    const owner = await this.findOrganizationOwner(organizationId);
-    if (!owner) {
-      return {
-        cadence,
-        organizationId,
-        reason: 'organization_owner_missing',
-        status: 'skipped',
-      };
-    }
-
-    const setting = await this.findOwnerSetting(owner.userId, cadence);
-    if (!setting) {
-      return {
-        cadence,
-        organizationId,
-        reason: 'settings_missing',
-        status: 'skipped',
-      };
-    }
-
-    const recipients = this.resolveRecipients(setting);
-    if (!recipients.email && !recipients.inApp && !recipients.telegram) {
-      return {
-        cadence,
-        organizationId,
-        reason: 'recipients_missing',
-        status: 'skipped',
-      };
-    }
-
-    const minViralScore = setting.trendNotificationsMinViralScore || 70;
-    return {
-      cadence,
-      channels: recipients,
-      emailAddress: setting.trendNotificationsEmailAddress,
-      markerKey: this.idempotencyKey(
-        organizationId,
-        cadence,
-        owner.userId,
-        setting,
-      ),
-      markerTtlSeconds: this.markerTtlSeconds(cadence),
-      minViralScore,
-      organizationId,
-      ownerUserId: owner.userId,
-      status: 'prepared',
-      telegramChatId: setting.trendNotificationsTelegramChatId,
-    };
+    const target = await this.resolveSummaryTarget(organizationId, cadence);
+    return 'reason' in target
+      ? {
+          cadence,
+          organizationId,
+          reason: target.reason,
+          status: 'skipped',
+        }
+      : { ...target, cadence, organizationId, status: 'prepared' };
   }
 
   /**
@@ -142,6 +127,7 @@ export class TrendNotificationWorkflowService {
    * brand. A brand without a niche gets no summary, never the global chart.
    */
   async readTrendSummaryVideos(
+    organizationId: string,
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     const state = this.readRecord(input.state);
@@ -150,7 +136,7 @@ export class TrendNotificationWorkflowService {
       typeof state.minViralScore === 'number' ? state.minViralScore : 70;
     try {
       const sources = await this.trendsService.getBrandDigestSources(
-        this.requiredString(state.organizationId, 'organizationId'),
+        organizationId,
         { minViralScore },
       );
       if (!sources) return { reason: 'brand_niche_missing', trends: [] };
@@ -188,6 +174,7 @@ export class TrendNotificationWorkflowService {
   }
 
   async renderTrendSummaryNotifications(
+    run: TrendSummaryRun,
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     const state = this.readRecord(input.state);
@@ -207,11 +194,21 @@ export class TrendNotificationWorkflowService {
     // The stored trends only change when a refresh ran, which is once every few
     // days. A window with nothing new since the last summary sends nothing,
     // instead of the same items again as new.
-    const organizationId =
-      typeof state.organizationId === 'string' ? state.organizationId : null;
-    const sentKeys = organizationId
-      ? await readSentDigestKeys(this.cacheService, organizationId)
-      : new Set<string>();
+    const { organizationId } = run;
+    const cadence = this.requiredCadence(state.cadence);
+    const target = await this.resolveSummaryTarget(organizationId, cadence);
+    if ('reason' in target) {
+      return {
+        cadence,
+        organizationId,
+        reason: target.reason,
+        status: 'skipped',
+      };
+    }
+    const sentKeys = await readSentDigestKeys(
+      this.cacheService,
+      organizationId,
+    );
     const fresh = found
       .filter((item) => !sentKeys.has(trendDigestItemKey(item)))
       .slice(0, SUMMARY_ITEM_LIMIT);
@@ -224,10 +221,8 @@ export class TrendNotificationWorkflowService {
       };
     }
     const acquired = await this.cacheService.acquireLock(
-      this.requiredString(state.markerKey, 'markerKey'),
-      typeof state.markerTtlSeconds === 'number'
-        ? state.markerTtlSeconds
-        : this.markerTtlSeconds(this.requiredCadence(state.cadence)),
+      target.markerKey,
+      target.markerTtlSeconds,
     );
     if (!acquired) {
       return {
@@ -237,9 +232,7 @@ export class TrendNotificationWorkflowService {
         trends: fresh,
       };
     }
-    if (organizationId) {
-      await rememberSentDigestKeys(this.cacheService, organizationId, fresh);
-    }
+    await rememberSentDigestKeys(this.cacheService, organizationId, fresh);
     // Written only now: a summary that is not sent must not pay for ideas.
     const brandLabel =
       typeof source.brandLabel === 'string' ? source.brandLabel : undefined;
@@ -256,36 +249,53 @@ export class TrendNotificationWorkflowService {
       appUrl: String(this.configService.get('GENFEEDAI_APP_URL') ?? ''),
       brandLabel,
     };
+    const rendered: RenderedSummary = {
+      markerKey: target.markerKey,
+      minViralScore: target.minViralScore,
+      summaryHtml: buildTrendDigestHtml(trends, options),
+      summaryMessage: buildTrendDigestMessage(trends, options),
+      trends,
+    };
+    const stored = await this.cacheService.set(
+      this.renderedSummaryKey(run, cadence),
+      rendered,
+      { ttl: RENDERED_SUMMARY_TTL_SECONDS },
+    );
+    if (!stored) {
+      throw new Error('The rendered trend summary could not be stored');
+    }
     return {
       ...state,
-      trends,
-      summaryMessage: buildTrendDigestMessage(trends, options),
-      summaryHtml: buildTrendDigestHtml(trends, options),
+      ...target,
+      ...rendered,
+      cadence,
+      organizationId,
       status: 'rendered',
     };
   }
 
   async deliverTrendSummaryChannel(
     channel: 'email' | 'inApp' | 'telegram',
+    run: TrendSummaryRun,
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
+    const notSent = { channel, sent: 0, skipped: true };
     const state = this.readRecord(input.state);
-    if (state.status !== 'rendered') return { channel, sent: 0, skipped: true };
-    const channels = this.readRecord(state.channels);
-    if (channels[channel] !== true) return { channel, sent: 0, skipped: true };
+    if (state.status !== 'rendered') return notSent;
     const cadence = this.requiredCadence(state.cadence);
-    const organizationId = this.requiredString(
-      state.organizationId,
-      'organizationId',
-    );
+    const { organizationId } = run;
     try {
-      const markerKey = this.requiredString(state.markerKey, 'markerKey');
-      const trends = Array.isArray(state.trends)
-        ? (state.trends as TrendDigestItem[])
-        : [];
+      const rendered = await this.cacheService.get<RenderedSummary>(
+        this.renderedSummaryKey(run, cadence),
+      );
+      if (!rendered) return notSent;
+      // Read at send time: a run can wait long enough for the owner to change.
+      const target = await this.resolveSummaryTarget(organizationId, cadence);
+      if ('reason' in target || !target.channels[channel]) return notSent;
+      const { markerKey, trends } = rendered;
       if (channel === 'telegram') {
         const chatId = this.requiredString(
-          state.telegramChatId,
+          target.telegramChatId,
           'telegramChatId',
         );
         await this.activityRecorder.dispatch({
@@ -297,10 +307,7 @@ export class TrendNotificationWorkflowService {
                 action: 'send_message',
                 payload: {
                   chatId,
-                  message: this.requiredString(
-                    state.summaryMessage,
-                    'summaryMessage',
-                  ),
+                  message: rendered.summaryMessage,
                   options: { parse_mode: ParseMode.MARKDOWN },
                 },
                 type: 'telegram',
@@ -312,7 +319,7 @@ export class TrendNotificationWorkflowService {
           topic: 'trends.summary',
         });
       } else if (channel === 'email') {
-        const to = this.requiredString(state.emailAddress, 'emailAddress');
+        const to = this.requiredString(target.emailAddress, 'emailAddress');
         await this.activityRecorder.dispatch({
           deduplicationKey: `message.trend-summary/${markerKey}/email`,
           messages: [
@@ -321,7 +328,7 @@ export class TrendNotificationWorkflowService {
               message: {
                 action: 'send_email',
                 payload: {
-                  html: this.requiredString(state.summaryHtml, 'summaryHtml'),
+                  html: rendered.summaryHtml,
                   subject: buildTrendDigestSubject(trends, cadence),
                   to,
                 },
@@ -339,17 +346,14 @@ export class TrendNotificationWorkflowService {
             deduplicationKey: `${ActivityKey.TREND_SUMMARY_READY}/${markerKey}`,
             payload: {
               cadence,
-              minViralScore:
-                typeof state.minViralScore === 'number'
-                  ? state.minViralScore
-                  : 70,
+              minViralScore: rendered.minViralScore,
               trends,
             },
           },
           key: ActivityKey.TREND_SUMMARY_READY,
           organizationId,
           source: ActivitySource.TREND_SCAN,
-          userId: this.requiredString(state.ownerUserId, 'ownerUserId'),
+          userId: target.ownerUserId,
           value: `${trends.length} trending topics`,
         });
       }
@@ -396,25 +400,58 @@ export class TrendNotificationWorkflowService {
     };
   }
 
-  private async findOrganizationOwner(
+  private async resolveSummaryTarget(
     organizationId: string,
-  ): Promise<{ email: string | null; userId: string } | null> {
-    const organization = await this.prisma.organization.findFirst({
-      select: {
-        user: { select: { email: true } },
-        userId: true,
-      },
-      where: { id: organizationId, isDeleted: false },
-    });
+    cadence: TrendNotificationCadence,
+  ): Promise<SummaryTarget | { reason: string }> {
+    const ownerUserId = await this.findOrganizationOwner(organizationId);
+    if (!ownerUserId) return { reason: 'organization_owner_missing' };
 
-    if (!organization?.userId) {
-      return null;
+    const setting = await this.findOwnerSetting(ownerUserId, cadence);
+    if (!setting) return { reason: 'settings_missing' };
+
+    const channels = this.resolveRecipients(setting);
+    if (!channels.email && !channels.inApp && !channels.telegram) {
+      return { reason: 'recipients_missing' };
     }
 
     return {
-      email: organization.user?.email ?? null,
-      userId: organization.userId,
+      channels,
+      emailAddress: setting.trendNotificationsEmailAddress,
+      markerKey: this.idempotencyKey(
+        organizationId,
+        cadence,
+        ownerUserId,
+        setting,
+      ),
+      markerTtlSeconds: this.markerTtlSeconds(cadence),
+      minViralScore: setting.trendNotificationsMinViralScore || 70,
+      ownerUserId,
+      telegramChatId: setting.trendNotificationsTelegramChatId,
     };
+  }
+
+  /** The owner, only while still an active member of the organization. */
+  private async findOrganizationOwner(
+    organizationId: string,
+  ): Promise<string | null> {
+    const organization = await this.prisma.organization.findFirst({
+      select: { userId: true },
+      where: { id: organizationId, isDeleted: false },
+    });
+    if (!organization?.userId) return null;
+
+    const member = await this.prisma.member.findFirst({
+      select: { id: true },
+      where: {
+        isActive: true,
+        isDeleted: false,
+        organizationId,
+        user: { is: { isDeleted: false } },
+        userId: organization.userId,
+      },
+    });
+    return member ? organization.userId : null;
   }
 
   private async findOwnerSetting(
@@ -474,6 +511,18 @@ export class TrendNotificationWorkflowService {
       recipientFingerprint,
       this.windowKey(cadence),
     ].join(':');
+  }
+
+  private renderedSummaryKey(
+    run: TrendSummaryRun,
+    cadence: TrendNotificationCadence,
+  ): string {
+    return this.cacheService.generateKey(
+      'trends:summary-rendered',
+      run.organizationId,
+      run.executionId,
+      cadence,
+    );
   }
 
   private windowKey(cadence: TrendNotificationCadence): string {
