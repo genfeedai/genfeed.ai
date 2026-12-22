@@ -7,6 +7,7 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { ApiKeyBrandFormInterceptor } from '@api/helpers/interceptors/api-key-brand-form/api-key-brand-form.interceptor';
 import { UploadValidationPipe } from '@api/helpers/pipes/upload-validation';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import {
@@ -50,6 +51,7 @@ export class AssetsIngestionController {
         fileSize: MAX_ASSET_UPLOAD_BYTES,
       },
     }),
+    ApiKeyBrandFormInterceptor,
   )
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   @ApiOperation({

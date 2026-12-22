@@ -1,9 +1,9 @@
 'use client';
 
-import { ThreadListRow } from '@ui/lists/thread-list/ThreadList';
 import { SidebarHighlightGroup } from '@ui/primitives/sidebar-active-highlight';
 import { Skeleton } from '@ui/primitives/skeleton';
-import { ArrowLeft, Lock, Sparkles, SquarePen } from 'lucide-react';
+import { ArrowLeft, Lock, PinOff, SquarePen } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 import MenuItem from '@/components/menus/item/MenuItem';
 import type {
   AppSidebarFrameProps,
@@ -25,23 +25,25 @@ function PendingPageRow({ id }: Pick<AppSidebarPendingPage, 'id'>) {
 }
 
 /**
- * The app's one navigation column: the assistant, New thread, the pages the
- * person keeps, More, then whatever fills the rest. Everything it shows comes
- * in through props, so it draws the same signed in and signed out. On a short
+ * The app's one navigation column: New thread, the pages the person keeps, More,
+ * then whatever fills the rest. Space tells the parts apart, not lines. What it
+ * shows comes in through props, so it is the same signed out. On a short
  * screen the pages scroll, so the body and the account stay in reach. With
  * `back`, the open page's own menu replaces all of it but the footer.
  */
 export default function AppSidebarFrame({
-  assistant,
   back,
   children,
   footer,
   label,
   more,
   newThread,
+  onUnpinPage,
   pages,
   search,
 }: AppSidebarFrameProps) {
+  const translate = useTranslations('common.appSidebar');
+
   return (
     <div
       className="flex h-full min-h-0 w-full flex-1 flex-col"
@@ -76,24 +78,6 @@ export default function AppSidebarFrame({
             className="min-h-0 overflow-y-auto px-1.5 pb-2 pt-1.5"
           >
             {search}
-            {assistant ? (
-              <ul className="pb-1">
-                <ThreadListRow
-                  data-testid="app-sidebar-assistant"
-                  href={assistant.href}
-                  isCurrent={assistant.isActive}
-                  leading={
-                    // Placed like the icons of the rows below, so both line up.
-                    <span className="ml-0.5 mr-1 flex size-5 shrink-0 items-center justify-center text-muted-foreground">
-                      <Sparkles aria-hidden="true" className="size-4" />
-                    </span>
-                  }
-                  status={null}
-                  subtitle={assistant.subtitle}
-                  title={assistant.label}
-                />
-              </ul>
-            ) : null}
             <SidebarHighlightGroup>
               <ul
                 className="flex flex-col gap-px"
@@ -133,6 +117,17 @@ export default function AppSidebarFrame({
                       onClick={page.onOpen}
                       outline={page.icon}
                       testId={`app-sidebar-page-${page.id}`}
+                      trailingAction={
+                        onUnpinPage && !page.isTemporary
+                          ? {
+                              icon: PinOff,
+                              label: translate('unpinPage', {
+                                page: page.label,
+                              }),
+                              onClick: () => onUnpinPage(page.id),
+                            }
+                          : undefined
+                      }
                       variant="icon"
                     />
                   ),
@@ -142,18 +137,14 @@ export default function AppSidebarFrame({
             {more}
           </nav>
           <div
-            className="flex min-h-40 flex-1 flex-col border-t border-border"
+            className="flex min-h-40 flex-1 flex-col"
             data-testid="app-sidebar-body"
           >
             {children}
           </div>
         </>
       )}
-      {footer ? (
-        <div className="shrink-0 border-t border-border px-2 py-1.5">
-          {footer}
-        </div>
-      ) : null}
+      {footer ? <div className="shrink-0 px-2 py-1.5">{footer}</div> : null}
     </div>
   );
 }

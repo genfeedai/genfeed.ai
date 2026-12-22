@@ -48,10 +48,16 @@ export interface ThreadListRowProps {
   /** The thread open on the page now. */
   isCurrent?: boolean;
   /**
-   * The thread's picture: a thumbnail or an avatar, 32px. The status then moves
-   * from an icon in front of the title to a named one under it.
+   * The thread's picture: a thumbnail or an avatar, 32px, or 56px with
+   * `pictureSize="lg"`. The status then moves from an icon in front of the title
+   * to a named one under it.
    */
   leading?: ReactNode;
+  /**
+   * `lg` leads with the picture: 56px, and the status and the subtitle each get
+   * a line of their own.
+   */
+  pictureSize?: 'md' | 'lg';
   /**
    * Opens the thread in place (a side pane) instead of following `href`. A
    * modified click (new tab, new window) still follows the link.

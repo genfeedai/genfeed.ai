@@ -2,10 +2,11 @@ import { render, screen } from '@testing-library/react';
 import { Plus } from 'lucide-react';
 
 import { describe, expect, it, vi } from 'vitest';
+import { SIDEBAR_ROW_CLASS } from '@/components/menus/item/sidebar-row.constant';
 import SidebarActionTrigger from './SidebarActionTrigger';
 
 describe('SidebarActionTrigger', () => {
-  it('renders a compact row with its icon and label', () => {
+  it('lines up with the page rows below it', () => {
     render(
       <SidebarActionTrigger
         icon={<Plus className="size-4" />}
@@ -18,16 +19,9 @@ describe('SidebarActionTrigger', () => {
 
     expect(button).toBeInTheDocument();
     expect(screen.getByText('New Task')).toHaveClass('min-w-0', 'flex-1');
-    expect(button).toHaveClass(
-      'h-control-sm',
-      'gap-2',
-      'px-2.5',
-      'py-1',
-      'rounded',
-      'hover:bg-foreground/5',
-      'focus-visible:bg-accent',
-    );
-    expect(button.firstElementChild).toHaveClass('size-4');
-    expect(button.firstElementChild).not.toHaveClass('size-5');
+    // The box of a page's row, so the icons and names below it line up.
+    expect(button).toHaveClass(SIDEBAR_ROW_CLASS);
+    expect(button.firstElementChild).toHaveClass('gap-3');
+    expect(button.firstElementChild?.firstElementChild).toHaveClass('size-5');
   });
 });

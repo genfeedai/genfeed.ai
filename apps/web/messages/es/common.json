@@ -434,7 +434,12 @@
     "pinPage": "Fijar {page} en la barra lateral",
     "unpinPage": "Dejar de fijar {page} en la barra lateral",
     "back": "Volver",
-    "needYou": "{count, plural, one {# hilo te necesita} other {# hilos te necesitan}}"
+    "customize": "Personalizar barra lateral",
+    "customizeHint": "Las páginas desactivadas siguen en Más.",
+    "groups": {
+      "daily": "A diario",
+      "app": "Apps"
+    }
   },
   "appRail": {
     "apps": "Aplicaciones",
@@ -1362,7 +1367,8 @@
     "waitForGeneration": "Esperar a que termine la generación",
     "untitled": "Sin título",
     "assistant": "Asistente",
-    "assistantHint": "Dirige todos tus hilos"
+    "assistantHint": "Dirige todos tus hilos",
+    "title": "Hilos"
   },
   "contextSidebar": {
     "close": "Cerrar detalles",
@@ -2186,6 +2192,7 @@
     "analytics": "Analíticas",
     "menu": "Menú",
     "threadsEmpty": "Tus hilos aparecerán aquí.",
+    "locked": "{page}: inicia sesión para abrir",
     "signIn": "Iniciar sesión",
     "createAccount": "Crear cuenta",
     "getMacApp": "Obtener la app para Mac",

@@ -11,10 +11,14 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
-const navigationMock = vi.hoisted(() => ({ search: '' }));
+const navigationMock = vi.hoisted(() => ({
+  router: { prefetch: vi.fn() },
+  search: '',
+}));
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => navigationMock.router,
   useSearchParams: () => new URLSearchParams(navigationMock.search),
 }));
 
@@ -235,6 +239,19 @@ describe('SignedOutStart', () => {
     rerender(<SignedOutStart />);
 
     expect(getComposer()).toHaveValue('Half a thought');
+  });
+
+  it('lists the rest of the app under More, behind sign in', () => {
+    render(<SignedOutStart />);
+    fireEvent.click(getSidebar().getByRole('button', { name: 'More' }));
+
+    const menu = within(screen.getByTestId('app-sidebar-more-menu'));
+    expect(
+      menu.getByRole('link', { name: 'Messages: sign in to open' }),
+    ).toHaveAttribute('href', expect.stringMatching(/^\/login/));
+    // Library has its own row, and nothing can be pinned without an account.
+    expect(menu.queryByRole('link', { name: /^Library/ })).toBeNull();
+    expect(menu.queryByRole('button')).toBeNull();
   });
 
   it('closes the phone menu once a page is picked', () => {

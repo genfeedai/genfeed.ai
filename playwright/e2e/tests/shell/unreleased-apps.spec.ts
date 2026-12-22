@@ -71,7 +71,9 @@ test.describe('Unreleased Storyboard', () => {
     await useCloudOrganization(page, []);
     await page.goto(orgPath('/apps'), { waitUntil: 'domcontentloaded' });
 
-    await expect(page.getByTestId('app-sidebar-assistant')).toBeVisible();
+    await expect(
+      page.getByTestId('agent-threads-panel-assistant'),
+    ).toBeVisible();
     await expect(page.getByTestId('app-sidebar-page-library')).toBeVisible();
     await expect(page.getByTestId('app-sidebar-page-storyboard')).toHaveCount(
       0,
