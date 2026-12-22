@@ -207,6 +207,7 @@ export class AgentContextAssemblyService {
       // The scoped tag lets brand-kit writes bust every brand-ctx variant for
       // the org without a keyspace SCAN.
       {
+        brandId: effectiveBrandId,
         tags: [SCOPED_CACHE_TAGS.BRAND_CONTEXT(organizationId)],
         ttl: CACHE_TTL_BRAND,
       },
@@ -224,7 +225,7 @@ export class AgentContextAssemblyService {
         this.cacheService.generateKey('brand-assets', organizationId, brandId),
         async () =>
           this.brandsService.resolveBrandKitAssets(brandId, organizationId),
-        { ttl: CACHE_TTL_BRAND },
+        { brandId, ttl: CACHE_TTL_BRAND },
       ),
       this.cacheService.getOrSet(
         this.cacheService.generateKey('org-settings', organizationId),
@@ -232,7 +233,7 @@ export class AgentContextAssemblyService {
           this.organizationSettingsService.findOne({
             organizationId: organizationId,
           }),
-        { ttl: CACHE_TTL_BRAND },
+        { isBrandNeutral: true, ttl: CACHE_TTL_BRAND },
       ),
     ]);
     const effectiveBrandAgentConfig = withApprovedBrandVoice(
@@ -692,7 +693,7 @@ export class AgentContextAssemblyService {
       ),
       async () =>
         this.brandMemoryService.getInsights(organizationId, brandId, 10),
-      { ttl: CACHE_TTL_MEMORY },
+      { brandId, ttl: CACHE_TTL_MEMORY },
     );
 
     if (insights?.length) {
@@ -862,7 +863,7 @@ export class AgentContextAssemblyService {
           RECENT_POSTS_LIMIT,
           query,
         ),
-      { ttl: CACHE_TTL_POSTS },
+      { brandId, ttl: CACHE_TTL_POSTS },
     );
 
     if (summaries?.length) {

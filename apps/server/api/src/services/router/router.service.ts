@@ -59,6 +59,7 @@ import {
   quoteModelBillablePricing,
 } from '@genfeedai/pricing';
 import { LoggerService } from '@libs/logger/logger.service';
+import { BrandGuardedMap } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import {
   ForbiddenException,
@@ -137,9 +138,10 @@ export class RouterService {
     medium: 2,
   };
 
-  private readonly usableModelsCache: RouterCache<ModelDocument[]> = new Map();
+  private readonly usableModelsCache: RouterCache<ModelDocument[]> =
+    new BrandGuardedMap();
   private readonly pricingProfileCache: RouterCache<BillablePricingProfileResult> =
-    new Map();
+    new BrandGuardedMap();
 
   constructor(
     private readonly logger: LoggerService,

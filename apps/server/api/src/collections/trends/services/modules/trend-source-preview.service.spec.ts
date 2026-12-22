@@ -7,6 +7,7 @@ import { ApifyService } from '@api/services/integrations/apify/services/apify.se
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Test, TestingModule } from '@nestjs/testing';
 
 const makeTrend = (overrides: Record<string, unknown> = {}): TrendEntity =>
@@ -183,6 +184,33 @@ describe('TrendSourcePreviewService', () => {
 
       expect(result).toEqual({ items: ['cached'] });
       expect(loadAccessControl).not.toHaveBeenCalled();
+    });
+
+    it('shares the organization feed only with a key of the brand it was built for', async () => {
+      cache.get.mockResolvedValue({ items: ['cached'] });
+      const loadAccessControl = vi.fn().mockResolvedValue({
+        connectedPlatforms: [],
+        lockedPlatforms: [],
+        trends: [],
+      });
+
+      await runWithBrandLimit(['brand-a'], async () => {
+        await expect(
+          service.getTrendContent(
+            { brandId: 'brand-a', organizationId: 'org' },
+            {},
+            loadAccessControl,
+          ),
+        ).resolves.toEqual({ items: ['cached'] });
+        await service.getTrendContent(
+          { organizationId: 'org' },
+          {},
+          loadAccessControl,
+        );
+      });
+
+      expect(loadAccessControl).toHaveBeenCalledTimes(1);
+      expect(cache.set).not.toHaveBeenCalled();
     });
 
     it('builds, ranks, and caches the feed on a cache miss', async () => {

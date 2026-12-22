@@ -15,6 +15,7 @@ import type { ITrendVideoPlayback } from '@genfeedai/contracts/interfaces';
 import { filesServiceAuthHeaders } from '@libs/auth/files-service-key';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { BrandGuardedMap } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
 import {
@@ -109,7 +110,10 @@ function isPlaybackSource(value: unknown): value is string {
 @Injectable()
 export class TrendPlaybackService {
   private readonly filesServiceUrl: string;
-  private readonly inFlight = new Map<string, Promise<ITrendVideoPlayback>>();
+  private readonly inFlight = new BrandGuardedMap<
+    string,
+    Promise<ITrendVideoPlayback>
+  >();
 
   constructor(
     private readonly prisma: PrismaService,

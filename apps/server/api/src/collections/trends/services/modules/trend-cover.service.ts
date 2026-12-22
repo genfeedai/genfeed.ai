@@ -11,6 +11,7 @@ import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ITrendVideoCover } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
+import { BrandGuardedMap } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
 import {
@@ -60,7 +61,10 @@ function isTikTokPage(value: unknown): value is string {
 @Traced()
 @Injectable()
 export class TrendCoverService {
-  private readonly inFlight = new Map<string, Promise<ITrendVideoCover>>();
+  private readonly inFlight = new BrandGuardedMap<
+    string,
+    Promise<ITrendVideoCover>
+  >();
 
   constructor(
     private readonly prisma: PrismaService,

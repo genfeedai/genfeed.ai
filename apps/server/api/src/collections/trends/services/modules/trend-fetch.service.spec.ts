@@ -9,6 +9,7 @@ import {
 } from '@api/services/integrations/instagram/services/instagram-hashtag-search.service';
 import { LinkedInTrendResolverService } from '@api/services/integrations/linkedin/services/linkedin-trend-resolver.service';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('TrendFetchService', () => {
@@ -294,6 +295,21 @@ describe('TrendFetchService', () => {
 
     expect(mockTwitterService.getTrends).not.toHaveBeenCalled();
     expect(second).toEqual(first);
+  });
+
+  it('shares no organization-wide trend cache with a brand-limited execution', async () => {
+    await runWithBrandLimit(['brand-2'], async () => {
+      await service.fetchTwitterTrends('org-1');
+      await service.fetchPlatformTrends('instagram', 'org-1', 'brand-1');
+    });
+
+    const organizationKey = expect.stringContaining('org-1');
+    expect(mockCacheService.get).not.toHaveBeenCalledWith(organizationKey);
+    expect(mockCacheService.set).not.toHaveBeenCalledWith(
+      organizationKey,
+      expect.anything(),
+      expect.anything(),
+    );
   });
 
   it('does not cache global (no org/brand) X trends inside fetchTwitterTrends', async () => {

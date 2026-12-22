@@ -6,6 +6,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelCategory } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { BrandGuardedMap } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -43,7 +44,7 @@ interface TallyRow {
 @Injectable()
 export class ModelOutcomeFeedbackService {
   private readonly constructorName = String(this.constructor.name);
-  private readonly cache = new Map<
+  private readonly cache = new BrandGuardedMap<
     string,
     { adjustments: Promise<Map<string, number>> }
   >();

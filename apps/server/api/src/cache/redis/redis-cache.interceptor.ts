@@ -77,6 +77,12 @@ export class RedisCacheInterceptor implements NestInterceptor {
 
     const request = context.switchToHttp().getRequest();
 
+    // A brand-limited key sees fewer rows than the callers its cache key is
+    // shared with (the key acts as its owner), so it neither reads nor fills.
+    if (request.user?.allowedBrandIds) {
+      return next.handle();
+    }
+
     // A preview token asks for unpublished content. Cache keys are built from
     // the public identifiers only, so serving or storing a preview response
     // would hand that content to the next anonymous caller.

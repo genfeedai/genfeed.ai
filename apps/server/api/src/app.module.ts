@@ -29,6 +29,7 @@ import { CombinedAuthGuard } from '@api/helpers/guards/combined-auth/combined-au
 import { ReadOnlyRoleGuard } from '@api/helpers/guards/read-only-role/read-only-role.guard';
 import { ReadOnlyRoleModule } from '@api/helpers/guards/read-only-role/read-only-role.module';
 import { ActionOriginInterceptor } from '@api/helpers/interceptors/action-origin/action-origin.interceptor';
+import { BrandLimitInterceptor } from '@api/helpers/interceptors/brand-limit/brand-limit.interceptor';
 import { RequestPrincipalInterceptor } from '@api/helpers/interceptors/request-principal/request-principal.interceptor';
 import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
 import { VoiceSamplesInterceptor } from '@api/helpers/interceptors/voice-samples/voice-samples.interceptor';
@@ -119,6 +120,11 @@ import { SentryModule } from '@sentry/nestjs/setup';
     {
       provide: APP_INTERCEPTOR,
       useClass: LocalIdentityInterceptor,
+    },
+    // Before every interceptor that may cache or share a read.
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: BrandLimitInterceptor,
     },
     {
       provide: APP_INTERCEPTOR,
