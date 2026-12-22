@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { Wand2 } from 'lucide-react';
 import { describe, expect, it, vi } from 'vitest';
 import MenuItem from '@/components/menus/item/MenuItem';
@@ -36,6 +36,26 @@ describe('MenuItem', () => {
     const { container } = render(<MenuItem label="Inbox" />);
     const rootElement = container.firstChild as HTMLElement;
     expect(rootElement).toBeInTheDocument();
+  });
+
+  it('runs its trailing action without opening the row', () => {
+    const onClick = vi.fn();
+    const onOpen = vi.fn();
+    render(
+      <MenuItem
+        href="/library"
+        label="Library"
+        onClick={onOpen}
+        trailingAction={{ icon: Outline, label: 'Unpin Library', onClick }}
+        variant="icon"
+      />,
+    );
+
+    const action = screen.getByRole('button', { name: 'Unpin Library' });
+    expect(screen.getByRole('link')).not.toContainElement(action);
+    fireEvent.click(action);
+    expect(onClick).toHaveBeenCalledOnce();
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   it('renders a badge count inline for expanded icon rows', () => {

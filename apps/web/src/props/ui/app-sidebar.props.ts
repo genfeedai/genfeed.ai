@@ -16,6 +16,8 @@ export interface AppSidebarPage {
   icon: IconComponent;
   id: string;
   isActive?: boolean;
+  /** Shown because it is open, not because the person keeps it. */
+  isTemporary?: boolean;
   /** Spoken reason the page is locked. The row shows a lock while it is set. */
   lockedLabel?: string;
   label: string;
@@ -28,21 +30,12 @@ export interface AppSidebarPendingPage {
   isPending: true;
 }
 
-interface AppSidebarAssistant {
-  href: string;
-  isActive: boolean;
-  label: string;
-  subtitle: string;
-}
-
 interface AppSidebarBack {
   label: string;
   onOpen: () => void;
 }
 
 export interface AppSidebarFrameProps {
-  /** The assistant, pinned above everything. Left out where there is none. */
-  assistant?: AppSidebarAssistant;
   /**
    * Set while the open page's own menu is shown. That menu then takes the place
    * of the whole main menu, with this row on top.
@@ -56,26 +49,39 @@ export interface AppSidebarFrameProps {
   /** The "More" entry, under the pages. */
   more?: ReactNode;
   newThread?: Pick<AppSidebarPage, 'href' | 'isActive' | 'label' | 'onOpen'>;
+  /** Moves a page's row to More. Leave out where the rows are fixed. */
+  onUnpinPage?: (pageId: string) => void;
   pages: readonly (AppSidebarPage | AppSidebarPendingPage)[];
   /** Shown first, for the phone drawer's search row. */
   search?: ReactNode;
 }
 
-/** A page listed under "More". Its click can be stopped, e.g. to open Admin in
- * the browser from the desktop app. */
-export interface AppSidebarMoreLink extends Omit<AppSidebarPage, 'onOpen'> {
+/** Admin, as an entry of the account menu. Its click can be stopped, to open it
+ * in the browser from the desktop app. */
+export interface AccountAdminLink {
+  href: string;
+  label: string;
   onOpen?: (event: MouseEvent<HTMLElement>) => void;
 }
 
 export interface AppSidebarMorePage extends AppSidebarPage {
+  /** What the page is for, beside its name. */
+  description: string;
+  /** The route manifest's group: a daily page or an app. */
+  group: string;
   isKept: boolean;
 }
 
 export interface AppSidebarMoreProps {
-  /** Pages with no pin, e.g. Admin. */
-  extraPages?: readonly AppSidebarMoreLink[];
-  onKeepChange: (pageId: string, isKept: boolean) => void;
+  /** Leave out where nothing can be pinned, e.g. signed out. */
+  onKeepChange?: (pageId: string, isKept: boolean) => void;
   pages: readonly AppSidebarMorePage[];
+}
+
+export interface AppSidebarCustomizeDialogProps
+  extends Required<AppSidebarMoreProps> {
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
 }
 
 export type AppSidebarCommandsProps = Pick<

@@ -15,9 +15,24 @@ import {
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
-import { Building2, CircleQuestionMark, LogOut, Tag, User } from 'lucide-react';
+import {
+  Building2,
+  ChevronsUpDown,
+  CircleQuestionMark,
+  Download,
+  LogOut,
+  Plug,
+  ShieldCheck,
+  Tag,
+  User,
+} from 'lucide-react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import AccountCredits from '@/components/topbars/credits-bar/AccountCredits';
+import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
+import { useIsMacBrowser } from '@/hooks/ui/use-is-mac-browser/use-is-mac-browser';
+import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
+import type { AccountAdminLink } from '@/props/ui/app-sidebar.props';
 
 interface DropdownItem {
   label: string;
@@ -26,6 +41,8 @@ interface DropdownItem {
 }
 
 interface UserDropdownProps {
+  /** Shown to the people who have Admin. */
+  admin?: AccountAdminLink;
   userName: string;
   imageUrl?: string | null;
   /**
@@ -33,6 +50,8 @@ interface UserDropdownProps {
    * wallet and no pages to open yet, so the menu is only the way to sign out.
    */
   isOnboarding?: boolean;
+  /** Opens Connectors. Leave out where Connectors has a button of its own. */
+  onOpenConnectors?: () => void;
   settingsScope?: 'all' | 'user';
   /** Shows the name beside the avatar, for a full-width sidebar. */
   showName?: boolean;
@@ -40,14 +59,20 @@ interface UserDropdownProps {
 }
 
 export default function UserDropdown({
+  admin,
   imageUrl,
   isOnboarding = false,
+  onOpenConnectors,
   settingsScope = 'all',
   showName = false,
   side = 'top',
   userName,
 }: UserDropdownProps) {
   const { orgHref } = useOrgUrl();
+  const translate = useTranslations('common.appRail');
+  const translateStart = useTranslations('common.signedOutStart');
+  const isDesktopClient = useIsDesktopClient();
+  const offersMacApp = useIsMacBrowser() && !isDesktopClient && !isOnboarding;
   // Cross-scope switcher for the scope-specific Settings sidebar: each entry
   // enters a settings scope, whose sidebar then shows only that scope's pages
   // (see buildSettingsMenuItems). Help is part of the personal scope. See #1231.
@@ -97,9 +122,15 @@ export default function UserDropdown({
         >
           <Avatar alt={userName} name={userName} size="md" src={imageUrl} />
           {showName ? (
-            <span className="min-w-0 truncate text-sm font-medium text-foreground/90">
-              {userName}
-            </span>
+            <>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground/90">
+                {userName}
+              </span>
+              <ChevronsUpDown
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
+            </>
           ) : null}
         </Button>
       </DropdownMenuTrigger>
@@ -118,6 +149,37 @@ export default function UserDropdown({
             </Link>
           </DropdownMenuItem>
         ))}
+        {onOpenConnectors && !isOnboarding ? (
+          <DropdownMenuItem onSelect={onOpenConnectors}>
+            <Plug className="size-4" />
+            {translate('connectors')}
+          </DropdownMenuItem>
+        ) : null}
+        {offersMacApp ? (
+          <DropdownMenuItem asChild>
+            <a
+              className="cursor-pointer"
+              href={DESKTOP_DOWNLOAD_URL}
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              <Download className="size-4" />
+              {translateStart('getMacApp')}
+            </a>
+          </DropdownMenuItem>
+        ) : null}
+        {admin && !isOnboarding ? (
+          <DropdownMenuItem asChild>
+            <Link
+              className="cursor-pointer"
+              href={admin.href}
+              onClick={admin.onOpen}
+            >
+              <ShieldCheck className="size-4" />
+              {admin.label}
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         {dropdownItems.length > 0 ? <DropdownMenuSeparator /> : null}
         <DropdownMenuItem asChild>
           <Link href={APP_ROUTES.LOGOUT} className="cursor-pointer">

@@ -64,4 +64,6 @@ export interface FilterMenuProps {
   className?: string;
   /** Sits inside a `SearchField`'s trailing edge: a compact trigger. */
   isAttached?: boolean;
+  /** An icon trigger for a tight header; its text is the accessible name. */
+  isIconOnly?: boolean;
 }

@@ -85,6 +85,32 @@ describe('ThreadListRow', () => {
     expect(within(link).getByRole('img', { name: 'Needs you' })).toBeVisible();
   });
 
+  it('gives the status and the subtitle a line each beside a large picture', () => {
+    render(
+      <ul>
+        <ThreadListRow
+          href="/acme/turbo/p1"
+          leading={<span>Picture</span>}
+          pictureSize="lg"
+          status="attention"
+          statusLabel="Needs you"
+          subtitle="Which hook opens the reel?"
+          time="Oct 21"
+          title="Spring launch"
+        />
+      </ul>,
+    );
+
+    const link = screen.getByRole('link', { name: /Spring launch/ });
+    expect(link).not.toHaveTextContent('·');
+    // The date shares the title's line, so the other lines get the full width.
+    expect(screen.getByText('Oct 21').parentElement).toBe(
+      screen.getByText('Spring launch').parentElement,
+    );
+    expect(screen.getByText('Needs you')).toBeVisible();
+    expect(screen.getByText('Which hook opens the reel?')).toBeVisible();
+  });
+
   it('keeps the actions menu beside the link and runs an action without opening the thread', async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();

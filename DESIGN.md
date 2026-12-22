@@ -1041,26 +1041,36 @@ stays for buttons, links and other non-field controls in content.
 The app's one navigation column (see Shell Layout). Below its header row and the
 switchers, from the top:
 
-1. The assistant, with the number of threads that need the person.
-2. New thread.
-3. The pages the person keeps. Library, Calendar and Analytics come first and are
+1. New thread.
+2. The pages the person keeps. Library, Calendar and Analytics come first and are
    kept by default; the rest follow the registry. A page that is not kept still
-   shows while it is open.
-4. More, a popover that lists every available page with a pin beside it, filled
-   while the page is in the sidebar, and Admin for superadmins.
-5. The body: the threads. Snoozed and Resolved hold the bottom of it, each a
+   shows while it is open. A kept page shows an unpin button on hover.
+3. More, a popover beside the menu (under it in the phone drawer) with the pages
+   that are not kept, in the manifest's Daily and Apps groups, each with what it
+   is for and a pin on hover. Customize sidebar, at its end, opens a dialog with a
+   switch per page.
+4. The body: the threads, under a header with Search and Filters as icons. The
+   assistant is the first row. Snoozed and Resolved hold the bottom, each a
    full-width row with its count and chevron, while the rest scrolls.
-6. The foot: the account, with its avatar and name, then Connectors and Settings.
-   The account menu carries the email and account actions.
+5. The foot: the account, with its avatar and name, then Settings. The account
+   menu carries credits, the settings scopes, Connectors, the Mac app, Admin for
+   superadmins, and Sign out.
 
-A page with its own menu replaces 1 to 5: Back on top, then the section's name,
+Space separates these parts, not lines. Search opens in place of the Threads
+header and folds away once it is empty and loses focus, or on Escape. Signed out,
+the pages under More show a lock and lead to sign in.
+
+A page with its own menu replaces 1 to 4: Back on top, then the section's name,
 its action and its items. Back returns to the main menu. Back and More use
 `SIDEBAR_ROW_CLASS`, the same row as the pages.
 
-A thread row (`ThreadListRow`) starts with a 32px picture: the latest thing the
-thread made, or the initials of its title. Beside it are the title and its time,
-then one line with the status as a small icon and a word in its color, and the
-preview. An idle thread shows only its preview, if it has one. On hover or focus
+A thread row (`ThreadListRow`, `pictureSize="lg"`) starts with a 56px picture: the
+latest thing the thread made, its brand's logo when it made words only, or the
+initials of its title. A spinner covers the picture while the thread works, and a
+dot marks one that needs the person or failed. Beside it are the title and its
+time, then the status as a small icon and a word in its color, then the preview, a
+line each. An idle thread shows only its preview, if it has one. Other lists use
+the 32px picture, with the status and the preview on one line. On hover or focus
 a checkbox takes the picture's place and the menu takes the time's. Touch keeps
 the picture, the time and the menu in view; Select in the menu brings the
 checkboxes. A row without a picture keeps its status icon in front.

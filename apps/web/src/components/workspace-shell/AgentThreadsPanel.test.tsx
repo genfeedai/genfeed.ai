@@ -308,6 +308,29 @@ describe('AgentThreadsPanel', () => {
     expect(screen.queryByRole('link', { name: /Shipped reel/ })).toBeNull();
   });
 
+  it('opens search from its icon, ready to type, and folds it away unused', async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Threads' })).toBeVisible();
+
+    const open = () =>
+      user.click(screen.getByRole('button', { name: 'Search threads' }));
+    await open();
+    expect(screen.getByLabelText('Search threads')).toHaveFocus();
+    await user.tab();
+    expect(screen.queryByRole('textbox')).toBeNull();
+
+    // A search in use stays when the focus leaves it; Escape ends it.
+    await open();
+    await user.keyboard('shipped');
+    await user.click(screen.getByRole('link', { name: /Shipped reel/ }));
+    expect(screen.getByLabelText('Search threads')).toHaveValue('shipped');
+    await user.type(screen.getByLabelText('Search threads'), '{Escape}');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.getByRole('link', { name: /Cut the trailer/ })).toBeVisible();
+  });
+
   it('says so when nothing matches', async () => {
     const user = userEvent.setup();
     renderPanel();
@@ -537,6 +560,59 @@ describe('AgentThreadsPanel', () => {
     vi.unstubAllGlobals();
   });
 
+  it('shows the logo of the brand for a thread that made words only', () => {
+    vi.stubGlobal(
+      'Image',
+      class {
+        complete = true;
+        naturalWidth = 1;
+        src = '';
+        addEventListener() {}
+        removeEventListener() {}
+      },
+    );
+    const brands = [
+      { id: 'brand-a', label: 'Moonrise', logoUrl: '/moonrise.png' },
+      { id: 'brand-b', label: 'Second' },
+    ];
+    const words = { attentionState: 'updated', lastAssistantPreview: 'Done' };
+    renderPanel({
+      brands,
+      threads: [
+        makeThread('captions', 'Captions', { ...words, brandId: 'brand-a' }),
+        makeThread('no-logo', 'Email', { ...words, brandId: 'brand-b' }),
+      ],
+    });
+    const picture = (id: string) => row(id).getByTestId('agent-thread-picture');
+
+    expect(picture('captions').querySelector('img')).toHaveAttribute(
+      'src',
+      '/moonrise.png',
+    );
+    expect(picture('no-logo').querySelector('img')).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it('marks on the picture what runs, what waits and what failed', () => {
+    renderPanel({
+      threads: [
+        makeThread('needs', 'Pick a hook', { pendingInputCount: 1 }),
+        makeThread('failed', 'Podcast clips', { runStatus: 'failed' }),
+        makeThread('running', 'Cut the trailer', { runStatus: 'running' }),
+        makeThread('ready', 'Captions', { attentionState: 'updated' }),
+      ],
+    });
+    const marks = (id: string) => [
+      row(id).queryAllByTestId('agent-thread-picture-mark').length,
+      row(id).queryAllByTestId('agent-thread-picture-running').length,
+    ];
+
+    expect(marks('needs')).toEqual([1, 0]);
+    expect(marks('failed')).toEqual([1, 0]);
+    expect(marks('running')).toEqual([0, 1]);
+    expect(marks('ready')).toEqual([0, 0]);
+  });
+
   it('shows an icon for a thread whose latest work is sound', () => {
     renderPanel({
       threads: [
@@ -576,8 +652,9 @@ describe('AgentThreadsPanel', () => {
     expect(row('approve').getByText('Needs approval')).toBeVisible();
     expect(row('answer').getByText('Needs input')).toBeVisible();
     expect(row('running').getByText('Working')).toBeVisible();
+    // A line each, the status first.
     expect(row('failed').getByRole('link')).toHaveTextContent(
-      'Failed · The provider did not answer.',
+      /Failed\s*The provider did not answer\./,
     );
     expect(row('quiet').queryByText('Idle')).toBeNull();
   });

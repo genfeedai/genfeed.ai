@@ -27,10 +27,11 @@ import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Avatar } from '@ui/primitives/avatar';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { Sparkles, SquarePen } from 'lucide-react';
+import { Search, SquarePen } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { AgentThreadsPanelProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
 import { useAgentThreadGroups } from '@/components/workspace-shell/use-agent-thread-groups';
 import { useAgentThreadMembers } from '@/components/workspace-shell/use-agent-thread-members';
@@ -42,6 +43,7 @@ import {
   AgentThreadsLoadMore,
 } from './AgentThreadsPaging';
 import AgentThreadTime from './AgentThreadTime';
+import AssistantPicture from './AssistantPicture';
 import { reloadOpenThreadMessages } from './reload-open-thread-messages.util';
 
 // The list is on every page, so each dialog's form controls load when it opens.
@@ -91,6 +93,7 @@ export default function AgentThreadsPanel({
   apiService,
   assistantHref,
   brandId = null,
+  brands = [],
   getThreadHref,
   hasMoreResolved = false,
   isAssistantOpen = false,
@@ -113,6 +116,13 @@ export default function AgentThreadsPanel({
   const translate = useTranslations('common.agentThreads');
   const translateOutput = useTranslations('common.agentOutput');
   const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const openSearch = () => {
+    // The field has to be there before it can take the focus.
+    flushSync(() => setIsSearchOpen(true));
+    searchInputRef.current?.focus();
+  };
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -445,7 +455,15 @@ export default function AgentThreadsPanel({
         href={getThreadHref(thread.id)}
         key={thread.id}
         isCurrent={thread.id === openThreadId}
-        leading={<AgentThreadPicture thread={thread} title={title} />}
+        leading={
+          <AgentThreadPicture
+            brand={brands.find(({ id }) => id === thread.brandId)}
+            status={status}
+            thread={thread}
+            title={title}
+          />
+        }
+        pictureSize="lg"
         onSelect={onOpenThread ? () => onOpenThread(thread.id) : undefined}
         selection={{
           isSelected: selectedIds.has(thread.id),
@@ -506,7 +524,7 @@ export default function AgentThreadsPanel({
       className="flex min-h-0 flex-1 flex-col"
       data-testid="agent-threads-panel"
     >
-      <div className="flex min-h-[3.25rem] shrink-0 items-center gap-1 px-2 pb-1 pt-2">
+      <div className="flex h-10 shrink-0 items-center gap-0.5 px-2">
         {isSelecting ? (
           <div
             aria-label={translate('selection.toolbar')}
@@ -539,48 +557,80 @@ export default function AgentThreadsPanel({
             </Button>
           </div>
         ) : (
-          <div className="min-w-0 flex-1">
-            <SearchField
-              ariaLabel={translate('search')}
-              className="w-full"
-              onChange={(event) => {
-                setSearchQuery(event.target.value);
-                if (event.target.value.trim()) paging?.loadAll();
-              }}
-              placeholder={translate('search')}
-              value={searchQuery}
-            >
-              <FilterMenu
-                isAttached
-                facets={[
-                  {
-                    defaultValue: AgentThreadOwnerFilter.ALL,
-                    key: 'owner',
-                    label: translate('filters.owner'),
-                    onChange: (value) =>
-                      setOwnerFilter(value as AgentThreadOwnerFilter),
-                    options: [
-                      {
-                        label: translate('filters.ownerAll'),
-                        value: AgentThreadOwnerFilter.ALL,
-                      },
-                      {
-                        label: translate('filters.ownerMine'),
-                        value: AgentThreadOwnerFilter.MINE,
-                      },
-                      {
-                        label: translate('filters.ownerShared'),
-                        value: AgentThreadOwnerFilter.SHARED,
-                      },
-                    ],
-                    selection: 'single',
-                    value: ownerFilter,
-                  },
-                ]}
-                onClear={() => setOwnerFilter(AgentThreadOwnerFilter.ALL)}
-              />
-            </SearchField>
-          </div>
+          <>
+            {isSearchOpen ? (
+              <div
+                className="min-w-0 flex-1"
+                onBlur={() => {
+                  if (!isSearching) setIsSearchOpen(false);
+                }}
+              >
+                <SearchField
+                  ariaLabel={translate('search')}
+                  className="w-full"
+                  inputRef={searchInputRef}
+                  onChange={(event) => {
+                    setSearchQuery(event.target.value);
+                    if (event.target.value.trim()) paging?.loadAll();
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Escape') return;
+                    setSearchQuery('');
+                    setIsSearchOpen(false);
+                  }}
+                  placeholder={translate('search')}
+                  value={searchQuery}
+                />
+              </div>
+            ) : (
+              <>
+                <h2 className="min-w-0 flex-1 truncate px-2 text-xs font-medium text-muted-foreground">
+                  {translate('title')}
+                </h2>
+                <Button
+                  ariaLabel={translate('search')}
+                  className="text-muted-foreground"
+                  data-testid="agent-threads-panel-search"
+                  icon={<Search aria-hidden="true" className="size-4" />}
+                  onClick={openSearch}
+                  size={ButtonSize.ICON}
+                  tooltip={translate('search')}
+                  type="button"
+                  variant={ButtonVariant.GHOST}
+                  withWrapper={false}
+                />
+              </>
+            )}
+            <FilterMenu
+              facets={[
+                {
+                  defaultValue: AgentThreadOwnerFilter.ALL,
+                  key: 'owner',
+                  label: translate('filters.owner'),
+                  onChange: (value) =>
+                    setOwnerFilter(value as AgentThreadOwnerFilter),
+                  options: [
+                    {
+                      label: translate('filters.ownerAll'),
+                      value: AgentThreadOwnerFilter.ALL,
+                    },
+                    {
+                      label: translate('filters.ownerMine'),
+                      value: AgentThreadOwnerFilter.MINE,
+                    },
+                    {
+                      label: translate('filters.ownerShared'),
+                      value: AgentThreadOwnerFilter.SHARED,
+                    },
+                  ],
+                  selection: 'single',
+                  value: ownerFilter,
+                },
+              ]}
+              isIconOnly
+              onClear={() => setOwnerFilter(AgentThreadOwnerFilter.ALL)}
+            />
+          </>
         )}
         {onNewThread ? (
           <Button
@@ -607,13 +657,9 @@ export default function AgentThreadsPanel({
               data-testid="agent-threads-panel-assistant"
               href={assistantHref}
               isCurrent={isAssistantOpen}
-              leading={
-                <Avatar
-                  fallback={<Sparkles aria-hidden="true" className="size-4" />}
-                  shape="square"
-                  size="md"
-                />
-              }
+              leading={<AssistantPicture />}
+              pictureSize="lg"
+              status={null}
               subtitle={translate('assistantHint')}
               title={translate('assistant')}
             />
@@ -670,7 +716,7 @@ export default function AgentThreadsPanel({
       </div>
       {hasFoot ? (
         <div
-          className="max-h-[60%] shrink-0 overflow-y-auto border-t border-border px-1.5 py-1"
+          className="max-h-[60%] shrink-0 overflow-y-auto px-1.5 py-1"
           data-testid="agent-threads-panel-foot"
           ref={footRef}
         >

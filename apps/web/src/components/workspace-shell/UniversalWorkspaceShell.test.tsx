@@ -1713,6 +1713,7 @@ describe('UniversalWorkspaceShell', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
         expect(threadDirectory.paging.loadMore).toHaveBeenCalledWith(null);
 
+        fireEvent.click(screen.getByRole('button', { name: 'Search threads' }));
         fireEvent.change(screen.getByLabelText('Search threads'), {
           target: { value: 'conversation 38' },
         });

@@ -45,7 +45,7 @@ export default function SignedOutTopbar(props: SignedOutNavigationProps) {
         </DialogTrigger>
         <DialogContent
           aria-describedby={undefined}
-          className="w-70 max-w-[85vw] border-r border-border bg-gray-100 p-0 pt-12 md:hidden"
+          className="w-70 max-w-[85vw] border-r border-border bg-menu p-0 pt-12 md:hidden"
           placement="left"
         >
           <DialogTitle className="sr-only">{t('menu')}</DialogTitle>

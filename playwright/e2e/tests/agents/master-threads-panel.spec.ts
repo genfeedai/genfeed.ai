@@ -508,7 +508,7 @@ test.describe('Agent assistant and thread list', () => {
     await expect(page.getByTestId('agent-threads-panel')).toHaveCount(1);
 
     // The assistant is pinned above the threads and never listed as one.
-    const assistant = list.getByTestId('app-sidebar-assistant');
+    const assistant = panel.getByTestId('agent-threads-panel-assistant');
     const workingGroup = panel.getByTestId('agent-threads-panel-group-working');
     await expect(assistant).toBeVisible();
     await expect(

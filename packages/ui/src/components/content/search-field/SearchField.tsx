@@ -19,7 +19,9 @@ export default function SearchField({
   ariaLabel,
   children,
   className,
+  inputRef,
   onChange,
+  onKeyDown,
   onSearch,
   placeholder,
   value,
@@ -71,7 +73,9 @@ export default function SearchField({
             ? 'pr-[calc(var(--search-trailing-width,5rem)+3rem)]'
             : undefined
         }
+        inputRef={inputRef}
         onChange={onChange}
+        onKeyDown={onKeyDown}
         onSearch={onSearch}
         placeholder={placeholder}
         showClearButton

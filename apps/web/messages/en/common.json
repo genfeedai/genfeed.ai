@@ -932,7 +932,8 @@
     "waitForGeneration": "Wait for generation",
     "untitled": "Untitled",
     "assistant": "Assistant",
-    "assistantHint": "Runs all your threads"
+    "assistantHint": "Runs all your threads",
+    "title": "Threads"
   },
   "contextSidebar": {
     "close": "Close details",
@@ -1771,7 +1772,12 @@
     "pinPage": "Pin {page} to sidebar",
     "unpinPage": "Unpin {page} from sidebar",
     "back": "Back",
-    "needYou": "{count, plural, one {# thread needs you} other {# threads need you}}"
+    "customize": "Customize sidebar",
+    "customizeHint": "Pages that are off stay under More.",
+    "groups": {
+      "daily": "Daily",
+      "app": "Apps"
+    }
   },
   "appRail": {
     "apps": "Apps",
@@ -2186,6 +2192,7 @@
     "analytics": "Analytics",
     "menu": "Menu",
     "threadsEmpty": "Your threads show up here.",
+    "locked": "{page}: sign in to open",
     "signIn": "Sign in",
     "createAccount": "Create account",
     "getMacApp": "Get the Mac app",
