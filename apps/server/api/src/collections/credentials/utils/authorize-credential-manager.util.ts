@@ -11,6 +11,7 @@ import type {
 } from '@api/helpers/guards/roles/roles.guard';
 import { assertOwnerOrAdminWithSettingsGrant } from '@api/helpers/utils/auth/api-key-settings-grant.util';
 import { ApiKeyScope } from '@genfeedai/contracts';
+import { traced } from '@libs/tracing/traced';
 
 interface CredentialManagerDependencies {
   brandsService: BrandsService;
@@ -24,32 +25,33 @@ interface CredentialManagerDependencies {
  * refreshes or tags a connected account goes through here. The role check
  * reads the live membership, before anything is read or changed.
  */
-export async function authorizeCredentialManager<
-  K extends keyof CredentialDocument & string,
->(
-  { brandsService, credentialsService, roles }: CredentialManagerDependencies,
-  request: RolesGuardRequest,
-  user: AuthenticatedUser,
-  credentialId: string,
-  select: Record<K | 'brandId' | 'platform', true>,
-) {
-  await assertOwnerOrAdminWithSettingsGrant(
-    roles,
-    request,
-    ApiKeyScope.BRAND_SETTINGS_WRITE,
-  );
-  const credential = await credentialsService.findOneSelect(
-    { id: credentialId, organizationId: user.organizationId },
-    select,
-  );
-  if (!credential) throw new NotFoundException('Credential', credentialId);
-  assertPlatformAvailable(credential.platform);
-  // A connection limited to some brands never reaches an account of another
-  // brand, and never one that belongs to no brand.
-  if (credential.brandId) {
-    await verifyBrandAccess(brandsService, credential.brandId, user);
-  } else if (user.allowedBrandIds?.length) {
-    throw new NotFoundException('Credential', credentialId);
-  }
-  return credential;
-}
+export const authorizeCredentialManager = traced(
+  'authorizeCredentialManager',
+  async <K extends keyof CredentialDocument & string>(
+    { brandsService, credentialsService, roles }: CredentialManagerDependencies,
+    request: RolesGuardRequest,
+    user: AuthenticatedUser,
+    credentialId: string,
+    select: Record<K | 'brandId' | 'platform', true>,
+  ) => {
+    await assertOwnerOrAdminWithSettingsGrant(
+      roles,
+      request,
+      ApiKeyScope.BRAND_SETTINGS_WRITE,
+    );
+    const credential = await credentialsService.findOneSelect(
+      { id: credentialId, organizationId: user.organizationId },
+      select,
+    );
+    if (!credential) throw new NotFoundException('Credential', credentialId);
+    assertPlatformAvailable(credential.platform);
+    // A connection limited to some brands never reaches an account of another
+    // brand, and never one that belongs to no brand.
+    if (credential.brandId) {
+      await verifyBrandAccess(brandsService, credential.brandId, user);
+    } else if (user.allowedBrandIds?.length) {
+      throw new NotFoundException('Credential', credentialId);
+    }
+    return credential;
+  },
+);
