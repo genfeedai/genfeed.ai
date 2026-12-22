@@ -399,7 +399,7 @@
     "packages/agent/src/components/useGenerationActionCard.ts": 2,
     "packages/agent/src/components/VoiceCloneCard.tsx": 2,
     "packages/agent/src/components/WorkflowExecuteCard.tsx": 1,
-    "packages/agent/src/hooks/use-agent-chat-container.ts": 8,
+    "packages/agent/src/hooks/use-agent-chat-container.ts": 7,
     "packages/agent/src/hooks/use-agent-chat-stream.ts": 4,
     "packages/agent/src/hooks/use-agent-dashboard-persistence.ts": 3,
     "packages/agent/src/hooks/use-agent-draft-context.ts": 4,

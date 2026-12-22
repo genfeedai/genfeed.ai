@@ -42,6 +42,7 @@ const beginRunHandoff = vi.fn((threadId: string) => ({
 }));
 const cancelRunHandoff = vi.fn();
 let isStreamingHookActive = false;
+let composerRenderCount = 0;
 const scrollIntoViewMock = vi.fn();
 const { pinConversationScrollToBottomMock } = vi.hoisted(() => ({
   pinConversationScrollToBottomMock: vi.fn(),
@@ -193,6 +194,7 @@ vi.mock('@genfeedai/agent/components/AgentChatInput', () => ({
     onStop?: () => void | Promise<void>;
     showStop?: boolean;
   }) {
+    composerRenderCount += 1;
     return (
       <div data-density={props.density} data-testid="chat-input">
         chat-input
@@ -291,7 +293,7 @@ vi.mock('@genfeedai/agent/components/TimelineWorkGroup', () => ({
 vi.mock('@genfeedai/agent/components/TimelineStreamingRow', () => ({
   TimelineStreamingRow: function MockTimelineStreamingRow(props: {
     entry?: {
-      runDurationLabel?: string | null;
+      runStartedAt?: string | null;
       streamState?: { streamingContent?: string };
     };
   }) {
@@ -300,7 +302,7 @@ vi.mock('@genfeedai/agent/components/TimelineStreamingRow', () => ({
       <div>
         streaming-row
         {content
-          ? ` streaming ${props.entry?.runDurationLabel ?? 'no-duration'}`
+          ? ` streaming ${props.entry?.runStartedAt ?? 'no-duration'}`
           : ''}
       </div>
     );
@@ -2776,6 +2778,34 @@ describe('AgentChatContainer', () => {
     expect(
       screen.getByRole('button', { name: 'Stop agent' }),
     ).toBeInTheDocument();
+  });
+
+  it('does not re-render the composer while the run timer ticks', async () => {
+    vi.useFakeTimers();
+    storeState.pendingInputRequest = null;
+    setRun({ status: 'running' });
+    setRun({ startedAt: new Date(Date.now() - 5_000).toISOString() });
+    storeState.stream.streamingContent = 'Partial answer';
+    isStreamingHookActive = true;
+
+    try {
+      render(
+        <AgentChatContainer
+          apiService={createApiService() as never}
+          isStreaming
+        />,
+      );
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      const rendersBeforeTicking = composerRenderCount;
+
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+
+      expect(composerRenderCount).toBe(rendersBeforeTicking);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renders the latest proposed plan in the conversation with its decision inside the card', async () => {
