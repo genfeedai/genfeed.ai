@@ -257,6 +257,60 @@ describe.skipIf(!connectionString)(
       });
     });
 
+    it('reports when a claim left by a dead worker can be reclaimed', async () => {
+      const executionId = randomUUID();
+      await prisma.$executeRaw`INSERT INTO workflow_executions
+        (id, "workflowId", "workflowVersionId", "userId", "organizationId", status, "updatedAt")
+        VALUES (${executionId}, ${id}, ${id}, ${id}, ${id}, 'RUNNING', now())`;
+      const held = { executionId, organizationId: id };
+      try {
+        expect(await service.findHeldClaimExpiry(held)).toBeNull();
+
+        // The worker claims the node and dies: nothing renews or completes it.
+        await service.tryClaim({ ...held, nodeId: 'publish' });
+        const stored = await prisma.workflowNodeClaim.findFirstOrThrow({
+          where: { ...held, nodeId: 'publish' },
+        });
+        const expiry = await service.findHeldClaimExpiry({
+          ...held,
+          liveAt: new Date(),
+        });
+        expect(expiry).toEqual(stored.leaseExpiresAt);
+        expect(
+          await service.findHeldClaimExpiry({
+            ...held,
+            liveAt: expiry ?? undefined,
+          }),
+        ).toBeNull();
+        expect(
+          await service.findHeldClaimExpiry({
+            executionId,
+            organizationId: randomUUID(),
+          }),
+        ).toBeNull();
+
+        // A provider-callback suspension owns its claim: its callback resumes it.
+        await prisma.$executeRaw`INSERT INTO ingredients (id, "organizationId", category, "updatedAt")
+          VALUES (${executionId}, ${id}, 'IMAGE', now())`;
+        await prisma.workflowNodeContinuation.create({
+          data: {
+            ...held,
+            actionId: 'imageGen',
+            ingredientId: executionId,
+            nodeId: 'publish',
+            provider: 'replicate',
+            workflowVersionId: id,
+          },
+        });
+        expect(await service.findHeldClaimExpiry(held)).toBeNull();
+      } finally {
+        await prisma.workflowNodeContinuation.deleteMany({ where: held });
+        await prisma.workflowExecution.deleteMany({
+          where: { id: executionId, organizationId: id },
+        });
+      }
+    });
+
     it('replays a completed branch inside admission without reserving credits again', async () => {
       const first = await service.tryClaim(params);
       if (first.action !== 'claimed')

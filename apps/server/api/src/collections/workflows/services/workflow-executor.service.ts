@@ -95,6 +95,7 @@ export class WorkflowExecutorService {
   private readonly actorMembership: WorkflowActorMembershipVerifier;
   private readonly nodeProgressTracker: WorkflowNodeProgressTrackerService;
   private readonly graphRunner: WorkflowNodeGraphRunnerService;
+  private readonly durableClaims: WorkflowNodeClaimService;
   private readonly executionRunner: WorkflowExecutionRunnerService;
 
   constructor(
@@ -169,7 +170,7 @@ export class WorkflowExecutorService {
     );
     // Prefer injected claim service; fall back to a prisma-backed instance so
     // durable (executionId, nodeId) claims always exist in process (#2359).
-    const durableClaims =
+    this.durableClaims =
       this.nodeClaimService ??
       new WorkflowNodeClaimService(this.prisma, this.logger);
     this.graphRunner = new WorkflowNodeGraphRunnerService(
@@ -179,7 +180,7 @@ export class WorkflowExecutorService {
       this.nodeProgressTracker,
       this.reviewGateService,
       this.executionsService,
-      durableClaims,
+      this.durableClaims,
       this.nodeContinuationService,
       this.generationBilling,
     );
@@ -783,6 +784,13 @@ export class WorkflowExecutorService {
     jobData: DelayResumeJobData,
   ): Promise<WorkflowExecutionResult> {
     return this.executionRunner.resumeAfterDelay(jobData);
+  }
+
+  /** See {@link WorkflowNodeClaimService.findHeldClaimExpiry}. */
+  findHeldClaimExpiry(
+    params: Parameters<WorkflowNodeClaimService['findHeldClaimExpiry']>[0],
+  ): Promise<Date | null> {
+    return this.durableClaims.findHeldClaimExpiry(params);
   }
   private async executeWorkflowDocument(
     workflowDoc: WorkflowDocument,

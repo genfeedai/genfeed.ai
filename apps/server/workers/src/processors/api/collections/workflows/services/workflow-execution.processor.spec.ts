@@ -10,11 +10,12 @@ import {
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { WorkflowExecutionProcessor } from '@workers/processors/api/collections/workflows/services/workflow-execution.processor';
-import { UnrecoverableError } from 'bullmq';
+import { DelayedError, UnrecoverableError } from 'bullmq';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 function createMockExecutorService() {
   return {
+    findHeldClaimExpiry: vi.fn().mockResolvedValue(null),
     continueExistingExecution: vi.fn().mockResolvedValue({
       executionId: 'exec-1',
       nodeResults: [],
@@ -1802,6 +1803,156 @@ describe('WorkflowExecutionProcessor', () => {
         60000,
         WORKFLOW_EXECUTION_QUEUE,
       );
+    });
+  });
+
+  describe('process - a run held by a dead worker (#14153)', () => {
+    const leaseExpiry = () => new Date(Date.now() + 20 * 60_000);
+    const running = {
+      executionId: 'exec-1',
+      nodeResults: [],
+      startedAt: new Date(),
+      status: WorkflowExecutionStatus.RUNNING,
+      totalCreditsUsed: 0,
+      workflowId: 'wf-1',
+    };
+    const triggerEvent = {
+      data: {},
+      organizationId: 'org-1',
+      platform: 'twitter',
+      type: 'mentionTrigger',
+      userId: 'user-1',
+    };
+    const systemRun = {
+      input: {
+        canonicalId: 'system.test',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      },
+    };
+
+    /** A job that remembers its stored data and where it was delayed to. */
+    function createDelayableJob(data: object) {
+      const delayedTo: number[] = [];
+      const job = createMockJob(data as WorkflowExecutionJobData, {
+        moveToDelayed: async (timestamp: number) => {
+          delayedTo.push(timestamp);
+        },
+        updateData: async (next: WorkflowExecutionJobData) => {
+          job.data = next;
+        },
+      });
+      return { delayedTo, job };
+    }
+
+    it('keeps a trigger job until the claim expires, then continues only its own runs', async () => {
+      const expiry = leaseExpiry();
+      mockExecutor.handleTriggerEvent.mockResolvedValueOnce([running]);
+      mockExecutor.findHeldClaimExpiry.mockResolvedValueOnce(expiry);
+      const { delayedTo, job } = createDelayableJob({
+        triggerEvent,
+        type: 'trigger',
+      });
+
+      await expect(
+        processor.process(job as never, 'token'),
+      ).rejects.toBeInstanceOf(DelayedError);
+      expect(delayedTo[0]).toBeGreaterThanOrEqual(expiry.getTime());
+
+      const second = await processor.process(job as never, 'token');
+
+      expect(second).toMatchObject({
+        results: [{ executionId: 'exec-1', status: 'COMPLETED' }],
+      });
+      expect(mockExecutor.handleTriggerEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a delay-resume job until the claim expires', async () => {
+      const expiry = leaseExpiry();
+      mockExecutor.resumeAfterDelay.mockResolvedValueOnce(running);
+      mockExecutor.findHeldClaimExpiry.mockResolvedValueOnce(expiry);
+      const { delayedTo, job } = createDelayableJob({
+        delayResumeData: {
+          delayNodeId: 'delay-1',
+          executionId: 'exec-1',
+          nodeOutputCache: {},
+          organizationId: 'org-1',
+          remainingNodeIds: ['publish'],
+          triggerEvent,
+          userId: 'user-1',
+          workflowId: 'wf-1',
+        },
+        type: 'delay-resume',
+      });
+
+      await expect(
+        processor.process(job as never, 'token'),
+      ).rejects.toBeInstanceOf(DelayedError);
+      expect(delayedTo[0]).toBeGreaterThanOrEqual(expiry.getTime());
+    });
+
+    it('keeps a system run until the claim expires', async () => {
+      const expiry = leaseExpiry();
+      mockSystemWorkflowRunner.startWorkflow.mockResolvedValueOnce({
+        execution: running,
+        provenance: {
+          executionId: 'exec-1',
+          workflowId: 'wf-1',
+          workflowLabel: 'System workflow',
+        },
+        userId: 'user-1',
+      });
+      mockExecutor.findHeldClaimExpiry.mockResolvedValueOnce(expiry);
+      const { delayedTo, job } = createDelayableJob({
+        systemRun,
+        type: 'system-run',
+      });
+
+      await expect(
+        processor.process(job as never, 'token'),
+      ).rejects.toBeInstanceOf(DelayedError);
+      expect(delayedTo[0]).toBeGreaterThanOrEqual(expiry.getTime());
+    });
+
+    it('continues a system run that was recorded as running while its claim was held', async () => {
+      mockExecutor.findHeldClaimExpiry.mockResolvedValueOnce(
+        new Date(Date.now() - 1_000),
+      );
+      const { job } = createDelayableJob({
+        systemRun: {
+          ...systemRun,
+          priorExecution: {
+            executionId: 'exec-1',
+            status: WorkflowExecutionStatus.RUNNING,
+            userId: 'user-1',
+            workflowId: 'wf-1',
+            workflowLabel: 'System workflow',
+          },
+        },
+        type: 'system-run',
+      });
+
+      await expect(
+        processor.process(job as never, 'token'),
+      ).resolves.toMatchObject({
+        executionId: 'exec-1',
+        status: WorkflowExecutionStatus.COMPLETED,
+      });
+    });
+
+    it('completes the job when a running run holds no claim', async () => {
+      mockExecutor.handleTriggerEvent.mockResolvedValueOnce([running]);
+      const { delayedTo, job } = createDelayableJob({
+        triggerEvent,
+        type: 'trigger',
+      });
+
+      await expect(
+        processor.process(job as never, 'token'),
+      ).resolves.toMatchObject({
+        results: [{ executionId: 'exec-1', status: 'RUNNING' }],
+      });
+      expect(delayedTo).toEqual([]);
     });
   });
 
