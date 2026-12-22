@@ -12,6 +12,7 @@ import {
   FilesRetryPolicy,
   sendFilesRequest,
 } from '@api/services/files-microservice/client/files-request-retry.util';
+import { selfHostedUploadTarget } from '@api/services/files-microservice/client/self-hosted-upload-target.util';
 import type {
   VideoQaInspection,
   VideoQaInspectionParams,
@@ -783,7 +784,7 @@ export class FilesClientService {
     key: string,
     type: string,
     contentType: string = 'application/octet-stream',
-    _expiresIn: number = 3600,
+    maxBytes?: number,
     contentLength?: number,
   ): Promise<{
     uploadMethod?: 'POST_JSON' | 'PUT';
@@ -794,13 +795,12 @@ export class FilesClientService {
     // In self-hosted mode (LOCAL + HYBRID), skip S3 presigned URL.
     // Return direct upload URL to the Files service, which uses LocalStorageProvider.
     if (isSelfHostedDeployment()) {
-      const localKey = `ingredients/${type}/${key}`;
-      return {
-        publicUrl: `/local/${localKey}`,
-        s3Key: localKey,
-        uploadMethod: 'POST_JSON',
-        uploadUrl: `${this.filesServiceUrl}/v1/files/upload`,
-      };
+      return selfHostedUploadTarget(this.filesServiceUrl, this.configService, {
+        contentType,
+        key,
+        maxBytes: contentLength ?? maxBytes,
+        type,
+      });
     }
 
     try {

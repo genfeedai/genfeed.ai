@@ -4,6 +4,11 @@ import {
   FILES_SERVICE_KEY_HEADER,
   readFilesServiceKey,
 } from '@libs/auth/files-service-key';
+import {
+  FILES_UPLOAD_TOKEN_QUERY_PARAM,
+  type FilesUploadGrant,
+  verifyFilesUploadToken,
+} from '@libs/auth/files-upload-token';
 import { isBearerTokenValid } from '@libs/auth/internal-api-key.guard';
 import { isPublicRoute } from '@libs/decorators/public.decorator';
 import {
@@ -21,17 +26,23 @@ import type { Request } from 'express';
 const IS_SELF_HOSTED_BROWSER_ROUTE_KEY = 'isSelfHostedBrowserRoute';
 
 /**
- * Marks a route the browser calls directly on a self-hosted install, where the
- * API hands the browser a files-service URL instead of a presigned S3 URL.
- * The route still requires the service key on Cloud.
+ * Marks a route a client calls directly on a self-hosted install, where the API
+ * hands it a files-service URL instead of a presigned S3 URL. There the route
+ * also accepts the upload token the API signed into that URL.
  */
 export const SelfHostedBrowserRoute = () =>
   SetMetadata(IS_SELF_HOSTED_BROWSER_ROUTE_KEY, true);
 
+/** `uploadGrant` is set when an upload token, not the service key, let it in. */
+export type UploadGrantRequest = Request & { uploadGrant?: FilesUploadGrant };
+
+const UPLOAD_TOKEN_REQUIRED_MESSAGE =
+  'Upload token missing or expired. Request a new upload URL and use it unchanged. If you use the Genfeed CLI, update it.';
+
 /**
  * App-wide service-to-service guard for the files service. Every route requires
- * the internal service key in `x-api-key`, except `@Public()` health routes and
- * self-hosted browser routes. It fails closed: with no key configured, every
+ * the internal service key in `x-api-key`, except `@Public()` health routes; a
+ * self-hosted browser route also accepts a signed upload token. It fails closed: with no key configured, every
  * protected route answers 503, except under `NODE_ENV=development` (like the
  * shared `InternalApiKeyGuard`), where `.env.example` leaves the key empty.
  * The self-hosted image always generates a key in its entrypoint.
@@ -48,10 +59,6 @@ class FilesServiceKeyGuard implements CanActivate {
       return true;
     }
 
-    if (isSelfHostedDeployment() && this.isSelfHostedBrowserRoute(context)) {
-      return true;
-    }
-
     const expected = readFilesServiceKey((key) => this.configService.get(key));
     if (!expected) {
       if (this.configService.isDevelopment) {
@@ -63,17 +70,37 @@ class FilesServiceKeyGuard implements CanActivate {
       );
     }
 
-    const supplied = context.switchToHttp().getRequest<Request>().headers[
-      FILES_SERVICE_KEY_HEADER
-    ];
+    const request = context.switchToHttp().getRequest<UploadGrantRequest>();
+    const supplied = request.headers[FILES_SERVICE_KEY_HEADER];
     if (
-      typeof supplied !== 'string' ||
-      !isBearerTokenValid(supplied, expected)
+      typeof supplied === 'string' &&
+      isBearerTokenValid(supplied, expected)
     ) {
-      throw new UnauthorizedException();
+      return true;
     }
 
-    return true;
+    if (isSelfHostedDeployment() && this.isSelfHostedBrowserRoute(context)) {
+      request.uploadGrant = this.readUploadGrant(request, expected);
+      return true;
+    }
+
+    throw new UnauthorizedException();
+  }
+
+  private readUploadGrant(
+    request: Request,
+    serviceKey: string,
+  ): FilesUploadGrant {
+    const token = request.query[FILES_UPLOAD_TOKEN_QUERY_PARAM];
+    const grant =
+      typeof token === 'string'
+        ? verifyFilesUploadToken(token, serviceKey)
+        : null;
+    if (!grant) {
+      throw new UnauthorizedException(UPLOAD_TOKEN_REQUIRED_MESSAGE);
+    }
+
+    return grant;
   }
 
   private isSelfHostedBrowserRoute(context: ExecutionContext): boolean {

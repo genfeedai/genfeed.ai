@@ -6,7 +6,11 @@ import {
   resolvePresignedDownloadKey,
   unlinkUploadedTemp,
 } from '@files/controllers/files-storage.util';
-import { SelfHostedBrowserRoute } from '@files/guards/files-service-key.guard';
+import {
+  SelfHostedBrowserRoute,
+  type UploadGrantRequest,
+} from '@files/guards/files-service-key.guard';
+import { applyUploadGrant } from '@files/guards/upload-grant';
 import { S3Service } from '@files/services/s3/s3.service';
 import {
   CDN_ROOT_UPLOAD_TYPES,
@@ -25,6 +29,7 @@ import {
   Inject,
   Param,
   Post,
+  Req,
   Res,
   StreamableFile,
   UploadedFile,
@@ -73,8 +78,9 @@ export class FilesStorageController {
 
   /**
    * Upload file to S3 with metadata extraction and image processing.
-   * On self-hosted installs the browser posts here directly (the API returns
-   * this URL with `uploadMethod: 'POST_JSON'` instead of a presigned S3 URL).
+   * On self-hosted installs clients post here directly (the API returns this
+   * URL with `uploadMethod: 'POST_JSON'` instead of a presigned S3 URL). A
+   * request let in by its upload token is stored where the token says.
    */
   @Post('upload')
   @SelfHostedBrowserRoute()
@@ -89,9 +95,12 @@ export class FilesStorageController {
         | { type: 'base64'; data: string; contentType: string }
         | { type: 'buffer'; data: string; contentType: string }; // base64 encoded buffer
     },
+    @Req() request?: UploadGrantRequest,
   ) {
     try {
-      const { key, type, source } = body;
+      const { key, type, source } = request?.uploadGrant
+        ? applyUploadGrant(request.uploadGrant, body?.source)
+        : body;
 
       this.logger.log('Upload request received', {
         key,
