@@ -426,10 +426,7 @@ export class PostingCadencesService {
     organizationId: string,
     identityKey: string,
   ): Promise<ICalendarSlot> {
-    const existing = await this.findAvailableReservation(
-      organizationId,
-      identityKey,
-    );
+    const existing = await this.findReservation(organizationId, identityKey);
     if (
       existing?.state === CalendarSlotState.FILLED &&
       existing.generatedItemId
@@ -475,10 +472,7 @@ export class PostingCadencesService {
     organizationId: string,
     identityKey: string,
   ): Promise<ICalendarSlot> {
-    const existing = await this.findAvailableReservation(
-      organizationId,
-      identityKey,
-    );
+    const existing = await this.findReservation(organizationId, identityKey);
     if (!existing || existing.state !== CalendarSlotState.GENERATING) {
       throw new BadRequestException(
         'Only an in-flight generate can be cancelled.',
@@ -616,10 +610,7 @@ export class PostingCadencesService {
     apiKeyContext?: ApiKeyPublishingContext,
     campaignId?: string,
   ): Promise<ICalendarSlotFillResult> {
-    const existing = await this.findAvailableReservation(
-      organizationId,
-      identityKey,
-    );
+    const existing = await this.findReservation(organizationId, identityKey);
     if (existing?.state === CalendarSlotState.SKIPPED) {
       throw new BadRequestException('This slot was skipped.');
     }
@@ -756,9 +747,7 @@ export class PostingCadencesService {
     organizationId: string,
     identityKey: string,
   ): Promise<ICalendarSlot> {
-    const reservation = await this.reservationDelegate().findFirst({
-      where: scopedWhere(organizationId, { identityKey }),
-    });
+    const reservation = await this.findReservation(organizationId, identityKey);
     if (reservation) {
       return reservationToSlot(reservation, '');
     }
@@ -784,28 +773,11 @@ export class PostingCadencesService {
     return projectedSlot(toCadence(cadence), identityKey, instant);
   }
 
-  /** The stored slot, refused to a caller who may not act on its channel. */
-  private async findAvailableReservation(
-    organizationId: string,
-    identityKey: string,
-  ): Promise<ReservationRecord | null> {
-    const reservation = await this.findReservation(organizationId, identityKey);
-    if (reservation) {
-      await this.validationService.assertChannelAvailable(
-        organizationId,
-        reservation.credentialId,
-      );
-    }
-    return reservation;
-  }
-
   private findReservation(
     organizationId: string,
     identityKey: string,
   ): Promise<ReservationRecord | null> {
-    return this.reservationDelegate().findFirst({
-      where: scopedWhere(organizationId, { identityKey }),
-    });
+    return this.validationService.findReservation(organizationId, identityKey);
   }
 
   private async restoreMissingAfterCreditExhaustion(
