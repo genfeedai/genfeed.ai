@@ -1,6 +1,7 @@
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
+import { brandOrUnbrandedClauses } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 /**
  * Trainings Operations Controller
  * Handles training operation routes:
@@ -206,6 +207,7 @@ export class TrainingsOperationsController {
         isDeleted: false,
         category: IngredientCategory.IMAGE,
         metadataId: { in: metadataIds },
+        AND: brandOrUnbrandedClauses(user),
       };
 
       const data = await this.ingredientsService.findAll(
@@ -270,6 +272,7 @@ export class TrainingsOperationsController {
             category: IngredientCategory.SOURCE,
             isDeleted: false,
             status: IngredientStatus.UPLOADED,
+            AND: brandOrUnbrandedClauses(user),
           },
         },
         {

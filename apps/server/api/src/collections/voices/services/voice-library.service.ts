@@ -7,6 +7,7 @@ import {
   parseVoiceProviders,
   toLibraryVoiceDocument,
 } from '@api/collections/voices/utils/voice-provider.util';
+import { brandOrUnbrandedClauses } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import { QueryDefaultsUtil } from '@api/helpers/utils/query-defaults/query-defaults.util';
@@ -80,28 +81,29 @@ export class VoiceLibraryService {
         where.voiceProvider = { in: requestedProviders };
       }
 
+      const clauses: Record<string, unknown>[] = brandOrUnbrandedClauses(user);
+      where.AND = clauses;
+
       if (normalizedSearch) {
-        where.AND = [
-          {
-            OR: [
-              {
-                label: { contains: normalizedSearch, mode: 'insensitive' },
+        clauses.push({
+          OR: [
+            {
+              label: { contains: normalizedSearch, mode: 'insensitive' },
+            },
+            {
+              externalVoiceId: {
+                contains: normalizedSearch,
+                mode: 'insensitive',
               },
-              {
-                externalVoiceId: {
-                  contains: normalizedSearch,
-                  mode: 'insensitive',
-                },
+            },
+            {
+              voiceProvider: {
+                contains: normalizedSearch,
+                mode: 'insensitive',
               },
-              {
-                voiceProvider: {
-                  contains: normalizedSearch,
-                  mode: 'insensitive',
-                },
-              },
-            ],
-          },
-        ];
+            },
+          ],
+        });
       }
 
       const ingredientResult = await this.voicesService.findAll(
@@ -216,6 +218,7 @@ export class VoiceLibraryService {
               : {}),
             category: IngredientCategory.VOICE,
             isCloned: true,
+            AND: brandOrUnbrandedClauses(user),
           }),
         },
         options,

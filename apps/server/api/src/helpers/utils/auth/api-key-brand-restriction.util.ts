@@ -106,3 +106,23 @@ export function brandRestrictionWhere(
     ? { brandId: { in: [...caller.allowedBrandIds] } }
     : {};
 }
+
+/**
+ * {@link brandRestrictionWhere} for rows that may belong to no brand, such as
+ * platform defaults and shared voices: those stay listed. Spread into an `AND`;
+ * empty for every caller without a brand limit.
+ */
+export function brandOrUnbrandedClauses(
+  caller: BrandRestrictedCaller | undefined,
+): Array<{ OR: Array<{ brandId: null | { in: string[] } }> }> {
+  return caller?.allowedBrandIds
+    ? [
+        {
+          OR: [
+            { brandId: null },
+            { brandId: { in: [...caller.allowedBrandIds] } },
+          ],
+        },
+      ]
+    : [];
+}
