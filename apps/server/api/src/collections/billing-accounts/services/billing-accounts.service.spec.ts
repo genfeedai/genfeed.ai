@@ -12,7 +12,7 @@ import {
   SubscriptionTier,
 } from '@genfeedai/contracts';
 import { REFERRAL_REWARD_REVERSAL_REFERENCE_TYPE } from '@genfeedai/contracts/constants';
-import { PRISMA_MODEL_METADATA } from '@genfeedai/prisma';
+import { PRISMA_MODEL_METADATA, type Prisma } from '@genfeedai/prisma';
 import { BillingAccountSerializer } from '@genfeedai/serializers';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import {
@@ -381,6 +381,28 @@ function organizationAccount(w: World, organizationId: string) {
 }
 
 describe('BillingAccountsService', () => {
+  describe('resolveForOrganization', () => {
+    it('reads through the client it is given, not its own connection', async () => {
+      // The service's own connection has no tables: any read on it rejects.
+      const service = new BillingAccountsService(
+        asPrismaService({}),
+        createMockLogger(),
+      );
+      const client = {
+        billingAccount: {
+          findFirst: async () => ({ id: 'ba_1', isDeleted: false }),
+        },
+        organization: {
+          findFirst: async () => ({ billingAccountId: 'ba_1', id: 'org_1' }),
+        },
+      } as unknown as Prisma.TransactionClient;
+
+      await expect(
+        service.resolveForOrganization('org_1', client),
+      ).resolves.toMatchObject({ id: 'ba_1' });
+    });
+  });
+
   describe('requireRole', () => {
     it.each([
       [BillingAccountMemberRole.OWNER, BillingAccountMemberRole.ADMINISTRATOR],

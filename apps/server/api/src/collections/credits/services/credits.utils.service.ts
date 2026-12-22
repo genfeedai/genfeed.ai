@@ -118,9 +118,8 @@ export class CreditsUtilsService implements ICreditsUtilsService {
   private async markOrganizationAsHavingCredits(
     organizationId: string,
   ): Promise<void> {
-    // `OrganizationSetting` has no `isDeleted` column, so `scopedWhere` built a
-    // filter Prisma rejects outright — every credit grant that reached this
-    // point threw PrismaClientValidationError (API-GENFEED-AI-7T).
+    // `OrganizationSetting` has no `isDeleted` column: a `scopedWhere` filter
+    // made every credit grant throw PrismaClientValidationError (API-GENFEED-AI-7T).
     const organizationSettings =
       await this.organizationSettingsService.findOneSelect(
         { organizationId },
@@ -190,13 +189,11 @@ export class CreditsUtilsService implements ICreditsUtilsService {
           idempotencyKey: options?.idempotencyKey,
           organizationId,
         });
-        // Replay of an already-applied deduction: the balance and ledger
-        // entry are untouched, but a prior attempt may have crashed before
-        // reaching cache invalidation below. Invalidate on every replay so a
-        // reaper-driven retry (e.g. referrals.service.ts) can't leave the
-        // access-bootstrap cache stale. Do not re-emit the websocket balance
-        // event or the credits.activity event for a transaction key that was
-        // already applied.
+        // Replay: the balance and ledger entry are untouched, but a prior attempt
+        // may have crashed before the cache invalidation below, so invalidate on
+        // every replay: a reaper-driven retry (e.g. referrals.service.ts) must
+        // not leave access-bootstrap stale. Do not re-emit the balance event or
+        // the credits.activity event.
         await this.accessBootstrapCacheService.invalidateForOrganization(
           organizationId,
         );
@@ -298,6 +295,7 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     );
     const account = await this.billingAccountsService.resolveForOrganization(
       input.organizationId,
+      tx,
     );
     const snapshot = await this.creditBalanceService.applyDelta(
       input.organizationId,
@@ -410,8 +408,10 @@ export class CreditsUtilsService implements ICreditsUtilsService {
     organizationId: string,
     tx?: PrismaTransactionClient,
   ): Promise<ICreditWalletSnapshot> {
-    const account =
-      await this.billingAccountsService.resolveForOrganization(organizationId);
+    const account = await this.billingAccountsService.resolveForOrganization(
+      organizationId,
+      tx,
+    );
 
     const balance = await this.creditBalanceService.getOrCreateBalance(
       organizationId,

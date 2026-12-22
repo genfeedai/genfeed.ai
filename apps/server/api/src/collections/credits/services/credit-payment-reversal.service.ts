@@ -374,8 +374,10 @@ export class CreditPaymentReversalService {
     tx: PrismaTransactionClient,
   ): Promise<ICreditWalletSnapshot | null> {
     const { organizationId } = grant;
-    const account =
-      await this.billingAccountsService.resolveForOrganization(organizationId);
+    const account = await this.billingAccountsService.resolveForOrganization(
+      organizationId,
+      tx,
+    );
     if (grant.billingAccountId && grant.billingAccountId !== account.id) {
       this.logger.warn(
         'payment reversal skipped: the organization changed billing account',

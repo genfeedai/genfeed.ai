@@ -157,6 +157,33 @@ describe('CreditsUtilsService', () => {
   });
 
   describe('deductCreditsFromOrganization', () => {
+    it('completes while its transaction holds the only free connection', async () => {
+      let isTransactionOpen = false;
+      billingAccountsService.resolveForOrganization.mockImplementation(
+        async (_organizationId: string, client?: PrismaTransactionClient) => {
+          if (isTransactionOpen && client !== txClient) {
+            throw new Error('No free connection outside the transaction');
+          }
+          return { id: 'ba_1' };
+        },
+      );
+      transactionUtil.runInTransaction.mockImplementationOnce(async (fn) => {
+        isTransactionOpen = true;
+        return await fn(txClient).finally(() => {
+          isTransactionOpen = false;
+        });
+      });
+
+      await expect(
+        buildService().deductCreditsFromOrganization(
+          'org_1',
+          'user_1',
+          40,
+          'test deduct',
+        ),
+      ).resolves.not.toThrow();
+    });
+
     it('runs balance read + write + ledger entry on the transaction client', async () => {
       const service = buildService();
 

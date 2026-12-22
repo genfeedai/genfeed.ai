@@ -88,7 +88,6 @@ export class CreditTransfersService {
   async transfer(input: ICreditTransferInput): Promise<ICreditTransferResult> {
     this.assertTransferable(input);
     const amounts = this.toAmounts(input.amount);
-
     const { payeeBalanceAfter, result } = await this.runWithRetry((tx) =>
       this.transferCore(input, amounts, tx),
     );
@@ -168,6 +167,7 @@ export class CreditTransfersService {
    */
   private async assertSeparateWallets(
     input: ICreditTransferInput,
+    tx: PrismaTransactionClient,
   ): Promise<void> {
     const [payerAccount, payeeAccount] = await Promise.all([
       runWithTenantContext(
@@ -175,6 +175,7 @@ export class CreditTransfersService {
         async () =>
           await this.billingAccountsService.resolveForOrganization(
             input.payerOrganizationId,
+            tx,
           ),
       ),
       runWithTenantContext(
@@ -182,6 +183,7 @@ export class CreditTransfersService {
         async () =>
           await this.billingAccountsService.resolveForOrganization(
             input.payeeOrganizationId,
+            tx,
           ),
       ),
     ]);
@@ -263,14 +265,19 @@ export class CreditTransfersService {
   /**
    * Free trial credits cannot be moved to another organization: otherwise new
    * accounts could be farmed and their trial credits pooled into one wallet.
-   * Only an organization that has paid for credits can send them.
+   * Only an organization that has paid for credits can send them. Read on the
+   * transaction, so every attempt decides on the wallet it is about to debit.
    */
-  private async assertPayerHasPaid(payerOrganizationId: string): Promise<void> {
+  private async assertPayerHasPaid(
+    payerOrganizationId: string,
+    tx: PrismaTransactionClient,
+  ): Promise<void> {
     const latestPaidGrant = await runWithTenantContext(
       { organizationId: payerOrganizationId },
-      () =>
-        this.creditTransactionsService.getLatestPaidGrantCredits(
+      async () =>
+        await this.creditTransactionsService.getLatestPaidGrantCredits(
           payerOrganizationId,
+          tx,
         ),
     );
     if (latestPaidGrant === null) {
@@ -347,8 +354,8 @@ export class CreditTransfersService {
     }
 
     await this.assertPayerOutsidePayee(input, tx);
-    await this.assertSeparateWallets(input);
-    await this.assertPayerHasPaid(payerOrganizationId);
+    await this.assertSeparateWallets(input, tx);
+    await this.assertPayerHasPaid(payerOrganizationId, tx);
     await this.assertPayeeBrand(input, tx);
 
     const transferId = randomUUID();
@@ -475,8 +482,10 @@ export class CreditTransfersService {
     organizationId: string,
     tx: PrismaTransactionClient,
   ): Promise<ICreditWalletSnapshot> {
-    const account =
-      await this.billingAccountsService.resolveForOrganization(organizationId);
+    const account = await this.billingAccountsService.resolveForOrganization(
+      organizationId,
+      tx,
+    );
     const balance = await this.creditBalanceService.getOrCreateBalance(
       organizationId,
       tx,
