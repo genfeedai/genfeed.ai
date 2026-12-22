@@ -15,7 +15,10 @@ type Row = Record<string, unknown>;
 type Dependencies = Parameters<typeof createPost>[0]['dependencies'];
 
 const matches = (row: Row, where: Row) =>
-  Object.entries(where).every(([key, value]) => row[key] === value);
+  Object.entries(where).every(([key, value]) => {
+    const allowed = (value as { in?: unknown[] } | null)?.in;
+    return allowed ? allowed.includes(row[key]) : row[key] === value;
+  });
 
 describe('createPost draft boundary', () => {
   const identity = {
@@ -216,6 +219,30 @@ describe('createPost draft boundary', () => {
       createPostDto: { ...draft, credentialId: 'credential-2' },
       dependencies,
       identity,
+    });
+
+    expect(posts).toEqual([expect.objectContaining({ brandId: 'brand-2' })]);
+  });
+
+  it('refuses an account outside the brands of a brand-limited key', async () => {
+    await expect(
+      createPost({
+        createPostDto: { ...draft, credentialId: 'credential-2' },
+        dependencies,
+        identity: { ...identity, allowedBrandIds: ['brand-1'] },
+      }),
+    ).rejects.toMatchObject({
+      response: { detail: 'Credential not found' },
+      status: 404,
+    });
+    expect(posts).toEqual([]);
+  });
+
+  it('accepts an account inside the brands of a brand-limited key', async () => {
+    await createPost({
+      createPostDto: { ...draft, credentialId: 'credential-2' },
+      dependencies,
+      identity: { ...identity, allowedBrandIds: ['brand-1', 'brand-2'] },
     });
 
     expect(posts).toEqual([expect.objectContaining({ brandId: 'brand-2' })]);
