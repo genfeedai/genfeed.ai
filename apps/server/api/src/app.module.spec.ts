@@ -12,8 +12,11 @@ vi.hoisted(() => {
 import { AppModule } from '@api/app.module';
 import { CombinedAuthGuard } from '@api/helpers/guards/combined-auth/combined-auth.guard';
 import { ReadOnlyRoleGuard } from '@api/helpers/guards/read-only-role/read-only-role.guard';
+import { ActionOriginInterceptor } from '@api/helpers/interceptors/action-origin/action-origin.interceptor';
+import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
+import { VoiceSamplesInterceptor } from '@api/helpers/interceptors/voice-samples/voice-samples.interceptor';
 import { MODULE_METADATA } from '@nestjs/common/constants';
-import { APP_GUARD, NestFactory } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR, NestFactory } from '@nestjs/core';
 
 interface ProviderRegistration {
   provide?: unknown;
@@ -66,5 +69,23 @@ describe('AppModule (API)', () => {
           provider.useExisting === ReadOnlyRoleGuard,
       ),
     ).toBe(true);
+  });
+
+  // A brand travels in many responses, so the rule for its saved voice samples
+  // is global. It asks who is calling and reads tenant data, so both come first.
+  it('registers VoiceSamplesInterceptor after the caller and tenant are known', () => {
+    const providers: ProviderRegistration[] =
+      Reflect.getMetadata(MODULE_METADATA.PROVIDERS, AppModule) ?? [];
+    const interceptors = providers
+      .filter((provider) => provider.provide === APP_INTERCEPTOR)
+      .map((provider) => provider.useClass);
+    const position = interceptors.indexOf(VoiceSamplesInterceptor);
+
+    expect(position).toBeGreaterThan(
+      interceptors.indexOf(ActionOriginInterceptor),
+    );
+    expect(position).toBeGreaterThan(
+      interceptors.indexOf(TenantContextInterceptor),
+    );
   });
 });

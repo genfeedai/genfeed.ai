@@ -355,10 +355,10 @@ describe('CreativePatternsService', () => {
     ];
 
     it.each(OUTSIDE_CALLERS)(
-      'hides YouTube patterns from %s and keeps the rest',
+      'shows %s only patterns known to be off YouTube',
       async (_caller, origin) => {
         for (const ids of await runWithActionOrigin(origin, listed)) {
-          expect(ids).toEqual(['general', 'short']);
+          expect(ids).toEqual(['short']);
         }
         await expect(
           runWithActionOrigin(origin, async () =>
