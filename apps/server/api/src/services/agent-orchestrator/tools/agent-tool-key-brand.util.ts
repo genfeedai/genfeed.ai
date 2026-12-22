@@ -1,7 +1,6 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { brandOrUnbrandedClauses } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import type { ToolBrandAccessContext } from '@api/services/agent-orchestrator/tools/agent-tool-brand-scope.util';
-import { apiKeyContextFromPrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import type { CanonicalToolDefinition } from '@genfeedai/actions';
 
 /** Parameters through which a tool call names a brand. */
@@ -43,7 +42,7 @@ export function keyDefaultBrandId(
 
 type ActingBrandContext = Pick<
   ToolBrandAccessContext,
-  'apiKeyContext' | 'brandId' | 'initiatingPrincipal'
+  'apiKeyContext' | 'brandId'
 >;
 
 /**
@@ -53,10 +52,7 @@ type ActingBrandContext = Pick<
 export function actingKeyBrandIds(
   context: ActingBrandContext,
 ): readonly string[] | undefined {
-  const allowedBrandIds = (
-    context.apiKeyContext ??
-    apiKeyContextFromPrincipal(context.initiatingPrincipal)
-  )?.allowedBrandIds;
+  const allowedBrandIds = context.apiKeyContext?.allowedBrandIds;
 
   return allowedBrandIds && context.brandId
     ? [context.brandId]

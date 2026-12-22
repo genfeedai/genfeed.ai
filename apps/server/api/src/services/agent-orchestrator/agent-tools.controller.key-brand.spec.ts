@@ -112,7 +112,7 @@ describe('agent tool calls of a brand-limited key', () => {
     expect(parametersOf('get_posts')).toBeUndefined();
   });
 
-  it.each([
+  it.each<[string, ExecuteAgentToolDto]>([
     ['in the parameters', { parameters: { brandId: SECOND_BRAND } }],
     ['in the context', { context: { brandId: SECOND_BRAND } }],
   ])('keeps a brand the call names %s', async (_label, body) => {
@@ -248,10 +248,10 @@ describe('agent tools that read without a brand argument', () => {
 
     const result = await handler.prepareWorkflowTrigger({}, restricted);
 
-    const offered = (result.nextActions?.[0]?.workflows ?? []) as Array<{
-      id: string;
-    }>;
-    expect(offered.map(({ id }) => id)).toEqual(['own', 'shared']);
+    const card = result.nextActions?.[0] as
+      | { workflows?: Array<{ id: string }> }
+      | undefined;
+    expect(card?.workflows?.map(({ id }) => id)).toEqual(['own', 'shared']);
   });
 
   it('counts approvals of the acting brand only', async () => {
