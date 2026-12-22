@@ -207,7 +207,7 @@ test('brand switch navigation preserves the destination brand parameters', async
     APP_ROUTES.LIBRARY.ASSETS,
   );
   const trigger = authenticatedPage
-    .getByTestId('brand-switcher-trigger')
+    .getByTestId('scope-switcher-trigger')
     .first();
   await expect(trigger).toBeVisible();
   await trigger.click();

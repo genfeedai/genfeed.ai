@@ -1,6 +1,9 @@
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
-import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { SchedulesService } from '@api/collections/schedules/services/schedules.service';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -126,6 +129,36 @@ describe('SchedulesService', () => {
           }),
         ]),
       );
+    });
+  });
+
+  describe('channel capabilities outside the Genfeed app', () => {
+    const platforms = () =>
+      service.listChannelCapabilities().map(({ platform }) => platform);
+
+    it.each(OUTSIDE_CALLERS)('leave YouTube out for %s', (_name, origin) => {
+      runWithActionOrigin(origin, () => {
+        expect(() => service.getChannelCapability('youtube')).toThrow(
+          YoutubeAppOnlyException,
+        );
+        expect(() =>
+          service.validateChannelTargetSettings({
+            platform: CredentialPlatform.YOUTUBE,
+          }),
+        ).toThrow(YoutubeAppOnlyException);
+        expect(platforms()).not.toContain(CredentialPlatform.YOUTUBE);
+        expect(platforms()).toContain(CredentialPlatform.INSTAGRAM);
+        expect(service.getChannelCapability('instagram').label).toBe(
+          'Instagram',
+        );
+      });
+    });
+
+    it.each(IN_APP_CALLERS)('still describe YouTube to %s', (_name, origin) => {
+      runWithActionOrigin(origin, () => {
+        expect(platforms()).toContain(CredentialPlatform.YOUTUBE);
+        expect(service.getChannelCapability('youtube').label).toBe('YouTube');
+      });
     });
   });
 

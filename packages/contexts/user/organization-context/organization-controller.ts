@@ -28,10 +28,6 @@ export type RoutedOrganizationStatus =
   | 'unauthorized'
   | 'unscoped';
 
-interface RoutedOrganizationSwitchFailure {
-  kind: 'activation';
-}
-
 export interface RoutedOrganizationState {
   confirmedOrganizationId: string | null;
   confirmedOrganizationSlug: string | null;
@@ -48,11 +44,6 @@ export interface RoutedOrganizationState {
    */
   provisionalOrganizationId: string | null;
   status: RoutedOrganizationStatus;
-  /**
-   * Set when the API refused a switch and the previous organization is back.
-   * A new object for every failure, so a consumer can tell one from the last.
-   */
-  switchFailure: RoutedOrganizationSwitchFailure | null;
 }
 
 const INITIAL_ORGANIZATION_STATE: RoutedOrganizationState = {
@@ -62,7 +53,6 @@ const INITIAL_ORGANIZATION_STATE: RoutedOrganizationState = {
   pendingOrganizationId: null,
   provisionalOrganizationId: null,
   status: 'loading',
-  switchFailure: null,
 };
 
 export type RoutedOrganizationMismatchReason =
@@ -443,7 +433,6 @@ export class OrganizationController {
         confirmedOrganizationSlug: switched.slug,
         pendingOrganizationId: null,
         status: 'matched',
-        switchFailure: null,
       }));
       return;
     }
@@ -514,7 +503,6 @@ export class OrganizationController {
           organizations,
           pendingOrganizationId: null,
           status: 'unauthorized',
-          switchFailure: null,
         });
       }
       return;
@@ -547,7 +535,6 @@ export class OrganizationController {
           organizations,
           pendingOrganizationId: null,
           status: 'switching',
-          switchFailure: null,
         });
       }
 
@@ -589,7 +576,6 @@ export class OrganizationController {
         organizations,
         pendingOrganizationId: null,
         status: 'matched',
-        switchFailure: null,
       });
     }
   }
@@ -630,6 +616,7 @@ export class OrganizationController {
 
   public async switchOrganization(
     organizationId: string,
+    onRefused?: () => void,
   ): Promise<string | null> {
     const getMembershipService = this.membership();
     const target = this.state.organizations.find(
@@ -667,7 +654,6 @@ export class OrganizationController {
       confirmedOrganizationSlug: null,
       pendingOrganizationId: target.id,
       status: 'switching',
-      switchFailure: null,
     }));
 
     const progress: SwitchProgress = { isActivated: false, switchedSlug: null };
@@ -684,7 +670,7 @@ export class OrganizationController {
             ),
           );
         } catch (error) {
-          this.failSwitch(generation, error, progress, previous);
+          this.failSwitch(generation, error, progress, previous, onRefused);
         }
       });
 
@@ -770,7 +756,6 @@ export class OrganizationController {
       organizations: confirmedOrganizations,
       pendingOrganizationId: confirmedTarget.id,
       status: 'switching',
-      switchFailure: null,
     });
     progress.switchedSlug = confirmedTarget.slug;
   }
@@ -780,6 +765,7 @@ export class OrganizationController {
     error: unknown,
     progress: SwitchProgress,
     previous: PreviousOrganization | null,
+    onRefused?: () => void,
   ): void {
     if (this.generation !== generation) {
       return;
@@ -799,8 +785,8 @@ export class OrganizationController {
         organizations: previous.organizations,
         pendingOrganizationId: null,
         status: 'matched',
-        switchFailure: { kind: 'activation' },
       });
+      onRefused?.();
       return;
     }
     this.releaseRequestOrganization();
@@ -929,7 +915,6 @@ export class OrganizationController {
         organizations,
         pendingOrganizationId: null,
         status: 'matched',
-        switchFailure: null,
       });
       return;
     }

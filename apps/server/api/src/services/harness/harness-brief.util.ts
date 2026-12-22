@@ -580,6 +580,20 @@ const buildHarnessBriefSections = (
 const joinBriefSections = (sections: readonly BriefSection[]): string =>
   sections.map((section) => section.text).join('\n\n');
 
+/** The brief without the example lines the brand's writing profile added. */
+export const withoutProfileExamples = (
+  brief: ContentHarnessBrief,
+): ContentHarnessBrief => {
+  const profileId = brief.receipts?.harnessProfileId;
+  if (!profileId) return brief;
+  return {
+    ...brief,
+    sources: brief.sources.filter(
+      (source) => !source.id.startsWith(`harness-${profileId}-`),
+    ),
+  };
+};
+
 export const formatHarnessBrief = (
   brief: ContentHarnessBrief | null | undefined,
 ): string => {

@@ -110,6 +110,72 @@ describe('VoiceSamplesInterceptor', () => {
     );
   });
 
+  /** The writing profile, its history and the approved identity of one brand. */
+  const profile = (examples: object, trail: object, sample: object) => ({
+    data: {
+      attributes: {
+        brandId: 'brand-1',
+        examples,
+        guardrails: ['No filler'],
+        snapshot: {
+          ...trail,
+          brandId: 'brand-1',
+          generationRules: {
+            examples: 'good' in examples ? RULE_EXAMPLES : [],
+            mandatory: [{ text: 'Be direct' }],
+          },
+          voice: { ...sample, tone: 'warm' },
+        },
+        voice: { style: 'short', tone: 'warm' },
+      },
+      id: 'profile-1',
+      type: 'harness-profile',
+    },
+  });
+  const RULE_EXAMPLES = [{ polarity: 'positive', text: 'quoted' }];
+  const savedProfile = () =>
+    profile(
+      { avoid: ['rejected'], good: ['quoted'] },
+      {
+        avoidFeedback: [{ content: 'rejected' }],
+        goodFeedback: [{ content: 'quoted' }],
+      },
+      { sample: 'quoted' },
+    );
+
+  it.each(OUTSIDE_CALLERS)(
+    'leaves example lines out for %s and keeps tone, style and rules',
+    async (_caller, origin) => {
+      await expect(respond(origin, { body: savedProfile() })).resolves.toEqual(
+        profile({}, {}, {}),
+      );
+    },
+  );
+
+  it('keeps the example lines of a brand without YouTube', async () => {
+    await expect(
+      respond(OUTSIDE, { body: savedProfile(), hasYoutube: false }),
+    ).resolves.toEqual(savedProfile());
+  });
+
+  it.each(IN_APP_CALLERS)(
+    'keeps the example lines for %s',
+    async (_caller, origin) => {
+      await expect(respond(origin, { body: savedProfile() })).resolves.toEqual(
+        savedProfile(),
+      );
+    },
+  );
+
+  it('leaves other lists named examples alone', async () => {
+    const body = {
+      brandId: 'brand-1',
+      examples: [{ id: 'ad-1', text: 'a hook' }],
+      sample: 'audio',
+    };
+    await expect(respond(OUTSIDE, { body })).resolves.toEqual(body);
+  });
+
   it('returns a voice just drafted for the caller in full', async () => {
     await expect(
       respond(OUTSIDE, {

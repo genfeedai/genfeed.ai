@@ -996,8 +996,9 @@ side), all level, with no line below:
 
 - **Menu:** the sidebar toggle, back and forward (desktop client only) and Search,
   8px from the edge or after the macOS traffic lights. They stay at the same x
-  when the sidebar closes and then start the page's row. The organization and
-  brand switchers have the next row; with the sidebar closed they follow Search.
+  when the sidebar closes and then start the page's row. The brand and
+  organization switcher has the next row; with the sidebar closed it follows
+  Search.
 - **Page:** the breadcrumb, then credits, apps and sync at the end. The breadcrumb is
   the way back from a detail page, so the page has no Back button of its own.
 - **Side panel:** the view's title and actions, then the Notifications, Chat and
@@ -1005,7 +1006,7 @@ side), all level, with no line below:
   or shut. The toggle of the open view is pressed; pressing it again closes the
   panel. A page's own right column (the Agent's) puts its toggle there too.
 
-On phones the one top bar holds the menu button, the switchers, the page's
+On phones the one top bar holds the menu button, the switcher, the page's
 controls and the toggles. It has no breadcrumb, so a detail page links to its parent
 above its title, or first in the pane's header row. The page's buttons fill the
 title's row, and the tabs, Filters and the date range share the next one. The topbar element is a clear strip over the columns'
@@ -1029,7 +1030,7 @@ the main button last, then a second row for search and filters on pages that hav
 them. Below `md` the document scrolls under a fixed topbar, the header scrolls
 with the page, and the sidebar opens as a drawer from the left.
 
-**Focus on shell chrome is a quiet fill.** Sidebar rows, topbar switchers and icon
+**Focus on shell chrome is a quiet fill.** Sidebar rows, the topbar switcher and icon
 buttons, the sidebar toggle and switcher menu rows mark keyboard focus with
 `SHELL_CHROME_FOCUS_CLASS` (`focus-visible:bg-accent`, no ring, no offset, no
 browser outline). After a menu closes with Escape, focus returns to its trigger,
@@ -1039,7 +1040,7 @@ stays for buttons, links and other non-field controls in content.
 ### Sidebar
 
 The app's one navigation column (see Shell Layout). Below its header row and the
-switchers, from the top:
+brand and organization switcher, from the top:
 
 1. New thread.
 2. The pages the person keeps. Library, Calendar and Analytics come first and are
@@ -1056,6 +1057,13 @@ switchers, from the top:
 5. The foot: the account, with its avatar and name, then Settings. The account
    menu carries credits, the settings scopes, Connectors, the Mac app, Admin for
    superadmins, and Sign out.
+
+The switcher is one control: the brand's picture and name with the organization
+under it, or the organization with "All brands". Its menu lists the organizations,
+then the brands. What a list can do sits as icons beside its title (New
+organization; New brand and Manage brands), never as rows at the end, and what a
+row can do shows on hover. In the top bar it is one line. Admin and the personal
+settings pages have no switcher.
 
 Space separates these parts, not lines. Search opens in place of the Threads
 header and folds away once it is empty and loses focus, or on Escape. Signed out,
@@ -1114,7 +1122,7 @@ displayed value change?**
 
 | Affordance | Promise | Use |
 |------------|---------|-----|
-| `ChevronsUpDown` | Replaces the value displayed by the trigger | Organization and brand switchers; Select and combobox triggers; model pickers |
+| `ChevronsUpDown` | Replaces the value displayed by the trigger | The brand and organization switcher; Select and combobox triggers; model pickers |
 | `ChevronDown` | Reveals commands or content beneath an unchanged trigger | Action and overflow menus, accordions, disclosures, and apply-style filters |
 
 Both use the existing 14 / 16 / 20px icon scale and a muted foreground role.

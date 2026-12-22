@@ -234,6 +234,11 @@ export function knownOffYoutubePostFilters(): Prisma.PostWhereInput[] {
     : [];
 }
 
+/** Leaves YouTube posts out for an outside caller, as a list for `AND`. */
+export function hiddenYoutubePostFilters(): Prisma.PostWhereInput[] {
+  return isYoutubeHiddenFrom() ? otherPlatformPostFilters() : [];
+}
+
 /**
  * Leaves YouTube posts out of a report to a linked chat channel, as a list for
  * `AND`. The delivery job has no caller, so this asks about the channel itself.
@@ -296,6 +301,9 @@ export function hiddenYoutubeDataFilters(): Array<{
   ];
 }
 
+/** The platform a creative pattern gets when its posts named none. */
+const UNKNOWN_PATTERN_PLATFORM = 'all';
+
 /**
  * `hiddenYoutubeDataFilters` for rows summed up from measured posts: one that
  * names no platform cannot be told apart from YouTube, so it is left out too.
@@ -307,9 +315,9 @@ export function knownOffYoutubeDataFilters(): Array<{
 }> {
   if (!isYoutubeHiddenFrom()) return [];
   const path = ['platform'];
-  return [Prisma.AnyNull, ...YOUTUBE_SPELLINGS].map((equals) => ({
-    NOT: [{ data: { equals, path } }],
-  }));
+  return [Prisma.AnyNull, UNKNOWN_PATTERN_PLATFORM, ...YOUTUBE_SPELLINGS].map(
+    (equals) => ({ NOT: [{ data: { equals, path } }] }),
+  );
 }
 
 /**
@@ -321,6 +329,23 @@ export function hiddenYoutubeSql(column: string): Prisma.Sql {
   return isYoutubeHiddenFrom()
     ? Prisma.sql`AND lower(COALESCE((${Prisma.raw(column)})::text, '')) <> 'youtube'`
     : Prisma.empty;
+}
+
+/**
+ * `hiddenYoutubeSql` for the posts table itself, named by its alias: a post
+ * without a platform still counts as YouTube when its channel is.
+ */
+export function hiddenYoutubePostRowSql(posts: string): Prisma.Sql {
+  if (!isYoutubeHiddenFrom()) return Prisma.empty;
+  const post = Prisma.raw(posts);
+  return Prisma.sql`${hiddenYoutubeSql(`${posts}."platform"`)}
+    AND NOT EXISTS (
+      SELECT 1
+      FROM "credentials" AS youtube_channel
+      WHERE youtube_channel."id" = ${post}."credentialId"
+        AND youtube_channel."organizationId" = ${post}."organizationId"
+        AND lower(youtube_channel."platform"::text) = 'youtube'
+    )`;
 }
 
 /**

@@ -955,7 +955,20 @@ describe('PostsController keeps YouTube in the Genfeed app', () => {
         );
 
         expect(where).toMatchObject({
-          AND: [{ OR: [{ platform: null }, { platform: { not: 'youtube' } }] }],
+          AND: [
+            {
+              OR: [
+                { platform: null },
+                { platform: { notIn: ['youtube', 'YOUTUBE'] } },
+              ],
+            },
+            {
+              OR: [
+                { credentialId: null },
+                { credential: { is: { platform: { not: 'YOUTUBE' } } } },
+              ],
+            },
+          ],
         });
       },
     );

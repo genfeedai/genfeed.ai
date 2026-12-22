@@ -1,5 +1,6 @@
 import {
   assertPlatformAvailable,
+  hiddenYoutubePostRowSql,
   hiddenYoutubeSql,
 } from '@api/action-origin/youtube-app-only.policy';
 import {
@@ -522,7 +523,7 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         AND p."publishedAt" <= ${endDate}
         AND (p."publishedAt" >= ${startDate} OR ${includeHistoricalUncollected})
         ${uncollectedScope}
-        ${hiddenYoutubeSql('p.platform')}
+        ${hiddenYoutubePostRowSql('p')}
         AND NOT EXISTS (
           SELECT 1 FROM post_analytics uncollected
           WHERE uncollected."postId" = p.id AND uncollected."organizationId" = p."organizationId"

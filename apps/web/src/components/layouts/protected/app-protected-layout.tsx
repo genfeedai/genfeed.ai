@@ -33,11 +33,11 @@ import { PageCommandsBridge } from '@/components/command-palette/page-commands-b
 import ConsentSlot from '@/components/consent/ConsentSlot';
 import OnboardingGuard from '@/components/guards/onboarding/OnboardingGuard';
 import AppLayout from '@/components/layouts/app/AppLayout';
+import ScopeSwitcher from '@/components/menus/scope-switcher/ScopeSwitcher';
 import AppProtectedTopbar from '@/components/shell/AppProtectedTopbar';
 import AppProtectedSidebar from '@/components/shell/app-sidebar/AppProtectedSidebar';
 import { InstalledAppsProvider } from '@/components/shell/installed-apps.provider';
 import { RailPreferencesProvider } from '@/components/shell/rail-preferences.provider';
-import SidebarScopeSwitchers from '@/components/shell/SidebarScopeSwitchers';
 import WorkspaceFrameSkeleton from '@/components/shell/workspace-frame-skeleton/WorkspaceFrameSkeleton';
 import WorkspacePagePending from '@/components/shell/workspace-frame-skeleton/WorkspacePagePending';
 import { AgentThreadDirectoryProvider } from '@/components/workspace-shell/agent-thread-directory.provider';
@@ -507,7 +507,13 @@ function AppLayoutWithDynamicMenu({
           orgSlug={orgSlug}
           sidebarHeader={
             isAdminRoute ? null : (
-              <SidebarScopeSwitchers brandSlug={brandSlug} orgSlug={orgSlug} />
+              <Suspense fallback={null}>
+                <ScopeSwitcher
+                  brandSlug={brandSlug}
+                  orgSlug={orgSlug}
+                  variant="row"
+                />
+              </Suspense>
             )
           }
           isWorkspaceShell={isWorkspaceShellMounted}

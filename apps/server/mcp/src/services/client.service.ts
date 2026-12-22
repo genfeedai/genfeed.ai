@@ -91,7 +91,6 @@ import type {
   MusicResponse,
 } from '@mcp/shared/interfaces/music.interface';
 import type {
-  CreditsUsage,
   PostListParams,
   PostResponse,
   PublishContentParams,
@@ -596,10 +595,6 @@ export class ClientService {
   }
 
   // ── Workspace (credits / usage / brands / personas / batches / account / chat) ──
-
-  getCredits(): Promise<CreditsUsage> {
-    return this.workspace.getCredits();
-  }
 
   listOrganizations(): Promise<OrganizationOption[]> {
     return this.workspace.listOrganizations();

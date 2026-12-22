@@ -118,6 +118,16 @@ describe('active daily analytics SQL', () => {
       expect(query.sql).not.toContain(`'youtube'`);
     });
 
+    it('leaves a published post on a YouTube channel out of the totals of an outside caller', () => {
+      const onYoutubeChannel = 'FROM "credentials" AS youtube_channel';
+      const [outside, inApp] = [OUTSIDE_CALLERS, IN_APP_CALLERS].map(
+        ([[, context]]) =>
+          runWithActionOrigin(context, () => build(analyticsPeriodTotalsSql)),
+      );
+      expect(outside.sql).toContain(onYoutubeChannel);
+      expect(inApp.sql).not.toContain(onYoutubeChannel);
+    });
+
     it('keeps YouTube in when no caller is recorded (background workers)', () => {
       expect(build(analyticsPeriodTotalsSql).sql).not.toContain(`'youtube'`);
     });
