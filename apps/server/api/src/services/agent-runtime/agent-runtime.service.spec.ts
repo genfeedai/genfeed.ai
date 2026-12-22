@@ -122,10 +122,11 @@ describe('AgentRuntimeService', () => {
             }),
           },
           metadata: expect.objectContaining({
-            source: 'campaign',
+            strategyId: 'strategy-1',
             threadId: 'thread-1',
           }),
           organizationId: 'org-1',
+          source: 'AgentRuntimeService.startTurn',
           userId: 'user-1',
         }),
       },
@@ -147,6 +148,18 @@ describe('AgentRuntimeService', () => {
     expect(enqueued[0]?.workflow).not.toHaveProperty('idempotencyKey');
     expect(enqueued[0]?.options).toEqual({
       dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE,
+    });
+  });
+
+  it('startTurn says itself who started the turn and for which strategy', async () => {
+    await service.startTurn({
+      ...minimalTurn,
+      metadata: { strategyId: 'another-strategy' },
+    });
+
+    expect(enqueued[0]?.workflow).toMatchObject({
+      metadata: { strategyId: 'strategy-1' },
+      source: 'AgentRuntimeService.startTurn',
     });
   });
 

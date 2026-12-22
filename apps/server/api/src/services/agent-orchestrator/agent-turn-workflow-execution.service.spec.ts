@@ -3,6 +3,8 @@ import {
   runWithActionOrigin,
 } from '@api/action-origin/action-origin.context';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
+import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
+import { AGENT_RUNTIME_TURN_SOURCE } from '@api/collections/workflows/system-workflow-definition';
 import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
 import { AgentTurnWorkflowExecutionService } from '@api/services/agent-orchestrator/agent-turn-workflow-execution.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
@@ -39,6 +41,7 @@ function setup(
     workflowExecution: {
       findFirst: vi.fn().mockResolvedValue({
         result: { metadata: { source, strategyId: 'strategy' } },
+        workflow: { organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID },
       }),
     },
   };
@@ -279,11 +282,46 @@ describe('trusted proactive turn limits and memory routing', () => {
     );
     prisma.workflowExecution.findFirst.mockResolvedValue({
       result: { metadata: { source: 'proactive', strategyId: 'strategy' } },
+      workflow: { organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID },
     });
     prisma.agentStrategy.findFirst.mockResolvedValue(null as never);
     await expect(service.prepare(request, workflowContext)).rejects.toThrow(
       'trusted internal',
     );
+  });
+  it('runs a campaign or event turn under its strategy limits', async () => {
+    const { service } = setup(AGENT_RUNTIME_TURN_SOURCE);
+    const prepared = await service.prepare(
+      { ...request, source: 'agent' },
+      workflowContext,
+    );
+    expect(prepared.state.request).toMatchObject({
+      autonomyMode: AgentAutonomyMode.SUPERVISED,
+      creditBudget: 5,
+    });
+  });
+  it.each([AGENT_RUNTIME_TURN_SOURCE, 'proactive'])(
+    'honours the %s mark only on a run of a server-owned workflow',
+    async (source) => {
+      const { service, prisma } = setup();
+      prisma.workflowExecution.findFirst.mockResolvedValue({
+        result: { metadata: { source, strategyId: 'strategy' } },
+        workflow: { organizationId: 'org' },
+      });
+      await expect(service.prepare(request, workflowContext)).rejects.toThrow(
+        'trusted internal',
+      );
+    },
+  );
+  it('refuses a server-started turn that names no strategy of its own', async () => {
+    const { service, prisma } = setup();
+    prisma.workflowExecution.findFirst.mockResolvedValue({
+      result: { metadata: { source: AGENT_RUNTIME_TURN_SOURCE } },
+      workflow: { organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID },
+    });
+    await expect(
+      service.prepare({ ...request, source: 'agent' }, workflowContext),
+    ).rejects.toThrow('trusted internal');
   });
   it('projects trusted limits and uses assembled memory while bypassing deterministic paths', async () => {
     const { service, stream, plan, turboRun, recurring } = setup();
@@ -335,7 +373,7 @@ describe('trusted proactive turn limits and memory routing', () => {
     });
   });
   it('rejects agent brief targets outside a trusted proactive run', async () => {
-    const { service } = setup('campaign');
+    const { service } = setup(AGENT_RUNTIME_TURN_SOURCE);
     await expect(
       service.prepare(
         {

@@ -1,4 +1,5 @@
 import { AgentCampaignExecutionService } from '@api/collections/agent-campaigns/services/agent-campaign-execution.service';
+import { AGENT_RUNTIME_TURN_SOURCE } from '@api/collections/workflows/system-workflow-definition';
 import { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -131,10 +132,11 @@ describe('campaign → runtime → thread snapshot smoke', () => {
         },
         metadata: expect.objectContaining({
           campaignId,
-          source: 'campaign',
+          strategyId,
           threadId: 'thread-1',
         }),
         organizationId,
+        source: AGENT_RUNTIME_TURN_SOURCE,
         userId,
       }),
       { dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE },

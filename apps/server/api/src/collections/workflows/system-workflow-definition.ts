@@ -25,6 +25,9 @@ export const PLATFORM_WORKFLOW_SCHEDULE_SOURCE =
  */
 export const PROACTIVE_AGENT_TURN_SOURCE = 'proactive';
 
+/** The source of the turns `AgentRuntimeService` starts: campaign and event runs. */
+export const AGENT_RUNTIME_TURN_SOURCE = 'AgentRuntimeService.startTurn';
+
 type SystemWorkflowGraphMetadata = {
   canonicalId: string;
   changeSummary?: string;

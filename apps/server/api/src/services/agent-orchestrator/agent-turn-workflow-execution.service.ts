@@ -4,6 +4,11 @@ import { AgentThreadsService } from '@api/collections/agent-threads/services/age
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { SettingsService } from '@api/collections/settings/services/settings.service';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
+import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
+import {
+  AGENT_RUNTIME_TURN_SOURCE,
+  PROACTIVE_AGENT_TURN_SOURCE,
+} from '@api/collections/workflows/system-workflow-definition';
 import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
@@ -98,6 +103,12 @@ export type AgentTurnWorkflowResult = {
 
 const ARCHIVED_THREAD_WRITE_ERROR =
   'This thread is archived. Unarchive it before sending messages or running actions.';
+
+/** Who the server says started a run that carries a strategy's limits. */
+const TRUSTED_STRATEGY_RUN_SOURCES: ReadonlySet<string> = new Set([
+  AGENT_RUNTIME_TURN_SOURCE,
+  PROACTIVE_AGENT_TURN_SOURCE,
+]);
 
 @Traced()
 @Injectable()
@@ -295,7 +306,10 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
           organizationId: workflowContext.organizationId,
           isDeleted: false,
         },
-        select: { result: true },
+        select: {
+          result: true,
+          workflow: { select: { organizationId: true } },
+        },
       });
       const metadata = readRecord(readRecord(execution?.result).metadata);
       const strategy = request.strategyId
@@ -311,9 +325,12 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
             select: { id: true },
           })
         : null;
+      // Strategy limits are honoured on runs of server-owned workflows only,
+      // where the server writes the source and strategy read below.
       if (
+        execution?.workflow?.organizationId !== SYSTEM_WORKFLOW_PRINCIPAL_ID ||
         !strategy ||
-        !['proactive', 'campaign'].includes(String(metadata.source)) ||
+        !TRUSTED_STRATEGY_RUN_SOURCES.has(String(metadata.source)) ||
         metadata.strategyId !== strategy.id ||
         (metadata.source === 'proactive' &&
           (request.source !== 'proactive' ||
