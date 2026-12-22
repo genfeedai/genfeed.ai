@@ -95,11 +95,13 @@ export class WorkflowNodeClaimService {
     organizationId: string;
   }): Promise<Date | null> {
     const { executionId, liveAt, organizationId } = params;
+    // sql-risk-audit: ignore unbounded-read -- one run's claims, unique per (executionId, nodeId), so bounded by its graph's node count; a cap could miss the earliest lease.
     const claims = await this.prisma.workflowNodeClaim.findMany({
       select: { leaseExpiresAt: true, nodeId: true, updatedAt: true },
       where: { executionId, organizationId, status: 'running' },
     });
     if (claims.length === 0) return null;
+    // sql-risk-audit: ignore unbounded-read -- one run's continuations, bounded by its graph's node count; a cap could count a suspended node as held.
     const continuations = await this.prisma.workflowNodeContinuation.findMany({
       select: { nodeId: true },
       where: { executionId, organizationId },
