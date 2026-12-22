@@ -164,7 +164,6 @@ export class PinterestController {
   }
 
   @AssignedBrandsOnly()
-
   @Get('pins/:id/analytics')
   async pinAnalytics(
     @Query('accessToken') accessToken: string,

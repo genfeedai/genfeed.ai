@@ -140,7 +140,6 @@ export class PostsAnalyticsController {
   }
 
   @AssignedBrandsOnly()
-
   @Get('publication-insights')
   @SetMetadata('roles', [
     'superadmin',
@@ -164,7 +163,6 @@ export class PostsAnalyticsController {
   }
 
   @AssignedBrandsOnly()
-
   @Get(':postId/publication-insights')
   @SetMetadata('roles', [
     'superadmin',
@@ -190,7 +188,6 @@ export class PostsAnalyticsController {
   }
 
   @AssignedBrandsOnly()
-
   @Get(':postId/analytics')
   @UsePipes(ValidationPipe)
   @SetMetadata('roles', [
@@ -257,7 +254,6 @@ export class PostsAnalyticsController {
   }
 
   @AssignedBrandsOnly()
-
   @Post(':postId/refresh-analytics')
   @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ...API_KEY_POST_READ_SCOPES)
   @UsePipes(ValidationPipe)
@@ -401,7 +397,6 @@ export class PostsAnalyticsController {
   }
 
   @AssignedBrandsOnly()
-
   @Post('analytics')
   @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ...API_KEY_POST_READ_SCOPES)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

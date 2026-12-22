@@ -1,4 +1,4 @@
-import { assertActorPublishesBrand } from '@api/publish-approvals/publish-approval-brand-access';
+import { assertActorPublishesBrand } from '@api/publish-approvals/publish-approval-authorization';
 import { PublishApprovalsService } from '@api/publish-approvals/publish-approvals.service';
 import {
   CredentialPlatform,

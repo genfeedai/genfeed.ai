@@ -3,7 +3,6 @@
  * Handles organization relationship routes:
  * - Get organization analytics (aggregates — no flat dual)
  * - Get organization ingredients (no flat mixed list)
- *
  * Prefer flat lists for relationship duals:
  * - GET /brands?organization=
  * - GET /posts?organization=
@@ -187,7 +186,6 @@ export class OrganizationsRelationshipsController {
   }
 
   @AssignedBrandsOnly()
-
   @Get(':organizationId/analytics')
   @SetMetadata('roles', [
     'superadmin',
@@ -239,7 +237,6 @@ export class OrganizationsRelationshipsController {
   }
 
   @AssignedBrandsOnly()
-
   @Get(':organizationId/analytics/timeseries')
   @SetMetadata('roles', [
     'superadmin',
@@ -285,7 +282,6 @@ export class OrganizationsRelationshipsController {
   }
 
   @AssignedBrandsOnly()
-
   @Get(':organizationId/analytics/platforms')
   @SetMetadata('roles', [
     'superadmin',
@@ -329,7 +325,6 @@ export class OrganizationsRelationshipsController {
   }
 
   @AssignedBrandsOnly()
-
   @Get(':organizationId/platforms/:platform/analytics')
   @SetMetadata('roles', [
     'superadmin',
@@ -374,7 +369,6 @@ export class OrganizationsRelationshipsController {
   }
 
   @AssignedBrandsOnly()
-
   @Get(':organizationId/analytics/top-content')
   @SetMetadata('roles', [
     'superadmin',

@@ -63,7 +63,6 @@ export class TwitterPipelineController {
   }
 
   @AssignedBrandsOnly()
-
   @Post('publish')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @OrganizationModule('publishing')

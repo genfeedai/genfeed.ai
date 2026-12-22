@@ -13,7 +13,11 @@ import {
   readProvenanceOrigin,
 } from '@api/publish-approvals/publish-approval-action-origin';
 import { assertApproverIsNotAuthor } from '@api/publish-approvals/publish-approval-author-check';
-import { assertActorPublishesBrand } from '@api/publish-approvals/publish-approval-brand-access';
+import {
+  assertActorPublishesBrand,
+  assertApproverStillAuthorized,
+  readPublishApproverId,
+} from '@api/publish-approvals/publish-approval-authorization';
 import {
   type ApprovalPost,
   PublishApprovalContractCodec,
@@ -201,12 +205,7 @@ export class PublishApprovalsService {
       input.postId,
       client,
     );
-    await this.assertCreatable(post, params.transaction);
-    await assertActorPublishesBrand(client as Prisma.TransactionClient, {
-      actorUserId: params.actorUserId,
-      brandId: post.brandId,
-      organizationId: post.organizationId,
-    });
+    await this.assertCreatable(post, params.actorUserId, params.transaction);
     if (
       input.contextVersion !== undefined &&
       input.contextVersion !== post.agentContextVersion
@@ -403,9 +402,18 @@ export class PublishApprovalsService {
   @Traced()
   private async assertCreatable(
     post: ApprovalPost,
+    actorUserId: string,
     transaction?: Prisma.TransactionClient,
   ): Promise<void> {
     this.contractCodec.assertTargetStatus(post);
+    await assertActorPublishesBrand(
+      transaction ?? (this.prisma as unknown as Prisma.TransactionClient),
+      {
+        actorUserId,
+        brandId: post.brandId,
+        organizationId: post.organizationId,
+      },
+    );
     // YouTube: only a member's own request in the app may approve an upload.
     if (isYoutubePlatform(post.platform)) assertYoutubeMemberApproval('upload');
     const origin = readApprovalOrigin();
@@ -524,7 +532,9 @@ export class PublishApprovalsService {
         post,
         provenance: approval.provenance,
       });
-      await this.assertCurrentAuthorization(approval);
+      await assertApproverStillAuthorized(this.prisma, approval, (reason) =>
+        this.invalidatePost(approval.organizationId, approval.postId, reason),
+      );
       await this.assertApprovalScope(approval, post);
       try {
         await this.artifactReferenceService.assertVersionPinCurrent({
@@ -927,69 +937,17 @@ export class PublishApprovalsService {
     }
   }
 
-  @Traced()
-  private async assertCurrentAuthorization(
-    approval: PublishApprovalRow,
-  ): Promise<void> {
-    const [member, organization] = await Promise.all([
-      this.prisma.member.findFirst({
-        select: { id: true },
-        where: scopedWhere(approval.organizationId, {
-          isActive: true,
-          userId: approval.actorUserId,
-        }),
-      }),
-      this.prisma.organization.findFirst({
-        select: { userId: true },
-        where: { id: approval.organizationId, isDeleted: false },
-      }),
-    ]);
-    if (!member && organization?.userId !== approval.actorUserId) {
-      await this.invalidatePost(
-        approval.organizationId,
-        approval.postId,
-        'The approving actor is no longer authorized for the organization.',
-      );
-      throw new ForbiddenException(
-        'Publish approver is no longer authorized for the organization.',
-      );
-    }
-    try {
-      await assertActorPublishesBrand(
-        this.prisma as unknown as Prisma.TransactionClient,
-        {
-          actorUserId: approval.actorUserId,
-          brandId: approval.brandId,
-          organizationId: approval.organizationId,
-        },
-      );
-    } catch (error: unknown) {
-      if (error instanceof ForbiddenException) {
-        await this.invalidatePost(
-          approval.organizationId,
-          approval.postId,
-          'The approving actor is no longer assigned to this brand.',
-        );
-      }
-      throw error;
-    }
-  }
-
   /** Who approved the latest publish of a post: whose schedule a repeat of it is. */
-  @Traced()
-  async readApproverId(
+  readApproverId(
     organizationId: string,
     postId: string,
     transaction?: Prisma.TransactionClient,
   ): Promise<string | undefined> {
-    const approval = await (
-      transaction ?? this.prisma
-    ).publishApproval.findFirst({
-      orderBy: { createdAt: 'desc' },
-      select: { actorUserId: true },
-      where: { organizationId, postId },
-    });
-    return approval?.actorUserId;
+    return readPublishApproverId(
+      transaction ?? this.prisma,
+      organizationId,
+      postId,
+    );
   }
 
   /** Reuses the approval already minted for this scope, and records a stronger confirmation on it. */

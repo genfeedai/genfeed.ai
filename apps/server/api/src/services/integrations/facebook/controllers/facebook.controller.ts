@@ -363,7 +363,6 @@ export class FacebookController {
   }
 
   @AssignedBrandsOnly()
-
   @Get(':facebookId/analytics')
   async getPostAnalytics(
     @CurrentUser() _user: User,
