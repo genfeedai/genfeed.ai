@@ -492,9 +492,6 @@ export function AgentChatContainer({
               onRetryLastFailedRun={handleRetryLastFailedRun}
               onSubmitInputRequest={container.handleSubmitInputRequest}
               onUiAction={container.handleUiAction}
-              padBottomForComposer={
-                shouldShowDockedComposer && !hasReadOnlyNotice
-              }
               composerTranscriptPaddingPx={composerTranscriptPaddingPx}
               pendingInputRequest={container.pendingInputRequest}
               pendingUiActions={container.streamState.pendingUiActions}

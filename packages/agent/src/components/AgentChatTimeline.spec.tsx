@@ -77,7 +77,9 @@ vi.mock('./TimelineStreamingRow', () => ({
 }));
 
 vi.mock('./AnimatedStatusText', () => ({
-  AnimatedStatusText: () => null,
+  AnimatedStatusText: ({ text }: { text: string }) => (
+    <output aria-label={text} />
+  ),
 }));
 
 import { AgentChatTimeline } from './AgentChatTimeline';
@@ -462,6 +464,20 @@ describe('completed turn result preservation', () => {
     expect(screen.getByText('Starting')).toBeVisible();
     expect(screen.getByTestId('work-group-failure')).toBeVisible();
     expect(screen.getByRole('alert')).toBeVisible();
+  });
+});
+
+describe('turn in progress', () => {
+  it('shows activity from the moment a prompt is sent, before any output', () => {
+    render(
+      <AgentChatTimeline
+        {...baseProps}
+        isGenerating
+        timeline={[buildUserMessage('user-1', 'Run the technique')]}
+      />,
+    );
+
+    expect(screen.getByLabelText('Thinking')).toBeInTheDocument();
   });
 });
 
