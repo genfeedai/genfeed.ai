@@ -240,6 +240,7 @@ describe('MarketplaceInstallService', () => {
         listingId,
         actor,
         buyerToken,
+        'brand-1',
       );
 
       expect(result).toEqual({
@@ -250,6 +251,7 @@ describe('MarketplaceInstallService', () => {
       expect(workspace.workflows).toEqual([
         {
           input: {
+            brandId: 'brand-1',
             description: undefined,
             edges: [edge],
             inputVariables: [],
@@ -266,6 +268,21 @@ describe('MarketplaceInstallService', () => {
           userId,
         },
       ]);
+    });
+
+    it('refuses an install without a brand and creates nothing', async () => {
+      publish({
+        downloadData: { nodes: [node] },
+        title: 'Flow Listing',
+        type: ListingType.WORKFLOW,
+      });
+
+      await expect(
+        service.installToWorkspace(listingId, actor, buyerToken),
+      ).rejects.toThrow(
+        new BadRequestException('Choose a brand to add this workflow to.'),
+      );
+      expect(workspace).toEqual({ prompts: [], skills: [], workflows: [] });
     });
 
     it('starts the workflow with the picked brand', async () => {
@@ -320,7 +337,7 @@ describe('MarketplaceInstallService', () => {
         type: ListingType.WORKFLOW,
       });
 
-      await service.installToWorkspace(listingId, actor, buyerToken);
+      await service.installToWorkspace(listingId, actor, buyerToken, 'brand-1');
 
       expect(workspace.workflows[0]?.input).toMatchObject({
         description: 'Animate a still',
@@ -343,7 +360,7 @@ describe('MarketplaceInstallService', () => {
         type: ListingType.WORKFLOW,
       });
 
-      await service.installToWorkspace(listingId, actor, buyerToken);
+      await service.installToWorkspace(listingId, actor, buyerToken, 'brand-1');
 
       const input = workspace.workflows[0]?.input;
       expect(input).toMatchObject({ templateId: 'image-to-video' });
@@ -363,7 +380,7 @@ describe('MarketplaceInstallService', () => {
         type: ListingType.WORKFLOW,
       });
 
-      await service.installToWorkspace(listingId, actor, buyerToken);
+      await service.installToWorkspace(listingId, actor, buyerToken, 'brand-1');
 
       expect(workspace.workflows[0]?.input).toMatchObject({ nodes: [node] });
       expect(workspace.workflows[0]?.input).not.toHaveProperty('templateId');
@@ -377,7 +394,7 @@ describe('MarketplaceInstallService', () => {
       });
 
       await expect(
-        service.installToWorkspace(listingId, actor, buyerToken),
+        service.installToWorkspace(listingId, actor, buyerToken, 'brand-1'),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(workspace.workflows).toEqual([]);
     });
@@ -393,6 +410,7 @@ describe('MarketplaceInstallService', () => {
         listingId,
         actor,
         buyerToken,
+        'brand-1',
       );
 
       expect(result.title).toBe('Fallback Title');
