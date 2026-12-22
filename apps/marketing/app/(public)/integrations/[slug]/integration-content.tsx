@@ -1,4 +1,9 @@
-import { INTEGRATION_CTA, type Integration } from '@data/integrations.data';
+import { SIGN_UP_LABEL } from '@data/app-links';
+import {
+  INTEGRATION_CTA,
+  type Integration,
+  isAppOnlyChannel,
+} from '@data/integrations.data';
 import { getIntegrationRelatedLinks } from '@data/related-links.data';
 import Card from '@ui/card/Card';
 import { Heading } from '@ui/typography/heading';
@@ -16,6 +21,9 @@ export default function IntegrationContent({
 }: {
   integration: Integration;
 }) {
+  const ctaLabel = isAppOnlyChannel(integration.slug)
+    ? SIGN_UP_LABEL
+    : INTEGRATION_CTA;
   const heroProof = useMemo(
     () => (
       <HeroProofRail
@@ -40,7 +48,7 @@ export default function IntegrationContent({
       description={integration.description}
       heroActions={
         <>
-          <ButtonRequestAccess label={INTEGRATION_CTA} />
+          <ButtonRequestAccess label={ctaLabel} />
           <Link href="/pricing" className="link block self-center">
             View pricing
           </Link>
@@ -98,12 +106,12 @@ export default function IntegrationContent({
       <section className="max-w-4xl mx-auto pb-20">
         <Card isCentered>
           <Heading as="h2" className="text-primary mb-2" size="3xl">
-            {INTEGRATION_CTA}
+            {ctaLabel}
           </Heading>
           <Text as="p" className="mb-6" color="muted">
             {integration.description}
           </Text>
-          <ButtonRequestAccess label={INTEGRATION_CTA} />
+          <ButtonRequestAccess label={ctaLabel} />
           <Link href="/pricing" className="link mt-4 block">
             View pricing
           </Link>

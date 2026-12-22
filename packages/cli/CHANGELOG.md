@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `genfeed connect --help` no longer lists YouTube, which is available only in the Genfeed app.
 - Thread events are read in pages of at most 500, so a long thread no longer comes back as one large response.
 - Local Motion exports record the toolchain as `genfeed-visual-code@<renderer version>`, because the renderer now has its own version next to Remotion.
 - **Breaking:** `gf batch` is now `gf turbo` and calls the renamed `/turbo-runs` API (#5936). The old

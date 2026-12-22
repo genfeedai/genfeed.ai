@@ -149,7 +149,6 @@ describe('website sitemap', () => {
     for (const channel of [
       'linkedin',
       'instagram',
-      'youtube',
       'x-twitter',
       'tiktok',
       'facebook',
