@@ -74,15 +74,6 @@ export interface AssetStatusData {
   timestamp?: string;
 }
 
-export interface ConnectionStatus {
-  totalClients: number;
-  totalUsers: number;
-  users: Array<{
-    userId: string;
-    connections: number;
-  }>;
-}
-
 /**
  * Background task update data from Redis channel
  * Matches IBackgroundTaskUpdatePayload from notification-events.interface.ts
