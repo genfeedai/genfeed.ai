@@ -5,7 +5,6 @@ import { UpdateOrganizationSettingDto } from '@api/collections/organization-sett
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { PublishingQuotaTierService } from '@api/collections/organization-settings/services/publishing-quota-tier.service';
 import { VoyagerOrgModelsService } from '@api/collections/organization-settings/services/voyager-org-models.service';
-import { toPublicOrganizationSettings } from '@api/collections/organization-settings/utils/to-public-organization-settings.util';
 import { ORGANIZATION_ONBOARDING_FINISHED_EVENT } from '@api/collections/organizations/constants/organization-events.constants';
 import { ByokProviderKeyDto } from '@api/collections/organizations/dto/byok-provider-key.dto';
 import { TestOrganizationWebhookDto } from '@api/collections/organizations/dto/test-organization-webhook.dto';
@@ -21,6 +20,7 @@ import {
   resolveSettingsOrganizationId,
   runForOrganization,
 } from '@api/collections/organizations/utils/organization-settings-scope.util';
+import { serializeOrganizationSettings } from '@api/collections/organizations/utils/serialize-organization-settings.util';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
@@ -54,7 +54,6 @@ import {
 } from '@genfeedai/contracts/interfaces/billing';
 import {
   FleetCapabilitiesSerializer,
-  OrganizationSettingSerializer,
   SubscriptionSerializer,
 } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -173,11 +172,7 @@ export class OrganizationsSettingsController {
       },
     );
 
-    return serializeSingle(
-      req,
-      OrganizationSettingSerializer,
-      ensuredData && toPublicOrganizationSettings(ensuredData),
-    );
+    return serializeOrganizationSettings(req, ensuredData);
   }
 
   @Patch(':organizationId/settings')
@@ -272,11 +267,7 @@ export class OrganizationsSettingsController {
     }
     await this.invalidateBootstrapSnapshots(resolvedOrganizationId);
 
-    return serializeSingle(
-      req,
-      OrganizationSettingSerializer,
-      toPublicOrganizationSettings(data),
-    );
+    return serializeOrganizationSettings(req, data);
   }
 
   @Post(':organizationId/settings/webhooks/test')

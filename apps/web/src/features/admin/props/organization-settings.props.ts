@@ -2,7 +2,7 @@ import type { IOrganizationSetting } from '@genfeedai/contracts/interfaces';
 import type { ChangeEvent } from 'react';
 
 /** `secret` is write-only: the response only says whether a value is set. */
-export type SettingType = 'boolean' | 'number' | 'string' | 'secret' | 'array';
+type SettingType = 'boolean' | 'number' | 'string' | 'secret' | 'array';
 
 export interface EditSettingModalProps {
   label: string;
