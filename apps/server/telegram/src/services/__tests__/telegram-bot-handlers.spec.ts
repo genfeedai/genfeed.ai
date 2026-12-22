@@ -81,8 +81,9 @@ interface LoggerAccess {
 }
 
 interface PollingAccess {
-  workflowExecutionPollIntervalMs: number;
-  workflowExecutionPollTimeoutMs: number;
+  workflowExecutions: {
+    options: { pollIntervalMs?: number; pollTimeoutMs?: number };
+  };
 }
 
 interface MonitorAccess {
@@ -1465,7 +1466,9 @@ describe('TelegramBotManager handlers', () => {
 
     it('polls until the execution reaches a terminal status', async () => {
       await registerBot();
-      (service as unknown as PollingAccess).workflowExecutionPollIntervalMs = 1;
+      (
+        service as unknown as PollingAccess
+      ).workflowExecutions.options.pollIntervalMs = 1;
       service.setSession(CHAT_ID, confirmedSession());
       httpMock.post.mockReturnValue(
         of({
@@ -1493,7 +1496,9 @@ describe('TelegramBotManager handlers', () => {
 
     it('tells the user the workflow is still running when polling times out', async () => {
       await registerBot();
-      (service as unknown as PollingAccess).workflowExecutionPollTimeoutMs = -1;
+      (
+        service as unknown as PollingAccess
+      ).workflowExecutions.options.pollTimeoutMs = -1;
       service.setSession(CHAT_ID, confirmedSession());
       httpMock.post.mockReturnValue(
         of({
