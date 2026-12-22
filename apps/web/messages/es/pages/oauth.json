@@ -1,0 +1,337 @@
+{
+  "platformCallback": {
+    "actions": {
+      "back": "Volver",
+      "restart": "Reiniciar la autorización",
+      "retry": "Reintentar",
+      "signIn": "Iniciar sesión"
+    },
+    "auth": {
+      "description": "Inicia sesión para terminar de conectar tu cuenta de {platform}.",
+      "title": "Se requiere iniciar sesión"
+    },
+    "connecting": "Conectando tu cuenta de {platform}…",
+    "connectingAccount": "Conectando tu cuenta…",
+    "error": {
+      "denied": "Se denegó la autorización. Puedes volver a intentar la conexión.",
+      "description": "No se pudo verificar tu cuenta. Inténtalo de nuevo.",
+      "failed": "El proveedor rechazó esta autorización. Inténtalo de nuevo.",
+      "googleBusinessNotReadyTitle": "Google Business no está listo",
+      "instagramMissingScopes": "Meta no concedió acceso a tu cuenta profesional de Instagram. Reinicia la autorización y permite el acceso a la cuenta que quieres conectar.",
+      "instagramMissingScopesTitle": "Falta un permiso de Instagram",
+      "restartFailed": "No se pudo reiniciar la conexión. Vuelve atrás y conecta de nuevo.",
+      "title": "Error de conexión",
+      "youtubeAuthorizationFailed": "YouTube no pudo completar esta conexión. Reinicia la autorización e inténtalo de nuevo.",
+      "youtubeChannelMissing": "No se encontró ningún canal de YouTube para la cuenta de Google seleccionada. Reinicia la autorización y elige el canal de YouTube o la cuenta de marca, no solo la identidad de Google.",
+      "youtubeChannelMissingTitle": "No se encontró ningún canal de YouTube",
+      "youtubeMissingScopes": "YouTube no concedió los permisos que necesita esta conexión. Reinicia la autorización y acepta el acceso solicitado.",
+      "youtubeProviderFailure": "YouTube no pudo verificar esta cuenta. Reinicia la conexión e inténtalo de nuevo.",
+      "youtubeStateInvalid": "Esta sesión de conexión de YouTube ya no es válida. Reinicia la autorización para volver a intentarlo.",
+      "youtubeTokenExchange": "YouTube no pudo intercambiar esta autorización. Reinicia la conexión e inténtalo de nuevo."
+    },
+    "success": {
+      "description": "Redirigiéndote de vuelta…",
+      "title": "{platform} conectado"
+    },
+    "selectAccount": {
+      "alreadyConnected": "Ya conectada",
+      "back": "Volver",
+      "cancel": "Cancelar",
+      "confirm": "{count, plural, =0 {Conectar cuentas} one {Conectar # cuenta} other {Conectar # cuentas}}",
+      "confirmError": "No se pudieron conectar estas cuentas. Inténtalo de nuevo.",
+      "confirming": "Conectando…",
+      "continue": "Continuar",
+      "description": "Meta compartió más de una cuenta con Genfeed. Marca cada cuenta que esta marca debe usar. Cada una se conecta como una cuenta independiente.",
+      "empty": "No se encontró ninguna cuenta apta.",
+      "error": "No se pudieron cargar las cuentas. Inténtalo de nuevo.",
+      "loading": "Cargando cuentas…",
+      "partial": "{connected} de {selected} cuentas conectadas. Sin conectar: {missing}. Vuelve a ejecutar la conexión para añadirlas.",
+      "retry": "Reintentar",
+      "title": "Elegir cuentas"
+    },
+    "searchProperty": {
+      "title": "Elige una propiedad de Search Console",
+      "description": "Selecciona el sitio que esta marca puede consultar. Genfeed no puede cambiar tu configuración de Google.",
+      "connect": "Conectar propiedad",
+      "empty": "No se encontraron propiedades accesibles.",
+      "error": "No se pudo cargar o conectar esta propiedad."
+    },
+    "selectAdsAccount": {
+      "alreadyConnected": "Ya conectada",
+      "back": "Volver",
+      "cancel": "Cancelar",
+      "confirm": "Conectar cuenta",
+      "confirmError": "No se pudo conectar esta cuenta. Inténtalo de nuevo.",
+      "confirming": "Conectando…",
+      "description": "Google compartió más de una cuenta de Google Ads con Genfeed. Elige la cuenta de la que esta marca debe leer las campañas. Las cuentas de administrador agrupan otras cuentas y no tienen campañas propias, así que se muestran sus cuentas de cliente.",
+      "empty": "No se encontró ninguna cuenta de Google Ads para este inicio de sesión de Google.",
+      "error": "No se pudieron cargar las cuentas. Inténtalo de nuevo.",
+      "loading": "Cargando cuentas…",
+      "managerBadge": "Administrador",
+      "ownAccounts": "Tus cuentas",
+      "retry": "Reintentar",
+      "title": "Elegir una cuenta de anuncios"
+    },
+    "selectLocation": {
+      "alreadyConnected": "Ya conectada",
+      "back": "Volver",
+      "cancel": "Cancelar",
+      "confirm": "{count, plural, =0 {Conectar ubicaciones} one {Conectar # ubicación} other {Conectar # ubicaciones}}",
+      "confirmError": "No se pudieron conectar estas ubicaciones. Inténtalo de nuevo.",
+      "confirming": "Conectando…",
+      "continue": "Continuar",
+      "description": "Google compartió más de una ubicación de negocio con Genfeed. Marca cada ubicación en la que esta marca debe publicar. Cada una se conecta como un canal independiente.",
+      "empty": "No se encontró ninguna ubicación.",
+      "error": "No se pudieron cargar las ubicaciones. Inténtalo de nuevo.",
+      "limit": "Conecta hasta {max} ubicaciones a la vez.",
+      "limitReached": "{max} ubicaciones seleccionadas, el máximo que puede añadir una conexión. Desmarca una para elegir otra.",
+      "loading": "Cargando ubicaciones…",
+      "partial": "{connected} de {selected} ubicaciones conectadas. Sin conectar: {missing}. Vuelve a ejecutar la conexión para añadirlas.",
+      "retry": "Reintentar",
+      "title": "Elegir ubicaciones"
+    },
+    "selectPage": {
+      "alreadyConnected": "Ya conectada",
+      "back": "Volver",
+      "cancel": "Cancelar",
+      "confirm": "{count, plural, =0 {Conectar páginas} one {Conectar # página} other {Conectar # páginas}}",
+      "confirmError": "No se pudieron conectar estas páginas. Inténtalo de nuevo.",
+      "confirming": "Conectando…",
+      "continue": "Continuar",
+      "description": "Facebook compartió más de una página con Genfeed. Marca cada página en la que esta marca debe publicar. Cada una se conecta como un canal independiente.",
+      "empty": "No se encontró ninguna página.",
+      "error": "No se pudieron cargar las páginas. Inténtalo de nuevo.",
+      "limit": "Conecta hasta {max} páginas a la vez.",
+      "limitReached": "{max} páginas seleccionadas, el máximo que puede añadir una conexión. Desmarca una para elegir otra.",
+      "loading": "Cargando páginas…",
+      "partial": "{connected} de {selected} páginas conectadas. Sin conectar: {missing}. Vuelve a ejecutar la conexión para añadirlas.",
+      "retry": "Reintentar",
+      "title": "Elegir páginas"
+    }
+  },
+  "consent": {
+    "brand": {
+      "allBrands": "Todas las marcas",
+      "allBrandsDescription": "{organization}, todas las marcas",
+      "label": "Marca",
+      "onlyBrandDescription": "{organization}, solo {brand}"
+    },
+    "organization": {
+      "empty": "Necesitas ser miembro activo de una organización para autorizar el acceso.",
+      "error": "No se pudieron cargar las organizaciones. Recarga esta página para intentarlo de nuevo.",
+      "label": "Organización",
+      "loading": "Cargando organizaciones…",
+      "placeholder": "Elige una organización",
+      "all": {
+        "description": "{count} organizaciones, empieza en {organization}",
+        "label": "Todas las organizaciones"
+      }
+    },
+    "callbackHost": {
+      "unknownClient": "el cliente solicitante"
+    },
+    "clientName": {
+      "fallback": "Un cliente MCP"
+    },
+    "description": "Revisa a qué puede acceder este cliente antes de continuar.",
+    "errors": {
+      "decisionFailed": "No se pudo completar la solicitud de autorización.",
+      "sessionExpired": "Tu sesión ha caducado. Inicia sesión e inténtalo de nuevo."
+    },
+    "footer": "El acceso se limita al recurso MCP de Genfeed y se puede revocar desde los ajustes de claves de API.",
+    "invalid": {
+      "description": "Faltan parámetros OAuth obligatorios. Reinicia la conexión desde tu cliente MCP.",
+      "title": "Solicitud de autorización no válida"
+    },
+    "request": {
+      "actions": {
+        "authorize": "Autorizar",
+        "authorizing": "Autorizando…",
+        "deny": "Denegar"
+      },
+      "clientLabel": "Cliente solicitante",
+      "codexHandoff": "Tras autorizar, se abrirá una pestaña de localhost en {host}. Vuelve a Codex y pídele que liste tus marcas de Genfeed para verificar la conexión.",
+      "returnsTo": "Vuelve a {host}",
+      "adminNotice": "Esta es la conexión de administración del personal de Genfeed. Este cliente también puede realizar acciones administrativas en esta organización y aprobar sus propias acciones en cola.",
+      "scopesLabel": "{clientName} tendrá acceso a",
+      "optionalLabel": "Opcional",
+      "addHint": "{clientName} no ha solicitado estos permisos. Marca los que quieras añadir.",
+      "excludedLabel": "No incluido",
+      "mediaInvite": "¿Necesitas imágenes, vídeo o audio?",
+      "mediaInviteAction": "Conectar todas las herramientas",
+      "tiles": {
+        "ads": "Anuncios",
+        "analytics": "Analíticas",
+        "articles": "Artículos",
+        "brandKit": "Kit de marca",
+        "brands": "Marcas",
+        "chat": "Chat del agente",
+        "clips": "Clips",
+        "credits": "Créditos",
+        "drafts": "Borradores",
+        "images": "Imágenes",
+        "inbox": "Bandeja de entrada",
+        "knowledge": "Conocimiento",
+        "motion": "Motion",
+        "prompts": "Prompts",
+        "publishing": "Publicación",
+        "scheduling": "Programación",
+        "settings": "Ajustes",
+        "skills": "Habilidades",
+        "trends": "Tendencias",
+        "videos": "Vídeos",
+        "workflows": "Flujos de trabajo"
+      }
+    },
+    "result": {
+      "approvedTitle": "Autorización enviada",
+      "deniedTitle": "Acceso denegado",
+      "description": "Vuelve a {clientName} para continuar. Puedes cerrar esta pestaña.",
+      "returnAction": "Volver"
+    },
+    "signIn": {
+      "description": "Inicia sesión o crea una cuenta gratuita. Después revisarás los accesos.",
+      "title": "Conectar {clientName} a Genfeed"
+    },
+    "title": "Autorizar el acceso a Genfeed",
+    "access": {
+      "label": "Nivel de acceso",
+      "levels": {
+        "full": "Todo lo solicitado",
+        "drafts": "Solo borradores, sin programar ni publicar",
+        "read": "Solo lectura"
+      }
+    }
+  },
+  "cli": {
+    "actions": {
+      "copied": "Copiado",
+      "copy": "Copiar",
+      "openMobile": "Abrir Genfeed",
+      "tryAgain": "Reintentar"
+    },
+    "awaiting": {
+      "description": "Genfeed Desktop debería estar abierto y terminando el inicio de sesión. Si no se abrió, copia el código de abajo y pégalo en la aplicación.",
+      "title": "Revisa la aplicación de escritorio"
+    },
+    "client": {
+      "cli": "Genfeed CLI",
+      "desktop": "Genfeed Desktop",
+      "label": "Aplicación solicitante",
+      "returnsTo": "Vuelve a {host}"
+    },
+    "error": {
+      "title": "Error de autenticación",
+      "unknown": "Se produjo un error desconocido."
+    },
+    "fallback": {
+      "codeLabel": "Código de inicio de sesión",
+      "hint": {
+        "cli": "Si la CLI no lo recibe automáticamente, copia y pega el código:",
+        "desktop": "Copia este código y pégalo en la aplicación de escritorio:"
+      }
+    },
+    "footer": {
+      "cli": "Esta página solo redirige las credenciales a 127.0.0.1 (localhost).",
+      "desktop": "Las versiones de escritorio instaladas se abren automáticamente. Las copias de código fuente no: copia el código y pégalo en la aplicación.",
+      "noExternal": "No se envían datos a servidores externos."
+    },
+    "initializing": {
+      "description": "Configurando la autenticación…",
+      "title": "Inicializando"
+    },
+    "redirecting": {
+      "description": {
+        "cli": "Devolviendo las credenciales a la CLI. Podrás cerrar esta pestaña en breve.",
+        "desktop": "Devolviendo las credenciales a la aplicación de escritorio. Podrás cerrar esta pestaña en breve."
+      },
+      "title": {
+        "cli": "Redirigiendo a la CLI",
+        "desktop": "Redirigiendo al escritorio"
+      }
+    },
+    "requesting": {
+      "description": {
+        "cli": "Creando una clave de API segura para la CLI…",
+        "desktop": "Creando una clave de API segura para la aplicación de escritorio…"
+      },
+      "signedInAs": "Sesión iniciada como {email}",
+      "title": "Generando la clave de API"
+    },
+    "signIn": {
+      "action": {
+        "login": "Iniciar sesión",
+        "signup": "Crear cuenta"
+      },
+      "description": {
+        "login": "Inicia sesión para autorizar este dispositivo.",
+        "signup": "Crea una cuenta para autorizar este dispositivo."
+      },
+      "title": {
+        "login": "Se requiere iniciar sesión",
+        "signup": "Crear una cuenta"
+      }
+    },
+    "subtitle": {
+      "cli": "Autoriza a la CLI de Genfeed a acceder a tu cuenta",
+      "desktop": "Autoriza a la aplicación de escritorio de Genfeed a acceder a tu cuenta"
+    },
+    "success": {
+      "desktopTitle": "Escritorio conectado",
+      "description": {
+        "cli": "Puedes cerrar esta pestaña del navegador y volver a la CLI.",
+        "desktop": "Puedes cerrar esta pestaña del navegador y volver a la aplicación de escritorio."
+      },
+      "title": "Autenticación completada"
+    },
+    "title": {
+      "cli": "Autenticación de la CLI",
+      "desktop": "Autenticación del escritorio"
+    }
+  },
+  "chat": {
+    "title": "Conectar cuenta de chat",
+    "subtitle": "Permite que esta cuenta de chat trabaje con tu cuenta de Genfeed",
+    "client": {
+      "label": "Cuenta de chat",
+      "unknownAccount": "Aún desconocida",
+      "unknownApp": "Aplicación de chat"
+    },
+    "signedInAs": "Sesión iniciada como {email}",
+    "tryAgain": "Reintentar",
+    "loading": {
+      "title": "Comprobando el enlace",
+      "description": "Tarda un momento."
+    },
+    "signIn": {
+      "title": "Inicia sesión",
+      "description": "Inicia sesión para ver qué cuenta de chat quiere conectarse.",
+      "action": "Iniciar sesión"
+    },
+    "expired": {
+      "title": "Este enlace ya no funciona",
+      "description": "Los enlaces sirven una vez y por poco tiempo. Envía /link en tu chat privado con Genfeed para obtener otro.",
+      "approvalDescription": "Los enlaces sirven una vez y por poco tiempo. Vuelve a conectar la app desde tus ajustes personales en Genfeed."
+    },
+    "loadError": {
+      "title": "El enlace no se cargó",
+      "description": "Comprueba tu conexión e inténtalo de nuevo."
+    },
+    "confirm": {
+      "title": "¿Es tu cuenta de chat?",
+      "description": "Los mensajes de esta cuenta de {platform} actuarán por ti en {organization}. Conéctala solo si abriste este enlace desde tu propio chat.",
+      "action": "Conectar cuenta",
+      "notMember": "No eres miembro activo de este espacio de trabajo.",
+      "reconnectSlack": "Vuelve a conectar Slack desde una de tus marcas en este espacio de trabajo de Slack para que Genfeed pueda chatear contigo allí y luego conecta de nuevo.",
+      "error": "La cuenta no se conectó. Inténtalo de nuevo."
+    },
+    "taken": {
+      "title": "Ya está conectada en otro sitio",
+      "description": "{account} está conectada a otra cuenta o espacio de trabajo de Genfeed. Envía primero /unlink en el chat."
+    },
+    "connected": {
+      "title": "Cuenta conectada",
+      "description": "Vuelve a {platform} y escribe a Genfeed. Puedes desconectarla en tus ajustes personales."
+    }
+  }
+}

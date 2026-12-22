@@ -53,6 +53,7 @@ import creatorSubscription from './pages/creatorSubscription.json';
 import creatorTip from './pages/creatorTip.json';
 import credentialPostingTimes from './pages/credentialPostingTimes.json';
 import desktopSettings from './pages/desktopSettings.json';
+import discoveryTrends from './pages/discoveryTrends.json';
 import generationReceipts from './pages/generationReceipts.json';
 import help from './pages/help.json';
 import identityDefaults from './pages/identityDefaults.json';
@@ -61,6 +62,7 @@ import library from './pages/library.json';
 import livestreamBots from './pages/livestreamBots.json';
 import models from './pages/models.json';
 import notificationChannels from './pages/notificationChannels.json';
+import oauth from './pages/oauth.json';
 import onboarding from './pages/onboarding.json';
 import organizationLanding from './pages/organizationLanding.json';
 import organizationRouting from './pages/organizationRouting.json';
@@ -150,6 +152,8 @@ const pages = {
   identityDefaults,
   library,
   models,
+  discoveryTrends,
+  oauth,
   onboarding,
   organizationLanding,
   organizationRouting,

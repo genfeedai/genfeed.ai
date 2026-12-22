@@ -9,7 +9,7 @@ import AuthFormLayout from '@/components/layouts/auth/AuthFormLayout';
  * without the frame moving.
  */
 export default function OAuthConsentFallback() {
-  const translate = useTranslations('common.oauth.consent');
+  const translate = useTranslations('pages.oauth.consent');
 
   return (
     <AuthFormLayout

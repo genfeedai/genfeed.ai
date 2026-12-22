@@ -141,7 +141,7 @@ const PROVEN_VALUES: readonly DeskProvenParam[] = ['all', 'proven'];
  * "Light table" grid.
  */
 function SignalDesk() {
-  const translateDesk = useTranslations('common.trends.desk');
+  const translateDesk = useTranslations('pages.discoveryTrends.desk');
   const translateAds = useTranslations('pages.adsResearch');
   const brandId = useBrandId();
   const [isFollowOpen, setIsFollowOpen] = useState(false);
