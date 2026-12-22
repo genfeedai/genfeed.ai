@@ -221,6 +221,22 @@ describe('WorkflowEngine action contracts', () => {
     );
   });
 
+  it('hands an admitted action its own output to the host', async () => {
+    const observeOutput = vi.fn(async () => undefined);
+    const gated = new WorkflowEngine({
+      admitAction: async () => observeOutput,
+      maxConcurrency: 1,
+    });
+    gated.registerExecutor('contract.test', async () => ({ article: 'Draft' }));
+
+    await gated.execute(
+      makeWorkflow(makeNode({ prompt: 'Prompt', source: 'Transcript' })),
+      { maxRetries: 0 },
+    );
+
+    expect(observeOutput).toHaveBeenCalledWith({ article: 'Draft' });
+  });
+
   it('keeps native control-flow executors outside action contracts', async () => {
     const executor: NodeExecutor = vi.fn().mockResolvedValue(undefined);
     engine.registerExecutor('workflowInput', executor);
