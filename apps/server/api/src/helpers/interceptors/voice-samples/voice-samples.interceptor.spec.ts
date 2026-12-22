@@ -3,10 +3,8 @@ import {
   IN_APP_CALLERS,
   OUTSIDE_CALLERS,
 } from '@api/action-origin/youtube-app-only.testing';
-import {
-  ReturnsFreshVoice,
-  VoiceSamplesInterceptor,
-} from '@api/helpers/interceptors/voice-samples/voice-samples.interceptor';
+import { BrandsAgentConfigController } from '@api/collections/brands/controllers/brands-agent-config.controller';
+import { VoiceSamplesInterceptor } from '@api/helpers/interceptors/voice-samples/voice-samples.interceptor';
 import type { ActionOriginContext } from '@genfeedai/contracts';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { ExecutionContext } from '@nestjs/common';
@@ -15,9 +13,6 @@ import { lastValueFrom, of } from 'rxjs';
 
 class Handlers {
   read(): void {}
-
-  @ReturnsFreshVoice()
-  draft(): void {}
 }
 
 const response = () => ({
@@ -60,7 +55,7 @@ describe('VoiceSamplesInterceptor', () => {
       handler = Handlers.prototype.read,
       body = response(),
       hasYoutube = true,
-    }: { body?: unknown; handler?: () => void; hasYoutube?: boolean } = {},
+    }: { body?: unknown; handler?: unknown; hasYoutube?: boolean } = {},
   ) => {
     const none = { findFirst: async () => null };
     const interceptor = new VoiceSamplesInterceptor(
@@ -117,7 +112,9 @@ describe('VoiceSamplesInterceptor', () => {
 
   it('returns a voice just drafted for the caller in full', async () => {
     await expect(
-      respond(OUTSIDE, { handler: Handlers.prototype.draft }),
+      respond(OUTSIDE, {
+        handler: BrandsAgentConfigController.prototype.generateBrandVoice,
+      }),
     ).resolves.toEqual(response());
   });
 });
