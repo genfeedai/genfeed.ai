@@ -5,14 +5,14 @@ import {
 } from '@api/collections/harness-profiles/dto/brand-rules.dto';
 import type { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 
 describe('HarnessProfilesController rule proposals', () => {
   const controller = new HarnessProfilesController(
     {} as unknown as HarnessProfilesService,
-    {} as unknown as PrismaService,
+    asPrismaService({}),
   );
 
   it('accepts text corrections without a brand selection', () => {
@@ -54,14 +54,14 @@ describe('HarnessProfilesController promote-winners', () => {
   const runWorkflow = vi.fn().mockResolvedValue({ result: { promoted: 1 } });
   const controller = new HarnessProfilesController(
     {} as unknown as HarnessProfilesService,
-    {
+    asPrismaService({
       brand: {
         findFirst: async ({ where }: { where: Record<string, unknown> }) =>
           where.id === 'brand-1' && where.organizationId === 'org-1'
             ? { id: 'brand-1' }
             : null,
       },
-    } as unknown as PrismaService,
+    }),
     { runWorkflow } as unknown as SystemWorkflowRunnerService,
   );
   const user = { organizationId: 'org-1', userId: 'user-1' } as never;
