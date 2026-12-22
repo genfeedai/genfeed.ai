@@ -92,7 +92,11 @@ describe('RssSourcesService', () => {
   const postingSignature = {
     findMany: vi.fn(),
   };
+  const brand = {
+    findFirst: vi.fn(),
+  };
   const prisma = {
+    brand,
     postingSignature,
     rssFeedItem,
     rssSource,
@@ -133,6 +137,11 @@ describe('RssSourcesService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    brand.findFirst.mockImplementation(async ({ where }) =>
+      where.organizationId === 'org-1' && where.id === 'brand-1'
+        ? { id: 'brand-1' }
+        : null,
+    );
     rssSource.create.mockImplementation(async ({ data }) =>
       makeRow({ ...data, id: 'rss-1' }),
     );
@@ -185,6 +194,25 @@ describe('RssSourcesService', () => {
     );
     expect(created.organizationId).toBe('org-1');
     expect(created.targetChannels).toEqual([channel]);
+  });
+
+  it("refuses a source for a brand that is not the organization's", async () => {
+    const source = {
+      brandId: 'brand-elsewhere',
+      feedUrl: 'https://example.com/feed.xml',
+      label: 'Industry feed',
+      targetChannels: [channel],
+    };
+
+    await expect(service.createScoped(source, context)).rejects.toThrow(
+      "Brand with identifier 'brand-elsewhere' not found",
+    );
+    await expect(
+      service.updateScoped('rss-1', { brandId: 'brand-elsewhere' }, context),
+    ).rejects.toThrow("Brand with identifier 'brand-elsewhere' not found");
+
+    expect(rssSource.create).not.toHaveBeenCalled();
+    expect(rssSource.update).not.toHaveBeenCalled();
   });
 
   it('lists and reads through organization + isDeleted scope', async () => {

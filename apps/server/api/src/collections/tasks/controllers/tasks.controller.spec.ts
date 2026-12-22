@@ -24,6 +24,8 @@ vi.mock('@genfeedai/config', async (original) => ({
   isCloudDeployment: () => true,
 }));
 
+const foreignBrandId = testId('brand', 9);
+
 describe('TasksController', () => {
   const decide = vi.fn();
   const moduleRef = {
@@ -117,6 +119,14 @@ describe('TasksController', () => {
         brandAccess as unknown as BrandAccessService,
       ),
       moduleRef as never,
+      asPrismaService({
+        brand: {
+          // The organization holds every brand but the one marked foreign.
+          findFirst: vi.fn(async ({ where }: { where: { id: string } }) =>
+            where.id === foreignBrandId ? null : { id: where.id },
+          ),
+        },
+      }),
     );
 
     vi.spyOn(TaskSerializer, 'serialize').mockImplementation(
@@ -137,6 +147,25 @@ describe('TasksController', () => {
   });
 
   describe('create', () => {
+    it("refuses a brand that is not the organization's", async () => {
+      organizationsService.findOne.mockResolvedValue({ prefix: 'GENA' });
+
+      await expect(
+        controller.create(mockRequest, mockUser, {
+          brandId: foreignBrandId,
+          title: 'Misplaced task',
+        } as CreateTaskDto),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        controller.patch(mockRequest, mockUser, testId('task'), {
+          brandId: foreignBrandId,
+        } as UpdateTaskDto),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(tasksService.create).not.toHaveBeenCalled();
+      expect(tasksService.patch).not.toHaveBeenCalled();
+    });
+
     it('creates a task with organization prefix and next counter number', async () => {
       const createdTask = {
         id: testId('task'),

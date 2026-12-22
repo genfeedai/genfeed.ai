@@ -1,3 +1,4 @@
+import { assertOrganizationBrand } from '@api/authorization/brand-access/assert-organization-brand.util';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import type { CreateRssSourceDto } from '@api/collections/rss-sources/dto/create-rss-source.dto';
 import type { RssSourcesQueryDto } from '@api/collections/rss-sources/dto/rss-sources-query.dto';
@@ -82,6 +83,13 @@ export class RssSourcesService {
     context: RssSourceScope,
   ): Promise<RssSourceDocument> {
     const input = parseCreateRssSourceInput(dto);
+    if (input.brandId) {
+      await assertOrganizationBrand(
+        this.prisma,
+        context.organizationId,
+        input.brandId,
+      );
+    }
     const created = await this.delegate().create({
       data: {
         approvalMode: input.approvalMode ?? RssApprovalMode.APPROVAL,
@@ -141,6 +149,13 @@ export class RssSourcesService {
   ): Promise<RssSourceDocument> {
     const existing = await this.requireRow(id, context);
     const input = parseUpdateRssSourceInput(dto);
+    if (input.brandId) {
+      await assertOrganizationBrand(
+        this.prisma,
+        context.organizationId,
+        input.brandId,
+      );
+    }
     const updated = await this.delegate().update({
       data: {
         ...(input.approvalMode === undefined
