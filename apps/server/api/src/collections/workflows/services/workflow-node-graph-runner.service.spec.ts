@@ -9,6 +9,7 @@ import {
   type ExecutableWorkflow,
   type NodeExecutionResult,
 } from '@genfeedai/workflows/engine';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -79,6 +80,40 @@ describe('WorkflowNodeGraphRunnerService — lost-lease catch path (#4307)', () 
       nodeClaimService as never,
       undefined,
     );
+  });
+
+  it('runs the nodes under the brands stored on the execution', async () => {
+    const limits: unknown[] = [];
+    engineAdapter.executeNode.mockImplementation(async () => {
+      limits.push(getBrandLimit());
+      return {
+        creditsUsed: 0,
+        nodeId: node.id,
+        output: 'published',
+        retryCount: 0,
+        startedAt: new Date(),
+        status: 'completed',
+      } satisfies NodeExecutionResult;
+    });
+    const limited = new WorkflowNodeGraphRunnerService(
+      engineAdapter as never,
+      new WorkflowExecutionGraphService(),
+      progressService as never,
+      nodeProgressTracker as never,
+      reviewGateService as never,
+      {
+        findOne: vi
+          .fn()
+          .mockResolvedValue({ metadata: { brandLimit: ['brand-a'] } }),
+      } as never,
+    );
+
+    await limited.executeNodeGraph(workflow, triggerEvent, 'execution-1', {
+      startedAt: new Date(),
+      workflowLabel: 'Publish',
+    });
+
+    expect(limits).toEqual([['brand-a']]);
   });
 
   it('reruns a selected locked node while preserving workflow inputs and upstream cached media', async () => {

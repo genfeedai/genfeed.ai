@@ -2,6 +2,7 @@ import { EVENT_TYPE_TO_NODE_TYPE } from '@api/collections/workflows/services/wor
 import type {
   ExecutableNode,
   ExecutableWorkflow,
+  NodeExecutionResult,
 } from '@genfeedai/workflows/engine';
 
 export interface WorkflowInitialNodeSelection {
@@ -38,6 +39,31 @@ export function prepopulateInitialWorkflowLockedNodes(
       nodeCache.set(node.id, node.cachedOutput);
       completedNodes.add(node.id);
     }
+  }
+}
+
+/** Marks the outputs a resume job passed back in as already run. */
+export function seedCachedNodeOutputs(
+  state: {
+    completedNodes: Set<string>;
+    nodeCache: Map<string, unknown>;
+    nodeResults: Map<string, NodeExecutionResult>;
+    startedAt: Date;
+  },
+  outputs: Record<string, unknown> | undefined,
+): void {
+  for (const [nodeId, output] of Object.entries(outputs ?? {})) {
+    state.completedNodes.add(nodeId);
+    state.nodeCache.set(nodeId, output);
+    state.nodeResults.set(nodeId, {
+      completedAt: state.startedAt,
+      creditsUsed: 0,
+      nodeId,
+      output,
+      retryCount: 0,
+      startedAt: state.startedAt,
+      status: 'completed',
+    });
   }
 }
 

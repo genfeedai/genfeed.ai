@@ -13,6 +13,7 @@ import {
   SYSTEM_WORKFLOW_PRINCIPAL_ID,
 } from '@genfeedai/contracts/interfaces';
 import { WorkflowExecutionStatus as PrismaWorkflowExecutionStatus } from '@genfeedai/prisma';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { WORKFLOW_EXECUTION_TERMINAL_EVENT } from '../constants/workflow-execution-events.constants';
 import { WorkflowExecutionsService } from './workflow-executions.service';
 
@@ -62,6 +63,9 @@ describe('WorkflowExecutionsService', () => {
         callback(prisma),
       ),
       workflowExecution,
+      // Neither the version nor a schedule carries a brand limit.
+      workflow: { findFirst: vi.fn().mockResolvedValue(null) },
+      workflowVersion: { findFirst: vi.fn().mockResolvedValue(null) },
       creditTransaction: {
         findMany: vi
           .fn()
@@ -790,6 +794,27 @@ describe('WorkflowExecutionsService', () => {
     expect(
       prisma.workflowExecution.updateMany.mock.calls[0]?.[0]?.data,
     ).not.toHaveProperty('result');
+  });
+
+  it('stores the brands of a brand-limited API key on the run it starts', async () => {
+    const { prisma, service } = makeService();
+
+    await runWithBrandLimit(['brand-1'], () =>
+      service.createExecution('user-1', 'org-1', {
+        workflowId: 'workflow-1',
+        workflowVersionId: 'version-1',
+      }),
+    );
+
+    expect(prisma.workflowExecution.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          result: expect.objectContaining({
+            metadata: expect.objectContaining({ brandLimit: ['brand-1'] }),
+          }),
+        }),
+      }),
+    );
   });
 
   it('stores the background run retention policy as scalar state', async () => {

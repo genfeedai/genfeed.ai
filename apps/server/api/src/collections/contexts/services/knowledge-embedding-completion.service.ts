@@ -25,7 +25,10 @@ import {
   Prisma,
   toPrismaJson,
 } from '@genfeedai/prisma';
-import { BrandGuardedMap } from '@libs/prisma/brand-limit.context';
+import {
+  BrandGuardedMap,
+  runHandledRawSql,
+} from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { stableStringify } from '@libs/utils/canonical-hash.util';
 import {
@@ -612,7 +615,8 @@ export class KnowledgeEmbeddingCompletionService {
     )
       return false;
     if (manifest.expectedChunkCount === 0) return true;
-    const stored = await tx.$queryRaw<Array<{ count: number }>>(Prisma.sql`
+    const stored = await runHandledRawSql('checked-records', () =>
+      tx.$queryRaw<Array<{ count: number }>>(Prisma.sql`
       SELECT COUNT(*)::int AS "count" FROM "context_entries" e
       JOIN "context_embedding_jobs" j ON j."contextEntryId" = e."id" AND j."organizationId" = e."organizationId"
         AND j."generation" = e."embeddingGeneration" AND j."isDeleted" = false AND j."status" = 'SUCCEEDED'
@@ -621,7 +625,8 @@ export class KnowledgeEmbeddingCompletionService {
         AND e."embeddingGeneration" = ${manifest.generation} AND e."embeddingStoredGeneration" = ${manifest.generation}
         AND j."modelIdentifier" = ${manifest.modelIdentifier} AND j."dimension" = 1024
         AND j."contentHash" = encode(sha256(convert_to(e."data"->>'content', 'UTF8')), 'hex')
-    `);
+    `),
+    );
     return stored[0]?.count === manifest.expectedChunkCount;
   }
 
@@ -654,10 +659,12 @@ export class KnowledgeEmbeddingCompletionService {
       version.supersededByVersionId
     )
       throw new ForbiddenException('Knowledge source is retired');
-    const valid = await tx.$queryRaw<Array<{ valid: boolean }>>(Prisma.sql`
+    const valid = await runHandledRawSql('checked-records', () =>
+      tx.$queryRaw<Array<{ valid: boolean }>>(Prisma.sql`
       SELECT ("expiresAt" IS NULL OR "expiresAt" > clock_timestamp()) AS "valid" FROM "knowledge_source_versions"
       WHERE "id" = ${version.id} AND "organizationId" = ${version.organizationId} AND "isDeleted" = false
-    `);
+    `),
+    );
     if (!valid[0]?.valid)
       throw new ForbiddenException('Knowledge source is expired');
     if (!version.isCurrent) {

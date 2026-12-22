@@ -91,6 +91,15 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'collections/contexts/utils/knowledge-chunk.util.ts': {
     'checked-records': 1,
   },
+  'collections/brands/services/brand-kit-assets.service.ts': {
+    'brand-filtered': 1,
+  },
+  'collections/contexts/services/knowledge-embedding-completion.service.ts': {
+    'checked-records': 2,
+  },
+  'collections/workflows/services/workflow-poll-state.ts': {
+    'checked-records': 1,
+  },
   'collections/review-inbox/services/review-inbox.service.ts': {
     'checked-records': 1,
   },
@@ -113,6 +122,11 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   // Sums the charges of the runs whose workflow is inside the limit.
   'collections/workflow-executions/services/workflow-execution-charges.util.ts':
     { 'brand-filtered': 1 },
+  // What decides a run's own limit: the saved version, schedule, strategy and
+  // key, and the execution's stored brands. Only brand ids come back.
+  'collections/workflow-executions/services/run-brand-limit.util.ts': {
+    'across-brands': 2,
+  },
   'collections/workflow-executions/services/review-gate-claim.util.ts': {
     'checked-records': 3,
   },

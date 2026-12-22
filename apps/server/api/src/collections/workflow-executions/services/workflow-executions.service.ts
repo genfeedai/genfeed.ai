@@ -17,6 +17,10 @@ import {
   completeReviewGateClaim,
   releaseReviewGateClaim,
 } from '@api/collections/workflow-executions/services/review-gate-claim.util';
+import {
+  resolveRunBrandLimit,
+  withStoredBrandLimit,
+} from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import { readWorkflowAccounting } from '@api/collections/workflow-executions/services/workflow-accounting';
 import { captureMissingWorkflowCostEstimate } from '@api/collections/workflow-executions/services/workflow-cost-estimate';
 import { withLedgerCredits } from '@api/collections/workflow-executions/services/workflow-execution-charges.util';
@@ -400,7 +404,10 @@ export class WorkflowExecutionsService extends BaseService<
     organizationId: string,
     dto: WorkflowExecutionCreateInput,
   ): Promise<WorkflowExecutionDocument> {
-    const metadata = withActionOriginMetadata(dto.metadata);
+    const metadata = withStoredBrandLimit(
+      withActionOriginMetadata(dto.metadata),
+      await resolveRunBrandLimit(this.prisma, organizationId, dto),
+    );
     const retention = parseWorkflowExecutionRetention(metadata);
     const executionResult = {
       inputValues: dto.inputValues ?? {},
