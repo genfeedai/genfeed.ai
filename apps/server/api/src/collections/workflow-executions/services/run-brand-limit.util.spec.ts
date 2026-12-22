@@ -6,15 +6,15 @@ import {
   resolveRunBrandLimit,
   runUnderStoredBrandLimit,
 } from '@api/collections/workflow-executions/services/run-brand-limit.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 /** The workflow version was last saved by a key limited to `brand-1`. */
-const prisma = {
+const prisma = asPrismaService({
   workflowVersion: {
     findFirst: async () => ({ graph: { brandLimit: ['brand-1'] } }),
   },
-} as unknown as PrismaService;
+});
 
 /** A manual run started while the given stored run is executing. */
 function limitOfManualRunInside(outer: {
