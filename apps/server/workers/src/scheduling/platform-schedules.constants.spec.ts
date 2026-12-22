@@ -23,9 +23,9 @@ describe('platform schedule spread (#14293)', () => {
   });
 
   it('gives each hourly task a minute of its own', () => {
-    const tasksByMinute = Map.groupBy(minutes, ({ minute }) => minute);
-    expect(
-      [...tasksByMinute.values()].filter((tasks) => tasks.length > 1),
-    ).toEqual([]);
+    const shared = minutes.filter(({ minute, task }) =>
+      minutes.some((other) => other.minute === minute && other.task !== task),
+    );
+    expect(shared).toEqual([]);
   });
 });
