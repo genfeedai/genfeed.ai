@@ -1,4 +1,5 @@
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
+import { runUnderStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import { runWithWorkflowAccounting } from '@api/collections/workflow-executions/services/workflow-accounting.context';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { runWithWorkflowGenerationDispatch } from '@api/collections/workflow-executions/services/workflow-generation-dispatch.context';
@@ -22,7 +23,10 @@ import {
   rehydrateSuspendedGraphNodes,
   resolveFailedGraphNode,
 } from '@api/collections/workflows/utils/workflow-graph-run-result.util';
-import { prepopulateInitialWorkflowLockedNodes } from '@api/collections/workflows/utils/workflow-initial-node-state.util';
+import {
+  prepopulateInitialWorkflowLockedNodes,
+  seedCachedNodeOutputs,
+} from '@api/collections/workflows/utils/workflow-initial-node-state.util';
 import {
   type GraphSchedulerStep,
   scheduleGraphNodes,
@@ -135,15 +139,22 @@ export class WorkflowNodeGraphRunnerService {
   ): Promise<ExecutionRunResult> {
     const ownedClaimKeys = new Set<string>();
     try {
-      return await this.executeNodeGraphInternal(
-        workflow,
-        triggerEvent,
-        executionId,
-        options,
-        ownedClaimKeys,
+      return await runUnderStoredBrandLimit(
+        this.executionsService,
+        { executionId, organizationId: workflow.organizationId },
+        () =>
+          this.executeNodeGraphInternal(
+            workflow,
+            triggerEvent,
+            executionId,
+            options,
+            ownedClaimKeys,
+          ),
       );
     } finally {
-      this.releaseOwnedClaims(ownedClaimKeys);
+      for (const key of ownedClaimKeys) {
+        this.nodeClaims.delete(key);
+      }
     }
   }
 
@@ -281,21 +292,7 @@ export class WorkflowNodeGraphRunnerService {
       triggerEvent,
       workflow,
     };
-    for (const [nodeId, output] of Object.entries(
-      options.nodeOutputCache ?? {},
-    )) {
-      state.completedNodes.add(nodeId);
-      state.nodeCache.set(nodeId, output);
-      state.nodeResults.set(nodeId, {
-        completedAt: state.startedAt,
-        creditsUsed: 0,
-        nodeId,
-        output,
-        retryCount: 0,
-        startedAt: state.startedAt,
-        status: 'completed',
-      });
-    }
+    seedCachedNodeOutputs(state, options.nodeOutputCache);
     state.totalCreditsUsed +=
       await this.runtimeService.hydrateCompletedNodesFromExecution(
         executionId,
@@ -989,11 +986,5 @@ export class WorkflowNodeGraphRunnerService {
     state.executionError = message;
     state.executionStatus = 'failed';
     return { kind: 'break' };
-  }
-
-  private releaseOwnedClaims(ownedClaimKeys: Set<string>): void {
-    for (const key of ownedClaimKeys) {
-      this.nodeClaims.delete(key);
-    }
   }
 }

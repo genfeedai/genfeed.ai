@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getActionOriginContext } from '@api/action-origin/action-origin.context';
+import { withStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import type {
   WorkflowDocument,
   WorkflowEdge,
@@ -171,8 +172,15 @@ export async function createVersionedWorkflow(
   transaction: VersionedWorkflowTransaction,
   identityData: VersionedWorkflowIdentityInput,
   definitionInput: WorkflowDefinitionInput,
-  options: { platformSeedKey?: string } = {},
+  options: { brandLimit?: readonly string[]; platformSeedKey?: string } = {},
 ) {
+  // What a brand-limited key saves runs later, so it must name one of its
+  // brands, and its runs are held to them (#9130).
+  if (options.brandLimit && !identityData.brandId) {
+    throw new BadRequestException(
+      "Choose one of this API key's brands for the workflow.",
+    );
+  }
   const definition = buildWorkflowVersionDefinition(definitionInput);
   assertTenantGraph(identityData.organizationId, definition.graph);
   const versionId = randomUUID();
@@ -189,7 +197,9 @@ export async function createVersionedWorkflow(
     data: {
       contentHash: definition.contentHash,
       createdOrigin: getActionOriginContext().origin,
-      graph: toPrismaJson(definition.graph),
+      graph: toPrismaJson(
+        withStoredBrandLimit(definition.graph, options.brandLimit),
+      ),
       id: versionId,
       inputSchema: toPrismaJson(definition.inputSchema),
       organizationId: identity.organizationId,
@@ -218,13 +228,14 @@ export async function appendWorkflowVersion(
   >,
   definition: ReturnType<typeof buildWorkflowVersionDefinition>,
   scalarPatch: Record<string, unknown>,
+  brandLimit?: readonly string[],
 ) {
   assertTenantGraph(existing.organizationId, definition.graph);
   const version = await transaction.workflowVersion.create({
     data: {
       contentHash: definition.contentHash,
       createdOrigin: getActionOriginContext().origin,
-      graph: toPrismaJson(definition.graph),
+      graph: toPrismaJson(withStoredBrandLimit(definition.graph, brandLimit)),
       inputSchema: toPrismaJson(definition.inputSchema),
       organizationId: existing.organizationId,
       userId: existing.userId,

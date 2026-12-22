@@ -223,6 +223,8 @@ function setup() {
       findFirst: vi.fn().mockResolvedValue(mirror),
       update: vi.fn().mockResolvedValue(mirror),
     },
+    // The version carries no saved brand limit.
+    workflowVersion: { findFirst: vi.fn().mockResolvedValue(null) },
     agentStrategy: {
       findFirst: vi.fn(async ({ where }) =>
         where.organizationId !== 'org' && where.organizationId !== undefined

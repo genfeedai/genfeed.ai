@@ -85,6 +85,11 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
     'checked-records': 1,
   },
   'collections/posts/services/posts.service.ts': { 'checked-records': 1 },
+  // What decides a run's own limit: the saved version, schedule, strategy and
+  // key, and the execution's stored brands. Only brand ids come back.
+  'collections/workflow-executions/services/run-brand-limit.util.ts': {
+    'across-brands': 2,
+  },
   'collections/workflow-executions/services/review-gate-claim.util.ts': {
     'checked-records': 3,
   },

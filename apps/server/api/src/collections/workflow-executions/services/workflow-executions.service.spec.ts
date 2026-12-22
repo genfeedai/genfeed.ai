@@ -62,6 +62,9 @@ describe('WorkflowExecutionsService', () => {
         callback(prisma),
       ),
       workflowExecution,
+      // Neither the version nor a schedule carries a brand limit.
+      workflow: { findFirst: vi.fn().mockResolvedValue(null) },
+      workflowVersion: { findFirst: vi.fn().mockResolvedValue(null) },
       creditTransaction: {
         findMany: vi
           .fn()
