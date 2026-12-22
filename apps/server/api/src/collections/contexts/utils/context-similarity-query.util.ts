@@ -30,6 +30,8 @@ interface KnowledgeSearchQueryOptions {
 }
 
 export interface ContextSimilarityQueryOptions {
+  /** Which saved memories the caller may read, over the aliases `e` and `m`. */
+  memoryFilter?: Prisma.Sql;
   /** Hybrid ranking, filters and paging for `search_knowledge`. */
   search?: KnowledgeSearchQueryOptions;
   /** Canonical authenticated viewer; never a request-body identity. */
@@ -225,6 +227,7 @@ export function buildContextSimilarityQuery(
           AND s."staleAt" IS NULL
         )
       )
+      ${options.memoryFilter ?? Prisma.empty}
       ${sourceFilter}
       ${purposeFilter}
       ${brandScopeFilter}

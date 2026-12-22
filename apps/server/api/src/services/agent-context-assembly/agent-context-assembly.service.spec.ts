@@ -121,7 +121,15 @@ describe('AgentContextAssemblyService', () => {
   let patternMatcherService: {
     getTopPatternsForBrand: ReturnType<typeof vi.fn>;
   };
-  let prisma: { post: { findMany: ReturnType<typeof vi.fn> } };
+  let prisma: {
+    contentPerformance: { findFirst: ReturnType<typeof vi.fn> };
+    credential: { findFirst: ReturnType<typeof vi.fn> };
+    post: {
+      findFirst: ReturnType<typeof vi.fn>;
+      findMany: ReturnType<typeof vi.fn>;
+    };
+    sourcePost: { findFirst: ReturnType<typeof vi.fn> };
+  };
   let service: AgentContextAssemblyService;
 
   beforeEach(() => {
@@ -155,8 +163,13 @@ describe('AgentContextAssemblyService', () => {
     patternMatcherService = {
       getTopPatternsForBrand: vi.fn().mockResolvedValue([]),
     };
+    const noRow = () => vi.fn().mockResolvedValue(null);
     prisma = {
+      contentPerformance: { findFirst: noRow() },
+      credential: { findFirst: noRow() },
+      sourcePost: { findFirst: noRow() },
       post: {
+        findFirst: noRow(),
         findMany: vi.fn().mockResolvedValue([]),
       },
     };
@@ -1212,6 +1225,43 @@ describe('AgentContextAssemblyService', () => {
             }),
           ).toBe(rendered.prompt);
         }
+  });
+
+  describe('saved voice samples of a brand on YouTube', () => {
+    const voiceFor = async (
+      caller: (typeof OUTSIDE_CALLERS)[number][1],
+      channel: { id: string } | null,
+    ) => {
+      prisma.credential.findFirst.mockResolvedValue(channel);
+      const context = await runWithActionOrigin(caller, () =>
+        service.assembleContext({
+          brandId: 'brand-1',
+          layers: { brandMemory: false, recentPosts: false },
+          organizationId: 'org-1',
+        }),
+      );
+      return context?.voice;
+    };
+
+    it.each(OUTSIDE_CALLERS)(
+      'are left out for %s, who keeps the rest of the voice',
+      async (_name, caller) => {
+        const voice = await voiceFor(caller, { id: 'channel-1' });
+        expect(voice).not.toHaveProperty('sampleOutput');
+        expect(voice).not.toHaveProperty('exemplarTexts');
+        expect(voice?.tone).toBeTruthy();
+      },
+    );
+
+    it('stay for the app and for a brand without YouTube', async () => {
+      const samples = { sampleOutput: 'Ship the sharp version.' };
+      await expect(
+        voiceFor(IN_APP_CALLERS[0][1], { id: 'channel-1' }),
+      ).resolves.toMatchObject(samples);
+      await expect(
+        voiceFor(OUTSIDE_CALLERS[0][1], null),
+      ).resolves.toMatchObject(samples);
+    });
   });
 
   describe('recent YouTube posts', () => {

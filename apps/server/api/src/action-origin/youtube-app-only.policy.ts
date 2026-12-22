@@ -185,7 +185,7 @@ export function hiddenYoutubeNullableWhere<V extends string>(
 }
 
 /** Both spellings of YouTube a free-text platform column may hold. */
-const YOUTUBE_SPELLINGS = ['youtube', 'YOUTUBE'];
+export const YOUTUBE_SPELLINGS = ['youtube', 'YOUTUBE'];
 
 /**
  * `hiddenYoutubeNullableWhere` for stored performance rows: a manual import
@@ -212,6 +212,26 @@ function otherPlatformPostFilters(): Prisma.PostWhereInput[] {
       ],
     },
   ];
+}
+
+/**
+ * For text about to be learned from: keeps only rows whose platform is known
+ * and is not YouTube.
+ */
+export function knownOffYoutubeWhere(): { platform?: { notIn: string[] } } {
+  return isYoutubeHiddenFrom()
+    ? { platform: { notIn: YOUTUBE_SPELLINGS } }
+    : {};
+}
+
+/** `knownOffYoutubeWhere` for posts, whose channel may name the platform. */
+export function knownOffYoutubePostFilters(): Prisma.PostWhereInput[] {
+  return isYoutubeHiddenFrom()
+    ? [
+        ...otherPlatformPostFilters(),
+        { OR: [{ platform: { not: null } }, { credentialId: { not: null } }] },
+      ]
+    : [];
 }
 
 /**
@@ -274,6 +294,22 @@ export function hiddenYoutubeDataFilters(): Array<{
       ],
     },
   ];
+}
+
+/**
+ * `hiddenYoutubeDataFilters` for rows summed up from measured posts: one that
+ * names no platform cannot be told apart from YouTube, so it is left out too.
+ */
+export function knownOffYoutubeDataFilters(): Array<{
+  NOT: Array<{
+    data: { equals: string | typeof Prisma.AnyNull; path: string[] };
+  }>;
+}> {
+  if (!isYoutubeHiddenFrom()) return [];
+  const path = ['platform'];
+  return [Prisma.AnyNull, ...YOUTUBE_SPELLINGS].map((equals) => ({
+    NOT: [{ data: { equals, path } }],
+  }));
 }
 
 /**

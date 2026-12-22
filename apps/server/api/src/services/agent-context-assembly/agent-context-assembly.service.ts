@@ -2,6 +2,7 @@ import {
   hiddenYoutubeNullableWhere,
   isYoutubeHiddenFrom,
 } from '@api/action-origin/youtube-app-only.policy';
+import { hasHiddenYoutubeHistory } from '@api/action-origin/youtube-app-only.records';
 import { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
 import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-os-revisions.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
@@ -14,6 +15,7 @@ import { CredentialsService } from '@api/collections/credentials/services/creden
 import { MembersService } from '@api/collections/members/services/members.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { SCOPED_CACHE_TAGS } from '@api/common/constants/cache-patterns.constants';
+import { withoutVoiceSamples } from '@api/helpers/interceptors/voice-samples/voice-samples.util';
 import { scopedWhere } from '@api/index';
 import {
   buildStrategyPrompt,
@@ -248,6 +250,13 @@ export class AgentContextAssemblyService {
       effectiveBrandAgentConfig,
       layers.brandGuidance,
     );
+    // A saved voice quotes past posts without saying where they were published.
+    if (
+      context.voice &&
+      (await hasHiddenYoutubeHistory(this.prisma, organizationId, brandId))
+    ) {
+      context.voice = withoutVoiceSamples(context.voice, () => true);
+    }
     // Brand-owned like saved memory: only for an explicit brand scope, never
     // for the member's cosmetic fallback brand.
     if (layers.missingBrandContext && params.brandId) {
@@ -682,7 +691,12 @@ export class AgentContextAssemblyService {
     context: AssembledBrandContext,
   ): Promise<void> {
     const insights = await this.cacheService.getOrSet(
-      this.cacheService.generateKey('brand-mem', organizationId, brandId),
+      this.cacheService.generateKey(
+        'brand-mem',
+        organizationId,
+        brandId,
+        ...(isYoutubeHiddenFrom() ? ['without-youtube'] : []),
+      ),
       async () =>
         this.brandMemoryService.getInsights(organizationId, brandId, 10),
       { ttl: CACHE_TTL_MEMORY },
