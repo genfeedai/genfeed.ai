@@ -11,6 +11,7 @@ import { AgentStrategyWorkflowRunService } from '@api/collections/agent-strategi
 import { toWorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -312,6 +313,7 @@ export class AgentStrategiesController extends BaseCRUDController<
   }
 
   @TenantReadPolicy('selected')
+  @AssignedBrandsOnly()
   @Get(':id/performance-snapshot')
   @ApiOperation({ summary: 'Fetch the latest autopilot performance snapshot' })
   async performanceSnapshot(

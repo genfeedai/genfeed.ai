@@ -1,0 +1,264 @@
+/**
+ * HTTP-level proof that analytics and publish routes hold a member to their
+ * assigned brands, on queries and on cached reads (#14151). The guard,
+ * interceptors and brand-access service are the real ones; only the guard that
+ * authenticates and the membership rows are stand-ins.
+ */
+
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { RedisCacheInterceptor } from '@api/cache/redis/redis-cache.interceptor';
+import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
+import { RefuseBrandLimitedKeys } from '@api/helpers/decorators/scopes/refuse-brand-limited-keys.decorator';
+import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
+import { BrandLimitInterceptor } from '@api/helpers/interceptors/brand-limit/brand-limit.interceptor';
+import { CacheService } from '@api/services/cache/cache.service';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { MemberRole } from '@genfeedai/contracts';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
+import {
+  type CanActivate,
+  Controller,
+  type ExecutionContext,
+  Get,
+  type INestApplication,
+  Post,
+  Req,
+} from '@nestjs/common';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+
+const runtime = vi.hoisted(() => ({ cloud: true }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.cloud,
+}));
+
+const BRAND_1 = 'clh1111111111111111111111';
+const BRAND_2 = 'clh2222222222222222222222';
+const BRAND_3 = 'clh3333333333333333333333';
+const ALL_BRANDS = [BRAND_1, BRAND_2, BRAND_3];
+
+const membership = { brandIds: [] as string[], role: MemberRole.USER };
+
+class HeaderAuthGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const req = context.switchToHttp().getRequest();
+    req.user = {
+      brandId: BRAND_3,
+      id: 'user-1',
+      isSuperAdmin: req.headers['x-super-admin'] === 'true',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    };
+    return true;
+  }
+}
+
+function seen(req: { user: { brandId: string } }) {
+  const limit = getBrandLimit();
+  return {
+    defaultBrandId: req.user.brandId,
+    rows: ALL_BRANDS.filter((brandId) => limit?.includes(brandId) ?? true),
+  };
+}
+
+@Controller()
+class RowsController {
+  @AssignedBrandsOnly()
+  @Get('analytics')
+  @Cache({ ttl: 60 })
+  analytics(@Req() req: { user: { brandId: string } }) {
+    return seen(req);
+  }
+
+  @AssignedBrandsOnly()
+  @Post('publish')
+  publish(@Req() req: { user: { brandId: string } }) {
+    return seen(req);
+  }
+
+  @AssignedBrandsOnly()
+  @RefuseBrandLimitedKeys()
+  @Get('organization-totals')
+  totals(@Req() req: { user: { brandId: string } }) {
+    return seen(req);
+  }
+
+  @Get('content')
+  content(@Req() req: { user: { brandId: string } }) {
+    return seen(req);
+  }
+}
+
+describe('assigned brands over HTTP', () => {
+  let app: INestApplication;
+  const store = new Map<string, unknown>();
+
+  beforeAll(async () => {
+    const prisma = asPrismaService({
+      brand: { findFirst: async () => null },
+      ingredient: { findFirst: async () => null },
+      member: {
+        findFirst: async () => ({
+          brands: membership.brandIds.map((id) => ({ id })),
+          role: { key: membership.role },
+        }),
+      },
+      post: { findFirst: async () => null },
+    });
+    const module = await Test.createTestingModule({
+      controllers: [RowsController],
+      providers: [
+        BrandAccessService,
+        { provide: PrismaService, useValue: prisma },
+        {
+          provide: CacheService,
+          useValue: {
+            get: async (key: string) => store.get(key) ?? null,
+            readTagEpochs: async () => [],
+            set: async (key: string, value: unknown) => {
+              store.set(key, value);
+              return true;
+            },
+          },
+        },
+        { provide: APP_GUARD, useClass: HeaderAuthGuard },
+        { provide: APP_GUARD, useClass: AssignedBrandsGuard },
+        { provide: APP_INTERCEPTOR, useClass: BrandLimitInterceptor },
+        { provide: APP_INTERCEPTOR, useClass: RedisCacheInterceptor },
+      ],
+    }).compile();
+    app = module.createNestApplication();
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  beforeEach(() => {
+    runtime.cloud = true;
+    store.clear();
+  });
+
+  const read = () => request(app.getHttpServer()).get('/analytics');
+  const publish = (brandId: string) =>
+    request(app.getHttpServer()).post('/publish').send({ brandId });
+
+  describe.each([
+    MemberRole.CREATOR,
+    MemberRole.ANALYTICS,
+    MemberRole.USER,
+    MemberRole.SUPPORT,
+  ])('%s', (role) => {
+    beforeEach(() => {
+      membership.role = role;
+    });
+
+    it.each([
+      ['one brand', [BRAND_1]],
+      ['several brands', [BRAND_1, BRAND_2]],
+    ])('hosted: is held to %s', async (_label, brandIds) => {
+      membership.brandIds = brandIds;
+
+      const response = await read().expect(200);
+
+      expect(response.body).toEqual({
+        defaultBrandId: brandIds[0],
+        rows: brandIds,
+      });
+      await publish(BRAND_1).expect(201);
+      await publish(BRAND_3).expect(404);
+      await request(app.getHttpServer())
+        .get(`/analytics?brandId=${BRAND_3}`)
+        .expect(404);
+      await request(app.getHttpServer())
+        .get('/organization-totals')
+        .expect(403);
+    });
+
+    it('hosted: has no brand without an assignment', async () => {
+      membership.brandIds = [];
+
+      await read().expect(403);
+      await publish(BRAND_1).expect(403);
+      await request(app.getHttpServer()).get('/content').expect(200);
+    });
+
+    it.each([
+      ['one brand', [BRAND_1]],
+      ['several brands', [BRAND_1, BRAND_2]],
+      ['no brand', []],
+    ])('self-hosted: is unchanged with %s', async (_label, brandIds) => {
+      runtime.cloud = false;
+      membership.brandIds = brandIds;
+
+      const response = await read().expect(200);
+
+      expect(response.body).toEqual({
+        defaultBrandId: BRAND_3,
+        rows: ALL_BRANDS,
+      });
+      await publish(BRAND_3).expect(201);
+    });
+  });
+
+  it.each([MemberRole.OWNER, MemberRole.ADMIN])(
+    'leaves an %s without assignments unchanged',
+    async (role) => {
+      membership.role = role;
+      membership.brandIds = [];
+
+      const response = await read().expect(200);
+
+      expect(response.body.rows).toEqual(ALL_BRANDS);
+      await publish(BRAND_3).expect(201);
+      await request(app.getHttpServer())
+        .get('/organization-totals')
+        .expect(200);
+    },
+  );
+
+  it('applies a lower role to the next request, past the cache', async () => {
+    membership.role = MemberRole.ADMIN;
+    membership.brandIds = [BRAND_1];
+    expect((await read().expect(200)).body.rows).toEqual(ALL_BRANDS);
+
+    membership.role = MemberRole.CREATOR;
+
+    expect((await read().expect(200)).body.rows).toEqual([BRAND_1]);
+    await publish(BRAND_3).expect(404);
+  });
+
+  it('neither reads nor writes the shared cache for a limited member', async () => {
+    membership.role = MemberRole.ANALYTICS;
+    membership.brandIds = [BRAND_2];
+
+    await read().expect(200);
+
+    expect(store.size).toBe(0);
+  });
+
+  it('leaves a platform administrator unchanged', async () => {
+    membership.role = MemberRole.USER;
+    membership.brandIds = [];
+
+    const response = await read().set('x-super-admin', 'true').expect(200);
+
+    expect(response.body.rows).toEqual(ALL_BRANDS);
+  });
+
+  it('leaves unmarked routes, such as content, unchanged', async () => {
+    membership.role = MemberRole.CREATOR;
+    membership.brandIds = [BRAND_1];
+
+    const response = await request(app.getHttpServer())
+      .get('/content')
+      .expect(200);
+
+    expect(response.body.rows).toEqual(ALL_BRANDS);
+  });
+});

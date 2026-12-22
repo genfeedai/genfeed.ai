@@ -14,6 +14,7 @@ import {
 import { EntityLeaderboardService } from '@api/endpoints/analytics/entity-leaderboard.service';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
@@ -40,6 +41,7 @@ import { ApiOperation } from '@nestjs/swagger';
 import type { Request as ExpressRequest } from 'express';
 
 @AutoSwagger()
+@AssignedBrandsOnly()
 @Controller('analytics')
 @UseGuards(RolesGuard)
 @UseInterceptors(RedisCacheInterceptor)

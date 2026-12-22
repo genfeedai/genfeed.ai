@@ -6,6 +6,7 @@ import {
 } from '@api/collections/newsletter-subscribers/dto/brand-subscribers.dto';
 import { BrandSubscribersService } from '@api/collections/newsletter-subscribers/services/brand-subscribers.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -63,6 +64,7 @@ export class BrandSubscribersController {
   }
 
   @TenantReadPolicy('owner')
+  @AssignedBrandsOnly()
   @Get('stats')
   async stats(
     @CurrentUser() user: AuthenticatedUser,

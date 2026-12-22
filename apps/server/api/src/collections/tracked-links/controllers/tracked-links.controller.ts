@@ -13,6 +13,7 @@ import {
 } from '@api/collections/tracked-links/utils/link-card-page.util';
 import { isCountableVisitor } from '@api/endpoints/public/services/public-views.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -146,6 +147,7 @@ export class TrackedLinksController {
    * Get link performance
    */
   @TenantReadPolicy('selected')
+  @AssignedBrandsOnly()
   @Get('links/:id/performance')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getLinkPerformance(
@@ -164,6 +166,7 @@ export class TrackedLinksController {
    * Get content CTA stats
    */
   @TenantReadPolicy('selected')
+  @AssignedBrandsOnly()
   @Get('content/:contentId/cta-stats')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getContentCTAStats(

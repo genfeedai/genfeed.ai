@@ -212,6 +212,7 @@ describe('TurboRunController', () => {
         brandAccess.resolve.mockResolvedValue({
           brandIds: ['brand-1', 'brand-2'],
           brandKitGrantBrandId: undefined,
+          distributionBrandIds: ['brand-1', 'brand-2'],
           hasBrandKitGrantAllBrands: false,
           membershipRole: MemberRole.CREATOR,
           role: MemberRole.CREATOR,
