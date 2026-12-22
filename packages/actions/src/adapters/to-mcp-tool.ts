@@ -23,6 +23,7 @@ import {
 import { compactMcpInputDocumentation } from '../registry/mcp-input-documentation';
 import { withMcpOrganizationArgument } from '../registry/mcp-organization';
 import { getMcpToolOutputSchema } from '../registry/mcp-output-schema';
+import { withoutYoutubeChoices } from '../registry/mcp-youtube-app-only';
 import { deriveMcpToolPresentation } from '../registry/source/tool-annotations';
 
 /**
@@ -148,7 +149,7 @@ export function toMcpTool(tool: CanonicalToolDefinition): McpToolOutput {
       ),
     ),
     inputSchema: rewriteSchemaDescriptions(
-      compactMcpInputDocumentation(parameters),
+      compactMcpInputDocumentation(withoutYoutubeChoices(parameters)),
       rewriteRetiredMcpReferences,
     ),
     name: tool.name,

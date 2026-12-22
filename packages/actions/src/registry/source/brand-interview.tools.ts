@@ -128,7 +128,7 @@ export const BRAND_INTERVIEW_TOOLS: SourceTool[] = [
         },
         platform: {
           description:
-            'Platform the copy is for, such as x, linkedin, instagram, tiktok or youtube. Adds the platform rules to writingRules.',
+            'Platform the copy is for, such as x, linkedin, instagram or tiktok. Adds the platform rules to writingRules.',
           type: 'string',
         },
         query: {
