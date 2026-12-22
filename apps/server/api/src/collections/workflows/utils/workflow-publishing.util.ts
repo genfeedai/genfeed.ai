@@ -9,6 +9,7 @@ import {
 import { readRecord, readString } from '@genfeedai/utils/data/extract.util';
 import { isEngineNativeNodeType } from '@genfeedai/workflows/engine';
 import { getWorkflowActionIdForNodeType } from '@genfeedai/workflows/nodes';
+import { traced } from '@libs/tracing/traced';
 import { sha256Hex, stableStringify } from '@libs/utils/canonical-hash.util';
 
 export interface PublishingGraph {
@@ -50,81 +51,84 @@ const TARGET_KEYS = [
  * Decides from the saved graph whether running a workflow can publish, reading
  * each step's outbound class and following child workflows.
  */
-export async function assessWorkflowPublishing(
-  graph: PublishingGraph,
-  resolveChild: ChildWorkflowResolver,
-): Promise<WorkflowPublishingAssessment> {
-  const graphs: unknown[] = [];
-  const visited = new Set<string>();
-  let isPublishing = false;
+export const assessWorkflowPublishing = traced(
+  'assessWorkflowPublishing',
+  async (
+    graph: PublishingGraph,
+    resolveChild: ChildWorkflowResolver,
+  ): Promise<WorkflowPublishingAssessment> => {
+    const graphs: unknown[] = [];
+    const visited = new Set<string>();
+    let isPublishing = false;
 
-  const visit = async (current: PublishingGraph): Promise<void> => {
-    const nodes = (current.nodes ?? []).map(readRecord);
-    const edges = (current.edges ?? []).map(readRecord);
-    graphs.push({
-      brandId: current.brandId ?? null,
-      edges: edges.map(({ source, sourceHandle, target, targetHandle }) => ({
-        source,
-        sourceHandle,
-        target,
-        targetHandle,
-      })),
-      inputVariables: current.inputVariables ?? [],
-      // Where a step sits on the canvas changes nothing it does.
-      nodes: nodes.map(({ data, id, type }) => ({ data, id, type })),
-    });
+    const visit = async (current: PublishingGraph): Promise<void> => {
+      const nodes = (current.nodes ?? []).map(readRecord);
+      const edges = (current.edges ?? []).map(readRecord);
+      graphs.push({
+        brandId: current.brandId ?? null,
+        edges: edges.map(({ source, sourceHandle, target, targetHandle }) => ({
+          source,
+          sourceHandle,
+          target,
+          targetHandle,
+        })),
+        inputVariables: current.inputVariables ?? [],
+        // Where a step sits on the canvas changes nothing it does.
+        nodes: nodes.map(({ data, id, type }) => ({ data, id, type })),
+      });
 
-    for (const node of nodes) {
-      const type = readString(node.type) ?? '';
-      // Triggers, inputs, conditions, delays and review gates send nothing.
-      if (isEngineNativeNodeType(type)) continue;
+      for (const node of nodes) {
+        const type = readString(node.type) ?? '';
+        // Triggers, inputs, conditions, delays and review gates send nothing.
+        if (isEngineNativeNodeType(type)) continue;
 
-      const data = readRecord(node.data);
-      const config = readRecord(data.config);
-      const actionId =
-        type === GENFEED_ACTION_NODE_TYPE
-          ? readString(config.actionId)
-          : getWorkflowActionIdForNodeType(type);
-      const isWiredAtRunTime =
-        TARGET_KEYS.some(
-          (key) =>
-            Array.isArray(data.inputVariableKeys) &&
-            data.inputVariableKeys.includes(key),
-        ) ||
-        edges.some(
-          (edge) =>
-            edge.target === node.id &&
-            TARGET_KEYS.some((key) => edge.targetHandle === key),
-        );
-      if (!actionId || isWiredAtRunTime) {
-        isPublishing = true;
-        continue;
-      }
-      if (!CHILD_RUNNING_ACTION_IDS.has(actionId)) {
-        if (getActionDefinition(actionId)?.isOutbound !== false) {
+        const data = readRecord(node.data);
+        const config = readRecord(data.config);
+        const actionId =
+          type === GENFEED_ACTION_NODE_TYPE
+            ? readString(config.actionId)
+            : getWorkflowActionIdForNodeType(type);
+        const isWiredAtRunTime =
+          TARGET_KEYS.some(
+            (key) =>
+              Array.isArray(data.inputVariableKeys) &&
+              data.inputVariableKeys.includes(key),
+          ) ||
+          edges.some(
+            (edge) =>
+              edge.target === node.id &&
+              TARGET_KEYS.some((key) => edge.targetHandle === key),
+          );
+        if (!actionId || isWiredAtRunTime) {
           isPublishing = true;
+          continue;
         }
-        continue;
+        if (!CHILD_RUNNING_ACTION_IDS.has(actionId)) {
+          if (getActionDefinition(actionId)?.isOutbound !== false) {
+            isPublishing = true;
+          }
+          continue;
+        }
+
+        const input = {
+          ...readRecord(config.parameters),
+          ...readRecord(config.payload),
+          ...config,
+        };
+        const childId = readString(input.childWorkflowId);
+        const versionId = readString(input.childWorkflowVersionId);
+        const key = `${childId}@${versionId ?? ''}`;
+        if (childId && visited.has(key)) continue;
+        visited.add(key);
+        const child = childId
+          ? await resolveChild(childId, versionId)
+          : undefined;
+        if (child) await visit(child);
+        else isPublishing = true;
       }
+    };
 
-      const input = {
-        ...readRecord(config.parameters),
-        ...readRecord(config.payload),
-        ...config,
-      };
-      const childId = readString(input.childWorkflowId);
-      const versionId = readString(input.childWorkflowVersionId);
-      const key = `${childId}@${versionId ?? ''}`;
-      if (childId && visited.has(key)) continue;
-      visited.add(key);
-      const child = childId
-        ? await resolveChild(childId, versionId)
-        : undefined;
-      if (child) await visit(child);
-      else isPublishing = true;
-    }
-  };
-
-  await visit(graph);
-  return { fingerprint: sha256Hex(stableStringify(graphs)), isPublishing };
-}
+    await visit(graph);
+    return { fingerprint: sha256Hex(stableStringify(graphs)), isPublishing };
+  },
+);

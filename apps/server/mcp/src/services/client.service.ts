@@ -288,10 +288,8 @@ export class ClientService {
     return this.agent.executeAgentTool(name, parameters, context, timeoutMs);
   }
 
-  readScheduleApproval(
-    ...args: Parameters<AgentClient['readScheduleApproval']>
-  ): ReturnType<AgentClient['readScheduleApproval']> {
-    return this.agent.readScheduleApproval(...args);
+  readScheduleApproval(name: string, parameters: Record<string, unknown>) {
+    return this.agent.readScheduleApproval(name, parameters);
   }
 
   createApproval(

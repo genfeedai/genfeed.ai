@@ -104,6 +104,7 @@ import { AgentOrchestratorUiActionConfirmedToolService } from '@api/services/age
 import { AgentOrchestratorUiActionFinalizerService } from '@api/services/agent-orchestrator/agent-orchestrator-ui-action-finalizer.service';
 import { AgentOrchestratorUiActionMutationService } from '@api/services/agent-orchestrator/agent-orchestrator-ui-action-mutation.service';
 import { AgentOrchestratorUiActionPlanService } from '@api/services/agent-orchestrator/agent-orchestrator-ui-action-plan.service';
+import { AgentScheduleApprovalController } from '@api/services/agent-orchestrator/agent-schedule-approval.controller';
 import { AgentStreamEffectsService } from '@api/services/agent-orchestrator/agent-stream-effects.service';
 import { AgentStreamPublisherModule } from '@api/services/agent-orchestrator/agent-stream-publisher.module';
 import { AgentStudioHandoffController } from '@api/services/agent-orchestrator/agent-studio-handoff.controller';
@@ -224,6 +225,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentBrandContextController,
     AgentOrchestratorController,
     AgentStudioHandoffController,
+    AgentScheduleApprovalController,
     AgentToolsController,
   ],
   exports: [

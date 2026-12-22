@@ -23,7 +23,6 @@ import {
 } from '@api/services/agent-orchestrator/agent-untrusted-content-gate.service';
 import { EvaluateMcpToolResultDto } from '@api/services/agent-orchestrator/dto/evaluate-mcp-tool-result.dto';
 import { ExecuteAgentToolDto } from '@api/services/agent-orchestrator/dto/execute-agent-tool.dto';
-import { AgentScheduleApprovalService } from '@api/services/agent-orchestrator/tools/agent-schedule-approval.service';
 import {
   AgentToolExecutorService,
   type ToolExecutionContext,
@@ -36,7 +35,6 @@ import { buildAgentInitiatingPrincipal } from '@api/services/agent-orchestrator/
 import type { CuratedActionName } from '@genfeedai/actions';
 import {
   type CanonicalToolDefinition,
-  canStartPublishingSchedule,
   describeMissingMcpBrand,
   getToolByName,
   getToolsForSurface,
@@ -83,39 +81,7 @@ export class AgentToolsController {
     private readonly untrustedContentGate: AgentUntrustedContentGateService,
     private readonly agentScopeContextService: AgentScopeContextService,
     private readonly localTurn: AgentLocalTurnService,
-    private readonly scheduleApproval: AgentScheduleApprovalService,
   ) {}
-
-  /**
-   * Whether this call would put publishing on a schedule. The MCP server asks
-   * before it runs a tool that writes a schedule, and queues the call for the
-   * person's approval when it would.
-   */
-  @Post(':name/schedule-approval')
-  @ApiKeyReadAccess()
-  @ApiOperation({
-    summary: 'Check whether a tool call needs schedule approval',
-  })
-  async readScheduleApproval(
-    @Param('name') name: string,
-    @Body() body: ExecuteAgentToolDto,
-    @CurrentUser() user: User,
-  ) {
-    assertMcpAccessModeAllowsTool(user, name, 'agent');
-    assertApiKeyAgentToolBaselineAccess(user, name, body.parameters ?? {});
-    if (!isAgentToolName(name) || !canStartPublishingSchedule(name)) {
-      throw new BadRequestException(`Tool ${name} starts no schedule`);
-    }
-    const requirement = await this.scheduleApproval.resolve(
-      name,
-      body.parameters ?? {},
-      { organizationId: this.resolveOrganizationId(user) },
-    );
-    return {
-      requiresApproval: requirement !== null,
-      workflowFingerprint: requirement?.workflowFingerprint,
-    };
-  }
 
   @Post(':name/execute')
   @RequestTimeout(({ name }) => agentToolApiTimeoutMs(name))
