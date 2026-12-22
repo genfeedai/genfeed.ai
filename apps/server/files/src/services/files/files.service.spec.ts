@@ -19,6 +19,20 @@ vi.mock('node:child_process', () => childProcessMock);
 import { execFile, spawn } from 'node:child_process';
 import * as fs from 'node:fs';
 
+/** Stands in for an ffmpeg that writes more than a stderr pipe holds. */
+async function mockChattyFfmpegProcess() {
+  const childProcess =
+    await vi.importActual<typeof import('node:child_process')>(
+      'node:child_process',
+    );
+  (spawn as Mock).mockImplementation(() =>
+    childProcess.spawn(process.execPath, [
+      '-e',
+      "process.stderr.write('x'.repeat(4_000_000))",
+    ]),
+  );
+}
+
 /** Sets up `spawn` so the real (non-mocked) `runFfmpeg` resolves successfully. */
 function mockSuccessfulFfmpegProcess() {
   (spawn as Mock).mockReturnValue({
@@ -292,6 +306,14 @@ describe('FilesService', () => {
       expect(result.last).toContain('last.jpg');
       expect(spawn).toHaveBeenCalledTimes(2);
     });
+
+    it('finishes when ffmpeg writes a long log', async () => {
+      await mockChattyFfmpegProcess();
+
+      await expect(
+        service.extractFirstAndLastFrames(mockIngredientId, 'source.mp4'),
+      ).resolves.toMatchObject({ first: expect.stringContaining('first.jpg') });
+    });
   });
 
   describe('getVideoMetadata', () => {
@@ -300,6 +322,7 @@ describe('FilesService', () => {
         (
           _cmd: string,
           _args: string[],
+          _options: unknown,
           callback: (error: Error | null, result: unknown) => void,
         ) => {
           callback(null, {
@@ -322,6 +345,7 @@ describe('FilesService', () => {
         (
           _cmd: string,
           _args: string[],
+          _options: unknown,
           callback: (error: Error | null, result: unknown) => void,
         ) => {
           callback(new Error('ffprobe not found'), undefined);

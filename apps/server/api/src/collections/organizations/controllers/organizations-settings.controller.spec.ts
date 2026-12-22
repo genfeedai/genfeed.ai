@@ -339,7 +339,33 @@ describe('OrganizationsSettingsController', () => {
       expect(
         organizationSettingsService.ensureForOrganization,
       ).toHaveBeenCalledWith(organizationId, { includePaidHint: true });
-      expect(result).toEqual(mockOrganizationSettings);
+      expect(result).toEqual({
+        ...mockOrganizationSettings,
+        hasByokKeys: false,
+        hasByokOpenrouterApiKey: false,
+        hasWebhookSecret: false,
+      });
+    });
+
+    it('reports secrets as set without returning them', async () => {
+      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue({
+        ...mockOrganizationSettings,
+        byokKeys: { openrouter: { apiKey: 'encrypted-provider-key' } },
+        byokOpenrouterApiKey: 'encrypted-openrouter-key',
+        webhookSecret: 'signing-secret',
+      });
+
+      const result = await controller.getSettings(
+        memberRequest(organizationId),
+        organizationId,
+      );
+
+      expect(result).toStrictEqual({
+        ...mockOrganizationSettings,
+        hasByokKeys: true,
+        hasByokOpenrouterApiKey: true,
+        hasWebhookSecret: true,
+      });
     });
   });
 
@@ -499,10 +525,35 @@ describe('OrganizationsSettingsController', () => {
         updateDto,
       );
       expect(result).toEqual({
+        hasByokKeys: false,
+        hasByokOpenrouterApiKey: false,
+        hasWebhookSecret: false,
         ...mockOrganizationSettings,
         ...updateDto,
         enabledModelIds: ['model_1'],
       });
+    });
+
+    it('never echoes a saved webhook secret back', async () => {
+      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
+        mockOrganizationSettings,
+      );
+      mockOrganizationSettingsService.patch.mockResolvedValue({
+        ...mockOrganizationSettings,
+        webhookSecret: 'replacement-secret',
+      });
+
+      const result = await controller.updateSettings(
+        {
+          context: { organizationId },
+          user: { id: 'user-1', organizationId, userId: 'user-1' },
+        } as unknown as Request,
+        organizationId,
+        { webhookSecret: 'replacement-secret' } as never,
+      );
+
+      expect(result).not.toHaveProperty('webhookSecret');
+      expect(result).toHaveProperty('hasWebhookSecret', true);
     });
 
     describe('billing-controlled fields', () => {

@@ -6,8 +6,6 @@ import type { ApiError } from './client.types';
 /**
  * Settings that carry a secret or point at an external endpoint. A tool result
  * lands in a model transcript, so these are never sent and never returned.
- * The API serializer includes some of them (`webhookSecret`), so reads are
- * filtered here as well.
  */
 export const ORGANIZATION_SECRET_SETTINGS: ReadonlySet<string> = new Set([
   'byokOpenrouterApiKey',

@@ -380,12 +380,15 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'platform',
     'wasApplied',
   ],
-  // Fresh deployment mode, paid eligibility, credit purchases, the publishing cap tier and the organization's available models are server-computed settings projections.
+  // Fresh deployment mode, paid eligibility, credit purchases, the publishing cap tier, the organization's available models and whether each stored secret is set are server-computed settings projections.
   'organization-setting:OrganizationSetting': [
     'enabledModelIds',
+    'hasByokKeys',
+    'hasByokOpenrouterApiKey',
     'hasOrganizationBilling',
     'hasPaidModuleSubscription',
     'hasPurchasedCredits',
+    'hasWebhookSecret',
     'publishingQuotaTier',
   ],
   'outreach-campaign:OutreachCampaign': [

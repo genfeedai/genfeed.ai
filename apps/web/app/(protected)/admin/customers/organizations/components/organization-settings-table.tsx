@@ -52,7 +52,7 @@ const SETTING_GROUPS: SettingGroupDefinition[] = [
       { key: 'isVoiceControlEnabled', type: 'boolean' },
       { key: 'isWebhookEnabled', type: 'boolean' },
       { key: 'webhookEndpoint', type: 'string' },
-      { key: 'webhookSecret', type: 'string' },
+      { key: 'webhookSecret', type: 'secret' },
     ],
   },
   {
@@ -93,6 +93,10 @@ export function OrganizationSettingsTable({
       switch (type) {
         case 'boolean':
           return translate(value ? 'settingsTable.yes' : 'settingsTable.no');
+        case 'secret':
+          return translate(
+            value ? 'settingsTable.secretSet' : 'settingsTable.notSet',
+          );
         case 'array': {
           const count = (value as unknown[]).length;
           return count === 0
@@ -201,7 +205,10 @@ export function OrganizationSettingsTable({
               key: setting.key,
               label: setting.label,
               type: setting.type,
-              value: settings[setting.key],
+              value:
+                setting.type === 'secret'
+                  ? settings.hasWebhookSecret
+                  : settings[setting.key],
             })),
           )
         : [],
@@ -219,7 +226,7 @@ export function OrganizationSettingsTable({
             key: row.key,
             label: row.label,
             type: row.type,
-            value: row.value,
+            value: row.type === 'secret' ? '' : row.value,
           }),
         tooltip: translate('settingsTable.edit'),
         tooltipPosition: 'left',

@@ -28,7 +28,7 @@ import {
   isRetryableSystemRunError,
   toTerminalSystemRunError,
 } from '@workers/processors/api/collections/workflows/services/system-run-retry.util';
-import { Job, UnrecoverableError } from 'bullmq';
+import { DelayedError, Job, UnrecoverableError } from 'bullmq';
 
 /**
  * BullMQ processor for workflow execution jobs.
@@ -76,11 +76,75 @@ export class WorkflowExecutionProcessor extends WorkerHost {
     super();
   }
 
-  async process(job: Job<WorkflowExecutionJobData>): Promise<unknown> {
+  async process(
+    job: Job<WorkflowExecutionJobData>,
+    token?: string,
+  ): Promise<unknown> {
     return runWithActionOrigin(
       job.data.actionContext ?? { origin: ActionOrigin.WORKFLOW },
-      () => this.processWithActionOrigin(job),
+      async () => {
+        const startedAt = new Date();
+        const result = await this.processWithActionOrigin(job);
+        if (token) {
+          await this.delayWhileClaimsAreHeld(job, token, result, startedAt);
+        }
+        return result;
+      },
     );
+  }
+
+  /**
+   * A worker that died mid-node still holds that node's claim when its job is
+   * redelivered, so the pass defers the node and leaves the run RUNNING with
+   * nothing to revisit it. Keep the job and run it again once the lease has
+   * expired and the node can be reclaimed (#14153).
+   */
+  private async delayWhileClaimsAreHeld(
+    job: Job<WorkflowExecutionJobData>,
+    token: string,
+    result: unknown,
+    passStartedAt: Date,
+  ): Promise<void> {
+    const { delayResumeData, systemRun, triggerEvent, type } = job.data;
+    const organizationId =
+      systemRun?.input.organizationId ??
+      triggerEvent?.organizationId ??
+      delayResumeData?.organizationId;
+    if (!organizationId) return;
+
+    const outcome = result as {
+      executionId?: string;
+      results?: Array<{ executionId: string; status: string }>;
+      status?: string;
+    };
+    const runs = outcome.results ?? [outcome];
+    const expiries: number[] = [];
+    for (const { executionId, status } of runs) {
+      if (status !== WorkflowExecutionStatus.RUNNING || !executionId) continue;
+      const expiry = await this.executorService.findHeldClaimExpiry({
+        executionId,
+        liveAt: passStartedAt,
+        organizationId,
+      });
+      if (expiry) expiries.push(expiry.getTime());
+    }
+    if (expiries.length === 0) return;
+
+    // The next pass continues these runs only: a workflow activated in the
+    // meantime must not join an event that already happened.
+    if (type === 'trigger') {
+      await job.updateData({
+        ...job.data,
+        priorExecutionIds: runs.flatMap((run) => run.executionId ?? []),
+      });
+    }
+    const resumeAt = Math.max(Math.min(...expiries), Date.now()) + 1000;
+    this.logger.warn(
+      `${this.logContext} delaying job until a held node claim expires`,
+      { jobId: job.id, organizationId, resumeAt: new Date(resumeAt) },
+    );
+    await job.moveToDelayed(resumeAt, token);
+    throw new DelayedError();
   }
 
   private async processWithActionOrigin(
@@ -505,10 +569,16 @@ export class WorkflowExecutionProcessor extends WorkerHost {
     };
     userId: string;
   }> {
-    if (
+    // A run recorded as running is waiting on something that will resume it,
+    // unless a node claim was left behind by a worker that died.
+    const isSettledOrWaiting =
       prior.status === WorkflowExecutionStatus.COMPLETED ||
-      prior.status === WorkflowExecutionStatus.RUNNING
-    ) {
+      (prior.status === WorkflowExecutionStatus.RUNNING &&
+        !(await this.executorService.findHeldClaimExpiry({
+          executionId: prior.executionId,
+          organizationId: systemRun.input.organizationId,
+        })));
+    if (isSettledOrWaiting) {
       return {
         execution: {
           completedAt:
@@ -579,8 +649,8 @@ export class WorkflowExecutionProcessor extends WorkerHost {
       throw new Error('Trigger job missing triggerEvent data');
     }
 
-    // Only jobs queued before runs were keyed by delivery carry
-    // priorExecutionIds. Their executions have no key, so continue them by id.
+    // A job delayed for a held node claim, or queued before runs were keyed by
+    // delivery, names its runs: continue those instead of fanning out again.
     if (Array.isArray(priorExecutionIds) && priorExecutionIds.length > 0) {
       this.logger.warn(
         `${this.logContext} continuing prior executions on redelivery (no new trigger fan-out)`,

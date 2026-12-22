@@ -37,6 +37,7 @@ export class OrganizationSetting
   declare public isWebhookEnabled: boolean;
   declare public webhookEndpoint?: string;
   declare public webhookSecret?: string;
+  declare public readonly hasWebhookSecret?: boolean;
   declare public webhookEventTypes?: string[];
   declare public webhookDeliveryStatus?: IOrganizationSetting['webhookDeliveryStatus'];
 
@@ -80,7 +81,8 @@ export class OrganizationSetting
     preview?: string | null;
   } | null;
   declare public isByokEnabled?: boolean;
-  declare public byokOpenrouterApiKey?: string;
+  declare public readonly hasByokKeys?: boolean;
+  declare public readonly hasByokOpenrouterApiKey?: boolean;
   declare public onboardingJourneyMissions?: IOnboardingJourneyMissionState[];
   declare public onboardingJourneyCompletedAt?: string | Date | null;
 
