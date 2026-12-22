@@ -88,7 +88,7 @@ test('rail navigation paints without waiting for a server render', async ({
 // running even though the route was prefetched (Library did, while its page
 // read the query string).
 for (const testId of [
-  'app-sidebar-assistant',
+  'agent-threads-panel-assistant',
   'app-sidebar-page-library',
   'app-sidebar-page-publishing',
   'app-sidebar-page-analytics',

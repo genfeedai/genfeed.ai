@@ -3,6 +3,7 @@ import type {
   AgentThread,
   AgentThreadShare,
 } from '@genfeedai/agent';
+import type { ThreadListStatus } from '@genfeedai/props/ui/lists/thread-list.props';
 import type { AgentThreadListPaging } from '@/components/workspace-shell/props/agent-thread-directory.props';
 
 /** The part of the agent API the Threads panel reads and writes. */
@@ -41,11 +42,18 @@ export interface AgentThreadMember {
   userId: string;
 }
 
+/** The part of a brand a thread row shows. */
+interface AgentThreadBrand {
+  id: string;
+  label?: string | null;
+  logoUrl?: string | null;
+}
+
 export interface AgentThreadsPanelProps {
   apiService: AgentThreadsPanelApi;
   /**
    * The assistant's own page; its row is pinned above the threads. Leave out
-   * where the assistant has a row of its own.
+   * where there is no assistant.
    */
   assistantHref?: string;
   /** The assistant is the conversation on screen. */
@@ -55,6 +63,8 @@ export interface AgentThreadsPanelProps {
    * brand's threads and offers no filter of its own; leave out to list all.
    */
   brandId?: string | null;
+  /** Their logos stand in for a thread that made words only. */
+  brands?: readonly AgentThreadBrand[];
   /**
    * Where a row links to. With `onOpenThread`, a plain click calls that
    * instead; a modified click (new tab) always follows this link.
@@ -109,6 +119,9 @@ export interface AgentThreadsLoadMoreProps {
 }
 
 export interface AgentThreadPictureProps {
+  brand?: AgentThreadBrand;
+  /** Marked on the picture while it runs, needs the person or has failed. */
+  status: ThreadListStatus;
   thread: AgentThread;
   /** The title the row shows; its initials stand in for a missing picture. */
   title: string;

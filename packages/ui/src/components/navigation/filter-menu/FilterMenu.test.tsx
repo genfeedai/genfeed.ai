@@ -40,6 +40,32 @@ async function openFacet(
 }
 
 describe('FilterMenu', () => {
+  it('keeps its name when it is only an icon', () => {
+    render(
+      <FilterMenu
+        allLabel="All"
+        clearLabel="Clear filters"
+        facets={[
+          {
+            key: 'category',
+            label: 'Category',
+            onChange: vi.fn(),
+            options: OPTIONS,
+            selection: 'multiple',
+            values: [],
+          },
+        ]}
+        getActiveCountLabel={(count) => `${count} active`}
+        isIconOnly
+        label="Filters"
+        onClear={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeVisible();
+    expect(screen.getByText('Filters')).toHaveClass('sr-only');
+  });
+
   it('adds and removes values of a multiple facet and keeps the menu open', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

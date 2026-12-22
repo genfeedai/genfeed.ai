@@ -508,7 +508,7 @@ test.describe('Agent assistant and thread list', () => {
     await expect(page.getByTestId('agent-threads-panel')).toHaveCount(1);
 
     // The assistant is pinned above the threads and never listed as one.
-    const assistant = list.getByTestId('app-sidebar-assistant');
+    const assistant = panel.getByTestId('agent-threads-panel-assistant');
     const workingGroup = panel.getByTestId('agent-threads-panel-group-working');
     await expect(assistant).toBeVisible();
     await expect(
@@ -737,7 +737,7 @@ test.describe('Agent assistant and thread list', () => {
       .getByTestId('agent-threads-panel-group-needsYou')
       .getByTestId(`agent-threads-panel-thread-${NEEDS_ID}`);
     await expect(waiting).toBeVisible();
-    // Older threads stay folded, so the queue shows only live work.
+    // Every mocked thread is live, so there is no Earlier.
     await expect(panel.getByRole('button', { name: /^Earlier/ })).toHaveCount(
       0,
     );

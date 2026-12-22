@@ -69,6 +69,10 @@ vi.mock('@/features/settings/modal/use-settings-modal', () => ({
   }),
 }));
 
+vi.mock('@/components/topbars/credits-bar/AccountCredits', () => ({
+  default: () => null,
+}));
+
 vi.mock('next/navigation', () => ({
   usePathname: () => route.pathname,
 }));
@@ -149,6 +153,25 @@ describe('RailAccount', () => {
       account.compareDocumentPosition(screen.getByTestId('app-rail-settings')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it('puts Connectors in the account menu of the sidebar row', () => {
+    orgScope.brandSlug = 'moonrise';
+    const onClose = vi.fn();
+    render(
+      <SidebarCloseContext.Provider value={onClose}>
+        <RailAccount orientation="row" />
+      </SidebarCloseContext.Provider>,
+    );
+    expect(screen.queryByTestId('app-rail-connectors')).toBeNull();
+
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: /Open account menu/ }),
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Connectors' }));
+
+    expect(connectors.open).toHaveBeenCalledExactlyOnceWith('socials');
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('turns every link off during onboarding and keeps only the account menu', () => {

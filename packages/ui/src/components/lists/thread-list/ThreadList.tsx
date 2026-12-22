@@ -217,7 +217,8 @@ export function ThreadListSubtitle({
  * One thread: its picture, title, one quiet line and the date on the right. The
  * line starts with the named status, then the subtitle. An idle thread leaves
  * its status out when the subtitle has something to say. A row without a
- * picture shows the status as an icon in the picture's place.
+ * picture shows the status as an icon in the picture's place. With a large
+ * picture the status and the subtitle have a line each.
  *
  * No border or fill until hover. On hover or keyboard focus the date gives way
  * to the ⋯ menu; touch shows both. The menu sits beside the link, not inside
@@ -232,6 +233,7 @@ export function ThreadListRow({
   isCurrent = false,
   leading,
   onSelect,
+  pictureSize = 'md',
   selection,
   status = 'idle',
   statusLabel,
@@ -241,6 +243,7 @@ export function ThreadListRow({
 }: ThreadListRowProps): ReactElement {
   const hasActions = actions !== undefined && actions.length > 0;
   const hasPicture = Boolean(leading);
+  const isLarge = hasPicture && pictureSize === 'lg';
   const isChecked = selection?.isSelected === true;
   // While something is selected every row offers its checkbox, so the next
   // pick is one click. Otherwise it appears over the picture (or the status
@@ -253,6 +256,25 @@ export function ThreadListRow({
       ? status
       : null;
 
+  const statusLine = lineStatus ? (
+    <span className={STATUS_TONES[lineStatus]}>
+      <span className="mr-1 inline-flex align-[-0.125em]">
+        <ThreadListStatusIcon isSmall status={lineStatus} />
+      </span>
+      <span>{statusLabel}</span>
+    </span>
+  ) : null;
+  const timeLabel = time ? (
+    <span
+      className={cn(
+        'mt-0.5 shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground',
+        hasActions && [YIELDS_ON_HOVER, 'min-w-8 text-right'],
+      )}
+    >
+      {time}
+    </span>
+  ) : null;
+
   return (
     <li
       className={cn(
@@ -264,7 +286,8 @@ export function ThreadListRow({
       <Link
         aria-current={isCurrent ? 'page' : undefined}
         className={cn(
-          'flex items-start gap-2 rounded-lg px-2 py-1.5 outline-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+          'flex rounded-lg py-1.5 outline-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+          isLarge ? 'items-center gap-3 px-1.5' : 'items-start gap-2 px-2',
           // The menu always shows on touch and keeps its own space there. With a
           // hover pointer it covers the time, so the title gets that width.
           hasActions && 'pr-10',
@@ -310,34 +333,39 @@ export function ThreadListRow({
           </span>
         ) : null}
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm text-foreground">{title}</span>
-          {lineStatus || subtitle ? (
-            <span className="truncate text-xs text-muted-foreground">
-              {lineStatus ? (
-                <span className={STATUS_TONES[lineStatus]}>
-                  <span className="mr-1 inline-flex align-[-0.125em]">
-                    <ThreadListStatusIcon isSmall status={lineStatus} />
-                  </span>
-                  <span>{statusLabel}</span>
+          {isLarge ? (
+            <>
+              <span className="flex items-start gap-2">
+                <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                  {title}
+                </span>
+                {timeLabel}
+              </span>
+              {statusLine ? (
+                <span className="truncate text-xs">{statusLine}</span>
+              ) : null}
+              {subtitle ? (
+                <span className="truncate text-xs text-muted-foreground">
+                  {subtitle}
                 </span>
               ) : null}
-              {lineStatus && subtitle ? (
-                <span aria-hidden="true"> · </span>
+            </>
+          ) : (
+            <>
+              <span className="truncate text-sm text-foreground">{title}</span>
+              {statusLine || subtitle ? (
+                <span className="truncate text-xs text-muted-foreground">
+                  {statusLine}
+                  {statusLine && subtitle ? (
+                    <span aria-hidden="true"> · </span>
+                  ) : null}
+                  {subtitle}
+                </span>
               ) : null}
-              {subtitle}
-            </span>
-          ) : null}
+            </>
+          )}
         </span>
-        {time ? (
-          <span
-            className={cn(
-              'mt-0.5 shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground',
-              hasActions && [YIELDS_ON_HOVER, 'min-w-8 text-right'],
-            )}
-          >
-            {time}
-          </span>
-        ) : null}
+        {isLarge ? null : timeLabel}
       </Link>
       {selection ? (
         <Checkbox
@@ -347,7 +375,11 @@ export function ThreadListRow({
             CHECKBOX_OUTLINE,
             'absolute transition-opacity',
             // Centred on what it replaces.
-            hasPicture ? 'left-4 top-3.5' : 'left-2 top-2',
+            isLarge
+              ? 'left-6.5 top-1/2 -translate-y-1/2'
+              : hasPicture
+                ? 'left-4 top-3.5'
+                : 'left-2 top-2',
             // Touch has no hover to reveal it: a selection starts from the menu.
             isCheckboxPinned
               ? 'opacity-100'

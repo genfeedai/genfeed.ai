@@ -289,6 +289,7 @@ function FilterMenuView({
   facets,
   getActiveCountLabel,
   isAttached = false,
+  isIconOnly = false,
   label,
   noResultsLabel,
   onClear,
@@ -309,6 +310,7 @@ function FilterMenuView({
           className={cn(
             'h-8 shrink-0 gap-1.5 px-2.5 text-xs',
             isAttached && 'h-auto px-2 py-1',
+            isIconOnly && 'px-2 text-muted-foreground',
             activeCount > 0 && 'text-foreground',
             className,
           )}
@@ -317,7 +319,7 @@ function FilterMenuView({
           variant={ButtonVariant.GHOST}
           withWrapper={false}
         >
-          {label}
+          {isIconOnly ? <span className="sr-only">{label}</span> : label}
           {activeCount > 0 ? (
             <>
               <Badge

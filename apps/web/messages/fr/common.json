@@ -434,7 +434,12 @@
     "pinPage": "Épingler {page} dans la barre latérale",
     "unpinPage": "Désépingler {page} de la barre latérale",
     "back": "Retour",
-    "needYou": "{count, plural, one {# fil a besoin de vous} other {# fils ont besoin de vous}}"
+    "customize": "Personnaliser la barre latérale",
+    "customizeHint": "Les pages désactivées restent sous Plus.",
+    "groups": {
+      "daily": "Au quotidien",
+      "app": "Apps"
+    }
   },
   "appRail": {
     "apps": "Applications",
@@ -1362,7 +1367,8 @@
     "waitForGeneration": "Attendre la fin de la génération",
     "untitled": "Sans titre",
     "assistant": "Assistant",
-    "assistantHint": "Pilote tous vos fils"
+    "assistantHint": "Pilote tous vos fils",
+    "title": "Fils"
   },
   "contextSidebar": {
     "close": "Fermer les détails",
@@ -2186,6 +2192,7 @@
     "analytics": "Analytique",
     "menu": "Menu",
     "threadsEmpty": "Vos fils apparaîtront ici.",
+    "locked": "{page} : connectez-vous pour ouvrir",
     "signIn": "Se connecter",
     "createAccount": "Créer un compte",
     "getMacApp": "Obtenir l’app Mac",

@@ -266,7 +266,7 @@ test.describe('Shell — navigation interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('sidebar leads with the assistant and its pages navigate', async ({
+  test('sidebar leads the threads with the assistant and its pages navigate', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(`${BRAND_BASE}/workspace`, {
@@ -281,9 +281,13 @@ test.describe('Shell — navigation interactions', () => {
     });
     // The section's menu replaces the main menu until Back.
     await expect(sidebar.getByTestId('app-sidebar-back')).toBeVisible();
-    await expect(sidebar.getByTestId('app-sidebar-assistant')).toHaveCount(0);
+    await expect(
+      sidebar.getByTestId('agent-threads-panel-assistant'),
+    ).toHaveCount(0);
     await openMainMenu(authenticatedPage);
-    await expect(sidebar.getByTestId('app-sidebar-assistant')).toBeVisible();
+    await expect(
+      sidebar.getByTestId('agent-threads-panel-assistant'),
+    ).toBeVisible();
 
     const library = sidebar.getByTestId('app-sidebar-page-library');
     await library.click();
@@ -341,7 +345,7 @@ test.describe('Shell — navigation interactions', () => {
     await assertHealthy(authenticatedPage);
   });
 
-  test('More pins and unpins a page, and a short window keeps Settings visible', async ({
+  test('More pins a page, its row unpins it, and a short window keeps Settings visible', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.setViewportSize({ height: 440, width: 1280 });
@@ -361,16 +365,18 @@ test.describe('Shell — navigation interactions', () => {
     await expect(messages).toHaveCount(0);
 
     await sidebar.getByTestId('app-sidebar-more').click();
-    await expect(
-      menu.getByTestId('app-sidebar-more-item-messages'),
-    ).toBeVisible();
+    await menu.getByTestId('app-sidebar-more-item-messages').hover();
     await menu.getByRole('button', { name: /^Pin Messages/ }).click();
     await expect(messages).toHaveCount(1);
-    await menu.getByRole('button', { name: /^Unpin Messages/ }).click();
-    await expect(messages).toHaveCount(0);
-
+    await expect(
+      menu.getByTestId('app-sidebar-more-item-messages'),
+    ).toHaveCount(0);
     await authenticatedPage.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
+
+    await messages.hover();
+    await sidebar.getByRole('button', { name: /^Unpin Messages/ }).click();
+    await expect(messages).toHaveCount(0);
 
     await assertHealthy(authenticatedPage);
   });
@@ -425,7 +431,7 @@ test.describe('Shell — navigation interactions', () => {
       name: 'Navigation',
     });
     await openMainMenu(drawer);
-    const assistant = drawer.getByTestId('app-sidebar-assistant');
+    const assistant = drawer.getByTestId('agent-threads-panel-assistant');
     await expect(assistant).toBeVisible();
 
     // The drawer keeps its own width and leaves the close button's band clear.
