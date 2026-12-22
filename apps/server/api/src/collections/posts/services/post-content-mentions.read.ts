@@ -8,7 +8,7 @@ const MAX_CONTENT_MENTION_LIMIT = 100;
 export async function listPostContentMentions(
   prisma: PrismaService,
   organizationId: string,
-  brandId?: string,
+  brandId?: string | { in: string[] },
   limit = 50,
 ): Promise<AgentContentMentionItem[]> {
   if (!organizationId) {

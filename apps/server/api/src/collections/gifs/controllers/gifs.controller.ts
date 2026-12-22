@@ -10,6 +10,7 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
+import { brandOrUnbrandedClauses } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { EntityIdUtil } from '@api/helpers/utils/entity-id/entity-id.util';
 import { IngredientFilterUtil } from '@api/helpers/utils/ingredient-filter/ingredient-filter.util';
@@ -137,6 +138,7 @@ export class GifsController {
                     // Filter default GIFs by brand when brand is specified
                     ...(isEntityId(query.brandId) ? { brandId } : {}),
                   },
+                  ...brandOrUnbrandedClauses(user),
                   folderConditions,
                   ...(Object.keys(parentConditions).length > 0
                     ? [parentConditions]

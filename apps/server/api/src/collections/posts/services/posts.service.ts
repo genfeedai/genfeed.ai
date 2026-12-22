@@ -334,7 +334,7 @@ export class PostsService extends BaseService<
 
   async listContentMentions(
     organizationId: string,
-    brandId?: string,
+    brandId?: string | { in: string[] },
     limit = 50,
   ): Promise<AgentContentMentionItem[]> {
     return listPostContentMentions(this.prisma, organizationId, brandId, limit);

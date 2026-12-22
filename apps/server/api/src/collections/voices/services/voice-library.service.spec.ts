@@ -96,6 +96,7 @@ describe('VoiceLibraryService', () => {
     expect(voicesService.findAll).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          AND: [],
           category: 'VOICE',
           isCloned: true,
           isDeleted: false,

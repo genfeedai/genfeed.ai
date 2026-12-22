@@ -4,6 +4,7 @@ import {
   type IngredientCharacterFilterService,
   resolveCharacterFilter,
 } from '@api/collections/ingredients/services/ingredient-character-filter.service';
+import { brandOrUnbrandedClauses } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import type { CategoryPrismaUtil } from '@api/helpers/utils/category-prisma/category-prisma.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { IngredientFilterUtil } from '@api/helpers/utils/ingredient-filter/ingredient-filter.util';
@@ -102,6 +103,7 @@ export async function buildImageListAggregate(
                         // Filter default images by brand when brand is specified
                         ...(isEntityId(query.brandId) ? { brandId } : {}),
                       },
+                      ...brandOrUnbrandedClauses(user),
                       folderConditions,
                       ...(Object.keys(parentConditions).length > 0
                         ? [parentConditions]
