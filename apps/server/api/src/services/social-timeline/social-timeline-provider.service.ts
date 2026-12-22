@@ -1,5 +1,6 @@
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
+import { createYoutubeClient } from '@api/services/integrations/youtube/utils/youtube-client.util';
 import type {
   NativeActionRequest,
   TimelineCapability,
@@ -12,7 +13,6 @@ import type {
   SocialTimelineStatus,
 } from '@genfeedai/contracts/interfaces';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
-import { youtube } from '@googleapis/youtube';
 import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
@@ -230,7 +230,7 @@ export class SocialTimelineProviderService {
       scope.brandId,
       credentialId,
     );
-    const api = youtube({ version: 'v3', auth });
+    const api = await createYoutubeClient({ version: 'v3', auth });
     const channelIds: string[] = [];
     let pageToken: string | undefined;
     // Bound each explicit refresh to 200 subscriptions and 5 uploads/channel.
@@ -345,7 +345,7 @@ export class SocialTimelineProviderService {
       scope.brandId,
       credentialId,
     );
-    const api = youtube({ version: 'v3', auth });
+    const api = await createYoutubeClient({ version: 'v3', auth });
     if (input.action === 'like') {
       await api.videos.rate({ id: input.externalId, rating: 'like' });
       return input.externalId;

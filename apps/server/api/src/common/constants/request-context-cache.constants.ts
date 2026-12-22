@@ -15,3 +15,7 @@ export function buildRcKey(
 export function buildRcKeysSetKey(userId: string): string {
   return `${RC_PREFIX}:keys:${userId}`;
 }
+
+export function buildRcOrganizationKeysSetKey(organizationId: string): string {
+  return `${RC_PREFIX}:org-keys:${organizationId}`;
+}

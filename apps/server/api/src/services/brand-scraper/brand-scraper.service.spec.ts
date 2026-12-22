@@ -22,7 +22,10 @@ const BLOCKED_HOST_PATTERNS = [
   /^172\.(1[6-9]|2\d|3[01])\./,
 ];
 
-vi.mock('@libs/security/destination-guard', () => ({
+vi.mock('@libs/security/destination-guard', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@libs/security/destination-guard')
+  >()),
   safeFetch: (input: string | URL, init?: RequestInit) => {
     const { hostname } = new URL(String(input));
 

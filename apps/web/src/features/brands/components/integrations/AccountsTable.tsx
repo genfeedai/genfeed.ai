@@ -175,12 +175,16 @@ export default function AccountsTable({
         onClick: onOpenSettings,
         tooltip: translate('settings'),
       },
-      {
-        className: 'text-destructive hover:text-destructive',
-        icon: <Unlink aria-hidden="true" />,
-        onClick: onDisconnect,
-        tooltip: translate('disconnect'),
-      },
+      ...(onDisconnect
+        ? [
+            {
+              className: 'text-destructive hover:text-destructive',
+              icon: <Unlink aria-hidden="true" />,
+              onClick: onDisconnect,
+              tooltip: translate('disconnect'),
+            },
+          ]
+        : []),
     ],
     [
       onDisconnect,

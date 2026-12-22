@@ -68,14 +68,14 @@ vi.mock('@ui/modals/actions/ModalActions', () => ({
   >) => <div>{children}</div>,
 }));
 
-vi.mock('@ui/primitives/input', () => ({
-  Input: (props: { name?: string }) => (
+vi.mock('@ui/primitives/input.form', () => ({
+  FormInput: (props: { name?: string }) => (
     <input data-testid={`input-${props.name ?? 'unknown'}`} />
   ),
 }));
 
-vi.mock('@ui/primitives/select', () => ({
-  SelectField: (props: { name?: string }) => (
+vi.mock('@ui/primitives/select.form', () => ({
+  FormSelectField: (props: { name?: string }) => (
     <select data-testid={`select-${props.name ?? 'unknown'}`} />
   ),
 }));

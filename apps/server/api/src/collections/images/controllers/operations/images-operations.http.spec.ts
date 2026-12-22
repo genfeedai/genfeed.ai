@@ -93,6 +93,7 @@ const apiKeysService = {
         )
       : null,
   hasScope: ApiKeysService.prototype.hasScope,
+  isActiveMember: async () => true,
   isIpAllowed: () => true,
   isMcpOAuthSession: () => false,
   readMcpAccessMode: () => 'standard',

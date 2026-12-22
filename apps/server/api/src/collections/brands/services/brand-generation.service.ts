@@ -36,6 +36,7 @@ import {
   type TurboIdea,
   type TurboIdeaFormat,
 } from '@genfeedai/contracts/interfaces';
+import { unwrapFencedJson } from '@genfeedai/helpers';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -567,7 +568,7 @@ Respond ONLY with the JSON array.`;
     const rawContent = completion.choices?.[0]?.message?.content?.trim() ?? '';
 
     try {
-      const parsed = JSON.parse(rawContent) as unknown;
+      const parsed = JSON.parse(unwrapFencedJson(rawContent)) as unknown;
       if (!Array.isArray(parsed)) {
         return [];
       }

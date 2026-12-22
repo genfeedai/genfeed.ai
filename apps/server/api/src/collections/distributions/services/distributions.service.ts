@@ -41,7 +41,7 @@ export class DistributionsService extends BaseService<
   async createDistribution(
     organizationId: string,
     userId: string,
-    dto: Omit<CreateDistributionDto, 'platform'>,
+    dto: Omit<CreateDistributionDto, 'platform'> & { chatId: string },
     platform: DistributionPlatform,
     status: PublishStatus = PublishStatus.PUBLISHING,
     scheduledAt?: Date,

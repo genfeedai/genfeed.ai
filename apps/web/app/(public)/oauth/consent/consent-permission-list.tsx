@@ -19,7 +19,7 @@ export default function ConsentPermissionList({
   onToggle,
   tiles,
 }: ConsentPermissionListProps): ReactNode {
-  const translate = useTranslations('common.oauth.consent.request');
+  const translate = useTranslations('pages.oauth.consent.request');
   const optional = tiles.filter((tile) => tile.addableScopes.length > 0);
   const excluded = tiles.filter((tile) => tile.isDisabled);
   const requested = tiles.filter(

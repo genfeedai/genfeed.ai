@@ -1,6 +1,5 @@
 import { isYoutubeHiddenFrom } from '@api/action-origin/youtube-app-only.policy';
 import {
-  collectRedisKeysByPattern,
   invalidateRedisSnapshot,
   storeRedisSnapshot,
 } from '@api/common/services/redis-cache-snapshot.helper';
@@ -80,6 +79,10 @@ function buildAccessBootstrapKeysSetKey(userId: string) {
   return `${ACCESS_BOOTSTRAP_PREFIX}:keys:${userId}`;
 }
 
+function buildAccessBootstrapOrganizationKeysSetKey(organizationId: string) {
+  return `${ACCESS_BOOTSTRAP_PREFIX}:org-keys:${organizationId}`;
+}
+
 @Traced()
 @Injectable()
 export class AccessBootstrapCacheService {
@@ -131,12 +134,14 @@ export class AccessBootstrapCacheService {
 
     try {
       const cacheKey = buildAccessBootstrapKey(userId, organizationId);
-      const keysSetKey = buildAccessBootstrapKeysSetKey(userId);
 
       await storeRedisSnapshot(
         publisher,
         cacheKey,
-        keysSetKey,
+        [
+          buildAccessBootstrapKeysSetKey(userId),
+          buildAccessBootstrapOrganizationKeysSetKey(organizationId),
+        ],
         ACCESS_BOOTSTRAP_TTL_SECONDS,
         ACCESS_BOOTSTRAP_KEYS_SET_TTL_SECONDS,
         payload,
@@ -183,15 +188,13 @@ export class AccessBootstrapCacheService {
     }
 
     try {
-      const pattern = `${ACCESS_BOOTSTRAP_PREFIX}:*:${organizationId}`;
-      const keys = await collectRedisKeysByPattern(publisher, pattern);
-
-      if (keys.length > 0) {
-        await publisher.unlink(keys);
-      }
+      const invalidatedCount = await invalidateRedisSnapshot(
+        publisher,
+        buildAccessBootstrapOrganizationKeysSetKey(organizationId),
+      );
 
       this.logger.debug(
-        `Invalidated ${keys.length} access bootstrap key(s) for organization ${organizationId}`,
+        `Invalidated ${invalidatedCount} access bootstrap key(s) for organization ${organizationId}`,
         this.context,
       );
     } catch (error: unknown) {

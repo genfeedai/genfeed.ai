@@ -201,12 +201,8 @@ export function hiddenYoutubePerformanceWhere(): {
     : {};
 }
 
-/**
- * Leaves YouTube posts out of a report to a linked chat channel, as a list for
- * `AND`. The delivery job has no caller, so this asks about the channel itself.
- */
-export function hiddenYoutubeChatAppPostFilters(): Prisma.PostWhereInput[] {
-  if (!isYoutubeHiddenFromChatApps()) return [];
+/** Posts that are YouTube neither by their platform nor by their channel. */
+function otherPlatformPostFilters(): Prisma.PostWhereInput[] {
   return [
     { OR: [{ platform: null }, { platform: { notIn: YOUTUBE_SPELLINGS } }] },
     {
@@ -216,6 +212,44 @@ export function hiddenYoutubeChatAppPostFilters(): Prisma.PostWhereInput[] {
       ],
     },
   ];
+}
+
+/**
+ * Leaves YouTube posts out of a report to a linked chat channel, as a list for
+ * `AND`. The delivery job has no caller, so this asks about the channel itself.
+ */
+export function hiddenYoutubeChatAppPostFilters(): Prisma.PostWhereInput[] {
+  return isYoutubeHiddenFromChatApps() ? otherPlatformPostFilters() : [];
+}
+
+/**
+ * Leaves tracked links out for an outside caller when the link or its post is
+ * on YouTube.
+ */
+export function hiddenYoutubeLinkWhere(): {
+  AND?: Prisma.TrackedLinkWhereInput[];
+} {
+  if (!isYoutubeHiddenFrom()) return {};
+  return {
+    AND: [
+      { OR: [{ platform: null }, { platform: { notIn: YOUTUBE_SPELLINGS } }] },
+      {
+        OR: [
+          { postId: null },
+          { post: { is: { AND: otherPlatformPostFilters() } } },
+        ],
+      },
+    ],
+  };
+}
+
+/** Leaves out rows whose required channel is YouTube for an outside caller. */
+export function hiddenYoutubeChannelWhere(): {
+  credential?: { is: { platform: { not: 'YOUTUBE' } } };
+} {
+  return isYoutubeHiddenFrom()
+    ? { credential: { is: { platform: { not: 'YOUTUBE' } } } }
+    : {};
 }
 
 /**
@@ -245,10 +279,35 @@ export function hiddenYoutubeDataFilters(): Array<{
 /**
  * The SQL twin of `hiddenYoutubeWhere` for raw queries: `AND <column> is not
  * YouTube` for an outside caller, nothing otherwise. Works on text and enum
- * columns alike; a null platform stays in.
+ * columns and JSON paths alike; a null platform stays in.
  */
 export function hiddenYoutubeSql(column: string): Prisma.Sql {
   return isYoutubeHiddenFrom()
-    ? Prisma.sql`AND lower(COALESCE(${Prisma.raw(column)}::text, '')) <> 'youtube'`
+    ? Prisma.sql`AND lower(COALESCE((${Prisma.raw(column)})::text, '')) <> 'youtube'`
+    : Prisma.empty;
+}
+
+/**
+ * `hiddenYoutubeSql` for a row that points at a post: leaves it out when the
+ * organization's post is on YouTube by its platform or its channel.
+ */
+export function hiddenYoutubePostSql(
+  postIdColumn: string,
+  organizationId: string,
+): Prisma.Sql {
+  return isYoutubeHiddenFrom()
+    ? Prisma.sql`AND NOT EXISTS (
+        SELECT 1
+        FROM "posts" AS youtube_post
+        LEFT JOIN "credentials" AS youtube_channel
+          ON youtube_channel."id" = youtube_post."credentialId"
+          AND youtube_channel."organizationId" = youtube_post."organizationId"
+        WHERE youtube_post."id" = ${Prisma.raw(postIdColumn)}
+          AND youtube_post."organizationId" = ${organizationId}
+          AND 'youtube' IN (
+            lower(youtube_post."platform"::text),
+            lower(youtube_channel."platform"::text)
+          )
+      )`
     : Prisma.empty;
 }

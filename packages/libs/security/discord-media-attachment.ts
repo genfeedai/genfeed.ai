@@ -7,7 +7,9 @@ export const DISCORD_ATTACHMENT_MAX_BYTES = 8 * 1024 * 1024;
 
 const DOWNLOAD_DEADLINE_MS = 30_000;
 
-const EXTENSION_BY_CONTENT_TYPE: Record<string, string> = {
+export const DISCORD_EXTENSION_BY_CONTENT_TYPE: Readonly<
+  Record<string, string>
+> = {
   'image/gif': 'gif',
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -51,7 +53,7 @@ export async function downloadDiscordAttachment(
       .split(';')[0]
       .trim()
       .toLowerCase();
-    const extension = EXTENSION_BY_CONTENT_TYPE[contentType];
+    const extension = DISCORD_EXTENSION_BY_CONTENT_TYPE[contentType];
     if (!extension || !contentType.startsWith(`${allowedKind}/`)) return null;
     const safeName = baseName
       .replace(UNSAFE_FILENAME_CHARS_PATTERN, '')

@@ -15,8 +15,10 @@ import { logger } from '@genfeedai/services/core/logger.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
 import FormDateTimePicker from '@ui/primitives/date-time-picker';
 import FormControl from '@ui/primitives/field';
-import { InputGroup, InputGroupInput } from '@ui/primitives/input-group';
-import { Textarea } from '@ui/primitives/textarea';
+import { InputGroup } from '@ui/primitives/input-group';
+import { FormInputGroupInput } from '@ui/primitives/input-group.form';
+import { FormTextarea } from '@ui/primitives/textarea.form';
+
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { resolvePublishingTimezone } from '@/components/modals/content/batch/batch-platform-sync';
@@ -199,7 +201,7 @@ export default function ModalPostSetupTab({
         }
       >
         <InputGroup className="h-9 items-center pr-1 focus-within:border-ring focus-within:ring-1 focus-within:ring-ring [&>*+*]:border-l-0">
-          <InputGroupInput
+          <FormInputGroupInput
             type="text"
             name="globalLabel"
             control={form.control}
@@ -223,7 +225,7 @@ export default function ModalPostSetupTab({
         helpText={translate('descriptionHelp')}
       >
         <InputGroup className="relative h-auto flex-col items-stretch focus-within:border-ring focus-within:ring-1 focus-within:ring-ring [&>*+*]:border-l-0">
-          <Textarea
+          <FormTextarea
             name="globalDescription"
             control={form.control}
             placeholder={translate('descriptionPlaceholder')}

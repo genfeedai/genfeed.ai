@@ -40,6 +40,7 @@ describe('Threading AgentThreadRuntimeController', () => {
   const resolveInputRequest = vi.fn();
   const prepareForTurn = vi.fn();
   const assertAccess = vi.fn();
+  const listEvents = vi.fn();
   let controller: AgentThreadRuntimeController;
   let usersService: { findOne: ReturnType<typeof vi.fn> };
   let agentOrchestratorService: {
@@ -82,7 +83,7 @@ describe('Threading AgentThreadRuntimeController', () => {
           pendingInputRequests: [],
           timeline: [],
         }),
-        listEvents: vi.fn().mockResolvedValue([]),
+        listEvents,
         recordMemoryFlush: vi.fn().mockResolvedValue(undefined),
         resolveInputRequest,
       } as never as AgentThreadEngineService,
@@ -589,5 +590,87 @@ describe('Threading AgentThreadRuntimeController', () => {
         mockUser,
       ),
     ).rejects.toThrow('Unsupported thread UI action: unsupported_action');
+  });
+
+  describe('thread event pages', () => {
+    const storeEvents = (count: number) => {
+      const stored = Array.from({ length: count }, (_, index) => ({
+        sequence: index + 1,
+        type: 'work.started',
+      }));
+      listEvents.mockImplementation(
+        async (
+          _threadId: string,
+          _organizationId: string,
+          afterSequence = 0,
+          _userId?: string,
+          take?: number,
+        ) =>
+          stored
+            .filter((event) => event.sequence > afterSequence)
+            .slice(0, take),
+      );
+    };
+
+    const readPage = async (afterSequence?: string, limit?: string) => {
+      const headers = new Map<string, string>();
+      const events = await controller.listEvents(
+        threadId,
+        mockUser,
+        {
+          setHeader: (name: string, value: string) => {
+            headers.set(name.toLowerCase(), value);
+          },
+        } as never,
+        afterSequence,
+        limit,
+      );
+      return {
+        hasMore: headers.get('x-has-more'),
+        sequences: (events as Array<{ sequence: number }>).map(
+          (event) => event.sequence,
+        ),
+      };
+    };
+
+    it('returns at most the requested page and says more events are stored', async () => {
+      storeEvents(600);
+
+      const page = await readPage(undefined, '500');
+
+      expect(page.sequences).toHaveLength(500);
+      expect(page.sequences.at(-1)).toBe(500);
+      expect(page.hasMore).toBe('true');
+    });
+
+    it('says the last page is the last one', async () => {
+      storeEvents(600);
+
+      const page = await readPage('500', '100');
+
+      expect(page.sequences).toHaveLength(100);
+      expect(page.hasMore).toBe('false');
+    });
+
+    it.each(['100000', 'abc', '0', '-4'])(
+      'never returns more than the maximum page for limit=%s',
+      async (limit) => {
+        storeEvents(600);
+
+        const page = await readPage(undefined, limit);
+
+        expect(page.sequences).toHaveLength(500);
+        expect(page.hasMore).toBe('true');
+      },
+    );
+
+    it('keeps the whole log for a caller that does not ask for pages', async () => {
+      storeEvents(600);
+
+      const page = await readPage();
+
+      expect(page.sequences).toHaveLength(600);
+      expect(page.hasMore).toBeUndefined();
+    });
   });
 });

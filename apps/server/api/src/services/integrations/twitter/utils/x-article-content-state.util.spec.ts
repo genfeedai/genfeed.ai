@@ -163,6 +163,21 @@ describe('x-article-content-state.util', () => {
       ]);
     });
 
+    it('keeps a backslash before a pipe inside one table cell', () => {
+      const draft = convertToXArticleDraft({
+        content: String.raw`<table><tr><th>a\|b</th></tr><tr><td>C:\tmp</td></tr></table>`,
+        title: 'Escapes',
+      });
+
+      expect(draft.content_state.entities[0]?.value.data).toEqual({
+        markdown: [
+          String.raw`| a\\\|b |`,
+          '| --- |',
+          String.raw`| C:\\tmp |`,
+        ].join('\n'),
+      });
+    });
+
     it('attaches cover_media and inline image entities when media IDs are resolved', () => {
       const html = `
         <p>Before image</p>

@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { ScheduledReleaseBatchApprovalService } from '@api/collections/review-inbox/services/scheduled-release-batch-approval.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { IScheduledReleaseBatchPost } from '@genfeedai/contracts/interfaces';
@@ -57,6 +63,10 @@ function build(
             },
           },
         }),
+      credential: {
+        findMany: async ({ where }: { where: { id: { in: string[] } } }) =>
+          where.id.in.filter((id) => id === 'cred-yt').map((id) => ({ id })),
+      },
       mcpApproval: {
         findFirst: async () => row,
         updateMany: async () => ({ count: 0 }),
@@ -270,6 +280,33 @@ describe('ScheduledReleaseBatchApprovalService.resumeStalled', () => {
 });
 
 describe('ScheduledReleaseBatchApprovalService.getReview', () => {
+  const reviewOf = (credentialId: string) => {
+    const releases = [{ targets: [{ credentialId }] }];
+    const { service } = build(approval({ arguments: { releases } }));
+    return service.getReview('org-1', 'user-1', 'apr-1', undefined);
+  };
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses %s a batch for a YouTube channel only',
+    async (_name, caller) => {
+      await expect(
+        runWithActionOrigin(caller, () => reviewOf('cred-yt')),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      await expect(
+        runWithActionOrigin(caller, () => reviewOf('cred-x')),
+      ).resolves.toMatchObject({ approvalId: 'apr-1' });
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'shows %s a batch for a YouTube channel',
+    async (_name, caller) => {
+      await expect(
+        runWithActionOrigin(caller, () => reviewOf('cred-yt')),
+      ).resolves.toMatchObject({ approvalId: 'apr-1' });
+    },
+  );
+
   it('lists every post of a pending batch, with when it expires', async () => {
     const { service } = build(approval());
 

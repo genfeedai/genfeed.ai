@@ -12,6 +12,7 @@ import type { TextByokDispatch } from '@api/services/byok/text-dispatch-byok.uti
 import { appendHarnessBriefToPrompt } from '@api/services/harness/harness-brief.util';
 import { ArticleCategory } from '@genfeedai/contracts';
 import type { ContentHarnessBrief } from '@genfeedai/harness';
+import { unwrapFencedJson } from '@genfeedai/helpers';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -251,7 +252,9 @@ Return strict JSON only:
 
   private parseReviewRubric(raw: string): ArticleReviewRubric {
     try {
-      const parsed = JSON.parse(raw) as Partial<ArticleReviewRubric>;
+      const parsed = JSON.parse(
+        unwrapFencedJson(raw),
+      ) as Partial<ArticleReviewRubric>;
       const issues = Array.isArray(parsed.issues)
         ? parsed.issues
             .map((issue) => ({
@@ -308,7 +311,7 @@ Return strict JSON only:
       summary: fallback.summary,
     };
     try {
-      const parsed = JSON.parse(raw) as Partial<{
+      const parsed = JSON.parse(unwrapFencedJson(raw)) as Partial<{
         label: string;
         summary: string;
         content: string;

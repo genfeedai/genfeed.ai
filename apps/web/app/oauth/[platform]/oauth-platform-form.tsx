@@ -76,7 +76,7 @@ function OAuthPlatformFormContent({
   platform,
   searchParams,
 }: OAuthPlatformFormContentProps) {
-  const translate = useTranslations('common.oauth.platformCallback');
+  const translate = useTranslations('pages.oauth.platformCallback');
   // TikTok's Business portal names the code `auth_code`.
   const code = searchParams.get('auth_code') ?? searchParams.get('code');
   const providerError = searchParams.get('error');
@@ -425,7 +425,7 @@ function OAuthPlatformFormContent({
 }
 
 function OAuthPlatformPending() {
-  const translate = useTranslations('common.oauth.platformCallback');
+  const translate = useTranslations('pages.oauth.platformCallback');
 
   return (
     <div className="flex min-h-screen items-center justify-center">

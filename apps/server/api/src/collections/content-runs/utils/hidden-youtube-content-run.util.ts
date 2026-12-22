@@ -2,6 +2,7 @@ import {
   isYoutubeHiddenFrom,
   isYoutubePlatform,
   namesYoutube,
+  withoutHiddenYoutube,
 } from '@api/action-origin/youtube-app-only.policy';
 import {
   type ContentRunRecord,
@@ -28,7 +29,7 @@ function hasYoutubeVariant(variants: unknown): boolean {
 /**
  * A run stores the summary of its results, whose totals and winner cover every
  * channel at once. When YouTube is one of them, an outside caller gets the run
- * without the summary and the advice drawn from it.
+ * without the summary, the advice drawn from it and the YouTube drafts.
  */
 export function withoutHiddenYoutubeResults<T>(run: T): T {
   if (!isYoutubeHiddenFrom() || !isContentRunRecord(run)) return run;
@@ -36,7 +37,16 @@ export function withoutHiddenYoutubeResults<T>(run: T): T {
   const isYoutubeRun =
     hasYoutubeVariant(run.variants) ||
     namesYoutube([analyticsSummary, recommendations]);
-  return isYoutubeRun ? (rest as ContentRunRecord as T) : run;
+  if (!isYoutubeRun) return run;
+  const visible: ContentRunRecord = Array.isArray(run.variants)
+    ? {
+        ...rest,
+        variants: withoutHiddenYoutube(run.variants, (variant) =>
+          isContentRunRecord(variant) ? variant.platform : undefined,
+        ),
+      }
+    : rest;
+  return visible as T;
 }
 
 /** Serializes one run for the caller, without YouTube results they may not see. */

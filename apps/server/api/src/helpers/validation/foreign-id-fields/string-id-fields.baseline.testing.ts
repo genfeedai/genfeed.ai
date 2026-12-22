@@ -263,8 +263,6 @@ export const UNREVIEWED_STRING_ID_FIELDS: readonly string[] = [
   'UpdateModelDto.trainingId',
   'UpdateMoodBoardDto.brandId',
   'UpdateMusicDto.groupId',
-  'UpdateMusicDto.sourceActionId',
-  'UpdateMusicDto.userId',
   'UpdateOrganizationDto.userId',
   'UpdatePersonaDto.avatarExternalId',
   'UpdatePersonaDto.memberIds',

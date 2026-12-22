@@ -1,3 +1,9 @@
+import type { FoldersService } from '@api/collections/folders/services/folders.service';
+import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { UpdateMusicDto } from '@api/collections/musics/dto/update-music.dto';
+import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
+import { ForbiddenException } from '@nestjs/common';
+
 vi.mock('@api/helpers/utils/response/response.util', () => ({
   serializeCollection: vi.fn(
     (_request: unknown, _serializer: unknown, data: unknown) => data,
@@ -46,6 +52,8 @@ describe('MusicsController', () => {
   let controller: MusicsController;
   let musicsService: ReturnType<typeof createMockMusicsService>;
   let logger: MockLogger;
+  const foldersService = { findOneSelect: vi.fn() };
+  const ingredientsService = { assertClientTags: vi.fn() };
   const request = {} as Request;
   const musicId = testId('music');
   const organizationId = testId('org');
@@ -67,6 +75,8 @@ describe('MusicsController', () => {
     controller = new MusicsController(
       logger,
       musicsService as unknown as MusicsService,
+      foldersService as unknown as FoldersService,
+      ingredientsService as unknown as IngredientsService,
     );
   });
 
@@ -306,12 +316,7 @@ describe('MusicsController', () => {
       expect(musicsService.findOne).toHaveBeenCalledWith({ id: musicId }, []);
       expect(musicsService.patch).toHaveBeenCalledWith(
         musicId,
-        expect.objectContaining({
-          brandId,
-          isDeleted: true,
-          organizationId,
-          userId,
-        }),
+        { isDeleted: true },
         expect.any(Array),
       );
       expect(serializeSingle).toHaveBeenCalledWith(
@@ -319,6 +324,97 @@ describe('MusicsController', () => {
         MusicSerializer,
         updatedMusic,
       );
+    });
+
+    it('never writes relation or ownership ids sent in the body', async () => {
+      musicsService.findOne.mockResolvedValue(music);
+      musicsService.patch.mockResolvedValue(music);
+      const foreignId = testId('metadata', 2);
+      const body = await new ValidationPipe().transform(
+        {
+          agentStrategyId: foreignId,
+          bookmarkId: foreignId,
+          brandId: foreignId,
+          isDeleted: true,
+          metadataId: foreignId,
+          organizationId: foreignId,
+          parentId: foreignId,
+          personaId: foreignId,
+          promptId: foreignId,
+          sourceActionId: foreignId,
+          sources: [foreignId],
+          trainingId: foreignId,
+          userId: foreignId,
+          workflowExecutionId: foreignId,
+        },
+        { metatype: UpdateMusicDto, type: 'body' },
+      );
+
+      await controller.patch(request, user, musicId, body as UpdateMusicDto);
+
+      expect(musicsService.patch.mock.calls[0]?.[1]).toEqual({
+        isDeleted: true,
+      });
+    });
+
+    it('rejects a folder outside the caller organization or brand', async () => {
+      musicsService.findOne.mockResolvedValue(music);
+      const folderId = testId('folder', 2);
+
+      const otherBrandFolder = {
+        brandId: testId('brand', 2),
+        organizationId,
+      };
+      for (const folder of [null, otherBrandFolder]) {
+        foldersService.findOneSelect.mockResolvedValue(folder);
+
+        await expect(
+          controller.patch(request, user, musicId, { folderId }),
+        ).rejects.toThrow();
+      }
+      expect(foldersService.findOneSelect).toHaveBeenCalledWith(
+        { id: folderId, isDeleted: false, organizationId },
+        { brandId: true, isDeleted: true, organizationId: true },
+      );
+      expect(musicsService.patch).not.toHaveBeenCalled();
+    });
+
+    it('files music into a shared folder or one of the caller brand', async () => {
+      musicsService.findOne.mockResolvedValue(music);
+      musicsService.patch.mockResolvedValue(music);
+      const folderId = testId('folder', 2);
+
+      for (const folderBrandId of [null, brandId]) {
+        foldersService.findOneSelect.mockResolvedValue({
+          brandId: folderBrandId,
+          organizationId,
+        });
+
+        await controller.patch(request, user, musicId, { folderId });
+      }
+
+      expect(musicsService.patch.mock.calls.map((call) => call[1])).toEqual([
+        { folderId },
+        { folderId },
+      ]);
+    });
+
+    it('rejects tags the asset brand cannot use', async () => {
+      musicsService.findOne.mockResolvedValue(music);
+      ingredientsService.assertClientTags.mockRejectedValue(
+        new ForbiddenException(),
+      );
+      const tags = [testId('tag', 2)];
+
+      await expect(
+        controller.patch(request, user, musicId, { tags }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(ingredientsService.assertClientTags).toHaveBeenCalledWith(
+        tags,
+        organizationId,
+        brandId,
+      );
+      expect(musicsService.patch).not.toHaveBeenCalled();
     });
 
     it('soft-deletes only music owned by the canonical caller', async () => {

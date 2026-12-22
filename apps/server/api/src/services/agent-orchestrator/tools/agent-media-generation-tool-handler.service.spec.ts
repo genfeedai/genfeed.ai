@@ -1,4 +1,3 @@
-import { AiActionType } from '@api/endpoints/ai-actions/dto/ai-action.dto';
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import { AgentGenerationScopeService } from '@api/services/agent-orchestrator/tools/agent-generation-scope.service';
 import { AgentMediaAssetGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-asset-generation.service';
@@ -13,7 +12,7 @@ import { testConversationModelChoice } from '@api/services/router/conversation-m
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { getToolByName } from '@genfeedai/actions';
-import { AgentGenerationMode } from '@genfeedai/contracts';
+import { AgentGenerationMode, AiActionType } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { HttpException, HttpStatus } from '@nestjs/common';

@@ -63,7 +63,7 @@ import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { AuthClient } from 'linkedin-api-client';
+import type { AuthClient } from 'linkedin-api-client';
 import { firstValueFrom } from 'rxjs';
 import {
   LinkedInAnalyticsService,
@@ -95,7 +95,7 @@ export class LinkedInService {
   private readonly constructorName: string = String(this.constructor.name);
   private readonly apiBaseUrl =
     LINKEDIN_PROVIDER?.endpoints.apiBaseUrl ?? 'https://api.linkedin.com/v2';
-  private authClient: AuthClient;
+  private authClient: AuthClient | undefined;
   private readonly analyticsService: LinkedInAnalyticsService;
   private readonly commentsService: LinkedInCommentsService;
   private readonly integrationHttpClient: IntegrationHttpClient;
@@ -114,11 +114,6 @@ export class LinkedInService {
       fetch: (input, init) => this.fetchViaHttpService(input, init),
       logger: this.loggerService,
     });
-    this.authClient = new AuthClient({
-      clientId: this.configService.get('LINKEDIN_CLIENT_ID') as string,
-      clientSecret: this.configService.get('LINKEDIN_CLIENT_SECRET') as string,
-      redirectUrl: this.configService.get('LINKEDIN_REDIRECT_URI') as string,
-    });
     this.analyticsService = new LinkedInAnalyticsService(
       this.httpService,
       this.loggerService,
@@ -133,6 +128,17 @@ export class LinkedInService {
       (organizationId, brandId, credentialId) =>
         this.resolveMemberAuth(organizationId, brandId, credentialId),
     );
+  }
+
+  /** The SDK loads on the first OAuth call, not at boot. */
+  private async getAuthClient(): Promise<AuthClient> {
+    const { AuthClient: AuthClientSdk } = await import('linkedin-api-client');
+    this.authClient ??= new AuthClientSdk({
+      clientId: this.configService.get('LINKEDIN_CLIENT_ID') as string,
+      clientSecret: this.configService.get('LINKEDIN_CLIENT_SECRET') as string,
+      redirectUrl: this.configService.get('LINKEDIN_REDIRECT_URI') as string,
+    });
+    return this.authClient;
   }
 
   private getApiUrl(path: string): string {
@@ -168,12 +174,12 @@ export class LinkedInService {
   }
 
   /** `isMemberAnalyticsRequested` also asks for the post statistics scope. */
-  public generateAuthUrl(
+  public async generateAuthUrl(
     state: string,
     {
       isMemberAnalyticsRequested,
     }: { isMemberAnalyticsRequested?: boolean } = {},
-  ): string {
+  ): Promise<string> {
     const clientId = this.configService.get('LINKEDIN_CLIENT_ID');
     const redirectUri = this.configService.get('LINKEDIN_REDIRECT_URI');
 
@@ -193,7 +199,8 @@ export class LinkedInService {
       );
     }
 
-    return this.authClient.generateMemberAuthorizationUrl(
+    const authClient = await this.getAuthClient();
+    return authClient.generateMemberAuthorizationUrl(
       buildLinkedInAuthScopes(isMemberAnalyticsRequested),
       state,
     );
@@ -207,8 +214,9 @@ export class LinkedInService {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
+      const authClient = await this.getAuthClient();
       const tokenResponse =
-        await this.authClient.exchangeAuthCodeForAccessToken(code);
+        await authClient.exchangeAuthCodeForAccessToken(code);
 
       const scope = readOAuthTokenScopeField(tokenResponse);
 
@@ -256,8 +264,9 @@ export class LinkedInService {
           credentials.refreshToken,
         );
 
+        const authClient = await this.getAuthClient();
         const refreshResponse =
-          await this.authClient.exchangeRefreshTokenForAccessToken(
+          await authClient.exchangeRefreshTokenForAccessToken(
             decryptedRefreshToken,
           );
 

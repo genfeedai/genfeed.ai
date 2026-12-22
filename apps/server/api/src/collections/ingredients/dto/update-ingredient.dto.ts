@@ -12,6 +12,25 @@ import {
   NotEquals,
 } from 'class-validator';
 
+/** Ownership and provenance links no update request may set. */
+export const SERVER_OWNED_INGREDIENT_FIELDS = [
+  'organizationId',
+  'userId',
+  'brandId',
+  'metadataId',
+  'parentId',
+  'promptId',
+  'trainingId',
+  'bookmarkId',
+  'personaId',
+  'workflowExecutionId',
+  'agentStrategyId',
+  'sourceActionId',
+  'sources',
+  'providerData',
+  'mergeSettings',
+] as const;
+
 /**
  * Client-writable ingredient fields. Ownership and provenance links stay server-owned.
  * Storage identity (`s3Key`) is written by
@@ -20,23 +39,7 @@ import {
  * never repoint an ingredient at another object. `cdnUrl` is derived on read.
  */
 export class UpdateIngredientDto extends PartialType(
-  OmitType(CreateIngredientDto, [
-    'organizationId',
-    'userId',
-    'brandId',
-    'metadataId',
-    'parentId',
-    'promptId',
-    'trainingId',
-    'bookmarkId',
-    'personaId',
-    'workflowExecutionId',
-    'agentStrategyId',
-    'sourceActionId',
-    'sources',
-    'providerData',
-    'mergeSettings',
-  ] as const),
+  OmitType(CreateIngredientDto, SERVER_OWNED_INGREDIENT_FIELDS),
 ) {
   @IsBoolean()
   @IsOptional()

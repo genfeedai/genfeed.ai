@@ -28,9 +28,8 @@ import {
   isValidElement,
   type ReactElement,
   type ReactNode,
+  type Ref,
 } from 'react';
-import type { Control, FieldValues, Path } from 'react-hook-form';
-import { useController } from 'react-hook-form';
 import {
   type FieldControlSize,
   fieldControlClassName,
@@ -323,11 +322,12 @@ interface SelectFieldOption {
   value: string;
 }
 
-export interface SelectFieldProps<T extends FieldValues = FieldValues> {
+export interface SelectFieldProps {
   children: ReactNode;
   className?: string;
-  control?: Control<T>;
   error?: string;
+  /** The hidden input that carries the value, for a form to focus or read. */
+  inputRef?: Ref<HTMLInputElement>;
   isDisabled?: boolean;
   isFullWidth?: boolean;
   isRequired?: boolean;
@@ -337,7 +337,8 @@ export interface SelectFieldProps<T extends FieldValues = FieldValues> {
    */
   isTextCaseKept?: boolean;
   label?: string;
-  name: Path<T> | string;
+  name: string;
+  onBlur?: () => void;
   onChange?: (event: ChangeEvent<HTMLSelectElement>) => void;
   placeholder?: string;
   value?: string | number;
@@ -404,7 +405,7 @@ function extractOptions(children: ReactNode): SelectFieldOption[] {
   });
 }
 
-function SelectFieldInner<T extends FieldValues = FieldValues>({
+function SelectField({
   name,
   value,
   label,
@@ -415,18 +416,11 @@ function SelectFieldInner<T extends FieldValues = FieldValues>({
   isRequired = false,
   isFullWidth = true,
   isTextCaseKept = false,
+  inputRef,
+  onBlur,
   onChange,
   children,
-  fieldName,
-  fieldOnBlur,
-  fieldOnChange,
-  fieldRef,
-}: SelectFieldProps<T> & {
-  fieldName?: string;
-  fieldOnBlur?: () => void;
-  fieldOnChange?: (value: string) => void;
-  fieldRef?: (element: HTMLInputElement | null) => void;
-}) {
+}: SelectFieldProps) {
   const options = extractOptions(children);
 
   const rawSelectValue = value != null ? String(value) : undefined;
@@ -435,8 +429,6 @@ function SelectFieldInner<T extends FieldValues = FieldValues>({
 
   const handleValueChange = (nextValue: string) => {
     const fieldValue = fromSelectItemValue(nextValue);
-    fieldOnChange?.(fieldValue);
-
     onChange?.({
       currentTarget: { name, value: fieldValue },
       target: { name, value: fieldValue },
@@ -472,10 +464,10 @@ function SelectFieldInner<T extends FieldValues = FieldValues>({
         <input
           aria-label={label ?? name}
           hidden={true}
-          name={fieldName || name}
-          onBlur={fieldOnBlur}
+          name={name}
+          onBlur={onBlur}
           onChange={() => {}}
-          ref={fieldRef}
+          ref={inputRef}
           required={isRequired}
           value={rawSelectValue ?? ''}
         />
@@ -532,36 +524,6 @@ function SelectFieldInner<T extends FieldValues = FieldValues>({
       ) : null}
     </div>
   );
-}
-
-function HookedSelectField<T extends FieldValues = FieldValues>(
-  props: SelectFieldProps<T> & { control: Control<T> },
-) {
-  const { field } = useController({
-    control: props.control,
-    name: props.name as Path<T>,
-  });
-
-  return (
-    <SelectFieldInner
-      {...props}
-      fieldName={field.name}
-      fieldOnBlur={field.onBlur}
-      fieldOnChange={field.onChange}
-      fieldRef={field.ref}
-      value={field.value != null ? String(field.value) : undefined}
-    />
-  );
-}
-
-function SelectField<T extends FieldValues = FieldValues>(
-  props: SelectFieldProps<T>,
-) {
-  if (props.control) {
-    return <HookedSelectField {...props} control={props.control} />;
-  }
-
-  return <SelectFieldInner {...props} />;
 }
 
 export {

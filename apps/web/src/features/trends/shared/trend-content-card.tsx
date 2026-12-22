@@ -112,7 +112,7 @@ export default function TrendContentCard({
   item: TrendContentItem;
   onSelectAction?: (finding: AuthorizedResearchFinding) => void;
 }) {
-  const translate = useTranslations('common.trends.card');
+  const translate = useTranslations('pages.discoveryTrends.card');
   const brandId = useBrandId();
   const remixSurface = useOptionalDiscoveryRemix();
   const { href } = useOrgUrl();

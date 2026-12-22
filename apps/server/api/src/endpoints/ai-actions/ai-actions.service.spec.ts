@@ -1,9 +1,6 @@
 import { PromptsService } from '@api/collections/prompts/services/prompts.service';
 import { AiActionsService } from '@api/endpoints/ai-actions/ai-actions.service';
-import {
-  AiActionType,
-  type ExecuteAiActionDto,
-} from '@api/endpoints/ai-actions/dto/ai-action.dto';
+import type { ExecuteAiActionDto } from '@api/endpoints/ai-actions/dto/ai-action.dto';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { ByokService } from '@api/services/byok/byok.service';
@@ -11,7 +8,7 @@ import { HarnessGenerationService } from '@api/services/harness/harness-generati
 import { TextGenerationReceiptService } from '@api/services/harness/text-generation-receipt.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { PromptEnhancementService } from '@api/services/prompt-enhancement/prompt-enhancement.service';
-import { ByokProvider } from '@genfeedai/contracts';
+import { AiActionType, ByokProvider } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
   BadRequestException,

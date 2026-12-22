@@ -273,6 +273,8 @@ export interface AgentThread {
   statusSequence?: number;
   lastActivityAt?: string;
   lastAssistantPreview?: string;
+  /** A small copy of that picture; absent for pictures made before 2026-12-05. */
+  lastGeneratedAssetThumbnailUrl?: string | null;
   lastGeneratedAssetUrl?: string | null;
   attentionState?: 'running' | 'needs-input' | 'updated' | null;
   createdAt: string;

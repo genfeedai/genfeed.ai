@@ -50,6 +50,14 @@ vi.mock('@genfeedai/hooks/auth/use-authed-service/use-authed-service', () => ({
     }),
 }));
 
+vi.mock('@ui/primitives/input.form', () => ({
+  FormInput: (props: { name: string }) => <input name={props.name} />,
+}));
+
+vi.mock('@ui/primitives/textarea.form', () => ({
+  FormTextarea: (props: { name: string }) => <textarea name={props.name} />,
+}));
+
 vi.mock('react-hook-form', () => ({
   useForm: () => ({
     clearErrors: vi.fn(),

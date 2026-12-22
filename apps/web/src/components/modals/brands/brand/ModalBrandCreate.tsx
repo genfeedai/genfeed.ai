@@ -16,7 +16,8 @@ import {
 } from '@ui/primitives/dialog';
 import FormControl from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
+import { FormInput } from '@ui/primitives/input.form';
+
 import Spinner from '@ui/primitives/spinner';
 import { Globe } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -96,7 +97,7 @@ export default function ModalBrandCreate({
             >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
-                  <Input
+                  <FormInput
                     type="url"
                     name="websiteUrl"
                     control={form.control}
@@ -131,7 +132,7 @@ export default function ModalBrandCreate({
             </FormControl>
 
             <FormControl label={translate('label.label')} isRequired>
-              <Input
+              <FormInput
                 type="text"
                 name="label"
                 control={form.control}
@@ -143,7 +144,7 @@ export default function ModalBrandCreate({
             </FormControl>
 
             <FormControl label={translate('slug.label')} isRequired>
-              <Input
+              <FormInput
                 type="text"
                 name="slug"
                 control={form.control}
@@ -155,7 +156,7 @@ export default function ModalBrandCreate({
             </FormControl>
 
             <FormControl label={translate('descriptionField.label')}>
-              <Input
+              <FormInput
                 type="text"
                 name="description"
                 control={form.control}

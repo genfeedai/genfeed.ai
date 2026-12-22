@@ -75,6 +75,7 @@ const apiKeysService = {
   findByKey: async (plainKey: string) =>
     plainKey in KEY_METADATA ? storedKey(KEY_METADATA[plainKey]) : null,
   hasScope: ApiKeysService.prototype.hasScope,
+  isActiveMember: async () => true,
   isIpAllowed: () => true,
   isMcpOAuthSession: () => false,
   readMcpAccessMode: () => 'standard',

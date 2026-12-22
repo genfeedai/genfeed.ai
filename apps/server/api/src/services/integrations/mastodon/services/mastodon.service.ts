@@ -3,6 +3,7 @@ import {
   SERVER_TOKENS,
   type ServerCredentialStore,
 } from '@api/server.dependencies';
+import { downloadPublisherAttachment } from '@api/services/integrations/_shared/publisher-media-download.util';
 import type { ProviderVerificationPage } from '@api/services/integrations/publishers/interfaces/publish-verification.interface';
 import type { PublishContext } from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import { PROVIDER_VERIFICATION_REQUEST_TIMEOUT_MS } from '@api/services/integrations/publishers/publisher-verification.util';
@@ -15,7 +16,6 @@ import { readChannelSettingString } from '@genfeedai/contracts/api-types/contrac
 import { MAX_FILE_SIZE } from '@genfeedai/contracts/constants';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
-import { safeFetch } from '@libs/security/destination-guard';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -56,11 +56,6 @@ interface MastodonStatus {
   uri: string;
   url: string;
   created_at: string;
-}
-
-interface MastodonMediaDownload {
-  buffer: Buffer;
-  contentType: string;
 }
 
 interface MastodonMediaAttachment {
@@ -271,64 +266,6 @@ export class MastodonService {
       throw error;
     } finally {
       httpsAgent.destroy();
-    }
-  }
-
-  /**
-   * Refresh the access token for a Mastodon credential.
-   * Note: Mastodon tokens are typically long-lived and don't expire,
-   * so this re-verifies credentials rather than performing a token refresh.
-   */
-  public async refreshToken(
-    organizationId: string,
-    brandId: string,
-    credentialId?: string,
-  ): Promise<MastodonAccount> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      const credential = await this.credentialsService.resolveBrandAccount({
-        brandId,
-        credentialId,
-        // Token repair has to find the row even after a failed refresh
-        // flipped `isConnected` off.
-        isDisconnectedIncluded: true,
-        organizationId,
-        platform: CredentialPlatform.MASTODON,
-      });
-
-      if (!credential?.accessToken) {
-        throw new Error(
-          'Mastodon credential not found or missing access token',
-        );
-      }
-
-      const decryptedAccessToken = EncryptionUtil.decrypt(
-        credential.accessToken,
-      );
-
-      // Mastodon stores instance URL in the description field
-      const instanceUrl = credential.description;
-      if (!instanceUrl) {
-        throw new Error('Mastodon instance URL not found on credential');
-      }
-
-      // Verify the token is still valid
-      const account = await this.verifyCredentials(
-        instanceUrl,
-        decryptedAccessToken,
-      );
-
-      this.loggerService.log(`${url} success`, {
-        accountId: account.id,
-        credentialId: credential.id,
-        instanceUrl,
-      });
-
-      return account;
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
     }
   }
 
@@ -596,7 +533,13 @@ export class MastodonService {
     let httpsAgent: HttpsAgent | undefined;
 
     try {
-      const media = await this.downloadMedia(mediaUrl);
+      const media = await downloadPublisherAttachment({
+        configuredMediaUrl: this.configService.cdnUrl,
+        maxBytes: MAX_FILE_SIZE,
+        providerName: 'Mastodon',
+        timeoutMs: MASTODON_REQUEST_TIMEOUT_MS,
+        url: mediaUrl,
+      });
       const form = new FormData();
       form.append('file', media.buffer, {
         contentType: media.contentType,
@@ -636,60 +579,6 @@ export class MastodonService {
     } finally {
       httpsAgent?.destroy();
     }
-  }
-
-  private async downloadMedia(
-    mediaUrl: string,
-  ): Promise<MastodonMediaDownload> {
-    const configuredOrigin = new URL(this.configService.cdnUrl).origin;
-    const isConfiguredMedia = new URL(mediaUrl).origin === configuredOrigin;
-    const response = await safeFetch(
-      mediaUrl,
-      { signal: AbortSignal.timeout(MASTODON_REQUEST_TIMEOUT_MS) },
-      {
-        ...(isConfiguredMedia
-          ? { allowedOrigins: [configuredOrigin], allowPrivateNetwork: true }
-          : {}),
-        maxRedirects: 0,
-      },
-    );
-    if (
-      !response.ok ||
-      !response.body ||
-      Number(response.headers.get('content-length')) > MAX_FILE_SIZE
-    ) {
-      await response.body?.cancel();
-      throw new BadRequestException(
-        'Mastodon media could not be downloaded within the 100 MB limit',
-      );
-    }
-    const reader = response.body.getReader();
-    const chunks: Buffer[] = [];
-    let bytes = 0;
-    try {
-      for (;;) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        bytes += chunk.value.byteLength;
-        if (bytes > MAX_FILE_SIZE) {
-          throw new BadRequestException(
-            'Mastodon media exceeds the 100 MB limit',
-          );
-        }
-        chunks.push(Buffer.from(chunk.value));
-      }
-    } finally {
-      try {
-        await reader.cancel();
-      } finally {
-        reader.releaseLock();
-      }
-    }
-    return {
-      buffer: Buffer.concat(chunks),
-      contentType:
-        response.headers.get('content-type') || 'application/octet-stream',
-    };
   }
 
   /**

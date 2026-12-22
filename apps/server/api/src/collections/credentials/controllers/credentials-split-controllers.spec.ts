@@ -4,6 +4,7 @@ import { CredentialsController } from '@api/collections/credentials/controllers/
 import { CredentialsPublishingController } from '@api/collections/credentials/controllers/credentials-publishing.controller';
 import { CredentialsModule } from '@api/collections/credentials/credentials.module';
 import { CredentialPublishingOperationsService } from '@api/collections/credentials/services/credential-publishing-operations.service';
+import { CredentialRefresherRegistry } from '@api/collections/credentials/services/credential-refresher.registry';
 import { API_KEY_SCOPES_KEY } from '@api/helpers/guards/api-key/api-key.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { API_KEY_POSTING_CONFIGURATION_SCOPES } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
@@ -114,19 +115,27 @@ describe('Credentials split controllers', () => {
     ]);
     expect(
       Reflect.getMetadata(MODULE_METADATA.PROVIDERS, CredentialsModule),
-    ).toEqual([CredentialPublishingOperationsService, RolesGuard]);
+    ).toEqual([
+      CredentialPublishingOperationsService,
+      CredentialRefresherRegistry,
+      RolesGuard,
+    ]);
   });
 
-  it('reduces the legacy controller from 18 to 11 constructor dependencies', () => {
+  it('reduces the legacy controller from 18 to 5 constructor dependencies', () => {
     // 12 -> 11: `findAllInstagramPages` no longer looks up the credential's
     // brand at all — it reads accounts straight from the credential's own
     // token via `listAuthorizedInstagramAccounts`, the same source of truth
     // `InstagramController.resolveAuthorizedAccount`/`selectAccount` use, so
     // BrandsService's only remaining caller here disappeared (see #4695,
     // commit 2550287b4).
+    // 11 -> 3: the refresh services moved into `CredentialRefresherRegistry`,
+    // which the scheduled refresh shares.
+    // 3 -> 5: managing a connected account checks the caller's role and brand
+    // access (`RolesGuard`, `BrandsService`).
     expect(
       Reflect.getMetadata('design:paramtypes', CredentialsController),
-    ).toHaveLength(11);
+    ).toHaveLength(5);
   });
 
   it.each([

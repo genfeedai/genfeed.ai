@@ -12,21 +12,41 @@ import {
   IN_APP_CALLERS,
   OUTSIDE_CALLERS,
 } from '@api/action-origin/youtube-app-only.testing';
+
+/** Brands the signed-in caller can see; anything else reads as not found. */
+const brandAccess = vi.hoisted(() => ({ visible: new Set<string>() }));
+vi.mock('@api/collections/brands/controllers/brand-access.helpers', () => ({
+  verifyBrandAccess: async (_brands: unknown, brandId: string) => {
+    if (!brandAccess.visible.has(brandId)) {
+      throw new HttpException('Brand not found', HttpStatus.NOT_FOUND);
+    }
+    return { id: brandId };
+  },
+}));
+
+import type { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CredentialsController } from '@api/collections/credentials/controllers/credentials.controller';
+import { CredentialRefreshRejectedException } from '@api/collections/credentials/credential-refresh-rejected.exception';
+import { CredentialRefresherRegistry } from '@api/collections/credentials/services/credential-refresher.registry';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import type { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
+import { FanvueService } from '@api/services/integrations/fanvue/services/fanvue.service';
 import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
+import { GoogleBusinessService } from '@api/services/integrations/google-business/services/google-business.service';
 import { GoogleSearchConsoleService } from '@api/services/integrations/google-search-console/services/google-search-console.service';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
 import { PinterestService } from '@api/services/integrations/pinterest/services/pinterest.service';
 import { RedditService } from '@api/services/integrations/reddit/services/reddit.service';
+import { SnapchatService } from '@api/services/integrations/snapchat/services/snapchat.service';
+import { ThreadsService } from '@api/services/integrations/threads/services/threads.service';
 import { TiktokService } from '@api/services/integrations/tiktok/services/tiktok.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
-import { CredentialPlatform } from '@genfeedai/contracts';
+import { CredentialPlatform, MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import { HttpException, HttpStatus } from '@nestjs/common';
+import { ForbiddenException, HttpException, HttpStatus } from '@nestjs/common';
 
 describe('CredentialsController', () => {
   let controller: CredentialsController;
@@ -51,11 +71,47 @@ describe('CredentialsController', () => {
     protocol: 'https',
   } as never;
 
+  /** The caller's live membership role, as the roles guard would read it. */
+  let memberRole: MemberRole;
+  const roles = {
+    assertRoles: async (_request: unknown, required: string[]) => {
+      if (!required.includes(memberRole)) {
+        throw new ForbiddenException();
+      }
+      return true;
+    },
+  } as unknown as RolesGuard;
+
   const createMockPlatformService = () => ({
     refreshToken: vi.fn().mockResolvedValue({}),
   });
 
+  /** The real registry over mocked providers, with Twitter's refresh swappable. */
+  const buildRefresherRegistry = (
+    twitter: {
+      refreshToken: () => Promise<unknown>;
+    } = createMockPlatformService(),
+  ) =>
+    new CredentialRefresherRegistry(
+      createMockPlatformService() as unknown as FacebookService,
+      createMockPlatformService() as unknown as FanvueService,
+      createMockPlatformService() as unknown as GoogleAdsService,
+      createMockPlatformService() as unknown as GoogleBusinessService,
+      createMockPlatformService() as unknown as GoogleSearchConsoleService,
+      createMockPlatformService() as unknown as InstagramService,
+      createMockPlatformService() as unknown as LinkedInService,
+      createMockPlatformService() as unknown as PinterestService,
+      createMockPlatformService() as unknown as RedditService,
+      createMockPlatformService() as unknown as SnapchatService,
+      createMockPlatformService() as unknown as ThreadsService,
+      createMockPlatformService() as unknown as TiktokService,
+      twitter as unknown as TwitterService,
+      createMockPlatformService() as unknown as YoutubeService,
+    );
+
   beforeEach(() => {
+    memberRole = MemberRole.OWNER;
+    brandAccess.visible = new Set([brandEntityId]);
     const findOne = vi.fn();
     credentialsService = {
       create: vi.fn(),
@@ -80,16 +136,10 @@ describe('CredentialsController', () => {
 
     controller = new CredentialsController(
       credentialsService as unknown as CredentialsService,
-      createMockPlatformService() as unknown as FacebookService,
-      createMockPlatformService() as unknown as GoogleAdsService,
-      createMockPlatformService() as unknown as GoogleSearchConsoleService,
       instagramService as unknown as InstagramService,
-      createMockPlatformService() as unknown as LinkedInService,
-      createMockPlatformService() as unknown as PinterestService,
-      createMockPlatformService() as unknown as RedditService,
-      createMockPlatformService() as unknown as TiktokService,
-      createMockPlatformService() as unknown as TwitterService,
-      createMockPlatformService() as unknown as YoutubeService,
+      buildRefresherRegistry(),
+      {} as BrandsService,
+      roles,
     );
   });
 
@@ -287,6 +337,24 @@ describe('CredentialsController', () => {
       expect(result).toBeDefined();
     });
 
+    it.each([CredentialPlatform.THREADS, CredentialPlatform.GOOGLE_BUSINESS])(
+      'refreshes a %s credential on request',
+      async (platform) => {
+        credentialsService.findOne
+          .mockResolvedValueOnce({
+            brandId: brandEntityId,
+            id: credId,
+            organizationId: orgId,
+            platform,
+          })
+          .mockResolvedValueOnce({ id: credId, platform });
+
+        await expect(
+          controller.refreshCredentialToken(mockRequest, credId, mockUser),
+        ).resolves.toBeDefined();
+      },
+    );
+
     it('should throw when credential not found for refresh', async () => {
       credentialsService.findOne.mockResolvedValue(null);
       const missingId = testId('missing');
@@ -311,48 +379,67 @@ describe('CredentialsController', () => {
       expect(credentialsService.patch).not.toHaveBeenCalled();
     });
 
-    it('should mark credential as disconnected when refresh fails', async () => {
-      const failingTwitter = {
-        refreshToken: vi.fn().mockRejectedValue(new Error('Token expired')),
-      };
-      const failController = new CredentialsController(
+    const buildTwitterController = (refreshToken: () => Promise<unknown>) =>
+      new CredentialsController(
         credentialsService as unknown as CredentialsService,
-        createMockPlatformService() as unknown as FacebookService,
-        createMockPlatformService() as unknown as GoogleAdsService,
-        createMockPlatformService() as unknown as GoogleSearchConsoleService,
         instagramService as unknown as InstagramService,
-        createMockPlatformService() as unknown as LinkedInService,
-        createMockPlatformService() as unknown as PinterestService,
-        createMockPlatformService() as unknown as RedditService,
-        createMockPlatformService() as unknown as TiktokService,
-        failingTwitter as unknown as TwitterService,
-        createMockPlatformService() as unknown as YoutubeService,
+        buildRefresherRegistry({ refreshToken }),
+        {} as BrandsService,
+        roles,
       );
 
-      const cred = {
-        brandId: brandEntityId,
-        id: credId,
-        organizationId: orgId,
-        platform: CredentialPlatform.TWITTER,
-        updatedAt: new Date('2026-12-01T00:00:00Z'),
-      };
-      credentialsService.findOne.mockResolvedValue(cred);
+    const storedTwitterCredential = {
+      brandId: brandEntityId,
+      id: credId,
+      isConnected: true,
+      organizationId: orgId,
+      platform: CredentialPlatform.TWITTER,
+      updatedAt: new Date('2026-12-01T00:00:00Z'),
+    };
+
+    it('disconnects the credential when the provider rejects the grant', async () => {
+      const failController = buildTwitterController(async () => {
+        throw new CredentialRefreshRejectedException('grant revoked');
+      });
+      credentialsService.findOne.mockResolvedValue(storedTwitterCredential);
 
       await expect(
         failController.refreshCredentialToken(mockRequest, credId, mockUser),
-      ).rejects.toThrow(HttpException);
+      ).rejects.toMatchObject({ status: HttpStatus.UNAUTHORIZED });
 
-      expect(failingTwitter.refreshToken).toHaveBeenCalledWith(
-        orgId,
-        brandEntityId,
-        credId,
-      );
       expect(credentialsService.patchIfUnchanged).toHaveBeenCalledWith(
         credId,
         orgId,
         expect.any(Date),
         { isConnected: false },
       );
+    });
+
+    it('returns a retryable 502 and keeps the account connected on a transient failure', async () => {
+      const failController = buildTwitterController(async () => {
+        throw new Error('socket hang up');
+      });
+      credentialsService.findOne.mockResolvedValue(storedTwitterCredential);
+
+      await expect(
+        failController.refreshCredentialToken(mockRequest, credId, mockUser),
+      ).rejects.toMatchObject({ status: HttpStatus.BAD_GATEWAY });
+
+      expect(credentialsService.patch).not.toHaveBeenCalled();
+      expect(credentialsService.patchIfUnchanged).not.toHaveBeenCalled();
+    });
+
+    it('asks for a reconnect when the provider already disconnected the account', async () => {
+      const failController = buildTwitterController(async () => {
+        throw new Error('token refresh failed');
+      });
+      credentialsService.findOne
+        .mockResolvedValueOnce(storedTwitterCredential)
+        .mockResolvedValue({ ...storedTwitterCredential, isConnected: false });
+
+      await expect(
+        failController.refreshCredentialToken(mockRequest, credId, mockUser),
+      ).rejects.toMatchObject({ status: HttpStatus.UNAUTHORIZED });
     });
   });
 
@@ -465,6 +552,7 @@ describe('CredentialsController', () => {
 
   describe('createCredentialTag', () => {
     it('creates and attaches a tag inside the authenticated organization', async () => {
+      credentialsService.findOne.mockResolvedValue({ id: credId });
       credentialsService.createAndAttachTag.mockResolvedValue({
         id: credId,
         tags: [{ id: 'tag-1', label: 'Creator' }],
@@ -483,6 +571,85 @@ describe('CredentialsController', () => {
         userId,
         { label: 'Creator' },
       );
+    });
+  });
+
+  describe.each([
+    ['disconnecting', () => controller.remove(credId, mockUser, mockRequest)],
+    [
+      'editing',
+      () =>
+        controller.update(
+          mockRequest,
+          credId,
+          { label: 'Renamed' } as never,
+          mockUser,
+        ),
+    ],
+    [
+      'refreshing',
+      () => controller.refreshCredentialToken(mockRequest, credId, mockUser),
+    ],
+    [
+      'tagging',
+      () =>
+        controller.createCredentialTag(
+          mockRequest,
+          credId,
+          { label: 'Creator' } as never,
+          mockUser,
+        ),
+    ],
+  ])('%s a connected account', (_action, act) => {
+    const changes = () => [
+      ...credentialsService.remove.mock.calls,
+      ...credentialsService.patch.mock.calls,
+      ...credentialsService.createAndAttachTag.mock.calls,
+    ];
+
+    beforeEach(() => {
+      const stored = {
+        brandId: brandEntityId,
+        id: credId,
+        isConnected: true,
+        organizationId: orgId,
+        platform: CredentialPlatform.TWITTER,
+      };
+      credentialsService.findOne.mockResolvedValue(stored);
+      credentialsService.patch.mockResolvedValue(stored);
+      credentialsService.remove.mockResolvedValue(stored);
+      credentialsService.createAndAttachTag.mockResolvedValue(stored);
+    });
+
+    it.each([MemberRole.OWNER, MemberRole.ADMIN])(
+      'is allowed for the %s role',
+      async (role) => {
+        memberRole = role;
+
+        await expect(act()).resolves.toBeDefined();
+      },
+    );
+
+    it.each(
+      Object.values(MemberRole).filter(
+        (role) => role !== MemberRole.OWNER && role !== MemberRole.ADMIN,
+      ),
+    )('is refused for the %s role', async (role) => {
+      memberRole = role;
+
+      await expect(act()).rejects.toMatchObject({
+        status: HttpStatus.FORBIDDEN,
+      });
+      expect(changes()).toEqual([]);
+    });
+
+    it('is refused for an account of a brand the caller cannot see', async () => {
+      brandAccess.visible = new Set();
+
+      await expect(act()).rejects.toMatchObject({
+        status: HttpStatus.NOT_FOUND,
+      });
+      expect(changes()).toEqual([]);
     });
   });
 });

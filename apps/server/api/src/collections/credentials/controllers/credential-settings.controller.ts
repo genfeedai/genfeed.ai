@@ -1,9 +1,7 @@
-import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
-import { verifyBrandAccess } from '@api/collections/brands/controllers/brand-access.helpers';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
-import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { authorizeCredentialManager } from '@api/collections/credentials/utils/authorize-credential-manager.util';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -13,7 +11,6 @@ import {
   type RolesGuardRequest,
 } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
-import { assertOwnerOrAdminWithSettingsGrant } from '@api/helpers/utils/auth/api-key-settings-grant.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { ApiKeyScope, TargetExecutionState } from '@genfeedai/contracts';
@@ -40,19 +37,20 @@ export class CredentialSettingsController {
     private readonly roles: RolesGuard,
   ) {}
 
-  /** The channel, only after the role and the brand grant allow it. */
-  private async authorize(
+  private authorize(
     request: Request & RolesGuardRequest,
     user: AuthenticatedUser,
     credentialId: string,
   ) {
-    await assertOwnerOrAdminWithSettingsGrant(
-      this.roles,
+    return authorizeCredentialManager(
+      {
+        brandsService: this.brandsService,
+        credentialsService: this.credentialsService,
+        roles: this.roles,
+      },
       request,
-      ApiKeyScope.BRAND_SETTINGS_WRITE,
-    );
-    const credential = await this.credentialsService.findOneSelect(
-      { id: credentialId, organizationId: user.organizationId },
+      user,
+      credentialId,
       {
         brandId: true,
         externalHandle: true,
@@ -61,16 +59,6 @@ export class CredentialSettingsController {
         platform: true,
       },
     );
-    if (!credential) throw new NotFoundException('Credential', credentialId);
-    assertPlatformAvailable(credential.platform);
-    // A connection limited to some brands never reaches a channel of another
-    // brand, and never one that belongs to no brand.
-    if (credential.brandId) {
-      await verifyBrandAccess(this.brandsService, credential.brandId, user);
-    } else if (user.allowedBrandIds?.length) {
-      throw new NotFoundException('Credential', credentialId);
-    }
-    return credential;
   }
 
   /** What disconnecting changes: the scheduled posts that would lose their channel. */

@@ -120,6 +120,7 @@ function buildGuard(apiKey: ApiKeyDocument): ApiKeyAuthGuard {
     }),
     findByKey: async () => apiKey,
     hasScope: ApiKeysService.prototype.hasScope,
+    isActiveMember: async () => true,
     isIpAllowed: () => true,
     isMcpOAuthSession: () => false,
     readMcpAccessMode: () => 'standard',

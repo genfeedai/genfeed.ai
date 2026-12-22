@@ -58,6 +58,28 @@ describe('standalone system notification delivery', () => {
     });
     expect(discordMessage(free).embeds[0].title).toContain('Free redemption');
   });
+  it.each([
+    ['huf', 100_000, 'HUF\u00a01,000'],
+    ['cop', 100_000, 'COP\u00a01,000'],
+    ['jpy', 1_000, '¥1,000'],
+    ['kwd', 1_000, 'KWD\u00a01.000'],
+    ['usd', 1_000, '$10.00'],
+  ])(
+    'reads a %s amount in Stripe minor units',
+    (currency, amountMinor, shown) => {
+      const paid = validateSystemEvent({
+        ...event,
+        type: 'credits.purchased',
+        data: { objectId: 'cs_1', amountMinor, currency },
+      });
+
+      expect(discordMessage(paid).embeds[0].fields).toContainEqual({
+        name: 'Amount collected',
+        value: shown,
+      });
+    },
+  );
+
   it('rejects non-Discord destinations and does not send when unconfigured', async () => {
     for (const url of [
       'https://discord.com.evil.example/api/webhooks/123/token',

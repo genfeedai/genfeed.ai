@@ -3,9 +3,8 @@ import type {
   XProfileScrapedData,
 } from '@api/services/brand-scraper/interfaces/brand-scraper.interfaces';
 import type { PublicXBrandSourceService } from '@api/services/brand-scraper/public-x-brand-source.service';
+import { loadMarkup } from '@api/shared/utils/load-markup/load-markup.util';
 import type { IScrapedBrandData } from '@genfeedai/contracts/interfaces';
-
-import { load } from 'cheerio';
 
 const X_PROFILE_HANDLE_PATTERN = /(?:twitter\.com|x\.com)\/([^/?#]+)/;
 const EMOJI_PATTERN =
@@ -53,7 +52,7 @@ export function parsePublicXProfileHtml(
   html: string,
   url: string,
 ): XProfileScrapedData {
-  const $ = load(html);
+  const $ = loadMarkup(html);
   const bio =
     $('meta[name="description"]').attr('content')?.trim() ||
     $('meta[property="og:description"]').attr('content')?.trim();

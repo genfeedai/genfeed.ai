@@ -71,11 +71,6 @@ vi.mock('@ui/primitives/field', () => ({
   ),
 }));
 
-vi.mock('@ui/primitives/input', () => ({
-  __esModule: true,
-  Input: () => <input data-testid="form-input" />,
-}));
-
 vi.mock('@ui/primitives/input-group', () => ({
   __esModule: true,
   InputGroup: ({ children }: PropsWithChildren) => (
@@ -83,12 +78,16 @@ vi.mock('@ui/primitives/input-group', () => ({
       {children}
     </div>
   ),
-  InputGroupInput: () => <input data-testid="form-input" />,
 }));
 
-vi.mock('@ui/primitives/textarea', () => ({
+vi.mock('@ui/primitives/input-group.form', () => ({
   __esModule: true,
-  Textarea: () => <textarea data-testid="form-textarea" />,
+  FormInputGroupInput: () => <input data-testid="form-input" />,
+}));
+
+vi.mock('@ui/primitives/textarea.form', () => ({
+  __esModule: true,
+  FormTextarea: () => <textarea data-testid="form-textarea" />,
 }));
 
 vi.mock('@ui/primitives/date-time-picker', () => ({

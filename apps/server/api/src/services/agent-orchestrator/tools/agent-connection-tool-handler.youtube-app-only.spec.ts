@@ -48,6 +48,37 @@ describe('connection tools keep YouTube in the Genfeed app', () => {
   );
 
   it.each(OUTSIDE_CALLERS)(
+    'starts a connection for another platform but not YouTube for %s',
+    async (_name, origin) => {
+      const { handler } = build();
+      const connect = (platform: string) =>
+        runWithActionOrigin(origin, async () =>
+          handler.initiateOAuthConnect({ platform }, ctx),
+        );
+
+      await expect(connect(' YouTube ')).rejects.toBeInstanceOf(
+        YoutubeAppOnlyException,
+      );
+      await expect(connect('twitter')).resolves.toMatchObject({
+        success: true,
+      });
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'starts a YouTube connection for %s',
+    async (_name, origin) => {
+      const { handler } = build();
+
+      await expect(
+        runWithActionOrigin(origin, async () =>
+          handler.initiateOAuthConnect({ platform: 'youtube' }, ctx),
+        ),
+      ).resolves.toMatchObject({ success: true });
+    },
+  );
+
+  it.each(OUTSIDE_CALLERS)(
     'refuses a handle that belongs to a YouTube channel for %s',
     async (_name, origin) => {
       const { handler } = build();

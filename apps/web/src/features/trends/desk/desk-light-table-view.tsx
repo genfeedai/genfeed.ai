@@ -86,7 +86,7 @@ function DeskPaidAdCard({
   | 'savedMutating'
 >) {
   const remixSurface = useOptionalDiscoveryRemix();
-  const translateCard = useTranslations('common.trends.card');
+  const translateCard = useTranslations('pages.discoveryTrends.card');
   const ad = item.raw.kind === 'ad' ? item.raw.ad : null;
 
   const handleRemix = useCallback(() => {
@@ -258,7 +258,7 @@ function DeskLightCard({
   onToggleSelect,
 }: DeskLightCardProps) {
   const remixSurface = useOptionalDiscoveryRemix();
-  const translateCard = useTranslations('common.trends.card');
+  const translateCard = useTranslations('pages.discoveryTrends.card');
   const [hasMediaFailed, setHasMediaFailed] = useState(false);
 
   const safeSourceUrl = getSafeExternalUrl(item.sourceUrl);

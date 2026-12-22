@@ -1,7 +1,4 @@
-import {
-  AiActionType,
-  ExecuteAiActionDto,
-} from '@api/endpoints/ai-actions/dto/ai-action.dto';
+import { ExecuteAiActionDto } from '@api/endpoints/ai-actions/dto/ai-action.dto';
 import {
   AI_ACTION_PROMPTS,
   resolveAddHashtagsSystemPrompt,
@@ -18,7 +15,7 @@ import {
 import { getDefaultModel } from '@api/services/integrations/openrouter/dto/openrouter.dto';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { PromptEnhancementService } from '@api/services/prompt-enhancement/prompt-enhancement.service';
-import { ByokProvider } from '@genfeedai/contracts';
+import { AiActionType, ByokProvider } from '@genfeedai/contracts';
 import { GENFEED_YOUTUBE_LINK_RULE } from '@genfeedai/contracts/constants';
 import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { LoggerService } from '@libs/logger/logger.service';

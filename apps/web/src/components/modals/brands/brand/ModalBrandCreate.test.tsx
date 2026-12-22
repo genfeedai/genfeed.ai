@@ -61,10 +61,9 @@ vi.mock('@ui/primitives/field', () => ({
   ),
 }));
 
-vi.mock('@ui/primitives/input', () => ({
+vi.mock('@ui/primitives/input.form', () => ({
   __esModule: true,
-  Input: () => <input data-testid="form-input" />,
-  default: () => <input data-testid="form-input" />,
+  FormInput: () => <input data-testid="form-input" />,
 }));
 
 vi.mock('@ui/primitives/alert', () => ({

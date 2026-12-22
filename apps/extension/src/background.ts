@@ -63,6 +63,10 @@ import type {
   TextActionRequest,
 } from '~types/extension';
 import {
+  hasUnreadThreadEvents,
+  threadEventsUrl,
+} from '~utils/agent-thread-events.util';
+import {
   extractKnowledgeSnapshot,
   prepareKnowledgeSnapshot,
   sanitizeCaptureText,
@@ -1330,7 +1334,7 @@ async function handleChatSendMessage(
     const startedAt = Date.now();
     while (Date.now() - startedAt < 120_000) {
       const eventsResponse = await workspaceFetch(
-        `${API_BASE}/agent/threads/${payload.threadId}/events?afterSequence=${afterSequence}`,
+        threadEventsUrl(API_BASE, payload.threadId, afterSequence),
         { headers },
       );
       if (!eventsResponse.ok) {
@@ -1373,6 +1377,7 @@ async function handleChatSendMessage(
           return;
         }
       }
+      if (hasUnreadThreadEvents(eventsResponse, events)) continue;
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
     throw new Error(

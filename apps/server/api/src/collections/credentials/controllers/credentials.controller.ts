@@ -1,21 +1,24 @@
 import { hiddenYoutubeWhere } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { UpdateCredentialDto } from '@api/collections/credentials/dto/update-credential.dto';
 import { type CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
+import { CredentialRefresherRegistry } from '@api/collections/credentials/services/credential-refresher.registry';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { authorizeCredentialManager } from '@api/collections/credentials/utils/authorize-credential-manager.util';
 import { toCredentialPlatform } from '@api/collections/credentials/utils/credential-platform.util';
-import { disconnectBrandAccountUnlessRefreshedByPeer } from '@api/collections/credentials/utils/credential-refresh-disconnect.util';
-import {
-  REFRESH_CREDENTIAL_SELECT,
-  type TokenRefreshService,
-} from '@api/collections/credentials/utils/credential-token-refresh.util';
+import { REFRESH_CREDENTIAL_SELECT } from '@api/collections/credentials/utils/credential-token-refresh.util';
+import { resolveFailedCredentialRefresh } from '@api/collections/credentials/utils/resolve-failed-credential-refresh.util';
 import { CreateTagDto } from '@api/collections/tags/dto/create-tag.dto';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
-import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import {
+  RolesGuard,
+  type RolesGuardRequest,
+} from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { API_KEY_CONNECTED_ACCOUNT_READ_SCOPES } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
@@ -28,16 +31,7 @@ import {
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
-import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
-import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
-import { GoogleSearchConsoleService } from '@api/services/integrations/google-search-console/services/google-search-console.service';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
-import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
-import { PinterestService } from '@api/services/integrations/pinterest/services/pinterest.service';
-import { RedditService } from '@api/services/integrations/reddit/services/reddit.service';
-import { TiktokService } from '@api/services/integrations/tiktok/services/tiktok.service';
-import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
-import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import { ApiKeyScope, CredentialPlatform } from '@genfeedai/contracts';
 import type {
@@ -72,39 +66,33 @@ import type { Request } from 'express';
 @UseGuards(RolesGuard)
 export class CredentialsController {
   private readonly constructorName: string = String(this.constructor.name);
-  private readonly platformRefreshers: Map<
-    CredentialPlatform,
-    TokenRefreshService
-  >;
 
   constructor(
     private readonly credentialsService: CredentialsService,
-    private readonly facebookService: FacebookService,
-    private readonly googleAdsService: GoogleAdsService,
-    private readonly googleSearchConsoleService: GoogleSearchConsoleService,
     private readonly instagramService: InstagramService,
-    private readonly linkedInService: LinkedInService,
-    private readonly pinterestService: PinterestService,
-    private readonly redditService: RedditService,
-    private readonly tiktokService: TiktokService,
-    private readonly twitterService: TwitterService,
-    private readonly youtubeService: YoutubeService,
+    private readonly refresherRegistry: CredentialRefresherRegistry,
+    private readonly brandsService: BrandsService,
+    private readonly roles: RolesGuard,
+  ) {}
+
+  /** Owner or admin with access to the account's brand, or nothing happens. */
+  private authorize<K extends keyof CredentialDocument & string>(
+    request: Request & RolesGuardRequest,
+    user: User,
+    credentialId: string,
+    select: Record<K | 'brandId' | 'platform', true>,
   ) {
-    this.platformRefreshers = new Map<CredentialPlatform, TokenRefreshService>([
-      [CredentialPlatform.FACEBOOK, this.facebookService],
-      [CredentialPlatform.GOOGLE_ADS, this.googleAdsService],
-      [
-        CredentialPlatform.GOOGLE_SEARCH_CONSOLE,
-        this.googleSearchConsoleService,
-      ],
-      [CredentialPlatform.INSTAGRAM, this.instagramService],
-      [CredentialPlatform.LINKEDIN, this.linkedInService],
-      [CredentialPlatform.PINTEREST, this.pinterestService],
-      [CredentialPlatform.REDDIT, this.redditService],
-      [CredentialPlatform.TIKTOK, this.tiktokService],
-      [CredentialPlatform.TWITTER, this.twitterService],
-      [CredentialPlatform.YOUTUBE, this.youtubeService],
-    ]);
+    return authorizeCredentialManager(
+      {
+        brandsService: this.brandsService,
+        credentialsService: this.credentialsService,
+        roles: this.roles,
+      },
+      request,
+      user,
+      credentialId,
+      select,
+    );
   }
 
   @RequiredScopes(...API_KEY_CONNECTED_ACCOUNT_READ_SCOPES)
@@ -185,21 +173,19 @@ export class CredentialsController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async refreshCredentialToken(
-    @Req() request: Request,
+    @Req() request: Request & RolesGuardRequest,
     @Param('credentialId') credentialId: string,
     @CurrentUser() user: User,
   ): Promise<JsonApiSingleResponse> {
-    const credential = await this.credentialsService.findOneSelect(
-      { id: credentialId, organizationId: user.organizationId },
+    const credential = await this.authorize(
+      request,
+      user,
+      credentialId,
       REFRESH_CREDENTIAL_SELECT,
     );
 
-    if (!credential) {
-      return returnNotFound(this.constructorName, credentialId);
-    }
-
     const platform = toCredentialPlatform(credential.platform);
-    const refresher = this.platformRefreshers.get(platform);
+    const refresher = this.refresherRegistry.get(platform);
 
     if (!refresher) {
       throw new HttpException(
@@ -234,27 +220,20 @@ export class CredentialsController {
       return updatedCredential
         ? serializeSingle(request, CredentialSerializer, updatedCredential)
         : returnNotFound(this.constructorName, credentialId);
-    } catch {
-      const { refreshed } = await disconnectBrandAccountUnlessRefreshedByPeer({
-        brandId,
-        credentialId: credential.id,
-        organizationId,
-        platform,
-        store: this.credentialsService,
-        usedAccessToken: credential.accessToken,
-        usedRefreshToken: credential.refreshToken,
-      });
-      if (refreshed) {
-        return serializeSingle(request, CredentialSerializer, refreshed);
-      }
-
-      throw new HttpException(
-        {
-          detail: 'Failed to refresh token. Please reconnect your account.',
-          title: 'Token Refresh Failed',
+    } catch (error: unknown) {
+      const refreshed = await resolveFailedCredentialRefresh({
+        credential: {
+          accessToken: credential.accessToken,
+          brandId,
+          id: credential.id,
+          organizationId,
+          platform,
+          refreshToken: credential.refreshToken,
         },
-        HttpStatus.UNAUTHORIZED,
-      );
+        credentialsService: this.credentialsService,
+        error,
+      });
+      return serializeSingle(request, CredentialSerializer, refreshed);
     }
   }
 
@@ -376,17 +355,22 @@ export class CredentialsController {
     }
   }
 
-  // Rewrites or disconnects the organization's social account tokens: only
-  // keys trusted to publish to those accounts (or admin keys) may do it.
+  // Rewrites or disconnects the organization's social account tokens: owners
+  // and admins only, and an API key also needs a publishing or admin scope.
   @Patch(':credentialId')
   @RequiredScopes(ApiKeyScope.POSTS_PUBLISH, ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async update(
-    @Req() request: Request,
+    @Req() request: Request & RolesGuardRequest,
     @Param('credentialId') credentialId: string,
     @Body() updateCredentialDto: UpdateCredentialDto,
     @CurrentUser() user: User,
   ): Promise<JsonApiSingleResponse> {
+    await this.authorize(request, user, credentialId, {
+      brandId: true,
+      id: true,
+      platform: true,
+    });
     const credential = await this.credentialsService.findOne({
       id: credentialId,
       organizationId: user.organizationId,
@@ -456,17 +440,13 @@ export class CredentialsController {
   async remove(
     @Param('credentialId') credentialId: string,
     @CurrentUser() user: User,
-    @Req() request: Request,
+    @Req() request: Request & RolesGuardRequest,
   ): Promise<JsonApiSingleResponse> {
-    // Verify ownership before deletion
-    const credential = await this.credentialsService.findOneSelect(
-      { id: credentialId, organizationId: user.organizationId },
-      { id: true },
-    );
-
-    if (!credential) {
-      return returnNotFound(this.constructorName, credentialId);
-    }
+    await this.authorize(request, user, credentialId, {
+      brandId: true,
+      id: true,
+      platform: true,
+    });
 
     // Soft delete the credential
     const data = await this.credentialsService.remove(credentialId);
@@ -482,11 +462,16 @@ export class CredentialsController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async createCredentialTag(
-    @Req() request: Request,
+    @Req() request: Request & RolesGuardRequest,
     @Param('credentialId') credentialId: string,
     @Body() createTagDto: CreateTagDto,
     @CurrentUser() user: User,
   ) {
+    await this.authorize(request, user, credentialId, {
+      brandId: true,
+      id: true,
+      platform: true,
+    });
     const data = await this.credentialsService.createAndAttachTag(
       credentialId,
       user.organizationId,

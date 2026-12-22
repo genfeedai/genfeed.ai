@@ -24,7 +24,7 @@ export default function OutlierPostPlayer({
   onRemix,
   post,
 }: OutlierPostPlayerProps) {
-  const translate = useTranslations('common.trends.outliers');
+  const translate = useTranslations('pages.discoveryTrends.outliers');
   const format = useFormatter();
   const hasPlatformPlayer = getPlatformPlayerUrl(post.url) !== null;
   const originalUrl = getSafeExternalUrl(post.url);

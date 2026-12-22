@@ -1,6 +1,5 @@
 import { cn } from '@genfeedai/helpers';
 import type { ComponentProps } from 'react';
-import type { FieldValues } from 'react-hook-form';
 import { focusRingInsetClassName } from './focus-ring';
 import { Input, type InputProps } from './input';
 
@@ -47,10 +46,7 @@ function InputGroupAddon({ className, ...props }: ComponentProps<'div'>) {
  * segments. The group draws the border and fill, so give it the focus and
  * error border through the group's `className`.
  */
-function InputGroupInput<T extends FieldValues = FieldValues>({
-  className,
-  ...props
-}: InputProps<T>) {
+function InputGroupInput({ className, ...props }: InputProps) {
   return (
     <Input
       {...props}

@@ -7,6 +7,7 @@ import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
+import type { ReservationRecord } from './posting-cadence.types';
 
 @Traced()
 @Injectable()
@@ -39,8 +40,29 @@ export class PostingCadenceValidationService {
     if (!isYoutubeHiddenFrom()) return;
     const credential = await this.prisma.credential.findFirst({
       select: { platform: true },
-      where: scopedWhere(organizationId, { id: credentialId }),
+      // A disconnected channel is still YouTube.
+      where: scopedWhere(organizationId, {
+        id: credentialId,
+        isDeleted: undefined,
+      }),
     });
     assertPlatformAvailable(credential?.platform);
+  }
+
+  /** The stored slot, refused to a caller who may not act on its channel. */
+  async findReservation(
+    organizationId: string,
+    identityKey: string,
+  ): Promise<ReservationRecord | null> {
+    const reservation = await this.prisma.slotReservation.findFirst({
+      where: scopedWhere(organizationId, { identityKey }),
+    });
+    if (reservation) {
+      await this.assertChannelAvailable(
+        organizationId,
+        reservation.credentialId,
+      );
+    }
+    return reservation;
   }
 }

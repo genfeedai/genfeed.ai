@@ -42,10 +42,6 @@ test('authenticated reporting selection survives post detail and a focused retur
   const reportingReads: Array<{ path: string; query: Record<string, string> }> =
     [];
   let visitedPost = false;
-  page.on('request', (request) => {
-    if (new URL(request.url()).pathname.endsWith(`/posts/${postId}`))
-      visitedPost = true;
-  });
   const destination = {
     postId,
     contentPostId: postId,
@@ -189,6 +185,9 @@ test('authenticated reporting selection survives post detail and a focused retur
   await expect(page).toHaveURL(new RegExp(`/publishing/posts/${postId}`), {
     timeout: 180000,
   });
+  // A prefetched post request is not a visit. Change the ranking only
+  // once the browser actually reaches the selected post.
+  visitedPost = true;
   const performance = page.getByRole('region', {
     name: 'Performance',
     exact: true,

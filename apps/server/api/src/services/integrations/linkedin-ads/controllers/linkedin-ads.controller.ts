@@ -113,7 +113,7 @@ export class LinkedInAdsController {
       );
 
       return serializeSingle(request, CredentialOAuthSerializer, {
-        url: this.linkedInAdsOAuthService.generateAuthUrl(state),
+        url: await this.linkedInAdsOAuthService.generateAuthUrl(state),
       });
     } catch (error: unknown) {
       this.loggerService.error(
