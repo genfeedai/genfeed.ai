@@ -48,7 +48,7 @@ describe('buildToolExecutionContext', () => {
     ).not.toHaveProperty('isSubAgent');
   });
 
-  it('counts the sub-agents the run has started', () => {
+  it('counts every ask for a sub-agent, whatever its outcome', () => {
     const toolCalls = [
       { status: 'completed', toolName: 'spawn_content_agent' },
       { status: 'completed', toolName: 'request_asset' },
@@ -64,7 +64,7 @@ describe('buildToolExecutionContext', () => {
         } as unknown as RoundParams,
         undefined,
         null,
-      ).startedSubAgentCount,
-    ).toBe(2);
+      ).subAgentAskCount,
+    ).toBe(3);
   });
 });

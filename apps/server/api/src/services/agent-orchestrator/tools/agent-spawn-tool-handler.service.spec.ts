@@ -121,7 +121,7 @@ describe('AgentSpawnToolHandler', () => {
           creditBudget: 25,
           initiatingPrincipal: initiatingPrincipal as never,
           isSubAgent: true,
-          startedSubAgentCount: 2,
+          subAgentAskCount: 2,
           runId: 'run-1',
           threadId: 'thread-1',
         }),
@@ -133,7 +133,7 @@ describe('AgentSpawnToolHandler', () => {
           agentMode: 'manual',
           creditBudget: 25,
           isSubAgent: true,
-          startedSubAgentCount: 2,
+          subAgentAskCount: 2,
           runId: 'run-1',
         },
       });

@@ -159,7 +159,7 @@ export class AgentSpawnToolHandler {
         await this.mutationAuthorizationService.resolveAgentModeForContext(ctx),
       creditBudget: ctx.creditBudget,
       isSubAgent: ctx.isSubAgent,
-      startedSubAgentCount: ctx.startedSubAgentCount,
+      subAgentAskCount: ctx.subAgentAskCount,
       runId: ctx.runId,
     };
   }

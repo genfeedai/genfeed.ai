@@ -5,9 +5,12 @@ import { MAX_ORCHESTRATED_STRATEGIES_PER_RUN } from '@api/services/agent-campaig
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import type { AgentOrchestratorService } from '@api/services/agent-orchestrator/agent-orchestrator.service';
+import { buildAgentTurnIdempotencyKey } from '@api/services/agent-orchestrator/agent-turn-acceptance.service';
 import { getAgentTypeConfig } from '@api/services/agent-orchestrator/constants/agent-type-config.constant';
 import type { AgentChatContext } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { SYSTEM_PROMPT_MANAGER } from '@api/services/agent-spawn/constants/spawn-system-prompt.constant';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { AgentThreadModeValue } from '@genfeedai/actions';
 import { AgentType } from '@genfeedai/contracts';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
@@ -27,8 +30,8 @@ export interface SpawnSubAgentParams {
     creditBudget?: number;
     /** True when another agent started this run, not a person. */
     isSubAgent?: boolean;
-    /** Sub-agents this run has already started. */
-    startedSubAgentCount?: number;
+    /** Earlier asks of this run for a sub-agent, failed ones included. */
+    subAgentAskCount?: number;
     /** The turn that asks. */
     runId?: string;
   };
@@ -50,6 +53,7 @@ export class AgentSpawnService implements OnModuleInit {
     private readonly agentChatModelRegistry: AgentChatModelRegistryService,
     private readonly agentThreadsService: AgentThreadsService,
     private readonly creditsUtilsService: CreditsUtilsService,
+    private readonly prisma: PrismaService,
     private readonly moduleRef: ModuleRef,
   ) {}
 
@@ -79,15 +83,19 @@ export class AgentSpawnService implements OnModuleInit {
     if (parentLimits.isSubAgent) {
       return refusal('A sub-agent cannot start another sub-agent');
     }
-    const startedSubAgentCount = parentLimits.startedSubAgentCount ?? 0;
-    if (startedSubAgentCount >= MAX_ORCHESTRATED_STRATEGIES_PER_RUN) {
+    const subAgentAskCount = parentLimits.subAgentAskCount ?? 0;
+    if (subAgentAskCount >= MAX_ORCHESTRATED_STRATEGIES_PER_RUN) {
       return refusal(
-        `A run can start at most ${MAX_ORCHESTRATED_STRATEGIES_PER_RUN} sub-agents`,
+        `A run can ask for at most ${MAX_ORCHESTRATED_STRATEGIES_PER_RUN} sub-agents`,
       );
     }
     if (!parentLimits.runId) {
       return refusal('Only an agent run can start a sub-agent');
     }
+
+    // Named by the run and the ask's place in it, so a turn that is run again
+    // gets the sub-agent it already started, and no other ask ever does.
+    const clientRequestId = `sub-agent:${parentLimits.runId}:${subAgentAskCount}`;
 
     const agentMode = stricterThreadMode(
       parentLimits.agentMode,
@@ -140,7 +148,10 @@ export class AgentSpawnService implements OnModuleInit {
           parentContext.organizationId,
         ),
       );
-    if (!hasCredits) {
+    if (
+      !hasCredits &&
+      !(await this.isAlreadyStarted(parentContext, clientRequestId))
+    ) {
       return refusal('Not enough credits to start a sub-agent');
     }
 
@@ -149,9 +160,7 @@ export class AgentSpawnService implements OnModuleInit {
         agentMode,
         agentType,
         ...(brandId ? { brandId } : {}),
-        // Named by the run and the spawn's place in it, so a turn that is run
-        // again gets the sub-agent it already started instead of another.
-        clientRequestId: `sub-agent:${parentLimits.runId}:${startedSubAgentCount}`,
+        clientRequestId,
         content: task,
         isSubAgent: true,
         model,
@@ -173,5 +182,23 @@ export class AgentSpawnService implements OnModuleInit {
       },
       success: true,
     };
+  }
+
+  /** Whether an earlier run of this turn already queued this sub-agent. */
+  private async isAlreadyStarted(
+    context: AgentChatContext,
+    clientRequestId: string,
+  ): Promise<boolean> {
+    const execution = await this.prisma.workflowExecution.findFirst({
+      select: { id: true },
+      where: scopedWhere(context.organizationId, {
+        idempotencyKey: buildAgentTurnIdempotencyKey(
+          context.organizationId,
+          context.idempotencyUserId ?? context.userId,
+          clientRequestId,
+        ),
+      }),
+    });
+    return execution !== null;
   }
 }

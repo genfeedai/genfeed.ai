@@ -40,9 +40,8 @@ export function buildToolExecutionContext(
         }
       : {}),
     ...(context.isSubAgent ? { isSubAgent: true } : {}),
-    startedSubAgentCount: params.state.toolCalls.filter(
-      (call) =>
-        call.status === 'completed' && SUB_AGENT_TOOL_NAMES.has(call.toolName),
+    subAgentAskCount: params.state.toolCalls.filter((call) =>
+      SUB_AGENT_TOOL_NAMES.has(call.toolName),
     ).length,
     brandId: policy.brandId,
     creditGovernance: policy.creditGovernance,

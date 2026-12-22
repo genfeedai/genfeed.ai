@@ -153,8 +153,11 @@ export interface ToolExecutionContext {
   creditBudget?: number;
   /** Another agent started this run on its task; no person did. */
   isSubAgent?: boolean;
-  /** Sub-agents this run has already started. */
-  startedSubAgentCount?: number;
+  /**
+   * Earlier asks of this run for a sub-agent, failed ones included: an ask that
+   * failed or timed out may still have queued its sub-agent.
+   */
+  subAgentAskCount?: number;
   apiKeyContext?: AgentApiKeyContext;
   /**
    * The authenticated principal a schedule saved by this tool call is bound to.

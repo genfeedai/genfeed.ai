@@ -6,6 +6,7 @@ import { AgentSpawnService } from '@api/services/agent-spawn/agent-spawn.service
 import { AgentThreadMode, AgentType } from '@genfeedai/contracts';
 import { DEFAULT_AGENT_CHAT_MODEL_KEY } from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { ModuleRef } from '@nestjs/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -43,6 +44,7 @@ describe('AgentSpawnService', () => {
     });
   let savedMode: AgentThreadMode;
   let balance: number;
+  let startedTurnKeys: string[];
 
   let brandContext: BrandContext;
   let contextRequests: Array<Record<string, unknown>>;
@@ -61,6 +63,7 @@ describe('AgentSpawnService', () => {
     lookups = [];
     savedMode = AgentThreadMode.AUTO;
     balance = 100;
+    startedTurnKeys = [];
 
     const orchestrator = {
       chat: async (
@@ -113,6 +116,19 @@ describe('AgentSpawnService', () => {
           required: number,
         ) => organizationId === 'org-1' && balance >= required,
       } as unknown as CreditsUtilsService,
+      asPrismaService({
+        workflowExecution: {
+          findFirst: async ({
+            where,
+          }: {
+            where: { idempotencyKey: string; organizationId: string };
+          }) =>
+            where.organizationId === 'org-1' &&
+            startedTurnKeys.includes(where.idempotencyKey)
+              ? { id: 'execution-123' }
+              : null,
+        },
+      }),
       moduleRef as unknown as ModuleRef,
     );
     await service.onModuleInit();
@@ -258,7 +274,7 @@ describe('AgentSpawnService', () => {
       savedMode = MANUAL;
 
       const result = await spawn({
-        parentLimits: { agentMode: AUTO, startedSubAgentCount: 0 },
+        parentLimits: { agentMode: AUTO, subAgentAskCount: 0 },
       });
 
       expect(result.success).toBe(true);
@@ -271,9 +287,9 @@ describe('AgentSpawnService', () => {
       [6, false],
     ])(
       'after %s sub-agents, another starting is %s',
-      async (startedSubAgentCount, isStarted) => {
+      async (subAgentAskCount, isStarted) => {
         const result = await spawn({
-          parentLimits: { startedSubAgentCount },
+          parentLimits: { subAgentAskCount },
         });
 
         expect(result.success).toBe(isStarted);
@@ -283,7 +299,7 @@ describe('AgentSpawnService', () => {
 
     it('names each sub-agent by its run and place, so a re-run repeats it', async () => {
       await spawn();
-      await spawn({ parentLimits: { startedSubAgentCount: 1 } });
+      await spawn({ parentLimits: { subAgentAskCount: 1 } });
       // The turn run again, asking for its first sub-agent in other words.
       await spawn({ task: 'Draft it another way' });
 
@@ -292,6 +308,18 @@ describe('AgentSpawnService', () => {
       );
       expect(second).not.toBe(first);
       expect(rerun).toBe(first);
+    });
+
+    it('is acknowledged again on a re-run after it spent the balance', async () => {
+      balance = 0;
+      startedTurnKeys = ['agent.turn.execute:org-1:user-1:sub-agent:run-1:0'];
+
+      const rerun = await spawn();
+      const next = await spawn({ parentLimits: { subAgentAskCount: 1 } });
+
+      expect(rerun.success).toBe(true);
+      expect(next.success).toBe(false);
+      expect(turns).toHaveLength(1);
     });
 
     it('is not started outside an agent run', async () => {
