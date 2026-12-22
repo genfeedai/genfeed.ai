@@ -6,7 +6,10 @@ import type {
   GenfeedActionNodeDefinition,
 } from '../interfaces/action-definition.interface';
 import type { CanonicalToolDefinition } from '../interfaces/tool-definition.interface';
-import { AUTOMATION_ACTION_IDS } from './automation-action-ids';
+import {
+  AUTOMATION_ACTION_IDS,
+  INWARD_AUTOMATION_ACTION_IDS,
+} from './automation-action-ids';
 import { getExplicitActionContract } from './contracts/explicit-action-contracts';
 import { getKnowledgeToolActionContract } from './contracts/knowledge-tool-action-contracts';
 import {
@@ -17,6 +20,7 @@ import { TOOL_ACTION_OUTPUT_SCHEMA } from './contracts/tool-action-contract';
 import { VISUAL_CODE_ACTION_ALIASES } from './contracts/visual-code-action-contracts';
 import {
   CURATED_ACTION_CATALOG,
+  type CuratedActionCatalogEntry,
   isActionOnSurface,
 } from './curated-action-catalog';
 import { SOCIAL_COLLECTION_ACTIONS } from './social-collection-actions';
@@ -56,6 +60,7 @@ function internalAction(
       | 'authorization'
       | 'credits'
       | 'idempotency'
+      | 'isOutbound'
       | 'visibility'
       | 'workflowCategory'
       | 'workflowIcon'
@@ -74,12 +79,21 @@ function internalAction(
     id,
     idempotency: options.idempotency ?? 'run-node',
     inputSchema: contract.inputSchema,
+    isOutbound: options.isOutbound,
     label,
     outputSchema: contract.outputSchema,
     visibility: options.visibility ?? 'internal',
     workflowCategory: options.workflowCategory,
     workflowIcon: options.workflowIcon,
   };
+}
+
+/** Only the tools a workflow may run are ever steps of a scheduled graph. */
+function toolOutboundClass(
+  entry: CuratedActionCatalogEntry | undefined,
+): boolean | undefined {
+  if (entry?.actionClass === 'outbound') return true;
+  return entry && isActionOnSurface(entry, 'workflow') ? false : undefined;
 }
 
 function toolAction(tool: CanonicalToolDefinition): GenfeedActionDefinition {
@@ -102,6 +116,7 @@ function toolAction(tool: CanonicalToolDefinition): GenfeedActionDefinition {
     inputSchema: materializeJsonDocumentSchema(
       closeObjectSchemas(tool.parameters),
     ),
+    isOutbound: toolOutboundClass(catalogEntry),
     label: tool.name
       .split('_')
       .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
@@ -125,6 +140,7 @@ type WorkflowActionCatalogEntry = readonly [
   description: string,
   category: ActionWorkflowCategory,
   icon: string,
+  isOutbound: boolean,
 ];
 
 const WORKFLOW_ACTIONS = [
@@ -134,6 +150,7 @@ const WORKFLOW_ACTIONS = [
     'Recent post metrics.',
     'input',
     'ChartLine',
+    false,
   ],
   [
     'daily-publishing.resolve',
@@ -141,6 +158,7 @@ const WORKFLOW_ACTIONS = [
     'Brand settings and connected accounts.',
     'input',
     'Users',
+    false,
   ],
   [
     'daily-publishing.refresh',
@@ -148,6 +166,7 @@ const WORKFLOW_ACTIONS = [
     'Refresh trend sources.',
     'input',
     'TrendingUp',
+    false,
   ],
   [
     'daily-publishing.select',
@@ -155,6 +174,7 @@ const WORKFLOW_ACTIONS = [
     "Pick today's source.",
     'input',
     'Calendar',
+    false,
   ],
   [
     'daily-publishing.generate',
@@ -162,6 +182,7 @@ const WORKFLOW_ACTIONS = [
     'Draft a post from the selected source.',
     'ai',
     'Sparkles',
+    false,
   ],
   [
     'daily-publishing.evaluate',
@@ -169,6 +190,7 @@ const WORKFLOW_ACTIONS = [
     'Score the draft and hold weak copy.',
     'processing',
     'Check',
+    false,
   ],
   [
     'daily-publishing.schedule',
@@ -176,6 +198,7 @@ const WORKFLOW_ACTIONS = [
     'Queue the approved post.',
     'output',
     'Send',
+    true,
   ],
   [
     'ai-enhance',
@@ -183,6 +206,7 @@ const WORKFLOW_ACTIONS = [
     'Enhances media quality with AI.',
     'processing',
     'WandSparkles',
+    false,
   ],
   [
     'ai-transcribe',
@@ -190,6 +214,7 @@ const WORKFLOW_ACTIONS = [
     'Transcribes workflow audio or video.',
     'ai',
     'FileText',
+    false,
   ],
   [
     'aiAvatarVideo',
@@ -197,14 +222,23 @@ const WORKFLOW_ACTIONS = [
     'Generates one avatar video.',
     'ai',
     'Video',
+    false,
   ],
-  ['analyticsFeedback', 'Analytics', 'Performance stats.', 'input', 'Eye'],
+  [
+    'analyticsFeedback',
+    'Analytics',
+    'Performance stats.',
+    'input',
+    'Eye',
+    false,
+  ],
   [
     'annotation',
     'Annotate Image',
     'Draws shapes, arrows and text over one image.',
     'processing',
     'Pencil',
+    false,
   ],
   [
     'attachPostIngredient',
@@ -212,23 +246,33 @@ const WORKFLOW_ACTIONS = [
     'Attaches a generated ingredient to a post draft.',
     'composition',
     'Puzzle',
+    false,
   ],
-  ['brand', 'Brand', 'Colors, voice, and models.', 'input', 'Layers'],
-  ['brandAsset', 'Brand asset', 'Logo or reference file.', 'input', 'Image'],
+  ['brand', 'Brand', 'Colors, voice, and models.', 'input', 'Layers', false],
+  [
+    'brandAsset',
+    'Brand asset',
+    'Logo or reference file.',
+    'input',
+    'Image',
+    false,
+  ],
   [
     'brandContext',
     'Brand context',
     'Combined brand settings.',
     'input',
     'Layers',
+    false,
   ],
-  ['castPrompt', 'Cast', 'Cast-aware prompt.', 'input', 'Film'],
+  ['castPrompt', 'Cast', 'Cast-aware prompt.', 'input', 'Film', false],
   [
     'brandCover',
     'Compose Brand Cover',
     'Lays the brand title and signature over one image.',
     'composition',
     'Image',
+    false,
   ],
   [
     'cinematicColorGrade',
@@ -236,6 +280,7 @@ const WORKFLOW_ACTIONS = [
     'Applies cinematic color grading to media.',
     'processing',
     'Film',
+    false,
   ],
   [
     'colorGrade',
@@ -243,6 +288,7 @@ const WORKFLOW_ACTIONS = [
     'Applies color grading to media.',
     'processing',
     'WandSparkles',
+    false,
   ],
   [
     'effect-captions',
@@ -250,6 +296,7 @@ const WORKFLOW_ACTIONS = [
     'Burns captions into one video.',
     'processing',
     'Captions',
+    false,
   ],
   [
     'effect-ken-burns',
@@ -257,6 +304,7 @@ const WORKFLOW_ACTIONS = [
     'Applies a zoom and pan effect.',
     'processing',
     'Maximize',
+    false,
   ],
   [
     'effect-label-composite',
@@ -264,6 +312,7 @@ const WORKFLOW_ACTIONS = [
     'Paints label artwork over the marker on a product in a video.',
     'composition',
     'Layers',
+    false,
   ],
   [
     'effect-portrait-blur',
@@ -271,6 +320,7 @@ const WORKFLOW_ACTIONS = [
     'Creates a portrait-blur composition.',
     'processing',
     'Image',
+    false,
   ],
   [
     'effect-split-screen',
@@ -278,6 +328,7 @@ const WORKFLOW_ACTIONS = [
     'Creates a split-screen composition.',
     'composition',
     'Columns2',
+    false,
   ],
   [
     'effect-text-overlay',
@@ -285,6 +336,7 @@ const WORKFLOW_ACTIONS = [
     'Adds a text overlay to media.',
     'composition',
     'FileText',
+    false,
   ],
   [
     'effect-watermark',
@@ -292,6 +344,7 @@ const WORKFLOW_ACTIONS = [
     'Adds a watermark to media.',
     'composition',
     'Image',
+    false,
   ],
   [
     'filmGrain',
@@ -299,6 +352,7 @@ const WORKFLOW_ACTIONS = [
     'Applies film grain to media.',
     'processing',
     'Film',
+    false,
   ],
   [
     'hookGenerator',
@@ -306,6 +360,7 @@ const WORKFLOW_ACTIONS = [
     'Generates one content hook.',
     'ai',
     'Sparkles',
+    false,
   ],
   [
     'imageGen',
@@ -313,6 +368,7 @@ const WORKFLOW_ACTIONS = [
     'Generates one image from workflow inputs.',
     'ai',
     'Image',
+    false,
   ],
   [
     'imageGridSplit',
@@ -320,14 +376,16 @@ const WORKFLOW_ACTIONS = [
     'Save the cells of a contact sheet as Library images in reading order.',
     'processing',
     'Grid3X3',
+    false,
   ],
-  ['input-template', 'Template', 'Saved prompt.', 'input', 'FileText'],
+  ['input-template', 'Template', 'Saved prompt.', 'input', 'FileText', false],
   [
     'iterativeSeoRefine',
     'Refine SEO Iteratively',
     'Runs bounded SEO refinement.',
     'ai',
     'Brain',
+    false,
   ],
   [
     'lensEffects',
@@ -335,6 +393,7 @@ const WORKFLOW_ACTIONS = [
     'Applies selected lens effects.',
     'processing',
     'WandSparkles',
+    false,
   ],
   [
     'lipSync',
@@ -342,6 +401,7 @@ const WORKFLOW_ACTIONS = [
     'Generates one lip-synced media output.',
     'ai',
     'Mic',
+    false,
   ],
   [
     'llm',
@@ -349,6 +409,7 @@ const WORKFLOW_ACTIONS = [
     'Runs one language-model text generation.',
     'ai',
     'Brain',
+    false,
   ],
   [
     'motionControl',
@@ -356,6 +417,7 @@ const WORKFLOW_ACTIONS = [
     'Generates one video that moves like a reference video, from a character image.',
     'ai',
     'Navigation',
+    false,
   ],
   [
     'musicSource',
@@ -363,6 +425,7 @@ const WORKFLOW_ACTIONS = [
     'Resolves one workflow music source.',
     'input',
     'AudioLines',
+    false,
   ],
   [
     'agentEventRun',
@@ -370,6 +433,7 @@ const WORKFLOW_ACTIONS = [
     'Starts one run of a hired content agent with the trigger event as its brief.',
     'ai',
     'Bot',
+    true,
   ],
   [
     'newsletterGen',
@@ -377,6 +441,7 @@ const WORKFLOW_ACTIONS = [
     'Generates one newsletter draft.',
     'ai',
     'FileText',
+    false,
   ],
   [
     'output-export',
@@ -384,6 +449,7 @@ const WORKFLOW_ACTIONS = [
     'Exports a workflow output file.',
     'output',
     'Download',
+    false,
   ],
   [
     'output-notify',
@@ -391,6 +457,7 @@ const WORKFLOW_ACTIONS = [
     'Sends a workflow completion notification.',
     'output',
     'MessageSquare',
+    true,
   ],
   [
     'output-save',
@@ -398,6 +465,7 @@ const WORKFLOW_ACTIONS = [
     'Saves workflow output to the asset library.',
     'output',
     'Download',
+    false,
   ],
   [
     'output-webhook',
@@ -405,6 +473,7 @@ const WORKFLOW_ACTIONS = [
     'Sends workflow output to a webhook.',
     'output',
     'Navigation',
+    true,
   ],
   [
     'postGen',
@@ -412,6 +481,7 @@ const WORKFLOW_ACTIONS = [
     'Generates and persists one social post draft.',
     'ai',
     'FileText',
+    false,
   ],
   [
     'promptConstructor',
@@ -419,6 +489,7 @@ const WORKFLOW_ACTIONS = [
     'Build a prompt from inputs.',
     'input',
     'Puzzle',
+    false,
   ],
   [
     'postReply',
@@ -426,6 +497,7 @@ const WORKFLOW_ACTIONS = [
     'Posts one social reply.',
     'output',
     'MessageSquare',
+    true,
   ],
   [
     'process-compress',
@@ -433,6 +505,7 @@ const WORKFLOW_ACTIONS = [
     'Compresses one video.',
     'processing',
     'Video',
+    false,
   ],
   [
     'process-extract-audio',
@@ -440,6 +513,7 @@ const WORKFLOW_ACTIONS = [
     'Extracts audio from one video.',
     'processing',
     'AudioLines',
+    false,
   ],
   [
     'process-merge-videos',
@@ -447,6 +521,7 @@ const WORKFLOW_ACTIONS = [
     'Merges workflow videos.',
     'processing',
     'Layers',
+    false,
   ],
   [
     'process-mirror',
@@ -454,6 +529,7 @@ const WORKFLOW_ACTIONS = [
     'Mirrors one video.',
     'processing',
     'Video',
+    false,
   ],
   [
     'process-resize',
@@ -461,6 +537,7 @@ const WORKFLOW_ACTIONS = [
     'Resizes workflow media.',
     'processing',
     'Maximize',
+    false,
   ],
   [
     'process-reverse',
@@ -468,6 +545,7 @@ const WORKFLOW_ACTIONS = [
     'Reverses one video.',
     'processing',
     'Video',
+    false,
   ],
   [
     'process-transform',
@@ -475,14 +553,23 @@ const WORKFLOW_ACTIONS = [
     'Transforms workflow media.',
     'processing',
     'WandSparkles',
+    false,
   ],
-  ['process-trim', 'Trim Video', 'Trims one video.', 'processing', 'Scissors'],
+  [
+    'process-trim',
+    'Trim Video',
+    'Trims one video.',
+    'processing',
+    'Scissors',
+    false,
+  ],
   [
     'publish',
     'Publish Social Content',
     'Publishes workflow content to social targets.',
     'output',
     'Navigation',
+    true,
   ],
   [
     'reframe',
@@ -490,6 +577,7 @@ const WORKFLOW_ACTIONS = [
     'Reframes workflow media.',
     'processing',
     'Crop',
+    false,
   ],
   [
     'reportDelivery',
@@ -497,6 +585,7 @@ const WORKFLOW_ACTIONS = [
     'Delivers one workflow report.',
     'output',
     'FileText',
+    true,
   ],
   [
     'sendDm',
@@ -504,23 +593,40 @@ const WORKFLOW_ACTIONS = [
     'Sends one social direct message.',
     'output',
     'MessageSquare',
+    true,
   ],
-  ['sendEmail', 'Send Email', 'Sends one email.', 'output', 'MessageSquare'],
+  [
+    'sendEmail',
+    'Send Email',
+    'Sends one email.',
+    'output',
+    'MessageSquare',
+    true,
+  ],
   [
     'seoRewrite',
     'Rewrite for SEO',
     'Rewrites content using SEO guidance.',
     'ai',
     'Pencil',
+    false,
   ],
-  ['seoScore', 'Score SEO', 'Scores content for SEO.', 'processing', 'Eye'],
-  ['socialRead', 'Social', 'Posts for context.', 'input', 'Search'],
+  [
+    'seoScore',
+    'Score SEO',
+    'Scores content for SEO.',
+    'processing',
+    'Eye',
+    false,
+  ],
+  ['socialRead', 'Social', 'Posts for context.', 'input', 'Search', false],
   [
     'separateDialogue',
     'Separate Dialogue',
     'Extracts background audio from finished media. Review the background stem before mixing replacement speech.',
     'processing',
     'AudioLines',
+    false,
   ],
   [
     'soundOverlay',
@@ -528,6 +634,7 @@ const WORKFLOW_ACTIONS = [
     'Overlays sound on one video.',
     'processing',
     'Volume2',
+    false,
   ],
   [
     'sourceCorpus',
@@ -535,6 +642,7 @@ const WORKFLOW_ACTIONS = [
     'Collects recent tenant source posts.',
     'input',
     'Layers',
+    false,
   ],
   [
     'talkingHeadScript',
@@ -542,6 +650,7 @@ const WORKFLOW_ACTIONS = [
     'Generates a duration-bounded talking-head script.',
     'ai',
     'FileText',
+    false,
   ],
   [
     'localizeSpeech',
@@ -549,6 +658,7 @@ const WORKFLOW_ACTIONS = [
     'Transcribes video, translates timed dialogue and generates replacement speech.',
     'ai',
     'AudioLines',
+    false,
   ],
   [
     'textToSpeech',
@@ -556,6 +666,7 @@ const WORKFLOW_ACTIONS = [
     'Converts text to speech.',
     'ai',
     'AudioLines',
+    false,
   ],
   [
     'trendDigest',
@@ -563,6 +674,7 @@ const WORKFLOW_ACTIONS = [
     'Builds one trends digest.',
     'composition',
     'Layers',
+    false,
   ],
   [
     'trendHashtagInspiration',
@@ -570,6 +682,7 @@ const WORKFLOW_ACTIONS = [
     'Finds trend hashtag inspiration.',
     'ai',
     'Search',
+    false,
   ],
   [
     'trendSoundInspiration',
@@ -577,6 +690,7 @@ const WORKFLOW_ACTIONS = [
     'Finds trend sound inspiration.',
     'ai',
     'AudioLines',
+    false,
   ],
   [
     'trendTrigger',
@@ -584,6 +698,7 @@ const WORKFLOW_ACTIONS = [
     'Resolves one matching trend for workflow execution.',
     'input',
     'Search',
+    false,
   ],
   [
     'trendVideoInspiration',
@@ -591,6 +706,7 @@ const WORKFLOW_ACTIONS = [
     'Finds trend video inspiration.',
     'ai',
     'Video',
+    false,
   ],
   [
     'upscale',
@@ -598,6 +714,7 @@ const WORKFLOW_ACTIONS = [
     'Upscales one media asset.',
     'processing',
     'Maximize',
+    false,
   ],
   [
     'videoFrameExtract',
@@ -605,6 +722,7 @@ const WORKFLOW_ACTIONS = [
     'Extracts selected frames from one video.',
     'processing',
     'Film',
+    false,
   ],
   [
     'videoGen',
@@ -612,6 +730,7 @@ const WORKFLOW_ACTIONS = [
     'Generates one video from workflow inputs.',
     'ai',
     'Video',
+    false,
   ],
   [
     'videoQa',
@@ -619,6 +738,7 @@ const WORKFLOW_ACTIONS = [
     'Validates one generated video.',
     'processing',
     'CircleCheckBig',
+    false,
   ],
   [
     'story.poster-overlay',
@@ -626,6 +746,7 @@ const WORKFLOW_ACTIONS = [
     'Typeset a title and watermark on a story poster.',
     'processing',
     'Image',
+    false,
   ],
   [
     'story.compose-film',
@@ -633,6 +754,7 @@ const WORKFLOW_ACTIONS = [
     'Compose scene art, animation and speech into portrait and landscape films.',
     'processing',
     'Film',
+    false,
   ],
   [
     'story.picture-book',
@@ -640,6 +762,7 @@ const WORKFLOW_ACTIONS = [
     'Lay out illustrated story pages in a PDF.',
     'processing',
     'BookOpen',
+    false,
   ],
   [
     'story.radio-mix',
@@ -647,6 +770,7 @@ const WORKFLOW_ACTIONS = [
     'Mix a narrated story and its score.',
     'processing',
     'AudioLines',
+    false,
   ],
   [
     'story.generate-song',
@@ -654,6 +778,7 @@ const WORKFLOW_ACTIONS = [
     'Generate a vocal track from approved lyrics.',
     'ai',
     'Music',
+    false,
   ],
   [
     'videoStitch',
@@ -661,6 +786,7 @@ const WORKFLOW_ACTIONS = [
     'Stitches workflow video segments.',
     'processing',
     'Layers',
+    false,
   ],
   [
     'voiceChange',
@@ -668,6 +794,7 @@ const WORKFLOW_ACTIONS = [
     'Changes the voice in one audio asset.',
     'ai',
     'AudioLines',
+    false,
   ],
 ] as const satisfies readonly WorkflowActionCatalogEntry[];
 
@@ -686,8 +813,9 @@ const WORKFLOW_ACTION_CREDIT_POLICIES: Readonly<
 };
 
 const WORKFLOW_ACTION_DEFINITIONS = WORKFLOW_ACTIONS.map(
-  ([id, label, description, workflowCategory, workflowIcon]) =>
+  ([id, label, description, workflowCategory, workflowIcon, isOutbound]) =>
     internalAction(id, label, description, {
+      isOutbound,
       credits: WORKFLOW_ACTION_CREDIT_POLICIES[id] ?? {
         amount: 0,
         mode: 'fixed',
@@ -706,6 +834,7 @@ const AUTOMATION_ACTION_DEFINITIONS = AUTOMATION_ACTION_IDS.map((id) =>
       .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
       .join(' '),
     `Executes the atomic ${id} workflow operation.`,
+    INWARD_AUTOMATION_ACTION_IDS.has(id) ? { isOutbound: false } : {},
   ),
 );
 
@@ -1291,61 +1420,73 @@ const INTERNAL_ACTIONS: readonly GenfeedActionDefinition[] = [
     'ads.credentials.discover',
     'Discover Ads Credentials',
     'Discovers bounded connected ad credentials for one provider workflow.',
+    { isOutbound: false },
   ),
   internalAction(
     'ads.google.performance.fetch',
     'Fetch Google Ads Performance',
     'Fetches scoped Google Ads performance records.',
+    { isOutbound: false },
   ),
   internalAction(
     'ads.google.performance.normalize',
     'Normalize Google Ads Performance',
     'Normalizes Google Ads performance into the shared record shape.',
+    { isOutbound: false },
   ),
   internalAction(
     'ads.meta.performance.fetch',
     'Fetch Meta Ads Performance',
     'Fetches scoped Meta Ads performance records.',
+    { isOutbound: false },
   ),
   internalAction(
     'ads.meta.performance.normalize',
     'Normalize Meta Ads Performance',
     'Normalizes Meta Ads performance into the shared record shape.',
+    { isOutbound: false },
   ),
   internalAction(
     'ads.tiktok.performance.fetch',
     'Fetch TikTok Ads Performance',
     'Fetches scoped TikTok Ads performance records.',
+    { isOutbound: false },
   ),
   internalAction(
     'ads.tiktok.performance.normalize',
     'Normalize TikTok Ads Performance',
     'Normalizes TikTok Ads performance into the shared record shape.',
+    { isOutbound: false },
   ),
   internalAction(
     'ads.performance.persist',
     'Persist Ads Performance',
     'Persists normalized tenant-scoped ad performance records.',
+    { isOutbound: false },
   ),
   internalAction(
     'ads.optimization.load-config',
     'Load Ads Optimization Config',
     'Loads the scoped policy for one ads optimization workflow.',
+    { isOutbound: false },
   ),
   internalAction(
     'ads.optimization.analyze',
     'Analyze Ads Optimization',
     'Analyzes normalized ad performance against its optimization policy.',
+    { isOutbound: false },
   ),
   internalAction(
     'ads.optimization.persist-recommendations',
     'Persist Ads Recommendations',
     'Persists recommendations produced by one ads optimization workflow.',
+    { isOutbound: false },
   ),
   internalAction(
     'ads.optimization.finalize',
     'Finalize Ads Optimization',
     'Finalizes one ads optimization workflow and audit record.',
+    { isOutbound: false },
   ),
   internalAction(
     'ads.bulk-upload.claim',
@@ -1386,6 +1527,7 @@ const INTERNAL_ACTIONS: readonly GenfeedActionDefinition[] = [
     'content-learning.reconcile',
     'Reconcile Content Learning',
     'Queue missing learning checkpoints and authorized operations.',
+    { isOutbound: false },
   ),
   internalAction(
     'content-learning.checkpoint',
@@ -1411,66 +1553,79 @@ const INTERNAL_ACTIONS: readonly GenfeedActionDefinition[] = [
     'content-learning.retention',
     'Retain Content Learning Evidence',
     'Invalidate and remove expired scoped learning evidence.',
+    { isOutbound: false },
   ),
   internalAction(
     'analytics.posts.discover',
     'Discover Analytics Posts',
     'Discovers bounded tenant posts requiring analytics collection.',
+    { isOutbound: false },
   ),
   internalAction(
     'analytics.facebook.collect',
     'Collect Facebook Analytics',
     'Collects and persists analytics for one Facebook post.',
+    { isOutbound: false },
   ),
   internalAction(
     'analytics.social.collect',
     'Collect Social Analytics',
     'Collects and persists analytics for one supported social post.',
+    { isOutbound: false },
   ),
   internalAction(
     'analytics.threads.collect',
     'Collect Threads Analytics',
     'Collects and persists analytics for one Threads post.',
+    { isOutbound: false },
   ),
   internalAction(
     'analytics.twitter.collect',
     'Collect X Analytics',
     'Collects and persists analytics for one X post.',
+    { isOutbound: false },
   ),
   internalAction(
     'analytics.youtube.collect',
     'Collect YouTube Analytics',
     'Collects and persists analytics for one YouTube post.',
+    { isOutbound: false },
   ),
   internalAction(
     'analytics.collection.finalize',
     'Finalize Analytics Collection',
     'Finalizes one bounded provider analytics collection workflow.',
+    { isOutbound: false },
   ),
   internalAction(
     'analytics.generic.resolve-window',
     'Resolve Analytics Window',
     'Resolves and validates one generic analytics collection window.',
+    { isOutbound: false },
   ),
   internalAction(
     'analytics.generic.discover',
     'Discover Generic Analytics Items',
     'Discovers bounded generic analytics items for child workflows.',
+    { isOutbound: false },
   ),
   internalAction(
     'analytics.generic.persist',
     'Persist Generic Analytics',
     'Persists analytics for one discovered generic item.',
+    { isOutbound: false },
   ),
   internalAction(
     'analytics.generic.sync-memory',
     'Sync Analytics Memory',
     'Synchronizes durable brand memory from collected analytics.',
+    { isOutbound: false },
   ),
   internalAction(
     'analytics.generic.detect-alerts',
     'Detect Analytics Alerts',
     'Detects and records alerts from collected analytics.',
+    { isOutbound: false },
   ),
   internalAction(
     'content.pipeline.generate-image',
@@ -2776,7 +2931,10 @@ const INTERNAL_ACTIONS: readonly GenfeedActionDefinition[] = [
     'workflow.collect-output',
     'Collect Workflow Output',
     'Collects terminal workflow inputs into one structured result.',
-    { authorization: 'user' },
+    {
+      isOutbound: false,
+      authorization: 'user',
+    },
   ),
 ];
 

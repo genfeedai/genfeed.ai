@@ -141,3 +141,9 @@ export interface McpApprovalRunnerDeps {
     schedulerOptions?: SchedulerToolOptions,
   ): Promise<McpAppResult>;
 }
+
+export interface McpScheduleApproval {
+  requiresApproval: boolean;
+  /** The workflow as it is now; stored with the queued approval. */
+  workflowFingerprint?: string;
+}

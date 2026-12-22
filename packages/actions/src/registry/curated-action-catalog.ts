@@ -57,6 +57,10 @@ export function isPublishingApprovalRequired(
   return entry.isPublishingApprovalRequired === true;
 }
 
+export function canStartPublishingSchedule(name: string): boolean {
+  return CURATED_ACTIONS_BY_NAME.get(name)?.canStartPublishingSchedule === true;
+}
+
 /** The card the MCP app renders a tool's result as, or undefined when it has none. */
 export function getMcpCardKind(name: string): ToolMcpCardKind | undefined {
   const own = CURATED_ACTIONS_BY_NAME.get(name)?.mcpCardKind;

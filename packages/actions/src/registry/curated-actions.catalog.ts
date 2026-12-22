@@ -59,6 +59,11 @@ export interface CuratedActionCatalogEntry {
    * approval.
    */
   isMcpAgentConfirmed?: true;
+  /**
+   * A call can put publishing on a schedule. The API reads what it would
+   * schedule and, when that can publish, holds it for a person's approval.
+   */
+  canStartPublishingSchedule?: true;
   /** Reaches a live third party or the open web beyond what the default rules detect. */
   isOpenWorld?: true;
   isPublishingApprovalRequired?: true;
@@ -493,6 +498,7 @@ export const CURATED_ACTION_CATALOG = [
     category: 'workflow',
     mutationPolicy: 'direct',
     name: 'create_workflow',
+    canStartPublishingSchedule: true,
     surfaces: ['agent', 'mcp'],
     toolset: 'workflows',
   },
@@ -1529,6 +1535,7 @@ export const CURATED_ACTION_CATALOG = [
     category: 'workflow',
     mutationPolicy: 'direct',
     name: 'install_system_workflow',
+    canStartPublishingSchedule: true,
     surfaces: ['agent', 'mcp'],
     toolset: 'workflows',
   },
@@ -2069,6 +2076,7 @@ export const CURATED_ACTION_CATALOG = [
     category: 'content',
     mutationPolicy: 'direct',
     name: 'save_content_agent',
+    canStartPublishingSchedule: true,
     surfaces: ['agent'],
     toolset: 'engagement',
   },
@@ -2193,6 +2201,7 @@ export const CURATED_ACTION_CATALOG = [
     category: 'workflow',
     mutationPolicy: 'direct',
     name: 'set_workflow_schedule',
+    canStartPublishingSchedule: true,
     surfaces: ['agent', 'mcp'],
     toolset: 'workflows',
   },

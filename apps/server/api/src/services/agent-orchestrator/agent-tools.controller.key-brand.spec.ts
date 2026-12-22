@@ -3,6 +3,7 @@
  * brand acts in the key's own, and the tools that read without one stay inside
  * the key's brands.
  */
+
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import type { UsersService } from '@api/collections/users/services/users.service';
 import type { AgentScopeContextService } from '@api/index';
@@ -12,6 +13,7 @@ import type { AgentUntrustedContentGateService } from '@api/services/agent-orche
 import type { ExecuteAgentToolDto } from '@api/services/agent-orchestrator/dto/execute-agent-tool.dto';
 import { AgentPrepareToolHandler } from '@api/services/agent-orchestrator/tools/agent-prepare-tool-handler.service';
 import { AgentProactiveToolHandler } from '@api/services/agent-orchestrator/tools/agent-proactive-tool-handler.service';
+import type { AgentScheduleApprovalService } from '@api/services/agent-orchestrator/tools/agent-schedule-approval.service';
 import type {
   AgentToolExecutorService,
   ToolExecutionContext,
@@ -69,6 +71,7 @@ function setup() {
       assertBrandAuthorized: async () => undefined,
     } as unknown as AgentScopeContextService,
     {} as AgentLocalTurnService,
+    {} as AgentScheduleApprovalService,
   );
   const run = (name: string, user: User, body: ExecuteAgentToolDto = {}) =>
     controller.execute(name, body, user, {} as Request);

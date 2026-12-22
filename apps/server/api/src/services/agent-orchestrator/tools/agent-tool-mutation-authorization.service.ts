@@ -18,6 +18,7 @@ import type { AgentPrepareToolHandler } from '@api/services/agent-orchestrator/t
 import { readPublishContentId } from '@api/services/agent-orchestrator/tools/agent-publish-mcp-draft-only.util';
 import type { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/agent-publish-tool-handler.service';
 import type { AgentRouteRewriteService } from '@api/services/agent-orchestrator/tools/agent-route-rewrite.service';
+import { AgentScheduleApprovalService } from '@api/services/agent-orchestrator/tools/agent-schedule-approval.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import {
   hasTrustedMutationApproval,
@@ -27,6 +28,10 @@ import type {
   AgentMutationAuthorization,
   ProactiveTextPostGrant,
 } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-policy.types';
+import {
+  WORKFLOW_FINGERPRINT_PARAMETER,
+  workflowChangedRefusal,
+} from '@api/services/agent-orchestrator/tools/agent-workflow-fingerprint-argument.util';
 import { buildMutationApprovalCard } from '@api/services/agent-orchestrator/tools/mutation-approval-card';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PopulateBuilder } from '@api/shared/utils/populate/populate.util';
@@ -36,6 +41,7 @@ import type {
 } from '@genfeedai/actions';
 import {
   AGENT_ACTION_CLASS,
+  canStartPublishingSchedule,
   getAgentActionClass,
   getToolByName,
   getVisualGenerationReviewType,
@@ -107,6 +113,8 @@ export class AgentToolMutationAuthorizationService {
     private readonly membersService?: MembersService,
     @Optional()
     private readonly mcpApprovalPolicy?: McpApprovalPolicyService,
+    @Optional()
+    private readonly scheduleApproval?: AgentScheduleApprovalService,
   ) {}
 
   /**
@@ -229,6 +237,36 @@ export class AgentToolMutationAuthorizationService {
     ) {
       effectivePolicy = 'approval-required';
     }
+    let approvalParameters = parameters;
+    if (canStartPublishingSchedule(toolName)) {
+      if (!this.scheduleApproval) {
+        throw new Error('Schedule approval checks are unavailable.');
+      }
+      const requirement = await this.scheduleApproval.resolve(
+        toolName,
+        parameters,
+        context,
+      );
+      if (
+        context.approvedApprovalId &&
+        context.approvedWorkflowFingerprint &&
+        context.approvedWorkflowFingerprint !== requirement?.workflowFingerprint
+      ) {
+        return workflowChangedRefusal();
+      }
+      if (requirement) {
+        effectivePolicy = 'approval-required';
+        approvalParameters = {
+          ...parameters,
+          ...(requirement.workflowFingerprint
+            ? {
+                [WORKFLOW_FINGERPRINT_PARAMETER]:
+                  requirement.workflowFingerprint,
+              }
+            : {}),
+        };
+      }
+    }
     if (
       isAvailableOnSurface &&
       !context.approvedApprovalId &&
@@ -251,7 +289,7 @@ export class AgentToolMutationAuthorizationService {
 
     return this.resolveApprovalDecision(
       toolName,
-      parameters,
+      approvalParameters,
       context,
       effectivePolicy,
       isAvailableOnSurface,

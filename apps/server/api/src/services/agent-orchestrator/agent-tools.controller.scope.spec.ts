@@ -11,6 +11,7 @@ import { AgentLocalTurnService } from '@api/services/agent-orchestrator/agent-lo
 import { AgentToolsController } from '@api/services/agent-orchestrator/agent-tools.controller';
 import { AgentUntrustedContentGateService } from '@api/services/agent-orchestrator/agent-untrusted-content-gate.service';
 import { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/agent-publish-tool-handler.service';
+import { AgentScheduleApprovalService } from '@api/services/agent-orchestrator/tools/agent-schedule-approval.service';
 import { AgentToolExecutorService } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActionOrigin, ApiKeyScope } from '@genfeedai/contracts';
@@ -44,6 +45,7 @@ const apiKeyUser = (scopes: string[]): User =>
 
 describe('AgentToolsController publishing scopes', () => {
   const executor = { executeTool: vi.fn() };
+  const scheduleApproval = { resolve: vi.fn() };
   const agentScopeContextService = { assertBrandAuthorized: vi.fn() };
   const localTurn = {
     assertOwner: vi.fn(),
@@ -62,7 +64,43 @@ describe('AgentToolsController publishing scopes', () => {
     } as unknown as AgentUntrustedContentGateService,
     agentScopeContextService as unknown as AgentScopeContextService,
     localTurn as unknown as AgentLocalTurnService,
+    scheduleApproval as unknown as AgentScheduleApprovalService,
   );
+
+  describe('asking whether a call schedules publishing', () => {
+    it('answers for the key organization without running the tool', async () => {
+      scheduleApproval.resolve.mockResolvedValueOnce({
+        workflowFingerprint: 'graph-1',
+      });
+
+      await expect(
+        controller.readScheduleApproval(
+          'set_workflow_schedule',
+          { parameters: { workflowId: 'wf-1', enabled: true } },
+          apiKeyUser(MCP_SCOPES),
+        ),
+      ).resolves.toEqual({
+        requiresApproval: true,
+        workflowFingerprint: 'graph-1',
+      });
+      expect(scheduleApproval.resolve).toHaveBeenCalledWith(
+        'set_workflow_schedule',
+        { workflowId: 'wf-1', enabled: true },
+        { organizationId: 'org-1' },
+      );
+      expect(executor.executeTool).not.toHaveBeenCalled();
+    });
+
+    it('refuses a tool that starts no schedule', async () => {
+      await expect(
+        controller.readScheduleApproval(
+          'create_post',
+          {},
+          apiKeyUser(MCP_SCOPES),
+        ),
+      ).rejects.toThrow('starts no schedule');
+    });
+  });
 
   describe("a call made for a turn on the member's own CLI", () => {
     const card = { id: 'card-1', title: 'Image', type: 'ingredient_card' };
@@ -776,6 +814,7 @@ describe('AgentToolsController reported publication contract', () => {
       } as unknown as AgentUntrustedContentGateService,
       module.get(AgentScopeContextService),
       {} as AgentLocalTurnService,
+      {} as AgentScheduleApprovalService,
     );
     return { posts, executor, controller };
   }
@@ -879,6 +918,7 @@ describe('POST /agent-tools/record_external_publication/execute', () => {
         AgentPublishToolHandler,
         PostsService,
         { provide: AgentLocalTurnService, useValue: {} },
+        { provide: AgentScheduleApprovalService, useValue: {} },
         {
           provide: AgentScopeContextService,
           useValue: {

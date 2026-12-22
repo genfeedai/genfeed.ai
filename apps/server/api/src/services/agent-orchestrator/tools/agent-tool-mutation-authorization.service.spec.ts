@@ -31,6 +31,10 @@ describe('AgentToolMutationAuthorizationService content agent auto-publish', () 
       {
         findOne: vi.fn().mockResolvedValue(mode ? { mode } : null),
       } as never,
+      undefined,
+      undefined,
+      undefined,
+      { resolve: vi.fn().mockResolvedValue(null) } as never,
     );
     return { approvals, service };
   }

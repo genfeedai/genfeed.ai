@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   isMcpApprovalGated,
+  isMcpApprovalRedeemable,
   requiresMcpAgentConfirmation,
   requiresMcpToolApproval,
 } from './mcp-approval-gate.util';
@@ -143,5 +144,15 @@ describe('requiresMcpAgentConfirmation', () => {
       ).toBe(false);
     }
     expect(requiresMcpAgentConfirmation('generate', {})).toBe(false);
+  });
+});
+
+describe('a queued schedule', () => {
+  it.each([
+    'create_workflow',
+    'install_system_workflow',
+    'set_workflow_schedule',
+  ])('can run %s once approved', (name) => {
+    expect(isMcpApprovalRedeemable(name)).toBe(true);
   });
 });

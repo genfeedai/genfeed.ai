@@ -82,6 +82,7 @@ import { AgentTransferToolHandler } from '@api/services/agent-orchestrator/tools
 import { AgentTrendsToolHandler } from '@api/services/agent-orchestrator/tools/agent-trends-tool-handler.service';
 import { AgentVoiceToolHandler } from '@api/services/agent-orchestrator/tools/agent-voice-tool-handler.service';
 import { AgentWorkObjectService } from '@api/services/agent-orchestrator/tools/agent-work-object.service';
+import { moveWorkflowFingerprintArgument } from '@api/services/agent-orchestrator/tools/agent-workflow-fingerprint-argument.util';
 import { AgentWorkflowToolHandler } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-handler.service';
 import { AgentWorkspaceToolHandler } from '@api/services/agent-orchestrator/tools/agent-workspace-tool-handler.service';
 import { AgentXActionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-x-actions-tool-handler.service';
@@ -213,6 +214,8 @@ export interface ToolExecutionContext {
   validatedScope?: ValidatedAgentScope;
   /** Server-only proof that this execution came from a confirmed thread UI action. */
   confirmationOrigin?: 'thread-ui-action';
+  /** The workflow fingerprint a replayed schedule approval was given for. */
+  approvedWorkflowFingerprint?: string;
   /**
    * Whether this invoking host can persist and resume an approval.
    * Web agent turns are true; CLI and bare HTTP execute are false.
@@ -543,6 +546,10 @@ export class AgentToolExecutorService implements OnModuleInit {
       parameters,
     );
     ({ context, parameters } = moveUndeclaredBrandArgument(toolName, {
+      context,
+      parameters,
+    }));
+    ({ context, parameters } = moveWorkflowFingerprintArgument({
       context,
       parameters,
     }));

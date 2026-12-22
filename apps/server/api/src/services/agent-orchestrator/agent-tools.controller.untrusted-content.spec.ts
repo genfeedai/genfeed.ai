@@ -8,6 +8,7 @@ import { AgentLocalTurnService } from '@api/services/agent-orchestrator/agent-lo
 import { AgentStreamPublisherService } from '@api/services/agent-orchestrator/agent-stream-publisher.service';
 import { AgentToolsController } from '@api/services/agent-orchestrator/agent-tools.controller';
 import { AgentUntrustedContentGateService } from '@api/services/agent-orchestrator/agent-untrusted-content-gate.service';
+import { AgentScheduleApprovalService } from '@api/services/agent-orchestrator/tools/agent-schedule-approval.service';
 import { AgentToolExecutorService } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { TypedDecisionService } from '@api/services/typed-decisions/typed-decision.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -62,6 +63,7 @@ describe('authenticated MCP result classification with actual gate and audit map
         AgentUntrustedContentGateService,
         AgentUntrustedContentAuditsService,
         { provide: AgentLocalTurnService, useValue: {} },
+        { provide: AgentScheduleApprovalService, useValue: {} },
         { provide: AgentToolExecutorService, useValue: { executeTool } },
         { provide: UsersService, useValue: { findOne: vi.fn() } },
         {

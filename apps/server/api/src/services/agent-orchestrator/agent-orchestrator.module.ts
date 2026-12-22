@@ -156,6 +156,7 @@ import { AgentQualityToolHandler } from '@api/services/agent-orchestrator/tools/
 import { AgentRepurposeToolHandler } from '@api/services/agent-orchestrator/tools/agent-repurpose-tool-handler.service';
 import { AgentReviewToolHandler } from '@api/services/agent-orchestrator/tools/agent-review-tool-handler.service';
 import { AgentRouteRewriteService } from '@api/services/agent-orchestrator/tools/agent-route-rewrite.service';
+import { AgentScheduleApprovalService } from '@api/services/agent-orchestrator/tools/agent-schedule-approval.service';
 import { AgentSpawnToolHandler } from '@api/services/agent-orchestrator/tools/agent-spawn-tool-handler.service';
 import { AgentStoryboardToolHandler } from '@api/services/agent-orchestrator/tools/agent-storyboard-tool-handler.service';
 import { AgentStoryboardVideoTool } from '@api/services/agent-orchestrator/tools/agent-storyboard-video-tool.service';
@@ -430,6 +431,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentThreadEventRecorderService,
     AgentTurnAcceptanceService,
     AgentToolExecutorService,
+    AgentScheduleApprovalService,
     AgentToolMutationAuthorizationService,
     AgentWorkObjectService,
     {

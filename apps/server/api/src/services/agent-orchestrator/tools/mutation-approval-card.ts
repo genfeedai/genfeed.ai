@@ -1,4 +1,5 @@
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { WORKFLOW_FINGERPRINT_PARAMETER } from '@api/services/agent-orchestrator/tools/agent-workflow-fingerprint-argument.util';
 import { estimateToolCreditCost, getToolByName } from '@genfeedai/actions';
 import type {
   AgentGenerationQuote,
@@ -24,7 +25,10 @@ function describeValue(value: unknown): string {
   if (value && typeof value === 'object') {
     return (
       Object.entries(value)
-        .filter(([key]) => !PRIVATE_FIELD.test(key))
+        .filter(
+          ([key]) =>
+            !PRIVATE_FIELD.test(key) && key !== WORKFLOW_FINGERPRINT_PARAMETER,
+        )
         .map(([key, item]) => `${humanize(key)}: ${describeValue(item)}`)
         .join('; ') || 'None'
     );
@@ -141,10 +145,17 @@ export function buildMutationApprovalCard(
         : definition?.creditPricing && definition.creditPricing.mode !== 'fixed'
           ? describeCreditPricing(definition.creditPricing)
           : undefined;
-  const description =
+  const description = [
+    baseDescription,
     estimateSentence && !baseDescription.includes(estimateSentence)
-      ? `${baseDescription} ${estimateSentence}`
-      : baseDescription;
+      ? estimateSentence
+      : undefined,
+    WORKFLOW_FINGERPRINT_PARAMETER in parameters
+      ? 'This schedule can publish or send outside your workspace.'
+      : undefined,
+  ]
+    .filter(Boolean)
+    .join(' ');
   const postPreviews =
     toolName === 'create_post' ? buildPostPreviews(parameters) : [];
   return {
@@ -158,7 +169,10 @@ export function buildMutationApprovalCard(
       sourceActionId,
       summary,
       items: Object.entries(parameters)
-        .filter(([key]) => !PRIVATE_FIELD.test(key))
+        .filter(
+          ([key]) =>
+            !PRIVATE_FIELD.test(key) && key !== WORKFLOW_FINGERPRINT_PARAMETER,
+        )
         .filter(
           ([key]) =>
             postPreviews.length === 0 || !POST_PREVIEW_PARAMETERS.has(key),
