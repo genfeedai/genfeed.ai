@@ -5,6 +5,12 @@ vi.mock('@genfeedai/prisma', async () => {
   return canonicalPrismaMock();
 });
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { ReplyBotConfigsService } from '@api/collections/reply-bot-configs/services/reply-bot-configs.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
@@ -193,6 +199,111 @@ describe('ReplyBotConfigsService persistence', () => {
     );
 
     expect(rows.get('bot-1')?.config).toEqual({});
+  });
+
+  describe('YouTube stays inside the Genfeed app', () => {
+    const seedBots = () => {
+      seed({ config: { platform: 'youtube' }, id: 'bot-yt' });
+      seed({ config: { platform: 'twitter' }, id: 'bot-x' });
+    };
+    const createInput = (platform: ReplyBotPlatform) => ({
+      name: 'Replies',
+      organizationId: 'org-1',
+      platform,
+      type: ReplyBotType.REPLY_GUY,
+      userId: 'user-1',
+    });
+    const inTenant = <T>(run: () => Promise<T>) =>
+      runWithTenantContext({ organizationId: 'org-1' }, run);
+
+    describe.each(OUTSIDE_CALLERS)('for %s', (_name, context) => {
+      it('refuses a YouTube reply bot named by id', async () => {
+        seedBots();
+
+        await expect(
+          runWithActionOrigin(context, () =>
+            inTenant(() => service.findOne({ id: 'bot-yt' })),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      });
+
+      it('still returns a reply bot on another platform', async () => {
+        seedBots();
+
+        const bot = await runWithActionOrigin(context, () =>
+          inTenant(() => service.findOne({ id: 'bot-x' })),
+        );
+
+        expect(bot?.id).toBe('bot-x');
+      });
+
+      it('refuses to create a YouTube reply bot', async () => {
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.create(createInput(ReplyBotPlatform.YOUTUBE), []),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(rows.size).toBe(0);
+      });
+
+      it('refuses to update a stored YouTube reply bot', async () => {
+        seedBots();
+
+        await expect(
+          runWithActionOrigin(context, () =>
+            inTenant(() => service.patch('bot-yt', { name: 'Renamed' }, [])),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(rows.get('bot-yt')?.config).toEqual({ platform: 'youtube' });
+      });
+
+      it('refuses to move a reply bot onto YouTube', async () => {
+        seedBots();
+
+        await expect(
+          runWithActionOrigin(context, () =>
+            inTenant(() =>
+              service.patch(
+                'bot-x',
+                { platform: ReplyBotPlatform.YOUTUBE },
+                [],
+              ),
+            ),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(rows.get('bot-x')?.config).toEqual({ platform: 'twitter' });
+      });
+
+      it('still updates a reply bot on another platform', async () => {
+        seedBots();
+
+        await runWithActionOrigin(context, () =>
+          inTenant(() => service.patch('bot-x', { name: 'Renamed' }, [])),
+        );
+
+        expect(rows.get('bot-x')?.config).toMatchObject({ name: 'Renamed' });
+      });
+    });
+
+    describe.each(IN_APP_CALLERS)('for %s', (_name, context) => {
+      it('still returns, creates and updates a YouTube reply bot', async () => {
+        seedBots();
+
+        const found = await runWithActionOrigin(context, () =>
+          inTenant(() => service.findOne({ id: 'bot-yt' })),
+        );
+        await runWithActionOrigin(context, () =>
+          service.create(createInput(ReplyBotPlatform.YOUTUBE), []),
+        );
+        await runWithActionOrigin(context, () =>
+          inTenant(() => service.patch('bot-yt', { name: 'Renamed' }, [])),
+        );
+
+        expect(found?.id).toBe('bot-yt');
+        expect(rows.get('bot-yt')?.config).toMatchObject({ name: 'Renamed' });
+        expect([...rows.values()].some((row) => row.id === 'bot-1')).toBe(true);
+      });
+    });
   });
 
   describe('assertCredentialInOrganization', () => {

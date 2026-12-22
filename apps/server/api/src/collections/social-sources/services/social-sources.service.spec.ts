@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import {
   BadRequestException,
   HttpStatus,
@@ -1322,5 +1328,101 @@ describe('SocialSourcesService', () => {
       expect(data.displayName).toBeUndefined();
       expect(data.profileUrl).toBeUndefined();
     });
+  });
+
+  describe('YouTube outside the Genfeed app', () => {
+    const scope = {
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    };
+    const refusal = { response: { code: 'youtube_app_only' } };
+    const youtubeSource = {
+      brandId: 'brand-1',
+      handle: 'genfeed',
+      id: 'yt',
+      organizationId: 'org-1',
+      platform: SocialSourcePlatform.YOUTUBE,
+      sourceType: SocialSourceType.ACCOUNT,
+    };
+    const rows = [
+      youtubeSource,
+      { ...youtubeSource, id: 'x', platform: SocialSourcePlatform.TWITTER },
+    ];
+
+    beforeEach(() => {
+      brand.findFirst.mockResolvedValue({ id: 'brand-1' });
+      socialSource.findFirst.mockResolvedValue(youtubeSource);
+      socialSource.findMany.mockImplementation(async ({ where }) =>
+        rowsMatchingPlatformWhere(rows, where),
+      );
+      socialSource.count.mockImplementation(
+        async ({ where }) => rowsMatchingPlatformWhere(rows, where).length,
+      );
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses %s to follow, read, change or remove a YouTube source',
+      async (_name, caller) => {
+        const run = (work: () => Promise<unknown>) =>
+          runWithActionOrigin(caller, work);
+        await expect(
+          run(() =>
+            service.createScoped(
+              { handle: 'genfeed', platform: SocialSourcePlatform.YOUTUBE },
+              scope,
+            ),
+          ),
+        ).rejects.toMatchObject(refusal);
+        await expect(
+          run(() => service.findOneScoped('yt', scope)),
+        ).rejects.toMatchObject(refusal);
+        await expect(
+          run(() => service.updateScoped('yt', { isActive: false }, scope)),
+        ).rejects.toMatchObject(refusal);
+        await expect(
+          run(() => service.removeScoped('yt', scope)),
+        ).rejects.toMatchObject(refusal);
+        expect(socialSource.create).not.toHaveBeenCalled();
+        expect(socialSource.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ...OUTSIDE_CALLERS.map(([name, caller]) => ({
+        caller,
+        ids: ['x'],
+        name,
+      })),
+      ...IN_APP_CALLERS.map(([name, caller]) => ({
+        caller,
+        ids: ['yt', 'x'],
+        name,
+      })),
+    ])('lists $ids for $name', async ({ caller, ids }) => {
+      const result = await runWithActionOrigin(caller, () =>
+        service.findAllScoped(
+          scope,
+          tenantReadQuery(SocialSourcesQueryDto, {}),
+        ),
+      );
+      expect(result.docs.map(({ id }) => id)).toEqual(ids);
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses %s a list filtered to YouTube',
+      async (_name, caller) => {
+        await expect(
+          runWithActionOrigin(caller, async () =>
+            service.findAllScoped(
+              scope,
+              tenantReadQuery(SocialSourcesQueryDto, {
+                platform: SocialSourcePlatform.YOUTUBE,
+              }),
+            ),
+          ),
+        ).rejects.toMatchObject(refusal);
+      },
+    );
   });
 });

@@ -1,4 +1,8 @@
-import { CardGap, CardPadding } from '@genfeedai/contracts';
+import {
+  CardGap,
+  CardPadding,
+  IS_YOUTUBE_OUTLIERS_PAUSED,
+} from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
@@ -10,7 +14,7 @@ export default function ToolsContent(): React.ReactElement {
   return (
     <PageLayout
       compact
-      description="Choose an AI model, find a channel's breakout videos, or turn a public YouTube video into useful content. Get a result before signup, then connect your agent to keep going in Genfeed."
+      description={`Choose an AI model${IS_YOUTUBE_OUTLIERS_PAUSED ? '' : ", find a channel's breakout videos,"} or turn a public YouTube video into useful content. Get a result before signup, then connect your agent to keep going in Genfeed.`}
       title="Free AI tools for models and content"
     >
       <section className="container mx-auto px-6 py-20">
@@ -85,30 +89,32 @@ export default function ToolsContent(): React.ReactElement {
               Try the free tool &rarr;
             </Link>
           </Card>
-          <Card
-            gap={CardGap.LG}
-            padding={CardPadding.XL}
-            className="flex flex-col"
-          >
-            <div className="flex size-11 items-center justify-center bg-gray-100">
-              <TrendingUp aria-hidden="true" className="size-5" />
-            </div>
-            <div>
-              <Heading as="h2" size="xl">
-                YouTube outlier finder
-              </Heading>
-              <Text as="p" className="mt-2 leading-6" color="muted" size="sm">
-                Paste a channel and see the videos that got 3x or more of its
-                usual views.
-              </Text>
-            </div>
-            <Link
-              className="text-sm font-semibold text-primary hover:underline"
-              href="/tools/youtube-outliers"
+          {IS_YOUTUBE_OUTLIERS_PAUSED ? null : (
+            <Card
+              gap={CardGap.LG}
+              padding={CardPadding.XL}
+              className="flex flex-col"
             >
-              Try the free tool &rarr;
-            </Link>
-          </Card>
+              <div className="flex size-11 items-center justify-center bg-gray-100">
+                <TrendingUp aria-hidden="true" className="size-5" />
+              </div>
+              <div>
+                <Heading as="h2" size="xl">
+                  YouTube outlier finder
+                </Heading>
+                <Text as="p" className="mt-2 leading-6" color="muted" size="sm">
+                  Paste a channel and see the videos that got 3x or more of its
+                  usual views.
+                </Text>
+              </div>
+              <Link
+                className="text-sm font-semibold text-primary hover:underline"
+                href="/tools/youtube-outliers"
+              >
+                Try the free tool &rarr;
+              </Link>
+            </Card>
+          )}
         </div>
       </section>
     </PageLayout>

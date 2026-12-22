@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { resolveGenerationBrand } from '@api/collections/brands/utils/resolve-generation-brand.util';
 import { MembersService } from '@api/collections/members/services/members.service';
@@ -118,6 +119,7 @@ export class AgentLivestreamToolHandler {
     }
 
     const platform = this.normalizeLivestreamBotPlatform(params.platform);
+    assertPlatformAvailable(platform);
     const label = String(params.label || '').trim();
     const channelId = String(params.channelId || '').trim();
 

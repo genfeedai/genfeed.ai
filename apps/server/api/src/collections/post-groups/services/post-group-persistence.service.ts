@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type {
   CreateAttachmentPostsParams,
   CreatePostGroupParams,
@@ -667,6 +668,8 @@ export class PostGroupPersistenceService {
           `Credential ${target.credentialId} is not connected.`,
         );
       }
+      // Creating, validating and retargeting a release all pass here.
+      assertPlatformAvailable(credential.platform);
     }
 
     return byId;

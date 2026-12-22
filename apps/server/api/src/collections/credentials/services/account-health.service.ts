@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import {
   hasPartialSocialWarmupScopes,
@@ -140,7 +144,11 @@ export class AccountHealthService {
   ): Promise<AccountHealthSummary[]> {
     const credentials = await this.prisma.credential.findMany({
       orderBy: { createdAt: 'asc' },
-      where: scopedWhere(organizationId, { brandId, isConnected: true }),
+      where: scopedWhere(organizationId, {
+        brandId,
+        isConnected: true,
+        ...hiddenYoutubeWhere('YOUTUBE'),
+      }),
     });
 
     if (credentials.length === 0) return [];
@@ -289,6 +297,7 @@ export class AccountHealthService {
     if (!credential) {
       throw new NotFoundException('Credential');
     }
+    assertPlatformAvailable(credential.platform);
 
     return credential;
   }

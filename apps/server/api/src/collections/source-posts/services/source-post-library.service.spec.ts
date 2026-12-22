@@ -14,6 +14,8 @@ vi.mock(
   }),
 );
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { recordExternalPublicationWrite } from '@api/collections/posts/services/post-publication-capture.write';
 import { SourcePostLibraryService } from '@api/collections/source-posts/services/source-post-library.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -591,4 +593,16 @@ describe('SourcePostLibraryService', () => {
     );
     expect(posts).toEqual([]);
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses %s to save a YouTube post',
+    async (_name, caller) => {
+      sourcePosts = [ownReel({ platform: 'youtube' })];
+      await expect(
+        runWithActionOrigin(caller, () => service.saveAsPost('sp-1', context)),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(posts).toEqual([]);
+      expect(fetchedUrls).toEqual([]);
+    },
+  );
 });

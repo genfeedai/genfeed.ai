@@ -1,4 +1,6 @@
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { createPost } from '@api/collections/posts/handlers/post-create.handler';
 import { YoutubeMemberApprovalRequiredException } from '@api/publish-approvals/youtube-member-approval';
 import {
@@ -264,17 +266,49 @@ describe('createPost draft boundary', () => {
       targetExecutionState: TargetExecutionState.SCHEDULED,
     };
 
-    it.each([ActionOrigin.MCP, ActionOrigin.API, ActionOrigin.AGENT])(
-      'saves nothing and starts no upload for a %s call no member approved',
-      async (origin) => {
+    it('saves nothing and starts no upload for an agent turn no member approved', async () => {
+      await expect(
+        runWithActionOrigin({ origin: ActionOrigin.AGENT }, () =>
+          createPost({ createPostDto: scheduled, dependencies, identity }),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeMemberApprovalRequiredException);
+
+      expect(posts).toEqual([]);
+      expect(youtubeUploads).toEqual([]);
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'saves nothing and starts no upload for %s (YouTube stays in the Genfeed app)',
+      async (_name, origin) => {
         await expect(
-          runWithActionOrigin({ origin }, () =>
+          runWithActionOrigin(origin, () =>
             createPost({ createPostDto: scheduled, dependencies, identity }),
           ),
-        ).rejects.toBeInstanceOf(YoutubeMemberApprovalRequiredException);
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
 
         expect(posts).toEqual([]);
         expect(youtubeUploads).toEqual([]);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'saves no YouTube draft for %s either',
+      async (_name, origin) => {
+        await expect(
+          runWithActionOrigin(origin, () =>
+            createPost({
+              createPostDto: {
+                ...draft,
+                credentialId: 'credential-youtube',
+                platform: CredentialPlatform.YOUTUBE,
+              },
+              dependencies,
+              identity,
+            }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+
+        expect(posts).toEqual([]);
       },
     );
 
@@ -287,13 +321,16 @@ describe('createPost draft boundary', () => {
       expect(youtubeUploads).toHaveLength(1);
     });
 
-    it('starts the upload for an MCP call whose card the member approved', async () => {
-      await runWithActionOrigin(
-        { origin: ActionOrigin.MCP, youtubeApprovalId: 'mcp-approval-1' },
-        () => createPost({ createPostDto: scheduled, dependencies, identity }),
-      );
+    it('refuses an MCP call even when its card was approved', async () => {
+      await expect(
+        runWithActionOrigin(
+          { origin: ActionOrigin.MCP, youtubeApprovalId: 'mcp-approval-1' },
+          () =>
+            createPost({ createPostDto: scheduled, dependencies, identity }),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
 
-      expect(youtubeUploads).toHaveLength(1);
+      expect(youtubeUploads).toEqual([]);
     });
   });
 

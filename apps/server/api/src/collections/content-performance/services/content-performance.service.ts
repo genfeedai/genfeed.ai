@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubePerformanceWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import { CreateContentPerformanceDto } from '@api/collections/content-performance/dto/create-content-performance.dto';
 import { ImportCsvDto } from '@api/collections/content-performance/dto/import-csv.dto';
 import { ImportManualDto } from '@api/collections/content-performance/dto/import-manual.dto';
@@ -123,6 +127,7 @@ export class ContentPerformanceService extends BaseService<
     organizationId: string,
     userId: string,
   ): Promise<ContentPerformanceDocument> {
+    assertPlatformAvailable(dto.platform);
     const data = this.toPersistenceData({
       brandId: dto.brandId,
       clicks: dto.clicks,
@@ -161,6 +166,8 @@ export class ContentPerformanceService extends BaseService<
     organizationId: string,
     userId: string,
   ): Promise<ContentPerformanceDocument[]> {
+    for (const entry of dto.entries) assertPlatformAvailable(entry.platform);
+
     if (dto.brandId) {
       const brand = await this.prisma.brand.findFirst({
         where: scopedWhere(organizationId, { id: dto.brandId }),
@@ -261,6 +268,7 @@ export class ContentPerformanceService extends BaseService<
       const entry = dto.entries[i];
 
       try {
+        assertPlatformAvailable(entry.platform);
         const post =
           postLookup.get(`${entry.externalPostId}::${entry.platform}`) ?? null;
 
@@ -314,6 +322,7 @@ export class ContentPerformanceService extends BaseService<
     organizationId: string,
     userId: string,
   ): Promise<ContentPerformanceDocument> {
+    assertPlatformAvailable(dto.platform);
     let post: Record<string, unknown> | null = null;
 
     if (dto.postId) {
@@ -328,6 +337,8 @@ export class ContentPerformanceService extends BaseService<
         }),
       });
     }
+
+    assertPlatformAvailable(post?.platform);
 
     const data = this.toPersistenceData({
       brandId: (post?.brandId as string) ?? undefined,
@@ -369,7 +380,10 @@ export class ContentPerformanceService extends BaseService<
       where.brandId = filters.brandId;
     }
     if (filters.platform) {
+      assertPlatformAvailable(filters.platform);
       where.platform = filters.platform;
+    } else {
+      Object.assign(where, hiddenYoutubePerformanceWhere());
     }
     if (filters.cycleNumber) {
       where.cycleNumber = filters.cycleNumber;
@@ -415,6 +429,7 @@ export class ContentPerformanceService extends BaseService<
     if (brandId) {
       where.brandId = brandId;
     }
+    Object.assign(where, hiddenYoutubePerformanceWhere());
 
     const docs = await this.delegate.findMany({
       where,
@@ -434,7 +449,10 @@ export class ContentPerformanceService extends BaseService<
   ): Promise<Record<string, unknown>> {
     const rows = this.normalizeDocuments(
       await this.delegate.findMany({
-        where: scopedWhere(organizationId, { generationId }),
+        where: scopedWhere(organizationId, {
+          generationId,
+          ...hiddenYoutubePerformanceWhere(),
+        }),
       }),
     );
 

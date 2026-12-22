@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import {
   normalizeOutlierContentType,
   OutlierInputsService,
@@ -363,5 +369,53 @@ describe('outlier account authorization', () => {
     await expect(
       service.authorize({ ...account, accountType: 'social_source' }),
     ).rejects.toThrow('not found');
+  });
+});
+
+describe('YouTube is available only in the Genfeed app (outlier accounts)', () => {
+  const authorize = (platform: 'YOUTUBE' | 'TWITTER') =>
+    new OutlierInputsService(
+      asPrismaService({
+        brand: { findFirst: vi.fn().mockResolvedValue({ id: 'brand' }) },
+        credential: { findFirst: vi.fn().mockResolvedValue({ platform }) },
+      }),
+    ).authorize({
+      organizationId: 'org',
+      brandId: 'brand',
+      accountType: 'credential',
+      accountId: 'account',
+    });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses a YouTube account for %s',
+    async (_caller, context) => {
+      await expect(
+        runWithActionOrigin(context, () => authorize('YOUTUBE')),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+    },
+  );
+
+  it.each(OUTSIDE_CALLERS)(
+    'still authorizes another platform for %s',
+    async (_caller, context) => {
+      await expect(
+        runWithActionOrigin(context, () => authorize('TWITTER')),
+      ).resolves.toMatchObject({ platform: 'twitter' });
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'authorizes a YouTube account for %s',
+    async (_caller, context) => {
+      await expect(
+        runWithActionOrigin(context, () => authorize('YOUTUBE')),
+      ).resolves.toMatchObject({ platform: 'youtube' });
+    },
+  );
+
+  it('authorizes a YouTube account with no caller context', async () => {
+    await expect(authorize('YOUTUBE')).resolves.toMatchObject({
+      platform: 'youtube',
+    });
   });
 });

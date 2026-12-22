@@ -1,4 +1,8 @@
 import {
+  assertPlatformAvailable,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
+import {
   AgentArtifactReferenceService,
   PostLifecycleService,
   scopedWhere,
@@ -69,8 +73,8 @@ import {
 import { withMediaAssessmentReasons } from '@api/services/turbo-run/turbo-run-review-media-assessment.util';
 import {
   applyTurboRewrites,
-  assertExpectedPostSet,
   assertExpectedPostVersion,
+  assertReviewSelection,
 } from '@api/services/turbo-run/turbo-run-review-rewrite';
 import { toPrismaTurboRunStatus } from '@api/services/turbo-run/turbo-run-status-prisma.mapper';
 import { TurboRunSummaryService } from '@api/services/turbo-run/turbo-run-summary.service';
@@ -169,7 +173,10 @@ export class TurboRunReviewService {
       pendingCount,
       readyCount,
       recentItems: await withMediaAssessmentReasons(
-        readyRows.map((row) => toReviewInboxItemSummary(row)),
+        withoutHiddenYoutube(
+          readyRows.map((row) => toReviewInboxItemSummary(row)),
+          (item) => item.platform,
+        ),
         orgId,
         this.autonomousPublishPolicy,
       ),
@@ -261,7 +268,7 @@ export class TurboRunReviewService {
       async (transaction, turboRunRecord) => {
         const turboRunItems = resolveTurboRunItems(turboRunRecord);
         const itemIdSet = new Set(itemIds);
-        assertExpectedPostSet(turboRunItems, itemIds, expectedPostVersions);
+        assertReviewSelection(turboRunItems, itemIds, expectedPostVersions);
         // A person approving a draft nobody rewrote is the signal; read it
         // before the approval mutates the items.
         uneditedApprovals = autonomous
@@ -505,7 +512,7 @@ export class TurboRunReviewService {
       orgId,
       async (transaction, turboRun) => {
         const items = resolveTurboRunItems(turboRun);
-        assertExpectedPostSet(items, itemIds, expectedPostVersions);
+        assertReviewSelection(items, itemIds, expectedPostVersions);
         const reviewedAt = new Date().toISOString();
         for (const item of items) {
           if (
@@ -937,6 +944,7 @@ export class TurboRunReviewService {
       throw new NotFoundException('Turbo run item', itemId);
     }
 
+    assertPlatformAvailable(target.platform);
     target.assigneeId = assigneeId;
 
     const batchUpdate = await writeTurboRunJsonAndItemRows(this.prisma, {

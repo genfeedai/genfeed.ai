@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { SocialConversationDocument } from '@api/collections/social-inbox/schemas/social-inbox.schema';
 import { withEffectiveAvailability } from '@api/collections/social-inbox/services/social-inbox.helpers';
 import type { SocialInboxScope } from '@api/collections/social-inbox/services/social-inbox.types';
@@ -85,9 +89,12 @@ export class SocialInboxReadStateService {
     const brandId = filter.allBrands
       ? undefined
       : (filter.brandId ?? scope.brandId);
+    assertPlatformAvailable(filter.platform);
     const unreadFilter = {
       ...(brandId ? { OR: [{ brandId }, { brandId: null }] } : {}),
-      ...(filter.platform ? { platform: filter.platform } : {}),
+      ...(filter.platform
+        ? { platform: filter.platform }
+        : hiddenYoutubeWhere('youtube')),
       ...(filter.conversationType
         ? { conversationType: filter.conversationType }
         : {}),

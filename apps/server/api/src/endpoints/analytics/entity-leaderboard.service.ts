@@ -5,6 +5,7 @@
  * scaffolding lives in one place and the dashboard service stays focused.
  */
 
+import { hiddenYoutubeSql } from '@api/action-origin/youtube-app-only.policy';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { OrganizationLogoService } from '@api/collections/organizations/services/organization-logo.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
@@ -235,6 +236,7 @@ export class EntityLeaderboardService {
         AND "publishedAt" IS NOT NULL
         AND "publishedAt" >= ${startDate}
         AND "publishedAt" <= ${endDate}
+        ${hiddenYoutubeSql('"platform"')}
       GROUP BY ${column}
     `;
 
@@ -284,6 +286,7 @@ export class EntityLeaderboardService {
           AND "publishedAt" IS NOT NULL
           AND "publishedAt" >= ${range.startDate}
           AND "publishedAt" <= ${range.endDate}
+          ${hiddenYoutubeSql('"platform"')}
           ${organizationFilter}`;
     }
 
@@ -291,6 +294,7 @@ export class EntityLeaderboardService {
         WHERE "isDeleted" = false
           AND "date" >= ${range.startDate}
           AND "date" <= ${range.endDate}
+          ${hiddenYoutubeSql('"platform"')}
           ${organizationFilter}`;
   }
 

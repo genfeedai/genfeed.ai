@@ -52,6 +52,21 @@ export function readDomainPlatform(
   return fromPrismaCredentialPlatform(value) ?? parsePlatform(value);
 }
 
+/** The distinct platforms a set of connected accounts can publish to. */
+export function connectedPlatforms(
+  credentials: ReadonlyArray<{ platform?: unknown }>,
+): CredentialPlatform[] {
+  return Array.from(
+    new Set(
+      credentials
+        .map((credential) => readDomainPlatform(credential.platform))
+        .filter((platform): platform is CredentialPlatform =>
+          Boolean(platform),
+        ),
+    ),
+  );
+}
+
 function readAccountText(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim().length > 0
     ? value.trim()

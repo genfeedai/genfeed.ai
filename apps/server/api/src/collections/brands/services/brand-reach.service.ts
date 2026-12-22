@@ -1,3 +1,4 @@
+import { hiddenYoutubeSql } from '@api/action-origin/youtube-app-only.policy';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type {
   IPublicBrandAnalytics,
@@ -56,6 +57,7 @@ function publicBrandReachSql(options: {
       WHERE pa."brandId" = ${options.brandId}
         AND pa."organizationId" = ${options.organizationId}
         AND pa."isDeleted" = false
+        ${hiddenYoutubeSql('pa."platform"')}
       ORDER BY pa."postId", pa."platform", pa."date" DESC
     ) latest
   `;
@@ -85,6 +87,7 @@ function publicBrandFollowersSql(options: {
       WHERE s."brandId" = ${options.brandId}
         AND s."organizationId" = ${options.organizationId}
         AND s."isDeleted" = false
+        ${hiddenYoutubeSql('s."platform"')}
         AND COALESCE(s."followers", s."subscribers") IS NOT NULL
       ORDER BY s."credentialId", s."date" DESC
     ) latest
@@ -134,6 +137,7 @@ function publicBrandPlatformsSql(options: {
       WHERE pa."brandId" = ${options.brandId}
         AND pa."organizationId" = ${options.organizationId}
         AND pa."isDeleted" = false
+        ${hiddenYoutubeSql('pa."platform"')}
       ORDER BY pa."postId", pa."platform", pa."date" DESC
     ) latest
     GROUP BY latest."platform"
@@ -160,6 +164,7 @@ function publicBrandPlatformFollowersSql(options: {
       WHERE s."brandId" = ${options.brandId}
         AND s."organizationId" = ${options.organizationId}
         AND s."isDeleted" = false
+        ${hiddenYoutubeSql('s."platform"')}
         AND COALESCE(s."followers", s."subscribers") IS NOT NULL
       ORDER BY s."credentialId", s."date" DESC
     ) latest

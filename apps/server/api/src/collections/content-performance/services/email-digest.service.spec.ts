@@ -323,4 +323,20 @@ describe('EmailDigestService durable delivery', () => {
       expect(withNonExpertData).toBe(withoutExpertArg);
     });
   });
+
+  it('never lets a digest without YouTube stand in for the full one', async () => {
+    const keyFor = async (isYoutubeExcluded?: boolean) => {
+      const prepared = await service.prepareDigest({
+        ...options,
+        ...(isYoutubeExcluded ? { isYoutubeExcluded } : {}),
+      });
+      const rendered = service.renderDigest(
+        await service.discoverDigestRecipients(prepared),
+      );
+      await service.deliverDigestRecipient(rendered.deliveries[0]);
+      return queueEmail.mock.calls.at(-1)?.[0].idempotencyKey;
+    };
+    const full = await keyFor();
+    await expect(keyFor(true)).resolves.not.toBe(full);
+  });
 });

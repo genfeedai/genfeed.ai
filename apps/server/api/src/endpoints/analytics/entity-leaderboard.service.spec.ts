@@ -26,6 +26,11 @@ function isSqlFragment(value: unknown): value is SqlFragmentMock {
   );
 }
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { OrganizationLogoService } from '@api/collections/organizations/services/organization-logo.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
@@ -1798,6 +1803,69 @@ describe('EntityLeaderboardService', () => {
       );
       expect(previousQuery?.sql).toContain('DISTINCT ON');
       expect(previousQuery?.sql).toContain('"isDeleted" = false');
+    });
+  });
+  describe('YouTube is available only in the Genfeed app', () => {
+    const range: [string, string] = [
+      '2026-11-10T00:00:00.000Z',
+      '2026-12-09T23:59:59.999Z',
+    ];
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube out of every analytics query for %s',
+      async (_caller, context) => {
+        const capturedQueries = captureQueryRawCalls([
+          rankRows('org-1'),
+          [analyticsRow('org-1')],
+        ]);
+
+        await runWithActionOrigin(context, () =>
+          service.getOrganizationsLeaderboard(...range),
+        );
+
+        const analyticsQueries = capturedQueries.filter((q) =>
+          q.sql.includes('AS total_views'),
+        );
+        expect(analyticsQueries.length).toBeGreaterThan(0);
+        for (const query of analyticsQueries) {
+          expect(query.sql).toContain(`<> 'youtube'`);
+        }
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'keeps YouTube in the analytics queries for %s',
+      async (_caller, context) => {
+        const capturedQueries = captureQueryRawCalls([
+          rankRows('org-1'),
+          [analyticsRow('org-1')],
+        ]);
+
+        await runWithActionOrigin(context, () =>
+          service.getOrganizationsLeaderboard(...range),
+        );
+
+        const analyticsQueries = capturedQueries.filter((q) =>
+          q.sql.includes('AS total_views'),
+        );
+        expect(analyticsQueries.length).toBeGreaterThan(0);
+        for (const query of analyticsQueries) {
+          expect(query.sql).not.toContain('youtube');
+        }
+      },
+    );
+
+    it('keeps YouTube in the analytics queries with no caller context', async () => {
+      const capturedQueries = captureQueryRawCalls([
+        rankRows('org-1'),
+        [analyticsRow('org-1')],
+      ]);
+
+      await service.getOrganizationsLeaderboard(...range);
+
+      expect(capturedQueries.map((q) => q.sql).join(' ')).not.toContain(
+        'youtube',
+      );
     });
   });
 });

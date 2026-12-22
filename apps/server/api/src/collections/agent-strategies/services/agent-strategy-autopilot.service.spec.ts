@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { AgentStrategyDocument } from '@api/collections/agent-strategies/schemas/agent-strategy.schema';
 import { AgentStrategyAutopilotService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.service';
 import type { CadenceDraftGenerator } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.types';
@@ -3061,5 +3066,45 @@ describe('AgentStrategyAutopilotService', () => {
           .filter((where) => where.postId !== undefined);
       expect(measurementWheres).toEqual([]);
     });
+  });
+
+  describe('YouTube trends stay in the Genfeed app', () => {
+    const plannedPlatforms = async () => {
+      const deps = createService();
+      deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
+      await deps.planningService.refreshOpportunities({
+        ...baseStrategy,
+        opportunitySources: {
+          ...baseStrategy.opportunitySources,
+          trendWatchersEnabled: true,
+        },
+        platforms: ['youtube', 'tiktok'],
+      } as never);
+      return [
+        ...deps.trendsService.getTrends.mock.calls.map((call) => call[2]),
+        ...deps.trendsService.fetchAndCachePlatformTrends.mock.calls.map(
+          ([platform]) => platform,
+        ),
+      ];
+    };
+
+    it.each(OUTSIDE_CALLERS)(
+      'plans from the other platforms for %s',
+      async (_name, caller) => {
+        const platforms = await runWithActionOrigin(caller, plannedPlatforms);
+        expect(platforms).toContain('tiktok');
+        expect(platforms).not.toContain('youtube');
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'plans from YouTube too for %s',
+      async (_name, caller) => {
+        const platforms = await runWithActionOrigin(caller, plannedPlatforms);
+        expect(platforms).toEqual(
+          expect.arrayContaining(['tiktok', 'youtube']),
+        );
+      },
+    );
   });
 });

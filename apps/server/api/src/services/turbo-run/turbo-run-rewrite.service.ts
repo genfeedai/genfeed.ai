@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
@@ -222,6 +223,7 @@ export class TurboRunRewriteService {
     ) {
       throw new BadRequestException('Select completed items from this run');
     }
+    for (const item of items) assertPlatformAvailable(item.platform);
     const postIds = items.flatMap((item) => (item.postId ? [item.postId] : []));
     const posts = await this.prisma.post.findMany({
       where: { id: { in: postIds }, organizationId, isDeleted: false, brandId },
@@ -231,6 +233,7 @@ export class TurboRunRewriteService {
     for (const postId of postIds) {
       const post = postMap.get(postId);
       if (!post) throw new NotFoundException('Post', postId);
+      assertPlatformAvailable(post.platform);
       if (NON_REWRITABLE_POST_STATES.has(post.targetExecutionState)) {
         throw new BadRequestException('This post can no longer be rewritten');
       }

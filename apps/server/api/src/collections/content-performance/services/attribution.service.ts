@@ -1,3 +1,4 @@
+import { hiddenYoutubePerformanceWhere } from '@api/action-origin/youtube-app-only.policy';
 import type { ContentPerformanceDocument } from '@api/collections/content-performance/schemas/content-performance.schema';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -46,7 +47,10 @@ export class AttributionService {
     generationId: string,
   ): Promise<AttributionResult | null> {
     const rows = (await this.prisma.contentPerformance.findMany({
-      where: scopedWhere(organizationId, { generationId }),
+      where: scopedWhere(organizationId, {
+        generationId,
+        ...hiddenYoutubePerformanceWhere(),
+      }),
     })) as ContentPerformanceDocument[];
 
     if (!rows.length) {
@@ -87,6 +91,7 @@ export class AttributionService {
       where: scopedWhere(organizationId, {
         generationId: { not: null },
         ...(brandId ? { brandId } : {}),
+        ...hiddenYoutubePerformanceWhere(),
       }),
     });
 

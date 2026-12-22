@@ -217,22 +217,6 @@
       "reason": "unresolved-where"
     },
     {
-      "delegate": "listeningTopic",
-      "file": "apps/server/api/src/collections/listening-topics/services/listening-topics.service.ts",
-      "fingerprint": "969151256679eddf1bf4",
-      "method": "update",
-      "model": "ListeningTopic",
-      "reason": "unresolved-where"
-    },
-    {
-      "delegate": "listeningTopic",
-      "file": "apps/server/api/src/collections/listening-topics/services/listening-topics.service.ts",
-      "fingerprint": "9ae7e8e4ee8eccedc164",
-      "method": "update",
-      "model": "ListeningTopic",
-      "reason": "unresolved-where"
-    },
-    {
       "delegate": "invitation",
       "file": "apps/server/api/src/collections/members/services/invitation.service.ts",
       "fingerprint": "c6ccfeefebd169e36d72",

@@ -1,4 +1,9 @@
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { ChatMessageEditService } from '@api/collections/posts/services/chat-message-edit.service';
 import { PostPlatformEditService } from '@api/collections/posts/services/post-platform-edit.service';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
@@ -587,31 +592,67 @@ describe('PostPlatformEditService', () => {
       expect(network.youtube.title).toBe('Genfeed.ai Video');
     });
 
-    it.each([ActionOrigin.MCP, ActionOrigin.API, ActionOrigin.AGENT])(
-      'never edits the video for a %s call no member approved',
-      async (origin) => {
-        const { asked, genfeed, service } = build({ post: video });
+    it('never edits the video for an agent turn no member approved', async () => {
+      const { asked, genfeed, service } = build({ post: video });
+
+      await expect(
+        runWithActionOrigin({ origin: ActionOrigin.AGENT }, () =>
+          service.editPost({ ...params, label: 'New title' }),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeMemberApprovalRequiredException);
+
+      expect(asked).toEqual([]);
+      expect(genfeed.label).toBe('Old title');
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'keeps the video in the Genfeed app for %s',
+      async (_name, origin) => {
+        const { asked, genfeed, network, service } = build({ post: video });
 
         await expect(
-          runWithActionOrigin({ origin }, () =>
+          runWithActionOrigin(origin, () =>
             service.editPost({ ...params, label: 'New title' }),
           ),
-        ).rejects.toBeInstanceOf(YoutubeMemberApprovalRequiredException);
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
 
         expect(asked).toEqual([]);
+        expect(network.youtube).toEqual({});
         expect(genfeed.label).toBe('Old title');
       },
     );
 
-    it('edits the video for an MCP call whose card the member approved', async () => {
+    it('refuses an MCP call even when its card was approved', async () => {
       const { asked, service } = build({ post: video });
 
-      await runWithActionOrigin(
-        { origin: ActionOrigin.MCP, youtubeApprovalId: 'mcp-approval-1' },
-        () => service.editPost({ ...params, label: 'New title' }),
+      await expect(
+        runWithActionOrigin(
+          { origin: ActionOrigin.MCP, youtubeApprovalId: 'mcp-approval-1' },
+          () => service.editPost({ ...params, label: 'New title' }),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+
+      expect(asked).toEqual([]);
+    });
+
+    it('still edits the video for a member in the web UI', async () => {
+      const { genfeed, service } = build({ post: video });
+
+      await runWithActionOrigin(IN_APP_CALLERS[0][1], () =>
+        service.editPost({ ...params, label: 'New title' }),
       );
 
-      expect(asked).toEqual(['youtube|vid-1|cred-1']);
+      expect(genfeed.label).toBe('New title');
+    });
+
+    it('leaves an agent turn started in the app to the member approval rule', async () => {
+      const { service } = build({ post: video });
+
+      await expect(
+        runWithActionOrigin(IN_APP_CALLERS[1][1], () =>
+          service.editPost({ ...params, label: 'New title' }),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeMemberApprovalRequiredException);
     });
 
     it('changes nothing in Genfeed when YouTube refuses', async () => {

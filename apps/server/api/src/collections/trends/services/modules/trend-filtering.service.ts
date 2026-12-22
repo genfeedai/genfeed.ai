@@ -1,3 +1,4 @@
+import { hiddenYoutubePerformanceWhere } from '@api/action-origin/youtube-app-only.policy';
 import { TrendEntity } from '@api/collections/trends/entities/trend.entity';
 import type {
   TrendData,
@@ -294,6 +295,7 @@ export class TrendFilteringService {
       isCurrent: true,
       isDeleted: false,
       platform: { not: excludePlatform },
+      AND: [hiddenYoutubePerformanceWhere()],
     };
 
     if (organizationId) {

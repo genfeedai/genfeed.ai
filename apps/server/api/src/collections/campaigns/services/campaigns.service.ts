@@ -1,3 +1,4 @@
+import { hiddenYoutubeNullableWhere } from '@api/action-origin/youtube-app-only.policy';
 import type { CampaignPostsDto } from '@api/collections/campaigns/dto/campaign-action.dto';
 import type { CampaignsQueryDto } from '@api/collections/campaigns/dto/campaigns-query.dto';
 import type { CreateCampaignDto } from '@api/collections/campaigns/dto/create-campaign.dto';
@@ -318,6 +319,7 @@ export class CampaignsService {
       where: scopedWhere(organizationId, {
         brandId: campaign.brandId,
         id: { in: uniqueIds },
+        ...hiddenYoutubeNullableWhere('youtube'),
       }),
     });
     const found = new Map(rows.map((row) => [row.id, row]));

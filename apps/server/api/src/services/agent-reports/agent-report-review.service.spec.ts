@@ -60,6 +60,10 @@ function fixture() {
   const reviewers = new Set(['canonical-user']);
   const links = new Map([[REVIEWER_CHAT, reviewerLink]]);
   const decisions: ReviewDecision[] = [];
+  const post: {
+    credential: { platform: string } | null;
+    platform: string | null;
+  } = { credential: null, platform: 'linkedin' };
   const cache = {
     get: async (key: string) => tokens.get(key) ?? null,
     getdel: async (key: string) => {
@@ -70,6 +74,7 @@ function fixture() {
   };
   const prisma = {
     agentStrategy: { findFirst: async () => ({ id: 'strategy' }) },
+    post: { findFirst: async () => post },
     orgIntegration: {
       findFirst: async () => ({
         config: { agentReportBindings: integration.bindings },
@@ -138,6 +143,7 @@ function fixture() {
     },
     integration,
     links,
+    post,
     reviewers,
     service,
     isTokenUnused: () => tokens.has(agentReportTokenKey(TOKEN)),
@@ -154,6 +160,25 @@ const boundDecision = (decision: 'approve' | 'reject'): ReviewDecision => ({
 });
 
 describe('bound agent report review', () => {
+  it.each([
+    ['its platform', { credential: null, platform: 'youtube' }],
+    ['its channel', { credential: { platform: 'YOUTUBE' }, platform: null }],
+  ])(
+    'refuses a chat press on a draft that is YouTube by %s',
+    async (_by, target) => {
+      const f = fixture();
+      Object.assign(f.post, target);
+
+      for (const decision of ['approve', 'reject'] as const)
+        await expect(
+          f.service.resolve('telegram', { ...f.input, decision }),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+
+      expect(f.decisions).toEqual([]);
+      expect(f.isTokenUnused()).toBe(true);
+    },
+  );
+
   it('uses canonical bound user and the original post version in normal review, consuming one token', async () => {
     const f = fixture();
     // A double tap: both callbacks read the token before either claims it.

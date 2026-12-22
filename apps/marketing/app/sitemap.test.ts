@@ -1,5 +1,6 @@
 import { helpArticleSlugs } from '@data/help-articles.data';
 import { launchArticleSlugs } from '@data/launch-articles.data';
+import { IS_YOUTUBE_OUTLIERS_PAUSED } from '@genfeedai/contracts';
 import type { Article } from '@models/content/article.model';
 import type { Post } from '@models/content/post.model';
 import type { Brand } from '@models/organization/brand.model';
@@ -106,6 +107,9 @@ describe('website sitemap', () => {
     }
     expect(urls.has('https://genfeed.ai/contact')).toBe(true);
     expect(urls.has('https://genfeed.ai/tools/ai-model-selector')).toBe(true);
+    expect(urls.has('https://genfeed.ai/tools/youtube-outliers')).toBe(
+      !IS_YOUTUBE_OUTLIERS_PAUSED,
+    );
   });
 
   it('keeps every Cloud help article discoverable when the article API is unavailable', async () => {

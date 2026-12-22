@@ -1,3 +1,4 @@
+import { withoutHiddenYoutube } from '@api/action-origin/youtube-app-only.policy';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { TrendIdea } from '@api/collections/trends/dto/trend-ideas.dto';
@@ -312,9 +313,10 @@ export class TrendsService {
     connectedPlatforms: string[];
     lockedPlatforms: string[];
   }> {
-    const connectedPlatforms = organizationId
-      ? await this.getConnectedPlatforms(organizationId)
-      : [];
+    const connectedPlatforms = withoutHiddenYoutube(
+      organizationId ? await this.getConnectedPlatforms(organizationId) : [],
+      (connected) => connected,
+    );
     const allPlatforms = [
       'tiktok',
       'instagram',
@@ -324,7 +326,7 @@ export class TrendsService {
       'reddit',
       'pinterest',
     ];
-    const lockedPlatforms = allPlatforms.filter(
+    const lockedPlatforms = withoutHiddenYoutube(allPlatforms, (p) => p).filter(
       (p) => !connectedPlatforms.includes(p),
     );
 

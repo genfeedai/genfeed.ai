@@ -7,6 +7,11 @@ vi.mock('@libs/utils/encryption/encryption.util', () => ({
   },
 }));
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { CredentialsController } from '@api/collections/credentials/controllers/credentials.controller';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
@@ -133,6 +138,72 @@ describe('CredentialsController', () => {
         HttpException,
       );
     });
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    const youtubeCredential = { id: credId, platform: 'YOUTUBE' };
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube channels out of the list for %s',
+      async (_name, origin) => {
+        await runWithActionOrigin(origin, () =>
+          controller.findAll({} as never, mockRequest, mockUser),
+        );
+
+        expect(credentialsService.findAll).toHaveBeenCalledWith(
+          {
+            orderBy: expect.anything(),
+            where: expect.objectContaining({
+              platform: { not: 'YOUTUBE' },
+            }),
+          },
+          expect.anything(),
+        );
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still lists YouTube channels for %s',
+      async (_name, origin) => {
+        await runWithActionOrigin(origin, () =>
+          controller.findAll({} as never, mockRequest, mockUser),
+        );
+
+        const [aggregate] = credentialsService.findAll.mock.calls[0] as [
+          { where: Record<string, unknown> },
+        ];
+        expect(aggregate.where).not.toHaveProperty('platform');
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'still reaches a channel of another platform for %s',
+      async (_name, origin) => {
+        credentialsService.findOne.mockResolvedValue({
+          id: credId,
+          platform: 'TWITTER',
+        });
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            controller.findOne(mockRequest, credId),
+          ),
+        ).resolves.toBeDefined();
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still opens a YouTube channel for %s',
+      async (_name, origin) => {
+        credentialsService.findOne.mockResolvedValue(youtubeCredential);
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            controller.findOne(mockRequest, credId),
+          ),
+        ).resolves.toBeDefined();
+      },
+    );
   });
 
   describe('findAllInstagramPages', () => {

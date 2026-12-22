@@ -1,4 +1,9 @@
 import { createHash } from 'node:crypto';
+import {
+  assertYoutubeAvailable,
+  isYoutubeHiddenFrom,
+  namesYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
 import { PerformanceSummaryService } from '@api/collections/content-performance/services/performance-summary.service';
 import { GetForecastDto } from '@api/collections/insights/dto/forecast.dto';
 import { PredictViralDto } from '@api/collections/insights/dto/predict-viral.dto';
@@ -245,6 +250,7 @@ export class InsightsService implements OnModuleInit {
   ): Promise<Insight[]> {
     try {
       const cappedLimit = this.capInsightLimit(limit);
+      const isHidden = isYoutubeHiddenFrom();
       this.logger.debug('Getting insights', {
         limit: cappedLimit,
         organizationId,
@@ -252,14 +258,19 @@ export class InsightsService implements OnModuleInit {
 
       const rows = await this.prisma.insight.findMany({
         orderBy: { createdAt: 'desc' },
-        take: cappedLimit,
+        // An insight has no platform column, so an outside caller's page is cut
+        // after the ones that name YouTube are gone.
+        ...(isHidden ? {} : { take: cappedLimit }),
         where: scopedWhere(
           organizationId,
           this.activeInsightFilters(new Date()),
         ),
       });
+      const visible = isHidden
+        ? rows.filter((row) => !namesYoutube(row.data)).slice(0, cappedLimit)
+        : rows;
 
-      return rows.map((row) => this.toInsightDocument(row));
+      return visible.map((row) => this.toInsightDocument(row));
     } catch (error: unknown) {
       this.logger.error('Failed to get insights', { error });
       throw error;
@@ -349,6 +360,7 @@ export class InsightsService implements OnModuleInit {
       });
 
       if (!existing) throw new Error('Insight not found');
+      if (namesYoutube(existing.data)) assertYoutubeAvailable();
 
       const data = (existing.data as InsightData) ?? {};
       const insight = await this.prisma.insight.update({

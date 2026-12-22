@@ -149,7 +149,7 @@ export const OVERLAP_QUERY_TOOLS: SourceTool[] = [
         },
         platform: {
           description:
-            'Limit to one platform (instagram, linkedin, pinterest, reddit, tiktok, twitter, youtube). Omit to get trends from every platform.',
+            'Limit to one platform (instagram, linkedin, pinterest, reddit, tiktok, twitter). YouTube trends are available only in the Genfeed app. Omit to get trends from every platform.',
           type: 'string',
         },
         relevance: {

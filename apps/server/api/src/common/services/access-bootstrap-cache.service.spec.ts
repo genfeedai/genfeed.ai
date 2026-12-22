@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import {
   type AccessBootstrapCachePayload,
   AccessBootstrapCacheService,
@@ -178,6 +183,36 @@ describe('AccessBootstrapCacheService', () => {
 
     expect([...strings.keys()]).toEqual(['access-bootstrap:user-1:org-2']);
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'never shares a snapshot between the app and %s',
+    async (_name, caller) => {
+      const [[, appCaller]] = IN_APP_CALLERS;
+      const payload = makePayload();
+
+      await runWithActionOrigin(appCaller, () =>
+        service.set('user-1', 'org-1', payload),
+      );
+      const readOutside = () =>
+        runWithActionOrigin(caller, () => service.get('user-1', 'org-1'));
+      await expect(readOutside()).resolves.toBeNull();
+
+      const outsidePayload = {
+        ...payload,
+        access: { ...payload.access, creditsBalance: 1 },
+      };
+      await runWithActionOrigin(caller, () =>
+        service.set('user-1', 'org-1', outsidePayload),
+      );
+      await expect(readOutside()).resolves.toEqual(outsidePayload);
+      await expect(
+        runWithActionOrigin(appCaller, () => service.get('user-1', 'org-1')),
+      ).resolves.toEqual(payload);
+
+      await service.invalidateForOrganization('org-1');
+      expect(strings.size).toBe(0);
+    },
+  );
 
   it('works as a cache miss without Redis', async () => {
     isRedisConfigured = false;

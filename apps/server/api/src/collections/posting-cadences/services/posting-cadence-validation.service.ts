@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -15,7 +19,7 @@ export class PostingCadenceValidationService {
     credentialId: string,
   ): Promise<void> {
     const credential = await this.prisma.credential.findFirst({
-      select: { id: true },
+      select: { id: true, platform: true },
       where: scopedWhere(organizationId, {
         brandId,
         id: credentialId,
@@ -24,5 +28,19 @@ export class PostingCadenceValidationService {
     if (!credential) {
       throw new NotFoundException('Credential', credentialId);
     }
+    assertPlatformAvailable(credential.platform);
+  }
+
+  /** Refuses an outside caller a cadence or slot on a YouTube channel. */
+  async assertChannelAvailable(
+    organizationId: string,
+    credentialId: string,
+  ): Promise<void> {
+    if (!isYoutubeHiddenFrom()) return;
+    const credential = await this.prisma.credential.findFirst({
+      select: { platform: true },
+      where: scopedWhere(organizationId, { id: credentialId }),
+    });
+    assertPlatformAvailable(credential?.platform);
   }
 }

@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { CampaignGenerationService } from '@api/collections/campaigns/services/campaign-generation.service';
 import type { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
 import type { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
@@ -255,5 +258,36 @@ describe('CampaignGenerationService', () => {
     expect(postGroupsService.create.mock.calls[1]?.[2].targets).toEqual([
       expect.objectContaining({ credentialId: 'linkedin-account' }),
     ]);
+  });
+
+  describe.each(OUTSIDE_CALLERS)('for %s', (_name, caller) => {
+    beforeEach(() => {
+      asMock(prisma.credential.findMany).mockResolvedValue([
+        { id: CREDENTIAL_ID, platform: 'INSTAGRAM' },
+        { id: 'channel', platform: 'YOUTUBE' },
+      ]);
+    });
+
+    it('generates for every account but YouTube', async () => {
+      const result = await runWithActionOrigin(caller, () =>
+        service.generate(ORG_ID, USER_ID, CAMPAIGN_ID, {}),
+      );
+
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0]).toMatchObject({
+        status: ContentCampaignItemOutcomeStatus.SUCCEEDED,
+      });
+    });
+
+    it('refuses a YouTube account it names', async () => {
+      await expect(
+        runWithActionOrigin(caller, () =>
+          service.generate(ORG_ID, USER_ID, CAMPAIGN_ID, {
+            credentialIds: ['channel'],
+          }),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      expect(postGroupsService.create).not.toHaveBeenCalled();
+    });
   });
 });

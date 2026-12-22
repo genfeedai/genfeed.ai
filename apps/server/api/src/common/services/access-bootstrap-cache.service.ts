@@ -1,3 +1,4 @@
+import { isYoutubeHiddenFrom } from '@api/action-origin/youtube-app-only.policy';
 import {
   collectRedisKeysByPattern,
   invalidateRedisSnapshot,
@@ -64,8 +65,15 @@ const ACCESS_BOOTSTRAP_PREFIX = 'access-bootstrap';
 const ACCESS_BOOTSTRAP_TTL_SECONDS = 30;
 const ACCESS_BOOTSTRAP_KEYS_SET_TTL_SECONDS = 3_600;
 
+/**
+ * The app's brands list YouTube channels that an outside caller never gets, so
+ * the two are stored apart. Every invalidation still reaches both.
+ */
 function buildAccessBootstrapKey(userId: string, organizationId: string) {
-  return `${ACCESS_BOOTSTRAP_PREFIX}:${userId}:${organizationId}`;
+  const prefix = isYoutubeHiddenFrom()
+    ? `${ACCESS_BOOTSTRAP_PREFIX}:without-youtube`
+    : ACCESS_BOOTSTRAP_PREFIX;
+  return `${prefix}:${userId}:${organizationId}`;
 }
 
 function buildAccessBootstrapKeysSetKey(userId: string) {

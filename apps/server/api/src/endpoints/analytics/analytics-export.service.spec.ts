@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { AnalyticsExportService } from '@api/endpoints/analytics/analytics-export.service';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
@@ -409,5 +415,74 @@ describe('AnalyticsExportService', () => {
 
       expect(result).toContain('videoLabel,views,comments,likes,platform');
     });
+  });
+  describe('YouTube is available only in the Genfeed app', () => {
+    const exportedPost = (id: string, platform: CredentialPlatform) => ({
+      id,
+      brandId: 'brand-1',
+      createdAt: new Date(),
+      credential: { id: `credential-${id}`, platform },
+      label: `Post ${id}`,
+      metadata: {},
+      organizationId: 'org-1',
+      status: 'published',
+      updatedAt: new Date(),
+    });
+
+    beforeEach(() => {
+      mockPostsService.findAll.mockResolvedValue({
+        docs: [
+          exportedPost('yt-post', CredentialPlatform.YOUTUBE),
+          exportedPost('ig-post', CredentialPlatform.INSTAGRAM),
+        ],
+      });
+      mockYoutubeService.getMediaAnalytics.mockResolvedValue({});
+      mockInstagramService.getMediaAnalytics.mockResolvedValue({});
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube posts out of the export for %s',
+      async (_caller, context) => {
+        const result = await runWithActionOrigin(context, () =>
+          service.exportData('csv', ['id']),
+        );
+
+        expect(String(result).split('\n')).toEqual(['id', 'ig-post']);
+        expect(mockYoutubeService.getMediaAnalytics).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'exports YouTube posts for %s',
+      async (_caller, context) => {
+        const result = await runWithActionOrigin(context, () =>
+          service.exportData('csv', ['id']),
+        );
+
+        expect(String(result).split('\n')).toEqual([
+          'id',
+          'yt-post',
+          'ig-post',
+        ]);
+      },
+    );
+
+    it('exports YouTube posts with no caller context', async () => {
+      const result = await service.exportData('csv', ['id']);
+
+      expect(String(result)).toContain('yt-post');
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses an explicit YouTube export for %s',
+      async (_caller, context) => {
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.exportData('csv', ['id'], { platform: 'youtube' }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(mockPostsService.findAll).not.toHaveBeenCalled();
+      },
+    );
   });
 });

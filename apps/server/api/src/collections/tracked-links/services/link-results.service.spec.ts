@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { LinkResultsService } from '@api/collections/tracked-links/services/link-results.service';
 import type { Prisma } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -101,5 +104,26 @@ describe('LinkResultsService', () => {
       new Date('2026-12-01T00:00:00.000Z'),
       new Date('2026-12-07T23:59:59.999Z'),
     ]);
+  });
+
+  describe.each(OUTSIDE_CALLERS)('for %s', (_name, caller) => {
+    it('counts clicks without the YouTube links', async () => {
+      const { readQuery, service } = makeService();
+
+      await runWithActionOrigin(caller, () => service.getResults('org-1', {}));
+
+      expect(readQuery().sql).toMatch(/link\."platform"[^\n]*<> 'youtube'/u);
+    });
+
+    it('refuses the results of YouTube links', async () => {
+      const { findMany, service } = makeService();
+
+      await expect(
+        runWithActionOrigin(caller, () =>
+          service.getResults('org-1', { platform: 'youtube' }),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      expect(findMany).not.toHaveBeenCalled();
+    });
   });
 });

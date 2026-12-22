@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { TurboRunSummaryService } from '@api/services/turbo-run/turbo-run-summary.service';
 import {
   ContentFormat,
@@ -282,5 +287,67 @@ describe('TurboRunSummaryService assignee projection', () => {
       reviewDecision: ReviewDecision.APPROVED,
       versionPinId: 'pin-1',
     });
+  });
+});
+
+describe('TurboRunSummaryService YouTube is available only in the Genfeed app', () => {
+  const prisma = {
+    member: { findMany: vi.fn() },
+    post: { findMany: vi.fn() },
+    postAnalytics: { findMany: vi.fn() },
+  };
+  const service = new TurboRunSummaryService(
+    prisma as never,
+    { toPublicInterface: vi.fn() } as never,
+  );
+
+  const summarize = async (
+    callerContext?: Parameters<typeof runWithActionOrigin>[0],
+  ) => {
+    prisma.post.findMany.mockResolvedValue([]);
+    prisma.member.findMany.mockResolvedValue([]);
+    prisma.postAnalytics.findMany.mockClear();
+    prisma.postAnalytics.findMany.mockResolvedValue([]);
+    const run = () =>
+      service.toTurboRunSummary({
+        brandId: 'brand-1',
+        config: {},
+        createdAt: new Date('2026-08-19T10:00:00.000Z'),
+        id: 'run-1',
+        items: [
+          {
+            format: ContentFormat.IMAGE,
+            id: 'item-1',
+            postId: 'post-1',
+            reviewDecision: ReviewDecision.UNSET,
+            status: TurboRunItemStatus.COMPLETED,
+          },
+        ],
+        organizationId: 'org-1',
+        status: TurboRunStatus.COMPLETED,
+      } as never);
+    if (callerContext) await runWithActionOrigin(callerContext, run);
+    else await run();
+    return prisma.postAnalytics.findMany.mock.calls[0][0].where;
+  };
+
+  it.each(OUTSIDE_CALLERS)(
+    'reads linked-post metrics without YouTube for %s',
+    async (_caller, callerContext) => {
+      expect((await summarize(callerContext)).AND).toEqual([
+        { platform: { not: 'YOUTUBE' } },
+      ]);
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'reads linked-post metrics on every platform for %s',
+    async (_caller, callerContext) => {
+      expect((await summarize(callerContext)).AND).toEqual([{}]);
+    },
+  );
+
+  it('reads linked-post metrics on every platform with no caller context', async () => {
+    expect((await summarize()).AND).toEqual([{}]);
   });
 });

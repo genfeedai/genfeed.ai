@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import {
   formatReportDeliveryError,
@@ -56,6 +61,9 @@ function register(
       findCommentConversationId?: ReturnType<typeof vi.fn>;
       postWorkflowReply?: ReturnType<typeof vi.fn>;
     };
+    youtubeSocialAdapter?: {
+      createCommentChecker: ReturnType<typeof vi.fn>;
+    };
     prisma?: {
       workflowVersion: { findFirst: ReturnType<typeof vi.fn> };
     };
@@ -66,7 +74,7 @@ function register(
     createHelper(),
     createLogger() as never,
     undefined,
-    undefined,
+    overrides.youtubeSocialAdapter as never,
     overrides.socialInboxService as never,
     overrides.twitterService as never,
     overrides.credentialsService as never,
@@ -430,5 +438,45 @@ describe('WorkflowSocialExecutorRegistrarService workflow comment replies', () =
       reason: 'comment_not_in_inbox',
       status: 'skipped',
     });
+  });
+});
+
+describe('WorkflowSocialExecutorRegistrarService YouTube comment trigger', () => {
+  const checkComments = async () => {
+    const engine = register({
+      youtubeSocialAdapter: {
+        createCommentChecker: vi.fn(() => async () => ({
+          commentId: 'comment-1',
+          platform: 'youtube',
+          text: 'private comment',
+        })),
+      },
+    });
+    return engine.getExecutor('commentTrigger')?.(
+      {
+        config: { platform: 'youtube' },
+        id: 'trigger',
+        inputs: [],
+        label: 'New comment',
+        type: 'commentTrigger',
+      },
+      new Map(),
+      digestContext,
+    );
+  };
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses to read comments for %s',
+    async (_name, context) => {
+      await expect(
+        runWithActionOrigin(context, checkComments),
+      ).rejects.toMatchObject({ status: 403 });
+    },
+  );
+
+  it.each(IN_APP_CALLERS)('reads comments for %s', async (_name, context) => {
+    await expect(
+      runWithActionOrigin(context, checkComments),
+    ).resolves.toMatchObject({ commentId: 'comment-1' });
   });
 });

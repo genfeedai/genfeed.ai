@@ -156,7 +156,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/voices/services/voice-generation.service.spec.ts',
   'apps/server/api/src/collections/workflow-executions/services/workflow-executions.service.spec.ts',
   'apps/server/api/src/collections/workflows/controllers/workflow-execution.controller.spec.ts',
-  'apps/server/api/src/collections/workflows/services/review-gate-notification.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-execution-queue.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-execution-runner.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-executor.service.spec.ts',

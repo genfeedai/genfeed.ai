@@ -1,6 +1,7 @@
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { type WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
+import { withoutHiddenYoutubeRunData } from '@api/collections/workflow-executions/utils/hidden-youtube-run.util';
 import { type WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
@@ -320,15 +321,16 @@ export class WorkflowRunControlService {
     runId: string,
     organizationId: string,
   ): Promise<Record<string, unknown>> {
-    const execution = await this.workflowExecutionsService.findOne({
+    const stored = await this.workflowExecutionsService.findOne({
       id: runId,
       organizationId: organizationId,
       workflowId: workflowId,
     });
 
-    if (!execution) {
+    if (!stored) {
       throw new NotFoundException('Execution run', runId);
     }
+    const execution = withoutHiddenYoutubeRunData(stored);
 
     return {
       completedAt: execution.completedAt,

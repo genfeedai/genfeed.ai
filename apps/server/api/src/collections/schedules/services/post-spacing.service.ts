@@ -1,3 +1,8 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
@@ -67,6 +72,13 @@ export class PostSpacingService {
       id: credentialId,
       isConnected: true,
     };
+    if (isYoutubeHiddenFrom()) {
+      const target = await this.prisma.credential.findFirst({
+        where: scopedWhere(user.organizationId, filter),
+        select: { platform: true },
+      });
+      assertPlatformAvailable(target?.platform);
+    }
     if (minutes !== undefined) {
       const updated = await this.prisma.credential.updateMany({
         where: scopedWhere(user.organizationId, filter),
@@ -132,6 +144,7 @@ export class PostSpacingService {
     const accounts = await this.prisma.credential.findMany({
       where: scopedWhere(user.organizationId, {
         ...brandFilter(user),
+        ...hiddenYoutubeWhere('YOUTUBE'),
         id: { in: [...new Set(targets.map((t) => t.credentialId))] },
         isConnected: true,
       }),

@@ -24,6 +24,8 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
   serializeSingle: vi.fn((_req, _serializer, data) => ({ data })),
 }));
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { TrendsController } from '@api/collections/trends/controllers/trends.controller';
 import { TrendsDiscoveryController } from '@api/collections/trends/controllers/trends-discovery.controller';
@@ -831,6 +833,22 @@ describe('TrendsController', () => {
   });
 
   describe('getTrendIdeas', () => {
+    it.each(OUTSIDE_CALLERS)(
+      'refuses ideas from YouTube trends for %s',
+      async (_name, caller) => {
+        mockTrendsService.getTrends.mockResolvedValue([mockTrend]);
+        await expect(
+          runWithActionOrigin(caller, () =>
+            controller.getTrendIdeas(mockReq, mockUser, {
+              limit: 1,
+              platform: Platform.YOUTUBE,
+            }),
+          ),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        expect(finalizeDeferredTextCredits).not.toHaveBeenCalled();
+      },
+    );
+
     it.each([[2], [2, 3]])(
       'finalizes successful completion accounting once: %j',
       async (...amounts: number[]) => {

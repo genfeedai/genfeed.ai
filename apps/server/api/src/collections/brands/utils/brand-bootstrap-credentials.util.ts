@@ -1,3 +1,4 @@
+import { withoutHiddenYoutube } from '@api/action-origin/youtube-app-only.policy';
 import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
 import {
   resolveAdsCapability,
@@ -116,10 +117,11 @@ export function mapBootstrapCredentials(
   if (!Array.isArray(credentials)) {
     return [];
   }
-  return credentials.flatMap((credential) => {
+  const mapped = credentials.flatMap((credential) => {
     if (!credential || typeof credential !== 'object') {
       return [];
     }
     return [toBootstrapCredential(credential as BootstrapCredentialRow)];
   });
+  return withoutHiddenYoutube(mapped, ({ platform }) => platform);
 }

@@ -1,5 +1,7 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { PostGroupsQueryDto } from '@api/collections/post-groups/dto/post-groups-query.dto';
 import type { SchedulerPostGroup } from '@api/collections/post-groups/services/post-group.types';
+import { getActionableRelease } from '@api/collections/post-groups/services/post-group-actionable-release.util';
 import {
   approveScheduledReleaseTargets,
   invalidateReleaseApprovals,
@@ -21,7 +23,10 @@ import {
   findBoundGroupId,
   ReleaseBindingLostError,
 } from '@api/collections/post-groups/services/post-group-release-binding.util';
-import { deriveReleaseTitle } from '@api/collections/post-groups/services/post-group-release-projection.util';
+import {
+  assertTargetsAvailable,
+  deriveReleaseTitle,
+} from '@api/collections/post-groups/services/post-group-release-projection.util';
 import {
   approvalFailureReason,
   moveCommentRows,
@@ -311,6 +316,7 @@ export class PostGroupsService {
     if (!post) {
       throw new NotFoundException('Post', postId);
     }
+    assertPlatformAvailable(post.platform);
     if (post.parentId) {
       throw new BadRequestException(
         'Schedule the thread root. Replies cannot be scheduled as their own release.',
@@ -409,6 +415,7 @@ export class PostGroupsService {
         organizationId,
         existing.id,
       );
+      assertTargetsAvailable(currentTargets);
       const currentStatus = this.contractService.deriveReleaseStatus(
         existing.id,
         currentTargets.map((target) => target.targetExecutionState),
@@ -512,19 +519,14 @@ export class PostGroupsService {
     const scheduledDate = this.contractService.readScheduledDate(body);
     this.contractService.parseFutureScheduleDate(scheduledDate);
 
-    const existing = await this.prisma.$transaction(async (tx) => {
-      const group = await this.persistenceService.getGroupOrThrow(
+    const existing = await this.prisma.$transaction((tx) =>
+      getActionableRelease(
+        this.persistenceService,
         tx,
         organizationId,
         groupId,
-      );
-      const targets = await this.persistenceService.getTargets(
-        tx,
-        organizationId,
-        group.id,
-      );
-      return { group, targets };
-    });
+      ),
+    );
 
     if (this.contractService.hasPublishedTarget(existing.targets)) {
       const idempotencyKey = `calendar-republish:${groupId}:${scheduledDate}`;
@@ -671,15 +673,11 @@ export class PostGroupsService {
       this.targetOperationDependencies(),
     );
     const release = await this.prisma.$transaction(async (tx) => {
-      const group = await this.persistenceService.getGroupOrThrow(
+      const { group, targets } = await getActionableRelease(
+        this.persistenceService,
         tx,
         organizationId,
         releaseId,
-      );
-      const targets = await this.persistenceService.getTargets(
-        tx,
-        organizationId,
-        group.id,
       );
 
       /**
@@ -888,15 +886,11 @@ export class PostGroupsService {
     targetIds?: readonly string[],
   ): Promise<IReleaseGroup> {
     const release = await this.prisma.$transaction(async (tx) => {
-      const group = await this.persistenceService.getGroupOrThrow(
+      const { group, targets } = await getActionableRelease(
+        this.persistenceService,
         tx,
         organizationId,
         groupId,
-      );
-      const targets = await this.persistenceService.getTargets(
-        tx,
-        organizationId,
-        group.id,
       );
       const settle = trackStatus(tx, this.contractService, group.id, targets);
       for (const targetId of targetIds ?? []) {

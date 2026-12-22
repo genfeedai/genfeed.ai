@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { AgentTrendsToolHandler } from '@api/services/agent-orchestrator/tools/agent-trends-tool-handler.service';
 
 const HOUR_MS = 3_600_000;
@@ -428,5 +433,37 @@ describe('AgentTrendsToolHandler', () => {
 
       expect(result).toMatchObject({ success: false });
     });
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    const readAll = async () => {
+      const { getTrends, readTrends } = handlerWith({
+        twitter: [trendRow('t1', 'twitter', 90, 1)],
+        youtube: [trendRow('y1', 'youtube', 95, 1)],
+      });
+      const result = await getTrends({}, ctx);
+      const { trends } = result.data as { trends: Array<{ id: string }> };
+      return {
+        ids: trends.map(({ id }) => id).sort(),
+        platforms: readTrends.mock.calls.map(([, , platform]) => platform),
+      };
+    };
+
+    it.each(OUTSIDE_CALLERS)(
+      'reads every other platform for %s',
+      async (_name, caller) => {
+        const { ids, platforms } = await runWithActionOrigin(caller, readAll);
+        expect(ids).toEqual(['t1']);
+        expect(platforms).not.toContain('youtube');
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'reads YouTube too for %s',
+      async (_name, caller) => {
+        const { ids } = await runWithActionOrigin(caller, readAll);
+        expect(ids).toEqual(['t1', 'y1']);
+      },
+    );
   });
 });

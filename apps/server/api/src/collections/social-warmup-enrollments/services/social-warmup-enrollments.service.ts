@@ -1,3 +1,8 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { CompleteSocialWarmupItemDto } from '@api/collections/social-warmup-enrollments/dto/complete-social-warmup-item.dto';
 import type { CreateSocialWarmupEnrollmentDto } from '@api/collections/social-warmup-enrollments/dto/create-social-warmup-enrollment.dto';
 import type { SocialWarmupEnrollmentsQueryDto } from '@api/collections/social-warmup-enrollments/dto/social-warmup-enrollments-query.dto';
@@ -186,6 +191,9 @@ export class SocialWarmupEnrollmentsService {
     const where = scopedWhere(context.organizationId, {
       brandId: context.brandId,
       ...(query.credential ? { credentialId: query.credential } : {}),
+      ...(isYoutubeHiddenFrom()
+        ? { credential: { is: hiddenYoutubeWhere('YOUTUBE') } }
+        : {}),
     });
     const [docs, total] = await Promise.all([
       this.prisma.socialWarmupEnrollment.findMany({
@@ -601,6 +609,7 @@ export class SocialWarmupEnrollmentsService {
         id: enrollment.credentialId,
       }),
     });
+    assertPlatformAvailable(credential?.platform);
     return this.hydrateEnrollment(enrollment, credential ?? undefined);
   }
 
@@ -617,6 +626,7 @@ export class SocialWarmupEnrollmentsService {
     if (!credential) {
       throw new NotFoundException('Credential', credentialId);
     }
+    assertPlatformAvailable(credential.platform);
     return credential;
   }
 

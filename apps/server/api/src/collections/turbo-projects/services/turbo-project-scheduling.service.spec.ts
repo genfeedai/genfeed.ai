@@ -1,3 +1,5 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { TurboProjectSchedulingService } from '@api/collections/turbo-projects/services/turbo-project-scheduling.service';
 import {
   IngredientCategory,
@@ -884,5 +886,28 @@ describe('TurboProjectSchedulingService', () => {
       ).rejects.toThrow('not connected to this brand');
       expect(postsService.batchSchedule).not.toHaveBeenCalled();
     });
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses %s a YouTube destination',
+      async (_name, caller) => {
+        prisma.credential.findMany.mockResolvedValue([
+          { id: 'credential-youtube', platform: 'YOUTUBE' },
+        ]);
+        await expect(
+          runWithActionOrigin(caller, () =>
+            service.schedule(
+              'project-1',
+              {
+                targets: [
+                  { credentialId: 'credential-youtube', platform: 'youtube' },
+                ],
+              },
+              scope,
+            ),
+          ),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        expect(postsService.batchSchedule).not.toHaveBeenCalled();
+      },
+    );
   });
 });

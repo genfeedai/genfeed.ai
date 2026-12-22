@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  assertPlatformAvailable,
+  YoutubeAppOnlyException,
+} from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { ContentLearningController } from '@api/collections/content-learning/controllers/content-learning.controller';
 import type { LearningAccountService } from '@api/collections/content-learning/services/learning-account.service';
@@ -214,7 +220,7 @@ describe('content-learning pilot routes and brand-restricted keys', () => {
     requestId: '11111111-1111-4111-8111-111111111111',
   };
 
-  function pilotController() {
+  function pilotController(platform = 'TWITTER') {
     const reached: string[] = [];
     const pilots = {
       list: async () => {
@@ -230,7 +236,13 @@ describe('content-learning pilot routes and brand-restricted keys', () => {
         return { id: 'operation' };
       },
     };
-    const accounts = { read: async () => ({ brandId: 'brand-a' }) };
+    const accounts = {
+      credential: async () => {
+        assertPlatformAvailable(platform);
+        return { id: credentialId };
+      },
+      read: async () => ({ brandId: 'brand-a' }),
+    };
     const operations = { assertMember: async () => undefined };
     const controller = new ContentLearningController(
       accounts as unknown as LearningAccountService,
@@ -278,4 +290,18 @@ describe('content-learning pilot routes and brand-restricted keys', () => {
 
     expect(reached).toEqual(['list']);
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses %s the pilots of a YouTube account',
+    async (_name, caller) => {
+      const { controller, reached } = pilotController('YOUTUBE');
+
+      await expect(
+        runWithActionOrigin(caller, () =>
+          controller.experiments(request, key(), credentialId),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      expect(reached).toEqual([]);
+    },
+  );
 });

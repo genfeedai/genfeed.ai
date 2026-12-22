@@ -1,3 +1,10 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import { analyticsCollectionAuthorizationFixture as baseAuthorizationFixture } from '@api/analytics/analytics-collection-authorization.fixture';
 import { LearningCheckpointService } from '@api/collections/content-learning/services/learning-checkpoint.service';
 import { learningHash } from '@api/collections/content-learning/services/learning-operation.service';
@@ -705,6 +712,82 @@ describe('active scoped daily analytics reads', () => {
       'organizationId is required',
     );
   });
+});
+
+describe('YouTube is available only in the Genfeed app (post analytics)', () => {
+  const rows = [
+    { platform: 'YOUTUBE', totalViews: 900, totalLikes: 0 },
+    { platform: 'TWITTER', totalViews: 100, totalLikes: 0 },
+  ];
+
+  async function serviceOver() {
+    const findMany = vi
+      .fn()
+      .mockImplementation(({ where }) =>
+        Promise.resolve(rowsMatchingPlatformWhere(rows, where)),
+      );
+    const dependencies = await persistenceDependencies();
+    const service = new PostAnalyticsService(
+      asPrismaService({ postAnalytics: { findMany } }),
+      {} as LoggerService,
+      {} as PostsService,
+      {} as OutliersService,
+      dependencies.checkpoints,
+      dependencies.workflowQueue,
+    );
+    return service;
+  }
+
+  it.each(OUTSIDE_CALLERS)(
+    'leaves YouTube out of the summary for %s',
+    async (_caller, context) => {
+      const service = await serviceOver();
+      const summary = await runWithActionOrigin(context, () =>
+        service.getPostAnalyticsSummary('post', 'org'),
+      );
+      expect(Object.keys(summary.platforms)).toEqual(['TWITTER']);
+      expect(summary.totalViews).toBe(100);
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'still counts YouTube in the summary for %s',
+    async (_caller, context) => {
+      const service = await serviceOver();
+      const summary = await runWithActionOrigin(context, () =>
+        service.getPostAnalyticsSummary('post', 'org'),
+      );
+      expect(Object.keys(summary.platforms).sort()).toEqual([
+        'TWITTER',
+        'YOUTUBE',
+      ]);
+      expect(summary.totalViews).toBe(1000);
+    },
+  );
+
+  it('still counts YouTube when no caller is recorded', async () => {
+    const service = await serviceOver();
+    const summary = await service.getPostAnalyticsSummary('post', 'org');
+    expect(summary.totalViews).toBe(1000);
+  });
+
+  it.each(OUTSIDE_CALLERS)(
+    'leaves YouTube out of a date range for %s and refuses an explicit YouTube filter',
+    async (_caller, context) => {
+      const service = await serviceOver();
+      const start = new Date('2026-01-01');
+      const end = new Date('2026-01-31');
+      const results = await runWithActionOrigin(context, () =>
+        service.getAnalyticsByDateRange('post', start, end, 'org'),
+      );
+      expect(results.map((entry) => entry.platform)).toEqual(['TWITTER']);
+      await expect(
+        runWithActionOrigin(context, () =>
+          service.getAnalyticsByDateRange('post', start, end, 'org', 'YOUTUBE'),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+    },
+  );
 });
 
 function observationSource(): LearningPublicationSourceV1 {

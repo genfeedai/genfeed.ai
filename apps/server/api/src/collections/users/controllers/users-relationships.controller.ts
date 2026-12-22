@@ -1,3 +1,4 @@
+import { hiddenYoutubeWhere } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { MembersService } from '@api/collections/members/services/members.service';
@@ -223,7 +224,7 @@ export class UsersRelationshipsController {
       });
     const data = await this.brandsService.findAll(
       {
-        include: { credentials: true },
+        include: { credentials: { where: hiddenYoutubeWhere('YOUTUBE') } },
         orderBy: handleQuerySort(query.sort),
         where: {
           AND: [

@@ -1,3 +1,4 @@
+import { assertYoutubeAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { SocialInboxService } from '@api/collections/social-inbox/services/social-inbox.service';
 import { fillCommenterName } from '@api/collections/social-inbox/services/social-inbox-commenter-name.util';
@@ -411,8 +412,9 @@ export class WorkflowSocialExecutorRegistrarService {
       }
       return adapter.createEngagementChecker()(params);
     });
-    input.commentTriggerExecutor.setChecker((params) => {
+    input.commentTriggerExecutor.setChecker(async (params) => {
       if (params.platform === Platform.YOUTUBE) {
+        assertYoutubeAvailable();
         if (!youtubeSocialAdapter) {
           throw new Error('YouTube social adapter is not available');
         }

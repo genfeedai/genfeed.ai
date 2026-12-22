@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { AccountHealthService } from '@api/collections/credentials/services/account-health.service';
 import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import {
@@ -494,5 +500,56 @@ describe('AccountHealthService', () => {
     });
     expect(failed.signals.accountAgeStatus).toBe('FAILED');
     expect(failed.signals.accountAgeDays).toBeNull();
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube channels out of the brand health list for %s',
+      async (_name, origin) => {
+        await runWithActionOrigin(origin, () =>
+          service.listBrandHealth('org-1', 'brand-1'),
+        );
+
+        expect(prisma.credential.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ platform: { not: 'YOUTUBE' } }),
+          }),
+        );
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still reads YouTube channels for the brand health list for %s',
+      async (_name, origin) => {
+        await runWithActionOrigin(origin, () =>
+          service.listBrandHealth('org-1', 'brand-1'),
+        );
+
+        const [query] = prisma.credential.findMany.mock.calls[0] as [
+          { where: Record<string, unknown> },
+        ];
+        expect(query.where).not.toHaveProperty('platform');
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses to assess a YouTube channel for %s',
+      async (_name, origin) => {
+        prisma.credential.findFirst.mockResolvedValue(
+          makeCredential({ platform: 'YOUTUBE' }),
+        );
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.assessCredentialHealth({
+              brandId: 'brand-1',
+              credentialId: 'credential-1',
+              organizationId: 'org-1',
+            }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(prisma.$executeRaw).not.toHaveBeenCalled();
+      },
+    );
   });
 });

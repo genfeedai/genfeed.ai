@@ -4,6 +4,10 @@
  * integrations used only for export. Extracted from AnalyticsService (#753).
  */
 
+import {
+  assertPlatformAvailable,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
@@ -112,6 +116,7 @@ export class AnalyticsExportService {
       matchStage.brandId = scope.brandId;
     }
     if (scope.platform) {
+      assertPlatformAvailable(scope.platform);
       matchStage.platform = scope.platform;
     }
     if (scope.postId) {
@@ -137,7 +142,10 @@ export class AnalyticsExportService {
       pagination: true,
       sort: { publicationDate: -1 },
     });
-    const docs = (result as unknown as { docs?: ExportPostData[] }).docs || [];
+    const docs = withoutHiddenYoutube(
+      (result as unknown as { docs?: ExportPostData[] }).docs || [],
+      (doc) => doc.credential.platform,
+    );
 
     // Batch fetch analytics by platform to avoid N+1 queries
     const statsMap = await this.batchFetchAnalytics(docs);

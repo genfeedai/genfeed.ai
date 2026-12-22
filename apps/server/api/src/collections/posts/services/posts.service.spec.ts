@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { InvalidChannelTargetScheduleException } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
@@ -1057,6 +1063,70 @@ describe('PostsService batchSchedule', () => {
 
       expect(post.update).toHaveBeenCalled();
     });
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    const readPost = (platform: string | null) => {
+      const made = makeService();
+      made.post.findFirst.mockResolvedValue({
+        id: 'post-1',
+        organizationId: 'org-1',
+        platform,
+      });
+      return made;
+    };
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses a YouTube post named by id for %s',
+      async (_name, origin) => {
+        const { service } = readPost('youtube');
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.findOne({ id: 'post-1', organizationId: 'org-1' }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'still opens a post on another platform for %s',
+      async (_name, origin) => {
+        const { service } = readPost('twitter');
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.findOne({ id: 'post-1', organizationId: 'org-1' }),
+          ),
+        ).resolves.toMatchObject({ id: 'post-1', platform: 'twitter' });
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'still opens a post with no platform for %s',
+      async (_name, origin) => {
+        const { service } = readPost(null);
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.findOne({ id: 'post-1', organizationId: 'org-1' }),
+          ),
+        ).resolves.toMatchObject({ id: 'post-1' });
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still opens a YouTube post for %s',
+      async (_name, origin) => {
+        const { service } = readPost('youtube');
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.findOne({ id: 'post-1', organizationId: 'org-1' }),
+          ),
+        ).resolves.toMatchObject({ id: 'post-1', platform: 'youtube' });
+      },
+    );
   });
 
   it('skips the database entirely for an empty batch', async () => {

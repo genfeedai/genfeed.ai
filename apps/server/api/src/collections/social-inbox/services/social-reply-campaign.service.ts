@@ -1,4 +1,8 @@
 import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
+import {
   boundLimit,
   boundPage,
   sanitizeBody,
@@ -104,6 +108,7 @@ export class SocialReplyCampaignService {
       'Social reply campaign',
       campaignId,
     );
+    assertPlatformAvailable(campaign.platform);
 
     return campaign;
   }
@@ -112,6 +117,7 @@ export class SocialReplyCampaignService {
     scope: SocialInboxScope,
     input: SocialReplyCampaignCreateInput,
   ): Promise<SocialReplyCampaign> {
+    assertPlatformAvailable(input.platform);
     const bodyTemplate = sanitizeBody(input.bodyTemplate);
     const conversationIds = this.dedupeConversationIds(input.conversationIds);
     const conversations = await this.loadEnrollableConversations(
@@ -511,9 +517,12 @@ export class SocialReplyCampaignService {
     query: SocialReplyCampaignListQuery,
   ): Prisma.SocialReplyCampaignWhereInput {
     const brandId = query.brandId ?? scope.brandId;
+    assertPlatformAvailable(query.platform);
     return {
       ...(brandId ? { brandId } : {}),
-      ...(query.platform ? { platform: query.platform } : {}),
+      ...(query.platform
+        ? { platform: query.platform }
+        : hiddenYoutubeWhere('youtube')),
       ...(query.status ? { status: query.status } : {}),
     };
   }

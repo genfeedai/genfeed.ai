@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { PostsController } from '@api/collections/posts/controllers/posts.controller';
 import { PostsModule } from '@api/collections/posts/posts.module';
 import { PostLinkTrackingService } from '@api/collections/posts/services/post-link-tracking.service';
@@ -466,6 +471,29 @@ describe('PostsAnalyticsController', () => {
         totalPosts: 0,
         workflowJobId: 'organization-workflow-job',
         workflowId: 'analytics.organization-refresh',
+      });
+    });
+
+    it('lets a member refresh YouTube right after an outside caller refreshed without it', async () => {
+      const cache = new Map<string, unknown>();
+      mockPostsService.getCachedData.mockImplementation(
+        async (key: string) => cache.get(key) ?? null,
+      );
+      mockPostsService.setCachedData.mockImplementation(
+        async (key: string, value: unknown) => {
+          cache.set(key, value);
+        },
+      );
+
+      await runWithActionOrigin(OUTSIDE_CALLERS[0][1], () =>
+        controller.refreshAllAnalytics(mockUser),
+      );
+      const result = await runWithActionOrigin(IN_APP_CALLERS[0][1], () =>
+        controller.refreshAllAnalytics(mockUser),
+      );
+
+      expect(result.data?.attributes).toMatchObject({
+        workflowJobId: 'organization-workflow-job',
       });
     });
   });

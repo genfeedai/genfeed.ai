@@ -1,6 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { RedisCacheInterceptor } from '@api/cache/redis/redis-cache.interceptor';
 import { CacheService } from '@api/services/cache/cache.service';
 import type { CacheOptions } from '@api/shared/interfaces/cache/cache.interfaces';
+import { ActionOrigin, type ActionOriginContext } from '@genfeedai/contracts';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -685,4 +688,41 @@ describe('RedisCacheInterceptor', () => {
       });
     });
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'never serves %s the response cached for the app',
+    async (_name, caller) => {
+      const stored = new Map<string, unknown>();
+      reflector.get.mockReturnValue({
+        keyGenerator: () => 'accounts',
+        ttl: 60,
+      } as CacheOptions);
+      cacheService.get.mockImplementation(
+        async (key: string) => (stored.get(key) ?? null) as never,
+      );
+      cacheService.set.mockImplementation(async (key: string, value) => {
+        stored.set(key, value);
+        return true;
+      });
+      const read = (origin: ActionOriginContext, body: string) =>
+        runWithActionOrigin(origin, async () => {
+          const response = await firstValueFrom(
+            await interceptor.intercept(mockExecutionContext, {
+              handle: () => of({ data: body }),
+            }),
+          );
+          await drainPromises();
+          return response;
+        });
+      const app = { origin: ActionOrigin.UI };
+
+      await read(app, 'with youtube');
+
+      expect(await read(caller, 'without youtube')).toEqual({
+        data: 'without youtube',
+      });
+      expect(await read(app, 'fresh')).toEqual({ data: 'with youtube' });
+      expect(await read(caller, 'fresh')).toEqual({ data: 'without youtube' });
+    },
+  );
 });

@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { RolesGuardRequest } from '@api/helpers/guards/roles/roles.guard';
 import { ForbiddenException } from '@nestjs/common';
@@ -157,4 +162,31 @@ describe('CredentialSettingsController', () => {
 
     expect(removed).toEqual([]);
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'leaves a YouTube channel connected for %s',
+    async (_name, caller) => {
+      storedChannel = { ...storedChannel, platform: 'youtube' };
+      await runWithActionOrigin(caller, async () => {
+        await expect(
+          controller.previewDisconnect(request, user, 'cred-1'),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        await expect(
+          controller.disconnect(request, user, 'cred-1'),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      });
+      expect(removed).toEqual([]);
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'disconnects a YouTube channel for %s',
+    async (_name, caller) => {
+      storedChannel = { ...storedChannel, platform: 'youtube' };
+      await runWithActionOrigin(caller, () =>
+        controller.disconnect(request, user, 'cred-1'),
+      );
+      expect(removed).toEqual(['cred-1']);
+    },
+  );
 });

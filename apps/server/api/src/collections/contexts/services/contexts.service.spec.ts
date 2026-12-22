@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { ContextEmbeddingProviderService } from '@api/collections/contexts/services/context-embedding-provider.service';
 import type { ContextEmbeddingWriteService } from '@api/collections/contexts/services/context-embedding-write.service';
 
@@ -387,5 +390,26 @@ describe('ContextsService.findAll', () => {
     );
 
     expect(result).toMatchObject({ docs: [{ id: 'hit' }], totalDocs: 1 });
+  });
+});
+
+describe.each(OUTSIDE_CALLERS)('ContextsService for %s', (_name, caller) => {
+  it('refuses to build a context from YouTube', async () => {
+    const { service, tables } = buildService();
+
+    await expect(
+      runWithActionOrigin(caller, () =>
+        service.autoCreateFromAccount(
+          {
+            brandId: 'brand-1',
+            description: 'Voice',
+            label: 'Voice',
+            platform: 'youtube',
+          },
+          'org-1',
+        ),
+      ),
+    ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+    expect(tables.contextBase).toEqual([]);
   });
 });

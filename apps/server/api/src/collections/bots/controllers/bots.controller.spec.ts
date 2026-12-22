@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BotsController } from '@api/collections/bots/controllers/bots.controller';
 import type { BotDocument } from '@api/collections/bots/schemas/bot.schema';
@@ -59,6 +64,28 @@ describe('BotsController identity gates', () => {
   });
 
   describe('buildFindAllQuery', () => {
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube bots out of the list for %s',
+      (_name, context) => {
+        const query = runWithActionOrigin(context, () =>
+          controller.buildFindAllQuery(mockUser, {} as never),
+        );
+
+        expect(query.where).toMatchObject({
+          NOT: { platforms: { has: 'youtube' } },
+          organizationId,
+        });
+      },
+    );
+
+    it.each(IN_APP_CALLERS)('lists YouTube bots for %s', (_name, context) => {
+      const query = runWithActionOrigin(context, () =>
+        controller.buildFindAllQuery(mockUser, {} as never),
+      );
+
+      expect(query.where).not.toHaveProperty('NOT');
+    });
+
     it('scopes organization listings to organizationId', () => {
       expect(
         controller.buildFindAllQuery(mockUser, {

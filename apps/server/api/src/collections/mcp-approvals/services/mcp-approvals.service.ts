@@ -1,3 +1,8 @@
+import {
+  assertPlatformAvailable,
+  isYoutubeHiddenFrom,
+  YoutubeAppOnlyException,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { CreateMcpApprovalDto } from '@api/collections/mcp-approvals/dto/create-mcp-approval.dto';
@@ -8,6 +13,7 @@ import {
 } from '@api/collections/mcp-approvals/schemas/mcp-approval-pricing.schema';
 import { McpApprovalPricingService } from '@api/collections/mcp-approvals/services/mcp-approval-pricing.service';
 import { expireStaleMcpApprovals } from '@api/collections/mcp-approvals/utils/mcp-approval-expiry.util';
+import { readReleaseTargets } from '@api/collections/mcp-approvals/utils/mcp-approval-self-confirm.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import {
@@ -32,6 +38,7 @@ import { buildLogicalWriteKey } from '@genfeedai/actions/server';
 import { ActivityKey, ActivitySource, MemberRole } from '@genfeedai/contracts';
 import { MCP_APPROVAL_EXCLUDED_INDEXES_ARGUMENT } from '@genfeedai/contracts/interfaces';
 import {
+  CredentialPlatform,
   type McpApproval,
   McpApprovalStatus,
   Prisma,
@@ -77,6 +84,35 @@ export class McpApprovalsService extends BaseService<
     super(prisma, 'mcpApproval', logger);
   }
 
+  /**
+   * Refuses an outside caller's request that names a YouTube target, by its
+   * platform or by a YouTube credential, before any approval exists.
+   */
+  private async assertNoHiddenYoutubeTarget(
+    organizationId: string,
+    args: Record<string, unknown>,
+  ): Promise<void> {
+    if (!isYoutubeHiddenFrom()) return;
+    const targets = readReleaseTargets(args);
+    for (const target of targets) assertPlatformAvailable(target.platform);
+    // Bulk generation names the platforms it writes for.
+    if (Array.isArray(args.platforms)) {
+      for (const platform of args.platforms) assertPlatformAvailable(platform);
+    }
+    const credentialIds = targets
+      .map((target) => target.credentialId)
+      .filter((id): id is string => typeof id === 'string' && id !== '');
+    if (credentialIds.length === 0) return;
+    const youtubeCredential = await this.prisma.credential.findFirst({
+      select: { id: true },
+      where: scopedWhere(organizationId, {
+        id: { in: credentialIds },
+        platform: CredentialPlatform.YOUTUBE,
+      }),
+    });
+    if (youtubeCredential) throw new YoutubeAppOnlyException();
+  }
+
   async createPending(
     organizationId: string,
     userId: string,
@@ -108,6 +144,8 @@ export class McpApprovalsService extends BaseService<
         ([key]) => key !== MCP_APPROVAL_EXCLUDED_INDEXES_ARGUMENT,
       ),
     );
+    // YouTube stays in the app: an outside caller gets no approval to wait on.
+    await this.assertNoHiddenYoutubeTarget(organizationId, args);
     // An abandoned request is closed before it can match this call or count
     // toward the cap.
     await expireStaleMcpApprovals(this.prisma.mcpApproval, organizationId);

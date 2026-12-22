@@ -1,3 +1,4 @@
+import { assertYoutubeAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type {
   BotDocument,
   BotTarget,
@@ -41,6 +42,7 @@ export class BotsLivestreamDeliveryService {
     const credential = await this.resolveCredential(bot, target);
 
     if (target.platform === Platform.YOUTUBE) {
+      assertYoutubeAvailable();
       const liveChatId = await this.resolveYoutubeLiveChatId(
         target,
         credential,

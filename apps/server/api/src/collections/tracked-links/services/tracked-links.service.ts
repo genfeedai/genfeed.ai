@@ -1,5 +1,10 @@
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeNullableWhere,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
 import { CreateTrackedLinkDto } from '@api/collections/tracked-links/dto/create-tracked-link.dto';
 import { TrackClickDto } from '@api/collections/tracked-links/dto/track-click.dto';
 import { isBlockedRedirectHost } from '@api/collections/tracked-links/utils/redirect-host.util';
@@ -344,6 +349,7 @@ export class TrackedLinksService {
       'Tracked link',
       linkId,
     );
+    assertPlatformAvailable(link.platform);
 
     return link;
   }
@@ -372,7 +378,10 @@ export class TrackedLinksService {
     return this.prisma.trackedLink.findMany({
       orderBy: { createdAt: 'desc' },
       take: CONTENT_STATS_LINK_LIMIT,
-      where: scopedWhere(organizationId, { contentId }),
+      where: scopedWhere(organizationId, {
+        contentId,
+        ...hiddenYoutubeNullableWhere('youtube'),
+      }),
     });
   }
 
@@ -401,6 +410,7 @@ export class TrackedLinksService {
     },
     paging: LinkPageOptions,
   ): Promise<AggregatePaginateResult<TrackedLink>> {
+    assertPlatformAvailable(filters.platform);
     return this.findLinkPage(
       organizationId,
       {
@@ -421,7 +431,10 @@ export class TrackedLinksService {
     filters: Prisma.TrackedLinkWhereInput,
     { limit, page }: LinkPageOptions,
   ): Promise<AggregatePaginateResult<TrackedLink>> {
-    const where = scopedWhere(organizationId, filters);
+    const where = scopedWhere(organizationId, {
+      ...filters,
+      ...hiddenYoutubeNullableWhere('youtube'),
+    });
     const [docs, totalDocs] = await Promise.all([
       this.prisma.trackedLink.findMany({
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
@@ -820,9 +833,12 @@ export class TrackedLinksService {
         throw new NotFoundException('Tracked link', linkId);
       }
 
-      return tx.trackedLink.findFirst({
+      const updated = await tx.trackedLink.findFirst({
         where: scopedWhere(organizationId, { id: linkId }),
       });
+      // Thrown inside the transaction, so a refused update is rolled back.
+      assertPlatformAvailable(updated?.platform);
+      return updated;
     });
 
     this.logger.log(`Tracked link updated: ${linkId}`);
@@ -833,6 +849,8 @@ export class TrackedLinksService {
    * Delete tracked link (soft delete)
    */
   async delete(linkId: string, organizationId: string): Promise<void> {
+    if (isYoutubeHiddenFrom()) await this.getById(linkId, organizationId);
+
     // Scope the soft-delete write by organizationId so a tracked link can only
     // be deleted within its owning tenant (defense-in-depth: no read/write split
     // that could be bypassed by a future caller or a cross-tenant id leak).

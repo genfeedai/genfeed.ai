@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import { AnalyticsAggregationService } from '@api/collections/posts/services/analytics-aggregation.service';
 import { scopedWhere } from '@api/index';
 import { readPostCoverUrl } from '@api/services/source-collector/source-post-cover';
@@ -233,6 +237,7 @@ export class WhatWorkedService {
     const endDate = new Date();
     const startDate = new Date(endDate.getTime() - query.periodDays * DAY_MS);
     const wantedPlatform = query.platform?.trim().toLowerCase();
+    assertPlatformAvailable(wantedPlatform);
     const [top, imports] = await Promise.all([
       this.aggregation.getTopPerformingContent(
         query.organizationId,
@@ -407,7 +412,7 @@ export class WhatWorkedService {
         isDeleted: false,
         ...(platform
           ? { platform: { equals: platform, mode: 'insensitive' as const } }
-          : {}),
+          : hiddenYoutubeWhere('youtube')),
         publishedAt: { gte: startDate, lte: endDate },
         source: {
           is: { isDeleted: false, sourceType: SocialSourceType.OWN_ACCOUNT },

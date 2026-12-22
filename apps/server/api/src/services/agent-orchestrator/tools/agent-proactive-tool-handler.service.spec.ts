@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { AgentProactiveToolHandler } from '@api/services/agent-orchestrator/tools/agent-proactive-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
@@ -450,5 +455,57 @@ describe('AgentProactiveToolHandler', () => {
       success: false,
     });
     expect(patch).not.toHaveBeenCalled();
+  });
+});
+
+describe('AgentProactiveToolHandler YouTube is available only in the Genfeed app', () => {
+  const rows = [
+    {
+      postId: 'ig-post',
+      platform: 'INSTAGRAM',
+      post: { description: 'Reel' },
+      totalLikes: 8,
+      totalComments: 2,
+      totalShares: 3,
+      totalSaves: 1,
+      totalViews: 200,
+    },
+  ];
+  const analyze = async (
+    callerContext?: Parameters<typeof runWithActionOrigin>[0],
+  ) => {
+    const findMany = vi.fn().mockResolvedValue(rows);
+    const handler = new AgentProactiveToolHandler(
+      {} as never,
+      {} as never,
+      undefined,
+      undefined,
+      undefined,
+      { postAnalytics: { findMany } } as never,
+    );
+    const run = () => handler.analyzePerformance({ days: 7 }, context);
+    if (callerContext) await runWithActionOrigin(callerContext, run);
+    else await run();
+    return findMany.mock.calls[0][0].where;
+  };
+
+  it.each(OUTSIDE_CALLERS)(
+    'asks for analytics without YouTube for %s',
+    async (_caller, callerContext) => {
+      expect((await analyze(callerContext)).platform).toEqual({
+        not: 'YOUTUBE',
+      });
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'asks for analytics on every platform for %s',
+    async (_caller, callerContext) => {
+      expect(await analyze(callerContext)).not.toHaveProperty('platform');
+    },
+  );
+
+  it('asks for analytics on every platform with no caller context', async () => {
+    expect(await analyze()).not.toHaveProperty('platform');
   });
 });

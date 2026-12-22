@@ -11,6 +11,10 @@ import {
   buildReadableExecutionWhere,
 } from '@api/collections/workflow-executions/services/workflow-execution-query.util';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
+import {
+  serializeVisibleRun,
+  serializeVisibleRuns,
+} from '@api/collections/workflow-executions/utils/hidden-youtube-run.util';
 import { AGENT_CONVERSATION_WORKFLOW_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import { BatchWorkflowResultsService } from '@api/collections/workflows/services/batch-workflow-results.service';
 import { WorkflowExecutionAuthorizationService } from '@api/collections/workflows/services/workflow-execution-authorization.service';
@@ -28,10 +32,6 @@ import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import { QueryDefaultsUtil } from '@api/helpers/utils/query-defaults/query-defaults.util';
-import {
-  serializeCollection,
-  serializeSingle,
-} from '@api/helpers/utils/response/response.util';
 import { buildSearchWhere } from '@api/helpers/utils/search-where/search-where.util';
 import { handleStableAllowedQuerySort } from '@api/helpers/utils/sort/sort.util';
 import type { PrismaFindAllInput } from '@api/shared/services/base/base.service';
@@ -43,7 +43,6 @@ import {
 } from '@genfeedai/contracts';
 import { HIDDEN_SYSTEM_WORKFLOW_SOURCE_TYPE } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
-import { WorkflowExecutionSerializer } from '@genfeedai/serializers';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import {
   BadRequestException,
@@ -209,7 +208,7 @@ export class WorkflowExecutionsController {
         offset: Number(offset) || 0,
       },
     );
-    return serializeCollection(req, WorkflowExecutionSerializer, result);
+    return serializeVisibleRuns(req, result);
   }
 
   @Get('admin/failures')
@@ -300,7 +299,7 @@ export class WorkflowExecutionsController {
           },
         ),
     );
-    return serializeCollection(req, WorkflowExecutionSerializer, result);
+    return serializeVisibleRuns(req, result);
   }
 
   @Patch('admin/failures/:id/resolution')
@@ -341,7 +340,7 @@ export class WorkflowExecutionsController {
     if (!updated) {
       throw new NotFoundException('Execution');
     }
-    return serializeSingle(req, WorkflowExecutionSerializer, updated);
+    return serializeVisibleRun(req, updated);
   }
 
   @TenantReadPolicy('selected')
@@ -418,7 +417,7 @@ export class WorkflowExecutionsController {
     if (!execution) {
       throw new NotFoundException('Execution');
     }
-    return serializeSingle(req, WorkflowExecutionSerializer, execution);
+    return serializeVisibleRun(req, execution);
   }
 
   @Post()
@@ -452,7 +451,7 @@ export class WorkflowExecutionsController {
       id: result.executionId,
       organizationId: user.organizationId,
     });
-    return serializeSingle(req, WorkflowExecutionSerializer, execution);
+    return serializeVisibleRun(req, execution);
   }
 
   @Patch(':id')
@@ -495,6 +494,6 @@ export class WorkflowExecutionsController {
       id,
       user.organizationId,
     );
-    return serializeSingle(req, WorkflowExecutionSerializer, cancelled);
+    return serializeVisibleRun(req, cancelled);
   }
 }

@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
@@ -501,6 +506,44 @@ describe('ReviewInboxService', () => {
       expect(items.map((item) => item.id)).toEqual([
         'mcp_approval:apr-0',
         'workflow_review_gate:exec-1:review-1',
+      ]);
+    });
+  });
+
+  describe('requests naming YouTube', () => {
+    const pendingIds = async () => {
+      prisma.mcpApproval.findMany.mockResolvedValue(
+        ['youtube', 'instagram'].map((platform) => ({
+          arguments: {
+            release: {
+              brandId: 'brand-1',
+              targets: [{ credentialId: 'credential-1', platform }],
+              title: 'Launch',
+            },
+          },
+          createdAt: new Date('2026-12-01T10:00:00.000Z'),
+          id: platform,
+          pricingQuote: null,
+          toolName: 'create_scheduled_release',
+        })),
+      );
+      const items = await service.listPending(
+        { organizationId: 'org-1' },
+        ownerAccess,
+      );
+      return items.map((item) => item.id).sort();
+    };
+
+    it.each(OUTSIDE_CALLERS)('are left out for %s', async (_name, caller) => {
+      expect(await runWithActionOrigin(caller, pendingIds)).toEqual([
+        'mcp_approval:instagram',
+      ]);
+    });
+
+    it.each(IN_APP_CALLERS)('are listed for %s', async (_name, caller) => {
+      expect(await runWithActionOrigin(caller, pendingIds)).toEqual([
+        'mcp_approval:instagram',
+        'mcp_approval:youtube',
       ]);
     });
   });

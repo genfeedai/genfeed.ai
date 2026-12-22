@@ -15,6 +15,21 @@ import {
 } from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
+// This code waits behind the app-only rule. These tests lift the rule, so the
+// member approval stays covered until YouTube opens to outside callers again.
+// `youtube-app-only.policy.spec.ts` covers the rule itself.
+vi.mock(
+  '@api/action-origin/youtube-app-only.policy',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@api/action-origin/youtube-app-only.policy')
+    >()),
+    assertPlatformAvailable: vi.fn(),
+    assertYoutubeAvailable: vi.fn(),
+    isYoutubeHiddenFrom: vi.fn(() => false),
+  }),
+);
+
 const NOW = new Date('2026-12-09T10:00:00.000Z');
 
 function makePost(platform: CredentialPlatform) {

@@ -1,5 +1,10 @@
+import {
+  assertYoutubeAvailable,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { CollectListeningTopicDto } from '@api/collections/listening-topics/dto/collect-listening-topic.dto';
 import type { ListeningTopicDocument } from '@api/collections/listening-topics/schemas/listening-topic.schema';
+import { visibleSourcesInclude } from '@api/collections/listening-topics/services/listening-topics.service';
 import { SourcePostsService } from '@api/collections/source-posts/services/source-posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
@@ -30,12 +35,6 @@ const RATE_LIMIT_ERROR_PATTERN =
 const UNDETERMINED_LANGUAGE = 'und';
 
 const LISTENING_SOURCE_COLLECTION_CONCURRENCY = 3;
-const finalTopicInclude = {
-  sources: {
-    orderBy: { createdAt: 'asc' as const },
-    where: { isDeleted: false },
-  },
-} as const;
 
 type CollectorSource = {
   avatarUrl?: string | null;
@@ -119,17 +118,23 @@ export class ListeningTopicCollectorService {
       throw new NotFoundException({ message: 'Listening topic not found' });
     }
 
+    const sources = withoutHiddenYoutube(
+      topic.sources,
+      ({ platform }) => platform,
+    );
+    if (topic.sources.length && !sources.length) assertYoutubeAvailable();
+
     const limit = createConcurrencyLimit(
       LISTENING_SOURCE_COLLECTION_CONCURRENCY,
     );
     await Promise.all(
-      topic.sources.map((topicSource) =>
+      sources.map((topicSource) =>
         limit(() => this.collectSource(topic, topicSource, dto.limit ?? 25)),
       ),
     );
 
     const updated = await this.prisma.listeningTopic.findFirst({
-      include: finalTopicInclude,
+      include: visibleSourcesInclude(),
       where: scopedWhere(context.organizationId, {
         brandId: context.brandId,
         id: topicId,

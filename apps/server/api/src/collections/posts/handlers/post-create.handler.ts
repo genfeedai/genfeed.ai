@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
@@ -168,6 +169,8 @@ export async function createPost({
       HttpStatus.BAD_REQUEST,
     );
   }
+  // An outside caller neither saves nor starts anything on YouTube.
+  assertPlatformAvailable(domainPlatform);
   // A YouTube upload starts here for any non-draft post, so only a member's own
   // request in the app may skip the draft: MCP, API and agent callers save a draft.
   if (

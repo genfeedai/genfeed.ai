@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -28,6 +29,7 @@ const OCCUPYING_POST_STATUSES: string[] = [
 type CredentialRow = {
   brandId: string | null;
   id: string;
+  platform: string;
   postingTimes: Prisma.JsonValue;
 };
 
@@ -156,6 +158,7 @@ export class CredentialPostingTimesService {
       select: {
         brandId: true,
         id: true,
+        platform: true,
         postingTimes: true,
       },
       where: scopedWhere(organizationId, { id: credentialId }),
@@ -163,6 +166,7 @@ export class CredentialPostingTimesService {
     if (!credential) {
       throw new NotFoundException('Credential', credentialId);
     }
+    assertPlatformAvailable(credential.platform);
     return credential;
   }
 

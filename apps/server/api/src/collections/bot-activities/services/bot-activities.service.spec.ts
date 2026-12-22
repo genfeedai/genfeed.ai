@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { BotActivitiesService } from '@api/collections/bot-activities/services/bot-activities.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -7,6 +13,7 @@ describe('BotActivitiesService', () => {
   let create: ReturnType<typeof vi.fn>;
   let count: ReturnType<typeof vi.fn>;
   let findMany: ReturnType<typeof vi.fn>;
+  let findFirst: ReturnType<typeof vi.fn>;
   let service: BotActivitiesService;
 
   beforeEach(() => {
@@ -14,12 +21,14 @@ describe('BotActivitiesService', () => {
       Promise.resolve({ id: 'activity-1', ...data }),
     );
     findMany = vi.fn().mockResolvedValue([]);
+    findFirst = vi.fn().mockResolvedValue(null);
     count = vi.fn().mockResolvedValue(0);
     service = new BotActivitiesService(
       asPrismaService({
         botActivity: {
           count,
           create,
+          findFirst,
           findMany,
         },
       }),
@@ -193,6 +202,99 @@ describe('BotActivitiesService', () => {
           organizationId: 'org-1',
           status: 'completed',
         }),
+      });
+    });
+  });
+
+  describe('YouTube stays inside the Genfeed app', () => {
+    const youtubeSideOfWhere = (where: Record<string, unknown>) =>
+      JSON.stringify(where.OR ?? null);
+
+    describe.each(OUTSIDE_CALLERS)('for %s', (_name, context) => {
+      it('leaves the activity of YouTube reply bots out of the list', async () => {
+        await runWithActionOrigin(context, () =>
+          service.findWithFilters('org-1', undefined, {}),
+        );
+
+        const where = findMany.mock.calls[0]?.[0]?.where as Record<
+          string,
+          unknown
+        >;
+        expect(where.organizationId).toBe('org-1');
+        // keeps activity with no reply bot, and bots with no stored platform
+        expect(youtubeSideOfWhere(where)).toContain('"replyBotConfigId":null');
+        expect(youtubeSideOfWhere(where)).toContain('"youtube"');
+      });
+
+      it('leaves the activity of YouTube reply bots out of the stats', async () => {
+        await runWithActionOrigin(context, () =>
+          service.getStats('org-1', undefined, undefined),
+        );
+
+        for (const [args] of count.mock.calls) {
+          const where = (args as { where: Record<string, unknown> }).where;
+          expect(youtubeSideOfWhere(where)).toContain('"youtube"');
+        }
+        expect(count).toHaveBeenCalled();
+      });
+
+      it('refuses an activity of a YouTube reply bot named by id', async () => {
+        findFirst.mockResolvedValue({
+          id: 'activity-yt',
+          organizationId: 'org-1',
+          replyBotConfigId: 'config-yt',
+        });
+        count.mockResolvedValue(1);
+
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.findOne({ id: 'activity-yt', organizationId: 'org-1' }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      });
+
+      it('still returns an activity of another reply bot by id', async () => {
+        findFirst.mockResolvedValue({
+          id: 'activity-x',
+          organizationId: 'org-1',
+          replyBotConfigId: 'config-x',
+        });
+        count.mockResolvedValue(0);
+
+        const activity = await runWithActionOrigin(context, () =>
+          service.findOne({ id: 'activity-x', organizationId: 'org-1' }),
+        );
+
+        expect(activity?.id).toBe('activity-x');
+      });
+    });
+
+    describe.each(IN_APP_CALLERS)('for %s', (_name, context) => {
+      it('lists every activity, YouTube included', async () => {
+        await runWithActionOrigin(context, () =>
+          service.findWithFilters('org-1', undefined, {}),
+        );
+
+        const where = findMany.mock.calls[0]?.[0]?.where as Record<
+          string,
+          unknown
+        >;
+        expect(where).not.toHaveProperty('OR');
+      });
+
+      it('returns an activity of a YouTube reply bot by id', async () => {
+        findFirst.mockResolvedValue({
+          id: 'activity-yt',
+          organizationId: 'org-1',
+          replyBotConfigId: 'config-yt',
+        });
+        count.mockResolvedValue(1);
+
+        const activity = await runWithActionOrigin(context, () =>
+          service.findOne({ id: 'activity-yt', organizationId: 'org-1' }),
+        );
+
+        expect(activity?.id).toBe('activity-yt');
       });
     });
   });

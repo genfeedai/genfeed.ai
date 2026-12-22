@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { withLearningFenceEscalation } from '@api/collections/content-learning/services/learning-dependency.service';
 import { OnboardingCreditGrantsService } from '@api/collections/credits/services/onboarding-credit-grants.service';
 import { CreatePostDto } from '@api/collections/posts/dto/create-post.dto';
@@ -289,7 +290,11 @@ export class PostsService extends BaseService<
       PopulatePatterns.brandMinimal,
     ],
   ): Promise<PostDocument | null> {
-    return super.findOne(params, populate);
+    return super.findOne(params, populate).then((post) => {
+      // Every route that opens, edits or deletes one post by id loads it here.
+      if (post) assertPlatformAvailable(post.platform);
+      return post;
+    });
   }
 
   /**

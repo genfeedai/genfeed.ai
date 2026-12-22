@@ -216,6 +216,14 @@ MCP verification, and 30 for validation.
 | `401` | Per-key rate-limit ceiling exceeded. |
 | `401` | MCP OAuth token used outside the MCP resource. |
 | `400` | `API Key Limit Reached` — the user already holds 10 active keys. |
+| `403` | `youtube_app_only` — the request reads YouTube data or names a YouTube target. YouTube is available only in the Genfeed app. |
+
+YouTube is available only in the Genfeed app (web, desktop and mobile). An API
+key, the CLI, an MCP client or a linked chat app gets `403 youtube_app_only`
+for YouTube channel data, comments and analytics, and for scheduling,
+publishing, editing, replying to or approving anything on YouTube. Lists and
+analytics that span several platforms leave YouTube out and still return the
+other platforms.
 
 ## Without a login wall
 

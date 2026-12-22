@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { runWithGenerationEntry } from '@api/action-origin/action-origin.context';
 import { type WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
@@ -12,6 +13,10 @@ import {
   WorkflowExecutionTrigger,
   WorkflowWebhookAuthType,
 } from '@genfeedai/contracts';
+import {
+  GenerationEntryAttribution,
+  GenerationEntryChannel,
+} from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
 import { Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
@@ -176,23 +181,34 @@ export class WorkflowWebhookService {
     }
 
     const executor = this.workflowExecutorService;
-    const result = await runWithOrganizationModule(
-      { organizationId, moduleId: 'automation' },
+    // The caller is a server outside the Genfeed app: the run keeps that.
+    const result = await runWithGenerationEntry(
+      {
+        attribution: GenerationEntryAttribution.SERVER_VERIFIED,
+        channel: GenerationEntryChannel.API,
+      },
       () =>
-        executor.executeManualWorkflow(
-          String(workflow.id),
-          userId,
-          organizationId,
-          payload,
-          {
-            triggerSource: 'webhook',
-            webhookId,
-          },
-          WorkflowExecutionTrigger.API,
-          undefined,
-          deliveryId
-            ? this.buildDeliveryIdempotencyKey(String(workflow.id), deliveryId)
-            : undefined,
+        runWithOrganizationModule(
+          { organizationId, moduleId: 'automation' },
+          () =>
+            executor.executeManualWorkflow(
+              String(workflow.id),
+              userId,
+              organizationId,
+              payload,
+              {
+                triggerSource: 'webhook',
+                webhookId,
+              },
+              WorkflowExecutionTrigger.API,
+              undefined,
+              deliveryId
+                ? this.buildDeliveryIdempotencyKey(
+                    String(workflow.id),
+                    deliveryId,
+                  )
+                : undefined,
+            ),
         ),
     );
 
