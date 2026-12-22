@@ -379,7 +379,7 @@ export class PlatformWorkflowSchedulesService {
             organizationId: { in: organizationIds },
             isActive: true,
             isDeleted: false,
-            ...(after ? { id: { gt: after } } : {}),
+            id: after ? { gt: after } : undefined,
           },
           orderBy: { id: 'asc' },
           select: { id: true, organizationId: true, config: true },

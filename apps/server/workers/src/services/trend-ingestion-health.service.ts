@@ -185,7 +185,7 @@ export class TrendIngestionHealthService {
             isConnected: true,
             isDeleted: false,
             organizationId: { not: null },
-            ...(after ? { id: { gt: after } } : {}),
+            id: after ? { gt: after } : undefined,
           },
         }),
       ({ id }) => id,
