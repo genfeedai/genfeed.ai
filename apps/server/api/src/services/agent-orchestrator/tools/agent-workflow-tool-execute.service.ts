@@ -13,6 +13,7 @@ import { computeNextRunAtOrThrow } from '@api/collections/workflows/utils/cron-s
 import { hasStoredWorkflowGenerationBrandSource } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { omitLimitedRunCredits } from '@api/helpers/utils/response/omit-run-credits.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { actingBrandWhere } from '@api/services/agent-orchestrator/tools/agent-tool-key-brand.util';
 import {
@@ -301,7 +302,7 @@ export class AgentWorkflowToolExecuteService {
       creditsUsed: 0,
       data: {
         count: result.docs?.length ?? 0,
-        runs: result.docs ?? [],
+        runs: omitLimitedRunCredits(result.docs ?? []),
       },
       success: true,
     };
@@ -350,7 +351,7 @@ export class AgentWorkflowToolExecuteService {
       creditsUsed: 0,
       data: {
         ...(batch ? { batch } : {}),
-        run,
+        run: omitLimitedRunCredits(run),
         ...(variations ? { variations } : {}),
       },
       success: true,
