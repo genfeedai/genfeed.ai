@@ -45,6 +45,16 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'marketplace-integration/marketplace-install.service.spec.ts',
     },
     {
+      // The sending account is looked up inside the caller's organization and
+      // the named brand: a brand or account of another organization is refused,
+      // nothing is stored and nothing is sent.
+      fields: [
+        'CreateDistributionDto.brandId',
+        'CreateDistributionDto.credentialId',
+      ],
+      spec: 'services/distribution/telegram/telegram-distribution.service.spec.ts',
+    },
+    {
       // An estimate stores nothing. The brand is looked up inside the caller's
       // organization: one of another organization is not found, so its saved
       // default models are never read or quoted.

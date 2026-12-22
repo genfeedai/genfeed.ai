@@ -1,6 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { DistributionsController } from '@api/collections/distributions/controllers/distributions.controller';
-import type { DistributionsService } from '@api/collections/distributions/services/distributions.service';
+import { DistributionsService } from '@api/collections/distributions/services/distributions.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { TelegramDistributionService } from '@api/services/distribution/telegram/telegram-distribution.service';
 import {
@@ -8,6 +8,8 @@ import {
   DistributionPlatform,
   PublishStatus,
 } from '@genfeedai/contracts';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -241,5 +243,73 @@ describe('DistributionsController', () => {
         PublishStatus.SCHEDULED,
       );
     });
+  });
+});
+
+describe('DistributionsController for a brand-limited key', () => {
+  const limited = { ...user, allowedBrandIds: ['brand-1'] } as User;
+  let controller: DistributionsController;
+  let rows: Array<Record<string, unknown>>;
+
+  beforeEach(() => {
+    rows = ['brand-1', 'brand-2'].map((brandId) => ({
+      brandId,
+      config: {},
+      id: `distribution-of-${brandId}`,
+      isDeleted: false,
+      organizationId: 'org-1',
+      status: PublishStatus.SCHEDULED,
+    }));
+    const matching = (where: Record<string, unknown>) =>
+      rows.filter((row) =>
+        Object.entries(where).every(([field, value]) =>
+          value && typeof value === 'object'
+            ? (value as { in: unknown[] }).in.includes(row[field])
+            : row[field] === value,
+        ),
+      );
+    const prisma = {
+      distribution: {
+        count: async ({ where }: { where: Record<string, unknown> }) =>
+          matching(where).length,
+        findFirst: async ({ where }: { where: Record<string, unknown> }) =>
+          matching(where)[0] ?? null,
+        findMany: async ({ where }: { where: Record<string, unknown> }) =>
+          matching(where),
+        update: async ({
+          data,
+          where,
+        }: {
+          data: Record<string, unknown>;
+          where: Record<string, unknown>;
+        }) => Object.assign(matching(where)[0] ?? {}, data),
+      },
+    };
+    controller = new DistributionsController(
+      new DistributionsService(asPrismaService(prisma), createMockLogger()),
+      {} as TelegramDistributionService,
+    );
+  });
+
+  it('lists and reads only its brands', async () => {
+    await expect(controller.list(req, {}, limited)).resolves.toMatchObject({
+      docs: [{ id: 'distribution-of-brand-1' }],
+      total: 1,
+    });
+    await expect(
+      controller.findOne(req, 'distribution-of-brand-2', limited),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('cancels only a send of its brands', async () => {
+    await expect(
+      controller.cancel(req, 'distribution-of-brand-2', limited),
+    ).rejects.toThrow(NotFoundException);
+    await controller.cancel(req, 'distribution-of-brand-1', limited);
+
+    expect(rows.map((row) => row.status)).toEqual([
+      PublishStatus.CANCELLED,
+      PublishStatus.SCHEDULED,
+    ]);
   });
 });

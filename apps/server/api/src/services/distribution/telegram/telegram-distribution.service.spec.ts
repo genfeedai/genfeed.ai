@@ -40,13 +40,18 @@ function buildService(credentials: Credential[]) {
     findOne: async () => {
       throw new Error('organization-wide credential lookup must not run');
     },
-    findOneSelect: async (where: { id?: string; organizationId: string }) =>
+    findOneSelect: async (where: {
+      brandId?: { in: string[] };
+      id?: string;
+      organizationId: string;
+    }) =>
       credentials.find(
         (row) =>
           row.organizationId === where.organizationId &&
           row.isConnected &&
           row.accessToken !== null &&
-          (!where.id || row.id === where.id),
+          (!where.id || row.id === where.id) &&
+          (!where.brandId || where.brandId.in.includes(row.brandId)),
       ) ?? null,
     resolveBrandAccount: async (scope: {
       brandId: string;
@@ -226,6 +231,38 @@ describe('TelegramDistributionService', () => {
     ]);
   });
 
+  it('keeps a brand-limited caller without a brand on a bot of its brands', async () => {
+    const { service, telegramRequests } = buildService(credentials);
+
+    await service.sendImmediate({
+      ...message,
+      allowedBrandIds: ['brand-2'],
+      brandId: undefined,
+    });
+
+    expect(telegramRequests).toEqual([
+      delivered('sibling-brand-token', 'brand-2-chat'),
+    ]);
+  });
+
+  it('sends nothing when a brand-limited caller has no bot on its brands', async () => {
+    const { distributions, service, telegramRequests } =
+      buildService(credentials);
+    const limited = {
+      ...message,
+      allowedBrandIds: ['brand-3'],
+      brandId: undefined,
+    };
+
+    await expect(service.sendImmediate(limited)).rejects.toThrow('Telegram');
+    await expect(
+      service.schedule({ ...limited, scheduledAt: tomorrow() }),
+    ).rejects.toThrow('Telegram');
+
+    expect(telegramRequests).toEqual([]);
+    expect(distributions).toEqual([]);
+  });
+
   it.each([
     ['no Telegram credential', [], undefined],
     ['only a linked group', [linkedGroup], undefined],
@@ -245,6 +282,31 @@ describe('TelegramDistributionService', () => {
       ).rejects.toThrow('Telegram');
       await expect(
         service.schedule({ ...forged, brandId, scheduledAt: tomorrow() }),
+      ).rejects.toThrow('Telegram');
+
+      expect(telegramRequests).toEqual([]);
+      expect(distributions).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['brand', { brandId: 'foreign-brand' }],
+    ['credential', { credentialId: 'credential-foreign' }],
+  ])(
+    "refuses another organization's %s and stores nothing",
+    async (_label, foreign) => {
+      const { distributions, service, telegramRequests } = buildService([
+        ...credentials,
+        {
+          ...brandBot,
+          brandId: 'foreign-brand',
+          id: 'credential-foreign',
+          organizationId: 'org-2',
+        },
+      ]);
+
+      await expect(
+        service.sendImmediate({ ...message, ...foreign }),
       ).rejects.toThrow('Telegram');
 
       expect(telegramRequests).toEqual([]);

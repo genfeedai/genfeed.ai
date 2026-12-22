@@ -3,6 +3,10 @@ import { DistributionsService } from '@api/collections/distributions/services/di
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import {
+  type BrandRestrictedCaller,
+  brandRestrictionWhere,
+} from '@api/helpers/utils/auth/api-key-brand-restriction.util';
+import {
   buildTelegramDistributionWorkflowDefinition,
   TELEGRAM_DISTRIBUTION_ACTION_IDS,
 } from '@api/services/distribution/telegram/telegram-distribution-workflow-definition';
@@ -25,7 +29,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 
-interface SendOptions {
+interface SendOptions extends BrandRestrictedCaller {
   organizationId: string;
   userId: string;
   contentType: DistributionContentType;
@@ -377,10 +381,11 @@ export class TelegramDistributionService implements OnModuleInit {
   }
 
   private async resolveTarget({
+    allowedBrandIds,
     brandId,
     credentialId,
     organizationId,
-  }: {
+  }: BrandRestrictedCaller & {
     brandId?: string;
     credentialId?: string;
     organizationId: string;
@@ -395,6 +400,7 @@ export class TelegramDistributionService implements OnModuleInit {
       : await this.credentialsService.findOneSelect(
           {
             ...(credentialId ? { id: credentialId } : {}),
+            ...brandRestrictionWhere({ allowedBrandIds }),
             accessToken: { not: null },
             externalId: { not: null },
             isConnected: true,

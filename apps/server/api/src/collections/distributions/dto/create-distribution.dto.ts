@@ -1,3 +1,4 @@
+import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import {
   DistributionContentType,
   DistributionPlatform,
@@ -58,12 +59,12 @@ export class CreateDistributionDto {
   readonly caption?: string;
 
   @IsOptional()
-  @IsString()
+  @IsEntityId()
   @ApiProperty({ description: 'Brand ID', required: false })
   readonly brandId?: string;
 
   @IsOptional()
-  @IsString()
+  @IsEntityId()
   @ApiProperty({
     description:
       "Which of the brand's accounts on this platform sends the message; omit to use the brand's default account",
