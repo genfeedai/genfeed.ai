@@ -99,7 +99,7 @@ export const products: Product[] = [
       },
       {
         description:
-          'Choose from specialized agents for YouTube chat, scheduled Twitch messages, Instagram DMs, X replies, workflow orchestration, and content production.',
+          'Choose from specialized agents for YouTube chat (only in the Genfeed app), scheduled Twitch messages, Instagram DMs, X replies, workflow orchestration, and content production.',
         icon: '',
         title: 'Agent library',
       },

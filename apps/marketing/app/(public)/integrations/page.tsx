@@ -2,7 +2,7 @@ import IntegrationsContent from '@public/integrations/integrations-content';
 import { createPageMetadataWithCanonical } from '@web-components/og/marketing-metadata';
 
 export const generateMetadata = createPageMetadataWithCanonical(
-  'Integrations: Channels Your Agent Publishes To',
+  'Integrations: Channels You Publish To',
   'Connect TikTok, Instagram, LinkedIn, X and more to Genfeed. Your agent drafts and schedules, you review, and Genfeed publishes to your channels.',
   '/integrations',
 );
