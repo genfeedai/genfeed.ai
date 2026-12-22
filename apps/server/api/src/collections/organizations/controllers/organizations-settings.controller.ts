@@ -20,6 +20,7 @@ import {
   resolveSettingsOrganizationId,
   runForOrganization,
 } from '@api/collections/organizations/utils/organization-settings-scope.util';
+import { serializeOrganizationSettings } from '@api/collections/organizations/utils/serialize-organization-settings.util';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
@@ -53,7 +54,6 @@ import {
 } from '@genfeedai/contracts/interfaces/billing';
 import {
   FleetCapabilitiesSerializer,
-  OrganizationSettingSerializer,
   SubscriptionSerializer,
 } from '@genfeedai/serializers';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -172,7 +172,7 @@ export class OrganizationsSettingsController {
       },
     );
 
-    return serializeSingle(req, OrganizationSettingSerializer, ensuredData);
+    return serializeOrganizationSettings(req, ensuredData);
   }
 
   @Patch(':organizationId/settings')
@@ -267,7 +267,7 @@ export class OrganizationsSettingsController {
     }
     await this.invalidateBootstrapSnapshots(resolvedOrganizationId);
 
-    return serializeSingle(req, OrganizationSettingSerializer, data);
+    return serializeOrganizationSettings(req, data);
   }
 
   @Post(':organizationId/settings/webhooks/test')

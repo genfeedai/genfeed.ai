@@ -5,6 +5,7 @@ import { selectCurrentBootstrapBrands } from '@api/collections/brands/utils/boot
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
+import { toPublicOrganizationSettings } from '@api/collections/organization-settings/utils/to-public-organization-settings.util';
 import { StreaksService } from '@api/collections/streaks/services/streaks.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
@@ -363,6 +364,7 @@ export class AuthBootstrapService {
         getBrandId(brands[0]) ||
         (isCloudDeployment() ? '' : brandId)
       : '';
+    const settingsRecord = this.serializeRecord(organizationSettings);
 
     return {
       access: {
@@ -385,9 +387,10 @@ export class AuthBootstrapService {
       currentUser: this.serializeRecord(
         dbUser,
       ) as AccessBootstrapCachePayload['currentUser'],
-      settings: this.serializeRecord(
-        organizationSettings,
-      ) as AccessBootstrapCachePayload['settings'],
+      settings: (settingsRecord &&
+        toPublicOrganizationSettings(
+          settingsRecord,
+        )) as AccessBootstrapCachePayload['settings'],
     };
   }
 

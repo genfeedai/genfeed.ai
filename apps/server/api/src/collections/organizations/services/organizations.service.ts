@@ -116,7 +116,6 @@ export class OrganizationsService extends BaseService<
         'timezone',
         'isWebhookEnabled',
         'webhookEndpoint',
-        'webhookSecret',
         'quotaYoutube',
         'quotaTiktok',
         'quotaTwitter',

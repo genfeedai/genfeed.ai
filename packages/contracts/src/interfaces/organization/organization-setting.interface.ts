@@ -69,7 +69,9 @@ export interface IOrganizationSetting extends IBaseEntity {
 
   isWebhookEnabled: boolean;
   webhookEndpoint?: string;
+  /** Accepted on update; responses carry `hasWebhookSecret` instead. */
   webhookSecret?: string;
+  readonly hasWebhookSecret?: boolean;
   webhookEventTypes?: string[];
   webhookDeliveryStatus?: IWebhookDeliveryStatus | null;
 
@@ -119,7 +121,8 @@ export interface IOrganizationSetting extends IBaseEntity {
   defaultVoiceModel?: string | null;
 
   isByokEnabled?: boolean;
-  byokOpenrouterApiKey?: string;
+  readonly hasByokKeys?: boolean;
+  readonly hasByokOpenrouterApiKey?: boolean;
   byokKeys?: Record<
     string,
     {
