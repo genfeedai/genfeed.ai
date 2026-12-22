@@ -84,6 +84,28 @@ type AgentChatTimelineProps = {
   planFooterMessage?: string | null;
 };
 
+/**
+ * Whether the turn after the latest prompt has shown anything yet. A local CLI
+ * turn writes straight into its assistant message, with no streaming entry; an
+ * assistant message that is still blank is not output.
+ */
+function hasCurrentTurnOutput(timeline: TimelineEntry[]): boolean {
+  const promptIndex = timeline.findLastIndex(
+    (entry) => entry.kind === 'user-message',
+  );
+  return timeline.slice(promptIndex + 1).some((entry) => {
+    if (entry.kind !== 'assistant-message') {
+      return true;
+    }
+    const { content, metadata } = entry.message;
+    return Boolean(
+      content.trim() ||
+        metadata?.toolCalls?.length ||
+        metadata?.uiActions?.length,
+    );
+  });
+}
+
 export function AgentChatTimeline({
   timeline,
   pendingUiActions,
@@ -397,7 +419,7 @@ export function AgentChatTimeline({
           the composer lists tasks only once one exists. */}
       {isGenerating &&
         !isStreamingActive &&
-        !timeline.some((e) => e.kind === 'streaming') && (
+        !hasCurrentTurnOutput(timeline) && (
           <div className="flex min-w-0 items-center gap-2.5 py-2">
             <AnimatedStatusText
               text="Thinking"

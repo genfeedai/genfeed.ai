@@ -479,6 +479,30 @@ describe('turn in progress', () => {
 
     expect(screen.getByLabelText('Thinking')).toBeInTheDocument();
   });
+
+  it.each([
+    ['text', buildAssistantMessage('assistant-2', 'Here is'), false],
+    ['tool activity', buildSucceededWorkGroup('work-2'), false],
+    ['a blank reply', buildAssistantMessage('assistant-2', ' '), true],
+  ])(
+    'after %s from a local turn, Thinking shown is judged on that turn alone',
+    (_case, entry, isThinking) => {
+      render(
+        <AgentChatTimeline
+          {...baseProps}
+          isGenerating
+          timeline={[
+            buildUserMessage('user-1', 'First'),
+            buildAssistantMessage('assistant-1', 'Earlier reply'),
+            buildUserMessage('user-2', 'Second'),
+            entry,
+          ]}
+        />,
+      );
+
+      expect(screen.queryByLabelText('Thinking') !== null).toBe(isThinking);
+    },
+  );
 });
 
 describe('next-step availability', () => {
