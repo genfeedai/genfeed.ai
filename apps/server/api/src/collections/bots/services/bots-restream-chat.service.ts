@@ -10,6 +10,7 @@ import {
   pickAccessTokenAfterRefresh,
   resolveRestreamAccessFromCredential,
 } from '@api/services/integrations/restream/services/restream-token.util';
+import { brandScope } from '@api/tenancy/scoped-where';
 import {
   CredentialPlatform,
   LivestreamTranscriptSource,
@@ -345,7 +346,7 @@ export class BotsRestreamChatService {
         id: credentialId,
         isDeleted: false,
         organizationId: bot.organizationId,
-        ...(bot.brandId ? { brandId: bot.brandId } : {}),
+        ...brandScope(bot.brandId),
       });
       if (byId) {
         return byId as Record<string, unknown>;
