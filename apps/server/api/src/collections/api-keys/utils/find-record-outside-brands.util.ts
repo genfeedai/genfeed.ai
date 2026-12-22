@@ -1,6 +1,8 @@
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { traced } from '@libs/tracing/traced';
 
+export type RecordOutsideBrands = 'Ingredient' | 'Post';
+
 /** Ids per query, so a very large request is read in full, not cut off. */
 const RECORD_LOOKUP_BATCH_SIZE = 1000;
 
@@ -15,7 +17,7 @@ export const findRecordOutsideBrands = traced(
     organizationId: string,
     allowedBrandIds: readonly string[],
     ids: readonly string[],
-  ): Promise<'Ingredient' | 'Post' | null> => {
+  ): Promise<RecordOutsideBrands | null> => {
     for (let start = 0; start < ids.length; start += RECORD_LOOKUP_BATCH_SIZE) {
       const named = {
         id: { in: ids.slice(start, start + RECORD_LOOKUP_BATCH_SIZE) },
