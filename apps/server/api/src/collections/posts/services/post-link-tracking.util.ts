@@ -1,3 +1,4 @@
+import { isYoutubeHiddenFrom } from '@api/action-origin/youtube-app-only.policy';
 import { normalizeExtensionPublication } from '@api/collections/posts/services/post-publication-capture.util';
 import { isEntityId } from '@genfeedai/contracts/api-types/helpers/entity-id';
 import type {
@@ -46,7 +47,9 @@ export function normalizeTrackedPostLink(
           : null;
   if (!platform)
     throw new BadRequestException(
-      'Supported platforms are X, YouTube and LinkedIn',
+      isYoutubeHiddenFrom()
+        ? 'Supported platforms are X and LinkedIn'
+        : 'Supported platforms are X, YouTube and LinkedIn',
     );
   return {
     platform,

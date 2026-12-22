@@ -455,6 +455,7 @@ export default function SocialWarmupProgram({
               key={check.id}
               onComplete={handleComplete}
               onReopen={handleReopen}
+              platform={platform}
               platformLabel={platformLabel}
             />
           ))
@@ -480,6 +481,7 @@ export default function SocialWarmupProgram({
                       key={check.id}
                       onComplete={handleComplete}
                       onReopen={handleReopen}
+                      platform={platform}
                       platformLabel={platformLabel}
                     />
                   ))}
@@ -501,6 +503,7 @@ export default function SocialWarmupProgram({
                     key={check.id}
                     onComplete={handleComplete}
                     onReopen={handleReopen}
+                    platform={platform}
                     platformLabel={platformLabel}
                   />
                 ))}

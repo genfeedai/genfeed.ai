@@ -163,7 +163,7 @@ export const OVERLAP_WORKFLOW_TOOLS: SourceTool[] = [
         },
         workflowId: {
           description:
-            'ID of a saved workflow, or the key of a catalog workflow (such as youtube-thumbnail-script), which is installed into the workspace on first use and then run, in this one call.',
+            'ID of a saved workflow, or the key of a catalog workflow (find_workflows lists them), which is installed into the workspace on first use and then run, in this one call.',
           type: 'string',
         },
       },
