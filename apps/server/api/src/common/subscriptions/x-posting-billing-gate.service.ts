@@ -61,11 +61,11 @@ export class XPostingBillingGate {
     }
 
     const cost = xPostCreditCost(input.text);
-    const hasCredits = await this.credits.checkOrganizationCreditsAvailable(
-      input.organizationId,
-      cost,
-      input.tx,
-    );
+    const { organizationId, tx } = input;
+    // Callers with no open transaction pass no client at all.
+    const hasCredits = await (tx
+      ? this.credits.checkOrganizationCreditsAvailable(organizationId, cost, tx)
+      : this.credits.checkOrganizationCreditsAvailable(organizationId, cost));
     if (hasCredits) {
       return null;
     }
