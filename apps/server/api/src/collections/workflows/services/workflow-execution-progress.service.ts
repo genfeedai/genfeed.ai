@@ -41,6 +41,9 @@ interface EtaProgressOptions {
   error?: string;
 }
 
+/** The workflow an event is about and the organization that may receive it. */
+type WorkflowEventScope = { organizationId: string; workflowId: string };
+
 export class WorkflowExecutionProgressService {
   private readonly logContext = 'WorkflowExecutorService';
   private readonly etaPlans = new Map<string, WorkflowEtaPlan>();
@@ -460,10 +463,9 @@ export class WorkflowExecutionProgressService {
 
   @Traced()
   async emitEvent(
-    workflowId: string,
+    { organizationId, workflowId }: WorkflowEventScope,
     event: string,
     data: Record<string, unknown>,
-    organizationId: string,
   ): Promise<void> {
     if (!this.websocketService) return;
 

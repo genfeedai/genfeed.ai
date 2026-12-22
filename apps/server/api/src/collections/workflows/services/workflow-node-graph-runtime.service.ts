@@ -160,7 +160,10 @@ export class WorkflowNodeGraphRuntimeService {
     );
     if (input.workflow.emitSharedEvents !== false) {
       await this.progressService.emitEvent(
-        input.workflow.id,
+        {
+          organizationId: input.workflow.organizationId,
+          workflowId: input.workflow.id,
+        },
         'delayed',
         {
           delayMs: delayMeta.delayMs,
@@ -168,7 +171,6 @@ export class WorkflowNodeGraphRuntimeService {
           executionId: input.executionId,
           resumeAt: delayMeta.resumeAt,
         },
-        input.workflow.organizationId,
       );
     }
     await this.progressService.updateExecutionEta(
