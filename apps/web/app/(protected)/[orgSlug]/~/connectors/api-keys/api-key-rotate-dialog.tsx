@@ -28,7 +28,7 @@ export default function ApiKeyRotateDialog({
   onCancel,
   onConfirm,
 }: ApiKeyRotateDialogProps) {
-  const translate = useTranslations('common.settings.apiKeys');
+  const translate = useTranslations('pages.settings.apiKeys');
   const isExpired = getApiKeyStatus(apiKey) === 'expired';
   const label = apiKey.label ?? translate('list.untitled');
 

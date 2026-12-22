@@ -1,0 +1,734 @@
+{
+  "profile": {
+    "appearanceAriaLabel": "Apparence",
+    "fields": {
+      "email": "E-mail",
+      "name": "Nom",
+      "notSet": "Non renseigné",
+      "nameRequired": "Saisissez un nom.",
+      "nameSaveError": "Impossible d’enregistrer votre nom.",
+      "nameSaved": "Nom enregistré."
+    },
+    "videoEmail": {
+      "description": "Envoyer un e-mail quand une génération vidéo se termine ou échoue.",
+      "label": "E-mails vidéo"
+    },
+    "agentEmail": {
+      "description": "Envoyer un e-mail quand une exécution de l’agent échoue.",
+      "label": "E-mails de l’agent",
+      "loadError": "Impossible de charger la préférence d’e-mail de l’agent.",
+      "saveError": "Impossible d’enregistrer la préférence d’e-mail de l’agent."
+    },
+    "homeApp": {
+      "fieldAriaLabel": "Application d’accueil",
+      "label": "Application d’accueil"
+    },
+    "rail": {
+      "label": "Barre latérale",
+      "reset": "Rétablir la barre latérale par défaut"
+    },
+    "defaultModels": {
+      "title": "Modèles par défaut",
+      "description": "Pour vous uniquement. Chaque tâche démarre avec le modèle choisi ici, dans toutes les marques. Les tâches programmées gardent les modèles de la marque.",
+      "picker": "Choisir les modèles moi-même",
+      "pickerDescription": "Affiche le sélecteur de modèle et les réglages détaillés quand vous demandez quelque chose. Désactivé : Genfeed choisit le meilleur modèle.",
+      "inherit": "Utiliser la valeur de la marque ou de l’organisation",
+      "retired": "Retiré",
+      "retiredHelp": "Ce modèle n’est plus disponible. Choisissez-en un autre.",
+      "saveError": "Impossible d’enregistrer le modèle",
+      "copywriting": "Rédaction",
+      "copywritingDescription": "Posts, légendes, articles, scripts, fils et accroches.",
+      "rewriting": "Réécriture et modifications",
+      "rewritingDescription": "Raccourcit, corrige ou modifie un texte existant.",
+      "image": "Image",
+      "imageEdit": "Retouche d’image",
+      "video": "Vidéo",
+      "imageToVideo": "Image vers vidéo",
+      "voice": "Voix",
+      "music": "Musique"
+    },
+    "mcpApproval": {
+      "cardTitle": "Approbations MCP",
+      "label": "Exiger une approbation pour les demandes MCP",
+      "switchDescription": "Activé : les demandes MCP qui dépensent des crédits (image, vidéo, etc.) attendent votre approbation. Désactivé : elles s’exécutent aussitôt. Les vérifications de crédits et les devis s’appliquent toujours. La publication et la programmation n’attendent jamais ici : votre agent vous demande de confirmer dans la conversation. L’envoi de messages et de réponses attend toujours.",
+      "organizationRequired": "Votre organisation exige une approbation, ce réglage reste donc activé. Un propriétaire ou un administrateur peut le modifier dans les paramètres de l’organisation.",
+      "confirm": "Permet à vos propres demandes MCP qui dépensent des crédits de s’exécuter sans approbation",
+      "saveError": "Impossible d’enregistrer votre réglage d’approbation MCP."
+    },
+    "agentMode": {
+      "fieldAriaLabel": "Mode d’agent par défaut",
+      "label": "Mode de l’agent",
+      "placeholder": "Choisir un mode d’agent par défaut"
+    },
+    "workflowEmail": {
+      "cardTitle": "Notifications par e-mail",
+      "description": "Envoyer un e-mail quand un workflow se termine ou échoue.",
+      "label": "E-mails de workflow",
+      "loadError": "Impossible de charger la préférence d’e-mail de workflow.",
+      "saveError": "Impossible d’enregistrer la préférence d’e-mail de workflow."
+    },
+    "sections": {
+      "profile": "Profil",
+      "preferences": "Préférences",
+      "agent": "Agent"
+    },
+    "language": {
+      "label": "Langue",
+      "placeholder": "Choisir une langue",
+      "saved": "Langue enregistrée.",
+      "saveError": "Impossible d’enregistrer votre langue."
+    },
+    "appearance": {
+      "label": "Apparence",
+      "placeholder": "Choisir une apparence"
+    },
+    "theme": {
+      "dark": "Sombre",
+      "light": "Clair",
+      "system": "Système"
+    },
+    "agentModeOption": {
+      "auto": "Auto",
+      "manual": "Manuel",
+      "plan": "Plan"
+    },
+    "agentModeHelp": {
+      "auto": "Auto : l’agent génère, écrit le contexte de marque et lance les actions protégées sans demander. L’envoi à des personnes et la publication demandent toujours confirmation.",
+      "manual": "Manuel : l’agent demande avant de dépenser des crédits, d’écrire le contexte de marque ou de lancer une action protégée.",
+      "plan": "Plan : l’agent rédige un plan avec une estimation en crédits et ne l’exécute qu’après votre approbation."
+    },
+    "chatApps": {
+      "title": "Applications de chat",
+      "description": "Écrivez à Genfeed depuis les applications de chat que vous utilisez déjà. Seuls les comptes connectés ici peuvent agir pour vous.",
+      "accounts": "Comptes connectés",
+      "loadError": "Vos comptes de chat n’ont pas été chargés.",
+      "tryAgain": "Réessayer",
+      "connectDescription": "Scannez un code avec votre téléphone ou ouvrez le chat sur cet appareil.",
+      "connectAccount": "Connecter {account}",
+      "connectXDescription": "Mentionnez @GenfeedAI dans un post ou une réponse sur X pour lancer un fil privé dans {organization}. Toute personne qui peut publier depuis ce compte peut le faire.",
+      "connect": "Connecter",
+      "newCode": "Obtenir un nouveau code",
+      "scanDescription": "Scannez le code avec votre téléphone ou ouvrez {platform} sur cet appareil, puis appuyez sur Démarrer dans le chat ou envoyez le message déjà rédigé.",
+      "approveDescription": "Scannez le code avec votre téléphone ou ouvrez {platform} sur cet appareil, puis autorisez Genfeed.",
+      "qr": "Code QR qui ouvre Genfeed dans {platform}",
+      "open": "Ouvrir {platform}",
+      "waiting": "En attente de {platform}. Le code fonctionne jusqu’à {time}.",
+      "confirmDescription": "{account} a répondu. Connecter ce compte à {organization} ?",
+      "confirm": "Connecter le compte",
+      "cancel": "Annuler",
+      "connectedDescription": "{platform}, travaille dans {organization}",
+      "disconnect": "Déconnecter",
+      "disconnectAccount": "Déconnecter {account}",
+      "disconnectError": "Le compte n’a pas été déconnecté. Réessayez.",
+      "startError": "Le code n’a pas pu être créé. Réessayez.",
+      "expired": "Ce code a expiré.",
+      "taken": "Ce compte de chat est connecté à un autre compte ou espace de travail Genfeed. Envoyez d’abord /unlink dans le chat.",
+      "takenX": "Ce compte X est connecté à un autre compte ou espace de travail Genfeed. Déconnectez-le d’abord de là.",
+      "confirmError": "Le compte n’a pas été connecté. Réessayez."
+    }
+  },
+  "members": {
+    "allBrands": "Toutes les marques",
+    "columnBrands": "Marques",
+    "columnMember": "Membre",
+    "inlineEdit": {
+      "editMember": "Modifier le membre",
+      "email": "E-mail",
+      "role": "Rôle",
+      "selectRole": "Sélectionner un rôle",
+      "loadingRoles": "Chargement des rôles…",
+      "retryRoles": "Réessayer le chargement des rôles",
+      "brands": "Marques",
+      "status": "Statut",
+      "activeMember": "Membre actif",
+      "active": "Actif",
+      "inactive": "Inactif",
+      "joined": "A rejoint",
+      "save": "Enregistrer",
+      "cancel": "Annuler",
+      "saved": "Membre enregistré",
+      "saveFailed": "Impossible d'enregistrer le membre. Veuillez réessayer.",
+      "loadRolesFailed": "Impossible de charger les rôles. Veuillez réessayer.",
+      "allBrands": "Toutes les marques",
+      "allBrandsHint": "Les propriétaires et les administrateurs ont accès à toutes les marques. Les affectations sont conservées pour les futurs changements de rôle.",
+      "brandSelectionHint": "Aucune sélection donne accès à toutes les marques.",
+      "membersTitle": "Membres",
+      "inviteMember": "Inviter un membre"
+    },
+    "search": "Rechercher des membres"
+  },
+  "organizationIdentity": {
+    "editHandle": "Modifier l'identifiant de l'organisation",
+    "editName": "Modifier le nom de l'organisation",
+    "generateLogo": "Générer un logo",
+    "generateLogoFailed": "Impossible de générer un logo. Réessayez.",
+    "handleHint": "Utilisé dans l'URL de votre organisation. Le modifier met à jour l'URL pour tous les membres de cette organisation.",
+    "handleInvalid": "Utilisez 2 à 48 lettres minuscules, chiffres ou tirets. Commencez et terminez par une lettre ou un chiffre.",
+    "logoAlt": "Logo de {label}",
+    "nameRequired": "Saisissez un nom d'organisation.",
+    "ownerOnly": "Seul le propriétaire de l'organisation peut modifier son nom et son identifiant.",
+    "saveFailed": "Impossible d'enregistrer l'organisation. Réessayez.",
+    "saved": "Organisation mise à jour.",
+    "savedRefreshFailed": "Organisation enregistrée. Rechargez la page pour actualiser le sélecteur d'organisation.",
+    "title": "Organisation",
+    "uploadLogo": "Importer un logo"
+  },
+  "apiKeys": {
+    "actions": {
+      "back": "Retour",
+      "cancel": "Annuler",
+      "cleanUp": "Nettoyer",
+      "cleanUpCount": "Nettoyer ({count})",
+      "continue": "Continuer",
+      "copy": "Copier",
+      "create": "Créer une clé",
+      "done": "Terminé",
+      "revoke": "Révoquer",
+      "rotate": "Renouveler",
+      "search": "Rechercher des clés"
+    },
+    "cleanup": {
+      "description": "Clés expirées, jamais utilisées ou inactives depuis 30 jours. Une clé révoquée cesse de fonctionner immédiatement et ne peut pas être rétablie.",
+      "expired": "Expirée le {date}",
+      "idle": "Inutilisée depuis {days} jours",
+      "neverUsed": "Jamais utilisée, créée il y a {days} jours",
+      "nothing": "Toutes les clés sont utilisées. Rien à nettoyer.",
+      "revoke": "Révoquer {count, plural, one {# clé} other {# clés}}",
+      "title": "Nettoyer les clés"
+    },
+    "columns": {
+      "access": "Accès",
+      "key": "Clé",
+      "lastUsed": "Dernière utilisation",
+      "name": "Nom",
+      "status": "Statut"
+    },
+    "create": {
+      "description": "Pour un agent ou une application qui appelle Genfeed.",
+      "steps": {
+        "content": "Contenu",
+        "name": "Nom",
+        "publishing": "Publication",
+        "scope": "Périmètre"
+      },
+      "title": "Créer une clé Genfeed"
+    },
+    "empty": {
+      "description": "Une clé permet à un agent ou à une application d'appeler Genfeed.",
+      "noMatch": "Aucune clé ne correspond",
+      "title": "Aucune clé pour l'instant"
+    },
+    "errors": {
+      "copy": "Échec de la copie de la clé API",
+      "create": "Échec de la création de la clé API",
+      "load": "Échec du chargement des clés API",
+      "noPermission": "Une clé a besoin d'au moins une autorisation. Révoquez-la plutôt.",
+      "revoke": "Échec de la révocation de la clé API",
+      "revokeSome": "{failed, plural, one {# clé n'a pas pu être révoquée} other {# clés n'ont pas pu être révoquées}}",
+      "rotate": "Échec du renouvellement de la clé API",
+      "update": "Échec de l'enregistrement des autorisations"
+    },
+    "fields": {
+      "allBrands": "Toutes les marques",
+      "allowedIps": "IP autorisées",
+      "allowedIpsPlaceholder": "203.0.113.10, 203.0.113.11",
+      "brandAccess": "Accès aux marques",
+      "description": "Description",
+      "descriptionPlaceholder": "Utilisée par le serveur MCP local",
+      "expires": "Expire",
+      "keyName": "Nom de la clé",
+      "keyNamePlaceholder": "Serveur MCP",
+      "onlyBrand": "{brand} uniquement",
+      "rateLimit": "Limite de débit",
+      "rateLimitPlaceholder": "60",
+      "scopePreset": "Préréglage de périmètre"
+    },
+    "list": {
+      "count": "{count} clés sur {max}",
+      "countFull": "{count} clés sur {max}. Révoquez-en une pour en créer une autre.",
+      "never": "Jamais",
+      "untitled": "Clé sans titre"
+    },
+    "panel": {
+      "brands": "Marques",
+      "created": "Créée",
+      "key": "Clé",
+      "noTail": "Créée avant que Genfeed ne conserve les 4 derniers caractères. Renouvelez-la pour les voir.",
+      "perMinute": "{count} / min",
+      "permissions": "Autorisations",
+      "shownOnce": "La clé complète n'est affichée qu'une fois, à sa création ou à son renouvellement."
+    },
+    "permissions": {
+      "groups": {
+        "brands": "Marques",
+        "content": "Contenu",
+        "insights": "Statistiques",
+        "models3d": "Modèles 3D",
+        "publishing": "Publication"
+      },
+      "levels": {
+        "none": "Aucun",
+        "read": "Lecture",
+        "write": "Écriture"
+      },
+      "resources": {
+        "ads": "Comptes publicitaires",
+        "analytics": "Analytique",
+        "articles": "Articles",
+        "brands": "Marques et contexte de marque",
+        "connected-accounts": "Comptes connectés",
+        "credits": "Crédits",
+        "direct-publishing": "Publication directe",
+        "images": "Images",
+        "models3d": "Rendus de modèles 3D",
+        "post-drafts": "Brouillons de publications",
+        "post-scheduling": "Planification des publications",
+        "posts": "Publications",
+        "prompts": "Prompts",
+        "publish-approvals": "Approbations de publication",
+        "videos": "Vidéos"
+      }
+    },
+    "presets": {
+      "content": "Contenu",
+      "contentHint": "Créer et rédiger des brouillons",
+      "custom": "Personnalisé · {count}",
+      "customFilter": "Personnalisé",
+      "mcp": "MCP",
+      "mcpHint": "Pour les agents IA",
+      "read": "Lecture seule",
+      "readHint": "Regarder, sans jamais modifier"
+    },
+    "reveal": {
+      "created": "Clé créée",
+      "notice": "C'est la seule fois où la clé complète est affichée. Après la fermeture de cette fenêtre, Genfeed n'affiche que ses 4 derniers caractères.",
+      "rotated": "Clé renouvelée"
+    },
+    "revoke": {
+      "message": "Tout ce qui utilise cette clé cesse de fonctionner immédiatement. Cette action est irréversible.",
+      "title": "Révoquer {label} ?"
+    },
+    "rotate": {
+      "confirm": "Renouveler la clé",
+      "description": "La clé se terminant par {lastFour} cesse de fonctionner immédiatement. Vous obtenez une nouvelle clé, avec les mêmes nom, autorisations et limites, affichée une seule fois.",
+      "descriptionNoTail": "Cette clé cesse de fonctionner immédiatement. Vous obtenez une nouvelle clé, avec les mêmes nom, autorisations et limites, affichée une seule fois.",
+      "expired": "Cette clé a expiré le {date} et une clé renouvelée conserve cette date : la nouvelle serait donc aussi expirée. Révoquez-la et créez plutôt une nouvelle clé.",
+      "title": "Renouveler {label} ?"
+    },
+    "status": {
+      "active": "Active",
+      "expired": "Expirée",
+      "expiring": "Expire bientôt"
+    },
+    "success": {
+      "copied": "Clé API copiée",
+      "created": "Clé API créée",
+      "revoked": "Clé API révoquée",
+      "revokedMany": "{count, plural, one {# clé révoquée} other {# clés révoquées}}",
+      "rotated": "Clé API renouvelée"
+    },
+    "title": "Clés API Genfeed"
+  },
+  "brandMove": {
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "description": "Chaque marque emporte ses contenus, ses comptes connectés et ses workflows. Les membres qui n'ont accès que via cette organisation perdent l'accès. Cette action est difficile à annuler.",
+    "destinationLabel": "Organisation de destination",
+    "destinationPlaceholder": "Choisir une organisation",
+    "batchAllFailed": "{count, plural, one {Impossible de déplacer # marque.} other {Impossible de déplacer # marques.}}",
+    "batchMoved": "{count, plural, one {# marque déplacée.} other {# marques déplacées.}}",
+    "batchPartial": "{moved, plural, one {# marque déplacée} other {# marques déplacées}} ; {failed} n'ont pas pu être déplacées.",
+    "checkFailed": "Impossible de vérifier cette marque.",
+    "membersLost": "{count, plural, one {# membre a perdu l'accès.} other {# membres ont perdu l'accès.}}",
+    "membersWillLose": "{count, plural, one {# membre perdra l'accès.} other {# membres perdront l'accès.}}",
+    "moveFailed": "Impossible de déplacer cette marque.",
+    "moveMany": "Déplacer {count} marques",
+    "moveNone": "Déplacer",
+    "moveOne": "Déplacer 1 marque",
+    "moveSelected": "Déplacer {count} sélectionnées",
+    "onlyBrand": "Une organisation conserve au moins une marque : sa dernière marque ne peut donc pas être déplacée.",
+    "personasWillReset": "{count, plural, one {# personnage partagé sera limité à cette marque uniquement.} other {# personnages partagés seront limités à cette marque uniquement.}}",
+    "rowAction": "Déplacer la marque",
+    "schedulesWillPause": "{count, plural, one {# planification sera suspendue tant que quelqu'un ne l'aura pas enregistrée à nouveau.} other {# planifications seront suspendues tant que quelqu'un ne les aura pas enregistrées à nouveau.}}",
+    "setupFailed": "Impossible de démarrer le déplacement. Veuillez réessayer.",
+    "status": {
+      "blocked": "Bloquée",
+      "checking": "Vérification",
+      "failed": "Échec",
+      "moved": "Déplacée",
+      "moving": "Traitement",
+      "ready": "Prête"
+    },
+    "titleMany": "Déplacer {count} marques vers une autre organisation",
+    "titleOne": "Déplacer 1 marque vers une autre organisation",
+    "workflowsMove": "{count, plural, one {# workflow dédié est déplacé avec elle.} other {# workflows dédiés sont déplacés avec elle.}}",
+    "processing": "Le déplacement est en cours de traitement en arrière-plan. Vous pouvez fermer cette boîte de dialogue.",
+    "reconnecting": "Vérification de la progression. Le déplacement se poursuit pendant le rétablissement de la connexion."
+  },
+  "integrations": {
+    "byokUpgrade": {
+      "action": "Passer à Pro",
+      "description": "Passez à Pro pour lancer des générations avec vos propres clés de fournisseur, sans frais de crédits ni frais d'utilisation.",
+      "title": "Vos propres clés sont incluses à partir de Pro"
+    }
+  },
+  "memory": {
+    "actions": {
+      "archive": "Archiver",
+      "edit": "Modifier",
+      "history": "Historique",
+      "promote": "Promouvoir en Compétence",
+      "reject": "Rejeter la promotion",
+      "viewSubscription": "Voir l'abonnement"
+    },
+    "billedTitle": "La mémoire de l'organisation est une fonctionnalité payante",
+    "columns": {
+      "author": "Auteur",
+      "created": "Créée",
+      "memory": "Mémoire",
+      "scope": "Périmètre",
+      "status": "Statut"
+    },
+    "description": "Mémoire de la marque et de l'organisation transmise à l'agent. Les entrées personnelles restent privées tant qu'elles ne sont pas promues.",
+    "edit": {
+      "cancel": "Annuler",
+      "contentLabel": "Mémoire",
+      "currentBadge": "Actuelle",
+      "description": "L'enregistrement ajoute une nouvelle révision. Les révisions précédentes restent dans l'historique.",
+      "historyEmpty": "Aucune révision antérieure",
+      "historyLoadFailed": "Impossible de charger l'historique des révisions",
+      "historyTitle": "Historique des révisions",
+      "kind": {
+        "correction": "Correction",
+        "legacy_snapshot": "Avant les révisions",
+        "original": "Original"
+      },
+      "loadMore": "Afficher les révisions plus anciennes",
+      "reasonLabel": "Pourquoi cette modification ?",
+      "reasonPlaceholder": "La date de lancement est repoussée au 14",
+      "revisionLine": "Révision {revision}",
+      "save": "Enregistrer la correction",
+      "title": "Modifier la mémoire"
+    },
+    "empty": "Aucune mémoire partagée pour l'instant",
+    "error": {
+      "conflict": "Cette mémoire a changé depuis que vous l'avez ouverte. Rechargez et réessayez.",
+      "correct": "Impossible d'enregistrer la correction",
+      "load": "Impossible de charger la mémoire de l'organisation",
+      "update": "Impossible de mettre à jour cette entrée de mémoire"
+    },
+    "notifications": {
+      "archived": "Mémoire archivée",
+      "corrected": "Mémoire corrigée",
+      "loadFailed": "Échec du chargement de la mémoire de l'organisation",
+      "promoted": "Mémoire promue en compétence",
+      "rejected": "Promotion rejetée"
+    },
+    "scope": {
+      "brand": "Marque",
+      "org": "Organisation",
+      "unknown": "Inconnu"
+    },
+    "status": {
+      "active": "Active",
+      "promoted": "Promue"
+    },
+    "table": "Mémoire partagée",
+    "unknownAuthor": "Inconnu"
+  },
+  "policy": {
+    "advancedRouting": {
+      "autoOption": "Auto",
+      "cardLabel": "Routage avancé",
+      "exposeDescription": "Activez des contrôles explicites de routage des modèles de planification, de génération et de relecture pour les opérateurs avancés.",
+      "exposeLabel": "Exposer les remplacements de modèle bruts",
+      "generationModelDescription": "Modèle de repli pour les images et vidéos lorsque la carte de génération n'en choisit aucun.",
+      "generationModelLabel": "Modèle de génération",
+      "offHint": "Laissez cette option désactivée pour la plupart des équipes. Économique / Équilibré / Haute qualité est la surface de contrôle par défaut.",
+      "reviewModelDescription": "Passe de relecture du texte généré.",
+      "reviewModelLabel": "Modèle de relecture",
+      "thinkingModelDescription": "LLM du chat et du planificateur. Auto utilise le texte par défaut défini par l'administrateur.",
+      "thinkingModelLabel": "Modèle de réflexion",
+      "unresolvedModelNotice": "Le modèle enregistré « {model} » n'apparaît pas dans la liste pour le moment. Choisissez un remplacement, ou Auto pour l'effacer.",
+      "unresolvedModelOption": "Modèle indisponible ({model})"
+    }
+  },
+  "publishingCaps": {
+    "cardLabel": "Plafonds de publication quotidiens",
+    "helpText": "Nombre maximal de publications par compte connecté et par jour UTC. Un fil compte pour une publication.",
+    "hint": {
+      "credits": "Jusqu'à {max} avec des crédits. Un forfait le porte à {planMax}.",
+      "plan": "Jusqu'à {max} avec votre forfait.",
+      "trial": "Verrouillé jusqu'à votre premier paiement",
+      "unmetered": "Définissez le nombre de publications que chaque compte peut publier par jour. 0 = aucun plafond."
+    },
+    "locked": "Verrouillé",
+    "noCap": "Aucun plafond",
+    "notice": {
+      "choosePlan": "Choisir un forfait",
+      "creditsBody": "Les crédits couvrent chaque publication, y compris sur X. Un forfait relève la limite de ces curseurs.",
+      "creditsTitle": "Envie de publier plus ?",
+      "trial": "La publication et la planification démarrent avec votre premier paiement. Un forfait ou un pack de crédits débloque ces curseurs ; vos brouillons restent enregistrés."
+    },
+    "perDay": "{count} / jour",
+    "platforms": {
+      "instagram": "Instagram",
+      "tiktok": "TikTok",
+      "twitter": "X",
+      "youtube": "YouTube"
+    },
+    "saveFailed": "Échec de l'enregistrement des plafonds de publication",
+    "saved": "Plafonds de publication enregistrés",
+    "saving": "Enregistrement…"
+  },
+  "skills": {
+    "versions": {
+      "title": "Versions",
+      "load": "Charger les versions",
+      "loading": "Chargement des versions…",
+      "older": "Charger les plus anciennes",
+      "view": "Voir les instructions de la version {versionNumber}",
+      "version": "Version {versionNumber}",
+      "instructions": "Instructions de la version",
+      "emptyInstructions": "Les instructions de cette version sont vides.",
+      "empty": "Aucune version lisible.",
+      "unavailable": "Les versions de la compétence sont indisponibles."
+    },
+    "import": {
+      "action": "Importer un package",
+      "title": "Importer une compétence",
+      "description": "Importez une compétence personnelle et privée à partir de fichiers Markdown ou d'un package ZIP.",
+      "files": "Fichiers du package",
+      "slug": "Slug de la compétence",
+      "sourceUrl": "URL source",
+      "checksum": "Somme de contrôle du package",
+      "submit": "Importer la compétence",
+      "submitting": "Importation…",
+      "selectedFiles": "Fichiers sélectionnés",
+      "packageHint": "Choisissez le SKILL.md racine et les références Markdown, ou un seul ZIP.",
+      "nestedHint": "Utilisez un ZIP pour les dossiers imbriqués.",
+      "reset": "Actualiser les compétences importées",
+      "failed": "L'importation n'a pas pu être confirmée. Actualisez le catalogue avant de réimporter.",
+      "detailsUnavailable": "La compétence a été importée, mais ses détails n'ont pas pu être chargés. Actualisez le catalogue.",
+      "rejected": {
+        "validation": "Le package a été rejeté. Corrigez le package de la compétence et réessayez.",
+        "authentication": "Reconnectez-vous avant d'importer une compétence.",
+        "forbidden": "Vous n'avez pas l'autorisation d'importer ce package.",
+        "rateLimit": "Trop d'importations. Patientez avant de réessayer.",
+        "duplicate": "Une compétence personnelle utilise déjà ce slug. Choisissez-en un autre."
+      },
+      "errors": {
+        "SLUG": "Utilisez un slug composé de lettres, de chiffres et de tirets, jusqu'à 160 caractères.",
+        "SOURCE_URL": "Utilisez une URL source HTTP ou HTTPS sans informations de connexion.",
+        "CHECKSUM": "Saisissez une somme de contrôle SHA-256 du package.",
+        "COUNT": "Choisissez 128 fichiers au maximum.",
+        "PATH": "Choisissez des fichiers Markdown avec des noms de fichier sûrs et uniques.",
+        "DIRECTORY": "Utilisez un package ZIP pour les dossiers imbriqués.",
+        "ROOT": "Choisissez un seul SKILL.md racine ou un seul package ZIP.",
+        "SIZE": "Le package dépasse la limite de taille ou son archive est vide.",
+        "UTF8": "Les fichiers Markdown doivent être en texte UTF-8.",
+        "READ": "Les fichiers du package n'ont pas pu être lus. Sélectionnez-les à nouveau."
+      }
+    },
+    "actions": {
+      "archive": "Désinstaller",
+      "customize": "Personnaliser",
+      "customizing": "Personnalisation…",
+      "export": "Exporter",
+      "openAgent": "Ouvrir l'agent",
+      "refresh": "Actualiser",
+      "saveVariant": "Enregistrer la variante",
+      "saving": "Enregistrement…",
+      "testWithAgent": "Tester",
+      "fork": "Dupliquer",
+      "forking": "Duplication…",
+      "saveSkill": "Enregistrer la compétence",
+      "openSamplePrompt": "Ouvrir un prompt d'exemple",
+      "getDesktop": "Obtenir Desktop",
+      "runInTerminal": "Exécuter dans le terminal"
+    },
+    "catalog": {
+      "description": "Parcourez les compétences de contenu intégrées, importées et propres à l'organisation.",
+      "empty": "Aucune compétence pour l'instant. Créez-en ou importez-en une pour commencer.",
+      "emptyFiltered": "Aucune compétence ne correspond aux filtres actuels.",
+      "enableSkill": "Activer {name}",
+      "loading": "Chargement du catalogue des compétences…",
+      "title": "Catalogue",
+      "useDefaults": "Utiliser les compétences par défaut",
+      "useDefaultsDescription": "Activé : l'agent exécute l'ensemble par défaut intégré. Désactivé : seules les compétences que vous activez ci-dessous sont actives."
+    },
+    "detail": {
+      "coverage": "Couverture",
+      "coverageDescription": "{modalities} sur {channels}.",
+      "definition": "Définition de la compétence",
+      "definitionDescription": "Modifiez les compétences que vous pouvez gérer, ou dupliquez une compétence autorisée dans votre bibliothèque personnelle.",
+      "empty": "Sélectionnez une compétence dans le catalogue pour en voir le détail.",
+      "generalChannels": "canaux généraux",
+      "stage": "Étape",
+      "stageDescription": "Conçue pour l'étape {stage} du workflow de contenu.",
+      "version": "v{version}",
+      "runsOn": {
+        "label": "S'exécute sur",
+        "web": "S'exécute dans l'agent, sur le web et dans Desktop.",
+        "desktopOnWeb": "Cette compétence s'exécute sur votre ordinateur avec des outils qu'un onglet de navigateur ne peut pas atteindre, comme Chrome et ffmpeg. Exécutez-la dans Genfeed Desktop.",
+        "desktopInDesktop": "S'exécute dans le terminal de Desktop, dans une session Claude Code sur votre ordinateur. Claude Code demande confirmation avant d'exécuter une commande ou d'écrire un fichier."
+      }
+    },
+    "errors": {
+      "authenticationUnavailable": "Jeton d'authentification indisponible",
+      "brandUnavailable": "La marque sélectionnée n'est pas disponible pour cette page de paramètres.",
+      "archiveFailed": "Impossible de désinstaller la compétence sélectionnée.",
+      "customizeFailed": "Impossible de créer une variante de compétence propre à l'organisation.",
+      "exportFailed": "Impossible d'exporter la compétence sélectionnée.",
+      "loadFailed": "Impossible de charger le catalogue de compétences de l'agent.",
+      "updateFailed": "Impossible de mettre à jour la compétence sélectionnée.",
+      "forkFailed": "Impossible de dupliquer la compétence sélectionnée.",
+      "forkDetailsFailed": "La copie a été créée, mais ses détails n'ont pas pu être chargés. Actualisez le catalogue.",
+      "fieldTooLong": "{field} ne doit pas dépasser {maximum} caractères."
+    },
+    "fields": {
+      "defaultInstructions": "Instructions par défaut",
+      "description": "Description",
+      "name": "Nom",
+      "systemPromptHelp": "Le texte exact injecté dans le prompt système de l'agent à l'exécution. Revient aux instructions par défaut s'il est vide.",
+      "systemPromptPlaceholder": "Laissez vide pour utiliser les instructions par défaut ci-dessus",
+      "systemPromptTemplate": "Avancé : modèle de prompt système"
+    },
+    "filters": {
+      "menu": "Filtres",
+      "clear": "Effacer les filtres",
+      "all": "Tous",
+      "activeCount": "{count, plural, one {# filtre actif} other {# filtres actifs}}",
+      "modality": {
+        "menuLabel": "Modalité",
+        "all": "Toutes",
+        "audio": "Audio",
+        "image": "Image",
+        "text": "Texte",
+        "video": "Vidéo"
+      },
+      "source": {
+        "menuLabel": "Source",
+        "all": "Toutes",
+        "builtIn": "Intégrée",
+        "custom": "Personnalisée",
+        "customized": "Personnalisée",
+        "imported": "Importée"
+      },
+      "stage": {
+        "menuLabel": "Étape",
+        "all": "Toutes",
+        "analysis": "Analyse",
+        "creation": "Création",
+        "planning": "Planification",
+        "publishing": "Publication",
+        "research": "Recherche",
+        "review": "Relecture"
+      },
+      "search": {
+        "label": "Rechercher des compétences",
+        "placeholder": "Rechercher des compétences"
+      },
+      "runsOn": {
+        "menuLabel": "S'exécute sur",
+        "all": "Tous",
+        "web": "Web",
+        "desktop": "Desktop"
+      }
+    },
+    "heading": "Compétences",
+    "thisBrand": "cette marque",
+    "thisChannel": "ce canal",
+    "title": "Comportement du contenu de marque pour {brand}",
+    "table": {
+      "enabled": "Activée",
+      "modality": "Modalité",
+      "name": "Nom",
+      "source": "Source",
+      "stage": "Étape",
+      "runsOn": "S'exécute sur"
+    },
+    "samplePrompt": "Aide-moi à explorer un petit exemple {channel} pour la compétence nommée {name}.",
+    "runsOn": {
+      "web": "Web",
+      "desktop": "Desktop"
+    },
+    "terminal": {
+      "title": "Exécuter {name} dans le terminal",
+      "description": "Une session Claude Code sur cet ordinateur, ouverte sur la compétence. La fermeture de cette fenêtre met fin à la session.",
+      "missingTitle": "{count, plural, one {Un programme dont ce skill a besoin est absent} other {Des programmes dont ce skill a besoin sont absents}}",
+      "missingBody": "Rien n'a démarré. Installez-{count, plural, one {le} other {les}} avec la commande ci-dessous, puis vérifiez à nouveau.",
+      "notInstalled": "Non installé",
+      "tooOld": "Trop ancien : {version} trouvé, {minimum} ou plus récent requis",
+      "copyCommand": "Copier la commande d'installation de {label}",
+      "checkAgain": "Vérifier à nouveau"
+    }
+  },
+  "organizationAutomation": {
+    "title": "Breakouts et vérifications de marque",
+    "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ces paramètres.",
+    "loading": "Chargement des paramètres…",
+    "saving": "Enregistrement…",
+    "saved": "Paramètre enregistré.",
+    "saveFailed": "Impossible d'enregistrer le paramètre. Réessayez.",
+    "breakoutResponses": {
+      "label": "Réponses aux breakouts",
+      "description": "Quand l'une de vos publications décolle, rédigez des réponses tant qu'elle est encore chaude. Dépense des crédits dans les limites des budgets de votre stratégie. Les brouillons attendent d'être examinés.",
+      "confirm": "Dépense des crédits pour rédiger des réponses quand une publication décolle"
+    },
+    "breakoutAutoPublish": {
+      "label": "Publication automatique des breakouts",
+      "description": "Laissez une réponse qui passe tous les contrôles se planifier d'elle-même. Cela inclut vos règles de marque, le contrôle qualité et la vérification des faits. Désactivé, chaque réponse reste un brouillon à examiner.",
+      "confirm": "Permet à une réponse de se planifier sans votre examen",
+      "requiresResponses": "Activez d'abord les réponses aux breakouts."
+    },
+    "breakoutDrafts": {
+      "label": "Brouillons de breakouts",
+      "description": "Quand l'une de vos publications décolle, enregistrez-la en brouillon pour chacun de vos autres canaux connectés. Ne consomme aucun crédit. Les brouillons ne sont jamais planifiés ni publiés.",
+      "confirm": "Enregistre un brouillon pour chaque autre canal connecté quand une publication décolle"
+    },
+    "brandVision": {
+      "label": "Vérifications visuelles de la marque",
+      "description": "Analyse vos images et vidéos pour y repérer le texte, les logos et les produits requis avant qu'elles puissent être approuvées.",
+      "confirm": "Dépense des crédits à chaque vérification d'image et de vidéo",
+      "cost": "Coûte environ 0,005 $ par image, facturé en crédits."
+    }
+  },
+  "organizationMcpApproval": {
+    "title": "Approbations MCP",
+    "label": "Exiger une approbation pour les requêtes MCP",
+    "switchDescription": "Activé : les requêtes MCP consommant des crédits (image, vidéo, etc.) attendent une approbation. Désactivé : les membres qui le désactivent aussi pour eux-mêmes les exécutent immédiatement. Les contrôles de crédits et les devis s'appliquent toujours. La publication et la planification n'attendent jamais ici : votre agent vous demande confirmation dans la conversation. L'envoi de messages et de réponses attend toujours.",
+    "risk": "Les membres qui désactivent aussi cette option pour eux-mêmes peuvent dépenser les crédits de votre organisation depuis un client MCP sans approbation préalable.",
+    "confirm": "Change si les requêtes MCP des membres qui consomment des crédits attendent une approbation",
+    "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ce paramètre.",
+    "loading": "Chargement des paramètres…",
+    "saving": "Enregistrement…",
+    "saved": "Paramètre enregistré.",
+    "saveFailed": "Impossible d'enregistrer le paramètre. Réessayez."
+  },
+  "organizationCustomModels": {
+    "title": "Modèles personnalisés",
+    "controlsHeading": "Les modèles personnalisés sont connectés",
+    "nsfw": {
+      "label": "Révéler les ressources NSFW des modèles personnalisés",
+      "description": "Une fois activé, les ressources sensibles de vos modèles personnalisés peuvent être révélées dans les vues de la bibliothèque de la marque. Désactivé, elles restent floutées.",
+      "adminOnly": "Seuls les propriétaires et les administrateurs peuvent modifier ce paramètre."
+    },
+    "saveFailed": "Impossible d'enregistrer ce paramètre. Réessayez.",
+    "loading": "Chargement des paramètres des modèles personnalisés…",
+    "cta": {
+      "title": "Un modèle personnalisé, entraîné pour vous",
+      "points": {
+        "consistent": "Un personnage, un style ou un produit qui reste identique dans toutes les ressources.",
+        "trained": "Entraîné par notre équipe sur votre matériel de référence.",
+        "managed": "Hébergé et géré pour vous. Rien à installer ni à maintenir."
+      },
+      "action": "Réserver un appel"
+    }
+  },
+  "organizationLanguage": {
+    "title": "Langue",
+    "label": "Langue par défaut",
+    "placeholder": "Sélectionner une langue"
+  }
+}

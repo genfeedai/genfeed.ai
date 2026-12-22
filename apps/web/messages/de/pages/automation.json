@@ -1,0 +1,709 @@
+{
+  "cadence": {
+    "help": "Ziele steuern die Generierung innerhalb Ihrer Credit- und Qualitätsgrenzen. Die Obergrenze begrenzt Inhaltsgruppen pro Kalenderwoche in der Zeitzone des Agenten. Reserve-Entwürfe bleiben in der Prüfung. Bestehende Agenten behalten ihre alten Limits, bis eine Obergrenze oder Reserve festgelegt wird.",
+    "invalid": "Verwenden Sie ein Ziel von 1–100, eine Obergrenze, die mindestens so hoch wie das Ziel ist (bis 1.000), und eine Reserve von 0–100. Ersetzen Sie festgelegte Werte, statt sie leer zu lassen; verwenden Sie eine Reserve von 0, um keine Ersatzentwürfe mehr vorzuhalten.",
+    "title": "Posting und Entwurfsvorrat",
+    "scheduled": "Diese Woche geplant oder veröffentlicht",
+    "ready": "Qualitätsgeprüfte Entwürfe",
+    "pending": "Generierung ausstehend",
+    "unavailable": "Der Kadenzstatus konnte nicht geladen werden. Die Posting-Limits gelten weiterhin."
+  },
+  "agentCreation": {
+    "activate": "Aktivieren",
+    "activating": "Wird aktiviert",
+    "all": "Alle",
+    "allAgents": "Alle Agenten",
+    "category": "Team",
+    "creditsPerDay": "{credits} Credits / Tag",
+    "description": "Aktivieren Sie einen Marketplace-Agenten mit einem Klick oder beschreiben Sie im Chat einen eigenen Agenten.",
+    "emptySearch": "Keine Agenten entsprechen dieser Suche.",
+    "featured": "Empfohlen",
+    "moreAgents": "Weitere Agenten",
+    "search": "Agenten durchsuchen",
+    "title": "Agent hinzufügen",
+    "hireFromChat": "Über den Chat einstellen",
+    "hireFromChatDescription": "Brauchen Sie etwas Eigenes? Beschreiben Sie es, und der Agent richtet es mit Ihnen ein."
+  },
+  "agentHub": {
+    "activate": "Aktivieren",
+    "browseMarketplace": "Marketplace",
+    "loadError": "Agenten konnten nicht geladen werden.",
+    "pause": "Pausieren",
+    "retry": "Erneut versuchen",
+    "runNow": "Jetzt ausführen",
+    "runNowTooltip": "Einen Lauf mit dem aktuellen Zeitplan und den Skills dieses Agenten einreihen",
+    "runWorkflow": "Workflow ausführen",
+    "edit": "Agent bearbeiten",
+    "card": {
+      "brand": "Marke: {brand}",
+      "dailyLimit": "{percent} % des Tageslimits genutzt",
+      "lastRun": "Lief {time}",
+      "workflow": "Workflow: {workflow}"
+    },
+    "empty": {
+      "description": "Stellen Sie einen Content-Agenten ein, der Workflow-Prompts ausfüllt und Produktionsgraphen ausführt",
+      "title": "Noch keine Agenten"
+    },
+    "sections": {
+      "all": "Alle",
+      "needsYou": "Braucht Sie",
+      "yours": "Ihre Agenten"
+    },
+    "status": {
+      "lastRunFailed": "Letzter Lauf fehlgeschlagen",
+      "paused": "Pausiert",
+      "pausedAfterFailures": "Pausiert nach {count, plural, one {# fehlgeschlagenem Lauf} other {# fehlgeschlagenen Läufen}}",
+      "pausedLowCredits": "Pausiert: Nutzung fast aufgebraucht"
+    },
+    "topUp": "Aufladen"
+  },
+  "scheduled": {
+    "title": "Geplant",
+    "search": "Zeitpläne durchsuchen",
+    "columns": {
+      "schedule": "Zeitplan",
+      "cadence": "Rhythmus",
+      "status": "Status",
+      "nextRun": "Nächster Lauf"
+    },
+    "filters": {
+      "type": "Typ",
+      "status": "Status"
+    },
+    "kind": {
+      "conversation": "Konversation",
+      "agent": "Agent",
+      "workflow": "Workflow"
+    },
+    "status": {
+      "active": "Aktiv",
+      "paused": "Pausiert",
+      "failed": "Letzter Lauf fehlgeschlagen"
+    },
+    "frequency": {
+      "daily": "Jeden Tag",
+      "every6Hours": "Alle 6 Stunden",
+      "twiceDaily": "Zweimal täglich"
+    },
+    "lastRun": "Letzter Lauf {time}",
+    "neverRun": "Noch nicht gelaufen",
+    "runNow": "Jetzt ausführen",
+    "pause": "Pausieren",
+    "resume": "Fortsetzen",
+    "editSchedule": "Zeitplan bearbeiten",
+    "open": {
+      "conversation": "Konversation öffnen",
+      "agent": "Agent öffnen",
+      "workflow": "Workflow öffnen"
+    },
+    "detail": {
+      "runs": "Läuft",
+      "nextRun": "Nächster Lauf",
+      "lastRun": "Letzter Lauf"
+    },
+    "empty": {
+      "title": "Nichts ist geplant",
+      "description": "Plane eine Konversation, einen Workflow oder einen Agenten, und er erscheint hier mit seinem nächsten Lauf.",
+      "action": "Konversation planen"
+    },
+    "emptyFiltered": "Keine Zeitpläne passen zu diesen Filtern",
+    "loadError": "Zeitpläne konnten nicht geladen werden.",
+    "paginationLabel": "Zeitpläne",
+    "errors": {
+      "run": "Der Lauf konnte nicht gestartet werden.",
+      "update": "Der Zeitplan konnte nicht aktualisiert werden."
+    },
+    "conversation": {
+      "titleCreate": "Konversation planen",
+      "titleEdit": "Geplante Konversation bearbeiten",
+      "description": "Ein Agent startet nach dem gewählten Zeitplan eine neue Konversation mit dieser Nachricht.",
+      "label": {
+        "label": "Name",
+        "placeholder": "Wöchentlicher Content-Plan"
+      },
+      "agent": {
+        "label": "Agent"
+      },
+      "prompt": {
+        "label": "Nachricht",
+        "placeholder": "Plane die Inhalte dieser Woche für die Marke",
+        "description": "Wird bei jedem Lauf an den Agenten gesendet."
+      },
+      "enabled": {
+        "title": "Nach Zeitplan ausführen",
+        "description": "Ausschalten, um sie pausiert zu speichern."
+      },
+      "actions": {
+        "cancel": "Abbrechen",
+        "save": "Speichern",
+        "saving": "Wird gespeichert…"
+      },
+      "errors": {
+        "labelRequired": "Gib der Konversation einen Namen.",
+        "promptRequired": "Schreibe die Nachricht, die der Agent erhalten soll.",
+        "cadenceRequired": "Wähle vor dem Speichern einen Rhythmus.",
+        "save": "Die Konversation konnte nicht gespeichert werden."
+      }
+    },
+    "panel": {
+      "tab": "Einzelheiten",
+      "runsTab": "Letzte Ausführungen",
+      "tabs": "Bereiche des Zeitplans",
+      "noRuns": "Noch keine Ausführungen",
+      "runsFailed": "Die letzten Ausführungen konnten nicht geladen werden.",
+      "conversationRuns": "Jede Ausführung öffnet eine Unterhaltung. Die neueste ist in diesem Bereich verlinkt.",
+      "schedule": "Zeitplan"
+    }
+  },
+  "agentDetail": {
+    "dailyVideos": {
+      "budget": "Tagesbudget",
+      "count": "Videos pro Tag",
+      "countOff": "Aus",
+      "off": "Aktiviere tägliche Videos, um jeden Tag neue Videos zur Freigabe zu erhalten, basierend auf deiner Marke, Nachrichten und Trends.",
+      "on": "Jedes Video wartet auf deine Freigabe. Das Budget deckt alles ab, was dieser Agent erstellt. Ein kleines Budget bedeutet an dem Tag weniger Videos.",
+      "saveError": "Der tägliche Videoplan konnte nicht gespeichert werden",
+      "saved": "Täglicher Videoplan gespeichert",
+      "style": "Stil",
+      "styles": {
+        "cinematic": "Filmisch",
+        "news_explainer": "Nachrichten erklärt",
+        "none": "Agent entscheidet",
+        "product_demo": "Produktdemo",
+        "ugc": "Nutzerinhalte (UGC)"
+      },
+      "title": "Tägliche Videos"
+    },
+    "activate": "Aktivieren",
+    "activityDailyReport": "Tagesbericht",
+    "activityExecution": "Ausführung — {status}",
+    "activityRunBudgetExhausted": "Lauf gestoppt — Budget aufgebraucht",
+    "activityRunCompleted": "Lauf abgeschlossen",
+    "activityRunFailed": "Lauf fehlgeschlagen",
+    "activityRunGenerated": "{count} generiert",
+    "activityRunPosts": "{count, plural, one {# Beitrag} other {# Beiträge}}: {titles}{more, plural, =0 {} other { und # weitere}}",
+    "activityWeeklyReport": "Wochenbericht",
+    "attributed": "Inhalten dieses Agenten zugeordnet.",
+    "backToAgents": "Zurück zu den Agenten",
+    "deactivate": "Deaktivieren",
+    "factAutonomy": "Autonomie",
+    "factBrand": "Marke",
+    "factLastRun": "Letzter Lauf",
+    "factNextRun": "Nächster Lauf",
+    "factStatus": "Status",
+    "factType": "Typ",
+    "contentError": "Die Inhalte des Agenten konnten nicht geladen werden.",
+    "contentLabel": "Inhalte des Agenten",
+    "contentTitle": "Inhalt",
+    "counts": "{generated} generiert · {published} veröffentlicht",
+    "weeklyLimitUsed": "Wochenlimit genutzt",
+    "dailyLimitUsed": "Tageslimit genutzt",
+    "engagement": "{impressions} Impressionen · {clicks} Klicks · {visits} Besuche",
+    "execution": "Ausführung {id}",
+    "executionsError": "Die Ausführungen des Agenten konnten nicht geladen werden.",
+    "failures": "Fehlschläge",
+    "latestReport": "Letzter Bericht",
+    "loadError": "Dieser Agent konnte nicht geladen werden.",
+    "loadingContent": "Inhalte des Agenten werden geladen…",
+    "loadingReport": "Letzter Bericht wird geladen…",
+    "needsYouFailures": "{count, plural, one {# aufeinanderfolgender Lauf ist fehlgeschlagen} other {# aufeinanderfolgende Läufe sind fehlgeschlagen}}.",
+    "needsYouLowCredits": "Pausiert, weil deine Nutzung fast aufgebraucht ist. Der Agent startet bei seinem nächsten Lauf nach dem Aufladen von selbst.",
+    "pausedLowCredits": "Pausiert: Nutzung fast aufgebraucht",
+    "statusActive": "Aktiv",
+    "statusInactive": "Inaktiv",
+    "topUp": "Aufladen",
+    "needsYouPendingReview": "{count, plural, one {# Beitrag wartet} other {# Beiträge warten}} auf Prüfung.",
+    "needsYouTitle": "Braucht Sie",
+    "noRecommendations": "Noch keine Empfehlungen zur Zuteilung.",
+    "noReport": "Noch kein Bericht. Der Agent schreibt nach jedem Lauf einen.",
+    "notFound": "Agent nicht gefunden.",
+    "partialSample": "Teilstichprobe: {postsSampled} von {matchedPosts} Beiträgen und {measurementsSampled} von {matchedMeasurements} Messungen.",
+    "performanceError": "Die Performance des Agenten konnte nicht geladen werden.",
+    "performanceLabel": "Performance des Agenten",
+    "platformNotSet": "Plattform nicht festgelegt",
+    "postMeta": "{platform} · {state}",
+    "postMetaPending": "{platform} · {state} · Prüfung ausstehend",
+    "recentExecutions": "Letzte Ausführungen",
+    "recommendations": "Empfehlungen",
+    "reportError": "Der Tagesbericht konnte nicht geladen werden.",
+    "reviewContent": "Inhalt prüfen",
+    "runWorkflow": "Workflow ausführen",
+    "title": "Agent-Details",
+    "topHooks": "Top-Hooks: {hooks}",
+    "topTopics": "Top-Themen: {topics}",
+    "viewRuns": "Läufe ansehen",
+    "unavailable": "Nicht verfügbar",
+    "untitledPost": "Beitrag ohne Titel",
+    "usage": "Nutzung",
+    "publishing": {
+      "title": "Verdiente Autoveröffentlichung",
+      "enable": "Autoveröffentlichung pro Plattform verdienen",
+      "confirm": "Erlaubt diesem Agenten, auf einer Plattform ohne Ihre Prüfung zu veröffentlichen, sobald er es sich verdient hat",
+      "threshold": "Freigaben bis zur Aufstufung",
+      "progressTitle": "Fortschritt je Plattform",
+      "choosePlatform": "Fügen Sie diesem Agenten eine Plattform hinzu, um den Fortschritt zu verfolgen.",
+      "approvalStreak": "{count}/{requiredApprovals} Freigaben in Folge",
+      "approvalStreakLabel": "Fortschritt von {platform} zur Autoveröffentlichung",
+      "graduated": "Veröffentlicht selbstständig",
+      "reviewRequired": "Prüfung erforderlich",
+      "graduationRequirements": "Eine aufgestufte Plattform braucht weiterhin die Autoveröffentlichungs-Einstellung der Marke, ein verbundenes Konto und das Bestehen aller Veröffentlichungsprüfungen. Das Bearbeiten oder Ablehnen eines Entwurfs schickt diese Plattform zurück in die Prüfung.",
+      "off": "Die Autoveröffentlichung ist aus, daher wartet jeder Entwurf auf Prüfung.",
+      "saved": "Autoveröffentlichungs-Einstellungen gespeichert",
+      "saveError": "Die Autoveröffentlichungs-Einstellungen konnten nicht gespeichert werden"
+    },
+    "opportunityPanel": {
+      "expectedTraffic": "Erwarteter Traffic",
+      "loading": "Wird geladen",
+      "loadingOpportunities": "Chancen werden geladen…",
+      "loadingOpportunity": "Chance wird geladen…",
+      "noOpenOpportunities": "Keine offenen Chancen auf dieser Seite.",
+      "notRecorded": "Nicht erfasst",
+      "openOpportunities": "Offene Chancen",
+      "opportunity": "Chance",
+      "opportunityMeta": "{source} · Priorität {priority}",
+      "reason": "Grund",
+      "reviewContext": "Prüfkontext",
+      "reviewContextDescription": "Aus dem Veröffentlichungs-Posteingang mit dem Chancenkontext des Agenten geöffnet.",
+      "status": "Status",
+      "unavailable": "Nicht verfügbar"
+    }
+  },
+  "organizationOverview": {
+    "brandsTitle": "Marken",
+    "emptyAction": "Marken öffnen",
+    "emptyDescription": "Automatisierung läuft für eine Marke. Erstellen Sie Ihre erste Marke und öffnen Sie dann Automatisierung, um Workflows und Agenten dafür zu bauen.",
+    "emptyTitle": "Automatisierung braucht eine Marke",
+    "loadingBrand": "Marke wird geladen",
+    "moreActions": "Mehr Automatisierung für {brand}",
+    "openAutomation": "Automatisierung öffnen",
+    "platformCount": "{count, plural, one {# Plattform} other {# Plattformen}}",
+    "surfaces": {
+      "agents": "Agenten",
+      "analytics": "Analysen",
+      "runs": "Läufe",
+      "workflows": "Workflows"
+    }
+  },
+  "contentPlans": {
+    "badgeColdStart": "Kaltstart",
+    "badgeGrounded": "Datenbasiert",
+    "columnItems": "Elemente",
+    "columnName": "Name",
+    "columnPeriod": "Zeitraum",
+    "columnStatus": "Status",
+    "dialogAdditionalTopics": "Themen (optional)",
+    "dialogColdStartHint": "Dieser Plan wird aus Anzeigen von Wettbewerbern, Kreativmustern und gefolgten Creators gespeist, bis diese Marke mehr Verlauf hat.",
+    "dialogDescription": "Der Plan stützt sich auf die eigene Performance dieser Marke, sofern genug davon vorhanden ist, andernfalls startet er mit einem Kaltstart-Briefing.",
+    "dialogItemCount": "Elemente",
+    "dialogPeriodEnd": "Zeitraumende",
+    "dialogPeriodStart": "Zeitraumbeginn",
+    "dialogSubmit": "Plan generieren",
+    "dialogTitle": "Plan jetzt generieren",
+    "dialogTopicsPlaceholder": "z. B. Launches, Tutorials, Blick hinter die Kulissen",
+    "emptyDescription": "Generieren Sie einen Plan, damit er hier aufgelistet wird.",
+    "emptyTitle": "Noch keine Pläne",
+    "generateCta": "Plan jetzt generieren",
+    "generateError": "Der Plan konnte nicht generiert werden",
+    "generateSuccess": "Plangenerierung gestartet",
+    "pausedNoUsage": "Pausiert: keine Nutzung mehr übrig. Fügen Sie Nutzung hinzu oder warten Sie, bis sie zurückgesetzt wird.",
+    "seedAdvertiserAdCount": "{name} · {platform} · {count, plural, one {# Anzeige} other {# Anzeigen}}",
+    "seedAdvertisersEmpty": "Noch keine beobachteten Werbetreibenden",
+    "seedAdvertisersEmptyCta": "Entdecken durchsuchen",
+    "seedAdvertisersTitle": "Anzeigen von Wettbewerbern",
+    "seedIncludeOwnHistory": "Eigenen Verlauf dieser Marke einbeziehen ({count, plural, one {# importierter Beitrag} other {# importierte Beiträge}})",
+    "seedIncludePatterns": "Kreativmuster einbeziehen ({count})",
+    "seedSectionTitle": "Diesen Plan speisen aus",
+    "seedSourceHandlePlatform": "@{handle} · {platform} · {count, plural, one {# neuer Beitrag} other {# neue Beiträge}}",
+    "seedSourcesEmpty": "Noch keine gefolgten Creators",
+    "seedSourcesEmptyCta": "Entdecken durchsuchen",
+    "seedSourcesTitle": "Gefolgte Creators",
+    "seedSummaryAdvertisers": "{count, plural, one {# Werbetreibender} other {# Werbetreibende}}",
+    "seedSummaryCreators": "{count, plural, one {# Creator} other {# Creators}}",
+    "seedSummaryOwnHistory": "eigener Verlauf",
+    "seedSummaryPatterns": "Muster",
+    "title": "Letzte Pläne",
+    "dialogCancel": "Abbrechen"
+  },
+  "contentRuns": {
+    "statusFilter": "Status",
+    "emptyFilteredTitle": "Keine Content-Läufe entsprechen diesem Status",
+    "clearFilter": "Statusfilter zurücksetzen",
+    "allStatuses": "Alle Status",
+    "emptyDescription": "Speichern Sie ein Briefing aus Entdecken, um einen Content-Lauf zu starten. Er erscheint hier mit seinen Varianten, Veröffentlichungsereignissen und Analysen.",
+    "emptyTitle": "Noch keine Content-Läufe",
+    "goToDiscovery": "Zu Entdecken",
+    "loadError": "Content-Läufe konnten nicht geladen werden.",
+    "search": "Content-Läufe durchsuchen",
+    "emptySearchTitle": "Keine Content-Läufe entsprechen Ihrer Suche"
+  },
+  "replies": {
+    "actions": {
+      "draft": "Entwurf",
+      "refresh": "Posteingang aktualisieren",
+      "send": "Antwort senden"
+    },
+    "selectBrand": "Wählen Sie eine Marke, um Antworten zu sehen.",
+    "loadingReply": "Antwort wird geladen",
+    "description": "Legen Sie fest, wie geantwortet wird: herzlicher Dank, klare Antworten oder leichte Hand bei Trollen. Spam wird übersprungen. Nur aktuelle Kommentare.",
+    "platform": {
+      "label": "Plattform",
+      "twitter": "X (Twitter)",
+      "youtube": "YouTube"
+    },
+    "status": {
+      "off": "Automatische Antworten aus",
+      "on": "Automatische Antworten an",
+      "skipAuto": "Auto überspringen"
+    },
+    "composer": {
+      "intentLabel": "Absicht",
+      "placeholder": "Ihre Antwort…",
+      "intents": {
+        "thanks": "Dank",
+        "question": "Frage",
+        "troll": "Troll",
+        "default": "Standard",
+        "spam": "Spam (Auto überspringen)"
+      }
+    },
+    "queue": {
+      "title": "Warm-up-Antworten",
+      "usage": "{posted} von {cap} in den letzten 24 Stunden gepostet",
+      "nextAllowed": "Nächste Antwort erlaubt nach {time}",
+      "empty": "Keine Entwürfe in Warteschlange. Neue Entwürfe erscheinen, wenn der Kontomonitor einen Beitrag zum Beantworten findet.",
+      "replyLabel": "Antwort an @{author}",
+      "characters": "{count} / {max}",
+      "openInX": "In X öffnen",
+      "markPosted": "Ich habe es gepostet",
+      "dismiss": "Verwerfen",
+      "opened": "In X geöffnet. Posten Sie dort und bestätigen Sie dann hier.",
+      "posted": "Gezählt. Gut gemacht.",
+      "dismissed": "Entwurf verworfen",
+      "loadFailed": "Die Warm-up-Warteschlange konnte nicht geladen werden",
+      "actionFailed": "Das hat nicht geklappt"
+    },
+    "targets": {
+      "title": "Konten zum Antworten finden",
+      "queryLabel": "Ihre Nische",
+      "queryPlaceholder": "Indie-Hacker, die SaaS launchen",
+      "search": "Konten finden",
+      "searching": "X wird durchsucht",
+      "empty": "Noch keine passenden Konten. Versuchen Sie eine breitere Nische.",
+      "followers": "{count} Follower",
+      "matchedPosts": "{count} passende Beiträge",
+      "monitor": "Beobachten",
+      "monitoring": "Wird beobachtet",
+      "added": "@{username} wird jetzt beobachtet",
+      "searchFailed": "X kann gerade nicht durchsucht werden",
+      "addFailed": "Dieses Konto konnte nicht beobachtet werden",
+      "monitoredTitle": "Konten, die Sie beobachten ({count} von {limit})",
+      "monitoredEmpty": "Sie beobachten noch keine Konten.",
+      "loadFailed": "Die von Ihnen beobachteten Konten konnten nicht geladen werden",
+      "remove": "Entfernen",
+      "removeLabel": "Beobachtung von @{username} beenden",
+      "removed": "Beobachtung von @{username} beendet",
+      "removeFailed": "Die Beobachtung dieses Kontos konnte nicht beendet werden"
+    },
+    "search": "Antworten durchsuchen",
+    "emptySearchTitle": "Keine Antworten entsprechen Ihrer Suche",
+    "inbox": {
+      "unavailable": "Posteingang nicht verfügbar",
+      "clear": "Posteingang leer",
+      "clearX": "Keine unbeantworteten Kommentare in den letzten 24 Stunden. Verbinde X und veröffentliche etwas, oder schau wieder vorbei, wenn jemand geantwortet hat.",
+      "clearYouTube": "Keine unbeantworteten YouTube-Kommentare in den letzten 48 Stunden. Verbinde YouTube mit dieser Marke, oder schau wieder vorbei, wenn jemand kommentiert hat.",
+      "connect": "{platform} verbinden",
+      "connecting": "Verbindung wird hergestellt…",
+      "loadFailed": "Der Posteingang für Antworten konnte nicht geladen werden",
+      "retry": "Erneut versuchen",
+      "enable": "Automatische Antworten aktivieren",
+      "enabling": "Wird aktiviert…",
+      "onPost": "Zu: {preview}",
+      "onYourPost": "Zu deinem Beitrag"
+    }
+  },
+  "workflowBinding": {
+    "description": "Der deterministische Workflow-Lauf verwendet diesen Graphen. Einstell-Presets legen eine Vorlage an, wenn er leer ist; wählen Sie einen Workflow, um einen dauerhaft festzulegen.",
+    "errors": {
+      "load": "Workflows konnten nicht geladen werden",
+      "save": "Die Zuordnung konnte nicht gespeichert werden"
+    },
+    "notifications": {
+      "cleared": "Zuordnung entfernt; Überschreibungen gespeichert",
+      "saved": "Workflow-Zuordnung und Überschreibungen gespeichert"
+    },
+    "overrides": {
+      "description": "Wird bei jedem Workflow-Lauf auf die exakten Workflow-Slot-Schlüssel angewendet (topic, prompt, customHook, …).",
+      "title": "Gespeicherte Eingabe-Überschreibungen"
+    },
+    "templateDefault": "Vorlagenstandard:",
+    "title": "Zugeordneter Workflow",
+    "unbound": "Vorlagenstandard verwenden / nicht zugeordnet"
+  },
+  "workflowExecutions": {
+    "cancel": "Abbrechen",
+    "columnDuration": "Dauer",
+    "columnStarted": "Gestartet",
+    "columnStatus": "Status",
+    "empty": "Noch keine Workflow-Ausführungen.",
+    "unavailableWorkflow": "Workflow nicht verfügbar",
+    "recentRuns": "Letzte Läufe",
+    "emptyFiltered": "Keine Ausführungen entsprechen deiner Suche.",
+    "refreshFailed": "Die Ausführungen konnten nicht aktualisiert werden.",
+    "loadFailed": "Die Ausführungen konnten nicht geladen werden.",
+    "searchPlaceholder": "Ausführungen suchen",
+    "columnRun": "Lauf",
+    "statusCancelled": "Abgebrochen",
+    "statusCompleted": "Abgeschlossen",
+    "statusFailed": "Fehlgeschlagen",
+    "statusPending": "Ausstehend",
+    "statusAwaitingApproval": "Wartet auf Freigabe",
+    "statusRunning": "Läuft",
+    "justNow": "gerade eben",
+    "minutesAgo": "vor {minutes} Min.",
+    "hoursAgo": "vor {hours} Std.",
+    "daysAgo": "vor {days} T.",
+    "statsTotal": "Gesamt",
+    "statsActive": "Aktiv",
+    "statsCompleted": "Abgeschlossen",
+    "statsCancelled": "Abgebrochen",
+    "statsFailed": "Fehlgeschlagen",
+    "statsDegraded": "Die Statistiken sind möglicherweise veraltet; neuer Versuch läuft.",
+    "paginationLabel": "Läufe"
+  },
+  "workflowRun": {
+    "bindingPreview": "Die Zuordnungsvorschau listet noch: {slots} – Formularwerte füllen sie beim Absenden.",
+    "defaultWorkflow": "Standard-Content-Workflow",
+    "fields": {
+      "additionalSlots": "Zusätzliche Workflow-Slots",
+      "cta": "CTA (optional)",
+      "noImages": "Keine Bibliotheksbilder gefunden – fügen Sie unten eine URL ein oder laden Sie zuerst in der Bibliothek hoch.",
+      "noLibraryImage": "Keine (URL verwenden)",
+      "prompt": "Prompt / Skript / Blickwinkel",
+      "referenceLibrary": "Referenzbild aus der Bibliothek",
+      "referenceUrl": "URL des Referenzbilds (optionaler Fallback)",
+      "slotPreview": "Slot-Vorschau",
+      "topic": "Thema"
+    },
+    "loading": "Workflow-Zuordnung wird geladen…",
+    "requiredMissing": "Füllen Sie vor dem Lauf die erforderlichen Slots aus: {slots}",
+    "requiredReady": "Erforderliche Slots können aus diesem Formular und den Agent-Standards gefüllt werden.",
+    "title": "Workflow ausführen"
+  },
+  "workflows": {
+    "actions": {
+      "archive": "Archivieren",
+      "delete": "Löschen",
+      "disableSchedule": "Zeitplan deaktivieren",
+      "duplicate": "Duplizieren",
+      "export": "Exportieren",
+      "import": "Importieren",
+      "importFailed": "Diese Datei konnte nicht importiert werden. Wähle eine aus Genfeed exportierte Workflow-Datei.",
+      "menu": "Workflow-Aktionen",
+      "open": "Öffnen",
+      "publish": "Veröffentlichen",
+      "publishAlreadyPublished": "Dieser Workflow ist bereits veröffentlicht.",
+      "publishArchived": "Archivierte Workflows können nicht veröffentlicht werden.",
+      "publishRequiresNodes": "Fügen Sie vor dem Veröffentlichen mindestens einen Knoten hinzu.",
+      "rename": "Umbenennen",
+      "renameCancel": "Abbrechen",
+      "renameLabel": "Workflow-Name",
+      "renameSave": "Speichern",
+      "renameTitle": "Workflow umbenennen",
+      "retry": "Erneut versuchen",
+      "run": "Ausführen",
+      "runRequiresNodes": "Fügen Sie vor dem Ausführen mindestens einen Knoten hinzu.",
+      "running": "Läuft…",
+      "schedule": "Planen",
+      "scheduleTooltip": "Wiederkehrenden Zeitplan festlegen",
+      "shortcuts": "Tastenkürzel"
+    },
+    "detail": {
+      "loadingEditor": "Editor wird geladen…"
+    },
+    "executions": {
+      "viewDetails": "Details ansehen"
+    },
+    "library": {
+      "autopilot": "Agent",
+      "description": "Verwenden Sie Workflows für feste, wiederverwendbare Automatisierungsgraphen und geplante Pipelines.",
+      "info": "sind explizite Automatisierungsgraphen. Planen Sie einen Workflow, wenn die Schritte vorhersehbar und wiederholbar sein sollen. Für adaptives Agentenverhalten verwenden Sie",
+      "local": "lokal",
+      "newWorkflow": "Neuer Workflow",
+      "nextRun": "Nächster Lauf",
+      "paused": "Pausiert",
+      "clearSelection": "Zurücksetzen",
+      "disableSelected": "Zeitpläne deaktivieren",
+      "selectWorkflow": "{name} auswählen",
+      "selectedCount": "{count} ausgewählt",
+      "emptyActionCreate": "Workflow erstellen",
+      "emptyActionTemplates": "Vorlagen durchsuchen",
+      "emptyDescription": "Erstellen Sie Ihren ersten Workflow für eine feste, wiederholbare Automatisierungs-Pipeline.",
+      "emptyTitle": "Noch keine Workflows",
+      "noMatching": "Keine Workflows passend zu „{search}“",
+      "searchPlaceholder": "Workflows durchsuchen",
+      "synced": "synchronisiert",
+      "system": "System",
+      "templates": "Vorlagen",
+      "title": "Workflows",
+      "updated": "Aktualisiert",
+      "next": "Weiter",
+      "pageStatus": "Seite {page} von {pages}",
+      "previous": "Zurück",
+      "disableScheduleFor": "Zeitplan für {name} deaktivieren",
+      "enableScheduleFor": "Zeitplan für {name} aktivieren",
+      "openWorkflow": "{name} öffnen",
+      "sectionAll": "Alle Workflows",
+      "sectionsLabel": "Workflow-Bereiche",
+      "sectionRecent": "Zuletzt",
+      "sectionFavorites": "Favoriten",
+      "sectionMostUsed": "Am häufigsten von Ihrem Team genutzt",
+      "runsCount": "{count, plural, one {# Lauf} other {# Läufe}}",
+      "addFavorite": "Zu Favoriten hinzufügen",
+      "removeFavorite": "Aus Favoriten entfernen",
+      "favoriteLimit": "Sie können bis zu 50 Favoriten-Workflows speichern.",
+      "favoriteSaveError": "Favoriten konnten nicht aktualisiert werden. Versuchen Sie es erneut.",
+      "sectionError": "Dieser Bereich konnte nicht geladen werden. Versuchen Sie es erneut."
+    },
+    "schedule": {
+      "actions": {
+        "cancel": "Abbrechen",
+        "remove": "Zeitplan entfernen",
+        "save": "Zeitplan speichern",
+        "saving": "Wird gespeichert…"
+      },
+      "cadence": {
+        "custom": "Benutzerdefiniert…",
+        "label": "Rhythmus",
+        "placeholder": "Wählen Sie, wann ausgeführt wird"
+      },
+      "custom": {
+        "description": "Erweitertes Cron-Format. Bevorzugen Sie ein Preset, sofern Sie nichts Bestimmtes brauchen.",
+        "placeholder": "z. B. werktags um 9 Uhr → 0 9 * * 1-5",
+        "title": "Benutzerdefinierter Zeitplan"
+      },
+      "description": "Führen Sie diesen Workflow automatisch in einem wiederkehrenden Rhythmus aus.",
+      "descriptionNamed": "Führen Sie „{workflow}“ automatisch in einem wiederkehrenden Rhythmus aus.",
+      "errors": {
+        "cadenceRequired": "Wählen Sie einen Rhythmus, bevor Sie den Zeitplan speichern.",
+        "load": "Der Workflow konnte nicht geladen werden",
+        "remove": "Der Zeitplan konnte nicht entfernt werden",
+        "save": "Der Zeitplan konnte nicht gespeichert werden"
+      },
+      "loading": "Zeitplan wird geladen…",
+      "nextRun": "Nächster Lauf",
+      "paused": "Pausiert",
+      "recurring": {
+        "description": "Führen Sie diesen Workflow automatisch im unten gewählten Rhythmus und in der Zeitzone aus.",
+        "title": "Wiederkehrender Zeitplan"
+      },
+      "runs": "Läufe",
+      "timezone": {
+        "label": "Zeitzone",
+        "placeholder": "Zeitzone auswählen"
+      },
+      "title": "Workflow planen"
+    },
+    "runDetail": {
+      "viewWorkflow": "Workflow ansehen",
+      "resume": "Ausführung fortsetzen",
+      "resumeFailed": "Diese Ausführung konnte nicht fortgesetzt werden. Versuche es erneut.",
+      "downloadJson": "JSON herunterladen",
+      "loading": "Ausführung wird geladen",
+      "failedToLoad": "Diese Ausführung konnte nicht geladen werden",
+      "notFound": "Ausführung nicht gefunden",
+      "notFoundDescription": "Diese Ausführung existiert nicht oder wurde entfernt.",
+      "steps": "Schritte",
+      "noSteps": "Noch keine Schritte aufgezeichnet",
+      "stoppedAt": "Diese Ausführung wurde bei {step} angehalten",
+      "failed": "Diese Ausführung ist fehlgeschlagen",
+      "stepsFinished": "{count, plural, one {# Schritt abgeschlossen.} other {# Schritte abgeschlossen.}}",
+      "stepsFinishedResumable": "{count, plural, one {# Schritt abgeschlossen.} other {# Schritte abgeschlossen.}} Beim Fortsetzen geht es mit dem fehlgeschlagenen Schritt weiter.",
+      "stepsVerifiable": "{count, plural, one {# Schritt abgeschlossen.} other {# Schritte abgeschlossen.}} Beim Fortsetzen werden die gespeicherten Ergebnisse geprüft. Kein Schritt wird erneut ausgeführt.",
+      "started": "Gestartet",
+      "duration": "Dauer",
+      "trigger": "Auslöser",
+      "creditsUsed": "Verbrauchte Credits",
+      "currentStep": "Aktueller Schritt",
+      "timeLeft": "Verbleibende Zeit",
+      "stepDetails": "Details",
+      "output": "Ausgabe",
+      "model": "Modell",
+      "provider": "Anbieter",
+      "retries": "{count, plural, one {# Wiederholung} other {# Wiederholungen}}",
+      "statusSkipped": "Übersprungen",
+      "cancel": "Ausführung abbrechen",
+      "cancelFailed": "Diese Ausführung konnte nicht abgebrochen werden. Versuche es erneut.",
+      "runAgain": "Erneut ausführen",
+      "runAgainFailed": "Der Workflow konnte nicht gestartet werden. Versuche es erneut.",
+      "runAgainStarted": "Ausführung gestartet",
+      "openRun": "Ganze Seite öffnen",
+      "outputs": "Ergebnisse",
+      "outputsFailed": "Die Ergebnisse konnten nicht geladen werden.",
+      "noOutputs": "Diese Ausführung hat keine Medien gespeichert.",
+      "noOutputsYet": "Medien erscheinen hier, sobald Schritte fertig sind.",
+      "summary": "Übersicht",
+      "details": "Einzelheiten",
+      "awaitingApproval": "Diese Ausführung wartet auf Freigabe",
+      "approve": "Genehmigen",
+      "reject": "Ablehnen",
+      "approvalFailed": "Deine Entscheidung konnte nicht gespeichert werden. Versuche es erneut.",
+      "panelTabs": "Bereiche der Ausführung"
+    },
+    "runConfirm": {
+      "title": "Jetzt ausführen?",
+      "insufficient": "Nicht genug Kontingent übrig, um {name} auszuführen.",
+      "confirm": "Ausführen",
+      "ordinary": "Die Ausführung von {name} zählt zu Ihrem Kontingent.",
+      "large": "Die Ausführung von {name} verbraucht etwa {percent} % Ihres restlichen Kontingents.",
+      "free": "Die Ausführung von {name} ist kostenlos."
+    },
+    "creation": {
+      "allWorkflows": "Alle Workflows",
+      "browseTemplates": "Alle Vorlagen ansehen",
+      "customDescription": "Brauchen Sie etwas Eigenes? Beginnen Sie von Grund auf oder beschreiben Sie es, und der Agent erstellt es mit Ihnen.",
+      "describeInChat": "Im Chat beschreiben",
+      "description": "Starten Sie mit einem Klick mit einem fertigen Workflow oder erstellen Sie einen eigenen.",
+      "moreWorkflows": "Weitere Workflows",
+      "startFromScratch": "Von Grund auf beginnen",
+      "title": "Neuer Workflow"
+    }
+  },
+  "runsPage": {
+    "title": "Läufe",
+    "views": {
+      "day": "Tag",
+      "week": "Woche",
+      "month": "Monat",
+      "runs": "Laufverlauf",
+      "schedules": "Zeitpläne"
+    },
+    "new": {
+      "label": "Neu",
+      "workflow": "Workflow ausführen oder planen",
+      "conversation": "Konversation planen",
+      "agent": "Agent hinzufügen"
+    },
+    "states": {
+      "cancelled": "Abgebrochen",
+      "completed": "Abgeschlossen",
+      "failed": "Fehlgeschlagen",
+      "running": "Läuft",
+      "upcoming": "Anstehend",
+      "waiting": "Wartet auf Freigabe"
+    },
+    "counts": {
+      "cancelled": "{count} abgebrochen",
+      "completed": "{count} abgeschlossen",
+      "failed": "{count} fehlgeschlagen",
+      "running": "{count} laufend",
+      "upcoming": "{count} anstehend",
+      "waiting": "{count, plural, one {# wartet} other {# warten}} auf Freigabe"
+    },
+    "notices": {
+      "paused": "{count, plural, one {# pausierter Zeitplan steht} other {# pausierte Zeitpläne stehen}} nicht im Kalender.",
+      "showPaused": "Pausierte anzeigen",
+      "truncated": "Dieser Zeitraum enthält zu viele Läufe, um alle anzuzeigen. Die ältesten fehlen.",
+      "schedulesFailed": "Einige Zeitpläne konnten nicht geladen werden. Anstehende Läufe können fehlen."
+    }
+  }
+}

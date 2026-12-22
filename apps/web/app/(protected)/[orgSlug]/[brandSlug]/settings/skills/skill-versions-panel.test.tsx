@@ -10,7 +10,7 @@ vi.mock('next-intl', async () => {
     '../../../../../../tests/next-intl.stub'
   );
   return {
-    useTranslations: () => translateFromCatalog('common.settings.skills'),
+    useTranslations: () => translateFromCatalog('pages.settings.skills'),
   };
 });
 function props(): SkillVersionsPanelProps {

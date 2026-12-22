@@ -43,7 +43,7 @@ function WorkflowTemplatesSkeleton() {
 
 function WorkflowTemplatesPageContent() {
   const translate = useTranslations('pages.workflows.templates');
-  const translateWorkflows = useTranslations('common.automation.workflows');
+  const translateWorkflows = useTranslations('pages.automation.workflows');
   const page = useWorkflowTemplatesPage();
   const {
     state,

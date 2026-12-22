@@ -27,7 +27,7 @@ export default function AddWorkflowDialog({
   isOpen,
   onOpenChange,
 }: AddWorkflowDialogProps) {
-  const translate = useTranslations('common.automation.workflows.creation');
+  const translate = useTranslations('pages.automation.workflows.creation');
   const { href } = useOrgUrl();
   const { brandId } = useCollectionScope();
   const openAgentConversation = useOpenAgentConversation();

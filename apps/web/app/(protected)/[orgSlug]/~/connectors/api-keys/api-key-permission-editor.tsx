@@ -22,7 +22,7 @@ export default function ApiKeyPermissionEditor({
   levels,
   onLevelChange,
 }: ApiKeyPermissionEditorProps) {
-  const translate = useTranslations('common.settings.apiKeys.permissions');
+  const translate = useTranslations('pages.settings.apiKeys.permissions');
   const groups = groupIds
     ? API_KEY_PERMISSION_GROUPS.filter((group) => groupIds.includes(group.id))
     : API_KEY_PERMISSION_GROUPS;

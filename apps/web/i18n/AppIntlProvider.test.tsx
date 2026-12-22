@@ -81,9 +81,9 @@ function LocaleProbe({ onMessages }: LocaleProbeProps) {
 }
 
 function SettingsLabelProbe() {
-  const translate = useTranslations('common.settings.profile.language');
+  const translate = useTranslations('ui.rowSidebar.fields');
 
-  return <span>{translate('label')}</span>;
+  return <span>{translate('language')}</span>;
 }
 
 function LanguagePicker({ locale }: { locale: AppLocale }) {

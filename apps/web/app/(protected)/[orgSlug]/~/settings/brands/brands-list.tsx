@@ -192,7 +192,7 @@ function BrandsListContent() {
     [statsPage],
   );
 
-  const translate = useTranslations('common.settings.brandMove');
+  const translate = useTranslations('pages.settings.brandMove');
   const role = useUserRole();
   const { destinations, isSuperAdmin } =
     useBrandMoveDestinations(organizationId);

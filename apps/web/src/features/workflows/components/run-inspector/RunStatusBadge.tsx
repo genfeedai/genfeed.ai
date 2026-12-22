@@ -8,7 +8,7 @@ export default function RunStatusBadge({
   isAwaitingApproval,
   status,
 }: RunStatusBadgeProps) {
-  const translate = useTranslations('common.automation.workflowExecutions');
+  const translate = useTranslations('pages.automation.workflowExecutions');
 
   if (isAwaitingApproval) {
     return (

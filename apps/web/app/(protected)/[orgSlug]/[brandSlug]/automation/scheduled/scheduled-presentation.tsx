@@ -11,7 +11,7 @@ import type {
 import { describeCadence } from '@/features/workflows/components/schedule/schedule-cadence';
 import { buildAgentThreadHref } from '@/lib/navigation/operator-shell';
 
-/** The `AgentRunFrequency` values, as keys of `common.automation.scheduled.frequency`. */
+/** The `AgentRunFrequency` values, as keys of `pages.automation.scheduled.frequency`. */
 const FREQUENCY_KEYS: Readonly<Record<string, string>> = {
   daily: 'daily',
   every_6_hours: 'every6Hours',
@@ -50,7 +50,7 @@ export function useScheduledItemHref() {
 }
 
 export function ScheduledStatusBadge({ item }: ScheduledItemProps) {
-  const translate = useTranslations('common.automation.scheduled');
+  const translate = useTranslations('pages.automation.scheduled');
   return (
     <Badge status={item.status}>{translate(`status.${item.status}`)}</Badge>
   );

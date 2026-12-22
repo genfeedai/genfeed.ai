@@ -39,7 +39,7 @@ const LOGO_POLL_ATTEMPTS = 15;
 export default function OrganizationIdentityCard({
   organizationId,
 }: OrganizationIdentityCardProps) {
-  const translate = useTranslations('common.settings.organizationIdentity');
+  const translate = useTranslations('pages.settings.organizationIdentity');
   const { organizations, refreshOrganizations } = useRoutedOrganization();
   const { openUpload } = useUploadModal();
   const getOrganizationsService = useAuthedService(
@@ -157,7 +157,7 @@ function OrganizationIdentityEditor({
   organization,
   refreshOrganizations,
 }: OrganizationIdentityEditorProps) {
-  const translate = useTranslations('common.settings.organizationIdentity');
+  const translate = useTranslations('pages.settings.organizationIdentity');
   const pathname = usePathname() ?? '';
   const router = useRouter();
   const getOrganizationsService = useAuthedService(

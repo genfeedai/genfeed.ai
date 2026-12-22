@@ -163,7 +163,7 @@ function AuthorizedApiKeysContent({
   organizationId,
   isKeylessSelfHosted,
 }: AuthorizedApiKeysContentProps) {
-  const translate = useTranslations('common.settings.apiKeys');
+  const translate = useTranslations('pages.settings.apiKeys');
   const { brands, isReady } = useBrand();
   const loadErrorMessage = translate('errors.load');
 

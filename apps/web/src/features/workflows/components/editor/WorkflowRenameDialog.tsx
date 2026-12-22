@@ -26,7 +26,7 @@ export function WorkflowRenameDialog({
   onOpenChange,
   onRename,
 }: WorkflowRenameDialogProps) {
-  const translate = useTranslations('common.automation.workflows.actions');
+  const translate = useTranslations('pages.automation.workflows.actions');
   const currentName = useWorkflowStore(selectWorkflowName);
   const setWorkflowName = useWorkflowStore((state) => state.setWorkflowName);
   const [name, setName] = useState(currentName);

@@ -11,7 +11,7 @@ export default function SkillRunsOnBadge({
 }: {
   skill: Pick<Skill, 'runsOn'>;
 }) {
-  const translate = useTranslations('common.settings.skills');
+  const translate = useTranslations('pages.settings.skills');
 
   return resolveSkillRunsOn(skill) === SkillRunsOn.DESKTOP ? (
     <Badge icon={<Monitor className="size-3.5" />} variant="info">

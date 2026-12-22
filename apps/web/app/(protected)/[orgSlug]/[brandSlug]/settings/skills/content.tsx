@@ -67,7 +67,7 @@ const SkillTerminalDialog = dynamic(() => import('./skill-terminal-dialog'), {
 const PATH_SEPARATOR_CHAR_PATTERN = /[\\/?#]/;
 
 export default function BrandSettingsSkillsPage() {
-  const translate = useTranslations('common.settings.skills');
+  const translate = useTranslations('pages.settings.skills');
   const translateTotal = useTranslations('ui.listTotals');
   const params = useRouteParams<{ brandSlug: string; orgSlug: string }>();
   const { push, replace } = useRouter();

@@ -55,7 +55,7 @@ export default function AgentWorkflowBindCard({
   onBound,
   strategy,
 }: Props) {
-  const translate = useTranslations('common.automation.workflowBinding');
+  const translate = useTranslations('pages.automation.workflowBinding');
   const getAgentService = useAuthedService((token: string) =>
     AgentStrategiesService.getInstance(token),
   );

@@ -33,7 +33,7 @@ export default function RepliesWarmupTargets({
   brandId,
 }: RepliesWarmupTargetsProps) {
   const locale = useLocale();
-  const translate = useTranslations('common.automation.replies.targets');
+  const translate = useTranslations('pages.automation.replies.targets');
   const getReplyBotConfigsService = useAuthedService((token: string) =>
     ReplyBotConfigsService.getInstance(token),
   );

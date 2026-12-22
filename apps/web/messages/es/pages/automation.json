@@ -1,0 +1,709 @@
+{
+  "cadence": {
+    "help": "Los objetivos guían la generación dentro de tus límites de créditos y calidad. El tope limita los grupos de contenido por semana natural en la zona horaria del agente. Los borradores de reserva permanecen en revisión. Los agentes existentes conservan sus límites anteriores hasta que se configure un tope o una reserva.",
+    "invalid": "Usa un objetivo de 1 a 100, un tope al menos igual al objetivo (hasta 1.000) y una reserva de 0 a 100. Sustituye los valores configurados en lugar de dejarlos en blanco; usa una reserva de 0 para dejar de mantener borradores de repuesto.",
+    "title": "Publicación y reserva de borradores",
+    "scheduled": "Programadas o publicadas esta semana",
+    "ready": "Borradores aprobados por calidad",
+    "pending": "Generación pendiente",
+    "unavailable": "No se pudo cargar el estado de la cadencia. Los límites de publicación siguen aplicándose."
+  },
+  "agentCreation": {
+    "activate": "Activar",
+    "activating": "Activando",
+    "all": "Todos",
+    "allAgents": "Todos los agentes",
+    "category": "Equipo",
+    "creditsPerDay": "{credits} créditos / día",
+    "description": "Activa un agente del marketplace con un clic o describe un agente personalizado en el chat.",
+    "emptySearch": "Ningún agente coincide con esta búsqueda.",
+    "featured": "Destacados",
+    "moreAgents": "Más agentes",
+    "search": "Buscar agentes",
+    "title": "Añadir agente",
+    "hireFromChat": "Contratar desde el chat",
+    "hireFromChatDescription": "¿Necesitas algo a medida? Descríbelo y el agente lo configura contigo."
+  },
+  "agentHub": {
+    "activate": "Activar",
+    "browseMarketplace": "Marketplace",
+    "loadError": "No se pudieron cargar los agentes.",
+    "pause": "Pausar",
+    "retry": "Reintentar",
+    "runNow": "Ejecutar ahora",
+    "runNowTooltip": "Poner en cola una ejecución con la programación y las habilidades actuales de este agente",
+    "runWorkflow": "Ejecutar flujo de trabajo",
+    "edit": "Editar agente",
+    "card": {
+      "brand": "Marca: {brand}",
+      "dailyLimit": "{percent} % del límite de hoy usado",
+      "lastRun": "Ejecutado {time}",
+      "workflow": "Flujo de trabajo: {workflow}"
+    },
+    "empty": {
+      "description": "Contrata un agente de contenido para rellenar los prompts de los flujos de trabajo y ejecutar grafos de producción",
+      "title": "Aún no hay agentes"
+    },
+    "sections": {
+      "all": "Todos",
+      "needsYou": "Te necesita",
+      "yours": "Tus agentes"
+    },
+    "status": {
+      "lastRunFailed": "Falló la última ejecución",
+      "paused": "En pausa",
+      "pausedAfterFailures": "En pausa tras {count, plural, one {# ejecución fallida} other {# ejecuciones fallidas}}",
+      "pausedLowCredits": "En pausa: queda poco uso"
+    },
+    "topUp": "Recargar"
+  },
+  "scheduled": {
+    "title": "Programado",
+    "search": "Buscar horarios",
+    "columns": {
+      "schedule": "Horario",
+      "cadence": "Cadencia",
+      "status": "Estado",
+      "nextRun": "Próxima ejecución"
+    },
+    "filters": {
+      "type": "Tipo",
+      "status": "Estado"
+    },
+    "kind": {
+      "conversation": "Conversación",
+      "agent": "Agente",
+      "workflow": "Flujo de trabajo"
+    },
+    "status": {
+      "active": "Activo",
+      "paused": "En pausa",
+      "failed": "Falló la última ejecución"
+    },
+    "frequency": {
+      "daily": "Todos los días",
+      "every6Hours": "Cada 6 horas",
+      "twiceDaily": "Dos veces al día"
+    },
+    "lastRun": "Última ejecución {time}",
+    "neverRun": "Aún no se ha ejecutado",
+    "runNow": "Ejecutar ahora",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "editSchedule": "Editar horario",
+    "open": {
+      "conversation": "Abrir conversación",
+      "agent": "Abrir agente",
+      "workflow": "Abrir flujo de trabajo"
+    },
+    "detail": {
+      "runs": "Se ejecuta",
+      "nextRun": "Próxima ejecución",
+      "lastRun": "Última ejecución"
+    },
+    "empty": {
+      "title": "No hay nada programado",
+      "description": "Programa una conversación, un flujo de trabajo o un agente y aparecerá aquí con su próxima ejecución.",
+      "action": "Programar una conversación"
+    },
+    "emptyFiltered": "Ningún horario coincide con estos filtros",
+    "loadError": "No se pudieron cargar los horarios.",
+    "paginationLabel": "horarios",
+    "errors": {
+      "run": "No se pudo iniciar la ejecución.",
+      "update": "No se pudo actualizar el horario."
+    },
+    "conversation": {
+      "titleCreate": "Programar una conversación",
+      "titleEdit": "Editar conversación programada",
+      "description": "Un agente inicia una conversación nueva con este mensaje según el horario que elijas.",
+      "label": {
+        "label": "Nombre",
+        "placeholder": "Plan semanal de contenido"
+      },
+      "agent": {
+        "label": "Agente"
+      },
+      "prompt": {
+        "label": "Mensaje",
+        "placeholder": "Planifica el contenido de esta semana para la marca",
+        "description": "Se envía al agente en cada ejecución."
+      },
+      "enabled": {
+        "title": "Ejecutar según el horario",
+        "description": "Desactívalo para guardarla en pausa."
+      },
+      "actions": {
+        "cancel": "Cancelar",
+        "save": "Guardar",
+        "saving": "Guardando…"
+      },
+      "errors": {
+        "labelRequired": "Ponle un nombre a la conversación.",
+        "promptRequired": "Escribe el mensaje que debe recibir el agente.",
+        "cadenceRequired": "Elige una frecuencia antes de guardar.",
+        "save": "No se pudo guardar la conversación."
+      }
+    },
+    "panel": {
+      "tab": "Detalles",
+      "runsTab": "Ejecuciones recientes",
+      "tabs": "Secciones de la programación",
+      "noRuns": "Aún no hay ejecuciones",
+      "runsFailed": "No se pudieron cargar las ejecuciones recientes.",
+      "conversationRuns": "Cada ejecución abre una conversación. La última está enlazada en este panel.",
+      "schedule": "Programación"
+    }
+  },
+  "agentDetail": {
+    "dailyVideos": {
+      "budget": "Presupuesto diario",
+      "count": "Vídeos al día",
+      "countOff": "Desactivado",
+      "off": "Activa los vídeos diarios para recibir cada día vídeos nuevos que aprobar, basados en tu marca, las noticias y las tendencias.",
+      "on": "Cada vídeo espera tu aprobación. El presupuesto cubre todo lo que crea este agente, así que uno pequeño da menos vídeos ese día.",
+      "saveError": "No se pudo guardar el plan de vídeos diarios",
+      "saved": "Plan de vídeos diarios guardado",
+      "style": "Estilo",
+      "styles": {
+        "cinematic": "Cinematográfico",
+        "news_explainer": "Noticia explicada",
+        "none": "Decide el agente",
+        "product_demo": "Demostración de producto",
+        "ugc": "Contenido de usuario (UGC)"
+      },
+      "title": "Vídeos diarios"
+    },
+    "activate": "Activar",
+    "activityDailyReport": "Informe diario",
+    "activityExecution": "Ejecución — {status}",
+    "activityRunBudgetExhausted": "Ejecución detenida — presupuesto agotado",
+    "activityRunCompleted": "Ejecución completada",
+    "activityRunFailed": "Ejecución fallida",
+    "activityRunGenerated": "{count} generados",
+    "activityRunPosts": "{count, plural, one {# publicación} other {# publicaciones}}: {titles}{more, plural, =0 {} other { y # más}}",
+    "activityWeeklyReport": "Informe semanal",
+    "attributed": "Atribuido al contenido de este agente.",
+    "backToAgents": "Volver a los agentes",
+    "deactivate": "Desactivar",
+    "factAutonomy": "Autonomía",
+    "factBrand": "Marca",
+    "factLastRun": "Última ejecución",
+    "factNextRun": "Próxima ejecución",
+    "factStatus": "Estado",
+    "factType": "Tipo",
+    "contentError": "No se pudo cargar el contenido del agente.",
+    "contentLabel": "Contenido del agente",
+    "contentTitle": "Contenido",
+    "counts": "{generated} generados · {published} publicados",
+    "weeklyLimitUsed": "Límite semanal usado",
+    "dailyLimitUsed": "Límite diario usado",
+    "engagement": "{impressions} impresiones · {clicks} clics · {visits} visitas",
+    "execution": "Ejecución {id}",
+    "executionsError": "No se pudieron cargar las ejecuciones del agente.",
+    "failures": "Fallos",
+    "latestReport": "Último informe",
+    "loadError": "No se pudo cargar este agente.",
+    "loadingContent": "Cargando el contenido del agente…",
+    "loadingReport": "Cargando el último informe…",
+    "needsYouFailures": "{count, plural, one {# ejecución consecutiva falló} other {# ejecuciones consecutivas fallaron}}.",
+    "needsYouLowCredits": "En pausa porque te queda poco uso. El agente se reanuda solo en su próxima ejecución después de recargar.",
+    "pausedLowCredits": "En pausa: queda poco uso",
+    "statusActive": "Activo",
+    "statusInactive": "Inactivo",
+    "topUp": "Recargar",
+    "needsYouPendingReview": "{count, plural, one {# publicación está} other {# publicaciones están}} pendiente de revisión.",
+    "needsYouTitle": "Te necesita",
+    "noRecommendations": "Aún no hay recomendaciones de asignación.",
+    "noReport": "Aún no hay informe. El agente escribe uno después de cada ejecución.",
+    "notFound": "Agente no encontrado.",
+    "partialSample": "Muestra parcial: {postsSampled} de {matchedPosts} publicaciones y {measurementsSampled} de {matchedMeasurements} mediciones.",
+    "performanceError": "No se pudo cargar el rendimiento del agente.",
+    "performanceLabel": "Rendimiento del agente",
+    "platformNotSet": "Plataforma sin definir",
+    "postMeta": "{platform} · {state}",
+    "postMetaPending": "{platform} · {state} · Pendiente de revisión",
+    "recentExecutions": "Ejecuciones recientes",
+    "recommendations": "Recomendaciones",
+    "reportError": "No se pudo cargar el informe diario.",
+    "reviewContent": "Revisar contenido",
+    "runWorkflow": "Ejecutar flujo de trabajo",
+    "title": "Detalle del agente",
+    "topHooks": "Mejores hooks: {hooks}",
+    "topTopics": "Mejores temas: {topics}",
+    "viewRuns": "Ver ejecuciones",
+    "unavailable": "No disponible",
+    "untitledPost": "Publicación sin título",
+    "usage": "Uso",
+    "publishing": {
+      "title": "Publicación automática ganada",
+      "enable": "Ganar la publicación automática por plataforma",
+      "confirm": "Permite que este agente publique en una plataforma sin tu revisión una vez que se lo haya ganado",
+      "threshold": "Aprobaciones para graduarse",
+      "progressTitle": "Progreso por plataforma",
+      "choosePlatform": "Añade una plataforma a este agente para seguir su progreso.",
+      "approvalStreak": "{count}/{requiredApprovals} aprobaciones seguidas",
+      "approvalStreakLabel": "Progreso de {platform} hacia la publicación automática",
+      "graduated": "Publica por sí solo",
+      "reviewRequired": "Revisión necesaria",
+      "graduationRequirements": "Una plataforma graduada sigue necesitando el ajuste de publicación automática de la marca, una cuenta conectada y que se superen todas las comprobaciones de publicación. Editar o rechazar un borrador devuelve esa plataforma a revisión.",
+      "off": "La publicación automática está desactivada, así que cada borrador espera revisión.",
+      "saved": "Ajustes de publicación automática guardados",
+      "saveError": "No se pudieron guardar los ajustes de publicación automática"
+    },
+    "opportunityPanel": {
+      "expectedTraffic": "Tráfico esperado",
+      "loading": "Cargando",
+      "loadingOpportunities": "Cargando oportunidades…",
+      "loadingOpportunity": "Cargando la oportunidad…",
+      "noOpenOpportunities": "No hay oportunidades abiertas en esta página.",
+      "notRecorded": "Sin registrar",
+      "openOpportunities": "Oportunidades abiertas",
+      "opportunity": "Oportunidad",
+      "opportunityMeta": "{source} · prioridad {priority}",
+      "reason": "Motivo",
+      "reviewContext": "Contexto de revisión",
+      "reviewContextDescription": "Abierto desde la bandeja de publicación con el contexto de oportunidad del agente.",
+      "status": "Estado",
+      "unavailable": "No disponible"
+    }
+  },
+  "organizationOverview": {
+    "brandsTitle": "Marcas",
+    "emptyAction": "Abrir Marcas",
+    "emptyDescription": "La automatización se ejecuta sobre una marca. Crea tu primera marca y luego abre Automatización para crear flujos de trabajo y agentes para ella.",
+    "emptyTitle": "La automatización necesita una marca",
+    "loadingBrand": "Cargando la marca",
+    "moreActions": "Más automatización para {brand}",
+    "openAutomation": "Abrir Automatización",
+    "platformCount": "{count, plural, one {# plataforma} other {# plataformas}}",
+    "surfaces": {
+      "agents": "Agentes",
+      "analytics": "Analíticas",
+      "runs": "Ejecuciones",
+      "workflows": "Flujos de trabajo"
+    }
+  },
+  "contentPlans": {
+    "badgeColdStart": "Arranque en frío",
+    "badgeGrounded": "Basado en datos",
+    "columnItems": "Elementos",
+    "columnName": "Nombre",
+    "columnPeriod": "Periodo",
+    "columnStatus": "Estado",
+    "dialogAdditionalTopics": "Temas (opcional)",
+    "dialogColdStartHint": "Este plan se alimentará de anuncios de la competencia, patrones creativos y creadores seguidos hasta que esta marca tenga más historial.",
+    "dialogDescription": "El plan se basa en el propio rendimiento de esta marca cuando hay suficiente; si no, parte de un brief de arranque en frío.",
+    "dialogItemCount": "Elementos",
+    "dialogPeriodEnd": "Fin del periodo",
+    "dialogPeriodStart": "Inicio del periodo",
+    "dialogSubmit": "Generar plan",
+    "dialogTitle": "Generar plan ahora",
+    "dialogTopicsPlaceholder": "p. ej., lanzamientos, tutoriales, entre bastidores",
+    "emptyDescription": "Genera un plan para verlo aquí.",
+    "emptyTitle": "Aún no hay planes",
+    "generateCta": "Generar plan ahora",
+    "generateError": "No se pudo generar el plan",
+    "generateSuccess": "Generación del plan iniciada",
+    "pausedNoUsage": "En pausa: no te queda uso. Añade más o espera a que se restablezca.",
+    "seedAdvertiserAdCount": "{name} · {platform} · {count, plural, one {# anuncio} other {# anuncios}}",
+    "seedAdvertisersEmpty": "Aún no hay anunciantes vigilados",
+    "seedAdvertisersEmptyCta": "Explorar Descubrir",
+    "seedAdvertisersTitle": "Anuncios de la competencia",
+    "seedIncludeOwnHistory": "Incluir el historial propio de esta marca ({count, plural, one {# publicación importada} other {# publicaciones importadas}})",
+    "seedIncludePatterns": "Incluir patrones creativos ({count})",
+    "seedSectionTitle": "Alimentar este plan desde",
+    "seedSourceHandlePlatform": "@{handle} · {platform} · {count, plural, one {# publicación reciente} other {# publicaciones recientes}}",
+    "seedSourcesEmpty": "Aún no hay creadores seguidos",
+    "seedSourcesEmptyCta": "Explorar Descubrir",
+    "seedSourcesTitle": "Creadores seguidos",
+    "seedSummaryAdvertisers": "{count, plural, one {# anunciante} other {# anunciantes}}",
+    "seedSummaryCreators": "{count, plural, one {# creador} other {# creadores}}",
+    "seedSummaryOwnHistory": "historial propio",
+    "seedSummaryPatterns": "patrones",
+    "title": "Planes recientes",
+    "dialogCancel": "Cancelar"
+  },
+  "contentRuns": {
+    "statusFilter": "Estado",
+    "emptyFilteredTitle": "Ninguna ejecución de contenido coincide con este estado",
+    "clearFilter": "Borrar el filtro de estado",
+    "allStatuses": "Todos los estados",
+    "emptyDescription": "Guarda un brief desde Descubrir para iniciar una ejecución de contenido. Aparecerá aquí con sus variantes, eventos de publicación y analíticas.",
+    "emptyTitle": "Aún no hay ejecuciones de contenido",
+    "goToDiscovery": "Ir a Descubrir",
+    "loadError": "No se pudieron cargar las ejecuciones de contenido.",
+    "search": "Buscar ejecuciones de contenido",
+    "emptySearchTitle": "Ninguna ejecución de contenido coincide con tu búsqueda"
+  },
+  "replies": {
+    "actions": {
+      "draft": "Redactar",
+      "refresh": "Actualizar la bandeja",
+      "send": "Enviar respuesta"
+    },
+    "selectBrand": "Selecciona una marca para ver las respuestas.",
+    "loadingReply": "Cargando la respuesta",
+    "description": "Elige cómo responder: un agradecimiento cálido, respuestas claras o un toque ligero con los trolls. Omite el spam. Solo comentarios recientes.",
+    "platform": {
+      "label": "Plataforma",
+      "twitter": "X (Twitter)",
+      "youtube": "YouTube"
+    },
+    "status": {
+      "off": "Respuestas automáticas desactivadas",
+      "on": "Respuestas automáticas activadas",
+      "skipAuto": "omitir auto"
+    },
+    "composer": {
+      "intentLabel": "Intención",
+      "placeholder": "Tu respuesta…",
+      "intents": {
+        "thanks": "Agradecimiento",
+        "question": "Pregunta",
+        "troll": "Troll",
+        "default": "Predeterminado",
+        "spam": "Spam (omitir auto)"
+      }
+    },
+    "queue": {
+      "title": "Respuestas de calentamiento",
+      "usage": "{posted} de {cap} publicadas en las últimas 24 horas",
+      "nextAllowed": "Próxima respuesta permitida después de {time}",
+      "empty": "No hay borradores en espera. Aparecen borradores nuevos cuando el monitor de la cuenta encuentra una publicación a la que responder.",
+      "replyLabel": "Responder a @{author}",
+      "characters": "{count} / {max}",
+      "openInX": "Abrir en X",
+      "markPosted": "Ya la publiqué",
+      "dismiss": "Descartar",
+      "opened": "Abierto en X. Publícala allí y luego confirma aquí.",
+      "posted": "Contado. Bien hecho.",
+      "dismissed": "Borrador descartado",
+      "loadFailed": "No se pudo cargar la cola de calentamiento",
+      "actionFailed": "Eso no se completó"
+    },
+    "targets": {
+      "title": "Buscar cuentas a las que responder",
+      "queryLabel": "Tu nicho",
+      "queryPlaceholder": "indie hackers que lanzan SaaS",
+      "search": "Buscar cuentas",
+      "searching": "Buscando en X",
+      "empty": "Aún no hay cuentas coincidentes. Prueba con un nicho más amplio.",
+      "followers": "{count} seguidores",
+      "matchedPosts": "{count} publicaciones coincidentes",
+      "monitor": "Monitorizar",
+      "monitoring": "Monitorizando",
+      "added": "Ahora se monitoriza a @{username}",
+      "searchFailed": "No se puede buscar en X ahora mismo",
+      "addFailed": "No se pudo monitorizar esa cuenta",
+      "monitoredTitle": "Cuentas que monitorizas ({count} de {limit})",
+      "monitoredEmpty": "Todavía no monitorizas ninguna cuenta.",
+      "loadFailed": "No se pudieron cargar las cuentas que monitorizas",
+      "remove": "Quitar",
+      "removeLabel": "Dejar de monitorizar a @{username}",
+      "removed": "Se dejó de monitorizar a @{username}",
+      "removeFailed": "No se pudo dejar de monitorizar esa cuenta"
+    },
+    "search": "Buscar respuestas",
+    "emptySearchTitle": "Ninguna respuesta coincide con tu búsqueda",
+    "inbox": {
+      "unavailable": "Bandeja no disponible",
+      "clear": "Bandeja al día",
+      "clearX": "No hay comentarios sin responder en las últimas 24 horas. Conecta X y publica, o vuelve cuando alguien responda.",
+      "clearYouTube": "No hay comentarios de YouTube sin responder en las últimas 48 horas. Conecta YouTube a esta marca, o vuelve cuando alguien comente.",
+      "connect": "Conectar {platform}",
+      "connecting": "Conectando…",
+      "loadFailed": "No se pudo cargar la bandeja de respuestas",
+      "retry": "Reintentar",
+      "enable": "Activar respuestas automáticas",
+      "enabling": "Activando…",
+      "onPost": "En: {preview}",
+      "onYourPost": "En tu publicación"
+    }
+  },
+  "workflowBinding": {
+    "description": "El flujo de trabajo de ejecución determinista usa este grafo. Los preajustes de contratación siembran una plantilla cuando está vacío; elige un flujo de trabajo para fijar uno de forma permanente.",
+    "errors": {
+      "load": "No se pudieron cargar los flujos de trabajo",
+      "save": "No se pudo guardar la vinculación"
+    },
+    "notifications": {
+      "cleared": "Vinculación borrada; reemplazos guardados",
+      "saved": "Vinculación del flujo de trabajo y reemplazos guardados"
+    },
+    "overrides": {
+      "description": "Se aplica en cada ejecución del flujo de trabajo a las claves exactas de ranuras del flujo (topic, prompt, customHook, …).",
+      "title": "Reemplazos de entrada guardados"
+    },
+    "templateDefault": "Predeterminado de la plantilla:",
+    "title": "Flujo de trabajo vinculado",
+    "unbound": "Usar el predeterminado de la plantilla / sin vincular"
+  },
+  "workflowExecutions": {
+    "cancel": "Cancelar",
+    "columnDuration": "Duración",
+    "columnStarted": "Iniciada",
+    "columnStatus": "Estado",
+    "empty": "Aún no hay ejecuciones de flujos de trabajo.",
+    "unavailableWorkflow": "Flujo de trabajo no disponible",
+    "recentRuns": "Ejecuciones recientes",
+    "emptyFiltered": "Ninguna ejecución coincide con tu búsqueda.",
+    "refreshFailed": "No se pudieron actualizar las ejecuciones.",
+    "loadFailed": "No se pudieron cargar las ejecuciones.",
+    "searchPlaceholder": "Buscar ejecuciones",
+    "columnRun": "Ejecución",
+    "statusCancelled": "Cancelada",
+    "statusCompleted": "Completada",
+    "statusFailed": "Fallida",
+    "statusPending": "Pendiente",
+    "statusAwaitingApproval": "Esperando aprobación",
+    "statusRunning": "En curso",
+    "justNow": "justo ahora",
+    "minutesAgo": "hace {minutes} min",
+    "hoursAgo": "hace {hours} h",
+    "daysAgo": "hace {days} d",
+    "statsTotal": "Total",
+    "statsActive": "Activas",
+    "statsCompleted": "Completadas",
+    "statsCancelled": "Canceladas",
+    "statsFailed": "Fallidas",
+    "statsDegraded": "Las estadísticas pueden estar desactualizadas; reintentando.",
+    "paginationLabel": "ejecuciones"
+  },
+  "workflowRun": {
+    "bindingPreview": "La vista previa de la vinculación aún lista: {slots}; los valores del formulario las rellenarán al enviar.",
+    "defaultWorkflow": "Flujo de trabajo de contenido predeterminado",
+    "fields": {
+      "additionalSlots": "Ranuras adicionales del flujo de trabajo",
+      "cta": "CTA (opcional)",
+      "noImages": "No se encontraron imágenes en la biblioteca: pega una URL abajo o sube una antes en la Biblioteca.",
+      "noLibraryImage": "Ninguna (usar URL)",
+      "prompt": "Prompt / guion / enfoque",
+      "referenceLibrary": "Imagen de referencia de la biblioteca",
+      "referenceUrl": "URL de la imagen de referencia (alternativa opcional)",
+      "slotPreview": "Vista previa de la ranura",
+      "topic": "Tema"
+    },
+    "loading": "Cargando la vinculación del flujo de trabajo…",
+    "requiredMissing": "Rellena las ranuras obligatorias antes de ejecutar: {slots}",
+    "requiredReady": "Las ranuras obligatorias pueden rellenarse con este formulario y los valores predeterminados del agente.",
+    "title": "Ejecutar flujo de trabajo"
+  },
+  "workflows": {
+    "actions": {
+      "archive": "Archivar",
+      "delete": "Eliminar",
+      "disableSchedule": "Desactivar programación",
+      "duplicate": "Duplicar",
+      "export": "Exportar",
+      "import": "Importar",
+      "importFailed": "No se pudo importar este archivo. Elige un archivo de flujo de trabajo exportado desde Genfeed.",
+      "menu": "Acciones del flujo de trabajo",
+      "open": "Abrir",
+      "publish": "Publicar",
+      "publishAlreadyPublished": "Este flujo de trabajo ya está publicado.",
+      "publishArchived": "Los flujos de trabajo archivados no se pueden publicar.",
+      "publishRequiresNodes": "Añade al menos un nodo antes de publicar.",
+      "rename": "Cambiar nombre",
+      "renameCancel": "Cancelar",
+      "renameLabel": "Nombre del flujo de trabajo",
+      "renameSave": "Guardar",
+      "renameTitle": "Cambiar nombre del flujo de trabajo",
+      "retry": "Reintentar",
+      "run": "Ejecutar",
+      "runRequiresNodes": "Añade al menos un nodo antes de ejecutar.",
+      "running": "Ejecutando…",
+      "schedule": "Programar",
+      "scheduleTooltip": "Definir una programación recurrente",
+      "shortcuts": "Atajos de teclado"
+    },
+    "detail": {
+      "loadingEditor": "Cargando el editor…"
+    },
+    "executions": {
+      "viewDetails": "Ver detalles"
+    },
+    "library": {
+      "autopilot": "Agente",
+      "description": "Usa los flujos de trabajo para grafos de automatización fijos y reutilizables y canalizaciones programadas.",
+      "info": "son grafos de automatización explícitos. Programa un flujo de trabajo cuando los pasos deban ser predecibles y repetibles. Para un comportamiento adaptativo del agente, usa",
+      "local": "local",
+      "newWorkflow": "Nuevo flujo de trabajo",
+      "nextRun": "Próxima ejecución",
+      "paused": "En pausa",
+      "clearSelection": "Borrar",
+      "disableSelected": "Desactivar programaciones",
+      "selectWorkflow": "Seleccionar {name}",
+      "selectedCount": "{count} seleccionados",
+      "emptyActionCreate": "Crear flujo de trabajo",
+      "emptyActionTemplates": "Explorar plantillas",
+      "emptyDescription": "Crea tu primer flujo de trabajo para una canalización de automatización fija y repetible.",
+      "emptyTitle": "Aún no hay flujos de trabajo",
+      "noMatching": "Ningún flujo de trabajo coincide con «{search}»",
+      "searchPlaceholder": "Buscar flujos de trabajo",
+      "synced": "sincronizado",
+      "system": "Sistema",
+      "templates": "Plantillas",
+      "title": "Flujos de trabajo",
+      "updated": "Actualizado",
+      "next": "Siguiente",
+      "pageStatus": "Página {page} de {pages}",
+      "previous": "Anterior",
+      "disableScheduleFor": "Desactivar la programación de {name}",
+      "enableScheduleFor": "Activar la programación de {name}",
+      "openWorkflow": "Abrir {name}",
+      "sectionAll": "Todos los flujos de trabajo",
+      "sectionsLabel": "Secciones de flujos de trabajo",
+      "sectionRecent": "Recientes",
+      "sectionFavorites": "Favoritos",
+      "sectionMostUsed": "Los más usados por tu equipo",
+      "runsCount": "{count, plural, one {# ejecución} other {# ejecuciones}}",
+      "addFavorite": "Añadir a favoritos",
+      "removeFavorite": "Quitar de favoritos",
+      "favoriteLimit": "Puedes guardar hasta 50 flujos de trabajo favoritos.",
+      "favoriteSaveError": "No se pudieron actualizar los favoritos. Inténtalo de nuevo.",
+      "sectionError": "No se pudo cargar esta sección. Inténtalo de nuevo."
+    },
+    "schedule": {
+      "actions": {
+        "cancel": "Cancelar",
+        "remove": "Quitar programación",
+        "save": "Guardar programación",
+        "saving": "Guardando…"
+      },
+      "cadence": {
+        "custom": "Personalizada…",
+        "label": "Cadencia",
+        "placeholder": "Elige cuándo ejecutar"
+      },
+      "custom": {
+        "description": "Formato cron avanzado. Prefiere un preajuste salvo que necesites algo específico.",
+        "placeholder": "p. ej., días laborables a las 9:00 → 0 9 * * 1-5",
+        "title": "Programación personalizada"
+      },
+      "description": "Ejecuta este flujo de trabajo automáticamente con una cadencia recurrente.",
+      "descriptionNamed": "Ejecuta «{workflow}» automáticamente con una cadencia recurrente.",
+      "errors": {
+        "cadenceRequired": "Elige una cadencia antes de guardar la programación.",
+        "load": "No se pudo cargar el flujo de trabajo",
+        "remove": "No se pudo quitar la programación",
+        "save": "No se pudo guardar la programación"
+      },
+      "loading": "Cargando la programación…",
+      "nextRun": "Próxima ejecución",
+      "paused": "En pausa",
+      "recurring": {
+        "description": "Ejecuta este flujo de trabajo automáticamente con la cadencia y la zona horaria de abajo.",
+        "title": "Programación recurrente"
+      },
+      "runs": "Ejecuciones",
+      "timezone": {
+        "label": "Zona horaria",
+        "placeholder": "Selecciona una zona horaria"
+      },
+      "title": "Programar flujo de trabajo"
+    },
+    "runDetail": {
+      "viewWorkflow": "Ver flujo de trabajo",
+      "resume": "Reanudar ejecución",
+      "resumeFailed": "No se pudo reanudar esta ejecución. Inténtalo de nuevo.",
+      "downloadJson": "Descargar JSON",
+      "loading": "Cargando ejecución",
+      "failedToLoad": "No se pudo cargar esta ejecución",
+      "notFound": "Ejecución no encontrada",
+      "notFoundDescription": "Esta ejecución no existe o se eliminó.",
+      "steps": "Pasos",
+      "noSteps": "Aún no hay pasos registrados",
+      "stoppedAt": "Esta ejecución se detuvo en {step}",
+      "failed": "Esta ejecución falló",
+      "stepsFinished": "{count, plural, one {# paso completado.} other {# pasos completados.}}",
+      "stepsFinishedResumable": "{count, plural, one {# paso completado.} other {# pasos completados.}} Al reanudar, continúa desde el paso que falló.",
+      "stepsVerifiable": "{count, plural, one {# paso completado.} other {# pasos completados.}} Al reanudar se comprueban los resultados guardados y no se repite ningún paso.",
+      "started": "Inicio",
+      "duration": "Duración",
+      "trigger": "Activador",
+      "creditsUsed": "Créditos usados",
+      "currentStep": "Paso actual",
+      "timeLeft": "Tiempo restante",
+      "stepDetails": "Detalles",
+      "output": "Resultado",
+      "model": "Modelo",
+      "provider": "Proveedor",
+      "retries": "{count, plural, one {# reintento} other {# reintentos}}",
+      "statusSkipped": "Omitido",
+      "cancel": "Cancelar ejecución",
+      "cancelFailed": "No se pudo cancelar esta ejecución. Inténtalo de nuevo.",
+      "runAgain": "Ejecutar de nuevo",
+      "runAgainFailed": "No se pudo iniciar el flujo de trabajo. Inténtalo de nuevo.",
+      "runAgainStarted": "Ejecución iniciada",
+      "openRun": "Abrir página completa",
+      "outputs": "Resultados",
+      "outputsFailed": "No se pudieron cargar los resultados.",
+      "noOutputs": "Esta ejecución no guardó contenido multimedia.",
+      "noOutputsYet": "El contenido aparece aquí a medida que terminan los pasos.",
+      "summary": "Resumen",
+      "details": "Detalles",
+      "awaitingApproval": "Esta ejecución está esperando aprobación",
+      "approve": "Aprobar",
+      "reject": "Rechazar",
+      "approvalFailed": "No se pudo guardar tu decisión. Inténtalo de nuevo.",
+      "panelTabs": "Secciones de la ejecución"
+    },
+    "runConfirm": {
+      "title": "¿Ejecutar ahora?",
+      "insufficient": "No te queda uso suficiente para ejecutar {name}.",
+      "confirm": "Ejecutar",
+      "ordinary": "Ejecutar {name} cuenta para tu uso.",
+      "large": "Ejecutar {name} usa cerca del {percent} % de tu uso restante.",
+      "free": "Ejecutar {name} es gratis."
+    },
+    "creation": {
+      "allWorkflows": "Todos los flujos de trabajo",
+      "browseTemplates": "Ver todas las plantillas",
+      "customDescription": "¿Necesitas algo a medida? Empieza desde cero o descríbelo y el agente lo crea contigo.",
+      "describeInChat": "Describir en el chat",
+      "description": "Empieza con un flujo de trabajo ya preparado en un clic o crea el tuyo.",
+      "moreWorkflows": "Más flujos de trabajo",
+      "startFromScratch": "Empezar desde cero",
+      "title": "Nuevo flujo de trabajo"
+    }
+  },
+  "runsPage": {
+    "title": "Ejecuciones",
+    "views": {
+      "day": "Día",
+      "week": "Semana",
+      "month": "Mes",
+      "runs": "Historial de ejecuciones",
+      "schedules": "Horarios"
+    },
+    "new": {
+      "label": "Nuevo",
+      "workflow": "Ejecutar o programar un flujo de trabajo",
+      "conversation": "Programar una conversación",
+      "agent": "Añadir un agente"
+    },
+    "states": {
+      "cancelled": "Cancelada",
+      "completed": "Completada",
+      "failed": "Fallida",
+      "running": "En curso",
+      "upcoming": "Próxima",
+      "waiting": "Esperando aprobación"
+    },
+    "counts": {
+      "cancelled": "{count, plural, one {# cancelada} other {# canceladas}}",
+      "completed": "{count, plural, one {# completada} other {# completadas}}",
+      "failed": "{count, plural, one {# fallida} other {# fallidas}}",
+      "running": "{count} en curso",
+      "upcoming": "{count, plural, one {# próxima} other {# próximas}}",
+      "waiting": "{count} esperando aprobación"
+    },
+    "notices": {
+      "paused": "{count, plural, one {# horario en pausa no aparece} other {# horarios en pausa no aparecen}} en el calendario.",
+      "showPaused": "Ver los que están en pausa",
+      "truncated": "Este período tiene demasiadas ejecuciones para mostrarlas todas. Faltan las más antiguas.",
+      "schedulesFailed": "No se pudieron cargar algunos horarios, así que pueden faltar próximas ejecuciones."
+    }
+  }
+}

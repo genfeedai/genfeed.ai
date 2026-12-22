@@ -8,7 +8,7 @@ import { getPendingApproval } from '@/features/workflows/utils/workflow-run';
 
 /** The steps of a run in order, each with its status, cost and error. */
 export default function RunStepList({ execution }: RunSectionProps) {
-  const translate = useTranslations('common.automation.workflows.runDetail');
+  const translate = useTranslations('pages.automation.workflows.runDetail');
   const steps = sortExecutionSteps(execution.nodeResults ?? []);
 
   const pendingApproval = getPendingApproval(execution);

@@ -26,7 +26,7 @@ import { useOrganization } from '@/hooks/data/organization/use-organization/use-
 const CTA_POINT_KEYS = ['consistent', 'trained', 'managed'] as const;
 
 export default function OrganizationCustomModelsCard() {
-  const translate = useTranslations('common.settings.organizationCustomModels');
+  const translate = useTranslations('pages.settings.organizationCustomModels');
   const { brands, isReady } = useBrand();
   const { settings, updateSettings } = useOrganization();
   const role = useUserRole();

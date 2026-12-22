@@ -63,7 +63,7 @@ export function useWorkflowLibraryHighlights() {
   const getWorkflows = useAuthedService(createWorkflowApiService);
   const getUsers = useAuthedService(createUsersService);
   const queryClient = useQueryClient();
-  const translate = useTranslations('common.automation.workflows.library');
+  const translate = useTranslations('pages.automation.workflows.library');
   const isScopeLoadable =
     isReady && Boolean(organizationId) && (pageScope !== 'brand' || !!brandId);
   const scopeKey = JSON.stringify([organizationId, pageScope, brandId ?? null]);

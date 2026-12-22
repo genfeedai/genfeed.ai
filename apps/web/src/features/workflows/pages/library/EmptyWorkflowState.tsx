@@ -13,7 +13,7 @@ export default function EmptyWorkflowState({
   onCreate,
 }: EmptyWorkflowStateProps) {
   const { href } = useOrgUrl();
-  const translate = useTranslations('common.automation.workflows.library');
+  const translate = useTranslations('pages.automation.workflows.library');
 
   return (
     <EmptyState

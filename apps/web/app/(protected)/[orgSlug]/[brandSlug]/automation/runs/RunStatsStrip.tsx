@@ -27,7 +27,7 @@ export default function RunStatsStrip({
   isStatsDegraded = false,
   stats,
 }: RunStatsStripProps) {
-  const translate = useTranslations('common.automation.workflowExecutions');
+  const translate = useTranslations('pages.automation.workflowExecutions');
   // Stale fallback counters take the warning tone; one note explains why.
   const degradedTone = isStatsDegraded ? ('warning' as const) : undefined;
   return (

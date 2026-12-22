@@ -55,7 +55,7 @@ export default function OrganizationPublishingCapsCard() {
 }
 
 function PublishingCapsForm() {
-  const translate = useTranslations('common.settings.publishingCaps');
+  const translate = useTranslations('pages.settings.publishingCaps');
   const notifications = NotificationsService.getInstance();
   const { orgHref } = useOrgUrl();
   const { settings, updateSettings } = useOrganization();

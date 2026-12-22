@@ -32,7 +32,7 @@ const EMPTY_ITEMS: BotActivity[] = [];
  * toward the daily cap once the person confirms they posted it.
  */
 export default function RepliesWarmupQueue() {
-  const translate = useTranslations('common.automation.replies.queue');
+  const translate = useTranslations('pages.automation.replies.queue');
   const getBotActivitiesService = useAuthedService((token: string) =>
     BotActivitiesService.getInstance(token),
   );

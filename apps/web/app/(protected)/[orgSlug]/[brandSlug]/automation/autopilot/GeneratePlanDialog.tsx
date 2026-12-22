@@ -48,7 +48,7 @@ export default function GeneratePlanDialog({
   onOpenChange,
   onSubmit,
 }: GeneratePlanDialogProps) {
-  const translate = useTranslations('common.automation.contentPlans');
+  const translate = useTranslations('pages.automation.contentPlans');
   const translateDataset = useTranslations(
     'pages.analytics.performanceDataset',
   );

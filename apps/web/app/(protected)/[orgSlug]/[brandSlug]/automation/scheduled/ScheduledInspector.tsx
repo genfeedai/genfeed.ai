@@ -28,7 +28,7 @@ const TEST_ID = 'scheduled-inspector';
 /** One schedule in the context sidebar: its cadence, recent runs and actions. */
 export default function ScheduledInspector(props: ScheduledItemActionsProps) {
   const { item, onRunNow } = props;
-  const translate = useTranslations('common.automation.scheduled');
+  const translate = useTranslations('pages.automation.scheduled');
   const actions = useScheduledActions(props);
   const openHref = useScheduledItemHref()(item);
 

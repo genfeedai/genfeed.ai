@@ -78,7 +78,7 @@ function getPublishCount(run: ContentRunRecord): number {
 }
 
 export default function ContentRunListPage() {
-  const translate = useTranslations('common.automation.contentRuns');
+  const translate = useTranslations('pages.automation.contentRuns');
   const translateMenu = useTranslations('ui.filtersButton');
   const translateTotal = useTranslations('ui.listTotals');
   const collectionScope = useCollectionScope();

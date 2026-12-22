@@ -29,7 +29,9 @@ import adsResearch from './pages/adsResearch.json';
 import agentCampaigns from './pages/agentCampaigns.json';
 import agentFailures from './pages/agentFailures.json';
 import analytics from './pages/analytics.json';
+import appCatalog from './pages/appCatalog.json';
 import articles from './pages/articles.json';
+import automation from './pages/automation.json';
 import autopilot from './pages/autopilot.json';
 import brandAgentContext from './pages/brandAgentContext.json';
 import brandAgentProfile from './pages/brandAgentProfile.json';
@@ -76,6 +78,7 @@ import productEmailPreferences from './pages/productEmailPreferences.json';
 import publishing from './pages/publishing.json';
 import remixBrief from './pages/remixBrief.json';
 import replyDrip from './pages/replyDrip.json';
+import settings from './pages/settings.json';
 import socialIntelligence from './pages/socialIntelligence.json';
 import socialWarmup from './pages/socialWarmup.json';
 import studioClipper from './pages/studioClipper.json';
@@ -124,7 +127,9 @@ const pages = {
   adsResearch,
   agentFailures,
   analytics,
+  appCatalog,
   articles,
+  automation,
   autopilot,
   brandAgentContext,
   brandAgentProfile,
@@ -167,6 +172,7 @@ const pages = {
   publishing,
   remixBrief,
   replyDrip,
+  settings,
   socialIntelligence,
   socialWarmup,
   studioClipper,

@@ -99,7 +99,7 @@ export default function WorkflowDetailPageClient({
   workflowId,
   initialExecutionId,
 }: WorkflowDetailPageClientProps) {
-  const translate = useTranslations('common.automation.workflows');
+  const translate = useTranslations('pages.automation.workflows');
   const [activeExecutionId, setActiveExecutionId] = useState<string | null>(
     null,
   );

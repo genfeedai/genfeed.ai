@@ -38,7 +38,7 @@ export default function SettingsDefaultModelsCard({
   onChange,
   settings,
 }: SettingsDefaultModelsCardProps) {
-  const translate = useTranslations('common.settings.profile.defaultModels');
+  const translate = useTranslations('pages.settings.profile.defaultModels');
   const { settings: organizationSettings } = useOrganization();
   const textOptions = useEnabledTextModelOptions(
     organizationSettings?.enabledModelIds,

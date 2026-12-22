@@ -36,7 +36,7 @@ export default function RepliesReplyComposer({
   onIntentChange,
   onSend,
 }: RepliesReplyComposerProps) {
-  const translate = useTranslations('common.automation.replies');
+  const translate = useTranslations('pages.automation.replies');
   const hasDraft = Boolean(draft.trim());
 
   const handleSubmit = () => {

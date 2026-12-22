@@ -4,8 +4,21 @@ import identityDefaults from '../../messages/en/pages/identityDefaults.json';
 import models from '../../messages/en/pages/models.json';
 import organizationSettings from '../../messages/en/pages/organizationSettings.json';
 import productEmailPreferences from '../../messages/en/pages/productEmailPreferences.json';
+import settings from '../../messages/en/pages/settings.json';
 
 const messages = {
+  settings: {
+    brandMove: settings.brandMove,
+    memory: settings.memory,
+    members: settings.members,
+    organizationAutomation: settings.organizationAutomation,
+    organizationCustomModels: settings.organizationCustomModels,
+    organizationIdentity: settings.organizationIdentity,
+    organizationLanguage: settings.organizationLanguage,
+    organizationMcpApproval: settings.organizationMcpApproval,
+    policy: settings.policy,
+    publishingCaps: settings.publishingCaps,
+  },
   models,
   costUsage,
   creatorEarnings,

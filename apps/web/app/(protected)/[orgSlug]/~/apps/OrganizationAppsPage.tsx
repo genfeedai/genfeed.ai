@@ -53,6 +53,7 @@ export default function OrganizationAppsPage() {
 
 function OrganizationAppsCatalog() {
   const translate = useTranslations('common.apps');
+  const translateCatalog = useTranslations('pages.appCatalog');
   const translateRail = useTranslations('common.appRail');
   const { selectedBrand, settings, settingsLoading } = useBrand();
   const { flags } = useFeatureFlagContext();
@@ -92,11 +93,11 @@ function OrganizationAppsCatalog() {
         return [
           {
             appId,
-            description: translate(`catalog.${appId}.description`),
+            description: translateCatalog(`${appId}.description`),
             highlights: [
-              translate(`catalog.${appId}.highlightOne`),
-              translate(`catalog.${appId}.highlightTwo`),
-              translate(`catalog.${appId}.highlightThree`),
+              translateCatalog(`${appId}.highlightOne`),
+              translateCatalog(`${appId}.highlightTwo`),
+              translateCatalog(`${appId}.highlightThree`),
             ],
             icon: app.icon,
             isInstalled: installedApps.installedAppIds.includes(appId),
@@ -106,7 +107,7 @@ function OrganizationAppsCatalog() {
               orgSlug,
             }),
             state,
-            summary: translate(`catalog.${appId}.summary`),
+            summary: translateCatalog(`${appId}.summary`),
           },
         ];
       }),
@@ -118,7 +119,7 @@ function OrganizationAppsCatalog() {
       pinnedAppIds,
       settings,
       settingsLoading,
-      translate,
+      translateCatalog,
       translateRail,
     ],
   );

@@ -24,7 +24,7 @@ const ACTIVE_OUTPUTS_REFRESH_MS = 5_000;
 
 /** The media a run made, each linked to its asset in the Library. */
 export default function RunOutputs({ execution }: RunSectionProps) {
-  const translate = useTranslations('common.automation.workflows.runDetail');
+  const translate = useTranslations('pages.automation.workflows.runDetail');
   const { href } = useOrgUrl();
   const isActive = !isTerminalWorkflowExecutionStatus(execution.status);
   const query = useAuthedQuery({
