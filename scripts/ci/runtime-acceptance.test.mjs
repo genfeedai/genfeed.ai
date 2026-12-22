@@ -3556,6 +3556,7 @@ test('migration diagnostics helper is an exact frozen dependency for learning an
       'apps/server/api/vitest.learning-runtime.config.ts',
       'apps/server/api/test/helpers/migration-deploy-diagnostics.ts',
       'apps/server/api/test/helpers/controller-owned-migration-database.ts',
+      'apps/server/api/test/helpers/wait-for-blocked-session.ts',
     ],
   );
   assert.deepEqual(BRAND_SOURCE_CONTRACT.sourceInputs, [
@@ -6913,7 +6914,7 @@ test('actual execution returns its persisted failure outcome after an expired wo
 test('learning fixture inventory freezes canonical persisted target execution state source', () => {
   assert.equal(
     LEARNING_SOURCE_CONTRACT.sourceInputs[0].sha256,
-    '273da989e29dce37b1c54bcdb8fbd1b3fc7296660d5d3bce18616e5a51842b66',
+    '6c4883f6fe2226d340e467a9509bbe1f3422fb76a2700a2d9d80831a8a38aa76',
   );
 });
 
