@@ -60,13 +60,12 @@ encoding and Chromium compositing (enforced by
   and writes temporary inputs/outputs under `FILES_TMP_ROOT` (`public/tmp`).
 - **Why it matters:** Concurrent video (`concurrency: 2`) and image jobs,
   watermark renders (`activeRenders <= 2`, up to 1 GB downloads), and Remotion
-  renders share that 30 GiB budget alongside unpacked container layers. Any task
-  killed mid-job (`SIGKILL` / Spot reclaim) leaves temp files until the task
-  replaces.
+  renders share that 30 GiB budget alongside unpacked container layers. Files
+  nobody collected (a caller stopped waiting, or a task was killed mid-job) are
+  removed by `ScratchSweepService` once they are 24 hours old.
 - **Trigger:** `ENOSPC` errors in `files` logs or regular concurrent >250 MB
   video jobs.
-- **Next step:** Raise `ephemeral_storage_gib` on `files` to `50–80 GiB` and
-  prune stale `public/tmp` directories older than 1 hour on startup/interval.
+- **Next step:** Raise `ephemeral_storage_gib` on `files` to `50–80 GiB`.
 
 ### C. `files` Spot interruption window (`min = 1, max = 3` autoscaling)
 - **Current behavior:** `api`, `workers`, and `files` autoscale `1..3` on
