@@ -142,6 +142,32 @@ describe('WorkflowExecutorService', () => {
     );
   });
 
+  it('reports a held node claim for a run through its own claim store', async () => {
+    const leaseExpiresAt = new Date('2030-01-01T00:00:00.000Z');
+    const held = new WorkflowExecutorService(
+      {
+        ...prisma,
+        workflowNodeClaim: {
+          findMany: async () => [
+            { leaseExpiresAt, nodeId: 'publish', updatedAt: leaseExpiresAt },
+          ],
+        },
+        workflowNodeContinuation: { findMany: async () => [] },
+      } as never,
+      logger as never,
+      engineAdapter as never,
+      executionsService as never,
+      websocketService as never,
+    );
+
+    await expect(
+      held.findHeldClaimExpiry({
+        executionId: 'exec-1',
+        organizationId: 'org-1',
+      }),
+    ).resolves.toEqual(leaseExpiresAt);
+  });
+
   it('executes an exact immutable tenant workflow version', async () => {
     prisma.workflowVersion.findFirst.mockResolvedValue(
       pinnedVersion({

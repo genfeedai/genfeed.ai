@@ -81,6 +81,43 @@ export class WorkflowNodeClaimService {
     private readonly logger: LoggerService,
   ) {}
 
+  /**
+   * When the earliest claim a worker still holds in this run expires, or null
+   * when none is held. A provider-callback suspension keeps its claim too, but
+   * its continuation resumes the run, so it is not counted.
+   *
+   * @param params.liveAt ignores leases that had expired by then: a pass that
+   * started afterwards has already had its chance to reclaim them.
+   */
+  async findHeldClaimExpiry(params: {
+    executionId: string;
+    liveAt?: Date;
+    organizationId: string;
+  }): Promise<Date | null> {
+    const { executionId, liveAt, organizationId } = params;
+    // sql-risk-audit: ignore unbounded-read -- one run's claims, unique per (executionId, nodeId), so bounded by its graph's node count; a cap could miss the earliest lease.
+    const claims = await this.prisma.workflowNodeClaim.findMany({
+      select: { leaseExpiresAt: true, nodeId: true, updatedAt: true },
+      where: { executionId, organizationId, status: 'running' },
+    });
+    if (claims.length === 0) return null;
+    // sql-risk-audit: ignore unbounded-read -- one run's continuations, bounded by its graph's node count; a cap could count a suspended node as held.
+    const continuations = await this.prisma.workflowNodeContinuation.findMany({
+      select: { nodeId: true },
+      where: { executionId, organizationId },
+    });
+    const suspended = new Set(continuations.map((row) => row.nodeId));
+    const expiries = claims
+      .filter((claim) => !suspended.has(claim.nodeId))
+      .map(
+        (claim) =>
+          claim.leaseExpiresAt?.getTime() ??
+          claim.updatedAt.getTime() + WORKFLOW_NODE_CLAIM_LEASE_MS,
+      )
+      .filter((expiry) => !liveAt || expiry > liveAt.getTime());
+    return expiries.length > 0 ? new Date(Math.min(...expiries)) : null;
+  }
+
   async tryClaim(
     params: WorkflowNodeClaimOptions,
     onClaimed?: DurableNodeClaimedHandler,
