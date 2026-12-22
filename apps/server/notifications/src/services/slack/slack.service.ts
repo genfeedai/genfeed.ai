@@ -15,6 +15,10 @@ type ChannelAndBlocksArguments = Extract<
 >;
 type SlackBlock = ChannelAndBlocksArguments['blocks'][number];
 
+// The API's delivery worker gives up on this service after 10s and replays the
+// message, so one request has to end before that.
+const SLACK_REQUEST_TIMEOUT_MS = 8_000;
+
 @Injectable()
 export class SlackService {
   private readonly context = { service: SlackService.name };
@@ -39,7 +43,13 @@ export class SlackService {
     }
 
     try {
-      this.client = new WebClient(token);
+      // By default the client waits forever, retries for about 30 minutes and
+      // sleeps through rate limits, so a replayed send could post twice.
+      this.client = new WebClient(token, {
+        rejectRateLimitedCalls: true,
+        retryConfig: { retries: 0 },
+        timeout: SLACK_REQUEST_TIMEOUT_MS,
+      });
       this.loggerService.log(
         'Slack notification client initialized',
         this.context,
