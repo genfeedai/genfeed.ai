@@ -261,9 +261,6 @@ export class FilesController {
         case 'download-file':
           job = await this.fileQueueService.addDownloadJob(jobData);
           break;
-        case 'prepare-all-files':
-          job = await this.fileQueueService.addPrepareFilesJob(jobData);
-          break;
         case 'cleanup-temp-files':
           job = await this.fileQueueService.addCleanupJob(jobData);
           break;

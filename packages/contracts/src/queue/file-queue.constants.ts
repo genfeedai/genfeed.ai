@@ -29,7 +29,6 @@ export const FILE_JOB_TYPES = {
   MERGE_VIDEOS: 'merge-videos',
   MIRROR_VIDEO: 'mirror-video',
   PORTRAIT_BLUR: 'portrait-blur',
-  PREPARE_ALL_FILES: 'prepare-all-files',
   RENDER_EDITOR_COMPOSITION: 'render-editor-composition',
   REPOST_VARIANT_VIDEO: 'repost-variant-video',
   RESIZE_IMAGE: 'resize-image',

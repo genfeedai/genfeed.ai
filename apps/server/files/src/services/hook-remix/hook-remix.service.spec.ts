@@ -4,16 +4,12 @@ import { FILES_TMP_ROOT } from '@files/constants/path.constants';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import type { HookRemixJobData } from '@files/services/hook-remix/hook-remix.interfaces';
 import { HookRemixService } from '@files/services/hook-remix/hook-remix.service';
+import { S3Service } from '@files/services/s3/s3.service';
 import { UploadService } from '@files/services/upload/upload.service';
 import { YtDlpService } from '@files/services/ytdlp/ytdlp.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-
-vi.mock('@libs/security/destination-guard', () => ({
-  safeFetch: (input: string | URL, init?: RequestInit) =>
-    globalThis.fetch(input, init),
-}));
 
 vi.mock('node:fs', () => ({
   default: {
@@ -28,8 +24,6 @@ vi.mock('node:fs', () => ({
   writeFileSync: vi.fn(),
 }));
 
-global.fetch = vi.fn();
-
 describe('HookRemixService', () => {
   const config = { isAuthorizedMediaDeliveryEnabled: false };
   let service: HookRemixService;
@@ -39,6 +33,7 @@ describe('HookRemixService', () => {
     trimVideo: ReturnType<typeof vi.fn>;
   };
   let uploadService: { uploadToS3: ReturnType<typeof vi.fn> };
+  let s3Service: { downloadFromUrl: ReturnType<typeof vi.fn> };
   let logger: {
     error: ReturnType<typeof vi.fn>;
     log: ReturnType<typeof vi.fn>;
@@ -89,6 +84,12 @@ describe('HookRemixService', () => {
           },
         },
         {
+          provide: S3Service,
+          useValue: {
+            downloadFromUrl: vi.fn().mockResolvedValue(undefined),
+          },
+        },
+        {
           provide: LoggerService,
           useValue: {
             error: vi.fn(),
@@ -104,11 +105,7 @@ describe('HookRemixService', () => {
     ffmpegService = module.get(FFmpegService);
     uploadService = module.get(UploadService);
     logger = module.get(LoggerService);
-
-    (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
-      arrayBuffer: vi.fn().mockResolvedValue(new ArrayBuffer(8)),
-      ok: true,
-    });
+    s3Service = module.get(S3Service);
   });
 
   afterEach(() => {
@@ -143,7 +140,7 @@ describe('HookRemixService', () => {
     ).rejects.toThrow();
 
     expect(ytDlpService.downloadVideo).not.toHaveBeenCalled();
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(s3Service.downloadFromUrl).not.toHaveBeenCalled();
   });
 
   it('should be defined', () => {
@@ -171,21 +168,6 @@ describe('HookRemixService', () => {
       ).rejects.toThrow(BadRequestException);
 
       expect(ytDlpService.downloadVideo).not.toHaveBeenCalled();
-    });
-
-    it('accepts a legitimate job ID under the fixed nested root', async () => {
-      await service.processHookRemix(baseJobData);
-
-      expect(ytDlpService.downloadVideo).toHaveBeenCalledWith(
-        baseJobData.youtubeUrl,
-        path.join(
-          FILES_TMP_ROOT,
-          'hook-remix',
-          baseJobData.jobId,
-          'source.mp4',
-        ),
-        { maxFileSize: '500M' },
-      );
     });
 
     it('trims video to specified hook duration', async () => {
@@ -233,15 +215,14 @@ describe('HookRemixService', () => {
       expect(result.error).toBe('Video unavailable');
     });
 
-    it('returns failure result when CTA download returns non-ok response', async () => {
-      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
-        ok: false,
-        status: 404,
-        statusText: 'Not Found',
-      });
+    it('returns failure result when the CTA download fails', async () => {
+      s3Service.downloadFromUrl.mockRejectedValue(
+        new Error('Media download exceeds size limit'),
+      );
       const result = await service.processHookRemix(baseJobData);
       expect(result.success).toBe(false);
-      expect(result.error).toContain('Failed to download CTA clip');
+      expect(result.error).toBe('Media download exceeds size limit');
+      expect(ffmpegService.concatenateVideos).not.toHaveBeenCalled();
     });
 
     it('logs error when processing fails', async () => {

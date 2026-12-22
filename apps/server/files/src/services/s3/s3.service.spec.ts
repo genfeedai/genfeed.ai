@@ -321,6 +321,7 @@ describe('S3Service', () => {
       const body = Readable.from(Buffer.from('remote-data'));
       safeFetchMock.mockResolvedValue({
         body,
+        headers: new Headers(),
         ok: true,
       });
       (fs.existsSync as Mock).mockReturnValue(false);
@@ -332,7 +333,12 @@ describe('S3Service', () => {
       );
 
       expect(fs.mkdirSync).toHaveBeenCalled();
-      expect(pipelineMock).toHaveBeenCalledWith(body, expect.anything());
+      expect(pipelineMock).toHaveBeenCalledWith(
+        body,
+        expect.anything(),
+        { path: 'dest' },
+        { signal: expect.any(AbortSignal) },
+      );
       expect(fs.writeFileSync).not.toHaveBeenCalled();
     });
 
@@ -429,6 +435,69 @@ describe('S3Service', () => {
         5,
       );
       expect(Buffer.concat(chunks).toString()).toBe('abcde');
+    });
+
+    it('refuses a source above the default limit when no limit is given', async () => {
+      const body = Readable.from(Buffer.from('oversized'));
+      safeFetchMock.mockResolvedValue({
+        body,
+        headers: new Headers({
+          'content-length': String(3 * 1024 * 1024 * 1024),
+        }),
+        ok: true,
+      });
+
+      await expect(
+        service.downloadFromUrl(
+          'https://example.com/source.mp4',
+          'videos/source.mp4',
+        ),
+      ).rejects.toThrow(/size limit/);
+      expect(pipelineMock).not.toHaveBeenCalled();
+    });
+
+    it('times out a body that never finishes when no limit is given', async () => {
+      const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+      const timeout = vi
+        .spyOn(AbortSignal, 'timeout')
+        .mockImplementation(() => realTimeout(100));
+      const body = new Readable({ read() {} });
+      body.push('first-chunk');
+      safeFetchMock.mockResolvedValue({
+        body,
+        headers: new Headers(),
+        ok: true,
+      });
+      const { pipeline } = await vi.importActual<
+        typeof import('node:stream/promises')
+      >('node:stream/promises');
+      const { Writable } = await import('node:stream');
+      (fs.createWriteStream as Mock).mockImplementation(
+        () =>
+          new Writable({
+            write(_chunk, _encoding, callback) {
+              callback();
+            },
+          }),
+      );
+      const unlink = vi
+        .spyOn(fs.promises, 'unlink')
+        .mockResolvedValue(undefined);
+      pipelineMock.mockImplementationOnce(pipeline);
+      try {
+        await expect(
+          service.downloadFromUrl(
+            'https://example.com/source.mp4',
+            'videos/source.mp4',
+          ),
+        ).rejects.toThrow(/abort/i);
+        expect(unlink).toHaveBeenCalledWith(
+          expect.stringContaining('videos/source.mp4'),
+        );
+      } finally {
+        timeout.mockRestore();
+        unlink.mockRestore();
+      }
     });
 
     it('rejects a local path outside the temp root before fetching', async () => {

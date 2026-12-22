@@ -1,13 +1,19 @@
+import { DEFAULT_DOWNLOAD_MAX_BYTES } from '@files/constants/download.constants';
 import { FileProcessor } from '@files/processors/file.processor';
+import { downloadPublicMediaToFile } from '@files/services/audio-overlay/media-download';
 import type { FileJobData } from '@files/shared/interfaces/job.interface';
 import type { Job } from 'bullmq';
-import { of, throwError } from 'rxjs';
 
-vi.mock('node:fs', () => ({
-  default: {
-    writeFileSync: vi.fn(),
-  },
-  writeFileSync: vi.fn(),
+vi.mock('node:fs', () => {
+  const promises = {
+    rm: vi.fn().mockResolvedValue(undefined),
+    stat: vi.fn().mockResolvedValue({ size: 9 }),
+  };
+  return { default: { promises }, promises };
+});
+
+vi.mock('@files/services/audio-overlay/media-download', () => ({
+  downloadPublicMediaToFile: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('sharp', () => ({
@@ -56,7 +62,6 @@ describe('FileProcessor', () => {
     removeTempDir: ReturnType<typeof vi.fn>;
     addTextOverlay: ReturnType<typeof vi.fn>;
   };
-  let httpService: { get: ReturnType<typeof vi.fn> };
   let logger: {
     log: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
@@ -79,13 +84,6 @@ describe('FileProcessor', () => {
       removeTempDir: vi.fn().mockResolvedValue(undefined),
       getTempPath: vi.fn((type: string, id: string) => `/tmp/${type}-${id}`),
     };
-    httpService = {
-      get: vi.fn().mockReturnValue(
-        of({
-          data: Buffer.from('file-data'),
-        }),
-      ),
-    };
     logger = { error: vi.fn(), log: vi.fn() };
     s3Service = {
       generateS3Key: vi.fn((type: string, id: string) => `${type}/${id}`),
@@ -100,7 +98,6 @@ describe('FileProcessor', () => {
     processor = new FileProcessor(
       configService as never,
       ffmpegService as never,
-      httpService as never,
       logger as never,
       s3Service as never,
       websocketService as never,
@@ -112,17 +109,6 @@ describe('FileProcessor', () => {
       const job = createMockJob(
         'download-file',
         createJobData({ params: { url: 'https://example.com/a.bin' } }),
-      );
-
-      const result = await processor.process(job);
-
-      expect(result).toMatchObject({ success: true });
-    });
-
-    it('routes prepare-all-files jobs to handlePrepareFiles', async () => {
-      const job = createMockJob(
-        'prepare-all-files',
-        createJobData({ params: { frames: [] } }),
       );
 
       const result = await processor.process(job);
@@ -159,7 +145,7 @@ describe('FileProcessor', () => {
   });
 
   describe('handleDownloadFile', () => {
-    it('downloads a binary file and writes it with fs.writeFileSync', async () => {
+    it('streams a binary file to the temp directory and reports its size', async () => {
       const job = createMockJob(
         'download-file',
         createJobData({
@@ -173,16 +159,17 @@ describe('FileProcessor', () => {
 
       const result = await processor.handleDownloadFile(job);
 
-      expect(httpService.get).toHaveBeenCalledWith(
+      expect(downloadPublicMediaToFile).toHaveBeenCalledWith(
         'https://example.com/a.mp3',
-        expect.objectContaining({ responseType: 'arraybuffer' }),
+        result.outputPath,
+        expect.any(Number),
+        configService,
       );
-      expect(fs.writeFileSync).toHaveBeenCalled();
-      expect(result.success).toBe(true);
+      expect(result).toMatchObject({ size: 9, success: true });
       expect(result.outputPath).toContain('voices-ingredient-1');
     });
 
-    it('routes image downloads through sharp instead of writeFileSync', async () => {
+    it('re-encodes an image and removes the downloaded source', async () => {
       const job = createMockJob(
         'download-file',
         createJobData({
@@ -197,7 +184,10 @@ describe('FileProcessor', () => {
       const result = await processor.handleDownloadFile(job);
 
       expect(result.success).toBe(true);
-      expect(fs.writeFileSync).not.toHaveBeenCalled();
+      expect(fs.promises.rm).toHaveBeenCalledWith(
+        `${result.outputPath}.source`,
+        { force: true },
+      );
     });
 
     it('reports download progress via updateProgress', async () => {
@@ -219,8 +209,8 @@ describe('FileProcessor', () => {
     });
 
     it('logs and rethrows when the download fails', async () => {
-      httpService.get.mockReturnValue(
-        throwError(() => new Error('network down')),
+      vi.mocked(downloadPublicMediaToFile).mockRejectedValueOnce(
+        new Error('network down'),
       );
       const job = createMockJob(
         'download-file',
@@ -232,69 +222,6 @@ describe('FileProcessor', () => {
       await expect(processor.handleDownloadFile(job)).rejects.toThrow(
         'network down',
       );
-      expect(logger.error).toHaveBeenCalled();
-    });
-  });
-
-  describe('handlePrepareFiles', () => {
-    it('downloads images, voices, and background music from frames', async () => {
-      const job = createMockJob(
-        'prepare-all-files',
-        createJobData({
-          params: {
-            frames: [
-              {
-                duration: 3,
-                image: 'img-1',
-                overlayText: 'hello',
-                voice: 'voice-1',
-                voiceText: 'hello there',
-              },
-            ],
-            musicId: 'music-1',
-          },
-        }),
-      );
-
-      const result = await processor.handlePrepareFiles(job);
-
-      expect(result.success).toBe(true);
-      expect(httpService.get).toHaveBeenCalled();
-    });
-
-    it('downloads image-to-videos instead of images when present', async () => {
-      const job = createMockJob(
-        'prepare-all-files',
-        createJobData({
-          params: {
-            frames: [
-              {
-                duration: 3,
-                imageToVideo: 'clip-1',
-                voiceText: 'hi',
-              },
-            ],
-          },
-        }),
-      );
-
-      const result = await processor.handlePrepareFiles(job);
-
-      expect(result.success).toBe(true);
-    });
-
-    it('logs and rethrows when preparation fails', async () => {
-      httpService.get.mockReturnValue(throwError(() => new Error('boom')));
-      const job = createMockJob(
-        'prepare-all-files',
-        createJobData({
-          params: {
-            frames: [{ duration: 1, image: 'img-1', voiceText: 'hi' }],
-          },
-        }),
-      );
-
-      await expect(processor.handlePrepareFiles(job)).rejects.toThrow('boom');
       expect(logger.error).toHaveBeenCalled();
     });
   });
@@ -510,9 +437,11 @@ describe('FileProcessor', () => {
       ),
     );
     expect(sign).toHaveBeenCalledWith(key, 300);
-    expect(httpService.get).toHaveBeenCalledWith(
+    expect(downloadPublicMediaToFile).toHaveBeenCalledWith(
       'https://s3.example/actual?Signature=fresh',
-      expect.any(Object),
+      expect.any(String),
+      DEFAULT_DOWNLOAD_MAX_BYTES,
+      expect.anything(),
     );
   });
 
@@ -536,6 +465,6 @@ describe('FileProcessor', () => {
         ),
       ),
     ).rejects.toThrow('canonical');
-    expect(httpService.get).not.toHaveBeenCalled();
+    expect(downloadPublicMediaToFile).not.toHaveBeenCalled();
   });
 });

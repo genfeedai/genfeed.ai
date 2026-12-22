@@ -51,8 +51,6 @@ export interface IFileProcessingParams {
   height?: number;
   fps?: number;
   watermarkText?: string;
-  frames?: IFrameInput[];
-  musicId?: string;
   isDeleteOutputEnabled?: boolean;
   [key: string]: unknown;
 }
@@ -60,12 +58,6 @@ export interface IFileProcessingParams {
 export type IEditorFileProcessingParams = IEditorRenderJobParams & {
   editorRender: IEditorRenderCorrelation;
 };
-
-export interface IFrameInput {
-  url: string;
-  duration?: number;
-  order?: number;
-}
 
 export interface IJobResponse {
   jobId: string;

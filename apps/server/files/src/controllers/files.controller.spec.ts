@@ -173,7 +173,6 @@ describe('FilesController', () => {
     addCleanupJob: vi.fn().mockResolvedValue(mockJob),
     addClipsJob: vi.fn().mockResolvedValue(mockJob),
     addDownloadJob: vi.fn().mockResolvedValue(mockJob),
-    addPrepareFilesJob: vi.fn().mockResolvedValue(mockJob),
     addUploadToS3Job: vi.fn().mockResolvedValue(mockJob),
     addWatermarkJob: vi.fn().mockResolvedValue(mockJob),
     getJob: vi.fn(),
@@ -341,7 +340,6 @@ describe('FilesController', () => {
     mockFileQueueService.addCleanupJob.mockResolvedValue(mockJob);
     mockFileQueueService.addClipsJob.mockResolvedValue(mockJob);
     mockFileQueueService.addDownloadJob.mockResolvedValue(mockJob);
-    mockFileQueueService.addPrepareFilesJob.mockResolvedValue(mockJob);
     mockFileQueueService.addUploadToS3Job.mockResolvedValue(mockJob);
     mockFileQueueService.addWatermarkJob.mockResolvedValue(mockJob);
     mockFileQueueService.getJob.mockResolvedValue(null);
@@ -871,14 +869,6 @@ describe('FilesController', () => {
       expect(fileQueueService.addDownloadJob).toHaveBeenCalled();
       expect(result.jobId).toBe('job_123');
       expect(result.type).toBe('download-file');
-    });
-
-    it('should process prepare-all-files job', async () => {
-      const body = { ...baseBody, type: JOB_TYPES.PREPARE_ALL_FILES };
-      const result = await controller.processFile(body);
-
-      expect(fileQueueService.addPrepareFilesJob).toHaveBeenCalled();
-      expect(result.jobId).toBe('job_123');
     });
 
     it('should process cleanup-temp-files job', async () => {

@@ -233,15 +233,6 @@ export interface ImageProcessingParams {
   quality?: number;
 }
 
-export interface FileFrame {
-  image?: string;
-  voice?: string;
-  imageToVideo?: string;
-  duration: number;
-  overlayText?: string;
-  voiceText: string;
-}
-
 export interface FileProcessingParams {
   /** Canonical key authorized by the API producer, signed at execution. */
   sourceStorageKey?: string;
@@ -249,10 +240,6 @@ export interface FileProcessingParams {
   url?: string;
   type?: string;
   index?: number;
-
-  // Prepare files params
-  frames?: FileFrame[];
-  musicId?: string;
 
   // Cleanup params
   isDeleteOutputEnabled?: boolean;

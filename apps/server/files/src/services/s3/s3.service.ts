@@ -13,6 +13,7 @@ import {
 import { Upload } from '@aws-sdk/lib-storage';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { ConfigService } from '@files/config/config.service';
+import { DEFAULT_DOWNLOAD_MAX_BYTES } from '@files/constants/download.constants';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
 import { readRefreshableKeyFromPresignedUrl } from '@files/services/s3/presigned-url-key.util';
 import {
@@ -36,6 +37,7 @@ interface S3Error extends Error {
 }
 
 const MAX_DOWNLOAD_ERROR_BYTES = 64 * 1024;
+const DOWNLOAD_TIMEOUT_MS = 5 * 60_000;
 const DOWNLOAD_ERROR_BODY_TIMEOUT_MS = 10_000;
 const DEFAULT_IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable';
 export const REVALIDATING_CACHE_CONTROL = 'public, max-age=60, must-revalidate';
@@ -230,15 +232,13 @@ export class S3Service {
       localPath,
       createBadRequest,
     );
+    const limitBytes = maxBytes ?? DEFAULT_DOWNLOAD_MAX_BYTES;
     let hasPartialFile = false;
     try {
       // This helper accepts caller-supplied media URLs, not a configured
       // storage service origin. Keep the public-network policy fail-closed.
-      const signal =
-        maxBytes !== undefined ? AbortSignal.timeout(5 * 60_000) : undefined;
-      const response = signal
-        ? await safeFetch(url, { signal })
-        : await safeFetch(url);
+      const signal = AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS);
+      const response = await safeFetch(url, { signal });
       if (!response.ok) {
         if (maxBytes !== undefined) {
           if (response.body)
@@ -271,10 +271,7 @@ export class S3Service {
         response.body,
         `Empty response body for ${url}`,
       );
-      if (
-        maxBytes !== undefined &&
-        Number(response.headers.get('content-length')) > maxBytes
-      ) {
+      if (Number(response.headers.get('content-length')) > limitBytes) {
         stream.destroy();
         throw new Error('Media download exceeds size limit');
       }
@@ -283,31 +280,27 @@ export class S3Service {
         fs.mkdirSync(dir, { recursive: true });
       }
       hasPartialFile = true;
-      if (maxBytes === undefined) {
-        await pipeline(stream, fs.createWriteStream(containedLocalPath));
-      } else {
-        let sizeBytes = 0;
-        const byteCap = new Transform({
-          transform(chunk: Buffer, _encoding, callback) {
-            sizeBytes += chunk.byteLength;
-            callback(
-              sizeBytes > maxBytes
-                ? new Error('Media download exceeds size limit')
-                : null,
-              chunk,
-            );
-          },
-        });
-        await pipeline(
-          stream,
-          byteCap,
-          fs.createWriteStream(containedLocalPath),
-          { signal },
-        );
-      }
+      let sizeBytes = 0;
+      const byteCap = new Transform({
+        transform(chunk: Buffer, _encoding, callback) {
+          sizeBytes += chunk.byteLength;
+          callback(
+            sizeBytes > limitBytes
+              ? new Error('Media download exceeds size limit')
+              : null,
+            chunk,
+          );
+        },
+      });
+      await pipeline(
+        stream,
+        byteCap,
+        fs.createWriteStream(containedLocalPath),
+        { signal },
+      );
       this.logger.log(`File downloaded from URL to ${containedLocalPath}`);
     } catch (error: unknown) {
-      if (maxBytes !== undefined && hasPartialFile) {
+      if (hasPartialFile) {
         await fs.promises.unlink(containedLocalPath).catch(() => undefined);
       }
       this.logger.error('Failed to download file from URL', {
