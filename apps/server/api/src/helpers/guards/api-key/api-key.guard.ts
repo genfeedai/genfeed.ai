@@ -10,7 +10,10 @@ import {
   hasApiKeyBaselineAccess,
   resolveApiKeyRouteAccess,
 } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
-import { collectRequestedBrandIds } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
+import {
+  collectRequestedBrandIds,
+  collectRequestedRecordIds,
+} from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { MCP_ACTION_ORIGIN_PROOF_HEADER } from '@genfeedai/contracts';
 import {
   isAgentSignupApiKey,
@@ -207,13 +210,12 @@ export class ApiKeyAuthGuard implements CanActivate {
     if (allowedBrandIds?.length === 0) {
       throw new UnauthorizedException('API key has no brand left to act on');
     }
-    if (
-      allowedBrandIds &&
-      collectRequestedBrandIds(request).some(
-        (brandId) => !allowedBrandIds.includes(brandId),
-      )
-    ) {
-      throw new NotFoundException('Brand');
+    if (allowedBrandIds) {
+      await this.assertWithinKeyBrands(
+        organizationId,
+        allowedBrandIds,
+        request,
+      );
     }
 
     const brandId = allowedBrandIds
@@ -224,6 +226,37 @@ export class ApiKeyAuthGuard implements CanActivate {
         (await this.apiKeysService.resolveAnyBrandId(organizationId)));
 
     return { allowedBrandIds, brandId: brandId ?? '' };
+  }
+
+  /**
+   * A brand-restricted key gets 404 for a brand, post or ingredient outside its
+   * list, wherever the request names it.
+   */
+  private async assertWithinKeyBrands(
+    organizationId: string,
+    allowedBrandIds: readonly string[],
+    request: Parameters<typeof collectRequestedBrandIds>[0],
+  ): Promise<void> {
+    if (
+      collectRequestedBrandIds(request).some(
+        (brandId) => !allowedBrandIds.includes(brandId),
+      )
+    ) {
+      throw new NotFoundException('Brand');
+    }
+
+    const recordIds = collectRequestedRecordIds(request);
+    if (recordIds.length === 0) {
+      return;
+    }
+    const outside = await this.apiKeysService.findRecordOutsideBrands(
+      organizationId,
+      allowedBrandIds,
+      recordIds,
+    );
+    if (outside) {
+      throw new NotFoundException(outside);
+    }
   }
 
   /**
