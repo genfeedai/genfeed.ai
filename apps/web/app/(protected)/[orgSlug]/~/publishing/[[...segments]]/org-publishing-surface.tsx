@@ -1,6 +1,5 @@
 import ContentCalendarPage from '@app/(protected)/[orgSlug]/[brandSlug]/publishing/calendar/content-calendar-page';
 import PublishingOverviewRoute from '@app/(protected)/[orgSlug]/[brandSlug]/publishing/overview/page';
-import PublishingContentEditorPage from '@app/(protected)/[orgSlug]/[brandSlug]/publishing/posts/[id]/PublishingContentEditorPage';
 import PublishingLayoutContent from '@app/(protected)/[orgSlug]/[brandSlug]/publishing/publishing-layout-content';
 import ReviewQueueContent from '@app/(protected)/[orgSlug]/[brandSlug]/publishing/review/review-queue-content';
 import {
@@ -13,6 +12,7 @@ import NewsletterSettingsPage from '@/features/newsletter/settings/NewsletterSet
 import NewsletterSubscribersPage from '@/features/newsletter/subscribers/NewsletterSubscribersPage';
 import PublishingContentLibrary from '@/features/posts/library/publishing-content-library';
 import type { OrgRootAppEntryPageProps } from '@/props/layout/org-root-app-page.props';
+import OrgPublishingEditor from './org-publishing-editor';
 
 const NEWSLETTER_PAGES: Readonly<Record<string, ComponentType>> = {
   '': NewsletterSubscribersPage,
@@ -75,7 +75,7 @@ export default async function OrgPublishingSurface({
   if (publishingSegments.length === 2 && section === 'posts' && itemId) {
     const detailPage = (
       <Suspense fallback={null}>
-        <PublishingContentEditorPage contentId={itemId} />
+        <OrgPublishingEditor contentId={itemId} />
       </Suspense>
     );
 
