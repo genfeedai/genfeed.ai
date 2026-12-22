@@ -202,6 +202,25 @@ describe('WorkflowEngine action contracts', () => {
     expect(executor).toHaveBeenCalledTimes(1);
   });
 
+  it('does not invoke an action the host refuses to admit', async () => {
+    const admitAction = vi.fn().mockRejectedValue(new Error('not admitted'));
+    const gated = new WorkflowEngine({ admitAction, maxConcurrency: 1 });
+    const executor: NodeExecutor = vi.fn(async () => ({ article: 'Draft' }));
+    gated.registerExecutor('contract.test', executor);
+
+    const result = await gated.execute(
+      makeWorkflow(makeNode({ prompt: 'Prompt', source: 'Transcript' })),
+      { maxRetries: 0 },
+    );
+
+    expect(result.status).toBe('failed');
+    expect(result.error).toContain('not admitted');
+    expect(executor).not.toHaveBeenCalled();
+    expect(admitAction).toHaveBeenCalledWith(
+      expect.objectContaining({ actionId: 'contract.test' }),
+    );
+  });
+
   it('keeps native control-flow executors outside action contracts', async () => {
     const executor: NodeExecutor = vi.fn().mockResolvedValue(undefined);
     engine.registerExecutor('workflowInput', executor);

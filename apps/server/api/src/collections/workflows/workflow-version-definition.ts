@@ -8,6 +8,8 @@ import type {
   WorkflowVersionGraph,
   WorkflowVisualNode,
 } from '@api/collections/workflows/schemas/workflow.schema';
+import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
+import { findTenantGraphViolation } from '@api/collections/workflows/utils/tenant-action-policy.util';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   GENFEED_ACTION_NODE_TYPE,
@@ -21,6 +23,7 @@ import {
   validateWorkflow,
 } from '@genfeedai/workflows/engine';
 import { sha256Hex, stableStringify } from '@libs/utils/canonical-hash.util';
+import { BadRequestException } from '@nestjs/common';
 
 export interface WorkflowDefinitionInput {
   edgeStyle?: EdgeStyle;
@@ -119,6 +122,16 @@ function assertValidWorkflowGraph(graph: WorkflowVersionGraph): void {
   }
 }
 
+/** Refuses to store, for an organization, a graph its runs would be refused. */
+function assertTenantGraph(
+  organizationId: string,
+  graph: WorkflowVersionGraph,
+): void {
+  if (organizationId === SYSTEM_WORKFLOW_PRINCIPAL_ID) return;
+  const violation = findTenantGraphViolation(graph.nodes, organizationId);
+  if (violation) throw new BadRequestException(violation);
+}
+
 export function buildWorkflowVersionDefinition(
   input: WorkflowDefinitionInput,
 ): {
@@ -161,6 +174,7 @@ export async function createVersionedWorkflow(
   options: { platformSeedKey?: string } = {},
 ) {
   const definition = buildWorkflowVersionDefinition(definitionInput);
+  assertTenantGraph(identityData.organizationId, definition.graph);
   const versionId = randomUUID();
   const identity = await transaction.workflow.create({
     data: {
@@ -205,6 +219,7 @@ export async function appendWorkflowVersion(
   definition: ReturnType<typeof buildWorkflowVersionDefinition>,
   scalarPatch: Record<string, unknown>,
 ) {
+  assertTenantGraph(existing.organizationId, definition.graph);
   const version = await transaction.workflowVersion.create({
     data: {
       contentHash: definition.contentHash,

@@ -176,6 +176,7 @@ describe.skipIf(!redisAvailable)(
       // action, so a bare `{}` fallback throws before any test in this file
       // can register a workflow and run it through the real runner.
       const adapter = {
+        useActionAdmission: vi.fn(),
         getRegisteredActionIds: vi.fn(() => []),
         registerExecutor: vi.fn(),
       };

@@ -9,7 +9,9 @@ import {
 } from '@api/collections/workflows/services/workflow-engine-converter.service';
 import { WorkflowEngineExecutorRegistryService } from '@api/collections/workflows/services/workflow-engine-executor-registry.service';
 import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/workflows/services/workflow-trend-publish-executor-registrar.service';
+import { admitTenantActionsOnly } from '@api/collections/workflows/utils/reserved-system-action-admission.util';
 import type {
+  ActionAdmission,
   ExecutableNode,
   ExecutableWorkflow,
   ExecutionOptions,
@@ -37,6 +39,7 @@ export class WorkflowEngineAdapterService implements OnApplicationBootstrap {
   private readonly logContext = 'WorkflowEngineAdapterService';
   private readonly engine: WorkflowEngine;
   private readonly converter = new WorkflowEngineConverterService();
+  private actionAdmission: ActionAdmission = admitTenantActionsOnly;
 
   constructor(
     private readonly loggerService: LoggerService,
@@ -44,10 +47,16 @@ export class WorkflowEngineAdapterService implements OnApplicationBootstrap {
     private readonly trendPublishRegistrar: WorkflowTrendPublishExecutorRegistrarService,
   ) {
     this.engine = new WorkflowEngine({
+      admitAction: (request) => this.actionAdmission(request),
       creditCosts: DEFAULT_CREDIT_COSTS,
       maxConcurrency: 3,
     });
     registry.register(this.engine);
+  }
+
+  /** Every action executor runs behind this, however it was registered. */
+  useActionAdmission(admission: ActionAdmission): void {
+    this.actionAdmission = admission;
   }
 
   registerExecutor(nodeType: string, executor: NodeExecutor): void {
