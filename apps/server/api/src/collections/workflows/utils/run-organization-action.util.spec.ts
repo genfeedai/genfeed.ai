@@ -1,16 +1,23 @@
-import { holdToRunOrganization } from '@api/collections/workflows/utils/run-organization-action.util';
+import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
+import { registerRunOrganizationActions } from '@api/collections/workflows/utils/run-organization-action.util';
 import { describe, expect, it } from 'vitest';
 
-const run = (input: Record<string, unknown>) =>
-  holdToRunOrganization(
-    'demo.action',
-    async () => 'ran',
-  )({
-    context: { organizationId: 'org-1' },
-    input,
-  } as never);
+function run(input: Record<string, unknown>): Promise<unknown> {
+  let registered: SystemWorkflowActionExecutor | undefined;
+  registerRunOrganizationActions(
+    {
+      registerAction: (_actionId, executor) => {
+        registered = executor;
+      },
+    },
+    [['demo.action', async () => 'ran']],
+  );
+  return Promise.resolve(
+    registered?.({ context: { organizationId: 'org-1' }, input } as never),
+  );
+}
 
-describe('holdToRunOrganization', () => {
+describe('registerRunOrganizationActions', () => {
   it.each([
     ['nothing', {}],
     ['the run organization', { request: { organizationId: 'org-1' } }],

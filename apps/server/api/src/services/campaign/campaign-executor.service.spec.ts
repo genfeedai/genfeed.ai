@@ -28,9 +28,9 @@ describe('CampaignExecutorService workflow boundary', () => {
     service.onModuleInit();
 
     expect(runner.registerWorkflow).toHaveBeenCalledTimes(3);
-    expect(runner.registerAction).toHaveBeenCalledTimes(
-      Object.keys(CAMPAIGN_REPLY_ACTION_IDS).length,
-    );
+    expect(
+      runner.registerAction.mock.calls.map(([actionId]) => actionId).sort(),
+    ).toEqual(Object.values(CAMPAIGN_REPLY_ACTION_IDS).sort());
   });
 
   it('durably dispatches pending targets through the batch workflow', async () => {

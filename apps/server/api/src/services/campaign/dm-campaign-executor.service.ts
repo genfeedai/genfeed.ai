@@ -17,7 +17,7 @@ import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
-import { holdToRunOrganization } from '@api/collections/workflows/utils/run-organization-action.util';
+import { registerRunOrganizationActions } from '@api/collections/workflows/utils/run-organization-action.util';
 import { scopedWhere } from '@api/index';
 import {
   buildCampaignDmBatchWorkflowDefinition,
@@ -101,12 +101,7 @@ export class DmCampaignExecutorService implements OnModuleInit {
       [CAMPAIGN_DM_ACTION_IDS.SEND, this.sendDmAction.bind(this)],
       [CAMPAIGN_DM_ACTION_IDS.FINALIZE, this.finalizeDmAction.bind(this)],
     ] as const;
-    for (const [actionId, executor] of actions) {
-      this.systemWorkflowRunner.registerAction(
-        actionId,
-        holdToRunOrganization(actionId, executor),
-      );
-    }
+    registerRunOrganizationActions(this.systemWorkflowRunner, actions);
   }
 
   /**
