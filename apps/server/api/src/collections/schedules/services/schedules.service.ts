@@ -1,4 +1,7 @@
-import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
+import {
+  assertPlatformAvailable,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
 import { GetOptimalTimeDto } from '@api/collections/schedules/dto/optimal-time.dto';
 import {
   buildPostingTimeRecommendation,
@@ -35,7 +38,10 @@ export class SchedulesService {
   listChannelCapabilities(
     options: ChannelCapabilityListOptions = {},
   ): ChannelCapability[] {
-    return resolveChannelCapabilities(options);
+    return withoutHiddenYoutube(
+      resolveChannelCapabilities(options),
+      (capability) => capability.platform,
+    );
   }
 
   getChannelCapability(platform: string): ChannelCapability {
@@ -44,6 +50,7 @@ export class SchedulesService {
     if (!capability) {
       throw new NotFoundException('Channel capability', platform);
     }
+    assertPlatformAvailable(capability.platform);
 
     return capability;
   }
@@ -51,6 +58,7 @@ export class SchedulesService {
   validateChannelTargetSettings(
     input: ValidateChannelTargetSettingsInput,
   ): ChannelTargetValidationResult {
+    assertPlatformAvailable(resolveChannelCapability(input.platform)?.platform);
     return resolveChannelTargetValidation(input);
   }
 

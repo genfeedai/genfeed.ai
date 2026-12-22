@@ -1,6 +1,6 @@
 import {
   assertPlatformAvailable,
-  hiddenYoutubeWhere,
+  hiddenYoutubePostFilters,
 } from '@api/action-origin/youtube-app-only.policy';
 import { POST_LIST_INCLUDE } from '@api/collections/posts/constants/post-list-include.constant';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
@@ -277,12 +277,9 @@ export class PostsController extends BaseCRUDController<
     }
 
     const executionState = query.executionState;
-    const axisFilters: Record<string, unknown>[] = [];
-    // Leave YouTube out for an outside caller; a post with no platform stays in.
-    const hiddenYoutube = hiddenYoutubeWhere('youtube');
-    if (hiddenYoutube.platform) {
-      axisFilters.push({ OR: [{ platform: null }, hiddenYoutube] });
-    }
+    // Leave YouTube out for an outside caller; a post with no platform stays in
+    // unless its channel is on YouTube.
+    const axisFilters: Record<string, unknown>[] = hiddenYoutubePostFilters();
     // A provider draft reads `published` but is not a live post, so it is
     // listed as a draft and never counted as posted.
     if (executionState) {

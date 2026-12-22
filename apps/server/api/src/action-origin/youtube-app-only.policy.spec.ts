@@ -3,10 +3,13 @@ import {
   assertPlatformAvailable,
   assertYoutubeAvailable,
   hiddenYoutubeNullableWhere,
+  hiddenYoutubePostFilters,
+  hiddenYoutubePostRowSql,
   hiddenYoutubeSql,
   hiddenYoutubeWhere,
   isYoutubeHiddenFrom,
   isYoutubeHiddenFromWebhooks,
+  knownOffYoutubeDataFilters,
   withoutHiddenYoutube,
   YoutubeAppOnlyException,
 } from '@api/action-origin/youtube-app-only.policy';
@@ -85,6 +88,23 @@ describe('YouTube is available only in the Genfeed app', () => {
           ),
         ).toEqual(['x', 'none']);
         expect(hiddenYoutubeSql('p.platform').sql).toContain("<> 'youtube'");
+      });
+    });
+
+    it('judges a post without a platform by its channel', () => {
+      asCaller(() => {
+        const { sql } = hiddenYoutubePostRowSql('p');
+        expect(sql).toContain("<> 'youtube'");
+        expect(sql).toContain('youtube_channel."id" = p."credentialId"');
+        expect(hiddenYoutubePostFilters()).toHaveLength(2);
+      });
+    });
+
+    it('gets no pattern whose posts named no platform', () => {
+      asCaller(() => {
+        expect(knownOffYoutubeDataFilters()).toContainEqual({
+          NOT: [{ data: { equals: 'all', path: ['platform'] } }],
+        });
       });
     });
 

@@ -3,7 +3,9 @@
  * the brand's posts in them word for word, and a saved voice does not say which.
  */
 const VOICE_SAMPLE_KEYS: ReadonlySet<string> = new Set([
+  'avoidFeedback',
   'exemplarTexts',
+  'goodFeedback',
   'sampleOutput',
   'voiceSampleOutput',
 ]);
@@ -12,6 +14,31 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== 'object') return false;
   const prototype: unknown = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
+}
+
+/** The approved brand identity names its sample only by its place. */
+function isIdentitySample(key: string, parentKey?: string): boolean {
+  return key === 'sample' && parentKey === 'voice';
+}
+
+/**
+ * The example lines of a writing profile (`{ good, avoid }`) or of the approved
+ * brand rules (`[{ polarity, text }]`). `examples` is a common key, so its shape
+ * decides, and it is emptied to keep that shape.
+ */
+function withoutExampleLines(key: string, value: unknown): unknown {
+  if (key !== 'examples') return value;
+  if (Array.isArray(value)) {
+    return value.some((item) => isPlainRecord(item) && 'polarity' in item)
+      ? []
+      : value;
+  }
+  return isPlainRecord(value) &&
+    [value.good, value.avoid].some(
+      (lines) => Array.isArray(lines) && lines.length > 0,
+    )
+    ? {}
+    : value;
 }
 
 /** A brand kit draft lists its fields as `{ key, currentValue, … }` items. */
@@ -41,11 +68,13 @@ export function withoutVoiceSamples<T>(
   value: T,
   isHidden: (brandId: string | undefined) => boolean,
   brandId?: string,
+  parentKey?: string,
 ): T;
 export function withoutVoiceSamples(
   value: unknown,
   isHidden: (brandId: string | undefined) => boolean,
   brandId?: string,
+  parentKey?: string,
 ): unknown {
   if (Array.isArray(value)) {
     const items = value
@@ -60,11 +89,22 @@ export function withoutVoiceSamples(
   const owner = readBrandId(value) ?? brandId;
   const entries = Object.entries(value);
   const kept = entries
-    .filter(([key]) => !(VOICE_SAMPLE_KEYS.has(key) && isHidden(owner)))
-    .map(
-      ([key, item]) =>
-        [key, withoutVoiceSamples(item, isHidden, owner)] as const,
-    );
+    .filter(
+      ([key]) =>
+        !(
+          (VOICE_SAMPLE_KEYS.has(key) || isIdentitySample(key, parentKey)) &&
+          isHidden(owner)
+        ),
+    )
+    .map(([key, item]) => {
+      const kept = withoutExampleLines(key, item);
+      return [
+        key,
+        kept !== item && isHidden(owner)
+          ? kept
+          : withoutVoiceSamples(item, isHidden, owner, key),
+      ] as const;
+    });
   return kept.length === entries.length &&
     kept.every(([key, item]) => item === value[key])
     ? value

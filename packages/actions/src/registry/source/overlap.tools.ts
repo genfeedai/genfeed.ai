@@ -130,11 +130,11 @@ export const OVERLAP_TOOLS: SourceTool[] = [
         },
         firstComment: {
           description:
-            'A first comment saved under the draft: Instagram hashtags go here, not in the caption. Names the channel it is for (Instagram, YouTube, LinkedIn, Facebook or Reddit). With postId it replaces the draft’s existing first comment.',
+            'A first comment saved under the draft: Instagram hashtags go here, not in the caption. Names the channel it is for (Instagram, LinkedIn, Facebook or Reddit, or YouTube in the Genfeed app only). With postId it replaces the draft’s existing first comment.',
           properties: {
             platform: {
               description:
-                'Channel the comment is for: instagram, youtube, linkedin, facebook or reddit.',
+                'Channel the comment is for: instagram, linkedin, facebook or reddit, or youtube in the Genfeed app only.',
               type: 'string',
             },
             text: {
