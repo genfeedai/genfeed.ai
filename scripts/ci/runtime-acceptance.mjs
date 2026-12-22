@@ -577,7 +577,7 @@ export const LEARNING_SOURCE_CONTRACT = Object.freeze({
     {
       path: 'apps/server/api/test/integration/content-learning/content-learning-runtime.fixture.ts',
       sha256:
-        '273da989e29dce37b1c54bcdb8fbd1b3fc7296660d5d3bce18616e5a51842b66',
+        '6c4883f6fe2226d340e467a9509bbe1f3422fb76a2700a2d9d80831a8a38aa76',
     },
     {
       path: 'apps/server/api/test/integration/content-learning/content-learning-runtime.integration.spec.ts',
@@ -603,6 +603,11 @@ export const LEARNING_SOURCE_CONTRACT = Object.freeze({
       path: 'apps/server/api/test/helpers/controller-owned-migration-database.ts',
       sha256:
         '0f69ff1cb157b97265f44dc5ee73c1d8fe45574ac03b979d90e2defe7ec24aa8',
+    },
+    {
+      path: 'apps/server/api/test/helpers/wait-for-blocked-session.ts',
+      sha256:
+        '12bce47cfb64f35e7d3cb5404ea24b1802a9df55a61788bf9d0501afcf7002fa',
     },
   ],
   suites: [
@@ -700,7 +705,7 @@ export function requireLearningSourceContract(
   );
   requireThat(
     Array.isArray(contract.sourceInputs) &&
-      contract.sourceInputs.length === 6 &&
+      contract.sourceInputs.length === 7 &&
       contract.sourceInputs.every(
         (entry, index) =>
           entry.path === LEARNING_SOURCE_CONTRACT.sourceInputs[index].path &&
