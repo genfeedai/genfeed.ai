@@ -1,5 +1,6 @@
 import { AUTOMATION_ACTION_IDS } from '@api/collections/workflows/services/automation-action-ids';
 import { ContentLearningWorkflowService } from '@api/collections/workflows/services/content-learning-workflow.service';
+import { ReplyPollingWorkflowService } from '@api/collections/workflows/services/reply-polling-workflow.service';
 import { WorkflowAutomationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-automation-executor-registrar.service';
 import { CONTENT_LEARNING_ACTION_IDS } from '@api/collections/workflows/templates/content-learning-workflows.template';
 import type { NodeExecutor } from '@genfeedai/workflows/engine';
@@ -52,6 +53,42 @@ describe('WorkflowAutomationExecutorRegistrarService', () => {
         });
       }
       expect(execute).toHaveBeenCalledTimes(6);
+    } finally {
+      await moduleRef.close();
+    }
+  });
+  it('polls a social trigger for the organization of the run', async () => {
+    const executors = new Map<string, NodeExecutor>();
+    const processSocialTriggerWorkflow = vi.fn(
+      async (organizationId: string, input: Record<string, unknown>) => ({
+        input,
+        organizationId,
+      }),
+    );
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        WorkflowAutomationExecutorRegistrarService,
+        {
+          provide: ReplyPollingWorkflowService,
+          useValue: { processSocialTriggerWorkflow },
+        },
+      ],
+    }).compile();
+    try {
+      moduleRef.get(WorkflowAutomationExecutorRegistrarService).register({
+        registerExecutor: (id: string, executor: NodeExecutor) =>
+          executors.set(id, executor),
+      } as never);
+      const item = { node: { id: 'node' }, workflow: { id: 'workflow' } };
+      const result = await executors.get(
+        AUTOMATION_ACTION_IDS.SOCIAL_PROCESS,
+      )?.({ config: {} } as never, new Map([['item', item]]), {
+        organizationId: 'authenticated',
+      } as never);
+      expect(result).toEqual({
+        input: { item },
+        organizationId: 'authenticated',
+      });
     } finally {
       await moduleRef.close();
     }

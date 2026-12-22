@@ -165,30 +165,40 @@ export class ReplyPollingWorkflowService {
       await this.findWorkflowsWithSocialTriggers(organizationId);
     const items = workflows.flatMap((workflow) =>
       workflow.nodes
-        .filter((node) =>
-          SOCIAL_TRIGGER_TYPES.includes(node.type as SocialTriggerType),
-        )
+        .filter((node) => this.isSocialTrigger(node))
         .map((node) => ({ node, workflow })),
     );
     return { baseInput: { organizationId }, items };
   }
 
+  /** The item only names the workflow and step; both are read back from it. */
   async processSocialTriggerWorkflow(
+    organizationId: string,
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     const item = this.readRecord(input.item);
-    const workflow = item.workflow as WorkflowWithNodes | undefined;
-    const node = item.node as WorkflowNode | undefined;
+    const workflowId = this.requiredString(
+      this.readRecord(item.workflow).id,
+      'item.workflow.id',
+    );
+    const nodeId = this.requiredString(
+      this.readRecord(item.node).id,
+      'item.node.id',
+    );
+    const [workflow] = await this.findWorkflowsWithSocialTriggers(
+      organizationId,
+      workflowId,
+    );
+    const node = workflow?.nodes.find(
+      (candidate) => candidate.id === nodeId && this.isSocialTrigger(candidate),
+    );
+    // Unpublished, removed or edited since discovery: there is nothing to poll.
     if (!workflow || !node) {
-      throw new Error('Social trigger workflow and node are required');
+      return { errors: 0, status: 'processed', triggered: 0 };
     }
     const wfConfig = (workflow.config as WorkflowConfig) ?? {};
     const pollState: PollState = wfConfig.metadata?.pollState ?? {};
     let nextEventId: string | undefined;
-    const workflowOrganizationId = this.requiredString(
-      workflow.organizationId,
-      'workflow.organizationId',
-    );
     const workflowUserId = this.requiredString(
       workflow.userId,
       'workflow.userId',
@@ -205,7 +215,7 @@ export class ReplyPollingWorkflowService {
       if (result) {
         const triggerEvent: TriggerEvent = {
           data: result.data,
-          organizationId: workflowOrganizationId,
+          organizationId,
           platform: result.platform,
           type: node.type,
           userId: workflowUserId,
@@ -228,7 +238,7 @@ export class ReplyPollingWorkflowService {
     await writeWorkflowPollState(this.prisma, {
       lastEventId: nextEventId,
       nodeId: node.id,
-      organizationId: workflowOrganizationId,
+      organizationId,
       polledAt: new Date().toISOString(),
       workflowId: workflow.id,
     });
@@ -318,13 +328,19 @@ export class ReplyPollingWorkflowService {
     );
   }
 
+  private isSocialTrigger(node: WorkflowNode): boolean {
+    return SOCIAL_TRIGGER_TYPES.includes(node.type as SocialTriggerType);
+  }
+
   private async findWorkflowsWithSocialTriggers(
     organizationId: string,
+    workflowId?: string,
   ): Promise<WorkflowWithNodes[]> {
     const workflows = await this.prisma.workflow.findMany({
       include: { currentVersion: { select: { graph: true } } },
       take: 200,
       where: scopedWhere(organizationId, {
+        id: workflowId,
         lifecycle: WorkflowLifecycle.PUBLISHED,
         status: WorkflowStatus.ACTIVE,
       }),
@@ -342,12 +358,9 @@ export class ReplyPollingWorkflowService {
           nodes: Array.isArray(nodes) ? (nodes as WorkflowNode[]) : [],
         };
       })
-      .filter((workflow) => {
-        const nodes = workflow.nodes;
-        return nodes.some((node) =>
-          SOCIAL_TRIGGER_TYPES.includes(node.type as SocialTriggerType),
-        );
-      });
+      .filter((workflow) =>
+        workflow.nodes.some((node) => this.isSocialTrigger(node)),
+      );
   }
 
   private checkTrigger(
