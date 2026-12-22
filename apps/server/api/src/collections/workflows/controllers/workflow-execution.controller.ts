@@ -207,8 +207,8 @@ export class WorkflowExecutionController {
   }
 
   @TenantReadPolicy('mutating')
-  @RateLimit(RateLimitPresets.quote)
   @RefuseBrandLimitedKeys()
+  @RateLimit(RateLimitPresets.quote)
   @Get(':workflowId/credits-estimate')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getCreditsEstimate(
@@ -220,8 +220,8 @@ export class WorkflowExecutionController {
   }
 
   /** Same estimate, for the inputs a run is about to start with. */
-  @RateLimit(RateLimitPresets.quote)
   @RefuseBrandLimitedKeys()
+  @RateLimit(RateLimitPresets.quote)
   @Post(':workflowId/credits-estimate')
   @HttpCode(200)
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
