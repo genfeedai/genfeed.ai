@@ -629,8 +629,7 @@ describe('AgentThreadsPanel', () => {
     expect(picture).toHaveTextContent('');
   });
 
-  it('names each status in the words of the list, before the preview', async () => {
-    const user = userEvent.setup();
+  it('names each status in the words of the list, before the preview', () => {
     renderPanel({
       threads: [
         makeThread('approve', 'Price a week', {
