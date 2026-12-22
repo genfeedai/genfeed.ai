@@ -237,25 +237,6 @@ export class FileQueueService {
     }
   }
 
-  async processFile(job: FileProcessingJob): Promise<JobResponse> {
-    try {
-      const response = await this.send('processFile', () =>
-        this.httpService.post(
-          `${this.filesServiceUrl}/v1/files/process/file`,
-          job,
-          {
-            headers: this.authHeaders(),
-            timeout: FILES_REQUEST_TIMEOUT_MS.STANDARD,
-          },
-        ),
-      );
-      return response.data;
-    } catch (error: unknown) {
-      this.loggerService.error('Failed to queue file processing job', error);
-      throw error;
-    }
-  }
-
   async getJobStatus(jobId: string): Promise<IJobStatusResponse> {
     try {
       const response = await this.send(
@@ -375,24 +356,6 @@ export class FileQueueService {
   }
 
   // Helper methods for common operations
-  addWatermark(
-    ingredientId: string,
-    filePath: string,
-    text?: string,
-  ): Promise<JobResponse> {
-    return this.processFile({
-      filePath,
-      ingredientId,
-      organizationId: 'system',
-      params: {
-        filePath,
-        watermarkText: text,
-      },
-      type: 'add-watermark',
-      userId: 'system',
-    });
-  }
-
   createGif(
     ingredientId: string,
     videoPath: string,
@@ -424,19 +387,6 @@ export class FileQueueService {
         width: dimensions?.width || 1080,
       },
       type: 'convert-to-portrait',
-      userId: 'system',
-    });
-  }
-
-  cleanupTempFiles(ingredientId: string, delay?: number): Promise<JobResponse> {
-    return this.processFile({
-      delay,
-      ingredientId,
-      organizationId: 'system',
-      params: {
-        isDeleteOutputEnabled: true,
-      },
-      type: 'cleanup-temp-files',
       userId: 'system',
     });
   }

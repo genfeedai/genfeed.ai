@@ -60,6 +60,24 @@ describe('PostsController.buildFindAllQuery', () => {
     } as unknown as PostsController;
   });
 
+  it("lists only a brand-restricted API key's brands", () => {
+    const { where } = controller.buildFindAllQuery(
+      makeUser({ allowedBrandIds: ['brand-1', 'brand-2'] }),
+      {} as PostsQueryDto,
+    );
+
+    expect(where.brandId).toEqual({ in: ['brand-1', 'brand-2'] });
+  });
+
+  it('adds no brand filter for a caller without a brand limit', () => {
+    const { where } = controller.buildFindAllQuery(
+      makeUser(),
+      {} as PostsQueryDto,
+    );
+
+    expect(where).not.toHaveProperty('brandId');
+  });
+
   it("loads each row's account and only its first media item", () => {
     const result = controller.buildFindAllQuery(
       makeUser(),
@@ -937,7 +955,20 @@ describe('PostsController keeps YouTube in the Genfeed app', () => {
         );
 
         expect(where).toMatchObject({
-          AND: [{ OR: [{ platform: null }, { platform: { not: 'youtube' } }] }],
+          AND: [
+            {
+              OR: [
+                { platform: null },
+                { platform: { notIn: ['youtube', 'YOUTUBE'] } },
+              ],
+            },
+            {
+              OR: [
+                { credentialId: null },
+                { credential: { is: { platform: { not: 'YOUTUBE' } } } },
+              ],
+            },
+          ],
         });
       },
     );

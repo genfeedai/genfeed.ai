@@ -234,8 +234,9 @@ function createProductionEngine(): WorkflowEngine {
 
   const engineAdapter: Pick<
     WorkflowEngineAdapterService,
-    'getRegisteredActionIds' | 'registerExecutor'
+    'getRegisteredActionIds' | 'registerExecutor' | 'useActionAdmission'
   > = {
+    useActionAdmission: vi.fn(),
     getRegisteredActionIds: () => engine.getRegisteredActionIds(),
     registerExecutor: (nodeType, executor) =>
       engine.registerExecutor(nodeType, executor),

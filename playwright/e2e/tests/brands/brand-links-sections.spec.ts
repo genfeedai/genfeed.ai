@@ -41,7 +41,7 @@ test.describe('Brand profile, socials and links', () => {
     ).toBeVisible();
   });
 
-  test('opens Socials in a modal from the rail Connectors icon, and not from brand settings', async ({
+  test('opens Socials in a modal from Connectors in the account menu, and not from brand settings', async ({
     authenticatedPage,
   }) => {
     const route = brandPath('/settings/profile');
@@ -51,14 +51,18 @@ test.describe('Brand profile, socials and links', () => {
     });
     await assertNoErrorBoundaryFallback(authenticatedPage, route);
 
-    await expect(
-      authenticatedPage.getByTestId('app-rail-connectors'),
-    ).toBeVisible({ timeout: 30000 });
+    const account = authenticatedPage
+      .getByTestId('app-rail-account')
+      .getByRole('button', { name: /Open account menu/ });
+    await expect(account).toBeVisible({ timeout: 30000 });
     await expect(
       authenticatedPage.getByRole('link', { name: 'Socials' }),
     ).toHaveCount(0);
 
-    await authenticatedPage.getByTestId('app-rail-connectors').click();
+    await account.click();
+    await authenticatedPage
+      .getByRole('menuitem', { name: 'Connectors' })
+      .click();
 
     // The modal opens over brand settings: the page and its place stay.
     const modal = authenticatedPage.getByTestId('connectors-modal');

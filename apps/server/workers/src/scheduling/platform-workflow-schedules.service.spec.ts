@@ -1,5 +1,6 @@
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { PlatformWorkflowSchedulesService } from '@workers/scheduling/platform-workflow-schedules.service';
+import { pagedDelegate } from '@workers/testing/paged-delegate';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('PlatformWorkflowSchedulesService', () => {
@@ -10,7 +11,7 @@ describe('PlatformWorkflowSchedulesService', () => {
     post: { groupBy: vi.fn() },
     session: { findMany: vi.fn() },
     workflow: { groupBy: vi.fn() },
-    workflowExecution: { findMany: vi.fn(), groupBy: vi.fn() },
+    workflowExecution: { groupBy: vi.fn() },
   };
   const runner = { enqueueWorkflow: vi.fn() };
   const logger = { error: vi.fn(), log: vi.fn() };
@@ -33,7 +34,6 @@ describe('PlatformWorkflowSchedulesService', () => {
       { id: 'org-1', userId: 'owner-1' },
     ]);
     prisma.workflow.groupBy.mockResolvedValue([]);
-    prisma.workflowExecution.findMany.mockResolvedValue([]);
     prisma.workflowExecution.groupBy.mockResolvedValue([]);
     // The default organization also has a published post that is due.
     prisma.post.groupBy.mockResolvedValue([{ organizationId: 'org-1' }]);
@@ -47,6 +47,13 @@ describe('PlatformWorkflowSchedulesService', () => {
     // The default organization result also represents a recently active page.
     moduleAccess.canStartWork.mockResolvedValue(true);
   });
+
+  // The recovery lookup is the first execution query of a proactive sweep; the
+  // in-flight lookup follows it.
+  const mockPendingRecovery = () =>
+    prisma.workflowExecution.groupBy.mockResolvedValueOnce([
+      { organizationId: 'org-1' },
+    ]);
 
   describe('active Discovery gate (#5634)', () => {
     const gated = ['content-learning.reconcile'] as const;
@@ -481,13 +488,12 @@ describe('PlatformWorkflowSchedulesService', () => {
         config: { nextRunAt: '2099-01-01T00:00:00.000Z' },
       },
     ]);
-    prisma.workflowExecution.findMany.mockResolvedValue([
-      { organizationId: 'org-1' },
-    ]);
+    mockPendingRecovery();
 
     await service.sweep('proactive-agent-strategies', 120001);
 
-    expect(prisma.workflowExecution.findMany).toHaveBeenNthCalledWith(1, {
+    expect(prisma.workflowExecution.groupBy).toHaveBeenNthCalledWith(1, {
+      by: ['organizationId'],
       where: {
         organizationId: { in: ['org-1'] },
         isDeleted: false,
@@ -496,7 +502,6 @@ describe('PlatformWorkflowSchedulesService', () => {
         source: 'proactive',
         OR: [{ organizationId: 'org-1', strategyId: 'strategy-1' }],
       },
-      select: { organizationId: true },
     });
     expect(runner.enqueueWorkflow).toHaveBeenCalledOnce();
   });
@@ -511,13 +516,13 @@ describe('PlatformWorkflowSchedulesService', () => {
           config: { ...config, nextRunAt: '2099-01-01T00:00:00.000Z' },
         },
       ]);
-      prisma.workflowExecution.findMany.mockResolvedValue([
+      prisma.workflowExecution.groupBy.mockResolvedValue([
         { organizationId: 'org-1' },
       ]);
 
       await service.sweep('proactive-agent-strategies', 120001);
 
-      expect(prisma.workflowExecution.findMany).not.toHaveBeenCalled();
+      expect(prisma.workflowExecution.groupBy).not.toHaveBeenCalled();
       expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
     },
   );
@@ -530,16 +535,37 @@ describe('PlatformWorkflowSchedulesService', () => {
         config: { nextRunAt: '2099-01-01T00:00:00.000Z' },
       },
     ]);
-    prisma.workflowExecution.findMany.mockResolvedValue([
-      { organizationId: 'org-1' },
-    ]);
+    mockPendingRecovery();
     prisma.workflow.groupBy.mockResolvedValue([{ organizationId: 'org-1' }]);
 
     await service.sweep('proactive-agent-strategies', 120001);
 
-    expect(prisma.workflowExecution.findMany).toHaveBeenCalledOnce();
+    expect(prisma.workflowExecution.groupBy).toHaveBeenCalledOnce();
     expect(prisma.workflow.groupBy).toHaveBeenCalledOnce();
     expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('reads due strategies in bounded pages and reaches a tenant on a later page', async () => {
+    const strategies = pagedDelegate(
+      Array.from({ length: 251 }, (_, index) => ({
+        id: `strategy-${String(index).padStart(3, '0')}`,
+        organizationId: index === 250 ? 'org-late' : 'org-1',
+        config: index === 250 ? {} : { consecutiveFailures: 5 },
+      })),
+      'id',
+    );
+    prisma.organization.findMany.mockResolvedValue([
+      { id: 'org-1', userId: 'owner-1' },
+      { id: 'org-late', userId: 'owner-2' },
+    ]);
+    prisma.agentStrategy.findMany.mockImplementation(strategies.findMany);
+
+    await service.sweep('proactive-agent-strategies', 120001);
+
+    expect(Math.max(...strategies.pageSizes)).toBe(100);
+    expect(
+      runner.enqueueWorkflow.mock.calls.map(([input]) => input.organizationId),
+    ).toEqual(['org-late']);
   });
 
   it.each(['analytics-sync', 'content-loop-autopilot'] as const)(

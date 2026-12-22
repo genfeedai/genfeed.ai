@@ -16,11 +16,11 @@ function build() {
     ['twitter', { id: 'cred-tw', platform: 'TWITTER' }],
   ]);
   const credentialsService = {
-    findByHandle: vi.fn(async (handle: string) =>
+    findConnectedByHandle: vi.fn(async (handle: string) => [
       handle === '@yt'
         ? { ...credentials.get('youtube'), externalHandle: '@yt' }
         : { ...credentials.get('twitter'), externalHandle: '@tw' },
-    ),
+    ]),
     findOne: vi.fn(async ({ platform }: { platform: string }) =>
       credentials.get(platform),
     ),

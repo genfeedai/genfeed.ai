@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { hasHiddenYoutubeHistory } from '@api/action-origin/youtube-app-only.records';
 import {
   canonicalizeBrandedGenerationJsonV1,
   hashBrandedGenerationOperationV1,
@@ -685,6 +686,15 @@ export class BrandedGenerationPromptStoreService {
           decoded.reasonCode === 'compiler_recipe_unavailable'
             ? 'prompt_integrity_failed'
             : decoded.reasonCode,
+      };
+    // The other stages quote the brand's saved samples and example lines.
+    if (
+      stage !== 'original' &&
+      (await hasHiddenYoutubeHistory(tx, actor.organizationId, actor.brandId))
+    )
+      return {
+        status: 'unavailable',
+        reasonCode: 'prompt_snapshot_unavailable',
       };
     return {
       status: 'retained',

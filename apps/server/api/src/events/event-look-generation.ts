@@ -25,22 +25,23 @@ import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/generated/p
 export const EVENT_IMAGE_COST_CENTS = 5;
 
 export interface EventImageRequest {
-  isPortrait?: boolean;
+  aspectRatio?: '16:9' | '9:16' | 'match_input_image';
   negativePrompt?: string;
   prompt: string;
-  sourceUrl?: string;
+  /** The pictures the model works from, the most binding one first. */
+  sourceUrls: string[];
 }
 
 /** The image model input of an event photo; 2K keeps a phone photo sharp. */
 export function eventImageInput({
-  isPortrait = false,
+  aspectRatio = 'match_input_image',
   negativePrompt,
   prompt,
-  sourceUrl,
+  sourceUrls,
 }: EventImageRequest): Record<string, unknown> {
   return {
-    aspect_ratio: isPortrait ? '9:16' : 'match_input_image',
-    ...(sourceUrl ? { image_input: [sourceUrl] } : {}),
+    aspect_ratio: aspectRatio,
+    ...(sourceUrls.length ? { image_input: sourceUrls } : {}),
     output_format: 'jpg',
     prompt: negativePrompt ? `${prompt}\n\nAvoid: ${negativePrompt}.` : prompt,
     resolution: '2K',

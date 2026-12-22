@@ -16,7 +16,6 @@ import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.in
 import { MemoryModule } from '@api/helpers/memory/memory.module';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
-import { FileQueueModule } from '@api/services/files-microservice/queue/file-queue.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
@@ -30,7 +29,6 @@ import { Module } from '@nestjs/common';
     PlatformSettingsModule,
     ByokModule,
     CreditsModule,
-    FileQueueModule,
     IngredientsModule,
     MetadataModule,
     ModelsModule,

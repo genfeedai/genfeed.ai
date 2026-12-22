@@ -34,6 +34,7 @@ import {
   MODEL_KEYS,
   resolveAgentGenerationDimensions,
 } from '@genfeedai/contracts/constants';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -412,7 +413,7 @@ export class StepExecutorService {
         throw new Error(`ComfyUI job ${jobId} failed`);
       }
 
-      await new Promise((resolve) => setTimeout(resolve, pollInterval));
+      await sleep(pollInterval);
     }
 
     throw new Error(`ComfyUI job ${jobId} timed out`);
@@ -452,7 +453,7 @@ export class StepExecutorService {
         );
       }
 
-      await new Promise((resolve) => setTimeout(resolve, pollInterval));
+      await sleep(pollInterval);
     }
 
     throw new Error(`Replicate music prediction ${predictionId} timed out`);

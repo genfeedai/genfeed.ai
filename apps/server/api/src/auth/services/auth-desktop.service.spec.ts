@@ -369,8 +369,8 @@ describe('AuthDesktopService', () => {
     );
   });
 
-  it('allows exactly one concurrent exchange to mint credentials', async () => {
-    const { apiKeysService, betterAuthService, service } = buildService();
+  it('leaves one live session and key after concurrent exchanges', async () => {
+    const { apiKeysService, issuedSessionTokens, service } = buildService();
     const authorization = await createAuthorization(service);
     const exchange = {
       code: authorization.code,
@@ -390,9 +390,42 @@ describe('AuthDesktopService', () => {
       results.filter((result) => result.status === 'rejected'),
     ).toHaveLength(1);
     expect(apiKeysService.createWithKey).toHaveBeenCalledTimes(1);
-    expect(betterAuthService.createDesktopSessionCookie).toHaveBeenCalledTimes(
-      1,
+    expect(issuedSessionTokens.size).toBe(1);
+  });
+
+  it('creates the Better Auth session while no transaction is open', async () => {
+    const { betterAuthService, prisma, service } = buildService();
+    const authorization = await createAuthorization(service);
+    const runTransaction = vi
+      .mocked(prisma.$transaction)
+      .getMockImplementation();
+    let openTransactions = 0;
+    vi.mocked(prisma.$transaction).mockImplementation(async (...args) => {
+      openTransactions += 1;
+      try {
+        return await runTransaction?.(...args);
+      } finally {
+        openTransactions -= 1;
+      }
+    });
+    const createSession = vi
+      .mocked(betterAuthService.createDesktopSessionCookie)
+      .getMockImplementation();
+    let openWhenSessionCreated: number | undefined;
+    vi.mocked(betterAuthService.createDesktopSessionCookie).mockImplementation(
+      async (id) => {
+        openWhenSessionCreated = openTransactions;
+        return (await createSession?.(id)) ?? null;
+      },
     );
+
+    await service.exchangeCode({
+      code: authorization.code,
+      codeVerifier,
+      state,
+    });
+
+    expect(openWhenSessionCreated).toBe(0);
   });
 
   it('revokes the Better Auth session when API-key creation fails', async () => {
@@ -420,7 +453,7 @@ describe('AuthDesktopService', () => {
     );
     expect(issuedSessionTokens.size).toBe(0);
     expect(logger.warn).toHaveBeenCalledWith(
-      'Revoked Better Auth desktop session after API key creation failed',
+      'Revoked Better Auth desktop session after a failed code exchange',
       expect.objectContaining({ userId }),
     );
   });

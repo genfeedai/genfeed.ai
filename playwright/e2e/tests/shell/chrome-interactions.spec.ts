@@ -189,7 +189,7 @@ test.describe('Shell — chrome interactions', () => {
     await settle(authenticatedPage);
 
     const trigger = authenticatedPage
-      .getByTestId('brand-switcher-trigger')
+      .getByTestId('scope-switcher-trigger')
       .first();
 
     // Mandatory: a brand-scoped route always mounts the brand switcher. A silent

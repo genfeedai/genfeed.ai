@@ -21,7 +21,7 @@ import type {
   JsonApiCollectionResponse,
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
-import { MusicSerializer } from '@genfeedai/serializers';
+import { PublicMusicSerializer } from '@genfeedai/serializers';
 import { ConfigService } from '@libs/config/config.service';
 import { Public } from '@libs/decorators/public.decorator';
 import { PrismaWhereQuery } from '@libs/interfaces/query.interface';
@@ -89,7 +89,7 @@ export class PublicMusicsController {
     const aggregate = { where: matchQuery, orderBy: { createdAt: -1 } };
 
     const data = await this.musicsService.findAll(aggregate, options);
-    return serializeCollection(request, MusicSerializer, data);
+    return serializeCollection(request, PublicMusicSerializer, data);
   }
 
   @Get(':musicId')
@@ -123,7 +123,7 @@ export class PublicMusicsController {
       return returnNotFound(this.constructorName, musicId);
     }
 
-    return serializeSingle(request, MusicSerializer, music);
+    return serializeSingle(request, PublicMusicSerializer, music);
   }
 
   @Get(':musicId/audio.mp3')

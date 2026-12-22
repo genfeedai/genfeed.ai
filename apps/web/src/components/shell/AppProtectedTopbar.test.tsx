@@ -34,7 +34,6 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let mockSearchParams = new URLSearchParams();
-const brandSwitcherSpy = vi.hoisted(() => vi.fn());
 const mockPush = vi.hoisted(() => vi.fn());
 const mockPathname = vi.hoisted(() => ({
   value: '/acme/brand/workspace',
@@ -229,46 +228,13 @@ vi.mock('@/components/shell/use-available-rail-apps', () => ({
   useHasAppsBeyondDashboard: () => true,
 }));
 
-vi.mock(
-  '@/components/menus/organization-switcher/OrganizationSwitcher',
-  () => ({
-    default: () => (
-      <button type="button" data-testid="organization-switcher">
-        Organization
+vi.mock('@/components/menus/scope-switcher/ScopeSwitcher', () => ({
+  default: (props: { isAdminChrome?: boolean }) =>
+    props.isAdminChrome ? null : (
+      <button type="button" data-testid="scope-switcher">
+        Scope
       </button>
     ),
-  }),
-);
-
-vi.mock('@/components/menus/switchers/MenuBrandSwitcher', () => ({
-  default: (props: {
-    brandId?: string;
-    clearSelectionAction?: {
-      ariaLabel?: string;
-      onSelect: () => void;
-    };
-    variant?: string;
-  }) => {
-    brandSwitcherSpy(props);
-
-    return (
-      <div>
-        <button type="button" data-testid="brand-switcher">
-          {props.variant}:{props.brandId || 'none'}
-        </button>
-        {props.clearSelectionAction ? (
-          <button
-            type="button"
-            data-testid="clear-brand-selection"
-            aria-label={props.clearSelectionAction.ariaLabel}
-            onClick={props.clearSelectionAction.onSelect}
-          >
-            clear
-          </button>
-        ) : null}
-      </div>
-    );
-  },
 }));
 
 vi.mock('@/components/topbars/credits-bar/CreditsLiveSync', () => ({
@@ -322,7 +288,6 @@ describe('AppProtectedTopbar', () => {
     mockPathname.value = '/acme/brand/workspace';
     contextSidebarState.value = null;
     agentDockState.value = null;
-    brandSwitcherSpy.mockClear();
     brandContextState.brands = [
       {
         id: 'brand',
@@ -363,7 +328,7 @@ describe('AppProtectedTopbar', () => {
     };
   }
 
-  it('leads with the brand switcher, then a left-aligned breadcrumb', () => {
+  it('leads with the brand and organization switcher, then a left-aligned breadcrumb', () => {
     mountShellPanel();
     render(
       <AppProtectedTopbar
@@ -373,7 +338,7 @@ describe('AppProtectedTopbar', () => {
       />,
     );
 
-    const brand = screen.getByTestId('brand-switcher');
+    const brand = screen.getByTestId('scope-switcher');
     const breadcrumbs = screen.getByRole('navigation', {
       name: 'Breadcrumb',
     });
@@ -436,14 +401,14 @@ describe('AppProtectedTopbar', () => {
     );
   });
 
-  it('leaves the switchers to the menu while it is open beside the page', () => {
+  it('leaves the switcher to the menu while it is open beside the page', () => {
     const { rerender } = render(
       <AppProtectedTopbar orgSlug="acme" brandSlug="brand" isBesideMenu />,
     );
-    expect(screen.queryByTestId('brand-switcher')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('scope-switcher')).not.toBeInTheDocument();
 
     rerender(<AppProtectedTopbar orgSlug="acme" brandSlug="brand" />);
-    expect(screen.getByTestId('brand-switcher')).toBeInTheDocument();
+    expect(screen.getByTestId('scope-switcher')).toBeInTheDocument();
   });
 
   it('puts the Apps menu before the panel toggles', () => {
@@ -493,13 +458,12 @@ describe('AppProtectedTopbar', () => {
     }
   });
 
-  it('shows a single Apps breadcrumb with organization selection and no brand selector', () => {
+  it('shows a single Apps breadcrumb on the Apps page', () => {
     mockPathname.value = '/acme/~/apps';
     render(<AppProtectedTopbar orgSlug="acme" currentApp="workspace" />);
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),
     ).toHaveTextContent(/^Apps$/);
-    expect(screen.queryByTestId('brand-switcher')).toBeNull();
   });
 
   it('leaves app navigation to the rail', () => {
@@ -523,7 +487,7 @@ describe('AppProtectedTopbar', () => {
     expect(
       screen.getByRole('navigation', { name: 'Breadcrumb' }),
     ).toHaveTextContent('Admin');
-    expect(screen.queryByTestId('brand-switcher')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('scope-switcher')).not.toBeInTheDocument();
     expect(
       screen.queryByTestId('topbar-activity-menu'),
     ).not.toBeInTheDocument();
@@ -578,26 +542,6 @@ describe('AppProtectedTopbar', () => {
     expect(screen.getByTestId('app-protected-topbar-inner')).not.toHaveClass(
       'pl-14',
     );
-  });
-
-  it('puts organization, brand, then the breadcrumb', () => {
-    render(<AppProtectedTopbar brandSlug="brand" orgSlug="acme" />);
-
-    const organization = screen.getByTestId('organization-switcher');
-    const brand = screen.getByTestId('brand-switcher');
-    const breadcrumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
-
-    expect(
-      organization.compareDocumentPosition(brand) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      brand.compareDocumentPosition(breadcrumbs) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: 'Collapse sidebar' }),
-    ).not.toBeInTheDocument();
   });
 
   it('does not mount a topbar account menu when the sidebar is collapsed', () => {

@@ -169,6 +169,7 @@ describe('system workflow registration composition', () => {
           provide: WORKFLOW_ENGINE_ADAPTER,
           useValue: {
             registerExecutor: vi.fn(),
+            useActionAdmission: vi.fn(),
             getRegisteredActionIds: () =>
               ALL_ACTIONS.map((action) => action.id),
           },

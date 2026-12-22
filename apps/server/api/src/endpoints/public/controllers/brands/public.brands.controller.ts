@@ -12,6 +12,7 @@ import { PublicViewsService } from '@api/endpoints/public/services/public-views.
 import { publicBrandListing } from '@api/endpoints/public/utils/public-brand-listing.util';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
+import { equalsIgnoringCase } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import {
   serializeCollection,
@@ -29,11 +30,11 @@ import type {
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
 import {
-  IngredientSerializer,
   LinkSerializer,
   PublicArticleSerializer,
   PublicBrandSerializer,
-  VideoSerializer,
+  PublicIngredientSerializer,
+  PublicVideoSerializer,
 } from '@genfeedai/serializers';
 import { Public } from '@libs/decorators/public.decorator';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -163,7 +164,7 @@ export class PublicBrandsController {
     // post-fetch string comparison never matches. BaseService normalizes the
     // filter value for us — the same way the list endpoint above filters.
     const data = await this.brandsService.findOneBySlug({
-      slug: { equals: slug, mode: 'insensitive' },
+      slug: equalsIgnoringCase(slug),
       isDeleted: false,
       scope: AssetScope.PUBLIC,
     });
@@ -327,7 +328,7 @@ export class PublicBrandsController {
     };
 
     const data = await this.videosService.findAll(aggregate, options);
-    return serializeCollection(request, VideoSerializer, data);
+    return serializeCollection(request, PublicVideoSerializer, data);
   }
 
   @Get(':brandId/images')
@@ -370,7 +371,7 @@ export class PublicBrandsController {
     };
 
     const data = await this.imagesService.findAll(aggregate, options);
-    return serializeCollection(request, IngredientSerializer, data);
+    return serializeCollection(request, PublicIngredientSerializer, data);
   }
 
   @Get(':brandId/articles')

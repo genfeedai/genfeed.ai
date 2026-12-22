@@ -41,45 +41,10 @@ vi.mock('@genfeedai/contracts', async (importOriginal) => ({
   ParseMode: { MARKDOWN: 'Markdown' },
 }));
 
-vi.mock('@genfeedai/integrations', () => ({
-  BaseBotManager: class {
-    protected readonly logger: unknown;
-    protected readonly bots = new Map();
-    constructor(logger: unknown) {
-      this.logger = logger;
-    }
-    protected sanitizeErrorForLog(error: unknown) {
-      return {
-        message: error instanceof Error ? error.message : String(error),
-      };
-    }
-    getActiveCount() {
-      return this.bots.size;
-    }
-    async addIntegration(integration: Record<string, unknown>) {
-      const instance = await (
-        this as Record<string, unknown> & {
-          createBotInstance: (i: Record<string, unknown>) => Promise<unknown>;
-        }
-      ).createBotInstance(integration);
-      this.bots.set(integration.id, instance);
-    }
-    async updateIntegration(integration: Record<string, unknown>) {
-      await this.addIntegration(integration);
-    }
-    async removeIntegration(id: string) {
-      const bot = this.bots.get(id);
-      if (bot) {
-        await (
-          this as Record<string, unknown> & {
-            destroyBotInstance: (b: unknown) => Promise<void>;
-          }
-        ).destroyBotInstance(bot);
-        this.bots.delete(id);
-      }
-    }
-    async handleRedisEvent() {}
-  },
+vi.mock('@genfeedai/integrations', async (importOriginal) => ({
+  // The real base class: its lifecycle is what these managers run on.
+  ...(await importOriginal<typeof import('@genfeedai/integrations')>()),
+  BotWorkflowExecutionClient: class {},
   BotInternalApiClient: class {
     resolveAgentReportReview = resolveReview;
     fetchActiveIntegrations = vi.fn().mockResolvedValue([]);
@@ -88,38 +53,9 @@ vi.mock('@genfeedai/integrations', () => ({
     fetchWorkflow = vi.fn().mockResolvedValue(null);
   },
   IMAGE_MODELS: ['flux-pro', 'sdxl'],
-  REDIS_EVENTS: {
-    INTEGRATION_CREATED: 'integration:created',
-    INTEGRATION_DELETED: 'integration:deleted',
-    INTEGRATION_UPDATED: 'integration:updated',
-  },
   VIDEO_MODELS: ['kling', 'runway'],
-  WorkflowDefinition: {},
-  extractWorkflowExecutionSnapshot: vi.fn(),
   extractWorkflowInputs: vi.fn().mockReturnValue([]),
   extractWorkflowOutputsFromExecution: vi.fn().mockReturnValue([]),
-  isBotOpenToAllUsers: vi.fn(
-    (config: { allowedUserIds?: string[]; isOpenToAllUsers?: boolean }) =>
-      (config.allowedUserIds?.length ?? 0) === 0 &&
-      config.isOpenToAllUsers === true,
-  ),
-  isBotUserAuthorized: vi.fn(
-    (
-      config: {
-        allowedUserIds?: string[];
-        isOpenToAllUsers?: boolean;
-      },
-      userId?: string | null,
-    ) => {
-      const normalizedUserId = userId?.trim();
-      if (!normalizedUserId) return false;
-      const allowedUserIds = config.allowedUserIds ?? [];
-      return allowedUserIds.length > 0
-        ? allowedUserIds.includes(normalizedUserId)
-        : config.isOpenToAllUsers === true;
-    },
-  ),
-  isWorkflowExecutionTerminalStatus: vi.fn().mockReturnValue(false),
 }));
 
 import { firstValueFrom } from 'rxjs';

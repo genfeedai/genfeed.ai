@@ -2,12 +2,12 @@
   "key": "story-film-render",
   "label": "Story Film Render",
   "category": "generation",
-  "description": "Animate only approved key scenes. Time the remaining camera moves to narration, then add a letter if supplied, name credits, an optional song and the Genfeed slate. Export portrait and TV films.",
+  "description": "Animate only approved key scenes and redraw every scene in widescreen for TV. Time the remaining camera moves to narration, then add a letter if supplied, name credits, an optional song and the Genfeed slate. Export portrait and TV films.",
   "icon": "film",
   "inputVariables": [
     {
       "key": "scenes",
-      "label": "Ordered approved scenes including imageUrl and narration",
+      "label": "Ordered approved scenes including imageUrl, imagePrompt and narration",
       "type": "json",
       "required": true
     },
@@ -71,6 +71,22 @@
   ],
   "nodes": [
     {
+      "id": "scenes",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": -170
+      },
+      "data": {
+        "label": "Ordered approved scenes including imageUrl, imagePrompt and narration",
+        "config": {
+          "inputName": "scenes",
+          "inputType": "json",
+          "required": true
+        }
+      }
+    },
+    {
       "id": "motionScenes",
       "type": "workflowInput",
       "position": {
@@ -115,6 +131,27 @@
           "inputName": "lines",
           "inputType": "json",
           "required": true
+        }
+      }
+    },
+    {
+      "id": "widen",
+      "type": "genfeedAction",
+      "position": {
+        "x": 350,
+        "y": -170
+      },
+      "data": {
+        "label": "Redraw every scene in widescreen for TV",
+        "config": {
+          "actionId": "workflow.for-each",
+          "parameters": {
+            "childWorkflowId": "story-film-widescreen",
+            "itemInputKey": "scene",
+            "mode": "await",
+            "failureMode": "fail-fast",
+            "maxConcurrency": 3
+          }
         }
       }
     },
@@ -330,6 +367,25 @@
       "sourceHandle": "tvVideoUrl",
       "target": "output",
       "targetHandle": "tvVideoUrl"
+    },
+    {
+      "id": "scenes-widen-items",
+      "source": "scenes",
+      "target": "widen",
+      "targetHandle": "items"
+    },
+    {
+      "id": "voice-widen-baseInput",
+      "source": "voice",
+      "target": "widen",
+      "targetHandle": "baseInput"
+    },
+    {
+      "id": "widen-results-compose-wideScenes",
+      "source": "widen",
+      "sourceHandle": "results",
+      "target": "compose",
+      "targetHandle": "wideScenes"
     }
   ]
 }

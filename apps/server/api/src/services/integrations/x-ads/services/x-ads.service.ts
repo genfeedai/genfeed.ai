@@ -18,6 +18,7 @@ import type {
   XAdsTweet,
   XAdsTweetWireShape,
 } from '@api/services/integrations/x-ads/interfaces/x-ads.interface';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -581,9 +582,7 @@ export class XAdsService {
     const reservation = this.rateLimitQueue.then(async () => {
       const elapsed = Date.now() - this.lastRequestTime;
       if (elapsed < XAdsService.RATE_LIMIT_DELAY_MS) {
-        await new Promise((resolve) =>
-          setTimeout(resolve, XAdsService.RATE_LIMIT_DELAY_MS - elapsed),
-        );
+        await sleep(XAdsService.RATE_LIMIT_DELAY_MS - elapsed);
       }
       this.lastRequestTime = Date.now();
     });

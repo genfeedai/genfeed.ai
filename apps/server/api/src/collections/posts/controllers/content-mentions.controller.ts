@@ -6,6 +6,7 @@ import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import type { AgentContentMentionsResponse } from '@genfeedai/contracts/interfaces';
 import {
   BadRequestException,
@@ -38,7 +39,7 @@ export class ContentMentionsController {
 
     const mentions = await this.postsService.listContentMentions(
       readScope.organizationId,
-      parseOptionalBrandId(brandIdParam),
+      parseOptionalBrandId(brandIdParam) ?? brandRestrictionWhere(user).brandId,
     );
 
     return { mentions };

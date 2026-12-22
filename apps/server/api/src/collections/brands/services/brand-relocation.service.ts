@@ -74,6 +74,7 @@ import {
   isReservedAppRootSegment,
 } from '@genfeedai/contracts/constants';
 import type { IBrandRelocationSummary } from '@genfeedai/contracts/interfaces';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -286,9 +287,7 @@ export class BrandRelocationService {
             `${this.constructorName} serialization failure on brand relocation attempt ${attempt + 1} — retrying`,
             { brandId, destOrgId, sourceOrgId },
           );
-          await new Promise<void>((resolve) =>
-            setTimeout(resolve, 50 * (attempt + 1)),
-          );
+          await sleep(50 * (attempt + 1));
           continue;
         }
         throw error;

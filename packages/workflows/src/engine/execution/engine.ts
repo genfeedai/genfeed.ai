@@ -62,7 +62,19 @@ export type NodeExecutor = (
 
 export type { ExecutionContext } from '../types';
 
+/** Reads what an admitted action returned. */
+export type ActionOutputObserver = (output: unknown) => Promise<void>;
+
+/** Throws to refuse an action before its executor runs. */
+export type ActionAdmission = (request: {
+  actionId: string;
+  node: ExecutableNode;
+  inputs: Map<string, unknown>;
+  context: ExecutionContext;
+}) => Promise<ActionOutputObserver | undefined>;
+
 export interface EngineConfig {
+  admitAction?: ActionAdmission;
   maxConcurrency: number;
   retryConfig: RetryConfig;
   creditCosts: CreditCostConfig;
@@ -122,12 +134,19 @@ export class WorkflowEngine {
         workflowId: context.workflowId,
         workflowVersionId: context.workflowVersionId,
       };
+      const observeOutput = await this.config.admitAction?.({
+        actionId: nodeType,
+        context,
+        inputs,
+        node,
+      });
       contract.validateInput(
         buildActionExecutionInput(node.config, inputs),
         provenance,
       );
       const output = await executor(node, inputs, context);
       contract.validateOutput(output, provenance);
+      await observeOutput?.(output);
       return output;
     });
   }

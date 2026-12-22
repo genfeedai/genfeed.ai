@@ -15,6 +15,7 @@ class TestBotManager extends BaseBotManager<{ id: string; token: string }> {
   fetchAndUpdateCalls: string[] = [];
   /** Set to make the next integration fetch fail. */
   fetchAndAddError: Error | null = null;
+  protected readonly platformName = 'Test';
 
   constructor(logger: BotManagerLogger) {
     super(logger);
@@ -39,6 +40,10 @@ class TestBotManager extends BaseBotManager<{ id: string; token: string }> {
     token: string;
   }): Promise<void> {
     this.destroyedInstances.push(botInstance);
+  }
+
+  protected async loadIntegration(): Promise<OrgIntegration | null> {
+    return null;
   }
 
   protected async fetchAndAddIntegration(integrationId: string): Promise<void> {

@@ -9,6 +9,7 @@ import {
   FLUX_SCHNELL_CAPABILITY_PROFILE_VERSION,
   FLUX_SCHNELL_MODEL_KEY,
 } from '@genfeedai/contracts/api-types/contracts/generation-capability-profile.contract';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 
 /**
  * Public synthetic brand kit for #3470. Not a private harness pack.
@@ -400,7 +401,7 @@ async function waitForPrediction(
     (current.status === 'starting' || current.status === 'processing') &&
     Date.now() < deadline
   ) {
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await sleep(2000);
     const response = await fetch(getUrl, {
       headers: { authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(30_000),
@@ -432,7 +433,7 @@ async function dispatchArm(
     } catch {
       // Retry provider flakes; the last attempt falls through.
     }
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await sleep(1000);
   }
   return {
     ...arm,

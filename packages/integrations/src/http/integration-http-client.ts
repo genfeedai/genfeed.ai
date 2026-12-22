@@ -1,3 +1,4 @@
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import type {
   IntegrationProviderDefinition,
   IntegrationProviderRetryConfig,
@@ -128,10 +129,6 @@ function buildHeaders(
   };
 }
 
-async function defaultSleep(ms: number): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 export class IntegrationHttpClient {
   private readonly fetchImpl: typeof fetch;
   private readonly logger?: IntegrationHttpClientLogger;
@@ -140,7 +137,7 @@ export class IntegrationHttpClient {
   constructor(options: IntegrationHttpClientOptions = {}) {
     this.fetchImpl = options.fetch ?? fetch;
     this.logger = options.logger;
-    this.sleep = options.sleep ?? defaultSleep;
+    this.sleep = options.sleep ?? sleep;
   }
 
   async request<T>(options: IntegrationHttpRequestOptions): Promise<T> {

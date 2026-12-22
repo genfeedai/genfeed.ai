@@ -8,6 +8,7 @@ import type {
   IVisualSandboxReceipt,
   IVisualSandboxResult,
 } from '@genfeedai/contracts/interfaces';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
@@ -180,7 +181,7 @@ export class VisualProjectRendererClientService {
         throw new ServiceUnavailableException(
           'visual_renderer_receipt_unavailable',
         );
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await sleep(500);
       receipt = await this.status(id);
     }
     return receipt;
@@ -241,14 +242,14 @@ export class VisualProjectRendererClientService {
           Date.now() >= admissionDeadline
         )
           throw error;
-        await new Promise((resolve) => setTimeout(resolve, 500));
+        await sleep(500);
       }
     }
     const deadline = Date.now() + VISUAL_CODE_LIMITS.deadlineMs + 15_000;
     while (receipt.status === 'running') {
       if ((await isCancelled()) || Date.now() > deadline)
         await this.cancel(input.id);
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await sleep(500);
       receipt = await this.status(input.id);
       if (Date.now() > deadline + 15_000)
         throw new ServiceUnavailableException(

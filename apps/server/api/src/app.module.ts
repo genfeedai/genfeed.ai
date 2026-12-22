@@ -31,6 +31,7 @@ import { ReadOnlyRoleModule } from '@api/helpers/guards/read-only-role/read-only
 import { ActionOriginInterceptor } from '@api/helpers/interceptors/action-origin/action-origin.interceptor';
 import { RequestPrincipalInterceptor } from '@api/helpers/interceptors/request-principal/request-principal.interceptor';
 import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
+import { VoiceSamplesInterceptor } from '@api/helpers/interceptors/voice-samples/voice-samples.interceptor';
 import { OAuthModule } from '@api/oauth/oauth.module';
 import { CacheModule } from '@api/services/cache/cache.module';
 import { MediaDeliveryResponseInterceptor } from '@api/services/media-urls/media-delivery-response.interceptor';
@@ -134,6 +135,10 @@ import { SentryModule } from '@sentry/nestjs/setup';
     {
       provide: APP_INTERCEPTOR,
       useClass: TenantContextInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: VoiceSamplesInterceptor,
     },
     { provide: APP_INTERCEPTOR, useExisting: MediaDeliveryResponseInterceptor },
     {

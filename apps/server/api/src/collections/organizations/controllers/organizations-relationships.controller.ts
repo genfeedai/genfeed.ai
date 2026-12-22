@@ -31,6 +31,7 @@ import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { brandOrUnbrandedClauses } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { IngredientFilterUtil } from '@api/helpers/utils/ingredient-filter/ingredient-filter.util';
@@ -469,9 +470,12 @@ export class OrganizationsRelationshipsController {
           isEntityId(query.brandId) && {
             brandId: query.brandId,
           }),
-        ...(Object.keys(parentConditions).length > 0 && {
-          AND: [parentConditions],
-        }),
+        AND: [
+          ...brandOrUnbrandedClauses(user),
+          ...(Object.keys(parentConditions).length > 0
+            ? [parentConditions]
+            : []),
+        ],
       };
 
       const data: AggregatePaginateResult<IngredientDocument> =

@@ -72,7 +72,6 @@ describe('JobLifecyclePublisherService', () => {
           return 1;
         },
       } as unknown as RedisService,
-      queue('task-processing'),
       queue('video-processing'),
       queue('image-processing'),
       queue('file-processing'),
@@ -125,7 +124,6 @@ describe('JobLifecyclePublisherService', () => {
   );
 
   it.each([
-    ['task-processing', 'job-lifecycle:task'],
     ['image-processing', 'job-lifecycle:image'],
     ['file-processing', 'job-lifecycle:file'],
     ['editor-render', 'job-lifecycle:video'],
@@ -139,18 +137,18 @@ describe('JobLifecyclePublisherService', () => {
   });
 
   it('merges additional data into the published payload', async () => {
-    await service.publishJobEvent('task', 'job-123', 'completed', {
+    await service.publishJobEvent('file', 'job-123', 'completed', {
       assetId: 'asset-789',
       userId: 'user-456',
     });
 
     expect(published).toEqual([
       {
-        channel: 'job-lifecycle:task',
+        channel: 'job-lifecycle:file',
         payload: {
           assetId: 'asset-789',
           jobId: 'job-123',
-          queueType: 'task',
+          queueType: 'file',
           status: 'completed',
           timestamp: expect.any(String),
           userId: 'user-456',
@@ -163,7 +161,7 @@ describe('JobLifecyclePublisherService', () => {
     isRedisDown = true;
 
     await expect(
-      service.publishJobEvent('task', 'job-123', 'failed'),
+      service.publishJobEvent('file', 'job-123', 'failed'),
     ).resolves.toBeUndefined();
     expect(published).toEqual([]);
   });
@@ -176,7 +174,6 @@ describe('JobLifecyclePublisherService', () => {
     expect(
       queueEvents.instances.map(({ isClosed, name }) => ({ isClosed, name })),
     ).toEqual([
-      { isClosed: true, name: 'task-processing' },
       { isClosed: true, name: 'video-processing' },
       { isClosed: true, name: 'image-processing' },
       { isClosed: true, name: 'file-processing' },

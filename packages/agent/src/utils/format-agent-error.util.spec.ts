@@ -43,6 +43,18 @@ describe('formatAgentError', () => {
     expect(formatAgentFailureMessage(input)).toContain('Approval expired');
   });
 
+  it('reports a refused workflow step as not allowed, not as a network fault', () => {
+    expect(
+      formatAgentError(
+        'Nodes failed: act: Action review-gate.timeout.resolve is not available in this workflow',
+      ),
+    ).toMatchObject({
+      isRetryable: false,
+      reason: AgentFailureReason.ACTION_NOT_ALLOWED,
+      title: 'Step not allowed',
+    });
+  });
+
   it('never exposes localhost health checks in production recovery copy', () => {
     const formatted = formatAgentError({ source: 'network', status: 0 });
     expect(`${formatted.summary} ${formatted.recovery}`).not.toMatch(

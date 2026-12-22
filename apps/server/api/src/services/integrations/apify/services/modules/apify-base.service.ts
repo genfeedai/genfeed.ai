@@ -27,6 +27,7 @@ import {
 } from '@api/services/integrations/apify/utils/apify-error.util';
 import { ViralScoringUtil } from '@api/services/integrations/apify/utils/viral-scoring.util';
 import { ByokProvider } from '@genfeedai/contracts';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { extractHashtags } from '@genfeedai/utils/server';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -739,7 +740,7 @@ export class ApifyBaseService {
       }
 
       // Wait before polling again
-      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+      await sleep(pollIntervalMs);
     }
 
     throw new ApifyActorRunTimeoutException(runId, maxWaitMs);

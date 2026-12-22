@@ -1,7 +1,6 @@
 import { EditorRenderProcessor } from '@files/processors/editor-render.processor';
 import { FileProcessor } from '@files/processors/file.processor';
 import { ImageProcessor } from '@files/processors/image.processor';
-import { TaskProcessor } from '@files/processors/task.processor';
 import { VideoProcessor } from '@files/processors/video.processor';
 import { YoutubeProcessor } from '@files/processors/youtube.processor';
 import type { Type } from '@nestjs/common';
@@ -11,7 +10,6 @@ const ROLE_FLAG = '--role=';
 const MEDIA_JOB_PROCESSORS: Type[] = [
   FileProcessor,
   ImageProcessor,
-  TaskProcessor,
   VideoProcessor,
   YoutubeProcessor,
 ];

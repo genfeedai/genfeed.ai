@@ -682,9 +682,23 @@
     "evaluationFailed": "La evaluación falló. Inténtalo de nuevo.",
     "evaluatedPrefix": "Evaluada "
   },
-  "organizationSwitcher": {
+  "scopeSwitcher": {
     "createUnavailable": "No se pueden crear organizaciones. Comprueba tu cuenta y el acceso a la red.",
-    "switchFailed": "No se pudo cambiar de organización. Sigues en la anterior."
+    "switchFailed": "No se pudo cambiar de organización. Sigues en la anterior.",
+    "organization": "Organización",
+    "brands": "Marcas",
+    "allBrands": "Todas las marcas",
+    "trigger": "Cambiar de marca u organización, {scope}",
+    "newOrganization": "Nueva organización",
+    "newBrand": "Nueva marca",
+    "manageBrands": "Gestionar marcas",
+    "noOrganizations": "No hay organizaciones",
+    "untitledBrand": "Sin nombre",
+    "search": "Buscar",
+    "openSettings": "Abrir los ajustes de {name}",
+    "openConnectors": "Abrir los conectores de {name}",
+    "openPublicProfile": "Abrir el perfil público de {name}",
+    "clearBrand": "Borrar la selección de marca"
   },
   "agentModelLockNotice": {
     "freePlan": "Los planes gratuitos ejecutan cada agente en {model}. <upgrade>Mejora tu plan</upgrade> para elegir cualquier modelo."

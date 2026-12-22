@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentThreadsPanelProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
+import type { AccountAdminLink } from '@/props/ui/app-sidebar.props';
 
 const state = vi.hoisted(() => ({
   access: { isAssetGateLocked: false, isSuperAdmin: false },
-  groups: { needsYou: [] as { id: string }[] },
   isDesktop: false,
   loadMore: vi.fn(),
   messagesUnread: 0,
@@ -113,11 +113,20 @@ vi.mock(
   }),
 );
 vi.mock('@/components/shell/app-rail/RailAccount', () => ({
-  default: () => <div data-testid="account" />,
+  default: ({ admin }: { admin?: AccountAdminLink }) => (
+    <div data-testid="account">
+      {admin ? (
+        <a href={admin.href} onClick={admin.onOpen}>
+          {admin.label}
+        </a>
+      ) : null}
+    </div>
+  ),
 }));
 vi.mock('@/components/workspace-shell/AgentThreadsPanel', () => ({
-  default: ({ brandId, paging }: AgentThreadsPanelProps) => (
+  default: ({ assistantHref, brandId, paging }: AgentThreadsPanelProps) => (
     <div data-testid="threads">
+      {assistantHref ? <a href={assistantHref}>Assistant</a> : null}
       {paging?.hasMore ? (
         <button onClick={() => paging.loadMore(brandId ?? null)} type="button">
           Load more
@@ -125,9 +134,6 @@ vi.mock('@/components/workspace-shell/AgentThreadsPanel', () => ({
       ) : null}
     </div>
   ),
-}));
-vi.mock('@/components/workspace-shell/use-agent-thread-groups', () => ({
-  useAgentThreadGroups: () => ({ groups: state.groups }),
 }));
 vi.mock('@/components/workspace-shell/agent-thread-directory.provider', () => ({
   useAgentThreadDirectory: () => ({
@@ -186,7 +192,6 @@ describe('AppProtectedSidebar', () => {
     window.localStorage.clear();
     Object.assign(state, {
       access: { isAssetGateLocked: false, isSuperAdmin: false },
-      groups: { needsYou: [] },
       isDesktop: false,
       messagesUnread: 0,
       pendingAppIds: [],
@@ -287,28 +292,56 @@ describe('AppProtectedSidebar', () => {
     expect(state.loadMore).toHaveBeenCalledWith('brand-1');
   });
 
-  it('says on the assistant how many threads need the person', () => {
-    state.groups = { needsYou: [{ id: 'a' }, { id: 'b' }] };
+  it('lists only the pages that are not in the sidebar under More, by group', () => {
     renderSidebar();
+    const menu = openMore();
 
-    expect(screen.getByTestId('app-sidebar-assistant')).toHaveTextContent(
-      '2 threads need you',
-    );
+    expect(menu.queryByRole('link', { name: 'Library' })).toBeNull();
+    expect(
+      within(menu.getByRole('region', { name: 'Daily' })).getByRole('link', {
+        name: 'Messages',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(menu.getByRole('region', { name: 'Apps' })).getByRole('link', {
+        name: 'Automation',
+      }),
+    ).toBeInTheDocument();
   });
 
-  it('lists every page under More and keeps the one the person picks', () => {
+  it('moves a page into the sidebar from More, and back from its row', () => {
     renderSidebar();
     const menu = openMore();
     fireEvent.click(
       menu.getByRole('button', { name: 'Pin Messages to sidebar' }),
     );
     expect(pageNames()).toContain('Messages');
+    expect(menu.queryByRole('link', { name: 'Messages' })).toBeNull();
 
     fireEvent.click(
-      menu.getByRole('button', { name: 'Unpin Library from sidebar' }),
+      screen.getByRole('button', { name: 'Unpin Library from sidebar' }),
     );
     expect(pageNames()).not.toContain('Library');
     expect(menu.getByRole('link', { name: 'Library' })).toBeInTheDocument();
+  });
+
+  it('switches every page on and off in Customize sidebar', async () => {
+    renderSidebar();
+    fireEvent.click(
+      openMore().getByRole('button', { name: 'Customize sidebar' }),
+    );
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Customize sidebar' }),
+    );
+    expect(dialog.getByRole('switch', { name: 'Library' })).toBeChecked();
+    expect(dialog.getByRole('switch', { name: 'Messages' })).not.toBeChecked();
+
+    fireEvent.click(dialog.getByRole('switch', { name: 'Library' }));
+    fireEvent.click(dialog.getByRole('switch', { name: 'Messages' }));
+
+    expect(dialog.getByRole('switch', { name: 'Library' })).not.toBeChecked();
+    expect(screen.queryByTestId('app-sidebar-page-library')).toBeNull();
+    expect(screen.getByTestId('app-sidebar-page-messages')).toBeInTheDocument();
   });
 
   it('tells about unread messages on More while Messages is hidden', () => {
@@ -336,12 +369,7 @@ describe('AppProtectedSidebar', () => {
     state.pathname = MESSAGES_PATH;
     renderSidebar({ moduleMenu: conversations });
     expect(screen.getByTestId('conversations')).toBeInTheDocument();
-    for (const testId of [
-      'threads',
-      'app-sidebar-assistant',
-      'app-sidebar-pages',
-      'app-sidebar-more',
-    ]) {
+    for (const testId of ['threads', 'app-sidebar-pages', 'app-sidebar-more']) {
       expect(screen.queryByTestId(testId)).not.toBeInTheDocument();
     }
     expect(screen.getByTestId('account')).toBeInTheDocument();
@@ -349,7 +377,6 @@ describe('AppProtectedSidebar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(screen.getByTestId('threads')).toBeInTheDocument();
-    expect(screen.getByTestId('app-sidebar-assistant')).toBeInTheDocument();
     expect(pageNames()).toContain('Messages');
     expect(screen.queryByTestId('conversations')).not.toBeInTheDocument();
   });
@@ -369,7 +396,7 @@ describe('AppProtectedSidebar', () => {
     );
     expect(state.push).not.toHaveBeenCalled();
     fireEvent.click(
-      menu.getByRole('button', { name: 'Unpin Messages from sidebar' }),
+      screen.getByRole('button', { name: 'Unpin Messages from sidebar' }),
     );
 
     expect(state.push).toHaveBeenCalledWith(href);
@@ -410,17 +437,19 @@ describe('AppProtectedSidebar', () => {
     ).toBeInTheDocument();
   });
 
-  it('offers Admin only to people who have it', () => {
+  it('offers Admin in the account menu, only to people who have it', () => {
     const { unmount } = renderSidebar();
-    expect(openMore().queryByRole('link', { name: 'Admin' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull();
     unmount();
 
     state.access = { isAssetGateLocked: false, isSuperAdmin: true };
     renderSidebar();
-    expect(openMore().getByRole('link', { name: 'Admin' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('/admin'),
-    );
+    expect(
+      within(screen.getByTestId('account')).getByRole('link', {
+        name: 'Admin',
+      }),
+    ).toHaveAttribute('href', expect.stringContaining('/admin'));
+    expect(openMore().queryByRole('link', { name: 'Admin' })).toBeNull();
   });
 
   it('opens Admin in the browser from the desktop app', async () => {
@@ -429,7 +458,7 @@ describe('AppProtectedSidebar', () => {
     state.platformRole = PlatformRole.SUPERADMIN;
     renderSidebar();
 
-    const admin = openMore().getByRole('link', { name: 'Admin' });
+    const admin = screen.getByRole('link', { name: 'Admin' });
     expect(fireEvent.click(admin)).toBe(false);
     expect(state.openExternalPath).toHaveBeenCalledWith(
       expect.stringContaining('/admin'),
@@ -442,7 +471,7 @@ describe('AppProtectedSidebar', () => {
     renderSidebar({ isAdminRoute: true, moduleMenu: conversations });
 
     expect(screen.getByTestId('conversations')).toBeInTheDocument();
-    expect(screen.queryByTestId('app-sidebar-assistant')).toBeNull();
+    expect(screen.queryByTestId('threads')).toBeNull();
     expect(screen.queryByTestId('app-sidebar-back')).toBeNull();
     expect(screen.getByTestId('account')).toBeInTheDocument();
   });
@@ -530,12 +559,15 @@ describe('AppProtectedSidebar', () => {
   it('offers no agent pages while the agent module is off', () => {
     state.unavailableAppIds = ['agent'];
     const { unmount } = renderSidebar();
-    expect(screen.queryByTestId('app-sidebar-assistant')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Assistant' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'New thread' })).toBeNull();
     unmount();
 
     state.access = { isAssetGateLocked: false, isSuperAdmin: true };
     renderSidebar();
-    expect(screen.getByTestId('app-sidebar-assistant')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Assistant' })).toHaveAttribute(
+      'href',
+      '/acme/brand/agent',
+    );
   });
 });

@@ -996,8 +996,9 @@ side), all level, with no line below:
 
 - **Menu:** the sidebar toggle, back and forward (desktop client only) and Search,
   8px from the edge or after the macOS traffic lights. They stay at the same x
-  when the sidebar closes and then start the page's row. The organization and
-  brand switchers have the next row; with the sidebar closed they follow Search.
+  when the sidebar closes and then start the page's row. The brand and
+  organization switcher has the next row; with the sidebar closed it follows
+  Search.
 - **Page:** the breadcrumb, then credits, apps and sync at the end. The breadcrumb is
   the way back from a detail page, so the page has no Back button of its own.
 - **Side panel:** the view's title and actions, then the Notifications, Chat and
@@ -1005,7 +1006,7 @@ side), all level, with no line below:
   or shut. The toggle of the open view is pressed; pressing it again closes the
   panel. A page's own right column (the Agent's) puts its toggle there too.
 
-On phones the one top bar holds the menu button, the switchers, the page's
+On phones the one top bar holds the menu button, the switcher, the page's
 controls and the toggles. It has no breadcrumb, so a detail page links to its parent
 above its title, or first in the pane's header row. The page's buttons fill the
 title's row, and the tabs, Filters and the date range share the next one. The topbar element is a clear strip over the columns'
@@ -1029,7 +1030,7 @@ the main button last, then a second row for search and filters on pages that hav
 them. Below `md` the document scrolls under a fixed topbar, the header scrolls
 with the page, and the sidebar opens as a drawer from the left.
 
-**Focus on shell chrome is a quiet fill.** Sidebar rows, topbar switchers and icon
+**Focus on shell chrome is a quiet fill.** Sidebar rows, the topbar switcher and icon
 buttons, the sidebar toggle and switcher menu rows mark keyboard focus with
 `SHELL_CHROME_FOCUS_CLASS` (`focus-visible:bg-accent`, no ring, no offset, no
 browser outline). After a menu closes with Escape, focus returns to its trigger,
@@ -1039,28 +1040,46 @@ stays for buttons, links and other non-field controls in content.
 ### Sidebar
 
 The app's one navigation column (see Shell Layout). Below its header row and the
-switchers, from the top:
+brand and organization switcher, from the top:
 
-1. The assistant, with the number of threads that need the person.
-2. New thread.
-3. The pages the person keeps. Library, Calendar and Analytics come first and are
+1. New thread.
+2. The pages the person keeps. Library, Calendar and Analytics come first and are
    kept by default; the rest follow the registry. A page that is not kept still
-   shows while it is open.
-4. More, a popover that lists every available page with a pin beside it, filled
-   while the page is in the sidebar, and Admin for superadmins.
-5. The body: the threads. Snoozed and Resolved hold the bottom of it, each a
-   full-width row with its count and chevron, while the rest scrolls.
-6. The foot: the account, with its avatar and name, then Connectors and Settings.
-   The account menu carries the email and account actions.
+   shows while it is open. A kept page shows an unpin button on hover.
+3. More, a popover beside the menu (under it in the phone drawer) with the pages
+   that are not kept, in the manifest's Daily and Apps groups, each with what it
+   is for and a pin on hover. Customize sidebar, at its end, opens a dialog with a
+   switch per page.
+4. The body: the threads, under a header with Search and Filters as icons. The
+   assistant is the first row, then the threads by what they need, with idle ones
+   under Earlier. Snoozed and Resolved hold the bottom, closed, each a full-width
+   row with its count and chevron, while the rest scrolls.
+5. The foot: the account, with its avatar and name, then Settings. The account
+   menu carries credits, the settings scopes, Connectors, the Mac app, Admin for
+   superadmins, and Sign out.
 
-A page with its own menu replaces 1 to 5: Back on top, then the section's name,
+The switcher is one control: the brand's picture and name with the organization
+under it, or the organization with "All brands". Its menu lists the organizations,
+then the brands. What a list can do sits as icons beside its title (New
+organization; New brand and Manage brands), never as rows at the end, and what a
+row can do shows on hover. In the top bar it is one line. Admin and the personal
+settings pages have no switcher.
+
+Space separates these parts, not lines. Search opens in place of the Threads
+header and folds away once it is empty and loses focus, or on Escape. Signed out,
+the pages under More show a lock and lead to sign in.
+
+A page with its own menu replaces 1 to 4: Back on top, then the section's name,
 its action and its items. Back returns to the main menu. Back and More use
 `SIDEBAR_ROW_CLASS`, the same row as the pages.
 
-A thread row (`ThreadListRow`) starts with a 32px picture: the latest thing the
-thread made, or the initials of its title. Beside it are the title and its time,
-then one line with the status as a small icon and a word in its color, and the
-preview. An idle thread shows only its preview, if it has one. On hover or focus
+A thread row (`ThreadListRow`, `pictureSize="lg"`) starts with a 56px picture: the
+latest thing the thread made, its brand's logo when it made words only, or the
+initials of its title. A spinner covers the picture while the thread works, and a
+dot marks one that needs the person or failed. Beside it are the title and its
+time, then the status as a small icon and a word in its color, then the preview, a
+line each. An idle thread shows only its preview, if it has one. Other lists use
+the 32px picture, with the status and the preview on one line. On hover or focus
 a checkbox takes the picture's place and the menu takes the time's. Touch keeps
 the picture, the time and the menu in view; Select in the menu brings the
 checkboxes. A row without a picture keeps its status icon in front.
@@ -1103,7 +1122,7 @@ displayed value change?**
 
 | Affordance | Promise | Use |
 |------------|---------|-----|
-| `ChevronsUpDown` | Replaces the value displayed by the trigger | Organization and brand switchers; Select and combobox triggers; model pickers |
+| `ChevronsUpDown` | Replaces the value displayed by the trigger | The brand and organization switcher; Select and combobox triggers; model pickers |
 | `ChevronDown` | Reveals commands or content beneath an unchanged trigger | Action and overflow menus, accordions, disclosures, and apply-style filters |
 
 Both use the existing 14 / 16 / 20px icon scale and a muted foreground role.

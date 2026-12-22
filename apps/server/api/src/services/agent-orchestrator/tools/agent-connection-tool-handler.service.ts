@@ -175,15 +175,29 @@ export class AgentConnectionToolHandler {
       };
     }
 
-    const credential = await this.credentialsService.findByHandle(
-      handle,
-      ctx.organizationId,
-    );
+    const [credential, ...others] =
+      await this.credentialsService.findConnectedByHandle(
+        handle,
+        ctx.organizationId,
+      );
 
     if (!credential) {
       return {
         creditsUsed: 0,
         error: `No connected credential found for handle "${handle}"`,
+        success: false,
+      };
+    }
+    if (others.length) {
+      const accounts = [credential, ...others]
+        .map(
+          ({ brandId, id, platform }) =>
+            `${platform} (credentialId ${id}, brandId ${brandId})`,
+        )
+        .join('; ');
+      return {
+        creditsUsed: 0,
+        error: `Several connected accounts use the handle "${handle}": ${accounts}. Ask which account to use.`,
         success: false,
       };
     }

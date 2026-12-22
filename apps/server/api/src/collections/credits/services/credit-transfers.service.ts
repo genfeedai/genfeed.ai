@@ -26,6 +26,7 @@ import type {
   ICreditTransferResult,
   ICreditWalletSnapshot,
 } from '@genfeedai/contracts/interfaces/billing';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import type { CreditTransaction } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
@@ -308,11 +309,8 @@ export class CreditTransfersService {
           (isKeyTaken || isCreditTransactionConflict(error))
         ) {
           // Stagger aborted wallet writers so concurrent payments can commit.
-          await new Promise((resolve) =>
-            setTimeout(
-              resolve,
-              TRANSFER_RETRY_BACKOFF_MS * attempt * (1 + Math.random()),
-            ),
+          await sleep(
+            TRANSFER_RETRY_BACKOFF_MS * attempt * (1 + Math.random()),
           );
           continue;
         }

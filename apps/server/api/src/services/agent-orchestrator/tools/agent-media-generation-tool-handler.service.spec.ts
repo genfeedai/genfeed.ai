@@ -2778,7 +2778,9 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
 
   it('resolves a credential handle within the caller organization before creating the batch', async () => {
     const credentialsService = {
-      findByHandle: vi.fn().mockResolvedValue({ brandId: 'brand-from-handle' }),
+      findConnectedByHandle: vi
+        .fn()
+        .mockResolvedValue([{ brandId: 'brand-from-handle' }]),
     };
     const turboRunService = {
       cancelTurboRun: vi.fn(),
@@ -2817,7 +2819,7 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
       { ...context, brandId: undefined },
     );
 
-    expect(credentialsService.findByHandle).toHaveBeenCalledWith(
+    expect(credentialsService.findConnectedByHandle).toHaveBeenCalledWith(
       '@creator',
       'organization-1',
     );
@@ -2842,7 +2844,9 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
       } as never,
       { queueTurboRun: vi.fn().mockResolvedValue('job-selected-1') } as never,
       { cancelTurboRun: vi.fn(), createTurboRun } as never,
-      { findByHandle: vi.fn().mockResolvedValue({ brandId: null }) } as never,
+      {
+        findConnectedByHandle: vi.fn().mockResolvedValue([{ brandId: null }]),
+      } as never,
       { deductCreditsFromOrganization: vi.fn() } as never,
       { recordUpfrontCharge: vi.fn() } as never,
     );

@@ -38,6 +38,7 @@ export class PostGroupReadinessService {
     organizationId: string,
     targets: ReadonlyArray<{ platform: unknown }>,
     text: string | null | undefined,
+    tx: SchedulerTx,
   ): Promise<void> {
     const xTarget = targets.find((target) => isXPlatform(target.platform));
     if (!xTarget) {
@@ -48,6 +49,7 @@ export class PostGroupReadinessService {
       organizationId,
       platform: xTarget.platform,
       text,
+      tx,
     });
     if (refusal) {
       throw new XPostingBillingException(refusal);

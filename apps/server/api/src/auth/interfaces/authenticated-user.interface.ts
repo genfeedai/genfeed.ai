@@ -23,6 +23,11 @@ export interface AuthenticatedUser {
    */
   allowedBrandIds?: string[];
   /**
+   * The default brand of a brand-limited API key, when it has one among
+   * `allowedBrandIds`. Unlike `brandId` it is never a fallback pick.
+   */
+  defaultBrandId?: string;
+  /**
    * An agent working in a workspace it opened itself that no person has
    * claimed yet. Written by the key guard from the key row, never a header.
    */

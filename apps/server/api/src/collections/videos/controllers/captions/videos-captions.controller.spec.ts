@@ -504,11 +504,17 @@ describe('VideosCaptionsController', () => {
         mockServices.fileQueueService.waitForJob.mockResolvedValueOnce({
           outputPath: '/nonexistent-genfeed-test/captioned.mp4',
         });
-        mockServices.filesClientService.uploadToS3.mockResolvedValueOnce({
-          duration: 8,
-          publicUrl: 'https://cdn.example/videos/captioned.mp4',
-          s3Key: 'videos/captioned.mp4',
-        });
+        const sources: unknown[] = [];
+        mockServices.filesClientService.uploadToS3.mockImplementationOnce(
+          async (_id: string, _type: string, source: unknown) => {
+            sources.push(source);
+            return {
+              duration: 8,
+              publicUrl: 'https://cdn.example/videos/captioned.mp4',
+              s3Key: 'videos/captioned.mp4',
+            };
+          },
+        );
 
         await controller.createVideoWithCaptions(mockReq, mockUser, videoId, {
           caption: captionId,
@@ -520,6 +526,13 @@ describe('VideosCaptionsController', () => {
           ).toHaveBeenCalledOnce(),
         );
         expect(metadata.rows).toEqual(new Map([[metadataId, { duration: 8 }]]));
+        expect(sources).toEqual([
+          {
+            discardAfterUpload: true,
+            path: '/nonexistent-genfeed-test/captioned.mp4',
+            type: 'file',
+          },
+        ]);
       });
 
       it('returns not found for a soft-deleted caption', async () => {

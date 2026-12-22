@@ -831,6 +831,7 @@ describe('AgentWorkspaceToolHandler.getAccount', () => {
       isNeverPaid: vi.fn().mockResolvedValue(false),
     };
     const transactions = {
+      getBalanceMetrics: vi.fn().mockResolvedValue({ currentBalance: 88 }),
       getUsageMetrics: vi.fn().mockResolvedValue(metrics),
     };
     const members = {
@@ -894,6 +895,17 @@ describe('AgentWorkspaceToolHandler.getAccount', () => {
 
     expect(usage.usage7Days).toBe(12);
     expect(usage.usage30Days).toBe(40);
+  });
+
+  it('gives a brand-limited API key the balance and no usage figures', async () => {
+    const { handler, transactions } = accountHandler();
+    const result = await handler.getAccount({ include: ['usage'] }, {
+      ...baseCtx,
+      apiKeyContext: { allowedBrandIds: ['brand-b'], isApiKey: true },
+    } as ToolExecutionContext);
+
+    expect(result.data).toEqual({ usage: { currentBalance: 88 } });
+    expect(transactions.getUsageMetrics).not.toHaveBeenCalled();
   });
 
   it('reads only the requested sections', async () => {

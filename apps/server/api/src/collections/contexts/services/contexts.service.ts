@@ -1,3 +1,4 @@
+import { visibleMemoryEntrySql } from '@api/action-origin/youtube-app-only.memories';
 import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { WorkflowInitiatingActor } from '@api/authorization/brand-access/workflow-actor.util';
 import { AddEntryDto } from '@api/collections/contexts/dto/add-entry.dto';
@@ -839,6 +840,10 @@ export class ContextsService {
     minSimilarity: number,
     options: ContextSimilarityQueryOptions = {},
   ): Promise<ContextEntrySimilarityRow[]> {
+    const memoryFilter = await visibleMemoryEntrySql(
+      this.prisma,
+      organizationId,
+    );
     return this.measureRetrievalStage(
       'similarity_sql',
       () => {
@@ -858,7 +863,7 @@ export class ContextsService {
               queryEmbedding,
               limit,
               minSimilarity,
-              options,
+              { ...options, memoryFilter },
             ),
           );
         });

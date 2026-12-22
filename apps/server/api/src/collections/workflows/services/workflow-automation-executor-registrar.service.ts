@@ -538,8 +538,11 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.SOCIAL_PROCESS,
-      (node, inputs) =>
-        service.processSocialTriggerWorkflow(actionInputs(node.config, inputs)),
+      (node, inputs, context) =>
+        service.processSocialTriggerWorkflow(
+          context.organizationId,
+          actionInputs(node.config, inputs),
+        ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.SOCIAL_FINALIZE,

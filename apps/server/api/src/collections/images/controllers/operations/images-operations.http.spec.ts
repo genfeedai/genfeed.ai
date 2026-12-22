@@ -49,6 +49,12 @@ vi.mock('@genfeedai/auth-client/server', () => ({
 const OWN_BRAND = 'cm0brandaaaaaaaaaaaaaaaa1';
 const OTHER_BRAND = 'cm0brandbbbbbbbbbbbbbbbb1';
 const BRAND_KEY = 'gf_test_brand';
+const OTHER_BRAND_IMAGE = 'cm0imagebbbbbbbbbbbbbbbb1';
+
+/** The one stored record a request can name: an image of the other brand. */
+const ingredients = [
+  { brandId: OTHER_BRAND, id: OTHER_BRAND_IMAGE, organizationId: 'org-1' },
+];
 
 const KEY_SCOPES: Record<string, string[]> = {
   [BRAND_KEY]: ['images:create'],
@@ -80,6 +86,28 @@ function storedKey(
 
 const apiKeysService = {
   canSwitchOrganizations: () => false,
+  findRecordOutsideBrands: ApiKeysService.prototype.findRecordOutsideBrands,
+  prisma: {
+    brand: { findFirst: async () => null },
+    ingredient: {
+      findFirst: async ({
+        where,
+      }: {
+        where: {
+          brandId: { notIn: string[] };
+          id: { in: string[] };
+          organizationId: string;
+        };
+      }) =>
+        ingredients.find(
+          (row) =>
+            where.id.in.includes(row.id) &&
+            row.organizationId === where.organizationId &&
+            !where.brandId.notIn.includes(row.brandId),
+        ) ?? null,
+    },
+    post: { findFirst: async () => null },
+  },
   checkRateLimit: async () => ({
     allowed: true,
     limit: 60,
@@ -227,6 +255,13 @@ describe('POST /images through the global auth guard', () => {
       ],
     ])('answers 404 when %s names another brand', async (_case, body) => {
       const response = await post(body);
+
+      expect(response.status).toBe(404);
+      expect(generateImage).not.toHaveBeenCalled();
+    });
+
+    it("answers 404 when the body names another brand's image", async () => {
+      const response = await post({ references: [OTHER_BRAND_IMAGE] });
 
       expect(response.status).toBe(404);
       expect(generateImage).not.toHaveBeenCalled();

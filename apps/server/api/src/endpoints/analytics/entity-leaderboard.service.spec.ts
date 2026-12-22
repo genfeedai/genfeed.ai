@@ -1855,6 +1855,28 @@ describe('EntityLeaderboardService', () => {
       },
     );
 
+    it.each(OUTSIDE_CALLERS)(
+      'leaves posts on a YouTube channel out of every post count for %s',
+      async (_caller, context) => {
+        const capturedQueries = captureQueryRawCalls([
+          rankRows('org-1'),
+          [analyticsRow('org-1')],
+        ]);
+
+        await runWithActionOrigin(context, () =>
+          service.getOrganizationsLeaderboard(...range, LeaderboardSort.POSTS),
+        );
+
+        const postCounts = capturedQueries.filter((q) =>
+          /FROM "posts" WHERE/.test(q.sql),
+        );
+        expect(postCounts).toHaveLength(2);
+        for (const query of postCounts) {
+          expect(query.sql).toContain('FROM "credentials" AS youtube_channel');
+        }
+      },
+    );
+
     it('keeps YouTube in the analytics queries with no caller context', async () => {
       const capturedQueries = captureQueryRawCalls([
         rankRows('org-1'),

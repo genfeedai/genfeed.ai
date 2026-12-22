@@ -1,7 +1,6 @@
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { MCP_OPERATOR_ACCESS_KEY } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
-import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RateLimitError } from '@api/helpers/exceptions/api/api-error.exception';
 import { MCP_IDENTITY_KEY } from '@api/helpers/guards/api-key/mcp-identity.decorator';
 import { UNCLAIMED_AGENT_ACCESS_KEY } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
@@ -10,7 +9,8 @@ import {
   hasApiKeyBaselineAccess,
   resolveApiKeyRouteAccess,
 } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
-import { collectRequestedBrandIds } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
+import type { BrandNamingRequest } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
+import { assertRequestWithinKeyBrands } from '@api/helpers/utils/auth/assert-within-key-brands.util';
 import { MCP_ACTION_ORIGIN_PROOF_HEADER } from '@genfeedai/contracts';
 import {
   isAgentSignupApiKey,
@@ -32,6 +32,7 @@ import { Reflector } from '@nestjs/core';
 
 export const API_KEY_SCOPES_KEY = 'apiKeyScopes';
 export const API_KEY_ROUTE_ACCESS_KEY = 'apiKeyRouteAccess';
+export const API_KEY_BRAND_LIMIT_REFUSED_KEY = 'apiKeyBrandLimitRefused';
 
 function readApiKeyKind(metadata: unknown): string | undefined {
   if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
@@ -138,16 +139,14 @@ export class ApiKeyAuthGuard implements CanActivate {
 
     const apiKeyId = apiKey.id;
 
-    const { allowedBrandIds, brandId } = await this.resolveBrandReach(
-      apiKey,
-      organizationId,
-      request,
-    );
+    const { allowedBrandIds, brandId, defaultBrandId } =
+      await this.resolveBrandReach(apiKey, organizationId, request);
 
     // Attach user info to request for downstream use
     request.user = {
       actionOrigin: this.apiKeysService.resolveActionOrigin(apiKey),
       ...(allowedBrandIds ? { allowedBrandIds } : {}),
+      ...(defaultBrandId ? { defaultBrandId } : {}),
       apiKeyId,
       canSwitchOrganizations:
         this.apiKeysService.canSwitchOrganizations(apiKey),
@@ -189,8 +188,12 @@ export class ApiKeyAuthGuard implements CanActivate {
   private async resolveBrandReach(
     apiKey: ApiKeyDocument,
     organizationId: string,
-    request: Parameters<typeof collectRequestedBrandIds>[0],
-  ): Promise<{ allowedBrandIds: string[] | undefined; brandId: string }> {
+    request: BrandNamingRequest,
+  ): Promise<{
+    allowedBrandIds: string[] | undefined;
+    brandId: string;
+    defaultBrandId: string | undefined;
+  }> {
     const keyAllowedBrandIds = readApiKeyAllowedBrandIds(apiKey.metadata);
     const [allowedBrandIds, defaultBrandId] = await Promise.all([
       keyAllowedBrandIds
@@ -207,23 +210,30 @@ export class ApiKeyAuthGuard implements CanActivate {
     if (allowedBrandIds?.length === 0) {
       throw new UnauthorizedException('API key has no brand left to act on');
     }
-    if (
-      allowedBrandIds &&
-      collectRequestedBrandIds(request).some(
-        (brandId) => !allowedBrandIds.includes(brandId),
-      )
-    ) {
-      throw new NotFoundException('Brand');
+    if (allowedBrandIds) {
+      await assertRequestWithinKeyBrands(request, allowedBrandIds, (ids) =>
+        this.apiKeysService.findRecordOutsideBrands(
+          organizationId,
+          allowedBrandIds,
+          ids,
+        ),
+      );
     }
 
-    const brandId = allowedBrandIds
-      ? defaultBrandId && allowedBrandIds.includes(defaultBrandId)
+    const keyDefaultBrandId =
+      defaultBrandId && allowedBrandIds?.includes(defaultBrandId)
         ? defaultBrandId
-        : allowedBrandIds[0]
+        : undefined;
+    const brandId = allowedBrandIds
+      ? (keyDefaultBrandId ?? allowedBrandIds[0])
       : (defaultBrandId ??
         (await this.apiKeysService.resolveAnyBrandId(organizationId)));
 
-    return { allowedBrandIds, brandId: brandId ?? '' };
+    return {
+      allowedBrandIds,
+      brandId: brandId ?? '',
+      defaultBrandId: keyDefaultBrandId,
+    };
   }
 
   /**
@@ -280,6 +290,25 @@ export class ApiKeyAuthGuard implements CanActivate {
     }
   }
 
+  /** A route marked `@RefuseBrandLimitedKeys()` answers only unrestricted keys. */
+  private assertBrandLimitedKeyReach(
+    apiKey: ApiKeyDocument,
+    context: ExecutionContext,
+  ): void {
+    if (!readApiKeyAllowedBrandIds(apiKey.metadata)) {
+      return;
+    }
+    const isRefused = this.reflector.getAllAndOverride<boolean | undefined>(
+      API_KEY_BRAND_LIMIT_REFUSED_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (isRefused === true) {
+      throw new ForbiddenException(
+        'This API key is limited to certain brands. Billing data belongs to the whole organization, so use an unrestricted key.',
+      );
+    }
+  }
+
   private assertRouteScopes(
     apiKey: ApiKeyDocument,
     method: string | undefined,
@@ -288,6 +317,7 @@ export class ApiKeyAuthGuard implements CanActivate {
     const targets = [context.getHandler(), context.getClass()];
     this.assertOperatorKeyReach(apiKey, method, context);
     this.assertUnclaimedAgentKeyReach(apiKey, context);
+    this.assertBrandLimitedKeyReach(apiKey, context);
     const requiredScopes = this.reflector.getAllAndOverride<
       string[] | undefined
     >(API_KEY_SCOPES_KEY, targets);

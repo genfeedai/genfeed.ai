@@ -163,7 +163,6 @@ function renderThreadView({ isDimmed = false, isReadOnly = false } = {}) {
       onRetryLastFailedRun={vi.fn()}
       onSubmitInputRequest={vi.fn()}
       onUiAction={vi.fn()}
-      padBottomForComposer
       composerTranscriptPaddingPx={180}
       pendingInputRequest={null}
       pendingUiActions={[]}

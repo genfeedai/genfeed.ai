@@ -18,6 +18,7 @@ import UserDropdown from '@/components/menus/user-dropdown/UserDropdown';
 import { useSidebarClose } from '@/components/shell/app-sidebar/sidebar-close.context';
 import { useConnectorsModal } from '@/features/connectors/modal/use-connectors-modal';
 import { useSettingsModal } from '@/features/settings/modal/use-settings-modal';
+import type { AccountAdminLink } from '@/props/ui/app-sidebar.props';
 
 function resolveDisplayName(
   fullName: string | null | undefined,
@@ -41,13 +42,18 @@ function resolveDisplayName(
 }
 
 interface RailAccountProps {
+  /** Admin, in the account menu of the people who have it. */
+  admin?: AccountAdminLink;
   isOnboarding?: boolean;
   /** `row`: side by side, for the foot of a full-width sidebar. */
   orientation?: 'column' | 'row';
 }
 
 interface RailAccountAvatarProps {
+  admin?: AccountAdminLink;
   isOnboarding?: boolean;
+  /** Puts Connectors in the account menu. */
+  onOpenConnectors?: () => void;
   showName?: boolean;
   side: 'bottom' | 'right' | 'top';
 }
@@ -113,7 +119,9 @@ function RailLink({
  * the rail is hidden.
  */
 export function RailAccountAvatar({
+  admin,
   isOnboarding = false,
+  onOpenConnectors,
   showName = false,
   side,
 }: RailAccountAvatarProps) {
@@ -129,8 +137,10 @@ export function RailAccountAvatar({
       )}
     >
       <UserDropdown
+        admin={admin}
         imageUrl={user.imageUrl}
         isOnboarding={isOnboarding}
+        onOpenConnectors={onOpenConnectors}
         showName={showName}
         side={side}
         userName={resolveDisplayName(
@@ -151,9 +161,10 @@ export function RailAccountAvatar({
  * providers, API keys, webhooks). The avatar opens
  * the account menu. During onboarding every link shows but stays off; only the
  * avatar menu (Sign out) works. In a `row` the account comes first, with its
- * name.
+ * name, its menu holds Connectors, and only Settings keeps an icon.
  */
 export default function RailAccount({
+  admin,
   isOnboarding = false,
   orientation = 'column',
 }: RailAccountProps = {}) {
@@ -167,6 +178,10 @@ export default function RailAccount({
   // Socials are a brand's own accounts: Connectors opens on them once a brand is
   // in scope, and on Agents at organization scope, where Socials has no section.
   const hasBrandScope = Boolean(brandSlug);
+  const openConnectors = () => {
+    connectors.open(hasBrandScope ? 'socials' : 'agents');
+    closeSidebar?.();
+  };
 
   return (
     <div
@@ -177,20 +192,24 @@ export default function RailAccount({
       data-testid="app-rail-account"
     >
       {isRow ? (
-        <RailAccountAvatar isOnboarding={isOnboarding} showName side={side} />
-      ) : null}
-      <RailLink
-        isDisabled={isOnboarding}
-        icon={Plug}
-        isActive={connectors.section !== null}
-        label={translate('connectors')}
-        onClick={() => {
-          connectors.open(hasBrandScope ? 'socials' : 'agents');
-          closeSidebar?.();
-        }}
-        testId="app-rail-connectors"
-        tooltipSide={side}
-      />
+        <RailAccountAvatar
+          admin={admin}
+          isOnboarding={isOnboarding}
+          onOpenConnectors={openConnectors}
+          showName
+          side={side}
+        />
+      ) : (
+        <RailLink
+          isDisabled={isOnboarding}
+          icon={Plug}
+          isActive={connectors.section !== null}
+          label={translate('connectors')}
+          onClick={openConnectors}
+          testId="app-rail-connectors"
+          tooltipSide={side}
+        />
+      )}
       <RailLink
         isDisabled={isOnboarding}
         icon={Settings}

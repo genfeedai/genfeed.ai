@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { JoseKey } from '@atproto/oauth-client-node';
+import type { JoseKey } from '@atproto/oauth-client-node';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { Injectable } from '@nestjs/common';
@@ -16,6 +16,9 @@ const PRISMA_UNIQUE_VIOLATION = 'P2002';
  * confidential client, which proves who it is with a key whose public half it
  * publishes. The key is minted on first use and kept encrypted in the database,
  * so a deployment needs no extra environment variable to run it.
+ *
+ * The Bluesky OAuth client is loaded on first use instead of when the API bundle
+ * loads (boot heap budget, #11148).
  */
 @Traced()
 @Injectable()
@@ -42,6 +45,7 @@ export class BlueskyOAuthKeyService {
       return this.parse(existing.privateJwk);
     }
 
+    const { JoseKey } = await import('@atproto/oauth-client-node');
     const keyId = randomUUID();
     const generated = await JoseKey.generate(['ES256'], keyId);
     // Pin the key to signing with ES256, so the published key cannot be taken
@@ -77,7 +81,8 @@ export class BlueskyOAuthKeyService {
     }
   }
 
-  private parse(encryptedPrivateJwk: string): Promise<JoseKey> {
+  private async parse(encryptedPrivateJwk: string): Promise<JoseKey> {
+    const { JoseKey } = await import('@atproto/oauth-client-node');
     return JoseKey.fromJWK(
       JSON.parse(EncryptionUtil.decrypt(encryptedPrivateJwk)) as Record<
         string,

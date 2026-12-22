@@ -185,7 +185,7 @@ export function hiddenYoutubeNullableWhere<V extends string>(
 }
 
 /** Both spellings of YouTube a free-text platform column may hold. */
-const YOUTUBE_SPELLINGS = ['youtube', 'YOUTUBE'];
+export const YOUTUBE_SPELLINGS = ['youtube', 'YOUTUBE'];
 
 /**
  * `hiddenYoutubeNullableWhere` for stored performance rows: a manual import
@@ -212,6 +212,31 @@ function otherPlatformPostFilters(): Prisma.PostWhereInput[] {
       ],
     },
   ];
+}
+
+/**
+ * For text about to be learned from: keeps only rows whose platform is known
+ * and is not YouTube.
+ */
+export function knownOffYoutubeWhere(): { platform?: { notIn: string[] } } {
+  return isYoutubeHiddenFrom()
+    ? { platform: { notIn: YOUTUBE_SPELLINGS } }
+    : {};
+}
+
+/** `knownOffYoutubeWhere` for posts, whose channel may name the platform. */
+export function knownOffYoutubePostFilters(): Prisma.PostWhereInput[] {
+  return isYoutubeHiddenFrom()
+    ? [
+        ...otherPlatformPostFilters(),
+        { OR: [{ platform: { not: null } }, { credentialId: { not: null } }] },
+      ]
+    : [];
+}
+
+/** Leaves YouTube posts out for an outside caller, as a list for `AND`. */
+export function hiddenYoutubePostFilters(): Prisma.PostWhereInput[] {
+  return isYoutubeHiddenFrom() ? otherPlatformPostFilters() : [];
 }
 
 /**
@@ -276,6 +301,25 @@ export function hiddenYoutubeDataFilters(): Array<{
   ];
 }
 
+/** The platform a creative pattern gets when its posts named none. */
+const UNKNOWN_PATTERN_PLATFORM = 'all';
+
+/**
+ * `hiddenYoutubeDataFilters` for rows summed up from measured posts: one that
+ * names no platform cannot be told apart from YouTube, so it is left out too.
+ */
+export function knownOffYoutubeDataFilters(): Array<{
+  NOT: Array<{
+    data: { equals: string | typeof Prisma.AnyNull; path: string[] };
+  }>;
+}> {
+  if (!isYoutubeHiddenFrom()) return [];
+  const path = ['platform'];
+  return [Prisma.AnyNull, UNKNOWN_PATTERN_PLATFORM, ...YOUTUBE_SPELLINGS].map(
+    (equals) => ({ NOT: [{ data: { equals, path } }] }),
+  );
+}
+
 /**
  * The SQL twin of `hiddenYoutubeWhere` for raw queries: `AND <column> is not
  * YouTube` for an outside caller, nothing otherwise. Works on text and enum
@@ -285,6 +329,23 @@ export function hiddenYoutubeSql(column: string): Prisma.Sql {
   return isYoutubeHiddenFrom()
     ? Prisma.sql`AND lower(COALESCE((${Prisma.raw(column)})::text, '')) <> 'youtube'`
     : Prisma.empty;
+}
+
+/**
+ * `hiddenYoutubeSql` for the posts table itself, named by its alias: a post
+ * without a platform still counts as YouTube when its channel is.
+ */
+export function hiddenYoutubePostRowSql(posts: string): Prisma.Sql {
+  if (!isYoutubeHiddenFrom()) return Prisma.empty;
+  const post = Prisma.raw(posts);
+  return Prisma.sql`${hiddenYoutubeSql(`${posts}."platform"`)}
+    AND NOT EXISTS (
+      SELECT 1
+      FROM "credentials" AS youtube_channel
+      WHERE youtube_channel."id" = ${post}."credentialId"
+        AND youtube_channel."organizationId" = ${post}."organizationId"
+        AND lower(youtube_channel."platform"::text) = 'youtube'
+    )`;
 }
 
 /**

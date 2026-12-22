@@ -326,10 +326,9 @@ describe('OrgPublishingSurface', () => {
 
     render(element);
 
-    expect(screen.getByTestId('publishing-content-detail')).toHaveAttribute(
-      'data-content-id',
-      'content-1',
-    );
+    expect(
+      await screen.findByTestId('publishing-content-detail'),
+    ).toHaveAttribute('data-content-id', 'content-1');
   });
 
   it.each(['pending', 'processing', 'published', 'scheduled', 'failed'])(

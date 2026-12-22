@@ -13,6 +13,7 @@ import {
   type CredentialPlatform,
   toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { isReservedExternalConnectionOAuthState } from '@genfeedai/helpers/integrations/external-connection-request.helper';
 import type { Prisma } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
@@ -191,9 +192,6 @@ export const claimPendingOAuthRow = traced(
   },
 );
 
-const pause = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
 /**
  * The state was already claimed. While the claiming request is still talking
  * to the provider its row carries the claim marker: wait for it to settle. A
@@ -218,7 +216,7 @@ const awaitClaimingRequest = traced(
       if (row.oauthState === settledState || row.isConnected) {
         return row;
       }
-      await pause(OAUTH_VERIFY_CLAIM_POLL_MS);
+      await sleep(OAUTH_VERIFY_CLAIM_POLL_MS);
     } while (Date.now() < deadline);
     return null;
   },

@@ -1,5 +1,6 @@
 'use client';
 
+import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import AgentThreadsPanel from '@/components/workspace-shell/AgentThreadsPanel';
 import { useAgentThreadDirectory } from '@/components/workspace-shell/agent-thread-directory.provider';
 import type { AgentThreadsPanelProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
@@ -12,9 +13,11 @@ import type { AgentThreadsPanelProps } from '@/components/workspace-shell/props/
 export default function DirectoryThreadsPanel(props: AgentThreadsPanelProps) {
   const { hasLoadFailed, isLoading, paging, resolution, retryLoad } =
     useAgentThreadDirectory();
+  const { brands } = useBrand();
   return (
     <AgentThreadsPanel
       {...props}
+      brands={brands}
       hasLoadFailed={hasLoadFailed}
       hasMoreResolved={resolution.hasMoreResolved}
       isLoading={isLoading}

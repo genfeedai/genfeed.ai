@@ -2,7 +2,6 @@ import type {
   OrganizationOption,
   OrganizationOptionBrand,
 } from '@genfeedai/contracts/interfaces';
-import type { CreditsUsage } from '@mcp/shared/interfaces/post.interface';
 import type { SharedLookup } from '@mcp/shared/utils/shared-lookup.util';
 import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 import type { AxiosResponse } from 'axios';
@@ -19,7 +18,7 @@ export const JOB_STATUS_TIMEOUT_MESSAGE =
   'The status of this job did not come back in time. The job is still on record and has not been cancelled: check it again in a moment, or find it in the Library. Do not start it again.';
 
 /**
- * Account-scoped reads and content-batch orchestration: credits, personas,
+ * Account-scoped reads and content-batch orchestration: personas,
  * batches, job status, and agent chat threads.
  */
 export class WorkspaceClient {
@@ -28,36 +27,6 @@ export class WorkspaceClient {
     /** Shared across requests: concurrent calls on one connection ask once. */
     private readonly organizationLists?: SharedLookup<OrganizationOption[]>,
   ) {}
-
-  getCredits(): Promise<CreditsUsage> {
-    this.base.logger.debug('Getting credits usage');
-
-    return this.base.request(
-      'getting credits',
-      async (http) => {
-        const response = await http.get('/credits/usage');
-        // Inline unwrap: the result is destructured below, so it must keep the
-        // axios `any` shape rather than the helper's typed return.
-        const data =
-          response.data?.data?.attributes || response.data?.data || {};
-
-        return {
-          available: data.available || 0,
-          breakdown: {
-            articles: data.breakdown?.articles || 0,
-            avatars: data.breakdown?.avatars || 0,
-            images: data.breakdown?.images || 0,
-            music: data.breakdown?.music || 0,
-            videos: data.breakdown?.videos || 0,
-          },
-          resetDate: data.resetDate,
-          total: data.total || 0,
-          used: data.used || 0,
-        };
-      },
-      this.base.failWith('Failed to get credits usage'),
-    );
-  }
 
   /**
    * Every organization the token's user has an active membership in, with the

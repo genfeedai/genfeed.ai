@@ -1,8 +1,14 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { AgentBrandContextToolHandler } from '@api/services/agent-orchestrator/tools/agent-brand-context-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { formatHarnessBrief } from '@api/services/harness/harness-brief.util';
 import type { IAgentBrandContextSnapshot } from '@genfeedai/contracts/interfaces';
 import type { ContentHarnessBrief } from '@genfeedai/harness';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const SNAPSHOT: IAgentBrandContextSnapshot = {
@@ -92,6 +98,7 @@ const BRIEF: ContentHarnessBrief = {
 
 function createHandler(
   approved: { content: unknown; id: string; version: number } | null = null,
+  { brief = BRIEF, hasYoutube = false } = {},
 ) {
   const buildSnapshot = vi.fn().mockResolvedValue(SNAPSHOT);
   const findApproved = vi.fn().mockResolvedValue(approved);
@@ -107,9 +114,10 @@ function createHandler(
   const harness = {
     formatBrief: formatHarnessBrief,
     resolveTextBrief: vi.fn(async (params: { organizationId: string }) =>
-      params.organizationId === 'org-1' ? BRIEF : null,
+      params.organizationId === 'org-1' ? brief : null,
     ),
   };
+  const none = { findFirst: async () => null };
   return {
     buildSnapshot,
     handler: new AgentBrandContextToolHandler(
@@ -117,6 +125,14 @@ function createHandler(
       harness as never,
       { findApproved } as never,
       { findOneSelect } as never,
+      asPrismaService({
+        contentPerformance: none,
+        credential: {
+          findFirst: async () => (hasYoutube ? { id: 'channel' } : null),
+        },
+        post: none,
+        sourcePost: none,
+      }),
     ),
     harness,
   };
@@ -426,5 +442,59 @@ describe('AgentBrandContextToolHandler', () => {
     expect(result.success).toBe(false);
     expect(result.error).toContain('contentType must be one of');
     expect(buildSnapshot).not.toHaveBeenCalled();
+  });
+
+  describe('example lines of the writing profile', () => {
+    const brief: ContentHarnessBrief = {
+      ...BRIEF,
+      sources: [
+        {
+          content: 'Quoted line',
+          id: 'harness-profile-3-good-0',
+          kind: 'brand_example',
+        },
+        {
+          content: 'Rejected line',
+          id: 'harness-profile-3-avoid-0',
+          kind: 'anti_example',
+        },
+        {
+          content: 'Saved knowledge',
+          id: 'knowledge-1',
+          kind: 'audience_signal',
+        },
+      ],
+    };
+    const rulesFor = async (
+      origin: Parameters<typeof runWithActionOrigin>[0],
+      hasYoutube: boolean,
+    ) => {
+      const { handler } = createHandler(null, { brief, hasYoutube });
+      const { data } = await runWithActionOrigin(origin, () =>
+        handler.execute('get_brand_context', { platform: 'x' }, CONTEXT),
+      );
+      return (data as { writingRules: { text: string } }).writingRules.text;
+    };
+
+    it.each(OUTSIDE_CALLERS)(
+      'stay out of the rules for %s once the brand has YouTube',
+      async (_name, origin) => {
+        const text = await rulesFor(origin, true);
+        expect(text).not.toContain('Quoted line');
+        expect(text).not.toContain('Rejected line');
+        expect(text).toContain('Saved knowledge');
+        expect(text).toContain('Short sentences');
+        expect(text).toContain('Never claim: guaranteed results');
+      },
+    );
+
+    it('stay for a brand without YouTube', async () => {
+      const [[, origin]] = OUTSIDE_CALLERS;
+      await expect(rulesFor(origin, false)).resolves.toContain('Quoted line');
+    });
+
+    it.each(IN_APP_CALLERS)('stay for %s', async (_name, origin) => {
+      await expect(rulesFor(origin, true)).resolves.toContain('Quoted line');
+    });
   });
 });
