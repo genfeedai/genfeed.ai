@@ -1,3 +1,4 @@
+import { isYoutubeHiddenFrom } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import {
   AgentFailureQueryDto,
@@ -116,8 +117,15 @@ export class WorkflowExecutionsController {
     organizationId: string,
     query: WorkflowExecutionQueryDto,
   ): Promise<PrismaFindAllInput> {
+    // Node inputs and outputs are most of a run's size. A caller who may not
+    // see YouTube data still loads them: the check for that data reads them.
+    const omitsStepData = query.view === 'list' && !isYoutubeHiddenFrom();
+
     return {
       include: {
+        ...(omitsStepData && {
+          nodeResults: { omit: { input: true, output: true } },
+        }),
         workflow: { select: { description: true, id: true, label: true } },
       },
       orderBy: handleStableAllowedQuerySort(

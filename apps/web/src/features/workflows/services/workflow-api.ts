@@ -386,7 +386,7 @@ export class WorkflowApiService extends HTTPBaseService {
     try {
       const execBaseURL = `${EnvironmentService.apiEndpoint}${API_ENDPOINTS.WORKFLOW_EXECUTIONS}`;
       const response = await this.instance.get<unknown>(execBaseURL, {
-        params,
+        params: { ...params, view: 'list' },
       });
 
       if (this.isJsonApiDocument(response.data)) {

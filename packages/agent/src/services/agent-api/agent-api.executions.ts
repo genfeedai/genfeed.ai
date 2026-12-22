@@ -66,6 +66,7 @@ export async function getActiveWorkflowExecutions(
         limit: String(pageSize),
         offset: String(offset),
         status,
+        view: 'list',
       });
       page = await api.fetchCollection<IWorkflowExecution>(
         `${api.config.baseUrl}/workflow-executions?${query}`,

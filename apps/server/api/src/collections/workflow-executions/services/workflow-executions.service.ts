@@ -237,8 +237,8 @@ export class WorkflowExecutionsService extends BaseService<
           {
             ...findAllInput,
             include: {
-              ...(findAllInput.include ?? {}),
               nodeResults: true,
+              ...(findAllInput.include ?? {}),
             },
           },
           options,
