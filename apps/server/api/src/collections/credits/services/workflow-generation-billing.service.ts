@@ -70,6 +70,8 @@ const TERMINAL_CLOSE_MAX_PAGES = 10;
 @Traced()
 @Injectable()
 export class WorkflowGenerationBillingService {
+  private terminalSweepCursor?: string;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly credits: CreditsUtilsService,
@@ -582,22 +584,23 @@ export class WorkflowGenerationBillingService {
   ): Promise<number> {
     const cutoff = new Date(now.getTime() - TERMINAL_CLOSE_GRACE_MS);
     let closed = 0;
-    let cursor: string | undefined;
-    // Holds of still-running executions sit at the front of an oldest-first
-    // scan, so page past them instead of re-reading the same rows each sweep.
+    // A hold that cannot close yet stays in this scan, so each sweep reads on
+    // from the last one and wraps around at the end.
     for (
       let page = 0;
       page < TERMINAL_CLOSE_MAX_PAGES && closed < limit;
       page++
     ) {
+      const after = this.terminalSweepCursor;
       // tenant-scope-ignore: platform maintenance sweep; every row carries its own organizationId and the close below is organization-scoped.
       const holds = await this.prisma.creditReservation.findMany({
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         orderBy: { id: 'asc' },
         select: { id: true, organizationId: true, workloadId: true },
         take: TERMINAL_CLOSE_PAGE_SIZE,
         where: {
           createdAt: { lte: cutoff },
+          // A keyset, not a Prisma cursor: a settled hold leaves this filter.
+          ...(after ? { id: { gt: after } } : {}),
           isDeleted: false,
           status: CreditReservationStatus.RESERVED,
           workloadId: { not: null },
@@ -605,11 +608,15 @@ export class WorkflowGenerationBillingService {
         },
       });
       for (const { id, organizationId, workloadId } of holds) {
-        if (!workloadId || closed >= limit) continue;
+        if (closed >= limit) return closed;
+        this.terminalSweepCursor = id;
+        if (!workloadId) continue;
         closed += await this.closeIfTerminal(id, workloadId, organizationId);
       }
-      if (holds.length < TERMINAL_CLOSE_PAGE_SIZE) break;
-      cursor = holds[holds.length - 1].id;
+      if (holds.length < TERMINAL_CLOSE_PAGE_SIZE) {
+        this.terminalSweepCursor = undefined;
+        break;
+      }
     }
     return closed;
   }
