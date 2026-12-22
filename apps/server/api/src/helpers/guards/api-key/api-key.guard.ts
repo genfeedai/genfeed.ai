@@ -1,7 +1,6 @@
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { MCP_OPERATOR_ACCESS_KEY } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
-import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RateLimitError } from '@api/helpers/exceptions/api/api-error.exception';
 import { MCP_IDENTITY_KEY } from '@api/helpers/guards/api-key/mcp-identity.decorator';
 import { UNCLAIMED_AGENT_ACCESS_KEY } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
@@ -10,10 +9,8 @@ import {
   hasApiKeyBaselineAccess,
   resolveApiKeyRouteAccess,
 } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
-import {
-  collectRequestedBrandIds,
-  collectRequestedRecordIds,
-} from '@api/helpers/utils/auth/api-key-brand-restriction.util';
+import type { BrandNamingRequest } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
+import { assertRequestWithinKeyBrands } from '@api/helpers/utils/auth/assert-within-key-brands.util';
 import { MCP_ACTION_ORIGIN_PROOF_HEADER } from '@genfeedai/contracts';
 import {
   isAgentSignupApiKey,
@@ -192,7 +189,7 @@ export class ApiKeyAuthGuard implements CanActivate {
   private async resolveBrandReach(
     apiKey: ApiKeyDocument,
     organizationId: string,
-    request: Parameters<typeof collectRequestedBrandIds>[0],
+    request: BrandNamingRequest,
   ): Promise<{ allowedBrandIds: string[] | undefined; brandId: string }> {
     const keyAllowedBrandIds = readApiKeyAllowedBrandIds(apiKey.metadata);
     const [allowedBrandIds, defaultBrandId] = await Promise.all([
@@ -211,10 +208,12 @@ export class ApiKeyAuthGuard implements CanActivate {
       throw new UnauthorizedException('API key has no brand left to act on');
     }
     if (allowedBrandIds) {
-      await this.assertWithinKeyBrands(
-        organizationId,
-        allowedBrandIds,
-        request,
+      await assertRequestWithinKeyBrands(request, allowedBrandIds, (ids) =>
+        this.apiKeysService.findRecordOutsideBrands(
+          organizationId,
+          allowedBrandIds,
+          ids,
+        ),
       );
     }
 
@@ -226,37 +225,6 @@ export class ApiKeyAuthGuard implements CanActivate {
         (await this.apiKeysService.resolveAnyBrandId(organizationId)));
 
     return { allowedBrandIds, brandId: brandId ?? '' };
-  }
-
-  /**
-   * A brand-restricted key gets 404 for a brand, post or ingredient outside its
-   * list, wherever the request names it.
-   */
-  private async assertWithinKeyBrands(
-    organizationId: string,
-    allowedBrandIds: readonly string[],
-    request: Parameters<typeof collectRequestedBrandIds>[0],
-  ): Promise<void> {
-    if (
-      collectRequestedBrandIds(request).some(
-        (brandId) => !allowedBrandIds.includes(brandId),
-      )
-    ) {
-      throw new NotFoundException('Brand');
-    }
-
-    const recordIds = collectRequestedRecordIds(request);
-    if (recordIds.length === 0) {
-      return;
-    }
-    const outside = await this.apiKeysService.findRecordOutsideBrands(
-      organizationId,
-      allowedBrandIds,
-      recordIds,
-    );
-    if (outside) {
-      throw new NotFoundException(outside);
-    }
   }
 
   /**
