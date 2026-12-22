@@ -24,6 +24,10 @@ import {
   removeCredentialWithLearning,
 } from '@api/collections/credentials/services/credential-learning-mutation.util';
 import { ProviderAccountPurgeService } from '@api/collections/credentials/services/provider-account-purge.service';
+import {
+  connectedHandleWhere,
+  refuseHiddenOnlyMatch,
+} from '@api/collections/credentials/utils/connected-handle-match.util';
 import { patchCredentialIfUnchanged } from '@api/collections/credentials/utils/credential-conditional-patch.util';
 import {
   hashOAuthRequestToken,
@@ -45,7 +49,6 @@ import { AccessBootstrapCacheService } from '@api/common/services/access-bootstr
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
-import { escapeLikeWildcards } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { assertUrlNotPrivate } from '@api/helpers/utils/ssrf/ssrf.util';
 import { scopedWhere } from '@api/index';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -72,8 +75,6 @@ import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 export type { ResolveBrandAccountOptions } from '@api/collections/credentials/credential.types';
-
-const LEADING_AT_SIGN_PATTERN = /^@/;
 
 /** Reconnect intent lives on warmupSignals, never in the OAuth state nonce. */
 const OAUTH_CONNECT_INTENT_STORAGE_KEY = 'oauthConnectIntent';
@@ -400,20 +401,15 @@ export class CredentialsService
     });
   }
 
-  findByHandle(
+  /** Connected accounts that use exactly this handle; several may. */
+  async findConnectedByHandle(
     handle: string,
     organizationId: string,
-  ): Promise<CredentialDocument | null> {
-    const normalizedHandle = handle.replace(LEADING_AT_SIGN_PATTERN, '');
-
-    return this.findOne(
-      scopedWhere(organizationId, {
-        externalHandle: {
-          contains: escapeLikeWildcards(normalizedHandle),
-          mode: 'insensitive',
-        },
-        isConnected: true,
-      }),
+  ): Promise<CredentialDocument[]> {
+    return refuseHiddenOnlyMatch(
+      await this.find(
+        scopedWhere(organizationId, connectedHandleWhere(handle)),
+      ),
     );
   }
 
