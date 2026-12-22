@@ -78,6 +78,7 @@ interface Harness {
   jobs: Array<Record<string, unknown>>;
   metadata: Map<string, Record<string, unknown>>;
   published: Array<{ eventType: string; id: string }>;
+  uploadSources: unknown[];
 }
 
 function makeHarness(options: {
@@ -98,6 +99,7 @@ function makeHarness(options: {
   const harness: Omit<Harness, 'controller'> = {
     createdMedia: [],
     errors: [],
+    uploadSources: [],
     failures: [],
     ingredients: [],
     issuedUrls: [],
@@ -130,11 +132,14 @@ function makeHarness(options: {
     },
   };
   const filesClientService = {
-    uploadToS3: async (id: string) => ({
-      duration: 8,
-      publicUrl: `https://cdn.example/videos/${id}.mp4`,
-      s3Key: `videos/${id}.mp4`,
-    }),
+    uploadToS3: async (id: string, _type: string, source: unknown) => {
+      harness.uploadSources.push(source);
+      return {
+        duration: 8,
+        publicUrl: `https://cdn.example/videos/${id}.mp4`,
+        s3Key: `videos/${id}.mp4`,
+      };
+    },
   };
   const ingredientsService = {
     patch: async (id: string, update: Record<string, unknown>) => {
@@ -256,6 +261,9 @@ describe('VideosEffectsController', () => {
         status: IngredientStatus.GENERATED,
         transformations: [TransformationCategory.REVERSED],
       },
+    ]);
+    expect(harness.uploadSources).toEqual([
+      { discardAfterUpload: true, path: OUTPUT_PATH, type: 'file' },
     ]);
     expect(harness.metadata).toEqual(
       new Map([['metadata-1', { duration: 8 }]]),

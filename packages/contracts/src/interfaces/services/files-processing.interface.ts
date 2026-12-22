@@ -6,7 +6,11 @@
 import type { FileInputType } from '../..';
 
 export type UploadSource =
-  | { type: FileInputType.FILE; path: string }
+  | {
+      type: FileInputType.FILE;
+      path: string;
+      discardAfterUpload?: boolean;
+    }
   | { type: FileInputType.URL; url: string }
   | { type: FileInputType.BASE64; data: string; contentType: string }
   | { type: FileInputType.BUFFER; data: Buffer; contentType: string };
@@ -14,6 +18,8 @@ export type UploadSource =
 export interface IApiUploadSource {
   type: FileInputType;
   path?: string;
+  /** Delete `path` once it is stored; only the files service can reach it. */
+  discardAfterUpload?: boolean;
   url?: string;
   data?: string;
   contentType?: string;

@@ -369,6 +369,13 @@ describe('VideosResizeController', () => {
       status: IngredientStatus.GENERATED,
       transformations: [TransformationCategory.RESIZED],
     });
+    expect(
+      mockServices.filesClientService.uploadToS3.mock.calls[0]?.[2],
+    ).toEqual({
+      discardAfterUpload: true,
+      path: '/tmp/video.mp4',
+      type: 'file',
+    });
     expect(metadata.rows).toEqual(
       new Map([[metadataId, { height: 1080, width: 1920 }]]),
     );
