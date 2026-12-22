@@ -673,6 +673,7 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
       ...(state.request.autonomyMode
         ? { autonomyMode: state.request.autonomyMode }
         : {}),
+      ...(state.request.isSubAgent ? { isSubAgent: true } : {}),
       executionId: state.executionId,
       executionMode: 'background',
       generationEntry: parseGenerationEntry(state.request.generationEntry),

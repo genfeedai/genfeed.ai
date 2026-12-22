@@ -129,6 +129,23 @@ describe('AgentTurnAcceptanceService', () => {
     });
   });
 
+  it.each([
+    ['a turn another agent started', true],
+    ['a turn a person sent', undefined],
+  ])('queues %s as such', async (_label, isSubAgent) => {
+    await service.accept(
+      {
+        clientRequestId: 'who-started',
+        content: 'A coast',
+        ...(isSubAgent ? { isSubAgent } : {}),
+      },
+      { organizationId: 'org-1', userId: 'user-1' },
+    );
+
+    const [queued] = workflowRunner.enqueueWorkflow.mock.calls[0];
+    expect(queued.inputValues.request.isSubAgent).toBe(isSubAgent);
+  });
+
   it('captures each invocation entry instead of caller or conversation source labels', async () => {
     const generationEntry = {
       channel: GenerationEntryChannel.DESKTOP,

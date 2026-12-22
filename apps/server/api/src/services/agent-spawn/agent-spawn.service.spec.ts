@@ -41,7 +41,6 @@ describe('AgentSpawnService', () => {
       ...overrides,
     });
   let savedMode: AgentThreadMode;
-  let threadConfigs: Record<string, Record<string, unknown>>;
 
   let brandContext: BrandContext;
   let contextRequests: Array<Record<string, unknown>>;
@@ -59,13 +58,16 @@ describe('AgentSpawnService', () => {
     turns = [];
     lookups = [];
     savedMode = AgentThreadMode.AUTO;
-    threadConfigs = {};
 
     const orchestrator = {
       chat: async (
         request: Record<string, unknown>,
         context: Record<string, unknown>,
       ) => {
+        // The real turn queue refuses a request without one.
+        if (!request.clientRequestId) {
+          throw new Error('clientRequestId is required.');
+        }
         turns.push({ context, request });
         return {
           clientRequestId: 'client-request-1',
@@ -99,9 +101,6 @@ describe('AgentSpawnService', () => {
         getDefaultModelKey: async () => DEFAULT_AGENT_CHAT_MODEL_KEY,
       } as unknown as AgentChatModelRegistryService,
       {
-        findOneSelect: async (where: { id: string }) => ({
-          config: threadConfigs[where.id] ?? {},
-        }),
         resolveSavedMode: async () => savedMode,
       } as unknown as AgentThreadsService,
       moduleRef as unknown as ModuleRef,
@@ -225,7 +224,7 @@ describe('AgentSpawnService', () => {
       expect(turns[0]?.request.brandId).toBe('brand-7');
     });
 
-    it('marks its thread as a sub-agent thread', async () => {
+    it('tells the queued turn that an agent started it', async () => {
       await spawn();
 
       expect(turns[0]?.request.isSubAgent).toBe(true);
@@ -239,14 +238,37 @@ describe('AgentSpawnService', () => {
     });
 
     it('cannot start a sub-agent of its own', async () => {
-      threadConfigs['sub-thread'] = { isSubAgent: true };
-
-      const result = await spawn({
-        parentLimits: { threadId: 'sub-thread' },
-      });
+      const result = await spawn({ parentLimits: { isSubAgent: true } });
 
       expect(result.success).toBe(false);
       expect(turns).toEqual([]);
     });
+
+    it('starts one when a person follows up in its thread, in their mode', async () => {
+      savedMode = MANUAL;
+
+      const result = await spawn({
+        parentLimits: { agentMode: AUTO, startedSubAgentCount: 0 },
+      });
+
+      expect(result.success).toBe(true);
+      expect(turns[0]?.request.agentMode).toBe(MANUAL);
+    });
+
+    it.each([
+      [4, true],
+      [5, false],
+      [6, false],
+    ])(
+      'after %s sub-agents, another starting is %s',
+      async (startedSubAgentCount, isStarted) => {
+        const result = await spawn({
+          parentLimits: { startedSubAgentCount },
+        });
+
+        expect(result.success).toBe(isStarted);
+        expect(turns).toHaveLength(isStarted ? 1 : 0);
+      },
+    );
   });
 });

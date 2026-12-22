@@ -216,6 +216,7 @@ export function projectAgentTurnRequest(
     content,
     threadId,
     ...(agentBrief ? { agentBrief } : {}),
+    ...(request.isSubAgent === true ? { isSubAgent: true } : {}),
     ...(creditBudget !== undefined
       ? { creditBudget: creditBudget as number }
       : {}),

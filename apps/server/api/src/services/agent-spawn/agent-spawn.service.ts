@@ -1,15 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
-import {
-  isSubAgentThreadConfig,
-  stricterThreadMode,
-} from '@api/collections/agent-threads/utils/agent-thread-sub-agent.util';
+import { stricterThreadMode } from '@api/collections/agent-threads/utils/agent-thread-sub-agent.util';
+import { MAX_ORCHESTRATED_STRATEGIES_PER_RUN } from '@api/services/agent-campaign/orchestrator.constants';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import type { AgentOrchestratorService } from '@api/services/agent-orchestrator/agent-orchestrator.service';
 import { getAgentTypeConfig } from '@api/services/agent-orchestrator/constants/agent-type-config.constant';
 import type { AgentChatContext } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { SYSTEM_PROMPT_MANAGER } from '@api/services/agent-spawn/constants/spawn-system-prompt.constant';
-import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { AgentThreadModeValue } from '@genfeedai/actions';
 import { AgentType } from '@genfeedai/contracts';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
@@ -27,7 +25,10 @@ export interface SpawnSubAgentParams {
   parentLimits: {
     agentMode?: AgentThreadModeValue;
     creditBudget?: number;
-    threadId?: string;
+    /** True when another agent started this run, not a person. */
+    isSubAgent?: boolean;
+    /** Sub-agents this run has already started. */
+    startedSubAgentCount?: number;
   };
 }
 
@@ -60,8 +61,9 @@ export class AgentSpawnService implements OnModuleInit {
 
   /**
    * The only place an agent creates another. The sub-agent keeps the user,
-   * brand and API key of its parent, never runs in a freer mode, and cannot
-   * create agents of its own.
+   * brand and API key of its parent and never runs in a freer mode. The run
+   * that starts it on its task cannot start agents of its own; a person who
+   * follows up in its thread can.
    */
   async spawnSubAgent(params: SpawnSubAgentParams): Promise<AgentToolResult> {
     const { agentType, task, credentialId, parentContext, parentLimits } =
@@ -71,13 +73,16 @@ export class AgentSpawnService implements OnModuleInit {
     if (parentLimits.creditBudget !== undefined) {
       return refusal('A run with a credit budget cannot start a sub-agent');
     }
-    if (
-      await this.isSubAgentThread(
-        parentLimits.threadId,
-        parentContext.organizationId,
-      )
-    ) {
+    if (parentLimits.isSubAgent) {
       return refusal('A sub-agent cannot start another sub-agent');
+    }
+    if (
+      (parentLimits.startedSubAgentCount ?? 0) >=
+      MAX_ORCHESTRATED_STRATEGIES_PER_RUN
+    ) {
+      return refusal(
+        `A run can start at most ${MAX_ORCHESTRATED_STRATEGIES_PER_RUN} sub-agents`,
+      );
     }
 
     const agentMode = stricterThreadMode(
@@ -123,6 +128,8 @@ export class AgentSpawnService implements OnModuleInit {
         agentMode,
         agentType,
         ...(brandId ? { brandId } : {}),
+        // Every queued turn needs one; each spawn is its own turn.
+        clientRequestId: randomUUID(),
         content: task,
         isSubAgent: true,
         model:
@@ -146,19 +153,5 @@ export class AgentSpawnService implements OnModuleInit {
       },
       success: true,
     };
-  }
-
-  private async isSubAgentThread(
-    threadId: string | undefined,
-    organizationId: string,
-  ): Promise<boolean> {
-    if (!threadId) {
-      return false;
-    }
-    const thread = await this.agentThreadsService.findOneSelect(
-      scopedWhere(organizationId, { id: threadId }),
-      { config: true },
-    );
-    return isSubAgentThreadConfig(thread?.config);
   }
 }

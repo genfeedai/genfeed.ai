@@ -7,7 +7,7 @@ const params = {
   context: { organizationId: 'org-1', userId: 'user-1' },
   policy: { brandId: 'brand-1' },
   source: 'chat',
-  state: { totalCreditsUsed: 0 },
+  state: { toolCalls: [], totalCreditsUsed: 0 },
   thinkingModel: 'model-1',
   threadId: 'thread-1',
 } as unknown as RoundParams;
@@ -30,5 +30,41 @@ describe('buildToolExecutionContext', () => {
     expect(
       buildToolExecutionContext(params, undefined, null),
     ).not.toHaveProperty('isBestQualityRequested');
+  });
+
+  it('says whether another agent started the run', () => {
+    expect(
+      buildToolExecutionContext(
+        {
+          ...params,
+          context: { ...params.context, isSubAgent: true },
+        },
+        undefined,
+        null,
+      ).isSubAgent,
+    ).toBe(true);
+    expect(
+      buildToolExecutionContext(params, undefined, null),
+    ).not.toHaveProperty('isSubAgent');
+  });
+
+  it('counts the sub-agents the run has started', () => {
+    const toolCalls = [
+      { status: 'completed', toolName: 'spawn_content_agent' },
+      { status: 'completed', toolName: 'request_asset' },
+      { status: 'failed', toolName: 'spawn_content_agent' },
+      { status: 'completed', toolName: 'create_post' },
+    ];
+
+    expect(
+      buildToolExecutionContext(
+        {
+          ...params,
+          state: { ...params.state, toolCalls },
+        } as unknown as RoundParams,
+        undefined,
+        null,
+      ).startedSubAgentCount,
+    ).toBe(2);
   });
 });

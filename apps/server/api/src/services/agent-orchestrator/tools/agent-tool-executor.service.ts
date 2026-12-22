@@ -151,6 +151,10 @@ export interface ToolExecutionContext {
   /** Transient constraint issued by mutation authorization; stripped from incoming contexts. */
   proactiveTextDraftOnly?: true;
   creditBudget?: number;
+  /** Another agent started this run on its task; no person did. */
+  isSubAgent?: boolean;
+  /** Sub-agents this run has already started. */
+  startedSubAgentCount?: number;
   apiKeyContext?: AgentApiKeyContext;
   /**
    * The authenticated principal a schedule saved by this tool call is bound to.

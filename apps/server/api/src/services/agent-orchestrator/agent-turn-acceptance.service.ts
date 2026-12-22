@@ -330,6 +330,7 @@ export class AgentTurnAcceptanceService {
         : {}),
       clientRequestId: request.clientRequestId,
       threadId,
+      ...(request.isSubAgent ? { isSubAgent: true } : {}),
       ...(request.agentType ? { agentType: request.agentType } : {}),
       ...(request.artifactReferences?.length
         ? { artifactReferences: request.artifactReferences }

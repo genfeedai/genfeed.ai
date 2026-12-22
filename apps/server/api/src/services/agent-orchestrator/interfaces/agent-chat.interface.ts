@@ -114,7 +114,7 @@ export interface AgentChatRequest {
   threadId?: string;
   /** Trusted internal provenance for a user-confirmed cross-thread handoff. */
   transferId?: string;
-  /** Trusted internal: another agent starts this thread. */
+  /** Trusted internal: another agent starts this run. */
   isSubAgent?: boolean;
   model?: string;
   source?: 'agent' | 'proactive';
@@ -146,6 +146,8 @@ export interface AgentChatContext {
   agentBrief?: AgentRunBriefTargets;
   creditBudget?: number;
   autonomyMode?: AgentAutonomyMode;
+  /** Another agent started this run on its task; no person did. */
+  isSubAgent?: boolean;
   requestedSkillSlugs?: string[];
   apiKeyContext?: AgentApiKeyContext;
   /**
