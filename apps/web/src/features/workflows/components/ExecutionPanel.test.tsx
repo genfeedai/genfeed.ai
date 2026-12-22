@@ -4,17 +4,16 @@ import {
   ContextSidebarProvider,
 } from '@contexts/ui/context-sidebar-context';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ExecutionPanel } from './ExecutionPanel';
 
+const server = vi.hoisted(() => ({ reads: 0, status: 'COMPLETED' }));
 const getService = vi.hoisted(() => async () => ({
-  getExecution: async (id: string) => ({
-    id,
-    nodeResults: [],
-    progress: 42,
-    status: 'COMPLETED',
-  }),
+  getExecution: async (id: string) => {
+    server.reads += 1;
+    return { id, nodeResults: [], progress: 42, status: server.status };
+  },
 }));
 
 vi.mock('next-intl', async () => {
@@ -49,5 +48,38 @@ describe('ExecutionPanel', () => {
     expect(finished).toEqual([
       { id: 'run-1', status: WorkflowExecutionStatus.COMPLETED },
     ]);
+  });
+
+  it('stops asking about an unfinished run while the tab is hidden', async () => {
+    vi.useFakeTimers();
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('visible');
+    server.reads = 0;
+    server.status = 'RUNNING';
+
+    render(
+      <ContextSidebarProvider>
+        <ExecutionPanel
+          onClose={vi.fn()}
+          runId="run-2"
+          workflowId="workflow-1"
+        />
+      </ContextSidebarProvider>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(server.reads).toBe(1);
+
+    visibility.mockReturnValue('hidden');
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(server.reads).toBe(1);
+
+    visibility.mockReturnValue('visible');
+    await act(() => vi.advanceTimersByTimeAsync(2_500));
+    expect(server.reads).toBe(2);
+
+    visibility.mockRestore();
+    vi.useRealTimers();
+    server.status = 'COMPLETED';
   });
 });

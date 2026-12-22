@@ -252,6 +252,11 @@ function ContentPreview({
     let attempts = 0;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     const reconcile = async () => {
+      // Nobody is watching a hidden tab: wait without spending an attempt.
+      if (document.visibilityState === 'hidden') {
+        timeout = setTimeout(reconcile, 2_000);
+        return;
+      }
       attempts += 1;
       try {
         const asset = await apiService.getGeneratedAsset(
