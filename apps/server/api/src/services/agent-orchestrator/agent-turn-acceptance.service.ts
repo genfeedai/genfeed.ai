@@ -610,15 +610,21 @@ export class AgentTurnAcceptanceService {
       title: request.content.trim().slice(0, 120) || 'New thread',
       userId: context.userId,
     } satisfies Prisma.AgentThreadUncheckedCreateInput;
-    return this.prisma.agentThread.upsert({
-      create: createData,
-      select: { brandId: true, contextVersion: true },
-      update: {},
-      where: {
-        id: threadId,
-        isDeleted: false,
-        organizationId: context.organizationId,
-      },
+    // Insert-if-absent as one statement (ON CONFLICT DO NOTHING). An upsert
+    // keyed on `id` plus other filters is not a single statement: two sends of
+    // one request both miss the row, and the second insert fails.
+    await this.prisma.agentThread.createMany({
+      data: [createData],
+      skipDuplicates: true,
     });
+    const thread = await this.prisma.agentThread.findFirst({
+      select: { brandId: true, contextVersion: true },
+      where: scopedWhere(context.organizationId, { id: threadId }),
+    });
+    if (!thread) {
+      // The id is taken by a deleted thread or one of another organization.
+      throw new ConflictException('Agent thread id is already in use');
+    }
+    return thread;
   }
 }

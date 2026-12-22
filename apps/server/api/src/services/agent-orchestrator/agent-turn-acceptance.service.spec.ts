@@ -12,7 +12,11 @@ import {
   GenerationEntryChannel,
 } from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AgentTurnAcceptanceService,
@@ -27,6 +31,8 @@ describe('AgentTurnAcceptanceService', () => {
   };
   const prisma = {
     agentThread: {
+      createMany: vi.fn(),
+      findFirst: vi.fn(),
       findFirstOrThrow: vi.fn(),
       upsert: vi.fn(),
     },
@@ -70,12 +76,29 @@ describe('AgentTurnAcceptanceService', () => {
         contextVersion: 1,
       },
     });
-    prisma.agentThread.upsert.mockImplementation(({ create }) =>
-      Promise.resolve({
-        brandId: create.brandId,
-        contextVersion: create.contextVersion,
-      }),
+    // A thread table with its primary key. `upsert` behaves as Prisma runs one
+    // with filters beside the id: a read, then an insert that can lose.
+    const threads = new Map<string, Record<string, unknown>>();
+    prisma.agentThread.createMany.mockImplementation(async ({ data }) => {
+      for (const row of data) {
+        if (!threads.has(row.id)) threads.set(row.id, row);
+      }
+    });
+    prisma.agentThread.findFirst.mockImplementation(
+      async ({ where }) => threads.get(where.id) ?? null,
     );
+    prisma.agentThread.upsert.mockImplementation(async ({ create }) => {
+      const existing = threads.get(create.id);
+      await Promise.resolve();
+      if (existing) return existing;
+      if (threads.has(create.id)) {
+        throw Object.assign(new Error('Unique constraint failed'), {
+          code: 'P2002',
+        });
+      }
+      threads.set(create.id, create);
+      return create;
+    });
     workflowRunner.enqueueWorkflow.mockResolvedValue({
       executionId: 'execution-1',
     });
@@ -105,10 +128,34 @@ describe('AgentTurnAcceptanceService', () => {
       { organizationId: 'org-1', userId: 'user-1' },
     );
 
-    const [{ create }] = prisma.agentThread.upsert.mock.calls[0];
+    const [create] = prisma.agentThread.createMany.mock.calls[0][0].data;
     expect(readAgentThreadModelChoices(create.config)).toEqual({
       image: { choiceId: 'hd', modelKey: '' },
     });
+  });
+
+  it('gives two identical sends made at once the same accepted turn', async () => {
+    const send = () =>
+      service.accept(
+        { clientRequestId: 'sent-twice', content: 'A coast' },
+        { organizationId: 'org-1', userId: 'user-1' },
+      );
+
+    const [first, second] = await Promise.all([send(), send()]);
+
+    expect({ ...second, queuedAt: first.queuedAt }).toEqual(first);
+  });
+
+  it('refuses a thread id that is taken by a thread the request cannot read', async () => {
+    prisma.agentThread.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.accept(
+        { clientRequestId: 'taken', content: 'A coast' },
+        { organizationId: 'org-1', userId: 'user-1' },
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(workflowRunner.enqueueWorkflow).not.toHaveBeenCalled();
   });
 
   it('records on the new thread that another agent started it', async () => {
@@ -122,7 +169,7 @@ describe('AgentTurnAcceptanceService', () => {
       { organizationId: 'org-1', userId: 'user-1' },
     );
 
-    const [{ create }] = prisma.agentThread.upsert.mock.calls[0];
+    const [create] = prisma.agentThread.createMany.mock.calls[0][0].data;
     expect(create.config).toMatchObject({ isSubAgent: true });
     expect(readAgentThreadModelChoices(create.config)).toEqual({
       image: { choiceId: 'hd', modelKey: '' },
@@ -757,7 +804,7 @@ describe('AgentTurnAcceptanceService', () => {
         threadId: 'thread-existing',
       }),
     );
-    expect(prisma.agentThread.upsert).not.toHaveBeenCalled();
+    expect(prisma.agentThread.createMany).not.toHaveBeenCalled();
   });
 
   it('refuses to accept a turn on an archived thread', async () => {
@@ -1049,7 +1096,7 @@ describe('AgentTurnAcceptanceService', () => {
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
 
-      expect(prisma.agentThread.upsert).not.toHaveBeenCalled();
+      expect(prisma.agentThread.createMany).not.toHaveBeenCalled();
       expect(workflowRunner.enqueueWorkflow).not.toHaveBeenCalled();
       expect(agentMessagesService.addMessage).not.toHaveBeenCalled();
     });
@@ -1072,7 +1119,7 @@ describe('AgentTurnAcceptanceService', () => {
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(prisma.agentThread.upsert).not.toHaveBeenCalled();
+      expect(prisma.agentThread.createMany).not.toHaveBeenCalled();
       expect(workflowRunner.enqueueWorkflow).not.toHaveBeenCalled();
       expect(agentMessagesService.addMessage).not.toHaveBeenCalled();
     });
