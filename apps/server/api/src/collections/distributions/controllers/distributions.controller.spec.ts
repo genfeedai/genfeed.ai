@@ -144,6 +144,24 @@ describe('DistributionsController', () => {
       });
     });
 
+    it.each([undefined, '2026-11-07T09:00:00.000Z'])(
+      'does not forward a caller chat id to Telegram (scheduledAt %s)',
+      async (scheduledAt) => {
+        const body = {
+          ...message,
+          chatId: '-100999',
+          scheduledAt,
+          text: 'Hello',
+        };
+
+        await controller.create(body, user);
+
+        expect(distributions.get('distribution-1')).not.toHaveProperty(
+          'chatId',
+        );
+      },
+    );
+
     it('rejects an unsupported platform without sending', async () => {
       await expect(
         controller.create(
