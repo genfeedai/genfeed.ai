@@ -401,9 +401,9 @@ export class DefaultRecurringContentService {
 
     // Retry loop: Serializable transactions can fail with P2034 when a
     // concurrent write to `workflows` (even to a different org/brand) creates a
-    // read/write conflict under snapshot isolation. The fix in PR #892 adds an
-    // index on (organizationId, isDeleted) so conflicts are scoped to matching
-    // pages rather than the whole relation, dramatically reducing false positives.
+    // read/write conflict under snapshot isolation. The indexes leading with
+    // organizationId scope conflicts to matching pages rather than the whole
+    // relation, dramatically reducing false positives.
     // The retry loop handles the residual cases (genuine same-predicate conflicts
     // that the index cannot eliminate). Three attempts are sufficient — genuine
     // conflicts resolve within 1-2 retries; more than 3 indicates a systemic
@@ -412,10 +412,10 @@ export class DefaultRecurringContentService {
       try {
         await this.prisma.$transaction(
           async (tx) => {
-            // Re-check inside the transaction. With the new (organizationId,
-            // isDeleted) index, Postgres can take a page-level predicate lock
-            // instead of a relation-level one, so concurrent writes to
-            // workflows rows in other organizations no longer cause false P2034s.
+            // Re-check inside the transaction. Through an index, Postgres takes
+            // a page-level predicate lock instead of a relation-level one, so
+            // concurrent writes to workflows rows in other organizations do not
+            // cause false P2034s.
             const existing = await tx.workflow.findFirst({
               select: { id: true },
               where: scopedWhere(params.organizationId, {
