@@ -1,11 +1,8 @@
 import path from 'node:path';
 import { ConfigService } from '@files/config/config.service';
 import { FilesService } from '@files/services/files/files.service';
-import { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import { LoggerService } from '@libs/logger/logger.service';
-import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
-import { Observable, of, throwError } from 'rxjs';
 import sharp from 'sharp';
 import type { Mock, Mocked } from 'vitest';
 
@@ -47,20 +44,13 @@ function mockFailingFfmpegProcess(code = 1) {
 describe('FilesService', () => {
   let service: FilesService;
   let loggerService: Mocked<LoggerService>;
-  let httpService: { get: Mock };
 
   const mockBuffer = Buffer.from('test');
   const mockIngredientId = 'test-ingredient-123';
 
   beforeEach(async () => {
-    httpService = { get: vi.fn() };
-
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        {
-          provide: FileRuntimeSettingsService,
-          useValue: { get: async () => ({ imageCompressionQuality: 50 }) },
-        },
         FilesService,
         {
           provide: ConfigService,
@@ -77,10 +67,6 @@ describe('FilesService', () => {
             log: vi.fn(),
             warn: vi.fn(),
           },
-        },
-        {
-          provide: HttpService,
-          useValue: httpService,
         },
       ],
     }).compile();
@@ -215,105 +201,6 @@ describe('FilesService', () => {
     });
   });
 
-  describe('prepareAllFiles', () => {
-    it('downloads images, voices, and background music from frames', async () => {
-      httpService.get.mockReturnValue(of({ data: Buffer.from('binary-data') }));
-      (sharp as unknown as Mock).mockReturnValue({
-        jpeg: vi.fn().mockReturnThis(),
-        resize: vi.fn().mockReturnThis(),
-        rotate: vi.fn().mockReturnThis(),
-        toFile: vi.fn().mockResolvedValue(undefined),
-      });
-
-      const frames = [
-        {
-          duration: 3,
-          image: 'img-1',
-          overlayText: 'hi',
-          voice: 'voice-1',
-          voiceText: 'hello there',
-        },
-      ];
-
-      const result = await service.prepareAllFiles(
-        mockIngredientId,
-        frames,
-        'music-1',
-      );
-
-      expect(result.images).toEqual(['img-1']);
-      expect(result.voices).toEqual(['voice-1']);
-      expect(result.captions).toEqual([
-        { duration: 3, overlayText: 'hi', voiceText: 'hello there' },
-      ]);
-      expect(httpService.get).toHaveBeenCalled();
-    });
-
-    it('downloads image-to-videos instead of images when present', async () => {
-      httpService.get.mockReturnValue(of({ data: Buffer.from('binary-data') }));
-
-      const frames = [{ duration: 3, imageToVideo: 'clip-1', voiceText: 'hi' }];
-
-      const result = await service.prepareAllFiles(
-        mockIngredientId,
-        frames,
-        '',
-      );
-
-      expect(result.imageToVideos).toEqual(['clip-1']);
-      expect(result.images).toEqual([]);
-    });
-  });
-
-  describe('downloadFile', () => {
-    it('writes non-image files with fs.writeFileSync', async () => {
-      httpService.get.mockReturnValue(of({ data: Buffer.from('binary-data') }));
-
-      const filePath = await service.downloadFile(
-        mockIngredientId,
-        'voices',
-        'voice-1',
-        0,
-      );
-
-      expect(fs.writeFileSync).toHaveBeenCalled();
-      expect(filePath).toContain('frame-0.mp3');
-    });
-
-    it('processes image files through sharp instead of writeFileSync', async () => {
-      httpService.get.mockReturnValue(of({ data: Buffer.from('binary-data') }));
-      const toFile = vi.fn().mockResolvedValue(undefined);
-      (sharp as unknown as Mock).mockReturnValue({
-        jpeg: vi.fn().mockReturnThis(),
-        resize: vi.fn().mockReturnThis(),
-        rotate: vi.fn().mockReturnThis(),
-        toFile,
-      });
-
-      const filePath = await service.downloadFile(
-        mockIngredientId,
-        'images',
-        'img-1',
-        0,
-      );
-
-      expect(toFile).toHaveBeenCalled();
-      expect(fs.writeFileSync).not.toHaveBeenCalled();
-      expect(filePath).toContain('frame-0.jpeg');
-    });
-
-    it('logs and wraps errors when the download fails', async () => {
-      httpService.get.mockReturnValue(
-        throwError(() => new Error('network down')),
-      );
-
-      await expect(
-        service.downloadFile(mockIngredientId, 'voices', 'voice-1', 0),
-      ).rejects.toThrow('Failed to download file: network down');
-      expect(loggerService.error).toHaveBeenCalled();
-    });
-  });
-
   describe('addWatermark', () => {
     it('runs ffmpeg with a drawtext filter and returns the output path', async () => {
       mockSuccessfulFfmpegProcess();
@@ -354,118 +241,6 @@ describe('FilesService', () => {
         '-protocol_whitelist',
         'file',
       ]);
-    });
-  });
-
-  describe('addTextOverlay', () => {
-    it('downloads the source video and adds a text overlay using provided dimensions', async () => {
-      httpService.get.mockReturnValue(of({ data: Buffer.from('video-data') }));
-      mockSuccessfulFfmpegProcess();
-
-      const result = await service.addTextOverlay(
-        mockIngredientId,
-        'https://example.com/source.mp4',
-        'Hello world',
-        'bottom',
-        { height: 1920, width: 1080 },
-      );
-
-      expect(fs.writeFileSync).toHaveBeenCalled();
-      expect(result).toContain('text_overlay.mp4');
-
-      expect(
-        ((spawn as Mock).mock.calls[0][1] as string[]).join(' '),
-      ).toContain('-c:v libx264 -preset fast');
-      expect(execFile).not.toHaveBeenCalled();
-    });
-
-    it('cleans up the downloaded input file when deletion is enabled', async () => {
-      httpService.get.mockReturnValue(of({ data: Buffer.from('video-data') }));
-      mockSuccessfulFfmpegProcess();
-
-      await service.addTextOverlay(
-        mockIngredientId,
-        'https://example.com/source.mp4',
-        'Hello world',
-        'top',
-        { height: 1920, width: 1080 },
-      );
-
-      expect(fs.unlinkSync).toHaveBeenCalled();
-    });
-
-    it('rethrows and logs when ffmpeg fails', async () => {
-      httpService.get.mockReturnValue(of({ data: Buffer.from('video-data') }));
-      mockFailingFfmpegProcess(1);
-
-      await expect(
-        service.addTextOverlay(
-          mockIngredientId,
-          'https://example.com/source.mp4',
-          'Hello world',
-          'center',
-          { height: 1920, width: 1080 },
-        ),
-      ).rejects.toThrow('ffmpeg exited with code 1');
-      expect(loggerService.error).toHaveBeenCalled();
-    });
-  });
-
-  describe('reverseVideo', () => {
-    it('downloads the source video and reverses it', async () => {
-      httpService.get.mockReturnValue(of({ data: Buffer.from('video-data') }));
-      mockSuccessfulFfmpegProcess();
-
-      const result = await service.reverseVideo(
-        mockIngredientId,
-        'https://example.com/source.mp4',
-      );
-
-      expect(result).toContain('reversed.mp4');
-
-      expect(
-        ((spawn as Mock).mock.calls[0][1] as string[]).join(' '),
-      ).toContain('-c:v libx264 -preset fast');
-    });
-
-    it('rethrows and logs when ffmpeg fails', async () => {
-      httpService.get.mockReturnValue(of({ data: Buffer.from('video-data') }));
-      mockFailingFfmpegProcess(1);
-
-      await expect(
-        service.reverseVideo(
-          mockIngredientId,
-          'https://example.com/source.mp4',
-        ),
-      ).rejects.toThrow('ffmpeg exited with code 1');
-      expect(loggerService.error).toHaveBeenCalled();
-    });
-  });
-
-  describe('mirrorVideo', () => {
-    it('downloads the source video and mirrors it', async () => {
-      httpService.get.mockReturnValue(of({ data: Buffer.from('video-data') }));
-      mockSuccessfulFfmpegProcess();
-
-      const result = await service.mirrorVideo(
-        mockIngredientId,
-        'https://example.com/source.mp4',
-      );
-
-      expect(result).toContain('mirrored.mp4');
-
-      expect(
-        ((spawn as Mock).mock.calls[0][1] as string[]).join(' '),
-      ).toContain('-c:v libx264 -preset fast');
-    });
-
-    it('rethrows and logs when ffmpeg fails', async () => {
-      httpService.get.mockReturnValue(of({ data: Buffer.from('video-data') }));
-      mockFailingFfmpegProcess(1);
-
-      await expect(
-        service.mirrorVideo(mockIngredientId, 'https://example.com/source.mp4'),
-      ).rejects.toThrow('ffmpeg exited with code 1');
     });
   });
 
@@ -712,176 +487,6 @@ describe('FilesService', () => {
 
     it('defaults isDeleteTempFilesEnabled to true', () => {
       expect(service.isDeleteTempFilesEnabled).toBe(true);
-    });
-  });
-
-  describe('prepareAllFiles', () => {
-    it('downloads files concurrently with bounded concurrency', async () => {
-      let inFlight = 0;
-      let maxConcurrent = 0;
-      const resolvers: Array<() => void> = [];
-
-      const downloadSpy = vi
-        .spyOn(service, 'downloadFile')
-        .mockImplementation(async (_id, _folder, fileUrl) => {
-          inFlight += 1;
-          maxConcurrent = Math.max(maxConcurrent, inFlight);
-          await new Promise<void>((resolve) => {
-            resolvers.push(resolve);
-          });
-          inFlight -= 1;
-          return `/tmp/${fileUrl}`;
-        });
-
-      const frames = Array.from({ length: 4 }, (_, i) => ({
-        duration: 3,
-        image: `img-${i}`,
-        overlayText: `Slide ${i}`,
-        voice: `voice-${i}`,
-        voiceText: `Voice ${i}`,
-      }));
-      const runPromise = service.prepareAllFiles(
-        mockIngredientId,
-        frames,
-        'music-1',
-      );
-
-      await vi.waitFor(() => {
-        expect(resolvers.length).toBe(5);
-      });
-      expect(maxConcurrent).toBe(5);
-
-      const firstBatch = resolvers.splice(0, 5);
-      for (const resolve of firstBatch) {
-        resolve();
-      }
-      await vi.waitFor(() => {
-        expect(resolvers.length).toBe(4);
-      });
-      const secondBatch = resolvers.splice(0, 4);
-      for (const resolve of secondBatch) {
-        resolve();
-      }
-
-      const prepared = await runPromise;
-      expect(downloadSpy).toHaveBeenCalledTimes(9);
-      expect(prepared.images).toHaveLength(4);
-      expect(prepared.voices).toHaveLength(4);
-      expect(maxConcurrent).toBe(5);
-    });
-
-    it('stops claiming new downloads and drains in-flight workers before rejecting', async () => {
-      const started: string[] = [];
-      const finished: string[] = [];
-      const resolvers: Array<() => void> = [];
-      let settled = false;
-
-      vi.spyOn(service, 'downloadFile').mockImplementation(
-        async (_id, _folder, fileId) => {
-          started.push(fileId);
-          if (fileId === 'img-0') {
-            await Promise.resolve();
-            throw new Error('download img-0 failed');
-          }
-          await new Promise<void>((resolve) => {
-            resolvers.push(resolve);
-          });
-          finished.push(fileId);
-          return `/tmp/${fileId}`;
-        },
-      );
-
-      const frames = Array.from({ length: 4 }, (_, i) => ({
-        duration: 3,
-        image: `img-${i}`,
-        overlayText: `Slide ${i}`,
-        voice: `voice-${i}`,
-        voiceText: `Voice ${i}`,
-      }));
-
-      const runPromise = service.prepareAllFiles(
-        mockIngredientId,
-        frames,
-        'music-1',
-      );
-      const observed = runPromise.then(
-        () => {
-          settled = true;
-        },
-        () => {
-          settled = true;
-        },
-      );
-
-      for (let i = 0; i < 20; i += 1) {
-        await Promise.resolve();
-      }
-      expect(started).toHaveLength(5);
-      expect(settled).toBe(false);
-      expect(finished).toEqual([]);
-
-      for (const resolve of resolvers) {
-        resolve();
-      }
-      await observed;
-      expect(started).toHaveLength(5);
-      expect(finished).toHaveLength(4);
-      await expect(runPromise).rejects.toThrow('download img-0 failed');
-    });
-
-    it('sets a finite per-request timeout and aborts stalled sibling downloads on first failure', async () => {
-      const receivedConfigs: Array<{
-        signal?: AbortSignal;
-        timeout?: number;
-      }> = [];
-      let siblingUnsubscribed = false;
-
-      httpService.get.mockImplementation(
-        (url: string, config?: { signal?: AbortSignal; timeout?: number }) => {
-          receivedConfigs.push(config ?? {});
-          if (url.endsWith('/img-0')) {
-            return throwError(() => new Error('img-0 failed'));
-          }
-          return new Observable(() => {
-            return () => {
-              siblingUnsubscribed = true;
-            };
-          });
-        },
-      );
-
-      const frames = [
-        { duration: 3, image: 'img-0', voiceText: 'a' },
-        { duration: 3, image: 'img-1', voiceText: 'b' },
-      ];
-
-      let settled = false;
-      const runPromise = service.prepareAllFiles(mockIngredientId, frames, '');
-      const observed = runPromise.then(
-        () => {
-          settled = true;
-        },
-        () => {
-          settled = true;
-        },
-      );
-
-      for (let i = 0; i < 20; i += 1) {
-        await Promise.resolve();
-      }
-
-      expect(settled).toBe(true);
-      await observed;
-      await expect(runPromise).rejects.toThrow(
-        'Failed to download file: img-0 failed',
-      );
-      expect(siblingUnsubscribed).toBe(true);
-      expect(receivedConfigs).toHaveLength(2);
-      for (const cfg of receivedConfigs) {
-        expect(cfg.timeout).toBe(30_000);
-        expect(cfg.signal).toBeInstanceOf(AbortSignal);
-      }
-      expect(receivedConfigs[1].signal?.aborted).toBe(true);
     });
   });
 });

@@ -1,12 +1,10 @@
 import { ConfigService } from '@files/config/config.service';
 import { FilesCaptionsService } from '@files/services/files/captions/files-captions.service';
-import { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import type {
   SlideText,
   Word,
 } from '@files/shared/interfaces/caption.interface';
 import { LoggerService } from '@libs/logger/logger.service';
-import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { Mock } from 'vitest';
 
@@ -68,19 +66,11 @@ describe('FilesCaptionsService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        {
-          provide: FileRuntimeSettingsService,
-          useValue: { get: async () => ({ imageCompressionQuality: 50 }) },
-        },
         FilesCaptionsService,
         { provide: ConfigService, useValue: { get: vi.fn() } },
         {
           provide: LoggerService,
           useValue: { error: vi.fn(), log: vi.fn() },
-        },
-        {
-          provide: HttpService,
-          useValue: { get: vi.fn(), post: vi.fn() },
         },
       ],
     }).compile();

@@ -17,11 +17,6 @@ const FILE_JOB_CONFIGS: Partial<Record<JobType, JobConfig>> = {
     defaultPriority: JOB_PRIORITY.HIGH,
     delay: 1000,
   },
-  [JOB_TYPES.PREPARE_ALL_FILES]: {
-    attempts: 3,
-    defaultPriority: JOB_PRIORITY.HIGH,
-    delay: 2000,
-  },
   [JOB_TYPES.CLEANUP_TEMP_FILES]: {
     attempts: 2,
     defaultPriority: JOB_PRIORITY.LOW,
@@ -67,10 +62,6 @@ export class FileQueueService extends BaseQueueService<FileJobData> {
       'download',
       data.params?.url || data.url || 'unknown URL',
     );
-  }
-
-  async addPrepareFilesJob(data: FileJobData): Promise<Job<FileJobData>> {
-    return this.addJob(JOB_TYPES.PREPARE_ALL_FILES, data, 'prepare files');
   }
 
   async addCleanupJob(data: FileJobData): Promise<Job<FileJobData>> {

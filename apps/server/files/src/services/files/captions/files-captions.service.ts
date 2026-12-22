@@ -9,11 +9,9 @@ import {
   guardFfprobeArgs,
 } from '@files/services/ffmpeg/helpers/ffmpeg-input-guard.helper';
 import { FilesService } from '@files/services/files/files.service';
-import { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import { SlideText, Word } from '@files/shared/interfaces/caption.interface';
 import { FFprobeData } from '@files/shared/interfaces/ffmpeg.interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
-import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import ffmpegPath from 'ffmpeg-static';
 
@@ -25,12 +23,10 @@ const WHITESPACE_RUN_PATTERN = /\s+/;
 @Injectable()
 export class FilesCaptionsService extends FilesService {
   constructor(
-    runtimeSettings: FileRuntimeSettingsService,
     public readonly configService: ConfigService,
     public readonly loggerService: LoggerService,
-    public readonly httpService: HttpService,
   ) {
-    super(runtimeSettings, configService, loggerService, httpService);
+    super(configService, loggerService);
   }
 
   private readonly execFileAsync = promisify(execFile);

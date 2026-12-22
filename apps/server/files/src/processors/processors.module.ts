@@ -4,13 +4,11 @@ import { RenderTaskProtectionService } from '@files/processors/render-task-prote
 import { ServicesModule } from '@files/services/services.module';
 import { YoutubeModule } from '@files/services/youtube/youtube.module';
 import { FILE_QUEUE_NAMES as QUEUE_NAMES } from '@genfeedai/contracts/queue';
-import { HttpModule } from '@nestjs/axios';
 import { BullModule } from '@nestjs/bullmq';
 import { Module } from '@nestjs/common';
 
 @Module({
   imports: [
-    HttpModule,
     ServicesModule,
     YoutubeModule,
     BullModule.registerQueue(

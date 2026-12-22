@@ -8,10 +8,7 @@ import {
 import { YoutubeOAuth2Util } from '@api/shared/utils/youtube-oauth/youtube-oauth.util';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { PostVisibility } from '@genfeedai/contracts';
-import type {
-  IFrameInput,
-  IJobStatusResponse,
-} from '@genfeedai/contracts/interfaces';
+import type { IJobStatusResponse } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -480,41 +477,6 @@ describe('FileQueueService', () => {
             inputPath: videoPath,
             width: 1080,
           },
-        }),
-        expect.objectContaining({ timeout: expect.any(Number) }),
-      );
-    });
-  });
-
-  describe('prepareAllFiles', () => {
-    it('should prepare all files for processing', async () => {
-      const ingredientId = testId('ingredient');
-      const frames = [{ id: 1 }, { id: 2 }] as unknown as IFrameInput[];
-      const musicId = 'music_123';
-      const mockResponse = { data: mockJobResponse };
-
-      vi.spyOn(httpService, 'post').mockReturnValue(
-        httpResponse(mockResponse.data),
-      );
-
-      const result = await service.prepareAllFiles(
-        ingredientId,
-        frames,
-        musicId,
-      );
-
-      expect(result).toEqual(mockJobResponse);
-      expect(httpService.post).toHaveBeenCalledWith(
-        'http://localhost:3012/v1/files/process/file',
-        expect.objectContaining({
-          ingredientId,
-          organizationId: 'system',
-          params: {
-            frames,
-            musicId,
-          },
-          type: 'prepare-all-files',
-          userId: 'system',
         }),
         expect.objectContaining({ timeout: expect.any(Number) }),
       );

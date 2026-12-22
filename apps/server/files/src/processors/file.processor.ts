@@ -1,6 +1,8 @@
 import * as fs from 'node:fs';
 import path from 'node:path';
 import { ConfigService } from '@files/config/config.service';
+import { DEFAULT_DOWNLOAD_MAX_BYTES } from '@files/constants/download.constants';
+import { downloadPublicMediaToFile } from '@files/services/audio-overlay/media-download';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { S3Service } from '@files/services/s3/s3.service';
 import { WebSocketService } from '@files/services/websocket/websocket.service';
@@ -13,11 +15,9 @@ import { FILE_QUEUE_NAMES as QUEUE_NAMES } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
 import { safeSharp } from '@libs/media/safe-sharp.util';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
-import { HttpService } from '@nestjs/axios';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject } from '@nestjs/common';
 import type { Job } from 'bullmq';
-import { firstValueFrom } from 'rxjs';
 
 const TRAILING_SLASH_PATTERN = /\/$/;
 
@@ -26,7 +26,6 @@ export class FileProcessor extends WorkerHost {
   constructor(
     private readonly configService: ConfigService,
     @Inject(FFmpegService) private readonly ffmpegService: FFmpegService,
-    @Inject(HttpService) private readonly httpService: HttpService,
     private readonly logger: LoggerService,
     @Inject(S3Service) private readonly s3Service: S3Service,
     @Inject(WebSocketService)
@@ -41,8 +40,6 @@ export class FileProcessor extends WorkerHost {
     switch (job.name) {
       case 'download-file':
         return await this.handleDownloadFile(job);
-      case 'prepare-all-files':
-        return await this.handlePrepareFiles(job);
       case 'cleanup-temp-files':
         return await this.handleCleanupFiles(job);
       case 'upload-to-s3':
@@ -81,161 +78,37 @@ export class FileProcessor extends WorkerHost {
       ) {
         throw new Error('The queued media source has no canonical stored key');
       }
-      // Download file
-      const response = await firstValueFrom(
-        this.httpService.get(downloadUrl, {
-          onDownloadProgress: (progressEvent) => {
-            const percentCompleted = Math.round(
-              (progressEvent.loaded * 100) / (progressEvent.total || 1),
-            );
-            void this.updateProgress(job, percentCompleted, 'Downloading...');
-          },
-          responseType: 'arraybuffer',
-        }),
+      const isImage = params.type === 'images' || params.type === 'trainings';
+      const downloadPath = isImage ? `${filePath}.source` : filePath;
+      await downloadPublicMediaToFile(
+        downloadUrl,
+        downloadPath,
+        DEFAULT_DOWNLOAD_MAX_BYTES,
+        this.configService,
       );
+      const { size } = await fs.promises.stat(downloadPath);
 
-      const buffer = Buffer.from(response.data);
-
-      if (params.type === 'images' || params.type === 'trainings') {
-        await safeSharp(buffer)
-          .rotate()
-          .resize({ width: 1080, withoutEnlargement: true })
-          .jpeg({ quality: 80 })
-          .toFile(filePath);
-      } else {
-        fs.writeFileSync(filePath, buffer);
+      if (isImage) {
+        try {
+          await safeSharp(downloadPath)
+            .rotate()
+            .resize({ width: 1080, withoutEnlargement: true })
+            .jpeg({ quality: 80 })
+            .toFile(filePath);
+        } finally {
+          await fs.promises.rm(downloadPath, { force: true });
+        }
       }
 
       await this.updateProgress(job, 100, 'Download complete');
 
       return {
         outputPath: filePath,
-        size: buffer.length,
+        size,
         success: true,
       };
     } catch (error: unknown) {
       this.logger.error(`Download failed for job ${job.id}:`, error);
-      throw error;
-    }
-  }
-
-  async handlePrepareFiles(job: Job<FileJobData>): Promise<JobResult> {
-    const { ingredientId, params } = job.data;
-    this.logger.log(
-      `Processing prepare files job ${job.id} for ingredient ${ingredientId}`,
-    );
-
-    try {
-      await this.updateProgress(job, 0, 'Starting file preparation...');
-
-      const frames = params.frames || [];
-      const results = {
-        captions: [] as {
-          duration: number;
-          voiceText: string;
-          overlayText: string;
-        }[],
-        images: [] as string[],
-        imageToVideos: [] as string[],
-        voices: [] as string[],
-      };
-
-      // Extract data from frames
-      const isDefined = (value: string | undefined): value is string =>
-        Boolean(value);
-      const images = frames.map((frame) => frame.image).filter(isDefined);
-      const voices = frames.map((frame) => frame.voice).filter(isDefined);
-      const imageToVideos = frames
-        .map((frame) => frame.imageToVideo)
-        .filter(isDefined);
-
-      results.captions = frames.map((frame) => ({
-        duration: frame.duration,
-        overlayText: frame.overlayText || '',
-        voiceText: frame.voiceText,
-      }));
-
-      let progress = 10;
-
-      // Download image-to-videos or images
-      if (imageToVideos.length > 0) {
-        this.logger.log('Downloading image-to-videos');
-        for (let i = 0; i < imageToVideos.length; i++) {
-          const filePath = await this.downloadIngredientFile(
-            ingredientId,
-            'image-to-videos',
-            imageToVideos[i],
-            i,
-          );
-          results.imageToVideos.push(filePath);
-          progress += 30 / imageToVideos.length;
-          await this.updateProgress(
-            job,
-            Math.round(progress),
-            `Downloading video ${i + 1}/${imageToVideos.length}`,
-          );
-        }
-      } else {
-        this.logger.log('Downloading images');
-        for (let i = 0; i < images.length; i++) {
-          const filePath = await this.downloadIngredientFile(
-            ingredientId,
-            'images',
-            images[i],
-            i,
-          );
-          results.images.push(filePath);
-          progress += 30 / images.length;
-          await this.updateProgress(
-            job,
-            Math.round(progress),
-            `Downloading image ${i + 1}/${images.length}`,
-          );
-        }
-      }
-
-      this.logger.log('Downloading voices');
-      for (let i = 0; i < voices.length; i++) {
-        const filePath = await this.downloadIngredientFile(
-          ingredientId,
-          'voices',
-          voices[i],
-          i,
-        );
-        results.voices.push(filePath);
-        progress += 30 / voices.length;
-        await this.updateProgress(
-          job,
-          Math.round(progress),
-          `Downloading voice ${i + 1}/${voices.length}`,
-        );
-      }
-
-      // Download background music
-      if (params.musicId) {
-        this.logger.log('Downloading background music');
-        await this.downloadIngredientFile(
-          ingredientId,
-          'musics',
-          params.musicId,
-          0,
-        );
-        progress += 10;
-        await this.updateProgress(
-          job,
-          Math.round(progress),
-          'Downloaded background music',
-        );
-      }
-
-      await this.updateProgress(job, 100, 'All files prepared');
-
-      return {
-        outputPath: this.ffmpegService.getTempPath('output', ingredientId),
-        success: true,
-      };
-    } catch (error: unknown) {
-      this.logger.error(`Prepare files failed for job ${job.id}:`, error);
       throw error;
     }
   }
@@ -420,39 +293,6 @@ export class FileProcessor extends WorkerHost {
       status,
       type: job.name,
     });
-  }
-
-  private async downloadIngredientFile(
-    scriptId: string,
-    type: string,
-    ingredientId: string,
-    index: number,
-  ): Promise<string> {
-    const ingredientsEndpoint = this.configService.ingredientsEndpoint;
-    const url = `${ingredientsEndpoint}/ingredients/${type}/${ingredientId}`;
-    const tempDir = this.ffmpegService.getTempPath(type, scriptId);
-
-    const extension = this.getExtension(type);
-    const filename = `frame-${index}.${extension}`;
-    const filePath = path.join(tempDir, filename);
-
-    const response = await firstValueFrom(
-      this.httpService.get(url, { responseType: 'arraybuffer' }),
-    );
-
-    const buffer = Buffer.from(response.data);
-
-    if (type === 'images' || type === 'trainings') {
-      await safeSharp(buffer)
-        .rotate()
-        .resize({ width: 1080, withoutEnlargement: true })
-        .jpeg({ quality: 80 })
-        .toFile(filePath);
-    } else {
-      fs.writeFileSync(filePath, buffer);
-    }
-
-    return filePath;
   }
 
   private getExtension(type?: string): string {

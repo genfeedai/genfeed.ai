@@ -13,7 +13,6 @@ import { YoutubeOAuth2Util } from '@api/shared/utils/youtube-oauth/youtube-oauth
 import { JobState } from '@genfeedai/contracts';
 import type {
   IFileProcessingJob,
-  IFrameInput,
   IJobCancellationResponse,
   IJobResponse,
   IJobStatusResponse,
@@ -425,23 +424,6 @@ export class FileQueueService {
         width: dimensions?.width || 1080,
       },
       type: 'convert-to-portrait',
-      userId: 'system',
-    });
-  }
-
-  prepareAllFiles(
-    ingredientId: string,
-    frames: IFrameInput[],
-    musicId?: string,
-  ): Promise<IJobResponse> {
-    return this.processFile({
-      ingredientId,
-      organizationId: 'system',
-      params: {
-        frames,
-        musicId,
-      },
-      type: 'prepare-all-files',
       userId: 'system',
     });
   }
