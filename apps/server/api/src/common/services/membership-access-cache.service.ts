@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
 import { Traced } from '@libs/tracing/traced';
@@ -7,7 +8,7 @@ const MEMBERSHIP_PREFIX = 'member-access';
 // Short TTL bounds staleness for membership changes that don't flow through
 // the explicit invalidation choke point.
 const MEMBERSHIP_TTL_SECONDS = 60;
-// Outlives any entry written under the epoch.
+// Longer than any entry's TTL, so nothing outlives the epoch that replaced it.
 const EPOCH_TTL_SECONDS = 24 * 60 * 60;
 
 function buildEpochKey(userId: string): string {
@@ -20,8 +21,9 @@ function buildEpochKey(userId: string): string {
  *
  * Only a positive answer is cached. Entries are keyed by the user's
  * invalidation epoch, read before the membership is loaded, so a load that
- * started before an invalidation writes where nobody reads again. When Redis
- * cannot answer, the membership is loaded every time.
+ * started before an invalidation writes where nobody reads again. An epoch is
+ * never reused: a counter would restart once it expired and could name a live
+ * entry again. When Redis cannot answer, the membership is loaded every time.
  */
 @Traced()
 @Injectable()
@@ -80,11 +82,11 @@ export class MembershipAccessCacheService {
     }
 
     try {
-      await publisher
-        .multi()
-        .incr(buildEpochKey(userId))
-        .expire(buildEpochKey(userId), EPOCH_TTL_SECONDS)
-        .exec();
+      await publisher.setex(
+        buildEpochKey(userId),
+        EPOCH_TTL_SECONDS,
+        randomUUID(),
+      );
     } catch (error: unknown) {
       this.logger.error(
         `Failed to invalidate membership cache for user ${userId}`,

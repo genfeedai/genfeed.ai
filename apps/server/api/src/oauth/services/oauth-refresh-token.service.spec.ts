@@ -2,7 +2,10 @@ import 'reflect-metadata';
 
 import { hashToken } from '@api/auth/shared/pkce.util';
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
-import { MCP_ACTIVE_ORGANIZATION_METADATA_KEY } from '@genfeedai/contracts/constants';
+import {
+  MCP_ACTIVE_ORGANIZATION_METADATA_KEY,
+  MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY,
+} from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { plainToInstance } from 'class-transformer';
@@ -156,7 +159,9 @@ function buildHarness() {
     ),
     resolveEffectiveOrganizationId: vi.fn(async (row: ApiKeyRow) => {
       const active = row.metadata[MCP_ACTIVE_ORGANIZATION_METADATA_KEY];
-      return typeof active === 'string' &&
+      return row.metadata.kind === 'mcp-oauth-session' &&
+        row.metadata[MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY] === true &&
+        typeof active === 'string' &&
         activeMemberships.has(`${row.userId}:${active}`)
         ? active
         : row.organizationId;
@@ -862,6 +867,7 @@ describe('OAuthRefreshTokenService', () => {
     harness.seedApiKey({
       metadata: {
         [MCP_ACTIVE_ORGANIZATION_METADATA_KEY]: 'org-2',
+        [MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY]: true,
         kind: 'mcp-oauth-session',
         resource,
       },
@@ -873,6 +879,25 @@ describe('OAuthRefreshTokenService', () => {
     await expect(
       service.refresh(refreshGrant('plain-token')),
     ).resolves.toMatchObject({ token_type: 'Bearer' });
+  });
+
+  it('refuses a single-organization session whose owner is a member only elsewhere', async () => {
+    const harness = buildHarness();
+    const { activeMemberships, service } = harness;
+    harness.seedApiKey({
+      metadata: {
+        [MCP_ACTIVE_ORGANIZATION_METADATA_KEY]: 'org-2',
+        kind: 'mcp-oauth-session',
+        resource,
+      },
+    });
+    harness.seedRefreshToken('plain-token');
+    activeMemberships.clear();
+    activeMemberships.add('user-1:org-2');
+
+    await expect(
+      service.refresh(refreshGrant('plain-token')),
+    ).rejects.toMatchObject(invalidGrant);
   });
 
   it('narrows scopes on request and rejects widening', async () => {
