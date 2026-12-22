@@ -4,6 +4,11 @@ import { UnreadableMediaException } from '@files/helpers/exceptions/unreadable-m
 import { SecurityUtil } from '@files/helpers/utils/security/security.util';
 import { BinaryValidationService } from '@files/services/ffmpeg/config/binary-validation.service';
 import {
+  MEDIA_KILL_GRACE_MS,
+  MEDIA_MAX_DURATION_MS,
+  MEDIA_STALL_TIMEOUT_MS,
+} from '@files/services/ffmpeg/helpers/media-process.helper';
+import {
   FFmpegCoreService,
   FifoSemaphore,
 } from '@files/services/ffmpeg/services/ffmpeg-core.service';
@@ -25,6 +30,7 @@ vi.mock('node:fs', () => ({
 }));
 
 import { spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { existsSync, promises as fsp } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -143,7 +149,11 @@ describe('FFmpegCoreService', () => {
     it('calls spawn with the correct ffmpeg binary path', async () => {
       (spawn as ReturnType<typeof vi.fn>).mockReturnValue(makeMockProcess(0));
       await service.executeFFmpeg(['-version']);
-      expect(spawn).toHaveBeenCalledWith('/usr/bin/ffmpeg', ['-version']);
+      expect(spawn).toHaveBeenCalledWith(
+        '/usr/bin/ffmpeg',
+        ['-progress', 'pipe:3', '-version'],
+        { stdio: ['pipe', 'pipe', 'pipe', 'pipe'] },
+      );
     });
   });
 
@@ -165,7 +175,9 @@ describe('FFmpegCoreService', () => {
 
       await service.executeFFmpeg(['-i', input, 'out.mp4']);
 
-      expect(spawn).toHaveBeenCalledWith('/usr/bin/ffmpeg', [
+      expect((spawn as ReturnType<typeof vi.fn>).mock.calls[0]?.[1]).toEqual([
+        '-progress',
+        'pipe:3',
         '-protocol_whitelist',
         'file',
         '-i',
@@ -426,7 +438,7 @@ describe('FFmpegCoreService', () => {
       (spawn as ReturnType<typeof vi.fn>).mockImplementation(
         (_binary: string, args: string[]) => {
           spawnCount += 1;
-          spawnOrder.push(args[0]);
+          spawnOrder.push(args.at(-1) ?? '');
           activeProcesses += 1;
           maxActiveProcesses = Math.max(maxActiveProcesses, activeProcesses);
           const { proc, control } = makeControllableProcess();
@@ -547,6 +559,132 @@ describe('FFmpegCoreService', () => {
         );
       },
     );
+  });
+});
+
+describe('FFmpegCoreService hung processes', () => {
+  /** A child that ignores SIGTERM and only exits once SIGKILLed. */
+  class HungProcess extends EventEmitter {
+    exitCode: number | null = null;
+    signalCode: string | null = null;
+    readonly stderr = new EventEmitter();
+    readonly stdout = new EventEmitter();
+    readonly progress = new EventEmitter();
+    readonly stdio = [null, this.stdout, this.stderr, this.progress];
+    readonly kill = vi.fn((signal: string) => {
+      if (signal === 'SIGKILL') {
+        this.signalCode = signal;
+        setImmediate(() => this.emit('close', null));
+      }
+      return true;
+    });
+
+    report(position: number): void {
+      this.progress.emit(
+        'data',
+        Buffer.from(`out_time_us=${position}\nprogress=continue\n`),
+      );
+    }
+  }
+
+  const spawnMock = spawn as ReturnType<typeof vi.fn>;
+  let children: HungProcess[];
+  let service: FFmpegCoreService;
+
+  const settle = async (): Promise<void> => {
+    for (let turn = 0; turn < 20; turn += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+  };
+
+  const track = (run: Promise<unknown>): { message: string } => {
+    const outcome = { message: 'pending' };
+    void run.then(
+      () => {
+        outcome.message = 'resolved';
+      },
+      (error: Error) => {
+        outcome.message = error.message;
+      },
+    );
+    return outcome;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    children = [];
+    spawnMock.mockReset();
+    spawnMock.mockImplementation(() => {
+      const child = new HungProcess();
+      children.push(child);
+      return child;
+    });
+    service = new FFmpegCoreService(
+      { debug: vi.fn(), error: vi.fn() } as never,
+      {
+        getBinaryPaths: () => ({
+          ffmpegPath: '/usr/bin/ffmpeg',
+          ffprobePath: '/usr/bin/ffprobe',
+        }),
+      } as never,
+      { get: () => '1' } as never,
+    );
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('kills a stuck encode and frees its slot for the next one', async () => {
+    const first = track(service.executeFFmpeg(['-version']));
+    void track(service.executeFFmpeg(['-version']));
+    await settle();
+    expect(children).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(MEDIA_STALL_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(MEDIA_KILL_GRACE_MS);
+    await settle();
+
+    expect(children[0]?.kill).toHaveBeenLastCalledWith('SIGKILL');
+    expect(first.message).toContain('timed out');
+    expect(children).toHaveLength(2);
+  });
+
+  it('lets a render run as long as its position moves', async () => {
+    const run = track(service.executeFFmpeg(['-version']));
+    await settle();
+    const [child] = children;
+
+    for (let position = 1; position <= 6; position += 1) {
+      await vi.advanceTimersByTimeAsync(MEDIA_STALL_TIMEOUT_MS - 1000);
+      child?.report(position);
+    }
+    expect(child?.kill).not.toHaveBeenCalled();
+    expect(run.message).toBe('pending');
+
+    // A report that repeats the same position is not progress.
+    await vi.advanceTimersByTimeAsync(MEDIA_STALL_TIMEOUT_MS - 1000);
+    child?.report(6);
+    await vi.advanceTimersByTimeAsync(1000 + MEDIA_KILL_GRACE_MS);
+    await settle();
+
+    expect(run.message).toContain('no progress');
+  });
+
+  it('ends a capture that keeps moving past the ceiling', async () => {
+    const run = track(service.executeFFmpegCapture(['-version']));
+    await settle();
+    const [child] = children;
+
+    const step = MEDIA_STALL_TIMEOUT_MS / 2;
+    for (let elapsed = 0; elapsed < MEDIA_MAX_DURATION_MS; elapsed += step) {
+      child?.report(elapsed + 1);
+      await vi.advanceTimersByTimeAsync(step);
+    }
+    await vi.advanceTimersByTimeAsync(MEDIA_KILL_GRACE_MS);
+    await settle();
+
+    expect(run.message).toContain('still running after');
   });
 });
 

@@ -1,4 +1,3 @@
-import { ChildProcess, spawn } from 'node:child_process';
 import { existsSync, promises as fs, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { ConfigService } from '@files/config/config.service';
@@ -10,6 +9,10 @@ import {
   guardFfmpegArgs,
   guardFfprobeArgs,
 } from '@files/services/ffmpeg/helpers/ffmpeg-input-guard.helper';
+import {
+  FFPROBE_TIMEOUT_MS,
+  runMediaProcess,
+} from '@files/services/ffmpeg/helpers/media-process.helper';
 import {
   FFmpegProgress,
   FFprobeData,
@@ -24,8 +27,8 @@ const FFMPEG_PROGRESS_PATTERN =
   /frame=\s*(\d+)\s+fps=\s*([\d.]+).*?q=\s*([\d.-]+).*?size=\s*(\w+).*?time=\s*([\d:.]+).*?bitrate=\s*([\d.]+\w+\/s).*?speed=\s*([\d.]+x)/;
 
 const DEFAULT_FFMPEG_MAX_CONCURRENCY = 4;
-const FFMPEG_CAPTURE_TIMEOUT_MS = 5 * 60 * 1000;
-const FFMPEG_CAPTURE_KILL_GRACE_MS = 5000;
+/** Detect filters write their findings to stderr, so capture keeps far more. */
+const FFMPEG_CAPTURE_STDERR_LIMIT = 32 * 1024 * 1024;
 
 /**
  * Small process-wide FIFO semaphore. Bounds how many FFmpeg processes may
@@ -113,56 +116,42 @@ export class FFmpegCoreService implements OnModuleInit {
     }
   }
 
-  private spawnFFmpeg(
+  private async spawnFFmpeg(
     args: string[],
     onProgress?: (progress: FFmpegProgress) => void,
   ): Promise<void> {
-    return new Promise((resolve, reject) => {
-      let ffmpegPath: string;
-      try {
-        const paths = this.binaryValidationService.getBinaryPaths();
-        ffmpegPath = paths.ffmpegPath;
-      } catch (error: unknown) {
-        reject(error instanceof Error ? error : new Error(String(error)));
-        return;
-      }
-
-      const process: ChildProcess = spawn(ffmpegPath, args);
-      let stderr = '';
-
-      process.stderr?.on('data', (data) => {
-        const output = data.toString();
-        stderr += output;
-
-        if (onProgress) {
-          const progressMatch = output.match(FFMPEG_PROGRESS_PATTERN);
-
-          if (progressMatch) {
-            onProgress({
-              bitrate: progressMatch[6],
-              fps: parseFloat(progressMatch[2]),
-              frames: parseInt(progressMatch[1], 10),
-              q: parseFloat(progressMatch[3]),
-              size: progressMatch[4],
-              speed: progressMatch[7],
-              time: progressMatch[5],
-            });
-          }
-        }
-      });
-
-      process.on('close', (code) => {
-        if (code === 0) {
-          resolve();
-        } else {
-          reject(new Error(`FFmpeg exited with code ${code}: ${stderr}`));
-        }
-      });
-
-      process.on('error', (error) => {
-        reject(error);
-      });
+    const { ffmpegPath } = this.binaryValidationService.getBinaryPaths();
+    const { code, stderr } = await runMediaProcess({
+      args,
+      command: ffmpegPath,
+      isProgressWatched: true,
+      onStderr: onProgress
+        ? (output) => this.reportProgress(output, onProgress)
+        : undefined,
     });
+
+    if (code !== 0) {
+      throw new Error(`FFmpeg exited with code ${code}: ${stderr}`);
+    }
+  }
+
+  private reportProgress(
+    output: string,
+    onProgress: (progress: FFmpegProgress) => void,
+  ): void {
+    const progressMatch = output.match(FFMPEG_PROGRESS_PATTERN);
+
+    if (progressMatch) {
+      onProgress({
+        bitrate: progressMatch[6],
+        fps: parseFloat(progressMatch[2]),
+        frames: parseInt(progressMatch[1], 10),
+        q: parseFloat(progressMatch[3]),
+        size: progressMatch[4],
+        speed: progressMatch[7],
+        time: progressMatch[5],
+      });
+    }
   }
 
   /**
@@ -181,56 +170,22 @@ export class FFmpegCoreService implements OnModuleInit {
     }
   }
 
-  private spawnFFmpegCapture(
+  private async spawnFFmpegCapture(
     args: string[],
   ): Promise<{ stdout: string; stderr: string; code: number | null }> {
-    return new Promise((resolve, reject) => {
-      let ffmpegPath: string;
-      try {
-        const paths = this.binaryValidationService.getBinaryPaths();
-        ffmpegPath = paths.ffmpegPath;
-      } catch (error: unknown) {
-        reject(error instanceof Error ? error : new Error(String(error)));
-        return;
-      }
-
-      const process: ChildProcess = spawn(ffmpegPath, args);
-      let stdout = '';
-      let stderr = '';
-      let timedOut = false;
-
-      process.stdout?.on('data', (data) => {
+    const { ffmpegPath } = this.binaryValidationService.getBinaryPaths();
+    let stdout = '';
+    const { code, stderr } = await runMediaProcess({
+      args,
+      command: ffmpegPath,
+      isProgressWatched: true,
+      onStdout: (data) => {
         stdout += data.toString();
-      });
-      process.stderr?.on('data', (data) => {
-        stderr += data.toString();
-      });
-
-      // Bound how long a single ffmpeg invocation may run: kill it after
-      // FFMPEG_CAPTURE_TIMEOUT_MS so a stalled or oversized encode can't
-      // hold a semaphore slot indefinitely.
-      const timeout = setTimeout(() => {
-        timedOut = true;
-        process.kill('SIGTERM');
-        setTimeout(() => {
-          if (!process.killed) process.kill('SIGKILL');
-        }, FFMPEG_CAPTURE_KILL_GRACE_MS);
-      }, FFMPEG_CAPTURE_TIMEOUT_MS);
-
-      process.on('close', (code) => {
-        clearTimeout(timeout);
-        if (timedOut) {
-          reject(new Error('FFmpeg process timed out'));
-          return;
-        }
-        resolve({ code, stderr, stdout });
-      });
-
-      process.on('error', (error) => {
-        clearTimeout(timeout);
-        reject(error);
-      });
+      },
+      stderrLimit: FFMPEG_CAPTURE_STDERR_LIMIT,
     });
+
+    return { code, stderr, stdout };
   }
 
   /**
@@ -249,64 +204,54 @@ export class FFmpegCoreService implements OnModuleInit {
       inputPath,
     );
 
-    return new Promise((resolve, reject) => {
-      const args = SecurityUtil.sanitizeCommandArgs(probeArgs);
+    const args = SecurityUtil.sanitizeCommandArgs(probeArgs);
 
-      this.loggerService.debug(
-        `${this.constructorName} executing ffprobe: ${ffprobePath} ${args.join(' ')}`,
-      );
+    this.loggerService.debug(
+      `${this.constructorName} executing ffprobe: ${ffprobePath} ${args.join(' ')}`,
+    );
 
-      const process = spawn(ffprobePath, args);
-      let stdout = '';
-      let stderr = '';
-
-      process.stdout?.on('data', (data) => {
+    let stdout = '';
+    const { code, stderr } = await runMediaProcess({
+      args,
+      command: ffprobePath,
+      maxDurationMs: FFPROBE_TIMEOUT_MS,
+      onStdout: (data) => {
         stdout += data.toString();
+      },
+    }).catch((error: unknown) => {
+      this.loggerService.error(`${this.constructorName} probe process error`, {
+        error: getErrorMessage(error),
+        ffprobePath,
+        inputPath,
       });
-
-      process.stderr?.on('data', (data) => {
-        stderr += data.toString();
-      });
-
-      process.on('close', (code) => {
-        if (code === 0) {
-          try {
-            const data = JSON.parse(stdout);
-            resolve(data);
-          } catch (error: unknown) {
-            const errorMsg = `Failed to parse ffprobe output: ${String(error)}`;
-            this.loggerService.error(`${this.constructorName} probe failed`, {
-              error: errorMsg,
-              stderr,
-              stdout,
-            });
-            reject(new Error(errorMsg));
-          }
-        } else {
-          const errorMsg = `FFprobe exited with code ${code}: ${stderr}`;
-          this.loggerService.error(`${this.constructorName} probe failed`, {
-            code,
-            inputPath,
-            stderr,
-          });
-          // A null code means ffprobe was killed, which says nothing about
-          // the file; a non-zero exit is ffprobe rejecting it.
-          reject(
-            code === null
-              ? new Error(errorMsg)
-              : new UnreadableMediaException(errorMsg),
-          );
-        }
-      });
-
-      process.on('error', (error) => {
-        this.loggerService.error(
-          `${this.constructorName} probe process error`,
-          { error: getErrorMessage(error), ffprobePath, inputPath },
-        );
-        reject(error);
-      });
+      throw error;
     });
+
+    if (code !== 0) {
+      const errorMsg = `FFprobe exited with code ${code}: ${stderr}`;
+      this.loggerService.error(`${this.constructorName} probe failed`, {
+        code,
+        inputPath,
+        stderr,
+      });
+      // A null code means ffprobe was killed, which says nothing about the
+      // file; a non-zero exit is ffprobe rejecting it.
+      throw code === null
+        ? new Error(errorMsg)
+        : new UnreadableMediaException(errorMsg);
+    }
+
+    try {
+      return JSON.parse(stdout);
+    } catch (error: unknown) {
+      const errorMsg = `Failed to parse ffprobe output: ${String(error)}`;
+      this.loggerService.error(`${this.constructorName} probe failed`, {
+        error: errorMsg,
+        stderr,
+        stdout,
+      });
+      throw new Error(errorMsg);
+    }
   }
 
   /**
