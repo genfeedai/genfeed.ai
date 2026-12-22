@@ -12,6 +12,11 @@ import type {
 } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
 import { persistCreatedWorkflowExecutionWithAdmission } from '@api/collections/workflow-executions/services/persist-created-workflow-execution.util';
 import { recordProactiveRunCompletion } from '@api/collections/workflow-executions/services/proactive-run-accounting';
+import {
+  claimReviewGate,
+  completeReviewGateClaim,
+  releaseReviewGateClaim,
+} from '@api/collections/workflow-executions/services/review-gate-claim.util';
 import { readWorkflowAccounting } from '@api/collections/workflow-executions/services/workflow-accounting';
 import { captureMissingWorkflowCostEstimate } from '@api/collections/workflow-executions/services/workflow-cost-estimate';
 import { withLedgerCredits } from '@api/collections/workflow-executions/services/workflow-execution-charges.util';
@@ -78,6 +83,7 @@ import { readRecordCopy } from '@genfeedai/utils/data/extract.util';
 import type { ExecutableNode } from '@genfeedai/workflows/engine';
 import type { AggregationOptions } from '@libs/interfaces/query.interface';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -124,8 +130,6 @@ type WorkflowExecutionProgressUpdate = {
   eta?: WorkflowExecutionEtaUpdate;
   progress?: number;
 };
-
-const REVIEW_GATE_RESOLUTION_LEASE_MS = 5 * 60 * 1000;
 
 // Without the workflow's `id` the JSON:API serializer drops the relationship,
 // and the run loses its name.
@@ -748,9 +752,11 @@ export class WorkflowExecutionsService extends BaseService<
     eta?: WorkflowExecutionEtaUpdate,
   ): Promise<WorkflowExecutionProgressSnapshot | null> {
     // sql-risk-audit: ignore raw-sql-review -- Primary-key-scoped child-row upsert plus scalar progress update; payload is one node, not the execution result blob.
-    const [updatedExecution] = await this.prisma.$queryRaw<
-      WorkflowExecutionProgressRow[]
-    >(buildNodeResultProgressQuery(executionId, nodeResult, totalNodes, eta));
+    const [updatedExecution] = await runHandledRawSql('checked-records', () =>
+      this.prisma.$queryRaw<WorkflowExecutionProgressRow[]>(
+        buildNodeResultProgressQuery(executionId, nodeResult, totalNodes, eta),
+      ),
+    );
 
     return toWorkflowExecutionProgressSnapshot(updatedExecution);
   }
@@ -791,27 +797,7 @@ export class WorkflowExecutionsService extends BaseService<
     nodeId: string,
     claimToken: string,
   ): Promise<boolean> {
-    const nowMs = Date.now();
-    const expiresAtMs = nowMs + REVIEW_GATE_RESOLUTION_LEASE_MS;
-    const resolutionClaim = JSON.stringify({ claimToken, expiresAtMs });
-    const claimed = await this.prisma.$executeRaw`
-      UPDATE workflow_executions
-      SET result = jsonb_set(
-        result,
-        '{metadata,pendingApproval,resolutionClaim}',
-        ${resolutionClaim}::jsonb,
-        true
-      )
-      WHERE id = ${executionId}
-        AND status = 'RUNNING'::"WorkflowExecutionStatus"
-        AND "completedAt" IS NULL
-        AND result -> 'metadata' -> 'pendingApproval' ->> 'nodeId' = ${nodeId}
-        AND COALESCE(
-          (result -> 'metadata' -> 'pendingApproval' -> 'resolutionClaim' ->> 'expiresAtMs')::bigint,
-          0
-        ) <= ${nowMs}
-    `;
-    return claimed === 1;
+    return claimReviewGate(this.prisma, executionId, nodeId, claimToken);
   }
 
   @HandleErrors('complete pending review gate claim', 'workflow-executions')
@@ -820,14 +806,12 @@ export class WorkflowExecutionsService extends BaseService<
     nodeId: string,
     claimToken: string,
   ): Promise<boolean> {
-    const completed = await this.prisma.$executeRaw`
-      UPDATE workflow_executions
-      SET result = jsonb_set(result, '{metadata,pendingApproval}', 'null'::jsonb)
-      WHERE id = ${executionId}
-        AND result -> 'metadata' -> 'pendingApproval' ->> 'nodeId' = ${nodeId}
-        AND result -> 'metadata' -> 'pendingApproval' -> 'resolutionClaim' ->> 'claimToken' = ${claimToken}
-    `;
-    return completed === 1;
+    return completeReviewGateClaim(
+      this.prisma,
+      executionId,
+      nodeId,
+      claimToken,
+    );
   }
 
   @HandleErrors('release pending review gate claim', 'workflow-executions')
@@ -836,19 +820,7 @@ export class WorkflowExecutionsService extends BaseService<
     nodeId: string,
     claimToken: string,
   ): Promise<boolean> {
-    const released = await this.prisma.$executeRaw`
-      UPDATE workflow_executions
-      SET result = jsonb_set(
-        result,
-        '{metadata,pendingApproval}',
-        (result -> 'metadata' -> 'pendingApproval') - 'resolutionClaim',
-        true
-      )
-      WHERE id = ${executionId}
-        AND result -> 'metadata' -> 'pendingApproval' ->> 'nodeId' = ${nodeId}
-        AND result -> 'metadata' -> 'pendingApproval' -> 'resolutionClaim' ->> 'claimToken' = ${claimToken}
-    `;
-    return released === 1;
+    return releaseReviewGateClaim(this.prisma, executionId, nodeId, claimToken);
   }
 
   @HandleErrors('update execution metadata', 'workflow-executions')
@@ -859,9 +831,9 @@ export class WorkflowExecutionsService extends BaseService<
     const metadataUpdatesJson = JSON.stringify(metadataUpdates);
 
     // sql-risk-audit: ignore raw-sql-review -- Primary-key-scoped metadata merge; returns only id/progress so status writes do not ship the result blob.
-    const [updatedExecution] = await this.prisma.$queryRaw<
-      WorkflowExecutionProgressRow[]
-    >`
+    const [updatedExecution] = await runHandledRawSql(
+      'checked-records',
+      () => this.prisma.$queryRaw<WorkflowExecutionProgressRow[]>`
       UPDATE workflow_executions AS execution
       SET
         result = jsonb_set(
@@ -883,7 +855,8 @@ export class WorkflowExecutionsService extends BaseService<
         "updatedAt" = NOW()
       WHERE execution.id = ${executionId}
       RETURNING execution.id, execution.progress
-    `;
+    `,
+    );
 
     if (!updatedExecution) {
       return null;

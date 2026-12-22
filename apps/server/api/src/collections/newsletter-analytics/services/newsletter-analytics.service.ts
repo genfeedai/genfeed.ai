@@ -11,6 +11,8 @@ import type {
   INewsletterSendReport,
 } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -221,7 +223,9 @@ export class NewsletterAnalyticsService {
     // Credit the last first-party click before subscription, even if a newer
     // issue outside the report cohort wins. Count each paid reader once per send.
     // Scoped send ids and organization, matching brand on every acquisition, seven-day click window.
-    const rows = await this.prisma.$queryRaw<SendAggregateRow[]>`
+    const rows = await runHandledRawSql(
+      'checked-records',
+      () => this.prisma.$queryRaw<SendAggregateRow[]>`
       WITH last_click AS (
         SELECT DISTINCT ON (cs."payerUserId", cs."brandId", cs."createdAt") c."recipientId"
         FROM creator_subscriptions cs
@@ -257,7 +261,8 @@ export class NewsletterAnalyticsService {
         AND r."isDeleted" = false
         AND r."sendId" IN (${Prisma.join(sendIds)})
       GROUP BY r."sendId"
-    `;
+    `,
+    );
     return new Map(rows.map((row) => [row.sendId, row]));
   }
 
@@ -266,7 +271,9 @@ export class NewsletterAnalyticsService {
     sendIds: string[],
   ): Promise<LinkAggregateRow[]> {
     if (sendIds.length === 0) return Promise.resolve([]);
-    return this.prisma.$queryRaw<LinkAggregateRow[]>`
+    return runHandledRawSql(
+      'checked-records',
+      () => this.prisma.$queryRaw<LinkAggregateRow[]>`
       SELECT
         c."sendId",
         c."linkIndex",
@@ -279,7 +286,8 @@ export class NewsletterAnalyticsService {
       GROUP BY c."sendId", c."linkIndex"
       ORDER BY "uniqueClicks" DESC, "totalClicks" DESC
       LIMIT ${TOP_LINK_LIMIT * 5}
-    `;
+    `,
+    );
   }
 
   private async growthBySource(
@@ -290,17 +298,19 @@ export class NewsletterAnalyticsService {
   ): Promise<SourceReport[]> {
     // Public forms supply sourceRef. Only return references matched to this brand's own content.
     // The tenant and date range bound every group, including readers who only opted out.
-    const rows = await this.prisma.$queryRaw<
-      {
-        day: Date;
-        source: string;
-        ref: string | null;
-        label: string | null;
-        added: bigint;
-        lost: bigint;
-        paid: bigint;
-      }[]
-    >`
+    const rows = await runHandledRawSql(
+      'brand-filtered',
+      () => this.prisma.$queryRaw<
+        {
+          day: Date;
+          source: string;
+          ref: string | null;
+          label: string | null;
+          added: bigint;
+          lost: bigint;
+          paid: bigint;
+        }[]
+      >`
       SELECT date_trunc('day', event.at) AS day, b.source,
         COALESCE(n.id, a.id, p.id) AS ref, COALESCE(n.label, a.label, p.label) AS label,
         COUNT(*) FILTER (WHERE event.joined) AS added,
@@ -321,8 +331,10 @@ export class NewsletterAnalyticsService {
         AND p."organizationId" = b."organizationId" AND p."brandId" = b."brandId" AND NOT p."isDeleted"
       WHERE b."organizationId" = ${orgId} AND b."brandId" = ${brandId} AND NOT b."isDeleted"
         AND event.at BETWEEN ${from} AND ${to}
+        ${brandLimitSql('b."brandId"')}
       GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3
-    `;
+    `,
+    );
     const groups = new Map<string, SourceReport>();
     for (const { day, source, ref, label, added, lost, paid } of rows) {
       const key = `${source}/${ref ?? ''}`;
@@ -416,7 +428,9 @@ export class NewsletterAnalyticsService {
       }),
       // Clicks have no Prisma relation to sends. Filter by brand before taking the latest clicks.
       // sql-risk-audit: ignore raw-sql-review -- Bound parameters scope both tables to one organization, restrict sends to one brand and clicks to at most 366 days, and return at most 20 timestamps and subjects.
-      this.prisma.$queryRaw<{ occurredAt: Date; subject: string }[]>`
+      runHandledRawSql(
+        'brand-filtered',
+        () => this.prisma.$queryRaw<{ occurredAt: Date; subject: string }[]>`
         SELECT c."occurredAt", s."subject"
         FROM "newsletter_link_clicks" AS c
         JOIN "newsletter_sends" AS s ON s."id" = c."sendId"
@@ -427,9 +441,11 @@ export class NewsletterAnalyticsService {
           AND s."isDeleted" = false
           AND c."occurredAt" >= ${from}
           AND c."occurredAt" <= ${to}
+          ${brandLimitSql('s."brandId"')}
         ORDER BY c."occurredAt" DESC
         LIMIT ${ACTIVITY_LIMIT}
       `,
+      ),
       this.prisma.newsletterSendRecipient.findMany({
         orderBy: { bouncedAt: 'desc' },
         select: { bouncedAt: true, send: { select: { subject: true } } },

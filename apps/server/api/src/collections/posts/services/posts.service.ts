@@ -96,6 +96,7 @@ import type {
 } from '@genfeedai/contracts/interfaces/content/publication-insights.interface';
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 
@@ -719,9 +720,11 @@ export class PostsService extends BaseService<
       ? Math.trunc(maxDepth)
       : 100;
     const safeMaxDepth = Math.min(Math.max(requestedMaxDepth, 1), 500);
-    const ancestors = await this.prisma.$queryRaw<
-      Array<{ depth: number; id: string; parentId: string | null }>
-    >`
+    const ancestors = await runHandledRawSql(
+      'checked-records',
+      () => this.prisma.$queryRaw<
+        Array<{ depth: number; id: string; parentId: string | null }>
+      >`
       WITH RECURSIVE ancestors AS (
         SELECT id, "parentId", 1 AS depth
         FROM "posts"
@@ -735,7 +738,8 @@ export class PostsService extends BaseService<
       SELECT id, "parentId", depth FROM ancestors
       ORDER BY depth ASC
       LIMIT ${safeMaxDepth + 1}
-    `;
+    `,
+    );
 
     if (!ancestors || ancestors.length === 0) {
       return null;

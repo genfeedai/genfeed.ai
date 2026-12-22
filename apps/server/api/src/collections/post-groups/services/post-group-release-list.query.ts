@@ -10,6 +10,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 
 /**
  * SQL for the release list (Calendar, Publish list, home, publishing overview).
@@ -276,6 +277,7 @@ function releaseRowsCte(query: ReleaseGroupListQuery): Prisma.Sql {
       AND p."groupId" IS NOT NULL
       AND ${targetIsListable()}
       ${brandOnPost}
+      ${brandLimitSql('p."brandId"')}
   ),
   group_rollup AS (
     SELECT
@@ -320,6 +322,7 @@ function releaseRowsCte(query: ReleaseGroupListQuery): Prisma.Sql {
     WHERE g."organizationId" = ${query.organizationId}
       AND g."isDeleted" = FALSE
       ${brandOnGroup}
+      ${brandLimitSql('g."brandId"')}
       ${campaignOnGroup}
     UNION ALL
     SELECT
@@ -341,6 +344,7 @@ function releaseRowsCte(query: ReleaseGroupListQuery): Prisma.Sql {
       AND p."groupId" IS NULL
       AND ${targetIsListable()}
       ${brandOnPost}
+      ${brandLimitSql('p."brandId"')}
       ${campaignOnPost}
   )`;
 }

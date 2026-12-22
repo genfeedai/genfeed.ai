@@ -4,6 +4,7 @@ import {
   hiddenYoutubeSql,
 } from '@api/action-origin/youtube-app-only.policy';
 import { Prisma } from '@genfeedai/prisma';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 
 export interface AnalyticsPeriodSelection {
   credentialId?: string;
@@ -37,6 +38,7 @@ export function publishedPostsSql(startDate: Date, endDate: Date): Prisma.Sql {
     AND "publishedAt" IS NOT NULL
     AND "publishedAt" >= ${startDate}
     AND "publishedAt" <= ${endDate}
+    ${brandLimitSql('"posts"."brandId"')}
     ${hiddenYoutubePostRowSql('"posts"')}`;
 }
 
@@ -122,6 +124,7 @@ function periodHistoryCte(options: {
       FROM "post_analytics"
       WHERE "isDeleted" = false AND "date" <= ${options.endDate}
         ${options.brandFilter} ${platformFilter} ${options.orgFilter}
+        ${brandLimitSql('"brandId"')}
         ${hiddenYoutubeSql('"platform"')}
     ), window_observations AS MATERIALIZED (
       SELECT * FROM scoped_observations WHERE "date" >= ${options.startDate}
@@ -202,6 +205,7 @@ export function analyticsPeriodTotalsSql(options: {
         id, "originalPostId", "publishedAt", "parentId", "organizationId", "brandId"
       FROM posts WHERE "isDeleted" = false AND "publishedAt" <= ${options.endDate}
         ${options.publishedFilter ?? Prisma.sql`${options.brandFilter} ${options.orgFilter}`}
+        ${brandLimitSql('"brandId"')}
         ${hiddenYoutubePostRowSql('posts')}
       ORDER BY "organizationId", "brandId", COALESCE(CASE WHEN "credentialId" IS NOT NULL AND "externalId" IS NOT NULL THEN json_build_array("credentialId", platform, "externalId")::text END, id), (COALESCE(source, '') = 'extension'), id
     )

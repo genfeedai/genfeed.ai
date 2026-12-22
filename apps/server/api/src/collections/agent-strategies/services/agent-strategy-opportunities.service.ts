@@ -13,6 +13,8 @@ import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -172,7 +174,8 @@ export class AgentStrategyOpportunitiesService {
 
     const [rankedIds, totalDocs] = await Promise.all([
       // sql-risk-audit: ignore raw-sql-review -- Tenant, strategy and soft-delete filters are in the WHERE clause, the read is bounded by LIMIT, and Prisma cannot ORDER BY a COALESCE.
-      this.prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      runHandledRawSql('brand-filtered', () =>
+        this.prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
         SELECT "id"
         FROM "agent_strategy_opportunities"
         WHERE "organizationId" = ${organizationId}
@@ -180,6 +183,7 @@ export class AgentStrategyOpportunitiesService {
           AND "isDeleted" = false
           AND "status" = ANY(${OPEN_OPPORTUNITY_STATUSES}::text[])
           AND "sourceType" IS DISTINCT FROM ${CONVERSATION_OPPORTUNITY_SOURCE_TYPE}
+          ${brandLimitSql('"brandId"')}
         ORDER BY
           COALESCE("priorityScore", 0) DESC,
           "createdAt" DESC,
@@ -187,6 +191,7 @@ export class AgentStrategyOpportunitiesService {
         LIMIT ${limit}
         OFFSET ${(page - 1) * limit}
       `),
+      ),
       this.prisma.agentStrategyOpportunity.count({
         where: scopedWhere(organizationId, {
           AND: [

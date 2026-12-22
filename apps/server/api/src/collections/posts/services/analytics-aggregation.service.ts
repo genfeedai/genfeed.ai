@@ -37,6 +37,8 @@ import {
   Prisma,
   CredentialPlatform as PrismaCredentialPlatform,
 } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -74,7 +76,10 @@ export class AnalyticsAggregationService {
   }
 
   private buildBrandSqlPredicate(brandId?: string): Prisma.Sql {
-    return brandId ? Prisma.sql`AND "brandId" = ${brandId}` : Prisma.empty;
+    const named = brandId
+      ? Prisma.sql`AND "brandId" = ${brandId}`
+      : Prisma.empty;
+    return Prisma.sql`${named} ${brandLimitSql('"brandId"')}`;
   }
 
   private buildPostAnalyticsWhere(options: {
@@ -128,38 +133,42 @@ export class AnalyticsAggregationService {
 
     const [currentRow, previousRow, platformRows, postCount, totalBrands] =
       await Promise.all([
-        this.prisma.$queryRaw<
-          Array<{
-            total_comments: number;
-            total_likes: number;
-            total_posts: number;
-            total_saves: number;
-            total_shares: number;
-            total_views: number;
-          }>
-        >(
-          analyticsPeriodTotalsSql({
-            brandFilter,
-            endDate: parsedEndDate,
-            orgFilter,
-            startDate: parsedStartDate,
-          }),
+        runHandledRawSql('brand-filtered', () =>
+          this.prisma.$queryRaw<
+            Array<{
+              total_comments: number;
+              total_likes: number;
+              total_posts: number;
+              total_saves: number;
+              total_shares: number;
+              total_views: number;
+            }>
+          >(
+            analyticsPeriodTotalsSql({
+              brandFilter,
+              endDate: parsedEndDate,
+              orgFilter,
+              startDate: parsedStartDate,
+            }),
+          ),
         ),
-        this.prisma.$queryRaw<
-          Array<{
-            total_comments: number;
-            total_likes: number;
-            total_saves: number;
-            total_shares: number;
-            total_views: number;
-          }>
-        >(
-          analyticsPeriodTotalsSql({
-            brandFilter,
-            endDate: previousEndDate,
-            orgFilter,
-            startDate: previousStartDate,
-          }),
+        runHandledRawSql('brand-filtered', () =>
+          this.prisma.$queryRaw<
+            Array<{
+              total_comments: number;
+              total_likes: number;
+              total_saves: number;
+              total_shares: number;
+              total_views: number;
+            }>
+          >(
+            analyticsPeriodTotalsSql({
+              brandFilter,
+              endDate: previousEndDate,
+              orgFilter,
+              startDate: previousStartDate,
+            }),
+          ),
         ),
         this.prisma.postAnalytics.groupBy({
           _sum: { totalViews: true },
@@ -331,8 +340,9 @@ export class AnalyticsAggregationService {
       endDateInput,
     );
 
-    const rows = await this.prisma.$queryRaw<PlatformComparisonRow[]>(
-      Prisma.sql`
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<PlatformComparisonRow[]>(
+        Prisma.sql`
         SELECT
           "platform"::text AS platform,
           SUM("totalViews") AS views,
@@ -352,6 +362,7 @@ export class AnalyticsAggregationService {
         ORDER BY views DESC
         LIMIT 20
       `,
+      ),
     );
 
     return postAnalyticsProjection.buildPlatformComparison(rows);
@@ -382,8 +393,9 @@ export class AnalyticsAggregationService {
       metric === AnalyticsMetric.ENGAGEMENT
         ? Prisma.sql`(MAX("totalLikes") + MAX("totalComments") + MAX("totalShares") + MAX("totalSaves")) DESC, "postId" ASC`
         : Prisma.sql`MAX("totalViews") DESC, "postId" ASC`;
-    const rows = await this.prisma.$queryRaw<TopContentAnalyticsRow[]>(
-      Prisma.sql`
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<TopContentAnalyticsRow[]>(
+        Prisma.sql`
         SELECT
           "postId" AS post_id,
           "platform"::text AS platform,
@@ -403,6 +415,7 @@ export class AnalyticsAggregationService {
         ORDER BY ${orderBy}
         LIMIT ${safeLimit}
       `,
+      ),
     );
 
     const topScored = postAnalyticsProjection.scoreTopContent(
@@ -590,8 +603,9 @@ export class AnalyticsAggregationService {
           },
           where: scopedWhere(organizationId, prevWhere),
         }),
-        this.prisma.$queryRaw<DistinctPostCountRow[]>(
-          Prisma.sql`
+        runHandledRawSql('brand-filtered', () =>
+          this.prisma.$queryRaw<DistinctPostCountRow[]>(
+            Prisma.sql`
           SELECT COUNT(DISTINCT "postId") AS post_count
           FROM "post_analytics"
           WHERE "isDeleted" = false AND "organizationId" = ${organizationId}
@@ -600,6 +614,7 @@ export class AnalyticsAggregationService {
             AND "date" <= ${parsedEndDate}
             ${this.buildBrandSqlPredicate(brandId)}
         `,
+          ),
         ),
       ]);
 

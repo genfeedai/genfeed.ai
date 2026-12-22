@@ -10,6 +10,8 @@ import { scopedWhere } from '@api/tenancy/scoped-where';
 import { SocialSourceType } from '@genfeedai/contracts';
 import type { SourcePostMetrics } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { Inject, Injectable } from '@nestjs/common';
 
@@ -196,6 +198,7 @@ export class PerformanceSummaryService {
       pa."isDeleted" = false
       AND pa."organizationId" = ${String(matchFilter.organizationId ?? '')}
       AND pa."brandId" = ${String(matchFilter.brandId ?? '')}
+      ${brandLimitSql('pa."brandId"')}
       AND pa."date" >= ${dateRange.gte ?? new Date(0)}
       AND pa."date" <= ${dateRange.lte ?? new Date()}
       ${hiddenYoutubeSql('pa."platform"')}
@@ -658,8 +661,9 @@ export class PerformanceSummaryService {
     matchFilter: Prisma.PostAnalyticsWhereInput,
     imported: ImportedPerformanceItem[] = [],
   ): Promise<PlatformEngagement[]> {
-    const rows = await this.prisma.$queryRaw<PlatformEngagementRow[]>(
-      Prisma.sql`
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<PlatformEngagementRow[]>(
+        Prisma.sql`
         SELECT
           pa."platform"::text AS platform,
           AVG(pa."engagementRate") AS avg_engagement_rate,
@@ -672,6 +676,7 @@ export class PerformanceSummaryService {
         ORDER BY avg_engagement_rate DESC
         LIMIT 20
       `,
+      ),
     );
 
     const genfeed = rows.map((row) => ({
@@ -696,8 +701,9 @@ export class PerformanceSummaryService {
     matchFilter: Prisma.PostAnalyticsWhereInput,
     imported: ImportedPerformanceItem[] = [],
   ): Promise<ContentTypeEngagement[]> {
-    const rows = await this.prisma.$queryRaw<ContentTypeEngagementRow[]>(
-      Prisma.sql`
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<ContentTypeEngagementRow[]>(
+        Prisma.sql`
         SELECT
           COALESCE(p."category"::text, 'unknown') AS category,
           AVG(pa."engagementRate") AS avg_engagement_rate,
@@ -710,6 +716,7 @@ export class PerformanceSummaryService {
         ORDER BY avg_engagement_rate DESC
         LIMIT 20
       `,
+      ),
     );
 
     const genfeed = rows.map((row) => ({
@@ -734,8 +741,9 @@ export class PerformanceSummaryService {
     matchFilter: Prisma.PostAnalyticsWhereInput,
     imported: ImportedPerformanceItem[] = [],
   ): Promise<PostingTimeAnalysis[]> {
-    const rows = await this.prisma.$queryRaw<PostingTimeAnalysisRow[]>(
-      Prisma.sql`
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<PostingTimeAnalysisRow[]>(
+        Prisma.sql`
         SELECT
           EXTRACT(HOUR FROM p."publicationDate")::int AS hour,
           AVG(pa."engagementRate") AS avg_engagement_rate,
@@ -749,6 +757,7 @@ export class PerformanceSummaryService {
         ORDER BY avg_engagement_rate DESC
         LIMIT 24
       `,
+      ),
     );
 
     const genfeed = rows.map((row) => ({

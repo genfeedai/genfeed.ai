@@ -7,6 +7,7 @@ import {
 } from '@genfeedai/contracts';
 import { CONTEXT_EMBEDDING_DIMENSION } from '@genfeedai/contracts/constants';
 import { Prisma } from '@genfeedai/prisma';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 
 /** Weight of the exact-name match in the hybrid score; the vector similarity weighs 1. */
 const KNOWLEDGE_SEARCH_EXACT_TERM_WEIGHT = 0.5;
@@ -227,6 +228,8 @@ export function buildContextSimilarityQuery(
           AND s."staleAt" IS NULL
         )
       )
+      ${brandLimitSql('s."brandId"')}
+      ${brandLimitSql('m."brandId"')}
       ${options.memoryFilter ?? Prisma.empty}
       ${sourceFilter}
       ${purposeFilter}

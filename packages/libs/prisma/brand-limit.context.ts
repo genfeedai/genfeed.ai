@@ -7,6 +7,43 @@ import { AsyncLocalStorage } from 'node:async_hooks';
  */
 const storage = new AsyncLocalStorage<readonly string[]>();
 
+/** Set while a raw statement that handles the limit itself runs. */
+const handledRawSql = new AsyncLocalStorage<RawSqlLimit>();
+
+/**
+ * How a raw statement on brand-owned tables is held to the limit: the records
+ * it names were checked first, its SQL filters on the brands, or what it reads
+ * belongs to the organization as a whole.
+ */
+export type RawSqlLimit =
+  | 'brand-filtered'
+  | 'checked-records'
+  | 'organization-wide';
+
+/**
+ * Runs raw SQL that is held to the limit some other way. Without this, a raw
+ * statement naming a brand-owned table is refused for a limited execution.
+ */
+export function runHandledRawSql<T>(
+  limit: RawSqlLimit,
+  work: () => PromiseLike<T>,
+): Promise<T> {
+  // Prisma runs a query when it is awaited, so await inside the context.
+  return handledRawSql.run(limit, async () => await work());
+}
+
+export function isRawSqlHandled(): boolean {
+  return handledRawSql.getStore() !== undefined;
+}
+
+/**
+ * Runs a lookup that has to see every brand of the organization to be right,
+ * such as an organization-wide cap. It must not return rows to the caller.
+ */
+export function runAcrossBrands<T>(work: () => PromiseLike<T>): Promise<T> {
+  return storage.exit(async () => await work());
+}
+
 export function runWithBrandLimit<T>(
   brandIds: readonly string[],
   work: () => T,

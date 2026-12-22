@@ -32,6 +32,7 @@ import {
   IngredientCategory,
   type Prisma,
 } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import {
   Injectable,
@@ -295,7 +296,11 @@ export class BrandPublishPolicyService {
     db: PolicyDb = this.prisma,
   ): Promise<void> {
     const json = JSON.stringify(violations);
-    await db.$executeRaw`UPDATE "posts" SET "policyViolations" = ${json}::jsonb WHERE "id" = ${postId} AND "organizationId" = ${organizationId} AND "isDeleted" = false AND "policyViolations" IS DISTINCT FROM ${json}::jsonb`;
+    await runHandledRawSql(
+      'checked-records',
+      () =>
+        db.$executeRaw`UPDATE "posts" SET "policyViolations" = ${json}::jsonb WHERE "id" = ${postId} AND "organizationId" = ${organizationId} AND "isDeleted" = false AND "policyViolations" IS DISTINCT FROM ${json}::jsonb`,
+    );
   }
 
   /**
@@ -309,7 +314,11 @@ export class BrandPublishPolicyService {
   ): Promise<void> {
     const { rule } = MEMBER_APPROVAL_VIOLATION;
     const held = JSON.stringify([{ rule }]);
-    await db.$executeRaw`UPDATE "posts" SET "policyViolations" = (SELECT COALESCE(jsonb_agg(violation ORDER BY position), '[]'::jsonb) FROM jsonb_array_elements("policyViolations") WITH ORDINALITY AS recorded(violation, position) WHERE violation->>'rule' IS DISTINCT FROM ${rule}) WHERE "id" = ${postId} AND "organizationId" = ${organizationId} AND "isDeleted" = false AND "policyViolations" @> ${held}::jsonb`;
+    await runHandledRawSql(
+      'checked-records',
+      () =>
+        db.$executeRaw`UPDATE "posts" SET "policyViolations" = (SELECT COALESCE(jsonb_agg(violation ORDER BY position), '[]'::jsonb) FROM jsonb_array_elements("policyViolations") WITH ORDINALITY AS recorded(violation, position) WHERE violation->>'rule' IS DISTINCT FROM ${rule}) WHERE "id" = ${postId} AND "organizationId" = ${organizationId} AND "isDeleted" = false AND "policyViolations" @> ${held}::jsonb`,
+    );
   }
 
   /** The categories of the attached media, for the draft format. */

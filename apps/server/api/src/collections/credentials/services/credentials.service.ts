@@ -70,6 +70,7 @@ import {
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -385,14 +386,17 @@ export class CredentialsService
     organizationId: string,
     signals: Record<string, unknown>,
   ): Promise<void> {
-    await this.prisma.$executeRaw`
+    await runHandledRawSql(
+      'checked-records',
+      () => this.prisma.$executeRaw`
       UPDATE "credentials"
       SET "warmupSignals" = COALESCE("warmupSignals", '{}'::jsonb) || ${JSON.stringify(signals)}::jsonb,
           "updatedAt" = NOW()
       WHERE "id" = ${id}
         AND "organizationId" = ${organizationId}
         AND "isDeleted" = false
-    `;
+    `,
+    );
   }
 
   countConnected(organizationId: string, brandId?: string): Promise<number> {

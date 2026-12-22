@@ -36,6 +36,8 @@ import type {
   ITopContent,
 } from '@genfeedai/contracts/interfaces';
 import { Prisma, toPrismaJson } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -575,7 +577,8 @@ export class AccountAnalyticsService {
       return [];
     }
 
-    return this.prisma.$queryRaw<PeriodRow[]>(Prisma.sql`
+    return runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<PeriodRow[]>(Prisma.sql`
       ${analyticsPostPeriodSql({
         startDate,
         endDate,
@@ -596,7 +599,8 @@ export class AccountAnalyticsService {
       WHERE p."organizationId" = ${organizationId} AND p."isDeleted" = false
         AND p."credentialId" IN (${Prisma.join(credentialIds)})
       GROUP BY p."credentialId"
-    `);
+    `),
+    );
   }
 
   private async loadSnapshots(
@@ -609,7 +613,9 @@ export class AccountAnalyticsService {
       return [];
     }
 
-    return this.prisma.$queryRaw<SnapshotRow[]>`
+    return runHandledRawSql(
+      'brand-filtered',
+      () => this.prisma.$queryRaw<SnapshotRow[]>`
       SELECT DISTINCT ON ("credentialId")
         "credentialId",
         "date",
@@ -618,10 +624,12 @@ export class AccountAnalyticsService {
       FROM "account_analytics_snapshots"
       WHERE "organizationId" = ${organizationId}
         AND "isDeleted" = false
+        ${brandLimitSql('"brandId"')}
         AND "credentialId" IN (${Prisma.join(credentialIds)})
         AND "date" ${side === 'start' ? Prisma.sql`< ${boundary}` : Prisma.sql`<= ${boundary}`}
       ORDER BY "credentialId", "date" DESC
-    `;
+    `,
+    );
   }
 
   private async loadSeries(
@@ -630,13 +638,15 @@ export class AccountAnalyticsService {
     startDate: Date,
     endDate: Date,
   ): Promise<IAccountAnalyticsSeriesPoint[]> {
-    const rows = await this.prisma.$queryRaw<SeriesRow[]>(
-      analyticsAccountPeriodSeriesSql({
-        credentialId,
-        endDate,
-        organizationId,
-        startDate,
-      }),
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<SeriesRow[]>(
+        analyticsAccountPeriodSeriesSql({
+          credentialId,
+          endDate,
+          organizationId,
+          startDate,
+        }),
+      ),
     );
 
     return rows.map((row) => {
@@ -674,14 +684,16 @@ export class AccountAnalyticsService {
     startDate: Date,
     endDate: Date,
   ): Promise<ITopContent[]> {
-    const rows = await this.prisma.$queryRaw<TopPostRow[]>(
-      analyticsAccountTopPostsSql({
-        credentialId,
-        endDate,
-        limit: 10,
-        organizationId,
-        startDate,
-      }),
+    const rows = await runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<TopPostRow[]>(
+        analyticsAccountTopPostsSql({
+          credentialId,
+          endDate,
+          limit: 10,
+          organizationId,
+          startDate,
+        }),
+      ),
     );
 
     return rows.map((row) => ({

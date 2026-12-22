@@ -13,6 +13,8 @@ import type {
   LinkResults,
 } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -113,7 +115,8 @@ export class LinkResultsService {
     }
 
     // sql-risk-audit: ignore raw-sql-review -- organizationId and isDeleted are always in the WHERE clause, clicks join on the (linkId, timestamp) index, each ranking keeps its top rows and dates return one row per day. Prisma cannot group one read by several dimensions.
-    return this.prisma.$queryRaw<LinkResultsRow[]>(Prisma.sql`
+    return runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<LinkResultsRow[]>(Prisma.sql`
       WITH scoped_clicks AS (
         SELECT
           click."timestamp",
@@ -125,6 +128,7 @@ export class LinkResultsService {
         FROM "link_clicks" AS click
         INNER JOIN "tracked_links" AS link ON link."id" = click."linkId"
         WHERE ${Prisma.join(conditions, ' AND ')}
+          ${brandLimitSql('link."brandId"')}
           ${hiddenYoutubeSql('link."platform"')}
           ${hiddenYoutubePostSql('link."postId"', organizationId)}
       ),
@@ -172,7 +176,8 @@ export class LinkResultsService {
       SELECT dimension, bucket, "clicks", "uniqueClicks"
       FROM ranked
       WHERE dimension = 'date' OR position <= ${RANKING_LIMIT}
-    `);
+    `),
+    );
   }
 
   private async describePosts(

@@ -30,6 +30,7 @@ import {
 import { resolveDefaultTargetExecutionState } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { stripHtmlTags } from '@genfeedai/contracts/constants';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { runAcrossBrands } from '@libs/prisma/brand-limit.context';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
@@ -92,8 +93,11 @@ async function assertUnclaimedAgentDraftLimit(
   prisma: PostsService['prisma'],
   organizationId: string,
 ): Promise<void> {
-  // tenant-scope-ignore: scoped to the organization; deleted drafts count too, so removing one never frees a place
-  const draftCount = await prisma.post.count({ where: { organizationId } });
+  // A workspace-wide cap: a brand-limited key counts every brand's drafts.
+  const draftCount = await runAcrossBrands(() =>
+    // tenant-scope-ignore: scoped to the organization; deleted drafts count too, so removing one never frees a place
+    prisma.post.count({ where: { organizationId } }),
+  );
   if (draftCount >= MAX_UNCLAIMED_AGENT_DRAFTS) {
     throw new HttpException(
       {
