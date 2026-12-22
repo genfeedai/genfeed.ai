@@ -71,6 +71,7 @@ describe('ApiKeyAuthGuard', () => {
       findByKey: vi.fn(),
       hasScope: vi.fn(),
       hasTrustedMcpOriginProof: vi.fn().mockReturnValue(true),
+      isActiveMember: vi.fn().mockResolvedValue(true),
       isIpAllowed: vi.fn(),
       isMcpOAuthSession: vi.fn().mockReturnValue(false),
       readMcpAccessMode: vi.fn().mockReturnValue('standard'),
