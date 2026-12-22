@@ -1,3 +1,5 @@
+import { IS_YOUTUBE_APP_ONLY } from '@genfeedai/contracts';
+
 export interface Integration {
   slug: string;
   name: string;
@@ -18,6 +20,14 @@ export interface Integration {
  * the other site buttons use.
  */
 export const INTEGRATION_CTA = 'Connect Agent';
+
+/**
+ * Channels members use inside the Genfeed app but no outside agent, MCP client,
+ * CLI or API key can reach. Agent and MCP channel lists leave them out.
+ */
+export function isAppOnlyChannel(slug: string): boolean {
+  return IS_YOUTUBE_APP_ONLY && slug === 'youtube';
+}
 
 /**
  * Every claim on these pages is read from the product, not from the platform's
@@ -54,7 +64,7 @@ export const integrations: Integration[] = [
     tagline: 'Videos with titles and thumbnails, uploaded to your channel',
     workflow: [
       {
-        description: 'Tell your agent what the video is about.',
+        description: 'Describe the video in the Genfeed app.',
         step: 1,
         title: 'Brief',
       },

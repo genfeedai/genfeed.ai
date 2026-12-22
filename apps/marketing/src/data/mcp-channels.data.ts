@@ -4,7 +4,10 @@ import {
   getAgentClientChannelCopy,
 } from '@data/agent-client-channels.data';
 import { agentClients, GENFEED_PUBLIC_MCP_URL } from '@data/agent-clients.data';
-import { getIntegrationBySlug } from '@data/integrations.data';
+import {
+  getIntegrationBySlug,
+  isAppOnlyChannel,
+} from '@data/integrations.data';
 import { fitDescription } from '@data/seo-copy';
 import {
   type ChannelCapability,
@@ -20,7 +23,7 @@ import {
  * promises them. `mcp-channels.data.test.ts` fails if a slug here stops being
  * supported.
  */
-export const MCP_CHANNEL_SLUGS = [
+const CHANNEL_SLUGS = [
   'linkedin',
   'instagram',
   'youtube',
@@ -29,7 +32,11 @@ export const MCP_CHANNEL_SLUGS = [
   'facebook',
 ] as const satisfies readonly AgentClientChannelSlug[];
 
-export type McpChannelSlug = (typeof MCP_CHANNEL_SLUGS)[number];
+export type McpChannelSlug = (typeof CHANNEL_SLUGS)[number];
+
+/** The channels above an outside agent can reach today. */
+export const MCP_CHANNEL_SLUGS: readonly McpChannelSlug[] =
+  CHANNEL_SLUGS.filter((slug) => !isAppOnlyChannel(slug));
 
 export function isMcpChannelSlug(slug: string): slug is McpChannelSlug {
   return (MCP_CHANNEL_SLUGS as readonly string[]).includes(slug);
@@ -190,7 +197,7 @@ export function buildMcpChannelPage(slug: McpChannelSlug): McpChannelPage {
     ),
     faq: [
       {
-        answer: `It is Genfeed's MCP server, used for ${name}. It gives an agent tools to draft, schedule and publish ${lowerNoun}, generate media from your brand context and read results. One server covers every channel; this page covers what it does on ${name}.`,
+        answer: `It is Genfeed's MCP server, used for ${name}. It gives an agent tools to draft, schedule and publish ${lowerNoun}, generate media from your brand context and read results. One server covers every channel an agent can use; this page covers what it does on ${name}.`,
         question: `What is the ${name} MCP server?`,
       },
       {

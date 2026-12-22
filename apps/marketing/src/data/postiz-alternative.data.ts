@@ -57,7 +57,7 @@ export const POSTIZ_ALTERNATIVE_ROWS: readonly PostizAlternativeRow[] = [
   {
     feature: 'Networks',
     genfeed:
-      'LinkedIn, Instagram, YouTube, X, TikTok, Facebook, Threads and Bluesky over MCP',
+      'LinkedIn, Instagram, X, TikTok, Facebook, Threads and Bluesky over MCP; YouTube only in the Genfeed app',
     postiz: '30+ networks, including Bluesky and Mastodon',
   },
   {
@@ -92,7 +92,7 @@ export const POSTIZ_SWITCH_STEPS: readonly { detail: string; title: string }[] =
   ];
 
 export const POSTIZ_STAY_REASONS: readonly string[] = [
-  'You need networks Genfeed does not publish to over MCP, such as Mastodon, Pinterest or Reddit.',
+  'You need networks Genfeed does not publish to over MCP, such as YouTube, Mastodon, Pinterest or Reddit.',
   'You already make the media yourself and only want an open-source scheduler that agents can post through.',
   'You want to turn long YouTube videos into captioned clips from the agent.',
 ];
