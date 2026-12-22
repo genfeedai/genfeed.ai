@@ -30,6 +30,7 @@ import { resolveComposerTranscriptPaddingPx } from '@genfeedai/agent/utils/resol
 import { selectActiveGenerationReviewId } from '@genfeedai/agent/utils/select-active-generation-review.util';
 import { useIsChoosingModels } from '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models';
 import { Alert } from '@ui/primitives/alert';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useCallback, useMemo, useState } from 'react';
 
@@ -101,26 +102,46 @@ export function AgentChatContainer({
       />
     );
   const activeThreadId = useAgentChatStore((state) => state.activeThreadId);
+  // Desktop's runtime controls sit in the prompt bar's toolbar, before `+`.
+  const composerControls =
+    isReadOnly ||
+    runtimeSelection.webBlockedRuntime ||
+    !(
+      runtimeSelection.hasDesktopCliRuntimes || runtimeSelection.runtimeNotice
+    ) ? (
+      modelChoicesControl
+    ) : (
+      <>
+        <AgentDesktopRuntimeBar selection={runtimeSelection} />
+        {modelChoicesControl}
+      </>
+    );
   // In the plain web app a thread bound to a local CLI cannot send: the
-  // notice offers the two ways forward instead of the Desktop runtime bar.
-  const runtimePicker =
+  // notice offers the two ways forward. Desktop shows why a CLI is not ready.
+  const runtimeWarning =
     isReadOnly ? null : runtimeSelection.webBlockedRuntime ? (
       <AgentWebLocalCliNotice
         onSwitchToHosted={runtimeSelection.switchToHosted}
         runtime={runtimeSelection.webBlockedRuntime}
         threadId={activeThreadId}
       />
-    ) : runtimeSelection.hasDesktopCliRuntimes ||
-      runtimeSelection.runtimeNotice ? (
-      <AgentDesktopRuntimeBar selection={runtimeSelection} />
+    ) : runtimeSelection.runtimeNotice ? (
+      <InlineMessage
+        size="xs"
+        tone="warning"
+        className="min-w-0"
+        data-testid="agent-desktop-runtime-notice"
+      >
+        {runtimeSelection.runtimeNotice}
+      </InlineMessage>
     ) : null;
 
   const runtimeBanner =
-    runtimeSelection.updateFailure || updateFailure || runtimePicker ? (
+    runtimeSelection.updateFailure || updateFailure || runtimeWarning ? (
       <>
         <AgentThreadUpdateNotice failure={updateFailure} />
         <AgentThreadUpdateNotice failure={runtimeSelection.updateFailure} />
-        {runtimePicker}
+        {runtimeWarning}
       </>
     ) : null;
 
@@ -326,7 +347,7 @@ export function AgentChatContainer({
         apiService={apiService}
         knowledgeSelection={knowledgeSelection}
         knowledgeSection={knowledgeSection}
-        modelChoices={modelChoicesControl}
+        modelChoices={composerControls}
         chatAttachments={container.chatAttachments}
         clearAllAttachments={container.clearAllAttachments}
         dragHandlers={container.dragHandlers}
@@ -423,7 +444,7 @@ export function AgentChatContainer({
               apiService={apiService}
               knowledgeSelection={knowledgeSelection}
               knowledgeSection={knowledgeSection}
-              modelChoices={modelChoicesControl}
+              modelChoices={composerControls}
               chatAttachments={container.chatAttachments}
               clearAllAttachments={container.clearAllAttachments}
               composerBanner={runtimeBanner}
