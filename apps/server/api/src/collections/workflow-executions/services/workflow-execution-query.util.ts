@@ -61,6 +61,39 @@ export function buildExecutionListQuery(
   };
 }
 
+/**
+ * What one row of the platform failure feed reads: the columns its table and
+ * detail panel show. A run's result and node results are most of its size. A
+ * caller who may not see YouTube data still loads whole rows: the check for
+ * that data reads them.
+ */
+export function buildAdminFailureProjection(): Pick<
+  PrismaFindAllInput,
+  'include' | 'select'
+> {
+  const relations = {
+    organization: { select: { id: true, label: true } },
+    workflow: { select: { id: true, label: true } },
+  };
+  if (isYoutubeHiddenFrom()) return { include: relations };
+
+  return {
+    select: {
+      ...relations,
+      completedAt: true,
+      createdAt: true,
+      error: true,
+      failure: true,
+      failureReason: true,
+      failureResolvedAt: true,
+      id: true,
+      organizationId: true,
+      status: true,
+      workflowId: true,
+    },
+  };
+}
+
 /** The half-open `[createdFrom, createdTo)` window a calendar asks for. */
 function createdAtWindow({
   createdFrom,
