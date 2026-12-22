@@ -1178,9 +1178,11 @@ describe('ToolRegistryService', () => {
     await service.handleToolCall({
       arguments: {
         action: 'schedule',
-        enabled: true,
-        schedule: '0 9 * * *',
-        workflowId: 'wf-copy-1',
+        input: {
+          enabled: true,
+          schedule: '0 9 * * *',
+          workflowId: 'wf-copy-1',
+        },
       },
       name: 'manage_workflow',
     });
