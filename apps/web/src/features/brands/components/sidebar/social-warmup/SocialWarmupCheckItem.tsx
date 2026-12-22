@@ -1,5 +1,6 @@
 'use client';
 
+import { CredentialPlatform } from '@genfeedai/contracts';
 import { youtubeOwnedVideoAnalyticsSignalSchema } from '@genfeedai/contracts/api-types/contracts/youtube-authorized-signals.contract';
 import type { SocialWarmupCheckItemProps } from '@props/social/social-warmup-program.props';
 import {
@@ -11,6 +12,7 @@ import { Switch } from '@ui/primitives/switch';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { z } from 'zod';
+import TikTokWarmupEvidence from './TikTokWarmupEvidence';
 
 const analyticsEvidenceSchema = z.object({
   value: z.object({ videos: z.array(youtubeOwnedVideoAnalyticsSignalSchema) }),
@@ -41,6 +43,7 @@ export default function SocialWarmupCheckItem({
   isPending = false,
   onComplete,
   onReopen,
+  platform,
   platformLabel,
 }: SocialWarmupCheckItemProps) {
   const translate = useTranslations('pages.socialWarmup');
@@ -111,6 +114,9 @@ export default function SocialWarmupCheckItem({
             </p>
             {stateMessageKey ? (
               <p>{translate(stateMessageKey, { platform: platformLabel })}</p>
+            ) : null}
+            {platform === CredentialPlatform.TIKTOK ? (
+              <TikTokWarmupEvidence check={check} />
             ) : null}
             {analyticsVideos.map((video) => (
               <section

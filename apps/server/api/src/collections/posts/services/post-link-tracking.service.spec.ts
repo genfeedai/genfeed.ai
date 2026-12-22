@@ -281,6 +281,19 @@ describe('post link import', () => {
       expect(f.tx.post.create).not.toHaveBeenCalled();
     },
   );
+  it.each(OUTSIDE_CALLERS)(
+    'saves nothing and offers no YouTube to %s for a link on another YouTube host',
+    async (_caller, context) => {
+      const f = await fixture();
+      const url = 'https://m.youtube.com/watch?v=abc';
+      await expect(
+        runWithActionOrigin(context, () =>
+          f.service.trackLink({ ...input, url }, scope),
+        ),
+      ).rejects.toThrow('Supported platforms are X and LinkedIn');
+      expect(f.tx.post.create).not.toHaveBeenCalled();
+    },
+  );
   it('rejects unavailable or private YouTube videos', async () => {
     const f = await fixture();
     f.youtube.getVideoMetadata.mockResolvedValue(null);

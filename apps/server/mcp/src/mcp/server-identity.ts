@@ -1,7 +1,6 @@
 import {
   BRIEF_AGENT_INSTRUCTION,
   GENFEED_CONTENT_AGENT_MISSION,
-  GENFEED_YOUTUBE_LINK_RULE,
   WHAT_WORKED_AGENT_INSTRUCTION,
 } from '@genfeedai/contracts/constants';
 import type { McpAccessMode } from '@genfeedai/mcp-kit';
@@ -27,7 +26,7 @@ export const MCP_SERVER_INSTRUCTIONS = [
   'Genfeed is an AI content OS for brands.',
   "Before you write or save copy, call get_context(action=brand_context) with brandId, contentType and platform and follow the brand's writing rules for that copy, or let generate_text(action=content) write it.",
   GENFEED_CONTENT_AGENT_MISSION,
-  GENFEED_YOUTUBE_LINK_RULE,
+  'Never add utm_* parameters to video links.',
   'Call get_context(action=account) first: if profile.isOnboardingCompleted is false, the user just signed up, so run setup_brand(action=onboard) with them before generating anything.',
   'If profile.needsFirstPayment is true, nothing that generates runs until the user pays $5 (it buys $10 of credits) at the account result link; setup_brand(action=onboard) is free. Once paid, write their first posts from the brand kit: one each for X, Instagram and LinkedIn, each with an image, no video, as drafts.',
   'Call get_context(action=brands) and work inside the brand the user means.',
@@ -36,7 +35,7 @@ export const MCP_SERVER_INSTRUCTIONS = [
   WEEKLY_REVIEW,
   WHAT_WORKED_AGENT_INSTRUCTION,
   BRIEF_AGENT_INSTRUCTION,
-  'For a named deliverable (a YouTube thumbnail, a reel), call find_workflows(action=templates) with a query first and run the match with manage_workflow(action=execute) and its key as workflowId: it installs and runs in one call (variations: 1 for a single version), and check_job(action=workflow_run) lists each variation with its Library asset id. No match: generate_media.',
+  'For a named deliverable (a video thumbnail, a reel), call find_workflows(action=templates) with a query first and run the match with manage_workflow(action=execute) and its key as workflowId: it installs and runs in one call (variations: 1 for a single version), and check_job(action=workflow_run) lists each variation with its Library asset id. No match: generate_media.',
   'Use get_assets to find Library media or generate_media(action=media) for images, video and audio. Generation cards update themselves; poll check_job(action=job) only if you need the file.',
   'Before setting model on generate_media (actions media and transform), call get_generation_catalog(action=options) and pass a returned models key. Omit model to let the router choose. Do not invent model aliases.',
   'Use save_post(action=post) without postId to save a new draft from supplied text or media. Never publish or schedule a post unless the user explicitly asks for it.',

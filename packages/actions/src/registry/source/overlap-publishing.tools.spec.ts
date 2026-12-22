@@ -16,8 +16,16 @@ describe('repurpose_post schema', () => {
     { description?: string; enum?: string[] }
   >;
 
-  it('accepts YouTube as a target channel', () => {
-    expect(properties.platform?.enum).toContain('youtube');
+  it('takes YouTube as a target channel but does not offer it to MCP clients', () => {
+    expect(tool.parameters.properties.platform).toMatchObject({
+      enum: expect.arrayContaining(['youtube']),
+    });
+    expect(properties.platform?.enum).toEqual([
+      'instagram',
+      'twitter',
+      'linkedin',
+      'tiktok',
+    ]);
     expect(properties.mode?.enum).toEqual(['deterministic', 'agent']);
   });
 
