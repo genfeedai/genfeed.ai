@@ -362,7 +362,9 @@ describe('TwitterAuthorizedSignalsService', () => {
   });
 
   it('reads the subscription type with the profile it already fetches', async () => {
-    const provider = httpService.get.getMockImplementation();
+    const provider = httpService.get.getMockImplementation() as (
+      url: string,
+    ) => unknown;
     httpService.get.mockImplementation(
       (url: string, config: { params?: Record<string, string> }) =>
         url.includes('/users/me') &&
@@ -370,7 +372,7 @@ describe('TwitterAuthorizedSignalsService', () => {
           ? of({
               data: { data: { id: 'user-1', subscription_type: 'None' } },
             })
-          : provider?.(url),
+          : provider(url),
     );
 
     const snapshot = await service.refresh({
