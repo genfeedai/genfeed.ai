@@ -156,6 +156,28 @@ describe('ScheduledConversationRunnerService', () => {
     expect(turns).toHaveLength(1);
   });
 
+  it.each([
+    ['paused', { isEnabled: false }, []],
+    ['edited', { prompt: 'Plan next month' }, ['Plan next month']],
+  ])(
+    'acts on the current schedule when it was %s during the access check',
+    async (_change, dto, sent) => {
+      const schedule = await sundayPlan();
+      moduleAccess.assertAccess.mockImplementationOnce(async () => {
+        await schedules.update(
+          schedule.id,
+          { organizationId: ORG },
+          dto,
+          owner,
+        );
+      });
+
+      await runner.executeScheduledFire(schedule.id, ORG, 'tick-1');
+
+      expect(turns.map(({ request }) => request.content)).toEqual(sent);
+    },
+  );
+
   it('starts a new thread when the schedule thread was archived', async () => {
     const schedule = await sundayPlan();
     await runner.executeScheduledFire(schedule.id, ORG, 'tick-1');

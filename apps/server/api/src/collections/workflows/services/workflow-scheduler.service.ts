@@ -234,30 +234,13 @@ export class WorkflowSchedulerService implements OnModuleInit {
     workflowId: string,
     scheduledFireJobId?: string,
   ): Promise<void> {
-    const workflow = await this.prisma.workflow.findFirst({
-      select: SCHEDULED_WORKFLOW_SELECT,
-      where: {
-        id: workflowId,
-        isDeleted: false,
-        isScheduleEnabled: true,
-        // Canonical workflow status is the lowercase enum value ('active');
-        // the column is a drifted String (see schema). Must match what
-        // createWorkflow / the executor persist, or scheduled rows never load.
-        status: WorkflowStatus.ACTIVE,
-      },
-    });
-
-    if (!workflow) {
-      this.logger.warn(
-        `Scheduled workflow ${workflowId} not found or inactive`,
-        'WorkflowSchedulerService',
-      );
-      await this.unscheduleWorkflow(workflowId);
+    const due = await this.loadDueWorkflow(workflowId);
+    if (!due) {
       return;
     }
 
-    const wUserId = workflow.userId;
-    const wOrgId = workflow.organizationId;
+    const wUserId = due.userId;
+    const wOrgId = due.organizationId;
 
     // Skip execution for systemic workflows (templates without user/org)
     if (!wUserId || !wOrgId) {
@@ -280,6 +263,13 @@ export class WorkflowSchedulerService implements OnModuleInit {
         return;
       }
       throw error;
+    }
+
+    // The access check can wait for seconds, so act on the schedule as it is now:
+    // it may have been paused, edited or bound to another actor meanwhile.
+    const workflow = await this.loadDueWorkflow(workflowId);
+    if (!workflow) {
+      return;
     }
 
     await this.markCanonicalSeedBeforeRun(workflow);
@@ -358,6 +348,33 @@ export class WorkflowSchedulerService implements OnModuleInit {
       `Started scheduled execution for workflow ${workflowId}`,
       'WorkflowSchedulerService',
     );
+  }
+
+  /** The workflow if its schedule is still live; otherwise its cron is dropped. */
+  private async loadDueWorkflow(workflowId: string) {
+    const workflow = await this.prisma.workflow.findFirst({
+      select: SCHEDULED_WORKFLOW_SELECT,
+      where: {
+        id: workflowId,
+        isDeleted: false,
+        isScheduleEnabled: true,
+        // Canonical workflow status is the lowercase enum value ('active');
+        // the column is a drifted String (see schema). Must match what
+        // createWorkflow / the executor persist, or scheduled rows never load.
+        status: WorkflowStatus.ACTIVE,
+      },
+    });
+
+    if (!workflow) {
+      this.logger.warn(
+        `Scheduled workflow ${workflowId} not found or inactive`,
+        'WorkflowSchedulerService',
+      );
+      await this.unscheduleWorkflow(workflowId);
+      return null;
+    }
+
+    return workflow;
   }
 
   /**

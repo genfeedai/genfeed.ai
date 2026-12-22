@@ -759,6 +759,25 @@ describe('scheduled Automation admission', () => {
       ).toHaveBeenCalledTimes(1);
     });
 
+    it('does not run a schedule that was paused while access was being repeated', async () => {
+      const { moduleAccess, service, prisma, workflowExecutorService } =
+        scheduledFixture();
+      moduleAccess.assertAccess.mockImplementationOnce(async () => {
+        prisma.workflow.findFirst.mockResolvedValue(null);
+        throw unavailable();
+      });
+
+      const fire = service.executeScheduledWorkflow('wf-1', 'job-1');
+      fire.catch(() => undefined);
+      await vi.runAllTimersAsync();
+      await fire;
+
+      expect(prisma.workflow.update).not.toHaveBeenCalled();
+      expect(
+        workflowExecutorService.executeManualWorkflowDocument,
+      ).not.toHaveBeenCalled();
+    });
+
     it('skips the fire when the repeated check refuses access', async () => {
       const { moduleAccess, service, prisma, workflowExecutorService } =
         scheduledFixture();
@@ -1796,6 +1815,8 @@ describe('WorkflowSchedulerService — automatic platform seed marking (#6689)',
     const loaded = await created.prisma.workflow.findFirst();
     created.prisma.workflow.updateMany.mockResolvedValue({ count: 0 });
     created.prisma.workflow.findFirst
+      // Loaded before and again after the access check.
+      .mockResolvedValueOnce(loaded)
       .mockResolvedValueOnce(loaded)
       // The re-read after the lost compare-and-set sees the winner's marker.
       .mockResolvedValueOnce({
