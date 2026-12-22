@@ -90,7 +90,7 @@ export class FilesStorageController {
       key: string;
       type: string;
       source:
-        | { type: 'file'; path: string }
+        | { type: 'file'; path: string; discardAfterUpload?: boolean }
         | { type: 'url'; url: string }
         | { type: 'base64'; data: string; contentType: string }
         | { type: 'buffer'; data: string; contentType: string }; // base64 encoded buffer
@@ -141,7 +141,7 @@ export class FilesStorageController {
 
       // Convert base64 buffer to Buffer if needed
       let processedSource:
-        | { type: 'file'; path: string }
+        | { type: 'file'; path: string; discardAfterUpload?: boolean }
         | { type: 'url'; url: string }
         | { type: 'base64'; data: string; contentType: string }
         | { type: 'buffer'; data: Buffer; contentType: string };

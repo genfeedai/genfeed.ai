@@ -85,7 +85,7 @@ describe('VideosGifController', () => {
   let grants: Map<string, string>;
   let jobs: Map<string, GifJob>;
   let metadata: Map<string, Row>;
-  let uploads: Map<string, string>;
+  let uploads: Map<string, { discardAfterUpload?: boolean; path: string }>;
   let videos: Row[];
   let controller: VideosGifController;
 
@@ -139,9 +139,9 @@ describe('VideosGifController', () => {
       uploadToS3: async (
         key: string,
         folder: string,
-        file: { path: string },
+        file: { discardAfterUpload?: boolean; path: string },
       ) => {
-        uploads.set(`${folder}/${key}`, file.path);
+        uploads.set(`${folder}/${key}`, file);
         const s3Key = `ingredients/${folder}/${key}.gif`;
         return {
           height: 270,
@@ -253,7 +253,18 @@ describe('VideosGifController', () => {
     });
     await settle();
 
-    expect(uploads).toEqual(new Map([['gifs/gif-1', '/tmp/video-1.gif']]));
+    expect(uploads).toEqual(
+      new Map([
+        [
+          'gifs/gif-1',
+          {
+            discardAfterUpload: true,
+            path: '/tmp/video-1.gif',
+            type: 'file',
+          },
+        ],
+      ]),
+    );
     expect(gif()).toMatchObject({
       s3Key: 'ingredients/gifs/gif-1.gif',
       status: IngredientStatus.GENERATED,

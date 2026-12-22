@@ -40,7 +40,7 @@ import {
 const BASE64_DATA_URL_PREFIX_PATTERN = /^data:[^;]+;base64,/;
 
 type UploadSource =
-  | { type: 'file'; path: string }
+  | { type: 'file'; path: string; discardAfterUpload?: boolean }
   | { type: 'url'; url: string }
   | { type: 'base64'; data: string; contentType: string }
   | { type: 'buffer'; data: Buffer; contentType: string };
@@ -787,6 +787,25 @@ export class UploadService {
         storagePath,
       );
       const publicUrl = this.storage.getUrl(storedPath);
+
+      // The caller cannot delete this file itself: it lives on this disk.
+      if (
+        source.type === 'file' &&
+        source.discardAfterUpload &&
+        prepared.filePath
+      ) {
+        await fs.promises
+          .unlink(
+            /* lgtm[js/path-injection] contained via resolveContainedPath */
+            prepared.filePath,
+          )
+          .catch((error: unknown) => {
+            this.loggerService.warn(`${url} could not delete source file`, {
+              error,
+              key,
+            });
+          });
+      }
 
       const s3UploadDuration = Date.now() - s3UploadStartTime;
       const totalDuration = Date.now() - uploadStartTime;
