@@ -23,6 +23,7 @@ vi.mock('@genfeedai/integrations', () => ({
       _data: unknown,
     ): Promise<void> {}
   },
+  BotWorkflowExecutionClient: class {},
   BotInternalApiClient: class {
     fetchActiveIntegrations = vi.fn().mockResolvedValue([]);
     fetchIntegration = vi.fn().mockResolvedValue(null);
@@ -42,7 +43,6 @@ vi.mock('@genfeedai/integrations', () => ({
   WorkflowDefinition: {},
   WorkflowInput: {},
   WorkflowSession: {},
-  extractWorkflowExecutionSnapshot: vi.fn(),
   extractWorkflowInputs: vi.fn().mockReturnValue([]),
   extractWorkflowOutputsFromExecution: vi.fn().mockReturnValue([]),
   isBotOpenToAllUsers: vi.fn(
@@ -66,7 +66,6 @@ vi.mock('@genfeedai/integrations', () => ({
         : config.isOpenToAllUsers === true;
     },
   ),
-  isWorkflowExecutionTerminalStatus: vi.fn().mockReturnValue(false),
 }));
 
 vi.mock('@slack/bolt', () => ({

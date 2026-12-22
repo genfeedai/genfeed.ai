@@ -173,6 +173,24 @@ describe('DiscordBotManager', () => {
       );
     });
 
+    it('starts the remaining integrations when one cannot log in', async () => {
+      (httpService.get as ReturnType<typeof vi.fn>).mockReturnValue(
+        of({
+          data: [
+            toApiIntegration({ ...mockIntegration, id: 'discord-broken' }),
+            toApiIntegration(mockIntegration),
+          ],
+        }),
+      );
+      mockClient.login.mockRejectedValueOnce(
+        new Error('An invalid token was provided.'),
+      );
+
+      await service.initialize();
+
+      expect(service.getActiveCount()).toBe(1);
+    });
+
     it('should subscribe to the three integration events plus the channel event', async () => {
       (httpService.get as ReturnType<typeof vi.fn>).mockReturnValue(
         of({ data: [] }),

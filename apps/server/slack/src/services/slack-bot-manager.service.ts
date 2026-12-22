@@ -2,15 +2,13 @@ import { formatAgentFailureMessage } from '@genfeedai/agent/server';
 import { IntegrationPlatform } from '@genfeedai/contracts';
 import {
   BaseBotManager,
-  type BotHttpAdapter,
   BotInternalApiClient,
-  extractWorkflowExecutionSnapshot,
+  BotWorkflowExecutionClient,
   extractWorkflowInputs,
   extractWorkflowOutputsFromExecution,
   IMAGE_MODELS,
   IntegrationEvent,
   isBotOpenToAllUsers,
-  isWorkflowExecutionTerminalStatus,
   OrgIntegration,
   REDIS_EVENTS,
   UserSettings,
@@ -20,6 +18,7 @@ import {
 } from '@genfeedai/integrations';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
+import { createPromiseHttpAdapter } from '@libs/utils/http/promise-http-adapter.util';
 import { HttpService } from '@nestjs/axios';
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { App } from '@slack/bolt';
@@ -29,38 +28,12 @@ import {
   type SlackReply,
   type SlackRespond,
 } from '@slack/services/slack-bot-handlers';
-import { firstValueFrom } from 'rxjs';
 
 interface SlackBotInstance {
   id: string;
   orgId: string;
   app: App;
   integration: OrgIntegration;
-}
-
-/**
- * Build the BotHttpAdapter that wraps NestJS HttpService + RxJS firstValueFrom
- * into the framework-agnostic interface BotInternalApiClient expects.
- */
-function makeBotHttpAdapter(httpService: HttpService): BotHttpAdapter {
-  return {
-    async get<T>(url: string, headers?: Record<string, string>): Promise<T> {
-      const response = await firstValueFrom(
-        httpService.get<T>(url, headers ? { headers } : undefined),
-      );
-      return response.data;
-    },
-    async post<T>(
-      url: string,
-      body: unknown,
-      headers?: Record<string, string>,
-    ): Promise<T> {
-      const response = await firstValueFrom(
-        httpService.post<T>(url, body, headers ? { headers } : undefined),
-      );
-      return response.data;
-    },
-  };
 }
 
 @Injectable()
@@ -74,12 +47,11 @@ export class SlackBotManager
     REDIS_EVENTS.INTEGRATION_UPDATED,
     REDIS_EVENTS.INTEGRATION_DELETED,
   ] as const;
-  private readonly workflowExecutionPollIntervalMs = 2000;
-  private readonly workflowExecutionPollTimeoutMs = 300000;
   private redisSubscribed = false;
   private readonly sessions = new Map<string, WorkflowSession>();
   private readonly userSettings = new Map<string, UserSettings>();
   private readonly internalApiClient: BotInternalApiClient;
+  private readonly workflowExecutions: BotWorkflowExecutionClient;
 
   constructor(
     private readonly configService: ConfigService,
@@ -92,7 +64,12 @@ export class SlackBotManager
       apiUrl: this.configService.API_URL,
       apiKey: this.configService.API_KEY,
       platform: this.platform,
-      http: makeBotHttpAdapter(this.httpService),
+      http: createPromiseHttpAdapter(this.httpService),
+    });
+    this.workflowExecutions = new BotWorkflowExecutionClient({
+      apiKey: this.configService.API_KEY,
+      apiUrl: this.configService.API_URL,
+      http: createPromiseHttpAdapter(this.httpService),
     });
   }
 
@@ -112,7 +89,9 @@ export class SlackBotManager
       const integrations = await this.fetchActiveIntegrations();
 
       for (const integration of integrations) {
-        await this.addIntegration(integration);
+        // addIntegration logs its own failure. One rejected credential must
+        // not leave every integration after it offline.
+        await this.addIntegration(integration).catch(() => undefined);
       }
 
       this.logger.log(
@@ -432,7 +411,7 @@ export class SlackBotManager
           line = `Running *${session.workflowName}*`;
           if (session.executionId && session.orgId) {
             try {
-              const execution = await this.getWorkflowExecution(
+              const execution = await this.workflowExecutions.get(
                 session.orgId,
                 session.executionId,
               );
@@ -462,7 +441,10 @@ export class SlackBotManager
 
     if (session.executionId && session.orgId) {
       try {
-        await this.cancelWorkflowExecution(session.orgId, session.executionId);
+        await this.workflowExecutions.cancel(
+          session.orgId,
+          session.executionId,
+        );
       } catch (error) {
         this.logger.warn('Failed to cancel workflow execution', {
           error: this.sanitizeErrorForLog(error),
@@ -635,7 +617,7 @@ export class SlackBotManager
             videoModel: settings.videoModel,
           }
         : undefined;
-      const executionId = await this.createWorkflowExecution(
+      const executionId = await this.workflowExecutions.create(
         orgId,
         session.workflowId,
         inputPayload,
@@ -720,85 +702,6 @@ export class SlackBotManager
     await respond({ blocks, text: 'Settings' });
   }
 
-  private getInternalApiHeaders(): { Authorization: string } | undefined {
-    const apiKey = this.configService.API_KEY;
-    return apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined;
-  }
-
-  private async createWorkflowExecution(
-    orgId: string,
-    workflowId: string,
-    inputValues: Record<string, unknown>,
-    metadata?: Record<string, unknown>,
-  ): Promise<string> {
-    const response = await firstValueFrom(
-      this.httpService.post(
-        `${this.configService.API_URL}/v1/internal/orgs/${orgId}/workflow-executions`,
-        {
-          inputValues,
-          metadata,
-          workflowId,
-        },
-        {
-          headers: this.getInternalApiHeaders(),
-        },
-      ),
-    );
-    const execution = extractWorkflowExecutionSnapshot(response.data);
-
-    if (!execution.executionId) {
-      throw new Error('Workflow execution did not return an execution id');
-    }
-
-    return execution.executionId;
-  }
-
-  private async getWorkflowExecution(orgId: string, executionId: string) {
-    const response = await firstValueFrom(
-      this.httpService.get(
-        `${this.configService.API_URL}/v1/internal/orgs/${orgId}/workflow-executions/${executionId}`,
-        {
-          headers: this.getInternalApiHeaders(),
-        },
-      ),
-    );
-
-    return extractWorkflowExecutionSnapshot(response.data);
-  }
-
-  private async cancelWorkflowExecution(
-    orgId: string,
-    executionId: string,
-  ): Promise<void> {
-    await firstValueFrom(
-      this.httpService.patch(
-        `${this.configService.API_URL}/v1/internal/orgs/${orgId}/workflow-executions/${executionId}`,
-        { status: 'cancelled' },
-        {
-          headers: this.getInternalApiHeaders(),
-        },
-      ),
-    );
-  }
-
-  private async waitForWorkflowExecution(orgId: string, executionId: string) {
-    const startedAt = Date.now();
-
-    while (Date.now() - startedAt < this.workflowExecutionPollTimeoutMs) {
-      const execution = await this.getWorkflowExecution(orgId, executionId);
-
-      if (isWorkflowExecutionTerminalStatus(execution.status)) {
-        return execution;
-      }
-
-      await new Promise((resolve) =>
-        setTimeout(resolve, this.workflowExecutionPollIntervalMs),
-      );
-    }
-
-    throw new Error('Workflow execution polling timed out');
-  }
-
   private async monitorWorkflowExecution(
     orgId: string,
     userId: string,
@@ -810,7 +713,7 @@ export class SlackBotManager
     }
 
     try {
-      const execution = await this.waitForWorkflowExecution(
+      const execution = await this.workflowExecutions.waitForTerminal(
         orgId,
         session.executionId,
       );

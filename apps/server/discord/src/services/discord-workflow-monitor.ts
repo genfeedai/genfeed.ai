@@ -1,6 +1,8 @@
 import { formatAgentFailureMessage } from '@genfeedai/agent/server';
-import { extractWorkflowOutputsFromExecution } from '@genfeedai/integrations';
-import type { DiscordWorkflowExecutionClient } from './discord-workflow-execution.client';
+import {
+  type BotWorkflowExecutionClient,
+  extractWorkflowOutputsFromExecution,
+} from '@genfeedai/integrations';
 
 interface WorkflowMonitorLogger {
   error(...args: unknown[]): void;
@@ -8,7 +10,7 @@ interface WorkflowMonitorLogger {
 
 interface DiscordWorkflowMonitorOptions {
   deleteSession(): void;
-  executionClient: DiscordWorkflowExecutionClient;
+  executionClient: BotWorkflowExecutionClient;
   executionId: string;
   logger: WorkflowMonitorLogger;
   orgId: string;

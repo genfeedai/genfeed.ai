@@ -80,6 +80,7 @@ vi.mock('@genfeedai/integrations', () => ({
     }
     async handleRedisEvent() {}
   },
+  BotWorkflowExecutionClient: class {},
   BotInternalApiClient: class {
     resolveAgentReportReview = resolveReview;
     fetchActiveIntegrations = vi.fn().mockResolvedValue([]);
@@ -95,7 +96,6 @@ vi.mock('@genfeedai/integrations', () => ({
   },
   VIDEO_MODELS: ['kling', 'runway'],
   WorkflowDefinition: {},
-  extractWorkflowExecutionSnapshot: vi.fn(),
   extractWorkflowInputs: vi.fn().mockReturnValue([]),
   extractWorkflowOutputsFromExecution: vi.fn().mockReturnValue([]),
   isBotOpenToAllUsers: vi.fn(
@@ -119,7 +119,6 @@ vi.mock('@genfeedai/integrations', () => ({
         : config.isOpenToAllUsers === true;
     },
   ),
-  isWorkflowExecutionTerminalStatus: vi.fn().mockReturnValue(false),
 }));
 
 import { firstValueFrom } from 'rxjs';

@@ -8,8 +8,8 @@ import { formatAgentFailureMessage } from '@genfeedai/agent/server';
 import { IntegrationPlatform } from '@genfeedai/contracts';
 import {
   BaseBotManager,
-  type BotHttpAdapter,
   BotInternalApiClient,
+  BotWorkflowExecutionClient,
   IMAGE_MODELS,
   isBotOpenToAllUsers,
   OrgIntegration,
@@ -20,6 +20,7 @@ import {
 } from '@genfeedai/integrations';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
+import { createPromiseHttpAdapter } from '@libs/utils/http/promise-http-adapter.util';
 import { HttpService } from '@nestjs/axios';
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import {
@@ -38,7 +39,6 @@ import { registerDiscordBotHandlers } from './discord-bot-handlers';
 import { DiscordBotSubscriptions } from './discord-bot-subscriptions';
 import { sendDiscordChannelMessage } from './discord-channel-sender';
 import { buildDiscordConfirmationMessage } from './discord-confirmation';
-import { DiscordWorkflowExecutionClient } from './discord-workflow-execution.client';
 import { monitorDiscordWorkflowExecution } from './discord-workflow-monitor';
 
 interface DiscordBotInstance {
@@ -73,40 +73,17 @@ type DiscordMessagePayload =
       ephemeral?: boolean;
     };
 
-function makeBotHttpAdapter(httpService: HttpService): BotHttpAdapter {
-  return {
-    async get<T>(url: string, headers?: Record<string, string>): Promise<T> {
-      const response = await firstValueFrom(
-        httpService.get<T>(url, headers ? { headers } : undefined),
-      );
-      return response.data;
-    },
-    async post<T>(
-      url: string,
-      body: unknown,
-      headers?: Record<string, string>,
-    ): Promise<T> {
-      const response = await firstValueFrom(
-        httpService.post<T>(url, body, headers ? { headers } : undefined),
-      );
-      return response.data;
-    },
-  };
-}
-
 @Injectable()
 export class DiscordBotManager
   extends BaseBotManager<DiscordBotInstance>
   implements OnModuleInit, OnModuleDestroy
 {
   private readonly platform = IntegrationPlatform.DISCORD;
-  private readonly workflowExecutionPollIntervalMs = 2000;
-  private readonly workflowExecutionPollTimeoutMs = 300000;
   private readonly sessions = new Map<string, WorkflowSession>();
   private readonly userSettings = new Map<string, UserSettings>();
   private readonly internalApiClient: BotInternalApiClient;
   private readonly subscriptions: DiscordBotSubscriptions;
-  private readonly workflowExecutionClient: DiscordWorkflowExecutionClient;
+  private readonly workflowExecutionClient: BotWorkflowExecutionClient;
 
   constructor(
     private readonly configService: ConfigService,
@@ -118,7 +95,7 @@ export class DiscordBotManager
     this.internalApiClient = new BotInternalApiClient({
       apiKey: this.configService.API_KEY,
       apiUrl: this.configService.API_URL,
-      http: makeBotHttpAdapter(this.httpService),
+      http: createPromiseHttpAdapter(this.httpService),
       platform: this.platform,
     });
     this.subscriptions = new DiscordBotSubscriptions(
@@ -131,12 +108,10 @@ export class DiscordBotManager
           this.sendToChannel(orgId, channelId, message),
       },
     );
-    this.workflowExecutionClient = new DiscordWorkflowExecutionClient({
+    this.workflowExecutionClient = new BotWorkflowExecutionClient({
       apiKey: this.configService.API_KEY,
       apiUrl: this.configService.API_URL,
-      httpService: this.httpService,
-      pollIntervalMs: this.workflowExecutionPollIntervalMs,
-      pollTimeoutMs: this.workflowExecutionPollTimeoutMs,
+      http: createPromiseHttpAdapter(this.httpService),
     });
   }
 
@@ -156,7 +131,9 @@ export class DiscordBotManager
       const integrations = await this.fetchActiveIntegrations();
 
       for (const integration of integrations) {
-        await this.addIntegration(integration);
+        // addIntegration logs its own failure. One rejected credential must
+        // not leave every integration after it offline.
+        await this.addIntegration(integration).catch(() => undefined);
       }
 
       this.logger.log(
