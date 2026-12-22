@@ -1,8 +1,3 @@
-import {
-  TokenInvalidError,
-  TokenRefreshError,
-  TokenRevokedError,
-} from '@atproto/oauth-client-node';
 import { isAxiosError } from '@genfeedai/utils/error/json-api-status.util';
 
 /** AT Protocol error names a PDS sends when it refuses the account itself. */
@@ -97,7 +92,9 @@ function describeBlueskyError(error: unknown): BlueskyErrorFacts | null {
  * access at Bluesky, the refresh token ran out, or the server no longer accepts
  * this client. Retrying cannot help until the account is connected again.
  */
-export function isBlueskySessionLost(error: unknown): boolean {
+export async function isBlueskySessionLost(error: unknown): Promise<boolean> {
+  const { TokenInvalidError, TokenRefreshError, TokenRevokedError } =
+    await import('@atproto/oauth-client-node');
   return (
     error instanceof TokenRefreshError ||
     error instanceof TokenRevokedError ||

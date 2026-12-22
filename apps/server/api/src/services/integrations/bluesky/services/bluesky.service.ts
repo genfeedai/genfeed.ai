@@ -252,7 +252,7 @@ export class BlueskyService {
         this.bindingFor(credential),
       );
     } catch (error: unknown) {
-      if (isBlueskySessionLost(error)) {
+      if (await isBlueskySessionLost(error)) {
         await this.markDisconnected(credential);
         throw new BlueskyCredentialRejectedError();
       }

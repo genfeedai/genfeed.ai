@@ -1,6 +1,6 @@
 import { DEVTO_AI_DISCLOSURE_LEVELS } from '@genfeedai/contracts/api-types/contracts/devto-publishing.contract';
 import { sanitizeHtml } from '@genfeedai/helpers';
-import TurndownService from 'turndown';
+import type TurndownService from 'turndown';
 
 const NON_ALPHANUMERIC_CHARS_PATTERN = /[^a-z0-9]/g;
 const FENCED_CODE_BLOCKS_PATTERN = /(```[\s\S]*?```)/g;
@@ -10,14 +10,26 @@ const HTML_TAGS_PATTERN = /<\/?[a-zA-Z][^<>\n]*>/g;
 const DEVTO_TAG_LIMIT = 4;
 const DEVTO_TAG_MAX_LENGTH = 30;
 
-const turndown = new TurndownService({
-  bulletListMarker: '-',
-  codeBlockStyle: 'fenced',
-  emDelimiter: '*',
-  fence: '```',
-  headingStyle: 'atx',
-  strongDelimiter: '**',
-});
+let turndown: TurndownService | undefined;
+
+/**
+ * The converter, loaded on the first article instead of when the API bundle
+ * loads (boot heap budget, #11148).
+ */
+async function getTurndown(): Promise<TurndownService> {
+  if (!turndown) {
+    const { default: Turndown } = await import('turndown');
+    turndown = new Turndown({
+      bulletListMarker: '-',
+      codeBlockStyle: 'fenced',
+      emDelimiter: '*',
+      fence: '```',
+      headingStyle: 'atx',
+      strongDelimiter: '**',
+    });
+  }
+  return turndown;
+}
 
 /**
  * `Article.content` is HTML. Dev.to only accepts Markdown in `body_markdown`,
@@ -25,12 +37,13 @@ const turndown = new TurndownService({
  * and other disallowed markup never become article text. Leftover tags
  * outside fenced code are dropped so the body is not HTML sent as Markdown.
  */
-export function htmlToDevtoMarkdown(html: string): string {
+export async function htmlToDevtoMarkdown(html: string): Promise<string> {
   const sanitized = sanitizeHtml(html);
   if (!sanitized.trim()) {
     return '';
   }
-  return stripHtmlOutsideFences(turndown.turndown(sanitized)).trim();
+  const converter = await getTurndown();
+  return stripHtmlOutsideFences(converter.turndown(sanitized)).trim();
 }
 
 /**
