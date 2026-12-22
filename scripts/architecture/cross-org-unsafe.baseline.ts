@@ -24,12 +24,12 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // Superadmin failure resolution; the write itself is scoped to the execution row's own tenant.
     {
       file: 'apps/server/api/src/collections/workflow-executions/controllers/workflow-executions.controller.ts',
-      line: 323,
+      line: 296,
     },
     // Platform-owned system workflow ids are read under the system principal.
     {
       file: 'apps/server/api/src/collections/workflow-executions/services/workflow-execution-query.util.ts',
-      line: 87,
+      line: 127,
     },
     // Historical trend analysis intentionally reads only the shared global corpus; the Prisma where remains pinned to organizationId:null.
     {
@@ -142,7 +142,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: superadmin-only cross-organization workflow failure feed.
     {
       file: 'apps/server/api/src/collections/workflow-executions/controllers/workflow-executions.controller.ts',
-      line: 233,
+      line: 206,
     },
     // #6120: marketplace lists public workflow templates published by every
     // organization.

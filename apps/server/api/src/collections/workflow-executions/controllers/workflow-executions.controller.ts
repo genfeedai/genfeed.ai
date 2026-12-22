@@ -1,4 +1,3 @@
-import { isYoutubeHiddenFrom } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import {
   AgentFailureQueryDto,
@@ -9,6 +8,7 @@ import {
 } from '@api/collections/workflow-executions/dto/create-workflow-execution.dto';
 import {
   buildCancellableExecutionWhere,
+  buildExecutionListQuery,
   buildReadableExecutionWhere,
 } from '@api/collections/workflow-executions/services/workflow-execution-query.util';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
@@ -34,8 +34,6 @@ import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/colle
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import { QueryDefaultsUtil } from '@api/helpers/utils/query-defaults/query-defaults.util';
 import { buildSearchWhere } from '@api/helpers/utils/search-where/search-where.util';
-import { handleStableAllowedQuerySort } from '@api/helpers/utils/sort/sort.util';
-import type { PrismaFindAllInput } from '@api/shared/services/base/base.service';
 import {
   AgentFailureReason,
   ApiKeyScope,
@@ -69,18 +67,6 @@ import {
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 
-/**
- * Columns the run history can be ordered by. A run's name and credits are
- * derived from its workflow and its accounting, which the list cannot order by.
- */
-const WORKFLOW_EXECUTION_SORT_FIELDS: readonly string[] = [
-  'completedAt',
-  'createdAt',
-  'durationMs',
-  'startedAt',
-  'status',
-];
-
 @ApiTags('Workflow Executions')
 @ApiBearerAuth()
 @OrganizationModule('automation')
@@ -111,33 +97,6 @@ export class WorkflowExecutionsController {
       throw new Error('BatchWorkflowResultsService is not available');
     }
     return service;
-  }
-
-  private async buildFindAllQuery(
-    organizationId: string,
-    query: WorkflowExecutionQueryDto,
-  ): Promise<PrismaFindAllInput> {
-    // Node inputs and outputs are most of a run's size. A caller who may not
-    // see YouTube data still loads them: the check for that data reads them.
-    const omitsStepData = query.view === 'list' && !isYoutubeHiddenFrom();
-
-    return {
-      include: {
-        ...(omitsStepData && {
-          nodeResults: { omit: { input: true, output: true } },
-        }),
-        workflow: { select: { description: true, id: true, label: true } },
-      },
-      orderBy: handleStableAllowedQuerySort(
-        query.sort,
-        WORKFLOW_EXECUTION_SORT_FIELDS,
-        { createdAt: -1 },
-      ),
-      where: await this.workflowExecutionsService.buildCustomerListWhere(
-        organizationId,
-        query,
-      ),
-    };
   }
 
   @Get()
@@ -203,7 +162,13 @@ export class WorkflowExecutionsController {
       limit !== undefined ? Number(limit) : (query.limit ?? undefined);
     const result = await this.workflowExecutionsService.findCustomerPage(
       tenant.organizationId,
-      await this.buildFindAllQuery(tenant.organizationId, query),
+      buildExecutionListQuery(
+        query,
+        await this.workflowExecutionsService.buildCustomerListWhere(
+          tenant.organizationId,
+          query,
+        ),
+      ),
       {
         customLabels,
         ...QueryDefaultsUtil.getPaginationDefaults({
