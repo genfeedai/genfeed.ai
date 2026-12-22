@@ -61,13 +61,14 @@ interface CreditsBreakdownResponse {
   data: {
     total: number;
     planLimit: number;
-    cycleTotal: number;
-    cycleUsed: number;
-    remainingPercent: number;
+    /** Absent, with the fields below, for a brand-limited API key. */
+    cycleTotal?: number;
+    cycleUsed?: number;
+    remainingPercent?: number;
     cycleStartAt?: Date;
     cycleEndAt?: Date;
-    usage: ICreditUsage;
-    credits: Array<{
+    usage?: ICreditUsage;
+    credits?: Array<{
       balance: number;
       expiresAt?: Date;
       source?: string;
@@ -237,10 +238,17 @@ export class SubscriptionsController {
         );
       }
 
+      // Ledger rows and usage totals add up the whole organization (#14151),
+      // so a brand-limited key reads the balance and its plan only.
+      const isBalanceOnly = Boolean(user.allowedBrandIds);
       const [creditsData, subscription] = await Promise.all([
-        this.creditsUtilsService.getOrganizationCreditsWithExpiration(
-          organizationId,
-        ),
+        isBalanceOnly
+          ? this.creditsUtilsService
+              .getOrganizationCreditsBalance(organizationId)
+              .then((total) => ({ total }))
+          : this.creditsUtilsService.getOrganizationCreditsWithExpiration(
+              organizationId,
+            ),
         this.subscriptionsService.findByOrganizationId(organizationId),
       ]);
 
@@ -254,6 +262,16 @@ export class SubscriptionsController {
         )) ?? 0;
 
       const cycleWindow = getSubscriptionCycleWindow(subscription ?? null);
+      const balance = {
+        ...creditsData,
+        cycleEndAt: cycleWindow?.cycleEndAt,
+        cycleStartAt: cycleWindow?.cycleStartAt,
+        planLimit,
+      };
+      if (isBalanceOnly) {
+        return { data: balance, success: true };
+      }
+
       const [cycleMetrics, usage] = await Promise.all([
         this.creditsUtilsService.getCycleRemainingMetrics(
           organizationId,
@@ -271,14 +289,7 @@ export class SubscriptionsController {
       ]);
 
       return {
-        data: {
-          ...creditsData,
-          ...cycleMetrics,
-          cycleEndAt: cycleWindow?.cycleEndAt,
-          cycleStartAt: cycleWindow?.cycleStartAt,
-          planLimit,
-          usage,
-        },
+        data: { ...balance, ...cycleMetrics, usage },
         success: true,
       };
     } catch (error: unknown) {
