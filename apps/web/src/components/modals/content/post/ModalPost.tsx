@@ -30,6 +30,7 @@ import type {
 } from '@genfeedai/props/modals/modal.props';
 import { PostsService } from '@genfeedai/services/content/posts.service';
 import { ReleaseGroupsService } from '@genfeedai/services/content/release-groups.service';
+import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
 import { splitTextIntoThread } from '@helpers/formatting/thread-split/thread-split.helper';
@@ -55,12 +56,12 @@ import ModalPostComposerStepper from './ModalPostComposerStepper';
 import ModalPostSimpleActions from './ModalPostSimpleActions';
 import ModalPostSimpleFields from './ModalPostSimpleFields';
 import {
+  getComposerTargetSettings,
   getPostCategoryForMedia,
   getPostMediaRequirement,
   getUnmetPostMediaRequirements,
   isPostMediaRequirementMet,
   mergePostMedia,
-  targetsForMedia,
 } from './post-media.helper';
 import {
   isXPlatform,
@@ -245,8 +246,11 @@ export default function ModalPost({
         notificationsService.success('Publishing now');
       } catch (error) {
         logger.error('Failed to publish a new post now', error);
+        const reason = getJsonApiErrorMessage(error, '');
         notificationsService.error(
-          'Saved as a draft, but publishing failed. Publish it from the post page.',
+          reason
+            ? `Saved as a draft, but publishing failed: ${reason}`
+            : 'Saved as a draft, but publishing failed. Publish it from the post page.',
         );
       }
     },
@@ -374,7 +378,11 @@ export default function ModalPost({
 
             return postsService.post({
               ...shared,
-              ...targetsForMedia(platform, selectedMediaRef.current),
+              ...getComposerTargetSettings(
+                platform,
+                selectedMediaRef.current,
+                formData.visibility,
+              ),
               ...slackTargets.getTargetSettings(target),
               ...(category ? { category } : {}),
               description: caption,
@@ -480,7 +488,11 @@ export default function ModalPost({
               label: formData.label?.trim() || '',
               parentId: formData.parentId || undefined,
               platform: formData.platform,
-              ...targetsForMedia(formData.platform, selectedMediaRef.current),
+              ...getComposerTargetSettings(
+                formData.platform,
+                selectedMediaRef.current,
+                formData.visibility,
+              ),
               ...(formData.scheduledDate
                 ? { scheduledDate: formData.scheduledDate }
                 : {}),

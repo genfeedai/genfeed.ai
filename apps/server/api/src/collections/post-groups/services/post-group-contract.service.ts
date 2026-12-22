@@ -181,13 +181,15 @@ export class PostGroupContractService {
     target: Pick<ChannelTargetInput, 'credentialId' | 'platform'>,
     validation: ChannelTargetValidationResult,
   ): BadRequestException {
-    const detail = [...validation.errors, ...validation.warnings]
-      .map((issue) => issue.message)
-      .join('; ');
+    const detail =
+      [...validation.errors, ...validation.warnings]
+        .map((issue) => issue.message)
+        .join('; ') ||
+      `Target ${target.credentialId} on ${target.platform} failed validation.`;
     return new BadRequestException({
-      detail:
-        detail ||
-        `Target ${target.credentialId} on ${target.platform} failed validation.`,
+      detail,
+      // Becomes the exception's own message, so logs name the reason too.
+      message: detail,
       title: 'Invalid channel target',
     });
   }
