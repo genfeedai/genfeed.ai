@@ -1262,7 +1262,7 @@ describe('AgentStrategyAutopilotService', () => {
     deps.contentGatewayService.processManualRequest.mockResolvedValue({
       posts: [
         {
-          description: `Hook line. ${'a'.repeat(300)}`,
+          description: `Hook line. ${'a'.repeat(25_000)}`,
           id: draftId,
           targetAttachments: [],
           targetSettings: { generation: { metadata: {} } },
@@ -1289,7 +1289,7 @@ describe('AgentStrategyAutopilotService', () => {
     expect(result.contentGenerated).toBe(1);
     expect(deps.optimizersService.optimizeContent).toHaveBeenCalledTimes(1);
     expect(deps.optimizersService.optimizeContent).toHaveBeenCalledWith(
-      expect.objectContaining({ maxLength: 280, platform: 'twitter' }),
+      expect.objectContaining({ maxLength: 25_000, platform: 'twitter' }),
       organizationId,
       userId,
     );
@@ -1307,7 +1307,7 @@ describe('AgentStrategyAutopilotService', () => {
     const deps = createService();
     queueOverLengthXDraft(deps);
     deps.optimizersService.optimizeContent.mockResolvedValue({
-      optimized: `Still long. ${'b'.repeat(300)}`,
+      optimized: `Still long. ${'b'.repeat(25_000)}`,
     });
 
     const result = await deps.service.executeQueuedRun({
@@ -1330,7 +1330,7 @@ describe('AgentStrategyAutopilotService', () => {
       expect.objectContaining({
         items: [
           expect.objectContaining({
-            caption: `Still long. ${'b'.repeat(300)}`,
+            caption: `Still long. ${'b'.repeat(25_000)}`,
             platform: 'twitter',
             postId: draftId,
           }),
@@ -1345,7 +1345,7 @@ describe('AgentStrategyAutopilotService', () => {
       'approved',
       expect.objectContaining({
         decisionReason: expect.stringContaining(
-          'the twitter limit is 280. Handed off to publishing inbox batch batch-1 to shorten',
+          'the twitter limit is 25000. Handed off to publishing inbox batch batch-1 to shorten',
         ),
       }),
     );

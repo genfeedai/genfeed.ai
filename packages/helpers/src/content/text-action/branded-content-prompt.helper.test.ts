@@ -36,16 +36,14 @@ describe('buildSocialContentPrompt', () => {
     expect(prompt).toContain('Output only the finished text');
   });
 
-  it('names the standard length and allows a longer post only when asked', () => {
+  it('gives a stand-alone post with long posts no number to aim for', () => {
     const prompt = buildSocialContentPrompt({
       ...social,
+      isLengthOpen: true,
       maxCharacters: 25_000,
-      standardCharacters: 280,
     });
-    expect(prompt).toContain(
-      'Each post is 280 characters or fewer unless the brief or the brand voice asks for a longer post, and never more than 25000 characters',
-    );
-    expect(prompt).not.toContain('at most 25000 characters');
+    expect(prompt).toContain('whatever length the idea needs');
+    expect(prompt).not.toMatch(/280|25000/);
   });
 
   it('holds every thread post to the standard length', () => {
@@ -53,7 +51,6 @@ describe('buildSocialContentPrompt', () => {
       ...social,
       isThread: true,
       maxCharacters: 280,
-      standardCharacters: 280,
     });
     expect(prompt).toContain('Each post is at most 280 characters');
   });

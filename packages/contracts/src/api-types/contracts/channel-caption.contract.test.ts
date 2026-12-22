@@ -4,6 +4,7 @@ import {
   describeCaptionLengthRule,
   describeHashtagRule,
 } from './channel-caption.contract';
+import { resolveXLongPostSupport } from './twitter-authorized-signals.contract';
 
 describe('describeCaptionLengthRule', () => {
   it('holds a channel without an extended ceiling to its limit', () => {
@@ -12,12 +13,14 @@ describe('describeCaptionLengthRule', () => {
     );
   });
 
-  it('names the standard length and keeps the ceiling as a bound, not a target', () => {
-    expect(
-      describeCaptionLengthRule({ extendedMaxLength: 25_000, maxLength: 280 }),
-    ).toBe(
-      'stay within 280 characters unless the brief or the brand voice asks for a longer post (never more than 25000 characters)',
-    );
+  it('gives a channel with long posts no number to aim for', () => {
+    const rule = describeCaptionLengthRule({
+      extendedMaxLength: 25_000,
+      maxLength: 280,
+    });
+
+    expect(rule).toContain('whatever length the idea needs');
+    expect(rule).not.toMatch(/\d/);
   });
 });
 
@@ -33,5 +36,34 @@ describe('countHashtags', () => {
   it('counts each hashtag in a caption, in any script', () => {
     expect(countHashtags('Run club #run #fit #ラン and no tag here')).toBe(3);
     expect(countHashtags('No tags at all')).toBe(0);
+  });
+});
+
+describe('resolveXLongPostSupport', () => {
+  const signals = (subscriptionType?: string) => ({
+    twitterAuthorized: {
+      evidence: [
+        {
+          key: 'profile-completeness-signal',
+          value: { subscriptionType },
+        },
+      ],
+    },
+  });
+
+  it.each([
+    ['None', false],
+    ['Basic', true],
+    ['Premium', true],
+    ['PremiumPlus', true],
+    ['SomethingNew', undefined],
+    [undefined, undefined],
+  ])('reads subscription type %s as %s', (type, expected) => {
+    expect(resolveXLongPostSupport(signals(type))).toBe(expected);
+  });
+
+  it('is unknown without a stored snapshot', () => {
+    expect(resolveXLongPostSupport(undefined)).toBeUndefined();
+    expect(resolveXLongPostSupport({})).toBeUndefined();
   });
 });

@@ -153,7 +153,7 @@ describe('ModalPostSetupTab', () => {
     render(<ModalPostSetupTab {...baseProps} />);
 
     expect(screen.getByText('Characters per channel')).toBeVisible();
-    expect(screen.getByText('5/280')).toBeVisible();
+    expect(screen.getByText('5')).toBeVisible();
   });
 
   it('counts nothing while every channel is off', () => {

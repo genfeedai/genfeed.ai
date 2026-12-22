@@ -36,6 +36,7 @@ function renderCard(scheduleTimezone: string) {
       currentLength={0}
       generatingDescFor={null}
       generatingTitleFor={null}
+      isLongPostLikelyRefused={false}
       getMinDateTime={() => new Date('2026-10-17T22:30:00.000Z')}
       globalDescription=""
       globalLabel=""

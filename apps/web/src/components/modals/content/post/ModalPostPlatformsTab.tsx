@@ -1,4 +1,7 @@
-'use client';
+import { resolveXLongPostSupport } from '@genfeedai/contracts/api-types/contracts';
+import { X_STANDARD_POST_LIMIT } from './post-submit.helper';
+
+('use client');
 
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import {
@@ -355,6 +358,7 @@ export default function ModalPostPlatformsTab({
     // override when set, the shared caption otherwise.
     const currentLength = countCaptionCharacters(
       config.description || globalDescription,
+      config.platform,
     );
 
     return (
@@ -370,6 +374,14 @@ export default function ModalPostPlatformsTab({
           isInstagram={config.platform === CredentialPlatform.INSTAGRAM}
           currentLength={currentLength}
           charLimit={resolvePlatformCharLimit(config.platform)}
+          isLongPostLikelyRefused={
+            config.platform === CredentialPlatform.TWITTER &&
+            currentLength > X_STANDARD_POST_LIMIT &&
+            resolveXLongPostSupport(
+              credentials.find((account) => account.id === config.credentialId)
+                ?.warmupSignals,
+            ) === false
+          }
           globalLabel={globalLabel}
           globalDescription={globalDescription}
           generatingTitleFor={generatingTitleFor}

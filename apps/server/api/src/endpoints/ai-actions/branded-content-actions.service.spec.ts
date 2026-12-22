@@ -343,7 +343,7 @@ describe('BrandedContentActionsService', () => {
       );
     });
 
-    it('lets a stand-alone X post run past 280 characters and asks for the long form only when briefed', async () => {
+    it('lets a stand-alone X post run past 280 characters with no length target', async () => {
       completed('x');
       const longPost =
         `${'A long argument, one idea per line. '.repeat(26)}`.trim();
@@ -363,8 +363,9 @@ describe('BrandedContentActionsService', () => {
         },
       });
       expect(seam.input.originalPrompt).toContain(
-        '280 characters or fewer unless the brief or the brand voice asks for a longer post',
+        'whatever length the idea needs',
       );
+      expect(seam.input.originalPrompt).not.toMatch(/280|25000/);
       expect(seam.acceptText(longPost)).toBe(true);
       await seam.persistText(longPost);
       expect(ctx.posts.create.mock.calls[0][0].description).toBe(longPost);

@@ -17,6 +17,8 @@ export type SocialGenerationFormat = 'post' | 'thread';
 
 export interface AccountPublishingConstraints {
   maxCharacters?: number;
+  /** No length target: the limit above only gates the finished text. */
+  isLengthOpen?: boolean;
   maxWeightedCharacters?: number;
   supportsDirectPublishing: boolean;
   supportsRichArticleCopy: boolean;

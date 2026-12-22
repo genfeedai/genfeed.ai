@@ -383,13 +383,11 @@ describe('PlatformPreview', () => {
 
     expect(
       screen.getByText(
-        `${countPreviewCharacters(caption, CredentialPlatform.TWITTER)}/${capability.caption.maxLength}`,
+        `${countPreviewCharacters(caption, CredentialPlatform.TWITTER)}`,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Truncated after/)).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/need an account with long posts enabled/),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/long posts/)).not.toBeInTheDocument();
   });
 
   it('counts a long link as 23 characters on X', () => {
@@ -407,10 +405,7 @@ describe('PlatformPreview', () => {
       />,
     );
 
-    expect(screen.getByText('28/280')).toBeInTheDocument();
-    expect(
-      screen.queryByText(/need an account with long posts enabled/),
-    ).not.toBeInTheDocument();
+    expect(screen.getByText('28')).toBeInTheDocument();
   });
 
   it('cuts an X caption by weighted length, so CJK stops at half the ceiling', () => {
@@ -992,11 +987,11 @@ describe('a published post preview', () => {
       platform: CredentialPlatform.TWITTER,
     };
     const draft = render(<PlatformPreview target={target} />);
-    expect(screen.getByText('10/280')).toBeInTheDocument();
+    expect(screen.getByText('10')).toBeInTheDocument();
     draft.unmount();
 
     render(<PlatformPreview isPublished target={target} />);
-    expect(screen.queryByText('10/280')).not.toBeInTheDocument();
+    expect(screen.queryByText('10')).not.toBeInTheDocument();
     expect(screen.getByText('Launch day')).toBeInTheDocument();
   });
 

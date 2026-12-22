@@ -1,4 +1,6 @@
-'use client';
+import { isCharacterCountOnly } from '@ui-constants/platform-char-limit.constant';
+
+('use client');
 
 import {
   ButtonSize,
@@ -53,6 +55,7 @@ export default function ModalPostSimpleFields({
   charLimit,
   currentLength,
   isOverLimit,
+  isLongPostLikelyRefused,
   isTitleRequired,
   isTitleError,
   composer,
@@ -248,7 +251,10 @@ export default function ModalPostSimpleFields({
                   <span
                     className={`text-xs ${isOverLimit ? 'text-destructive' : 'text-foreground/60'}`}
                   >
-                    {currentLength} / {charLimit}
+                    {isCharacterCountOnly(selectedPlatform, currentLength) &&
+                    !isOverLimit
+                      ? currentLength
+                      : `${currentLength} / ${charLimit}`}
                   </span>
                 </div>
               }
@@ -286,6 +292,12 @@ export default function ModalPostSimpleFields({
               edited={form.watch('description') || ''}
             />
 
+            {isLongPostLikelyRefused ? (
+              <Alert role="status" size="sm" variant="warning">
+                {composerTranslate('longPostsUnavailable')}
+              </Alert>
+            ) : null}
+
             {composer?.hasXTarget ? (
               <div className="space-y-1">
                 <Switch
@@ -302,11 +314,6 @@ export default function ModalPostSimpleFields({
                       })
                     : composerTranslate('splitIntoThreadHelp')}
                 </p>
-                {composer.isLongPost ? (
-                  <p className="text-xs text-foreground/60">
-                    {composerTranslate('longPostHelp')}
-                  </p>
-                ) : null}
                 {composer.hasLinkCost ? (
                   <Alert role="status" size="sm" variant="warning">
                     {composerTranslate('linkCostHelp')}

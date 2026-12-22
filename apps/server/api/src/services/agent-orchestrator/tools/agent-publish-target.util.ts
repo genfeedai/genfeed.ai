@@ -15,6 +15,7 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import { getCaptionCeiling } from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
 import type { ChannelTargetInput } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { resolveXLongPostSupport } from '@genfeedai/contracts/api-types/contracts/twitter-authorized-signals.contract';
 import type {
   AgentPublishSettingField,
   AgentPublishTargetMedia,
@@ -217,6 +218,7 @@ function defaultTargetSettings(
 function validatePublishTarget(params: {
   caption?: string;
   credentialId: string;
+  hasLongPosts?: boolean;
   media?: AgentPublishTargetMedia[];
   platform: string;
   publishMode: ChannelPublishMode;
@@ -230,6 +232,7 @@ function validatePublishTarget(params: {
   const result = validateChannelTargetSettings({
     caption: params.caption,
     credentialId: params.credentialId,
+    hasLongPosts: params.hasLongPosts,
     media: toValidationMedia(params.media),
     platform: params.platform,
     publishMode: params.publishMode,
@@ -248,6 +251,7 @@ function buildAgentPublishTargetProposal(params: {
   caption?: string;
   credentialId: string;
   account?: { avatarUrl?: string; handle?: string; name?: string };
+  hasLongPosts?: boolean;
   isSelected: boolean;
   media: AgentPublishTargetMedia[];
   platform: CredentialPlatform;
@@ -259,6 +263,7 @@ function buildAgentPublishTargetProposal(params: {
   const validation = validatePublishTarget({
     caption: params.caption,
     credentialId: params.credentialId,
+    hasLongPosts: params.hasLongPosts,
     media: params.media,
     platform: params.platform,
     publishMode: params.publishMode,
@@ -301,6 +306,7 @@ export function buildAgentPublishTargetProposals(params: {
     id?: unknown;
     label?: unknown;
     platform?: unknown;
+    warmupSignals?: unknown;
   }>;
   defaultPlatforms: string[];
   media: AgentPublishTargetMedia[];
@@ -330,6 +336,10 @@ export function buildAgentPublishTargetProposals(params: {
         },
         caption: params.resolveCaption({ credentialId, platform }),
         credentialId,
+        hasLongPosts:
+          platform === CredentialPlatform.TWITTER
+            ? resolveXLongPostSupport(credential.warmupSignals)
+            : undefined,
         isSelected:
           selectedPlatforms.size === 0 || selectedPlatforms.has(platform),
         media: params.media,

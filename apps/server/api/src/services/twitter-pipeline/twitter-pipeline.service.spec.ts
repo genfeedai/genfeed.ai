@@ -255,7 +255,7 @@ describe('TwitterPipelineService draft actions', () => {
     );
   });
 
-  it('drops a suggestion over the 280 character limit', async () => {
+  it('keeps a long original and quote, and drops a reply over 280', async () => {
     const opportunities = (await actions.get(
       TWITTER_PIPELINE_ACTION_IDS.DRAFT_PARSE,
     )?.({
@@ -264,9 +264,19 @@ describe('TwitterPipelineService draft actions', () => {
         generation: {
           opportunities: [
             {
-              reason: 'Too long',
-              suggestedText: 'x'.repeat(281),
+              reason: 'Long original',
+              suggestedText: 'o'.repeat(900),
               type: 'original',
+            },
+            {
+              reason: 'Long quote',
+              suggestedText: 'q'.repeat(281),
+              type: 'quote',
+            },
+            {
+              reason: 'Reply too long',
+              suggestedText: 'r'.repeat(281),
+              type: 'reply',
             },
             {
               reason: 'Fits',
@@ -279,6 +289,8 @@ describe('TwitterPipelineService draft actions', () => {
     })) as Array<{ suggestedText: string }>;
 
     expect(opportunities.map((entry) => entry.suggestedText)).toEqual([
+      'o'.repeat(900),
+      'q'.repeat(281),
       'Short and sharp',
     ]);
   });

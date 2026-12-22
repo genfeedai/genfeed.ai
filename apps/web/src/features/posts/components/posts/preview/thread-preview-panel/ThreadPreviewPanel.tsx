@@ -1,4 +1,12 @@
-'use client';
+import { Platform } from '@genfeedai/contracts';
+import { measurePlatformText } from '@genfeedai/contracts/api-types/contracts';
+import {
+  isCharacterCountOnly,
+  resolvePlatformCharLimit,
+} from '@ui-constants/platform-char-limit.constant';
+import { X_STANDARD_POST_LIMIT } from '@/components/modals/content/post/post-submit.helper';
+
+('use client');
 
 import { IngredientCategory } from '@genfeedai/contracts';
 import { stripHtmlTags } from '@genfeedai/contracts/constants';
@@ -14,8 +22,6 @@ import type {
   ThreadPreviewPanelProps,
 } from '@/features/posts/props/thread-preview-panel.props';
 import { useIngredientMediaUrl } from '@/hooks/media/use-ingredient-media-url';
-
-const TWITTER_CHAR_LIMIT = 280;
 
 /**
  * Extract text content from HTML string for character counting
@@ -80,12 +86,16 @@ function PostPreviewItem({
   status,
   index,
   isLast,
-}: PostPreviewItemProps) {
+  isThreadPost,
+}: PostPreviewItemProps & { isThreadPost: boolean }) {
   const translate = useTranslations('pages.posts.threadPreview');
 
   const textContent = getTextContent(content || '');
-  const charCount = textContent.length;
-  const isOverLimit = charCount > TWITTER_CHAR_LIMIT;
+  const charCount = measurePlatformText(textContent, Platform.TWITTER);
+  const limit = isThreadPost
+    ? X_STANDARD_POST_LIMIT
+    : resolvePlatformCharLimit(Platform.TWITTER);
+  const isOverLimit = charCount > limit;
 
   return (
     <div className="flex gap-3">
@@ -119,7 +129,10 @@ function PostPreviewItem({
               size="xs"
               tone={isOverLimit ? 'error' : 'muted'}
             >
-              {charCount}/{TWITTER_CHAR_LIMIT}
+              {!isThreadPost &&
+              isCharacterCountOnly(Platform.TWITTER, charCount)
+                ? charCount
+                : `${charCount}/${limit}`}
             </InlineMessage>
           </div>
         </Card>
@@ -166,6 +179,7 @@ export default function ThreadPreviewPanel({
             status={post.status}
             index={index}
             isLast={index === allPosts.length - 1}
+            isThreadPost={allPosts.length > 1}
           />
         ))}
       </div>

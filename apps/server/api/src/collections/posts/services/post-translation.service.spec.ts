@@ -183,7 +183,7 @@ describe('PostTranslationService', () => {
   });
 
   it('keeps a translation over the channel limit and flags it', async () => {
-    const long = 'é'.repeat(400);
+    const long = 'é'.repeat(25_001);
     openRouterService.chatCompletion.mockResolvedValue(
       completion([
         { description: long, id: 'post_1', label: 'Titre', thumbnailText: '' },
