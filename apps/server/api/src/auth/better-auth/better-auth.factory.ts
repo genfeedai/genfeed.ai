@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { isDisposableEmail } from '@api/auth/shared/signup-email-policy.util';
+import { equalsIgnoringCase } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { type DashOptions, dash } from '@better-auth/infra';
 import { PlatformRole } from '@genfeedai/contracts';
 import type { IBetterAuthJwtUserPayloadSource } from '@genfeedai/contracts/interfaces';
@@ -240,7 +241,7 @@ export async function assertSignupMagicLinkCanCreateUser({
   const existingUser = await prisma.user.findFirst({
     select: { id: true },
     where: {
-      email: { equals: normalizedEmail, mode: 'insensitive' },
+      email: equalsIgnoringCase(normalizedEmail),
       isDeleted: false,
     },
   });

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { hashToken } from '@api/auth/shared/pkce.util';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
+import { equalsIgnoringCase } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import {
   ENTERPRISE_ASSERTION_SKEW_SECONDS,
   JWT_BEARER_GRANT_TYPE,
@@ -253,7 +254,7 @@ export class OAuthEnterpriseAuthService {
       take: 5,
       where: {
         banned: false,
-        email: { equals: email, mode: 'insensitive' },
+        email: equalsIgnoringCase(email),
         emailVerified: true,
         isDeleted: false,
       },

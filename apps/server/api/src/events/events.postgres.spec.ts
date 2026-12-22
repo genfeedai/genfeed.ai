@@ -903,6 +903,40 @@ describe.skipIf(!connectionString)(
       ).toBeNull();
     });
 
+    it('keeps a paid order apart from an account whose address only resembles it', async () => {
+      const { orderId } = await payFor([LOOK_A]);
+      await settle(orderId);
+      // `_` stands for any one character in an SQL pattern: here, the `-`.
+      const account = await createAccount({
+        email: email.replace('-', '_'),
+        emailVerified: true,
+      });
+
+      await library.importForUser(account.userId);
+
+      expect(
+        (await prisma.eventOrder.findUniqueOrThrow({ where: { id: orderId } }))
+          .claimedUserId,
+      ).toBeNull();
+    });
+
+    it('attaches a ready order only to the account with exactly its address', async () => {
+      const { orderId } = await payFor([LOOK_A]);
+      await settle(orderId);
+      await createAccount({ emailVerified: true });
+      await prisma.eventOrder.update({
+        data: { email: email.replace('-', '_') },
+        where: { id: orderId },
+      });
+
+      await library.attachReadyOrder(orderId);
+
+      expect(
+        (await prisma.eventOrder.findUniqueOrThrow({ where: { id: orderId } }))
+          .claimedUserId,
+      ).toBeNull();
+    });
+
     it('opens the order only on its private token', async () => {
       const { orderId } = await payFor([LOOK_A]);
       await settle(orderId);
