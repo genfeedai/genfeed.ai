@@ -5922,8 +5922,12 @@ describe('AgentToolExecutorService', () => {
   });
 
   it('should start a livestream bot session from chat controls', async () => {
-    const { botsLivestreamService, brandsService, livestreamBotId, service } =
-      createService();
+    const {
+      botsLivestreamService,
+      brandsService,
+      executeApprovedTool,
+      livestreamBotId,
+    } = createService();
 
     brandsService.findOne.mockResolvedValue({
       id: testId('currentbrand'),
@@ -5931,7 +5935,7 @@ describe('AgentToolExecutorService', () => {
       label: 'Genfeed',
     });
 
-    const result = await service.executeTool(
+    const result = await executeApprovedTool(
       'manage_livestream_bot',
       {
         action: 'start_session',
@@ -5953,8 +5957,12 @@ describe('AgentToolExecutorService', () => {
   });
 
   it('should send a livestream message immediately from chat controls', async () => {
-    const { botsLivestreamService, brandsService, livestreamBotId, service } =
-      createService();
+    const {
+      botsLivestreamService,
+      brandsService,
+      executeApprovedTool,
+      livestreamBotId,
+    } = createService();
 
     brandsService.findOne.mockResolvedValue({
       id: testId('currentbrand'),
@@ -5962,7 +5970,7 @@ describe('AgentToolExecutorService', () => {
       label: 'Genfeed',
     });
 
-    const result = await service.executeTool(
+    const result = await executeApprovedTool(
       'manage_livestream_bot',
       {
         action: 'send_now',
@@ -5991,7 +5999,7 @@ describe('AgentToolExecutorService', () => {
   });
 
   it('should reject managing a livestream bot outside the current brand', async () => {
-    const { botsService, brandsService, livestreamBotId, service } =
+    const { botsService, brandsService, executeApprovedTool, livestreamBotId } =
       createService();
 
     brandsService.findOne.mockResolvedValue({
@@ -6017,7 +6025,7 @@ describe('AgentToolExecutorService', () => {
       userId: testId('user'),
     });
 
-    const result = await service.executeTool(
+    const result = await executeApprovedTool(
       'manage_livestream_bot',
       {
         action: 'start_session',
@@ -6033,6 +6041,29 @@ describe('AgentToolExecutorService', () => {
     expect(result.error).toBe(
       'Livestream bot not found for the current organization and brand.',
     );
+  });
+
+  it('turns a livestream bot off at once, without an approval', async () => {
+    const { brandsService, livestreamBotId, service } = createService();
+
+    brandsService.findOne.mockResolvedValue({
+      id: testId('currentbrand'),
+      isSelected: true,
+      label: 'Genfeed',
+    });
+
+    const result = await service.executeTool(
+      'manage_livestream_bot',
+      { action: 'stop_session', botId: livestreamBotId },
+      { organizationId: testId('org'), userId: testId('user') },
+    );
+
+    expect(result.error).toBeUndefined();
+    expect(result.success).toBe(true);
+    expect(result.nextActions?.[0]).toMatchObject({
+      botId: livestreamBotId,
+      type: 'livestream_bot_status_card',
+    });
   });
 
   it('should return an incomplete result when image generate endpoint fails', async () => {

@@ -45,6 +45,11 @@ export interface CuratedActionCatalogEntry {
   annotationHint?: CuratedAnnotationHint;
   /** Full MCP annotation replacement for a handler the default rules misstate. */
   annotationOverride?: ToolAnnotations;
+  /**
+   * Values of this tool's `action` argument that only turn something off. They
+   * run at once in every mode, whatever the tool's class and policy.
+   */
+  automaticActions?: readonly string[];
   category: ToolCategory;
   claudeAccess?: CuratedClaudeAccess;
   /** Absent means the tool reads our own database (`stored`). */
@@ -1593,8 +1598,10 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'knowledge',
   },
   {
+    actionClass: 'outbound',
+    automaticActions: ['pause_session', 'stop_session'],
     category: 'other',
-    mutationPolicy: 'direct',
+    mutationPolicy: 'approval-required',
     name: 'manage_livestream_bot',
     surfaces: ['agent'],
     toolset: 'engagement',
