@@ -8,10 +8,19 @@ import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { RunCreditsInterceptor } from '@api/helpers/interceptors/run-credits/run-credits.interceptor';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { WorkflowExecutionSerializer } from '@genfeedai/serializers';
-import { Body, Controller, Param, Patch, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Param,
+  Patch,
+  Req,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -30,6 +39,7 @@ import type { Request } from 'express';
 @ApiTags('Agent Runs')
 @ApiBearerAuth()
 @FeatureFlag('agent')
+@UseInterceptors(RunCreditsInterceptor)
 @Controller('agent/runs')
 @UseGuards(RolesGuard)
 export class AgentRunCancelController {

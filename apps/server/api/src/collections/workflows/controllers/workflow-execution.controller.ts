@@ -18,10 +18,12 @@ import { OrganizationModule } from '@api/common/organization-modules/organizatio
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { RefuseBrandLimitedKeys } from '@api/helpers/decorators/scopes/refuse-brand-limited-keys.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { RunCreditsInterceptor } from '@api/helpers/interceptors/run-credits/run-credits.interceptor';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
@@ -52,6 +54,7 @@ import {
   Query,
   Req,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -65,6 +68,7 @@ import type { Request } from 'express';
  */
 @AutoSwagger()
 @OrganizationModule('automation')
+@UseInterceptors(RunCreditsInterceptor)
 @Controller('workflows')
 @UseGuards(RolesGuard)
 export class WorkflowExecutionController {
@@ -203,6 +207,7 @@ export class WorkflowExecutionController {
   }
 
   @TenantReadPolicy('mutating')
+  @RefuseBrandLimitedKeys()
   @RateLimit(RateLimitPresets.quote)
   @Get(':workflowId/credits-estimate')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -215,6 +220,7 @@ export class WorkflowExecutionController {
   }
 
   /** Same estimate, for the inputs a run is about to start with. */
+  @RefuseBrandLimitedKeys()
   @RateLimit(RateLimitPresets.quote)
   @Post(':workflowId/credits-estimate')
   @HttpCode(200)

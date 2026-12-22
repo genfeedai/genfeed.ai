@@ -12,6 +12,7 @@ import {
   ModelsGuard,
   ValidateModel,
 } from '@api/helpers/guards/models/models.guard';
+import { RunCreditsInterceptor } from '@api/helpers/interceptors/run-credits/run-credits.interceptor';
 import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
   returnNotFound,
@@ -32,9 +33,11 @@ import {
   Post,
   Req,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 
 @AutoSwagger()
+@UseInterceptors(RunCreditsInterceptor)
 @Controller('videos')
 @OrganizationModule('playground')
 export class VideosExtendController {

@@ -4,6 +4,7 @@ import {
   createScheduledConversationStore,
 } from '@api/collections/scheduled-conversations/services/scheduled-conversations.fixture';
 import { ScheduledConversationsService } from '@api/collections/scheduled-conversations/services/scheduled-conversations.service';
+import { isScheduledFireRequestId } from '@api/collections/scheduled-conversations/utils/scheduled-turn-request-id.util';
 import type {
   AgentChatContext,
   AgentChatRequest,
@@ -135,6 +136,19 @@ describe('ScheduledConversationRunnerService', () => {
       threadId: 'thread-1',
     });
     expect(listed.lastRunAt).toBeInstanceOf(Date);
+  });
+
+  it('marks its own fires, not Run now, as turns no person started', async () => {
+    const schedule = await sundayPlan();
+
+    await runner.executeScheduledFire(schedule.id, ORG, 'repeat:tick-1');
+    await runner.runNow(schedule.id, { organizationId: ORG }, owner);
+
+    expect(
+      turns.map(({ request }) =>
+        isScheduledFireRequestId(request.clientRequestId),
+      ),
+    ).toEqual([true, false]);
   });
 
   it('still sends the prompt when access could not be verified for a moment (#14198)', async () => {
