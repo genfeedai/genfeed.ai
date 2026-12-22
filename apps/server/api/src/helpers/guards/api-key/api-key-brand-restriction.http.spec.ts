@@ -142,6 +142,26 @@ const apiKeysService = {
   updateLastUsed: async () => undefined,
 };
 
+/** `value` wrapped in `depth` objects. */
+function nested(depth: number, value: unknown): unknown {
+  let wrapped = value;
+  for (let level = 0; level < depth; level += 1) {
+    wrapped = { a: wrapped };
+  }
+  return wrapped;
+}
+
+/** `JSON.stringify` recurses, so a very deep body is written by hand. */
+function toJson(body: unknown): string {
+  let depth = 0;
+  let inner = body;
+  while (inner && typeof inner === 'object' && 'a' in inner) {
+    inner = (inner as { a: unknown }).a;
+    depth += 1;
+  }
+  return `${'{"a":'.repeat(depth)}${JSON.stringify(inner)}${'}'.repeat(depth)}`;
+}
+
 @Controller()
 class BrandProbeController {
   @Get('brands/:brandId')
@@ -356,6 +376,50 @@ describe('API keys limited to some brands', () => {
       expect(response.body.detail).toBe(`${kind} not found`);
     },
   );
+
+  it.each([
+    ['a field the API does not know', { somethingNew: SIBLING_INGREDIENT.id }],
+    [
+      'a deeply nested value',
+      nested(10_000, { anything: [SIBLING_INGREDIENT.id] }),
+    ],
+    ['a comma-separated value', { tracks: `intro,${SIBLING_INGREDIENT.id}` }],
+    ['an object key', { overrides: { [SIBLING_INGREDIENT.id]: true } }],
+    [
+      'a list longer than one lookup batch',
+      {
+        anything: [
+          ...Array.from({ length: 1500 }, (_, index) => testId(`row${index}`)),
+          SIBLING_INGREDIENT.id,
+        ],
+      },
+    ],
+  ])('answers 404 for a sibling brand record in %s', async (_label, body) => {
+    const response = await request(app.getHttpServer())
+      .post('/images')
+      .set('Authorization', 'Bearer gf_test_restricted')
+      .set('Content-Type', 'application/json')
+      .send(toJson(body));
+
+    expect(response.status).toBe(404);
+    expect(response.body.detail).toBe('Ingredient not found');
+  });
+
+  it('lets a restricted key send its own, shared and unrelated ids', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/images')
+      .set('Authorization', 'Bearer gf_test_restricted')
+      .send({
+        brandId: OWN_BRAND,
+        folderId: testId('somefolder'),
+        credentialId: testId('somecredential'),
+        parentId: OWN_POST.id,
+        references: [SHARED_INGREDIENT.id],
+        text: 'compare, contrast and celebrate',
+      });
+
+    expect(response.status).toBe(201);
+  });
 
   it.each([
     ['its own post', `/posts/${OWN_POST.id}`],

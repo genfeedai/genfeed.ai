@@ -18,6 +18,7 @@ import {
   writeVerifiedKeyCache,
 } from '@api/collections/api-keys/utils/api-key-verify-cache.util';
 import { assertBrandKitWriteGrant } from '@api/collections/api-keys/utils/brand-kit-write-grant.util';
+import { findRecordOutsideBrands } from '@api/collections/api-keys/utils/find-record-outside-brands.util';
 import {
   isStandardMcpGrant,
   withoutModuleScopes,
@@ -202,36 +203,18 @@ export class ApiKeysService extends BaseService<
     return allowedBrandIds.filter((brandId) => live.has(brandId));
   }
 
-  /**
-   * The kind of the organization's post or ingredient among `ids` that belongs
-   * to a brand outside `allowedBrandIds`. Records with no brand do not count;
-   * soft-deleted ones do, since restore routes name them.
-   */
-  async findRecordOutsideBrands(
+  /** A post or ingredient among `ids` that is another brand's, by kind. */
+  findRecordOutsideBrands(
     organizationId: string,
     allowedBrandIds: readonly string[],
     ids: readonly string[],
   ): Promise<'Ingredient' | 'Post' | null> {
-    const named = {
-      id: { in: [...ids] },
-      OR: [{ isDeleted: false }, { isDeleted: true }],
+    return findRecordOutsideBrands(
+      this.prisma,
       organizationId,
-    };
-    const [post, ingredient] = await Promise.all([
-      this.prisma.post.findFirst({
-        select: { id: true },
-        where: { ...named, brandId: { notIn: [...allowedBrandIds] } },
-      }),
-      this.prisma.ingredient.findFirst({
-        select: { id: true },
-        where: {
-          ...named,
-          brandId: { not: null, notIn: [...allowedBrandIds] },
-        },
-      }),
-    ]);
-    if (post) return 'Post';
-    return ingredient ? 'Ingredient' : null;
+      allowedBrandIds,
+      ids,
+    );
   }
 
   /**
