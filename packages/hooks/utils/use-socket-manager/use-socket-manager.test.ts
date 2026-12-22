@@ -84,6 +84,36 @@ describe('useSocketManager', () => {
     expect(socketManagerGetInstanceMock).toHaveBeenCalledTimes(1);
   });
 
+  it('moves the socket to the organization the member switched to', async () => {
+    const tokenFor = (organizationId: string) =>
+      `header.${btoa(JSON.stringify({ organizationId, sub: 'user-1' }))}.sig`;
+    let sessionOrganizationId = 'org-a';
+    let cachedToken = tokenFor('org-a');
+    resolveAuthTokenMock.mockImplementation(
+      async (_getToken: unknown, options?: { forceRefresh?: boolean }) => {
+        if (options?.forceRefresh) {
+          cachedToken = tokenFor(sessionOrganizationId);
+        }
+        return cachedToken;
+      },
+    );
+    requestOrganizationGate.setConfirmed('org-a');
+    renderHook(() => useSocketManager());
+    await waitFor(() =>
+      expect(socketManagerGetInstanceMock).toHaveBeenCalled(),
+    );
+
+    sessionOrganizationId = 'org-b';
+    act(() => requestOrganizationGate.setUnscoped());
+    act(() => requestOrganizationGate.setConfirmed('org-b'));
+
+    await waitFor(() =>
+      expect(socketManagerGetInstanceMock).toHaveBeenLastCalledWith(
+        expect.objectContaining({ token: tokenFor('org-b') }),
+      ),
+    );
+  });
+
   it('opens no socket when the provisional organization is refused', async () => {
     requestOrganizationGate.setProvisional('org-a', 'user-1');
     const { result } = renderHook(() => useSocketManager());
