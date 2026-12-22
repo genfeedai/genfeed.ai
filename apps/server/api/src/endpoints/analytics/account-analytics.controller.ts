@@ -16,6 +16,7 @@ import { XGrowthReportService } from '@api/endpoints/analytics/x-growth-report/x
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -48,6 +49,7 @@ import type { Request as ExpressRequest } from 'express';
 
 @AutoSwagger()
 @OrganizationModule('analytics')
+@AssignedBrandsOnly()
 @Controller('analytics')
 @UseGuards(RolesGuard)
 @UseInterceptors(RedisCacheInterceptor)

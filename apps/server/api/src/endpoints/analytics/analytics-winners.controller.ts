@@ -4,6 +4,7 @@ import { OrganizationModule } from '@api/common/organization-modules/organizatio
 import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import { resolveOwnedAnalyticsTenantScope } from '@api/endpoints/analytics/analytics-tenant-scope';
 import { WinnerPostsQueryDto } from '@api/endpoints/analytics/dto/winner-posts-query.dto';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -19,6 +20,7 @@ import type { Request as ExpressRequest } from 'express';
  */
 @AutoSwagger()
 @OrganizationModule('analytics')
+@AssignedBrandsOnly()
 @Controller('analytics')
 @UseGuards(RolesGuard)
 export class AnalyticsWinnersController {

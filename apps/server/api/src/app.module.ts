@@ -25,6 +25,8 @@ import { SystemModule } from '@api/endpoints/system/system.module';
 import { FeatureFlagGuard } from '@api/feature-flag/feature-flag.guard';
 import { FeatureFlagModule } from '@api/feature-flag/feature-flag.module';
 import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
+import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
+import { AssignedBrandsModule } from '@api/helpers/guards/assigned-brands/assigned-brands.module';
 import { CombinedAuthGuard } from '@api/helpers/guards/combined-auth/combined-auth.guard';
 import { ReadOnlyRoleGuard } from '@api/helpers/guards/read-only-role/read-only-role.guard';
 import { ReadOnlyRoleModule } from '@api/helpers/guards/read-only-role/read-only-role.module';
@@ -89,6 +91,7 @@ import { SentryModule } from '@sentry/nestjs/setup';
     FeatureFlagModule,
     OrganizationModuleAccessModule,
     ReadOnlyRoleModule,
+    AssignedBrandsModule,
     SystemModule,
     DocsModule,
     AgentAuthModule,
@@ -117,6 +120,8 @@ import { SentryModule } from '@sentry/nestjs/setup';
     { provide: APP_GUARD, useExisting: OrganizationModuleGuard },
     // Analytics and support members are read-only on write routes.
     { provide: APP_GUARD, useExisting: ReadOnlyRoleGuard },
+    // Members publish and see analytics only for their assigned brands.
+    { provide: APP_GUARD, useExisting: AssignedBrandsGuard },
     {
       provide: APP_INTERCEPTOR,
       useClass: LocalIdentityInterceptor,

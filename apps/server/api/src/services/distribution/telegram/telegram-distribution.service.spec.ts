@@ -1,7 +1,13 @@
+const runtime = vi.hoisted(() => ({ cloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.cloud,
+}));
 vi.mock('@libs/utils/encryption/encryption.util', () => ({
   EncryptionUtil: { decrypt: (value: string) => value },
 }));
 
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import type { DistributionsService } from '@api/collections/distributions/services/distributions.service';
 import type { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
@@ -10,8 +16,13 @@ import type { SystemWorkflowRunnerService } from '@api/collections/workflows/sys
 import { TelegramDistributionService } from '@api/services/distribution/telegram/telegram-distribution.service';
 import { TelegramBotApiService } from '@api/services/integrations/telegram/services/telegram-bot-api.service';
 import { createSystemWorkflowRunnerMock } from '@api/shared/testing/system-workflow-runner-mock';
-import { DistributionContentType, PublishStatus } from '@genfeedai/contracts';
+import {
+  DistributionContentType,
+  MemberRole,
+  PublishStatus,
+} from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
 
@@ -36,6 +47,21 @@ function buildService(credentials: Credential[]) {
   const distributions: Distribution[] = [];
   const queued: RunSystemWorkflowInput[] = [];
   const telegramRequests: { body: unknown; url: string }[] = [];
+  /** The scheduler's live membership: `null` once they have left. */
+  const scheduler: { member: { brands: string[]; role: MemberRole } | null } = {
+    member: { brands: ['brand-1'], role: MemberRole.CREATOR },
+  };
+  const brandAccess = new BrandAccessService(
+    asPrismaService({
+      member: {
+        findFirst: async () =>
+          scheduler.member && {
+            brands: scheduler.member.brands.map((id) => ({ id })),
+            role: { key: scheduler.member.role },
+          },
+      },
+    }),
+  );
   const credentialsService = {
     findOne: async () => {
       throw new Error('organization-wide credential lookup must not run');
@@ -69,7 +95,7 @@ function buildService(credentials: Credential[]) {
   const distributionsService = {
     createDistribution: async (
       organizationId: string,
-      _userId: string,
+      userId: string,
       dto: Record<string, unknown>,
       platform: string,
       status: string,
@@ -80,6 +106,7 @@ function buildService(credentials: Credential[]) {
         organizationId,
         platform,
         status,
+        userId,
       };
       distributions.push(row);
       return row;
@@ -128,6 +155,7 @@ function buildService(credentials: Credential[]) {
     runner as unknown as SystemWorkflowRunnerService,
     new TelegramBotApiService(http as unknown as HttpService),
     createMockLogger({ error: silent, log: silent, warn: silent }),
+    brandAccess,
   );
   service.onModuleInit();
   const runQueued = async () => {
@@ -135,7 +163,7 @@ function buildService(credentials: Credential[]) {
       await runner.runWorkflow(input);
     }
   };
-  return { distributions, runQueued, service, telegramRequests };
+  return { distributions, runQueued, scheduler, service, telegramRequests };
 }
 
 const brandBot: Credential = {
@@ -181,6 +209,48 @@ const delivered = (token: string, chatId: string) => ({
 });
 
 describe('TelegramDistributionService', () => {
+  beforeEach(() => {
+    runtime.cloud = false;
+  });
+
+  it.each([
+    ['lost the brand', { brands: ['brand-2'], role: MemberRole.CREATOR }],
+    ['has no brand left', { brands: [], role: MemberRole.USER }],
+    ['left the organization', null],
+  ])(
+    'does not send a scheduled message once its scheduler %s',
+    async (_case, member) => {
+      runtime.cloud = true;
+      const harness = buildService(credentials);
+      await harness.service.schedule({ ...message, scheduledAt: tomorrow() });
+      harness.scheduler.member = member;
+
+      await expect(harness.runQueued()).rejects.toThrow('Brand access denied');
+
+      expect(harness.telegramRequests).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['is still assigned the brand', true, ['brand-1'], MemberRole.CREATOR],
+    ['is an admin without assignments', true, [], MemberRole.ADMIN],
+    ['is self-hosted without assignments', false, [], MemberRole.CREATOR],
+  ])(
+    'sends a scheduled message when its scheduler %s',
+    async (_case, cloud, brands, role) => {
+      runtime.cloud = cloud;
+      const harness = buildService(credentials);
+      await harness.service.schedule({ ...message, scheduledAt: tomorrow() });
+      harness.scheduler.member = { brands, role };
+
+      await harness.runQueued();
+
+      expect(harness.telegramRequests).toEqual([
+        delivered('brand-1-token', 'brand-1-chat'),
+      ]);
+    },
+  );
+
   it('sends with the brand credential and records the published message', async () => {
     const { distributions, service, telegramRequests } =
       buildService(credentials);

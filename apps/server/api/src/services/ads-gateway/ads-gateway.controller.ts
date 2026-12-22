@@ -4,6 +4,7 @@ import {
   ApiKeyRoleGrant,
   RolesDecorator,
 } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -229,6 +230,7 @@ export class AdsGatewayController {
   }
 
   @TenantReadPolicy('owner')
+  @AssignedBrandsOnly()
   @Get(':platform/campaigns/:campaignId/insights')
   @RolesDecorator(...ADS_READ_ROLES)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
@@ -264,6 +266,7 @@ export class AdsGatewayController {
   }
 
   @TenantReadPolicy('owner')
+  @AssignedBrandsOnly()
   @Get(':platform/adsets/:adSetId/insights')
   @RolesDecorator(...ADS_READ_ROLES)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
@@ -299,6 +302,7 @@ export class AdsGatewayController {
   }
 
   @TenantReadPolicy('owner')
+  @AssignedBrandsOnly()
   @Get(':platform/ads/:adId/insights')
   @RolesDecorator(...ADS_READ_ROLES)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)

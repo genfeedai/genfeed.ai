@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { PerformanceSummaryService } from '@api/collections/content-performance/services/performance-summary.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -44,6 +45,7 @@ function clampSummaryLimit(value: string): number | undefined {
 @AutoSwagger()
 @ApiTags('Content Performance')
 @OrganizationModule('analytics')
+@AssignedBrandsOnly()
 @Controller('content-performance/summary')
 @UseGuards(RolesGuard)
 export class PerformanceSummaryController {
