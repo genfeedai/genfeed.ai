@@ -39,7 +39,6 @@ vi.mock(
 
 import 'reflect-metadata';
 import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
-import { AiActionType } from '@api/endpoints/ai-actions/dto/ai-action.dto';
 import { AgentAdsResearchToolHandler } from '@api/services/agent-orchestrator/tools/agent-ads-research-tool-handler.service';
 import { AgentAnalyticsToolHandler } from '@api/services/agent-orchestrator/tools/agent-analytics-tool-handler.service';
 import { AgentBrandContentToolHandler } from '@api/services/agent-orchestrator/tools/agent-brand-content-tool-handler.service';
@@ -82,6 +81,7 @@ import { AgentXActionsToolHandler } from '@api/services/agent-orchestrator/tools
 import {
   ActivitySource,
   AgentGenerationMode,
+  AiActionType,
   ApiKeyScope,
   IngredientCategory,
   ReleaseStatus,
