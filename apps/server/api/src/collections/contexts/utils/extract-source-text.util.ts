@@ -1,7 +1,7 @@
 import { inflateRawSync, inflateSync } from 'node:zlib';
+import { loadMarkup } from '@api/shared/utils/load-markup/load-markup.util';
 import { KnowledgeBaseCategory } from '@genfeedai/contracts';
 import { safeFetch } from '@libs/security/destination-guard';
-import * as cheerio from 'cheerio';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 const ESCAPED_NEWLINES_PATTERN = /\\n/g;
@@ -94,7 +94,7 @@ function isIngestibleKnowledgeSourceCategory(
 }
 
 export function extractHtmlText(html: string): string {
-  const $ = cheerio.load(html);
+  const $ = loadMarkup(html);
   $(
     'script, style, noscript, iframe, svg, nav, header, footer, aside',
   ).remove();
@@ -123,7 +123,7 @@ function trimBeforeNewlines(text: string): string {
 }
 
 export function extractRssText(xml: string): string {
-  const $ = cheerio.load(xml, { xml: true });
+  const $ = loadMarkup(xml, { xml: true });
   const isFeed = $('rss, feed, channel').length > 0;
   if (!isFeed) {
     throw new Error('Source is not a valid RSS or Atom feed');
