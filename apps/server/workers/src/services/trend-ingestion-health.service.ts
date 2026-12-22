@@ -14,6 +14,10 @@ import { createConcurrencyLimit } from '@api/shared/utils/create-concurrency-lim
 import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
 import type { TrendRefreshHealth } from '@genfeedai/contracts/interfaces';
 import { Injectable } from '@nestjs/common';
+import {
+  readSweepPages,
+  SWEEP_PAGE_SIZE,
+} from '@workers/scheduling/read-sweep-pages.util';
 import { findOrganizationsRefusedTrendRefresh } from '@workers/services/trend-refresh-admission.util';
 
 // The refresh runs at 00:15 UTC on the first day of each 3-day window. Only closed windows count.
@@ -88,18 +92,7 @@ export class TrendIngestionHealthService {
       });
     });
     const globalHealth = await this.refreshHealth.getHealth();
-    // Platform maintenance intentionally discovers connected scopes across tenants.
-    const scopes = await this.prisma.credential.findMany({
-      distinct: ['organizationId', 'platform'],
-      orderBy: { createdAt: 'asc' },
-      select: { createdAt: true, organizationId: true, platform: true },
-      where: {
-        brandId: { not: null },
-        isConnected: true,
-        isDeleted: false,
-        organizationId: { not: null },
-      },
-    });
+    const scopes = await this.findConnectedScopes();
     // A refused organization never refreshes and so never has a receipt. Counting
     // it would report a missed window that no operator can fix.
     const refusedOrganizationIds = await findOrganizationsRefusedTrendRefresh(
@@ -168,6 +161,51 @@ export class TrendIngestionHealthService {
       alerts,
     );
     await this.postDigest(alerts, now);
+  }
+
+  /**
+   * The oldest connected credential of each organization and platform, oldest
+   * first. Read in pages: `distinct` loads every matching row in one query.
+   */
+  private async findConnectedScopes() {
+    // Platform maintenance intentionally discovers connected scopes across tenants.
+    const pages = readSweepPages(
+      (after) =>
+        this.prisma.credential.findMany({
+          orderBy: { id: 'asc' },
+          select: {
+            createdAt: true,
+            id: true,
+            organizationId: true,
+            platform: true,
+          },
+          take: SWEEP_PAGE_SIZE,
+          where: {
+            brandId: { not: null },
+            isConnected: true,
+            isDeleted: false,
+            organizationId: { not: null },
+            ...(after ? { id: { gt: after } } : {}),
+          },
+        }),
+      ({ id }) => id,
+    );
+    const oldest = new Map<
+      string,
+      { createdAt: Date; organizationId: string | null; platform: string }
+    >();
+    for await (const page of pages) {
+      for (const { createdAt, organizationId, platform } of page) {
+        const key = `${organizationId}:${platform}`;
+        const known = oldest.get(key);
+        if (!known || createdAt < known.createdAt) {
+          oldest.set(key, { createdAt, organizationId, platform });
+        }
+      }
+    }
+    return [...oldest.values()].sort(
+      (left, right) => left.createdAt.getTime() - right.createdAt.getTime(),
+    );
   }
 
   /**
