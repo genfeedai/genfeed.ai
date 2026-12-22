@@ -922,7 +922,6 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       {
         stripe: {
           products: { retrieve: vi.fn() },
-          customers: { search: async () => ({ data: [{ id: 'buyer' }] }) },
           checkout: { sessions: { create } },
         },
       } as never,
@@ -930,6 +929,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       links,
       {} as never,
       { log: vi.fn(), error: vi.fn(), warn: vi.fn() } as never,
+      { readSessionUserId: async () => null } as never,
     );
     await checkout.filmCheckout(
       token,
@@ -962,6 +962,16 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       sessionId = randomUUID();
       return { id: sessionId, url: 'https://checkout.test' };
     });
+    const buyer = await prisma.user.create({
+      data: {
+        email: `discount${email}`,
+        emailVerified: true,
+        handle: `film-buyer-${randomUUID().slice(0, 8)}`,
+      },
+    });
+    onTestFinished(async () => {
+      await prisma.user.deleteMany({ where: { id: buyer.id } });
+    });
     const checkout = new EventCheckoutService(
       db,
       {
@@ -985,6 +995,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       links,
       {} as never,
       log,
+      { readSessionUserId: async () => buyer.id } as never,
     );
     const start = () =>
       checkout.filmCheckout(
@@ -1077,7 +1088,6 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     const stripe = {
       stripe: {
         products: { retrieve: vi.fn() },
-        customers: { search: async () => ({ data: [{ id: 'buyer' }] }) },
         checkout: { sessions: { create } },
       },
     };
@@ -1089,6 +1099,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       links,
       {} as never,
       log,
+      { readSessionUserId: async () => null } as never,
     );
     await checkout.filmCheckout(
       token,

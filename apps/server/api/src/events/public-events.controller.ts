@@ -99,7 +99,12 @@ export class PublicEventsController {
     @Body() dto: FilmCheckoutDto,
     @Req() request: Request,
   ) {
-    return this.checkout.filmCheckout(token, dto, purchaseConsent(request));
+    return this.checkout.filmCheckout(
+      token,
+      dto,
+      purchaseConsent(request),
+      request.headers,
+    );
   }
 
   @Post('films/:token/approve')
@@ -198,8 +203,12 @@ export class PublicEventsController {
   @SkipRoles()
   @Header('Cache-Control', PRIVATE_NO_STORE)
   @RateLimit({ limit: 20, scope: 'ip', windowMs: 10 * 60_000 })
-  addLooks(@Param('token') token: string, @Body() dto: AddEventLooksDto) {
-    return this.checkout.addLooks(token, dto);
+  addLooks(
+    @Param('token') token: string,
+    @Body() dto: AddEventLooksDto,
+    @Req() request: Request,
+  ) {
+    return this.checkout.addLooks(token, dto, request.headers);
   }
 
   /**
@@ -227,7 +236,12 @@ export class PublicEventsController {
     @Body() dto: CreateEventCheckoutDto,
     @Req() request: Request,
   ) {
-    return this.checkout.createCheckout(slug, dto, purchaseConsent(request));
+    return this.checkout.createCheckout(
+      slug,
+      dto,
+      purchaseConsent(request),
+      request.headers,
+    );
   }
 
   /** The page's public config: looks, prices, link lifetime. No prompts or models. */

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { IncomingHttpHeaders } from 'node:http';
 import { isBetterAuthEnabled } from '@genfeedai/auth-client/server';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -12,7 +13,7 @@ import {
   parseSetCookieHeader,
   splitSetCookieHeader,
 } from 'better-auth/cookies';
-import { toNodeHandler } from 'better-auth/node';
+import { fromNodeHeaders, toNodeHandler } from 'better-auth/node';
 import type { RequestHandler } from 'express';
 import {
   type CryptoKey,
@@ -157,6 +158,31 @@ export class BetterAuthService {
       throw new Error('Better Auth handler requested while disabled');
     }
     return this.handler;
+  }
+
+  /**
+   * The user signed in with the request's session cookie, read from the session
+   * store. Public routes use it because the global guards leave `request.user`
+   * unset on them. An impersonated session is not the user's own sign-in, so it
+   * reads as signed out.
+   */
+  async readSessionUserId(
+    headers: IncomingHttpHeaders,
+  ): Promise<string | null> {
+    if (!this.instance) {
+      return null;
+    }
+    const result = await this.instance.api.getSession({
+      headers: fromNodeHeaders(headers),
+      query: { disableCookieCache: true, disableRefresh: true },
+    });
+    if (
+      !result ||
+      ('impersonatedBy' in result.session && result.session.impersonatedBy)
+    ) {
+      return null;
+    }
+    return result.user.id;
   }
 
   /**

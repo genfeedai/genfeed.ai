@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
+import type { IncomingHttpHeaders } from 'node:http';
+import { BetterAuthService } from '@api/auth/better-auth/better-auth.service';
 import type { AddEventLooksDto } from '@api/events/dto/add-event-looks.dto';
 import type { CreateEventCheckoutDto } from '@api/events/dto/create-event-checkout.dto';
 import type { FilmCheckoutDto } from '@api/events/dto/event-film.dto';
@@ -102,12 +104,14 @@ export class EventCheckoutService {
     private readonly links: EventOrderLinkService,
     private readonly uploads: EventUploadsService,
     private readonly loggerService: LoggerService,
+    private readonly betterAuth: BetterAuthService,
   ) {}
 
   async createCheckout(
     slug: string,
     dto: CreateEventCheckoutDto,
     consent?: EventMetaConsent,
+    headers: IncomingHttpHeaders = {},
   ): Promise<{ url: string }> {
     const config = resolveEventConfig(slug);
     this.assertStripeConfigured();
@@ -158,6 +162,7 @@ export class EventCheckoutService {
       checkoutId: checkout.id,
       config,
       currency,
+      customerId: await this.resolveCustomerId(email, headers),
       email,
       locale,
       orderId,
@@ -176,6 +181,7 @@ export class EventCheckoutService {
   async addLooks(
     token: string,
     dto: AddEventLooksDto,
+    headers: IncomingHttpHeaders = {},
   ): Promise<{ url: string }> {
     this.assertStripeConfigured();
     // tenant-scope-ignore: event orders belong to no organization; the order is found by its private token hash.
@@ -215,6 +221,7 @@ export class EventCheckoutService {
       checkoutId: checkout.id,
       config,
       currency,
+      customerId: await this.resolveCustomerId(order.email, headers),
       email: order.email,
       locale,
       orderId: order.id,
@@ -229,6 +236,7 @@ export class EventCheckoutService {
     token: string,
     dto: FilmCheckoutDto,
     consent?: EventMetaConsent,
+    headers: IncomingHttpHeaders = {},
   ) {
     this.assertStripeConfigured();
     const now = new Date();
@@ -278,6 +286,7 @@ export class EventCheckoutService {
     });
     if (!lock.count) throw new ConflictException('Film checkout unavailable');
     try {
+      const customerId = await this.resolveCustomerId(order.email, headers);
       const previous = order.checkouts[0];
       if (previous?.stripeSessionId) {
         const sessions = this.stripeService.stripe.checkout.sessions;
@@ -285,8 +294,11 @@ export class EventCheckoutService {
         if (existing.status === 'complete')
           throw new ConflictException('Payment pending');
         if (existing.status === 'open') {
+          // A session stays with the buyer it was made for: a customer's page
+          // is never handed to a request that does not resolve that customer.
           if (
             existing.url &&
+            (existing.customer ?? undefined) === customerId &&
             previous.filmTier === dto.tier &&
             previous.amountCents === amountCents &&
             previous.filmAddons.join() === addons.join()
@@ -321,6 +333,7 @@ export class EventCheckoutService {
           orderId,
           checkoutId: checkout.id,
           amountCents,
+          customerId,
           email: order.email,
           locale: toEventLocale(order.locale),
           photos: 0,
@@ -349,6 +362,8 @@ export class EventCheckoutService {
     checkoutId: string;
     config: EventPageConfig;
     currency: EventCurrency;
+    /** Set only for a signed-in buyer; see `resolveCustomerId`. */
+    customerId: string | undefined;
     email: string;
     /** The order's language, so Stripe's page reads like the page before it. */
     locale: EventLocale;
@@ -363,7 +378,7 @@ export class EventCheckoutService {
     };
     utm?: CreateEventCheckoutDto['attribution'];
   }): Promise<string> {
-    const { config, film } = input;
+    const { config, customerId, film } = input;
     const products = film
       ? [
           ...(film.isAddition
@@ -382,7 +397,6 @@ export class EventCheckoutService {
           })),
         ]
       : [{ sku: 'photos', cents: input.amountCents, quantity: 1 }];
-    const customerId = await this.resolveCustomerId(input.email);
     const promotionId =
       film && customerId
         ? await this.findFilmPromotionId(config.slug, customerId)
@@ -393,8 +407,8 @@ export class EventCheckoutService {
         ? { discounts: [{ promotion_code: promotionId }] }
         : { allow_promotion_codes: !film }),
       cancel_url: input.cancelUrl,
-      // One customer per buyer, so every purchase of an address sits on one
-      // record. Without one, Stripe makes a new guest customer each time.
+      // A signed-in buyer's purchases sit on one customer. Everyone else pays
+      // as a guest with the address they gave.
       ...(customerId
         ? { customer: customerId }
         : { customer_email: input.email }),
@@ -457,24 +471,35 @@ export class EventCheckoutService {
   }
 
   /**
-   * The Stripe customer this buyer's purchases belong to: the user-level
-   * customer of a verified Genfeed account with this address, else the
-   * event-buyer customer for the address, made once. A lookup or create that
-   * fails never blocks checkout; Stripe then falls back to a guest customer.
+   * The Stripe customer of a signed-in buyer paying with their own verified
+   * address: the account's customer, else the event-buyer customer for the
+   * address, made once. A typed address is not proof of who is paying, and a
+   * customer carries saved details and private discounts, so anyone else gets
+   * none. A lookup or create that fails never blocks checkout; Stripe then
+   * falls back to a guest customer.
    */
-  private async resolveCustomerId(email: string): Promise<string | undefined> {
+  private async resolveCustomerId(
+    email: string,
+    headers: IncomingHttpHeaders,
+  ): Promise<string | undefined> {
     try {
-      // tenant-scope-ignore: users belong to no organization; the account is found by the verified buyer address.
+      const userId = await this.betterAuth.readSessionUserId(headers);
+      if (!userId) {
+        return undefined;
+      }
+      // tenant-scope-ignore: users belong to no organization; the account is the signed-in one.
       const user = await this.prisma.user.findFirst({
-        select: { stripeCustomerId: true },
-        where: {
-          email: { equals: email, mode: 'insensitive' },
-          emailVerified: true,
-          stripeCustomerId: { not: null },
-        },
+        select: { email: true, stripeCustomerId: true },
+        where: { emailVerified: true, id: userId, isDeleted: false },
       });
+      if (
+        !user?.email ||
+        normalizeEventEmail(user.email) !== normalizeEventEmail(email)
+      ) {
+        return undefined;
+      }
       const { customers } = this.stripeService.stripe;
-      if (user?.stripeCustomerId) {
+      if (user.stripeCustomerId) {
         const existing = await customers
           .retrieve(user.stripeCustomerId)
           .catch(() => null);
