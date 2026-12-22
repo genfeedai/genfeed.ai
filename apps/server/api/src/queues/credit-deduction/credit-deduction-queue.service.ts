@@ -9,9 +9,14 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Queue } from 'bullmq';
 
-const ACCEPTED_GENERATION_FAILED_JOB_RETENTION = {
-  age: 30 * 24 * 3600,
-  count: 5000,
+/**
+ * A charge keeps retrying for seven days, so an outage delays it rather than
+ * dropping it. The processor charges once per idempotency key.
+ */
+const CREDIT_CHARGE_JOB_OPTIONS = {
+  attempts: 20_160,
+  backoff: { delay: 30_000, type: 'fixed' },
+  removeOnFail: { age: 30 * 24 * 3600, count: 5000 },
 } as const;
 
 function toBullMqJobId(value: string): string {
@@ -46,12 +51,7 @@ export class CreditDeductionQueueService {
     );
     if (await this.resumeExistingJob(jobId)) return;
     await this.queue.add('deduct-credits', data, {
-      ...(data.acceptedGeneration
-        ? { removeOnFail: ACCEPTED_GENERATION_FAILED_JOB_RETENTION }
-        : {}),
-      ...(data.acceptedGeneration
-        ? { attempts: 20_160, backoff: { delay: 30_000, type: 'fixed' } }
-        : {}),
+      ...CREDIT_CHARGE_JOB_OPTIONS,
       jobId,
     });
 
@@ -73,12 +73,7 @@ export class CreditDeductionQueueService {
     );
     if (await this.resumeExistingJob(jobId)) return;
     await this.queue.add('record-byok-usage', data, {
-      ...(data.acceptedGeneration
-        ? { attempts: 20_160, backoff: { delay: 30_000, type: 'fixed' } }
-        : {}),
-      ...(data.acceptedGeneration
-        ? { removeOnFail: ACCEPTED_GENERATION_FAILED_JOB_RETENTION }
-        : {}),
+      ...CREDIT_CHARGE_JOB_OPTIONS,
       jobId,
     });
 
