@@ -30,6 +30,7 @@ import type {
 } from '@api/services/integrations/google-ads/interfaces/google-ads.interface';
 import { isGoogleLoginWithoutAdsAccountError } from '@api/services/integrations/google-ads/services/google-ads-no-account-error.util';
 import { CredentialPlatform } from '@genfeedai/contracts';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -132,13 +133,13 @@ export class GoogleAdsService {
 
         if (status === 429) {
           const delay = 2 ** attempt * 1000;
-          await new Promise((resolve) => setTimeout(resolve, delay));
+          await sleep(delay);
           continue;
         }
 
         if (attempt < this.MAX_RETRIES - 1) {
           const delay = 2 ** attempt * 1000;
-          await new Promise((resolve) => setTimeout(resolve, delay));
+          await sleep(delay);
         }
       }
     }

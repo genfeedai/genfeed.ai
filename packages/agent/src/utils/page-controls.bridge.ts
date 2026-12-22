@@ -3,6 +3,7 @@ import {
   type AgentPageControl,
   type AgentPageControlChangeStep,
 } from '@genfeedai/contracts/interfaces';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 
 /** A component the page's bridge reports; only what the agent reads from it. */
 export interface PageControlsBridgeComponent {
@@ -178,7 +179,7 @@ async function readSettledControl(bridge: PageControlsBridge, ref: string) {
   const deadline = Date.now() + CONTROL_SAVE_TIMEOUT_MS;
   // Controlled switches can stay disabled while the page saves their value.
   do {
-    await new Promise((resolve) => setTimeout(resolve, CONTROL_SAVE_POLL_MS));
+    await sleep(CONTROL_SAVE_POLL_MS);
     const current = bridge.snapshot().find((control) => control.ref === ref);
     if (!current?.disabled || current.offPage) {
       return current;

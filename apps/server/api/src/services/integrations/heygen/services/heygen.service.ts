@@ -75,6 +75,7 @@ import type {
   HeyGenConnectionRef,
 } from '@genfeedai/contracts/interfaces';
 import type { VideoProviderRequestState } from '@genfeedai/contracts/queue';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -398,9 +399,7 @@ export class HeyGenService {
         HEYGEN_SPEECH_RETRYABLE_STATUSES.has(status) &&
         attempt < HEYGEN_SPEECH_MAX_ATTEMPTS
       ) {
-        await this.delay(
-          HEYGEN_SPEECH_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1),
-        );
+        await sleep(HEYGEN_SPEECH_RETRY_BASE_DELAY_MS * 2 ** (attempt - 1));
         continue;
       }
       const { code, param } = readHeyGenErrorEnvelope(data);
@@ -410,10 +409,6 @@ export class HeyGenService {
       });
       throw mapHeyGenSpeechFailure(status, code, param, retryAfter);
     }
-  }
-
-  private delay(milliseconds: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, milliseconds));
   }
 
   public async getVoices(

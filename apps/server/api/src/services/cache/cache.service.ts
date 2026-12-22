@@ -8,6 +8,7 @@ import { CacheClientService } from '@api/services/cache/cache-client.service';
 import { CacheLocks } from '@api/services/cache/cache-locks';
 import { tagEpochKey } from '@api/services/cache/cache-tag-epoch';
 import { CacheTagsService } from '@api/services/cache/cache-tags.service';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -752,7 +753,7 @@ export class CacheService {
       }
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await sleep(50);
     const retryCache = await this.get<T>(key);
     if (retryCache !== null) {
       return retryCache;
