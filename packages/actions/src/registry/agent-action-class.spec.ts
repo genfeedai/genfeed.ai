@@ -355,16 +355,12 @@ describe('outbound tools that can also turn something off', () => {
   });
 
   it('classifies every operation the tool accepts', () => {
-    const schema = getToolByName('manage_livestream_bot')?.parameters as {
-      properties: { action: { enum: string[] } };
-    };
+    const operation = getToolByName('manage_livestream_bot')?.parameters
+      .properties.action as { enum: string[] };
 
     expect(
       Object.fromEntries(
-        schema.properties.action.enum.map((action) => [
-          action,
-          resolve('auto', action),
-        ]),
+        operation.enum.map((action) => [action, resolve('auto', action)]),
       ),
     ).toEqual({
       pause_session: 'direct',
