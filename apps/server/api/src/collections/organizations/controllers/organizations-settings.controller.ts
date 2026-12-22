@@ -176,7 +176,7 @@ export class OrganizationsSettingsController {
     return serializeSingle(
       req,
       OrganizationSettingSerializer,
-      toPublicOrganizationSettings(ensuredData),
+      ensuredData && toPublicOrganizationSettings(ensuredData),
     );
   }
 
