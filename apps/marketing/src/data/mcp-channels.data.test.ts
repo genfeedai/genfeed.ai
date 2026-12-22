@@ -23,7 +23,6 @@ describe('MCP channel pages', () => {
     expect(MCP_CHANNEL_SLUGS).toEqual([
       'linkedin',
       'instagram',
-      'youtube',
       'x-twitter',
       'tiktok',
       'facebook',

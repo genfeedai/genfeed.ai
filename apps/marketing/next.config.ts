@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHRISTMAS_FILM } from '@genfeedai/contracts/constants/event-pages.constant';
+import { IS_YOUTUBE_APP_ONLY } from '@genfeedai/contracts/enums/action-origin.enum';
 import { createAppNextConfig } from '@genfeedai/next-config';
 import { christmasDefines } from './src/data/christmas-content';
 import {
@@ -141,6 +142,17 @@ const config = createAppNextConfig({
       permanent: true,
       source: `/:client(${AGENT_CLIENT_SLUGS.join('|')})/:channel(mastodon|pinterest|reddit|snapchat)`,
     },
+    // Outside agents cannot reach YouTube, so its agent pages were removed.
+    ...(IS_YOUTUBE_APP_ONLY
+      ? [
+          { destination: '/mcp', permanent: true, source: '/mcp/youtube' },
+          {
+            destination: '/:client',
+            permanent: true,
+            source: `/:client(${AGENT_CLIENT_SLUGS.join('|')})/youtube`,
+          },
+        ]
+      : []),
     {
       destination: 'https://api.genfeed.ai/v1/openapi.json',
       permanent: false,
