@@ -2,6 +2,7 @@ import {
   CredentialRefreshRejectedException,
   CredentialRefreshTargetMissingException,
 } from '@api/collections/credentials/credential-refresh-rejected.exception';
+import { CredentialRefresherRegistry } from '@api/collections/credentials/services/credential-refresher.registry';
 import type { ServerCredentialStore } from '@api/index';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import {
@@ -130,24 +131,32 @@ describe('CronCredentialsService token refresh', () => {
                 row.isDeleted === isDeleted,
             ) ?? null,
         } as unknown as ServerCredentialStore,
-        refresher('facebook'),
-        refresher('google-ads'),
-        refresher('google-business'),
-        refresher('instagram'),
-        refresher('linkedin'),
-        refresher('pinterest'),
-        refresher('reddit'),
-        refresher('threads'),
-        refresher('tiktok'),
-        refresher('twitter'),
-        refresher('youtube'),
+        new CredentialRefresherRegistry(
+          ...([
+            refresher('facebook'),
+            refresher('fanvue'),
+            refresher('google-ads'),
+            refresher('google-business'),
+            refresher('google-search-console'),
+            refresher('instagram'),
+            refresher('linkedin'),
+            refresher('pinterest'),
+            refresher('reddit'),
+            refresher('snapchat'),
+            refresher('threads'),
+            refresher('tiktok'),
+            refresher('twitter'),
+            refresher('youtube'),
+          ] as unknown as ConstructorParameters<
+            typeof CredentialRefresherRegistry
+          >),
+        ),
         {
           addBulk: async (jobs: QueuedJob[]) => {
             queued.push(...jobs);
             return jobs;
           },
         },
-        refresher('google-search-console'),
       ] as unknown as Ctor),
     );
   });
@@ -186,6 +195,19 @@ describe('CronCredentialsService token refresh', () => {
 
     expect(refreshed).toEqual([
       { args: ['org-1', 'brand-1', 'cred-1'], refresher: 'twitter' },
+    ]);
+  });
+
+  it.each([
+    ['SNAPCHAT', 'snapchat'],
+    ['FANVUE', 'fanvue'],
+  ])('refreshes an expiring %s credential', async (platform, name) => {
+    credentials = [credential('cred-1', { platform })];
+
+    await sweepAndDrain();
+
+    expect(refreshed).toEqual([
+      { args: ['org-1', 'brand-1', 'cred-1'], refresher: name },
     ]);
   });
 

@@ -1,3 +1,4 @@
+import { CredentialRefreshRejectedException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import { OrganicSearchService } from './organic-search.service';
 
 vi.mock('@libs/utils/encryption/encryption.util', () => ({
@@ -12,7 +13,7 @@ const account = {
   accessToken: 'token',
   connectedAt: new Date('2026-01-01'),
 };
-function fixture(aiFails = false, historyDays = 0) {
+function fixture(aiFails = false, historyDays = 0, refreshError?: Error) {
   const stored = new Map<string, Record<string, unknown>>();
   for (let offset = 0; offset < historyDays; offset++) {
     const day = new Date(Date.UTC(2025, 0, 1 + offset))
@@ -28,7 +29,11 @@ function fixture(aiFails = false, historyDays = 0) {
         input.userId === scope.userId &&
         input.brandId === scope.brandId &&
         input.organizationId === scope.organizationId
-          ? [account]
+          ? [
+              refreshError
+                ? { ...account, accessTokenExpiry: new Date(0) }
+                : account,
+            ]
           : [],
       findOneSelect: async () => account,
     } as never,
@@ -70,6 +75,9 @@ function fixture(aiFails = false, historyDays = 0) {
         };
       },
       sitemaps: async () => [],
+      refreshToken: async () => {
+        throw refreshError;
+      },
     } as never,
     {
       get: async (key: string) => cache.get(key),
@@ -132,6 +140,14 @@ describe('Organic search reports', () => {
     expect(
       await service.read({ ...scope, propertiesOnly: true, brandId: 'other' }),
     ).toEqual({ properties: [] });
+  });
+  it('asks for a reconnect, not a sign-in, when the grant was revoked', async () => {
+    const service = fixture(
+      false,
+      0,
+      new CredentialRefreshRejectedException('Reconnect Search Console.'),
+    );
+    await expect(service.read(scope)).rejects.toMatchObject({ status: 400 });
   });
   it('exports both daily scopes across batch boundaries without gaps or duplicates', async () => {
     const { archive } = await fixture(false, 505).read({

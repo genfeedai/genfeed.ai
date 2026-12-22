@@ -1,8 +1,3 @@
-vi.mock('@libs/utils/encryption/encryption.util', () => ({
-  EncryptionUtil: { decrypt: vi.fn((val: string) => val) },
-}));
-
-import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { DiscordService } from '@api/services/integrations/discord/services/discord.service';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -22,19 +17,6 @@ describe('DiscordService', () => {
     };
     return config[key];
   });
-
-  const mockCredentialsService = {
-    create: vi.fn(),
-    findOne: vi.fn(),
-    patch: vi.fn(),
-    patchIfUnchanged: vi.fn().mockResolvedValue(true),
-    // Multi-account resolution routes through `resolveBrandAccount`; the double
-    // answers with whatever `findOne` is primed to return so the existing
-    // single-account cases keep describing one connected account.
-    resolveBrandAccount: vi.fn((options: { credentialId?: string | null }) =>
-      (mockCredentialsService.findOne as vi.Mock)(options),
-    ),
-  };
 
   const mockHttpService = {
     get: vi.fn(),
@@ -56,10 +38,6 @@ describe('DiscordService', () => {
         {
           provide: ConfigService,
           useValue: { get: mockConfigGet },
-        },
-        {
-          provide: CredentialsService,
-          useValue: mockCredentialsService,
         },
         {
           provide: HttpService,
@@ -99,7 +77,6 @@ describe('DiscordService', () => {
         providers: [
           DiscordService,
           { provide: ConfigService, useValue: { get: vi.fn() } },
-          { provide: CredentialsService, useValue: mockCredentialsService },
           { provide: HttpService, useValue: mockHttpService },
           { provide: LoggerService, useValue: mockLoggerService },
         ],
@@ -176,136 +153,6 @@ describe('DiscordService', () => {
       );
 
       expect(await service.getGuildName('access-token', '777')).toBeNull();
-    });
-  });
-
-  describe('refreshToken', () => {
-    const orgId = 'test-object-id';
-    const brandId = 'test-object-id';
-
-    it('should refresh token and update credential', async () => {
-      const credentialId = 'test-object-id';
-      const existingCredential = {
-        id: credentialId,
-        refreshToken: 'encrypted-refresh-token',
-      };
-
-      mockCredentialsService.findOne.mockResolvedValue(existingCredential);
-      mockHttpService.post.mockReturnValue(
-        of({
-          data: {
-            access_token: 'new-access-token',
-            expires_in: 604800,
-            refresh_token: 'new-refresh-token',
-          },
-        }),
-      );
-      mockCredentialsService.patch.mockResolvedValue({
-        id: credentialId,
-        isConnected: true,
-      });
-
-      const result = await service.refreshToken(orgId, brandId);
-
-      expect(mockCredentialsService.patch).toHaveBeenCalledWith(
-        credentialId,
-        expect.objectContaining({
-          accessToken: 'new-access-token',
-          isConnected: true,
-        }),
-      );
-      expect(result).toEqual({ id: credentialId, isConnected: true });
-    });
-
-    it('should throw NOT_FOUND when credential does not exist', async () => {
-      mockCredentialsService.findOne.mockResolvedValue(null);
-
-      await expect(service.refreshToken(orgId, brandId)).rejects.toThrow(
-        HttpException,
-      );
-    });
-
-    it('disconnects the account when Discord refuses the refresh token', async () => {
-      const credentialId = 'test-object-id';
-      mockCredentialsService.findOne.mockResolvedValue({
-        id: credentialId,
-        refreshToken: 'encrypted-token',
-      });
-      mockHttpService.post.mockReturnValue(
-        throwError(() =>
-          Object.assign(new Error('Bad Request'), {
-            response: { data: { error: 'invalid_grant' }, status: 400 },
-          }),
-        ),
-      );
-
-      vi.useFakeTimers();
-      try {
-        const refresh = expect(
-          service.refreshToken(orgId, brandId),
-        ).rejects.toThrow(HttpException);
-        await vi.runAllTimersAsync();
-        await refresh;
-      } finally {
-        vi.useRealTimers();
-      }
-      expect(mockCredentialsService.patchIfUnchanged).toHaveBeenCalledWith(
-        credentialId,
-        orgId,
-        expect.any(Date),
-        { isConnected: false },
-      );
-    });
-
-    it.each([
-      ['a network error', new Error('Network error')],
-      [
-        'a 503',
-        Object.assign(new Error('Unavailable'), { response: { status: 503 } }),
-      ],
-      [
-        'a rate limit',
-        Object.assign(new Error('Too Many'), { response: { status: 429 } }),
-      ],
-    ])('keeps the account connected on %s', async (_name, failure) => {
-      mockCredentialsService.findOne.mockResolvedValue({
-        id: 'test-object-id',
-        refreshToken: 'encrypted-token',
-      });
-      mockHttpService.post.mockReturnValue(throwError(() => failure));
-
-      await expect(service.refreshToken(orgId, brandId)).rejects.toThrow(
-        HttpException,
-      );
-      expect(mockCredentialsService.patch).not.toHaveBeenCalled();
-      expect(mockCredentialsService.patchIfUnchanged).not.toHaveBeenCalled();
-    });
-
-    it('keeps the account connected when a refresh it lost to stored a new token', async () => {
-      const credentialId = 'test-object-id';
-      mockCredentialsService.findOne
-        .mockResolvedValueOnce({
-          id: credentialId,
-          refreshToken: 'encrypted-token',
-        })
-        .mockResolvedValue({
-          id: credentialId,
-          accessToken: 'fresh-access',
-          isConnected: true,
-          refreshToken: 'rotated-token',
-        });
-      mockHttpService.post.mockReturnValue(
-        throwError(() =>
-          Object.assign(new Error('Bad Request'), {
-            response: { data: { error: 'invalid_grant' }, status: 400 },
-          }),
-        ),
-      );
-
-      const result = await service.refreshToken(orgId, brandId);
-
-      expect(result).toMatchObject({ accessToken: 'fresh-access' });
-      expect(mockCredentialsService.patchIfUnchanged).not.toHaveBeenCalled();
     });
   });
 });

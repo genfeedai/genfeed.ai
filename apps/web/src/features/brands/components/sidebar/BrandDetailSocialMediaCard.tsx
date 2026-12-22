@@ -5,6 +5,7 @@ import {
   ButtonSize,
   ButtonVariant,
   type CredentialPlatform,
+  MemberRole,
 } from '@genfeedai/contracts';
 import type { AccountHealthSummary } from '@genfeedai/contracts/interfaces';
 import {
@@ -65,6 +66,7 @@ import {
   rememberOAuthConnectContext,
   rememberOAuthReturnTo,
 } from '@/hooks/auth/use-platform-oauth-connect/oauth-connect-context';
+import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 
 const _LEADING_AT_SIGN_PATTERN = /^@/;
 // The add-bot link lives 15 minutes, so the page looks for the group that long.
@@ -95,6 +97,9 @@ export default function BrandDetailSocialMediaCard({
   variant = 'compact',
 }: BrandDetailSocialMediaCardProps) {
   const translate = useTranslations('pages.brandSocialMedia');
+  const role = useUserRole();
+  // The API lets only owners and admins disconnect an account.
+  const canDisconnect = role === MemberRole.OWNER || role === MemberRole.ADMIN;
   const isPageVariant = variant === 'page';
   const { getToken } = useAuthIdentity();
   const { refreshBrands } = useBrand();
@@ -727,7 +732,9 @@ export default function BrandDetailSocialMediaCard({
             onCancelDisconnect={() => setDisconnectTarget(null)}
             onConfirmDisconnect={() => void handleConfirmDisconnect()}
             onReconnect={handleReconnect}
-            onRequestDisconnect={() => setDisconnectTarget(pageAccount)}
+            onRequestDisconnect={
+              canDisconnect ? () => setDisconnectTarget(pageAccount) : undefined
+            }
           />
         </>
       );
@@ -740,7 +747,7 @@ export default function BrandDetailSocialMediaCard({
           accountHealth={healthRows}
           connections={connectedConnections}
           onConnectAccount={() => setIsConnectAccountModalOpen(true)}
-          onDisconnect={setDisconnectTarget}
+          onDisconnect={canDisconnect ? setDisconnectTarget : undefined}
           onGoLive={(connection) => {
             setLiveTarget(connection);
             setIsLiveOpen(true);
@@ -823,15 +830,17 @@ export default function BrandDetailSocialMediaCard({
                   {connectedConnections.map((connection) => (
                     <div className="space-y-1" key={connection.credentialId}>
                       <BrandDetailConnectedAccount connection={connection} />
-                      <Button
-                        variant={ButtonVariant.GHOST}
-                        size={ButtonSize.XS}
-                        onClick={() => setDisconnectTarget(connection)}
-                      >
-                        {translate('disconnectNamed', {
-                          account: getConnectionLabel(connection),
-                        })}
-                      </Button>
+                      {canDisconnect ? (
+                        <Button
+                          variant={ButtonVariant.GHOST}
+                          size={ButtonSize.XS}
+                          onClick={() => setDisconnectTarget(connection)}
+                        >
+                          {translate('disconnectNamed', {
+                            account: getConnectionLabel(connection),
+                          })}
+                        </Button>
+                      ) : null}
                     </div>
                   ))}
                 </div>

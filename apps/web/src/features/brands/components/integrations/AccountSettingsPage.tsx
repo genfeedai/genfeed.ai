@@ -170,13 +170,15 @@ export default function AccountSettingsPage({
             size={ButtonSize.SM}
             variant={ButtonVariant.SECONDARY}
           />
-          <Button
-            icon={<Unlink aria-hidden="true" className="size-3.5" />}
-            label={translate('disconnect')}
-            onClick={onRequestDisconnect}
-            size={ButtonSize.SM}
-            variant={ButtonVariant.DESTRUCTIVE}
-          />
+          {onRequestDisconnect ? (
+            <Button
+              icon={<Unlink aria-hidden="true" className="size-3.5" />}
+              label={translate('disconnect')}
+              onClick={onRequestDisconnect}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.DESTRUCTIVE}
+            />
+          ) : null}
         </div>
       )}
     </div>

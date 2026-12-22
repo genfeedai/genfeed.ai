@@ -1,8 +1,10 @@
+import { CredentialRefreshRejectedException } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { GoogleSearchConsoleService } from '@api/services/integrations/google-search-console/services/google-search-console.service';
 import type { GoogleSearchConsoleOAuthService } from '@api/services/integrations/google-search-console/services/google-search-console-oauth.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { of, throwError } from 'rxjs';
 
 vi.mock('@libs/utils/encryption/encryption.util', () => ({
@@ -10,6 +12,9 @@ vi.mock('@libs/utils/encryption/encryption.util', () => ({
     decrypt: (value: string) => `decrypted:${value}`,
   },
 }));
+
+// The refusal classifier reads the real axios error shape.
+vi.unmock('axios');
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -41,6 +46,7 @@ describe('GoogleSearchConsoleService', () => {
   let credentials: Map<string, Row>;
   let errors: string[];
   let isQuotaExceeded: boolean;
+  let isTokenEndpointDown: boolean;
   let service: GoogleSearchConsoleService;
 
   beforeEach(() => {
@@ -71,6 +77,7 @@ describe('GoogleSearchConsoleService', () => {
     ]);
     errors = [];
     isQuotaExceeded = false;
+    isTokenEndpointDown = false;
 
     const authorize = (config: { headers: Record<string, string> }) => {
       if (config.headers.Authorization !== 'Bearer access-token') {
@@ -117,8 +124,17 @@ describe('GoogleSearchConsoleService', () => {
     };
     const oauth = {
       refreshAccessToken: async (refreshToken: string) => {
+        if (isTokenEndpointDown) {
+          throw new AxiosError('socket hang up', 'ECONNRESET');
+        }
         if (refreshToken !== 'decrypted:encrypted-refresh-token') {
-          throw new Error('invalid_grant');
+          throw new AxiosError(
+            'Request failed with status code 400',
+            'ERR_BAD_REQUEST',
+            undefined,
+            undefined,
+            { data: { error: 'invalid_grant' }, status: 400 } as AxiosResponse,
+          );
         }
         return {
           accessToken: 'fresh-access-token',
@@ -238,10 +254,19 @@ describe('GoogleSearchConsoleService', () => {
     (credentials.get('credential-id') as Row).refreshToken = 'revoked-token';
 
     await expect(service.refreshToken('org-id', 'brand-id')).rejects.toThrow(
-      'invalid_grant',
+      CredentialRefreshRejectedException,
     );
     expect(credentials.get('credential-id')?.isConnected).toBe(false);
     expect(errors).toHaveLength(1);
+  });
+
+  it('keeps the credential connected when the token endpoint is unreachable', async () => {
+    isTokenEndpointDown = true;
+
+    await expect(service.refreshToken('org-id', 'brand-id')).rejects.toThrow(
+      'socket hang up',
+    );
+    expect(credentials.get('credential-id')?.isConnected).toBe(true);
   });
 
   it('logs and rethrows Search Console API failures', async () => {

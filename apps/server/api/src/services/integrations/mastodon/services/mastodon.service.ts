@@ -275,64 +275,6 @@ export class MastodonService {
   }
 
   /**
-   * Refresh the access token for a Mastodon credential.
-   * Note: Mastodon tokens are typically long-lived and don't expire,
-   * so this re-verifies credentials rather than performing a token refresh.
-   */
-  public async refreshToken(
-    organizationId: string,
-    brandId: string,
-    credentialId?: string,
-  ): Promise<MastodonAccount> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      const credential = await this.credentialsService.resolveBrandAccount({
-        brandId,
-        credentialId,
-        // Token repair has to find the row even after a failed refresh
-        // flipped `isConnected` off.
-        isDisconnectedIncluded: true,
-        organizationId,
-        platform: CredentialPlatform.MASTODON,
-      });
-
-      if (!credential?.accessToken) {
-        throw new Error(
-          'Mastodon credential not found or missing access token',
-        );
-      }
-
-      const decryptedAccessToken = EncryptionUtil.decrypt(
-        credential.accessToken,
-      );
-
-      // Mastodon stores instance URL in the description field
-      const instanceUrl = credential.description;
-      if (!instanceUrl) {
-        throw new Error('Mastodon instance URL not found on credential');
-      }
-
-      // Verify the token is still valid
-      const account = await this.verifyCredentials(
-        instanceUrl,
-        decryptedAccessToken,
-      );
-
-      this.loggerService.log(`${url} success`, {
-        accountId: account.id,
-        credentialId: credential.id,
-        instanceUrl,
-      });
-
-      return account;
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
-    }
-  }
-
-  /**
    * Verify account credentials on a Mastodon instance
    */
   async listPublishVerificationPage(

@@ -17,6 +17,11 @@ const warmupConnection = vi.hoisted(() => ({ isConnected: true }));
 const useOAuthConnectPlatforms = vi.hoisted(() => vi.fn());
 const refreshBrands = vi.hoisted(() => vi.fn(async () => undefined));
 const scheduleHistoryImport = vi.fn();
+const viewer = vi.hoisted(() => ({ role: 'owner' }));
+
+vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
+  useUserRole: () => viewer.role,
+}));
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
@@ -211,6 +216,7 @@ Object.defineProperty(window, 'open', {
 describe('BrandDetailSocialMediaCard', () => {
   beforeEach(() => {
     warmupConnection.isConnected = true;
+    viewer.role = 'owner';
     vi.clearAllMocks();
     window.history.replaceState(null, '', '/');
     scheduleHistoryImport.mockResolvedValue({ status: 'scheduled' });
@@ -1037,5 +1043,59 @@ describe('BrandDetailSocialMediaCard', () => {
     expect(screen.getByTestId('posting-times-editor')).toHaveTextContent(
       'credential-1',
     );
+  });
+
+  it.each([
+    ['owner', true],
+    ['admin', true],
+    ['editor', false],
+    ['creator', false],
+    ['analytics', false],
+    ['user', false],
+  ])('offers disconnect to %s: %s', (role, isOffered) => {
+    viewer.role = role;
+    const connections = [
+      {
+        credentialId: 'credential-1',
+        externalId: 'external-1',
+        handle: 'genfeed',
+        isConnected: true,
+        name: 'Genfeed',
+        platform: CredentialPlatform.TWITTER,
+      },
+    ];
+    const page = render(
+      <BrandDetailSocialMediaCard
+        brandId="brand-1"
+        connections={connections}
+        connectedPlatformsCount={1}
+        variant="page"
+      />,
+      { wrapper: queryClientWrapper() },
+    );
+    const row = within(screen.getByRole('row', { name: /Genfeed/ }));
+
+    expect(row.queryByRole('button', { name: 'Disconnect' }) !== null).toBe(
+      isOffered,
+    );
+    fireEvent.click(row.getByRole('button', { name: 'Settings' }));
+    expect(screen.queryByRole('button', { name: 'Disconnect' }) !== null).toBe(
+      isOffered,
+    );
+    page.unmount();
+
+    render(
+      <BrandDetailSocialMediaCard
+        brandId="brand-1"
+        connections={connections}
+        connectedPlatformsCount={1}
+      />,
+      { wrapper: queryClientWrapper() },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
+
+    expect(
+      screen.queryByRole('button', { name: /^Disconnect / }) !== null,
+    ).toBe(isOffered);
   });
 });
