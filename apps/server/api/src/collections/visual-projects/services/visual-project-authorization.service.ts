@@ -1,7 +1,7 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { isHeldToAssignedBrands } from '@api/authorization/brand-access/held-to-assigned-brands.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { MemberRole } from '@genfeedai/contracts';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 
@@ -36,12 +36,8 @@ export class VisualProjectAuthorizationService {
       throw new ForbiddenException(
         'An active membership and accessible brand are required.',
       );
-    const isAdmin =
-      member.role.key === MemberRole.OWNER ||
-      member.role.key === MemberRole.ADMIN;
     if (
-      !isAdmin &&
-      member.brands.length &&
+      isHeldToAssignedBrands(member.role.key, member.brands.length) &&
       !member.brands.some((assigned) => assigned.id === brandId)
     )
       throw new ForbiddenException(

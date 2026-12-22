@@ -57,6 +57,12 @@ function buildRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
+const runtime = vi.hoisted(() => ({ cloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.cloud,
+}));
+
 describe('StudioGenerateDraftsService', () => {
   const brand = { findFirst: vi.fn() };
   const member = { findFirst: vi.fn() };
@@ -71,6 +77,7 @@ describe('StudioGenerateDraftsService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    runtime.cloud = false;
     brand.findFirst.mockResolvedValue({ id: 'brand-1' });
     member.findFirst.mockResolvedValue({
       brands: [],
@@ -142,6 +149,19 @@ describe('StudioGenerateDraftsService', () => {
       brands: [{ id: 'brand-other' }],
       role: { key: MemberRole.USER },
     });
+
+    await expect(service.findCurrent(scope)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(service.upsertCurrent(dto, scope)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(studioGenerateDraft.findFirst).not.toHaveBeenCalled();
+    expect(studioGenerateDraft.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses a hosted member with no assigned brand', async () => {
+    runtime.cloud = true;
 
     await expect(service.findCurrent(scope)).rejects.toBeInstanceOf(
       ForbiddenException,

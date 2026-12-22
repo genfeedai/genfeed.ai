@@ -5,6 +5,12 @@ import { SOCIAL_REPLY_NOTIFICATION_TOPIC } from '@genfeedai/contracts/interfaces
 import { Test } from '@nestjs/testing';
 import { NotificationInboxService } from './notification-inbox.service';
 
+const runtime = vi.hoisted(() => ({ cloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.cloud,
+}));
+
 const member = {
   role: { key: 'owner' },
   brands: [],
@@ -764,6 +770,53 @@ describe('NotificationInboxService', () => {
       }),
     );
   });
+  it('opens no brand to a hosted member with none assigned, keeping brandless work', async () => {
+    const { service, prisma } = await setup();
+    prisma.member.findFirst.mockResolvedValue({
+      ...member,
+      role: { key: 'member' },
+      brands: [],
+    });
+    prisma.notificationInboxItem.findMany.mockResolvedValue([
+      fixture(1),
+      fixture(2, {
+        topic: 'social.reply',
+        event: {
+          sourceId: 'credential-1',
+          sourceType: 'social_credential',
+          eventKey: 'social.reply.received',
+          payload: {
+            version: 2,
+            kind: 'social_reply',
+            brandId: 'brand-1',
+            accountHandle: null,
+            replyCount: 1,
+            newestConversationId: 'conversation-1',
+            conversationIds: ['conversation-1'],
+          },
+        },
+      }),
+    ]);
+
+    runtime.cloud = true;
+    try {
+      await service.list('org', 'recipient');
+    } finally {
+      runtime.cloud = false;
+    }
+
+    expect(prisma.brand.findMany).not.toHaveBeenCalled();
+    const where = prisma.workflowExecution.findMany.mock.calls[0]?.[0].where;
+    expect(where.workflow.is.OR).toEqual([
+      { brandId: null },
+      {
+        brand: {
+          is: { organizationId: 'org', isDeleted: false, id: { in: [] } },
+        },
+      },
+    ]);
+  });
+
   it('writes only unread owned rows and propagates failed mutations', async () => {
     const { service, prisma } = await setup();
     await service.markRead('org', 'recipient', ['item-1']);
