@@ -7,6 +7,7 @@ import type { CreatePostDto } from '@api/collections/posts/dto/create-post.dto';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import { assertPostBrandAccess } from '@api/collections/posts/services/post-draft-scope.util';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { QuotaService } from '@api/services/quota/quota.service';
@@ -135,7 +136,11 @@ export async function createPost({
           ? { isConnected: true }
           : {}),
         isDeleted: false,
-        ...(createPostDto.brandId ? { brandId: createPostDto.brandId } : {}),
+        // A named brand was checked against the caller's key by the auth
+        // guard; without one the key's brands bound the account.
+        ...(createPostDto.brandId
+          ? { brandId: createPostDto.brandId }
+          : brandRestrictionWhere(identity)),
         organizationId: identity.organizationId,
       })
     : null;
