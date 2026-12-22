@@ -46,7 +46,7 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import(
     '../../../../../../tests/next-intl.stub'
   );
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
 vi.mock(

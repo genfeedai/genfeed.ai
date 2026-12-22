@@ -39,6 +39,24 @@
     "risky": "Risky",
     "warming": "Warming"
   },
+  "tiktokEvidence": {
+    "bio": "Bio",
+    "comments": "Comments",
+    "displayName": "Display name",
+    "followers": "Followers",
+    "following": "Following",
+    "likes": "Likes",
+    "no": "No",
+    "noPublicVideos": "TikTok returned no public videos for this account.",
+    "shares": "Shares",
+    "unavailable": "Unavailable",
+    "username": "Username",
+    "verified": "Verified",
+    "video": "Video {id}",
+    "videos": "Videos",
+    "views": "Views",
+    "yes": "Yes"
+  },
   "today": "Today",
   "unresolved": "Unresolved checks",
   "youtubeAnalytics": {
