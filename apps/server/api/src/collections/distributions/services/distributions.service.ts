@@ -2,6 +2,7 @@ import { CreateDistributionDto } from '@api/collections/distributions/dto/create
 import { DistributionEntity } from '@api/collections/distributions/entities/distribution.entity';
 import type { DistributionDocument } from '@api/collections/distributions/schemas/distribution.schema';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import type { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
@@ -12,6 +13,8 @@ import { getTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Injectable } from '@nestjs/common';
+
+type BrandWhere = ReturnType<typeof brandRestrictionWhere>;
 
 @Traced()
 @Injectable()
@@ -83,8 +86,12 @@ export class DistributionsService extends BaseService<
     } = {},
     page = 1,
     limit = 20,
+    brandWhere: BrandWhere = {},
   ): Promise<{ docs: DistributionDocument[]; total: number }> {
-    const where: Record<string, unknown> = scopedWhere(organizationId, {});
+    const where: Record<string, unknown> = scopedWhere(
+      organizationId,
+      brandWhere,
+    );
 
     if (filters.status) {
       where.status = filters.status;
@@ -114,9 +121,10 @@ export class DistributionsService extends BaseService<
   async findOneByOrganization(
     id: string,
     organizationId: string,
+    brandWhere: BrandWhere = {},
   ): Promise<DistributionDocument> {
     const distribution = await this.prisma.distribution.findFirst({
-      where: scopedWhere(organizationId, { id }),
+      where: scopedWhere(organizationId, { ...brandWhere, id }),
     });
 
     if (!distribution) {
@@ -202,8 +210,13 @@ export class DistributionsService extends BaseService<
   async cancelScheduled(
     id: string,
     organizationId: string,
+    brandWhere: BrandWhere = {},
   ): Promise<DistributionDocument> {
-    const distribution = await this.findOneByOrganization(id, organizationId);
+    const distribution = await this.findOneByOrganization(
+      id,
+      organizationId,
+      brandWhere,
+    );
 
     if (distribution.status !== PublishStatus.SCHEDULED) {
       throw new NotFoundException({

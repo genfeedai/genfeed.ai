@@ -9,6 +9,7 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
   serializeCollection,
   serializeSingle,
@@ -56,6 +57,7 @@ export class DistributionsController {
     switch (dto.platform) {
       case DistributionPlatform.TELEGRAM: {
         const options = {
+          allowedBrandIds: user.allowedBrandIds,
           brandId: dto.brandId,
           caption: dto.caption,
           contentType: dto.contentType,
@@ -107,6 +109,7 @@ export class DistributionsController {
       },
       page,
       limit,
+      brandRestrictionWhere(user),
     );
 
     return serializeCollection(req, DistributionSerializer, data);
@@ -131,6 +134,7 @@ export class DistributionsController {
     const data = await this.distributionsService.findOneByOrganization(
       id,
       organization,
+      brandRestrictionWhere(user),
     );
 
     return serializeSingle(req, DistributionSerializer, data);
@@ -154,6 +158,7 @@ export class DistributionsController {
     const data = await this.distributionsService.cancelScheduled(
       id,
       organization,
+      brandRestrictionWhere(user),
     );
 
     return serializeSingle(req, DistributionSerializer, data);

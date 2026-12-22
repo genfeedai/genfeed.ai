@@ -71,8 +71,6 @@ export const UNREVIEWED_STRING_ID_FIELDS: readonly string[] = [
   'CreateCustomerInstanceDto.instanceId',
   'CreateCustomerInstanceDto.organizationId',
   'CreateDashboardLayoutDto.brandId',
-  'CreateDistributionDto.brandId',
-  'CreateDistributionDto.credentialId',
   'CreateEditorProjectDto.sourceVideoIds',
   'CreateImageDto.crunQuoteId',
   'CreateImageDto.groupId',
