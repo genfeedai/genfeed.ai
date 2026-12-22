@@ -18,6 +18,23 @@ export interface IntegrationEvent {
   data?: unknown;
 }
 
+export function isIntegrationEvent(data: unknown): data is IntegrationEvent {
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    'integrationId' in data &&
+    'platform' in data &&
+    typeof data.integrationId === 'string' &&
+    typeof data.platform === 'string'
+  );
+}
+
+export const INTEGRATION_EVENTS = [
+  REDIS_EVENTS.INTEGRATION_CREATED,
+  REDIS_EVENTS.INTEGRATION_UPDATED,
+  REDIS_EVENTS.INTEGRATION_DELETED,
+] as const;
+
 export interface DiscordSendToChannelEvent {
   orgId: string;
   channelId: string;
