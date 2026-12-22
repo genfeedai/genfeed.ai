@@ -261,7 +261,7 @@ describe('X activity webhook challenge handshake', () => {
   );
 
   it('signs the challenge token X sends', () => {
-    const token = 'MmZkYjYzNDktZjE4Zi00_Zm9v+bar/baz=';
+    const token = Buffer.from('fake challenge ?>~ token').toString('base64');
 
     expect(service.handleCrcChallenge(token)).toEqual({
       response_token: `sha256=${createHmac('sha256', secret)
