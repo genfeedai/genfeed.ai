@@ -5,7 +5,6 @@ import {
 import {
   OWNED_INBOX_POST_ORDER_BY,
   ownedPublicInboxPostFilter,
-  publicYoutubeInboxPostFilter,
 } from '@api/collections/posts/services/post-publication-capture.filters';
 import type {
   SocialConversationDocument,
@@ -127,14 +126,11 @@ export class SocialInboxIngestionService {
           threadIds,
           commentIds,
         ),
-      findOwnedPosts: (organizationId, credential) =>
+      findOwnedPosts: (where) =>
         this.prisma.post.findMany({
           orderBy: OWNED_INBOX_POST_ORDER_BY,
           take: 20,
-          where: scopedWhere(
-            organizationId,
-            publicYoutubeInboxPostFilter(credential),
-          ),
+          where,
         }),
       ingestSyncedMessage: (input, knownMessage, knownConversation) =>
         this.ingestSyncedMessage(input, knownMessage, knownConversation),
