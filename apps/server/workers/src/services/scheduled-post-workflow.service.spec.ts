@@ -464,6 +464,7 @@ describe('ScheduledPostWorkflowService', () => {
           createForCurrentPost: vi
             .fn()
             .mockResolvedValue({ id: 'repeat-approval' }),
+          readApproverId: vi.fn().mockResolvedValue(null),
         } as never,
         {} as never,
         { shouldMaterialize: vi.fn().mockResolvedValue(false) } as never,
