@@ -1,6 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import type { ModelsService } from '@api/collections/models/services/models.service';
 import type { CreateTrainingDto } from '@api/collections/trainings/dto/create-training.dto';
@@ -8,12 +7,11 @@ import type { TrainingDocument } from '@api/collections/trainings/schemas/traini
 import { TrainingsService } from '@api/collections/trainings/services/trainings.service';
 import type { MemoryMonitorService } from '@api/helpers/memory/monitor/memory-monitor.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
-import { IngredientStatus } from '@genfeedai/contracts';
+import { FileInputType, IngredientStatus } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
 import { asConfigService } from '@libs/config/config.mock';
@@ -59,7 +57,6 @@ describe('TrainingsService', () => {
       createMockLogger(),
       asConfigService(configService),
       {} as FilesClientService,
-      {} as FileQueueService,
       ingredientsService as unknown as IngredientsService,
       modelsService as unknown as ModelsService,
       {} as ReplicateService,
@@ -343,37 +340,43 @@ describe('TrainingsService', () => {
     });
   });
 
-  it('preserves all ten source payloads in the uploaded ZIP', async () => {
-    const directory = mkdtempSync(path.join(tmpdir(), 'genfeed-training-zip-'));
-    const payload = Buffer.from('synthetic training source');
-    const sourcePath = path.join(directory, 'source.jpg');
-    writeFileSync(sourcePath, payload);
-    vi.spyOn(process, 'cwd').mockReturnValue(directory);
-    let uploadedEntries: Record<string, Uint8Array> | undefined;
+  it('builds the ZIP from bytes when the files service is on another disk', async () => {
+    const requested: string[] = [];
+    const media = createServer((request, response) => {
+      requested.push(request.url ?? '');
+      response.end(`source bytes of ${request.url}`);
+    });
+    await new Promise<void>((resolve) => media.listen(0, '127.0.0.1', resolve));
+    const origin = `http://127.0.0.1:${(media.address() as AddressInfo).port}`;
+    let uploadedEntries: Record<string, Uint8Array> = {};
     Object.defineProperty(service, 'configService', {
       value: {
-        ingredientsEndpoint: 'https://files.test',
+        cdnUrl: origin,
+        ingredientsEndpoint: `${origin}/ingredients`,
         isAuthorizedMediaDeliveryEnabled: false,
-      },
-    });
-    Object.defineProperty(service, 'fileQueueService', {
-      value: {
-        processFile: vi.fn(async () => ({ jobId: 'download-1' })),
-        waitForJob: vi.fn(async () => ({ outputPath: sourcePath })),
       },
     });
     Object.defineProperty(service, 'filesClientService', {
       value: {
+        processImage: async (input: Buffer) => ({
+          outputs: [{ data: Buffer.from(`prepared ${input.toString()}`) }],
+        }),
         uploadToS3: async (
           _key: string,
           _type: string,
-          input: { path: string },
+          source: { data?: Buffer; type: string },
         ) => {
-          uploadedEntries = unzipSync(readFileSync(input.path));
-          return { s3Key: `${trainingId}/${trainingId}.zip` };
+          if (source.type !== FileInputType.BUFFER || !source.data) {
+            throw new Error(
+              'The files service cannot read a path on this host',
+            );
+          }
+          uploadedEntries = unzipSync(source.data);
+          return { s3Key: `ingredients/trainings/${trainingId}.zip` };
         },
       },
     });
+
     try {
       const result = await service.createTrainingZip(
         trainingId,
@@ -382,16 +385,25 @@ describe('TrainingsService', () => {
           metadata: { extension: 'jpg' },
         })),
       );
+
       expect(result).toBe(
-        `https://files.test/trainings/${trainingId}/${trainingId}.zip`,
+        `${origin}/ingredients/trainings/${trainingId}/${trainingId}.zip`,
       );
-      expect(Object.keys(uploadedEntries ?? {})).toHaveLength(10);
-      for (const bytes of Object.values(uploadedEntries ?? {})) {
-        expect(Buffer.from(bytes)).toEqual(payload);
-      }
+      expect(requested[0]).toBe('/ingredients/images/source-0');
+      expect(
+        Object.entries(uploadedEntries).map(([name, bytes]) => [
+          name,
+          Buffer.from(bytes).toString(),
+        ]),
+      ).toEqual(
+        Array.from({ length: 10 }, (_, index) => [
+          `training/image_${index + 1}.jpeg`,
+          `prepared source bytes of /ingredients/images/source-${index}`,
+        ]),
+      );
     } finally {
-      vi.restoreAllMocks();
-      rmSync(directory, { force: true, recursive: true });
+      media.closeAllConnections();
+      await new Promise((resolve) => media.close(resolve));
     }
   });
 
