@@ -300,6 +300,42 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
     expect(agentMessagesService.addMessage).not.toHaveBeenCalled();
   });
 
+  it.each([
+    '<{"name":"generate","arguments":{"prompt":"SCENE: logo","mediaType":"video"}} />',
+    '<tool_call>{"name":"generate","arguments":{"prompt":"SCENE: logo"}}</tool_call>',
+    'On it. <tool_call>\n{"name": "generate", "arguments": {"prompt": "cut off',
+  ])(
+    'draws again when the planner writes out a tool call: %s',
+    async (content) => {
+      agentThreadsService.findOne.mockResolvedValue({ mode: 'plan' });
+      llmDispatcher.chatCompletion
+        .mockResolvedValueOnce({
+          choices: [{ message: { content } }],
+          model: 'test-model',
+        })
+        .mockResolvedValueOnce({
+          choices: [
+            {
+              message: {
+                content:
+                  '{"summary":"Plan drafted","content":"Animate the brand logo"}',
+              },
+            },
+          ],
+          model: 'test-model',
+        });
+
+      const result = await service.tryHandlePlanModeTurn(
+        baseParams as never,
+        host,
+      );
+
+      expect(result?.message.metadata?.proposedPlan).toMatchObject({
+        content: 'Animate the brand logo',
+      });
+    },
+  );
+
   it('proposes the second draw when the first plan comes back empty', async () => {
     agentThreadsService.findOne.mockResolvedValue({ mode: 'plan' });
     llmDispatcher.chatCompletion
