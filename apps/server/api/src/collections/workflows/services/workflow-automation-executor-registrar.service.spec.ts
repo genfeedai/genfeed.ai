@@ -59,7 +59,12 @@ describe('WorkflowAutomationExecutorRegistrarService', () => {
   });
   it('polls a social trigger for the organization of the run', async () => {
     const executors = new Map<string, NodeExecutor>();
-    const processSocialTriggerWorkflow = vi.fn().mockResolvedValue({});
+    const processSocialTriggerWorkflow = vi.fn(
+      async (organizationId: string, input: Record<string, unknown>) => ({
+        input,
+        organizationId,
+      }),
+    );
     const moduleRef = await Test.createTestingModule({
       providers: [
         WorkflowAutomationExecutorRegistrarService,
@@ -75,15 +80,15 @@ describe('WorkflowAutomationExecutorRegistrarService', () => {
           executors.set(id, executor),
       } as never);
       const item = { node: { id: 'node' }, workflow: { id: 'workflow' } };
-      await executors.get(AUTOMATION_ACTION_IDS.SOCIAL_PROCESS)?.(
-        { config: {} } as never,
-        new Map([['item', item]]),
-        { organizationId: 'authenticated' } as never,
-      );
-      expect(processSocialTriggerWorkflow).toHaveBeenCalledWith(
-        'authenticated',
-        { item },
-      );
+      const result = await executors.get(
+        AUTOMATION_ACTION_IDS.SOCIAL_PROCESS,
+      )?.({ config: {} } as never, new Map([['item', item]]), {
+        organizationId: 'authenticated',
+      } as never);
+      expect(result).toEqual({
+        input: { item },
+        organizationId: 'authenticated',
+      });
     } finally {
       await moduleRef.close();
     }
