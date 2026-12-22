@@ -1,6 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { stricterThreadMode } from '@api/collections/agent-threads/utils/agent-thread-sub-agent.util';
+import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { MAX_ORCHESTRATED_STRATEGIES_PER_RUN } from '@api/services/agent-campaign/orchestrator.constants';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
@@ -29,6 +29,8 @@ export interface SpawnSubAgentParams {
     isSubAgent?: boolean;
     /** Sub-agents this run has already started. */
     startedSubAgentCount?: number;
+    /** The turn that asks. */
+    runId?: string;
   };
 }
 
@@ -47,6 +49,7 @@ export class AgentSpawnService implements OnModuleInit {
     private readonly contextAssemblyService: AgentContextAssemblyService,
     private readonly agentChatModelRegistry: AgentChatModelRegistryService,
     private readonly agentThreadsService: AgentThreadsService,
+    private readonly creditsUtilsService: CreditsUtilsService,
     private readonly moduleRef: ModuleRef,
   ) {}
 
@@ -71,18 +74,19 @@ export class AgentSpawnService implements OnModuleInit {
 
     // A sub-agent charges on its own turns, outside its parent's budget.
     if (parentLimits.creditBudget !== undefined) {
-      return refusal('A run with a credit budget cannot start a sub-agent');
+      return refusal("Agents with a budget can't start other agents yet");
     }
     if (parentLimits.isSubAgent) {
       return refusal('A sub-agent cannot start another sub-agent');
     }
-    if (
-      (parentLimits.startedSubAgentCount ?? 0) >=
-      MAX_ORCHESTRATED_STRATEGIES_PER_RUN
-    ) {
+    const startedSubAgentCount = parentLimits.startedSubAgentCount ?? 0;
+    if (startedSubAgentCount >= MAX_ORCHESTRATED_STRATEGIES_PER_RUN) {
       return refusal(
         `A run can start at most ${MAX_ORCHESTRATED_STRATEGIES_PER_RUN} sub-agents`,
       );
+    }
+    if (!parentLimits.runId) {
+      return refusal('Only an agent run can start a sub-agent');
     }
 
     const agentMode = stricterThreadMode(
@@ -123,18 +127,34 @@ export class AgentSpawnService implements OnModuleInit {
       { agentType, credentialId, organizationId: parentContext.organizationId },
     );
 
+    const model =
+      brandContext?.defaultModel ||
+      (await this.agentChatModelRegistry.getDefaultModelKey());
+    // The same balance the sub-agent's first turn will ask for, so an
+    // organization that is out of credits is not left with a queued failure.
+    const hasCredits =
+      await this.creditsUtilsService.checkOrganizationCreditsAvailable(
+        parentContext.organizationId,
+        await this.agentChatModelRegistry.getMaximumRoundCredits(
+          model,
+          parentContext.organizationId,
+        ),
+      );
+    if (!hasCredits) {
+      return refusal('Not enough credits to start a sub-agent');
+    }
+
     const acknowledgement = await this.orchestratorService.chat(
       {
         agentMode,
         agentType,
         ...(brandId ? { brandId } : {}),
-        // Every queued turn needs one; each spawn is its own turn.
-        clientRequestId: randomUUID(),
+        // Named by the run and the spawn's place in it, so a turn that is run
+        // again gets the sub-agent it already started instead of another.
+        clientRequestId: `sub-agent:${parentLimits.runId}:${startedSubAgentCount}`,
         content: task,
         isSubAgent: true,
-        model:
-          brandContext?.defaultModel ||
-          (await this.agentChatModelRegistry.getDefaultModelKey()),
+        model,
         source: 'agent',
         systemPromptOverride,
       },

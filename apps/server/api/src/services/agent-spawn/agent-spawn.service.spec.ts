@@ -1,4 +1,5 @@
 import type { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
+import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import type { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { AgentSpawnService } from '@api/services/agent-spawn/agent-spawn.service';
@@ -36,11 +37,12 @@ describe('AgentSpawnService', () => {
     service.spawnSubAgent({
       agentType: AgentType.X_CONTENT,
       parentContext,
-      parentLimits: {},
       task: 'Draft an X thread',
       ...overrides,
+      parentLimits: { runId: 'run-1', ...overrides.parentLimits },
     });
   let savedMode: AgentThreadMode;
+  let balance: number;
 
   let brandContext: BrandContext;
   let contextRequests: Array<Record<string, unknown>>;
@@ -58,6 +60,7 @@ describe('AgentSpawnService', () => {
     turns = [];
     lookups = [];
     savedMode = AgentThreadMode.AUTO;
+    balance = 100;
 
     const orchestrator = {
       chat: async (
@@ -99,10 +102,17 @@ describe('AgentSpawnService', () => {
       } as unknown as AgentContextAssemblyService,
       {
         getDefaultModelKey: async () => DEFAULT_AGENT_CHAT_MODEL_KEY,
+        getMaximumRoundCredits: async () => 3,
       } as unknown as AgentChatModelRegistryService,
       {
         resolveSavedMode: async () => savedMode,
       } as unknown as AgentThreadsService,
+      {
+        checkOrganizationCreditsAvailable: async (
+          organizationId: string,
+          required: number,
+        ) => organizationId === 'org-1' && balance >= required,
+      } as unknown as CreditsUtilsService,
       moduleRef as unknown as ModuleRef,
     );
     await service.onModuleInit();
@@ -119,7 +129,7 @@ describe('AgentSpawnService', () => {
       agentType: AgentType.X_CONTENT,
       credentialId: 'credential-1',
       parentContext,
-      parentLimits: {},
+      parentLimits: { runId: 'run-1' },
       task: 'Draft an X thread',
     });
 
@@ -152,7 +162,7 @@ describe('AgentSpawnService', () => {
       agentType: AgentType.X_CONTENT,
       credentialId: 'credential-1',
       parentContext,
-      parentLimits: {},
+      parentLimits: { runId: 'run-1' },
       task: 'Draft an X thread',
     });
 
@@ -183,7 +193,7 @@ describe('AgentSpawnService', () => {
     await service.spawnSubAgent({
       agentType: AgentType.X_CONTENT,
       parentContext,
-      parentLimits: {},
+      parentLimits: { runId: 'run-1' },
       task: 'Draft an X thread',
     });
 
@@ -265,6 +275,41 @@ describe('AgentSpawnService', () => {
         const result = await spawn({
           parentLimits: { startedSubAgentCount },
         });
+
+        expect(result.success).toBe(isStarted);
+        expect(turns).toHaveLength(isStarted ? 1 : 0);
+      },
+    );
+
+    it('names each sub-agent by its run and place, so a re-run repeats it', async () => {
+      await spawn();
+      await spawn({ parentLimits: { startedSubAgentCount: 1 } });
+      // The turn run again, asking for its first sub-agent in other words.
+      await spawn({ task: 'Draft it another way' });
+
+      const [first, second, rerun] = turns.map(
+        (turn) => turn.request.clientRequestId,
+      );
+      expect(second).not.toBe(first);
+      expect(rerun).toBe(first);
+    });
+
+    it('is not started outside an agent run', async () => {
+      const result = await spawn({ parentLimits: { runId: undefined } });
+
+      expect(result.success).toBe(false);
+      expect(turns).toEqual([]);
+    });
+
+    it.each([
+      [2, false],
+      [3, true],
+    ])(
+      'with %s credits and a 3 credit turn, starting one is %s',
+      async (credits, isStarted) => {
+        balance = credits;
+
+        const result = await spawn();
 
         expect(result.success).toBe(isStarted);
         expect(turns).toHaveLength(isStarted ? 1 : 0);

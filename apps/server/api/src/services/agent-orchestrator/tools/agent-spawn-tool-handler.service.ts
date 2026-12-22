@@ -160,6 +160,7 @@ export class AgentSpawnToolHandler {
       creditBudget: ctx.creditBudget,
       isSubAgent: ctx.isSubAgent,
       startedSubAgentCount: ctx.startedSubAgentCount,
+      runId: ctx.runId,
     };
   }
 }
