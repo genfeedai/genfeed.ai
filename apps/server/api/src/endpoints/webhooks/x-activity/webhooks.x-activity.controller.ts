@@ -9,6 +9,7 @@ import {
   Get,
   Headers,
   HttpCode,
+  HttpException,
   Optional,
   Post,
   Query,
@@ -52,6 +53,9 @@ export class XActivityWebhookController {
     try {
       return this.resolveService().handleCrcChallenge(crcToken.trim());
     } catch (error: unknown) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       this.logger.warn(`${this.constructorName} CRC failed`, {
         error: error instanceof Error ? error.message : 'unknown',
       });
