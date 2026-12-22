@@ -1,3 +1,4 @@
+import { AgentThreadsModule } from '@api/collections/agent-threads/agent-threads.module';
 import { AgentContextAssemblyModule } from '@api/services/agent-context-assembly/agent-context-assembly.module';
 import { AgentChatModelRegistryModule } from '@api/services/agent-orchestrator/agent-chat-model-registry.module';
 import { AgentSpawnService } from '@api/services/agent-spawn/agent-spawn.service';
@@ -10,6 +11,7 @@ import { Module } from '@nestjs/common';
     AgentChatModelRegistryModule,
     LoggerModule,
     AgentContextAssemblyModule,
+    AgentThreadsModule,
   ],
   providers: [AgentSpawnService],
 })

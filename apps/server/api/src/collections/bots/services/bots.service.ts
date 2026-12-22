@@ -10,7 +10,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { pickDefinedFields } from '@api/shared/utils/object/pick-defined-fields.util';
-import { scopedWhere } from '@api/tenancy/scoped-where';
+import { brandScope, scopedWhere } from '@api/tenancy/scoped-where';
 import type { PopulateOption } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { getTenantContext } from '@libs/prisma/tenant-context';
@@ -79,6 +79,10 @@ function isYoutubeBot(bot: BotPlatformFields): boolean {
 
 type BotCreateInput = CreateBotDto & BotOwnershipInput;
 type BotUpdateInput = Partial<UpdateBotDto>;
+type BotAccountOwner = {
+  brandId?: string | null;
+  organizationId: string;
+};
 
 @Traced()
 @Injectable()
@@ -131,12 +135,17 @@ export class BotsService extends BaseService<
       );
     }
 
-    return super.create(
-      {
-        ...pickDefinedFields(input, BOT_CREATE_SCALAR_FIELDS),
-        config: pickDefinedFields(input, BOT_CONFIG_FIELDS),
-      } as unknown as CreateBotDto,
-      populate,
+    return this.assertUsableAccounts(input, {
+      brandId: input.brandId,
+      organizationId: input.organizationId,
+    }).then(() =>
+      super.create(
+        {
+          ...pickDefinedFields(input, BOT_CREATE_SCALAR_FIELDS),
+          config: pickDefinedFields(input, BOT_CONFIG_FIELDS),
+        } as unknown as CreateBotDto,
+        populate,
+      ),
     );
   }
 
@@ -157,19 +166,24 @@ export class BotsService extends BaseService<
     const hasConfigPatch = Object.keys(configPatch).length > 0;
     let config: Record<string, unknown> | undefined;
 
-    if (hasConfigPatch) {
+    if (hasConfigPatch || input.targets) {
       // `super.patch` writes by id; resolve the pre-read under the request tenant.
       const existing = await this.findOneSelect(this.scopedBotWhere(id), {
+        brandId: true,
         config: true,
+        organizationId: true,
       });
       if (!existing) {
         throw new NotFoundException('Bot', id);
       }
 
-      config = {
-        ...(existing.config ?? {}),
-        ...configPatch,
-      };
+      await this.assertUsableAccounts(input, existing);
+      if (hasConfigPatch) {
+        config = {
+          ...(existing.config ?? {}),
+          ...configPatch,
+        };
+      }
     }
 
     return super.patch(
@@ -180,6 +194,35 @@ export class BotsService extends BaseService<
       } as unknown as Partial<UpdateBotDto>,
       populate,
     );
+  }
+
+  /** A bot acts only through connected accounts of its organization and brand. */
+  private async assertUsableAccounts(
+    input: Pick<BotUpdateInput, 'livestreamSettings' | 'targets'>,
+    owner: BotAccountOwner,
+  ): Promise<void> {
+    const accountIds = new Set(
+      [
+        ...(input.targets ?? []).map((target) => target.credentialId),
+        input.livestreamSettings?.restreamCredentialId,
+      ].filter((accountId): accountId is string => Boolean(accountId)),
+    );
+    if (accountIds.size === 0) {
+      return;
+    }
+
+    const accounts = await this.prisma.credential.findMany({
+      where: scopedWhere(owner.organizationId, {
+        id: { in: [...accountIds] },
+        ...brandScope(owner.brandId),
+      }),
+      select: { id: true },
+    });
+    if (accounts.length !== accountIds.size) {
+      throw new BadRequestException(
+        'This bot cannot use one of the selected accounts',
+      );
+    }
   }
 
   private scopedBotWhere(id: string) {

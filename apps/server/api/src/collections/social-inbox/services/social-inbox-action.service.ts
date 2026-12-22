@@ -1,4 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import {
+  findSameAccountWhere,
+  resolveCurrentCredentialId,
+} from '@api/collections/credentials/utils/same-account.util';
 import type {
   SocialConversationDocument,
   SocialMessage,
@@ -330,7 +334,8 @@ export class SocialInboxActionService implements OnModuleInit {
       'social-inbox:workflow-reply',
       conversation.organizationId,
       conversation.platform,
-      conversation.credentialId ?? 'none',
+      conversation.brandId ?? 'none',
+      conversation.accountExternalId ?? conversation.credentialId ?? 'none',
       conversation.sourceContentId ?? 'none',
       conversation.participantExternalId ?? `conversation-${conversation.id}`,
     );
@@ -433,7 +438,14 @@ export class SocialInboxActionService implements OnModuleInit {
       take: 2,
       where: scopedWhere(
         conversation.organizationId,
-        buildAnsweredCommenterFilter(conversation),
+        buildAnsweredCommenterFilter(
+          conversation,
+          await findSameAccountWhere(
+            this.prisma,
+            conversation.organizationId,
+            conversation.credentialId,
+          ),
+        ),
       ),
     });
     return replies.some(
@@ -639,13 +651,28 @@ export class SocialInboxActionService implements OnModuleInit {
     return state;
   }
 
-  private async executeProviderReplyAction(
+  /** The conversation, answered through its account's current connection. */
+  private async getConversationToAnswer(
     input: SocialInboxOutboundWorkflowState,
-  ): Promise<OutboundPublishResult> {
+  ): Promise<SocialConversationDocument> {
     const conversation = await this.queryService.getConversation(
       { organizationId: input.organizationId },
       input.conversationId,
     );
+    return {
+      ...conversation,
+      credentialId: await resolveCurrentCredentialId(
+        this.prisma,
+        conversation.organizationId,
+        conversation.credentialId,
+      ),
+    };
+  }
+
+  private async executeProviderReplyAction(
+    input: SocialInboxOutboundWorkflowState,
+  ): Promise<OutboundPublishResult> {
+    const conversation = await this.getConversationToAnswer(input);
 
     return this.replySender.send(conversation, input.body);
   }
@@ -653,10 +680,7 @@ export class SocialInboxActionService implements OnModuleInit {
   private async executeProviderDmAction(
     input: SocialInboxOutboundWorkflowState,
   ): Promise<{ messageId: string }> {
-    const conversation = await this.queryService.getConversation(
-      { organizationId: input.organizationId },
-      input.conversationId,
-    );
+    const conversation = await this.getConversationToAnswer(input);
 
     return this.dmSender.send(conversation, input.body, input.recipientId);
   }

@@ -65,6 +65,18 @@ describe('ArticlesService article cycle model config', () => {
   ) {
     const prisma = asPrismaService({
       article: {},
+      brand: {
+        findFirst: vi.fn(
+          async ({
+            where,
+          }: {
+            where: { id: string; organizationId: string };
+          }) =>
+            where.id === 'brand_1' && where.organizationId === organizationId
+              ? { id: where.id }
+              : null,
+        ),
+      },
     });
 
     const logger = createMockLogger();
@@ -274,5 +286,17 @@ describe('ArticlesService article cycle model config', () => {
         generationModel: MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO,
       }),
     );
+  });
+
+  it('generates only for a brand of the organization of the run', async () => {
+    const { actions, service } = buildService(null);
+    service.onModuleInit();
+
+    await expect(
+      actions.get(ARTICLE_LOAD_GENERATION_ACTION_ID)?.({
+        context: { organizationId, userId: 'user_1' },
+        input: { brandId: 'brand_2', dto: { prompt: 'AI infrastructure' } },
+      }),
+    ).rejects.toThrow('Brand not found');
   });
 });

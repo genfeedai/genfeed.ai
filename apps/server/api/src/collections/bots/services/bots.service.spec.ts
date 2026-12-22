@@ -138,10 +138,141 @@ describe('BotsService', () => {
         isDeleted: false,
         organizationId: 'organization-1',
       },
-      select: { config: true },
+      select: { brandId: true, config: true, organizationId: true },
     });
     expectCloudGuardPasses('Bot', 'findFirst', findFirst);
   });
+  describe('the accounts a bot acts through', () => {
+    const accounts = [
+      { brandId: 'brand-1', id: 'account-of-brand' },
+      { brandId: 'brand-2', id: 'account-of-another-brand' },
+      { brandId: 'brand-1', id: 'removed-account', isDeleted: true },
+    ].map((account) => ({
+      isDeleted: false,
+      ...account,
+      organizationId: 'organization-1',
+    }));
+    const findMany = vi.fn(
+      async ({
+        where,
+      }: {
+        where: {
+          brandId?: string;
+          id: { in: string[] };
+          isDeleted: boolean;
+          organizationId: string;
+        };
+      }) =>
+        accounts.filter(
+          (account) =>
+            where.id.in.includes(account.id) &&
+            account.isDeleted === where.isDeleted &&
+            account.organizationId === where.organizationId &&
+            (where.brandId === undefined || account.brandId === where.brandId),
+        ),
+    );
+    const target = (credentialId: string) =>
+      ({ credentialId, label: 'Main', platform: 'twitch' }) as never;
+    const createWith = async (
+      fields: Partial<Parameters<BotsService['create']>[0]>,
+    ) =>
+      service.create({
+        brandId: 'brand-1',
+        category: 'livestream' as never,
+        label: 'Live assistant',
+        organizationId: 'organization-1',
+        platforms: ['twitch' as never],
+        userId: 'user-1',
+        ...fields,
+      });
+
+    beforeEach(() => {
+      service = new BotsService(
+        asPrismaService({
+          bot: { create, findFirst, update },
+          credential: { findMany },
+        }),
+        createMockLogger(),
+      );
+      create.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => ({
+          id: 'bot-new',
+          ...data,
+        }),
+      );
+      findFirst.mockResolvedValue({
+        brandId: 'brand-1',
+        config: {},
+        id: 'bot-1',
+        organizationId: 'organization-1',
+        platforms: ['twitch'],
+      });
+      update.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => ({
+          id: 'bot-1',
+          organizationId: 'organization-1',
+          ...data,
+        }),
+      );
+    });
+
+    it('accepts accounts of its brand on create', async () => {
+      await expect(
+        createWith({
+          livestreamSettings: { restreamCredentialId: 'account-of-brand' },
+          targets: [target('account-of-brand')],
+        }),
+      ).resolves.toMatchObject({ id: 'bot-new' });
+    });
+
+    it.each([
+      ['a target', { targets: [target('account-of-another-brand')] }],
+      [
+        'the Restream account',
+        {
+          livestreamSettings: {
+            restreamCredentialId: 'account-of-another-brand',
+          },
+        },
+      ],
+    ])('requires %s of its brand on create', async (_name, fields) => {
+      await expect(createWith(fields)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(create.mock.calls).toHaveLength(0);
+    });
+
+    it.each([
+      ['a target', { targets: [target('account-of-another-brand')] }],
+      [
+        'the Restream account',
+        {
+          livestreamSettings: {
+            restreamCredentialId: 'account-of-another-brand',
+          },
+        },
+      ],
+    ])('requires %s of its brand on update', async (_name, fields) => {
+      await expect(service.patch('bot-1', fields)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(update.mock.calls).toHaveLength(0);
+    });
+
+    it('requires an account that has not been removed', async () => {
+      await expect(
+        service.patch('bot-1', { targets: [target('removed-account')] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(update.mock.calls).toHaveLength(0);
+    });
+
+    it('accepts a target of its brand on update', async () => {
+      await service.patch('bot-1', { targets: [target('account-of-brand')] });
+
+      expect(update.mock.calls).toHaveLength(1);
+    });
+  });
+
   describe('YouTube stays inside the Genfeed app', () => {
     const youtubeBot = {
       config: {},

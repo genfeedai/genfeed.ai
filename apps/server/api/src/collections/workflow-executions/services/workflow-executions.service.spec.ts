@@ -1666,6 +1666,63 @@ describe('WorkflowExecutionsService', () => {
     },
   );
 
+  describe('pending review gates', () => {
+    type RunningWhere = {
+      OR?: [
+        { createdAt: { gt: Date } },
+        { AND: [{ createdAt: Date }, { id: { gt: string } }] },
+      ];
+    };
+
+    const makeRunningRow = (index: number, paused: boolean) => ({
+      // Rows share timestamps, so a page boundary can fall inside a tie.
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, Math.floor(index / 7))),
+      id: `execution-${String(index).padStart(4, '0')}`,
+      organizationId: 'org-1',
+      result: paused
+        ? {
+            metadata: {
+              pendingApproval: {
+                nodeId: `review-${index}`,
+                requestedAt: '2026-01-01T00:00:00.000Z',
+              },
+            },
+          }
+        : {},
+      workflowId: 'workflow-1',
+    });
+
+    it('finds gates paused behind a large backlog of running executions', async () => {
+      const harness = makeService();
+      const rows = Array.from({ length: 1203 }, (_, index) =>
+        makeRunningRow(index, index === 3 || index >= 1200),
+      );
+      harness.prisma.workflowExecution.findMany.mockImplementation(
+        async ({ take, where }: { take: number; where: RunningWhere }) => {
+          const after = where.OR?.[1].AND;
+          return rows
+            .filter(
+              (row) =>
+                !after ||
+                row.createdAt > after[0].createdAt ||
+                (row.createdAt.getTime() === after[0].createdAt.getTime() &&
+                  row.id > after[1].id.gt),
+            )
+            .slice(0, take);
+        },
+      );
+
+      const pending = await harness.service.findPendingReviewGateExecutions();
+
+      expect(pending.map((gate) => gate.executionId)).toEqual([
+        'execution-0003',
+        'execution-1200',
+        'execution-1201',
+        'execution-1202',
+      ]);
+    });
+  });
+
   describe('task rollup reads', () => {
     type ExecutionWhere = {
       id: { in: string[] };

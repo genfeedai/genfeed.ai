@@ -193,6 +193,7 @@ function createHarness() {
   };
   const prisma = {
     article: {},
+    brand: { findFirst: vi.fn().mockResolvedValue({ id: 'brand_1' }) },
   };
   const service = new ArticlesService(
     prisma as never,

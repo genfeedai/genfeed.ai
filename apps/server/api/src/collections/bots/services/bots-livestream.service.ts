@@ -359,36 +359,68 @@ export class BotsLivestreamService {
       .filter((session) => session.status === 'active');
   }
 
-  async loadActiveSessionContext(
+  /**
+   * Workflow actions receive their input from the workflow, so they take only
+   * ids from it and read the records of the executing organization.
+   */
+  private async loadSessionRecords(
     organizationId: string,
-    session: LivestreamBotSessionDocument,
-  ): Promise<Record<string, unknown>> {
+    sessionId: unknown,
+  ): Promise<{
+    bot: BotDocument;
+    session: LivestreamBotSessionDocument;
+  } | null> {
+    if (typeof sessionId !== 'string' || !sessionId) {
+      return null;
+    }
+    const sessionRow = await this.prisma.livestreamBotSession.findFirst({
+      where: scopedWhere(organizationId, { id: sessionId }),
+    });
+    if (!sessionRow) {
+      return null;
+    }
+    const session = normalizeLivestreamSessionDocument(
+      sessionRow as Record<string, unknown>,
+    );
     if (!session.botId) {
-      return { sessionId: session.id, status: 'skipped' };
+      return null;
     }
     const bot = await this.prisma.bot.findFirst({
       where: scopedWhere(organizationId, { id: session.botId }),
     });
-    if (!bot) {
-      return { sessionId: session.id, status: 'skipped' };
-    }
-    return {
-      bot: normalizeLivestreamBotDocument(bot as unknown as BotDocument),
-      session,
-      sessionId: session.id,
-      status: 'loaded',
-    };
+    return bot
+      ? {
+          bot: normalizeLivestreamBotDocument(bot as unknown as BotDocument),
+          session,
+        }
+      : null;
+  }
+
+  async loadActiveSessionContext(
+    organizationId: string,
+    sessionId: string,
+  ): Promise<Record<string, unknown>> {
+    const records = await this.loadSessionRecords(organizationId, sessionId);
+    return records
+      ? { ...records, sessionId, status: 'loaded' }
+      : { sessionId, status: 'skipped' };
   }
 
   async syncActiveSessionRestream(
+    organizationId: string,
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     if (input.status !== 'loaded') {
       return input;
     }
-    const bot = normalizeLivestreamBotDocument(
-      input.bot as unknown as BotDocument,
+    const records = await this.loadSessionRecords(
+      organizationId,
+      input.sessionId,
     );
+    if (!records) {
+      return { sessionId: input.sessionId, status: 'skipped' };
+    }
+    const { bot } = records;
     const transcriptSource = bot.livestreamSettings?.transcriptSource;
     if (
       this.restreamChatService &&
@@ -408,18 +440,18 @@ export class BotsLivestreamService {
     return input;
   }
 
-  discoverActiveSessionTargets(
+  async discoverActiveSessionTargets(
+    organizationId: string,
     input: Record<string, unknown>,
-  ): Record<string, unknown> {
-    if (input.status !== 'loaded') {
+  ): Promise<Record<string, unknown>> {
+    const records =
+      input.status === 'loaded'
+        ? await this.loadSessionRecords(organizationId, input.sessionId)
+        : null;
+    if (!records) {
       return { ...input, baseInput: {}, items: [] };
     }
-    const bot = normalizeLivestreamBotDocument(
-      input.bot as unknown as BotDocument,
-    );
-    const session = normalizeLivestreamSessionDocument(
-      input.session as Record<string, unknown>,
-    );
+    const { bot, session } = records;
     const now = new Date();
     const cadenceMinutes =
       bot.livestreamSettings?.scheduledCadenceMinutes ?? 10;
@@ -453,11 +485,7 @@ export class BotsLivestreamService {
     });
     return {
       ...input,
-      baseInput: {
-        bot,
-        organizationId: session.organizationId,
-        sessionId: session.id,
-      },
+      baseInput: { organizationId, sessionId: session.id },
       items,
     };
   }
@@ -466,23 +494,26 @@ export class BotsLivestreamService {
     organizationId: string,
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
-    const target = input.item as BotTarget | undefined;
-    if (!target || !isLivestreamPlatform(target.platform)) {
+    const requested = input.item as BotTarget | undefined;
+    if (!requested || !isLivestreamPlatform(requested.platform)) {
       return { status: 'skipped' };
     }
-    const sessionId = String(input.sessionId ?? '');
-    const sessionRow = await this.prisma.livestreamBotSession.findFirst({
-      where: scopedWhere(organizationId, { id: sessionId }),
-    });
-    if (!sessionRow) {
-      return { status: 'skipped', targetId: target.channelId };
+    const records = await this.loadSessionRecords(
+      organizationId,
+      input.sessionId,
+    );
+    // The item only selects one of the stored bot's targets.
+    const target = records?.bot.targets?.find(
+      (candidate) =>
+        candidate.isEnabled === true &&
+        candidate.platform === requested.platform &&
+        candidate.channelId === requested.channelId &&
+        candidate.credentialId === requested.credentialId,
+    );
+    if (!records || !target || !isLivestreamPlatform(target.platform)) {
+      return { status: 'skipped', targetId: requested.channelId };
     }
-    const bot = normalizeLivestreamBotDocument(
-      input.bot as unknown as BotDocument,
-    );
-    const session = normalizeLivestreamSessionDocument(
-      sessionRow as Record<string, unknown>,
-    );
+    const { bot, session } = records;
     const message = this.buildAutomaticMessage(bot, session, target.platform);
     if (!message) {
       return { status: 'skipped', targetId: target.channelId };

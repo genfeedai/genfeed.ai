@@ -586,8 +586,11 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_READ_VIDEOS,
-      (node, inputs) =>
-        service.readTrendSummaryVideos(actionInputs(node.config, inputs)),
+      (node, inputs, context) =>
+        service.readTrendSummaryVideos(
+          context.organizationId,
+          actionInputs(node.config, inputs),
+        ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_READ_HASHTAGS,
@@ -599,32 +602,36 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_RENDER,
-      (node, inputs) =>
+      (node, inputs, context) =>
         service.renderTrendSummaryNotifications(
+          context,
           actionInputs(node.config, inputs),
         ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_DELIVER_TELEGRAM,
-      (node, inputs) =>
+      (node, inputs, context) =>
         service.deliverTrendSummaryChannel(
           'telegram',
+          context,
           actionInputs(node.config, inputs),
         ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_DELIVER_EMAIL,
-      (node, inputs) =>
+      (node, inputs, context) =>
         service.deliverTrendSummaryChannel(
           'email',
+          context,
           actionInputs(node.config, inputs),
         ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.TRENDS_DELIVER_IN_APP,
-      (node, inputs) =>
+      (node, inputs, context) =>
         service.deliverTrendSummaryChannel(
           'inApp',
+          context,
           actionInputs(node.config, inputs),
         ),
     );
@@ -664,13 +671,19 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.LIVESTREAM_SESSION_SYNC_RESTREAM,
-      (node, inputs) =>
-        service.syncActiveSessionRestream(actionInputs(node.config, inputs)),
+      (node, inputs, context) =>
+        service.syncActiveSessionRestream(
+          context.organizationId,
+          actionInputs(node.config, inputs),
+        ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.LIVESTREAM_SESSION_DISCOVER_TARGETS,
-      async (node, inputs) =>
-        service.discoverActiveSessionTargets(actionInputs(node.config, inputs)),
+      (node, inputs, context) =>
+        service.discoverActiveSessionTargets(
+          context.organizationId,
+          actionInputs(node.config, inputs),
+        ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.LIVESTREAM_TARGET_DELIVER,
@@ -711,8 +724,11 @@ export class WorkflowAutomationExecutorRegistrarService {
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.RESTREAM_SYNC,
-      (node, inputs) =>
-        service.syncRestreamChat(actionInputs(node.config, inputs)),
+      (node, inputs, context) =>
+        service.syncRestreamChat(
+          context.organizationId,
+          actionInputs(node.config, inputs),
+        ),
     );
     engine.registerExecutor(
       AUTOMATION_ACTION_IDS.RESTREAM_FINALIZE,
