@@ -55,6 +55,31 @@ const drops = [
     keptSchemaLine: '@@unique([skillId, versionNumber])',
     droppedSchemaLine: '@@index([skillId, versionNumber(sort: Desc)])',
   },
+  {
+    model: 'ApiKey',
+    migration: '20261222090000_drop_redundant_api_keys_fingerprint_index',
+    dropped: 'api_keys_keyFingerprint_idx',
+    keptSchemaLine: '@@index([keyFingerprint, isRevoked])',
+    droppedSchemaLine: '@@index([keyFingerprint])\n',
+  },
+  {
+    model: 'AgentMemoryRevision',
+    migration:
+      '20261222090100_drop_redundant_agent_memory_revisions_desc_index',
+    dropped: 'agent_memory_revisions_organizationId_memoryId_revision_idx',
+    keptSchemaLine:
+      '@@unique([organizationId, memoryId, revision], map: "agent_memory_revisions_org_memory_revision_key")',
+    droppedSchemaLine:
+      '@@index([organizationId, memoryId, revision(sort: Desc)])',
+  },
+  {
+    model: 'Workflow',
+    migration: '20261222090200_drop_redundant_workflows_org_deleted_index',
+    dropped: 'workflows_organizationId_isDeleted_idx',
+    keptSchemaLine:
+      '@@index([organizationId, isDeleted, updatedAt(sort: Desc)], map: "workflows_org_deleted_updated_at_idx")',
+    droppedSchemaLine: '@@index([organizationId, isDeleted])\n',
+  },
 ] as const;
 
 function modelBlock(name: string): string {
