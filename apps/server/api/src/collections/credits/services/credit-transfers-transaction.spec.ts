@@ -79,4 +79,53 @@ describe('CreditTransfersService connection use', () => {
       }),
     ).resolves.toMatchObject({ wasApplied: true });
   });
+
+  it('returns a committed transfer when the paid-grant read is unavailable', async () => {
+    vi.spyOn(deployment, 'usesMeteredCredits').mockReturnValue(true);
+    const committed = {
+      amount: 100,
+      balanceAfter: 400,
+      metadata: {
+        counterpartyOrganizationId: 'org-creator',
+        feeAmount: 10,
+        grossAmount: 100,
+        kind: CreditTransferKind.TIP,
+        netAmount: 90,
+        payerUserId: 'user-reader',
+        transferId: 'transfer-1',
+      },
+      referenceId: 'transfer-1',
+    };
+    const tx = {
+      creditTransaction: { findFirst: async () => committed },
+    } as unknown as PrismaTransactionClient;
+    const service = new CreditTransfersService(
+      {} as BillingAccountsService,
+      {} as CreditBalanceService,
+      {
+        getLatestPaidGrantCredits: async () => {
+          throw new Error('Paid-grant read unavailable');
+        },
+      } as unknown as CreditTransactionsService,
+      {
+        runInTransaction: async (
+          work: (client: PrismaTransactionClient) => Promise<unknown>,
+        ) => await work(tx),
+      } as unknown as TransactionUtil,
+      {} as NotificationsPublisherService,
+      {} as AccessBootstrapCacheService,
+      createMockLogger(),
+    );
+
+    await expect(
+      service.transfer({
+        amount: 100,
+        idempotencyKey: 'tip-1',
+        kind: CreditTransferKind.TIP,
+        payeeOrganizationId: 'org-creator',
+        payerOrganizationId: 'org-reader',
+        payerUserId: 'user-reader',
+      }),
+    ).resolves.toMatchObject({ transferId: 'transfer-1', wasApplied: false });
+  });
 });

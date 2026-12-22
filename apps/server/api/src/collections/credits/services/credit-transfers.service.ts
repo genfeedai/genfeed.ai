@@ -89,13 +89,14 @@ export class CreditTransfersService {
     this.assertTransferable(input);
     const amounts = this.toAmounts(input.amount);
     // Read before the transaction opens: the ledger service queries on its own
-    // connection, which an open transaction must never wait for.
-    const hasPayerPaid = await this.hasPaidForCredits(
-      input.payerOrganizationId,
-    );
+    // connection, which an open transaction must never wait for. A failed read
+    // is raised only for a new transfer, never for a replay.
+    const [paidCheck] = await Promise.allSettled([
+      this.hasPaidForCredits(input.payerOrganizationId),
+    ]);
 
     const { payeeBalanceAfter, result } = await this.runWithRetry((tx) =>
-      this.transferCore(input, amounts, hasPayerPaid, tx),
+      this.transferCore(input, amounts, paidCheck, tx),
     );
 
     if (result.wasApplied) {
@@ -286,8 +287,11 @@ export class CreditTransfersService {
     return latestPaidGrant !== null;
   }
 
-  private assertPayerHasPaid(hasPayerPaid: boolean): void {
-    if (!hasPayerPaid) {
+  private assertPayerHasPaid(paidCheck: PromiseSettledResult<boolean>): void {
+    if (paidCheck.status === 'rejected') {
+      throw paidCheck.reason;
+    }
+    if (!paidCheck.value) {
       throw new BusinessLogicException(
         'Buy credits before paying a creator. Free trial credits cannot be sent.',
         undefined,
@@ -334,7 +338,7 @@ export class CreditTransfersService {
   private async transferCore(
     input: ICreditTransferInput,
     amounts: TransferAmounts,
-    hasPayerPaid: boolean,
+    paidCheck: PromiseSettledResult<boolean>,
     tx: PrismaTransactionClient,
   ): Promise<TransferOutcome> {
     const payerOrganizationId = input.payerOrganizationId;
@@ -363,7 +367,7 @@ export class CreditTransfersService {
 
     await this.assertPayerOutsidePayee(input, tx);
     await this.assertSeparateWallets(input, tx);
-    this.assertPayerHasPaid(hasPayerPaid);
+    this.assertPayerHasPaid(paidCheck);
     await this.assertPayeeBrand(input, tx);
 
     const transferId = randomUUID();
