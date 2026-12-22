@@ -7,6 +7,8 @@ import {
 } from '@api/collections/workflows/utils/story-audio';
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
+import { filmSceneCount } from '@genfeedai/contracts/constants';
+import { EDITOR_RENDERER_VERSION } from '@genfeedai/contracts/interfaces';
 import { WorkflowEngine } from '@genfeedai/workflows/engine';
 import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
@@ -142,5 +144,95 @@ describe('reusable story actions', () => {
     );
     expect(result.status).toBe('failed');
     expect(read).not.toHaveBeenCalled();
+  });
+  it('fills the TV film with the widescreen pictures and keeps the phone film vertical', async () => {
+    const engine = new WorkflowEngine();
+    const films: Record<string, string[]> = {};
+    registerStoryActions(engine, {
+      helper: {
+        requireMediaAsset: async (url: string) => ({
+          brandId: 'brand',
+          objectKey: `ingredients/images/${url}`,
+        }),
+      } as never,
+      files: {
+        getPresignedDownloadUrlForObjectKey: async (key: string) =>
+          `https://signed.test/${key}`,
+      } as never,
+      base: 'https://test.invalid',
+      queue: {
+        processVideo: async ({
+          id,
+          params,
+        }: {
+          id: string;
+          params: {
+            assetManifest: { ingredientUrl: string; type: string }[];
+            snapshot: { settings: { format: string } };
+          };
+        }) => {
+          films[params.snapshot.settings.format] = params.assetManifest
+            .filter(({ type }) => type === 'video')
+            .map(({ ingredientUrl }) => ingredientUrl.split('/').at(-1) ?? '');
+          return { jobId: id };
+        },
+        waitForJob: async () => ({
+          durationFrames: 720,
+          durationSeconds: 30,
+          fps: 24,
+          height: 1920,
+          rendererVersion: EDITOR_RENDERER_VERSION,
+          s3Key: 'ingredients/videos/film.mp4',
+          size: 1,
+          url: 'https://test.invalid/film.mp4',
+          width: 1080,
+        }),
+      } as never,
+    });
+    const each = <T>(make: (index: number) => T) =>
+      Array.from({ length: filmSceneCount('classic') }, (_, i) => make(i));
+    const result = await engine.execute(
+      {
+        id: 'workflow',
+        versionId: 'v1',
+        userId: 'owner',
+        organizationId: 'org',
+        brandId: 'brand',
+        lockedNodeIds: [],
+        edges: [],
+        nodes: [
+          {
+            id: 'film',
+            label: 'film',
+            type: 'genfeedAction',
+            inputs: [],
+            config: {
+              actionId: 'story.compose-film',
+              parameters: {
+                musicUrl: 'score',
+                names: 'Anna, Tom',
+                narration: each((i) => ({
+                  result: { audioUrl: `voice-${i}`, duration: 4 },
+                })),
+                scenes: each((i) => ({
+                  imageUrl: `still-${i}`,
+                  narration: `Line ${i}`,
+                })),
+                title: 'Our story',
+                wideScenes: each((i) => ({
+                  result: { imageUrl: `wide-${i}` },
+                })),
+              },
+            },
+          },
+        ],
+      },
+      { maxRetries: 0 },
+    );
+    expect(result.error).toBeUndefined();
+    expect(films).toEqual({
+      landscape: each((i) => `wide-${i}`),
+      portrait: each((i) => `still-${i}`),
+    });
   });
 });
