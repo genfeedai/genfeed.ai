@@ -322,7 +322,9 @@ const longPostSignalSchema = z.object({
     evidence: z.array(
       z.object({
         key: z.string(),
-        value: z.object({ subscriptionType: z.unknown() }).optional(),
+        value: z
+          .object({ subscriptionType: z.unknown().optional() })
+          .optional(),
       }),
     ),
   }),

@@ -143,6 +143,9 @@ describe('AiInfluencerService.generateCaption brand rules', () => {
       .content as string;
     expect(system.startsWith('BRAND BRIEF: dry, concrete.')).toBe(true);
     expect(system).toContain('the brand rules win');
+    expect(
+      JSON.stringify(openRouter.chatCompletion.mock.calls[0][0].messages),
+    ).not.toContain('280 characters');
   });
 
   it('writes nothing when only the default packs could be built', async () => {

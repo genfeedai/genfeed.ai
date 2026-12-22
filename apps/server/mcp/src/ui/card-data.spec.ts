@@ -1579,6 +1579,20 @@ describe('MCP Apps card contract', () => {
     });
   });
 
+  it('shows the longest caption X accepts, not its standard length', () => {
+    expect(
+      buildCardView('get_scheduler_capabilities', {
+        caption: { extendedMaxLength: 25_000, maxLength: 280 },
+        label: 'X (Twitter)',
+        platform: 'twitter',
+      })?.cards[0],
+    ).toMatchObject({
+      facts: expect.arrayContaining([
+        { label: 'Caption limit', value: '25000 characters' },
+      ]),
+    });
+  });
+
   it('lists what a channel accepts for a capabilities check', () => {
     expect(
       buildCardView('get_scheduler_capabilities', {

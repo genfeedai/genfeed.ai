@@ -535,6 +535,25 @@ describe('PlatformPreview', () => {
     expect(screen.getByText('@team')).toBeInTheDocument();
   });
 
+  it('holds each post of an X thread to 280', () => {
+    render(
+      <PlatformPreview
+        target={{
+          capability: requireCapability(CredentialPlatform.TWITTER),
+          caption: 'First segment',
+          platform: CredentialPlatform.TWITTER,
+          threadSegments: [
+            { caption: 'a'.repeat(281), id: 'segment-1' },
+            { caption: 'b'.repeat(282), id: 'segment-2' },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('281/280')).toBeInTheDocument();
+    expect(screen.getByText('282/280')).toBeInTheDocument();
+  });
+
   it('keeps hidden publishing warnings on dedicated Reddit previews', () => {
     const capability = requireCapability(CredentialPlatform.REDDIT);
 

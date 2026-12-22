@@ -33,7 +33,6 @@ import {
   contentIntelligencePostSchema,
   contentIntelligenceVariationsSchema,
 } from '@genfeedai/contracts/api-types/contracts';
-import { OPEN_POST_LENGTH } from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
 import type { KnowledgeReceipt } from '@genfeedai/contracts/interfaces';
 import { describePlatformTextLimit } from '@genfeedai/helpers/content/platform-text-length.helper';
 import { extractHashtags } from '@genfeedai/utils/server';
@@ -859,8 +858,8 @@ where the post has them.`;
   ): string {
     // Sanitize user-provided inputs to prevent prompt injection
     const safeTopic = SecurityUtil.sanitizePromptInput(dto.topic, 500);
-    // 500 matches the pattern-path cap so batch diversity captions survive as
-    // individual additionalContext lines.
+    // 500 matches the pattern-path cap so batch diversity captions (≤280 for X)
+    // survive as individual additionalContext lines.
     const safeContext = dto.additionalContext
       ? SecurityUtil.sanitizePromptInputArray(dto.additionalContext, 500)
       : [];
@@ -882,7 +881,7 @@ Return one variation per post.`;
   private getPlatformLength(platform: string): string {
     switch (platform) {
       case 'twitter':
-        return describePlatformTextLimit(platform) ?? OPEN_POST_LENGTH;
+        return describePlatformTextLimit(platform) ?? '280 characters max';
       case 'threads':
         return describePlatformTextLimit(platform) ?? '500 characters max';
       case 'linkedin':

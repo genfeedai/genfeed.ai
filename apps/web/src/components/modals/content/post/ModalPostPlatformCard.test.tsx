@@ -15,7 +15,7 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
-function renderCard(scheduleTimezone: string) {
+function renderCard(scheduleTimezone: string, isLongPostLikelyRefused = false) {
   const config: IPostPlatformConfig = {
     credentialId: 'cred-instagram',
     customScheduledDate: '2026-11-02T09:00',
@@ -36,7 +36,7 @@ function renderCard(scheduleTimezone: string) {
       currentLength={0}
       generatingDescFor={null}
       generatingTitleFor={null}
-      isLongPostLikelyRefused={false}
+      isLongPostLikelyRefused={isLongPostLikelyRefused}
       getMinDateTime={() => new Date('2026-10-17T22:30:00.000Z')}
       globalDescription=""
       globalLabel=""
@@ -59,5 +59,13 @@ describe('ModalPostPlatformCard', () => {
     expect(
       container.querySelector('input[type="datetime-local"]'),
     ).toHaveAttribute('min', '2026-10-18T07:30');
+  });
+
+  it('tells the person when X will probably refuse the long post', () => {
+    const { queryByText } = renderCard('UTC', true);
+
+    expect(
+      queryByText(/does not have long posts|no long posts/i),
+    ).not.toBeNull();
   });
 });

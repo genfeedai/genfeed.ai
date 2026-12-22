@@ -26,7 +26,6 @@ import {
   measurePlatformText,
   resolveChannelTargetSettings,
 } from '@genfeedai/contracts/api-types/contracts';
-import { getCaptionCeiling } from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
 import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { getPostEditCapability } from '@genfeedai/contracts/constants';
 import type { PostPlatformEditResult } from '@genfeedai/contracts/interfaces';
@@ -221,10 +220,9 @@ export class PostPlatformEditService {
     const capability = platform ? getChannelCapability(platform) : null;
     if (!capability || !platform) return;
     const length = measurePlatformText(htmlToText(description), platform);
-    const ceiling = getCaptionCeiling(capability.caption);
-    if (length > ceiling) {
+    if (length > capability.caption.maxLength) {
       throw new BadRequestException(
-        `The text is ${length} characters; ${capability.label} allows ${ceiling}.`,
+        `The text is ${length} characters; ${capability.label} allows ${capability.caption.maxLength}.`,
       );
     }
   }

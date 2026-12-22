@@ -62,6 +62,16 @@ describe('resolveXLongPostSupport', () => {
     expect(resolveXLongPostSupport(signals(type))).toBe(expected);
   });
 
+  it('reads the type from a snapshot that holds other evidence too', () => {
+    const stored = signals('None');
+    stored.twitterAuthorized.evidence.push({
+      key: 'profile-statistics-snapshot',
+      value: {} as { subscriptionType: string | undefined },
+    });
+
+    expect(resolveXLongPostSupport(stored)).toBe(false);
+  });
+
   it('is unknown without a stored snapshot', () => {
     expect(resolveXLongPostSupport(undefined)).toBeUndefined();
     expect(resolveXLongPostSupport({})).toBeUndefined();

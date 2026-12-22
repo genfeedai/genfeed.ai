@@ -2126,6 +2126,29 @@ describe('AgentStrategyAutopilotService', () => {
     expect(deps.optimizersService.analyzeContent).not.toHaveBeenCalled();
   });
 
+  it('gives a weak stand-alone X draft no length to aim for in its rewrite', async () => {
+    const deps = createService();
+    queueStrongTextDraft(deps);
+    deps.optimizersService.analyzeContent.mockResolvedValueOnce({
+      overallScore: 65,
+      metadata: { hasCallToAction: true },
+    });
+    deps.optimizersService.optimizeContent.mockResolvedValue({
+      optimized: 'Revised winning content',
+    });
+
+    await deps.service.executeQueuedRun({
+      organizationId,
+      runId: 'run-1',
+      strategyId,
+      userId,
+    });
+
+    expect(
+      deps.optimizersService.optimizeContent.mock.calls[0]?.[0],
+    ).toMatchObject({ platform: 'twitter', maxLength: undefined });
+  });
+
   function queueCadenceThread(
     deps: ReturnType<typeof createService>,
     replies: string[],

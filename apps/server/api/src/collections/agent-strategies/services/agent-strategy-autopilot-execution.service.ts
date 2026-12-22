@@ -454,12 +454,12 @@ export class AgentStrategyAutopilotExecutionService {
         content: input.draftContent,
         contentType: 'caption',
         goals: ['engagement', 'reach'],
+        // Within an open-length channel, the ceiling must not read as a target.
         maxLength:
-          input.format !== 'thread' &&
           !input.gate.isOverPlatformLimit &&
           describePlatformTextLimit(input.platform) === OPEN_POST_LENGTH
             ? undefined
-            : getPlatformTextLimit(input.platform, input.format === 'thread'),
+            : getPlatformTextLimit(input.platform),
         platform: input.platform,
       },
       input.organizationId,

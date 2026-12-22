@@ -676,4 +676,23 @@ describe('BrandedTextActionsService', () => {
       expect(ctx.branded.generate).not.toHaveBeenCalled();
     });
   });
+
+  it('names no X ceiling and sizes the output budget by the draft', async () => {
+    ctx.branded.generate.mockResolvedValue({
+      hasNewDispatch: true,
+      kind: 'completed',
+      postId: 'post-1',
+      receipt: receipt(),
+      text: 'Fresh',
+    });
+
+    await ctx.service.run(request);
+
+    const seam = ctx.branded.generate.mock
+      .calls[0][0] as BrandedTextGenerationRequestV1;
+    expect(seam.input.originalPrompt).not.toMatch(/280|25000/);
+    expect(
+      Number(seam.input.generationParameters?.maxTokens),
+    ).toBeLessThanOrEqual(4_000);
+  });
 });
