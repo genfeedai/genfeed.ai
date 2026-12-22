@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { settleSharedIngredientGeneration } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
@@ -259,6 +258,7 @@ export class VideosEffectsController {
             ingredientData.id,
             `videos`,
             {
+              discardAfterUpload: true,
               path: output,
               type: FileInputType.FILE,
             },
@@ -292,15 +292,6 @@ export class VideosEffectsController {
               },
               user.id,
               getUserRoomName(user.id),
-            );
-          }
-
-          try {
-            fs.unlinkSync(output);
-          } catch (error: unknown) {
-            this.loggerService.warn(
-              `Failed to cleanup temp file: ${output}`,
-              error,
             );
           }
         })
@@ -406,7 +397,11 @@ export class VideosEffectsController {
           const meta = await this.filesClientService.uploadToS3(
             ingredientData.id,
             `videos`,
-            { path: output, type: FileInputType.FILE },
+            {
+              discardAfterUpload: true,
+              path: output,
+              type: FileInputType.FILE,
+            },
           );
 
           await this.metadataService.patch(
@@ -439,15 +434,6 @@ export class VideosEffectsController {
               },
               user.id,
               getUserRoomName(user.id),
-            );
-          }
-
-          try {
-            fs.unlinkSync(output);
-          } catch (error: unknown) {
-            this.loggerService.warn(
-              `Failed to cleanup temp file: ${output}`,
-              error,
             );
           }
         })
