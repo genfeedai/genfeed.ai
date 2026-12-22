@@ -187,8 +187,16 @@ describe('TrendSourcePreviewService', () => {
     });
 
     it('shares the organization feed only with a key of the brand it was built for', async () => {
-      cache.get.mockResolvedValue({ items: ['cached'] });
-      const loadAccessControl = vi.fn().mockResolvedValue({
+      const stored = new Map<unknown, unknown>([
+        ['trends:content:v3:org:brand-a:all:30', { items: ['cached'] }],
+        ['trends:content:v3:org:global:all:30', { items: ['cached'] }],
+      ]);
+      cache.get.mockImplementation(async (key: string) => stored.get(key));
+      cache.set.mockImplementation(async (key: string, value: unknown) => {
+        stored.set(key, value);
+        return true;
+      });
+      const loadAccessControl = async () => ({
         connectedPlatforms: [],
         lockedPlatforms: [],
         trends: [],
@@ -202,15 +210,18 @@ describe('TrendSourcePreviewService', () => {
             loadAccessControl,
           ),
         ).resolves.toEqual({ items: ['cached'] });
-        await service.getTrendContent(
-          { organizationId: 'org' },
-          {},
-          loadAccessControl,
-        );
+        await expect(
+          service.getTrendContent(
+            { organizationId: 'org' },
+            {},
+            loadAccessControl,
+          ),
+        ).resolves.toMatchObject({ items: [], totalTrends: 0 });
       });
 
-      expect(loadAccessControl).toHaveBeenCalledTimes(1);
-      expect(cache.set).not.toHaveBeenCalled();
+      expect(stored.get('trends:content:v3:org:global:all:30')).toEqual({
+        items: ['cached'],
+      });
     });
 
     it('builds, ranks, and caches the feed on a cache miss', async () => {

@@ -94,6 +94,8 @@ const STATE = [
   'collections/tracked-links/services/tracked-links.service.ts',
   'collections/trainings/utils/training-create-claim.util.ts',
   'collections/trends/services/modules/trend-brand-read.service.ts',
+  // What one run rendered, handed to its own delivery steps.
+  'collections/workflows/services/trend-notification-workflow.service.ts',
   'collections/workflows/services/workflow-execution-progress.service.ts',
   'collections/workflows/services/workflow-node-graph-runner.service.ts',
   'collections/workflows/utils/trend-digest-sent-history.util.ts',
