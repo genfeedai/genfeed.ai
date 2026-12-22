@@ -1,5 +1,4 @@
 import {
-  elementBaseSchema,
   elementBlacklistSchema,
   elementPresetSchema,
   elementSimpleSchema,
@@ -13,29 +12,30 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 
 describe('element schemas', () => {
-  describe('elementBaseSchema', () => {
+  describe('elementSimpleSchema', () => {
     it('accepts valid', () => {
       expect(
-        elementBaseSchema.safeParse({ key: 'my-key', label: 'Label' }).success,
+        elementSimpleSchema.safeParse({ key: 'my-key', label: 'Label' })
+          .success,
       ).toBe(true);
     });
 
     it('rejects empty key', () => {
-      expect(elementBaseSchema.safeParse({ key: '', label: 'L' }).success).toBe(
-        false,
-      );
+      expect(
+        elementSimpleSchema.safeParse({ key: '', label: 'L' }).success,
+      ).toBe(false);
     });
 
     it('rejects uppercase key', () => {
       expect(
-        elementBaseSchema.safeParse({ key: 'BadKey', label: 'L' }).success,
+        elementSimpleSchema.safeParse({ key: 'BadKey', label: 'L' }).success,
       ).toBe(false);
     });
 
     it('rejects empty label', () => {
-      expect(elementBaseSchema.safeParse({ key: 'k', label: '' }).success).toBe(
-        false,
-      );
+      expect(
+        elementSimpleSchema.safeParse({ key: 'k', label: '' }).success,
+      ).toBe(false);
     });
   });
 
@@ -145,7 +145,7 @@ describe('element schemas', () => {
     it('returns base schema for unknown type', () => {
       expect(
         getElementSchema('unknown' as Parameters<typeof getElementSchema>[0]),
-      ).toBe(elementBaseSchema);
+      ).toBe(elementSimpleSchema);
     });
   });
 

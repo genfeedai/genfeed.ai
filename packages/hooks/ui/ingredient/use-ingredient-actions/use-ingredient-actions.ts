@@ -1213,5 +1213,3 @@ export function useIngredientActions({
     upscaleConfirmData,
   };
 }
-
-export default useIngredientActions;

@@ -17,7 +17,7 @@ import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import CollectionSection from '@ui/collection/CollectionSection';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
-import ListRow from '@ui/lists/list-row/ListRow';
+import { ListRow } from '@ui/lists/list-row/ListRow';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';

@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import ErrorBoundary from '@ui/display/error-boundary/ErrorBoundary';
+import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
 import type { ReactNode } from 'react';
 
 export interface PublicShellProps {

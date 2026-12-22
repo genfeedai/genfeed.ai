@@ -2,7 +2,7 @@
 
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import useIngredientActions from '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions';
+import { useIngredientActions } from '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions';
 import { useRepostVariant } from '@genfeedai/hooks/ui/ingredient/use-repost-variant/use-repost-variant';
 import { useVideoTranslation } from '@genfeedai/hooks/ui/ingredient/use-video-translation/use-video-translation';
 import type { MasonryVideoProps } from '@genfeedai/props/content/masonry.props';

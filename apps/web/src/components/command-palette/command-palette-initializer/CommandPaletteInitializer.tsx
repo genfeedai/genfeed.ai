@@ -6,5 +6,3 @@ export function CommandPaletteInitializer(): null {
   useDefaultCommandsRegistration();
   return null;
 }
-
-export default CommandPaletteInitializer;

@@ -29,7 +29,6 @@ import {
   X_REPLY_WATCH_MAX_RESULTS,
   X_REPLY_WATCH_RATE_LIMIT_FALLBACK_MS,
   X_REPLY_WATCH_RATE_LIMIT_MAX_MS,
-  X_REPLY_WATCH_TIER_BACKOFF_MS,
   X_REPLY_WATCH_WINDOW_MS,
   xReplyWatchBackoffKey,
   xReplyWatchCursorKey,
@@ -503,7 +502,8 @@ export class CronXReplyWatchService {
             X_REPLY_WATCH_RATE_LIMIT_MAX_MS,
           )
         : isTwitterScopeOrTierError(error)
-          ? X_REPLY_WATCH_TIER_BACKOFF_MS
+          ? // A tier or scope refusal will not clear within the window.
+            X_REPLY_WATCH_WINDOW_MS
           : undefined;
 
     if (backoffMs !== undefined) {

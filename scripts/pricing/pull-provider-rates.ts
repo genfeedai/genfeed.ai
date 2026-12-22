@@ -13,7 +13,7 @@
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { resolveOpenapiProperties } from '../../apps/server/workers/src/services/openapi-property.util';
+import { resolveOpenapiProperties } from '../../apps/server/api/src/services/integrations/provider-schema/openapi-property.util';
 import { describeProviderRateChanges } from '../../packages/pricing/src/reviewed-rate-hash';
 import {
   extractReplicateBillingTiers,
