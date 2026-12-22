@@ -1,5 +1,6 @@
 import {
   assertPlatformAvailable,
+  hiddenYoutubePostRowSql,
   hiddenYoutubeSql,
 } from '@api/action-origin/youtube-app-only.policy';
 import { Prisma } from '@genfeedai/prisma';
@@ -192,7 +193,7 @@ export function analyticsPeriodTotalsSql(options: {
         id, "originalPostId", "publishedAt", "parentId", "organizationId", "brandId"
       FROM posts WHERE "isDeleted" = false AND "publishedAt" <= ${options.endDate}
         ${options.publishedFilter ?? Prisma.sql`${options.brandFilter} ${options.orgFilter}`}
-        ${hiddenYoutubeSql('platform')}
+        ${hiddenYoutubePostRowSql('posts')}
       ORDER BY "organizationId", "brandId", COALESCE(CASE WHEN "credentialId" IS NOT NULL AND "externalId" IS NOT NULL THEN json_build_array("credentialId", platform, "externalId")::text END, id), (COALESCE(source, '') = 'extension'), id
     )
     SELECT
