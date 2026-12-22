@@ -5,8 +5,8 @@ import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-w
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { AdminWarmupAccountsService } from '@api/endpoints/admin/warmup-accounts/warmup-accounts.service';
 import { WarmupPreparationService } from '@api/endpoints/admin/warmup-accounts/warmup-preparation.service';
-import { lockWarmup } from '@api/endpoints/admin/warmup-accounts/warmup-workspace';
 import type { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
+import type { CacheService } from '@api/services/cache/cache.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { IWarmupPreparation } from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
@@ -59,10 +59,23 @@ function fixture(preparation: IWarmupPreparation = {}) {
     invitation: { updateMany: vi.fn() },
     member: { updateMany: vi.fn() },
   };
+  const transactions = { open: 0 };
   const prisma = {
     ...tx,
     $transaction: vi.fn(
-      async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx),
+      async (callback: (client: typeof tx) => Promise<unknown>) => {
+        transactions.open += 1;
+        try {
+          return await callback(tx);
+        } finally {
+          transactions.open -= 1;
+        }
+      },
+    ),
+  };
+  const cache = {
+    withLock: vi.fn((_key: string, operation: () => Promise<unknown>) =>
+      operation(),
     ),
   };
   const brands = {
@@ -100,8 +113,19 @@ function fixture(preparation: IWarmupPreparation = {}) {
     {} as BrandScraperService,
     {} as BrandDataMapper,
     assets,
+    cache as unknown as CacheService,
   );
-  return { account, tx, prisma, brands, workflows, resume, service };
+  return {
+    account,
+    tx,
+    prisma,
+    brands,
+    workflows,
+    resume,
+    service,
+    cache,
+    transactions,
+  };
 }
 
 const grant: NonNullable<IWarmupPreparation['grant']> = {
@@ -286,10 +310,58 @@ describe('warm-up preparation orchestration', () => {
       }),
     );
     expect(workflows.enqueueWorkflow).toHaveBeenCalledTimes(1);
-    expect(lockWarmup).toHaveBeenCalledWith(
-      expect.anything(),
-      'warmup-1:starter-dispatch',
-    );
+  });
+
+  it('imports the starter and queues the article with no database transaction open', async () => {
+    const candidate = {
+      candidateId: 'banner:2',
+      role: 'banner',
+      sourceType: 'website',
+      url: 'https://example.com/card.png',
+      width: 1200,
+      height: 630,
+    } as const;
+    const { service, tx, workflows, transactions } = fixture({
+      grant,
+      contextReviewedAt: '2026-09-08',
+      context: {
+        assetCandidates: [candidate],
+      } as IWarmupPreparation['context'],
+    });
+    const openAt: Record<string, number> = {};
+    tx.asset.create.mockImplementation(async () => {
+      openAt.import = transactions.open;
+      return { id: 'starter-1' };
+    });
+    workflows.enqueueWorkflow.mockImplementation(async () => {
+      openAt.enqueue = transactions.open;
+      return { executionId: 'run-1' };
+    });
+
+    await service.prepare('warmup-1', 'operator-1', {
+      action: 'starter-content',
+      assetCandidateId: candidate.candidateId,
+    });
+
+    expect(openAt).toEqual({ import: 0, enqueue: 0 });
+  });
+
+  it('leaves a dispatch already in flight to finish instead of queueing again', async () => {
+    const { service, workflows, cache } = fixture({
+      grant,
+      assetId: 'asset-1',
+      contextReviewedAt: '2026-09-08',
+      generation: {
+        key: 'starter-key',
+        status: 'running',
+        startedAt: '2020-01-01T00:00:00.000Z',
+      },
+    });
+    cache.withLock.mockResolvedValue(null);
+
+    await service.prepare('warmup-1', 'operator-1', { action: 'repair' });
+
+    expect(workflows.enqueueWorkflow).not.toHaveBeenCalled();
   });
 
   it('rejects a concurrent starter request when a durable operation already exists', async () => {
