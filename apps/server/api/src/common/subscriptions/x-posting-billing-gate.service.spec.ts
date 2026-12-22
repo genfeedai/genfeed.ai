@@ -47,6 +47,7 @@ describe('XPostingBillingGate', () => {
     expect(credits.checkOrganizationCreditsAvailable).toHaveBeenCalledWith(
       'org-1',
       30,
+      undefined,
     );
   });
 });

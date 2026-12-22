@@ -270,6 +270,7 @@ async function scheduleTargetInTransaction(
       params.organizationId,
       [targetInput],
       group.baseContent,
+      tx,
     );
   }
 
