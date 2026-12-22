@@ -121,6 +121,8 @@ export function filmRender(
   tv = false,
 ): IEditorRenderJobParams {
   const { durations, voices, total, song, credits } = filmTimeline(film);
+  const find = (kind: string, position: number) =>
+    film.items.find((i) => i.kind === kind && i.position === position);
   const video = track(EditorTrackType.VIDEO, 0);
   const audio = track(EditorTrackType.AUDIO, 100);
   const music = track(EditorTrackType.AUDIO, 16, 'score');
@@ -138,9 +140,9 @@ export function filmRender(
       throw new Error('Missing film media');
     const clip = segment(item.id, start, length);
     clip.ingredientUrl = `${base}/${item.storageKey.replace(INGREDIENTS, '')}`;
-    if (item.kind === 'still') {
+    if (item.kind === 'still' || item.kind === 'wide') {
       clip.mediaType = 'image';
-      clip.stillMotion = tv ? 'contain' : 'cover';
+      clip.stillMotion = tv && item.kind === 'still' ? 'contain' : 'cover';
     }
     layer.clips.push(clip);
     sourceStorageKeys[clip.id] = item.storageKey;
@@ -187,20 +189,14 @@ export function filmRender(
     if (index === filmSceneCount(film.tier)) {
       card('letter', film.letter ?? '', cursor, frames, tv ? 40 : 44);
     } else {
-      const clip = film.items.find(
-        (i) => i.kind === 'clip' && i.position === index,
-      );
+      // The moving clips are vertical, so a widescreen picture replaces both.
+      const wide = tv ? find('wide', index) : undefined;
+      const clip = wide ? undefined : find('clip', index);
       const moving = clip
         ? Math.min(frames, Math.floor(((clip.durationMs ?? 5000) * FPS) / 1000))
         : 0;
       const hold = frames - moving;
-      if (hold > 0)
-        asset(
-          video,
-          film.items.find((i) => i.kind === 'still' && i.position === index),
-          cursor,
-          hold,
-        );
+      if (hold > 0) asset(video, wide ?? find('still', index), cursor, hold);
       if (clip) asset(video, clip, cursor + hold, moving);
     }
     cursor += frames;

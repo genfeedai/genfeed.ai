@@ -1,3 +1,4 @@
+import { EVENT_PAGES } from '@genfeedai/contracts/constants';
 import type { GiftManifest, GiftSections } from './gift-manifest';
 import type { GiftSlug } from './gift-palette';
 import {
@@ -77,6 +78,16 @@ function pageSections(copy: LocalizedGift, isOrderable: boolean): GiftSections {
   };
 }
 
+/** A recipient's page sells the same film, opening on that recipient's own picture. */
+function recipientSections(
+  sections: GiftSections,
+  image: string | undefined,
+): GiftSections {
+  const { hero } = sections;
+  if (!image || hero?.video) return sections;
+  return { ...sections, hero: { ...hero, image, caption: undefined } };
+}
+
 export function giftHub(locale: GiftLocale) {
   return { path: giftPath(locale, 'gifts'), title: hubTitles[locale] };
 }
@@ -101,30 +112,42 @@ export function giftPages({ occasions, home }: GiftManifest) {
       const path = giftPath(locale, slug);
       const order = giftOrder(locale, slug);
       const dates = NEVER_DATED.includes(slug) ? [] : known;
-      const children = Object.entries(copy.recipients).map(([key, r]) => {
-        const link = {
-          path: giftPath(locale, slug, key),
-          slug,
-          subject: key,
-          title: r.title,
-          dates,
-          image: r.image,
-        };
-        add(`${slug}/${key}`, {
+      const sections = pageSections(copy, !!order);
+      const offer =
+        deadline && copy.deadlineLabel && dates.length
+          ? { at: deadline, label: copy.deadlineLabel }
+          : undefined;
+      const children = Object.entries(copy.recipients).map(([key, r]) => ({
+        path: giftPath(locale, slug, key),
+        slug,
+        subject: key,
+        title: r.title,
+        dates,
+        image: r.image,
+        description: r.prompt,
+      }));
+      for (const { description, ...link } of children) {
+        const { ogImage } = copy.recipients[link.subject];
+        add(`${slug}/${link.subject}`, {
           ...link,
           kind: 'recipient',
-          subtitle: r.prompt,
+          subtitle: description,
           example: copy.example,
           exampleImage: copy.exampleImage,
           locale,
-          ogImage: r.ogImage,
-          sections: {},
-          order,
-          links: [],
+          ogImage,
+          deadline: offer,
+          sections: recipientSections(sections, link.image),
+          order: order && {
+            ...order,
+            recipient: EVENT_PAGES[order.slug].film.recipients.find(
+              (recipient) => recipient === link.subject,
+            ),
+          },
+          links: children.filter(({ path }) => path !== link.path),
           parent: { path, title: copy.title },
         });
-        return { ...link, description: r.prompt };
-      });
+      }
       add(slug, {
         kind: 'occasion',
         path,
@@ -136,11 +159,8 @@ export function giftPages({ occasions, home }: GiftManifest) {
         ogImage: copy.ogImage,
         locale,
         dates,
-        deadline:
-          deadline && copy.deadlineLabel && dates.length
-            ? { at: deadline, label: copy.deadlineLabel }
-            : undefined,
-        sections: pageSections(copy, !!order),
+        deadline: offer,
+        sections,
         order,
         links: children,
         parent: hub,

@@ -133,6 +133,37 @@ describe('story film contracts', () => {
       }
     },
   );
+  it('fills the TV film with the widescreen pictures and the phone film with the vertical ones', () => {
+    const { scenes } = CHRISTMAS_FILM.tiers.classic;
+    const items = Array.from({ length: scenes }, (_, position) =>
+      ['speech', 'still', 'wide', ...(position % 3 === 2 ? ['clip'] : [])].map(
+        (kind) => ({
+          id: `${kind}${position}`,
+          position,
+          kind,
+          storageKey: 'ingredients/images/stored',
+          durationMs: 3500,
+        }),
+      ),
+    ).flat();
+    const order = {
+      ...film,
+      tier: 'classic',
+      items: [
+        ...items,
+        { kind: 'music', storageKey: 'ingredients/musics/score', id: 'score' },
+      ],
+    } as unknown as FilmWithItems;
+    const pictures = (tv: boolean) =>
+      filmRender(order, 'A & B', 'https://cdn.test', tv).snapshot.tracks[0]
+        .clips;
+    expect(pictures(true).map(({ id }) => id)).toEqual(
+      Array.from({ length: scenes }, (_, i) => `wide${i}`),
+    );
+    expect(pictures(true).every((c) => c.stillMotion === 'cover')).toBe(true);
+    expect(pictures(false).some(({ id }) => id.startsWith('wide'))).toBe(false);
+    expect(pictures(false).some(({ id }) => id.startsWith('clip'))).toBe(true);
+  });
   it('credits an attribution-licensed score under the closing names', () => {
     const { scenes } = CHRISTMAS_FILM.tiers.classic;
     const items = Array.from({ length: scenes }, (_, position) =>

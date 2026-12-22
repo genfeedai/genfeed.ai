@@ -183,39 +183,60 @@ export class EventFilmMediaService {
     return { content: result.narration, text: result.narration, model };
   }
 
+  /**
+   * What a picture is drawn from. The poster starts from the buyer's photos. A
+   * scene copies the characters of that poster, so the film shows the people the
+   * buyer paid for, and a widescreen frame redraws its own approved scene.
+   */
+  private async sources(order: FilmOrder, kind: string, position: number) {
+    if (kind === 'wide') {
+      const still = order.film.items.find(
+        (item) => item.kind === 'still' && item.position === position,
+      );
+      if (!still) throw new Error('Missing approved scene');
+      return [await this.url(still)];
+    }
+    const photos = await this.reference(order);
+    return [
+      ...(kind === 'still'
+        ? [await this.sign(this.stored(order, 'cover'))]
+        : []),
+      ...(photos ? [photos] : []),
+    ];
+  }
+
   private async illustrate(order: FilmOrder, step: FilmStep) {
     const { film } = order;
     const { input, position } = step;
     const checkpoint = this.checkpoints.run.bind(this.checkpoints, order, step);
     switch (step.action) {
       case 'imageGen': {
+        const isWide = step.workflowKey === 'story-film-widescreen';
         const scene =
           film.phase === 'scenes' ? this.scene(order, position) : null;
+        const kind = isWide ? 'wide' : scene ? 'still' : 'cover';
         const model = z.string().parse(input.model);
-        const raw = await checkpoint(
-          scene ? 'still' : 'cover',
-          async (item, onSubmitted) => {
-            const data = await this.media.generateImage({
-              input: eventImageInput({
-                isPortrait: true,
-                prompt: z.string().min(1).parse(input.prompt),
-                sourceUrl: await this.reference(order),
-              }),
-              model,
-              onSubmitted,
-              requestId: order.id,
-              resumeExternalId: item.predictionId,
-            });
-            return {
-              ...scene,
-              costCents:
-                model === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO
-                  ? 15
-                  : EVENT_IMAGE_COST_CENTS,
-              storageKey: await this.store(data, 'images', 'image/jpeg', 'jpg'),
-            };
-          },
-        );
+        const raw = await checkpoint(kind, async (item, onSubmitted) => {
+          const data = await this.media.generateImage({
+            input: eventImageInput({
+              aspectRatio: isWide ? '16:9' : '9:16',
+              prompt: z.string().min(1).parse(input.prompt),
+              sourceUrls: await this.sources(order, kind, position),
+            }),
+            model,
+            onSubmitted,
+            requestId: order.id,
+            resumeExternalId: item.predictionId,
+          });
+          return {
+            ...scene,
+            costCents:
+              model === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO
+                ? 15
+                : EVENT_IMAGE_COST_CENTS,
+            storageKey: await this.store(data, 'images', 'image/jpeg', 'jpg'),
+          };
+        });
         return {
           id: raw.id,
           model,
