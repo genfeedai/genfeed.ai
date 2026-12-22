@@ -54,20 +54,20 @@ vi.mock('@genfeedai/services/core/environment.service', () => ({
   },
 }));
 
-vi.mock('@ui/primitives/input', () => ({
-  Input: (props: { name?: string }) => (
+vi.mock('@ui/primitives/input.form', () => ({
+  FormInput: (props: { name?: string }) => (
     <input data-testid={`input-${props.name ?? 'unknown'}`} />
   ),
 }));
 
-vi.mock('@ui/primitives/textarea', () => ({
-  Textarea: (props: { name?: string }) => (
+vi.mock('@ui/primitives/textarea.form', () => ({
+  FormTextarea: (props: { name?: string }) => (
     <textarea data-testid={`textarea-${props.name ?? 'unknown'}`} />
   ),
 }));
 
-vi.mock('@ui/primitives/select', () => ({
-  SelectField: (props: { name?: string }) => (
+vi.mock('@ui/primitives/select.form', () => ({
+  FormSelectField: (props: { name?: string }) => (
     <select data-testid={`select-${props.name ?? 'unknown'}`} />
   ),
 }));

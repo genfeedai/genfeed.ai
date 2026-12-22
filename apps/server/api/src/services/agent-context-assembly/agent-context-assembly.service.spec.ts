@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { fitBrandContextToBudgetWithReport } from '@api/services/agent-context-assembly/brand-context-budget.util';
@@ -1206,5 +1212,38 @@ describe('AgentContextAssemblyService', () => {
             }),
           ).toBe(rendered.prompt);
         }
+  });
+
+  describe('recent YouTube posts', () => {
+    const rows = ['youtube', 'instagram', null].map((platform) => ({
+      createdAt: new Date(),
+      description: `Post on ${platform ?? 'no network'}`,
+      platform,
+    }));
+    const readContext = async () => {
+      prisma.post.findMany.mockImplementation(async ({ where }) =>
+        rowsMatchingPlatformWhere(rows, where),
+      );
+      return JSON.stringify(
+        await service.assembleContext({
+          brandId: 'brand-1',
+          layers: { brandMemory: false, recentPosts: true },
+          organizationId: 'org-1',
+        }),
+      );
+    };
+
+    it.each(OUTSIDE_CALLERS)('are left out for %s', async (_name, caller) => {
+      const context = await runWithActionOrigin(caller, readContext);
+      expect(context).toContain('Post on instagram');
+      expect(context).toContain('Post on no network');
+      expect(context).not.toContain('Post on youtube');
+    });
+
+    it.each(IN_APP_CALLERS)('are included for %s', async (_name, caller) => {
+      expect(await runWithActionOrigin(caller, readContext)).toContain(
+        'Post on youtube',
+      );
+    });
   });
 });

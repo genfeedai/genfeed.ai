@@ -1,3 +1,4 @@
+import { withoutHiddenYoutube } from '@api/action-origin/youtube-app-only.policy';
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
 import {
   type BrandNiche,
@@ -128,7 +129,9 @@ export class AgentTrendsToolHandler {
         ? params.platform.trim().toLowerCase()
         : undefined;
     const timeframe = readTrendsTimeframe(params.timeframe);
-    const platforms = platform ? [platform] : TREND_PLATFORMS;
+    const platforms = platform
+      ? [platform]
+      : withoutHiddenYoutube(TREND_PLATFORMS, (value) => value);
 
     const scope = await this.resolveRelevance(params, ctx, platforms);
     if ('error' in scope) {

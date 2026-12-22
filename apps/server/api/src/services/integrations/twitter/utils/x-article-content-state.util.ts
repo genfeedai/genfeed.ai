@@ -61,6 +61,7 @@ const LEADING_WHITESPACE_PATTERN = /^[ \t\r\n]+/;
 const TRAILING_WHITESPACE_PATTERN = /[ \t\r\n]+$/;
 const CODE_LANGUAGE_CLASS_PATTERN =
   /(?:^|\s)(?:language|lang)-([a-z0-9_+#.-]+)/i;
+const BACKSLASH_PATTERN = /\\/g;
 const PIPE_PATTERN = /\|/g;
 const NEWLINE_PATTERN = /\r?\n/g;
 const CRLF_PATTERN = /\r\n/g;
@@ -239,6 +240,8 @@ function convertTableToGfmMarkdown(tableNode: DomElementNode): string | null {
                 .replace(NEWLINE_PATTERN, ' ')
                 .replace(WHITESPACE_RUN_PATTERN, ' ')
                 .trim()
+                // Backslashes first, so one in the text cannot unescape a pipe.
+                .replace(BACKSLASH_PATTERN, '\\\\')
                 .replace(PIPE_PATTERN, '\\|'),
             );
           }

@@ -83,14 +83,14 @@ describe('launch-path contracts (hermetic E2E tier)', () => {
     expect(source).not.toContain('validation skipped (missing secret)');
   });
 
-  it('continues prior executions on job retry instead of re-triggering', () => {
+  it('keys queued runs by delivery so redelivery does not re-trigger', () => {
     const source = readSourceOf('WorkflowExecutionProcessor', {
       root: WORKERS_SRC,
     });
+    expect(source).toContain('idempotencyKeyPrefix');
+    // Jobs queued before runs were keyed are still continued by id.
     expect(source).toContain('priorExecutionIds');
     expect(source).toContain('continueExistingExecution');
-    expect(source).toContain('continuedOnRetry');
-    expect(source).toContain('attemptsMade');
   });
 
   it('executes content pipelines as persisted action graphs without a parallel queue engine', () => {

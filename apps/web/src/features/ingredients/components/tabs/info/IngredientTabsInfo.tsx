@@ -27,11 +27,6 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import type { TabsIngredientInfoProps } from '@/props/content/ingredient.props';
 
-interface MetadataFieldValues {
-  description: string;
-  label: string;
-}
-
 export default function IngredientTabsInfo({
   ingredient,
   onUpdate,
@@ -233,7 +228,7 @@ export default function IngredientTabsInfo({
     <div className="space-y-5">
       <div className="space-y-4">
         <FormControl label="Label">
-          <Input<MetadataFieldValues>
+          <Input
             name="label"
             value={labelValue}
             placeholder="Enter a label"
@@ -246,7 +241,7 @@ export default function IngredientTabsInfo({
         </FormControl>
 
         <FormControl label="Description">
-          <Textarea<MetadataFieldValues>
+          <Textarea
             name="description"
             value={descriptionValue}
             placeholder="Enter a description"
@@ -264,7 +259,7 @@ export default function IngredientTabsInfo({
               max: INSTAGRAM_ALT_TEXT_MAX_LENGTH,
             })}
           >
-            <Textarea<{ altText: string }>
+            <Textarea
               name="altText"
               value={altTextValue}
               placeholder={translateAltText('placeholder')}

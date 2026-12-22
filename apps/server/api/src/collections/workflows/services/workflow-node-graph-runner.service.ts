@@ -36,6 +36,7 @@ import {
   reopenRetryableFailedNodes,
   restorePersistedGraphBranches,
 } from '@api/collections/workflows/utils/workflow-node-retry-eligibility.util';
+import { findParkedRunResult } from '@api/collections/workflows/utils/workflow-parked-run.util';
 import { WorkflowFundingAdmissionClosedException } from '@api/exceptions/business-logic.exception';
 import { workflowGenerationOperationId } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
@@ -94,6 +95,7 @@ const MAX_PARALLEL_GRAPH_NODES = 4;
 type ClaimedGraphNode = {
   claim: ReturnType<typeof claimNodeOnce>;
   durableLease?: WorkflowNodeClaimLease;
+  isClaimSettled?: boolean;
 };
 
 export class WorkflowNodeGraphRunnerService {
@@ -164,6 +166,10 @@ export class WorkflowNodeGraphRunnerService {
       return initialized.result;
     }
     const state = initialized.state;
+    const parked = await findParkedRunResult(state, this.executionsService);
+    if (parked) {
+      return parked;
+    }
     const pending = [...state.executionOrder];
     let earlyReturnResult: ExecutionRunResult | undefined;
     for (;;) {
@@ -682,6 +688,9 @@ export class WorkflowNodeGraphRunnerService {
         ? this.applyCompletedNode(state, node, settled.nodeResult)
         : this.applyFailedNode(state, node, settled.nodeResult);
     } catch (error) {
+      // The claim already holds the node's outcome; failing it again would
+      // replace this error with a lost lease.
+      if (claimed.isClaimSettled) throw error;
       await this.failClaimedNode(state, node, claimed, error);
       return { kind: 'continue' };
     }
@@ -799,6 +808,7 @@ export class WorkflowNodeGraphRunnerService {
         output: nodeResult.output,
         status: nodeResult.status === 'failed' ? 'failed' : 'completed',
       });
+      claimed.isClaimSettled = true;
     }
     if (inlineContinuationId && this.nodeContinuationService) {
       await this.nodeContinuationService.markSettlementFinished({

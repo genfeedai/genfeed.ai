@@ -23,6 +23,10 @@ import { buildBotChatRequestId } from '@api/services/bot-gateway/chat/bot-chat-r
 import { BotChatThreadsService } from '@api/services/bot-gateway/chat/bot-chat-threads.service';
 import { BotChatTransportsService } from '@api/services/bot-gateway/chat/bot-chat-transports.service';
 import { CacheService } from '@api/services/cache/cache.service';
+import {
+  GenerationEntryAttribution,
+  GenerationEntryChannel,
+} from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
@@ -322,6 +326,11 @@ export class BotChatService {
   private contextOf(owner: BotAccountOwner): AgentChatContext {
     const { organizationId, userId } = owner;
     return {
+      // A linked chat app is outside the Genfeed app: the turn keeps that.
+      generationEntry: {
+        attribution: GenerationEntryAttribution.SERVER_VERIFIED,
+        channel: GenerationEntryChannel.CHAT_APP,
+      },
       initiatingPrincipal: buildAgentInitiatingPrincipal({
         auth: { isApiKey: false, scopes: [] },
         organizationId,

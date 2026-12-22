@@ -30,6 +30,7 @@ import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { handleQuerySort } from '@api/helpers/utils/sort/sort.util';
 import { AuthorReplyLoopService } from '@api/services/reply-bot/author-reply-loop.service';
 import { ReplyBotOrchestratorService } from '@api/services/reply-bot/reply-bot-orchestrator.service';
+import { replyBotConfigNotOnYoutubeWhere } from '@api/services/reply-bot/reply-bot-youtube-visibility.util';
 import { ReplyPostWatchService } from '@api/services/reply-bot/reply-post-watch.service';
 import { ReplyTargetDiscoveryService } from '@api/services/reply-bot/reply-target-discovery.service';
 import { BaseCRUDController } from '@api/shared/controllers/base-crud/base-crud.controller';
@@ -104,7 +105,7 @@ export class ReplyBotConfigsController extends BaseCRUDController<
 
     return {
       orderBy: handleQuerySort(query.sort),
-      where: match,
+      where: { ...match, ...replyBotConfigNotOnYoutubeWhere() },
     };
   }
 

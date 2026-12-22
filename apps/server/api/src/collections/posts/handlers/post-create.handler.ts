@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
@@ -26,10 +27,10 @@ import {
   resolveChannelTargetSettings,
 } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import { resolveDefaultTargetExecutionState } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
 /** Drafts an agent may save before a person claims its workspace (#6760). */
@@ -55,8 +56,7 @@ function extractLabelFromText(text: string, maxLength: number = 50): string {
     return '';
   }
 
-  const trimmed = text
-    .replace(HTML_TAGS_PATTERN, ' ')
+  const trimmed = stripHtmlTags(text, ' ')
     .replace(WHITESPACE_RUNS_PATTERN, ' ')
     .trim();
   if (!trimmed) {
@@ -169,6 +169,8 @@ export async function createPost({
       HttpStatus.BAD_REQUEST,
     );
   }
+  // An outside caller neither saves nor starts anything on YouTube.
+  assertPlatformAvailable(domainPlatform);
   // A YouTube upload starts here for any non-draft post, so only a member's own
   // request in the app may skip the draft: MCP, API and agent callers save a draft.
   if (

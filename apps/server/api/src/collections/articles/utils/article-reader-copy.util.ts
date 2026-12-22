@@ -1,6 +1,8 @@
 import {
   ARTICLE_SECTION_GUIDANCE,
+  findHtmlBlocks,
   needsArticleSections,
+  stripHtmlTags,
 } from '@genfeedai/contracts/constants';
 import { BadRequestException } from '@nestjs/common';
 
@@ -13,8 +15,7 @@ import { BadRequestException } from '@nestjs/common';
  * them and names the part to remove.
  */
 
-const HEADING_PATTERN = /<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]>/gi;
-const TAG_PATTERN = /<[^>]*>/g;
+const HEADING_OPENING = /<h[1-6]\b/gi;
 
 const PROCESS_NOTE_HEADINGS: readonly RegExp[] = [
   /^what (?:we|i) (?:could ?not|couldn['’]?t|can['’]?t|cannot|were unable to|was unable to) (?:verify|confirm|check|access|reach|find)\b/i,
@@ -24,8 +25,9 @@ const PROCESS_NOTE_HEADINGS: readonly RegExp[] = [
   /^sources? (?:we|i) (?:could ?not|couldn['’]?t) (?:access|reach|open)\b/i,
 ];
 
-const PLACEHOLDER_PATTERN =
-  /\[(?:TODO|TBD|FIXME|PLACEHOLDER|VIDEO LINK|INSERT[^\]]*)[^\]]*\]/;
+/** A placeholder runs from one of these to the first `]` after it. */
+const PLACEHOLDER_OPENING_PATTERN =
+  /\[(?:TODO|TBD|FIXME|PLACEHOLDER|VIDEO LINK|INSERT)/;
 
 /**
  * Articles live at `/@<handle>/articles/<slug>`. The retired `/articles/<slug>`
@@ -59,8 +61,19 @@ function decodeEntities(text: string): string {
   );
 }
 
+function closeHeading(): RegExp {
+  return /<\/h[1-6]>/gi;
+}
+
+function findPlaceholder(text: string): string | undefined {
+  const opening = PLACEHOLDER_OPENING_PATTERN.exec(text);
+  if (!opening) return undefined;
+  const end = text.indexOf(']', opening.index + opening[0].length);
+  return end === -1 ? undefined : text.slice(opening.index, end + 1);
+}
+
 function headingText(rawHeading: string): string {
-  return decodeEntities(rawHeading.replace(TAG_PATTERN, ' '))
+  return decodeEntities(stripHtmlTags(rawHeading, ' '))
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -71,8 +84,8 @@ export function findArticleProcessNote(
 ): string | undefined {
   if (!html) return undefined;
 
-  for (const match of html.matchAll(HEADING_PATTERN)) {
-    const heading = headingText(match[1] ?? '');
+  for (const block of findHtmlBlocks(html, HEADING_OPENING, closeHeading)) {
+    const heading = headingText(block.inner);
     if (PROCESS_NOTE_HEADINGS.some((pattern) => pattern.test(heading))) {
       return `the section "${heading}"`;
     }
@@ -80,10 +93,8 @@ export function findArticleProcessNote(
 
   // Readers see the rendered text, so a placeholder split by markup or written
   // with character references counts: "[<strong>TODO</strong>]", "&#91;TODO&#93;".
-  const placeholder = decodeEntities(html.replace(TAG_PATTERN, '')).match(
-    PLACEHOLDER_PATTERN,
-  );
-  if (placeholder) return `the placeholder ${placeholder[0]}`;
+  const placeholder = findPlaceholder(decodeEntities(stripHtmlTags(html)));
+  if (placeholder) return `the placeholder ${placeholder}`;
 
   return undefined;
 }

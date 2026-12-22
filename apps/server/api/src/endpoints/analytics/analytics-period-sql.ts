@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeSql,
+} from '@api/action-origin/youtube-app-only.policy';
 import { Prisma } from '@genfeedai/prisma';
 
 export interface AnalyticsPeriodSelection {
@@ -10,6 +14,7 @@ export function analyticsSelectionSql(
   selection: AnalyticsPeriodSelection,
   alias = 'p',
 ): Prisma.Sql {
+  assertPlatformAvailable(selection.platform);
   return Prisma.sql`
     ${selection.credentialId ? Prisma.sql`AND ${Prisma.raw(`${alias}."credentialId"`)} = ${selection.credentialId}` : Prisma.empty}
     ${selection.platform ? Prisma.sql`AND ${Prisma.raw(`${alias}.platform`)} = ${selection.platform}` : Prisma.empty}
@@ -107,6 +112,7 @@ function periodHistoryCte(options: {
       FROM "post_analytics"
       WHERE "isDeleted" = false AND "date" <= ${options.endDate}
         ${options.brandFilter} ${platformFilter} ${options.orgFilter}
+        ${hiddenYoutubeSql('"platform"')}
     ), window_observations AS MATERIALIZED (
       SELECT * FROM scoped_observations WHERE "date" >= ${options.startDate}
     ), window_posts AS MATERIALIZED (
@@ -186,6 +192,7 @@ export function analyticsPeriodTotalsSql(options: {
         id, "originalPostId", "publishedAt", "parentId", "organizationId", "brandId"
       FROM posts WHERE "isDeleted" = false AND "publishedAt" <= ${options.endDate}
         ${options.publishedFilter ?? Prisma.sql`${options.brandFilter} ${options.orgFilter}`}
+        ${hiddenYoutubeSql('platform')}
       ORDER BY "organizationId", "brandId", COALESCE(CASE WHEN "credentialId" IS NOT NULL AND "externalId" IS NOT NULL THEN json_build_array("credentialId", platform, "externalId")::text END, id), (COALESCE(source, '') = 'extension'), id
     )
     SELECT

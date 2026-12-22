@@ -1,3 +1,4 @@
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
 import { escapeHtmlText } from '@genfeedai/helpers/security/escape-html.helper';
 
 const AMP_ENTITIES_PATTERN = /&amp;/g;
@@ -6,7 +7,6 @@ const GT_ENTITIES_PATTERN = /&gt;/g;
 const NBSP_ENTITIES_PATTERN = /&nbsp;/g;
 const BLOCK_CLOSING_TAGS_PATTERN = /<\/(p|div|li|h[1-6])>/gi;
 const BR_TAGS_PATTERN = /<br\s*\/?>/gi;
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 
 /**
  * The harness persistence shape stores prose fields as newline-joined
@@ -53,7 +53,7 @@ export function harnessEditorHtmlToLines(html: string): string {
   const withBreaks = html
     .replace(BLOCK_CLOSING_TAGS_PATTERN, '\n')
     .replace(BR_TAGS_PATTERN, '\n');
-  const withoutTags = withBreaks.replace(HTML_TAGS_PATTERN, '');
+  const withoutTags = stripHtmlTags(withBreaks);
 
   return withoutTags
     .split('\n')

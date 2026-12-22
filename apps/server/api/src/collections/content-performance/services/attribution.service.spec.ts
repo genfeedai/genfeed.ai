@@ -1,4 +1,11 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import { AttributionService } from '@api/collections/content-performance/services/attribution.service';
+import type { ActionOriginContext } from '@genfeedai/contracts';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
@@ -97,4 +104,44 @@ describe('AttributionService.rankGenerationStrategies', () => {
 
     expect(ranked.map((row) => row.generationId)).toEqual(['gen-b', 'gen-c']);
   });
+});
+
+const STORED = [
+  { platform: 'YOUTUBE' },
+  { platform: 'youtube' },
+  { platform: 'TIKTOK' },
+  { platform: null },
+];
+const WITHOUT_YOUTUBE = [{ platform: 'TIKTOK' }, { platform: null }];
+
+describe('AttributionService and YouTube', () => {
+  async function wheresRead(origin: ActionOriginContext) {
+    const { findMany, groupBy, service } = createService([]);
+    findMany.mockResolvedValue([]);
+    await runWithActionOrigin(origin, async () => {
+      await service.getAttributionByGenerationId('org-1', 'gen-1');
+      await service.rankGenerationStrategies('org-1', undefined, 20);
+    });
+    return [findMany.mock.calls[0][0].where, groupBy.mock.calls[0][0].where];
+  }
+
+  it.each(OUTSIDE_CALLERS)(
+    'leaves YouTube results out for %s',
+    async (_caller, origin) => {
+      for (const where of await wheresRead(origin)) {
+        expect(rowsMatchingPlatformWhere(STORED, where)).toEqual(
+          WITHOUT_YOUTUBE,
+        );
+      }
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'keeps YouTube results for %s',
+    async (_caller, origin) => {
+      for (const where of await wheresRead(origin)) {
+        expect(rowsMatchingPlatformWhere(STORED, where)).toEqual(STORED);
+      }
+    },
+  );
 });

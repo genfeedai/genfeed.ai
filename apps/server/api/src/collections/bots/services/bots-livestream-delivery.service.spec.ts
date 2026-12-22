@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import {
   type BotDocument,
   type BotTarget,
@@ -288,4 +293,38 @@ describe('BotsLivestreamDeliveryService', () => {
       service.deliverMessage(bot, target, 'No client ID'),
     ).rejects.toThrow('TWITCH_CLIENT_ID is not configured');
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'sends nothing to a YouTube live chat for %s',
+    async (_name, caller) => {
+      const target = {
+        channelId: 'youtube-channel-id',
+        credentialId: 'credential-id',
+        liveChatId: 'configured-live-chat-id',
+        platform: 'youtube',
+      } as BotTarget;
+      await expect(
+        runWithActionOrigin(caller, () =>
+          service.deliverMessage(bot, target, 'Ship it live'),
+        ),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(axiosPostMock).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'posts to a YouTube live chat for %s',
+    async (_name, caller) => {
+      const target = {
+        channelId: 'youtube-channel-id',
+        credentialId: 'credential-id',
+        liveChatId: 'configured-live-chat-id',
+        platform: 'youtube',
+      } as BotTarget;
+      await runWithActionOrigin(caller, () =>
+        service.deliverMessage(bot, target, 'Ship it live'),
+      );
+      expect(axiosPostMock).toHaveBeenCalled();
+    },
+  );
 });

@@ -2219,6 +2219,31 @@ describe('BrandsService', () => {
       expect(result).toHaveLength(6);
     });
 
+    it('reads ideas wrapped in a code fence', async () => {
+      delegate.findFirst.mockResolvedValue({
+        agentConfig: { voice: { tone: 'bold' } },
+        id: brandId,
+        isDeleted: false,
+        label: 'Acme',
+        organizationId,
+      });
+      const ideas = JSON.stringify([
+        { caption: 'cap', format: 'image', hook: 'hook' },
+      ]);
+      llmDispatcher.chatCompletion.mockResolvedValue({
+        choices: [{ message: { content: `\`\`\`json\n${ideas}\n\`\`\`` } }],
+      });
+
+      const result = await service.generateTurboIdeas(
+        brandId,
+        { count: 1, formats: ['image'] as TurboIdeaFormat[] },
+        organizationId,
+        'Guardrails: never promise cures.',
+      );
+
+      expect(result).toEqual([expect.objectContaining({ hook: 'hook' })]);
+    });
+
     it('returns normalized ideas with unique generated ids for a configured brand', async () => {
       delegate.findFirst.mockResolvedValue({
         agentConfig: { voice: { tone: 'bold' } },

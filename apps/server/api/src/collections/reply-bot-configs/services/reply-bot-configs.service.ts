@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
 import { CreateReplyBotConfigDto } from '@api/collections/reply-bot-configs/dto/create-reply-bot-config.dto';
 import type { ReplyBotRateLimitsDto } from '@api/collections/reply-bot-configs/dto/reply-bot-rate-limits.dto';
 import { UpdateReplyBotConfigDto } from '@api/collections/reply-bot-configs/dto/update-reply-bot-config.dto';
@@ -169,10 +173,28 @@ export class ReplyBotConfigsService extends BaseService<
     };
   }
 
+  /** A YouTube reply bot is refused to an outside caller. */
+  override async findOne(
+    params: Parameters<BaseService<ReplyBotConfigDocument>['findOne']>[0],
+    populate: Parameters<
+      BaseService<ReplyBotConfigDocument>['findOne']
+    >[1] = [],
+  ): Promise<ReplyBotConfigDocument | null> {
+    const config = await super.findOne(params, populate);
+    if (config && isYoutubeHiddenFrom()) {
+      assertPlatformAvailable(
+        parseConfigJson((config as { config?: unknown }).config).platform ??
+          (config as { platform?: unknown }).platform,
+      );
+    }
+    return config;
+  }
+
   override async create(
     input: ReplyBotCreateInput,
     populate: (string | PopulateOption)[] = [],
   ): Promise<ReplyBotConfigDocument> {
+    assertPlatformAvailable(input.platform);
     if (!input.organizationId || !input.userId) {
       throw new BadRequestException(
         'Reply bot creation requires an organization and user id',
@@ -228,11 +250,13 @@ export class ReplyBotConfigsService extends BaseService<
     input: UpdateReplyBotConfigDto,
     populate: (string | PopulateOption)[] = [],
   ): Promise<ReplyBotConfigDocument> {
+    assertPlatformAvailable(input.platform);
     const configPatch = pickDefinedFields(input, REPLY_BOT_CONFIG_FIELDS);
     const needsExisting =
       Object.keys(configPatch).length > 0 ||
       input.isActive === true ||
-      input.monitoredAccountIds !== undefined;
+      input.monitoredAccountIds !== undefined ||
+      isYoutubeHiddenFrom();
     let existingOrganizationId: string | undefined;
     let config: Record<string, unknown> | undefined;
 
@@ -250,6 +274,7 @@ export class ReplyBotConfigsService extends BaseService<
       existingOrganizationId = existing.organizationId;
 
       const storedConfig = parseConfigJson(existing.config);
+      assertPlatformAvailable(storedConfig.platform);
       config = {
         ...storedConfig,
         ...configPatch,

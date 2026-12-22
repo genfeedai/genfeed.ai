@@ -1,5 +1,6 @@
 'use client';
 
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
 import type { IXArticleMetadata } from '@genfeedai/contracts/interfaces';
 import { sanitizeHtml } from '@genfeedai/helpers';
 import { escapeHtml } from '@genfeedai/helpers/security/escape-html.helper';
@@ -12,8 +13,6 @@ import { NotificationsService } from '@genfeedai/services/core/notifications.ser
 import { downloadUrl } from '@helpers/media/download/download.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCallback, useState } from 'react';
-
-const HTML_TAGS_PATTERN = /<[^>]*>/g;
 
 type XArticlePhase = 'idle' | 'generating' | 'generated' | 'error';
 
@@ -28,6 +27,10 @@ export interface UseXArticleComposeReturn {
   handleCopyFullArticle: () => void;
   handleDownloadImage: (url: string, filename: string) => void;
   handleGenerateHeaderImage: () => Promise<void>;
+}
+
+function toPlainText(html: string): string {
+  return stripHtmlTags(html).trim();
 }
 
 function buildXArticleClipboardPayload(
@@ -107,10 +110,6 @@ export function useXArticleCompose(
     [getArticlesService, notificationsService],
   );
 
-  const stripHtmlTags = useCallback((html: string): string => {
-    return html.replace(HTML_TAGS_PATTERN, '').trim();
-  }, []);
-
   const handleCopySection = useCallback(
     (sectionId: string) => {
       const section = metadata?.sections.find((s) => s.id === sectionId);
@@ -118,12 +117,12 @@ export function useXArticleCompose(
         return;
       }
 
-      const text = `${section.heading}\n\n${stripHtmlTags(section.content)}${
+      const text = `${section.heading}\n\n${toPlainText(section.content)}${
         section.pullQuote ? `\n\n"${section.pullQuote}"` : ''
       }`;
       clipboardService.copyToClipboard(text);
     },
-    [metadata, clipboardService, stripHtmlTags],
+    [metadata, clipboardService],
   );
 
   const handleCopyFullArticle = useCallback(() => {
@@ -134,11 +133,11 @@ export function useXArticleCompose(
     const payload = buildXArticleClipboardPayload(
       resolvedArticle,
       metadata,
-      stripHtmlTags,
+      toPlainText,
     );
 
     clipboardService.copyRichTextToClipboard(payload);
-  }, [resolvedArticle, metadata, clipboardService, stripHtmlTags]);
+  }, [resolvedArticle, metadata, clipboardService]);
 
   const handleDownloadImage = useCallback(
     (url: string, filename: string) => {

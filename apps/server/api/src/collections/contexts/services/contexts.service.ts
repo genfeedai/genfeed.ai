@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { WorkflowInitiatingActor } from '@api/authorization/brand-access/workflow-actor.util';
 import { AddEntryDto } from '@api/collections/contexts/dto/add-entry.dto';
 import { AutoCreateContextDto } from '@api/collections/contexts/dto/autocreate.dto';
@@ -537,6 +538,7 @@ export class ContextsService {
     userId?: string,
     admissionPrincipal?: ContextEmbeddingAdmissionPrincipal,
   ): Promise<ContextBase> {
+    assertPlatformAvailable(dto.platform);
     try {
       const contextBase = await this.create(
         {

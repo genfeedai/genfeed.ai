@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type {
   ManualRetryResolution,
   ResolveManualRetryParams,
@@ -553,6 +554,7 @@ async function updateTargetInTransaction(
     group.id,
     params.targetId,
   );
+  assertPlatformAvailable(existing.platform);
   assertTargetAttachmentsEditable(existing, input, GROUP_ACTION_STATES);
   const alignedInput = withPublishTime(
     existing,

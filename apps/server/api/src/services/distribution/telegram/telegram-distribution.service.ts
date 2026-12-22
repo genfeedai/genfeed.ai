@@ -15,17 +15,19 @@ import {
 } from '@genfeedai/contracts';
 import type { TelegramDistributionWorkflowInput } from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
-import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  type OnModuleInit,
+} from '@nestjs/common';
 
 interface SendOptions {
   organizationId: string;
   userId: string;
-  chatId: string;
   contentType: DistributionContentType;
   text?: string;
   mediaUrl?: string;
@@ -34,6 +36,14 @@ interface SendOptions {
   /** Which of the brand's Telegram accounts sends this. */
   credentialId?: string;
   scheduledAt?: Date;
+}
+
+/** A bot the organization connected, and the one chat it is connected to. */
+interface TelegramTarget {
+  botToken: string;
+  brandId?: string;
+  chatId: string;
+  credentialId: string;
 }
 
 interface ProcessScheduledOptions {
@@ -61,7 +71,6 @@ export class TelegramDistributionService implements OnModuleInit {
   private readonly constructorName: string = String(this.constructor.name);
 
   constructor(
-    private readonly configService: ConfigService,
     private readonly credentialsService: CredentialsService,
     private readonly distributionsService: DistributionsService,
     private readonly workflowQueue: WorkflowExecutionQueueService,
@@ -105,34 +114,19 @@ export class TelegramDistributionService implements OnModuleInit {
   ): Promise<{ distributionId: string; telegramMessageId?: string }> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
-    const distribution = await this.distributionsService.createDistribution(
-      options.organizationId,
-      options.userId,
-      {
-        brandId: options.brandId,
-        caption: options.caption,
-        chatId: options.chatId,
-        contentType: options.contentType,
-        credentialId: options.credentialId,
-        mediaUrl: options.mediaUrl,
-        text: options.text,
-      },
-      DistributionPlatform.TELEGRAM,
+    const target = await this.resolveRequestedTarget(options);
+    const distribution = await this.createDistribution(
+      options,
+      target,
       PublishStatus.PUBLISHING,
     );
 
     try {
-      const botToken = await this.resolveBotToken(
-        options.organizationId,
-        options.brandId,
-        options.credentialId,
-      );
-
       const { messageId: telegramMessageId } = await this.telegramBotApi.send(
-        botToken,
+        target.botToken,
         {
           caption: options.caption,
-          chatId: options.chatId,
+          chatId: target.chatId,
           contentType: options.contentType,
           mediaUrl: options.mediaUrl,
           text: options.text,
@@ -145,7 +139,7 @@ export class TelegramDistributionService implements OnModuleInit {
       );
 
       this.loggerService.log(`${url} sent successfully`, {
-        chatId: options.chatId,
+        chatId: target.chatId,
         contentType: options.contentType,
         distributionId: distribution.id,
       });
@@ -173,19 +167,10 @@ export class TelegramDistributionService implements OnModuleInit {
   ): Promise<{ distributionId: string }> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
-    const distribution = await this.distributionsService.createDistribution(
-      options.organizationId,
-      options.userId,
-      {
-        brandId: options.brandId,
-        caption: options.caption,
-        chatId: options.chatId,
-        contentType: options.contentType,
-        credentialId: options.credentialId,
-        mediaUrl: options.mediaUrl,
-        text: options.text,
-      },
-      DistributionPlatform.TELEGRAM,
+    const target = await this.resolveRequestedTarget(options);
+    const distribution = await this.createDistribution(
+      options,
+      target,
       PublishStatus.SCHEDULED,
       options.scheduledAt,
     );
@@ -298,11 +283,7 @@ export class TelegramDistributionService implements OnModuleInit {
     delivery: TelegramDeliveryContext,
   ): Promise<{ ready?: boolean }> {
     if (delivery.skipped) return {};
-    await this.resolveBotToken(
-      delivery.organizationId,
-      delivery.brandId,
-      delivery.credentialId,
-    );
+    await this.resolveScheduledTarget(delivery);
     return { ready: true };
   }
 
@@ -312,14 +293,10 @@ export class TelegramDistributionService implements OnModuleInit {
   ): Promise<{ skipped?: boolean; telegramMessageId?: string }> {
     if (delivery.skipped) return { skipped: true };
     if (!credential.ready) throw new Error('Telegram credential is missing');
-    const botToken = await this.resolveBotToken(
-      delivery.organizationId,
-      delivery.brandId,
-      delivery.credentialId,
-    );
-    const { messageId } = await this.telegramBotApi.send(botToken, {
+    const target = await this.resolveScheduledTarget(delivery);
+    const { messageId } = await this.telegramBotApi.send(target.botToken, {
       caption: delivery.caption,
-      chatId: delivery.chatId,
+      chatId: target.chatId,
       contentType: delivery.contentType,
       mediaUrl: delivery.mediaUrl,
       text: delivery.text,
@@ -351,54 +328,104 @@ export class TelegramDistributionService implements OnModuleInit {
     return { delivered: true };
   }
 
-  private async resolveBotToken(
-    organizationId: string,
-    brandId?: string,
-    credentialId?: string,
-  ): Promise<string> {
-    if (credentialId && !brandId) {
-      throw new Error(
+  private createDistribution(
+    options: SendOptions,
+    target: TelegramTarget,
+    status: PublishStatus,
+    scheduledAt?: Date,
+  ) {
+    return this.distributionsService.createDistribution(
+      options.organizationId,
+      options.userId,
+      {
+        brandId: target.brandId,
+        caption: options.caption,
+        chatId: target.chatId,
+        contentType: options.contentType,
+        credentialId: target.credentialId,
+        mediaUrl: options.mediaUrl,
+        text: options.text,
+      },
+      DistributionPlatform.TELEGRAM,
+      status,
+      scheduledAt,
+    );
+  }
+
+  private async resolveRequestedTarget(
+    options: SendOptions,
+  ): Promise<TelegramTarget> {
+    if (options.credentialId && !options.brandId) {
+      throw new BadRequestException(
         'A brand is required when selecting a Telegram credential',
       );
     }
+    return this.resolveTarget(options);
+  }
 
-    if (brandId) {
-      const credential = await this.credentialsService.resolveBrandAccount({
-        brandId,
-        credentialId,
-        organizationId,
-        platform: CredentialPlatform.TELEGRAM,
-      });
+  /** The send only goes to the chat it was scheduled for. */
+  private async resolveScheduledTarget(
+    delivery: TelegramDeliveryContext,
+  ): Promise<TelegramTarget> {
+    const target = await this.resolveTarget(delivery);
+    if (target.chatId !== delivery.chatId) {
+      throw new BadRequestException(
+        'The scheduled Telegram chat is no longer connected',
+      );
+    }
+    return target;
+  }
 
-      if (credential?.accessToken) {
-        return EncryptionUtil.decrypt(credential.accessToken);
-      }
+  private async resolveTarget({
+    brandId,
+    credentialId,
+    organizationId,
+  }: {
+    brandId?: string;
+    credentialId?: string;
+    organizationId: string;
+  }): Promise<TelegramTarget> {
+    const credential = brandId
+      ? await this.credentialsService.resolveBrandAccount({
+          brandId,
+          credentialId,
+          organizationId,
+          platform: CredentialPlatform.TELEGRAM,
+        })
+      : await this.credentialsService.findOneSelect(
+          {
+            ...(credentialId ? { id: credentialId } : {}),
+            accessToken: { not: null },
+            externalId: { not: null },
+            isConnected: true,
+            isDeleted: false,
+            organizationId,
+            platform: CredentialPlatform.TELEGRAM,
+          },
+          {
+            accessToken: true,
+            brandId: true,
+            externalId: true,
+            id: true,
+            isConnected: true,
+          },
+        );
 
-      throw new Error('Telegram credential not found for this brand');
+    if (
+      !credential?.isConnected ||
+      !credential.accessToken ||
+      !credential.externalId
+    ) {
+      throw new BadRequestException(
+        'Connect a Telegram bot and its chat before sending',
+      );
     }
 
-    // Fall back to org-level credential
-    const orgCredential = await this.credentialsService.findOneSelect(
-      {
-        isConnected: true,
-        organizationId: organizationId,
-        platform: CredentialPlatform.TELEGRAM,
-      },
-      { accessToken: true },
-    );
-
-    if (orgCredential?.accessToken) {
-      return EncryptionUtil.decrypt(orgCredential.accessToken);
-    }
-
-    // Fall back to global bot token from config
-    const globalToken = this.configService.get('TELEGRAM_BOT_TOKEN');
-    if (globalToken) {
-      return globalToken;
-    }
-
-    throw new Error(
-      'No Telegram bot token found. Connect a Telegram bot in settings.',
-    );
+    return {
+      botToken: EncryptionUtil.decrypt(credential.accessToken),
+      ...(credential.brandId ? { brandId: credential.brandId } : {}),
+      chatId: credential.externalId,
+      credentialId: credential.id.toString(),
+    };
   }
 }

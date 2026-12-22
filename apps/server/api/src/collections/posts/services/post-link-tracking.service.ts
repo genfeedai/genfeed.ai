@@ -1,3 +1,4 @@
+import { assertYoutubeAvailable } from '@api/action-origin/youtube-app-only.policy';
 import {
   linkedInActivityDate,
   normalizeTrackedPostLink,
@@ -133,6 +134,7 @@ export class PostLinkTrackingService {
         ...(tweet.authorUsername ? { handle: tweet.authorUsername } : {}),
       };
     } else if (normalized.platform === 'youtube') {
+      assertYoutubeAvailable();
       if (!normalized.externalId)
         throw new BadRequestException('Invalid YouTube video link');
       const video = await this.readYoutubeVideo(

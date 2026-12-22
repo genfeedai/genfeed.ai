@@ -151,62 +151,71 @@ describe('import-cycle scanner', () => {
     ]);
   });
 
-  it.each(['bridge.ts', 'bridge.spec.ts', 'generated/bridge.ts'])(
-    'preserves alias-resolved downstream production cycles through %s',
+  describe.each(['bridge.ts', 'bridge.spec.ts', 'generated/bridge.ts'])(
+    'alias-resolved downstream production cycles through %s',
     (bridge) => {
-      const root = fixture(
-        {
-          'packages/entry/src/main.ts': `import './${bridge.replace(/\.ts$/, '')}';`,
-          [`packages/entry/src/${bridge}`]: "import '@genfeedai/remote';",
-          'packages/entry/src/a.spec.ts': "import './b.spec';",
-          'packages/entry/src/b.spec.ts': "import './a.spec';",
-          'packages/remote/src/a.ts': "import '@genfeedai/remote/b';",
-          'packages/remote/src/b.ts': "import './a';",
-        },
-        {
-          '@genfeedai/remote': ['packages/remote/src/a.ts'],
-          '@genfeedai/remote/*': ['packages/remote/src/*'],
-        },
-      );
-      const result = scan(root, ['--files', 'packages/entry/src/main.ts']);
-      expect(result.error).toBeUndefined();
-      expect(result.status).toBe(1);
-      const report = JSON.parse(result.stdout);
-      expect(report.scannedWorkspaces).toEqual(['packages/entry']);
-      expect(report.newCycles).toEqual([
-        {
-          files: ['packages/remote/src/a.ts', 'packages/remote/src/b.ts'],
-          key: 'packages/remote/src/a.ts -> packages/remote/src/b.ts',
-          workspace: 'packages/remote',
-        },
-      ]);
+      function bridgeFixture() {
+        return fixture(
+          {
+            'packages/entry/src/main.ts': `import './${bridge.replace(/\.ts$/, '')}';`,
+            [`packages/entry/src/${bridge}`]: "import '@genfeedai/remote';",
+            'packages/entry/src/a.spec.ts': "import './b.spec';",
+            'packages/entry/src/b.spec.ts': "import './a.spec';",
+            'packages/remote/src/a.ts': "import '@genfeedai/remote/b';",
+            'packages/remote/src/b.ts': "import './a';",
+          },
+          {
+            '@genfeedai/remote': ['packages/remote/src/a.ts'],
+            '@genfeedai/remote/*': ['packages/remote/src/*'],
+          },
+        );
+      }
 
-      const madgeCli = path.join(
-        path.dirname(
-          createRequire(import.meta.url).resolve('madge/package.json'),
-        ),
-        'bin/cli.js',
-      );
-      const legacy = spawnSync(
-        'node',
-        [
-          madgeCli,
-          '--json',
-          '--circular',
-          '--extensions',
-          'ts,tsx',
-          '--ts-config',
-          path.join(root, 'tsconfig.json'),
-          '--exclude',
-          LEGACY_EXCLUDE_REGEX,
-          path.join(root, 'packages/entry/src'),
-        ],
-        { cwd: root, encoding: 'utf8', timeout: 15_000 },
-      );
-      expect(legacy.error).toBeUndefined();
-      expect(JSON.parse(legacy.stdout)).toEqual([
-        ['../../remote/src/a.ts', '../../remote/src/b.ts'],
-      ]);
+      it('reports the production cycle from the selected entry workspace', () => {
+        const root = bridgeFixture();
+        const result = scan(root, ['--files', 'packages/entry/src/main.ts']);
+        expect(result.error).toBeUndefined();
+        expect(result.status).toBe(1);
+        const report = JSON.parse(result.stdout);
+        expect(report.scannedWorkspaces).toEqual(['packages/entry']);
+        expect(report.newCycles).toEqual([
+          {
+            files: ['packages/remote/src/a.ts', 'packages/remote/src/b.ts'],
+            key: 'packages/remote/src/a.ts -> packages/remote/src/b.ts',
+            workspace: 'packages/remote',
+          },
+        ]);
+      });
+
+      it('confirms the same cycle with the legacy Madge CLI', () => {
+        const root = bridgeFixture();
+        const madgeCli = path.join(
+          path.dirname(
+            createRequire(import.meta.url).resolve('madge/package.json'),
+          ),
+          'bin/cli.js',
+        );
+        const legacy = spawnSync(
+          'node',
+          [
+            madgeCli,
+            '--json',
+            '--circular',
+            '--extensions',
+            'ts,tsx',
+            '--ts-config',
+            path.join(root, 'tsconfig.json'),
+            '--exclude',
+            LEGACY_EXCLUDE_REGEX,
+            path.join(root, 'packages/entry/src'),
+          ],
+          { cwd: root, encoding: 'utf8', timeout: 15_000 },
+        );
+        expect(legacy.error).toBeUndefined();
+        expect(JSON.parse(legacy.stdout)).toEqual([
+          ['../../remote/src/a.ts', '../../remote/src/b.ts'],
+        ]);
+      });
     },
   );
 

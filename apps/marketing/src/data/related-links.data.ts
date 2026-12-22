@@ -3,6 +3,7 @@ import { competitors } from '@data/competitors.data';
 import { integrations } from '@data/integrations.data';
 import { MCP_SCHEDULE_PATH } from '@data/mcp-schedule.data';
 import { POSTIZ_ALTERNATIVE_PATH } from '@data/postiz-alternative.data';
+import { IS_YOUTUBE_OUTLIERS_PAUSED } from '@genfeedai/contracts';
 
 import { appProducts, getRelatedAppProducts } from './app-products.data';
 
@@ -327,11 +328,15 @@ const TOOLS: readonly RelatedLink[] = [
     href: '/tools/ai-model-selector',
     label: 'AI model selector',
   },
-  {
-    description: "Find a channel's breakout videos.",
-    href: '/tools/youtube-outliers',
-    label: 'YouTube outlier finder',
-  },
+  ...(IS_YOUTUBE_OUTLIERS_PAUSED
+    ? []
+    : [
+        {
+          description: "Find a channel's breakout videos.",
+          href: '/tools/youtube-outliers',
+          label: 'YouTube outlier finder',
+        },
+      ]),
   {
     description: 'Turn a public YouTube video into short clips.',
     href: '/tools/youtube-clipper',

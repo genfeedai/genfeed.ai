@@ -14,6 +14,7 @@ const REQUEST = closedObjectSchema(
   {
     brandId: STRING_SCHEMA,
     endDate: STRING_SCHEMA,
+    isYoutubeExcluded: BOOLEAN_SCHEMA,
     organizationId: STRING_SCHEMA,
     recipientEmails: arraySchema(STRING_SCHEMA),
     startDate: STRING_SCHEMA,
@@ -148,6 +149,7 @@ const DELIVERY = closedObjectSchema(
     endDate: STRING_SCHEMA,
     destinationUrl: STRING_SCHEMA,
     html: STRING_SCHEMA,
+    isYoutubeExcluded: BOOLEAN_SCHEMA,
     subject: STRING_SCHEMA,
   },
   [

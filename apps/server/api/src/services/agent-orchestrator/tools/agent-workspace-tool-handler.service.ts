@@ -1,3 +1,4 @@
+import { hiddenYoutubeWhere } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { resolveGenerationBrand } from '@api/collections/brands/utils/resolve-generation-brand.util';
@@ -477,6 +478,12 @@ export class AgentWorkspaceToolHandler {
     const brandId = readRequiredString(params.brandId);
     if (brandId) matchStage.brandId = brandId;
     const executionState = params.executionState;
+    const axisFilters: Record<string, unknown>[] = [];
+    // Leave YouTube out for an outside caller; a post with no platform stays in.
+    const hiddenYoutube = hiddenYoutubeWhere('youtube');
+    if (hiddenYoutube.platform) {
+      axisFilters.push({ OR: [{ platform: null }, hiddenYoutube] });
+    }
     if (
       typeof executionState === 'string' &&
       Object.values(TargetExecutionState).includes(
@@ -484,10 +491,11 @@ export class AgentWorkspaceToolHandler {
       )
     ) {
       // An Inbox receipt reads `published` but is not live: it lists as a draft.
-      matchStage.AND = [
+      axisFilters.push(
         postRollupExecutionStateFilter(executionState as TargetExecutionState),
-      ];
+      );
     }
+    if (axisFilters.length > 0) matchStage.AND = axisFilters;
     const posts = await this.postsService.findAll(
       {
         include: agentPostPreviewInclude(ctx.organizationId),

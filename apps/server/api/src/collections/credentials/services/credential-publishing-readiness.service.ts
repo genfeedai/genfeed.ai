@@ -1,3 +1,4 @@
+import { hiddenYoutubeWhere } from '@api/action-origin/youtube-app-only.policy';
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import { buildGenfeedProfileReadiness } from '@api/collections/credentials/utils/genfeed-profile-readiness.util';
 import { PublishingProviderSetupService } from '@api/collections/publishing-setup/services/publishing-provider-setup.service';
@@ -249,7 +250,11 @@ export class CredentialPublishingReadinessService {
     const rows = (await this.prisma.credential.findMany({
       orderBy: { createdAt: 'asc' },
       select: READINESS_CREDENTIAL_SELECT,
-      where: scopedWhere(organizationId, { brandId, isConnected: true }),
+      where: scopedWhere(organizationId, {
+        brandId,
+        isConnected: true,
+        ...hiddenYoutubeWhere('YOUTUBE'),
+      }),
     })) as ReadinessCredentialRow[];
 
     return [...this.buildReadinessByCredentialId(rows).values()];

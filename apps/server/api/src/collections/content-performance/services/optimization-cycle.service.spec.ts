@@ -1,3 +1,11 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
+import type { ActionOriginContext } from '@genfeedai/contracts';
+
 vi.mock('@genfeedai/prisma', async () => {
   const { canonicalPrismaMock } = await import(
     '@api/shared/testing/prisma-mock'
@@ -7,6 +15,14 @@ vi.mock('@genfeedai/prisma', async () => {
 
 import { OptimizationCycleService } from '@api/collections/content-performance/services/optimization-cycle.service';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+
+const STORED = [
+  { platform: 'YOUTUBE' },
+  { platform: 'youtube' },
+  { platform: 'TIKTOK' },
+  { platform: null },
+];
+const WITHOUT_YOUTUBE = [{ platform: 'TIKTOK' }, { platform: null }];
 
 describe('OptimizationCycleService', () => {
   const aggregate = vi.fn();
@@ -353,5 +369,39 @@ describe('OptimizationCycleService', () => {
         vi.useRealTimers();
       }
     });
+  });
+
+  describe('YouTube outside the app', () => {
+    async function wheresRead(origin: ActionOriginContext) {
+      await runWithActionOrigin(origin, async () => {
+        await service.getCycleHistory('org-1', 'brand-1');
+        await service.runOptimizationCycle('org-1', 'brand-1');
+      });
+      return [aggregate, findMany, groupBy].flatMap((read) =>
+        read.mock.calls.map(([args]) => args.where),
+      );
+    }
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube results out for %s',
+      async (_caller, origin) => {
+        const wheres = await wheresRead(origin);
+        expect(wheres.length).toBeGreaterThan(1);
+        for (const where of wheres) {
+          expect(rowsMatchingPlatformWhere(STORED, where)).toEqual(
+            WITHOUT_YOUTUBE,
+          );
+        }
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'keeps YouTube results for %s',
+      async (_caller, origin) => {
+        for (const where of await wheresRead(origin)) {
+          expect(rowsMatchingPlatformWhere(STORED, where)).toEqual(STORED);
+        }
+      },
+    );
   });
 });

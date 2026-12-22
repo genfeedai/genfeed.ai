@@ -5,6 +5,11 @@ vi.mock('@genfeedai/prisma', async () => {
   return canonicalPrismaMock();
 });
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { PostVariationSourceGuard } from '@api/collections/posts/guards/post-variation-source.guard';
 import type { SourcePostVariationRequest } from '@api/collections/posts/services/source-post-variation.types';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -154,4 +159,58 @@ describe('PostVariationSourceGuard', () => {
     );
     expect(request.creditsOutputCount).toBeUndefined();
   });
+
+  describe('a stored YouTube post as the source', () => {
+    beforeEach(() => {
+      prisma.post.findFirst.mockResolvedValue({
+        description: 'A video description.',
+        id: 'post-1',
+        platform: 'youtube',
+        url: null,
+      });
+    });
+
+    it.each(OUTSIDE_CALLERS)('refuses %s', async (_name, caller) => {
+      const { context, request } = createContext({
+        platform: 'linkedin',
+        postId: 'post-1',
+      });
+      await expect(
+        runWithActionOrigin(caller, () => guard.canActivate(context)),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(request.resolvedPostVariationSource).toBeUndefined();
+    });
+
+    it.each(IN_APP_CALLERS)('accepts it from %s', async (_name, caller) => {
+      const { context } = createContext({
+        platform: 'linkedin',
+        postId: 'post-1',
+      });
+      await expect(
+        runWithActionOrigin(caller, () => guard.canActivate(context)),
+      ).resolves.toBe(true);
+    });
+  });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses a YouTube trend reference for %s',
+    async (_name, caller) => {
+      prisma.trendSourceReference.findFirst.mockResolvedValue({
+        canonicalUrl: 'https://www.youtube.com/watch?v=1',
+        data: { text: 'YouTube trend content.' },
+        id: 'reference-1',
+        platform: 'youtube',
+      });
+      const { context, request } = createContext({
+        platform: 'linkedin',
+        sourceReferenceId: 'reference-1',
+        trendId: 'trend-1',
+      });
+
+      await expect(
+        runWithActionOrigin(caller, () => guard.canActivate(context)),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(request.resolvedPostVariationSource).toBeUndefined();
+    },
+  );
 });

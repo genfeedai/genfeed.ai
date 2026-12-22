@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { AuthorReplyLoopService } from '@api/services/reply-bot/author-reply-loop.service';
 import {
   buildAuthorReplyDraftWorkflowDefinition,
@@ -523,6 +529,109 @@ describe('AuthorReplyLoopService', () => {
       await expect(
         service.findResponderOwnerUserId('org-1', 'brand-1'),
       ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('YouTube stays inside the Genfeed app', () => {
+    const draftParams = (platform: 'twitter' | 'youtube') => ({
+      brandId: 'brand-1',
+      commentAuthor: 'fan',
+      commentId: 'comment-1',
+      commentText: 'Great video',
+      organizationId: 'org-1',
+      platform,
+      userId: 'user-1',
+    });
+    const sendParams = (platform: 'twitter' | 'youtube') => ({
+      ...draftParams(platform),
+      parentPostId: 'post-1',
+      replyText: 'Thanks',
+    });
+
+    describe.each(OUTSIDE_CALLERS)('for %s', (_name, context) => {
+      it('refuses the YouTube responder', async () => {
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.ensureAuthorResponder({
+              brandId: 'brand-1',
+              organizationId: 'org-1',
+              platform: 'youtube',
+              userId: 'user-1',
+            }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(replyBotConfigsService.create).not.toHaveBeenCalled();
+      });
+
+      it('refuses the YouTube inbox', async () => {
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.getInbox({
+              brandId: 'brand-1',
+              organizationId: 'org-1',
+              platform: 'youtube',
+            }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(socialMonitorService.getContentComments).not.toHaveBeenCalled();
+      });
+
+      it('refuses to draft a YouTube reply', async () => {
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.draftReply(draftParams('youtube')),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(systemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
+      });
+
+      it('refuses to send a YouTube reply', async () => {
+        await expect(
+          runWithActionOrigin(context, () =>
+            service.sendReply(sendParams('youtube')),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(systemWorkflowRunner.runWorkflow).not.toHaveBeenCalled();
+      });
+
+      it('still drafts a reply on another platform', async () => {
+        await runWithActionOrigin(context, () =>
+          service.draftReply(draftParams('twitter')),
+        );
+
+        expect(systemWorkflowRunner.runWorkflow).toHaveBeenCalled();
+      });
+    });
+
+    describe.each(IN_APP_CALLERS)('for %s', (_name, context) => {
+      it('still drafts a YouTube reply', async () => {
+        await runWithActionOrigin(context, () =>
+          service.draftReply(draftParams('youtube')),
+        );
+
+        expect(systemWorkflowRunner.runWorkflow).toHaveBeenCalled();
+      });
+
+      it('still sends a YouTube reply', async () => {
+        systemWorkflowRunner.runWorkflow.mockResolvedValue({
+          provenance: {
+            executionId: 'execution-1',
+            workflowId: 'workflow-1',
+            workflowLabel: 'Author Reply Loop',
+          },
+          result: {
+            commentId: 'comment-1',
+            replyText: 'Thanks',
+            success: true,
+          },
+        });
+
+        await runWithActionOrigin(context, () =>
+          service.sendReply(sendParams('youtube')),
+        );
+
+        expect(systemWorkflowRunner.runWorkflow).toHaveBeenCalled();
+      });
     });
   });
 });

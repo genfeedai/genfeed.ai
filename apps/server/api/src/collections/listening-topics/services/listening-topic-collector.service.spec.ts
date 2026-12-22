@@ -5,6 +5,11 @@ vi.mock('@genfeedai/prisma', async () => {
   return canonicalPrismaMock();
 });
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { ListeningTopicCollectorService } from '@api/collections/listening-topics/services/listening-topic-collector.service';
 import {
   ListeningEvidenceType,
@@ -579,5 +584,79 @@ describe('ListeningTopicCollectorService', () => {
     expect(
       stored.map(({ externalId }: { externalId: string }) => externalId),
     ).toEqual(['post-missing', 'post-und']);
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    const setup = (platforms: ListeningSourcePlatform[]) => {
+      const topic = createTopic(platforms.length);
+      topic.sources = topic.sources.map((source, index) => ({
+        ...source,
+        platform: platforms[index],
+        source: { ...source.source, platform: platforms[index] },
+      }));
+      const harness = createHarness(topic);
+      const collected: string[] = [];
+      harness.sourceCollector.collectTimeline.mockImplementation(
+        async (platform: string, handle: string) => {
+          collected.push(platform);
+          return { handle, platform, posts: [] };
+        },
+      );
+      return { collected, harness };
+    };
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses to collect a YouTube-only topic for %s',
+      async (_name, origin) => {
+        const { collected, harness } = setup([ListeningSourcePlatform.YOUTUBE]);
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            harness.service.collectScoped('topic-1', {}, context),
+          ),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+        expect(collected).toEqual([]);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'collects only the other networks of a mixed topic for %s',
+      async (_name, origin) => {
+        const { collected, harness } = setup([
+          ListeningSourcePlatform.TWITTER,
+          ListeningSourcePlatform.YOUTUBE,
+        ]);
+
+        await runWithActionOrigin(origin, () =>
+          harness.service.collectScoped('topic-1', {}, context),
+        );
+
+        expect(collected).toEqual(['twitter']);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still collects YouTube for %s',
+      async (_name, origin) => {
+        const { collected, harness } = setup([
+          ListeningSourcePlatform.TWITTER,
+          ListeningSourcePlatform.YOUTUBE,
+        ]);
+
+        await runWithActionOrigin(origin, () =>
+          harness.service.collectScoped('topic-1', {}, context),
+        );
+
+        expect(collected).toEqual(['twitter', 'youtube']);
+      },
+    );
+
+    it('still collects YouTube in the scheduled sweep', async () => {
+      const { collected, harness } = setup([ListeningSourcePlatform.YOUTUBE]);
+
+      await harness.service.collectScoped('topic-1', {}, context);
+
+      expect(collected).toEqual(['youtube']);
+    });
   });
 });

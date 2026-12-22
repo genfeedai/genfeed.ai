@@ -1,3 +1,4 @@
+import { isYoutubePlatform } from '@api/action-origin/youtube-app-only.policy';
 import {
   assertValidChannelTargetSchedule,
   InvalidChannelTargetScheduleException,
@@ -5,7 +6,6 @@ import {
 } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import { createPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { PublishApprovalsService } from '@api/index';
-import { isYoutubePlatform } from '@api/publish-approvals/youtube-member-approval';
 import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
 import {
   deriveReleaseStatusProjectionFromTargets,

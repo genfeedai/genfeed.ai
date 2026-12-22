@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeDataFilters,
+} from '@api/action-origin/youtube-app-only.policy';
 import type {
   CreativePattern,
   CreativePatternDocument,
@@ -179,6 +183,7 @@ export class CreativePatternsService {
     const limit = options?.limit ?? DEFAULT_TOP_PATTERN_LIMIT;
     const now = new Date();
     const dataFilters: Prisma.CreativePatternWhereInput[] = [
+      ...hiddenYoutubeDataFilters(),
       {
         OR: [
           { data: { equals: 'public', path: ['scope'] } },
@@ -223,8 +228,11 @@ export class CreativePatternsService {
   private buildDataFilters(
     filters: Omit<CreativePatternListFilters, 'organizationId'>,
   ): Prisma.CreativePatternWhereInput[] {
-    const dataFilters: Prisma.CreativePatternWhereInput[] = [];
+    const dataFilters: Prisma.CreativePatternWhereInput[] = [
+      ...hiddenYoutubeDataFilters(),
+    ];
     if (filters.platform) {
+      assertPlatformAvailable(filters.platform);
       dataFilters.push({
         data: { equals: filters.platform, path: ['platform'] },
       });

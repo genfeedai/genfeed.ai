@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { SocialInboxSuggestedReplyService } from '@api/collections/social-inbox/services/social-inbox-suggested-reply.service';
 import type { ReplyGenerationService } from '@api/services/reply-bot/reply-generation.service';
 import { CONVERSATION_MESSAGE_MAX_CHARS } from '@api/services/reply-bot/reply-generation.service';
@@ -187,4 +192,35 @@ describe('Social inbox suggested reply', () => {
     ).rejects.toThrow();
     expect(generation.generateReply).not.toHaveBeenCalled();
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'drafts no reply to a YouTube comment for %s',
+    async (_name, caller) => {
+      const { generation, service } = setup('youtube');
+      await expect(
+        runWithActionOrigin(caller, () =>
+          service.suggestReply(
+            { organizationId: 'org-1', userId: 'user-1' },
+            'conversation-1',
+          ),
+        ),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(generation.generateReply).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(IN_APP_CALLERS)(
+    'drafts a reply to a YouTube comment for %s',
+    async (_name, caller) => {
+      const { service } = setup('youtube');
+      await expect(
+        runWithActionOrigin(caller, () =>
+          service.suggestReply(
+            { organizationId: 'org-1', userId: 'user-1' },
+            'conversation-1',
+          ),
+        ),
+      ).resolves.toMatchObject({ id: 'conversation-1' });
+    },
+  );
 });

@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
 import { AgentPublishAuditsService } from '@api/collections/agent-publish-audits/services/agent-publish-audits.service';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
@@ -44,11 +48,11 @@ import { assertAgentPublishingScope } from '@api/services/agent-orchestrator/too
 import {
   buildAgentPublishTargetProposals,
   collectInvalidTargetBlockers,
+  connectedPlatforms,
   formatTargetBlockersError,
   normalizePublishPlatforms,
   parseAgentPublishTargetPayloads,
   readCredentialId,
-  readDomainPlatform,
   resolvePublishMediaKind,
   resolvePublishValidationMedia,
   toCanonicalChannelTarget,
@@ -71,7 +75,6 @@ import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import {
   AgentAutonomyMode,
   AgentPublishDecision,
-  CredentialPlatform,
   PostVisibility,
   ReleaseStatus,
 } from '@genfeedai/contracts';
@@ -621,9 +624,14 @@ export class AgentPublishToolHandler {
       filter.platform = { in: params.platforms };
     }
 
-    return (await this.credentialsService.find(filter)) as unknown as Array<
-      Record<string, unknown>
-    >;
+    const credentials = (await this.credentialsService.find(
+      filter,
+    )) as unknown as Array<Record<string, unknown>>;
+    // A turn started outside the app never gets a YouTube target to offer.
+    return withoutHiddenYoutube(
+      credentials,
+      (credential) => credential.platform,
+    );
   }
 
   async buildPublishCardResult(
@@ -654,19 +662,13 @@ export class AgentPublishToolHandler {
     }
 
     const requestedPlatforms = params.platforms ?? [];
+    for (const platform of requestedPlatforms)
+      assertPlatformAvailable(platform);
     const credentials = await this.resolveBrandCredentials({
       brandId: ingredient.brandId,
       organizationId: ctx.organizationId,
     });
-    const availablePlatforms = Array.from(
-      new Set(
-        credentials
-          .map((credential) => readDomainPlatform(credential.platform))
-          .filter((platform): platform is CredentialPlatform =>
-            Boolean(platform),
-          ),
-      ),
-    );
+    const availablePlatforms = connectedPlatforms(credentials);
 
     if (availablePlatforms.length === 0) {
       return {
@@ -868,6 +870,7 @@ export class AgentPublishToolHandler {
         requestedScheduledAt,
         requestedTargets,
       } = this.readPublishRequest(params);
+      for (const platform of platforms) assertPlatformAvailable(platform);
       const scheduledDate = requestedScheduledAt
         ? new Date(requestedScheduledAt)
         : undefined;

@@ -298,6 +298,7 @@ describe('SystemWorkflowRunnerService definitions', () => {
     await runner.startWorkflow({
       actionType: definition.canonicalId,
       canonicalId: definition.canonicalId,
+      idempotencyKey: 'queued-system-run:platform-system-workflow:9:1800',
       organizationId: 'tenant-org',
       source: 'test',
       userId: 'tenant-user',
@@ -339,6 +340,7 @@ describe('SystemWorkflowRunnerService definitions', () => {
         isSystemAction: true,
       }),
       expect.anything(),
+      'queued-system-run:platform-system-workflow:9:1800',
     );
   });
 
@@ -2853,6 +2855,7 @@ describe('registered RSS Publishing module admission', () => {
       expect.any(Object),
       expect.any(Object),
       expect.any(String),
+      undefined,
     );
   });
 });

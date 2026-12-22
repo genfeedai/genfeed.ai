@@ -3,7 +3,11 @@ import { ReviewGateNotificationService } from '@api/collections/workflows/servic
 import type { PendingReviewGateState } from '@api/collections/workflows/services/workflow-executor.types';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { ActivityKey, NotificationChannel } from '@genfeedai/contracts';
+import {
+  ActivityKey,
+  NotificationChannel,
+  YOUTUBE_APP_ONLY_MESSAGE,
+} from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import { ModuleRef } from '@nestjs/core';
@@ -291,6 +295,53 @@ describe('ReviewGateNotificationService', () => {
     it('is a no-op when no task id is present', async () => {
       await service.resolvePendingTask('org-1', undefined, 'approved');
       expect(tasksService.closeReviewed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('drafts of a YouTube workflow', () => {
+    const draft = {
+      inputCaption: 'My next video',
+      inputMedia: 'https://cdn/video.mp4',
+    };
+    const webhook = {
+      ...draft,
+      notifyChannels: [NotificationChannel.WEBHOOK],
+      webhookUrl: 'https://example.com/hook',
+    };
+
+    it('tells the webhook a review waits without sending the draft', async () => {
+      await service.dispatchPendingNotifications(pending(webhook), {
+        ...CTX,
+        isYoutubeWorkflow: true,
+      });
+      const [, body] = httpService.post.mock.calls[0];
+      expect(body).toMatchObject({
+        event: 'review_gate.pending',
+        notice: YOUTUBE_APP_ONLY_MESSAGE,
+      });
+      expect(JSON.stringify(body)).not.toContain('My next video');
+      expect(JSON.stringify(body)).not.toContain('video.mp4');
+    });
+
+    it('still sends the draft of any other workflow', async () => {
+      await service.dispatchPendingNotifications(pending(webhook), CTX);
+      const [, body] = httpService.post.mock.calls[0];
+      expect(body).toMatchObject(draft);
+      expect(body).not.toHaveProperty('notice');
+    });
+
+    it('replaces the caption in Slack', async () => {
+      await service.dispatchPendingNotifications(
+        pending({
+          ...draft,
+          notifyChannels: [NotificationChannel.SLACK],
+          slackChannel: '#content-review',
+        }),
+        { ...CTX, isYoutubeWorkflow: true },
+      );
+      const sent = JSON.stringify(recordedDestinations());
+      expect(sent).toContain(YOUTUBE_APP_ONLY_MESSAGE);
+      expect(sent).not.toContain('My next video');
     });
   });
 });

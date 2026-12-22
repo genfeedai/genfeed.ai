@@ -1,3 +1,4 @@
+import { withoutHiddenYoutube } from '@api/action-origin/youtube-app-only.policy';
 import type { AgentStrategyDocument } from '@api/collections/agent-strategies/schemas/agent-strategy.schema';
 import type { AgentStrategyOpportunityDocument } from '@api/collections/agent-strategies/schemas/agent-strategy-opportunity.schema';
 import {
@@ -205,7 +206,8 @@ export class AgentStrategyAutopilotPlanningService {
       return;
     }
 
-    for (const platform of platforms.slice(0, 3)) {
+    const available = withoutHiddenYoutube(platforms, (value) => value);
+    for (const platform of available.slice(0, 3)) {
       const trends = refreshTrends
         ? await this.trendsService
             .fetchAndCachePlatformTrends(

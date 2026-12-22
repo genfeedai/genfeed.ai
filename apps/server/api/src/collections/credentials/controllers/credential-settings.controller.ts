@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { verifyBrandAccess } from '@api/collections/brands/controllers/brand-access.helpers';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
@@ -61,6 +62,7 @@ export class CredentialSettingsController {
       },
     );
     if (!credential) throw new NotFoundException('Credential', credentialId);
+    assertPlatformAvailable(credential.platform);
     // A connection limited to some brands never reaches a channel of another
     // brand, and never one that belongs to no brand.
     if (credential.brandId) {

@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { ChatMessageEditService } from '@api/collections/posts/services/chat-message-edit.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -142,6 +143,7 @@ export class PostPlatformEditService {
     if (!post) {
       throw new NotFoundException('Post', postId);
     }
+    assertPlatformAvailable(post.platform);
     if (!post.externalId) {
       throw new BadRequestException(
         'This post is not published on a network yet. Edit it normally; there is no network copy to change.',

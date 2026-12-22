@@ -1,4 +1,8 @@
 import {
+  assertPlatformAvailable,
+  hiddenYoutubeSql,
+} from '@api/action-origin/youtube-app-only.policy';
+import {
   type AnalyticsPeriodSelection,
   analyticsPeriodEngagementSql,
   analyticsPeriodGrowthSeriesSql,
@@ -97,6 +101,8 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     if (!platform) {
       return Prisma.empty;
     }
+
+    assertPlatformAvailable(platform);
 
     // The column holds the Prisma label (`INSTAGRAM`); callers pass the domain
     // id (`instagram`). An unknown value keeps its raw text and matches nothing.
@@ -337,6 +343,7 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
           AND pa."date" >= ${startDate} AND pa."date" <= ${endDate}
           ${brandFilter}
           ${orgFilter}
+          ${hiddenYoutubeSql('pa."platform"')}
         ORDER BY pa."postId", pa."platform", pa."date" DESC
       ),
       hour_stats AS (
@@ -515,6 +522,7 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         AND p."publishedAt" <= ${endDate}
         AND (p."publishedAt" >= ${startDate} OR ${includeHistoricalUncollected})
         ${uncollectedScope}
+        ${hiddenYoutubeSql('p.platform')}
         AND NOT EXISTS (
           SELECT 1 FROM post_analytics uncollected
           WHERE uncollected."postId" = p.id AND uncollected."organizationId" = p."organizationId"
@@ -786,7 +794,7 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       ? Prisma.sql`AND pa."postId" = ${postId}`
       : Prisma.empty;
 
-    return Prisma.sql`${outlierFilter} ${postFilter}`;
+    return Prisma.sql`${outlierFilter} ${postFilter} ${hiddenYoutubeSql('pa."platform"')}`;
   }
 
   private async fetchViralHookVideos(

@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
 import { NOT_PROVIDER_DRAFT_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import {
   extensionPublicationAnalyticsAvailability,
@@ -140,6 +144,7 @@ function publicationWhere(
     throw new ForbiddenException(
       'Publication query brand must match its scope',
     );
+  assertPlatformAvailable(query.platform);
   const filters: Prisma.PostWhereInput[] = [];
   if (query.pageUrl) {
     if (!query.platform)
@@ -187,7 +192,9 @@ function publicationWhere(
     isDeleted: false,
     brand: { organizationId: scope.organizationId, isDeleted: false },
     targetExecutionState: TargetExecutionState.PUBLISHED,
-    platform: query.platform ?? { in: platformSchema.options },
+    platform: query.platform ?? {
+      in: withoutHiddenYoutube(platformSchema.options, (platform) => platform),
+    },
     ...(query.source ? { source: query.source } : {}),
     ...(query.credentialId ? { credentialId: { in: query.credentialId } } : {}),
     ...(query.externalId ? { externalId: query.externalId } : {}),

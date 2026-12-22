@@ -1,3 +1,4 @@
+import { assertYoutubeAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import {
@@ -66,6 +67,7 @@ export class YoutubeController {
     @CurrentUser() user: User,
     @Body() createCredentialDto: ConnectCredentialDto,
   ) {
+    assertYoutubeAvailable();
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     this.loggerService.log(url, createCredentialDto);
@@ -129,6 +131,7 @@ export class YoutubeController {
     @CurrentUser() user: User,
     @Body() createCredentialVerifyDto: CreateCredentialVerifyDto,
   ) {
+    assertYoutubeAvailable();
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     const correlationId = readYoutubeVerifyCorrelationId(
       request.headers as Record<string, unknown> | undefined,
@@ -186,6 +189,7 @@ export class YoutubeController {
     @CurrentUser() user: User,
     @Param('credentialId') credentialId: string,
   ) {
+    assertYoutubeAvailable();
     await this.youtubeAuthorizedSignalsService.refresh({
       credentialId,
       organizationId: user.organizationId,
@@ -227,6 +231,7 @@ export class YoutubeController {
     @Query('credentialId') credentialId?: string,
     @Query('organizationId') organizationId?: string,
   ) {
+    assertYoutubeAvailable();
     const tenant = CollectionFilterUtil.resolveListOrganizationId(
       { brandId, organizationId },
       user,
@@ -277,6 +282,7 @@ export class YoutubeController {
 
   @Get('trends')
   async getTrends() {
+    assertYoutubeAvailable();
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(url);
 
@@ -300,6 +306,7 @@ export class YoutubeController {
 
   @Get('metadata/:videoId')
   async getVideoMetadata(@Param('videoId') videoId: string) {
+    assertYoutubeAvailable();
     const metadata = await this.youtubeService.getVideoMetadata(videoId);
 
     return {

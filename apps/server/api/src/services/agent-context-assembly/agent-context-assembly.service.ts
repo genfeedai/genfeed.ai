@@ -1,3 +1,7 @@
+import {
+  hiddenYoutubeNullableWhere,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
 import { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
 import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-os-revisions.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
@@ -838,6 +842,7 @@ export class AgentContextAssemblyService {
       brandId,
       platform || 'all',
       query?.trim() || 'recency',
+      ...(isYoutubeHiddenFrom() ? ['without-youtube'] : []),
     );
 
     const summaries = await this.cacheService.getOrSet(
@@ -960,6 +965,8 @@ export class AgentContextAssemblyService {
         brandId,
         createdAt: { gte: cutoff },
         ...(platform ? { platform } : {}),
+        // Drafts with no network yet stay in, so null platforms are kept.
+        ...hiddenYoutubeNullableWhere('youtube'),
       }),
     });
 

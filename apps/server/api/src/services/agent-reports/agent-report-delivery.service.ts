@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { hiddenYoutubeChatAppPostFilters } from '@api/action-origin/youtube-app-only.policy';
 import { CredentialCryptoService } from '@api/collections/credentials/services/credential-crypto.service';
 import { AgentReportAccessService } from '@api/services/agent-reports/agent-report-access.service';
 import {
@@ -94,6 +95,7 @@ export class AgentReportDeliveryService {
       typeof payload.executionId === 'string'
         ? await this.prisma.post.findMany({
             where: scopedWhere(input.organizationId, {
+              AND: hiddenYoutubeChatAppPostFilters(),
               agentStrategyId: strategy.id,
               brandId: strategy.brandId,
               workflowExecutionId: payload.executionId,
@@ -101,8 +103,8 @@ export class AgentReportDeliveryService {
               targetExecutionState: TargetExecutionState.DRAFT,
             }),
             orderBy: { createdAt: 'asc' },
+            select: { id: true, label: true, updatedAt: true },
             take: 5,
-            select: { id: true, updatedAt: true, label: true },
           })
         : [];
     const buttons: Array<{ token: string; label: string }> = [];

@@ -1,6 +1,12 @@
 import { getActionOriginContext } from '@api/action-origin/action-origin.context';
 import {
+  assertYoutubeAvailable,
+  isYoutubePlatform,
+  type YoutubeAccessSource,
+} from '@api/action-origin/youtube-app-only.policy';
+import {
   isInteractiveApprovalOrigin,
+  readProvenanceGenerationEntry,
   readProvenanceOrigin,
   readProvenanceThreadConfirmed,
   readProvenanceYoutubeApprovalId,
@@ -43,13 +49,8 @@ export class YoutubeMemberApprovalRequiredException extends ConflictException {
   }
 }
 
-export function isYoutubePlatform(platform: unknown): boolean {
-  return typeof platform === 'string' && platform.toLowerCase() === 'youtube';
-}
-
 /** What says a member answered for a YouTube call: where it started, and any card approval. */
-export interface YoutubeApprovalSource {
-  origin: ActionOrigin;
+export interface YoutubeApprovalSource extends YoutubeAccessSource {
   /** The MCP approval the member answered Approve on, proven by the MCP adapter. */
   youtubeApprovalId?: string | undefined;
   /** The in-app agent acted after the member pressed Approve on its card in the thread. */
@@ -68,6 +69,8 @@ export function assertYoutubeMemberApproval(
   action: YoutubeMemberAction,
   source: YoutubeApprovalSource = getActionOriginContext(),
 ): void {
+  // Outside callers never reach YouTube, approved or not (youtube-app-only.policy).
+  assertYoutubeAvailable(source);
   if (isInteractiveApprovalOrigin(source.origin)) return;
   if (source.origin === ActionOrigin.MCP && source.youtubeApprovalId) return;
   if (source.origin === ActionOrigin.AGENT && source.isMemberConfirmedInThread)
@@ -85,6 +88,7 @@ export function assertYoutubeUploadStillApproved(
 ): void {
   if (!isYoutubePlatform(platform)) return;
   assertYoutubeMemberApproval('upload', {
+    generationEntry: readProvenanceGenerationEntry(provenance),
     isMemberConfirmedInThread: readProvenanceThreadConfirmed(provenance),
     origin: readProvenanceOrigin(provenance),
     youtubeApprovalId: readProvenanceYoutubeApprovalId(provenance),

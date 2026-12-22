@@ -1,7 +1,7 @@
-import * as cheerio from 'cheerio';
+import { loadMarkup } from '@api/shared/utils/load-markup/load-markup.util';
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 const WHITESPACE_RUN_PATTERN = /\s+/;
 const SENTENCE_BOUNDARY_PATTERN = /(?<=[.!?])\s+/;
 const ALPHANUMERIC_CHAR_PATTERN = /[a-z0-9]/i;
@@ -18,15 +18,13 @@ export function stripHtmlToText(html: string): string {
   }
   // cheerio gives accurate text extraction; fall back to regex if parse fails.
   try {
-    return cheerio
-      .load(html)
+    return loadMarkup(html)
       .root()
       .text()
       .replace(WHITESPACE_RUNS_PATTERN, ' ')
       .trim();
   } catch {
-    return html
-      .replace(HTML_TAGS_PATTERN, ' ')
+    return stripHtmlTags(html, ' ')
       .replace(WHITESPACE_RUNS_PATTERN, ' ')
       .trim();
   }

@@ -1,3 +1,4 @@
+import { youtubeExclusionKeySuffix } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { AnalyticsPublicationScopeQueryDto } from '@api/collections/posts/dto/analytics-publication-scope-query.dto';
@@ -399,7 +400,7 @@ export class PostsAnalyticsController {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     try {
       // Check organization-wide rate limiting - one refresh per hour
-      const lastRefreshKey = `analytics_refresh_all:${user.organizationId}`;
+      const lastRefreshKey = `analytics_refresh_all:${user.organizationId}${youtubeExclusionKeySuffix()}`;
       const lastRefresh = await this.postsService.getCachedData(lastRefreshKey);
 
       if (lastRefresh) {

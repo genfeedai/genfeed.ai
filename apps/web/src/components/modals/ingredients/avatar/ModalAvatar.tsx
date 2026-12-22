@@ -20,7 +20,8 @@ import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
-import { Textarea } from '@ui/primitives/textarea';
+import { FormTextarea } from '@ui/primitives/textarea.form';
+
 import { ArrowUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useEffect, useMemo } from 'react';
@@ -126,7 +127,7 @@ export default function ModalAvatar({
 
           <div className="flex flex-col gap-2 w-full md:w-1/2">
             <FormControl label={translate('text')}>
-              <Textarea
+              <FormTextarea
                 name="text"
                 placeholder={translate('enterAText')}
                 control={form.control}

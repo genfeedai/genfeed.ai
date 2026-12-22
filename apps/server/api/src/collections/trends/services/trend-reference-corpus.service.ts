@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubePerformanceWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import type {
   TrendCorpusFreshnessResult,
   TrendPromptReferencePackResult,
@@ -234,6 +238,7 @@ export class TrendReferenceCorpusService {
     brandId: string | undefined,
     options: ReferenceQueryOptions = {},
   ): Promise<TrendSourceReferenceResult> {
+    assertPlatformAvailable(options.platform);
     const limit = this.normalizeLimit(
       options.limit,
       DEFAULT_REFERENCE_CORPUS_LIMIT,
@@ -246,7 +251,7 @@ export class TrendReferenceCorpusService {
       // undefined the caller is in an unauthenticated/internal path (allow all).
       if (organizationId) {
         const trend = await this.prisma.trend.findFirst({
-          select: { id: true },
+          select: { id: true, platform: true },
           where: scopedWhere(organizationId, { id: options.trendId }),
         });
 
@@ -255,6 +260,7 @@ export class TrendReferenceCorpusService {
           // org's trend.
           return { hasMore: false, items: [], totalReferences: 0 };
         }
+        assertPlatformAvailable(trend.platform);
       }
 
       const links = await this.prisma.trendSourceReferenceLink.findMany({
@@ -288,6 +294,7 @@ export class TrendReferenceCorpusService {
       where: {
         ...(options.authorHandle ? { authorHandle: options.authorHandle } : {}),
         ...(options.platform ? { platform: options.platform } : {}),
+        ...hiddenYoutubePerformanceWhere(),
         ...(sourceReferenceIds != null
           ? { id: { in: sourceReferenceIds } }
           : {}),
@@ -336,6 +343,7 @@ export class TrendReferenceCorpusService {
     brandId: string | undefined,
     options: PromptReferencePackQueryOptions = {},
   ): Promise<TrendPromptReferencePackResult> {
+    assertPlatformAvailable(options.platform);
     const generatedAt = new Date();
     const limit = this.normalizeLimit(
       options.limit,
@@ -356,6 +364,7 @@ export class TrendReferenceCorpusService {
       take: Math.min(limit * 4, MAX_REFERENCE_QUERY_LIMIT),
       where: {
         ...(options.platform ? { platform: options.platform } : {}),
+        ...hiddenYoutubePerformanceWhere(),
         isDeleted: false,
       },
     });
@@ -425,6 +434,7 @@ export class TrendReferenceCorpusService {
       platform?: string;
     } = {},
   ): Promise<TrendSourceAccountResult> {
+    assertPlatformAvailable(options.platform);
     const limit = this.normalizeLimit(
       options.limit,
       DEFAULT_REFERENCE_ACCOUNT_LIMIT,
@@ -448,6 +458,7 @@ export class TrendReferenceCorpusService {
         authorHandle: { not: null },
         isDeleted: false,
         platform: options.platform ? options.platform : { not: null },
+        ...hiddenYoutubePerformanceWhere(),
       },
     });
 

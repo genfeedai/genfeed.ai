@@ -1,4 +1,7 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { SOCIAL_REPLY_NOTIFICATION_TOPIC } from '@genfeedai/contracts/interfaces';
 import { Test } from '@nestjs/testing';
 import { NotificationInboxService } from './notification-inbox.service';
 
@@ -971,6 +974,78 @@ describe('NotificationInboxService', () => {
 
       const [doc] = (await service.list('org', 'recipient')).docs;
       expect(doc.sourceHref).toBeNull();
+    });
+  });
+
+  describe.each(OUTSIDE_CALLERS)('for %s', (_name, caller) => {
+    it('leaves YouTube alerts out and keeps the page moving', async () => {
+      const { service, prisma } = await setup();
+      const tables = {
+        breakoutResponse: { findMany: vi.fn().mockResolvedValue([]) },
+        credential: {
+          findMany: vi
+            .fn()
+            .mockResolvedValue([{ id: 'channel', platform: 'YOUTUBE' }]),
+        },
+        post: {
+          findMany: vi.fn().mockResolvedValue([
+            { credential: null, id: 'video', platform: 'youtube' },
+            { credential: null, id: 'tweet', platform: 'twitter' },
+          ]),
+        },
+        socialConversation: {
+          findMany: vi.fn().mockResolvedValue([
+            { id: 'yt-comments', platform: 'youtube' },
+            { id: 'x-replies', platform: 'twitter' },
+          ]),
+        },
+      };
+      Object.assign(prisma, tables);
+      const about = (entityModel: string, entityId: string, value = '') => ({
+        activity: {
+          data: { value },
+          entityId,
+          entityModel,
+          organizationId: 'org',
+        },
+      });
+      const replies = (newestConversationId: string) => ({
+        event: {
+          eventKey: 'social-reply',
+          payload: {
+            accountHandle: 'acme',
+            brandId: 'brand',
+            kind: 'social_reply',
+            newestConversationId,
+            replyCount: 1,
+            version: 2,
+          },
+          sourceId: newestConversationId,
+          sourceType: 'social_conversation',
+        },
+        topic: SOCIAL_REPLY_NOTIFICATION_TOPIC,
+      });
+      prisma.notificationInboxItem.findMany.mockResolvedValue([
+        fixture(0, about('Post', 'video')),
+        fixture(1, about('Post', 'tweet')),
+        fixture(2, about('Credential', 'channel')),
+        fixture(
+          3,
+          about('Post', 'gone', 'Published to YouTube: https://youtu.be/1'),
+        ),
+        fixture(4, replies('yt-comments')),
+        fixture(5, replies('x-replies')),
+        ...Array.from({ length: 25 }, (_, i) => fixture(6 + i)),
+      ]);
+
+      const page = await runWithActionOrigin(caller, () =>
+        service.list('org', 'recipient'),
+      );
+
+      const ids = page.docs.map(({ id }) => id);
+      expect(ids).toHaveLength(26);
+      expect(ids.slice(0, 3)).toEqual(['item-1', 'item-5', 'item-6']);
+      expect(page.nextCursor).toBe('2026-09-05T10:00:00.000Z|item-29');
     });
   });
 });

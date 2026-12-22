@@ -1,4 +1,4 @@
-import { isYoutubePlatform } from '@api/publish-approvals/youtube-member-approval';
+import { isYoutubePlatform } from '@api/action-origin/youtube-app-only.policy';
 import { SCHEDULED_RELEASE_TOOL_NAME } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 
@@ -6,6 +6,15 @@ function readReleases(args: unknown): unknown[] {
   if (!isRecord(args)) return [];
   if (Array.isArray(args.releases)) return args.releases;
   return args.release === undefined ? [] : [args.release];
+}
+
+/** Every target a scheduling call names, across one `release` or a batch. */
+export function readReleaseTargets(args: unknown): Record<string, unknown>[] {
+  return readReleases(args).flatMap((release) =>
+    isRecord(release) && Array.isArray(release.targets)
+      ? release.targets.filter(isRecord)
+      : [],
+  );
 }
 
 function namesOnlyOtherPlatforms(release: unknown): boolean {

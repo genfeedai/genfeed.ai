@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import { VariationGroupScoringService } from '@api/collections/content-performance/services/variation-group-scoring.service';
 import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
@@ -77,6 +83,14 @@ const performanceRows = [
   { engagementRate: 2, performanceScore: 40, postId: 'p2', views: 100 },
   { engagementRate: 5, performanceScore: 60, postId: 'p4', views: 50 },
 ];
+
+const STORED = [
+  { platform: 'YOUTUBE' },
+  { platform: 'youtube' },
+  { platform: 'TIKTOK' },
+  { platform: null },
+];
+const WITHOUT_YOUTUBE = [{ platform: 'TIKTOK' }, { platform: null }];
 
 function createHarness() {
   const find = vi.fn().mockResolvedValue(posts);
@@ -218,4 +232,22 @@ describe('VariationGroupScoringService', () => {
     expect(result.groups).toEqual([]);
     expect(findMany).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ...OUTSIDE_CALLERS.map(
+      ([name, origin]) => [name, origin, WITHOUT_YOUTUBE] as const,
+    ),
+    ...IN_APP_CALLERS.map(([name, origin]) => [name, origin, STORED] as const),
+  ])(
+    'scores with the results %s may see',
+    async (_caller, origin, expected) => {
+      const { findMany, service } = createHarness();
+      await runWithActionOrigin(origin, () =>
+        service.scoreVariationGroups({ organizationId }),
+      );
+      expect(
+        rowsMatchingPlatformWhere(STORED, findMany.mock.calls[0][0].where),
+      ).toEqual(expected);
+    },
+  );
 });

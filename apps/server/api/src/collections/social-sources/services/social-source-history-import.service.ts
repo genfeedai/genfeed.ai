@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { SocialSourceDocument } from '@api/collections/social-sources/schemas/social-source.schema';
 import {
   buildSocialSourceHistoryImportWorkflowDefinition,
@@ -86,6 +87,7 @@ export class SocialSourceHistoryImportService {
     ) {
       return { skipReason: 'credential_unavailable', status: 'skipped' };
     }
+    assertPlatformAvailable(credential.platform);
     const userId = params.userId ?? credential.userId ?? undefined;
     if (!userId) {
       return { skipReason: 'credential_unavailable', status: 'skipped' };

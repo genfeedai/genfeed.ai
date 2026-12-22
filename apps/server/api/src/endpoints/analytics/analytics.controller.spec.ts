@@ -1,3 +1,5 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { AnalyticsController } from '@api/endpoints/analytics/analytics.controller';
 import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import { AnalyticsExportService } from '@api/endpoints/analytics/analytics-export.service';
@@ -233,6 +235,30 @@ describe('AnalyticsController', () => {
       expect(result).toBeDefined();
     });
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'gives %s the trends of every network but YouTube',
+    async (_name, caller) => {
+      for (const service of [
+        tiktokService,
+        twitterService,
+        youtubeService,
+        instagramService,
+      ])
+        service.getTrends.mockResolvedValueOnce([{ title: 'trend' }] as never);
+
+      const result = JSON.stringify(
+        await runWithActionOrigin(caller, () =>
+          controller.getTrends(mockRequest),
+        ),
+      );
+
+      for (const platform of ['tiktok', 'twitter', 'instagram'])
+        expect(result).toContain(`"platform":"${platform}"`);
+      expect(result).not.toContain('youtube');
+      youtubeService.getTrends.mockReset();
+    },
+  );
 
   describe('time series and filters', () => {
     it('should default time series dates when missing', async () => {

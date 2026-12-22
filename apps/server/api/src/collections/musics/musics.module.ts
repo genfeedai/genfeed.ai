@@ -6,6 +6,7 @@ mood-based music selection, and audio file storage.
 import { ActivitiesModule } from '@api/collections/activities/activities.module';
 import { BrandsCoreModule } from '@api/collections/brands/brands-core.module';
 import { CreditsModule } from '@api/collections/credits/credits.module';
+import { FoldersModule } from '@api/collections/folders/folders.module';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
 import { MetadataModule } from '@api/collections/metadata/metadata.module';
 import { ModelsModule } from '@api/collections/models/models.module';
@@ -60,6 +61,7 @@ import { Module } from '@nestjs/common';
     ByokModule,
     CreditsModule,
     ContentHarnessModule,
+    FoldersModule,
     MediaPromptEnhancementModule,
     FailedGenerationModule,
     FalModule,

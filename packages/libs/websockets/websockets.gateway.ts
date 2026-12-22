@@ -24,16 +24,12 @@ import type {
   ConnectionStatus,
   FileProcessingData,
   IngredientStatusData,
-  IngredientUpdateMessage,
   MediaFailedEvent,
   NotificationInboxUpdateData,
   PostStatusData,
-  PostUpdateMessage,
-  SubscriptionUpdateMessage,
   TrainingStatusData,
   VideoCompleteEvent,
   VideoProgressEvent,
-  VoteCreateMessage,
 } from '@libs/interfaces/websockets.interface';
 // biome-ignore lint/style/useImportType: NestJS DI requires runtime imports
 import { LoggerService } from '@libs/logger/logger.service';
@@ -41,12 +37,9 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  ConnectedSocket,
-  MessageBody,
   type OnGatewayConnection,
   type OnGatewayDisconnect,
   type OnGatewayInit,
-  SubscribeMessage,
   WebSocketServer,
   WebSocketGateway as WSGateway,
 } from '@nestjs/websockets';
@@ -892,74 +885,6 @@ export class WebSocketGateway
       timestamp: new Date().toISOString(),
     });
     this.logger.debug(`Sent generic event to room ${room}: ${path}`);
-  }
-
-  private async publishToApi(
-    channel: string,
-    data: Record<string, unknown>,
-    client: Socket,
-    clientInfo: ClientInfo,
-  ): Promise<{ message: string; success: boolean }> {
-    await this.redisService.publish(channel, {
-      ...data,
-      socketId: client.id,
-      userId: clientInfo.userId,
-    });
-    return { message: 'Request sent', success: true };
-  }
-
-  @SubscribeMessage('ingredient:update')
-  async handleIngredientUpdate(
-    @MessageBody() data: IngredientUpdateMessage,
-    @ConnectedSocket() client: Socket,
-  ): Promise<{ error: string } | { message: string; success: boolean }> {
-    const clientInfo = this.clients.get(client.id);
-    if (!clientInfo) {
-      return { error: 'Unauthorized' };
-    }
-    return this.publishToApi('api:ingredient:update', data, client, clientInfo);
-  }
-
-  @SubscribeMessage('post:update')
-  async handlePostUpdate(
-    @MessageBody() data: PostUpdateMessage,
-    @ConnectedSocket() client: Socket,
-  ): Promise<{ error: string } | { message: string; success: boolean }> {
-    const clientInfo = this.clients.get(client.id);
-    if (!clientInfo) {
-      return { error: 'Unauthorized' };
-    }
-    return this.publishToApi('api:post:update', data, client, clientInfo);
-  }
-
-  @SubscribeMessage('vote:create')
-  async handleVoteCreate(
-    @MessageBody() data: VoteCreateMessage,
-    @ConnectedSocket() client: Socket,
-  ): Promise<{ error: string } | { message: string; success: boolean }> {
-    const clientInfo = this.clients.get(client.id);
-    if (!clientInfo) {
-      return { error: 'Unauthorized' };
-    }
-    return this.publishToApi('api:vote:create', data, client, clientInfo);
-  }
-
-  @SubscribeMessage('subscription:update')
-  async handleSubscriptionUpdate(
-    @MessageBody() data: SubscriptionUpdateMessage,
-    @ConnectedSocket() client: Socket,
-  ): Promise<{ error: string } | { message: string; success: boolean }> {
-    const clientInfo = this.clients.get(client.id);
-    if (!clientInfo) {
-      return { error: 'Unauthorized' };
-    }
-    await this.redisService.publish('api:subscription:update', {
-      ...data,
-      organizationId: clientInfo.organizationId,
-      socketId: client.id,
-      userId: clientInfo.userId,
-    });
-    return { message: 'Request sent', success: true };
   }
 
   emitToUser(userId: string, event: string, data: unknown): void {

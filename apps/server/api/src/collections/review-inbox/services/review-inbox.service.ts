@@ -3,6 +3,7 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
 import { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
 import { resolveBrandLogoCdnUrls } from '@api/collections/brands/utils/brand-logo-urls.util';
 import { approvalGenerationQuote } from '@api/collections/mcp-approvals/schemas/mcp-approval-pricing.schema';
+import { findHiddenYoutubeCalls } from '@api/collections/mcp-approvals/utils/hidden-youtube-approval.util';
 import {
   expireLateSchedulingApprovals,
   expireStaleMcpApprovals,
@@ -402,8 +403,16 @@ export class ReviewInboxService {
       ? await this.loadBatchAccountBrandIds(organizationId, approvals)
       : new Map<string, string | null>();
 
+    const isHiddenYoutube = await findHiddenYoutubeCalls(
+      this.prisma,
+      organizationId,
+      approvals.map((approval) => approval.arguments),
+    );
+
     return approvals.flatMap((approval): IReviewInboxItem[] => {
       const args = isRecord(approval.arguments) ? approval.arguments : {};
+      // A request for YouTube waits in the app, out of an outside caller's list.
+      if (isHiddenYoutube(args)) return [];
       const batch = readScheduledReleaseBatch(approval.toolName, args);
       const firstRelease = batch && isRecord(batch[0]) ? batch[0] : null;
       const brandId =

@@ -1,3 +1,8 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeDataFilters,
+  youtubeExclusionKeySuffix,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { TrendingHashtagDocument } from '@api/collections/trends/schemas/trending-hashtag.schema';
 import type { TrendingSoundDocument } from '@api/collections/trends/schemas/trending-sound.schema';
 import type { TrendingVideoDocument } from '@api/collections/trends/schemas/trending-video.schema';
@@ -103,8 +108,9 @@ export class TrendVideoService {
   }): Promise<TrendingVideoDocument[]> {
     const limit = options?.limit || 50;
     const platform = options?.platform;
+    assertPlatformAvailable(platform);
     const minViralScore = options?.minViralScore;
-    const cacheKey = `${this.CACHE_PREFIX}:videos:v3:${platform || 'all'}:limit${limit}${minViralScore ? `:min${minViralScore}` : ''}:time${options?.timeframe || 'all'}`;
+    const cacheKey = `${this.CACHE_PREFIX}:videos:v3:${platform || 'all'}:limit${limit}${minViralScore ? `:min${minViralScore}` : ''}:time${options?.timeframe || 'all'}${youtubeExclusionKeySuffix()}`;
 
     // Check cache first
     const cached =
@@ -124,7 +130,11 @@ export class TrendVideoService {
     const docs = await this.prisma.trendingVideo.findMany({
       orderBy: { createdAt: 'desc' },
       take: limit * 5,
-      where: { isCurrent: true, isDeleted: false },
+      where: {
+        AND: hiddenYoutubeDataFilters(),
+        isCurrent: true,
+        isDeleted: false,
+      },
       select: { data: true, id: true },
     });
 
@@ -407,7 +417,8 @@ export class TrendVideoService {
   }): Promise<TrendingHashtagDocument[]> {
     const limit = options?.limit || 50;
     const platform = options?.platform;
-    const cacheKey = `${this.CACHE_PREFIX}:hashtags:v3:${platform || 'all'}:limit${limit}`;
+    assertPlatformAvailable(platform);
+    const cacheKey = `${this.CACHE_PREFIX}:hashtags:v3:${platform || 'all'}:limit${limit}${youtubeExclusionKeySuffix()}`;
 
     // Check cache first
     const cached =
@@ -420,7 +431,11 @@ export class TrendVideoService {
     const docs = await this.prisma.trendingHashtag.findMany({
       orderBy: { createdAt: 'desc' },
       take: limit * 5,
-      where: { isCurrent: true, isDeleted: false },
+      where: {
+        AND: hiddenYoutubeDataFilters(),
+        isCurrent: true,
+        isDeleted: false,
+      },
       select: { data: true, id: true },
     });
 
@@ -802,7 +817,7 @@ export class TrendVideoService {
   }): Promise<TrendingVideoDocument[]> {
     const limit = options?.limit || 20;
     const timeframe = options?.timeframe || Timeframe.H24;
-    const cacheKey = `${this.CACHE_PREFIX}:leaderboard:${timeframe}`;
+    const cacheKey = `${this.CACHE_PREFIX}:leaderboard:${timeframe}${youtubeExclusionKeySuffix()}`;
 
     // Check cache first (shorter TTL for leaderboard)
     const cached =
@@ -825,6 +840,7 @@ export class TrendVideoService {
       orderBy: { createdAt: 'desc' },
       take: limit * 5,
       where: {
+        AND: hiddenYoutubeDataFilters(),
         createdAt: { gte: sinceDate },
         isCurrent: true,
         isDeleted: false,

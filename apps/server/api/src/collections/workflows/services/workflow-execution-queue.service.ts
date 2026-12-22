@@ -56,10 +56,9 @@ export interface WorkflowExecutionJobData {
   /** The organization that owns `scheduledConversationId`. */
   organizationId?: string;
   /**
-   * Execution ids created on the first trigger attempt. BullMQ job retries
-   * must not spawn a second full run (that re-fires completed side-effect
-   * nodes — #2359). On retry the processor short-circuits when these are
-   * already terminal, or continues from their persisted nodeResults.
+   * Set only on trigger jobs queued before runs were keyed by delivery
+   * (#14153): their executions have no idempotency key, so a redelivery
+   * continues them by id.
    */
   priorExecutionIds?: string[];
   /**

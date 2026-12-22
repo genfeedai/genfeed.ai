@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  withoutHiddenYoutube,
+} from '@api/action-origin/youtube-app-only.policy';
 import type { CreatePostFollowUpDto } from '@api/collections/post-follow-ups/dto/create-post-follow-up.dto';
 import type { ManualFollowUpOutcome } from '@api/collections/post-follow-ups/dto/resolve-manual-post-follow-up.dto';
 import type { UpdatePostFollowUpDto } from '@api/collections/post-follow-ups/dto/update-post-follow-up.dto';
@@ -484,6 +488,7 @@ export class PostFollowUpsService {
     if (!source) {
       throw new NotFoundException('Source post', sourcePostId);
     }
+    assertPlatformAvailable(source.platform);
     return source as unknown as SourceForSupport;
   }
 
@@ -513,6 +518,7 @@ export class PostFollowUpsService {
       );
     }
     assertBrandAccess(allowed, credential.brandId);
+    assertPlatformAvailable(credential.platform);
     return credential.brandId;
   }
 
@@ -576,7 +582,11 @@ export class PostFollowUpsService {
     const platformById = new Map(
       credentials.map((credential) => [credential.id, credential.platform]),
     );
-    return rows.map((row) => {
+    const visibleRows = withoutHiddenYoutube(
+      withoutHiddenYoutube(rows, (row) => byId.get(row.sourcePostId)?.platform),
+      (row) => platformById.get(row.destinationCredentialId),
+    );
+    return visibleRows.map((row) => {
       const source = byId.get(row.sourcePostId);
       if (!source) {
         throw new NotFoundException('Source post', row.sourcePostId);

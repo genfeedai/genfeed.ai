@@ -21,6 +21,7 @@ import {
 import { hydrateGenerationActivity } from '@api/collections/activities/utils/generation-activity.util';
 import { foldGenerationCharges } from '@api/collections/activities/utils/generation-charge-groups.util';
 import { GENERATION_INGREDIENT_SELECT } from '@api/collections/activities/utils/generation-ingredient.select';
+import { withoutHiddenYoutubeActivities } from '@api/collections/activities/utils/hidden-youtube-activities.util';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import {
   lockActivityFolding,
@@ -109,7 +110,10 @@ export class ActivitiesService extends BaseService<
   async collapsePostActivities(
     activities: ActivityDocument[],
   ): Promise<ActivityDocument[]> {
-    return await collapsePostActivities(this.prisma, activities);
+    return await collapsePostActivities(
+      this.prisma,
+      await withoutHiddenYoutubeActivities(this.prisma, activities),
+    );
   }
 
   /**

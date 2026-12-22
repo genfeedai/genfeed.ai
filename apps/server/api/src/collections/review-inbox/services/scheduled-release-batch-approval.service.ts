@@ -1,4 +1,6 @@
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
 import { McpApprovalsService } from '@api/collections/mcp-approvals/services/mcp-approvals.service';
+import { isHiddenYoutubeCall } from '@api/collections/mcp-approvals/utils/hidden-youtube-approval.util';
 import { expireStaleMcpApprovals } from '@api/collections/mcp-approvals/utils/mcp-approval-expiry.util';
 import { PostGroupBatchService } from '@api/collections/post-groups/services/post-group-batch.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -317,6 +319,11 @@ export class ScheduledReleaseBatchApprovalService {
       : null;
     if (!approval || !releases) {
       throw new NotFoundException('Scheduled release batch');
+    }
+    if (
+      await isHiddenYoutubeCall(this.prisma, organizationId, approval.arguments)
+    ) {
+      throw new YoutubeAppOnlyException();
     }
     const {
       brandIds,

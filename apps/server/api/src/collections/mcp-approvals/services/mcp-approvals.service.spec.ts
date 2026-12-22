@@ -336,6 +336,142 @@ describe('McpApprovalsService', () => {
     });
   });
 
+  describe('createPending for a YouTube target', () => {
+    const credential = { findMany: vi.fn() };
+    let withCredentials: McpApprovalsService;
+    const youtubeRelease = {
+      releases: [
+        { targets: [{ credentialId: 'cred-x', platform: 'twitter' }] },
+        { targets: [{ credentialId: 'cred-yt', platform: 'youtube' }] },
+      ],
+    };
+
+    beforeEach(() => {
+      mcpApproval.findFirst.mockResolvedValue(null);
+      mcpApproval.create.mockResolvedValue({ id: 'approval-yt' });
+      credential.findMany.mockResolvedValue([]);
+      withCredentials = new McpApprovalsService(
+        asPrismaService({ credential, mcpApproval }),
+        mockLogger as LoggerService,
+        mockNotificationsPublisher as ActivityRecorderService,
+        brandAccess as unknown as BrandAccessService,
+      );
+    });
+
+    it.each([ActionOrigin.MCP, ActionOrigin.API])(
+      'refuses a %s caller before any approval exists',
+      async (origin) => {
+        await expect(
+          runWithActionOrigin({ origin }, () =>
+            withCredentials.createPending(
+              'org-1',
+              'user-1',
+              'schedule_release',
+              youtubeRelease,
+            ),
+          ),
+        ).rejects.toMatchObject({
+          response: { code: 'youtube_app_only' },
+        });
+        expect(mcpApproval.create).not.toHaveBeenCalled();
+      },
+    );
+
+    it('refuses bulk generation that names YouTube', async () => {
+      await expect(
+        runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+          withCredentials.createPending(
+            'org-1',
+            'user-1',
+            'generate_monthly_content',
+            { platforms: ['instagram', 'youtube'] },
+          ),
+        ),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(mcpApproval.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses a target named only by a YouTube credential', async () => {
+      credential.findMany.mockResolvedValue([{ id: 'cred-yt' }]);
+
+      await expect(
+        runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+          withCredentials.createPending('org-1', 'user-1', 'schedule_release', {
+            release: { targets: [{ credentialId: 'cred-yt' }] },
+          }),
+        ),
+      ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      expect(credential.findMany.mock.calls[0]?.[0]?.where).toMatchObject({
+        id: { in: ['cred-yt'] },
+        organizationId: 'org-1',
+        platform: 'YOUTUBE',
+      });
+      expect(mcpApproval.create).not.toHaveBeenCalled();
+    });
+
+    it('still opens an approval for an outside caller with no YouTube target', async () => {
+      const result = await runWithActionOrigin(
+        { origin: ActionOrigin.MCP },
+        () =>
+          withCredentials.createPending('org-1', 'user-1', 'schedule_release', {
+            releases: [youtubeRelease.releases[0]],
+          }),
+      );
+
+      expect(result).toEqual({ id: 'approval-yt' });
+    });
+
+    it('opens a YouTube approval for a member in the app', async () => {
+      const result = await runWithActionOrigin(
+        { origin: ActionOrigin.UI },
+        () =>
+          withCredentials.createPending(
+            'org-1',
+            'user-1',
+            'schedule_release',
+            youtubeRelease,
+          ),
+      );
+
+      expect(result).toEqual({ id: 'approval-yt' });
+    });
+
+    describe.each(['approve', 'decline'] as const)('%s', (decision) => {
+      const resolveFor = (origin: ActionOrigin) => {
+        mcpApproval.findFirst.mockResolvedValue({
+          arguments: { release: { targets: [{ credentialId: 'cred-yt' }] } },
+          id: 'approval-yt',
+          status: 'PENDING',
+          toolName: 'create_scheduled_release',
+        });
+        mcpApproval.updateMany.mockResolvedValue({ count: 1 });
+        credential.findMany.mockResolvedValue([{ id: 'cred-yt' }]);
+        return runWithActionOrigin({ origin }, () =>
+          withCredentials.resolve('approval-yt', 'org-1', decision),
+        );
+      };
+      const decided = () =>
+        mcpApproval.updateMany.mock.calls.filter(
+          ([args]) => args.where.id === 'approval-yt',
+        );
+
+      it.each([ActionOrigin.MCP, ActionOrigin.API])(
+        'is refused to a %s caller and leaves the request pending',
+        async (origin) => {
+          await expect(resolveFor(origin)).rejects.toMatchObject({
+            response: { code: 'youtube_app_only' },
+          });
+          expect(decided()).toEqual([]);
+        },
+      );
+
+      it('stays open to a member in the app', async () => {
+        await resolveFor(ActionOrigin.UI);
+        expect(decided()).toHaveLength(1);
+      });
+    });
+  });
+
   describe('createPending', () => {
     it('creates a PENDING approval row and records the approval request activity', async () => {
       const fakeApproval = {

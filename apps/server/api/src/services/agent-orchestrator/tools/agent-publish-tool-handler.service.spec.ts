@@ -20,6 +20,10 @@ import {
 import { evaluateAgentPublishPolicy } from '@genfeedai/contracts/api-types/contracts/agent-publish-policy.contract';
 import type { CreateReleaseGroupInput } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
+import {
+  GenerationEntryAttribution,
+  GenerationEntryChannel,
+} from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -975,6 +979,108 @@ describe('AgentPublishToolHandler per-channel review', () => {
         autonomyMode: AgentAutonomyMode.SUPERVISED,
         decision: AgentPublishDecision.DENIED,
       }),
+    );
+  });
+});
+
+describe('AgentPublishToolHandler: YouTube is available only in the Genfeed app', () => {
+  const mcpStartedTurn = {
+    generationEntry: {
+      attribution: GenerationEntryAttribution.SERVER_VERIFIED,
+      channel: GenerationEntryChannel.MCP,
+    },
+    origin: ActionOrigin.AGENT,
+  };
+
+  function withChannels() {
+    const created = createHandler();
+    created.ingredientsService.findOne.mockResolvedValue({
+      brandId: 'brand-1',
+      category: IngredientCategory.VIDEO,
+      id: 'ingredient-1',
+    });
+    created.credentialsService.find.mockResolvedValue([
+      { id: 'cred-linkedin', platform: 'LINKEDIN' },
+      { id: 'cred-youtube', platform: CredentialPlatform.YOUTUBE },
+    ]);
+    return created;
+  }
+
+  function cardPlatforms(result: AgentToolResult): string[] {
+    return (
+      requireUiAction(result.nextActions, 'publish_post_card').targets ?? []
+    ).map((target) => String(target.platform));
+  }
+
+  it('leaves YouTube off the card of a turn started from an MCP client', async () => {
+    const { handler } = withChannels();
+
+    const result = await runWithActionOrigin(mcpStartedTurn, () =>
+      handler.buildPublishCardResult(
+        {
+          caption: 'Launch clip',
+          contentId: 'ingredient-1',
+          visibility: PostVisibility.PUBLIC,
+        },
+        scopedContext('brand-1'),
+      ),
+    );
+
+    expect(result.success).toBe(true);
+    expect(cardPlatforms(result)).toEqual([CredentialPlatform.LINKEDIN]);
+  });
+
+  it('refuses a card or a post that asks for YouTube from outside the app', async () => {
+    const { handler } = withChannels();
+
+    await expect(
+      runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
+        handler.buildPublishCardResult(
+          {
+            caption: 'Launch clip',
+            contentId: 'ingredient-1',
+            platforms: ['youtube'],
+            visibility: PostVisibility.PUBLIC,
+          },
+          scopedContext('brand-1'),
+        ),
+      ),
+    ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+    await expect(
+      runWithActionOrigin(mcpStartedTurn, () =>
+        handler.createPost(
+          {
+            caption: 'Launch clip',
+            contentId: 'ingredient-1',
+            platforms: ['youtube'],
+          },
+          scopedContext('brand-1'),
+        ),
+      ),
+    ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+  });
+
+  it('keeps YouTube on the card of a turn a member started in the app', async () => {
+    const { handler } = withChannels();
+
+    const result = await runWithActionOrigin(
+      { origin: ActionOrigin.AGENT },
+      () =>
+        handler.buildPublishCardResult(
+          {
+            caption: 'Launch clip',
+            contentId: 'ingredient-1',
+            visibility: PostVisibility.PUBLIC,
+          },
+          scopedContext('brand-1'),
+        ),
+    );
+
+    expect(cardPlatforms(result)).toEqual(
+      expect.arrayContaining([
+        CredentialPlatform.LINKEDIN,
+        CredentialPlatform.YOUTUBE,
+      ]),
     );
   });
 });

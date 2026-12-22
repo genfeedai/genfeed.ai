@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { SocialInboxScope } from '@api/collections/social-inbox/services/social-inbox.types';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
@@ -47,6 +48,7 @@ export class SocialInboxSuggestedReplyService {
     });
     if (!conversation)
       throw new NotFoundException('Conversation', conversationId);
+    assertPlatformAvailable(conversation.platform);
     const messages = await this.prisma.socialMessage.findMany({
       where: {
         conversationId,

@@ -1,3 +1,4 @@
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
 import type {
   ProviderBillingUnit,
   ReplicateVariantSelector,
@@ -50,7 +51,7 @@ export type ReplicateBillingMapping =
   | { status: 'failed'; reason: string };
 
 const JSON_SCRIPT =
-  /<script\b[^>]*type="application\/json"[^>]*>([\s\S]*?)<\/script>/gi;
+  /<script\b[^<>]*type="application\/json"[^<>]*>([\s\S]*?)<\/script>/gi;
 const MAX_SEARCH_DEPTH = 14;
 
 function findBillingTiers(value: unknown, depth = 0): unknown[] | null {
@@ -73,7 +74,6 @@ function findBillingTiers(value: unknown, depth = 0): unknown[] | null {
   return null;
 }
 
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 /**
  * A temporary discount stated in the page's billing description ("50% off list
  * price through December 31, 2026"). Wording such as "launch pricing" or
@@ -114,8 +114,7 @@ export function extractReplicateBillingNotice(html: string): string | null {
     if (!body?.includes('billingConfig')) continue;
     try {
       const description = findBillingDescription(JSON.parse(body));
-      if (description)
-        return description.replace(HTML_TAGS_PATTERN, ' ').trim() || null;
+      if (description) return stripHtmlTags(description, ' ').trim() || null;
     } catch {
       // Not the props script; keep looking.
     }
@@ -130,7 +129,7 @@ function isPromotionalTier(tier: unknown): boolean {
   return (
     isJsonObject(tier) &&
     typeof tier.description === 'string' &&
-    PROMOTION_PATTERN.test(tier.description.replace(HTML_TAGS_PATTERN, ' '))
+    PROMOTION_PATTERN.test(stripHtmlTags(tier.description, ' '))
   );
 }
 

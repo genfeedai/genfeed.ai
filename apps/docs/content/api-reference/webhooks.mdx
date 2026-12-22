@@ -57,6 +57,8 @@ All webhook payloads use `schemaVersion: 1`. Breaking payload changes will incre
 | `workflow.execution.completed` | A workflow execution finished successfully. |
 | `workflow.execution.failed` | A workflow execution reached a permanent failed state. |
 
+YouTube is available only in the Genfeed app, so publish events leave YouTube targets out: a YouTube target sends no `target.*` event, and a release event lists and counts only its other targets.
+
 Generation events carry a `generation.kind` of `image`, `video`, or `article`, so a consumer can subscribe to the whole family and branch on `kind`.
 
 ## Publish Payload Shape

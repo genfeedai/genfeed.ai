@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { GetOptimalTimeDto } from '@api/collections/schedules/dto/optimal-time.dto';
 import {
   buildPostingTimeRecommendation,
@@ -65,6 +66,7 @@ export class SchedulesService {
     organizationId: string,
   ): Promise<PostingTimeRecommendation> {
     const platform = dto.platform.toLowerCase();
+    assertPlatformAvailable(platform);
     const timezone = dto.timezone || 'UTC';
     const nowMs = Date.now();
     const since = new Date(

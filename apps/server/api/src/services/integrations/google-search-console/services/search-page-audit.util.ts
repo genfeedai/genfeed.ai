@@ -1,7 +1,7 @@
 import { fetchKnowledgeBytes } from '@api/collections/contexts/utils/knowledge-bounded-fetch.util';
+import { loadMarkup } from '@api/shared/utils/load-markup/load-markup.util';
 import type { SearchPageAudit } from '@genfeedai/contracts/interfaces';
 import { traced } from '@libs/tracing/traced';
-import { load } from 'cheerio';
 
 const NO_INDEX = /noindex|\bnone\b/i;
 export function isPropertyPage(site: string, page: string) {
@@ -28,7 +28,7 @@ export function isPropertyPage(site: string, page: string) {
 }
 
 export function inspectSearchHtml(page: string, html: string): SearchPageAudit {
-  const $ = load(html);
+  const $ = loadMarkup(html);
   const title = $('title').first().text().trim();
   const canonical = $('link[rel="canonical"]').attr('href');
   const issues: string[] = [];

@@ -10,6 +10,7 @@ import {
   readCollaborationPayload,
 } from '@api/services/notifications/inbox/inbox-collaboration.util';
 import { readDraftsReadyPayload } from '@api/services/notifications/inbox/inbox-drafts-ready.util';
+import { withoutHiddenYoutubeAlerts } from '@api/services/notifications/inbox/inbox-hidden-youtube.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { ActivityKey, MemberRole } from '@genfeedai/contracts';
@@ -685,7 +686,11 @@ export class NotificationInboxService {
         event: true,
       },
     });
-    const page = rows.slice(0, PAGE_LIMIT);
+    const page = await withoutHiddenYoutubeAlerts(
+      this.prisma,
+      organizationId,
+      rows.slice(0, PAGE_LIMIT),
+    );
     // The three loaders only read, and each needs just the page and the member:
     // none consumes another's result, so they run together instead of one
     // round trip after another.
@@ -786,7 +791,7 @@ export class NotificationInboxService {
         failure: readInboxFailure(row.topic, row.event.payload),
       };
     });
-    const last = page.at(-1);
+    const last = rows.slice(0, PAGE_LIMIT).at(-1);
     const hasMore = rows.length > PAGE_LIMIT;
     return {
       docs,

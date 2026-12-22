@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { PostAccountGenerationService } from '@api/collections/posts/services/post-account-generation.service';
 import { PostDraftGenerationService } from '@api/collections/posts/services/post-draft-generation.service';
 import { ORGANIZATION_MODULE_KEY } from '@api/common/organization-modules/organization-module.decorator';
@@ -1094,6 +1100,45 @@ Tweet 3: Tech innovation is changing the world.`,
       expect(mockLoggerService.warn).toHaveBeenCalledWith(
         'Skipped posts with an unresolved ingredient id',
         expect.objectContaining({ postIds: [testId('other')] }),
+      );
+    });
+
+    describe('YouTube stays in the Genfeed app', () => {
+      const youtubeAccount = {
+        ...mockCredential,
+        platform: CredentialPlatform.YOUTUBE,
+      };
+
+      it.each(OUTSIDE_CALLERS)(
+        'schedules nothing on a YouTube account for %s',
+        async (_name, origin) => {
+          mockCredentialsService.findOne.mockResolvedValueOnce(youtubeAccount);
+
+          await expect(
+            runWithActionOrigin(origin, () =>
+              controller.batchUpdate(
+                mockRequest,
+                turboRunScheduleDto,
+                mockUser,
+              ),
+            ),
+          ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+
+          expect(mockPostsService.batchSchedule).not.toHaveBeenCalled();
+        },
+      );
+
+      it.each(IN_APP_CALLERS)(
+        'still schedules on a YouTube account for %s',
+        async (_name, origin) => {
+          mockCredentialsService.findOne.mockResolvedValueOnce(youtubeAccount);
+
+          await runWithActionOrigin(origin, () =>
+            controller.batchUpdate(mockRequest, turboRunScheduleDto, mockUser),
+          );
+
+          expect(mockPostsService.batchSchedule).toHaveBeenCalledTimes(1);
+        },
       );
     });
   });

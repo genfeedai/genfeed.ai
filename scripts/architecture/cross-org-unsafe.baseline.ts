@@ -24,7 +24,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // Superadmin failure resolution; the write itself is scoped to the execution row's own tenant.
     {
       file: 'apps/server/api/src/collections/workflow-executions/controllers/workflow-executions.controller.ts',
-      line: 324,
+      line: 323,
     },
     // Platform-owned system workflow ids are read under the system principal.
     {
@@ -34,7 +34,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // Historical trend analysis intentionally reads only the shared global corpus; the Prisma where remains pinned to organizationId:null.
     {
       file: 'apps/server/api/src/collections/trends/services/modules/trend-analysis.service.ts',
-      line: 112,
+      line: 120,
     },
     // #5217: billing account plan-limit counts run before the candidate
     // organization is linked (or, in linkOrganization, before the actor's
@@ -132,7 +132,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // parent workflow.
     {
       file: 'apps/server/api/src/collections/workflows/system-workflow-runner.service.ts',
-      line: 915,
+      line: 916,
     },
     // #6120: one shared system-principal mirror lookup for normal and failure binding proofs; both callers retain exact principal/soft-delete fences.
     {
@@ -142,7 +142,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: superadmin-only cross-organization workflow failure feed.
     {
       file: 'apps/server/api/src/collections/workflow-executions/controllers/workflow-executions.controller.ts',
-      line: 234,
+      line: 233,
     },
     // #6120: marketplace lists public workflow templates published by every
     // organization.
@@ -206,17 +206,17 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: platform-global trend refresh when no organization is named.
     {
       file: 'apps/server/api/src/collections/trends/services/modules/trend-analysis.service.ts',
-      line: 65,
+      line: 71,
     },
     // #6120: platform admin trend corpus health.
     {
       file: 'apps/server/api/src/collections/trends/services/modules/trend-corpus-freshness.service.ts',
-      line: 253,
+      line: 265,
     },
     // #6120: superadmin purge of synthetic trend rows.
     {
       file: 'apps/server/api/src/collections/trends/services/modules/trend-query.service.ts',
-      line: 111,
+      line: 117,
     },
     // #6120: superadmin pricing report over the platform model registry. The
     // OpenRouter token-rate comparison above it moves the hatch.
@@ -320,7 +320,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // account.
     {
       file: 'apps/server/api/src/collections/content-learning/services/learning-account.service.ts',
-      line: 960,
+      line: 964,
     },
     // #6120: superadmin dataset assembly across consenting organizations, each
     // fenced by learningOrgFence.
@@ -359,7 +359,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // an organization.
     {
       file: 'apps/server/api/src/collections/tracked-links/services/tracked-links.service.ts',
-      line: 160,
+      line: 168,
     },
     // #6120: superadmin platform-wide announcement history.
     {
@@ -392,17 +392,17 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: superadmin operates on a bot in any organization.
     {
       file: 'apps/server/api/src/collections/bots/controllers/bots.controller.ts',
-      line: 302,
+      line: 307,
     },
     // #6120: superadmin list of another organization's credentials.
     {
       file: 'apps/server/api/src/collections/credentials/controllers/credentials.controller.ts',
-      line: 153,
+      line: 155,
     },
     // #6120: superadmin-only GET credential by id across organizations.
     {
       file: 'apps/server/api/src/collections/credentials/controllers/credentials.controller.ts',
-      line: 170,
+      line: 172,
     },
     // #6120: ledger idempotency keys are globally unique, so replay detection
     // is cross-organization.

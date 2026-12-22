@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
 import {
@@ -951,6 +954,91 @@ describe('PostingCadencesService', () => {
       }),
     });
   });
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses %s a cadence or slot on a YouTube channel',
+    async (_caller, context) => {
+      prisma.credential.findFirst.mockResolvedValue({
+        id: CREDENTIAL_ID,
+        platform: 'YOUTUBE',
+      });
+      findFirst.mockResolvedValue(cadenceRow());
+      const { createdAt, updatedAt, endsAt, startsAt, ...row } = cadenceRow();
+
+      const attempts = [
+        () =>
+          service.create(ORG_ID, USER_ID, {
+            ...row,
+            endsAt: endsAt.toISOString(),
+            startsAt: startsAt.toISOString(),
+          } as unknown as Parameters<typeof service.create>[2]),
+        () => service.update(ORG_ID, CADENCE_ID, { label: 'New' }),
+        () => service.remove(ORG_ID, CADENCE_ID),
+        () =>
+          service.book(ORG_ID, {
+            brandId: BRAND_ID,
+            credentialId: CREDENTIAL_ID,
+            format: PostCategory.REEL,
+            instant: INSTANT,
+          }),
+      ];
+      for (const attempt of attempts) {
+        await expect(
+          runWithActionOrigin<Promise<unknown>>(context, attempt),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      }
+      expect(create).not.toHaveBeenCalled();
+      expect(cadenceUpdate).not.toHaveBeenCalled();
+      expect(slotReservation.upsert).not.toHaveBeenCalled();
+
+      prisma.credential.findFirst.mockResolvedValue({
+        id: CREDENTIAL_ID,
+        platform: 'INSTAGRAM',
+      });
+      cadenceUpdate.mockResolvedValue(cadenceRow({ isDeleted: true }));
+      await runWithActionOrigin(context, () =>
+        service.remove(ORG_ID, CADENCE_ID),
+      );
+      expect(cadenceUpdate).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(OUTSIDE_CALLERS)(
+    'refuses %s to skip, cancel or fill a slot on a YouTube channel',
+    async (_caller, context) => {
+      const channel = (platform: string) =>
+        prisma.credential.findFirst.mockResolvedValue({
+          id: CREDENTIAL_ID,
+          platform,
+        });
+      const skip = () =>
+        runWithActionOrigin(context, () => service.skip(ORG_ID, IDENTITY_KEY));
+      findFirst.mockResolvedValue(cadenceRow());
+
+      channel('YOUTUBE');
+      slotReservation.findFirst.mockResolvedValue(null);
+      await expect(skip()).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+
+      slotReservation.findFirst.mockResolvedValue(generatingReservation());
+      const attempts: Array<() => Promise<unknown>> = [
+        () => service.skip(ORG_ID, IDENTITY_KEY),
+        () => service.cancel(ORG_ID, IDENTITY_KEY),
+        () => service.generate(ORG_ID, USER_ID, IDENTITY_KEY),
+      ];
+      for (const attempt of attempts) {
+        await expect(
+          runWithActionOrigin(context, attempt),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      }
+      expect(slotReservation.upsert).not.toHaveBeenCalled();
+      expect(slotReservation.updateMany).not.toHaveBeenCalled();
+
+      // The same slot on another network is still theirs to act on.
+      channel('INSTAGRAM');
+      const refusal = await skip().catch((error: unknown) => error);
+      expect(refusal).not.toBeInstanceOf(YoutubeAppOnlyException);
+    },
+  );
 
   it('archives a deleted cadence so unfilled derived slots disappear', async () => {
     findFirst.mockResolvedValue(cadenceRow());

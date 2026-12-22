@@ -2,7 +2,7 @@ import { sanitizeHtml } from '@genfeedai/helpers';
 import TurndownService from 'turndown';
 
 const WHITESPACE_PATTERN = /\s+/g;
-const HTML_TAGS_PATTERN = /<\/?[a-zA-Z][^>\n]*>/g;
+const HTML_TAGS_PATTERN = /<\/?[a-zA-Z][^<>\n]*>/g;
 const FENCED_CODE_BLOCKS_PATTERN = /(```[\s\S]*?```)/g;
 const TRAILING_BLANK_LINES_PATTERN = /\n{3,}/g;
 const WIDE_BULLET_PATTERN = /^(\s*)-\s{3}/gm;

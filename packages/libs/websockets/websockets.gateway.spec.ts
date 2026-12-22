@@ -49,10 +49,9 @@ describe('WebSocketGateway', () => {
   let gateway: WebSocketGateway;
 
   const mockRedisService: Mocked<
-    Pick<RedisService, 'on' | 'subscribe' | 'unsubscribe' | 'publish'>
+    Pick<RedisService, 'on' | 'subscribe' | 'unsubscribe'>
   > = {
     on: vi.fn(),
-    publish: vi.fn(),
     subscribe: vi.fn(),
     unsubscribe: vi.fn(),
   };
@@ -489,7 +488,7 @@ describe('WebSocketGateway', () => {
     expect(() => gateway.handleDisconnect(socket as Socket)).not.toThrow();
   });
 
-  it('stops authorizing events after the socket disconnects', async () => {
+  it('forgets the authenticated identity after the socket disconnects', async () => {
     mockConfigService.get.mockReturnValue('http://localhost:3010');
     verifyMock.mockResolvedValue({
       organizationId: 'org-a',
@@ -506,12 +505,6 @@ describe('WebSocketGateway', () => {
     await gateway.handleConnection(socket as Socket);
     gateway.handleDisconnect(socket as Socket);
 
-    await expect(
-      gateway.handleIngredientUpdate(
-        { ingredientId: 'ing-1' },
-        socket as Socket,
-      ),
-    ).resolves.toEqual({ error: 'Unauthorized' });
     expect(gateway.getConnectionStatus()).toEqual({
       totalClients: 0,
       totalUsers: 0,
@@ -541,10 +534,9 @@ describe('WebSocketGateway redis message dispatch', () => {
   let dispatch: (channel: string, message: string) => void;
 
   const mockRedisService: Mocked<
-    Pick<RedisService, 'on' | 'subscribe' | 'unsubscribe' | 'publish'>
+    Pick<RedisService, 'on' | 'subscribe' | 'unsubscribe'>
   > = {
     on: vi.fn(),
-    publish: vi.fn(),
     subscribe: vi.fn(),
     unsubscribe: vi.fn(),
   };
@@ -1005,81 +997,6 @@ describe('WebSocketGateway redis message dispatch', () => {
       users: [],
     });
   });
-
-  it('publishes client messages back to the api over redis', async () => {
-    mockConfigService.get.mockReturnValue('http://localhost:3010');
-    verifyMock.mockResolvedValue({ organizationId: 'org-1', sub: USER_ID });
-    mockRedisService.publish.mockResolvedValue(undefined);
-
-    const socket = createVerifiedSocket('socket-1');
-    await gateway.handleConnection(socket as Socket);
-
-    await expect(
-      gateway.handleIngredientUpdate(
-        { data: {}, ingredientId: 'ing-1' },
-        socket as Socket,
-      ),
-    ).resolves.toEqual({ message: 'Request sent', success: true });
-    expect(mockRedisService.publish).toHaveBeenCalledWith(
-      'api:ingredient:update',
-      expect.objectContaining({ socketId: 'socket-1', userId: USER_ID }),
-    );
-
-    await expect(
-      gateway.handlePostUpdate(
-        { data: {}, postId: 'post-1' },
-        socket as Socket,
-      ),
-    ).resolves.toEqual({ message: 'Request sent', success: true });
-    expect(mockRedisService.publish).toHaveBeenCalledWith(
-      'api:post:update',
-      expect.objectContaining({ socketId: 'socket-1' }),
-    );
-
-    await expect(
-      gateway.handleVoteCreate(
-        { targetId: 'post-1', value: 1 },
-        socket as Socket,
-      ),
-    ).resolves.toEqual({ message: 'Request sent', success: true });
-    expect(mockRedisService.publish).toHaveBeenCalledWith(
-      'api:vote:create',
-      expect.objectContaining({ socketId: 'socket-1' }),
-    );
-
-    await expect(
-      gateway.handleSubscriptionUpdate(
-        { action: 'upgrade', subscriptionId: 'sub-1' },
-        socket as Socket,
-      ),
-    ).resolves.toEqual({ message: 'Request sent', success: true });
-    expect(mockRedisService.publish).toHaveBeenCalledWith(
-      'api:subscription:update',
-      expect.objectContaining({
-        organizationId: 'org-1',
-        socketId: 'socket-1',
-        userId: USER_ID,
-      }),
-    );
-  });
-
-  it('rejects client messages from unauthenticated sockets', async () => {
-    const socket = createVerifiedSocket('unknown-socket');
-
-    await expect(
-      gateway.handleIngredientUpdate({}, socket as Socket),
-    ).resolves.toEqual({ error: 'Unauthorized' });
-    await expect(
-      gateway.handlePostUpdate({}, socket as Socket),
-    ).resolves.toEqual({ error: 'Unauthorized' });
-    await expect(
-      gateway.handleVoteCreate({}, socket as Socket),
-    ).resolves.toEqual({ error: 'Unauthorized' });
-    await expect(
-      gateway.handleSubscriptionUpdate({}, socket as Socket),
-    ).resolves.toEqual({ error: 'Unauthorized' });
-    expect(mockRedisService.publish).not.toHaveBeenCalled();
-  });
 });
 
 describe('WebSocketGateway generic event isolation', () => {
@@ -1196,10 +1113,9 @@ describe('WebSocketGateway generic event isolation', () => {
 
 describe('WebSocketGateway with an unready server', () => {
   const mockRedisService: Mocked<
-    Pick<RedisService, 'on' | 'subscribe' | 'unsubscribe' | 'publish'>
+    Pick<RedisService, 'on' | 'subscribe' | 'unsubscribe'>
   > = {
     on: vi.fn(),
-    publish: vi.fn(),
     subscribe: vi.fn(),
     unsubscribe: vi.fn(),
   };

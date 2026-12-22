@@ -9,8 +9,9 @@ import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import FormControl from '@ui/primitives/field';
 import { Form, FormRow } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
-import { SelectField } from '@ui/primitives/select';
+import { FormInput } from '@ui/primitives/input.form';
+import { FormSelectField } from '@ui/primitives/select.form';
+
 import { UserPlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { RefObject } from 'react';
@@ -52,7 +53,7 @@ export default function InviteForm({
       <ModalFormErrors errors={formState.errors} />
 
       <FormControl label={translate('emailAddress')}>
-        <Input
+        <FormInput
           name="email"
           type="email"
           autoComplete="off"
@@ -63,7 +64,7 @@ export default function InviteForm({
 
       <FormRow>
         <FormControl label={translate('firstName')}>
-          <Input
+          <FormInput
             autoComplete="off"
             name="firstName"
             placeholder={translate('john')}
@@ -72,7 +73,7 @@ export default function InviteForm({
         </FormControl>
 
         <FormControl label={translate('lastName')}>
-          <Input
+          <FormInput
             autoComplete="off"
             name="lastName"
             placeholder={translate('doe')}
@@ -82,7 +83,7 @@ export default function InviteForm({
       </FormRow>
 
       <FormControl label={translate('role')}>
-        <SelectField
+        <FormSelectField
           name="roleId"
           control={control}
           onChange={(e) => onSetRole(e.target.value)}
@@ -93,7 +94,7 @@ export default function InviteForm({
               {role.label}
             </option>
           ))}
-        </SelectField>
+        </FormSelectField>
       </FormControl>
 
       {brands.length > 0 && (

@@ -1,3 +1,5 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import type { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
 import type { ContentPlanItemsService } from '@api/collections/content-plan-items/services/content-plan-items.service';
 import type { ContentPlansService } from '@api/collections/content-plans/services/content-plans.service';
@@ -175,6 +177,20 @@ describe('ExpertFirstSystemService', () => {
       expect(readiness.missing).toEqual([]);
       expect(readiness.creditCost).toBe(10);
     });
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves a connected YouTube channel out for %s',
+      async (_, caller) => {
+        credentialDelegate.findMany.mockResolvedValue([
+          { platform: 'YOUTUBE' },
+          { platform: 'TWITTER' },
+        ]);
+        const readiness = await runWithActionOrigin(caller, () =>
+          service.getReadiness('org-1', 'brand-1'),
+        );
+        expect(readiness.platforms).toEqual(['twitter']);
+      },
+    );
 
     it('uses connected credential platforms and marks isUsingInterviewPlatforms false', async () => {
       credentialDelegate.findMany.mockResolvedValue([

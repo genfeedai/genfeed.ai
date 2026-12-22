@@ -84,48 +84,6 @@ export interface ConnectionStatus {
 }
 
 /**
- * Base interface for all webhook update messages
- * Contains flexible payload data that will be forwarded to API
- */
-export interface WebSocketUpdateMessage {
-  [key: string]: unknown;
-}
-
-/**
- * Ingredient update message from frontend
- */
-export interface IngredientUpdateMessage extends WebSocketUpdateMessage {
-  ingredientId?: string;
-  // Other fields are dynamic and handled by API
-}
-
-/**
- * Post update message from frontend
- */
-export interface PostUpdateMessage extends WebSocketUpdateMessage {
-  postId?: string;
-  // Other fields are dynamic and handled by API
-}
-
-/**
- * Vote creation message from frontend
- */
-export interface VoteCreateMessage extends WebSocketUpdateMessage {
-  voteType?: string;
-  targetId?: string;
-  // Other fields are dynamic and handled by API
-}
-
-/**
- * Subscription update message from frontend
- */
-export interface SubscriptionUpdateMessage extends WebSocketUpdateMessage {
-  subscriptionId?: string;
-  action?: string;
-  // Other fields are dynamic and handled by API
-}
-
-/**
  * Background task update data from Redis channel
  * Matches IBackgroundTaskUpdatePayload from notification-events.interface.ts
  */

@@ -1,3 +1,7 @@
+import {
+  assertYoutubeAvailable,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
 import { BotActivitiesQueryDto } from '@api/collections/bot-activities/dto/bot-activities-query.dto';
 import type {
   BotActivity,
@@ -6,6 +10,10 @@ import type {
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { buildPaginatedResult } from '@api/helpers/utils/paginated-result/paginated-result.util';
 import { scopedWhere } from '@api/index';
+import {
+  botActivityNotOnYoutubeWhere,
+  replyBotConfigOnYoutubeWhere,
+} from '@api/services/reply-bot/reply-bot-youtube-visibility.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
@@ -73,6 +81,25 @@ export class BotActivitiesService extends BaseService<
     public readonly logger: LoggerService,
   ) {
     super(prisma, 'botActivity', logger);
+  }
+
+  /** An activity of a YouTube reply bot is refused to an outside caller. */
+  override async findOne(
+    params: Parameters<BaseService<BotActivityDocument>['findOne']>[0],
+    populate: Parameters<BaseService<BotActivityDocument>['findOne']>[1] = [],
+  ): Promise<BotActivityDocument | null> {
+    const activity = await super.findOne(params, populate);
+    if (activity && isYoutubeHiddenFrom()) {
+      const isYoutubeActivity =
+        (await this.delegate.count({
+          where: {
+            id: activity.id,
+            replyBotConfig: { is: replyBotConfigOnYoutubeWhere() },
+          },
+        })) > 0;
+      if (isYoutubeActivity) assertYoutubeAvailable();
+    }
+    return activity;
   }
 
   private isActivityObject(value: unknown): value is Record<string, unknown> {
@@ -203,6 +230,7 @@ export class BotActivitiesService extends BaseService<
   ): Promise<AggregatePaginateResult<BotActivityDocument>> {
     const where: Record<string, unknown> = scopedWhere(organizationId, {
       ...(brandId ? { brandId } : {}),
+      ...botActivityNotOnYoutubeWhere(),
     });
 
     if (query.replyBotConfigId) {
@@ -276,6 +304,7 @@ export class BotActivitiesService extends BaseService<
   ): Promise<BotActivityStats> {
     const where: Record<string, unknown> = scopedWhere(organizationId, {
       ...(brandId ? { brandId } : {}),
+      ...botActivityNotOnYoutubeWhere(),
     });
 
     if (replyBotConfigId) {

@@ -184,6 +184,7 @@ export class ContentLearningController {
   ) {
     const actor = await this.actor(user);
     await this.assertBrandAllowed(user, actor.organizationId, credentialId);
+    await this.accounts.credential(actor.organizationId, credentialId);
     return serializeCollection(request, ContentLearningExperimentSerializer, {
       docs: await this.pilots.list(actor.organizationId, credentialId),
     });

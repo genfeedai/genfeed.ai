@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type {
   RunSystemWorkflowInput,
   SystemWorkflowActionExecutor,
@@ -611,5 +617,108 @@ describe('connected timeline isolation and action delivery', () => {
       'credential-a',
       'credential-a-2',
     ]);
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    beforeEach(() => {
+      tables.credentials.push(
+        credentialRow({
+          externalName: 'Brand A on YouTube',
+          id: 'youtube-credential',
+          platform: 'YOUTUBE',
+        }),
+      );
+      tables.sources.push(
+        sourceRow({ credentialId: 'youtube-credential', id: 'source-youtube' }),
+      );
+      tables.posts.push(
+        postRow({
+          externalId: 'video-a',
+          id: 'post-youtube',
+          platform: 'youtube',
+          sourceId: 'source-youtube',
+        }),
+      );
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube out of the timeline for %s',
+      async (_name, origin) => {
+        const { accounts } = await runWithActionOrigin(origin, () =>
+          service.read(scope),
+        );
+
+        expect(accounts.map((account) => account.credentialId)).toEqual([
+          'credential-a',
+        ]);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refreshes only the other platforms for %s',
+      async (_name, origin) => {
+        await runWithActionOrigin(origin, () => service.refresh(scope));
+
+        expect(collected.map((entry) => entry.platform)).toEqual(['twitter']);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses a YouTube account named by id for %s',
+      async (_name, origin) => {
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.refresh(scope, 'youtube-credential'),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(collected).toEqual([]);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses a native action on a YouTube post for %s',
+      async (_name, origin) => {
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.act(scope, 'post-youtube', {
+              ...input,
+              credentialId: 'youtube-credential',
+            }),
+          ),
+        ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        expect(published).toEqual([]);
+        expect(tables.actions).toEqual([]);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'still serves the other platforms to %s',
+      async (_name, origin) => {
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.act(scope, 'post-a', input),
+          ),
+        ).resolves.toMatchObject({ status: 'completed' });
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'keeps YouTube in the timeline for %s',
+      async (_name, origin) => {
+        const { accounts } = await runWithActionOrigin(origin, () =>
+          service.read(scope),
+        );
+
+        expect(accounts.map((account) => account.credentialId).sort()).toEqual([
+          'credential-a',
+          'youtube-credential',
+        ]);
+        await runWithActionOrigin(origin, () => service.refresh(scope));
+        expect(collected.map((entry) => entry.platform).sort()).toEqual([
+          'twitter',
+          'youtube',
+        ]);
+      },
+    );
   });
 });

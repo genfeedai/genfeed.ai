@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
 import { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import type { PostDocument } from '@api/collections/posts/post.schema';
@@ -338,6 +339,8 @@ export class PostRepurposeService {
       throw new NotFoundException('Post', params.postId);
     }
 
+    assertPlatformAvailable(source.platform);
+    assertPlatformAvailable(params.platform);
     return source;
   }
 

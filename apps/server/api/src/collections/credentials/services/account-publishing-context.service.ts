@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import { AccountHealthService } from '@api/collections/credentials/services/account-health.service';
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
@@ -115,6 +116,7 @@ export class AccountPublishingContextService {
       });
     }
 
+    assertPlatformAvailable(credential.platform);
     const platform = normalizeCredentialPlatform(credential.platform);
     const [brand, recentPosts] = await Promise.all([
       this.prisma.brand.findFirst({

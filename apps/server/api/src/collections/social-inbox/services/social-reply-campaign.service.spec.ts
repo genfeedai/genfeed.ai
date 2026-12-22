@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import {
   buildRecipientIdempotencyKey,
   SocialReplyCampaignService,
@@ -673,6 +678,48 @@ describe('SocialReplyCampaignService', () => {
 
       expect(page.total).toBe(1);
       expect(otherTenant.total).toBe(0);
+    });
+  });
+
+  describe('YouTube campaigns', () => {
+    const seedBoth = async () => {
+      const context = createContext();
+      const youtube = await seedCampaign(context, ['conversation-1']);
+      const instagram = await context.service.create(SCOPE, {
+        bodyTemplate: 'Hi {{name}}',
+        conversationIds: ['conversation-3'],
+        name: 'Instagram follow-up',
+        platform: 'instagram',
+      });
+      return { context, instagram, youtube };
+    };
+
+    it.each(OUTSIDE_CALLERS)('are closed to %s', async (_name, caller) => {
+      const { context, instagram, youtube } = await seedBoth();
+      const appOnly = { response: { code: 'youtube_app_only' } };
+      await runWithActionOrigin(caller, async () => {
+        await expect(
+          seedCampaign(context, ['conversation-1']),
+        ).rejects.toMatchObject(appOnly);
+        await expect(
+          context.service.get(SCOPE, youtube.id),
+        ).rejects.toMatchObject(appOnly);
+        await expect(
+          context.service.list(SCOPE, { platform: 'youtube' }),
+        ).rejects.toMatchObject(appOnly);
+        const listed = await context.service.list(SCOPE, {});
+        expect(listed.docs.map((item) => item.id)).toEqual([instagram.id]);
+      });
+    });
+
+    it.each(IN_APP_CALLERS)('stay open to %s', async (_name, caller) => {
+      const { context, youtube } = await seedBoth();
+      await runWithActionOrigin(caller, async () => {
+        await expect(
+          context.service.get(SCOPE, youtube.id),
+        ).resolves.toMatchObject({ id: youtube.id });
+        expect((await context.service.list(SCOPE, {})).docs).toHaveLength(2);
+      });
     });
   });
 });

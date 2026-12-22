@@ -5,6 +5,11 @@ vi.mock('@genfeedai/prisma', async () => {
   return canonicalPrismaMock();
 });
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { ListeningTopicAnalysisService } from '@api/collections/listening-topics/services/listening-topic-analysis.service';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -72,12 +77,14 @@ describe('ListeningTopicAnalysisService', () => {
     listeningTheme,
     listeningThemeEvidence,
   };
+  const listeningTopicSource = { findMany: vi.fn() };
   const prisma = {
     $transaction: vi.fn(async (callback) => callback(transaction)),
     listeningEvidence,
     listeningSignal,
     listeningTheme,
     listeningTopic,
+    listeningTopicSource,
   };
 
   let service: ListeningTopicAnalysisService;
@@ -388,5 +395,159 @@ describe('ListeningTopicAnalysisService', () => {
     ).rejects.toThrow('Listening theme not found');
 
     expect(listeningTheme.findFirst).not.toHaveBeenCalled();
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    const mixedTopic = {
+      brandId: 'brand-1',
+      id: 'topic-1',
+      keywords: ['ai agents'],
+      organizationId: 'org-1',
+      sources: [
+        { platform: 'twitter', sourceId: 'source-1' },
+        { platform: 'youtube', sourceId: 'yt-1' },
+      ],
+    };
+    const youtubeEvidence = { topicSource: { sourceId: 'yt-1' } };
+
+    beforeEach(() => {
+      listeningTopic.findFirst.mockResolvedValue(mixedTopic);
+      listeningEvidence.findMany.mockResolvedValue([
+        evidence('x-previous', '2026-08-24T18:00:00.000Z'),
+        evidence('x-current', '2026-08-25T18:00:00.000Z'),
+        evidence('yt-previous', '2026-08-24T19:00:00.000Z', youtubeEvidence),
+        evidence('yt-current', '2026-08-25T19:00:00.000Z', youtubeEvidence),
+      ]);
+    });
+
+    const analyze = () => service.analyzeScoped('topic-1', windows, context);
+
+    it.each(OUTSIDE_CALLERS)(
+      'analyzes a mixed topic without YouTube, beside the analysis of the app, for %s',
+      async (_name, origin) => {
+        const inApp = await analyze();
+        const outside = await runWithActionOrigin(origin, analyze);
+
+        expect(outside.themes[0]?.evidenceIds).toEqual([
+          'x-current',
+          'x-previous',
+        ]);
+        expect(
+          outside.signals.find(({ signalType }) => signalType === 'volume'),
+        ).toMatchObject({ includedSourceIds: ['source-1'], value: 1 });
+        expect(outside.analysisKey).not.toBe(inApp.analysisKey);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses to analyze a YouTube-only topic for %s',
+      async (_name, origin) => {
+        listeningTopic.findFirst.mockResolvedValue({
+          ...mixedTopic,
+          sources: [mixedTopic.sources[1]],
+        });
+
+        await expect(
+          runWithActionOrigin(origin, analyze),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still analyzes YouTube for %s',
+      async (_name, origin) => {
+        const result = await runWithActionOrigin(origin, analyze);
+
+        expect(
+          result.signals.find(({ signalType }) => signalType === 'volume'),
+        ).toMatchObject({ includedSourceIds: ['source-1', 'yt-1'], value: 2 });
+      },
+    );
+
+    it('keeps one analysis for a topic without YouTube', async () => {
+      listeningTopic.findFirst.mockResolvedValue({
+        ...mixedTopic,
+        sources: [mixedTopic.sources[0]],
+      });
+
+      const inApp = await analyze();
+      const outside = await runWithActionOrigin(OUTSIDE_CALLERS[0][1], analyze);
+
+      expect(outside.analysisKey).toBe(inApp.analysisKey);
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'asks for stored themes and signals without YouTube for %s',
+      async (_name, origin) => {
+        listeningTheme.findMany.mockResolvedValue([]);
+        listeningSignal.findMany.mockResolvedValue([]);
+        listeningTopicSource.findMany.mockResolvedValue([{ sourceId: 'yt-1' }]);
+
+        await runWithActionOrigin(origin, async () => {
+          await service.listThemesScoped('topic-1', context, {} as never);
+          await service.listSignalsScoped('topic-1', context, {} as never);
+        });
+
+        expect(listeningTheme.findMany.mock.calls[0][0].where).toMatchObject({
+          evidence: { none: { evidence: { platform: 'youtube' } } },
+        });
+        expect(listeningSignal.findMany.mock.calls[0][0].where.NOT.OR).toEqual([
+          { includedSourceIds: { hasSome: ['yt-1'] } },
+          { excludedSourceIds: { hasSome: ['yt-1'] } },
+        ]);
+      },
+    );
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses to review a theme built on YouTube for %s',
+      async (_name, origin) => {
+        listeningTheme.findFirst.mockResolvedValue({ id: 'theme-1' });
+        listeningTheme.updateMany.mockResolvedValue({ count: 1 });
+
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.reviewThemeScoped(
+              'topic-1',
+              'theme-1',
+              { state: 'acknowledged' },
+              context,
+            ),
+          ),
+        ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
+      },
+    );
+
+    it('counts only the YouTube sources of this organization and brand, removed ones included', async () => {
+      const own = {
+        brandId: 'brand-1',
+        isDeleted: false,
+        organizationId: 'org-1',
+        platform: 'youtube',
+        topicId: 'topic-1',
+      };
+      const rows: Array<Record<string, unknown>> = [
+        { ...own, sourceId: 'own' },
+        { ...own, isDeleted: true, sourceId: 'own-removed' },
+        { ...own, organizationId: 'org-2', sourceId: 'other-organization' },
+        { ...own, brandId: 'brand-2', sourceId: 'other-brand' },
+        { ...own, platform: 'reddit', sourceId: 'other-platform' },
+      ];
+      listeningTopicSource.findMany.mockImplementation(async ({ where }) =>
+        rows.filter((row) =>
+          Object.entries(where).every(
+            ([key, value]) => value === undefined || row[key] === value,
+          ),
+        ),
+      );
+      listeningSignal.findMany.mockResolvedValue([]);
+
+      await runWithActionOrigin(OUTSIDE_CALLERS[0][1], () =>
+        service.listSignalsScoped('topic-1', context, {} as never),
+      );
+
+      expect(listeningSignal.findMany.mock.calls[0][0].where.NOT.OR[0]).toEqual(
+        { includedSourceIds: { hasSome: ['own', 'own-removed'] } },
+      );
+    });
   });
 });

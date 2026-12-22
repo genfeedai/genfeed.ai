@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
 import { PostsService } from '@api/collections/posts/services/posts.service';
@@ -427,6 +428,7 @@ export class TurboRunCreationService {
     dto: CreateManualReviewTurboRunDto,
     orgId: string,
   ): Promise<void> {
+    for (const item of dto.items) assertPlatformAvailable(item.platform);
     const ingredientIds = [
       ...new Set(
         dto.items
@@ -457,7 +459,7 @@ export class TurboRunCreationService {
       );
     }
     const ownedPosts = await this.prisma.post.findMany({
-      select: { id: true },
+      select: { id: true, platform: true },
       where: scopedWhere(orgId, {
         brandId: dto.brandId,
         id: { in: existingPostIds },
@@ -468,6 +470,7 @@ export class TurboRunCreationService {
         'One or more post IDs do not belong to this organization and brand',
       );
     }
+    for (const post of ownedPosts) assertPlatformAvailable(post.platform);
   }
 
   private async createManualReviewItems(
@@ -689,6 +692,7 @@ export class TurboRunCreationService {
         `Invalid Turbo run platform(s): ${invalid.join(', ') || '(empty)'}. Use a supported platform id.`,
       );
     }
+    for (const platform of normalized) assertPlatformAvailable(platform);
 
     return normalized;
   }

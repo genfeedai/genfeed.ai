@@ -1,3 +1,8 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
 import { PublishingProviderSetupService } from '@api/collections/publishing-setup/services/publishing-provider-setup.service';
@@ -615,5 +620,36 @@ describe('CredentialPublishingReadinessService', () => {
         state: 'blocked',
       });
     });
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube channels out of the brand readiness list for %s',
+      async (_name, origin) => {
+        await runWithActionOrigin(origin, () =>
+          build().resolveForBrand(ORGANIZATION_ID, 'brand-1'),
+        );
+
+        expect(findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ platform: { not: 'YOUTUBE' } }),
+          }),
+        );
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still reads YouTube channels for the brand readiness list for %s',
+      async (_name, origin) => {
+        await runWithActionOrigin(origin, () =>
+          build().resolveForBrand(ORGANIZATION_ID, 'brand-1'),
+        );
+
+        const [query] = findMany.mock.calls[0] as [
+          { where: Record<string, unknown> },
+        ];
+        expect(query.where).not.toHaveProperty('platform');
+      },
+    );
   });
 });

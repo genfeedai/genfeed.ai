@@ -17,6 +17,10 @@ import { BrandRemixRunsService } from '@api/collections/content-runs/services/br
 import { BrandRemixSceneService } from '@api/collections/content-runs/services/brand-remix-scene.service';
 import { ContentRunRecommendationsService } from '@api/collections/content-runs/services/content-run-recommendations.service';
 import { ContentRunsService } from '@api/collections/content-runs/services/content-runs.service';
+import {
+  serializeVisibleContentRun,
+  serializeVisibleContentRuns,
+} from '@api/collections/content-runs/utils/hidden-youtube-content-run.util';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import {
@@ -34,10 +38,7 @@ import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.in
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
-import {
-  serializeCollection,
-  serializeSingle,
-} from '@api/helpers/utils/response/response.util';
+import { serializeCollection } from '@api/helpers/utils/response/response.util';
 import {
   RateLimit,
   RateLimitPresets,
@@ -47,10 +48,7 @@ import {
   ApiKeyScope,
   ContentRunStatus,
 } from '@genfeedai/contracts';
-import {
-  BrandRemixRunSummarySerializer,
-  ContentRunSerializer,
-} from '@genfeedai/serializers';
+import { BrandRemixRunSummarySerializer } from '@genfeedai/serializers';
 import {
   Body,
   Controller,
@@ -83,9 +81,8 @@ export class ContentRunsController {
     @CurrentUser() user: User,
     @Body() body: AttachBrandRemixAnalysisSourceDto,
   ) {
-    return serializeSingle(
+    return serializeVisibleContentRun(
       req,
-      ContentRunSerializer,
       await this.brandRemixScenes.attachSource(
         user.organizationId,
         id,
@@ -103,9 +100,8 @@ export class ContentRunsController {
     @CurrentUser() user: User,
     @Body() body: QuoteBrandRemixScenesDto,
   ) {
-    return serializeSingle(
+    return serializeVisibleContentRun(
       req,
-      ContentRunSerializer,
       await this.brandRemixScenes.quote(user.organizationId, id, user, body),
     );
   }
@@ -120,9 +116,8 @@ export class ContentRunsController {
     @CurrentUser() user: User,
     @Body() body: ExecuteBrandRemixScenesDto,
   ) {
-    return serializeSingle(
+    return serializeVisibleContentRun(
       req,
-      ContentRunSerializer,
       await this.brandRemixScenes.execute(
         user.organizationId,
         id,
@@ -141,9 +136,8 @@ export class ContentRunsController {
     @CurrentUser() user: User,
     @Body() body: ControlBrandRemixScenesDto,
   ) {
-    return serializeSingle(
+    return serializeVisibleContentRun(
       req,
-      ContentRunSerializer,
       await this.brandRemixScenes.cancel(user.organizationId, id, body),
     );
   }
@@ -157,9 +151,8 @@ export class ContentRunsController {
     @CurrentUser() user: User,
     @Body() body: ControlBrandRemixScenesDto,
   ) {
-    return serializeSingle(
+    return serializeVisibleContentRun(
       req,
-      ContentRunSerializer,
       await this.brandRemixScenes.resume(user.organizationId, id, user, body),
     );
   }
@@ -191,7 +184,7 @@ export class ContentRunsController {
       pagination?.search,
     );
 
-    return serializeCollection(req, ContentRunSerializer, result);
+    return serializeVisibleContentRuns(req, result);
   }
 
   @Get('brands/:brandId/content-runs/remixes')
@@ -228,7 +221,7 @@ export class ContentRunsController {
       body,
     );
 
-    return serializeSingle(req, ContentRunSerializer, data);
+    return serializeVisibleContentRun(req, data);
   }
 
   @Post('brands/:brandId/content-runs/remixes')
@@ -245,7 +238,7 @@ export class ContentRunsController {
       body,
       user.userId,
     );
-    return serializeSingle(req, ContentRunSerializer, data);
+    return serializeVisibleContentRun(req, data);
   }
 
   @TenantReadPolicy('selected')
@@ -259,7 +252,7 @@ export class ContentRunsController {
 
     const data = await this.contentRunsService.getRunById(organization, id);
 
-    return serializeSingle(req, ContentRunSerializer, data);
+    return serializeVisibleContentRun(req, data);
   }
 
   @TenantReadPolicy('mutating')
@@ -270,7 +263,7 @@ export class ContentRunsController {
     @CurrentUser() user: User,
   ) {
     const data = await this.brandRemixRunsService.get(user.organizationId, id);
-    return serializeSingle(req, ContentRunSerializer, data);
+    return serializeVisibleContentRun(req, data);
   }
 
   @Patch('content-runs/:id/remix')
@@ -286,7 +279,7 @@ export class ContentRunsController {
       id,
       body,
     );
-    return serializeSingle(req, ContentRunSerializer, data);
+    return serializeVisibleContentRun(req, data);
   }
 
   @RateLimit(RateLimitPresets.generationStart)
@@ -312,7 +305,7 @@ export class ContentRunsController {
       req,
       body,
     );
-    return serializeSingle(req, ContentRunSerializer, data);
+    return serializeVisibleContentRun(req, data);
   }
 
   @Post('content-runs/:id/remix/review')
@@ -329,7 +322,7 @@ export class ContentRunsController {
       user.userId ?? user.id,
       body,
     );
-    return serializeSingle(req, ContentRunSerializer, data);
+    return serializeVisibleContentRun(req, data);
   }
 
   @OrganizationModule('publishing')
@@ -347,7 +340,7 @@ export class ContentRunsController {
       user.userId ?? user.id,
       body,
     );
-    return serializeSingle(req, ContentRunSerializer, data);
+    return serializeVisibleContentRun(req, data);
   }
 
   @Post('content-runs/:id/recommendations')
@@ -364,7 +357,7 @@ export class ContentRunsController {
       id,
     );
 
-    return serializeSingle(req, ContentRunSerializer, result.updatedRun);
+    return serializeVisibleContentRun(req, result.updatedRun);
   }
 
   @Post('content-runs/:id/remix-pack')
@@ -381,6 +374,6 @@ export class ContentRunsController {
       id,
     );
 
-    return serializeSingle(req, ContentRunSerializer, data);
+    return serializeVisibleContentRun(req, data);
   }
 }

@@ -1,3 +1,4 @@
+import { withoutHiddenYoutube } from '@api/action-origin/youtube-app-only.policy';
 import { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
 import { NETWORK_ACCOUNT_WHERE } from '@api/collections/brands/utils/genfeed-profile-channel.util';
 import type { ContentPlanItemDocument } from '@api/collections/content-plan-items/schemas/content-plan-item.schema';
@@ -496,7 +497,7 @@ export class ExpertFirstSystemService {
     });
     const connected = Array.from(
       new Set(
-        credentials
+        withoutHiddenYoutube(credentials, (credential) => credential.platform)
           .map((credential) =>
             fromPrismaCredentialPlatform(credential.platform),
           )

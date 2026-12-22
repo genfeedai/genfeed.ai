@@ -33,6 +33,7 @@ import {
   toXProfileScrapedData,
   toXSetupEvidence,
 } from '@api/services/brand-scraper/x-brand-data.util';
+import { loadMarkup } from '@api/shared/utils/load-markup/load-markup.util';
 import type {
   IBrandKitDiagnostic,
   IExtractedBrandData,
@@ -44,7 +45,6 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Injectable } from '@nestjs/common';
-import * as cheerio from 'cheerio';
 import { buildLogoDevLogoUrl } from './logo-dev-logo.util';
 
 const EMPLOYEE_COUNT_PATTERN = /\d+.*employee/;
@@ -302,7 +302,7 @@ export class BrandScraperService {
       const normalizedUrl = this.normalizeUrl(url);
 
       const html = await this.fetchSocialHtml(normalizedUrl, 'LinkedIn page');
-      const $ = cheerio.load(html);
+      const $ = loadMarkup(html);
 
       const result: LinkedInScrapedData = {
         companyName:
@@ -814,7 +814,7 @@ export class BrandScraperService {
     } finally {
       if (budget) await this.releaseWebsiteResponse(response);
     }
-    const $ = cheerio.load(html);
+    const $ = loadMarkup(html);
 
     return {
       description: $('meta[name="description"]').attr('content')?.trim(),

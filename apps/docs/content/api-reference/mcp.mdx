@@ -550,6 +550,7 @@ applicable `RateLimitService` window). JSON-RPC `error.code` stays numeric.
 | `approval_card_expired` | An approval card's buttons were pressed after the card expired (10 minutes); nothing ran and the approval still waits in the review inbox | none | `approvalId` |
 | `scheduling_failed` | An approved batch scheduled none of its posts | none | `errors[]` of `{ field, message }`, one per refused post |
 | `confirmation_required` | A publishing call (dated release, release update, `publish-now`, `resume`, article publication) without `confirmed: true`; nothing ran and no approval was queued | none | `toolName`; for a release, `policyHolds[]` of `{ rule, detail, platform, index?, isClearedByConfirmation }` when the brand Policy would hold it, or `isPolicyCheckUnavailable` when the check could not run |
+| `unavailable_in_connector` | The call reads YouTube data or names a YouTube target. YouTube is available only in the Genfeed app; nothing ran and no approval was queued | `/` on your app origin | |
 | `brand_required` | A generation tool (`generate_media(action=media)`, `generate_text(action=content)`, `generate_text(action=turbo)`, `generate_text(action=enhance)`, `generate_media(action=transform)`) was called without `brandId` | none | `brands[]` of `{ id, label }`, the caller's brands |
 
 `message` is always set. `retryAfterSeconds` and `nextStepUrl` are omitted
@@ -561,7 +562,7 @@ routes on your instance; sign-in continues into the caller's organization. Fix
 the approval card, the card also has Approve and Decline buttons for the
 member who asked for the action, if they are an owner or admin. A scheduling
 review card (below) is the exception: the member who asked may answer it
-whatever their role, unless it schedules to YouTube. They call
+whatever their role. They call
 `answer_approval`, which MCP Apps hosts hide from the model and which the
 server accepts only with a short-lived proof returned in the result's `_meta`
 for that one approval; never call it yourself. For
@@ -601,8 +602,15 @@ and refused, with the reason for each; one that schedules none fails with
 `scheduling_failed`. The
 result is `approval_pending` with `canApproveInCard: true`: wait for the
 person's answer on the card, then do not schedule the same posts again. A
-client without cards keeps the confirmation in the conversation. A YouTube
-release always waits for the card or prompt of the member's own client.
+client without cards keeps the confirmation in the conversation.
+
+YouTube is available only in the Genfeed app. MCP calls that read YouTube
+channel data, comments or analytics, or that schedule, publish, edit, reply
+to or approve anything on YouTube, are refused with `unavailable_in_connector`
+before any approval is created. Lists and analytics that span several
+platforms leave YouTube out and still return the others. In a scheduling batch
+the YouTube release is refused with that reason and the other posts still go
+to the review card. A plain draft with no YouTube target can still be saved.
 
 On the standard connection, `schedule_release(action=follow_up)` takes an
 `input.operation`. Use `list` with `brandId` and optionally `sourcePostId`.
@@ -652,7 +660,7 @@ each asking for confirmation unless `--force` is given.
 Editing a published post is confirmed the same way. `control_release(action=edit_post)`
 takes `postId`, at least one of `description` or `label`, optional `brandId`,
 and optional `localOnly`. By default (`localOnly: false`), it edits the live
-post on its social network first (LinkedIn, Mastodon, YouTube, Dev.to, Reddit,
+post on its social network first (LinkedIn, Mastodon, Dev.to, Reddit,
 WordPress, Ghost, Beehiiv, Shopify, Discord, Slack, Telegram, Google Business)
 and stores the same text in Genfeed only once confirmed; any other network is
 refused so nothing changes. With `localOnly: true`, it updates only Genfeed's

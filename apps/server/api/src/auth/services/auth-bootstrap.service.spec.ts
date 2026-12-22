@@ -1,3 +1,5 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { AuthBootstrapService } from '@api/auth/services/auth-bootstrap.service';
 import type { AccessBootstrapCachePayload } from '@api/common/services/access-bootstrap-cache.service';
 import {
@@ -942,5 +944,18 @@ describe('AuthBootstrapService', () => {
     expect(result1).toEqual(result2);
     expect(turboRunService.getReviewInboxSummary).toHaveBeenCalledTimes(1);
     expect(accessBootstrapCacheService.get).toHaveBeenCalledTimes(1);
+
+    // The app's overview may hold YouTube data, so an outside caller gets its own.
+    turboRunService.getReviewInboxSummary.mockResolvedValue({
+      ...result1.reviewInbox,
+      pendingCount: result1.reviewInbox.pendingCount + 7,
+    });
+    const [[, outsideCaller]] = OUTSIDE_CALLERS;
+    const outside = await runWithActionOrigin(outsideCaller, () =>
+      service.getOverviewBootstrap(request),
+    );
+    expect(outside.reviewInbox.pendingCount).toBe(
+      result1.reviewInbox.pendingCount + 7,
+    );
   });
 });

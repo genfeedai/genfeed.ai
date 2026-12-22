@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
+import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import {
   CampaignPerformanceService,
   rollupCampaignMetric,
@@ -169,5 +175,92 @@ describe('CampaignPerformanceService', () => {
     await expect(
       service.getPerformance(ORG_ID, CAMPAIGN_ID),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  describe('YouTube is available only in the Genfeed app', () => {
+    const posts = [
+      {
+        id: 'cpost-yt',
+        platform: 'youtube',
+        targetExecutionState: 'published',
+      },
+      {
+        id: 'cpost-ig',
+        platform: 'instagram',
+        targetExecutionState: 'published',
+      },
+      { id: 'cpost-new', platform: null, targetExecutionState: 'draft' },
+    ];
+    const analytics = (postId: string, platform: string, views: number) => ({
+      impressions: null,
+      platform,
+      postId,
+      totalComments: 0,
+      totalLikes: 0,
+      totalSaves: 0,
+      totalShares: 0,
+      totalViews: views,
+    });
+    const rows = [
+      analytics('cpost-yt', 'YOUTUBE', 1000),
+      analytics('cpost-ig', 'INSTAGRAM', 50),
+    ];
+
+    beforeEach(() => {
+      asMock(prisma.campaign.findFirst).mockResolvedValue({
+        brandId: BRAND_ID,
+        id: CAMPAIGN_ID,
+      });
+      asMock(prisma.post.findMany).mockImplementation(
+        ({
+          where,
+        }: {
+          where: Parameters<typeof rowsMatchingPlatformWhere>[1];
+        }) => Promise.resolve(rowsMatchingPlatformWhere(posts, where)),
+      );
+      asMock(prisma.postAnalytics.findMany).mockImplementation(
+        ({
+          where,
+        }: {
+          where: Parameters<typeof rowsMatchingPlatformWhere>[1];
+        }) => Promise.resolve(rowsMatchingPlatformWhere(rows, where)),
+      );
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube posts and their views out for %s',
+      async (_caller, context) => {
+        const result = await runWithActionOrigin(context, () =>
+          service.getPerformance(ORG_ID, CAMPAIGN_ID),
+        );
+
+        expect(result.posts.map((post) => post.platform)).not.toContain(
+          'youtube',
+        );
+        expect(result.posts).toHaveLength(2);
+        expect(result.organic.views.value).toBe(50);
+        expect(result.byPlatform.map((entry) => entry.platform)).toEqual([
+          'instagram',
+        ]);
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'keeps YouTube posts and their views for %s',
+      async (_caller, context) => {
+        const result = await runWithActionOrigin(context, () =>
+          service.getPerformance(ORG_ID, CAMPAIGN_ID),
+        );
+
+        expect(result.posts).toHaveLength(3);
+        expect(result.organic.views.value).toBe(1050);
+      },
+    );
+
+    it('keeps YouTube posts with no caller context', async () => {
+      const result = await service.getPerformance(ORG_ID, CAMPAIGN_ID);
+
+      expect(result.organic.views.value).toBe(1050);
+    });
   });
 });

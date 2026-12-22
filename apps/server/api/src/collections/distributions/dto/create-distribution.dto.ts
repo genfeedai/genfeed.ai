@@ -22,11 +22,6 @@ export class CreateDistributionDto {
   })
   readonly platform!: DistributionPlatform;
 
-  @IsString()
-  @IsNotEmpty()
-  @ApiProperty({ description: 'Telegram chat/channel ID', required: true })
-  readonly chatId!: string;
-
   @IsEnum(DistributionContentType)
   @IsNotEmpty()
   @ApiProperty({

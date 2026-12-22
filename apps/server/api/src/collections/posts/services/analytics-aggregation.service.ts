@@ -1,3 +1,9 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeSql,
+  hiddenYoutubeWhere,
+  isYoutubeHiddenFrom,
+} from '@api/action-origin/youtube-app-only.policy';
 import type {
   AnalyticsAggregateResult,
   AnalyticsDateRow,
@@ -82,7 +88,9 @@ export class AnalyticsAggregationService {
       ...(options.brandId ? { brandId: options.brandId } : {}),
       date: { gte: options.startDate, lte: options.endDate },
       organizationId: options.organizationId,
-      ...(options.platform ? { platform: options.platform } : {}),
+      ...(options.platform
+        ? { platform: options.platform }
+        : hiddenYoutubeWhere(PrismaCredentialPlatform.YOUTUBE)),
     };
   }
 
@@ -170,6 +178,10 @@ export class AnalyticsAggregationService {
         }),
         this.postsService.count(organizationId, {
           ...(brandId ? { brandId } : {}),
+          // A post with no platform yet is not YouTube, so it stays counted.
+          ...(isYoutubeHiddenFrom()
+            ? { OR: [{ platform: null }, hiddenYoutubeWhere('youtube')] }
+            : {}),
         }),
         // Authoritative brand count for the organization — org-scoped and
         // soft-delete-aware so the "Total Brands" metric matches the brand switcher.
@@ -335,6 +347,7 @@ export class AnalyticsAggregationService {
           AND "date" >= ${startDate}
           AND "date" <= ${endDate}
           ${this.buildBrandSqlPredicate(brandId)}
+          ${hiddenYoutubeSql('"platform"')}
         GROUP BY "platform"
         ORDER BY views DESC
         LIMIT 20
@@ -385,6 +398,7 @@ export class AnalyticsAggregationService {
           AND "date" >= ${startDate}
           AND "date" <= ${endDate}
           ${this.buildBrandSqlPredicate(brandId)}
+          ${hiddenYoutubeSql('"platform"')}
         GROUP BY "postId", "platform"
         ORDER BY ${orderBy}
         LIMIT ${safeLimit}
@@ -535,6 +549,7 @@ export class AnalyticsAggregationService {
     } = DateRangeUtil.parseDateRange(startDate, endDate);
 
     const normalizedPlatform = this.parseAnalyticsPlatform(platform);
+    assertPlatformAvailable(normalizedPlatform);
 
     const where = this.buildPostAnalyticsWhere({
       brandId,

@@ -104,7 +104,7 @@
           },
           "platform": {
             "description": "Social media platform",
-            "enum": ["twitter", "linkedin", "instagram", "tiktok", "youtube"],
+            "enum": ["twitter", "linkedin", "instagram", "tiktok"],
             "type": "string"
           },
           "publishedAt": {

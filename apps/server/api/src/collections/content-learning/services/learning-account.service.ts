@@ -1,3 +1,7 @@
+import {
+  assertPlatformAvailable,
+  hiddenYoutubeWhere,
+} from '@api/action-origin/youtube-app-only.policy';
 import { selectLearningBaseline } from '@api/collections/content-learning/services/learning-baseline-selection';
 import {
   LearningDependencyService,
@@ -81,6 +85,7 @@ export class LearningAccountService {
       }),
     });
     if (!credential?.brandId) throw new NotFoundException('Account not found');
+    assertPlatformAvailable(credential.platform);
     const brand = await tx.brand.findFirst({
       where: { id: credential.brandId, organizationId, isDeleted: false },
       select: { id: true },
@@ -492,11 +497,10 @@ export class LearningAccountService {
   async list(actor: LearningActor, brandId: string) {
     await this.operations.assertMember(actor);
     const credentials = await this.prisma.credential.findMany({
-      where: {
-        organizationId: actor.organizationId,
+      where: scopedWhere(actor.organizationId, {
         brandId,
-        isDeleted: false,
-      },
+        ...hiddenYoutubeWhere('YOUTUBE'),
+      }),
       select: { id: true },
     });
     return Promise.all(

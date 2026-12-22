@@ -13,6 +13,7 @@ import {
   type ContentGeoOptimization,
   contentGeoOptimizationSchema,
 } from '@genfeedai/contracts/api-types/contracts';
+import { stripHtmlTags } from '@genfeedai/contracts/constants';
 import {
   buildArticleJsonLd,
   buildFaqJsonLd,
@@ -32,7 +33,6 @@ const FRESHNESS_SIGNAL_PATTERN =
 const SENTENCE_BOUNDARY_PATTERN = /(?<=[.!?])\s+/;
 const WHITESPACE_RUN_PATTERN = /\s+/;
 const CAPITALIZED_WORD_PATTERN = /^[A-Z][a-z0-9-]+/;
-const HTML_TAGS_PATTERN = /<[^>]+>/g;
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
 const GEO_SKILL_SLUG = 'content-geo-optimizer';
@@ -536,8 +536,7 @@ export class ContentGeoOptimizerHandler implements SkillHandler {
   }
 
   private stripHtml(value: string): string {
-    return value
-      .replace(HTML_TAGS_PATTERN, ' ')
+    return stripHtmlTags(value, ' ')
       .replace(WHITESPACE_RUNS_PATTERN, ' ')
       .trim();
   }

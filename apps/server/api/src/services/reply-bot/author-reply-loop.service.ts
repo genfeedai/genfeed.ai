@@ -1,3 +1,4 @@
+import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
 /**
  * Author-reply conversation loop for brand posts.
@@ -187,6 +188,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
     platform?: 'twitter' | 'youtube';
     userId: string;
   }): Promise<EnsureAuthorResponderResult> {
+    assertPlatformAvailable(params.platform);
     const platform =
       params.platform === 'youtube'
         ? ReplyBotPlatform.YOUTUBE
@@ -366,6 +368,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
     /** Default twitter; youtube uses official/poll comment fetch when configured. */
     platform?: 'twitter' | 'youtube';
   }): Promise<AuthorReplyInboxResult> {
+    assertPlatformAvailable(params.platform);
     return collectAuthorReplyInbox(params, {
       constructorName: this.constructorName,
       loadCredential: this.loadPlatformCredential.bind(this),
@@ -386,6 +389,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
     platform?: ReplyBotPlatform | 'twitter' | 'youtube';
     userId: string;
   }): Promise<AuthorReplyDraftResult> {
+    assertPlatformAvailable(params.platform);
     const definition = buildAuthorReplyDraftWorkflowDefinition();
     const { result } =
       await this.systemWorkflowRunner.runWorkflow<AuthorReplyDraftResult>({
@@ -414,6 +418,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
     replyText?: string;
     userId: string;
   }): Promise<AuthorReplySendResult> {
+    assertPlatformAvailable(params.platform);
     const definition = buildAuthorReplySendWorkflowDefinition();
     const { result } =
       await this.systemWorkflowRunner.runWorkflow<AuthorReplySendResult>({

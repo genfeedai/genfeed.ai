@@ -48,10 +48,12 @@ export class CreateArticleDto {
   @ApiProperty({
     description:
       'Full article content as HTML. Article.content stores HTML only; Markdown is converted before it is saved.',
+    maxLength: 1_000_000,
     required: false,
   })
   @IsOptional()
   @IsString()
+  @MaxLength(1_000_000)
   content?: string;
 
   @ApiProperty({

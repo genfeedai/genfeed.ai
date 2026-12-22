@@ -1,5 +1,6 @@
 import { publicGifts } from '@data/gifts.server';
 import { hasPresetPages } from '@data/presets.data';
+import { IS_YOUTUBE_OUTLIERS_PAUSED } from '@genfeedai/contracts';
 import { Text } from '@ui/typography/text';
 import PageLayout from '@web-components/PageLayout';
 import {
@@ -94,7 +95,14 @@ export const SITE_DIRECTORY: readonly DirectorySection[] = [
       },
       { href: '/tools', label: 'Free tools' },
       { href: '/tools/ai-model-selector', label: 'Free AI model selector' },
-      { href: '/tools/youtube-outliers', label: 'Free YouTube outlier finder' },
+      ...(IS_YOUTUBE_OUTLIERS_PAUSED
+        ? []
+        : [
+            {
+              href: '/tools/youtube-outliers',
+              label: 'Free YouTube outlier finder',
+            },
+          ]),
     ],
     title: 'Solutions and comparisons',
   },

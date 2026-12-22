@@ -1229,3 +1229,178 @@ describe('WorkflowNodeGraphRunnerService — lost-lease catch path (#4307)', () 
     },
   );
 });
+
+describe('WorkflowNodeGraphRunnerService — re-entering a parked run (#14153)', () => {
+  const engineAdapter = { executeNode: vi.fn(), executeWorkflow: vi.fn() };
+  const progressService = { trackNodeResult: vi.fn() };
+  const nodeProgressTracker = {
+    injectTriggerNode: vi.fn(),
+    trackNodeCompleted: vi.fn(),
+    trackNodeFailed: vi.fn(),
+    trackNodeStarted: vi.fn(),
+  };
+  const reviewGateService = { pauseForReviewGate: vi.fn() };
+  const executionsService = { findOne: vi.fn() };
+  const triggerEvent: TriggerEvent = {
+    data: {},
+    organizationId: 'org-1',
+    platform: 'internal',
+    type: 'manual',
+    userId: 'user-1',
+  };
+  const publish = createExecutableActionNode({
+    actionId: 'publish',
+    id: 'publish',
+    label: 'Publish',
+  });
+  const barrier = (type: 'delay' | 'reviewGate'): ExecutableWorkflow => ({
+    edges: [{ id: 'barrier-publish', source: 'barrier', target: 'publish' }],
+    emitSharedEvents: false,
+    id: 'workflow-1',
+    lockedNodeIds: [],
+    nodes: [
+      { config: {}, id: 'barrier', inputs: [], label: 'Barrier', type },
+      publish,
+    ],
+    organizationId: 'org-1',
+    userId: 'user-1',
+    versionId: 'version-1',
+  });
+  const pausedDelay = (resumeAt: string) => ({
+    metadata: {},
+    nodeResults: [
+      {
+        nodeId: 'barrier',
+        output: { delayMs: 3_600_000, paused: true, resumeAt },
+        status: 'completed',
+      },
+    ],
+  });
+  const run = (
+    graph: ExecutableWorkflow,
+    nodeOutputCache?: Record<string, unknown>,
+  ) =>
+    new WorkflowNodeGraphRunnerService(
+      engineAdapter as never,
+      new WorkflowExecutionGraphService(),
+      progressService as never,
+      nodeProgressTracker as never,
+      reviewGateService as never,
+      executionsService as never,
+    ).executeNodeGraph(graph, triggerEvent, 'execution-1', {
+      nodeOutputCache,
+      startedAt: new Date(),
+      workflowLabel: 'Parked run',
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    engineAdapter.executeNode.mockImplementation(
+      async (current: ExecutableNode): Promise<NodeExecutionResult> => ({
+        creditsUsed: 0,
+        nodeId: current.id,
+        output: 'published',
+        retryCount: 0,
+        startedAt: new Date(),
+        status: 'completed',
+      }),
+    );
+    reviewGateService.pauseForReviewGate.mockResolvedValue(null);
+  });
+
+  it('stays parked on an unexpired delay and hands back the resume job', async () => {
+    const resumeAt = new Date(Date.now() + 600_000).toISOString();
+    executionsService.findOne.mockResolvedValue(pausedDelay(resumeAt));
+
+    const result = await run(barrier('delay'));
+
+    expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    expect(result.status).toBe('running');
+    expect(result).toMatchObject({
+      _delayJobData: {
+        delayNodeId: 'barrier',
+        executionId: 'execution-1',
+        organizationId: 'org-1',
+        remainingNodeIds: ['publish'],
+        workflowId: 'workflow-1',
+      },
+    });
+    const { delayMs } = (
+      result as unknown as {
+        _delayJobData: {
+          nodeOutputCache: { barrier: { delayMs: number } };
+        };
+      }
+    )._delayJobData.nodeOutputCache.barrier;
+    expect(delayMs).toBeGreaterThan(0);
+    expect(delayMs).toBeLessThanOrEqual(600_000);
+  });
+
+  it('continues past a delay that has elapsed', async () => {
+    executionsService.findOne.mockResolvedValue(
+      pausedDelay(new Date(Date.now() - 1_000).toISOString()),
+    );
+
+    const result = await run(barrier('delay'));
+
+    expect(result.status).toBe('completed');
+    expect(result.nodeResults.get('publish')?.output).toBe('published');
+  });
+
+  it('continues past the delay when the resume job itself runs the graph', async () => {
+    const resumeAt = new Date(Date.now() + 600_000).toISOString();
+    executionsService.findOne.mockResolvedValue(pausedDelay(resumeAt));
+
+    const result = await run(barrier('delay'), {
+      barrier: { delayMs: 3_600_000, paused: true, resumeAt },
+    });
+
+    expect(result.nodeResults.get('publish')?.output).toBe('published');
+  });
+
+  it('leaves a pending review gate parked without pausing it again', async () => {
+    executionsService.findOne.mockResolvedValue({
+      metadata: {
+        pendingApproval: {
+          nodeId: 'barrier',
+          requestedAt: '2026-01-02T00:00:00.000Z',
+        },
+      },
+      nodeResults: [],
+    });
+
+    const result = await run(barrier('reviewGate'));
+
+    expect(reviewGateService.pauseForReviewGate).not.toHaveBeenCalled();
+    expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    expect(result.status).toBe('running');
+  });
+
+  it('pauses again for a gate that was resolved and reopened', async () => {
+    executionsService.findOne.mockResolvedValue({
+      metadata: {
+        lastApproval: {
+          approvedAt: '2026-01-03T00:00:00.000Z',
+          nodeId: 'barrier',
+        },
+        pendingApproval: {
+          nodeId: 'barrier',
+          requestedAt: '2026-01-02T00:00:00.000Z',
+        },
+      },
+      nodeResults: [],
+    });
+    reviewGateService.pauseForReviewGate.mockResolvedValue({
+      nodeResults: new Map(),
+      runId: 'execution-1',
+      startedAt: new Date(),
+      status: 'running',
+      totalCreditsUsed: 0,
+      workflowId: 'workflow-1',
+    });
+
+    await run(barrier('reviewGate'));
+
+    expect(reviewGateService.pauseForReviewGate).toHaveBeenCalledTimes(1);
+  });
+});

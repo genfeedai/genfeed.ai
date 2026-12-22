@@ -14,7 +14,7 @@ export const MCP_SOCIAL_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'List social inbox conversations across connected YouTube and Instagram accounts, with filters for review state, assignee, tags, and platform.',
+      'List social inbox conversations across connected Instagram, X and LinkedIn accounts, with filters for review state, assignee, tags, and platform. YouTube is available only in the Genfeed app.',
     name: 'get_social_conversations',
     parameters: {
       properties: {

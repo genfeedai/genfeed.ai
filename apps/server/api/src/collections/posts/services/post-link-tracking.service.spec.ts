@@ -1,3 +1,6 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import { PostLinkTrackingService } from '@api/collections/posts/services/post-link-tracking.service';
 import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
@@ -262,6 +265,22 @@ describe('post link import', () => {
       data: expect.objectContaining({ description: 'Original video' }),
     });
   });
+  it.each(OUTSIDE_CALLERS)(
+    'tracks no YouTube video for %s: YouTube is available only in the Genfeed app',
+    async (_caller, context) => {
+      const f = await fixture();
+      f.tx.credential.findMany.mockResolvedValue([
+        { ...credential, externalId: 'channel-alice' },
+      ]);
+      await expect(
+        runWithActionOrigin(context, () =>
+          f.service.trackLink({ ...input, url: 'https://youtu.be/abc' }, scope),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+      expect(f.youtube.getVideoMetadata).not.toHaveBeenCalled();
+      expect(f.tx.post.create).not.toHaveBeenCalled();
+    },
+  );
   it('rejects unavailable or private YouTube videos', async () => {
     const f = await fixture();
     f.youtube.getVideoMetadata.mockResolvedValue(null);

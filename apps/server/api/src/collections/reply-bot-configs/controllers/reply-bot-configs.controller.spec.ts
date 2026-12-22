@@ -3,6 +3,11 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
   serializeSingle: vi.fn((_req, _serializer, data) => data),
 }));
 
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { ReplyBotConfigsController } from '@api/collections/reply-bot-configs/controllers/reply-bot-configs.controller';
 import { ReplyBotConfigsService } from '@api/collections/reply-bot-configs/services/reply-bot-configs.service';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -100,6 +105,33 @@ describe('ReplyBotConfigsController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  describe('YouTube stays inside the Genfeed app', () => {
+    it.each(OUTSIDE_CALLERS)(
+      'leaves YouTube reply bots out of the list for %s',
+      (_name, context) => {
+        const query = runWithActionOrigin(context, () =>
+          controller.buildFindAllQuery(mockUser, {} as never),
+        );
+
+        // a bot with no stored platform stays in the list
+        expect(JSON.stringify(query.where.OR)).toContain('youtube');
+        expect(query.where.OR).toHaveLength(2);
+        expect(query.where.organizationId).toBe('org-123');
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'lists every reply bot, YouTube included, for %s',
+      (_name, context) => {
+        const query = runWithActionOrigin(context, () =>
+          controller.buildFindAllQuery(mockUser, {} as never),
+        );
+
+        expect(query.where).not.toHaveProperty('OR');
+      },
+    );
   });
 
   describe('testReplyGeneration', () => {

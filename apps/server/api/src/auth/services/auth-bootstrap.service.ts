@@ -1,3 +1,4 @@
+import { isYoutubeHiddenFrom } from '@api/action-origin/youtube-app-only.policy';
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { selectCurrentBootstrapBrands } from '@api/collections/brands/utils/bootstrap-brand-reuse.util';
@@ -117,9 +118,13 @@ export class AuthBootstrapService {
       (request.context?.brandId ?? user?.brandId ?? '');
     const userId = request.context?.userId ?? user?.userId ?? user?.id ?? '';
 
-    return [organizationId, brandId || 'no-brand', userId || 'no-user'].join(
-      ':',
-    );
+    // The app's overview may hold YouTube data an outside caller never gets.
+    return [
+      organizationId,
+      brandId || 'no-brand',
+      userId || 'no-user',
+      ...(isYoutubeHiddenFrom() ? ['without-youtube'] : []),
+    ].join(':');
   }
 
   private getCachedOverviewBootstrap(

@@ -1,3 +1,9 @@
+import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import { YoutubeAppOnlyException } from '@api/action-origin/youtube-app-only.policy';
+import {
+  IN_APP_CALLERS,
+  OUTSIDE_CALLERS,
+} from '@api/action-origin/youtube-app-only.testing';
 import { PostStatus } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CredentialPostingTimesService } from './credential-posting-times.service';
@@ -43,6 +49,7 @@ describe('CredentialPostingTimesService', () => {
       select: {
         brandId: true,
         id: true,
+        platform: true,
         postingTimes: true,
       },
       where: {
@@ -214,5 +221,45 @@ describe('CredentialPostingTimesService', () => {
         organizationId: ORG_ID,
       },
     });
+  });
+
+  describe('YouTube stays in the Genfeed app', () => {
+    beforeEach(() => {
+      credentialFindFirst.mockResolvedValue({
+        brandId: BRAND_ID,
+        id: CREDENTIAL_ID,
+        platform: 'YOUTUBE',
+        postingTimes: [{ hour: 9, minute: 0 }],
+      });
+    });
+
+    it.each(OUTSIDE_CALLERS)(
+      'refuses the posting times of a YouTube channel for %s',
+      async (_name, origin) => {
+        await runWithActionOrigin(origin, async () => {
+          await expect(
+            service.list(ORG_ID, CREDENTIAL_ID),
+          ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+          await expect(
+            service.add(ORG_ID, CREDENTIAL_ID, { hour: 18, minute: 0 }),
+          ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+          await expect(
+            service.findNextSlot(ORG_ID, CREDENTIAL_ID),
+          ).rejects.toBeInstanceOf(YoutubeAppOnlyException);
+        });
+        expect(credentialUpdateMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(IN_APP_CALLERS)(
+      'still serves the posting times of a YouTube channel for %s',
+      async (_name, origin) => {
+        await expect(
+          runWithActionOrigin(origin, () =>
+            service.list(ORG_ID, CREDENTIAL_ID),
+          ),
+        ).resolves.toEqual([{ hour: 9, minute: 0 }]);
+      },
+    );
   });
 });

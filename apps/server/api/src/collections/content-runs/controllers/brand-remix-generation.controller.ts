@@ -4,6 +4,7 @@ import {
   QuoteBrandRemixGenerationDto,
 } from '@api/collections/content-runs/dto/brand-remix-generation.dto';
 import { BrandRemixGenerationService } from '@api/collections/content-runs/services/brand-remix-generation.service';
+import { serializeVisibleContentRun } from '@api/collections/content-runs/utils/hidden-youtube-content-run.util';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import {
@@ -14,13 +15,11 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
-import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import {
   RateLimit,
   RateLimitPresets,
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ActivitySource, ApiKeyScope } from '@genfeedai/contracts';
-import { ContentRunSerializer } from '@genfeedai/serializers';
 import {
   Body,
   Controller,
@@ -45,9 +44,8 @@ export class BrandRemixGenerationController {
     @CurrentUser() user: User,
     @Body() body: QuoteBrandRemixGenerationDto,
   ) {
-    return serializeSingle(
+    return serializeVisibleContentRun(
       request,
-      ContentRunSerializer,
       await this.generation.quote(user.organizationId, id, user, body),
     );
   }
@@ -68,9 +66,8 @@ export class BrandRemixGenerationController {
     @CurrentUser() user: User,
     @Body() body: ExecuteBrandRemixGenerationDto,
   ) {
-    return serializeSingle(
+    return serializeVisibleContentRun(
       request,
-      ContentRunSerializer,
       await this.generation.execute(
         user.organizationId,
         id,
