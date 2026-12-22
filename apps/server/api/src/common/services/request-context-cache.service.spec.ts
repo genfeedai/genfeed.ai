@@ -3,33 +3,16 @@ import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 
 describe('RequestContextCacheService', () => {
-  // A small Redis: string keys plus the per-user key sets. SCAN returns one
-  // key per page so multi-page scans are exercised.
+  // A small Redis: string keys plus the per-user and per-organization key sets.
+  // It has no SCAN: nothing may walk the keyspace.
   let strings: Map<string, string>;
   let sets: Map<string, Set<string>>;
-  let failing: { scan?: Error; smembers?: Error };
+  let failing: { smembers?: Error };
   let isRedisConnected: boolean;
   let logs: Array<{ level: string; message: string }>;
   let service: RequestContextCacheService;
 
-  const globToRegExp = (pattern: string) =>
-    new RegExp(
-      `^${pattern
-        .split('*')
-        .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-        .join('.*')}$`,
-    );
-
   const publisher = {
-    scan: async (cursor: string, _match: string, pattern: string) => {
-      if (failing.scan) throw failing.scan;
-      const matching = [...strings.keys()].filter((key) =>
-        globToRegExp(pattern).test(key),
-      );
-      const index = Number(cursor);
-      const next = index + 1 < matching.length ? String(index + 1) : '0';
-      return [next, matching.slice(index, index + 1)];
-    },
     smembers: async (key: string) => {
       if (failing.smembers) throw failing.smembers;
       return [...(sets.get(key) ?? [])];
@@ -55,6 +38,10 @@ describe('RequestContextCacheService', () => {
     sets = new Map([
       ['rc:keys:user_abc', new Set(['rc:user_abc:org1', 'rc:user_abc:org2'])],
       ['rc:keys:user_empty', new Set()],
+      [
+        'rc:org-keys:org_xyz',
+        new Set(['rc:user1:org_xyz', 'rc:user2:org_xyz:brand1']),
+      ],
     ]);
     failing = {};
     isRedisConnected = true;
@@ -126,7 +113,7 @@ describe('RequestContextCacheService', () => {
   });
 
   describe('invalidateForOrganization', () => {
-    it('evicts every context of the organization across scan pages', async () => {
+    it('evicts every context of the organization and the key set itself', async () => {
       await service.invalidateForOrganization('org_xyz');
 
       expect([...strings.keys()]).toEqual([
@@ -134,6 +121,7 @@ describe('RequestContextCacheService', () => {
         'rc:user_abc:org2',
         'rc:user3:org_other',
       ]);
+      expect(sets.has('rc:org-keys:org_xyz')).toBe(false);
       expect(logs).toEqual([
         {
           level: 'debug',
@@ -162,8 +150,8 @@ describe('RequestContextCacheService', () => {
       expect(strings.size).toBe(5);
     });
 
-    it('logs and swallows a scan failure', async () => {
-      failing.scan = new Error('SCAN failed');
+    it('logs and swallows a Redis failure', async () => {
+      failing.smembers = new Error('Redis connection lost');
 
       await expect(
         service.invalidateForOrganization('org_xyz'),
