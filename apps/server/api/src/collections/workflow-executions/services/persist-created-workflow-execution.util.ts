@@ -63,33 +63,15 @@ export async function persistCreatedWorkflowExecutionWithAdmission(
 }
 
 /**
- * The one execution an idempotency key names, without admission evidence.
+ * Runs a keyed upsert again when it lost the insert to another create.
  *
  * An upsert with nothing to update is a read and then an insert, so two
  * creates of one key can both insert. The loser's second pass reads the
  * winner's row; a violation of any other constraint fails again and surfaces.
  */
-export const upsertKeyedWorkflowExecution = traced(
-  'upsertKeyedWorkflowExecution',
-  async (
-    prisma: PrismaService,
-    input: {
-      data: Prisma.WorkflowExecutionUncheckedCreateInput;
-      idempotencyKey: string;
-      organizationId: string;
-    },
-  ) => {
-    const upsert = () =>
-      prisma.workflowExecution.upsert({
-        create: input.data,
-        update: {},
-        where: {
-          organizationId_idempotencyKey: {
-            idempotencyKey: input.idempotencyKey,
-            organizationId: input.organizationId,
-          },
-        },
-      });
+export const retryLostKeyedInsert = traced(
+  'retryLostKeyedInsert',
+  async <T>(upsert: () => Promise<T>): Promise<T> => {
     try {
       return await upsert();
     } catch (error: unknown) {
