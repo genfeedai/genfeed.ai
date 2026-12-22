@@ -28,7 +28,10 @@ describe('withoutHiddenYoutubeResults', () => {
       const visible = runWithActionOrigin(origin, () =>
         withoutHiddenYoutubeResults(mixedRun),
       );
-      expect(visible).toEqual({ id: 'run-1', variants: mixedRun.variants });
+      expect(visible).toEqual({
+        id: 'run-1',
+        variants: [{ platform: 'tiktok' }],
+      });
     },
   );
 

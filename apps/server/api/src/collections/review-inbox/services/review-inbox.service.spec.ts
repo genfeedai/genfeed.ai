@@ -511,18 +511,33 @@ describe('ReviewInboxService', () => {
   });
 
   describe('requests naming YouTube', () => {
+    const channels = [
+      { id: 'channel-yt', platform: 'YOUTUBE' },
+      { id: 'channel-ig', platform: 'INSTAGRAM' },
+    ];
+    const targets = {
+      instagram: { credentialId: 'channel-ig', platform: 'instagram' },
+      youtube: { credentialId: 'channel-yt', platform: 'youtube' },
+      'youtube-channel': { credentialId: 'channel-yt' },
+    };
     const pendingIds = async () => {
+      prisma.credential.findMany.mockImplementation(
+        async ({ where }: { where: { platform?: string } }) =>
+          channels.filter(
+            ({ platform }) => !where.platform || platform === where.platform,
+          ),
+      );
       prisma.mcpApproval.findMany.mockResolvedValue(
-        ['youtube', 'instagram'].map((platform) => ({
+        Object.entries(targets).map(([id, target]) => ({
           arguments: {
             release: {
               brandId: 'brand-1',
-              targets: [{ credentialId: 'credential-1', platform }],
+              targets: [target],
               title: 'Launch',
             },
           },
           createdAt: new Date('2026-12-01T10:00:00.000Z'),
-          id: platform,
+          id,
           pricingQuote: null,
           toolName: 'create_scheduled_release',
         })),
@@ -544,6 +559,7 @@ describe('ReviewInboxService', () => {
       expect(await runWithActionOrigin(caller, pendingIds)).toEqual([
         'mcp_approval:instagram',
         'mcp_approval:youtube',
+        'mcp_approval:youtube-channel',
       ]);
     });
   });

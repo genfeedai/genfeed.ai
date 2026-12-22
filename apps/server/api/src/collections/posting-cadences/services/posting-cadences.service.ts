@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { hiddenYoutubeChannelWhere } from '@api/action-origin/youtube-app-only.policy';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import type { BookCalendarSlotDto } from '@api/collections/posting-cadences/dto/calendar-slot-action.dto';
@@ -124,6 +125,7 @@ export class PostingCadencesService {
       where: scopedWhere(organizationId, {
         brandId,
         status: PostingCadenceStatus.ACTIVE,
+        ...hiddenYoutubeChannelWhere(),
       }),
     });
     return rows.map(toCadence);
@@ -196,6 +198,7 @@ export class PostingCadencesService {
           gte: new Date(startDate),
           lte: new Date(endDate),
         },
+        ...hiddenYoutubeChannelWhere(),
       }),
     });
     const reservationByKey = new Map(
@@ -744,9 +747,7 @@ export class PostingCadencesService {
     organizationId: string,
     identityKey: string,
   ): Promise<ICalendarSlot> {
-    const reservation = await this.reservationDelegate().findFirst({
-      where: scopedWhere(organizationId, { identityKey }),
-    });
+    const reservation = await this.findReservation(organizationId, identityKey);
     if (reservation) {
       return reservationToSlot(reservation, '');
     }
@@ -765,6 +766,10 @@ export class PostingCadencesService {
     if (!cadence) {
       throw new NotFoundException('Posting cadence', cadenceId);
     }
+    await this.validationService.assertChannelAvailable(
+      organizationId,
+      cadence.credentialId,
+    );
     return projectedSlot(toCadence(cadence), identityKey, instant);
   }
 
@@ -772,9 +777,7 @@ export class PostingCadencesService {
     organizationId: string,
     identityKey: string,
   ): Promise<ReservationRecord | null> {
-    return this.reservationDelegate().findFirst({
-      where: scopedWhere(organizationId, { identityKey }),
-    });
+    return this.validationService.findReservation(organizationId, identityKey);
   }
 
   private async restoreMissingAfterCreditExhaustion(

@@ -337,7 +337,7 @@ describe('McpApprovalsService', () => {
   });
 
   describe('createPending for a YouTube target', () => {
-    const credential = { findFirst: vi.fn() };
+    const credential = { findMany: vi.fn() };
     let withCredentials: McpApprovalsService;
     const youtubeRelease = {
       releases: [
@@ -349,7 +349,7 @@ describe('McpApprovalsService', () => {
     beforeEach(() => {
       mcpApproval.findFirst.mockResolvedValue(null);
       mcpApproval.create.mockResolvedValue({ id: 'approval-yt' });
-      credential.findFirst.mockResolvedValue(null);
+      credential.findMany.mockResolvedValue([]);
       withCredentials = new McpApprovalsService(
         asPrismaService({ credential, mcpApproval }),
         mockLogger as LoggerService,
@@ -392,7 +392,7 @@ describe('McpApprovalsService', () => {
     });
 
     it('refuses a target named only by a YouTube credential', async () => {
-      credential.findFirst.mockResolvedValue({ id: 'cred-yt' });
+      credential.findMany.mockResolvedValue([{ id: 'cred-yt' }]);
 
       await expect(
         runWithActionOrigin({ origin: ActionOrigin.MCP }, () =>
@@ -401,7 +401,7 @@ describe('McpApprovalsService', () => {
           }),
         ),
       ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
-      expect(credential.findFirst.mock.calls[0]?.[0]?.where).toMatchObject({
+      expect(credential.findMany.mock.calls[0]?.[0]?.where).toMatchObject({
         id: { in: ['cred-yt'] },
         organizationId: 'org-1',
         platform: 'YOUTUBE',
@@ -434,6 +434,41 @@ describe('McpApprovalsService', () => {
       );
 
       expect(result).toEqual({ id: 'approval-yt' });
+    });
+
+    describe.each(['approve', 'decline'] as const)('%s', (decision) => {
+      const resolveFor = (origin: ActionOrigin) => {
+        mcpApproval.findFirst.mockResolvedValue({
+          arguments: { release: { targets: [{ credentialId: 'cred-yt' }] } },
+          id: 'approval-yt',
+          status: 'PENDING',
+          toolName: 'create_scheduled_release',
+        });
+        mcpApproval.updateMany.mockResolvedValue({ count: 1 });
+        credential.findMany.mockResolvedValue([{ id: 'cred-yt' }]);
+        return runWithActionOrigin({ origin }, () =>
+          withCredentials.resolve('approval-yt', 'org-1', decision),
+        );
+      };
+      const decided = () =>
+        mcpApproval.updateMany.mock.calls.filter(
+          ([args]) => args.where.id === 'approval-yt',
+        );
+
+      it.each([ActionOrigin.MCP, ActionOrigin.API])(
+        'is refused to a %s caller and leaves the request pending',
+        async (origin) => {
+          await expect(resolveFor(origin)).rejects.toMatchObject({
+            response: { code: 'youtube_app_only' },
+          });
+          expect(decided()).toEqual([]);
+        },
+      );
+
+      it('stays open to a member in the app', async () => {
+        await resolveFor(ActionOrigin.UI);
+        expect(decided()).toHaveLength(1);
+      });
     });
   });
 

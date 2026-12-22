@@ -112,7 +112,12 @@ describe('LinkResultsService', () => {
 
       await runWithActionOrigin(caller, () => service.getResults('org-1', {}));
 
-      expect(readQuery().sql).toMatch(/link\."platform"[^\n]*<> 'youtube'/u);
+      const { sql, values } = readQuery();
+      expect(sql).toMatch(/link\."platform"[^\n]*<> 'youtube'/u);
+      expect(sql).toMatch(
+        /NOT EXISTS[\s\S]*youtube_post\."id" = link\."postId"/u,
+      );
+      expect(values.slice(0, 2)).toEqual(['org-1', 'org-1']);
     });
 
     it('refuses the results of YouTube links', async () => {

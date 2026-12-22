@@ -1,5 +1,4 @@
 import {
-  assertPlatformAvailable,
   isYoutubeHiddenFrom,
   YoutubeAppOnlyException,
 } from '@api/action-origin/youtube-app-only.policy';
@@ -12,8 +11,8 @@ import {
   hasApprovalPricing,
 } from '@api/collections/mcp-approvals/schemas/mcp-approval-pricing.schema';
 import { McpApprovalPricingService } from '@api/collections/mcp-approvals/services/mcp-approval-pricing.service';
+import { isHiddenYoutubeCall } from '@api/collections/mcp-approvals/utils/hidden-youtube-approval.util';
 import { expireStaleMcpApprovals } from '@api/collections/mcp-approvals/utils/mcp-approval-expiry.util';
-import { readReleaseTargets } from '@api/collections/mcp-approvals/utils/mcp-approval-self-confirm.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import {
@@ -38,7 +37,6 @@ import { buildLogicalWriteKey } from '@genfeedai/actions/server';
 import { ActivityKey, ActivitySource, MemberRole } from '@genfeedai/contracts';
 import { MCP_APPROVAL_EXCLUDED_INDEXES_ARGUMENT } from '@genfeedai/contracts/interfaces';
 import {
-  CredentialPlatform,
   type McpApproval,
   McpApprovalStatus,
   Prisma,
@@ -85,32 +83,17 @@ export class McpApprovalsService extends BaseService<
   }
 
   /**
-   * Refuses an outside caller's request that names a YouTube target, by its
-   * platform or by a YouTube credential, before any approval exists.
+   * Refuses an outside caller a request that names a YouTube target, by its
+   * platform or by a YouTube credential, before anything is stored.
    */
   private async assertNoHiddenYoutubeTarget(
     organizationId: string,
-    args: Record<string, unknown>,
+    args: unknown,
+    client: Pick<Prisma.TransactionClient, 'credential'> = this.prisma,
   ): Promise<void> {
-    if (!isYoutubeHiddenFrom()) return;
-    const targets = readReleaseTargets(args);
-    for (const target of targets) assertPlatformAvailable(target.platform);
-    // Bulk generation names the platforms it writes for.
-    if (Array.isArray(args.platforms)) {
-      for (const platform of args.platforms) assertPlatformAvailable(platform);
+    if (await isHiddenYoutubeCall(client, organizationId, args)) {
+      throw new YoutubeAppOnlyException();
     }
-    const credentialIds = targets
-      .map((target) => target.credentialId)
-      .filter((id): id is string => typeof id === 'string' && id !== '');
-    if (credentialIds.length === 0) return;
-    const youtubeCredential = await this.prisma.credential.findFirst({
-      select: { id: true },
-      where: scopedWhere(organizationId, {
-        id: { in: credentialIds },
-        platform: CredentialPlatform.YOUTUBE,
-      }),
-    });
-    if (youtubeCredential) throw new YoutubeAppOnlyException();
   }
 
   async createPending(
@@ -437,6 +420,14 @@ export class McpApprovalsService extends BaseService<
       }
       return approval;
     };
+    if (isYoutubeHiddenFrom()) {
+      const requested = await findOwned();
+      await this.assertNoHiddenYoutubeTarget(
+        organizationId,
+        requested.arguments,
+        transaction,
+      );
+    }
     // Recorded in the same update as the Approve, so every later run of the
     // approval schedules only the posts the requester kept.
     let approvedArguments: Record<string, unknown> | undefined;
