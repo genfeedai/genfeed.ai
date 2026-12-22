@@ -4,7 +4,7 @@
  * seats every minute.
  */
 const LIFETIME_DEAL_CREDIT_GRANT_INTERVAL_MINUTES = 60;
-export const LIFETIME_DEAL_CREDIT_GRANT_SCHEDULE = '0 * * * *';
+export const LIFETIME_DEAL_CREDIT_GRANT_SCHEDULE = '33 * * * *';
 
 /** Held for less than one interval so a crashed sweep never skips two ticks. */
 export const LIFETIME_DEAL_CREDIT_GRANT_LOCK_KEY =

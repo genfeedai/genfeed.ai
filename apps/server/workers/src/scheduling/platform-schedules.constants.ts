@@ -114,6 +114,12 @@ export type PlatformSchedule = {
   timezone: 'UTC';
 };
 
+/**
+ * Tasks that fire every hour, or every few hours, each have a minute of their
+ * own, off the hour. Customer schedules mostly fire on the hour, and one worker
+ * process runs both: together they starved it until database connections timed
+ * out (#14293).
+ */
 export const PLATFORM_SCHEDULE_CATALOG = {
   // Mondays 06:00 UTC: the week that just ended is complete and the operator's
   // day has not started. Mails the platform recap to the platform operators.
@@ -160,11 +166,11 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.ANALYTICS_COLLECT]: {
-    pattern: '*/30 * * * *',
+    pattern: '8,38 * * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.ANALYTICS_SYNC]: {
-    pattern: '0 */6 * * *',
+    pattern: '48 */6 * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.CONTENT_LOOP_AUTOPILOT]: {
@@ -175,7 +181,7 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   // notices, or product signals due, and queues one run for each. Idle
   // organizations get none.
   [PLATFORM_SCHEDULED_TASKS.LIFECYCLE_EMAILS]: {
-    pattern: '0 * * * *',
+    pattern: '13 * * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.TURBO_RUN_CREDIT_SETTLEMENT_RECONCILE]: {
@@ -199,7 +205,7 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.CREDENTIAL_TOKEN_REFRESH]: {
-    pattern: '0 * * * *',
+    pattern: '3 * * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.EDITOR_RENDER_RECONCILE]: {
@@ -253,7 +259,7 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.INGREDIENT_METADATA_REFRESH]: {
-    pattern: '0 */6 * * *',
+    pattern: '43 */6 * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.INGREDIENT_PROCESSING_RECONCILE]: {
@@ -381,7 +387,7 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.SOCIAL_SOURCE_OWN_ACCOUNT_RESYNC]: {
-    pattern: '0 * * * *',
+    pattern: '18 * * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.OUTLIER_LIBRARY_READ]: {
@@ -444,11 +450,11 @@ export const PLATFORM_SCHEDULE_CATALOG = {
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.EXTERNAL_VOICE_CATALOG_SYNC]: {
-    pattern: '0 */12 * * *',
+    pattern: '53 */12 * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.YOUTUBE_MESSAGES]: {
-    pattern: '0 * * * *',
+    pattern: '28 * * * *',
     timezone: 'UTC',
   },
   [PLATFORM_SCHEDULED_TASKS.YOUTUBE_STATUS]: {

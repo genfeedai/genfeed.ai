@@ -6,6 +6,10 @@ import {
   elevenLabsVoiceEligibility,
 } from '@api/services/integrations/elevenlabs/elevenlabs-voice-availability.util';
 import {
+  type ElevenLabsCatalogVoicePage,
+  fetchElevenLabsVoicePage,
+} from '@api/services/integrations/elevenlabs/elevenlabs-voice-search.util';
+import {
   type ElevenLabsCharacterAlignment,
   type SpeechWordTiming,
   speechWordTimings,
@@ -122,13 +126,15 @@ export class ElevenLabsService {
     try {
       this.loggerService.log(`${url} started`);
 
-      const client = await this.getClient();
-      const voices: ElevenLabsVoice[] = [];
+      const apiKey = this.apiKeyHelperService.getApiKey(
+        ApiKeyCategory.ELEVENLABS,
+      );
+      const voices: ElevenLabsCatalogVoicePage['voices'] = [];
       for (const voiceType of PUBLIC_CATALOG_VOICE_TYPES) {
         let nextPageToken: string | undefined;
         let hasMore = false;
         for (let page = 0; page < MAX_CATALOG_PAGES; page++) {
-          const response = await client.voices.search({
+          const response = await fetchElevenLabsVoicePage(apiKey, {
             pageSize: ACCOUNT_VOICE_PAGE_SIZE_MAX,
             voiceType,
             ...(nextPageToken ? { nextPageToken } : {}),

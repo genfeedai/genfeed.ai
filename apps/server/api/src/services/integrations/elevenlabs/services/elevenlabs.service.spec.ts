@@ -104,8 +104,8 @@ describe('ElevenLabsService', () => {
     it('builds a single cached client from the configured API key', async () => {
       const { getApiKey, service } = createHarness();
 
-      const first = await service.getVoices();
-      const second = await service.getVoices();
+      const first = await service.isPublicCatalogVoice('voice-1');
+      const second = await service.isPublicCatalogVoice('voice-1');
 
       expect(second).toEqual(first);
       expect(getApiKey).toHaveBeenCalledWith(ApiKeyCategory.ELEVENLABS);
@@ -132,29 +132,39 @@ describe('ElevenLabsService', () => {
   });
 
   describe('getVoices', () => {
-    it('reads only default and Voice Library voices for the shared catalog', async () => {
+    const fetchMock = vi.fn();
+    const page = (body: unknown, status = 200) =>
+      new Response(JSON.stringify(body), { status });
+
+    beforeEach(() => {
+      fetchMock.mockReset();
+      vi.stubGlobal('fetch', fetchMock);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it('reads default and Voice Library voices without loading the SDK client', async () => {
       const { service } = createHarness();
-      voicesSearch.mockImplementation(
-        async (request: { voiceType: string; nextPageToken?: string }) => {
-          if (request.voiceType === 'default' && !request.nextPageToken) {
-            return {
-              hasMore: true,
-              nextPageToken: 'default-2',
+      fetchMock.mockImplementation(async (url: URL) => {
+        if (url.searchParams.get('voice_type') === 'community') {
+          return page({ has_more: false, voices: [{ voice_id: 'v1' }] });
+        }
+        return url.searchParams.has('next_page_token')
+          ? page({ has_more: false, voices: [{ name: null, voice_id: 'v2' }] })
+          : page({
+              has_more: true,
+              next_page_token: 'default-2',
               voices: [
                 {
                   name: 'Rachel',
-                  previewUrl: 'https://cdn.test/rachel.mp3',
-                  voiceId: 'v1',
+                  preview_url: 'https://cdn.test/rachel.mp3',
+                  voice_id: 'v1',
                 },
               ],
-            };
-          }
-          if (request.voiceType === 'default') {
-            return { hasMore: false, voices: [{ voiceId: 'v2' }] };
-          }
-          return { hasMore: false, voices: [{ voiceId: 'v1' }] };
-        },
-      );
+            });
+      });
 
       await expect(service.getVoices()).resolves.toEqual([
         {
@@ -164,24 +174,26 @@ describe('ElevenLabsService', () => {
         },
         { name: 'Untitled Voice', preview: undefined, voiceId: 'v2' },
       ]);
-      expect(voicesSearch.mock.calls.map(([request]) => request)).toEqual([
-        { pageSize: 100, voiceType: 'default' },
-        { nextPageToken: 'default-2', pageSize: 100, voiceType: 'default' },
-        { pageSize: 100, voiceType: 'community' },
+      expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+        'https://api.elevenlabs.io/v2/voices?page_size=100&voice_type=default',
+        'https://api.elevenlabs.io/v2/voices?page_size=100&voice_type=default&next_page_token=default-2',
+        'https://api.elevenlabs.io/v2/voices?page_size=100&voice_type=community',
       ]);
+      expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+        headers: { 'xi-api-key': 'env-key' },
+      });
+      expect(clientConstructor).not.toHaveBeenCalled();
     });
 
     it('warns when the page cap leaves catalog voices unread', async () => {
       const { loggerService, service } = createHarness();
-      voicesSearch.mockImplementation(async (request: { voiceType: string }) =>
-        request.voiceType === 'community'
-          ? { hasMore: true, nextPageToken: 'more', voices: [] }
-          : { hasMore: false, voices: [] },
+      fetchMock.mockImplementation(async (url: URL) =>
+        url.searchParams.get('voice_type') === 'community'
+          ? page({ has_more: true, next_page_token: 'more', voices: [] })
+          : page({ has_more: false, voices: [] }),
       );
 
-      const voices = await service.getVoices();
-
-      expect(voices).toEqual([]);
+      await expect(service.getVoices()).resolves.toEqual([]);
       expect(loggerService.warn).toHaveBeenCalledTimes(1);
       expect(loggerService.warn).toHaveBeenCalledWith(
         expect.stringContaining('catalog page cap reached'),
@@ -189,15 +201,29 @@ describe('ElevenLabsService', () => {
       );
     });
 
-    it('logs and rethrows a provider failure', async () => {
-      const { loggerService, service } = createHarness();
-      const providerError = new Error('unauthorized');
-      voicesSearch.mockRejectedValue(providerError);
+    it('repeats a page the provider could not serve for a moment', async () => {
+      vi.useFakeTimers();
+      const { service } = createHarness();
+      fetchMock
+        .mockResolvedValueOnce(page({}, 503))
+        .mockImplementation(async () => page({ has_more: false, voices: [] }));
 
-      await expect(service.getVoices()).rejects.toThrowError(providerError);
+      const voices = service.getVoices();
+      await vi.runAllTimersAsync();
+
+      await expect(voices).resolves.toEqual([]);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('logs and rethrows a refusal without repeating it', async () => {
+      const { loggerService, service } = createHarness();
+      fetchMock.mockImplementation(async () => page({}, 401));
+
+      await expect(service.getVoices()).rejects.toThrow('status 401');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(loggerService.error).toHaveBeenCalledWith(
         expect.stringContaining('failed'),
-        providerError,
+        expect.any(Error),
       );
     });
   });
