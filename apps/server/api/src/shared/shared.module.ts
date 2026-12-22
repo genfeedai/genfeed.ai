@@ -1,7 +1,6 @@
 import { MembersModule } from '@api/collections/members/members.module';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
-import { TaskQueueClientService } from '@api/services/task-queue-client/task-queue-client.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { ConfigModule } from '@libs/config/config.module';
@@ -73,7 +72,6 @@ export class AxiosErrorInterceptorSetup implements OnModuleInit {
     MembersModule,
     NotificationsPublisherModule,
     SharedService,
-    TaskQueueClientService,
   ],
   imports: [
     ConfigModule,
@@ -81,10 +79,6 @@ export class AxiosErrorInterceptorSetup implements OnModuleInit {
     MembersModule,
     NotificationsPublisherModule,
   ],
-  providers: [
-    AxiosErrorInterceptorSetup,
-    SharedService,
-    TaskQueueClientService,
-  ],
+  providers: [AxiosErrorInterceptorSetup, SharedService],
 })
 export class SharedModule {}

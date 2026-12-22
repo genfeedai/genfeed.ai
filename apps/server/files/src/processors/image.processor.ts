@@ -1,7 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import path from 'node:path';
 import { FilesPortraitBlurService } from '@files/services/files/blur/files-portrait-blur.service';
-import { FilesService } from '@files/services/files/files.service';
 import { FilesImageToVideoService } from '@files/services/files/image-to-video/files-image-to-video.service';
 import { FilesKenBurnsEffectService } from '@files/services/files/ken-burns/files-ken-burns-effect.service';
 import { FilesSplitScreenService } from '@files/services/files/split/files-split-screen.service';
@@ -29,7 +26,6 @@ export class ImageProcessor extends WorkerHost {
     private readonly filesSplitScreenService: FilesSplitScreenService,
     @Inject(FilesPortraitBlurService)
     private readonly filesPortraitBlurService: FilesPortraitBlurService,
-    @Inject(FilesService) private readonly filesService: FilesService,
     private readonly logger: LoggerService,
   ) {
     super();
@@ -47,8 +43,6 @@ export class ImageProcessor extends WorkerHost {
         return await this.handleSplitScreen(job);
       case 'portrait-blur':
         return await this.handlePortraitBlur(job);
-      case 'resize-image':
-        return await this.handleResizeImage(job);
       default:
         throw new Error(`Unknown image job type: ${job.name}`);
     }
@@ -177,55 +171,6 @@ export class ImageProcessor extends WorkerHost {
     }
   }
 
-  async handleResizeImage(job: Job<ImageJobData>): Promise<JobResult> {
-    const { ingredientId, params, metadata } = job.data;
-    this.logger.log(`Processing resize image job for ${ingredientId}`);
-
-    try {
-      if (!params.inputPath) {
-        return await this.failImageJob(job, 'inputPath is required');
-      }
-
-      if (!this.isPositiveNumber(params.width)) {
-        return await this.failImageJob(job, 'width must be a positive number');
-      }
-
-      if (!this.isPositiveNumber(params.height)) {
-        return await this.failImageJob(job, 'height must be a positive number');
-      }
-
-      const input = await readFile(params.inputPath);
-      const resized = await this.filesService.resizeImage(input, {
-        height: params.height,
-        width: params.width,
-      });
-      const outputPath =
-        params.outputPath ??
-        path.join(
-          this.filesService.getPath('images', ingredientId),
-          `${job.id?.toString() ?? ingredientId}-resized.jpg`,
-        );
-
-      await mkdir(path.dirname(outputPath), { recursive: true });
-      await writeFile(outputPath, resized);
-
-      return await this.completeImageJob(job, outputPath, {
-        height: params.height,
-        size: resized.length,
-        width: params.width,
-      });
-    } catch (error: unknown) {
-      this.logger.error(`Resize image job failed: ${getErrorMessage(error)}`);
-      await this.webSocketService.emitError(
-        metadata.websocketUrl,
-        getErrorMessage(error),
-        job.data.userId,
-        job.data.room,
-      );
-      throw error;
-    }
-  }
-
   private getDimensions(params: ImageJobData['params']): {
     height: number;
     width: number;
@@ -261,13 +206,11 @@ export class ImageProcessor extends WorkerHost {
   private async completeImageJob(
     job: Job<ImageJobData>,
     outputPath: string,
-    result?: Pick<JobResult, 'height' | 'size' | 'width'>,
   ): Promise<JobResult> {
     const { metadata, userId, room } = job.data;
     const jobResult: JobResult = {
       outputPath,
       success: true,
-      ...result,
     };
 
     await this.webSocketService.emitSuccess(
@@ -278,25 +221,5 @@ export class ImageProcessor extends WorkerHost {
     );
 
     return jobResult;
-  }
-
-  private async failImageJob(
-    job: Job<ImageJobData>,
-    message: string,
-  ): Promise<JobResult> {
-    const { metadata, userId, room } = job.data;
-
-    this.logger.warn(message);
-    await this.webSocketService.emitError(
-      metadata.websocketUrl,
-      message,
-      userId,
-      room,
-    );
-
-    return {
-      error: message,
-      success: false,
-    };
   }
 }

@@ -2,7 +2,6 @@ import 'reflect-metadata';
 import { EditorRenderProcessor } from '@files/processors/editor-render.processor';
 import { FileProcessor } from '@files/processors/file.processor';
 import { ImageProcessor } from '@files/processors/image.processor';
-import { TaskProcessor } from '@files/processors/task.processor';
 import { VideoProcessor } from '@files/processors/video.processor';
 import { YoutubeProcessor } from '@files/processors/youtube.processor';
 import {
@@ -40,12 +39,6 @@ describe('files BullMQ processor concurrencies', () => {
       isLongJob: false,
       name: 'FileProcessor',
       processor: FileProcessor,
-    },
-    {
-      expectedConcurrency: 4,
-      isLongJob: false,
-      name: 'TaskProcessor',
-      processor: TaskProcessor,
     },
     {
       expectedConcurrency: 2,
