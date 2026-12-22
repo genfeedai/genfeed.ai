@@ -3,6 +3,7 @@ import type { AgentGoalsService } from '@api/collections/agent-goals/services/ag
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { SocialInboxService } from '@api/collections/social-inbox/services/social-inbox.service';
 import type { UsersService } from '@api/collections/users/services/users.service';
+import { ASSIGNED_BRANDS_ONLY_KEY } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
 import type { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import type { AgentModelAccessService } from '@api/services/agent-orchestrator/agent-model-access.service';
@@ -45,6 +46,18 @@ describe('AgentOrchestratorController', () => {
   let socialInboxService: {
     resolveAgentContextReferences: ReturnType<typeof vi.fn>;
   };
+
+  it.each(['listGoals', 'createGoal', 'getGoal', 'updateGoal'] as const)(
+    'holds %s to the brands of the member, whose goals carry analytics',
+    (handler) => {
+      expect(
+        Reflect.getMetadata(
+          ASSIGNED_BRANDS_ONLY_KEY,
+          AgentOrchestratorController.prototype[handler],
+        ),
+      ).toBe(true);
+    },
+  );
 
   beforeEach(() => {
     service = {

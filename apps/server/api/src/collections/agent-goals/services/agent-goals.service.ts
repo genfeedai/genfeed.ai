@@ -7,8 +7,13 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 
 interface AnalyticsOverview {
   avgEngagementRate: number;
@@ -31,6 +36,7 @@ export class AgentGoalsService {
     userId: string,
   ): Promise<Record<string, unknown>> {
     this.validateMetricTarget(dto.metric, dto.targetValue);
+    this.assertGoalWithinBrandLimit(dto.brandId);
 
     const config = this.buildGoalConfig(dto);
 
@@ -53,10 +59,11 @@ export class AgentGoalsService {
     organizationId: string,
     brandId?: string,
   ): Promise<Record<string, unknown>[]> {
-    return this.prisma.agentGoal.findMany({
+    const goals = await this.prisma.agentGoal.findMany({
       orderBy: { createdAt: 'desc' },
       where: scopedWhere(organizationId, brandScope(brandId)),
     });
+    return getBrandLimit() ? goals.filter((goal) => goal.brandId) : goals;
   }
 
   async update(
@@ -71,6 +78,7 @@ export class AgentGoalsService {
       goalId,
     );
 
+    this.assertGoalWithinBrandLimit(goal.brandId);
     const existingConfig = this.readConfig(goal);
 
     // Resolve effective metric/targetValue (dto overrides existing config)
@@ -115,6 +123,8 @@ export class AgentGoalsService {
       'Agent goal',
       goalId,
     );
+
+    this.assertGoalWithinBrandLimit(goal.brandId);
 
     // Domain fields live in config
     const config = this.readConfig(goal);
@@ -166,6 +176,18 @@ export class AgentGoalsService {
     const goal = await this.refreshProgress(goalId, organizationId);
     // Fields now available at top level (merged from config in refreshProgress)
     return `Goal "${goal.label as string}": ${goal.currentValue as number}/${goal.targetValue as number} ${goal.metric as string} (${goal.progressPercent as number}% complete).`;
+  }
+
+  /**
+   * A goal without a brand totals the whole organization. Read for some brands
+   * only, it would report, and save, a partial total as the goal's progress.
+   */
+  private assertGoalWithinBrandLimit(brandId?: string | null): void {
+    if (!brandId && getBrandLimit()) {
+      throw new ForbiddenException(
+        'This goal covers the whole organization. Ask an owner or admin.',
+      );
+    }
   }
 
   private resolveMetricValue(

@@ -94,6 +94,7 @@ import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import {
   BadRequestException,
   InternalServerErrorException,
@@ -3678,6 +3679,29 @@ describe('AgentToolExecutorService', () => {
       }),
     ]);
   });
+  it('reads organization analytics for the assigned brands of the person it acts for', async () => {
+    const { analyticsService, service } = createService();
+    Object.assign(service, {
+      brandAccessService: {
+        distributionBrandIds: async () => ['brand-assigned'],
+      },
+    });
+    let limit: readonly string[] | undefined;
+    analyticsService.getOverview.mockImplementationOnce(async () => {
+      limit = getBrandLimit();
+      return { totalPosts: 1 };
+    });
+
+    const result = await service.executeTool(
+      'get_analytics',
+      { period: '30d' },
+      { organizationId: testId('org'), userId: testId('user') },
+    );
+
+    expect(result.success).toBe(true);
+    expect(limit).toEqual(['brand-assigned']);
+  });
+
   it('should capture memory and report routed destinations', async () => {
     const { agentMemoryCaptureService, service } = createService();
 
