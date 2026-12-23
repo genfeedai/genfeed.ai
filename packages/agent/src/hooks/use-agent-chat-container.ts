@@ -215,10 +215,7 @@ export function useAgentChatContainer({
 
   // Threads on `local/claude-cli` / `local/codex-cli` run in Genfeed Desktop
   // on the user's own CLI subscription instead of the hosted API stream.
-  const desktopCliChat = useDesktopCliAgentChat({
-    apiService,
-    threadComputer,
-  });
+  const desktopCliChat = useDesktopCliAgentChat({ apiService, threadComputer });
   const cancelDesktopCliTurn = desktopCliChat.cancelActiveTurn;
   const desktopCliBlockedReason = desktopCliChat.blockedReason;
   const sendMessage = desktopCliChat.isEnabled

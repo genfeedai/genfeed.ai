@@ -50,7 +50,6 @@ const WRITE_ROLES = [
 @FeatureFlag('agent')
 @Controller('agent/devices')
 @UseGuards(RolesGuard)
-@RolesDecorator(...WRITE_ROLES)
 @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
 export class AgentDevicesController {
   constructor(
@@ -71,6 +70,7 @@ export class AgentDevicesController {
 
   @Post('remote-control-sessions')
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
+  @RolesDecorator(...WRITE_ROLES)
   @ApiOperation({ summary: 'Let your other clients send to this computer' })
   async openRemoteControl(
     @Body() body: OpenAgentRemoteControlDto,
@@ -94,6 +94,7 @@ export class AgentDevicesController {
   @HttpCode(200)
   @LocalTurnBudget()
   @RateLimit({ limit: 120, scope: 'user', windowMs: 60_000 })
+  @RolesDecorator(...WRITE_ROLES)
   @ApiOperation({ summary: 'Collect the messages waiting for this computer' })
   async checkIn(
     @Body() body: AgentDeviceCheckInDto,
@@ -111,6 +112,7 @@ export class AgentDevicesController {
 
   @Delete(':deviceId/remote-control')
   @HttpCode(204)
+  @RolesDecorator(...WRITE_ROLES)
   @ApiOperation({ summary: 'Stop your other clients from sending to it' })
   async turnOffRemoteControl(
     @Param('deviceId') deviceId: string,
@@ -132,6 +134,7 @@ export class AgentDevicesController {
 
   @Delete(':deviceId')
   @HttpCode(204)
+  @RolesDecorator(...WRITE_ROLES)
   @ApiOperation({ summary: 'Remove one of your computers' })
   async remove(
     @Param('deviceId') deviceId: string,

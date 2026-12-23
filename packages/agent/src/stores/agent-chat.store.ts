@@ -14,6 +14,10 @@ import type {
 } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentMessagesPage } from '@genfeedai/agent/services/agent-api/agent-api.threads';
 import {
+  type AgentComposerSeed,
+  buildComposerSeed,
+} from '@genfeedai/agent/stores/agent-chat.store.composer-seed';
+import {
   type AgentRunEvent,
   type AgentRunRecord,
   type AgentRunStatus,
@@ -171,14 +175,6 @@ interface AgentStreamState {
   streamingReasoning: string;
   activeToolCalls: AgentToolCall[];
   pendingUiActions: AgentUiAction[];
-}
-
-interface AgentComposerSeed {
-  content: string;
-  /** A message that was not sent: it goes before what was typed since. */
-  isGivenBack?: boolean;
-  nonce: number;
-  threadId: string | null;
 }
 
 /**
@@ -384,11 +380,7 @@ interface AgentChatActions extends AgentChatAcpOutputActions {
     streamSequenceFloor?: number,
   ) => 'applied' | 'stale' | 'unknown-thread';
   clearThreadAttention: (threadId: string) => void;
-  seedComposer: (
-    content: string,
-    threadId?: string | null,
-    isGivenBack?: boolean,
-  ) => void;
+  seedComposer: (...seed: Parameters<typeof buildComposerSeed>) => void;
   clearComposerSeed: () => void;
   setDraftRuntimeKey: (runtimeKey: string | null) => void;
   setLatestProposedPlan: (plan: AgentProposedPlan | null) => void;
@@ -1118,15 +1110,8 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
 
       return true;
     },
-    seedComposer: (content, threadId = null, isGivenBack = false) =>
-      set({
-        composerSeed: {
-          content,
-          ...(isGivenBack ? { isGivenBack } : {}),
-          nonce: Date.now(),
-          threadId,
-        },
-      }),
+    seedComposer: (...seed) =>
+      set({ composerSeed: buildComposerSeed(...seed) }),
     setActiveRun: (runId, options) =>
       set((state) =>
         runTransitionPatch(state, state.activeThreadId, {

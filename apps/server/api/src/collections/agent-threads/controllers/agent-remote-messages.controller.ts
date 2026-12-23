@@ -50,7 +50,6 @@ const WRITE_ROLES = [
 @FeatureFlag('agent')
 @Controller('agent/threads/:threadId')
 @UseGuards(RolesGuard)
-@RolesDecorator(...WRITE_ROLES)
 @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
 export class AgentRemoteMessagesController {
   constructor(
@@ -81,6 +80,7 @@ export class AgentRemoteMessagesController {
 
   @Post('remote-messages')
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
+  @RolesDecorator(...WRITE_ROLES)
   @ApiOperation({ summary: 'Send a message to the computer of your thread' })
   async send(
     @Param('threadId') threadId: string,
@@ -133,6 +133,7 @@ export class AgentRemoteMessagesController {
   @HttpCode(204)
   @LocalTurnBudget()
   @RateLimit({ limit: 60, scope: 'user', windowMs: 60_000 })
+  @RolesDecorator(...WRITE_ROLES)
   @ApiOperation({ summary: 'Say that the computer could not start a message' })
   async refuse(
     @Param('threadId') threadId: string,

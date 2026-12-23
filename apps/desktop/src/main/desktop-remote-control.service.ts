@@ -28,7 +28,7 @@ const RENEW_BEFORE_MS = 60_000;
 
 type OpenSession = Extract<IAgentRemoteControlSession, { isOn: true }>;
 
-export interface DesktopRemoteControlClient {
+interface DesktopRemoteControlClient {
   checkInDevice(credential: string): Promise<IAgentDeviceCheckIn>;
   openRemoteControl(
     input: IAgentRemoteControlSessionInput,
