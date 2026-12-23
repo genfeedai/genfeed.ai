@@ -49,6 +49,8 @@ const TOKEN_DOMAIN = 'genfeed-email-media-v1';
 const THUMBNAIL_STORAGE_PREFIX = 'ingredients/thumbnails/';
 /** Copies of public provider profile photos (`credentials.externalAvatar`). */
 const SOCIAL_AVATAR_STORAGE_PREFIX = 'ingredients/social-avatars/';
+/** A self-hosted URL is `/local/<key>`, with or without a host. */
+const STORED_PATH_PREFIX_PATTERN = /^\/(?:local\/)?/;
 
 interface EmailMediaClaim {
   /** Ingredient id, or the connected account's id when `k` is `avatar`. */
@@ -130,10 +132,16 @@ export class EmailMediaUrlService {
     organizationId: string,
     now = Date.now(),
   ): string | null {
-    if (!this.avatarStorageKey(account.externalAvatar)) return null;
-    return this.config.isAuthorizedMediaDeliveryEnabled
-      ? this.claimUrl({ i: account.id, k: 'avatar', o: organizationId }, now)
-      : account.externalAvatar;
+    const key = this.avatarStorageKey(account.externalAvatar);
+    if (!key) return null;
+    if (!this.config.isAuthorizedMediaDeliveryEnabled) {
+      // An email needs an absolute URL; a self-hosted avatar is stored without a host.
+      return `${this.config.ingredientsEndpoint}/${key.slice('ingredients/'.length)}`;
+    }
+    return this.claimUrl(
+      { i: account.id, k: 'avatar', o: organizationId },
+      now,
+    );
   }
 
   private claimUrl(
@@ -157,7 +165,9 @@ export class EmailMediaUrlService {
     if (!avatarUrl) return null;
     try {
       const key = requireStoredMediaKey({
-        s3Key: decodeURIComponent(new URL(avatarUrl).pathname).slice(1),
+        s3Key: decodeURIComponent(
+          new URL(avatarUrl, 'http://localhost').pathname,
+        ).replace(STORED_PATH_PREFIX_PATTERN, ''),
       });
       return key.startsWith(SOCIAL_AVATAR_STORAGE_PREFIX) ? key : null;
     } catch {

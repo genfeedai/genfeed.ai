@@ -1404,12 +1404,23 @@ describe('channel message delivery (#5197)', () => {
         version: 1,
       };
 
-      async function send(credential: unknown, alert: unknown = payload) {
+      const owner = { brands: [], role: { key: 'owner' } };
+
+      async function send(
+        credential: unknown,
+        alert: unknown = payload,
+        member: unknown = owner,
+      ) {
         const { notifications, prisma } = setupAlert({
           payload: alert,
           topic: 'integration.status',
         });
-        const findFirst = vi.fn().mockResolvedValue(credential);
+        prisma.member.findFirst.mockResolvedValue(member as never);
+        const findFirst = vi.fn(() =>
+          credential instanceof Error
+            ? Promise.reject(credential)
+            : Promise.resolve(credential),
+        );
         const service = new WorkflowNotificationDeliveryService(
           { ...prisma, credential: { findFirst } } as never,
           notifications as never,
@@ -1432,6 +1443,7 @@ describe('channel message delivery (#5197)', () => {
 
       const credential = {
         brand: { slug: 'genfeed' },
+        brandId: 'brand-1',
         externalAvatar: 'https://cdn.genfeed.ai/ingredients/social-avatars/a',
         externalHandle: 'genfeedai',
         externalName: 'GenfeedAI',
@@ -1469,6 +1481,26 @@ describe('channel message delivery (#5197)', () => {
         expect(email.subject).toBe('Channel disconnected: @genfeedai');
         expect(email.html).toContain('@genfeedai</p>');
         expect(email.html).not.toContain('Reconnect');
+      });
+
+      it('still sends the plain alert when the account cannot be read', async () => {
+        const { email } = await send(new Error('database unavailable'));
+
+        expect(email.subject).toBe('Channel disconnected: @genfeedai');
+      });
+
+      it('shows the account to a member of its brand only', async () => {
+        const memberOf = (id: string) => ({
+          brands: [{ id }],
+          role: { key: 'member' },
+        });
+        const allowed = await send(credential, payload, memberOf('brand-1'));
+        const moved = await send(credential, payload, memberOf('brand-2'));
+
+        expect(allowed.email.html).toContain('/v1/email-media/avatar');
+        expect(moved.email.html).not.toContain('/v1/email-media/avatar');
+        expect(moved.email.html).not.toContain('Reconnect X');
+        expect(moved.email.subject).toBe('Channel disconnected: @genfeedai');
       });
 
       it('shows the account and the post, without a reconnect button, for a failed post', async () => {

@@ -250,6 +250,18 @@ describe('EmailMediaUrlService', () => {
         ).rejects.toThrow('Preview is unavailable');
     });
 
+    it('links an absolute picture where media is not signed, also when stored without a host', () => {
+      const service = fixture([], { isSigned: false });
+
+      for (const externalAvatar of [
+        account.externalAvatar,
+        '/local/ingredients/social-avatars/cred-1-9',
+      ])
+        expect(service.avatarUrl({ ...account, externalAvatar }, 'org-1')).toBe(
+          'https://cdn.genfeed.ai/ingredients/social-avatars/cred-1-9',
+        );
+    });
+
     it('links no picture that is not our own copy', async () => {
       const service = fixture([]);
 

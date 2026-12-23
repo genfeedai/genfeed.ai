@@ -49,6 +49,7 @@ import { formatAccountHandle } from '@helpers/publisher/connected-account.helper
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
+import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 
 type ClaimedDelivery = Prisma.NotificationDeliveryGetPayload<{
@@ -445,8 +446,17 @@ export class WorkflowNotificationDeliveryService {
       const account = topicEmail.credentialId
         ? await this.readAlertAccount(
             recipient.organizationId,
+            recipient.userId,
             topicEmail.credentialId,
-          )
+          ).catch((error: unknown) => {
+            // The account card is an extra: the alert goes out without it.
+            this.logger.warn('Alert account could not be read', {
+              ...this.context,
+              deliveryId,
+              error: getErrorMessage(error),
+            });
+            return null;
+          })
         : null;
       const email = topicEmail.build(
         this.agentReportHref(
@@ -483,14 +493,19 @@ export class WorkflowNotificationDeliveryService {
     }
   }
 
-  /** The account an alert names, or null once it was deleted. */
+  /**
+   * The account an alert names, or null once it was deleted or the recipient
+   * no longer reaches its brand.
+   */
   private async readAlertAccount(
     organizationId: string,
+    userId: string,
     credentialId: string,
   ): Promise<AlertEmailAccount | null> {
     const credential = await this.prisma.credential.findFirst({
       select: {
         brand: { select: { slug: true } },
+        brandId: true,
         externalAvatar: true,
         externalHandle: true,
         externalName: true,
@@ -501,7 +516,11 @@ export class WorkflowNotificationDeliveryService {
       },
       where: scopedWhere(organizationId, { id: credentialId }),
     });
-    if (!credential) return null;
+    if (
+      !credential ||
+      !(await this.canReachBrand(organizationId, userId, credential.brandId))
+    )
+      return null;
     const { brand, organization } = credential;
     return {
       avatarUrl: this.emailMedia?.avatarUrl(credential, organizationId) ?? null,
@@ -519,6 +538,28 @@ export class WorkflowNotificationDeliveryService {
             )
           : null,
     };
+  }
+
+  private async canReachBrand(
+    organizationId: string,
+    userId: string,
+    brandId: string | null,
+  ): Promise<boolean> {
+    const member = await this.prisma.member.findFirst({
+      select: {
+        brands: {
+          select: { id: true },
+          where: { isDeleted: false, organizationId },
+        },
+        role: { select: { key: true } },
+      },
+      where: scopedWhere(organizationId, { isActive: true, userId }),
+    });
+    if (!member) return false;
+    return (
+      !isHeldToAssignedBrands(member.role.key, member.brands.length) ||
+      member.brands.some((brand) => brand.id === brandId)
+    );
   }
 
   /** A rendered channel message (operator Discord, explicit email, Telegram or
