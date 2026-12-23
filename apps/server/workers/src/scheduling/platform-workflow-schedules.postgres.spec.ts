@@ -150,6 +150,7 @@ describe.skipIf(!connection)('Platform analytics sweeps (PostgreSQL)', () => {
       {} as never,
       moduleAccess as never,
       {} as never,
+      {} as never,
     );
   });
 

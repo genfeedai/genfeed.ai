@@ -26,6 +26,7 @@ import {
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
 import { assertNoRetiredWorkflowModels } from '@api/collections/workflows/utils/assert-no-retired-workflow-models.util';
 import { settleWorkflowStatus } from '@api/collections/workflows/utils/settle-workflow-status.util';
+import { readDelayPause } from '@api/collections/workflows/utils/workflow-delay-pause.util';
 import {
   readPersistedAgentScope,
   readRespectLocks,
@@ -64,15 +65,6 @@ function isSettled(status: unknown): boolean {
     status === WorkflowExecutionStatus.COMPLETED ||
     status === WorkflowExecutionStatus.CANCELLED
   );
-}
-
-/** What a paused delay needs to be queued for its resume. */
-function readDelayJobData(
-  result: ExecutionRunResult,
-): Pick<WorkflowExecutionResult, '_delayJobData'> {
-  const { _delayJobData } = result as ExecutionRunResult &
-    Pick<WorkflowExecutionResult, '_delayJobData'>;
-  return _delayJobData ? { _delayJobData } : {};
 }
 
 /**
@@ -195,6 +187,7 @@ export class WorkflowExecutionRunnerService {
     const resumeStartedAt = existingExecution?.startedAt ?? new Date();
     const keepsWorkflowActive = isKeptActiveBy(delayedExecution?.trigger);
     try {
+      await this.recordDelayOver(jobData);
       const result = await this.graphRunner.executeNodeGraph(
         executableWorkflow,
         triggerEvent,
@@ -255,6 +248,24 @@ export class WorkflowExecutionRunnerService {
         workflowLabel,
       });
     }
+  }
+
+  /** From here the run is not paused, so the recovery sweep leaves it alone. */
+  @Traced()
+  private async recordDelayOver(jobData: DelayResumeJobData): Promise<void> {
+    const output = jobData.nodeOutputCache[jobData.delayNodeId];
+    // A step woken from a wait has no output: it did not pause on a delay.
+    if (typeof output !== 'object' || output === null) return;
+    await this.progressService.trackNodeResult(
+      jobData.executionId,
+      jobData.delayNodeId,
+      'delay',
+      {
+        completedAt: new Date(),
+        output: readDelayPause(output)?.output ?? { ...output },
+        status: WorkflowExecutionStatus.COMPLETED,
+      },
+    );
   }
 
   @Traced()
@@ -645,7 +656,6 @@ export class WorkflowExecutionRunnerService {
       status: finalStatus,
       totalCreditsUsed: result.totalCreditsUsed,
       workflowId: prepared.workflowId,
-      ...readDelayJobData(result),
     };
   }
 

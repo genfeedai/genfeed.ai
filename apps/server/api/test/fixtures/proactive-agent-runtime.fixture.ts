@@ -433,6 +433,7 @@ export class ProactiveAgentRuntimeFixture {
       {} as never,
       { canStartWork: vi.fn() } as never,
       {} as never,
+      {} as never,
     );
 
     const delivery = {

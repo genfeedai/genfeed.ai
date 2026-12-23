@@ -235,7 +235,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/workers/src/crons/tiktok/cron.tiktok-status.service.spec.ts',
   'apps/server/workers/src/monitoring/queue-health-monitor.service.spec.ts',
   'apps/server/workers/src/monitoring/queue-metrics.service.spec.ts',
-  'apps/server/workers/src/processors/api/collections/workflows/services/workflow-execution.processor.spec.ts',
   // keep: Which key polls the provider and how the generation is finalized, failed or retained (BYOK funding) is the behaviour.
   'apps/server/workers/src/processors/api/queues/replicate-poll/replicate-poll.processor.spec.ts',
   // keep: The sweep's effects (fail, silently cancel, leave alone, record the thread status) land on the queue and the execution store, not in a return value.

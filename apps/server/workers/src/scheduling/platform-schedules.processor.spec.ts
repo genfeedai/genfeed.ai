@@ -99,6 +99,7 @@ describe('PlatformSchedulesProcessor', () => {
     recoverWorkspaceTaskRollups: handler(),
     recoverAgentTransfers: handler(),
     wakeWaitingAgentEvents: handler(),
+    recoverDelayedRuns: handler(),
   };
   const crun = { reconcile: handler(), synchronizeContracts: handler() };
   const logger = { debug: vi.fn(), warn: vi.fn() };
@@ -324,6 +325,10 @@ describe('PlatformSchedulesProcessor', () => {
       [
         PLATFORM_SCHEDULED_TASKS.AGENT_EVENT_WAITS,
         workflowSchedules.wakeWaitingAgentEvents,
+      ],
+      [
+        PLATFORM_SCHEDULED_TASKS.WORKFLOW_DELAY_RECOVERY,
+        workflowSchedules.recoverDelayedRuns,
       ],
       [PLATFORM_SCHEDULED_TASKS.X_MENTION_SUBSCRIPTION, xMentions.reconcile],
       [

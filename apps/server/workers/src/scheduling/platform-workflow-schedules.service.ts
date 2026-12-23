@@ -3,6 +3,7 @@ import {
   isAgentStrategyDue,
 } from '@api/collections/agent-strategies/services/agent-strategy-due.util';
 import { recoverStalledAgentTransfers } from '@api/collections/agent-transfers/services/agent-transfer-settlement.util';
+import { WorkflowDelayRecoveryService } from '@api/collections/workflows/services/workflow-delay-recovery.service';
 import { PLATFORM_WORKFLOW_SCHEDULE_SOURCE } from '@api/collections/workflows/system-workflow-definition';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
@@ -119,6 +120,7 @@ export class PlatformWorkflowSchedulesService {
     private readonly taskOrchestrator: TaskOrchestratorService,
     private readonly moduleAccess: OrganizationModuleAccessService,
     private readonly agentEventWaits: AgentEventWaitService,
+    private readonly delayRecovery: WorkflowDelayRecoveryService,
   ) {}
 
   async reconcileContinuations(): Promise<void> {
@@ -131,6 +133,10 @@ export class PlatformWorkflowSchedulesService {
 
   async wakeWaitingAgentEvents(): Promise<void> {
     await this.agentEventWaits.wakeWaitingEvents();
+  }
+
+  async recoverDelayedRuns(): Promise<void> {
+    await this.delayRecovery.recoverOverdueDelays();
   }
 
   async recoverWorkspaceTaskRollups(): Promise<void> {

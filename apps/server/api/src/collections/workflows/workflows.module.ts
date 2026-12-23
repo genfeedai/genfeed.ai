@@ -92,6 +92,7 @@ import { WorkflowArtifactLifecycleService } from '@api/collections/workflows/ser
 import { WorkflowAutomationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-automation-executor-registrar.service';
 import { WorkflowContentExecutorRegistrarService } from '@api/collections/workflows/services/workflow-content-executor-registrar.service';
 import { WorkflowCoreExecutorRegistrarService } from '@api/collections/workflows/services/workflow-core-executor-registrar.service';
+import { WorkflowDelayRecoveryService } from '@api/collections/workflows/services/workflow-delay-recovery.service';
 import { WorkflowEngineAdapterService } from '@api/collections/workflows/services/workflow-engine-adapter.service';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowEngineExecutorRegistryService } from '@api/collections/workflows/services/workflow-engine-executor-registry.service';
@@ -200,6 +201,7 @@ import { Module } from '@nestjs/common';
     WorkflowWebhookService,
     WorkflowEngineAdapterService,
     WorkflowExecutionAuthorizationService,
+    WorkflowDelayRecoveryService,
     WorkflowExecutorService,
     WorkflowArtifactLifecycleService,
     WorkflowExecutionPurgeService,
@@ -329,6 +331,7 @@ import { Module } from '@nestjs/common';
     WorkflowEngineExecutorRegistryService,
     WorkflowEngineAdapterService,
     WorkflowExecutionAuthorizationService,
+    WorkflowDelayRecoveryService,
     WorkflowExecutorService,
     HeygenPollQueueService,
     WorkflowArtifactLifecycleService,

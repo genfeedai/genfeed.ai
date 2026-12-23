@@ -49,6 +49,7 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
     extractEtaFromMetadata: vi.fn(),
     publishWorkflowStatus: vi.fn(),
     publishWorkflowTaskUpdate: vi.fn(),
+    trackNodeResult: vi.fn(),
   };
   const finalizer = {
     finalizeExecution: vi.fn(),
@@ -330,25 +331,24 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
     },
   );
 
-  it('hands back the job of a second delay, so the run is resumed again (#14337)', async () => {
-    const nextDelay = { ...jobData, delayNodeId: 'delay-2' };
-    graphRunner.executeNodeGraph.mockResolvedValue({
-      _delayJobData: nextDelay,
-      nodeResults: new Map(),
-      runId: 'execution-1',
-      startedAt: new Date(),
-      status: 'running',
-      totalCreditsUsed: 0,
-      workflowId: 'workflow-1',
-    });
-    finalizer.mapRunResultToExecutionStatus.mockReturnValue(
-      WorkflowExecutionStatus.RUNNING,
+  it('records that the delay is over before the run goes on (#14345)', async () => {
+    const steps: string[] = [];
+    progressService.trackNodeResult.mockImplementation(
+      async (_run, nodeId, _type, result) => {
+        steps.push(`${nodeId}: ${JSON.stringify(result.output)}`);
+      },
     );
-
-    await expect(runner.resumeAfterDelay(jobData)).resolves.toMatchObject({
-      _delayJobData: nextDelay,
-      status: WorkflowExecutionStatus.RUNNING,
+    graphRunner.executeNodeGraph.mockImplementation(async () => {
+      steps.push('graph');
+      throw new Error('stop here');
     });
+
+    await runner.resumeAfterDelay({
+      ...jobData,
+      nodeOutputCache: { 'delay-1': { data: 'brief', delayMs: 5 } },
+    });
+
+    expect(steps).toEqual(['delay-1: {"data":"brief","delayMs":5}', 'graph']);
   });
 
   it.each([

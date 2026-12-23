@@ -1,5 +1,9 @@
+import { WorkflowDelayResumeService } from '@api/collections/workflows/services/workflow-delay-resume.service';
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
-import type { TriggerEvent } from '@api/collections/workflows/services/workflow-executor.types';
+import type {
+  DelayResumeJobData,
+  TriggerEvent,
+} from '@api/collections/workflows/services/workflow-executor.types';
 import { WorkflowNodeClaimLeaseLostError } from '@api/collections/workflows/services/workflow-node-claim.service';
 import { WorkflowNodeGraphRunnerService } from '@api/collections/workflows/services/workflow-node-graph-runner.service';
 import { WorkflowFundingAdmissionClosedException } from '@api/exceptions/business-logic.exception';
@@ -9,6 +13,7 @@ import {
   type ExecutableWorkflow,
   type NodeExecutionResult,
 } from '@genfeedai/workflows/engine';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1267,7 +1272,10 @@ describe('WorkflowNodeGraphRunnerService — lost-lease catch path (#4307)', () 
 
 describe('WorkflowNodeGraphRunnerService — re-entering a parked run (#14153)', () => {
   const engineAdapter = { executeNode: vi.fn(), executeWorkflow: vi.fn() };
-  const progressService = { trackNodeResult: vi.fn() };
+  const progressService = {
+    trackNodeResult: vi.fn(),
+    updateExecutionEta: vi.fn(),
+  };
   const nodeProgressTracker = {
     injectTriggerNode: vi.fn(),
     trackNodeCompleted: vi.fn(),
@@ -1311,9 +1319,25 @@ describe('WorkflowNodeGraphRunnerService — re-entering a parked run (#14153)',
       },
     ],
   });
+  const resumes: Array<{
+    data: DelayResumeJobData;
+    delayMs: number;
+    queueName?: string;
+  }> = [];
+  const queue = {
+    queueDelayedResume: async (
+      data: DelayResumeJobData,
+      delayMs: number,
+      queueName?: string,
+    ) => {
+      resumes.push({ data, delayMs, queueName });
+      return 'resume-job';
+    },
+  };
   const run = (
     graph: ExecutableWorkflow,
     nodeOutputCache?: Record<string, unknown>,
+    nodeClaimService?: unknown,
   ) =>
     new WorkflowNodeGraphRunnerService(
       engineAdapter as never,
@@ -1322,6 +1346,10 @@ describe('WorkflowNodeGraphRunnerService — re-entering a parked run (#14153)',
       nodeProgressTracker as never,
       reviewGateService as never,
       executionsService as never,
+      nodeClaimService as never,
+      undefined,
+      undefined,
+      new WorkflowDelayResumeService(queue, createMockLogger()),
     ).executeNodeGraph(graph, triggerEvent, 'execution-1', {
       nodeOutputCache,
       startedAt: new Date(),
@@ -1329,6 +1357,7 @@ describe('WorkflowNodeGraphRunnerService — re-entering a parked run (#14153)',
     });
 
   beforeEach(() => {
+    resumes.length = 0;
     vi.clearAllMocks();
     engineAdapter.executeNode.mockImplementation(
       async (current: ExecutableNode): Promise<NodeExecutionResult> => ({
@@ -1343,7 +1372,7 @@ describe('WorkflowNodeGraphRunnerService — re-entering a parked run (#14153)',
     reviewGateService.pauseForReviewGate.mockResolvedValue(null);
   });
 
-  it('stays parked on an unexpired delay and hands back the resume job', async () => {
+  it('stays parked on an unexpired delay and queues what is left of it', async () => {
     const resumeAt = new Date(Date.now() + 600_000).toISOString();
     executionsService.findOne.mockResolvedValue(pausedDelay(resumeAt));
 
@@ -1351,24 +1380,39 @@ describe('WorkflowNodeGraphRunnerService — re-entering a parked run (#14153)',
 
     expect(engineAdapter.executeNode).not.toHaveBeenCalled();
     expect(result.status).toBe('running');
-    expect(result).toMatchObject({
-      _delayJobData: {
-        delayNodeId: 'barrier',
-        executionId: 'execution-1',
-        organizationId: 'org-1',
-        remainingNodeIds: ['publish'],
-        workflowId: 'workflow-1',
-      },
+    expect(resumes).toHaveLength(1);
+    expect(resumes[0]?.data).toMatchObject({
+      delayNodeId: 'barrier',
+      executionId: 'execution-1',
+      nodeOutputCache: { barrier: { delayMs: 3_600_000, resumeAt } },
+      organizationId: 'org-1',
+      remainingNodeIds: ['publish'],
+      workflowId: 'workflow-1',
     });
-    const { delayMs } = (
-      result as unknown as {
-        _delayJobData: {
-          nodeOutputCache: { barrier: { delayMs: number } };
-        };
-      }
-    )._delayJobData.nodeOutputCache.barrier;
-    expect(delayMs).toBeGreaterThan(0);
-    expect(delayMs).toBeLessThanOrEqual(600_000);
+    expect(resumes[0]?.delayMs).toBeGreaterThan(590_000);
+    expect(resumes[0]?.delayMs).toBeLessThanOrEqual(600_000);
+  });
+
+  it('waits after all when an earlier pass settled the delay but recorded no pause (#14345)', async () => {
+    const resumeAt = new Date(Date.now() + 600_000).toISOString();
+    executionsService.findOne.mockResolvedValue({
+      metadata: {},
+      nodeResults: [],
+    });
+    progressService.trackNodeResult.mockResolvedValue({ progress: 50 });
+
+    const result = await run(barrier('delay'), undefined, {
+      tryClaim: async () => ({
+        action: 'skip',
+        output: { delayMs: 3_600_000, resumeAt },
+        status: 'completed',
+      }),
+    });
+
+    expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    expect(result.status).toBe('running');
+    expect(resumes).toHaveLength(1);
+    expect(resumes[0]?.delayMs).toBeLessThanOrEqual(600_000);
   });
 
   it('continues past a delay that has elapsed', async () => {
@@ -1500,6 +1544,10 @@ describe('WorkflowNodeGraphRunnerService — re-entering a parked run (#14153)',
         nodeProgressTracker as never,
         reviewGateService as never,
         executionsService as never,
+        undefined,
+        undefined,
+        undefined,
+        new WorkflowDelayResumeService(queue, createMockLogger()),
       ).executeNodeGraph(
         { ...graph, nodes: [...graph.nodes, agentRun] },
         triggerEvent,

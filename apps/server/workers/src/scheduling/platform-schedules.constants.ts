@@ -97,6 +97,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
   WORKSPACE_TASK_ROLLUP_RECOVERY: 'workspace-task-rollup-recovery',
   AGENT_TRANSFER_RECOVERY: 'agent-transfer-recovery',
   AGENT_EVENT_WAITS: 'agent-event-waits',
+  WORKFLOW_DELAY_RECOVERY: 'workflow-delay-recovery',
   X_MENTION_SUBSCRIPTION: 'x-mention-subscription',
   X_REPLY_WATCH: 'x-reply-watch',
   AVATAR_TWIN_TRACKING: 'avatar-twin-tracking',
@@ -440,6 +441,11 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   // Resumes the workflow runs whose event waits for an agent's credits. A tick
   // with nothing waiting is one indexed read.
   [PLATFORM_SCHEDULED_TASKS.AGENT_EVENT_WAITS]: {
+    pattern: '* * * * *',
+    timezone: 'UTC',
+  },
+  // Resumes the workflow runs whose delay ended without a job to resume them.
+  [PLATFORM_SCHEDULED_TASKS.WORKFLOW_DELAY_RECOVERY]: {
     pattern: '* * * * *',
     timezone: 'UTC',
   },

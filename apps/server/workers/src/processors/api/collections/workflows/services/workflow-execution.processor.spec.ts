@@ -1,5 +1,6 @@
 import type { WorkflowExecutionJobData } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { buildRevokedWorkflowActorMessage } from '@api/collections/workflows/services/workflow-resume-actor.util';
+import { buildDelayPauseOutput } from '@api/collections/workflows/utils/workflow-delay-pause.util';
 import { getActionOriginContext } from '@api/index';
 import { ActionOrigin, WorkflowExecutionStatus } from '@genfeedai/contracts';
 import {
@@ -209,7 +210,6 @@ describe('WorkflowExecutionProcessor', () => {
         mockSystemWorkflowRunner.runWithStoredWorkflowModule,
       ).toHaveBeenCalledWith(delayResumeData, expect.any(Function));
       expect(mockExecutor.resumeAfterDelay).not.toHaveBeenCalled();
-      expect(mockQueue.queueDelayedResume).not.toHaveBeenCalled();
     });
 
     it('checks static module ownership on a legacy job before resuming its existing execution', async () => {
@@ -652,67 +652,6 @@ describe('WorkflowExecutionProcessor', () => {
         ).rejects.toBeInstanceOf(UnrecoverableError);
         expect(mockSystemWorkflowRunner.runWorkflow).toHaveBeenCalled();
       });
-    });
-
-    it.each([
-      WORKFLOW_EXECUTION_QUEUE,
-      WORKFLOW_BACKGROUND_QUEUE,
-      PLATFORM_SYSTEM_WORKFLOW_QUEUE,
-    ])('schedules the first system-workflow delay on %s', async (queueName) => {
-      const delayData = {
-        delayNodeId: 'delay-1',
-        executionId: 'exec-system',
-        workflowId: 'wf-system',
-        organizationId: 'org-1',
-        userId: 'user-1',
-        remainingNodeIds: ['next'],
-        triggerEvent: {
-          type: 'manual',
-          platform: 'manual',
-          data: {},
-          organizationId: 'org-1',
-          userId: 'user-1',
-        },
-        nodeOutputCache: { 'delay-1': { delayMs: 5000 } },
-      };
-      mockSystemWorkflowRunner.startWorkflow.mockResolvedValueOnce({
-        execution: {
-          _delayJobData: delayData,
-          executionId: 'exec-system',
-          nodeResults: [],
-          startedAt: new Date(),
-          status: WorkflowExecutionStatus.RUNNING,
-          totalCreditsUsed: 0,
-          workflowId: 'wf-system',
-        },
-        provenance: {
-          executionId: 'exec-system',
-          workflowId: 'wf-system',
-          workflowLabel: 'System workflow',
-        },
-        userId: 'user-1',
-      });
-      await processor.process(
-        createMockJob(
-          {
-            type: 'system-run',
-            systemRun: {
-              input: {
-                actionType: 'clipper.factory',
-                canonicalId: 'clipper.factory',
-                organizationId: 'org-1',
-                source: 'clipper-analysis-completion',
-              },
-            },
-          },
-          { queueName },
-        ) as never,
-      );
-      expect(mockQueue.queueDelayedResume).toHaveBeenCalledWith(
-        delayData,
-        5000,
-        queueName,
-      );
     });
 
     it('resolves the queued canonical identity through the system workflow runner', async () => {
@@ -1548,55 +1487,6 @@ describe('WorkflowExecutionProcessor', () => {
       expect(mockExecutor.continueExistingExecution).not.toHaveBeenCalled();
     });
 
-    it('schedules delay resume jobs when continuing prior executions on retry', async () => {
-      const delayJobData = {
-        delayNodeId: 'delay-1',
-        executionId: 'exec-1',
-        nodeOutputCache: {
-          'delay-1': { delayMs: 60000, resumeAt: new Date().toISOString() },
-        },
-        organizationId: 'org-1',
-        remainingNodeIds: ['action-1'],
-        triggerEvent: {
-          data: {},
-          organizationId: 'org-1',
-          platform: 'twitter',
-          type: 'mentionTrigger',
-          userId: 'user-1',
-        },
-        userId: 'user-1',
-        workflowId: 'wf-1',
-      };
-
-      mockExecutor.continueExistingExecution.mockResolvedValueOnce({
-        _delayJobData: delayJobData,
-        executionId: 'exec-1',
-        nodeResults: [],
-        startedAt: new Date(),
-        status: WorkflowExecutionStatus.RUNNING,
-        totalCreditsUsed: 0,
-        workflowId: 'wf-1',
-      });
-
-      const job = createMockJob(
-        {
-          priorExecutionIds: ['exec-1'],
-          triggerEvent: delayJobData.triggerEvent,
-          type: 'trigger',
-        },
-        { attemptsMade: 1 },
-      );
-
-      await processor.process(job as never);
-
-      expect(mockQueue.queueDelayedResume).toHaveBeenCalledWith(
-        delayJobData,
-        expect.any(Number),
-        WORKFLOW_EXECUTION_QUEUE,
-      );
-      expect(mockExecutor.handleTriggerEvent).not.toHaveBeenCalled();
-    });
-
     describe('redelivery of one queued job (#14153)', () => {
       const triggerData = {
         triggerEvent: {
@@ -1752,58 +1642,6 @@ describe('WorkflowExecutionProcessor', () => {
         expect(executions.ids).toEqual(['exec-1']);
       });
     });
-
-    it('should detect and schedule delay resume jobs', async () => {
-      const delayJobData = {
-        delayNodeId: 'delay-1',
-        executionId: 'exec-1',
-        nodeOutputCache: {
-          'delay-1': { delayMs: 60000, resumeAt: new Date().toISOString() },
-        },
-        organizationId: 'org-1',
-        remainingNodeIds: ['action-1'],
-        triggerEvent: {
-          data: {},
-          organizationId: 'org-1',
-          platform: 'twitter',
-          type: 'mentionTrigger',
-          userId: 'user-1',
-        },
-        userId: 'user-1',
-        workflowId: 'wf-1',
-      };
-
-      mockExecutor.handleTriggerEvent.mockResolvedValue([
-        {
-          _delayJobData: delayJobData,
-          executionId: 'exec-1',
-          nodeResults: [],
-          startedAt: new Date(),
-          status: WorkflowExecutionStatus.RUNNING,
-          totalCreditsUsed: 0,
-          workflowId: 'wf-1',
-        },
-      ]);
-
-      const job = createMockJob({
-        triggerEvent: {
-          data: {},
-          organizationId: 'org-1',
-          platform: 'twitter',
-          type: 'mentionTrigger',
-          userId: 'user-1',
-        },
-        type: 'trigger',
-      });
-
-      await processor.process(job as never);
-
-      expect(mockQueue.queueDelayedResume).toHaveBeenCalledWith(
-        delayJobData,
-        60000,
-        WORKFLOW_EXECUTION_QUEUE,
-      );
-    });
   });
 
   describe('process - a run held by a dead worker (#14153)', () => {
@@ -1956,58 +1794,33 @@ describe('WorkflowExecutionProcessor', () => {
     });
   });
 
-  describe('process - delay resume jobs', () => {
+  describe('the queue a paused run resumes on (#14345)', () => {
     it.each([
       WORKFLOW_EXECUTION_QUEUE,
       WORKFLOW_BACKGROUND_QUEUE,
       PLATFORM_SYSTEM_WORKFLOW_QUEUE,
-    ])('keeps successive delays on %s', async (queueName) => {
-      const nextDelay = {
-        delayNodeId: 'delay-2',
-        executionId: 'exec-1',
-        nodeOutputCache: {
-          'delay-2': { delayMs: 45_000 },
-        },
+    ])('is %s for a run worked from it', async (queueName) => {
+      const event = {
+        data: {},
         organizationId: 'org-1',
-        remainingNodeIds: ['publish'],
-        triggerEvent: {
-          data: {},
-          organizationId: 'org-1',
-          platform: 'manual',
-          type: 'manual',
-          userId: 'user-1',
-        },
+        platform: 'manual',
+        type: 'manual',
         userId: 'user-1',
-        workflowId: 'wf-1',
       };
-      mockExecutor.resumeAfterDelay.mockResolvedValueOnce({
-        _delayJobData: nextDelay,
-        executionId: 'exec-1',
-        nodeResults: [],
-        startedAt: new Date(),
-        status: WorkflowExecutionStatus.RUNNING,
-        totalCreditsUsed: 0,
-        workflowId: 'wf-1',
+      let paused: unknown;
+      mockExecutor.handleTriggerEvent.mockImplementation(async () => {
+        paused = buildDelayPauseOutput({ delayMs: 5 });
+        return [];
       });
 
       await processor.process(
         createMockJob(
-          {
-            delayResumeData: {
-              ...nextDelay,
-              delayNodeId: 'delay-1',
-            },
-            type: 'delay-resume',
-          },
+          { triggerEvent: event, type: 'trigger' },
           { queueName },
         ) as never,
       );
 
-      expect(mockQueue.queueDelayedResume).toHaveBeenCalledWith(
-        nextDelay,
-        45_000,
-        queueName,
-      );
+      expect(paused).toMatchObject({ resume: { queueName } });
     });
   });
 
@@ -2123,61 +1936,6 @@ describe('WorkflowExecutionProcessor', () => {
 
       await expect(processor.process(job as never)).rejects.toThrow(
         'Unknown workflow execution job type',
-      );
-    });
-  });
-
-  describe('delay calculation', () => {
-    it('should calculate delay from delayMs in node output cache', async () => {
-      const futureTime = new Date(Date.now() + 300000).toISOString();
-      const delayJobData = {
-        delayNodeId: 'delay-1',
-        executionId: 'exec-1',
-        nodeOutputCache: {
-          'delay-1': { delayMs: 300000, resumeAt: futureTime },
-        },
-        organizationId: 'org-1',
-        remainingNodeIds: ['action-1'],
-        triggerEvent: {
-          data: {},
-          organizationId: 'org-1',
-          platform: 'twitter',
-          type: 'mentionTrigger',
-          userId: 'user-1',
-        },
-        userId: 'user-1',
-        workflowId: 'wf-1',
-      };
-
-      mockExecutor.handleTriggerEvent.mockResolvedValue([
-        {
-          _delayJobData: delayJobData,
-          executionId: 'exec-1',
-          nodeResults: [],
-          startedAt: new Date(),
-          status: WorkflowExecutionStatus.RUNNING,
-          totalCreditsUsed: 0,
-          workflowId: 'wf-1',
-        },
-      ]);
-
-      const job = createMockJob({
-        triggerEvent: {
-          data: {},
-          organizationId: 'org-1',
-          platform: 'twitter',
-          type: 'mentionTrigger',
-          userId: 'user-1',
-        },
-        type: 'trigger',
-      });
-
-      await processor.process(job as never);
-
-      expect(mockQueue.queueDelayedResume).toHaveBeenCalledWith(
-        delayJobData,
-        300000,
-        WORKFLOW_EXECUTION_QUEUE,
       );
     });
   });
