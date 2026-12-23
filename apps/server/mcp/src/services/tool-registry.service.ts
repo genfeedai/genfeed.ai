@@ -1,4 +1,5 @@
 import {
+  createAvailabilityRewriter,
   getToolByName,
   getToolsForSurface,
   isToolAllowedInMcpAccessMode,
@@ -295,6 +296,18 @@ export class ToolRegistryService implements OnModuleInit {
   /** The tools this connection lists. */
   getTools(): McpToolOutput[] {
     return this.getToolsForRole(this.requestRole);
+  }
+
+  /**
+   * Text for this connection's model, which names no tool it does not list. A
+   * signed-out caller reads what signing in gives it.
+   */
+  describeAvailability(text: string): string {
+    if (!this.permissions || this.permissions.anonymous) return text;
+    return createAvailabilityRewriter(
+      this.getRoleCatalog(this.requestRole, this.requestAccessMode),
+      this.getTools(),
+    )(text);
   }
 
   /** The tools this connection would list had it been granted their scope. */

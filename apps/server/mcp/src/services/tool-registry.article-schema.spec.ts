@@ -26,19 +26,16 @@ describe('get_articles schema contract (#6597)', () => {
       [getToolByName('get_content')].flatMap((tool) => (tool ? [tool] : [])),
     )[0];
     const input = listed.inputSchema.properties.input as {
-      anyOf: unknown[];
+      anyOf: Array<{ title?: string }>;
     };
-    expect(
-      input.anyOf.find(
-        (schema) =>
-          typeof schema === 'object' && schema !== null && 'oneOf' in schema,
-      ),
-    ).toMatchObject(selectorSchema);
-    expect(listed.inputSchema.properties.action).toMatchObject({
-      description: expect.stringContaining(
-        'pass exactly one of articleId or query',
-      ),
-    });
+    expect(input.anyOf.find(({ title }) => title === 'articles')).toMatchObject(
+      {
+        ...selectorSchema,
+        description: expect.stringContaining(
+          'pass exactly one of articleId or query',
+        ),
+      },
+    );
   });
 });
 

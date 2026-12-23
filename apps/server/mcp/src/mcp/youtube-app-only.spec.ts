@@ -1,3 +1,4 @@
+import { MCP_RUNNABLE_WORKFLOWS } from '@genfeedai/actions';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   buildMcpServerInstructions,
@@ -15,6 +16,19 @@ const PUBLIC_LINK_TOOLS: ReadonlySet<string> = new Set(['run_video_project']);
 const APP_ONLY_WORDING =
   /YouTube (?:(?:trends )?(?:is|are) available only in the Genfeed app|in the Genfeed app only)/gi;
 
+/**
+ * A catalog workflow outside agents run, which makes a file such as a
+ * thumbnail. The API's `mcp-catalog-workflows.contract.spec.ts` fails when one
+ * of them reads from or publishes to YouTube.
+ */
+function isRunnableWorkflowChoice(value: object): boolean {
+  return (
+    'const' in value &&
+    typeof value.const === 'string' &&
+    Object.hasOwn(MCP_RUNNABLE_WORKFLOWS, value.const)
+  );
+}
+
 /** Where a value names YouTube, in a key or a text, apart from that wording. */
 function youtubeMentions(value: unknown, path: string): string[] {
   if (typeof value === 'string') {
@@ -23,6 +37,7 @@ function youtubeMentions(value: unknown, path: string): string[] {
       : [];
   }
   if (value === null || typeof value !== 'object') return [];
+  if (isRunnableWorkflowChoice(value)) return [];
   return Object.entries(value).flatMap(([key, item]) => [
     ...(/youtu/i.test(key) ? [`${path}.${key}`] : []),
     ...youtubeMentions(item, `${path}.${key}`),

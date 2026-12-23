@@ -1,5 +1,6 @@
 import {
   ALL_TOOLS,
+  assertListedCatalogWorkflow,
   getMcpCatalogOperations,
   getRetiredMcpCatalogTool,
   getToolByName,
@@ -37,12 +38,14 @@ export function resolveAuthorizedMcpCatalogCall(
       McpAuthGuard.checkToolRole(role, descriptor.requiredRole);
     }
   }
-  return resolveMcpCatalogCall(
+  const call = resolveMcpCatalogCall(
     name,
     args,
     (executionName) =>
       (getToolByName(executionName)?.parameters.required?.length ?? 0) > 0,
   );
+  if (call) assertListedCatalogWorkflow(call.executionName, call.arguments);
+  return call;
 }
 
 export function validateMcpCatalogDispatchCoverage(

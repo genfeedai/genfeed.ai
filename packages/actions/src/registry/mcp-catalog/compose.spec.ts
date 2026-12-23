@@ -53,15 +53,10 @@ describe('composeMcpCatalogTool', () => {
     expect(tool.parameters.oneOf).toBeUndefined();
   });
 
-  it('summarises each action from the first sentence of its original description', () => {
-    const composed = composeMcpCatalogTool(SPEC, {
-      get: (name: string) =>
-        name === 'get_thing'
-          ? { ...READ, description: 'Read things. Second sentence.' }
-          : { ...WRITE, mcpDescription: 'Save a thing. More.' },
-    } as unknown as ReadonlyMap<string, SourceTool>);
-    expect(composed.parameters.properties.action).toMatchObject({
-      description: 'list: Read things. save: Save a thing.',
+  it('points from the action to the input option that defines it', () => {
+    expect(tool.parameters.properties.action).toMatchObject({
+      description: expect.stringContaining('input option titled'),
+      enum: ['list', 'save'],
     });
   });
 

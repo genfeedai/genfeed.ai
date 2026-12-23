@@ -7,6 +7,7 @@ import { ModelLifecycle } from '../packages/contracts/src/enums/model.enum';
 import {
   approvedModels,
   renderGenerated,
+  renderMcpWorkflows,
   syncWorkflows,
 } from './sync-product-workflows';
 
@@ -36,6 +37,14 @@ const render = (workflow: unknown, keys = ['one-image']): string =>
   renderGenerated(keys, 'a'.repeat(40), '2026-11-29T10:05:44.000Z', () =>
     JSON.stringify(workflow),
   );
+
+describe('renderMcpWorkflows', () => {
+  it('lists the key, name and description of each workflow', () => {
+    expect(
+      renderMcpWorkflows(['one-image'], () => JSON.stringify(WORKFLOW)),
+    ).toContain('  "one-image": "One Image: Makes one image.",');
+  });
+});
 
 describe('renderGenerated', () => {
   it('records the commit and its date, so an admin refresh can tell newer from older', () => {
