@@ -65,6 +65,7 @@ vi.mock('@mcp/services/client.service', () => ({
 
 vi.mock('@mcp/services/tool-registry.service', () => ({
   ToolRegistryService: class MockToolRegistryService {
+    describeAvailability = vi.fn((text: string) => text);
     getResources = vi.fn().mockReturnValue([]);
     getPublicResources = mockGetPublicResources;
     getTools = vi.fn().mockReturnValue([]);

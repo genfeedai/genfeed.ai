@@ -22,7 +22,12 @@ function withoutDocumentation(value: unknown): unknown {
   if (value && typeof value === 'object')
     return Object.fromEntries(
       Object.entries(value)
-        .filter(([key]) => key !== 'description')
+        // A field named `title` holds a schema; a title is text.
+        .filter(
+          ([key, nested]) =>
+            key !== 'description' &&
+            !(key === 'title' && typeof nested === 'string'),
+        )
         .map(([key, nested]) => [key, withoutDocumentation(nested)]),
     );
   return value;

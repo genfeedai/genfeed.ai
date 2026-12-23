@@ -439,12 +439,13 @@ describe('StreamableHttpService (real SDK integration)', () => {
     },
   };
 
-  async function postMcp(baseUrl: string, body: unknown) {
+  async function postMcp(baseUrl: string, body: unknown, token?: string) {
     const res = await fetch(`${baseUrl}/mcp`, {
       body: JSON.stringify(body),
       headers: {
         Accept: 'application/json, text/event-stream',
         'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       method: 'POST',
     });
@@ -878,6 +879,17 @@ describe('StreamableHttpService (real SDK integration)', () => {
           serverInfo: { name: 'genfeed-mcp-server' },
         },
       });
+    });
+  });
+
+  it('tells a limited connection which tools of the instructions it lacks', async () => {
+    await withServer(async (baseUrl) => {
+      const { text } = await postMcp(baseUrl, initializeBody, 'limited');
+      const { result } = JSON.parse(text);
+      expect(result.instructions).toContain('save_post(action=post)');
+      expect(result.instructions).toContain('not available on this connection');
+      expect(result.instructions).not.toContain('get_insights');
+      expect(result.instructions).not.toContain('generate_media');
     });
   });
 

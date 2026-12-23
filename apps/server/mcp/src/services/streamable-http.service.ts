@@ -81,6 +81,12 @@ interface StatelessMcpRequest extends McpRequest {
 /** Where the approval card POSTs its answer (#13248); `main.ts` mounts it. */
 export const CARD_DIRECT_ANSWER_PATH = '/card/approval';
 
+/** The requests whose answer carries the server instructions. */
+const INSTRUCTION_METHODS: ReadonlySet<unknown> = new Set([
+  'initialize',
+  'server/discover',
+]);
+
 /** Prefix of the SDK's report for a request it rejected with a 400. */
 const REJECTED_INBOUND_REQUEST_PREFIX = 'Rejected inbound request (';
 
@@ -164,6 +170,7 @@ export class StreamableHttpService {
           authContext,
           request.routeAccessMode,
           readMcpLocalTurn(request.headers),
+          INSTRUCTION_METHODS.has(req.body?.method),
         ),
       {
         legacy: 'stateless',
@@ -214,6 +221,7 @@ export class StreamableHttpService {
     authContext?: McpAuthContext,
     routeAccessMode: McpAccessMode = 'standard',
     localTurn?: McpLocalTurn,
+    sendsInstructions = false,
   ): Server {
     const accessMode = mostRestrictiveMcpAccessMode(
       routeAccessMode,
@@ -234,9 +242,13 @@ export class StreamableHttpService {
       this.configService.get('GENFEEDAI_API_KEY'),
       authContext?.token,
     );
+    const instructions = buildMcpServerInstructions(accessMode);
     const server = new Server(serverInfo, {
       capabilities: MCP_SERVER_CAPABILITIES,
-      instructions: buildMcpServerInstructions(accessMode),
+      // Reading the catalog takes a while, so only for a request that is told.
+      instructions: sendsInstructions
+        ? toolRegistry.describeAvailability(instructions)
+        : instructions,
       ...(approvalPromptCodec
         ? { requestState: { verify: approvalPromptCodec.verify } }
         : {}),
