@@ -9,8 +9,8 @@ vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
 
 // Explicit opt-in only: an isolated, fully migrated database, never
-// DATABASE_URL. Skipped unless `AGENT_TURN_CLAIMS_TEST_DATABASE_URL` is set.
-const connectionString = process.env.AGENT_TURN_CLAIMS_TEST_DATABASE_URL;
+// DATABASE_URL. Skipped unless `BILLING_ACCOUNT_SCOPE_TEST_DATABASE_URL` is set.
+const connectionString = process.env.BILLING_ACCOUNT_SCOPE_TEST_DATABASE_URL;
 
 describe.skipIf(!connectionString)(
   'agent turn claims against PostgreSQL (#14336)',
@@ -20,7 +20,7 @@ describe.skipIf(!connectionString)(
       : null;
     const database = () => {
       if (!prisma) {
-        throw new Error('AGENT_TURN_CLAIMS_TEST_DATABASE_URL is required');
+        throw new Error('BILLING_ACCOUNT_SCOPE_TEST_DATABASE_URL is required');
       }
       return prisma;
     };

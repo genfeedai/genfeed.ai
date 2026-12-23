@@ -46,7 +46,8 @@ CREATE UNIQUE INDEX "agent_turn_claims_thread_org_key"
   ON "agent_turn_claims"("threadId", "organizationId");
 
 ALTER TABLE "agent_turn_claims" ADD CONSTRAINT "agent_turn_claims_threadId_organizationId_fkey"
-  FOREIGN KEY ("threadId", "organizationId") REFERENCES "agent_threads"("id", "organizationId") ON DELETE CASCADE ON UPDATE CASCADE;
+  FOREIGN KEY ("threadId", "organizationId") REFERENCES "agent_threads"("id", "organizationId") ON DELETE CASCADE ON UPDATE CASCADE
+  DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "agent_threads" ADD COLUMN "executionDeviceId" TEXT;
 

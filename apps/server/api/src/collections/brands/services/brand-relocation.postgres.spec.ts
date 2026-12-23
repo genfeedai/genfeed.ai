@@ -296,6 +296,48 @@ describe.skipIf(!connectionString)(
       expect(notDeferrable).toEqual([]);
     });
 
+    it('takes a moved thread off its computer and moves its turn claim along', async () => {
+      const s = await seed(prisma);
+      const { userId } = await prisma.brand.findUniqueOrThrow({
+        where: { id: s.brand },
+      });
+      const device = await prisma.agentDevice.create({
+        data: {
+          installKey: randomUUID(),
+          name: 'Mac',
+          organizationId: s.source,
+          userId,
+        },
+      });
+      await prisma.agentThread.update({
+        data: { executionDeviceId: device.id },
+        where: { id: s.thread },
+      });
+      await prisma.agentTurnClaim.create({
+        data: {
+          deviceId: device.id,
+          expiresAt: new Date(),
+          organizationId: s.source,
+          threadId: s.thread,
+        },
+      });
+
+      await move(s, s.destination);
+
+      expect(
+        await prisma.agentThread.findUnique({
+          select: { executionDeviceId: true, organizationId: true },
+          where: { id: s.thread },
+        }),
+      ).toEqual({ executionDeviceId: null, organizationId: s.destination });
+      expect(
+        await prisma.agentTurnClaim.findUnique({
+          select: { organizationId: true },
+          where: { threadId: s.thread },
+        }),
+      ).toEqual({ organizationId: s.destination });
+    });
+
     it('reopens and saves the relocated Video draft exclusively in its new organization', async () => {
       const s = await seed(prisma);
       const db = asPrismaService(prisma);
