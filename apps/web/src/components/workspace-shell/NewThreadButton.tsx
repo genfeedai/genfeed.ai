@@ -26,7 +26,7 @@ export default function NewThreadButton({
       onClick={onOpen}
       size={ButtonSize.ICON}
       tooltip={label}
-      variant={isActive ? ButtonVariant.SECONDARY : ButtonVariant.GHOST}
+      variant={ButtonVariant.GHOST}
       withWrapper={false}
     >
       {href === undefined ? undefined : (
