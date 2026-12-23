@@ -98,6 +98,9 @@ export const DESKTOP_OPENCODE_CLI_RUNTIME_OPTION: AgentRuntimeOption = {
   requestedModel: '',
 };
 
+const DESKTOP_UPDATE_REQUIRED_MESSAGE =
+  'This version of Genfeed Desktop cannot run local agents. Update Genfeed Desktop to use them.';
+
 const SUPPORTED_LOCAL_CLI_TOOL_KEYS = new Set([
   'antigravity',
   'claude',
@@ -121,11 +124,30 @@ function getLocalToolSummary(
 function getLocalToolNotice(
   desktopTools?: IDesktopLocalToolReadiness | null,
 ): string | null {
-  const messages = (desktopTools?.upgradesRequired ?? []).map(
-    (upgrade) => upgrade.message,
+  const messages = new Set(
+    (desktopTools?.upgradesRequired ?? []).map((upgrade) => upgrade.message),
   );
 
-  return messages.length > 0 ? messages.join(' ') : null;
+  return messages.size > 0 ? [...messages].join(' ') : null;
+}
+
+/**
+ * The tools of a Desktop build that predates local agent turns. It finds the
+ * installed CLIs but cannot run them, so each one waits on a Desktop update.
+ */
+export function requireDesktopUpdateForLocalTools(
+  desktopTools: IDesktopLocalToolReadiness,
+): IDesktopLocalToolReadiness {
+  return {
+    ...desktopTools,
+    antigravity: false,
+    claude: false,
+    codex: false,
+    opencode: false,
+    upgradesRequired: desktopTools.detected
+      .filter((key) => SUPPORTED_LOCAL_CLI_TOOL_KEYS.has(key))
+      .map((key) => ({ key, message: DESKTOP_UPDATE_REQUIRED_MESSAGE })),
+  };
 }
 
 function getProviderSummary(readiness?: AgentInstallReadiness | null): string {

@@ -36,7 +36,7 @@ export function AgentWorkspaceFolderControl(): ReactElement | null {
   // An older Desktop build has no folder picker.
   if (
     !bridge ||
-    typeof bridge.agentRuntime.chooseWorkspaceFolder !== 'function'
+    typeof bridge.agentRuntime?.chooseWorkspaceFolder !== 'function'
   ) {
     return null;
   }

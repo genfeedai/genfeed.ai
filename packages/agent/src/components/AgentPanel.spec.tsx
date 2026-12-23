@@ -313,6 +313,7 @@ describe('AgentPanel', () => {
     resetDesktopLocalToolsCache();
     const desktopWindow = window as Window & { genfeedDesktop?: unknown };
     desktopWindow.genfeedDesktop = {
+      agentRuntime: {},
       app: {
         detectLocalTools: vi.fn().mockResolvedValue({
           anyDetected: true,
