@@ -155,8 +155,7 @@ const onCircle = (degrees: number, radius: number, y: number): Vector => {
 
 /**
  * Where each character stands around the pivot, left to right from the opening
- * camera. No two line up with the pivot at an angle the camera
- * holds, so nobody disappears behind somebody else.
+ * camera, before the group wheels round.
  */
 const PLACEMENTS: Readonly<Record<number, readonly Vector[]>> = {
   1: [[0, 0, 0]],
@@ -171,7 +170,7 @@ const PLACEMENTS: Readonly<Record<number, readonly Vector[]>> = {
   ],
 };
 
-export function figurePositions(characters: number): readonly Vector[] {
+function figurePositions(characters: number): readonly Vector[] {
   const positions = PLACEMENTS[characters];
   if (!positions)
     throw new Error('A blockout has one, two or three characters');
@@ -262,16 +261,17 @@ function outOfFrame(scene: OrbitBlockoutScene, seconds: number): number {
 export type OrbitCast = {
   /** Degrees the bodies face; the camera is met when it equals its angle. */
   facing: number;
-  /** Where the whole group is, relative to its place around the pivot. */
-  offset: Vector;
+  /** Where each character stands, in the order of the picture. */
+  positions: readonly Vector[];
   /** Forward reach of the limbs in metres; its sign swaps with every step. */
   swing: number;
 };
 
 /**
- * The characters at a time. They walk in from the right, keep turning after
- * the camera and walk out on the left. Bodies turn only the way the camera
- * travels, so nobody ever moves against it.
+ * The characters at a time. They walk in from the right, wheel round after the
+ * camera as one group and walk out on the left. The camera keeps meeting their
+ * faces in the order of the picture; video models lose track of who is who when
+ * a group shows its faces with left and right swapped.
  */
 export function orbitCast(
   scene: OrbitBlockoutScene,
@@ -304,7 +304,10 @@ export function orbitCast(
   const steps = (toGo + gone) / STRIDE + facing / 90;
   return {
     facing,
-    offset: [exitX - enterX, 0, exitZ - enterZ],
+    positions: figurePositions(scene.characters).map((place): Vector => {
+      const [x, , z] = turn(place, (following * Math.PI) / 180);
+      return [x + exitX - enterX, 0, z + exitZ - enterZ];
+    }),
     swing:
       Math.sin(steps * 2 * Math.PI) *
       (TURN_SWING + (WALK_SWING - TURN_SWING) * walking),
@@ -328,13 +331,13 @@ function windows([width, height]: Vector): { center: Vector; size: Vector }[] {
 }
 
 function sceneBoxes(scene: OrbitBlockoutScene, seconds: number): Box[] {
-  const { facing, offset, swing } = orbitCast(scene, seconds);
+  const { facing, positions, swing } = orbitCast(scene, seconds);
   const yaw = (facing * Math.PI) / 180;
-  const figures = figurePositions(scene.characters).flatMap(([x, , z], index) =>
+  const figures = positions.flatMap(([x, , z], index) =>
     FIGURE_PARTS.map(({ center, color, size, swing: side = 0 }): Box => {
       const part = turn([center[0], center[1], center[2] + side * swing], yaw);
       return {
-        center: [part[0] + x + offset[0], part[1], part[2] + z + offset[2]],
+        center: [part[0] + x, part[1], part[2] + z],
         color: color ?? (FIGURE_COLORS[index] as Vector),
         size,
         yaw,

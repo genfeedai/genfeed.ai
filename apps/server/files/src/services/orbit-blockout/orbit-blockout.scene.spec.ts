@@ -1,5 +1,4 @@
 import {
-  figurePositions,
   type OrbitBlockoutScene,
   orbitCamera,
   orbitCast,
@@ -139,24 +138,23 @@ describe('orbit blockout', () => {
     },
   );
 
-  it.each([2, 3])(
-    'never hides one of %i characters at a held angle',
-    (characters) => {
-      const positions = figurePositions(characters);
-      for (let stop = 0; stop < 8; stop += 1) {
-        const angle = (stop * Math.PI) / 4;
-        const sideways = positions
-          .map(([x, , z]) => x * Math.cos(angle) - z * Math.sin(angle))
-          .sort((a, b) => a - b);
-        for (const [index, value] of sideways.entries()) {
-          if (index > 0)
-            expect(value - (sideways[index - 1] as number)).toBeGreaterThan(
-              0.35,
-            );
-        }
+  it.each(
+    ORBIT_BLOCKOUT_MOVES.flatMap((move) =>
+      [2, 3].map((characters) => [move, characters] as const),
+    ),
+  )('%s keeps %i characters apart and in order', (move, characters) => {
+    const shot = scene({ characters, move });
+    for (const time of times(shot).filter((t) => t >= 1.5 && t <= 6.5)) {
+      const angle = (orbitCamera(shot, time).angle * Math.PI) / 180;
+      const sideways = orbitCast(shot, time).positions.map(
+        ([x, , z]) => x * Math.cos(angle) - z * Math.sin(angle),
+      );
+      for (const [index, value] of sideways.entries()) {
+        if (index > 0)
+          expect(value - (sideways[index - 1] as number)).toBeGreaterThan(0.35);
       }
-    },
-  );
+    }
+  });
 
   it.each(
     ORBIT_BLOCKOUT_MOVES.flatMap((move) =>
