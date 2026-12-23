@@ -194,7 +194,7 @@ describe('ChannelVideoCompletionService', () => {
           payload: expect.objectContaining({
             event: 'post_failed',
             label: 'Race recap',
-            summary: `It was not published to instagram: ${reason}`,
+            summary: `It was not published to Instagram: ${reason}`,
           }),
         },
         brandId: 'brand-1',

@@ -97,9 +97,10 @@ export type AlertEmailEvent =
   | 'channel_disconnected';
 
 /**
- * What an alert email says. The producer writes it when the failure happens:
- * the email names the post or channel and the reason, and the renderer reads
- * nothing else, so a later edit to the post never rewrites a sent alert.
+ * What an alert email says. The producer writes it when the failure happens, so
+ * a later edit to the post never rewrites the alert. `credentialId` names the
+ * account it is about; delivery reads the picture, name and reconnect link
+ * from it.
  */
 export type AlertEmailNotificationPayload = {
   version: 1;
@@ -107,6 +108,19 @@ export type AlertEmailNotificationPayload = {
   event: AlertEmailEvent;
   /** The post or channel, for display. */
   label: string;
-  /** What happened and why, in one sentence. */
+  /** What happened and what it means, in a sentence or two. */
   summary: string;
+  credentialId?: string;
 };
+
+/** The connected account an alert email shows, read when it is delivered. */
+export interface AlertEmailAccount {
+  /** Platform id, for example "twitter". */
+  platform: string;
+  name: string | null;
+  /** "@handle". */
+  handle: string | null;
+  avatarUrl: string | null;
+  /** In-app path where the account is reconnected; null without a brand. */
+  reconnectPath: string | null;
+}
