@@ -148,14 +148,9 @@ const ConversationRow = memo(function ConversationRow({
       />
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
-          {/* A read row keeps the dot's space, so names stay aligned. */}
-          <StatusDot
-            className={cn(
-              !needsReview && conversation.unreadCount === 0 && 'invisible',
-            )}
-            size="xs"
-            tone={needsReview ? 'warning' : 'info'}
-          />
+          {needsReview || conversation.unreadCount > 0 ? (
+            <StatusDot size="xs" tone={needsReview ? 'warning' : 'info'} />
+          ) : null}
           <Text className="min-w-0 flex-1 truncate" size="sm" weight="medium">
             {participantLabel}
           </Text>
