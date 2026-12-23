@@ -34,6 +34,7 @@ import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
 } from '@nestjs/common';
 
@@ -51,6 +52,8 @@ const DUE_SENDS_PER_TICK = 5;
 const SENDABLE_ISSUE_STATUSES = new Set(['approved', 'published']);
 const CLAIMABLE_STATUSES = ['scheduled', 'sending'];
 const MATERIALIZE_PAGE_SIZE = 1_000;
+const SENDER_ACCESS_LOST =
+  'The person who scheduled this send can no longer publish to its brand. Someone who can has to resume it.';
 
 class SendLimitError extends Error {}
 
@@ -217,6 +220,9 @@ export class NewsletterSendsService {
       resume: {
         data: {
           status: send.startedAt || send.lockedAt ? 'sending' : 'scheduled',
+          // Delivery is authorized against this person, so whoever releases a
+          // held send answers for it from then on.
+          userId: user.userId,
         },
         from: ['paused'],
       },
@@ -352,6 +358,10 @@ export class NewsletterSendsService {
     const orgId = send.organizationId;
 
     try {
+      if (!(await this.senderMayPublish(send))) {
+        await this.holdSend(orgId, sendId, claimedAt);
+        return;
+      }
       if (!send.startedAt) {
         await this.prisma.$transaction(
           (tx) => this.materializeRecipients(tx, send),
@@ -407,6 +417,41 @@ export class NewsletterSendsService {
       if (error instanceof SendLimitError) return;
       throw error;
     }
+  }
+
+  /** Roles and brand assignments can change after a send is scheduled. */
+  private async senderMayPublish(send: NewsletterSend): Promise<boolean> {
+    try {
+      await this.brandAccess.assertDistribution(
+        { organizationId: send.organizationId, userId: send.userId },
+        send.brandId,
+      );
+      return true;
+    } catch (error: unknown) {
+      if (error instanceof ForbiddenException) return false;
+      throw error;
+    }
+  }
+
+  /** Pauses the claimed send. Recipients already reached stay as sent. */
+  private async holdSend(
+    orgId: string,
+    sendId: string,
+    claimedAt: Date,
+  ): Promise<void> {
+    // sql-risk-audit: ignore bulk-write-tenant-review -- releases this worker's claim on one send in its own organization.
+    await this.prisma.newsletterSend.updateMany({
+      data: {
+        lastError: SENDER_ACCESS_LOST,
+        lockedAt: null,
+        status: 'paused',
+      },
+      where: scopedWhere(orgId, {
+        id: sendId,
+        lockedAt: claimedAt,
+        status: 'sending',
+      }),
+    });
   }
 
   /** One recipient row per active subscriber at the moment the send starts. */
