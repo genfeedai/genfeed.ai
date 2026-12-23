@@ -17,6 +17,7 @@ import {
   AgentMessageRole,
   AgentThreadMode,
 } from '@genfeedai/contracts';
+import { evaluateAgentAutoPublishPolicy } from '@genfeedai/contracts/api-types/contracts/agent-auto-publish.contract';
 import {
   GenerationEntryAttribution,
   GenerationEntryChannel,
@@ -519,6 +520,109 @@ describe('trusted proactive turn limits and memory routing', () => {
         expect(policy.autonomyMode).toBe(AgentAutonomyMode.SUPERVISED);
       },
     );
+  });
+  describe('a helper of a run without a budget', () => {
+    const helperRequest = {
+      autonomyMode: AgentAutonomyMode.SUPERVISED,
+      content: 'Draft a post',
+      isSubAgent: true,
+      source: 'agent',
+      threadId: 'thread',
+    };
+    const queueAs = (
+      prisma: ReturnType<typeof setup>['prisma'],
+      source: string,
+      organizationId = SYSTEM_WORKFLOW_PRINCIPAL_ID,
+    ) =>
+      prisma.workflowExecution.findFirst.mockResolvedValue({
+        // The strategy its spend counts toward gives it none of its trust.
+        result: { metadata: { source, spendStrategyId: 'strategy' } },
+        workflow: { organizationId },
+      } as never);
+
+    const { SUPERVISED, AUTO_PUBLISH } = AgentAutonomyMode;
+    it.each([
+      [SUPERVISED, AUTO_PUBLISH, true],
+      [AUTO_PUBLISH, SUPERVISED, true],
+      [SUPERVISED, SUPERVISED, true],
+      [AUTO_PUBLISH, AUTO_PUBLISH, false],
+    ])(
+      'of a %s parent, with %s of its own, has its posts wait for review: %s',
+      async (autonomyMode, ownMode, requiresApproval) => {
+        const { service, prisma, context, stream } = setup();
+        queueAs(prisma, HELPER_AGENT_TURN_SOURCE);
+        context.resolveSystemPromptAndModel.mockResolvedValue({
+          model: 'model',
+          policy: { autonomyMode: ownMode },
+          preparedScope: { existingScope: { brandId: 'brand' } },
+        } as never);
+
+        const prepared = await service.prepare(
+          { ...helperRequest, autonomyMode },
+          workflowContext,
+        );
+        await service.execute(prepared.state);
+
+        const [turnContext, , , , , policy] =
+          stream.runStreamLoop.mock.calls[0];
+        for (const mode of [turnContext.autonomyMode, policy.autonomyMode])
+          expect(
+            evaluateAgentAutoPublishPolicy({
+              autonomyMode: mode,
+              brandAutoPublishEnabled: true,
+              channel: 'instagram',
+            }).requiresApproval,
+          ).toBe(requiresApproval);
+        expect(turnContext).not.toHaveProperty('strategyId');
+        expect(turnContext).not.toHaveProperty('creditBudget');
+      },
+    );
+
+    it.each([
+      ['a strategy', { strategyId: 'strategy' }],
+      ['a budget', { creditBudget: 5 }],
+      ['proactive targets', { agentBrief: { contentTypes: ['image'] } }],
+      ['a proactive source', { source: 'proactive' }],
+      ['no agent that started it', { isSubAgent: undefined }],
+    ])('is refused with %s', async (_label, overrides) => {
+      const { service, prisma } = setup();
+      queueAs(prisma, HELPER_AGENT_TURN_SOURCE);
+
+      await expect(
+        service.prepare({ ...helperRequest, ...overrides }, workflowContext),
+      ).rejects.toThrow();
+    });
+
+    it.each([
+      ['a chat turn', 'AgentTurnAcceptanceService.accept', undefined],
+      ['a workflow of an organization', HELPER_AGENT_TURN_SOURCE, 'org'],
+    ])('is refused on %s', async (_label, source, organizationId) => {
+      const { service, prisma } = setup();
+      queueAs(prisma, source, organizationId);
+
+      await expect(
+        service.prepare(helperRequest, workflowContext),
+      ).rejects.toThrow('trusted internal');
+    });
+
+    it('leaves a person’s follow-up in its thread to that turn’s own mode', async () => {
+      const { service, context, stream } = setup('agent');
+      context.resolveSystemPromptAndModel.mockResolvedValue({
+        model: 'model',
+        policy: { autonomyMode: AUTO_PUBLISH },
+        preparedScope: { existingScope: { brandId: 'brand' } },
+      } as never);
+      const prepared = await service.prepare(
+        { content: 'Post it', source: 'agent', threadId: 'thread' },
+        workflowContext,
+      );
+
+      await service.execute(prepared.state);
+
+      expect(stream.runStreamLoop.mock.calls[0][5].autonomyMode).toBe(
+        AUTO_PUBLISH,
+      );
+    });
   });
   it('takes earlier charges and helpers’ budgets off a turn that is run again', async () => {
     const { service, stream, prisma } = setup('proactive');

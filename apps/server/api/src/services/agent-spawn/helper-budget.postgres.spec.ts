@@ -26,6 +26,7 @@ import {
   AgentThreadMode,
   RouterPriority,
 } from '@genfeedai/contracts';
+import { evaluateAgentAutoPublishPolicy } from '@genfeedai/contracts/api-types/contracts/agent-auto-publish.contract';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import { WorkflowExecutionStatus } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -75,6 +76,7 @@ const writeText: ToolCall = {
   name: 'generate_content',
   params: { type: 'text' },
 };
+const createPost: ToolCall = { name: 'create_post', params: {} };
 const spendEverything: Script = () => [writeText];
 
 /**
@@ -86,6 +88,10 @@ const spendEverything: Script = () => [writeText];
 class HelperBudgetRuntime {
   private script: Script = () => [];
   private round = 0;
+  /** The mode the organization gives a turn that brings none. */
+  ownMode = AgentAutonomyMode.AUTO_PUBLISH;
+  /** Whether each post a turn made waits for review. */
+  readonly postReviews: boolean[] = [];
   private readonly prisma;
   private readonly turns: AgentTurnWorkflowExecutionService;
   private readonly spawnHandler: AgentSpawnToolHandler;
@@ -218,13 +224,13 @@ class HelperBudgetRuntime {
         resolveSystemPromptAndModel: async () => ({
           memories: [],
           model: 'model',
-          policy: { autonomyMode: AgentAutonomyMode.AUTO_PUBLISH },
+          policy: { autonomyMode: this.ownMode },
           preparedScope: { existingScope: scope },
         }),
       },
-      {},
-      {},
-      {},
+      { tryHandlePlanModeTurnStream: async () => false },
+      { tryHandleTurboRunTurnStream: async () => false },
+      { tryHandleRecurringTaskDraftTurnStream: async () => false },
       {
         runStreamLoop: (
           context: AgentChatContext,
@@ -369,6 +375,16 @@ class HelperBudgetRuntime {
     return this.inRun(run, async () => {
       if (name === 'spawn_content_agent')
         return this.spawnHandler.spawnContentAgent(params, context);
+      if (name === 'create_post') {
+        // The brand allows auto-publish, so the mode alone decides.
+        const { requiresApproval } = evaluateAgentAutoPublishPolicy({
+          autonomyMode: context.autonomyMode,
+          brandAutoPublishEnabled: true,
+          channel: 'instagram',
+        });
+        this.postReviews.push(requiresApproval);
+        return { creditsUsed: 0, success: true };
+      }
       if (TOOL_CREDITS > (context.creditBudget ?? 0))
         return { creditsUsed: 0, error: 'over budget', success: false };
       await this.charge(TOOL_CREDITS);
@@ -399,6 +415,19 @@ class HelperBudgetRuntime {
       },
       status: WorkflowExecutionStatus.RUNNING,
       strategy: strategyId,
+    });
+  }
+
+  /** A person's chat turn: no strategy, no budget. */
+  async startChat(): Promise<string> {
+    const { database, organizationId, userId } = this.agents;
+    const thread = await database.agentThread.create({
+      data: { organizationId, userId },
+    });
+    return this.agents.createRun({
+      metadata: { canonicalId: 'agent.turn.execute', source: 'agent' },
+      request: { content: 'Plan the week', threadId: thread.id },
+      status: WorkflowExecutionStatus.RUNNING,
     });
   }
 
@@ -540,5 +569,47 @@ describe.skipIf(!connectionString)(
       // An even share of the 95 left after one answer.
       await expect(helperBudgets()).resolves.toEqual([19]);
     });
+
+    const { SUPERVISED, AUTO_PUBLISH } = AgentAutonomyMode;
+    it.each([
+      [SUPERVISED, AUTO_PUBLISH, true],
+      [AUTO_PUBLISH, SUPERVISED, true],
+      [AUTO_PUBLISH, AUTO_PUBLISH, false],
+    ])(
+      'has the posts of a %s chat’s helper, in a %s organization, wait for review: %s',
+      async (parentMode, organizationMode, requiresApproval) => {
+        const chat = await runtime.startChat();
+        const startHelper = () =>
+          runtime.runTurn(chat, (round) =>
+            round === 1 ? [spawnHelper()] : [],
+          );
+        const queuedHelpers = async () =>
+          agents.database.workflowExecution.findMany({
+            select: { id: true, result: true },
+            where: {
+              idempotencyKey: { contains: `sub-agent:${chat}:` },
+              isDeleted: false,
+              organizationId: agents.organizationId,
+            },
+          });
+
+        runtime.ownMode = parentMode;
+        await expect(startHelper()).resolves.toBeNull();
+        const started = await queuedHelpers();
+        expect(started).toHaveLength(1);
+
+        // Run again in another mode, the chat gets the helper it already has.
+        runtime.ownMode = organizationMode;
+        await expect(startHelper()).resolves.toBeNull();
+        await expect(queuedHelpers()).resolves.toEqual(started);
+
+        await expect(
+          runtime.runTurn(started[0]?.id ?? '', (round) =>
+            round === 1 ? [createPost] : [],
+          ),
+        ).resolves.toBeNull();
+        expect(runtime.postReviews).toEqual([requiresApproval]);
+      },
+    );
   },
 );

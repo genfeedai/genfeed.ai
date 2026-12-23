@@ -229,9 +229,11 @@ describe('AgentTurnAcceptanceService', () => {
       context,
       {
         autonomyMode: AgentAutonomyMode.SUPERVISED,
-        creditBudget: 20,
-        parentRunId: 'run-1',
-        strategyId: 'strategy-1',
+        budget: {
+          creditBudget: 20,
+          parentRunId: 'run-1',
+          strategyId: 'strategy-1',
+        },
       },
     );
 
@@ -255,6 +257,29 @@ describe('AgentTurnAcceptanceService', () => {
     });
     // Its own key, so it does not read as one of the agent's scheduled runs.
     expect(helper.metadata).not.toHaveProperty('strategyId');
+  });
+
+  it('takes a helper’s autonomy mode only from the server, with no budget or strategy', async () => {
+    await service.accept(
+      {
+        autonomyMode: AgentAutonomyMode.AUTO_PUBLISH,
+        clientRequestId: 'helper',
+        content: 'A coast',
+        isSubAgent: true,
+      },
+      { organizationId: 'org-1', userId: 'user-1' },
+      { autonomyMode: AgentAutonomyMode.SUPERVISED },
+    );
+
+    const [helper] = workflowRunner.enqueueWorkflow.mock.calls[0];
+    expect(helper).toMatchObject({
+      inputValues: { request: { autonomyMode: AgentAutonomyMode.SUPERVISED } },
+      source: 'AgentSpawnService.spawnSubAgent',
+    });
+    for (const key of ['creditBudget', 'strategyId'])
+      expect(helper.inputValues.request).not.toHaveProperty(key);
+    for (const key of ['spendRunId', 'spendStrategyId'])
+      expect(helper.metadata).not.toHaveProperty(key);
   });
 
   it('captures each invocation entry instead of caller or conversation source labels', async () => {

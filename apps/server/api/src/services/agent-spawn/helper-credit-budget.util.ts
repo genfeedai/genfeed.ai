@@ -1,9 +1,15 @@
 import { MAX_ORCHESTRATED_STRATEGIES_PER_RUN } from '@api/services/agent-campaign/orchestrator.constants';
 import type { AgentAutonomyMode } from '@genfeedai/contracts';
 
-/** What a budgeted run hands the helper it starts. Server-side only. */
-export interface HelperRunBudget {
+/** What a run hands the helper it starts. Server-side only. */
+export interface HelperRunLimits {
+  /** The mode the run itself is in. */
   autonomyMode: AgentAutonomyMode;
+  /** The helper's part of the run's budget; absent when the run has none. */
+  budget?: HelperRunBudget;
+}
+
+export interface HelperRunBudget {
   creditBudget: number;
   /** The run whose budget this is part of. */
   parentRunId: string;
