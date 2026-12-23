@@ -5,6 +5,9 @@ import type { AgentThreadListFilters } from '@api/collections/agent-threads/inte
 import type { AgentRoomDocument } from '@api/collections/agent-threads/schemas/agent-thread.schema';
 import {
   AGENT_THREAD_EXTERNAL_RUNTIME_CONFIG_KEY,
+  buildExternalTurnMessageId,
+  buildExternalTurnReply,
+  readAgentThreadExternalRuntime,
   toExternalToolCallMetadata,
 } from '@api/collections/agent-threads/utils/agent-thread-external-runtime.util';
 import {
@@ -318,13 +321,26 @@ export class AgentThreadsService extends BaseService<
     const completedAt = input.completedAt ?? new Date().toISOString();
     const brandId = thread.brandId ?? undefined;
     const toolCalls = input.toolCalls ?? [];
+    const isIncomplete =
+      input.outcome === 'failed' || input.outcome === 'stopped';
+    const previousRuntime = readAgentThreadExternalRuntime(thread.config);
     const externalRuntime: IAgentThreadExternalRuntime = {
       runtimeKey: input.runtimeKey,
-      sessionId: input.sessionId ?? null,
+      // A turn cut off before its session started keeps the one before it.
+      sessionId:
+        input.sessionId ??
+        (isIncomplete && previousRuntime?.runtimeKey === input.runtimeKey
+          ? previousRuntime.sessionId
+          : null),
       updatedAt: completedAt,
     };
+    const messageId = (role: 'assistant' | 'user') =>
+      input.turnId
+        ? { id: buildExternalTurnMessageId(threadId, input.turnId, role) }
+        : {};
 
     const userMessage = await this.agentMessagesService.addMessage({
+      ...messageId('user'),
       ...(brandId ? { brandId } : {}),
       content: input.userMessage,
       metadata: {
@@ -339,14 +355,16 @@ export class AgentThreadsService extends BaseService<
     });
 
     const assistantMessage = await this.agentMessagesService.addMessage({
+      ...messageId('assistant'),
       ...(brandId ? { brandId } : {}),
-      content: input.assistantMessage,
+      content: buildExternalTurnReply(input),
       metadata: {
         externalRuntime: {
           billing: 'user-subscription',
           ...(input.turnId ? { turnId: input.turnId } : {}),
           completedAt,
           ...(input.model ? { model: input.model } : {}),
+          ...(isIncomplete ? { outcome: input.outcome } : {}),
           runtimeKey: input.runtimeKey,
           sessionId: externalRuntime.sessionId,
           ...(input.usage ? { usage: input.usage } : {}),

@@ -912,7 +912,9 @@ export class DesktopCliAgentRuntimeService {
         'error',
         `cli agent turn failed runtime=${turn.request.runtimeKey} code=${outcome.failure.code}`,
       );
+      // Stop answers at once; the save follows.
       turn.emit({ ...outcome.failure, type: 'error' });
+      await this.saveIncompleteTurn(turn, outcome, completedAt);
       return;
     }
 
@@ -970,5 +972,45 @@ export class DesktopCliAgentRuntimeService {
       type: 'completed',
       ...(outcome.usage ? { usage: outcome.usage } : {}),
     });
+  }
+
+  /**
+   * Saves what a stopped or failed turn did, so the member's message and the
+   * partial reply are there on every client. A turn that never got going (CLI
+   * missing, signed out, unknown model) has nothing to keep. The failure text
+   * is not sent: it can name local paths.
+   */
+  private async saveIncompleteTurn(
+    turn: ActiveCliTurn,
+    outcome: LocalAgentTurnExecutionOutcome,
+    completedAt: string,
+  ): Promise<void> {
+    const code = outcome.failure?.code;
+    if (code !== 'cancelled' && code !== 'timeout' && code !== 'process-failed')
+      return;
+
+    const model = outcome.model ?? turn.request.model;
+    try {
+      await this.options.cloud.appendExternalAgentTurn(turn.threadId, {
+        assistantMessage: redactSecrets(outcome.text),
+        completedAt,
+        ...(model ? { model } : {}),
+        outcome: code === 'cancelled' ? 'stopped' : 'failed',
+        runtimeKey: turn.request.runtimeKey,
+        ...(outcome.sessionId ? { sessionId: outcome.sessionId } : {}),
+        startedAt: turn.startedAt,
+        toolCalls: outcome.toolCalls.map(toPersistedToolCall),
+        turnId: turn.request.turnId,
+        ...(outcome.usage ? { usage: outcome.usage } : {}),
+        userMessage: turn.request.prompt,
+      });
+    } catch (error) {
+      this.options.log?.(
+        'error',
+        `cli agent stopped turn could not be saved thread=${turn.threadId}: ${
+          error instanceof Error ? redactSecrets(error.message) : 'failed'
+        }`,
+      );
+    }
   }
 }
