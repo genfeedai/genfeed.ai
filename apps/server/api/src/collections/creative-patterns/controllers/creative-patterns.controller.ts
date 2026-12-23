@@ -3,6 +3,7 @@ import { CreativePatternsService } from '@api/collections/creative-patterns/crea
 import { CreativePatternsQueryDto } from '@api/collections/creative-patterns/dto/creative-patterns-query.dto';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -21,6 +22,7 @@ import type { Request } from 'express';
 
 @AutoSwagger()
 @OrganizationModule('analytics')
+@AssignedBrandsOnly()
 @Controller('creative-patterns')
 export class CreativePatternsController {
   constructor(

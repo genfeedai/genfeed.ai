@@ -6,9 +6,10 @@ import {
   runWithTenantContext,
 } from '@libs/prisma/tenant-context';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 interface FakeMember {
+  brandIds: string[];
   currentBrandId: string;
   id: string;
   isActive: boolean;
@@ -46,6 +47,16 @@ function createFakeDatabase(options: { hasBrand?: boolean } = {}) {
     brand: {
       findFirst: async () =>
         options.hasBrand === false ? null : { id: 'brand-1' },
+      findMany: async ({
+        where,
+      }: {
+        where: { id: { in: string[] }; organizationId: string };
+      }) => {
+        assertTenant(where.organizationId);
+        return ['brand-1', 'brand-2']
+          .filter((id) => where.id.in.includes(id))
+          .map((id) => ({ id }));
+      },
     },
     member: {
       count: async ({
@@ -61,8 +72,19 @@ function createFakeDatabase(options: { hasBrand?: boolean } = {}) {
             m.isActive,
         ).length;
       },
-      create: async ({ data }: { data: Omit<FakeMember, 'id'> }) => {
-        const member = { ...data, id: newId('member') };
+      create: async ({
+        data,
+      }: {
+        data: Omit<FakeMember, 'brandIds' | 'id'> & {
+          brands: { connect: { id: string }[] };
+        };
+      }) => {
+        const { brands, ...fields } = data;
+        const member = {
+          ...fields,
+          brandIds: brands.connect.map(({ id }) => id),
+          id: newId('member'),
+        };
         members.push(member);
         return member;
       },
@@ -72,25 +94,36 @@ function createFakeDatabase(options: { hasBrand?: boolean } = {}) {
         where: { organizationId: string; userId: string };
       }) => {
         assertTenant(where.organizationId);
-        return (
-          members.find(
-            (member) =>
-              member.organizationId === where.organizationId &&
-              member.userId === where.userId,
-          ) ?? null
+        const member = members.find(
+          (row) =>
+            row.organizationId === where.organizationId &&
+            row.userId === where.userId,
         );
+        return member
+          ? { ...member, brands: member.brandIds.map((id) => ({ id })) }
+          : null;
       },
-      updateMany: async ({
+      update: async ({
         data,
         where,
       }: {
-        data: Partial<FakeMember>;
+        data: Partial<FakeMember> & {
+          brands: { connect: { id: string }[] };
+        };
         where: { id: string };
       }) => {
-        Object.assign(
-          members.find((member) => member.id === where.id) ?? {},
-          data,
-        );
+        const member = members.find((row) => row.id === where.id);
+        if (!member) throw new Error(`No member ${where.id}`);
+        const { brands, ...fields } = data;
+        Object.assign(member, fields, {
+          brandIds: [
+            ...new Set([
+              ...member.brandIds,
+              ...brands.connect.map(({ id }) => id),
+            ]),
+          ],
+        });
+        return member;
       },
     },
     organization: {
@@ -99,7 +132,10 @@ function createFakeDatabase(options: { hasBrand?: boolean } = {}) {
     },
     role: {
       findFirst: async ({ where }: { where: { key: string } }) =>
-        ({ admin: { id: 'role-admin', key: 'admin' } })[where.key] ?? null,
+        ({
+          admin: { id: 'role-admin', key: 'admin' },
+          member: { id: 'role-member', key: 'member' },
+        })[where.key] ?? null,
     },
     setting: {
       upsert: async ({ create }: { create: { userId: string } }) => {
@@ -204,6 +240,7 @@ describe('admin organization members', () => {
     expect(settings.has(data.userId)).toBe(true);
     expect(members).toEqual([
       {
+        brandIds: [],
         currentBrandId: 'brand-1',
         id: data.memberId,
         isActive: true,
@@ -284,5 +321,77 @@ describe('admin organization members', () => {
         /valid email/,
       );
     }
+  });
+
+  describe('brands of a member', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    const member = { email: 'design@example.com', roleKey: 'member' };
+
+    it('assigns the passed brands and starts the member on one of them', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '1');
+      const { controller, members } = createController();
+
+      await controller.add('org-1', { ...member, brandIds: ['brand-2'] });
+
+      expect(members).toEqual([
+        expect.objectContaining({
+          brandIds: ['brand-2'],
+          currentBrandId: 'brand-2',
+          roleKey: 'member',
+        }),
+      ]);
+    });
+
+    it('refuses a Cloud member with no brand and writes nothing', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '1');
+      const { controller, members, users } = createController();
+
+      await expect(controller.add('org-1', member)).rejects.toMatchObject({
+        response: { title: 'Brands required' },
+      });
+      expect(users).toHaveLength(0);
+      expect(members).toHaveLength(0);
+    });
+
+    it('refuses a brand of another organization', async () => {
+      const { controller, members } = createController();
+
+      await expect(
+        controller.add('org-1', { ...member, brandIds: ['brand-other'] }),
+      ).rejects.toMatchObject({ response: { title: 'Unknown brand' } });
+      expect(members).toHaveLength(0);
+    });
+
+    it('keeps the brands an existing member already has', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '1');
+      const { controller, members } = createController();
+      await controller.add('org-1', { ...member, brandIds: ['brand-2'] });
+
+      await controller.add('org-1', member);
+
+      expect(members[0].brandIds).toEqual(['brand-2']);
+      expect(members[0].currentBrandId).toBe('brand-2');
+    });
+
+    it('moves a member made brand-bound onto an assigned brand', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '1');
+      const { controller, members } = createController();
+      await controller.add('org-1', { email: member.email });
+
+      await controller.add('org-1', { ...member, brandIds: ['brand-2'] });
+
+      expect(members[0].currentBrandId).toBe('brand-2');
+    });
+
+    it('lets a self-hosted member be added without brands', async () => {
+      const { controller, members } = createController();
+
+      await controller.add('org-1', member);
+
+      expect(members).toHaveLength(1);
+    });
   });
 });

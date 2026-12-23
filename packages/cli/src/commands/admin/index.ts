@@ -108,6 +108,7 @@ interface CreditsLedgerOptions {
 }
 
 interface MemberAddOptions {
+  brand?: string[];
   email: string;
   firstName?: string;
   lastName?: string;
@@ -1037,6 +1038,7 @@ function createMemberCommand(): Command {
         .requiredOption('--org <organizationId>', 'Organization id')
         .requiredOption('--email <email>', 'Member email')
         .option('--role <role>', 'Role: admin or member', 'admin')
+        .option('--brand <brandIds...>', 'Brands to assign; a member on Cloud needs at least one')
         .option('--first-name <name>', 'First name, used only when the user is created')
         .option('--last-name <name>', 'Last name, used only when the user is created')
         .option('--yes', 'Apply the change')
@@ -1050,10 +1052,14 @@ function createMemberCommand(): Command {
               print(formatLabel('Organization', options.org));
               print(formatLabel('Email', options.email));
               print(formatLabel('Role', options.role));
+              if (options.brand) {
+                print(formatLabel('Brands', options.brand.join(', ')));
+              }
               print(formatWarning('No email is sent. Re-run with --yes to add the member.'));
               return;
             }
             const added = await addOrganizationMember(options.org, {
+              brandIds: options.brand,
               email: options.email,
               firstName: options.firstName,
               lastName: options.lastName,

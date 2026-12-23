@@ -23,6 +23,7 @@ const identifier = z.string().trim().min(1).max(200);
 
 const addMemberSchema = z
   .object({
+    brandIds: z.array(identifier).max(100).optional(),
     email: z.string().trim().email().max(320),
     firstName: z.string().trim().min(1).max(120).optional(),
     lastName: z.string().trim().min(1).max(120).optional(),
@@ -67,7 +68,7 @@ export class AdminOrganizationMembersController {
     const parsed = addMemberSchema.safeParse(body);
     if (!parsed.success) {
       throw new BadRequestException(
-        'A valid email and a role of admin or member are required',
+        'A valid email, a role of admin or member and brandIds as a list are required',
       );
     }
 

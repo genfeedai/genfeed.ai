@@ -64,6 +64,7 @@ export class AdsGatewayController {
   ) {}
 
   @TenantReadPolicy('owner')
+  @AssignedBrandsOnly()
   @Get('compare')
   @RolesDecorator(...ADS_READ_ROLES)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
@@ -178,6 +179,7 @@ export class AdsGatewayController {
   }
 
   @TenantReadPolicy('owner')
+  @AssignedBrandsOnly()
   @Get(':platform/results')
   @RolesDecorator(...ADS_READ_ROLES)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
@@ -338,6 +340,7 @@ export class AdsGatewayController {
   }
 
   @TenantReadPolicy('owner')
+  @AssignedBrandsOnly()
   @Get(':platform/top-performers')
   @RolesDecorator(...ADS_READ_ROLES)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)

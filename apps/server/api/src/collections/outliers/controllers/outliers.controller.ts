@@ -9,6 +9,7 @@ import { OutlierConfigurationService } from '@api/collections/outliers/services/
 import { OutliersService } from '@api/collections/outliers/services/outliers.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -43,6 +44,7 @@ import type { Request } from 'express';
 
 @ApiTags('Outlier baselines')
 @OrganizationModule('analytics')
+@AssignedBrandsOnly()
 @Controller('outlier-baselines')
 @UseGuards(RolesGuard)
 export class OutliersController {

@@ -269,6 +269,7 @@ export class GoogleSearchConsoleController {
   }
 
   @TenantReadPolicy('owner')
+  @AssignedBrandsOnly()
   @Get('report')
   async report(
     @CurrentUser() user: User,

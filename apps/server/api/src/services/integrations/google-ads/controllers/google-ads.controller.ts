@@ -305,6 +305,7 @@ export class GoogleAdsController {
   }
 
   @TenantReadPolicy('owner')
+  @AssignedBrandsOnly()
   @Get('campaigns/:id/metrics')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
@@ -370,6 +371,7 @@ export class GoogleAdsController {
   }
 
   @TenantReadPolicy('owner')
+  @AssignedBrandsOnly()
   @Get('keywords')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
@@ -402,6 +404,7 @@ export class GoogleAdsController {
   }
 
   @TenantReadPolicy('owner')
+  @AssignedBrandsOnly()
   @Get('search-terms/:campaignId')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)

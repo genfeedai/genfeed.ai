@@ -1,3 +1,4 @@
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { OrganizationDocument } from '@api/collections/organizations/schemas/organization.schema';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { computePostFollowUpFingerprint } from '@api/collections/post-follow-ups/services/post-follow-up.util';
@@ -38,7 +39,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { PrismaService } from '@libs/prisma/prisma.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
-import { Inject, Injectable } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import {
   classifyFollowUpFailure,
   type PostFollowUpFailure,
@@ -165,6 +166,7 @@ export class PostFollowUpDeliveryService {
     private readonly sweepLock: ScheduledPostSweepLockService,
     private readonly xBilling: ScheduledPostXBilling,
     private readonly xQuoteEntitlement: XQuoteEntitlementService,
+    private readonly brandAccess: BrandAccessService,
   ) {}
 
   async deliverDueFollowUps(): Promise<void> {
@@ -329,6 +331,14 @@ export class PostFollowUpDeliveryService {
     entitlement: boolean | null,
     url: string,
   ): Promise<void> {
+    if (!(await this.approverMayPublish(row))) {
+      await this.hold(
+        row,
+        'The person who approved it can no longer publish to the destination brand. Ask someone who can to approve it again.',
+      );
+      return;
+    }
+
     const [credentialRecord, organizationRecord] = await Promise.all([
       this.credentialsService.findOne({
         brandId: row.destinationBrandId,
@@ -461,6 +471,23 @@ export class PostFollowUpDeliveryService {
         text: row.commentary,
         userId: row.approvedByUserId ?? row.createdByUserId,
       });
+    }
+  }
+
+  /** Brand assignments and roles can change between approval and delivery. */
+  private async approverMayPublish(row: PostFollowUp): Promise<boolean> {
+    try {
+      await this.brandAccess.assertDistribution(
+        {
+          organizationId: row.organizationId,
+          userId: row.approvedByUserId ?? '',
+        },
+        row.destinationBrandId,
+      );
+      return true;
+    } catch (error: unknown) {
+      if (error instanceof ForbiddenException) return false;
+      throw error;
     }
   }
 

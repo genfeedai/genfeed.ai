@@ -110,6 +110,7 @@ export class MetaAdsController {
   }
 
   @TenantReadPolicy('owner')
+  @AssignedBrandsOnly()
   @Get('campaigns/compare')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
@@ -246,6 +247,7 @@ export class MetaAdsController {
   }
 
   @TenantReadPolicy('owner')
+  @AssignedBrandsOnly()
   @Get('top-performers')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
