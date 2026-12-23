@@ -484,7 +484,7 @@ describe('AgentStrategiesService budget and atomic run persistence', () => {
       expect(prisma.$queryRaw).toHaveBeenCalledOnce();
     },
   );
-  it('uses the terminal transaction and latest counters with bounded ISO history', async () => {
+  it('uses the terminal transaction and latest counters with bounded ISO history, leaving the daily total to the ledger', async () => {
     const performanceSnapshot = {
       bestPlatformFormatPairs: [],
       bestPostingWindows: [],
@@ -521,7 +521,7 @@ describe('AgentStrategiesService budget and atomic run persistence', () => {
     );
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(row.config).toMatchObject({
-      creditsUsedToday: 1.25,
+      creditsUsedToday: 1,
       creditsUsedThisWeek: 2.25,
       consecutiveFailures: 0,
       lastRunAt: '2026-09-24T00:00:01.000Z',

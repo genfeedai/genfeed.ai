@@ -1,7 +1,10 @@
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { AGENT_RUNTIME_TURN_SOURCE } from '@api/collections/workflows/system-workflow-definition';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import type {
   IAgentRuntimeStartTurnInput,
@@ -20,12 +23,59 @@ export class AgentRuntimeService {
     private readonly logger: LoggerService,
     private readonly agentThreadsService: AgentThreadsService,
     private readonly workflowRunner: SystemWorkflowRunnerService,
+    private readonly spend: AgentStrategySpendService,
+    private readonly prisma: PrismaService,
     @Optional()
     private readonly agentThreadEngineService?: AgentThreadEngineService,
   ) {}
 
+  /**
+   * Every run here belongs to a strategy, so it is admitted against that
+   * strategy's daily limit and held to what is left of it.
+   *
+   * @throws AgentDailyCreditLimitError when nothing is left.
+   */
   async startTurn(
     input: IAgentRuntimeStartTurnInput,
+  ): Promise<IAgentRuntimeTurnHandle> {
+    const idempotencyKey =
+      typeof input.metadata?.clientRequestId === 'string'
+        ? [
+            AGENT_TURN_WORKFLOW_ID,
+            input.organizationId,
+            input.userId,
+            input.metadata.clientRequestId,
+          ].join(':')
+        : undefined;
+    // A repeated request returns the run it already started, whose budget was
+    // decided then.
+    if (idempotencyKey && (await this.isQueued(input, idempotencyKey))) {
+      return this.queueTurn(input, idempotencyKey, input.creditBudget);
+    }
+    return this.spend.startWithinDailyLimit({
+      organizationId: input.organizationId,
+      requestedCredits: input.creditBudget,
+      start: (creditBudget) =>
+        this.queueTurn(input, idempotencyKey, creditBudget),
+      strategyId: input.strategyId,
+    });
+  }
+
+  private async isQueued(
+    input: IAgentRuntimeStartTurnInput,
+    idempotencyKey: string,
+  ): Promise<boolean> {
+    const execution = await this.prisma.workflowExecution.findFirst({
+      select: { id: true },
+      where: scopedWhere(input.organizationId, { idempotencyKey }),
+    });
+    return execution !== null;
+  }
+
+  private async queueTurn(
+    input: IAgentRuntimeStartTurnInput,
+    idempotencyKey: string | undefined,
+    creditBudget: number | undefined,
   ): Promise<IAgentRuntimeTurnHandle> {
     const threadId =
       input.threadId ?? (await this.createThreadForTurn(input)).id;
@@ -33,16 +83,7 @@ export class AgentRuntimeService {
       {
         actionType: AGENT_TURN_WORKFLOW_ID,
         canonicalId: AGENT_TURN_WORKFLOW_ID,
-        ...(typeof input.metadata?.clientRequestId === 'string'
-          ? {
-              idempotencyKey: [
-                AGENT_TURN_WORKFLOW_ID,
-                input.organizationId,
-                input.userId,
-                input.metadata.clientRequestId,
-              ].join(':'),
-            }
-          : {}),
+        ...(idempotencyKey ? { idempotencyKey } : {}),
         inputValues: {
           request: {
             content: input.objective,
@@ -52,9 +93,7 @@ export class AgentRuntimeService {
             ...(input.autonomyMode ? { autonomyMode: input.autonomyMode } : {}),
             ...(input.brandId !== undefined ? { brandId: input.brandId } : {}),
             ...(input.campaignId ? { campaignId: input.campaignId } : {}),
-            ...(input.creditBudget !== undefined
-              ? { creditBudget: input.creditBudget }
-              : {}),
+            ...(creditBudget !== undefined ? { creditBudget } : {}),
             ...(input.model ? { model: input.model } : {}),
           },
         },

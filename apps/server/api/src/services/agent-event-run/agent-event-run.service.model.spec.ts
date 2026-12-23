@@ -1,4 +1,5 @@
 import type { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
+import type { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { AGENT_EVENT_RUN_CLAIM_LEASE_MS } from '@api/services/agent-event-run/agent-event-run.constants';
 import { AgentEventRunService } from '@api/services/agent-event-run/agent-event-run.service';
 import type { AgentEventClaim } from '@api/services/agent-event-run/agent-event-run.types';
@@ -198,6 +199,10 @@ const strategies = {
 
 const logger = { debug: vi.fn(), error: vi.fn(), log: vi.fn(), warn: vi.fn() };
 
+const spend = {
+  hasDailyCredit: async () => true,
+} as unknown as AgentStrategySpendService;
+
 function executionsOpened(world: World): number {
   return [...world.executions.values()].reduce(
     (total, opened) => total + opened.length,
@@ -313,6 +318,7 @@ function shippedService(
     prisma,
     strategies,
     runtimeDouble,
+    spend,
     logger as never,
   );
 }

@@ -359,6 +359,13 @@ function setup() {
     { get: () => undefined },
     new AgentAutopilotScheduleService(prisma as never, {} as never),
     { distributionBrandIds: async () => undefined } as never,
+    {
+      readDailySpend: async () => ({ committedCredits: 0 }),
+      startWithinDailyLimit: async (request: {
+        requestedCredits?: number;
+        start: (creditBudget: number | undefined) => Promise<unknown>;
+      }) => request.start(request.requestedCredits),
+    } as never,
   );
   const dispatch = () =>
     autopilot.dispatchProactiveStrategy({

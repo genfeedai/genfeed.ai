@@ -12,7 +12,7 @@ const EVENT_ID_INPUT_KEYS = ['eventId', 'postId', 'commentId', 'id'];
 
 const SKIP_MESSAGES: Record<AgentEventRunSkipReason, string> = {
   budget_reached:
-    'The agent has used its daily credit budget, so no run started.',
+    "The agent's daily credit limit is used up or held by runs in progress, so no run started.",
   daily_cap_reached: `The agent already started its limit of runs from events in the last ${AGENT_EVENT_RUN_WINDOW_MS / 3_600_000} hours, so no run started.`,
   duplicate_event: 'This event already started a run, so no new run started.',
   event_withheld:

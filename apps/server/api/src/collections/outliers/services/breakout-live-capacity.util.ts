@@ -4,14 +4,13 @@ import {
   getCadenceWeek,
   resolveCadencePolicy,
 } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
+import { readStrategyDailySpend } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import {
   readBreakoutCreditUsage,
   readBreakoutMonthlyUsage,
 } from '@api/collections/outliers/services/breakout-monthly-usage.util';
-import {
-  getNextDailyReset,
-  getNextWeeklyReset,
-} from '@api/collections/workflows/services/agent-autopilot-time.util';
+import { currentWorkflowAccountingScope } from '@api/collections/workflow-executions/services/workflow-accounting.context';
+import { getNextWeeklyReset } from '@api/collections/workflows/services/agent-autopilot-time.util';
 import { resolveBillingAccountAccess } from '@api/tenancy/billing-account-scope';
 import {
   billingAccountScopedWhere,
@@ -42,8 +41,6 @@ const capList = z
   .refine((rows) => new Set(rows.map((row) => row.key)).size === rows.length);
 const policySchema = z.object({
   dailyCreditBudget: credits.default(0),
-  dailyCreditsUsed: credits.default(0),
-  creditsUsedToday: credits.default(0),
   weeklyCreditBudget: credits.optional(),
   creditsUsedThisWeek: credits.default(0),
   monthToDateCreditsUsed: credits.default(0),
@@ -164,13 +161,19 @@ export async function readBreakoutLiveCapacity(
     !credits.safeParse(wallet.heldAmount).success
   )
     return { status: 'held', reason: 'wallet_unavailable' };
-  const dailyEnd = getNextDailyReset(now).getTime();
+  const today = await readStrategyDailySpend(tx, {
+    organizationId,
+    strategyId,
+    timezone: c.timezone,
+    now,
+    excludeRunId: currentWorkflowAccountingScope()?.workflowExecutionId,
+  });
   const weeklyEnd = getNextWeeklyReset(now).getTime();
   const dailyUsage = await readBreakoutCreditUsage(tx, {
     ...input,
-    periodStartMs: dailyEnd - 24 * 60 * 60_000,
-    periodEndMs: dailyEnd,
-    storedUsed: Math.max(c.dailyCreditsUsed, c.creditsUsedToday),
+    periodStartMs: today.dayStart.getTime(),
+    periodEndMs: today.dayEnd.getTime(),
+    storedUsed: today.spentCredits,
   });
   if (dailyUsage.status === 'held') return dailyUsage;
   const weeklyUsage = await readBreakoutCreditUsage(tx, {
@@ -270,7 +273,8 @@ export async function readBreakoutLiveCapacity(
     budget: {
       remainingDailyCredits: Math.max(
         0,
-        c.dailyCreditBudget - dailyUsage.usedCredits,
+        c.dailyCreditBudget -
+          Math.max(dailyUsage.usedCredits, today.committedCredits),
       ),
       remainingWeeklyCredits: Math.max(
         0,

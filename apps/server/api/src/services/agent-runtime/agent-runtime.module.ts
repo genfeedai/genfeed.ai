@@ -1,3 +1,4 @@
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { AgentThreadsModule } from '@api/collections/agent-threads/agent-threads.module';
 import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
 import { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
@@ -16,6 +17,6 @@ import { Module } from '@nestjs/common';
     LoggerModule,
     WorkflowsModule,
   ],
-  providers: [AgentRuntimeService],
+  providers: [AgentRuntimeService, AgentStrategySpendService],
 })
 export class AgentRuntimeModule {}

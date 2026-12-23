@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { AgentStrategyPerformanceSnapshot } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.types';
+import { AgentDailyCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import { isAgentStrategyDue } from '@api/collections/agent-strategies/services/agent-strategy-due.util';
 import type {
   AgentStrategyConfig,
@@ -55,6 +56,12 @@ type ProactiveDispatchContext = {
     config: AgentStrategyConfig,
     ownership: ProactiveDispatchOwnership,
   ): Promise<number | null>;
+  /** Runs `start` with the budget held to what is left of the agent's day. */
+  startWithinDailyLimit(
+    strategy: AgentStrategySnapshot,
+    creditBudget: number,
+    start: (creditBudget: number | undefined) => Promise<string | null>,
+  ): Promise<string | null>;
   /** No snapshot comes back when the run's owner may not read its results. */
   loadRunBrief(
     strategy: AgentStrategySnapshot,
@@ -416,13 +423,18 @@ export async function executeDueProactiveStrategy(
       return existing.id;
     }
     if (remainingBudget === null) return null;
-    const executionId = await enqueueNewProactiveDispatch(
-      context,
+    const executionId = await context.startWithinDailyLimit(
       strategy,
       remainingBudget,
-      dispatchId,
-      workflowHandoff,
-      ownership,
+      (creditBudget) =>
+        enqueueNewProactiveDispatch(
+          context,
+          strategy,
+          creditBudget ?? remainingBudget,
+          dispatchId,
+          workflowHandoff,
+          ownership,
+        ),
     );
     if (executionId === null) return null;
 
@@ -438,6 +450,17 @@ export async function executeDueProactiveStrategy(
   } catch (error) {
     if (error instanceof ProactiveDispatchOwnershipError) throw error;
     ownership.assertOwned();
+    // Another run took what was left since the budget was read.
+    if (error instanceof AgentDailyCreditLimitError) {
+      await context.scheduleNextRun(
+        strategyId,
+        organizationId,
+        config.runFrequency,
+        undefined,
+        ownership,
+      );
+      return null;
+    }
     const durable = await context.prisma.workflowExecution.findFirst({
       where: scopedWhere(organizationId, { idempotencyKey: dispatchId }),
       select: { id: true },

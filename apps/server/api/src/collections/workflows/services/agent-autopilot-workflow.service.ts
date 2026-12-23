@@ -1,15 +1,18 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { runForMemberBrands } from '@api/authorization/brand-access/run-for-member-brands.util';
 import { AgentGoalsService } from '@api/collections/agent-goals/services/agent-goals.service';
-import { lockAgentStrategy } from '@api/collections/agent-strategies/services/agent-strategies.service';
 import type { AgentStrategyPerformanceSnapshot } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.types';
 import { AgentStrategyAutopilotPerformanceService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-performance.service';
+import { lockAgentStrategy } from '@api/collections/agent-strategies/services/agent-strategy-config-lock.util';
+import { readStrategyDailySpend } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import {
   AGENT_STRATEGY_MAX_CONSECUTIVE_FAILURES,
   isAgentStrategyDue,
 } from '@api/collections/agent-strategies/services/agent-strategy-due.util';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
+import { resolveProactiveDispatchBudget } from '@api/collections/workflows/services/agent-autopilot-budget.util';
 import {
   executeDueProactiveStrategy,
   type LoadedRunBrief,
@@ -18,10 +21,7 @@ import {
   withProactiveDispatchLock,
 } from '@api/collections/workflows/services/agent-autopilot-dispatch-lock.util';
 import { AgentAutopilotScheduleService } from '@api/collections/workflows/services/agent-autopilot-schedule.service';
-import {
-  getNextDailyReset,
-  getNextWeeklyReset,
-} from '@api/collections/workflows/services/agent-autopilot-time.util';
+import { getNextWeeklyReset } from '@api/collections/workflows/services/agent-autopilot-time.util';
 import {
   hasMeasuredPerformance,
   type ProactiveRunBrief,
@@ -41,10 +41,6 @@ import {
   AgentThreadStatus,
   normalizeAgentAutonomyMode,
 } from '@genfeedai/contracts';
-import {
-  DEFAULT_AGENT_MIN_CREDIT_THRESHOLD,
-  resolveWeeklyCreditBudget,
-} from '@genfeedai/contracts/constants';
 import type { AgentStrategyPauseReason } from '@genfeedai/contracts/interfaces';
 import {
   type AgentThread,
@@ -91,6 +87,7 @@ export type AgentStrategyConfig = {
   postsPerWeek?: number;
   requiresManualReactivation?: boolean;
   runFrequency?: AgentRunFrequency;
+  timezone?: string;
   topics?: string[];
   voice?: string;
   weeklyCreditBudget?: number;
@@ -167,6 +164,7 @@ export class AgentAutopilotWorkflowService {
     private readonly dispatchDatabaseConfig: ProactiveDispatchDatabaseConfig,
     private readonly schedule: AgentAutopilotScheduleService,
     private readonly brandAccess: BrandAccessService,
+    private readonly spend: AgentStrategySpendService,
   ) {}
 
   async beginProactiveStrategies(
@@ -223,11 +221,19 @@ export class AgentAutopilotWorkflowService {
 
       const dailyResetAt = this.parseDate(config.dailyResetAt);
       if (!dailyResetAt || dailyResetAt <= now) {
-        const nextDailyReset = getNextDailyReset();
-        updatedConfig.creditsUsedToday = 0;
-        updatedConfig.dailyCreditsUsed = 0;
-        updatedConfig.dailyResetAt = nextDailyReset.toISOString();
-        updatedConfig.dailyCreditResetAt = nextDailyReset.toISOString();
+        const { spentCredits, dayEnd } = await readStrategyDailySpend(
+          transaction,
+          {
+            organizationId,
+            strategyId: strategy.id,
+            timezone: config.timezone,
+            now,
+          },
+        );
+        updatedConfig.creditsUsedToday = spentCredits;
+        updatedConfig.dailyCreditsUsed = spentCredits;
+        updatedConfig.dailyResetAt = dayEnd.toISOString();
+        updatedConfig.dailyCreditResetAt = dayEnd.toISOString();
       }
 
       const weeklyResetAt = this.parseDate(config.weeklyResetAt);
@@ -382,7 +388,25 @@ export class AgentAutopilotWorkflowService {
             pendingDispatchWhere: (org, ids) =>
               this.pendingDispatchWhere(org, ids),
             resolveDispatchBudget: (item, config, owner) =>
-              this.resolveDispatchBudget(item, config, owner),
+              resolveProactiveDispatchBudget(
+                {
+                  creditsUtilsService: this.creditsUtilsService,
+                  organizationSettingsService: this.organizationSettingsService,
+                  prisma: this.prisma,
+                  schedule: this.schedule,
+                  spend: this.spend,
+                },
+                item,
+                config,
+                owner,
+              ),
+            startWithinDailyLimit: (item, creditBudget, start) =>
+              this.spend.startWithinDailyLimit({
+                organizationId: item.organizationId,
+                requestedCredits: creditBudget,
+                start,
+                strategyId: item.id,
+              }),
             loadRunBrief: (item, budget) => this.loadRunBrief(item, budget),
             resolveStrategyThread: (item, owner) =>
               this.resolveStrategyThread(item, owner),
@@ -416,128 +440,6 @@ export class AgentAutopilotWorkflowService {
       source: 'proactive',
       strategyId: { in: strategyIds },
     });
-  }
-
-  private async resolveDispatchBudget(
-    strategy: AgentStrategySnapshot,
-    config: AgentStrategyConfig,
-    ownership?: ProactiveDispatchOwnership,
-  ): Promise<number | null> {
-    const organizationId = strategy.organizationId;
-    const strategyId = strategy.id;
-    const organizationSettings =
-      await this.organizationSettingsService.findOneSelect(
-        { organizationId: organizationId },
-        { agentPolicy: true },
-      );
-    ownership?.assertOwned();
-    const orgAgentDailyCap =
-      organizationSettings?.agentPolicy?.creditGovernance
-        ?.agentDailyCreditCap ?? null;
-    const brandDailyCap =
-      organizationSettings?.agentPolicy?.creditGovernance
-        ?.brandDailyCreditCap ?? null;
-
-    const dailyCreditBudget = config.dailyCreditBudget ?? 0;
-    const weeklyCreditBudget = resolveWeeklyCreditBudget(
-      dailyCreditBudget,
-      config.weeklyCreditBudget,
-    );
-    const effectiveDailyBudget =
-      orgAgentDailyCap !== null
-        ? Math.min(dailyCreditBudget, orgAgentDailyCap)
-        : dailyCreditBudget;
-
-    const dailyCreditsUsed = Math.max(
-      config.creditsUsedToday ?? 0,
-      config.dailyCreditsUsed ?? 0,
-    );
-
-    if (dailyCreditsUsed >= effectiveDailyBudget) {
-      await this.schedule.scheduleNextRun(
-        strategyId,
-        organizationId,
-        config.runFrequency,
-        undefined,
-        ownership,
-      );
-      return null;
-    }
-
-    const creditsUsedThisWeek = config.creditsUsedThisWeek ?? 0;
-    if (creditsUsedThisWeek >= weeklyCreditBudget) {
-      await this.schedule.scheduleNextRun(
-        strategyId,
-        organizationId,
-        config.runFrequency,
-        undefined,
-        ownership,
-      );
-      return null;
-    }
-
-    let brandRemainingBudget = Number.POSITIVE_INFINITY;
-    if (brandDailyCap !== null && strategy.brandId) {
-      const brandCreditsUsedToday = await this.getBrandCreditsUsedToday(
-        organizationId,
-        strategy.brandId,
-      );
-
-      ownership?.assertOwned();
-      brandRemainingBudget = brandDailyCap - brandCreditsUsedToday;
-      if (brandCreditsUsedToday >= brandDailyCap) {
-        await this.schedule.scheduleNextRun(
-          strategyId,
-          organizationId,
-          config.runFrequency,
-          undefined,
-          ownership,
-        );
-        return null;
-      }
-    }
-
-    const orgBalance =
-      await this.creditsUtilsService.getOrganizationCreditsBalance(
-        organizationId,
-      );
-
-    ownership?.assertOwned();
-    const minCreditThreshold =
-      config.minCreditThreshold ?? DEFAULT_AGENT_MIN_CREDIT_THRESHOLD;
-    if (orgBalance < minCreditThreshold) {
-      await this.schedule.pauseForLowCredits(
-        strategy,
-        config.runFrequency,
-        ownership,
-      );
-      return null;
-    }
-    if (config.pauseReason) {
-      await this.schedule.resumeAfterLowCredits(
-        strategyId,
-        organizationId,
-        ownership,
-      );
-    }
-
-    const remainingBudget = Math.min(
-      effectiveDailyBudget - dailyCreditsUsed,
-      weeklyCreditBudget - creditsUsedThisWeek,
-      brandRemainingBudget,
-      orgBalance,
-    );
-    if (!Number.isFinite(remainingBudget) || remainingBudget <= 0) {
-      await this.schedule.scheduleNextRun(
-        strategyId,
-        organizationId,
-        config.runFrequency,
-        undefined,
-        ownership,
-      );
-      return null;
-    }
-    return remainingBudget;
   }
 
   private async recordStrategyFailure(
@@ -842,24 +744,6 @@ export class AgentAutopilotWorkflowService {
       !weeklyResetAt ||
       weeklyResetAt <= now
     );
-  }
-
-  private async getBrandCreditsUsedToday(
-    organizationId: string,
-    brandId: string,
-  ): Promise<number> {
-    const strategies = await this.prisma.agentStrategy.findMany({
-      select: { config: true },
-      where: scopedWhere(organizationId, { brandId }),
-    });
-
-    return strategies.reduce((sum, strategy) => {
-      const config = this.readRecord(strategy.config) as AgentStrategyConfig;
-      return (
-        sum +
-        Math.max(config.creditsUsedToday ?? 0, config.dailyCreditsUsed ?? 0)
-      );
-    }, 0);
   }
 
   private result(

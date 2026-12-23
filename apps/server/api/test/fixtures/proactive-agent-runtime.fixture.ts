@@ -5,6 +5,7 @@ import { AgentStrategiesService } from '@api/collections/agent-strategies/servic
 import { AgentStrategyAutopilotPerformanceService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-performance.service';
 import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strategies/services/agent-strategy-opportunities.service';
 import { AgentStrategyReportsService } from '@api/collections/agent-strategies/services/agent-strategy-reports.service';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { AnalyticsSyncService } from '@api/collections/content-performance/services/analytics-sync.service';
 import { ContentPerformanceService } from '@api/collections/content-performance/services/content-performance.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
@@ -419,6 +420,9 @@ export class ProactiveAgentRuntimeFixture {
       { get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined) },
       new AgentAutopilotScheduleService(this.prisma as never, {} as never),
       { distributionBrandIds: async () => undefined } as never,
+      new AgentStrategySpendService(this.prisma as never, {
+        get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined),
+      }),
     );
     this.schedules = new PlatformWorkflowSchedulesService(
       this.prisma as never,
@@ -768,6 +772,9 @@ export class ProactiveAgentRuntimeFixture {
       { get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined) },
       new AgentAutopilotScheduleService(this.prisma as never, {} as never),
       { distributionBrandIds: async () => undefined } as never,
+      new AgentStrategySpendService(this.prisma as never, {
+        get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined),
+      }),
     );
     return this.autopilot;
   }

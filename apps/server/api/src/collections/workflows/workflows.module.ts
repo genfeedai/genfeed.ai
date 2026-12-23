@@ -1,6 +1,7 @@
 import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 import { AgentStrategiesCoreModule } from '@api/collections/agent-strategies/agent-strategies-core.module';
 import { AgentStrategyPerformanceModule } from '@api/collections/agent-strategies/agent-strategy-performance.module';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { ModelsModule } from '@api/collections/models/models.module';
 import { PersonasCoreModule } from '@api/collections/personas/personas-core.module';
 import { DailyPublishingService } from '@api/collections/workflows/services/daily-publishing.service';
@@ -315,6 +316,7 @@ import { Module } from '@nestjs/common';
     // A hired agent's runs started by trigger events (#10897). AgentRuntimeModule
     // imports this module, so the facade is provided here rather than imported.
     AgentRuntimeService,
+    AgentStrategySpendService,
     AgentEventRunService,
     WorkflowPostGenerationService,
     WorkflowReviewGateFeedbackService,
