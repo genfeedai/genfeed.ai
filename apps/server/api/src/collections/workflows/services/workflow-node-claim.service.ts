@@ -284,6 +284,25 @@ export class WorkflowNodeClaimService {
     }
   }
 
+  /**
+   * Gives a claim back without an outcome, for a step that stopped to wait: the
+   * pass that wakes it claims the node afresh (#14337).
+   */
+  async release(lease: WorkflowNodeClaimLease): Promise<void> {
+    const released = await this.prisma.workflowNodeClaim.deleteMany({
+      where: {
+        executionId: lease.executionId,
+        leaseOwnerId: lease.leaseOwnerId,
+        nodeId: lease.nodeId,
+        organizationId: lease.organizationId,
+        status: 'running',
+      },
+    });
+    if (released.count !== 1) {
+      throw new WorkflowNodeClaimLeaseLostError(lease);
+    }
+  }
+
   async renewLease(lease: WorkflowNodeClaimLease): Promise<boolean> {
     const renewed = await this.prisma.workflowNodeClaim.updateMany({
       data: { leaseExpiresAt: this.getLeaseExpiration() },

@@ -130,6 +130,7 @@ describe.skipIf(!connectionString)(
         userId,
         workflowExecutionId: 'wf-exec-1',
         workflowId: 'wf-1',
+        workflowNodeId: 'agent-run',
         ...overrides,
       });
     }
@@ -270,7 +271,7 @@ describe.skipIf(!connectionString)(
     it('counts only the last 24 hours against the cap', async () => {
       await event({ dailyCap: 1, eventId: 'post-old' });
       await database().agentEventRun.updateMany({
-        data: { createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
+        data: { claimedAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
         where: { organizationId, strategyId },
       });
 

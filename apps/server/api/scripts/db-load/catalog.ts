@@ -398,6 +398,7 @@ export const CATALOG: QuerySpec[] = [
         stub(),
         stub(),
         stub(),
+        stub(),
       );
       return tenantScoped(async (t) =>
         svc.findAll(

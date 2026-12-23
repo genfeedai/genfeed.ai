@@ -1,8 +1,12 @@
-import { AGENT_EVENT_RUN_WINDOW_MS } from '@api/services/agent-event-run/agent-event-run.constants';
+import {
+  AGENT_EVENT_RUN_MAX_WAIT_MS,
+  AGENT_EVENT_RUN_WINDOW_MS,
+  AGENT_EVENT_WAITING_REASON,
+} from '@api/services/agent-event-run/agent-event-run.constants';
 import { AgentEventRunService } from '@api/services/agent-event-run/agent-event-run.service';
 import type {
+  AgentEventRunHoldReason,
   AgentEventRunOutcome,
-  AgentEventRunSkipReason,
 } from '@api/services/agent-event-run/agent-event-run.types';
 import type { WorkflowEngine } from '@genfeedai/workflows/engine';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -10,13 +14,18 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 const EVENT_TEXT_INPUT_KEYS = ['eventText', 'text', 'content'];
 const EVENT_ID_INPUT_KEYS = ['eventId', 'postId', 'commentId', 'id'];
 
-const SKIP_MESSAGES: Record<AgentEventRunSkipReason, string> = {
+const MAX_WAIT_HOURS = AGENT_EVENT_RUN_MAX_WAIT_MS / 3_600_000;
+
+const HOLD_MESSAGES: Record<AgentEventRunHoldReason, string> = {
   budget_reached:
-    "The agent's daily credit limit is used up or held by runs in progress, so no run started.",
+    'The agent or its brand used up a daily, weekly or monthly credit limit, so no run started.',
   daily_cap_reached: `The agent already started its limit of runs from events in the last ${AGENT_EVENT_RUN_WINDOW_MS / 3_600_000} hours, so no run started.`,
-  duplicate_event: 'This event already started a run, so no new run started.',
+  duplicate_event:
+    'This event already started a run or is waiting to start one, so no new run started.',
   event_withheld:
     'The event text looked like instructions to the agent, so it was withheld and no run started.',
+  [AGENT_EVENT_WAITING_REASON]: `Waiting for credits: the rest of a credit limit of the agent or its brand is held by runs in progress or by events that arrived earlier. The run starts once enough is free, within ${MAX_WAIT_HOURS} hours of the event.`,
+  wait_expired: `The event waited ${MAX_WAIT_HOURS} hours for credits held by runs in progress, so no run started.`,
 };
 
 function readInputText(
@@ -47,7 +56,7 @@ function readConfigText(
 function describeAgentEventRunOutcome(outcome: AgentEventRunOutcome): {
   agentExecutionId: string | null;
   message: string;
-  reason: AgentEventRunSkipReason | null;
+  reason: AgentEventRunHoldReason | null;
   started: boolean;
   threadId: string | null;
 } {
@@ -62,7 +71,7 @@ function describeAgentEventRunOutcome(outcome: AgentEventRunOutcome): {
   }
   return {
     agentExecutionId: null,
-    message: SKIP_MESSAGES[outcome.reason],
+    message: HOLD_MESSAGES[outcome.reason],
     reason: outcome.reason,
     started: false,
     threadId: null,
@@ -74,6 +83,8 @@ function describeAgentEventRunOutcome(outcome: AgentEventRunOutcome): {
  * trigger event as its brief (#10897). A step that cannot start a run because
  * of the cap, the budget or a replay finishes normally and says why in its
  * output; one that cannot run at all (the agent is disabled or deleted) fails.
+ * One whose credits are only held by runs in progress is not finished: the
+ * graph runner suspends it until the wait sweep resumes the run (#14337).
  */
 @Injectable()
 export class WorkflowAgentEventExecutorRegistrarService {
@@ -99,6 +110,7 @@ export class WorkflowAgentEventExecutorRegistrarService {
         userId: context.userId,
         workflowExecutionId: context.executionId ?? context.runId,
         workflowId: context.workflowId,
+        workflowNodeId: node.id,
       });
       return describeAgentEventRunOutcome(outcome);
     });

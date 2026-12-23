@@ -26,6 +26,11 @@ import {
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
 import { assertNoRetiredWorkflowModels } from '@api/collections/workflows/utils/assert-no-retired-workflow-models.util';
 import { settleWorkflowStatus } from '@api/collections/workflows/utils/settle-workflow-status.util';
+import {
+  readPersistedAgentScope,
+  readRespectLocks,
+  readSelectedNodeIds,
+} from '@api/collections/workflows/utils/workflow-persisted-run-options.util';
 import type { WorkflowGenerationSelection } from '@api/collections/workflows/workflow-generation-admission.interface';
 import { AgentScopeContextService, scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -34,7 +39,6 @@ import {
   WorkflowExecutionTrigger,
   WorkflowStatus,
 } from '@genfeedai/contracts';
-import type { ValidatedAgentScope } from '@genfeedai/contracts/interfaces';
 import type { ExecutionRunResult } from '@genfeedai/workflows/engine';
 import {
   applyWorkflowEtaProgress,
@@ -44,32 +48,44 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 
 /**
- * The nodes a partial run was started for, as recorded on its execution.
- * `undefined` for a full run, or when the record holds no usable list.
+ * A run a schedule or an event started leaves its workflow on, whatever its
+ * outcome: only an active workflow answers the next one.
  */
-function readSelectedNodeIds(metadata: unknown): string[] | undefined {
-  const recorded =
-    typeof metadata === 'object' && metadata !== null
-      ? (metadata as Record<string, unknown>).selectedNodeIds
-      : undefined;
-  if (
-    !Array.isArray(recorded) ||
-    recorded.length === 0 ||
-    !recorded.every((id): id is string => typeof id === 'string')
-  ) {
-    return undefined;
-  }
-
-  return recorded;
+function isKeptActiveBy(trigger: unknown): boolean {
+  return (
+    trigger === WorkflowExecutionTrigger.SCHEDULED ||
+    trigger === WorkflowExecutionTrigger.EVENT
+  );
 }
 
-/** The lock rule a run started with, so a run resumed after a delay keeps it. */
-function readRespectLocks(metadata: unknown): boolean | undefined {
-  const recorded =
-    typeof metadata === 'object' && metadata !== null
-      ? (metadata as Record<string, unknown>).respectLocks
-      : undefined;
-  return typeof recorded === 'boolean' ? recorded : undefined;
+/** A failed run may be picked up again; these two may not. */
+function isSettled(status: unknown): boolean {
+  return (
+    status === WorkflowExecutionStatus.COMPLETED ||
+    status === WorkflowExecutionStatus.CANCELLED
+  );
+}
+
+/** What a paused delay needs to be queued for its resume. */
+function readDelayJobData(
+  result: ExecutionRunResult,
+): Pick<WorkflowExecutionResult, '_delayJobData'> {
+  const { _delayJobData } = result as ExecutionRunResult &
+    Pick<WorkflowExecutionResult, '_delayJobData'>;
+  return _delayJobData ? { _delayJobData } : {};
+}
+
+/**
+ * The node a resume job is for. A delay passes its own output back in. A step
+ * woken from a wait has none yet: it is the one to run.
+ */
+function readResumedNode(
+  jobData: DelayResumeJobData,
+): Pick<DelayResumeJobData, 'nodeOutputCache'> & { wokenNodeId?: string } {
+  const { delayNodeId, nodeOutputCache } = jobData;
+  return delayNodeId in nodeOutputCache
+    ? { nodeOutputCache }
+    : { nodeOutputCache, wokenNodeId: delayNodeId };
 }
 
 export class WorkflowExecutionRunnerService {
@@ -96,7 +112,7 @@ export class WorkflowExecutionRunnerService {
   async resumeAfterDelay(
     jobData: DelayResumeJobData,
   ): Promise<WorkflowExecutionResult> {
-    const { executionId, workflowId } = jobData;
+    const { executionId, organizationId, workflowId } = jobData;
     this.logger.log(`${this.logContext} resuming after delay`, {
       delayNodeId: jobData.delayNodeId,
       executionId,
@@ -106,22 +122,28 @@ export class WorkflowExecutionRunnerService {
 
     const delayedExecution = await this.executionsService.findOne({
       id: executionId,
-      organizationId: jobData.organizationId,
+      organizationId,
     });
+    if (isSettled(delayedExecution?.status)) {
+      // Settled while it waited, for instance by a cancel: nothing to resume.
+      return this.buildSettledExecutionResult({
+        executionId,
+        organizationId,
+        startedAt: delayedExecution?.startedAt ?? new Date(),
+        workflowId,
+      });
+    }
     const actorUserId = requireRecordedWorkflowActor(
       executionId,
       delayedExecution?.userId,
     );
     if (
-      !(await this.actorMembership.isActiveMember(
-        jobData.organizationId,
-        actorUserId,
-      ))
+      !(await this.actorMembership.isActiveMember(organizationId, actorUserId))
     ) {
       return this.failUnavailablePinnedExecution({
         errorMessage: buildRevokedWorkflowActorMessage(executionId),
         executionId,
-        organizationId: jobData.organizationId,
+        organizationId,
         startedAt: delayedExecution?.startedAt ?? new Date(),
         userId: actorUserId,
         workflowId,
@@ -137,7 +159,7 @@ export class WorkflowExecutionRunnerService {
       return this.failUnavailablePinnedExecution({
         errorMessage: unavailableMessage,
         executionId,
-        organizationId: jobData.organizationId,
+        organizationId,
         startedAt: delayedExecution?.startedAt ?? new Date(),
         userId: triggerEvent.userId,
         workflowId,
@@ -151,12 +173,11 @@ export class WorkflowExecutionRunnerService {
     const workflowLabel = this.documentService.getWorkflowLabel(workflowDoc);
     const existingExecution = await this.executionsService.getRuntimeState(
       executionId,
-      jobData.organizationId,
+      organizationId,
     );
     // A delayed partial run resumes under the rule it started with: only the
     // selected nodes and the inputs upstream of them (#11075).
     const selectedNodeIds = readSelectedNodeIds(existingExecution?.metadata);
-    const respectLocks = readRespectLocks(existingExecution?.metadata);
     const { workflow: executableWorkflow, skippedNodes } =
       prepareWorkflowRunGraph(
         this.engineAdapter,
@@ -167,28 +188,29 @@ export class WorkflowExecutionRunnerService {
     await this.assertResumedAgentScope(
       existingExecution?.metadata,
       triggerEvent.userId,
-      jobData.organizationId,
+      organizationId,
       workflowDoc.brandId,
     );
 
     const resumeStartedAt = existingExecution?.startedAt ?? new Date();
+    const keepsWorkflowActive = isKeptActiveBy(delayedExecution?.trigger);
     try {
       const result = await this.graphRunner.executeNodeGraph(
         executableWorkflow,
         triggerEvent,
         executionId,
         {
+          ...readResumedNode(jobData),
           baselineEstimatedDurationMs:
             this.progressService.extractEstimatedDurationMs(
               existingExecution?.metadata,
             ),
-          nodeOutputCache: jobData.nodeOutputCache,
-          // The resumed run follows the lock rule the run it continues started
-          // with (#11169).
           ...(skippedNodes.length
             ? { skippedVariationNodes: skippedNodes }
             : {}),
-          respectLocks,
+          // The resumed run follows the lock rule the run it continues started
+          // with (#11169).
+          respectLocks: readRespectLocks(existingExecution?.metadata),
           // Without the selection the graph runner plans the whole workflow
           // and runs every node not yet completed, selected or not.
           selectedNodeIds,
@@ -201,32 +223,32 @@ export class WorkflowExecutionRunnerService {
         executionId,
         finalStatus,
         isSystemAction: existingExecution?.metadata?.isSystemAction === true,
-        organizationId: jobData.organizationId,
+        keepsWorkflowActive,
+        organizationId,
         result,
         triggerEvent,
         workflowId,
         workflowLabel,
       });
 
-      return {
-        completedAt: result.completedAt,
-        error: result.error,
-        executionId,
-        nodeResults: this.graphService.buildNodeSummaries(result, [
-          ...executableWorkflow.nodes,
-          ...skippedNodes,
-        ]),
-        startedAt: new Date(),
-        status: finalStatus,
-        totalCreditsUsed: result.totalCreditsUsed,
-        workflowId,
-      };
+      return this.buildExecutionResult(
+        {
+          executableWorkflow,
+          executionId,
+          skippedNodes,
+          startedAt: new Date(),
+          workflowId,
+        },
+        result,
+        finalStatus,
+      );
     } catch (error) {
       return this.failResumedExecution({
         emitSharedEvents: executableWorkflow.emitSharedEvents,
         error,
         executionId,
-        organizationId: jobData.organizationId,
+        keepsWorkflowActive,
+        organizationId,
         startedAt: resumeStartedAt,
         userId: triggerEvent.userId,
         workflowId,
@@ -324,10 +346,7 @@ export class WorkflowExecutionRunnerService {
     // should not: per-run state belongs on the execution record, not on a
     // definition other tenants are executing concurrently.
     const isSystemAction = input.metadata?.isSystemAction === true;
-    const keepsWorkflowActive =
-      input.trigger === WorkflowExecutionTrigger.SCHEDULED ||
-      input.trigger === WorkflowExecutionTrigger.EVENT ||
-      isSystemAction;
+    const keepsWorkflowActive = isKeptActiveBy(input.trigger) || isSystemAction;
     const { workflow, skippedNodes } = prepareWorkflowRunGraph(
       this.engineAdapter,
       input.workflowDoc,
@@ -505,7 +524,10 @@ export class WorkflowExecutionRunnerService {
    */
   @Traced()
   private async buildSettledExecutionResult(
-    prepared: PreparedWorkflowExecution,
+    prepared: Pick<
+      PreparedWorkflowExecution,
+      'executionId' | 'organizationId' | 'startedAt' | 'workflowId'
+    >,
   ): Promise<WorkflowExecutionResult> {
     const execution = await this.executionsService.findOne({
       id: prepared.executionId,
@@ -600,12 +622,17 @@ export class WorkflowExecutionRunnerService {
   }
 
   private buildExecutionResult(
-    prepared: PreparedWorkflowExecution,
+    prepared: Pick<
+      PreparedWorkflowExecution,
+      | 'executableWorkflow'
+      | 'executionId'
+      | 'skippedNodes'
+      | 'startedAt'
+      | 'workflowId'
+    >,
     result: ExecutionRunResult,
     finalStatus: WorkflowExecutionStatus,
   ): WorkflowExecutionResult {
-    const delayJobData = (result as unknown as Record<string, unknown>)
-      ._delayJobData;
     return {
       completedAt: result.completedAt,
       error: result.error,
@@ -618,8 +645,8 @@ export class WorkflowExecutionRunnerService {
       status: finalStatus,
       totalCreditsUsed: result.totalCreditsUsed,
       workflowId: prepared.workflowId,
-      ...(delayJobData ? { _delayJobData: delayJobData } : {}),
-    } as WorkflowExecutionResult;
+      ...readDelayJobData(result),
+    };
   }
 
   @Traced()
@@ -719,11 +746,7 @@ export class WorkflowExecutionRunnerService {
     organizationId: string,
     workflowBrandId: string | null | undefined,
   ): Promise<void> {
-    const scope = this.readPersistedAgentScope(
-      metadata,
-      userId,
-      organizationId,
-    );
+    const scope = readPersistedAgentScope(metadata, userId, organizationId);
     if (!scope) {
       return;
     }
@@ -748,6 +771,7 @@ export class WorkflowExecutionRunnerService {
     executionId: string;
     finalStatus: WorkflowExecutionStatus;
     isSystemAction: boolean;
+    keepsWorkflowActive: boolean;
     organizationId: string;
     result: ExecutionRunResult;
     triggerEvent: TriggerEvent;
@@ -765,8 +789,9 @@ export class WorkflowExecutionRunnerService {
       result: input.result,
       skipWorkflowStatusUpdate: input.isSystemAction,
       workflowId: input.workflowId,
-      workflowStatus:
-        input.finalStatus === WorkflowExecutionStatus.COMPLETED
+      workflowStatus: input.keepsWorkflowActive
+        ? WorkflowStatus.ACTIVE
+        : input.finalStatus === WorkflowExecutionStatus.COMPLETED
           ? WorkflowStatus.COMPLETED
           : WorkflowStatus.FAILED,
     });
@@ -817,6 +842,7 @@ export class WorkflowExecutionRunnerService {
     emitSharedEvents?: boolean;
     error: unknown;
     executionId: string;
+    keepsWorkflowActive: boolean;
     organizationId: string;
     startedAt: Date;
     userId: string;
@@ -842,7 +868,11 @@ export class WorkflowExecutionRunnerService {
       workflowId: input.workflowId,
     });
     await settleWorkflowStatus(this.prisma, {
-      data: { status: WorkflowStatus.FAILED },
+      data: {
+        status: input.keepsWorkflowActive
+          ? WorkflowStatus.ACTIVE
+          : WorkflowStatus.FAILED,
+      },
       executionId: input.executionId,
       organizationId: input.organizationId,
       workflowId: input.workflowId,
@@ -875,51 +905,6 @@ export class WorkflowExecutionRunnerService {
       status: WorkflowExecutionStatus.FAILED,
       totalCreditsUsed,
       workflowId: input.workflowId,
-    };
-  }
-
-  private readPersistedAgentScope(
-    metadata: Record<string, unknown> | undefined,
-    userId: string,
-    organizationId: string,
-  ): ValidatedAgentScope | undefined {
-    const value = metadata?.agentScope;
-    if (value === undefined) return undefined;
-    if (!value || typeof value !== 'object' || Array.isArray(value)) {
-      throw new Error('Delayed workflow has invalid durable agent scope.');
-    }
-    const scope = value as Record<string, unknown>;
-    const source = scope.source;
-    const brandId = scope.brandId;
-    if (
-      typeof scope.threadId !== 'string' ||
-      typeof scope.contextVersion !== 'number' ||
-      !Number.isInteger(scope.contextVersion) ||
-      scope.contextVersion < 1 ||
-      scope.organizationId !== organizationId ||
-      typeof scope.isLegacyFallback !== 'boolean' ||
-      (brandId !== undefined && typeof brandId !== 'string') ||
-      ![
-        'explicit',
-        'thread_created',
-        'legacy_execution_policy',
-        'legacy_message_history',
-        'legacy_organization_only',
-      ].includes(String(source))
-    ) {
-      throw new Error('Delayed workflow has invalid durable agent scope.');
-    }
-    return {
-      brandId: typeof brandId === 'string' ? brandId : undefined,
-      contextVersion: scope.contextVersion,
-      isLegacyFallback: scope.isLegacyFallback,
-      isVersionExplicit: true,
-      organizationId,
-      provenanceId:
-        typeof scope.provenanceId === 'string' ? scope.provenanceId : undefined,
-      source: source as ValidatedAgentScope['source'],
-      threadId: scope.threadId,
-      userId,
     };
   }
 

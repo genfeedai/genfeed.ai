@@ -44,7 +44,9 @@ function serviceWith({
           policies: { budgetPolicy: { monthlyCreditBudget } },
         }),
         findMany: async () =>
-          rows.map(({ strategyId }) => ({ config: {}, id: strategyId })),
+          rows
+            .slice(1)
+            .map(({ strategyId }) => ({ config: {}, id: strategyId })),
       },
       organizationSetting: {
         findFirst: async () => ({
@@ -116,8 +118,8 @@ describe('AgentStrategySpendService', () => {
     const refusal = { isHeldByActiveRuns: true, limit: 'weekly' };
 
     await expect(start(service)).rejects.toMatchObject(refusal);
-    await expect(service.findRefusal('org', 'agent-0')).resolves.toMatchObject(
-      refusal,
+    await expect(service.readCreditState('org', 'agent-0')).resolves.toBe(
+      'held',
     );
   });
 
@@ -127,7 +129,63 @@ describe('AgentStrategySpendService', () => {
     });
 
     await expect(start(service)).resolves.toEqual({ creditBudget: undefined });
-    await expect(service.findRefusal('org', 'agent-0')).resolves.toBeNull();
+    await expect(service.readCreditState('org', 'agent-0')).resolves.toBe(
+      'free',
+    );
     expect(withStrategySpendLock).not.toHaveBeenCalled();
   });
+
+  const DAILY = { config: { dailyCreditBudget: 40 } };
+  const WEEKLY = { config: { dailyCreditBudget: 40, weeklyCreditBudget: 60 } };
+  const MONTHLY = {
+    config: { dailyCreditBudget: 40, weeklyCreditBudget: 200 },
+    monthlyCreditBudget: 90,
+  };
+  const BRAND = { brandDailyCreditCap: 50, config: { dailyCreditBudget: 40 } };
+  const idle = { day: 0, month: 0, week: 0 };
+
+  it.each([
+    ['free', 'something is left of the day', DAILY, [{ ...idle, held: 30 }]],
+    ['held', 'a run holds the rest of the day', DAILY, [{ ...idle, held: 40 }]],
+    ['used_up', 'the day is spent', DAILY, [{ ...idle, day: 40, held: 5 }]],
+    [
+      'held',
+      'a run holds the rest of the week',
+      WEEKLY,
+      [{ day: 0, held: 10, month: 50, week: 50 }],
+    ],
+    ['used_up', 'the week is spent', WEEKLY, [{ day: 0, month: 60, week: 60 }]],
+    [
+      'held',
+      'a run holds the rest of the month',
+      MONTHLY,
+      [{ day: 0, held: 10, month: 80, week: 0 }],
+    ],
+    ['used_up', 'the month is spent', MONTHLY, [{ ...idle, month: 90 }]],
+    [
+      'held',
+      "another agent's run holds the rest of the brand's day",
+      BRAND,
+      [idle, { day: 20, held: 30, month: 20, week: 20 }],
+    ],
+    [
+      'used_up',
+      "another agent spent the brand's day",
+      BRAND,
+      [idle, { day: 50, month: 50, week: 50 }],
+    ],
+    [
+      'used_up',
+      'the day is only held but the week is spent',
+      WEEKLY,
+      [{ day: 0, held: 40, month: 60, week: 60 }],
+    ],
+  ] satisfies Array<[string, string, Setup, Setup['spent']]>)(
+    'is %s when %s (#14337)',
+    async (state, _why, setup, spent) => {
+      await expect(
+        serviceWith({ ...setup, spent }).readCreditState('org', 'agent-0'),
+      ).resolves.toBe(state);
+    },
+  );
 });

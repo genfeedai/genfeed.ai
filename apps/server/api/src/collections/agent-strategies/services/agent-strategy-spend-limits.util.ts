@@ -25,6 +25,13 @@ export interface CreditLimitUsage {
   committedCredits: number;
 }
 
+/**
+ * Whether a run started now would be given anything: `used_up` means settled
+ * spend alone reaches one of its limits; `held` means a limit is reached only
+ * by what runs in progress may still spend, so credits can come free.
+ */
+export type StrategyCreditState = 'free' | 'held' | 'used_up';
+
 export interface CreditRefusal {
   kind: AgentCreditLimitKind;
   isHeldByActiveRuns: boolean;

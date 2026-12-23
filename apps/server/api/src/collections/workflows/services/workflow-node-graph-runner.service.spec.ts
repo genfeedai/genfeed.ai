@@ -1438,4 +1438,83 @@ describe('WorkflowNodeGraphRunnerService — re-entering a parked run (#14153)',
 
     expect(reviewGateService.pauseForReviewGate).toHaveBeenCalledTimes(1);
   });
+
+  describe('a step that stops to wait (#14337)', () => {
+    const agentRun = createExecutableActionNode({
+      actionId: 'agentEventRun',
+      id: 'agent-run',
+      label: 'Run agent',
+    });
+    const waitingOutput = {
+      message: 'Waiting for credits',
+      reason: 'waiting_for_credits',
+      started: false,
+    };
+    const answer = (output: unknown) => async (current: ExecutableNode) => ({
+      creditsUsed: 0,
+      nodeId: current.id,
+      output: current.id === agentRun.id ? output : 'published',
+      retryCount: 0,
+      startedAt: new Date(),
+      status: 'completed' as const,
+    });
+
+    it('leaves the step and the run open, and runs nothing after it', async () => {
+      engineAdapter.executeNode.mockImplementation(answer(waitingOutput));
+      executionsService.findOne.mockResolvedValue({
+        metadata: {},
+        nodeResults: [],
+      });
+      const graph = barrier('delay');
+
+      const result = await run({
+        ...graph,
+        edges: [{ id: 'run-publish', source: agentRun.id, target: publish.id }],
+        nodes: [agentRun, publish],
+      });
+
+      expect(result.status).toBe('running');
+      expect(result.nodeResults.get(publish.id)).toBeUndefined();
+      expect(progressService.trackNodeResult).toHaveBeenCalledWith(
+        'execution-1',
+        agentRun.id,
+        'agentEventRun',
+        expect.objectContaining({ output: waitingOutput, status: 'RUNNING' }),
+        { currentPhase: 'Waiting for agent credits' },
+      );
+    });
+
+    it('runs the woken step even while a delay elsewhere parks the run', async () => {
+      engineAdapter.executeNode.mockImplementation(
+        answer({ reason: null, started: true }),
+      );
+      executionsService.findOne.mockResolvedValue(
+        pausedDelay(new Date(Date.now() + 600_000).toISOString()),
+      );
+      const graph = barrier('delay');
+
+      const result = await new WorkflowNodeGraphRunnerService(
+        engineAdapter as never,
+        new WorkflowExecutionGraphService(),
+        progressService as never,
+        nodeProgressTracker as never,
+        reviewGateService as never,
+        executionsService as never,
+      ).executeNodeGraph(
+        { ...graph, nodes: [...graph.nodes, agentRun] },
+        triggerEvent,
+        'execution-1',
+        {
+          startedAt: new Date(),
+          wokenNodeId: agentRun.id,
+          workflowLabel: 'Parked run',
+        },
+      );
+
+      expect(
+        engineAdapter.executeNode.mock.calls.map(([node]) => node.id),
+      ).toEqual([agentRun.id]);
+      expect(result.status).toBe('running');
+    });
+  });
 });

@@ -1,8 +1,12 @@
 import type { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
 import type { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
-import { AGENT_EVENT_RUN_CLAIM_LEASE_MS } from '@api/services/agent-event-run/agent-event-run.constants';
+import {
+  AGENT_EVENT_RUN_CLAIM_LEASE_MS,
+  AGENT_EVENT_WAITING_REASON,
+} from '@api/services/agent-event-run/agent-event-run.constants';
 import { AgentEventRunService } from '@api/services/agent-event-run/agent-event-run.service';
 import type { AgentEventClaim } from '@api/services/agent-event-run/agent-event-run.types';
+import { buildAgentEventKey } from '@api/services/agent-event-run/agent-event-run.util';
 import type { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { IAgentRuntimeStartTurnInput } from '@genfeedai/contracts/interfaces';
@@ -49,6 +53,7 @@ type Row = {
   status: AgentEventRunStatus;
   strategyId: string;
   threadId: string | null;
+  workflowExecutionId: string | null;
 };
 
 type World = {
@@ -58,6 +63,8 @@ type World = {
   /** Every call into the runtime, the ones the runtime answers with an earlier run included. */
   startCalls: number;
   rows: Row[];
+  /** What the workflow run stored for the step: set once it waits. */
+  stepOutput: Record<string, unknown> | null;
   sequence: number;
 };
 
@@ -70,6 +77,10 @@ function matches(row: Row, where: Where): boolean {
       case 'isDeleted':
       case 'eventKey':
       case 'strategyId':
+      case 'workflowExecutionId':
+        if (expected !== null && typeof expected === 'object') {
+          return (expected as { not: string }).not !== row[key];
+        }
         return row[key] === expected;
       case 'id': {
         if (typeof expected === 'string') return row.id === expected;
@@ -79,8 +90,12 @@ function matches(row: Row, where: Where): boolean {
         if (typeof expected === 'string') return row.status === expected;
         return (expected as { in: string[] }).in.includes(row.status);
       }
-      case 'createdAt':
-        return row.createdAt >= (expected as { gte: Date }).gte;
+      case 'claimedAt':
+        return row.claimedAt >= (expected as { gte: Date }).gte;
+      case 'createdAt': {
+        const { gt, lt } = expected as { gt: Date; lt: Date };
+        return row.createdAt > gt && row.createdAt < lt;
+      }
       default:
         throw new Error(`The model does not know the filter ${key}`);
     }
@@ -108,9 +123,10 @@ function table(sim: Simulation, world: World) {
       id: `run-${world.sequence}`,
       isDeleted: false,
       organizationId: data.organizationId ?? ORG,
-      status: AgentEventRunStatus.CLAIMED,
+      status: data.status ?? AgentEventRunStatus.CLAIMED,
       strategyId: data.strategyId ?? STRATEGY,
       threadId: null,
+      workflowExecutionId: data.workflowExecutionId ?? null,
     };
     world.rows.push(row);
     return row;
@@ -127,6 +143,10 @@ function table(sim: Simulation, world: World) {
       );
       return found ? { ...found } : null;
     },
+    findMany: async ({ where }: { where: Where }) =>
+      world.rows
+        .filter((row) => matches(row, where))
+        .map((row) => ({ ...row })),
     update: async ({ data, where }: { data: Partial<Row>; where: Where }) => {
       const row = world.rows.find((candidate) => matches(candidate, where));
       if (!row) throw new Error('Record to update not found');
@@ -154,6 +174,9 @@ function table(sim: Simulation, world: World) {
         }
         return { count };
       },
+    },
+    workflowExecutionNodeResult: {
+      findFirst: async () => world.stepOutput && { output: world.stepOutput },
     },
     // A Serializable transaction is one atomic step.
     $transaction: async (callback: (tx: unknown) => Promise<unknown>) => {
@@ -200,7 +223,7 @@ const strategies = {
 const logger = { debug: vi.fn(), error: vi.fn(), log: vi.fn(), warn: vi.fn() };
 
 const spend = {
-  findRefusal: async () => null,
+  readCreditState: async () => 'free',
 } as unknown as AgentStrategySpendService;
 
 function executionsOpened(world: World): number {
@@ -210,6 +233,33 @@ function executionsOpened(world: World): number {
   );
 }
 
+const EVENT = {
+  eventId: 'post-1',
+  eventText: 'Looking for a tool that drafts launch posts',
+  instruction: 'Draft a reply post',
+  organizationId: ORG,
+  strategyId: STRATEGY,
+  userId: USER,
+  workflowExecutionId: 'workflow-execution-1',
+  workflowNodeId: 'agent-run',
+};
+
+function waitingRow(): Row {
+  return {
+    agentExecutionId: null,
+    claimedAt: START,
+    createdAt: START,
+    eventKey: buildAgentEventKey(EVENT),
+    id: 'run-waiting',
+    isDeleted: false,
+    organizationId: ORG,
+    status: AgentEventRunStatus.WAITING,
+    strategyId: STRATEGY,
+    threadId: null,
+    workflowExecutionId: EVENT.workflowExecutionId,
+  };
+}
+
 type Options = {
   canCrash: boolean;
   /** The claim as the service ships it, or a mutant to show the model looks. */
@@ -217,6 +267,8 @@ type Options = {
     prisma: PrismaService,
     runtimeDouble: AgentRuntimeService,
   ) => AgentEventRunService;
+  /** The event already waits, and both deliveries are wake-ups of its step. */
+  isWaiting?: boolean;
   runtimeIsIdempotent: boolean;
   timePasses: boolean;
 };
@@ -227,9 +279,12 @@ function scenarioWith(options: Options): () => Scenario {
     const world: World = {
       clockAdvanced: false,
       executions: new Map(),
-      rows: [],
+      rows: options.isWaiting ? [waitingRow()] : [],
       sequence: 0,
       startCalls: 0,
+      stepOutput: options.isWaiting
+        ? { reason: AGENT_EVENT_WAITING_REASON, started: false }
+        : null,
     };
     return {
       final: () => {
@@ -241,6 +296,9 @@ function scenarioWith(options: Options): () => Scenario {
           executionsOpened(world) === 0
         ) {
           return 'a claim that ran out was never retaken, so the event was never started';
+        }
+        if (options.isWaiting && executionsOpened(world) === 0) {
+          return 'a woken event was never started';
         }
         return null;
       },
@@ -292,15 +350,7 @@ function scenarioWith(options: Options): () => Scenario {
             },
           );
         }
-        const deliver = () =>
-          service.runForEvent({
-            eventId: 'post-1',
-            eventText: 'Looking for a tool that drafts launch posts',
-            instruction: 'Draft a reply post',
-            organizationId: ORG,
-            strategyId: STRATEGY,
-            userId: USER,
-          });
+        const deliver = () => service.runForEvent(EVENT);
         sim.spawn('worker A', deliver, { crashable: options.canCrash });
         sim.spawn('worker B', deliver, { crashable: options.canCrash });
         // The queue delivers the event again once both workers have ended or died.
@@ -332,7 +382,7 @@ function mutantService(
   runtimeDouble: AgentRuntimeService,
 ): AgentEventRunService {
   const service = shippedService(prisma, runtimeDouble);
-  service.claim = async (request, eventKey) =>
+  service.claim = async (request, { eventKey }) =>
     (
       prisma as unknown as {
         $transaction: (
@@ -397,6 +447,21 @@ describe('agent event runs, every interleaving', () => {
 
     expect(result.violation).toBeNull();
     expect(result.schedules).toBeGreaterThan(50);
+  });
+
+  it('starts one run for a waiting event woken twice at once, whoever crashes', async () => {
+    const result = await explore(
+      scenarioWith({
+        canCrash: true,
+        isWaiting: true,
+        makeService: shippedService,
+        runtimeIsIdempotent: true,
+        timePasses: true,
+      }),
+    );
+
+    expect(result.violation).toBeNull();
+    expect(result.schedules).toBeGreaterThan(20);
   });
 
   it('lets only one worker through the claim, even when the runtime would open a run for every call', async () => {

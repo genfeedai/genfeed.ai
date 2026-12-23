@@ -11,6 +11,7 @@ import {
   resolveRemainingCredits,
   resolveStrategyCreditLimits,
   type StrategyCreditLimits,
+  type StrategyCreditState,
 } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { withStrategySpendLock } from '@api/collections/agent-strategies/services/agent-strategy-spend-lock.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -87,11 +88,11 @@ export class AgentStrategySpendService {
     );
   }
 
-  /** Why a run started now would be refused, or null when it would not be. */
-  async findRefusal(
+  /** Whether a run started now would be given anything, and if not, why. */
+  async readCreditState(
     organizationId: string,
     strategyId: string,
-  ): Promise<AgentCreditLimitError | null> {
+  ): Promise<StrategyCreditState> {
     const refusal = findCreditRefusal(
       await this.readUsages(
         organizationId,
@@ -99,7 +100,8 @@ export class AgentStrategySpendService {
         await this.readSettings(organizationId, strategyId),
       ),
     );
-    return refusal && new AgentCreditLimitError(strategyId, refusal);
+    if (!refusal) return 'free';
+    return refusal.isHeldByActiveRuns ? 'held' : 'used_up';
   }
 
   /**
@@ -138,40 +140,41 @@ export class AgentStrategySpendService {
     );
   }
 
+  /** Each limit next to what counts toward it, read in one ledger query. */
   private async readUsages(
     organizationId: string,
     strategyId: string,
     settings: StrategyLimitSettings,
   ): Promise<CreditLimitUsage[]> {
     if (isUnlimited(settings)) return [];
-    const spend = await this.readSpend(organizationId, {
-      id: strategyId,
-      timezone: settings.timezone,
-    });
-    return [
-      ...pairLimitsWithSpend(settings.limits, spend),
-      ...(await this.readBrandUsage(organizationId, settings)),
-    ];
-  }
-
-  /** The brand's day is the sum of each of its agents' own day. */
-  private async readBrandUsage(
-    organizationId: string,
-    { brand }: StrategyLimitSettings,
-  ): Promise<CreditLimitUsage[]> {
-    if (!brand) return [];
+    const { brand, limits, timezone } = settings;
+    if (!brand) {
+      return pairLimitsWithSpend(
+        limits,
+        await this.readSpend(organizationId, { id: strategyId, timezone }),
+      );
+    }
     // sql-risk-audit: ignore unbounded-read -- the agents a person set up for one brand; a cut-off list would understate the brand's spend.
-    const strategies = await this.prisma.agentStrategy.findMany({
+    const others = await this.prisma.agentStrategy.findMany({
       select: { config: true, id: true },
-      where: scopedWhere(organizationId, { brandId: brand.id }),
+      where: scopedWhere(organizationId, {
+        brandId: brand.id,
+        id: { not: strategyId },
+      }),
     });
     const spends = await readStrategiesSpend(
       this.prisma,
-      strategies.map(({ config, id }) => ({ id, ...readTimezone(config) })),
+      [
+        { id: strategyId, timezone },
+        ...others.map(({ config, id }) => ({ id, ...readTimezone(config) })),
+      ],
       { organizationId },
     );
+    const own = spends.get(strategyId);
+    // The brand's day is the sum of each of its agents' own day.
     const days = [...spends.values()].map(({ day }) => day);
     return [
+      ...(own ? pairLimitsWithSpend(limits, own) : []),
       {
         kind: 'brand',
         limit: brand.dailyCap,

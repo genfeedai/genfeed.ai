@@ -17,6 +17,7 @@ import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { WebhooksMediaModule } from '@api/endpoints/webhooks/webhooks-media.module';
 import { ActivityRecordingModule } from '@api/services/activity-recording/activity-recording.module';
 import { AgentEventRunService } from '@api/services/agent-event-run/agent-event-run.service';
+import { AgentEventWaitService } from '@api/services/agent-event-run/agent-event-wait.service';
 import { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
 import { AgentThreadingCoreModule } from '@api/services/agent-threading/agent-threading-core.module';
 import { BrandPublishPolicyModule } from '@api/services/brand-publish-policy/brand-publish-policy.module';
@@ -179,6 +180,7 @@ import { Module } from '@nestjs/common';
   ],
   exports: [
     AgentEventRunService,
+    AgentEventWaitService,
     BatchWorkflowExecutionService,
     WorkflowRunVariationsService,
     SYSTEM_WORKFLOW_CATALOG,
@@ -318,6 +320,7 @@ import { Module } from '@nestjs/common';
     AgentRuntimeService,
     AgentStrategySpendService,
     AgentEventRunService,
+    AgentEventWaitService,
     WorkflowPostGenerationService,
     WorkflowReviewGateFeedbackService,
     WorkflowAutomationExecutorRegistrarService,

@@ -7,7 +7,9 @@ vi.hoisted(() => {
 });
 
 import { CreditsModule } from '@api/collections/credits/credits.module';
+import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
 import { WebhooksMediaModule } from '@api/endpoints/webhooks/webhooks-media.module';
+import { AgentEventWaitService } from '@api/services/agent-event-run/agent-event-wait.service';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { CacheModule } from '@api/services/cache/cache.module';
 import { CrunContractImportService } from '@api/services/integrations/crun/contracts/crun-contract-import.service';
@@ -98,6 +100,22 @@ describe('PlatformSchedulesModule', () => {
       Reflect.getMetadata(MODULE_METADATA.EXPORTS, VideoCompletionCoreModule),
     ).toContain(VideoCompletionService);
   });
+
+  it('reaches the sweep over waiting agent events through WorkflowsModule (#14337)', () => {
+    const read = (key: string, target: object): unknown[] =>
+      Reflect.getMetadata(key, target) ?? [];
+
+    expect(read(MODULE_METADATA.IMPORTS, PlatformSchedulesModule)).toContain(
+      WorkflowsModule,
+    );
+    expect(read(MODULE_METADATA.PROVIDERS, WorkflowsModule)).toContain(
+      AgentEventWaitService,
+    );
+    expect(read(MODULE_METADATA.EXPORTS, WorkflowsModule)).toContain(
+      AgentEventWaitService,
+    );
+  });
+
   it('registers every BullMQ queue its providers inject', () => {
     const imports: unknown[] =
       Reflect.getMetadata(MODULE_METADATA.IMPORTS, PlatformSchedulesModule) ??
