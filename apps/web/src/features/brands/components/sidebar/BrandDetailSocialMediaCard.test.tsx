@@ -639,7 +639,12 @@ describe('BrandDetailSocialMediaCard', () => {
         { wrapper: queryClientWrapper() },
       );
 
-      expect(screen.getByText(/posts from Genfeed Studio/)).toBeVisible();
+      const offer = screen.getByText(/posts from Genfeed Studio/);
+      expect(offer).toBeVisible();
+      // The offer and the accounts table share a stack with a gap, so they
+      // never touch.
+      const stack = screen.getByRole('table').closest('.gap-4');
+      expect(stack).toContainElement(offer);
       expect(screen.getByRole('button', { name: 'Settings' })).toBeEnabled();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(scheduleHistoryImport).not.toHaveBeenCalled();

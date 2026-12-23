@@ -48,6 +48,7 @@ const getAdsResearchServiceMock = vi.fn();
 const remixAvailability = vi.hoisted(() => ({ isAvailable: true }));
 const watchlistHook = vi.hoisted(() => ({
   advertisers: [] as unknown[],
+  loadError: null as string | null,
   onPolled: undefined as (() => void) | undefined,
   scanStatus: undefined as { remaining: number | null } | undefined,
   suggestions: [] as string[],
@@ -304,6 +305,7 @@ vi.mock('./useAdsResearchWatchlist', () => ({
       advertisers: watchlistHook.advertisers,
       isAdding: false,
       isLoading: false,
+      loadError: watchlistHook.loadError,
       readiness: [],
       pollAdvertiser: vi.fn(),
       removeAdvertiser: vi.fn(),
@@ -391,8 +393,16 @@ vi.mock('@ui/primitives/badge', () => ({
 }));
 
 vi.mock('@ui/primitives/alert', () => ({
-  Alert: ({ children }: { children?: ReactNode }) => (
-    <div role="alert">{children}</div>
+  Alert: ({
+    children,
+    className,
+  }: {
+    children?: ReactNode;
+    className?: string;
+  }) => (
+    <div className={className} role="alert">
+      {children}
+    </div>
   ),
 }));
 
@@ -522,6 +532,7 @@ describe('AdsResearchPageClient', () => {
     discoveryHook.state.setFormat.mockClear();
     vi.clearAllMocks();
     watchlistHook.advertisers = [];
+    watchlistHook.loadError = null;
     watchlistHook.scanStatus = undefined;
     watchlistHook.suggestions = [];
     savedAdsState.savedAds = [];
@@ -1806,6 +1817,17 @@ describe('AdsResearchPageClient', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Review competitors' }));
 
     expect(screen.getByText('Watched competitors')).toBeInTheDocument();
+  });
+
+  it('keeps the watchlist error clear of the results under it', () => {
+    watchlistHook.loadError = 'Request failed';
+
+    render(<AdsResearchPageClient />);
+
+    // jsdom lays nothing out, so the gap is read from the spacing class.
+    expect(
+      screen.getByText(/^Couldn’t load competitors/).closest('[role="alert"]'),
+    ).toHaveClass('mb-4');
   });
 
   it('keeps the first-visit offer for a watchlist that is still empty only', () => {

@@ -1,7 +1,6 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import SearchField from '@ui/content/search-field/SearchField';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
@@ -96,7 +95,8 @@ interface SettingsModalFrameProps {
   aside?: ReactNode;
   /** The one scope the modal was opened for: its name, a caption, its picture. */
   context: ModalContextProps;
-  headerContent?: ReactNode;
+  /** The page crumb after the window title: a `ModalPageCrumb`. */
+  headerContent: ReactNode;
   /** Fills the page area. */
   children: ReactNode;
   onClose: () => void;
@@ -214,7 +214,7 @@ export default function SettingsModalFrame({
           classes change, so the open page stays open across a resize. */}
       <DialogContent
         aria-describedby={undefined}
-        className="grid grid-rows-[auto_auto_minmax(0,1fr)] gap-0 overflow-hidden bg-muted p-0 md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]"
+        className="grid grid-rows-[auto_auto_minmax(0,1fr)] gap-0 overflow-hidden bg-muted p-0 [&:has([data-modal-trail]>*)_[data-modal-toolbar]]:hidden md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]"
         data-testid={ids.root}
         showCloseButton={false}
         size="window"
@@ -223,12 +223,7 @@ export default function SettingsModalFrame({
           className="h-12 min-w-0 flex-row items-center gap-x-3 py-0 pl-5 pr-2 md:col-start-2 md:row-start-1"
           data-testid={ids.headerId}
         >
-          <DialogTitle
-            className={cn(
-              'shrink-0',
-              headerContent && 'text-sm font-normal text-muted-foreground',
-            )}
-          >
+          <DialogTitle className="shrink-0 text-sm font-normal text-muted-foreground">
             {title}
           </DialogTitle>
           {headerContent}
@@ -292,114 +287,66 @@ export default function SettingsModalFrame({
   );
 }
 
-interface ModalPageHeaderProps {
+type ModalHeaderRefs = ReturnType<typeof useModalHeaderSlot>['refs'];
+
+interface ModalPageCrumbProps {
   /** The open menu row's name: the page title. */
   label: string;
-  refs: Record<
-    keyof PageHeaderSlotValue,
-    (element: HTMLElement | null) => void
-  >;
-  /** The Connectors trail replaces the title while a page inside a section is open. */
-  trail?: ReactNode;
+  refs: ModalHeaderRefs;
   testId: ModalTestId;
-}
-
-/** The open page's name and the slot a page may title itself into. */
-function ModalPageTitle({
-  label,
-  refs,
-  testId,
-}: Pick<ModalPageHeaderProps, 'label' | 'refs' | 'testId'>): ReactElement {
-  const ids = MODAL_TEST_IDS[testId];
-
-  return (
-    <>
-      <div className="sr-only" ref={refs.titleElement} />
-      <h1
-        className={cn(
-          'min-w-0 flex-1 truncate text-foreground max-md:basis-full',
-          testId === 'settings-modal'
-            ? 'text-sm font-medium'
-            : 'text-xl font-semibold',
-        )}
-        data-modal-title=""
-        data-testid={ids.titleId}
-      >
-        {label}
-      </h1>
-    </>
-  );
+  /**
+   * The crumbs of a page inside a section ("Socials / Connect account"). While
+   * they are filled they take the page name's place.
+   */
+  trail?: ReactNode;
 }
 
 /**
- * The Settings window header's page crumb: the page's name and nothing else.
- * The page's buttons live in `ModalPageToolbar`, in the page, never here: the
- * header is the window's title and its close button.
+ * The window header's page crumb: the page's name after the window's title,
+ * and nothing else. The page's buttons live in `ModalPageToolbar`, in the
+ * page, never here: the header is the breadcrumb and the close button.
  */
 export function ModalPageCrumb({
   label,
   refs,
   testId,
-}: Pick<ModalPageHeaderProps, 'label' | 'refs' | 'testId'>): ReactElement {
-  const ids = MODAL_TEST_IDS[testId];
-
-  return (
-    <div
-      className="flex min-w-0 flex-1 items-center gap-x-3"
-      data-testid={ids.titleRow}
-    >
-      <ModalPageTitle label={label} refs={refs} testId={testId} />
-    </div>
-  );
-}
-
-/** The Connectors page header: title, trail and the page's buttons on one row. */
-function ModalPageHeading({
-  label,
-  refs,
-  testId,
   trail,
-}: ModalPageHeaderProps): ReactElement {
+}: ModalPageCrumbProps): ReactElement {
   const ids = MODAL_TEST_IDS[testId];
-  // Below md the title takes a line of its own and the page's buttons wrap
-  // under it, so a long label never pushes them off the window.
+
   return (
-    <div
-      className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2 md:flex-nowrap"
-      data-testid={testId === 'settings-modal' ? ids.titleRow : undefined}
-    >
-      <ModalPageTitle label={label} refs={refs} testId={testId} />
-      {trail}
+    <>
+      <span aria-hidden="true" className="text-sm text-muted-foreground">
+        /
+      </span>
       <div
-        className="flex flex-wrap items-center gap-1 empty:hidden"
-        data-testid={ids.iconActions}
-        ref={refs.iconActionsElement}
-      />
-      <div
-        className="flex flex-wrap items-center gap-2 empty:hidden"
-        data-modal-controls=""
-        data-testid="page-header-secondary"
-        ref={refs.secondaryElement}
-      />
-      <div
-        className="flex flex-wrap items-center gap-2 empty:hidden"
-        data-modal-controls=""
-        data-testid="page-header-primary"
-        ref={refs.primaryElement}
-      />
-    </div>
+        className="flex min-w-0 flex-1 items-center gap-x-3 [&:has([data-modal-trail]>*)>[data-modal-title]]:hidden"
+        data-testid={ids.titleRow}
+      >
+        <div className="sr-only" ref={refs.titleElement} />
+        <h1
+          className="min-w-0 flex-1 truncate text-sm font-medium text-foreground"
+          data-modal-title=""
+          data-testid={ids.titleId}
+        >
+          {label}
+        </h1>
+        {trail}
+      </div>
+    </>
   );
 }
 
 /**
- * The top of a Settings page: its search and filters on the left, its buttons
+ * The top of a modal page: its search and filters on the left, its buttons
  * on the right ("...", secondary actions, the main button last). It sits in the
- * page, under the window header, and takes no room while the page has none.
+ * page, under the window header, and takes no room while the page has none, or
+ * while a page inside a section is open (the header shows its trail).
  */
 export function ModalPageToolbar({
   refs,
   testId,
-}: Pick<ModalPageHeaderProps, 'refs' | 'testId'>): ReactElement {
+}: Pick<ModalPageCrumbProps, 'refs' | 'testId'>): ReactElement {
   const ids = MODAL_TEST_IDS[testId];
 
   // The slots are direct children, so the row takes its top padding only while
@@ -407,17 +354,16 @@ export function ModalPageToolbar({
   return (
     <div
       className="flex flex-wrap items-center justify-end gap-2 px-5 sm:px-6 has-[>div>*]:pt-5"
+      data-modal-toolbar=""
       data-testid="page-toolbar"
     >
       <div
         className="flex min-w-0 flex-1 basis-60 flex-wrap items-center gap-2 empty:hidden"
-        data-modal-controls=""
         data-testid="page-header-tools"
         ref={refs.toolsElement}
       />
       <div
         className="flex items-center gap-2 empty:hidden"
-        data-modal-controls=""
         data-testid="page-header-controls"
         ref={refs.controlsElement}
       />
@@ -436,57 +382,6 @@ export function ModalPageToolbar({
         data-testid="page-header-primary"
         ref={refs.primaryElement}
       />
-    </div>
-  );
-}
-
-function ModalPageTools({
-  refs,
-}: Pick<ModalPageHeaderProps, 'refs'>): ReactElement {
-  return (
-    <>
-      <div
-        className="flex flex-wrap items-center gap-2 empty:hidden"
-        data-modal-controls=""
-        data-testid="page-header-tools"
-        ref={refs.toolsElement}
-      />
-      <div
-        className="flex items-center gap-2 empty:hidden"
-        data-modal-controls=""
-        data-testid="page-header-controls"
-        ref={refs.controlsElement}
-      />
-    </>
-  );
-}
-
-export function ModalPageHeader({
-  label,
-  refs,
-  testId,
-  trail,
-}: ModalPageHeaderProps): ReactElement {
-  const ids = MODAL_TEST_IDS[testId];
-
-  return (
-    <div
-      className={cn(
-        'mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-5 pt-6 sm:px-6',
-        // While a section shows one of its pages (its crumbs fill the trail),
-        // the crumbs take the title's place and the page's search and main
-        // button step aside.
-        '[&:has([data-modal-trail]>*)_[data-modal-title]]:hidden [&:has([data-modal-trail]>*)_[data-modal-controls]]:hidden',
-      )}
-      data-testid={ids.titleRow}
-    >
-      <ModalPageHeading
-        label={label}
-        refs={refs}
-        testId={testId}
-        trail={trail}
-      />
-      <ModalPageTools refs={refs} />
     </div>
   );
 }
