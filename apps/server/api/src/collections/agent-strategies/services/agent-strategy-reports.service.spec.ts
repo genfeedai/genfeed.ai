@@ -1,5 +1,5 @@
 import { AgentStrategyReportsService } from '@api/collections/agent-strategies/services/agent-strategy-reports.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -27,7 +27,7 @@ describe('AgentStrategyReportsService', () => {
         findMany: async (args: { where: ReportWhere }) => matching(args),
       },
     }),
-    { log: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
   const list = () =>
     service.listByStrategy('strategy-1', 'org-1', { limit: 10, page: 1 });
