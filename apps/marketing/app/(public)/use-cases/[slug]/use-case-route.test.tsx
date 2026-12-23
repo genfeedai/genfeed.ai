@@ -83,7 +83,7 @@ describe('generateMetadata', () => {
     expect(meta.alternates?.canonical).toContain(`/use-cases/${KNOWN_SLUG}`);
     expect(meta.openGraph?.images).toEqual([
       expect.objectContaining({
-        url: `https://genfeed.ai/og/audience-${KNOWN_SLUG}`,
+        url: `https://genfeed.ai/og/audience-${KNOWN_SLUG}?v=giants-1`,
         width: 1200,
         height: 630,
         type: 'image/png',
@@ -103,7 +103,7 @@ describe('generateMetadata', () => {
 
     expect(meta.openGraph?.images).toEqual([
       expect.objectContaining({
-        url: `https://genfeed.ai/og/audience-${KNOWN_SLUG}`,
+        url: `https://genfeed.ai/og/audience-${KNOWN_SLUG}?v=giants-1`,
         width: 1200,
         height: 630,
         type: 'image/png',

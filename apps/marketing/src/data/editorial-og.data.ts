@@ -1,4 +1,6 @@
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
+import { SOCIAL_CARD_VERSION } from '@helpers/media/metadata/metadata.helper';
+
 // Each scene is text-free. The renderer sets the headline and brand mark.
 export const EDITORIAL_OG_ARTWORKS = {
   claude: {
@@ -747,7 +749,7 @@ export function getEditorialArticleCoverUrl(slug: string, source?: string) {
   if (!card) return source;
   const cover = new URL(`https://genfeed.ai/og/${card.id}`);
   cover.search = card.url.search;
-  cover.searchParams.set('v', 'giants-1');
+  cover.searchParams.set('v', SOCIAL_CARD_VERSION);
   return cover.toString();
 }
 

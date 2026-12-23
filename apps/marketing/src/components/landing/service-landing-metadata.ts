@@ -1,5 +1,8 @@
 import { isMarketingOgCard } from '@data/marketing-og.data';
-import { metadata } from '@helpers/media/metadata/metadata.helper';
+import {
+  getSocialCardUrl,
+  metadata,
+} from '@helpers/media/metadata/metadata.helper';
 import type { ServiceLandingConfig } from '@web-components/landing/service-landings.data';
 import type { Metadata } from 'next';
 
@@ -17,7 +20,7 @@ export const createServiceLandingMetadata = (
     height: 630,
     type: 'image/png',
     url: isMarketingOgCard(config.slug)
-      ? `${metadata.url}/og/${config.slug}`
+      ? getSocialCardUrl(config.slug)
       : metadata.cards.default,
     width: 1200,
   };

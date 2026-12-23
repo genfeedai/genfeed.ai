@@ -18,10 +18,10 @@ export const metadata = {
     description,
     images: {
       alt: 'Genfeed.ai',
-      height: 836,
-      type: 'image/jpeg',
+      height: 630,
+      type: 'image/png',
       url: cards.default,
-      width: 1600,
+      width: 1200,
     },
     siteName: name,
     title: `Page Not Found - ${name}`,

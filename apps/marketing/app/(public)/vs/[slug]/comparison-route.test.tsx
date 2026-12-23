@@ -74,7 +74,7 @@ describe('generateMetadata', () => {
 
     expect(meta.openGraph?.images).toEqual([
       expect.objectContaining({
-        url: `https://genfeed.ai/og/vs--${KNOWN_SLUG}`,
+        url: `https://genfeed.ai/og/vs--${KNOWN_SLUG}?v=giants-1`,
         width: 1200,
         height: 630,
         type: 'image/png',

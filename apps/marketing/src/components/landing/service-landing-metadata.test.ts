@@ -34,7 +34,7 @@ describe('service landing share images', () => {
 
     expect(result.alternates?.canonical).toBe('/launch');
     expect(result.openGraph?.images).toEqual([
-      expect.objectContaining({ url: `${metadata.url}/og/launch` }),
+      expect.objectContaining({ url: `${metadata.url}/og/launch?v=giants-1` }),
     ]);
   });
 
@@ -63,7 +63,7 @@ describe('service landing share images', () => {
           alt: config.metaTitle,
           height: 630,
           type: 'image/png',
-          url: `${metadata.url}/og/${config.slug}`,
+          url: `${metadata.url}/og/${config.slug}?v=giants-1`,
           width: 1200,
         },
       ];

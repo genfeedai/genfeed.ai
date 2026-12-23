@@ -17,6 +17,7 @@ import {
   OAUTH_PROTECTED_RESOURCE_WELL_KNOWN_PATH,
   resolveMcpResourceIdentifier,
 } from '@genfeedai/helpers/integrations/mcp-resource.helper';
+import { SOCIAL_CARD_VERSION } from '@genfeedai/helpers/media/metadata/metadata.helper';
 import { escapeHtml } from '@genfeedai/helpers/security/escape-html.helper';
 import type { McpAccessMode } from '@genfeedai/mcp-kit';
 import { staticSurfaceFontCss } from '@genfeedai/ui/static/font';
@@ -49,7 +50,7 @@ const SETUP_PAGE_DESCRIPTION =
   'Connect Claude, ChatGPT, Cursor, Gemini, Grok, Meta Muse, and other AI agents to Genfeed over MCP with browser OAuth — no API key required.';
 // The website composes this card (apps/marketing marketing-og.data.ts); every
 // Genfeed surface shares its 1200x630 layout.
-const SETUP_PAGE_OG_IMAGE_PATH = '/og/mcp';
+const SETUP_PAGE_OG_IMAGE_PATH = `/og/mcp?v=${SOCIAL_CARD_VERSION}`;
 
 export type SetupTabId = ConnectClientTabId;
 

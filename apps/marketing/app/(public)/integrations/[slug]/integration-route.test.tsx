@@ -92,7 +92,7 @@ describe('generateMetadata', () => {
 
     expect(meta.twitter?.images).toEqual([
       expect.objectContaining({
-        url: 'https://genfeed.ai/og/youtube',
+        url: 'https://genfeed.ai/og/youtube?v=giants-1',
         width: 1200,
         height: 630,
         type: 'image/png',

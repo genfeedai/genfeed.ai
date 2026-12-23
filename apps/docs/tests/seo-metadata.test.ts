@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { PageMapItem } from 'nextra';
 import { describe, expect, it } from 'vitest';
+import { metadata as website } from '../../../packages/helpers/src/media/metadata/metadata.helper';
 import { GET as getRobots } from '../app/robots.txt/route';
 import {
   buildDocsArticleJsonLd,
@@ -154,6 +155,16 @@ describe('docs SEO metadata', () => {
       images: [DOCS_SOCIAL_CARD_URL],
       title: `Brands${DOCS_TITLE_SUFFIX}`,
     });
+  });
+
+  it('previews docs links with the current website card', () => {
+    const page = withPageSeoMetadata({ title: 'Brands' }, ['guides', 'brands']);
+
+    expect(DOCS_SOCIAL_CARD_URL).toBe(website.cards.default);
+    expect(page.openGraph?.images).toEqual([
+      'https://genfeed.ai/og?v=giants-1',
+    ]);
+    expect(page.twitter?.images).toEqual(['https://genfeed.ai/og?v=giants-1']);
   });
 
   it('falls back to the docs-wide title and description when a route omits them', () => {

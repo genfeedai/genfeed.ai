@@ -15,8 +15,8 @@ export const DOCS_TITLE_TEMPLATE = `%s${DOCS_TITLE_SUFFIX}`;
 export const DOCS_DEFAULT_TITLE = 'Genfeed.ai Documentation';
 export const DOCS_DESCRIPTION =
   'Documentation for self-hosting Genfeed: installation, configuration, provider keys, content workflows, publishing, and the API, MCP, and CLI.';
-export const DOCS_SOCIAL_CARD_URL =
-  'https://cdn.genfeed.ai/assets/cards/default.jpg';
+/** The website's default card. A test keeps it equal to `metadata.cards.default`. */
+export const DOCS_SOCIAL_CARD_URL = 'https://genfeed.ai/og?v=giants-1';
 
 function normalizeRoute(route: string): string {
   const segments = route.split('/').filter(Boolean).map(encodeURIComponent);
