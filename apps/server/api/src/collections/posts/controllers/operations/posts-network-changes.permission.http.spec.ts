@@ -4,6 +4,7 @@
  * real ones; the services and the membership rows are stand-ins.
  */
 
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { PostsPlatformEditController } from '@api/collections/posts/controllers/operations/posts-platform-edit.controller';
 import { PostsRemovalController } from '@api/collections/posts/controllers/operations/posts-removal.controller';
@@ -40,6 +41,10 @@ describe('editing and deleting a post on its network over HTTP', () => {
       controllers: [PostsPlatformEditController, PostsRemovalController],
       providers: [
         { provide: APP_GUARD, useClass: HeaderAuthGuard },
+        {
+          provide: BrandAccessService,
+          useValue: { distributionBrandIds: async () => undefined },
+        },
         {
           provide: MembersService,
           useValue: {

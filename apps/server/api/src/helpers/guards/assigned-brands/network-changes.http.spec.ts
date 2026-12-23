@@ -61,6 +61,7 @@ interface PostRow {
   id: string;
   isDeleted: boolean;
   organizationId: string;
+  platform: string;
 }
 let posts: PostRow[] = [];
 /** What reached a network, and for which brand. */
@@ -97,7 +98,7 @@ function findPost(where: Record<string, unknown>) {
       matches(post.brandId, where.brandId) &&
       (where.isDeleted === undefined || post.isDeleted === where.isDeleted),
   );
-  return row ? { ...row, ingredientLinks: [], platform: 'twitter' } : null;
+  return row ? { ...row, ingredientLinks: [] } : null;
 }
 
 /** Every route that changes something on a network. */
@@ -304,6 +305,7 @@ describe('changes on a network over HTTP', () => {
       id: postId,
       isDeleted: false,
       organizationId: 'org-1',
+      platform: 'twitter',
     }));
   });
 
@@ -366,12 +368,18 @@ describe('changes on a network over HTTP', () => {
     expect(posts.map((post) => post.isDeleted)).toEqual([false, true]);
   });
 
-  it('answers 404 for the live post of another brand', async () => {
-    for (const change of ['platform-edits', 'deletions']) {
-      await request(app.getHttpServer())
-        .post(`/posts/${OTHER.postId}/${change}`)
-        .send({ deleteOnPlatform: true, description: 'New text' })
-        .expect(404);
-    }
-  });
+  it.each(['twitter', 'facebook'])(
+    'answers 404 for the live %s post of another brand',
+    async (platform) => {
+      for (const post of posts) post.platform = platform;
+      for (const change of ['platform-edits', 'deletions']) {
+        await request(app.getHttpServer())
+          .post(`/posts/${OTHER.postId}/${change}`)
+          .send({ deleteOnPlatform: true, description: 'New text' })
+          .expect(404);
+      }
+      expect(network).toEqual([]);
+      expect(posts.every((post) => !post.isDeleted)).toBe(true);
+    },
+  );
 });
