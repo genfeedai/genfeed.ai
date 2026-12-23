@@ -10,7 +10,8 @@ export function storySchema(count: number) {
         z.object({
           narration: z.string().trim().min(1).max(140),
           imagePrompt: z.string().trim().min(1).max(800),
-          motionPrompt: z.string().trim().min(1).max(300).nullable().optional(),
+          // The writer leaves it empty as often as null for a scene that stays still.
+          motionPrompt: z.string().trim().max(300).nullable().optional(),
         }),
       )
       .length(count),

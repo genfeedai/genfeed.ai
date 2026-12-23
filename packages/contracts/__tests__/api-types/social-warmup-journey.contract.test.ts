@@ -89,6 +89,27 @@ describe('social warm-up journey contract', () => {
     ).toBe(true);
   });
 
+  test.each([
+    [SocialWarmupSignalStatus.UNAVAILABLE, false],
+    [SocialWarmupSignalStatus.STALE, false],
+    [SocialWarmupSignalStatus.EMPTY, true],
+    [SocialWarmupSignalStatus.MISSING, true],
+  ])(
+    'a required_when_available check whose signal is %s blocks: %s',
+    (status, isBlocking) => {
+      const blocking = listBlockingSocialWarmupChecks(
+        TIKTOK_SOCIAL_WARMUP_BLUEPRINT,
+        enrollment({
+          signals: [{ key: 'profile-completeness-signal', status }],
+        }),
+      );
+
+      expect(
+        blocking.some((check) => check.id === 'verify-profile-completeness'),
+      ).toBe(isBlocking);
+    },
+  );
+
   test('graduates only after required checks, minimum elapsed days, and a live connection', () => {
     const checks = listSocialWarmupJourneyChecks(
       TIKTOK_SOCIAL_WARMUP_BLUEPRINT,

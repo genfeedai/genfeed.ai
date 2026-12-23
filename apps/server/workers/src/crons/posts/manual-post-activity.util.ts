@@ -17,6 +17,7 @@ export const MANUAL_POST_MAX_REMINDERS = 24;
 
 export type ManualPostSubject = {
   brandId?: string | null;
+  credentialId?: string | null;
   description: string;
   groupId?: string | null;
   id: string;
@@ -31,6 +32,7 @@ export type ManualPostSubject = {
 export function toManualPostSubject(post: PostEntity): ManualPostSubject {
   return {
     brandId: readPostString(post, ['brandId']) ?? null,
+    credentialId: readPostString(post, ['credentialId']) ?? null,
     description: post.description ?? '',
     groupId: post.groupId ?? null,
     id: post.id.toString(),
@@ -103,6 +105,7 @@ export function createManualPostActivity(
     alert: {
       deduplicationKey: `${ActivityKey.POST_MANUAL_POST_NEEDED}/${post.id}/${refusedAt.getTime()}/${reminder}`,
       payload: {
+        ...(post.credentialId ? { credentialId: post.credentialId } : {}),
         event: 'manual_post_needed',
         groupId: post.groupId ?? null,
         intentUrl,

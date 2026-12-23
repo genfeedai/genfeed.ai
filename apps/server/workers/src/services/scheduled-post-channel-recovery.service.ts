@@ -5,12 +5,8 @@ import {
   type ServerCredentialStore,
 } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import type { AlertEmailNotificationPayload } from '@api/services/notifications/workflow-notifications/workflow-notification.constants';
-import {
-  ActivityKey,
-  ActivitySource,
-  PublishErrorKind,
-} from '@genfeedai/contracts';
+import { createChannelDisconnectedActivity } from '@api/services/activity-recording/channel-disconnected-activity.util';
+import { PublishErrorKind } from '@genfeedai/contracts';
 import {
   PublishError,
   readPublishErrorKind,
@@ -122,25 +118,15 @@ export class ScheduledPostChannelRecoveryService {
       await this.credentialsService.patch(credential.id, {
         isConnected: false,
       });
-      const alert: AlertEmailNotificationPayload = {
-        event: 'channel_disconnected',
-        kind: 'alert_email',
-        label:
-          credential.externalHandle ??
-          credential.externalName ??
-          String(credential.platform ?? 'channel'),
-        summary: `The provider refused the connection (${reason}). Posts scheduled on this channel will fail until you reconnect it.`,
-        version: 1,
-      };
-      await this.activityRecorder.record({
-        alert: { payload: alert },
-        brandId: readPostString(post, ['brandId']) ?? null,
-        key: ActivityKey.SOCIAL_INTEGRATION_DISCONNECTED,
-        organizationId: credential.organizationId ?? null,
-        source: ActivitySource.SOCIAL_INTEGRATION,
-        userId: credential.userId ?? null,
-        value: `Channel disconnected: ${reason}`,
-      });
+      await this.activityRecorder.record(
+        createChannelDisconnectedActivity(
+          {
+            ...credential,
+            brandId: readPostString(post, ['brandId']) ?? null,
+          },
+          reason,
+        ),
+      );
     }
     return {
       cause: new PublishError(PublishErrorKind.CHANNEL_DISCONNECTED, reason),

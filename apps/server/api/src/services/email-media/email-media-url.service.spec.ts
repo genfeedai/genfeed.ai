@@ -25,11 +25,22 @@ interface Row {
   s3Key: string | null;
 }
 
+interface AccountRow {
+  externalAvatar: string | null;
+  id: string;
+  isDeleted: boolean;
+  organizationId: string;
+}
+
 const logger = createMockLogger();
 
 function fixture(
   rows: Row[],
-  options: { isSigned?: boolean; secret?: string | undefined } = {},
+  options: {
+    accounts?: AccountRow[];
+    isSigned?: boolean;
+    secret?: string | undefined;
+  } = {},
 ) {
   const config = asConfigService({
     apiUrl: 'https://api.genfeed.ai',
@@ -38,6 +49,21 @@ function fixture(
     isAuthorizedMediaDeliveryEnabled: options.isSigned ?? true,
   });
   const prisma = asPrismaService({
+    credential: {
+      findFirst: ({
+        where,
+      }: {
+        where: { id: string; isDeleted: boolean; organizationId: string };
+      }) =>
+        Promise.resolve(
+          (options.accounts ?? []).find(
+            (row) =>
+              row.id === where.id &&
+              row.organizationId === where.organizationId &&
+              row.isDeleted === where.isDeleted,
+          ) ?? null,
+        ),
+    },
     ingredient: {
       findFirst: ({
         where,
@@ -61,7 +87,8 @@ function fixture(
     },
   });
   const urls = {
-    buildUrl: (key: string) => `https://cdn.genfeed.ai/${key}?Signature=fresh`,
+    buildUrl: (key: string, options: { isSignable?: boolean } = {}) =>
+      `https://cdn.genfeed.ai/${key}${options.isSignable === false ? '' : '?Signature=fresh'}`,
   } as unknown as MediaUrlService;
   const files = {
     processImage: fakeProcessImage,
@@ -189,6 +216,69 @@ describe('EmailMediaUrlService', () => {
     ).toBe(null);
   });
 
+  describe('a connected account picture', () => {
+    const account: AccountRow = {
+      externalAvatar:
+        'https://cdn.genfeed.ai/ingredients/social-avatars/cred-1-9',
+      id: 'cred-1',
+      isDeleted: false,
+      organizationId: 'org-1',
+    };
+
+    it('opens a freshly signed copy for as long as the email is read', async () => {
+      const service = fixture([], { accounts: [account] });
+      const token = tokenOf(service.avatarUrl(account, 'org-1', NOW));
+
+      await expect(
+        service.resolve(token, NOW + EMAIL_MEDIA_TOKEN_TTL_MS - 1000),
+      ).resolves.toBe(
+        'https://cdn.genfeed.ai/ingredients/social-avatars/cred-1-9?Signature=fresh',
+      );
+    });
+
+    it('opens nothing for another organization, a deleted account or an ingredient id', async () => {
+      const token = tokenOf(fixture([]).avatarUrl(account, 'org-1', NOW));
+
+      for (const accounts of [
+        [{ ...account, organizationId: 'org-2' }],
+        [{ ...account, isDeleted: true }],
+      ])
+        await expect(
+          fixture([{ ...image, id: 'cred-1' }], { accounts }).resolve(
+            token,
+            NOW,
+          ),
+        ).rejects.toThrow('Preview is unavailable');
+    });
+
+    it('links an absolute picture where media is not signed, also when stored without a host', () => {
+      const service = fixture([], { isSigned: false });
+
+      for (const externalAvatar of [
+        account.externalAvatar,
+        '/local/ingredients/social-avatars/cred-1-9',
+      ])
+        expect(service.avatarUrl({ ...account, externalAvatar }, 'org-1')).toBe(
+          'https://cdn.genfeed.ai/ingredients/social-avatars/cred-1-9',
+        );
+    });
+
+    it('links no picture that is not our own copy', async () => {
+      const service = fixture([]);
+
+      for (const externalAvatar of [
+        null,
+        'not a url',
+        'https://pbs.twimg.com/profile_images/1/a.jpg',
+        'https://cdn.genfeed.ai/ingredients/images/private',
+        'https://cdn.genfeed.ai/ingredients/social-avatars/%2e%2e%2fimages/private',
+      ])
+        expect(
+          service.avatarUrl({ ...account, externalAvatar }, 'org-1', NOW),
+        ).toBeNull();
+    });
+  });
+
   describe('renderPreview', () => {
     async function original(width: number, height: number): Promise<Buffer> {
       return sharp({
@@ -260,7 +350,7 @@ describe('EmailMediaUrlService', () => {
       });
     });
 
-    it('logs why a preview could not be rendered, with the ingredient', async () => {
+    it('logs why a preview could not be rendered, with its source', async () => {
       const service = fixture([image]);
       vi.mocked(axios.get).mockRejectedValue(new Error('timeout'));
 
@@ -271,7 +361,7 @@ describe('EmailMediaUrlService', () => {
 
       expect(logger.warn).toHaveBeenCalledWith(
         expect.stringContaining('could not render a preview'),
-        { error: 'timeout', ingredientId: 'img-1' },
+        { error: 'timeout', sourceId: 'img-1' },
       );
     });
 

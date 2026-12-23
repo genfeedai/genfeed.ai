@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -28,6 +29,7 @@ export class WhatsappController {
   ) {}
 
   @Post('send')
+  @AssignedBrandsOnly()
   @RequiredScopes(ApiKeyScope.ADMIN)
   async sendMessage(
     @CurrentUser() user: User,
@@ -58,6 +60,7 @@ export class WhatsappController {
   }
 
   @Post('template')
+  @AssignedBrandsOnly()
   @RequiredScopes(ApiKeyScope.ADMIN)
   async sendTemplateMessage(
     @CurrentUser() user: User,

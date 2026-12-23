@@ -1,5 +1,6 @@
 import { isHeldToAssignedBrands } from '@api/authorization/brand-access/held-to-assigned-brands.util';
 import { AgentReportDeliveryService } from '@api/services/agent-reports/agent-report-delivery.service';
+import { EmailMediaUrlService } from '@api/services/email-media/email-media-url.service';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import {
   ChannelDeliveryError,
@@ -7,6 +8,7 @@ import {
   NotificationsService,
   PushDeliveryError,
 } from '@api/services/notifications/notifications.service';
+import { readAlertEmailAccount } from '@api/services/notifications/workflow-notifications/alert-email-account.util';
 import { ExpoPushDeliveryService } from '@api/services/notifications/workflow-notifications/expo-push-delivery.service';
 import { readTopicEmail } from '@api/services/notifications/workflow-notifications/topic-email.util';
 import {
@@ -37,6 +39,7 @@ import {
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
+import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 
 type ClaimedDelivery = Prisma.NotificationDeliveryGetPayload<{
@@ -74,6 +77,8 @@ export class WorkflowNotificationDeliveryService {
     private readonly agentReportDelivery?: AgentReportDeliveryService,
     @Optional()
     private readonly expoPushDelivery?: ExpoPushDeliveryService,
+    @Optional()
+    private readonly emailMedia?: EmailMediaUrlService,
   ) {}
 
   /**
@@ -428,11 +433,27 @@ export class WorkflowNotificationDeliveryService {
     }
 
     try {
+      const account = topicEmail.credentialId
+        ? await readAlertEmailAccount(this.prisma, this.emailMedia, {
+            credentialId: topicEmail.credentialId,
+            organizationId: recipient.organizationId,
+            userId: recipient.userId,
+          }).catch((error: unknown) => {
+            // The account card is an extra: the alert goes out without it.
+            this.logger.warn('Alert account could not be read', {
+              ...this.context,
+              deliveryId,
+              error: getErrorMessage(error),
+            });
+            return null;
+          })
+        : null;
       const email = topicEmail.build(
         this.agentReportHref(
           this.configService?.get('GENFEEDAI_APP_URL'),
-          topicEmail.sourcePath,
+          topicEmail.sourcePath ?? account?.reconnectPath ?? undefined,
         ),
+        account,
       );
       const providerMessageId = await this.notificationsService.deliverEmail({
         ...email,

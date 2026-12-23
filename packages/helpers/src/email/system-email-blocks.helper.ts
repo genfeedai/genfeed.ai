@@ -7,6 +7,7 @@
  * string for `SystemEmailOptions.bodyHtml`. Image and link targets pass the
  * same http(s) allowlist as the shell; anything else is dropped, never rendered.
  */
+import { cdnAsset } from '../media/cdn/cdn.helper';
 import { escapeSystemEmailHtml } from './system-email.helper';
 
 const HTTP_URL_PATTERN = /^https?:\/\//i;
@@ -420,4 +421,58 @@ export function buildEmailCodeBlock(code: string): string {
 export function buildEmailPill(label: string, tone: EmailTone): string {
   const style = TONE_STYLES[tone];
   return `<span style="background:${style.soft};border:1px solid ${style.accent};border-radius:999px;color:${style.accent};display:inline-block;font-size:11px;font-weight:600;letter-spacing:0.04em;line-height:18px;padding:0 10px;text-transform:uppercase;">${esc(label)}</span>`;
+}
+
+/** Platforms with a logo tile on the CDN (`assets/email/platforms`). */
+const PLATFORM_LOGO_FILES: Readonly<Record<string, string>> = {
+  instagram: 'instagram',
+  linkedin: 'linkedin',
+  pinterest: 'pinterest',
+  reddit: 'reddit',
+  tiktok: 'tiktok',
+  twitter: 'x',
+  youtube: 'youtube',
+};
+
+/**
+ * The platform's logo tile, or nothing for a platform without one. Mail clients
+ * take only hosted raster images. Always place the platform's name beside it:
+ * the alt text is empty and images may be blocked.
+ */
+export function buildEmailPlatformLogo(platform: string, size: number): string {
+  const file = PLATFORM_LOGO_FILES[platform.toLowerCase()];
+  return file
+    ? `<img src="${esc(cdnAsset(`/assets/email/platforms/${file}.png`))}" alt="" width="${size}" height="${size}" style="border:0;border-radius:${Math.round(size / 4)}px;display:inline-block;height:${size}px;margin-right:8px;vertical-align:middle;width:${size}px;">`
+    : '';
+}
+
+export interface EmailAccountInput {
+  /** Platform id, for example "twitter". */
+  platform: string;
+  /** The name readers know the platform by, for example "X". */
+  platformLabel: string;
+  name: string;
+  /** "@handle"; left out when it repeats the name. */
+  handle?: string | null;
+  /** Hosted profile picture. Without one the tile shows the name's initial. */
+  avatarUrl?: string | null;
+}
+
+const ACCOUNT_AVATAR_PX = 48;
+const LEADING_AT_SIGN_PATTERN = /^@/;
+
+/** A connected account: profile picture, name, then the network and handle. */
+export function buildEmailAccount(input: EmailAccountInput): string {
+  const src = httpUrl(input.avatarUrl);
+  const initial =
+    [...input.name.replace(LEADING_AT_SIGN_PATTERN, '').trim()][0] ?? '';
+  const size = ACCOUNT_AVATAR_PX;
+  const avatar = src
+    ? `<img src="${esc(src)}" alt="" width="${size}" height="${size}" style="background:${EMAIL_BLOCK_COLORS.border};border:0;border-radius:${size / 2}px;display:block;height:${size}px;object-fit:cover;width:${size}px;">`
+    : `<table role="presentation" width="${size}" cellspacing="0" cellpadding="0" style="background:${EMAIL_BLOCK_COLORS.border};border-collapse:separate;border-radius:${size / 2}px;height:${size}px;width:${size}px;"><tr><td align="center" valign="middle" style="color:${EMAIL_BLOCK_COLORS.primary};font-size:18px;font-weight:600;line-height:${size}px;">${esc(initial.toUpperCase())}</td></tr></table>`;
+  const handle =
+    input.handle && input.handle !== input.name
+      ? ` &middot; ${esc(input.handle)}`
+      : '';
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${EMAIL_BLOCK_COLORS.panel};border:1px solid ${EMAIL_BLOCK_COLORS.border};border-collapse:separate;border-radius:8px;margin:0 0 24px;width:100%;"><tr><td width="${size}" valign="middle" style="padding:16px 0 16px 16px;">${avatar}</td><td valign="middle" style="padding:16px;"><div style="color:${EMAIL_BLOCK_COLORS.primary};font-size:16px;font-weight:600;line-height:24px;overflow-wrap:anywhere;">${esc(input.name)}</div><div style="color:${EMAIL_BLOCK_COLORS.secondary};font-size:13px;line-height:20px;margin-top:2px;overflow-wrap:anywhere;">${buildEmailPlatformLogo(input.platform, 18)}<span style="vertical-align:middle;">${esc(input.platformLabel)}${handle}</span></div></td></tr></table>`;
 }
