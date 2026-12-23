@@ -262,6 +262,25 @@ describe('a guide video drawn by an earlier step of the same run', () => {
     ]);
   });
 
+  it('ignores a clip set on the step, which the guide replaces', async () => {
+    const f = fixture();
+    const { allocation } = await f.service.prepareAllocation({
+      ...beforeGuide(),
+      node: {
+        ...node,
+        config: {
+          ...node.config,
+          parameters: {
+            ...(node.config.parameters as Record<string, unknown>),
+            videoReference: 'https://api.test/videos/other-1',
+          },
+        },
+      },
+    });
+
+    await expect(f.dispatch(allocation)).resolves.toBeDefined();
+  });
+
   it('refuses a guide of another length than the one paid for', async () => {
     const f = fixture();
     const { allocation } = await f.service.prepareAllocation(beforeGuide());

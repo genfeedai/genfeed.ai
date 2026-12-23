@@ -8,7 +8,7 @@ import {
   type WorkflowGenerationAdmissionCaptureInput,
 } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
 import { parseWorkflowGenerationAdmissionSource } from '@api/collections/workflows/utils/workflow-generation-admission-source.util';
-import { pendingGuideSeconds } from '@api/collections/workflows/utils/workflow-pending-guide.util';
+import { resolveUpcomingGuide } from '@api/collections/workflows/utils/workflow-pending-guide.util';
 import type { WorkflowAdmissionAvailableSourceV1 } from '@api/collections/workflows/workflow-generation-admission.interface';
 import { isWorkflowInputNodeType } from '@api/collections/workflows/workflow-node-predicates';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
@@ -258,10 +258,13 @@ export class WorkflowGenerationAdmissionPlanService {
     );
     const allocations: WorkflowGenerationNodeAllocation[] = [];
     for (const node of mediaNodes) {
-      const inputs = withAdmissionPrompt(
+      const gatherInputs = (target: ExecutableNode) =>
+        this.graph.gatherInputs(target, source.workflow.edges, cache, results);
+      const { inputs, pendingGuideSeconds } = resolveUpcomingGuide(
         node,
-        source.workflow.edges,
-        this.graph.gatherInputs(node, source.workflow.edges, cache, results),
+        source,
+        withAdmissionPrompt(node, source.workflow.edges, gatherInputs(node)),
+        gatherInputs,
       );
       try {
         const prepared = await this.billingPlan.prepareAllocation({
@@ -276,7 +279,7 @@ export class WorkflowGenerationAdmissionPlanService {
           executionId,
           inputs,
           isImagePending: isMotionImagePending(node, source, inputs),
-          pendingGuideSeconds: pendingGuideSeconds(node, source, inputs),
+          pendingGuideSeconds,
           node,
         });
         allocations.push(prepared.allocation);

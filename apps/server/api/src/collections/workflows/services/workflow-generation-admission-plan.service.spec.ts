@@ -565,9 +565,10 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
       target,
       targetHandle,
     });
-    const secondsFor = async (
+    const filmFor = async (
       guide: Record<string, unknown>,
       actionId = 'orbitBlockout',
+      drawn?: { videoUrl: string },
     ) => {
       const { sourceHash: _sourceHash, ...rest } = available();
       const base = executable();
@@ -575,7 +576,11 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
         ...base,
         nodes: [
           ...base.nodes,
-          step('guide', 'genfeedAction', { actionId, parameters: guide }),
+          {
+            ...step('guide', 'genfeedAction', { actionId, parameters: guide }),
+            cachedOutput: drawn,
+            isLocked: drawn !== undefined,
+          },
           step('review', 'reviewGate', {}),
           step('film', 'genfeedAction', {
             actionId: 'videoGen',
@@ -587,9 +592,15 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
           wire('guide', 'videoUrl', 'review', 'media'),
           wire('review', 'media', 'film', 'videoReference'),
         ],
+        lockedNodeIds: [...base.lockedNodeIds, ...(drawn ? ['guide'] : [])],
+      });
+      const initial = createInitialWorkflowNodeState(workflow, rest.trigger, {
+        respectLocks: true,
       });
       const body = {
         ...rest,
+        initialNodeOutputs: Object.fromEntries(initial.nodeCache),
+        initiallyCompletedNodeIds: [...initial.completedNodes],
         selectedNodeIds: topologicalSort(workflow.nodes, workflow.edges),
         workflow,
       };
@@ -604,16 +615,28 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
         ([call]) => call.node.id === 'film',
       );
       if (!film) throw new Error('The video step was not priced');
-      return film[0].pendingGuideSeconds;
+      return film[0];
     };
 
     it('is priced through the review gate at the length the step draws', async () => {
-      expect(await secondsFor({ duration: 10 })).toBe(10);
-      expect(await secondsFor({})).toBe(8);
+      expect(await filmFor({ duration: 10 })).toMatchObject({
+        pendingGuideSeconds: 10,
+      });
+      expect(await filmFor({})).toMatchObject({ pendingGuideSeconds: 8 });
     });
 
     it('is not assumed for another kind of step', async () => {
-      expect(await secondsFor({ duration: 10 }, 'imageGen')).toBeUndefined();
+      const film = await filmFor({ duration: 10 }, 'imageGen');
+      expect(film.pendingGuideSeconds).toBeUndefined();
+    });
+
+    it('prices a locked guide from its own file while its review runs again', async () => {
+      const videoUrl = 'https://api.test/videos/guide-1';
+      const film = await filmFor({ duration: 10 }, 'orbitBlockout', {
+        videoUrl,
+      });
+      expect(film.pendingGuideSeconds).toBeUndefined();
+      expect(film.inputs.get('videoReference')).toBe(videoUrl);
     });
   });
 

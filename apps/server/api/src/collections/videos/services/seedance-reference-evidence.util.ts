@@ -10,7 +10,7 @@ const SEEDANCE_2_5_REFERENCE_TO_VIDEO_PATTERN =
 const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
 
 /** Seedance 2.0 on fal: combined length of its reference clips. */
-export const SEEDANCE_2_0_MAX_REFERENCE_SECONDS = 15;
+export const SEEDANCE_2_0_REFERENCE_SECONDS = { max: 15, min: 2 } as const;
 
 /** Populated only by tenant-scoped stored-asset lookup and measured file bytes. */
 export interface SeedanceVideoReferenceEvidence {
@@ -149,8 +149,8 @@ export function bindSeedanceVideoReferences(
     !Number.isFinite(inputDuration) ||
     (v25
       ? inputDuration > 30.2
-      : inputDuration < 2 ||
-        inputDuration > SEEDANCE_2_0_MAX_REFERENCE_SECONDS) ||
+      : inputDuration < SEEDANCE_2_0_REFERENCE_SECONDS.min ||
+        inputDuration > SEEDANCE_2_0_REFERENCE_SECONDS.max) ||
     (!v25 &&
       references.reduce((total, reference) => total + reference.sizeBytes, 0) >=
         50_000_000)
@@ -232,16 +232,17 @@ export function assertReplicateVideoReference(
   authorizedDelivery: boolean,
   role: string,
   maxSeconds = 10,
+  minSeconds = 3,
 ): asserts duration is number {
   if (
     typeof duration !== 'number' ||
     !Number.isFinite(duration) ||
-    duration < 3 ||
+    duration < minSeconds ||
     duration > maxSeconds
   )
     throw new HttpException(
       {
-        detail: `The ${role} reference must be a video between 3 and ${maxSeconds} seconds`,
+        detail: `The ${role} reference must be a video between ${minSeconds} and ${maxSeconds} seconds`,
         title: 'Invalid video reference duration',
       },
       HttpStatus.BAD_REQUEST,

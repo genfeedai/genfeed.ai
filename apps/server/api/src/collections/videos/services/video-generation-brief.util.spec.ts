@@ -233,14 +233,18 @@ describe('prepareGenerationBrief reference videos', () => {
     expect(result.compiledDispatch?.reference_videos).toHaveLength(2);
   });
 
-  it('sends Seedance 2.0 Mini a clip up to its own 15 seconds', async () => {
+  it('sends Seedance 2.0 Mini a clip within its own 2 to 15 seconds', async () => {
     const model = MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_0_MINI;
     const { result } = await prepare(model, 12);
 
     expect(result.compiledDispatch?.video_urls).toHaveLength(1);
-    await expect(prepare(model, 16)).rejects.toMatchObject({
-      response: { detail: expect.stringContaining('between 3 and 15 seconds') },
-    });
+    await expect(prepare(model, 2.5)).resolves.toBeDefined();
+    for (const seconds of [1.5, 16])
+      await expect(prepare(model, seconds)).rejects.toMatchObject({
+        response: {
+          detail: expect.stringContaining('between 2 and 15 seconds'),
+        },
+      });
   });
 
   it('leaves other models on the stored key', async () => {

@@ -7,7 +7,6 @@ import {
 } from '@api/collections/videos/services/muse-video-reference-evidence.util';
 import { prepareFalVideoDispatch } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import { prepareSeedanceNativeOutputQuote } from '@api/collections/videos/services/seedance-native-output-quote.util';
-import { seedanceVideoReferenceLimit } from '@api/collections/videos/services/seedance-reference-evidence.util';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import type {
   WorkflowImageProviderPlan,
@@ -31,9 +30,8 @@ import {
   workflowImageReferenceFields,
 } from '@api/collections/workflows/utils/workflow-media-plan-values.util';
 import {
-  PENDING_GUIDE_ASSET_ID,
-  PENDING_GUIDE_URL,
   pendingGuideEvidence,
+  standInForPendingGuide,
 } from '@api/collections/workflows/utils/workflow-pending-guide.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
@@ -121,6 +119,20 @@ function readIdentityReferences(value: unknown): ClipChainIdentityReference[] {
   });
 }
 
+/** The source video and identity stills an output is recorded as made from. */
+function lineageReferences(
+  params: Record<string, unknown>,
+  identityLock: VideoGenerationIdentityLock | undefined,
+): string[] | undefined {
+  const ids = [
+    ...(typeof params.parentIngredientId === 'string'
+      ? [params.parentIngredientId]
+      : []),
+    ...(identityLock?.references.map((reference) => reference.assetId) ?? []),
+  ];
+  return ids.length > 0 ? ids : undefined;
+}
+
 @Traced()
 @Injectable()
 export class WorkflowMediaProviderPlanService {
@@ -159,6 +171,9 @@ export class WorkflowMediaProviderPlanService {
     }
     if (executable.type === 'videoGen') {
       const request = buildVideoGenerationResolverRequest(executable, inputs);
+      // The guide replaces a clip set on the step, so never price that clip.
+      if (pendingGuideSeconds !== undefined)
+        request.params.videoReferences = undefined;
       return this.prepareVideo({
         ...request,
         context,
@@ -513,16 +528,12 @@ export class WorkflowMediaProviderPlanService {
       organizationId: context.organizationId,
       availableAvatarIds,
     });
-    // Only Seedance on fal is priced on the seconds of its reference clip.
-    const isGuidePending =
-      pendingGuideSeconds !== undefined &&
-      videoReferenceAssetIds.length === 0 &&
-      isFalDestination(model) &&
-      seedanceVideoReferenceLimit(model.slice('fal/'.length)) !== null;
-    if (isGuidePending) {
-      videoReferenceAssetIds.push(PENDING_GUIDE_ASSET_ID);
-      referenceReplacements.set(PENDING_GUIDE_ASSET_ID, PENDING_GUIDE_URL);
-    }
+    const guideSeconds = standInForPendingGuide({
+      model,
+      referenceReplacements,
+      seconds: pendingGuideSeconds,
+      videoReferenceAssetIds,
+    });
     await this.resolveExtensionAssetUrls(
       params,
       context,
@@ -592,14 +603,6 @@ export class WorkflowMediaProviderPlanService {
           referenceReplacements,
         ) as Record<string, unknown>)
       : { prompt };
-    const lineageReferences = [
-      ...(typeof params.parentIngredientId === 'string'
-        ? [params.parentIngredientId]
-        : []),
-      ...(identityPlan?.identityLock.references.map(
-        (reference) => reference.assetId,
-      ) ?? []),
-    ];
     const providerPlan = isFalDestination(model)
       ? await this.prepareFalVideoInput({
           model,
@@ -615,7 +618,7 @@ export class WorkflowMediaProviderPlanService {
           referenceReplacements,
           endFrameId,
           nodeId: node.id,
-          pendingGuideSeconds: isGuidePending ? pendingGuideSeconds : undefined,
+          pendingGuideSeconds: guideSeconds,
         })
       : {
           provider: 'replicate' as const,
@@ -647,8 +650,7 @@ export class WorkflowMediaProviderPlanService {
         providerData: toRedactedVideoGenerationBriefProviderData(
           compiled.evidence,
         ),
-        references:
-          lineageReferences.length > 0 ? lineageReferences : undefined,
+        references: lineageReferences(params, identityPlan?.identityLock),
         userId: context.userId,
       },
     };

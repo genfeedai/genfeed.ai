@@ -5,7 +5,7 @@ import { attachAvatarAudioToCompiledDispatch } from '@api/collections/videos/ser
 import { assertMinimaxH3ReferenceDurations } from '@api/collections/videos/services/minimax-h3-reference.util';
 import {
   assertSeedanceReferenceVideoDuration,
-  SEEDANCE_2_0_MAX_REFERENCE_SECONDS,
+  SEEDANCE_2_0_REFERENCE_SECONDS,
 } from '@api/collections/videos/services/seedance-reference-evidence.util';
 import type { ResolvedVideoGenerationRequest } from '@api/collections/videos/services/video-generation.types';
 import { buildVideoDirection } from '@api/collections/videos/services/video-generation-direction.util';
@@ -43,7 +43,10 @@ function videoReferenceOptions(
   model: string | undefined,
 ): StoredVideoReferenceOptions | undefined {
   if (model === MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_0_MINI)
-    return { maxSeconds: SEEDANCE_2_0_MAX_REFERENCE_SECONDS };
+    return {
+      maxSeconds: SEEDANCE_2_0_REFERENCE_SECONDS.max,
+      minSeconds: SEEDANCE_2_0_REFERENCE_SECONDS.min,
+    };
   const limits = model ? getProviderVideoInputLimits(model) : undefined;
   return limits ? { limits, namedSource: true } : undefined;
 }
