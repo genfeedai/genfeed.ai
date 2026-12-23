@@ -759,6 +759,26 @@ describe('AgentTurnRoundRunnerService generate recovery', () => {
     });
   });
 
+  it('keeps one card when a repeated tool call returns the same card id', async () => {
+    const state = createState();
+    for (const title of ['First', 'Second']) {
+      executeTool.mockResolvedValueOnce({
+        creditsUsed: 0,
+        nextActions: [{ id: 'ads', title, type: 'ads_search_results_card' }],
+        success: true,
+      });
+      await round({
+        allowed: ['get_ads_research'],
+        args: {},
+        name: 'get_ads_research',
+        state,
+      });
+    }
+    expect(state.uiActions).toEqual([
+      { id: 'ads', title: 'Second', type: 'ads_search_results_card' },
+    ]);
+  });
+
   it('routes an allowed identity call with its Library portrait and narration intact', async () => {
     const args = { photoIngredientId: 'portrait', audioIngredientId: 'audio' };
     await round({

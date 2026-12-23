@@ -89,10 +89,8 @@ export function AgentInputRequestOverlay({
 
   const answers = isControlled ? controlledAnswers : localAnswers;
   const questionIndex = controlledQuestionIndex ?? localQuestionIndex;
-  const submissionError =
-    controlledSubmissionError !== undefined
-      ? controlledSubmissionError
-      : localSubmissionError;
+  // A clicked choice is submitted here even when the composer holds the draft.
+  const submissionError = controlledSubmissionError ?? localSubmissionError;
 
   const progress = useMemo(
     () => derivePendingInputProgress(questions, answers, questionIndex),

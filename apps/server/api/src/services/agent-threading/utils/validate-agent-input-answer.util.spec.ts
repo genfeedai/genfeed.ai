@@ -132,3 +132,106 @@ describe('validateAgentInputAnswer', () => {
     ).toThrow('This request was already answered.');
   });
 });
+
+describe('validateAgentInputAnswer with batched questions', () => {
+  const INDUSTRY = {
+    allowFreeText: true,
+    header: 'Industry',
+    id: 'industry',
+    options: [
+      { id: 'saas', label: 'SaaS / software' },
+      { id: 'other', label: 'Other' },
+    ],
+    prompt: 'Which industry?',
+  };
+  const OBJECTIVE = {
+    allowFreeText: false,
+    id: 'objective',
+    isMultiSelect: true,
+    maxSelections: 2,
+    options: [
+      { id: 'leads', label: 'Leads' },
+      { id: 'sales', label: 'Sales' },
+      { id: 'other', label: 'Other' },
+    ],
+    prompt: 'Which objective?',
+    title: 'Objective',
+  };
+  // The server stores the first question's choices on the request itself.
+  const BATCH = {
+    ...REQUEST,
+    allowFreeText: true,
+    options: INDUSTRY.options,
+    questions: [INDUSTRY, OBJECTIVE],
+  };
+  const answerBatch = (
+    answer: string,
+    optionIds?: string[],
+    request: Record<string, unknown> = BATCH,
+  ) => validateAgentInputAnswer(request, { ...PARAMS, answer, optionIds });
+
+  it.each([
+    [
+      'one pick each',
+      'Industry: SaaS / software\nObjective: Leads',
+      ['saas', 'leads'],
+    ],
+    [
+      'several picks',
+      'Industry: Other\nObjective: Leads, Sales',
+      ['other', 'leads', 'sales'],
+    ],
+    [
+      'the same key in both',
+      'Industry: Other\nObjective: Other',
+      ['other', 'other'],
+    ],
+    [
+      'typed, then picked',
+      'Industry: Dental\nclinics\nObjective: Leads',
+      ['leads'],
+    ],
+    ['labels without keys', 'Industry: Dental\nObjective: Leads', undefined],
+  ])('accepts %s', (_name, answer, optionIds) => {
+    expect(answerBatch(answer, optionIds)).toBe(answer);
+  });
+
+  it.each([
+    [
+      'a key of no question',
+      'Industry: SaaS / software\nObjective: Leads',
+      ['saas', 'nope'],
+    ],
+    [
+      'a key that does not match the text',
+      'Industry: SaaS / software\nObjective: Leads',
+      ['saas', 'sales'],
+    ],
+    [
+      'too many picks',
+      'Industry: Other\nObjective: Leads, Sales, Other',
+      ['other', 'leads', 'sales', 'other'],
+    ],
+    ['a missing question', 'Industry: SaaS / software', ['saas']],
+    [
+      'typed text where only choices are allowed',
+      'Industry: Dental\nObjective: Fame',
+      undefined,
+    ],
+    ['an empty line', 'Industry: \nObjective: Leads', ['leads']],
+  ])('rejects %s', (_name, answer, optionIds) => {
+    expect(() => answerBatch(answer, optionIds)).toThrow(
+      'Answer every question with its available options.',
+    );
+  });
+
+  it('accepts one free answer when every question takes typed text', () => {
+    const request = {
+      ...BATCH,
+      questions: [INDUSTRY, { ...OBJECTIVE, allowFreeText: true }],
+    };
+    expect(answerBatch('SaaS, and we want leads', undefined, request)).toBe(
+      'SaaS, and we want leads',
+    );
+  });
+});

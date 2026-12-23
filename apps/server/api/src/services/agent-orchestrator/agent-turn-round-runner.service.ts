@@ -680,8 +680,11 @@ export class AgentTurnRoundRunnerService {
     const durationMs = finishedAt - startTime;
     state.artifactMetadata.push(buildArtifactMetadata(result.data, context));
 
-    if (result.nextActions?.length) {
-      state.uiActions.push(...result.nextActions);
+    for (const action of result.nextActions ?? []) {
+      // An id names one card: a later copy replaces it, as the live stream does.
+      const existing = state.uiActions.findIndex(({ id }) => id === action.id);
+      if (existing === -1) state.uiActions.push(action);
+      else state.uiActions[existing] = action;
     }
     const terminal = resolveTerminalToolOutcome(toolName, toolParams, result);
     if (result.requiresConfirmation) {

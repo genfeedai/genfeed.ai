@@ -88,6 +88,42 @@ describe('AgentAdsResearchToolHandler CTA hrefs', () => {
     ]);
   });
 
+  it('gives searches that show the same ads one card id', async () => {
+    vi.useFakeTimers();
+    try {
+      const found = (platform: string, ids: string[]) => ({
+        connectedAds: [],
+        filters: {},
+        publicAds: ids.map((id) => ({ id, source: 'public' })),
+        summary: {
+          connectedCount: 0,
+          publicCount: ids.length,
+          reviewPolicy: 'manual',
+          selectedPlatform: platform,
+        },
+      });
+      const { handler } = createHandler({
+        listAds: vi
+          .fn()
+          .mockResolvedValueOnce(found('all', []))
+          .mockResolvedValueOnce(found('meta', []))
+          .mockResolvedValueOnce(found('meta', ['ad-1']))
+          .mockResolvedValueOnce(found('meta', ['ad-2'])),
+      });
+      const ids: (string | undefined)[] = [];
+      for (let search = 0; search < 4; search += 1) {
+        const result = await handler.listAdsResearch({}, CONTEXT);
+        ids.push(result.nextActions?.[0]?.id);
+        vi.advanceTimersByTime(5_000);
+      }
+
+      expect(ids[1]).toBe(ids[0]);
+      expect(new Set(ids).size).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("hands every ads read the calling key's brand limit", async () => {
     const limit = { allowedBrandIds: ['brand-1'], isApiKey: true };
     const refuseUnlimited = (position: number) =>

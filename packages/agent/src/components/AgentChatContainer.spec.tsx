@@ -14,6 +14,7 @@ import {
   IDLE_RUN,
   runKeyFor,
 } from '@genfeedai/agent/stores/agent-chat.store.run';
+import { logger } from '@genfeedai/services/core/logger.service';
 import {
   act,
   fireEvent,
@@ -945,6 +946,44 @@ describe('AgentChatContainer', () => {
       expect.objectContaining({ threadId: 'thread-1' }),
     );
     expect(adoptRun).not.toHaveBeenCalled();
+  });
+
+  it('keeps a refused answer on its question instead of reporting a failed run', async () => {
+    const reportError = vi
+      .spyOn(logger, 'error')
+      .mockImplementation(() => undefined);
+    const refusal = new Error('Choose one of the available options.');
+    storeState.pendingInputRequest = {
+      allowFreeText: false,
+      inputRequestId: 'industry',
+      options: [{ id: 'saas', label: 'SaaS' }],
+      prompt: 'Which industry?',
+      runId: 'run-1',
+      threadId: 'thread-1',
+      title: 'Industry',
+    };
+    storeState.messages = [buildAssistantMessage()];
+    const apiService = createApiService({
+      respondToInputRequest: vi.fn().mockRejectedValue(refusal),
+    });
+    render(<AgentChatContainer apiService={apiService as never} isStreaming />);
+
+    fireEvent.click(screen.getByRole('button', { name: /SaaS/ }));
+
+    // The question says it, once.
+    expect(await screen.findByText('failed')).toBeVisible();
+    expect(storeState.setError.mock.calls.flat().filter(Boolean)).toEqual([]);
+    expect(storeState.addWorkEvent.mock.lastCall?.[0]).toMatchObject({
+      detail: 'Which industry?',
+      event: AgentWorkEventType.INPUT_REQUESTED,
+      inputRequestId: 'industry',
+      status: AgentWorkEventStatus.PENDING,
+    });
+    expect(reportError).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ error: refusal, reportToSentry: true }),
+    );
+    reportError.mockRestore();
   });
 
   it('does not resurrect input after a failed acknowledgement replays a completed continuation', async () => {

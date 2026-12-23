@@ -2,6 +2,7 @@ import type {
   AgentInputOption,
   AgentInputRequest,
 } from '@genfeedai/agent/models/agent-chat.model';
+import { resolveInputQuestionHeader } from '@genfeedai/contracts/interfaces';
 
 export interface NormalizedInputQuestion {
   allowFreeText: boolean;
@@ -67,10 +68,7 @@ export function normalizeInputRequestQuestions(
   if (request.questions && request.questions.length > 0) {
     return request.questions.map((question, index) => ({
       allowFreeText: question.allowFreeText ?? request.allowFreeText !== false,
-      header:
-        question.header?.trim() ||
-        question.title?.trim() ||
-        `Question ${index + 1}`,
+      header: resolveInputQuestionHeader(question, index),
       id: question.id,
       isMultiSelect: question.isMultiSelect === true,
       maxSelections: question.maxSelections,
