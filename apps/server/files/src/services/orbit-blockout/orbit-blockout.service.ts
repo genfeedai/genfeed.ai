@@ -1,3 +1,4 @@
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
@@ -6,7 +7,6 @@ import {
   renderOrbitFrame,
 } from '@files/services/orbit-blockout/orbit-blockout.scene';
 import { Inject, Injectable } from '@nestjs/common';
-import sharp from 'sharp';
 
 const FPS = 24;
 /** Frames rasterized at once; each one is a full uncompressed picture. */
@@ -46,7 +46,7 @@ export class OrbitBlockoutService {
     frame: number,
     framesDir: string,
   ): Promise<void> {
-    await sharp(Buffer.from(renderOrbitFrame(scene, frame / FPS)))
+    await safeSharp(Buffer.from(renderOrbitFrame(scene, frame / FPS)))
       .removeAlpha()
       .png({ compressionLevel: 1 })
       .toFile(
