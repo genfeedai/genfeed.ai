@@ -60,8 +60,10 @@ const FIGURE_COLORS: readonly Vector[] = [
   [31, 111, 224],
   [242, 208, 0],
 ];
-const FACE_COLOR: Vector = [24, 24, 24];
+const SKIN_COLOR: Vector = [240, 200, 170];
+const DARK_COLOR: Vector = [24, 24, 24];
 const SCENERY_COLOR: Vector = [128, 130, 134];
+const WINDOW_COLOR: Vector = [74, 82, 96];
 const SKY = 'rgb(214,216,220)';
 const FLOOR = 'rgb(168,170,174)';
 const GRID = 'rgb(140,142,146)';
@@ -81,20 +83,39 @@ const SCENERY = [
   { angle: 330, height: 0.9, width: 0.3 },
 ] as const;
 
-const FIGURE_PARTS: readonly {
+type FigurePart = {
   center: Vector;
-  isFace?: true;
+  /** Its own color; without one it takes the color of the figure. */
+  color?: Vector;
   size: Vector;
   /** Which way this limb swings while the other one goes the opposite way. */
   swing?: 1 | -1;
-}[] = [
-  { center: [-0.11, 0.42, 0], swing: 1, size: [0.17, 0.84, 0.2] },
-  { center: [0.11, 0.42, 0], swing: -1, size: [0.17, 0.84, 0.2] },
+};
+
+/** Face and feet make front and back unmistakable to the video model. */
+const FIGURE_PARTS: readonly FigurePart[] = [
+  { center: [-0.11, 0.47, 0], size: [0.17, 0.74, 0.2], swing: 1 },
+  { center: [0.11, 0.47, 0], size: [0.17, 0.74, 0.2], swing: -1 },
+  {
+    center: [-0.11, 0.05, 0.07],
+    color: DARK_COLOR,
+    size: [0.17, 0.1, 0.34],
+    swing: 1,
+  },
+  {
+    center: [0.11, 0.05, 0.07],
+    color: DARK_COLOR,
+    size: [0.17, 0.1, 0.34],
+    swing: -1,
+  },
   { center: [0, 1.13, 0], size: [0.42, 0.58, 0.24] },
-  { center: [-0.28, 1.1, 0], swing: -1, size: [0.12, 0.62, 0.16] },
-  { center: [0.28, 1.1, 0], swing: 1, size: [0.12, 0.62, 0.16] },
+  { center: [-0.28, 1.1, 0], size: [0.12, 0.62, 0.16], swing: -1 },
+  { center: [0.28, 1.1, 0], size: [0.12, 0.62, 0.16], swing: 1 },
   { center: [0, 1.6, 0], size: [0.25, 0.36, 0.26] },
-  { center: [0, 1.65, 0.14], isFace: true, size: [0.2, 0.09, 0.02] },
+  { center: [0, 1.57, 0.14], color: SKIN_COLOR, size: [0.21, 0.26, 0.02] },
+  { center: [-0.05, 1.62, 0.16], color: DARK_COLOR, size: [0.04, 0.05, 0.01] },
+  { center: [0.05, 1.62, 0.16], color: DARK_COLOR, size: [0.04, 0.05, 0.01] },
+  { center: [0, 1.56, 0.17], color: SKIN_COLOR, size: [0.04, 0.07, 0.05] },
 ];
 
 const BOX_FACES: readonly { corners: readonly number[]; normal: Vector }[] = [
@@ -290,15 +311,31 @@ export function orbitCast(
   };
 }
 
+/** Rows of windows on the side facing the characters, so a block reads as a building. */
+function windows([width, height]: Vector): { center: Vector; size: Vector }[] {
+  const spacing = 0.9;
+  const columns = Math.max(Math.floor(width / spacing), 1);
+  const rows = Math.max(Math.floor(height / spacing), 1);
+  const [across, up] = [width / columns, height / rows];
+  return Array.from({ length: columns * rows }, (_, index) => ({
+    center: [
+      ((index % columns) + 0.5) * across - width / 2,
+      (Math.floor(index / columns) + 0.5) * up - height / 2,
+      -width / 2 - 0.02,
+    ],
+    size: [across * 0.55, up * 0.6, 0.02],
+  }));
+}
+
 function sceneBoxes(scene: OrbitBlockoutScene, seconds: number): Box[] {
   const { facing, offset, swing } = orbitCast(scene, seconds);
   const yaw = (facing * Math.PI) / 180;
   const figures = figurePositions(scene.characters).flatMap(([x, , z], index) =>
-    FIGURE_PARTS.map(({ center, isFace, size, swing: side = 0 }): Box => {
+    FIGURE_PARTS.map(({ center, color, size, swing: side = 0 }): Box => {
       const part = turn([center[0], center[1], center[2] + side * swing], yaw);
       return {
         center: [part[0] + x + offset[0], part[1], part[2] + z + offset[2]],
-        color: isFace ? FACE_COLOR : (FIGURE_COLORS[index] as Vector),
+        color: color ?? (FIGURE_COLORS[index] as Vector),
         size,
         yaw,
       };
@@ -306,14 +343,22 @@ function sceneBoxes(scene: OrbitBlockoutScene, seconds: number): Box[] {
   );
   // Outside the widest orbit, so scenery is only ever behind the characters.
   const reach = closestDistance(scene) * OPENING_DISTANCE;
-  const scenery = SCENERY.map(({ angle, height, width }): Box => {
+  const scenery = SCENERY.flatMap(({ angle, height, width }): Box[] => {
     const size: Vector = [width * reach, height * reach * 0.6, width * reach];
-    return {
-      center: onCircle(angle, reach * 1.7, size[1] / 2),
-      color: SCENERY_COLOR,
-      size,
-      yaw: (angle * Math.PI) / 180,
-    };
+    const center = onCircle(angle, reach * 1.7, size[1] / 2);
+    const yaw = (angle * Math.PI) / 180;
+    return [
+      { center, color: SCENERY_COLOR, size, yaw },
+      ...windows(size).map((pane): Box => {
+        const [x, y, z] = turn(pane.center, yaw);
+        return {
+          center: [center[0] + x, center[1] + y, center[2] + z],
+          color: WINDOW_COLOR,
+          size: pane.size,
+          yaw,
+        };
+      }),
+    ];
   });
   return [...scenery, ...figures];
 }
