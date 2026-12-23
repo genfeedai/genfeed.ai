@@ -29,7 +29,8 @@ import { WorkspaceContextSidebarRail } from '@/components/workspace-shell/Worksp
 import { CONNECTORS_MENU_ITEMS } from '@/config/connectors-menu-items.config';
 import { translateMenuLabel } from '@/config/menu-labels';
 import SettingsModalFrame, {
-  ModalPageHeader,
+  ModalPageCrumb,
+  ModalPageToolbar,
   useModalHeaderSlot,
 } from '@/features/settings/modal/SettingsModalFrame';
 import { ConnectorsModalTrailProvider } from './connectors-modal-trail.context';
@@ -105,9 +106,9 @@ function ConnectorsModalSidebar(): ReactElement | null {
 /**
  * Connectors over whatever page the person is on, so they never leave the
  * agent conversation to connect an account, an agent or a key. It is the
- * shared full-size dialog with a menu column and a page area; each section is
- * the same component its page renders, and the page header fills a slot inside
- * the dialog instead of the shell's.
+ * shared full-size dialog with a menu column and a page area; the header is the
+ * breadcrumb ("Connectors / Socials") and each section is the same component its
+ * page renders, with its actions in a toolbar at the top of the page.
  */
 export default function ConnectorsModal(): ReactElement | null {
   const { close, section: requestedSection, select } = useConnectorsModal();
@@ -205,6 +206,23 @@ function ConnectorsModalDialog({
             label: translate('connectors'),
             offersAllOrganizations: true,
           }}
+          headerContent={
+            <ModalPageCrumb
+              label={sectionLabel}
+              refs={refs}
+              testId="connectors-modal"
+              trail={
+                <Breadcrumb className="min-w-0 flex-1 has-[>ol:empty]:hidden">
+                  <BreadcrumbList
+                    className="flex-nowrap gap-3 empty:hidden sm:gap-3"
+                    data-modal-trail=""
+                    data-testid="connectors-modal-trail"
+                    ref={setTrailElement}
+                  />
+                </Breadcrumb>
+              }
+            />
+          }
           menu={
             visibleItems.length === 0 ? (
               <EmptyState
@@ -235,21 +253,7 @@ function ConnectorsModalDialog({
           title={translate('connectors')}
         >
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <ModalPageHeader
-              label={sectionLabel}
-              refs={refs}
-              testId="connectors-modal"
-              trail={
-                <Breadcrumb className="min-w-0 flex-1 empty:hidden">
-                  <BreadcrumbList
-                    className="empty:hidden"
-                    data-modal-trail=""
-                    data-testid="connectors-modal-trail"
-                    ref={setTrailElement}
-                  />
-                </Breadcrumb>
-              }
-            />
+            <ModalPageToolbar refs={refs} testId="connectors-modal" />
             <MultiOrgScopeBanner />
             <AppPageIntlProvider pages={messages}>
               <DialogInlineProvider>

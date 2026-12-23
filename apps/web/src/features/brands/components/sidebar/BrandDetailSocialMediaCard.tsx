@@ -741,7 +741,7 @@ export default function BrandDetailSocialMediaCard({
     }
 
     return (
-      <>
+      <div className="flex flex-col gap-4">
         {importOffers}
         <AccountsTable
           accountHealth={healthRows}
@@ -763,7 +763,7 @@ export default function BrandDetailSocialMediaCard({
           onOpenChange={setIsLiveOpen}
           open={isLiveOpen}
         />
-      </>
+      </div>
     );
   }
 

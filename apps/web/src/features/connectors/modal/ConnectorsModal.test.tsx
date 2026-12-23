@@ -226,7 +226,7 @@ describe('ConnectorsModal', () => {
     ).toHaveAttribute('aria-current', 'page');
   });
 
-  it("puts a section's controls in the page, right of the title, never in the modal bar", () => {
+  it('names the section once, in the window header, and keeps its controls in the page', () => {
     render(<ConnectorsModal />);
 
     expect(
@@ -236,12 +236,14 @@ describe('ConnectorsModal', () => {
       ),
     ).not.toBeInTheDocument();
     expect(
-      within(screen.getByTestId('connectors-modal-title-row')).getByTestId(
+      within(screen.getByTestId('connectors-modal-header')).getByTestId(
         'connectors-modal-title',
       ),
     ).toHaveTextContent('Socials');
+    const page = within(screen.getByTestId('connectors-modal-page'));
+    expect(page.queryByRole('heading', { name: 'Socials' })).toBeNull();
     expect(
-      within(screen.getByTestId('page-header-controls')).getByRole('button', {
+      within(page.getByTestId('page-header-controls')).getByRole('button', {
         name: 'Filters',
       }),
     ).toBeInTheDocument();
@@ -259,7 +261,7 @@ describe('ConnectorsModal', () => {
     ).toBeInTheDocument();
   });
 
-  it('has a titled bar and names the scope in the menu, with no breadcrumb or switchers', () => {
+  it('names the window in the header and the scope in the menu, with no switchers', () => {
     render(<ConnectorsModal />);
 
     expect(screen.getByTestId('connectors-modal-header')).toHaveTextContent(
@@ -275,7 +277,11 @@ describe('ConnectorsModal', () => {
     modal.subPage = true;
     render(<ConnectorsModal />);
 
-    const trail = within(screen.getByTestId('connectors-modal-trail'));
+    const trail = within(
+      within(screen.getByTestId('connectors-modal-header')).getByTestId(
+        'connectors-modal-trail',
+      ),
+    );
     expect(trail.getByText('Connect account')).toHaveAttribute(
       'aria-current',
       'page',

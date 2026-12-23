@@ -356,7 +356,7 @@ export default function IngredientsList({
       {isRecoveryView ? null : selectionChrome}
 
       {isUsingCache && (
-        <Alert variant="warning">
+        <Alert className="mb-4" variant="warning">
           <AlertTitle>Live ingredients are unavailable.</AlertTitle>
           <AlertDescription>
             Showing cached ingredients

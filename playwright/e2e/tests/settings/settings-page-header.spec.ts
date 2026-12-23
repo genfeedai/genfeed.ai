@@ -8,10 +8,11 @@ import { SettingsPage } from '../../pages/settings.page';
 import { brandPath } from '../../utils/app-chrome';
 
 /**
- * The page header on brand settings pages and on the brand's Socials page in
- * Connectors: the title on the left, every button
+ * The page header on brand settings pages: the title on the left, every button
  * to its right on the same row, then one full-width search row when the page
- * has a search. Pages without a search have no second row.
+ * has a search. Pages without a search have no second row. In the Connectors
+ * modal the title is a crumb in the window header and the buttons are in the
+ * page's toolbar.
  */
 
 async function top(locator: Locator): Promise<number> {
@@ -29,14 +30,14 @@ async function right(locator: Locator): Promise<number> {
 test.describe('Settings page header', () => {
   test.setTimeout(90_000);
 
-  test('Socials puts Connect account in its page, right of the title, never in the modal bar', async ({
+  test('Socials is a crumb in the modal bar, with Connect account in its page', async ({
     authenticatedPage,
   }, testInfo) => {
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.open(brandPath(getConnectorsLandingPath('socials')));
 
-    // The modal bar holds its name only; the section's main button sits at
-    // the right of the title row inside the page.
+    // The modal bar is the breadcrumb; the section's main button sits at the
+    // right of the toolbar inside the page.
     const modal = authenticatedPage.getByTestId('connectors-modal');
     const bar = modal.getByTestId('connectors-modal-header');
     // The bar's visible name; its screen-reader description repeats it.
@@ -47,15 +48,20 @@ test.describe('Settings page header', () => {
       bar.getByRole('button', { name: /^Connect account/i }),
     ).toHaveCount(0);
 
-    const title = modal.getByTestId('connectors-modal-title');
-    await expect(title).toHaveText('Socials');
-    const row = modal.getByTestId('connectors-modal-title-row');
+    await expect(bar.getByTestId('connectors-modal-title')).toHaveText(
+      'Socials',
+    );
+    await expect(
+      modal
+        .getByTestId('connectors-modal-page')
+        .getByRole('heading', { name: 'Socials' }),
+    ).toHaveCount(0);
+    const row = modal.getByTestId('page-toolbar');
     const button = row
       .getByTestId('page-header-primary')
       .getByRole('button', { name: /^Connect account/i });
     await expect(button).toBeVisible();
     expect(await top(button)).toBeGreaterThan(await top(bar));
-    expect(Math.abs((await top(button)) - (await top(title)))).toBeLessThan(24);
     expect(await right(button)).toBeGreaterThan((await right(row)) - 64);
     await authenticatedPage.setViewportSize({ width: 1024, height: 800 });
     await expect(button).toBeVisible();
