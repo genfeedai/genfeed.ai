@@ -82,6 +82,11 @@ const openAtFullPrice = (
   open: (applied: undefined) => Promise<string>,
 ) => open(undefined);
 
+/** A check that finds the right people in every picture. */
+const sameCast = {
+  keep: async (_reference: string, _picture: string, drawn: object) => drawn,
+} as never;
+
 describe.skipIf(!connectionString)('anonymous film orders', () => {
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: connectionString ?? '' }),
@@ -379,6 +384,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
           {} as never,
           {} as never,
           { ingredientsEndpoint: 'https://test.invalid' } as never,
+          sameCast,
         ),
         { send: async () => undefined } as never,
         storage as never,
@@ -527,6 +533,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         {} as never,
         {} as never,
         { ingredientsEndpoint: 'https://test.invalid' } as never,
+        sameCast,
       ),
       { send: async () => undefined } as never,
       storage as never,
@@ -673,6 +680,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
           }),
         } as never,
         { ingredientsEndpoint: 'https://test.invalid' } as never,
+        sameCast,
       );
       const sent: string[] = [];
       const worker = () =>

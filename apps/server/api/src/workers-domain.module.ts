@@ -137,6 +137,7 @@ import { DmCampaignExecutorService } from '@api/services/campaign/dm-campaign-ex
 import { ContentOrchestrationService } from '@api/services/content-orchestration/content-orchestration.service';
 import { StepExecutorService } from '@api/services/content-orchestration/step-executor.service';
 import { TelegramDistributionService } from '@api/services/distribution/telegram/telegram-distribution.service';
+import { EmailMediaModule } from '@api/services/email-media/email-media.module';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { DiscordWebhookService } from '@api/services/integrations/discord/services/discord-webhook.service';
@@ -484,6 +485,7 @@ const WORKER_DOMAIN_SERVICES = [
     OutliersCoreModule,
     CacheModule,
     ConfigModule,
+    EmailMediaModule,
     HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
     LoggerModule,
     MediaUrlsModule,

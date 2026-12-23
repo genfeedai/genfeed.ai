@@ -37,6 +37,7 @@ export const MODEL_CALLERS: Readonly<Record<string, ModelCallerEntry>> =
         'collections/library-auto-sort/services/library-auto-sort.service.ts',
         'collections/contexts/services/knowledge-conflict-judge.service.ts',
         'collections/personas/services/character-image-inspection.service.ts',
+        'events/event-film-cast.service.ts',
         'services/brand-publish-policy/brand-policy-judge.service.ts',
         'services/brand-validation/brand-fact-check.service.ts',
         'services/content-quality/content-quality-scorer.service.ts',

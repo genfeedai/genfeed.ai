@@ -4,6 +4,7 @@ import {
   type ServerCredentialStore,
 } from '@api/server.dependencies';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { createChannelDisconnectedActivity } from '@api/services/activity-recording/channel-disconnected-activity.util';
 import {
   downloadPublisherAttachment,
   type PublisherAttachment,
@@ -27,17 +28,12 @@ import type { ProviderVerificationPage } from '@api/services/integrations/publis
 import type { PublishContext } from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import { PROVIDER_VERIFICATION_REQUEST_TIMEOUT_MS } from '@api/services/integrations/publishers/publisher-verification.util';
 import { parseBlueskyVerificationPage } from '@api/services/integrations/publishers/publisher-verification-pages.util';
-import type { AlertEmailNotificationPayload } from '@api/services/notifications/workflow-notifications/workflow-notification.constants';
 import { createSafeWebhookHttpsAgent } from '@api/shared/utils/webhook-validator/webhook-validator.util';
 import type {
   NodeSavedSession,
   OAuthSession,
 } from '@atproto/oauth-client-node';
-import {
-  ActivityKey,
-  ActivitySource,
-  CredentialPlatform,
-} from '@genfeedai/contracts';
+import { CredentialPlatform } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -330,25 +326,12 @@ export class BlueskyService {
     }
     await this.credentialsService.patch(credential.id, { isConnected: false });
 
-    const handle =
-      credential.externalHandle ?? credential.externalName ?? 'Bluesky account';
-    const alertPayload: AlertEmailNotificationPayload = {
-      event: 'channel_disconnected',
-      kind: 'alert_email',
-      label: handle,
-      summary:
-        'Bluesky no longer accepts the connected session. Posts scheduled on this account will fail until you reconnect it.',
-      version: 1,
-    };
-    await this.activityRecorder.record({
-      alert: { payload: alertPayload },
-      brandId: credential.brandId ?? undefined,
-      key: ActivityKey.SOCIAL_INTEGRATION_DISCONNECTED,
-      organizationId: credential.organizationId ?? null,
-      source: ActivitySource.SOCIAL_INTEGRATION,
-      userId: credential.userId ?? undefined,
-      value: 'Bluesky integration disconnected: session no longer accepted',
-    });
+    await this.activityRecorder.record(
+      createChannelDisconnectedActivity(
+        credential,
+        'session no longer accepted',
+      ),
+    );
   }
 
   /** Facets for a post, with each mention resolved to a DID. */

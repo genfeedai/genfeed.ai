@@ -24,6 +24,7 @@ describe('createPublishFailedActivity', () => {
   it('writes the failure email: the post, the channel and why', () => {
     const post = {
       brandId: 'brand-1',
+      credentialId: 'cred-1',
       description: '<p>Shipped the   weekly batch</p>',
       id: 'post-1',
       organizationId: 'org-1',
@@ -33,10 +34,11 @@ describe('createPublishFailedActivity', () => {
 
     expect(createPublishFailedActivity(post, 'Provider failed').alert).toEqual({
       payload: {
+        credentialId: 'cred-1',
         event: 'post_failed',
         kind: 'alert_email',
         label: 'Shipped the weekly batch',
-        summary: 'It was not published to twitter: Provider failed',
+        summary: 'It was not published to X: Provider failed',
         version: 1,
       },
     });
@@ -56,7 +58,7 @@ describe('createPublishFailedActivity', () => {
 
     expect(payload.label).toBe(`${'x'.repeat(79)}…`);
     expect(payload.summary).toBe(
-      `It was not published to twitter: ${'y'.repeat(300)}`,
+      `It was not published to X: ${'y'.repeat(300)}`,
     );
   });
 });
