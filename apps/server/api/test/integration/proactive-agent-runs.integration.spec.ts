@@ -488,6 +488,7 @@ describe('proactive organization to strategy run and attributed draft integratio
       logger as never,
       { get: () => undefined },
       new AgentAutopilotScheduleService(prisma as never, {} as never),
+      { distributionBrandIds: async () => undefined } as never,
     );
     const schedules = new PlatformWorkflowSchedulesService(
       prisma as never,

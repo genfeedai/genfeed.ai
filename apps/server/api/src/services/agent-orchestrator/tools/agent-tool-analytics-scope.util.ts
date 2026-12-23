@@ -10,7 +10,10 @@ import {
 import { traced } from '@libs/tracing/traced';
 import { ForbiddenException } from '@nestjs/common';
 
-/** Tools that answer with how the organization's posts and accounts performed. */
+/**
+ * Tools that answer with how the organization's posts and accounts performed,
+ * or with the content of its brands.
+ */
 const ANALYTICS_TOOLS: ReadonlySet<CuratedActionName> = new Set([
   'analyze_performance',
   'build_prep_brief',
@@ -25,6 +28,8 @@ const ANALYTICS_TOOLS: ReadonlySet<CuratedActionName> = new Set([
   'get_newsletter_subscribers',
   'get_outlier_posts',
   'get_outreach_sequence_analytics',
+  'get_stalled_items',
+  'get_top_ingredients',
   'get_what_worked',
   'prepare_ad_launch_review',
   'update_goal',

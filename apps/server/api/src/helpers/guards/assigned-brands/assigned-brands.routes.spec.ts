@@ -47,11 +47,13 @@ const guard = new AssignedBrandsGuard(
 
 const ROUTES: ReadonlyArray<[Type, string]> = [
   [AgentStrategiesController, 'listReports'],
+  [AgentStrategiesController, 'reportNow'],
   [BrandMemoryController, 'getMemory'],
   [BrandMemoryController, 'getInsights'],
   [CampaignsController, 'compare'],
   [CreativePatternsController, 'findAll'],
   [InsightsController, 'getForecast'],
+  [InsightsController, 'updateInsight'],
   [OutliersController, 'list'],
   [OutliersController, 'rankedPosts'],
   [PersonasContentController, 'publish'],

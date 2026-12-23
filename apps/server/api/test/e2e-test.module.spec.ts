@@ -15,6 +15,7 @@
  * fails fast on the PR that breaks it.
  */
 
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AgentGoalsService } from '@api/collections/agent-goals/services/agent-goals.service';
 import { AgentStrategyAutopilotPerformanceService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-performance.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
@@ -334,6 +335,7 @@ describe('E2E fixture contracts', () => {
         { provide: SYSTEM_WORKFLOW_RUNNER, useValue: {} },
         { provide: CreditsUtilsService, useValue: {} },
         { provide: AgentGoalsService, useValue: {} },
+        { provide: BrandAccessService, useValue: {} },
       ],
     });
     const moduleRef = await Test.createTestingModule({

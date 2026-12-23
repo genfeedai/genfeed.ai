@@ -1,3 +1,5 @@
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { runForMemberBrands } from '@api/authorization/brand-access/run-for-member-brands.util';
 import { AgentGoalsService } from '@api/collections/agent-goals/services/agent-goals.service';
 import { lockAgentStrategy } from '@api/collections/agent-strategies/services/agent-strategies.service';
 import type { AgentStrategyPerformanceSnapshot } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.types';
@@ -26,6 +28,7 @@ import {
 import { AUTOMATION_WORKFLOW_IDS } from '@api/collections/workflows/services/automation-workflow-definitions';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import type { AgentRunBriefTargets } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { CacheService } from '@api/services/cache/cache.service';
@@ -50,8 +53,9 @@ import {
 } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
-import { Inject, Injectable } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 
 type AgentAutopilotWorkflowAction =
   typeof AUTOMATION_WORKFLOW_IDS.AGENT_PROACTIVE;
@@ -161,6 +165,7 @@ export class AgentAutopilotWorkflowService {
     @Inject(ConfigService)
     private readonly dispatchDatabaseConfig: ProactiveDispatchDatabaseConfig,
     private readonly schedule: AgentAutopilotScheduleService,
+    private readonly brandAccess: BrandAccessService,
   ) {}
 
   async beginProactiveStrategies(
@@ -369,7 +374,6 @@ export class AgentAutopilotWorkflowService {
         executeDueProactiveStrategy(
           {
             prisma: this.prisma,
-            performanceService: this.performanceService,
             workflowRunner: this.workflowRunner,
             readStrategySnapshot: (value) => this.readStrategySnapshot(value),
             readRecord: (value) => this.readRecord(value),
@@ -378,8 +382,7 @@ export class AgentAutopilotWorkflowService {
               this.pendingDispatchWhere(org, ids),
             resolveDispatchBudget: (item, config, owner) =>
               this.resolveDispatchBudget(item, config, owner),
-            buildRunBrief: (item, budget, snapshot) =>
-              this.buildRunBrief(item, budget, snapshot),
+            loadRunBrief: (item, budget) => this.loadRunBrief(item, budget),
             resolveStrategyThread: (item, owner) =>
               this.resolveStrategyThread(item, owner),
             scheduleNextRun: (id, organizationId, frequency, retry, owner) =>
@@ -690,6 +693,63 @@ export class AgentAutopilotWorkflowService {
   }
 
   /**
+   * The brief is posted in the owner's conversation, so its goal progress and
+   * weekly results are held to the owner's brands.
+   */
+  private loadRunBrief(
+    strategy: AgentStrategySnapshot,
+    remainingBudget: number,
+  ) {
+    return runForMemberBrands(
+      this.brandAccess,
+      { organizationId: strategy.organizationId, userId: strategy.userId },
+      strategy.brandId,
+      async () => {
+        const performanceSnapshot =
+          await this.performanceService.getPerformanceSnapshot(
+            strategy.id,
+            strategy.organizationId,
+            'weekly',
+          );
+        return {
+          brief: await this.buildRunBrief(
+            strategy,
+            remainingBudget,
+            performanceSnapshot,
+          ),
+          performanceSnapshot,
+        };
+      },
+      async () => ({
+        brief: await this.buildRunBrief(strategy, remainingBudget),
+        performanceSnapshot: undefined,
+      }),
+    );
+  }
+
+  private async readGoalSummary(
+    goalId: string,
+    organizationId: string,
+  ): Promise<string | null> {
+    try {
+      return await this.agentGoalsService.getGoalSummary(
+        goalId,
+        organizationId,
+      );
+    } catch (error: unknown) {
+      // Under a brand limit, a goal outside it is left out of the brief.
+      if (
+        getBrandLimit() &&
+        (error instanceof ForbiddenException ||
+          error instanceof NotFoundException)
+      ) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  /**
    * The run's brief: the agent's own configuration merged over the brand's
    * agent defaults, plus its own weekly performance. The targets travel on the
    * request so generation tools use the configured platforms and topics
@@ -698,7 +758,7 @@ export class AgentAutopilotWorkflowService {
   private async buildRunBrief(
     strategy: AgentStrategySnapshot,
     remainingBudget: number,
-    performanceSnapshot: AgentStrategyPerformanceSnapshot,
+    performanceSnapshot?: AgentStrategyPerformanceSnapshot,
   ): Promise<ProactiveRunBrief> {
     const config = strategy.config;
     const brand = strategy.brandId
@@ -737,12 +797,10 @@ export class AgentAutopilotWorkflowService {
         ...brandVoice,
         ...(config.voice !== undefined ? { tone: config.voice } : {}),
       },
-      goalSummary: strategy.goalId
-        ? await this.agentGoalsService.getGoalSummary(
-            strategy.goalId,
-            strategy.organizationId,
-          )
-        : null,
+      goalSummary:
+        performanceSnapshot && strategy.goalId
+          ? await this.readGoalSummary(strategy.goalId, strategy.organizationId)
+          : null,
       remainingCredits: remainingBudget,
       autonomyMode: normalizeAgentAutonomyMode(config.autonomyMode),
       engagement: {
@@ -750,9 +808,10 @@ export class AgentAutopilotWorkflowService {
         keywords: config.engagementKeywords ?? [],
         tone: config.engagementTone,
       },
-      performanceStatus: hasMeasuredPerformance(performanceSnapshot)
-        ? 'measured'
-        : 'insufficient_data',
+      performanceStatus:
+        performanceSnapshot && hasMeasuredPerformance(performanceSnapshot)
+          ? 'measured'
+          : 'insufficient_data',
       weeklyPerformance: performanceSnapshot,
     };
     return {

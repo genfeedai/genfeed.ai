@@ -63,6 +63,8 @@ describe('runWithinAnalyticsBrands', () => {
     'get_ads_research',
     'get_analytics',
     'get_outlier_posts',
+    'get_stalled_items',
+    'get_top_ingredients',
     'get_what_worked',
   ])('holds a member using %s to their assigned brands', async (toolName) => {
     await expect(
@@ -93,7 +95,7 @@ describe('runWithinAnalyticsBrands', () => {
     ).resolves.toEqual({ limit: undefined, sharesCache: true });
   });
 
-  it('leaves tools that read no analytics unchanged', async () => {
+  it('leaves every other tool unchanged', async () => {
     await expect(
       seenBy(brandAccessFor(MemberRole.CREATOR, ['brand-a']), 'get_assets'),
     ).resolves.toEqual({ limit: undefined, sharesCache: true });

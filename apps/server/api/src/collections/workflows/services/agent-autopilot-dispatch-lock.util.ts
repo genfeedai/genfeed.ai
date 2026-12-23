@@ -38,13 +38,6 @@ export type ProactiveDispatchOwnership = {
 type ProactiveDispatchContext = {
   prisma: PrismaService;
   workflowRunner: Pick<SystemWorkflowRunnerService, 'enqueueWorkflow'>;
-  performanceService: {
-    getPerformanceSnapshot(
-      strategyId: string,
-      organizationId: string,
-      period: 'weekly',
-    ): Promise<AgentStrategyPerformanceSnapshot>;
-  };
   readStrategySnapshot(value: unknown): AgentStrategySnapshot;
   readRecord(value: unknown): Record<string, unknown>;
   parseDate(value: unknown): Date | null;
@@ -57,11 +50,14 @@ type ProactiveDispatchContext = {
     config: AgentStrategyConfig,
     ownership: ProactiveDispatchOwnership,
   ): Promise<number | null>;
-  buildRunBrief(
+  /** No snapshot comes back when the run's owner may not read its results. */
+  loadRunBrief(
     strategy: AgentStrategySnapshot,
     remainingBudget: number,
-    snapshot: AgentStrategyPerformanceSnapshot,
-  ): Promise<ProactiveRunBrief>;
+  ): Promise<{
+    brief: ProactiveRunBrief;
+    performanceSnapshot?: AgentStrategyPerformanceSnapshot;
+  }>;
   resolveStrategyThread(
     strategy: AgentStrategySnapshot,
     ownership: ProactiveDispatchOwnership,
@@ -278,17 +274,9 @@ async function enqueueNewProactiveDispatch(
   ownership: ProactiveDispatchOwnership,
 ): Promise<string | null> {
   const { id: strategyId, organizationId, userId, config } = strategy;
-  const performanceSnapshot =
-    await context.performanceService.getPerformanceSnapshot(
-      strategyId,
-      organizationId,
-      'weekly',
-    );
-  ownership.assertOwned();
-  const brief = await context.buildRunBrief(
+  const { brief, performanceSnapshot } = await context.loadRunBrief(
     strategy,
     remainingBudget,
-    performanceSnapshot,
   );
   ownership.assertOwned();
   const thread = await context.resolveStrategyThread(strategy, ownership);

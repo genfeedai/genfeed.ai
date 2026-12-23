@@ -11,6 +11,7 @@ import {
 } from '@genfeedai/contracts';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { compileActionContract } from '@genfeedai/workflows/engine';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 beforeEach(() => {
@@ -268,6 +269,12 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
     const runner = {
       enqueueWorkflow: vi.fn().mockResolvedValue({ executionId: 'run' }),
     };
+    // `undefined` is an owner who sees every brand.
+    const brandAccess = {
+      distributionBrandIds: vi
+        .fn<() => Promise<string[] | undefined>>()
+        .mockResolvedValue(undefined),
+    };
     const service = new AgentAutopilotWorkflowService(
       prisma as never,
       performance as never,
@@ -282,9 +289,11 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
         prisma as never,
         activityRecorder as never,
       ),
+      brandAccess as never,
     );
     return {
       activityRecorder,
+      brandAccess,
       service,
       runner,
       prisma,
@@ -295,6 +304,46 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
       snapshot,
     };
   }
+  describe('a run owned by a brand-limited member', () => {
+    async function dispatchedBrief(assigned: string[]) {
+      const context = setup({ dailyCreditBudget: 20 });
+      context.brandAccess.distributionBrandIds.mockResolvedValue(assigned);
+      context.performance.getPerformanceSnapshot.mockImplementation(
+        async () => ({
+          ...context.snapshot,
+          impressions: getBrandLimit()?.length === 1 ? 5 : 900,
+        }),
+      );
+
+      await context.service.dispatchProactiveStrategy({ item: context.row });
+
+      const [dispatch] = context.runner.enqueueWorkflow.mock.calls[0];
+      return {
+        brief: JSON.parse(
+          dispatch.inputValues.request.content
+            .split('<agent_brief_json>\n')[1]
+            .split('\n</agent_brief_json>')[0],
+        ),
+        metadata: dispatch.metadata,
+      };
+    }
+
+    it('reads results under the assigned brands', async () => {
+      const { brief } = await dispatchedBrief(['brand']);
+
+      expect(brief.weeklyPerformance.impressions).toBe(5);
+    });
+
+    it('carries no results for a brand the owner is not assigned to', async () => {
+      const { brief, metadata } = await dispatchedBrief(['another-brand']);
+
+      expect(brief.weeklyPerformance).toBeUndefined();
+      expect(brief.goalSummary).toBeNull();
+      expect(brief.performanceStatus).toBe('insufficient_data');
+      expect(metadata.performanceSnapshot).toBeUndefined();
+    });
+  });
+
   describe('when credits run low', () => {
     function setupStored(config: Record<string, unknown>) {
       const context = setup({

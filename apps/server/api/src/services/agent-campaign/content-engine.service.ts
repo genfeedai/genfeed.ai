@@ -1,3 +1,4 @@
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { type AgentCampaignDocument } from '@api/collections/agent-campaigns/schemas/agent-campaign.schema';
 import { AgentCampaignsService } from '@api/collections/agent-campaigns/services/agent-campaigns.service';
 import { AgentGoalsService } from '@api/collections/agent-goals/services/agent-goals.service';
@@ -10,6 +11,10 @@ import {
 } from '@api/endpoints/analytics/analytics.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
+import {
+  type AnalyticsOverview,
+  loadCampaignGrounding,
+} from '@api/services/agent-campaign/campaign-grounding.util';
 import {
   getStrategyPlatforms,
   getStrategyTopics,
@@ -35,20 +40,6 @@ import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { forwardRef, Inject, Injectable } from '@nestjs/common';
-
-interface AnalyticsOverview {
-  avgEngagementRate?: number;
-  engagementGrowth?: number;
-  postsGrowth?: number;
-  totalComments?: number;
-  totalEngagement?: number;
-  totalLikes?: number;
-  totalPosts?: number;
-  totalSaves?: number;
-  totalShares?: number;
-  totalViews?: number;
-  viewsGrowth?: number;
-}
 
 export interface OrchestrationDispatchPlan {
   agentType: AgentType;
@@ -147,7 +138,16 @@ export class ContentEngineService {
     private readonly logger: LoggerService,
     @Inject(forwardRef(() => AgentRuntimeService))
     private readonly agentRuntimeService: AgentRuntimeService,
+    private readonly brandAccess: BrandAccessService,
   ) {}
+
+  private get groundingSources() {
+    return {
+      agentGoalsService: this.agentGoalsService,
+      analyticsService: this.analyticsService,
+      brandAccess: this.brandAccess,
+    };
+  }
 
   async loadOrchestrationContext(
     campaignId: string,
@@ -235,10 +235,12 @@ export class ContentEngineService {
       0,
       MAX_ORCHESTRATED_STRATEGIES_PER_RUN,
     );
-    const [goalSummaries, analyticsOverview] = await Promise.all([
-      this.loadGoalSummaries(selectedStrategies, organizationId),
-      this.loadAnalyticsOverview(campaign),
-    ]);
+    const { analyticsOverview, goalSummaries } = await loadCampaignGrounding(
+      this.groundingSources,
+      campaign,
+      selectedStrategies,
+      organizationId,
+    );
     const remainingCampaignBudget = this.getRemainingCampaignBudget(campaign);
 
     if (remainingCampaignBudget !== null && remainingCampaignBudget <= 0) {
@@ -475,10 +477,12 @@ export class ContentEngineService {
 
     const organizationId = input.organizationId;
     const userId = this.requireCampaignUserId(campaign, input.campaignId);
-    const [goalSummaries, analyticsOverview] = await Promise.all([
-      this.loadGoalSummaries(input.strategies, organizationId),
-      this.loadAnalyticsOverview(campaign),
-    ]);
+    const { analyticsOverview, goalSummaries } = await loadCampaignGrounding(
+      this.groundingSources,
+      campaign,
+      input.strategies,
+      organizationId,
+    );
     const remainingCampaignBudget = this.getRemainingCampaignBudget(campaign);
 
     if (remainingCampaignBudget !== null && remainingCampaignBudget <= 0) {
@@ -616,33 +620,6 @@ export class ContentEngineService {
     );
   }
 
-  private async loadGoalSummaries(
-    strategies: AgentStrategyDocument[],
-    organizationId: string,
-  ): Promise<string[]> {
-    const goalIds = [
-      ...new Set(
-        strategies
-          .map((strategy) => strategy.goalId)
-          .filter((goalId): goalId is string => Boolean(goalId))
-          .map((goalId) => String(goalId)),
-      ),
-    ];
-
-    const summaries = await Promise.allSettled(
-      goalIds.map((goalId) =>
-        this.agentGoalsService.getGoalSummary(goalId, organizationId),
-      ),
-    );
-
-    return summaries
-      .filter(
-        (result): result is PromiseFulfilledResult<string> =>
-          result.status === 'fulfilled',
-      )
-      .map((result) => result.value);
-  }
-
   private async loadRecentRotationRuns(
     campaign: AgentCampaignDocument,
     organizationId: string,
@@ -683,27 +660,6 @@ export class ContentEngineService {
     campaignId: string,
   ): string {
     return requireRelationId(campaign.userId, 'user', `Campaign ${campaignId}`);
-  }
-
-  private async loadAnalyticsOverview(
-    campaign: AgentCampaignDocument,
-  ): Promise<AnalyticsOverview> {
-    const now = new Date();
-    const sevenDaysAgo = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000);
-
-    const overview = await this.analyticsService.getOverview(
-      sevenDaysAgo.toISOString(),
-      now.toISOString(),
-      // Scalar IDs keep the overview scoped even when relations are unpopulated.
-      campaign.brandId ?? undefined,
-      requireRelationId(
-        campaign.organizationId,
-        'organization',
-        `Campaign ${campaign.id}`,
-      ),
-    );
-
-    return (overview ?? {}) as AnalyticsOverview;
   }
 
   private getRemainingCampaignBudget(
