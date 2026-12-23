@@ -133,7 +133,7 @@ export class AgentStreamPublisherService {
     };
   }
 
-  private async publishAgentChat(message: AgentChatMessage): Promise<void> {
+  async publishAgentChat(message: AgentChatMessage): Promise<void> {
     await this.redisService.publish(CHANNEL, await this.withAudience(message));
   }
 
@@ -268,7 +268,7 @@ export class AgentStreamPublisherService {
       });
   }
 
-  private async persistThreadEvent(
+  async persistThreadEvent(
     threadId: string,
     params: {
       commandId: string;
@@ -278,6 +278,7 @@ export class AgentStreamPublisherService {
         | 'error.raised'
         | 'input.requested'
         | 'input.resolved'
+        | 'thread.turn_requested'
         | 'thread.turn_started'
         | 'tool.completed'
         | 'tool.progress'
@@ -614,7 +615,8 @@ export class AgentStreamPublisherService {
 
   async publishDone(data: {
     threadId: string;
-    creditsRemaining: number;
+    /** Omitted by a run that costs no credits: the client keeps its balance. */
+    creditsRemaining?: number;
     creditsUsed: number;
     durationMs?: number;
     fullContent: string;

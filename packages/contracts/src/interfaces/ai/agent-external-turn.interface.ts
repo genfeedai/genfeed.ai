@@ -81,3 +81,33 @@ export interface IAgentLocalTurnHold {
   deviceId: string;
   fence: number;
 }
+
+/** What the server answers whenever the runner of a local turn reports in. */
+export interface IAgentLocalTurnState {
+  /** False once another turn or an owner change took the thread. */
+  isHeld: boolean;
+  /** The member pressed Stop on some client. */
+  isStopRequested: boolean;
+}
+
+/** One thing a running local turn did, in the order it happened. */
+export type AgentLocalTurnLiveEvent =
+  | { text: string; type: 'text' }
+  | { argsSummary?: string; id: string; name: string; type: 'tool-started' }
+  | (IAgentExternalTurnToolCall & { id: string; type: 'tool-finished' });
+
+/** The start of a turn, sent with its first batch. */
+export interface IAgentLocalTurnLiveStart {
+  model?: string;
+  runtimeKey: AgentExternalRuntimeKey;
+  userMessage: string;
+}
+
+/** What a local turn did since its last batch, for everyone reading the thread. */
+export interface IAgentLocalTurnLiveBatch {
+  events: AgentLocalTurnLiveEvent[];
+  fence: number;
+  /** Rises by one per batch. A batch sent again after a lost answer keeps it. */
+  sequence: number;
+  start?: IAgentLocalTurnLiveStart;
+}

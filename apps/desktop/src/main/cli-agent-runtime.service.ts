@@ -46,7 +46,12 @@ import {
 } from './cli-agent-gateway.util';
 import { planCliAgentLaunchContext } from './cli-agent-launch-context.util';
 import { buildCliAgentLaunchEnvironment } from './cli-agent-launch-environment.util';
+import {
+  CliAgentLiveFeed,
+  type CliAgentLiveFeedClient,
+} from './cli-agent-live-feed';
 import { CliAgentModelCatalog } from './cli-agent-model-catalog';
+import { createToolTextCleaner } from './cli-agent-outgoing-text.util';
 import {
   DESKTOP_CLI_AGENT_CARDS_FINAL_READ_BUDGET_MS,
   DESKTOP_CLI_AGENT_IDLE_TIMEOUT_MS,
@@ -90,7 +95,8 @@ function redactSecrets(value: string): string {
 
 /** The Genfeed API calls the runtime needs (implemented by DesktopCloudService). */
 export interface DesktopCliAgentCloudClient
-  extends CliAgentTurnCardsClient,
+  extends CliAgentLiveFeedClient,
+    CliAgentTurnCardsClient,
     CliAgentTurnHoldClient {
   appendExternalAgentTurn(
     threadId: string,
@@ -164,6 +170,8 @@ interface PendingCliTurn {
 }
 
 interface ActiveCliTurn {
+  /** Cleans what a tool call says before it leaves the computer. */
+  cleanToolText: (value: string) => string;
   isCurrent: () => boolean;
   cancel: (reason: 'cancelled' | 'timeout') => void;
   cards: CliAgentTurnCards;
@@ -173,6 +181,8 @@ interface ActiveCliTurn {
   /** Null when the server predates holds. */
   hold: CliAgentTurnHold | null;
   idleTimer: NodeJS.Timeout | null;
+  /** Shows the turn on other clients. Null when the thread is not held. */
+  liveFeed: CliAgentLiveFeed | null;
   isFinished: boolean;
   request: IDesktopCliAgentTurnRequest;
   runtime: DesktopCliAgentRuntimeDefinition;
@@ -586,6 +596,24 @@ export class DesktopCliAgentRuntimeService {
       },
     );
 
+    const { hold } = params;
+    const cleanToolText = createToolTextCleaner({
+      folders: [params.workspaceFolder, request.workspaceFolder],
+      homeDir: this.options.homeDir,
+      redactSecrets,
+    });
+    const liveFeed =
+      hold &&
+      new CliAgentLiveFeed({
+        cleanToolText,
+        client: this.options.cloud,
+        fence: hold.fence,
+        onState: (state) => hold.apply(state),
+        redactSecrets,
+        threadId: params.threadId,
+        turnId: request.turnId,
+      });
+
     params.emit({ phase: 'launching', type: 'startup-phase' });
     let handle: Awaited<ReturnType<LocalAgentProviderAdapter['executeTurn']>>;
     try {
@@ -594,18 +622,9 @@ export class DesktopCliAgentRuntimeService {
         classifyFailure: classifyDesktopCliAgentFailure,
         emit: (event) => {
           if (!params.isCurrent()) return;
-          const text =
-            event.type === 'text-delta'
-              ? event.text
-              : event.type === 'tool-call-finished'
-                ? event.toolCall.resultSummary
-                : undefined;
-          if (text)
-            localControlPlane.appendEphemeralOutput(
-              request.turnId,
-              redactSecrets(text),
-            );
+          this.recordOutput(request.turnId, event);
           params.emit(event);
+          liveFeed?.push(event);
           if (event.type === 'tool-call-finished' && activeTurn) {
             void activeTurn.cards.queueRead();
           }
@@ -671,18 +690,35 @@ export class DesktopCliAgentRuntimeService {
     }
 
     activeTurn = this.registerActiveTurn({
+      cleanToolText,
       isCurrent: params.isCurrent,
       adapter,
       emit: params.emit,
       gatewayHandle,
       handle,
-      hold: params.hold,
+      hold,
+      liveFeed,
       request,
       resumeSessionId: params.resumeSessionId,
       runtime,
       startedAt,
       threadId: params.threadId,
     });
+  }
+
+  /** Keeps what the CLI just wrote for this computer's own run log. */
+  private recordOutput(turnId: string, event: DesktopCliAgentEvent): void {
+    const text =
+      event.type === 'text-delta'
+        ? event.text
+        : event.type === 'tool-call-finished'
+          ? event.toolCall.resultSummary
+          : undefined;
+    if (!text) return;
+    this.options.localControlPlane.appendEphemeralOutput(
+      turnId,
+      redactSecrets(text),
+    );
   }
 
   private reportCancelledLaunch(turn: {
@@ -698,11 +734,13 @@ export class DesktopCliAgentRuntimeService {
   }
 
   private registerActiveTurn(params: {
+    cleanToolText: ActiveCliTurn['cleanToolText'];
     isCurrent: () => boolean;
     adapter: LocalAgentProviderAdapter;
     emit: (event: DesktopCliAgentEvent) => void;
     gatewayHandle: CliAgentGateway;
     hold: CliAgentTurnHold | null;
+    liveFeed: CliAgentLiveFeed | null;
     handle: Awaited<ReturnType<LocalAgentProviderAdapter['executeTurn']>>;
     request: IDesktopCliAgentTurnRequest;
     resumeSessionId: string | null;
@@ -711,6 +749,7 @@ export class DesktopCliAgentRuntimeService {
     threadId: string;
   }): ActiveCliTurn {
     const turn: ActiveCliTurn = {
+      cleanToolText: params.cleanToolText,
       isCurrent: params.isCurrent,
       cancel: params.handle.cancel,
       cards: new CliAgentTurnCards({
@@ -728,6 +767,7 @@ export class DesktopCliAgentRuntimeService {
       hold: params.hold,
       idleTimer: null,
       isFinished: false,
+      liveFeed: params.liveFeed,
       request: params.request,
       runtime: params.runtime,
       startedAt: params.startedAt,
@@ -739,6 +779,11 @@ export class DesktopCliAgentRuntimeService {
       params.hold.isHandedOver = true;
       params.hold.onEnd(() => turn.cancel('cancelled'));
     }
+    params.liveFeed?.open({
+      ...(params.request.model ? { model: params.request.model } : {}),
+      runtimeKey: params.request.runtimeKey,
+      userMessage: params.request.prompt,
+    });
     params.emit({ phase: 'ready', type: 'startup-phase' });
     this.options.log?.(
       'info',
@@ -804,6 +849,7 @@ export class DesktopCliAgentRuntimeService {
     if (turn.turnTimer) clearTimeout(turn.turnTimer);
     if (turn.idleTimer) clearTimeout(turn.idleTimer);
     this.turns.delete(turn.request.turnId);
+    const liveFeedClosed = turn.liveFeed?.close();
     if (!turn.isCurrent()) {
       turn.hold?.stop();
       return;
@@ -827,6 +873,7 @@ export class DesktopCliAgentRuntimeService {
       );
       // Stop answers at once; the save follows.
       turn.emit({ ...outcome.failure, type: 'error' });
+      await liveFeedClosed;
       await this.saveIncompleteTurn(turn, outcome, completedAt);
       return;
     }
@@ -844,7 +891,7 @@ export class DesktopCliAgentRuntimeService {
 
     // Saving the reply takes the kept cards with it, so read them one last
     // time before.
-    await turn.cards.readFinal();
+    await Promise.all([turn.cards.readFinal(), liveFeedClosed]);
     if (!turn.isCurrent()) {
       turn.hold?.stop();
       return;
@@ -859,7 +906,9 @@ export class DesktopCliAgentRuntimeService {
         runtimeKey: turn.request.runtimeKey,
         ...(outcome.sessionId ? { sessionId: outcome.sessionId } : {}),
         startedAt: turn.startedAt,
-        toolCalls: outcome.toolCalls.map(toPersistedToolCall),
+        toolCalls: outcome.toolCalls.map((toolCall) =>
+          toPersistedToolCall(toolCall, turn.cleanToolText),
+        ),
         turnId: turn.request.turnId,
         ...(outcome.usage ? { usage: outcome.usage } : {}),
         userMessage: turn.request.prompt,
@@ -925,7 +974,9 @@ export class DesktopCliAgentRuntimeService {
         runtimeKey: turn.request.runtimeKey,
         ...(outcome.sessionId ? { sessionId: outcome.sessionId } : {}),
         startedAt: turn.startedAt,
-        toolCalls: outcome.toolCalls.map(toPersistedToolCall),
+        toolCalls: outcome.toolCalls.map((toolCall) =>
+          toPersistedToolCall(toolCall, turn.cleanToolText),
+        ),
         turnId: turn.request.turnId,
         ...(outcome.usage ? { usage: outcome.usage } : {}),
         userMessage: turn.request.prompt,

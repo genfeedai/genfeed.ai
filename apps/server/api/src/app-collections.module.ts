@@ -14,6 +14,7 @@ import { AgentCampaignsModule } from '@api/collections/agent-campaigns/agent-cam
 import { AgentMemoriesModule } from '@api/collections/agent-memories/agent-memories.module';
 import { AgentPublishAuditsModule } from '@api/collections/agent-publish-audits/agent-publish-audits.module';
 import { AgentStrategiesModule } from '@api/collections/agent-strategies/agent-strategies.module';
+import { AgentThreadTurnsModule } from '@api/collections/agent-threads/agent-thread-turns.module';
 import { AgentThreadsModule } from '@api/collections/agent-threads/agent-threads.module';
 import { AgentTransferRollupModule } from '@api/collections/agent-transfers/agent-transfer-rollup.module';
 import { AgentTransfersModule } from '@api/collections/agent-transfers/agent-transfers.module';
@@ -151,6 +152,7 @@ import { Module } from '@nestjs/common';
     VisualProjectsModule,
     AgentCampaignsModule,
     AgentThreadsModule,
+    AgentThreadTurnsModule,
     AgentTransfersModule,
     AgentTransferRollupModule,
     AdDialogueVerificationModule,

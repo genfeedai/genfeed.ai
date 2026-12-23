@@ -23,12 +23,15 @@ import { useAgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runti
 import { useOverlayElementHeight } from '@genfeedai/agent/hooks/use-overlay-element-height';
 import { useStableSocketConnectionState } from '@genfeedai/agent/hooks/use-stable-socket-connection-state';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
 import { isDesktopCliRuntimeKey } from '@genfeedai/agent/utils/agent-runtime-options.util';
+import { isAgentRunActive } from '@genfeedai/agent/utils/agent-thread-snapshot.util';
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
 import { formatAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { resolveComposerTranscriptPaddingPx } from '@genfeedai/agent/utils/resolve-composer-transcript-padding.util';
 import { selectActiveGenerationReviewId } from '@genfeedai/agent/utils/select-active-generation-review.util';
 import { useIsChoosingModels } from '@genfeedai/contexts/user/use-is-choosing-models/use-is-choosing-models';
+import { readAgentLocalTurnId } from '@genfeedai/contracts/constants';
 import { Alert } from '@ui/primitives/alert';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
@@ -116,10 +119,20 @@ export function AgentChatContainer({
         {modelChoicesControl}
       </>
     );
+  // A turn running on a computer is followed and stopped from here. Switching
+  // the thread away would end it, so that is offered once it is over.
+  const isLocalRunLive = useAgentChatStore((state) => {
+    const run = selectActiveRun(state);
+    return (
+      readAgentLocalTurnId(run.runId) !== null && isAgentRunActive(run.status)
+    );
+  });
   // In the plain web app a thread bound to a local CLI cannot send: the
   // notice offers the two ways forward. Desktop shows why a CLI is not ready.
   const runtimeWarning =
-    isReadOnly ? null : runtimeSelection.webBlockedRuntime ? (
+    isReadOnly ||
+    (runtimeSelection.webBlockedRuntime &&
+      isLocalRunLive) ? null : runtimeSelection.webBlockedRuntime ? (
       <AgentWebLocalCliNotice
         onSwitchToHosted={runtimeSelection.switchToHosted}
         runtime={runtimeSelection.webBlockedRuntime}

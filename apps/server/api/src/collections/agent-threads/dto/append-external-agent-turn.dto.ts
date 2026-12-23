@@ -29,7 +29,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-const MAX_USER_MESSAGE_LENGTH = 100_000;
+export const MAX_USER_MESSAGE_LENGTH = 100_000;
 const MAX_ASSISTANT_MESSAGE_LENGTH = 200_000;
 const MAX_TOOL_CALLS = 200;
 const MAX_SUMMARY_LENGTH = 2_000;

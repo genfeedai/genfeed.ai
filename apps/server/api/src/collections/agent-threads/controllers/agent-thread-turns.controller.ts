@@ -3,6 +3,7 @@ import { AgentMessagesService } from '@api/collections/agent-messages/services/a
 import { AddAgentThreadMessageDto } from '@api/collections/agent-threads/dto/add-agent-thread-message.dto';
 import { AppendExternalAgentTurnDto } from '@api/collections/agent-threads/dto/append-external-agent-turn.dto';
 import { AgentLocalTurnCardsService } from '@api/collections/agent-threads/services/agent-local-turn-cards.service';
+import { AgentLocalTurnLiveService } from '@api/collections/agent-threads/services/agent-local-turn-live.service';
 import { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
 import { AgentThreadMentionsService } from '@api/collections/agent-threads/services/agent-thread-mentions.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
@@ -32,6 +33,7 @@ import {
   AgentThreadSerializer,
   ThreadMessageSerializer,
 } from '@genfeedai/serializers';
+import { readRecordOrNull } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
   BadRequestException,
@@ -59,6 +61,7 @@ export class AgentThreadTurnsController {
     private readonly loggerService: LoggerService,
     private readonly localTurnCards: AgentLocalTurnCardsService,
     private readonly claims: AgentTurnClaimsService,
+    private readonly localTurnLive: AgentLocalTurnLiveService,
   ) {}
 
   @Post('messages')
@@ -167,21 +170,32 @@ export class AgentThreadTurnsController {
               turnId: body.turnId,
             }
           : null;
-      const { thread } = await this.agentThreadsService.appendExternalTurn(
-        threadId,
-        organizationId,
-        userId,
-        body,
-        keptCards,
-        ...(hold
-          ? [
-              (data: Parameters<AgentTurnClaimsService['finishLocal']>[1]) =>
-                this.claims.finishLocal(hold, data),
-            ]
-          : []),
-      );
+      const { assistantMessage, thread } =
+        await this.agentThreadsService.appendExternalTurn(
+          threadId,
+          organizationId,
+          userId,
+          body,
+          keptCards,
+          ...(hold
+            ? [
+                (data: Parameters<AgentTurnClaimsService['finishLocal']>[1]) =>
+                  this.claims.finishLocal(hold, data),
+              ]
+            : []),
+        );
       if (body.turnId && keptCards.length > 0) {
         await this.localTurnCards.clear(threadId, body.turnId);
+      }
+      if (hold) {
+        await this.localTurnLive.finish(
+          { threadId, turnId: hold.turnId, userId },
+          body,
+          {
+            content: String(assistantMessage.content ?? ''),
+            metadata: readRecordOrNull(assistantMessage.metadata) ?? {},
+          },
+        );
       }
 
       return serializeSingle(

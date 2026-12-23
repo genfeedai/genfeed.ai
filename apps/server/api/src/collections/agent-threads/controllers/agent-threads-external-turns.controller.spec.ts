@@ -3,6 +3,7 @@ import type { AgentMessagesService } from '@api/collections/agent-messages/servi
 import { AgentThreadTurnsController } from '@api/collections/agent-threads/controllers/agent-thread-turns.controller';
 import { AppendExternalAgentTurnDto } from '@api/collections/agent-threads/dto/append-external-agent-turn.dto';
 import type { AgentLocalTurnCardsService } from '@api/collections/agent-threads/services/agent-local-turn-cards.service';
+import type { AgentLocalTurnLiveService } from '@api/collections/agent-threads/services/agent-local-turn-live.service';
 import type { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import type { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import type { UsersService } from '@api/collections/users/services/users.service';
@@ -48,11 +49,16 @@ describe('AgentThreadTurnsController external turns', () => {
   let keptCards: ReturnType<typeof vi.fn>;
   let finishLocal: ReturnType<typeof vi.fn>;
   let clearCards: ReturnType<typeof vi.fn>;
+  let finishLive: ReturnType<typeof vi.fn>;
   let controller: AgentThreadTurnsController;
 
   beforeEach(() => {
     appendExternalTurn = vi.fn().mockResolvedValue({
-      assistantMessage: { id: 'msg-2' },
+      assistantMessage: {
+        content: 'Done.',
+        id: 'msg-2',
+        metadata: { source: 'desktop-cli' },
+      },
       thread: {
         config: {
           externalRuntime: {
@@ -69,6 +75,7 @@ describe('AgentThreadTurnsController external turns', () => {
     });
 
     keptCards = vi.fn().mockResolvedValue([]);
+    finishLive = vi.fn().mockResolvedValue(undefined);
     clearCards = vi.fn().mockResolvedValue(undefined);
 
     finishLocal = vi.fn().mockResolvedValue(true);
@@ -85,6 +92,7 @@ describe('AgentThreadTurnsController external turns', () => {
         list: keptCards,
       } as unknown as AgentLocalTurnCardsService,
       { finishLocal } as unknown as AgentTurnClaimsService,
+      { finish: finishLive } as unknown as AgentLocalTurnLiveService,
     );
   });
 

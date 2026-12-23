@@ -7,11 +7,9 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
  */
 
 import { AgentMessagesModule } from '@api/collections/agent-messages/agent-messages.module';
-import { AgentLocalTurnsController } from '@api/collections/agent-threads/controllers/agent-local-turns.controller';
 import { AgentMasterThreadController } from '@api/collections/agent-threads/controllers/agent-master-thread.controller';
 import { AgentRunsController } from '@api/collections/agent-threads/controllers/agent-runs.controller';
 import { AgentThreadSharesController } from '@api/collections/agent-threads/controllers/agent-thread-shares.controller';
-import { AgentThreadTurnsController } from '@api/collections/agent-threads/controllers/agent-thread-turns.controller';
 import { AgentThreadsController } from '@api/collections/agent-threads/controllers/agent-threads.controller';
 import { AgentLocalTurnCardsService } from '@api/collections/agent-threads/services/agent-local-turn-cards.service';
 import { AgentMasterThreadService } from '@api/collections/agent-threads/services/agent-master-thread.service';
@@ -22,7 +20,6 @@ import { AgentThreadSharesService } from '@api/collections/agent-threads/service
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import { BrandsCoreModule } from '@api/collections/brands/brands-core.module';
-import { MembersModule } from '@api/collections/members/members.module';
 import { MentionsModule } from '@api/collections/mentions/mentions.module';
 import { OrganizationsCoreModule } from '@api/collections/organizations/organizations-core.module';
 import { UsersCoreModule } from '@api/collections/users/users-core.module';
@@ -39,8 +36,6 @@ import { Module } from '@nestjs/common';
     AgentMasterThreadController,
     AgentThreadsController,
     AgentThreadSharesController,
-    AgentThreadTurnsController,
-    AgentLocalTurnsController,
   ],
   exports: [
     AgentLocalTurnCardsService,
@@ -55,7 +50,6 @@ import { Module } from '@nestjs/common';
   ],
   imports: [
     BrandAccessModule,
-    MembersModule,
     MentionsModule,
     AgentMessagesModule,
     UsersCoreModule,

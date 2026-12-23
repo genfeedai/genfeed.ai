@@ -28,7 +28,9 @@ import type {
 import type {
   IAgentExternalTurnInput,
   IAgentLocalTurnHold,
+  IAgentLocalTurnLiveBatch,
   IAgentLocalTurnStartInput,
+  IAgentLocalTurnState,
   IAgentThreadExternalRuntime,
 } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces/ai/agent-ui-action.interface';
@@ -320,12 +322,23 @@ export class DesktopCloudService implements IDesktopDataService {
     threadId: string,
     turnId: string,
     fence: number,
-  ): Promise<boolean> {
-    const { isHeld } = await this.fetchJson<{ isHeld: boolean }>(
+  ): Promise<IAgentLocalTurnState> {
+    return this.fetchJson<IAgentLocalTurnState>(
       `/agent/threads/${encodeURIComponent(threadId)}/local-turns/${encodeURIComponent(turnId)}/renewals`,
       { body: JSON.stringify({ fence }), method: 'POST' },
     );
-    return isHeld;
+  }
+
+  /** Shows what a running local turn just did to everyone reading its thread. */
+  async sendLocalTurnBatch(
+    threadId: string,
+    turnId: string,
+    batch: IAgentLocalTurnLiveBatch,
+  ): Promise<IAgentLocalTurnState> {
+    return this.fetchJson<IAgentLocalTurnState>(
+      `/agent/threads/${encodeURIComponent(threadId)}/local-turns/${encodeURIComponent(turnId)}/live-batches`,
+      { body: JSON.stringify(batch), method: 'POST' },
+    );
   }
 
   async releaseLocalTurn(

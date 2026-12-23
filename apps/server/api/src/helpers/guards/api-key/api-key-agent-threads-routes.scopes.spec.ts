@@ -45,6 +45,16 @@ const GEN_ROUTES: readonly ScopedRoute[] = [
     AgentLocalTurnsController.prototype.release,
   ],
   [
+    'POST /agent/threads/:threadId/local-turns/:turnId/live-batches',
+    AgentLocalTurnsController,
+    AgentLocalTurnsController.prototype.recordLive,
+  ],
+  [
+    'POST /agent/threads/:threadId/local-turns/:turnId/stops',
+    AgentLocalTurnsController,
+    AgentLocalTurnsController.prototype.stop,
+  ],
+  [
     'POST /agent/threads',
     AgentThreadsController,
     AgentThreadsController.prototype.createThread,

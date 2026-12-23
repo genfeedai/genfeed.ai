@@ -1,5 +1,8 @@
 import { AGENT_TURN_CLAIM_RENEW_MS } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
-import type { IAgentLocalTurnHold } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
+import type {
+  IAgentLocalTurnHold,
+  IAgentLocalTurnState,
+} from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
 
 export interface CliAgentTurnHoldClient {
   releaseLocalTurn(
@@ -11,13 +14,14 @@ export interface CliAgentTurnHoldClient {
     threadId: string,
     turnId: string,
     fence: number,
-  ): Promise<boolean>;
+  ): Promise<IAgentLocalTurnState>;
 }
 
 /**
  * This computer's hold on a thread while a turn runs. It renews on a timer. A
- * failed request is made up by the next one, but an answer that the hold is
- * gone means the member moved the thread, so the turn stops.
+ * failed request is made up by the next one. The turn ends when an answer says
+ * that the hold is gone (the member moved the thread) or that the member
+ * pressed Stop on another client.
  */
 export class CliAgentTurnHold {
   /** The running turn ends the hold from here on, not the launch. */
@@ -64,14 +68,19 @@ export class CliAgentTurnHold {
     if (this.hasEnded) endTurn();
   }
 
+  /** Acts on what the server said about this turn. */
+  apply(state: IAgentLocalTurnState): void {
+    // Saving a stopped turn still needs its hold, so only a lost one stops here.
+    if (!state.isHeld) this.stop();
+    if ((state.isHeld && !state.isStopRequested) || this.hasEnded) return;
+    this.hasEnded = true;
+    this.endTurn?.();
+  }
+
   private async renew(): Promise<void> {
-    const isHeld = await this.client
+    const state = await this.client
       .renewLocalTurn(this.threadId, this.turnId, this.hold.fence)
-      .catch(() => true);
-    if (!isHeld && this.timer) {
-      this.stop();
-      this.hasEnded = true;
-      this.endTurn?.();
-    }
+      .catch(() => null);
+    if (state && this.timer) this.apply(state);
   }
 }

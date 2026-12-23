@@ -411,6 +411,20 @@ export async function getMasterThread(
   );
 }
 
+/** Asks the computer running a local turn to stop it. */
+export async function stopLocalTurn(
+  api: AgentBaseApiService,
+  threadId: string,
+  turnId: string,
+  signal?: AbortSignal,
+): Promise<{ isStopping: boolean }> {
+  return api.fetchJson<{ isStopping: boolean }>(
+    `${api.config.baseUrl}${AGENT_THREADS_ENDPOINT}/${threadId}/local-turns/${encodeURIComponent(turnId)}/stops`,
+    { method: 'POST', signal },
+    'Failed to stop the turn',
+  );
+}
+
 export async function getThreadSnapshot(
   api: AgentBaseApiService,
   threadId: string,

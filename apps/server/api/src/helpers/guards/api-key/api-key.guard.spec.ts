@@ -1,4 +1,5 @@
 import { AuthWhoamiController } from '@api/auth/controllers/auth-whoami.controller';
+import { AgentLocalTurnsController } from '@api/collections/agent-threads/controllers/agent-local-turns.controller';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
@@ -156,6 +157,29 @@ describe('ApiKeyAuthGuard', () => {
           await expect(guard.canActivate(mockContext)).rejects.toMatchObject({
             status: 429,
           });
+      },
+    );
+
+    it.each([
+      ['recordLive', 'local-turn'],
+      ['renew', 'local-turn'],
+      ['start', undefined],
+      ['stop', undefined],
+    ] as const)(
+      'keeps what a running local turn sends by itself off the key limit (%s)',
+      async (handler, budget) => {
+        guard = new ApiKeyAuthGuard(apiKeysService, new Reflector());
+        vi.mocked(mockContext.getHandler).mockReturnValue(
+          AgentLocalTurnsController.prototype[handler],
+        );
+        vi.spyOn(apiKeysService, 'findByKey').mockResolvedValue(mockApiKey);
+        vi.spyOn(apiKeysService, 'isIpAllowed').mockReturnValue(true);
+        const checkRateLimit = vi
+          .spyOn(apiKeysService, 'checkRateLimit')
+          .mockRejectedValue(new Error('checked'));
+
+        await expect(guard.canActivate(mockContext)).rejects.toThrow('checked');
+        expect(checkRateLimit.mock.lastCall?.[1]).toBe(budget);
       },
     );
 

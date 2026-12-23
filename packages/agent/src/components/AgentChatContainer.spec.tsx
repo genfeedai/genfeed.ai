@@ -1220,6 +1220,56 @@ describe('AgentChatContainer', () => {
       expect(sendNonStreaming).not.toHaveBeenCalled();
     });
 
+    describe('while a computer runs a turn in it', () => {
+      const stopLocalTurn = vi.fn();
+      const renderRunning = () => {
+        setRun({ runId: 'desktop-cli:turn-1' });
+        setRun({ status: 'running' });
+        const apiService = createApiService({ stopLocalTurn });
+        render(
+          <AgentChatContainer apiService={apiService as never} isStreaming />,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Stop agent' }));
+        return apiService;
+      };
+
+      beforeEach(() => {
+        isStreamingHookActive = true;
+        stopLocalTurn.mockReset();
+      });
+
+      it('stops it on that computer', async () => {
+        stopLocalTurn.mockResolvedValue({ isStopping: true });
+        const apiService = renderRunning();
+
+        await waitFor(() =>
+          expect(stopLocalTurn).toHaveBeenCalledWith('thread-1', 'turn-1'),
+        );
+        expect(apiService.cancelWorkflowExecution).not.toHaveBeenCalled();
+        expect(
+          screen.queryByTestId('agent-web-local-cli-notice'),
+        ).not.toBeInTheDocument();
+      });
+
+      it('keeps showing it as running to someone who may not stop it', async () => {
+        stopLocalTurn.mockRejectedValue(
+          new AgentApiRequestError({
+            message: 'Thread not found',
+            source: 'api',
+            status: 404,
+          }),
+        );
+        renderRunning();
+
+        await waitFor(() =>
+          expect(storeState.setError).toHaveBeenCalledWith(
+            'Only the owner of this conversation can stop it.',
+          ),
+        );
+        expect(storeState.clearStaleActiveRun).not.toHaveBeenCalled();
+      });
+    });
+
     it('offers to open the thread in Desktop', () => {
       const apiService = createApiService();
 

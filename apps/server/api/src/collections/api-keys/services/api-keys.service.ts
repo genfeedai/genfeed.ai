@@ -92,6 +92,16 @@ const DEFAULT_API_KEY_SCOPES: readonly string[] = [
  * platform-enforced ceiling (Enterprise custom / non-cloud unlimited).
  * `retryAfterSeconds` is only meaningful when `allowed` is `false`.
  */
+/** Per-minute budgets of an API key that its plan's limit does not cover. */
+const FIXED_RATE_LIMITS = {
+  // Desktop runs up to 8 local turns, each with a batch a second and a renewal
+  // every 10 seconds: 528.
+  'local-turn': 600,
+  // Signed whoami requests reserve one identity check per startup message (6)
+  // and ordinary request (1) at 60/minute.
+  'mcp-identity': 420,
+} as const;
+
 export interface ApiKeyRateLimitResult {
   allowed: boolean;
   limit: number | null;
@@ -900,14 +910,12 @@ export class ApiKeysService extends BaseService<
    */
   async checkRateLimit(
     apiKey: ApiKeyDocument,
-    budget: 'api' | 'mcp-identity' = 'api',
+    budget: 'api' | keyof typeof FIXED_RATE_LIMITS = 'api',
   ): Promise<ApiKeyRateLimitResult> {
-    // Signed whoami requests reserve one identity check per startup message (6)
-    // and ordinary request (1) at 60/minute.
     const effectiveLimit =
-      budget === 'mcp-identity'
-        ? 420
-        : await this.resolveEffectiveRateLimit(apiKey);
+      budget === 'api'
+        ? await this.resolveEffectiveRateLimit(apiKey)
+        : FIXED_RATE_LIMITS[budget];
 
     // No platform-enforced ceiling (Enterprise custom, or non-cloud unlimited).
     if (effectiveLimit === null) {
@@ -924,9 +932,9 @@ export class ApiKeysService extends BaseService<
     }
 
     const key =
-      budget === 'mcp-identity'
-        ? `rateLimit:mcp-identity:${apiKey.id}`
-        : `rateLimit:${apiKey.id}`;
+      budget === 'api'
+        ? `rateLimit:${apiKey.id}`
+        : `rateLimit:${budget}:${apiKey.id}`;
     const now = Date.now();
     const windowStart = now - ApiKeysService.RATE_LIMIT_WINDOW_MS;
     const ttlSeconds =
