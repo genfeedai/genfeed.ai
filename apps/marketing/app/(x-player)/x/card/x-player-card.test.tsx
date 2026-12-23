@@ -12,7 +12,7 @@ describe('X player card metadata', () => {
     expect(metadata.twitter).toBeNull();
     expect(metadata.other).toMatchObject({
       'twitter:card': 'player',
-      'twitter:image': 'https://genfeed.ai/og',
+      'twitter:image': 'https://genfeed.ai/og?v=giants-1',
       'twitter:player': 'https://genfeed.ai/x/card',
       'twitter:player:height': 480,
       'twitter:player:width': 640,
@@ -21,12 +21,12 @@ describe('X player card metadata', () => {
     expect(metadata.alternates?.canonical).toBe('https://genfeed.ai/x/card');
     expect(metadata.openGraph?.url).toBe('https://genfeed.ai/x/card');
     expect(site.url).toBe('https://genfeed.ai');
-    expect(site.cards.default).toBe('https://genfeed.ai/og');
+    expect(site.cards.default).toBe('https://genfeed.ai/og?v=giants-1');
     expect(metadata.openGraph?.images).toEqual([
       expect.objectContaining({
         height: 630,
         type: 'image/png',
-        url: 'https://genfeed.ai/og',
+        url: 'https://genfeed.ai/og?v=giants-1',
         width: 1200,
       }),
     ]);
@@ -64,7 +64,9 @@ describe('X player card page', () => {
     expect(video?.hasAttribute('autoplay')).toBe(true);
     expect(video?.hasAttribute('loop')).toBe(true);
     expect(video?.hasAttribute('playsinline')).toBe(true);
-    expect(video?.getAttribute('poster')).toBe('https://genfeed.ai/og/home');
+    expect(video?.getAttribute('poster')).toBe(
+      'https://genfeed.ai/og/home?v=giants-1',
+    );
     expect(video?.querySelector('source')?.getAttribute('src')).toBe(
       HOME_SOCIAL_VIDEO.url,
     );

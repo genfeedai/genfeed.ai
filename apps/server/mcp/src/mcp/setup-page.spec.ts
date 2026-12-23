@@ -84,10 +84,10 @@ describe('MCP setup page', () => {
     const html = renderSetupPage();
 
     expect(html).toContain(
-      '<meta property="og:image" content="https://genfeed.ai/og/mcp" />',
+      '<meta property="og:image" content="https://genfeed.ai/og/mcp?v=giants-1" />',
     );
     expect(html).toContain(
-      '<meta name="twitter:image" content="https://genfeed.ai/og/mcp" />',
+      '<meta name="twitter:image" content="https://genfeed.ai/og/mcp?v=giants-1" />',
     );
     expect(html).toContain(
       '<meta name="twitter:card" content="summary_large_image" />',

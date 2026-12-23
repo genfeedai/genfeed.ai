@@ -22,7 +22,7 @@ import { describe, expect, it } from 'vitest';
 
 function expectDedicated(path: string) {
   const image = getMarketingOgImage(path, path);
-  expect(image.url).not.toBe('https://genfeed.ai/og');
+  expect(image.url).not.toBe('https://genfeed.ai/og?v=giants-1');
   expect(MARKETING_OG_CARDS[MARKETING_OG_PATHS[path]].artwork).toBeTruthy();
 }
 
@@ -122,13 +122,13 @@ describe('dedicated editorial OG coverage', () => {
 
   it('reserves the generic card for utility and unknown routes', () => {
     expect(getMarketingOgImage('/privacy', 'Privacy').url).toBe(
-      'https://genfeed.ai/og',
+      'https://genfeed.ai/og?v=giants-1',
     );
     expect(getMarketingOgImage('/does-not-exist', 'Missing').url).toBe(
-      'https://genfeed.ai/og',
+      'https://genfeed.ai/og?v=giants-1',
     );
     expect(getMarketingOgImage('/claude/', 'Claude').url).toBe(
-      'https://genfeed.ai/og/claude',
+      'https://genfeed.ai/og/claude?v=giants-1',
     );
   });
 });

@@ -33,19 +33,22 @@ export const HOME_HERO_VIDEO = {
  * muted, about 1 MB, 11 s. `og:image` remains the fallback where video is ignored.
  *
  * Built by hand from the card PNG and the hero MP4, then uploaded next to the
- * link-preview art as og/home.mp4 (2 s card hold, 1 s crossfade, 10 s of footage):
+ * link-preview art (2 s card hold, 1 s crossfade, 10 s of footage). When the card
+ * artwork changes, rebuild it and upload it under a new name: social apps cache
+ * the video by URL. Never overwrite a published one.
  *
  *   ffmpeg -loop 1 -framerate 30 -t 2 -i og-home.png -t 10 -i hero-loop.mp4 \
  *     -filter_complex "[0:v]format=yuv420p,scale=1200:630,setsar=1,fps=30[a];\
  *       [1:v]scale=1200:630:force_original_aspect_ratio=increase,crop=1200:630,\
- *       setsar=1,fps=30,format=yuv420p[b];[a][b]xfade=transition=fade:duration=1:offset=1[v]" \
+ *       setsar=1,fps=30,format=yuv420p[b];[a][b]xfade=transition=fade:duration=1:offset=1,\
+ *       format=yuv420p[v]" \
  *     -map "[v]" -an -c:v libx264 -profile:v high -crf 24 -preset slow \
- *     -movflags +faststart og-home.mp4
+ *     -movflags +faststart home-giants-1.mp4
  */
 export const HOME_SOCIAL_VIDEO = {
   height: 630,
   type: 'video/mp4',
-  url: cdnAsset('/assets/og/home.mp4'),
+  url: cdnAsset('/assets/og/home-giants-1.mp4'),
   width: 1200,
 } as const;
 

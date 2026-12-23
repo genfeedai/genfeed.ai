@@ -162,7 +162,9 @@ describe('Desktop product landing', () => {
     expect(metadata.alternates?.canonical).toBe('https://genfeed.ai/desktop');
     expect(metadata.openGraph?.url).toBe('https://genfeed.ai/desktop');
     expect(metadata.openGraph?.images).toEqual([
-      expect.objectContaining({ url: 'https://genfeed.ai/og/download' }),
+      expect.objectContaining({
+        url: 'https://genfeed.ai/og/download?v=giants-1',
+      }),
     ]);
   });
 });
