@@ -59,6 +59,10 @@ export class AgentPublishApprovalController {
       // A run that publishes nothing needs no approval.
       requiresApproval:
         requirement !== null && requirement.run?.isPublishing !== false,
+      // Null when the call would start no run; the tool then says why.
+      ...(name === 'execute_workflow'
+        ? { runEffect: requirement?.run?.effect ?? null }
+        : {}),
       workflowFingerprint: requirement?.workflowFingerprint,
     };
   }

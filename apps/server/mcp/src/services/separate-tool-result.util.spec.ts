@@ -48,8 +48,8 @@ describe('toSeparateToolResult', () => {
     expect(result.structuredContent).toMatchObject({
       code: 'insufficient_credits',
       message: 'You need credits for this.',
-      nextStepUrl: 'https://genfeed.ai/pricing',
     });
+    expect(text(result)).not.toContain('http');
     expect(text(result)).not.toMatch(SALE);
   });
 
@@ -98,7 +98,8 @@ describe('toSeparateToolResult', () => {
       'get_brand_publishing_readiness',
     );
     expect(text(result)).not.toMatch(SALE);
-    expect(text(result)).toContain('https://genfeed.ai/pricing');
+    expect(text(result)).not.toContain('http');
+    expect(text(result)).toContain('Your drafts stay saved.');
   });
 
   it('never changes what a person wrote', () => {

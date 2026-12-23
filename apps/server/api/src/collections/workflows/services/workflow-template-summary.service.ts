@@ -7,8 +7,10 @@ import {
 import {
   assessWorkflowPublishing,
   type PublishingGraph,
+  workflowEffectOf,
 } from '@api/collections/workflows/utils/workflow-publishing.util';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
+import type { McpWorkflowEffect } from '@genfeedai/actions';
 import {
   NANO_BANANA_DEFAULT_RESOLUTION,
   normalizeNanoBananaResolution,
@@ -24,14 +26,8 @@ import {
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
-/**
- * What a run does outside the workspace, read from its steps and those of the
- * workflows it starts. `unknown` when a step or a child cannot be read.
- */
-export type WorkflowTemplateEffect = 'external' | 'internal' | 'unknown';
-
 export interface WorkflowTemplateWithEstimate extends WorkflowTemplateSummary {
-  effect: WorkflowTemplateEffect;
+  effect: McpWorkflowEffect;
   estimate: WorkflowTemplateEstimate;
 }
 
@@ -112,15 +108,14 @@ export class WorkflowTemplateSummaryService {
     };
   }
 
-  private async readEffect(key: string): Promise<WorkflowTemplateEffect> {
+  private async readEffect(key: string): Promise<McpWorkflowEffect> {
     const graph = this.readGraph(key);
     if (!graph) return 'unknown';
-    const { isPublishing, isUndetermined } = await assessWorkflowPublishing(
-      graph,
-      async (workflowId) => this.readGraph(workflowId),
+    return workflowEffectOf(
+      await assessWorkflowPublishing(graph, async (workflowId) =>
+        this.readGraph(workflowId),
+      ),
     );
-    if (isUndetermined) return 'unknown';
-    return isPublishing ? 'external' : 'internal';
   }
 
   /** The graph a run of this key uses, a system workflow first. */

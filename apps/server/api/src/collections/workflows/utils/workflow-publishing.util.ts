@@ -5,6 +5,7 @@ import {
 import {
   GENFEED_ACTION_NODE_TYPE,
   getActionDefinition,
+  type McpWorkflowEffect,
 } from '@genfeedai/actions';
 import { readRecord, readString } from '@genfeedai/utils/data/extract.util';
 import { isEngineNativeNodeType } from '@genfeedai/workflows/engine';
@@ -56,6 +57,18 @@ export interface WorkflowPublishingAssessment {
    * the safe answer and not a finding.
    */
   isUndetermined: boolean;
+}
+
+/** What a run does outside the workspace; `unknown` when a step or child cannot be read. */
+export function workflowEffectOf({
+  isPublishing,
+  isUndetermined,
+}: Pick<
+  WorkflowPublishingAssessment,
+  'isPublishing' | 'isUndetermined'
+>): McpWorkflowEffect {
+  if (isUndetermined) return 'unknown';
+  return isPublishing ? 'external' : 'internal';
 }
 
 /** Actions whose own effect is whatever the child workflow they start does. */

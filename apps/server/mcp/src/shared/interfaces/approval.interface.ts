@@ -1,3 +1,4 @@
+import type { McpWorkflowEffect } from '@genfeedai/actions';
 import type { McpApprovalStatus } from '@genfeedai/contracts';
 import type {
   AgentGenerationQuote,
@@ -144,6 +145,8 @@ export interface McpApprovalRunnerDeps {
 
 export interface McpPublishApproval {
   requiresApproval: boolean;
+  /** What the run would do as the workflow is now; null when it starts none. */
+  runEffect?: McpWorkflowEffect | null;
   /** The workflow as it is now; stored with the queued approval. */
   workflowFingerprint?: string;
 }

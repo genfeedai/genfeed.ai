@@ -5,6 +5,7 @@ import {
   isToolAllowedInMcpAccessMode,
   McpToolInputError,
   type McpToolOutput,
+  type McpWorkflowEffect,
   toMcpTools,
 } from '@genfeedai/actions';
 import { formatAgentError } from '@genfeedai/agent/server';
@@ -40,6 +41,7 @@ import {
   readMcpPublishApproval,
   requiresMcpAgentConfirmation,
   requiresMcpToolApproval,
+  undeclaredRunRefusal,
 } from '@mcp/services/mcp-approval-gate.util';
 import { McpApprovalRunner } from '@mcp/services/mcp-approval-runner.util';
 import {
@@ -191,6 +193,8 @@ interface ToolCallParams {
   arguments: Record<string, unknown>;
   /** The requester's answer to this call's approval prompt (#9647). */
   approvalAnswer?: McpApprovalAnswer;
+  /** What the tool that starts this workflow run says it does outside Genfeed. */
+  declaredRunEffect?: McpWorkflowEffect;
 }
 
 interface ResourceReadParams {
@@ -471,6 +475,11 @@ export class ToolRegistryService implements OnModuleInit {
         args,
       );
       args = publishing.args;
+      const undeclared = undeclaredRunRefusal(
+        params.declaredRunEffect,
+        publishing.runEffect,
+      );
+      if (undeclared) return undeclared;
 
       if (
         publishing.isRequired ||

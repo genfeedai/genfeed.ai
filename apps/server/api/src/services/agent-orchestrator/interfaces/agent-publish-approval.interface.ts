@@ -1,10 +1,13 @@
 import type { PublishingDestination } from '@api/collections/workflows/utils/workflow-publishing.util';
+import type { McpWorkflowEffect } from '@genfeedai/actions';
 
 /** A workflow run an agent is about to start, as assessed. */
 export interface AgentRunPublishing {
   /** `destinations` lists every place the run posts or sends to. */
   areDestinationsKnown: boolean;
   destinations: PublishingDestination[];
+  /** `unknown` when a step or child workflow cannot be read. */
+  effect: McpWorkflowEffect;
   isPublishing: boolean;
   workflowName: string;
 }

@@ -24,10 +24,12 @@ const template = (id: string, effect: McpWorkflowEffect): WorkflowTemplate => ({
 function build({
   permissions,
   requiresApproval = false,
+  runEffect = requiresApproval ? 'external' : 'internal',
   role = 'user',
 }: {
   permissions?: McpPermissions;
   requiresApproval?: boolean;
+  runEffect?: McpWorkflowEffect | null;
   role?: McpRole;
 } = {}) {
   const client = {
@@ -57,6 +59,7 @@ function build({
       ]),
     readPublishApproval: vi.fn().mockResolvedValue({
       requiresApproval,
+      runEffect,
       workflowFingerprint: 'graph-1',
     }),
     scheduler: { previewReleasePolicyHolds: vi.fn().mockResolvedValue([]) },
@@ -152,6 +155,38 @@ describe('SeparateToolRegistry', () => {
     expect(result.structuredContent).toMatchObject({
       approvalId: 'approval-1',
     });
+  });
+
+  it.each([
+    ['run_image_series', 'external', 'now publishes or sends'],
+    ['run_image_series', 'unknown', 'cannot tell'],
+    ['run_content_loop', 'unknown', 'cannot tell'],
+  ] as const)(
+    'refuses %s when the copy it would run is %s',
+    async (name, runEffect, reason) => {
+      const { client, separate } = build({ requiresApproval: true, runEffect });
+      const result = await separate.handleToolCall({
+        arguments: { brandId: 'brand-1' },
+        name,
+      });
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result)).toContain(reason);
+      expect(JSON.stringify(result)).toContain('Run it in the Genfeed app.');
+      // Not even an approval: approving it would still run an untrue tool.
+      expect(client.createApproval).not.toHaveBeenCalled();
+      expect(client.executeAgentTool).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses a run when the API does not say what it does', async () => {
+    const { client, separate } = build();
+    client.readPublishApproval.mockResolvedValue({ requiresApproval: false });
+    const result = await separate.handleToolCall({
+      arguments: { brandId: 'brand-1' },
+      name: 'run_image_series',
+    });
+    expect(result.isError).toBe(true);
+    expect(client.executeAgentTool).not.toHaveBeenCalled();
   });
 
   it('starts nothing when the approval check fails', async () => {

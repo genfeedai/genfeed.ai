@@ -92,7 +92,10 @@ export class SeparateToolRegistry {
         'name',
       );
     }
-    return toStandardWorkflowCall(workflow.id, args);
+    return {
+      ...toStandardWorkflowCall(workflow.id, args),
+      declaredRunEffect: workflow.effect,
+    };
   }
 
   private readCatalog(): Promise<McpWorkflowToolSource[]> {

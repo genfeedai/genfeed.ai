@@ -8,6 +8,7 @@ import {
   assessWorkflowPublishing,
   type PublishingGraph,
   type PublishingRun,
+  workflowEffectOf,
 } from '@api/collections/workflows/utils/workflow-publishing.util';
 import type {
   AgentPublishApprovalGate,
@@ -218,6 +219,7 @@ export class AgentPublishApprovalService {
         areDestinationsKnown:
           assessment.areDestinationsKnown && parameters.items === undefined,
         destinations: assessment.destinations,
+        effect: workflowEffectOf(assessment),
         isPublishing: assessment.isPublishing,
         workflowName: source.name,
       },

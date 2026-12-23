@@ -1,7 +1,7 @@
 import { rewriteSeparateToolReferences } from '@genfeedai/actions';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
-import { getPublicAppUrl, getPublicWebsiteUrl } from '@mcp/mcp/setup-page';
+import { getPublicAppUrl } from '@mcp/mcp/setup-page';
 import {
   type McpToolErrorCode,
   mcpToolErrorResult,
@@ -10,31 +10,25 @@ import { SEPARATE_TOOLS_META_KEY } from '@mcp/ui/card-tool-calls';
 
 /**
  * ChatGPT's app rules do not let an app sell credits or send people to a
- * checkout. On this endpoint a refusal for credits says so and links the page
- * that describes the plans.
+ * checkout. On this endpoint a refusal for credits says so and links nowhere:
+ * every page Genfeed has about plans also sells them.
  */
 const CREDITS_NEEDED = 'You need credits for this.';
 const PLAN_NEEDED = 'This needs credits or a plan that includes it.';
-
-function plansUrl(): string {
-  return `${getPublicWebsiteUrl()}/pricing`;
-}
 
 function escapePattern(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** The app pages where credits or a plan are bought. */
+/** A link to an app page where credits or a plan are bought, brackets included. */
 function purchaseUrlPattern(): RegExp {
   const pages = [
     escapePattern(APP_ROUTES.SETTINGS.CREDITS),
     escapePattern(APP_ROUTES.SETTINGS.SUBSCRIPTION),
     '/onboarding/plans',
   ].join('|');
-  return new RegExp(
-    `${escapePattern(getPublicAppUrl())}(?:/[\\w~-]+)*(?:${pages})(?:\\?[\\w=&%~.-]*[\\w=&%~-])?`,
-    'g',
-  );
+  const url = `${escapePattern(getPublicAppUrl())}(?:/[\\w~-]+)*(?:${pages})(?:\\?[\\w=&%~.-]*[\\w=&%~-])?`;
+  return new RegExp(` ?\\(${url}\\)| ?${url}`, 'g');
 }
 
 /** Sentences Genfeed itself writes. Whole sentences, so no saved text matches. */
@@ -44,8 +38,8 @@ const PURCHASE_SENTENCES: ReadonlyArray<readonly [RegExp, string]> = [
     'This organization needs credits before it can generate anything',
   ],
   [
-    /Publishing and scheduling start with your first payment\. Pick a plan or buy credits, and your drafts stay saved:/g,
-    'You need credits to publish or schedule. Your drafts stay saved:',
+    /Publishing and scheduling start with your first payment\. Pick a plan or buy credits, and your drafts stay saved:?/g,
+    'You need credits to publish or schedule. Your drafts stay saved.',
   ],
   [
     /Publishing and scheduling start with your first payment\./g,
@@ -55,7 +49,7 @@ const PURCHASE_SENTENCES: ReadonlyArray<readonly [RegExp, string]> = [
     /Pick a plan or buy credits\. Publishing starts with the first payment\./g,
     CREDITS_NEEDED,
   ],
-  [/ Buy credits to publish: \S+/g, ''],
+  [/ Buy credits to publish:(?: \S+)?/g, ''],
   [/ Buy credits or choose a plan to keep creating\./g, ''],
   [/Add credits and reschedule from a draft\./g, CREDITS_NEEDED],
 ];
@@ -63,12 +57,16 @@ const PURCHASE_SENTENCES: ReadonlyArray<readonly [RegExp, string]> = [
 /** Sales wording that only appears in refusals. */
 const UPGRADE_SENTENCES = / Upgrade (?:to|your plan to) [^.]+\./g;
 
+/** Maps every string. A field left empty, such as a purchase link, is dropped. */
 function mapStrings(value: unknown, map: (text: string) => string): unknown {
   if (typeof value === 'string') return map(value);
   if (Array.isArray(value)) return value.map((item) => mapStrings(item, map));
   if (!isRecord(value)) return value;
   return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [key, mapStrings(item, map)]),
+    Object.entries(value).flatMap(([key, item]) => {
+      const mapped = mapStrings(item, map);
+      return mapped === '' && item !== '' ? [] : [[key, mapped]];
+    }),
   );
 }
 
@@ -95,7 +93,6 @@ function paymentRefusal(result: ToolResult) {
     code: code as McpToolErrorCode,
     ...(typeof estimatedCredits === 'number' ? { estimatedCredits } : {}),
     message,
-    nextStepUrl: plansUrl(),
   });
 }
 
@@ -117,7 +114,7 @@ export function toSeparateToolResult(
     const worded = PURCHASE_SENTENCES.reduce(
       (current, [pattern, replacement]) =>
         current.replace(pattern, replacement),
-      text.replace(purchaseUrl, plansUrl()),
+      text.replace(purchaseUrl, ''),
     );
     return rewriteSeparateToolReferences(
       isError ? worded.replace(UPGRADE_SENTENCES, '') : worded,

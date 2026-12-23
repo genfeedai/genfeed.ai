@@ -59,6 +59,55 @@ const isWaiting = async (
   (await service.resolve('execute_workflow', parameters, ORGANIZATION))?.run
     ?.isPublishing;
 
+const effectOf = async (
+  service: AgentPublishApprovalService,
+  parameters: Record<string, unknown>,
+) =>
+  (await service.resolve('execute_workflow', parameters, ORGANIZATION))?.run
+    ?.effect;
+
+describe('what the copy a run would use does', () => {
+  const copyOf = (...nodes: object[]) => ({ edges: [], name: 'Edited', nodes });
+  const childStep = {
+    data: {
+      config: { actionId: 'workflow.run-child', childWorkflowId: 'child-1' },
+    },
+    id: 'child',
+    type: 'genfeedAction',
+  };
+  const child = (...nodes: object[]) => ({
+    canonicalId: 'child-1',
+    definition: { edges: [], nodes },
+  });
+
+  it.each([
+    ['untouched', [], null, 'internal'],
+    ['edited to publish', [], copyOf(publishStep), 'external'],
+    [
+      'edited to start a child that publishes',
+      [child(publishStep)],
+      copyOf(childStep),
+      'external',
+    ],
+    [
+      'edited to start a child that only works inside',
+      [child()],
+      copyOf(childStep),
+      'internal',
+    ],
+    [
+      'edited with a step nobody can read',
+      [],
+      copyOf({ data: {}, id: 'x', type: 'genfeedAction' }),
+      'unknown',
+    ],
+  ])('is read when it is %s', async (_what, definitions, copy, effect) => {
+    await expect(
+      effectOf(build(definitions, copy), callOf('image-series')),
+    ).resolves.toBe(effect);
+  });
+});
+
 describe('a workflow started from its own MCP tool', () => {
   it.each(['content-loop', 'release-x-post', 'provider-integration-post'])(
     'waits for approval when %s publishes',

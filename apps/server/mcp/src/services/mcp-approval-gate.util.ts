@@ -3,10 +3,16 @@ import {
   getToolByName,
   isMcpAgentConfirmedTool,
   isMcpApprovalSkippable,
+  type McpWorkflowEffect,
   requiresMcpApproval,
 } from '@genfeedai/actions';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { ClientService } from '@mcp/services/client.service';
+import type { McpPublishApproval } from '@mcp/shared/interfaces/approval.interface';
+import {
+  type McpToolErrorResult,
+  mcpToolErrorResult,
+} from '@mcp/tools/mcp-tool-error';
 
 /** The argument the API reads an approved workflow fingerprint from. */
 const WORKFLOW_FINGERPRINT_ARGUMENT = 'workflowFingerprint';
@@ -108,17 +114,39 @@ export async function readMcpPublishApproval(
 ): Promise<{
   args: Record<string, unknown>;
   isRequired: boolean;
+  runEffect?: McpPublishApproval['runEffect'];
 }> {
   if (!canStartPublishing(name)) return { args, isRequired: false };
   const { [WORKFLOW_FINGERPRINT_ARGUMENT]: _sent, ...sent } = args;
-  const { requiresApproval, workflowFingerprint } =
+  const { requiresApproval, runEffect, workflowFingerprint } =
     await client.readPublishApproval(name, sent);
   return {
     args: workflowFingerprint
       ? { ...sent, [WORKFLOW_FINGERPRINT_ARGUMENT]: workflowFingerprint }
       : sent,
     isRequired: requiresApproval,
+    runEffect,
   };
+}
+
+/**
+ * Refuses a run that does more than the tool that starts it says. A brand can
+ * edit its copy of a catalog workflow, so the copy is judged, not the catalog.
+ */
+export function undeclaredRunRefusal(
+  declared: McpWorkflowEffect | undefined,
+  runEffect: McpPublishApproval['runEffect'],
+): McpToolErrorResult | null {
+  if (declared === undefined || runEffect === null) return null;
+  if (runEffect === 'internal') return null;
+  if (runEffect === 'external' && declared === 'external') return null;
+  return mcpToolErrorResult({
+    code: 'unavailable_in_connector',
+    message:
+      runEffect === 'external'
+        ? "This brand's copy of the workflow was edited and now publishes or sends outside Genfeed, so it cannot run from here. Nothing was started. Run it in the Genfeed app."
+        : "Genfeed cannot tell whether this brand's copy of the workflow publishes or sends outside Genfeed, so it cannot run from here. Nothing was started. Run it in the Genfeed app.",
+  });
 }
 
 /** Whether an approved call's workflow differs from what was approved. */
