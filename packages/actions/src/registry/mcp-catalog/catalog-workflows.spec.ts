@@ -4,9 +4,10 @@ import { toMcpTool } from '../../adapters/to-mcp-tool';
 import { McpToolInputError } from '../mcp-tool-input-error';
 import { getToolByName } from '../tool-registry';
 import {
-  assertListedCatalogWorkflow,
+  assertInstallableWorkflow,
   MCP_INSTALLABLE_WORKFLOWS,
   MCP_RUNNABLE_WORKFLOWS,
+  unlistedWorkflowKey,
 } from './catalog-workflows';
 
 /** The shape Prisma gives a saved workflow: `c` and 24 characters. */
@@ -50,32 +51,40 @@ describe('catalog workflows manage_workflow can start', () => {
     );
   });
 
-  it.each([
-    ['execute_workflow', { workflowId: 'daily-trends-digest' }],
-    ['execute_workflow', { workflowId: SAVED_ID }],
-    ['execute_workflow', { workflowId: 'a'.repeat(24) }],
-    ['install_system_workflow', { canonicalId: 'daily-trends-digest' }],
-    ['create_post', { workflowId: 'anything' }],
-  ])('%s accepts %j', (name, args) => {
-    expect(() => assertListedCatalogWorkflow(name, args)).not.toThrow();
-  });
+  it.each(['daily-trends-digest', SAVED_ID, 'a'.repeat(24)])(
+    'knows %s without asking the catalog',
+    (workflowId) => {
+      expect(
+        unlistedWorkflowKey('execute_workflow', { workflowId }),
+      ).toBeUndefined();
+    },
+  );
 
-  it.each([
-    ['execute_workflow', { workflowId: 'clipper-analyze' }],
-    ['execute_workflow', { workflowId: 'toString' }],
-    ['execute_workflow', { workflowId: `${SAVED_ID}\n` }],
-    ['install_system_workflow', { canonicalId: 'clipper-analyze' }],
-  ])('%s refuses %j, which no definition lists', (name, args) => {
-    expect(() => assertListedCatalogWorkflow(name, args)).toThrow(
-      McpToolInputError,
+  it.each(['clipper-analyze', 'toString', `${SAVED_ID}\n`])(
+    'has %j looked up in the catalog',
+    (workflowId) => {
+      expect(unlistedWorkflowKey('execute_workflow', { workflowId })).toBe(
+        workflowId,
+      );
+      expect(
+        unlistedWorkflowKey('create_post', { workflowId }),
+      ).toBeUndefined();
+    },
+  );
+
+  it('accepts a key newer than the build in the schema', () => {
+    const accepts = choices('execute', 'workflowId').some(
+      ({ pattern }) =>
+        pattern && new RegExp(pattern).test('brand-new-workflow'),
     );
+    expect(accepts).toBe(true);
   });
 
-  it('keeps the YouTube sync in the Genfeed app', () => {
-    expect(() =>
-      assertListedCatalogWorkflow('install_system_workflow', {
-        canonicalId: 'youtube-analytics-sync',
-      }),
-    ).toThrow(YOUTUBE_APP_ONLY_MESSAGE);
+  it('installs only a listed system workflow', () => {
+    const install = (canonicalId: string) => () =>
+      assertInstallableWorkflow('install_system_workflow', { canonicalId });
+    expect(install('daily-trends-digest')).not.toThrow();
+    expect(install('clipper-analyze')).toThrow(McpToolInputError);
+    expect(install('youtube-analytics-sync')).toThrow(YOUTUBE_APP_ONLY_MESSAGE);
   });
 });

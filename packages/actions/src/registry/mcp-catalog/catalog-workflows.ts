@@ -93,7 +93,7 @@ const YOUTUBE_INSTALLABLE_WORKFLOWS: Readonly<Record<string, string>> = {
     'YouTube Analytics Sync: Hourly YouTube analytics collection for due published videos.',
 };
 
-/** Every catalog key `manage_workflow(action=execute)` runs over MCP. */
+/** The catalog keys `manage_workflow(action=execute)` runs, as of this build. */
 export const MCP_RUNNABLE_WORKFLOWS: Readonly<Record<string, string>> = {
   ...PINNED_CATALOG_WORKFLOWS,
   ...CODE_OWNED_RUNNABLE_WORKFLOWS,
@@ -153,6 +153,11 @@ export function withListedCatalogWorkflows(
           pattern: SAVED_WORKFLOW_ID_SOURCE,
         },
         ...workflowChoices(MCP_RUNNABLE_WORKFLOWS),
+        {
+          description:
+            'Key of a workflow added to the catalog later, from find_workflows(action=templates), which says what it does.',
+          pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$',
+        },
       ],
     });
   }
@@ -165,38 +170,45 @@ export function withListedCatalogWorkflows(
 }
 
 /**
- * Refuses a workflow the tool definition does not list. The API also resolves
- * ids of internal system workflows, which no MCP tool describes.
+ * The key an `execute_workflow` call names when the build does not list it. It
+ * may have joined the catalog since, so the caller asks the API's catalog.
  */
-export function assertListedCatalogWorkflow(
+export function unlistedWorkflowKey(
+  executionName: string,
+  args: Record<string, unknown>,
+): string | undefined {
+  const id = args.workflowId;
+  return executionName === 'execute_workflow' &&
+    typeof id === 'string' &&
+    !isSavedWorkflowId(id) &&
+    !Object.hasOwn(MCP_RUNNABLE_WORKFLOWS, id)
+    ? id
+    : undefined;
+}
+
+export function unknownWorkflowError(id: string): McpToolInputError {
+  return new McpToolInputError(
+    `"${id.slice(0, 80)}" is not a workflow this tool runs. Pass the ID of a saved workflow from find_workflows(action=list), or a catalog key from find_workflows(action=templates).`,
+    'workflowId',
+  );
+}
+
+/** Refuses to install a system workflow the tool definition does not list. */
+export function assertInstallableWorkflow(
   executionName: string,
   args: Record<string, unknown>,
 ): void {
-  if (executionName === 'execute_workflow') {
-    const id = args.workflowId;
-    if (
-      typeof id === 'string' &&
-      !isSavedWorkflowId(id) &&
-      !Object.hasOwn(MCP_RUNNABLE_WORKFLOWS, id)
-    ) {
-      throw new McpToolInputError(
-        `"${id.slice(0, 80)}" is not a workflow this tool runs. Pass the ID of a saved workflow from find_workflows(action=list), or a catalog key listed in the workflowId field.`,
-        'workflowId',
-      );
-    }
-  }
-  if (executionName === 'install_system_workflow') {
-    const id = args.canonicalId;
-    if (
-      typeof id === 'string' &&
-      !Object.hasOwn(MCP_INSTALLABLE_WORKFLOWS, id)
-    ) {
-      throw new McpToolInputError(
-        Object.hasOwn(YOUTUBE_INSTALLABLE_WORKFLOWS, id)
-          ? YOUTUBE_APP_ONLY_MESSAGE
-          : `"${id.slice(0, 80)}" is not a workflow this tool installs. Pass an id listed in the canonicalId field.`,
-        'canonicalId',
-      );
-    }
-  }
+  const id = args.canonicalId;
+  if (
+    executionName !== 'install_system_workflow' ||
+    typeof id !== 'string' ||
+    Object.hasOwn(MCP_INSTALLABLE_WORKFLOWS, id)
+  )
+    return;
+  throw new McpToolInputError(
+    Object.hasOwn(YOUTUBE_INSTALLABLE_WORKFLOWS, id)
+      ? YOUTUBE_APP_ONLY_MESSAGE
+      : `"${id.slice(0, 80)}" is not a workflow this tool installs. Pass an id listed in the canonicalId field.`,
+    'canonicalId',
+  );
 }

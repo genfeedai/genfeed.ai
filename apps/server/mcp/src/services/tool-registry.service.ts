@@ -55,6 +55,7 @@ import { listCallerBrands } from '@mcp/services/mcp-caller-brands.util';
 import type { CardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
 import { isCardDirectAnswerEnabled } from '@mcp/services/mcp-card-direct-answer.util';
 import {
+  assertCatalogWorkflow,
   resolveAuthorizedMcpCatalogCall,
   validateMcpCatalogDispatchCoverage,
 } from '@mcp/services/mcp-catalog-call.util';
@@ -395,6 +396,7 @@ export class ToolRegistryService implements OnModuleInit {
         const denial = permissionDenial(name, this.permissions);
         if (denial) return mcpToolErrorResult(denial);
       }
+      await assertCatalogWorkflow(this.clientService, name, args ?? {});
       // The resolver runs the deferred action; it must not be gated as a write.
       if (name === 'resolve_approval') {
         return await this.approvals.resolve(args ?? {});

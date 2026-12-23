@@ -723,7 +723,7 @@ listed.
 | `get_knowledge`, `manage_knowledge` | read and search; capture, assign purpose, archive, retry |
 | `get_workspace`, `manage_workspace` | tasks, activity, inbox, review queue, conversations; new task, task update, chat |
 | `manage_social` | `draft_reply`, `approve_draft`, `reject_draft`, `reply`, `dm`, `assign`, `tag`, `resolve` |
-| `find_workflows`, `manage_workflow` | list, templates, runs, inspect; create, duplicate, install, schedule, execute. `execute` runs a saved workflow or a catalog workflow its `workflowId` field lists, and `install` takes an id its `canonicalId` field lists; any other id is refused |
+| `find_workflows`, `manage_workflow` | list, templates, runs, inspect; create, duplicate, install, schedule, execute. `execute` runs a saved workflow or any catalog workflow `find_workflows(action=templates)` returns, and `install` takes an id its `canonicalId` field lists; any other id is refused |
 | `run_video_project` | clip and editor projects: create, analyze, run, recut, editor draft, render |
 | `find_inspiration`, `save_remix`, `run_remix` | Instagram and X inspiration; import and edit a saved concept; quote, start, control |
 | `manage_skill` | `create`, `fork`, `publish`, `rollback`, `archive`, `export`, `verify_pro`, `install_pro` |

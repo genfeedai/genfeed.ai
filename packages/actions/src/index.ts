@@ -110,10 +110,12 @@ export {
 } from './registry/mcp-brand-required';
 export { createAvailabilityRewriter } from './registry/mcp-catalog/available-references';
 export {
-  assertListedCatalogWorkflow,
+  assertInstallableWorkflow,
   isSavedWorkflowId,
   MCP_INSTALLABLE_WORKFLOWS,
   MCP_RUNNABLE_WORKFLOWS,
+  unknownWorkflowError,
+  unlistedWorkflowKey,
 } from './registry/mcp-catalog/catalog-workflows';
 export { rewriteSchemaDescriptions } from './registry/mcp-catalog/references';
 export {
