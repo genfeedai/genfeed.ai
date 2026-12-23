@@ -28,7 +28,9 @@ import type {
 import type {
   IAgentExternalTurnInput,
   IAgentLocalTurnHold,
+  IAgentLocalTurnLiveBatch,
   IAgentLocalTurnStartInput,
+  IAgentLocalTurnState,
   IAgentThreadExternalRuntime,
 } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces/ai/agent-ui-action.interface';
@@ -161,12 +163,30 @@ type AgentThreadResponse = {
 };
 
 const CLOUD_REQUEST_TIMEOUT_MS = 30_000;
+const THREAD_HISTORY_LIMIT = 50;
 
 /** The API answered with an error status. */
+async function readErrorCode(response: Response): Promise<string | null> {
+  const body: { errors?: Array<{ code?: unknown }> } | null = await response
+    .json()
+    .catch(() => null);
+  return maybeString(body?.errors?.[0]?.code) ?? null;
+}
+
+/** A saved message of a thread, as far as a local session needs it. */
+export interface DesktopCloudThreadMessage {
+  content: string;
+  role: 'assistant' | 'user';
+  /** The CLI session that wrote it. Null for the cloud's and the member's own. */
+  sessionId: string | null;
+}
+
 export class DesktopCloudResponseError extends Error {
   constructor(
     readonly status: number,
     statusText: string,
+    /** The API's own code for the refusal, when it sent one. */
+    readonly code: string | null = null,
   ) {
     super(`Desktop cloud request failed: ${status} ${statusText}`);
   }
@@ -203,7 +223,11 @@ export class DesktopCloudService implements IDesktopDataService {
     });
 
     if (!response.ok) {
-      throw new DesktopCloudResponseError(response.status, response.statusText);
+      throw new DesktopCloudResponseError(
+        response.status,
+        response.statusText,
+        await readErrorCode(response),
+      );
     }
 
     return (await response.json()) as T;
@@ -215,6 +239,37 @@ export class DesktopCloudService implements IDesktopDataService {
         `/agent/threads/${encodeURIComponent(threadId)}`,
       ),
     );
+  }
+
+  /** The thread's latest messages with text, oldest first. */
+  async getAgentThreadMessages(
+    threadId: string,
+  ): Promise<DesktopCloudThreadMessage[]> {
+    const response = await this.fetchJson<{
+      data?: Array<{ attributes?: Record<string, unknown> }>;
+    }>(
+      `/agent/threads/${encodeURIComponent(threadId)}/messages?limit=${THREAD_HISTORY_LIMIT}`,
+    );
+    return (response.data ?? []).flatMap(({ attributes = {} }) => {
+      const { content, metadata, role } = attributes;
+      if (
+        typeof content !== 'string' ||
+        !content.trim() ||
+        (role !== 'assistant' && role !== 'user')
+      ) {
+        return [];
+      }
+      const runtime = (
+        metadata as { externalRuntime?: unknown } | null | undefined
+      )?.externalRuntime;
+      return [
+        {
+          content,
+          role,
+          sessionId: readExternalRuntime(runtime)?.sessionId ?? null,
+        },
+      ];
+    });
   }
 
   /**
@@ -320,12 +375,23 @@ export class DesktopCloudService implements IDesktopDataService {
     threadId: string,
     turnId: string,
     fence: number,
-  ): Promise<boolean> {
-    const { isHeld } = await this.fetchJson<{ isHeld: boolean }>(
+  ): Promise<IAgentLocalTurnState> {
+    return this.fetchJson<IAgentLocalTurnState>(
       `/agent/threads/${encodeURIComponent(threadId)}/local-turns/${encodeURIComponent(turnId)}/renewals`,
       { body: JSON.stringify({ fence }), method: 'POST' },
     );
-    return isHeld;
+  }
+
+  /** Shows what a running local turn just did to everyone reading its thread. */
+  async sendLocalTurnBatch(
+    threadId: string,
+    turnId: string,
+    batch: IAgentLocalTurnLiveBatch,
+  ): Promise<IAgentLocalTurnState> {
+    return this.fetchJson<IAgentLocalTurnState>(
+      `/agent/threads/${encodeURIComponent(threadId)}/local-turns/${encodeURIComponent(turnId)}/live-batches`,
+      { body: JSON.stringify(batch), method: 'POST' },
+    );
   }
 
   async releaseLocalTurn(

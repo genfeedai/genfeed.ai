@@ -48,6 +48,20 @@ test.describe('Connectors lists', () => {
     ).toBeVisible();
     await expect(authenticatedPage.getByRole('dialog')).toHaveCount(1);
 
+    // On a narrow phone the crumbs shorten instead of running under Close.
+    const viewport = authenticatedPage.viewportSize();
+    await authenticatedPage.setViewportSize({ width: 320, height: 640 });
+    const header = authenticatedPage.getByTestId('connectors-modal-header');
+    const lastCrumb = await header.getByRole('listitem').last().boundingBox();
+    const close = await header
+      .getByRole('button', { name: 'Close' })
+      .boundingBox();
+    expect((lastCrumb?.x ?? 0) + (lastCrumb?.width ?? 0)).toBeLessThanOrEqual(
+      close?.x ?? 0,
+    );
+    expect(lastCrumb?.width ?? 0).toBeGreaterThan(16);
+    if (viewport) await authenticatedPage.setViewportSize(viewport);
+
     await authenticatedPage
       .getByTestId('connectors-modal-trail')
       .getByRole('button', { name: 'Agent connections' })

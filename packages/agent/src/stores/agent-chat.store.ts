@@ -350,6 +350,11 @@ interface AgentChatActions extends AgentChatAcpOutputActions {
   addMemoryEntry: (entry: AgentMemoryEntry) => void;
   removeMemoryEntry: (entryId: string) => void;
   appendStreamToken: (token: string) => void;
+  /**
+   * Puts text at its place in the streamed reply; text already there is
+   * skipped. False when something before it is missing.
+   */
+  syncStreamText: (part: { offset: number; text: string }) => boolean;
   setStreamingReasoning: (content: string) => void;
   addActiveToolCall: (toolCall: AgentToolCall) => void;
   updateActiveToolCall: (
@@ -744,6 +749,19 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
           flushPendingStreamTokens,
         );
       }
+    },
+    syncStreamText: ({ offset, text }) => {
+      flushPendingStreamTokens();
+      const { streamingContent } = get().stream;
+      if (offset + text.length > streamingContent.length) {
+        set((state) => ({
+          stream: {
+            ...state.stream,
+            streamingContent: streamingContent.slice(0, offset) + text,
+          },
+        }));
+      }
+      return offset <= streamingContent.length;
     },
     beginOverlaySession: (overlayId) =>
       set((state) => {

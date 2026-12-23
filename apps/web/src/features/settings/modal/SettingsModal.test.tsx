@@ -249,6 +249,9 @@ describe('SettingsModal', () => {
     expect(header.getByTestId('settings-modal-title')).toHaveTextContent(
       'Profile',
     );
+    expect(screen.getByTestId('settings-modal-header')).toHaveTextContent(
+      /^Settings\/Profile$/,
+    );
     // The page's buttons never sit in the window header.
     expect(header.queryByTestId('settings-modal-icon-actions')).toBeNull();
     expect(header.queryByTestId('page-header-primary')).toBeNull();

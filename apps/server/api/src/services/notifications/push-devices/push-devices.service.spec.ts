@@ -72,6 +72,43 @@ describe('PushDevicesService', () => {
     });
   });
 
+  it('stops sending to the previous user of the phone when someone else signs in', async () => {
+    const token = 'ExponentPushToken[shared]';
+    const rows = [
+      {
+        isDeleted: false,
+        organizationId: 'org_old',
+        token,
+        userId: 'user_old',
+      },
+      { isDeleted: false, organizationId: 'org_2', token, userId: 'user_1' },
+      {
+        isDeleted: false,
+        organizationId: 'org_old',
+        token: 'ExponentPushToken[other]',
+        userId: 'user_old',
+      },
+    ];
+    prisma.notificationDevice.updateMany.mockImplementation(
+      async ({ data, where }) => {
+        const matches = rows.filter(
+          (row) =>
+            row.token === where.token &&
+            row.isDeleted === where.isDeleted &&
+            (typeof where.userId === 'string'
+              ? row.userId === where.userId
+              : row.userId !== where.userId.not),
+        );
+        for (const row of matches) row.isDeleted = data.isDeleted;
+        return { count: matches.length };
+      },
+    );
+
+    await service.register('org_1', 'user_1', { platform: 'ios', token });
+
+    expect(rows.map((row) => row.isDeleted)).toEqual([true, false, false]);
+  });
+
   it('soft-deletes a device token on unregister within tenant scope', async () => {
     prisma.notificationDevice.updateMany.mockResolvedValue({ count: 1 });
 

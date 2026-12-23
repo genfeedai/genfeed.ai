@@ -2,6 +2,7 @@ import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.s
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { MCP_OPERATOR_ACCESS_KEY } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { RateLimitError } from '@api/helpers/exceptions/api/api-error.exception';
+import { LOCAL_TURN_BUDGET_KEY } from '@api/helpers/guards/api-key/local-turn-budget.decorator';
 import { MCP_IDENTITY_KEY } from '@api/helpers/guards/api-key/mcp-identity.decorator';
 import { UNCLAIMED_AGENT_ACCESS_KEY } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 import {
@@ -126,9 +127,15 @@ export class ApiKeyAuthGuard implements CanActivate {
         context.getHandler(),
       ]) === true &&
       this.apiKeysService.hasTrustedMcpOriginProof(proof, true);
+    const isLocalTurnUpdate =
+      this.reflector.getAllAndOverride<boolean>(LOCAL_TURN_BUDGET_KEY, [
+        context.getHandler(),
+      ]) === true;
     const rateLimit = isMcpIdentity
       ? await this.apiKeysService.checkRateLimit(effectiveKey, 'mcp-identity')
-      : await this.apiKeysService.checkRateLimit(effectiveKey);
+      : isLocalTurnUpdate
+        ? await this.apiKeysService.checkRateLimit(effectiveKey, 'local-turn')
+        : await this.apiKeysService.checkRateLimit(effectiveKey);
     if (!rateLimit.allowed) {
       const response = context.switchToHttp().getResponse();
       response.setHeader('Retry-After', String(rateLimit.retryAfterSeconds));

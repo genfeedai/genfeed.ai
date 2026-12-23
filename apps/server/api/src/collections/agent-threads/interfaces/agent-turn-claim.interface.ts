@@ -9,6 +9,8 @@ export interface AgentTurnClaimHandle {
 export interface AgentLocalTurnStart {
   deviceName: string;
   installKey: string;
+  /** The member chose to take the thread over from another computer. */
+  isContinuedHere?: boolean;
   organizationId: string;
   threadId: string;
   turnId: string;

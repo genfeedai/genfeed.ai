@@ -1,4 +1,5 @@
 import { createAgentStreamController } from '@genfeedai/agent/hooks/agent-chat-stream.entry';
+import { followSnapshotRun } from '@genfeedai/agent/hooks/agent-chat-stream.restore';
 import {
   bindAgentStreamTransport,
   captureAgentStreamHydration,
@@ -8,6 +9,7 @@ import {
   projectAgentStreamEntry,
   resetAgentStreamRuntime,
 } from '@genfeedai/agent/hooks/agent-chat-stream.runtime';
+import type { AgentThreadSnapshot } from '@genfeedai/agent/models/agent-chat.model';
 import { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
@@ -152,6 +154,50 @@ describe('thread stream registry', () => {
         ?.attentionState,
     ).toBe('updated');
     expect(a.owner.completionTimeoutRef.current).toBeNull();
+  });
+  it('fills a gap in the text of a run on a computer, and keeps the balance', async () => {
+    const getThreadSnapshot = vi.fn().mockResolvedValue({
+      activeRun: { liveText: 'One two three', runId: 'run-a' },
+    });
+    const a = entry('a', { getThreadSnapshot });
+    await a.controller.sendMessage('A');
+    const text = () => a.owner.presentation.getState().stream.streamingContent;
+
+    emit('agent:token', 'a', { offset: 0, token: 'One ' });
+    emit('agent:token', 'a', { offset: 0, token: 'One ' });
+    expect(text()).toBe('One ');
+    expect(getThreadSnapshot).not.toHaveBeenCalled();
+    emit('agent:token', 'a', { offset: 8, token: 'three' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(text()).toBe('One two three');
+
+    useAgentChatStore.getState().setCreditsRemaining(42);
+    emit('agent:done', 'a', { fullContent: 'One two three.', toolCalls: [] });
+    expect(useAgentChatStore.getState().creditsRemaining).toBe(42);
+  });
+  it('follows the next run of a thread whose last run ended here', async () => {
+    const a = entry('a');
+    await a.controller.sendMessage('A');
+    done('a');
+    expect(findAgentStreamEntry('a')?.terminalAt).not.toBeNull();
+
+    const runId = 'desktop-cli:turn-2';
+    const store = useAgentChatStore.getState();
+    store.transitionRun('a', { runId, status: 'running', type: 'begin' });
+    followSnapshotRun(
+      'a',
+      { activeRun: { liveText: 'So far', runId } } as AgentThreadSnapshot,
+      store.markStreamLive,
+    );
+    // The page shows the thread's stream record again on its next render.
+    show('a');
+
+    const state = useAgentChatStore.getState();
+    expect(selectActiveRun(state)).toMatchObject({ runId, status: 'running' });
+    expect(state.stream).toMatchObject({
+      isStreaming: true,
+      streamingContent: 'So far',
+    });
   });
   it('accepts a late background ACK without navigating back', async () => {
     const response = deferred<ReturnType<typeof accepted>>();

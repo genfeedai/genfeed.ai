@@ -1,3 +1,4 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { getConnectorsLandingPath } from '@genfeedai/contracts/constants/connectors-modal.constant';
 
 const WEB_APP_URL = 'https://app.genfeed.ai';
@@ -9,5 +10,7 @@ const WEB_APP_URL = 'https://app.genfeed.ai';
  */
 export const WEB_LINKS = {
   analytics: `${WEB_APP_URL}/analytics`,
+  approvals: `${WEB_APP_URL}${APP_ROUTES.PUBLISHING.APPROVALS}`,
   socialAccounts: `${WEB_APP_URL}${getConnectorsLandingPath('socials')}`,
+  trends: `${WEB_APP_URL}${APP_ROUTES.DISCOVERY.TRENDS}`,
 } as const;

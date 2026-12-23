@@ -1,8 +1,10 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import {
   AgentLocalTurnFenceDto,
+  AgentLocalTurnLiveDto,
   StartAgentLocalTurnDto,
 } from '@api/collections/agent-threads/dto/agent-local-turn.dto';
+import { AgentLocalTurnLiveService } from '@api/collections/agent-threads/services/agent-local-turn-live.service';
 import { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import {
   resolveAgentThreadDatabaseUserId,
@@ -13,12 +15,16 @@ import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { LocalTurnBudget } from '@api/helpers/guards/api-key/local-turn-budget.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { MemberRole } from '@genfeedai/contracts';
-import type { IAgentLocalTurnHold } from '@genfeedai/contracts/interfaces';
+import type {
+  IAgentLocalTurnHold,
+  IAgentLocalTurnState,
+} from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -42,6 +48,7 @@ const WRITE_ROLES = [
 export class AgentLocalTurnsController {
   constructor(
     private readonly claims: AgentTurnClaimsService,
+    private readonly live: AgentLocalTurnLiveService,
     private readonly usersService: UsersService,
     private readonly loggerService: LoggerService,
   ) {}
@@ -60,6 +67,7 @@ export class AgentLocalTurnsController {
       const { deviceId, fence } = await this.claims.startLocal({
         deviceName: body.deviceName,
         installKey: body.installKey,
+        isContinuedHere: body.isContinuedHere,
         organizationId: resolveAgentThreadOrganizationId(user),
         threadId,
         turnId: body.turnId,
@@ -73,6 +81,7 @@ export class AgentLocalTurnsController {
 
   @Post(':turnId/renewals')
   @RolesDecorator(...WRITE_ROLES)
+  @LocalTurnBudget()
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RateLimit({ limit: 120, scope: 'user', windowMs: 60_000 })
   @ApiOperation({ summary: 'Keep the hold of a running local turn' })
@@ -81,13 +90,14 @@ export class AgentLocalTurnsController {
     @Param('turnId') turnId: string,
     @Body() body: AgentLocalTurnFenceDto,
     @CurrentUser() user: User,
-  ): Promise<{ isHeld: boolean }> {
+  ): Promise<IAgentLocalTurnState> {
     try {
-      return {
-        isHeld: await this.claims.renew(
-          await this.ownedHandle(user, threadId, turnId, body.fence),
-        ),
-      };
+      const { userId: _userId, ...claim } = await this.ownedTurn(
+        user,
+        threadId,
+        turnId,
+      );
+      return await this.claims.renew({ ...claim, fence: body.fence });
     } catch (error: unknown) {
       return ErrorResponse.handle(error, this.loggerService, 'renewLocalTurn');
     }
@@ -106,9 +116,10 @@ export class AgentLocalTurnsController {
   ): Promise<{ isReleased: boolean }> {
     try {
       return {
-        isReleased: await this.claims.release(
-          await this.ownedHandle(user, threadId, turnId, body.fence),
-        ),
+        isReleased: await this.live.release({
+          ...(await this.ownedTurn(user, threadId, turnId)),
+          fence: body.fence,
+        }),
       };
     } catch (error: unknown) {
       return ErrorResponse.handle(
@@ -119,18 +130,58 @@ export class AgentLocalTurnsController {
     }
   }
 
-  private async ownedHandle(
-    user: User,
-    threadId: string,
-    turnId: string,
-    fence: number,
-  ) {
+  @Post(':turnId/live-batches')
+  @LocalTurnBudget()
+  @RolesDecorator(...WRITE_ROLES)
+  @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
+  @RateLimit({ limit: 600, scope: 'user', windowMs: 60_000 })
+  @ApiOperation({ summary: 'Show what a running local turn just did' })
+  async recordLive(
+    @Param('threadId') threadId: string,
+    @Param('turnId') turnId: string,
+    @Body() body: AgentLocalTurnLiveDto,
+    @CurrentUser() user: User,
+  ): Promise<IAgentLocalTurnState> {
+    try {
+      const { fence, ...batch } = body;
+      return await this.live.record(
+        { ...(await this.ownedTurn(user, threadId, turnId)), fence },
+        batch,
+      );
+    } catch (error: unknown) {
+      return ErrorResponse.handle(error, this.loggerService, 'recordLocalTurn');
+    }
+  }
+
+  /** Stop works from every client of the thread's owner, and only theirs. */
+  @Post(':turnId/stops')
+  @RolesDecorator(...WRITE_ROLES)
+  @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
+  @RateLimit({ limit: 60, scope: 'user', windowMs: 60_000 })
+  @ApiOperation({ summary: 'Stop a local turn on the computer that runs it' })
+  async stop(
+    @Param('threadId') threadId: string,
+    @Param('turnId') turnId: string,
+    @CurrentUser() user: User,
+  ): Promise<{ isStopping: boolean }> {
+    try {
+      return {
+        isStopping: await this.live.stop(
+          await this.ownedTurn(user, threadId, turnId),
+        ),
+      };
+    } catch (error: unknown) {
+      return ErrorResponse.handle(error, this.loggerService, 'stopLocalTurn');
+    }
+  }
+
+  private async ownedTurn(user: User, threadId: string, turnId: string) {
     const organizationId = resolveAgentThreadOrganizationId(user);
-    await this.claims.assertOwner(
-      threadId,
-      organizationId,
-      await resolveAgentThreadDatabaseUserId(user, this.usersService),
+    const userId = await resolveAgentThreadDatabaseUserId(
+      user,
+      this.usersService,
     );
-    return { fence, organizationId, threadId, turnId };
+    await this.claims.assertOwner(threadId, organizationId, userId);
+    return { organizationId, threadId, turnId, userId };
   }
 }

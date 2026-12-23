@@ -573,12 +573,12 @@
     "suggestionsAria": "Sugerencias de prompt"
   },
   "localCliRuntime": {
-    "creditsNote": "Los entornos alojados usan créditos de Genfeed en lugar de tu suscripción a {runtime}.",
-    "notice": "{runtime} se ejecuta en tu propio ordenador, así que este hilo no puede enviar desde el navegador. No se envió nada y tu borrador se conserva.",
+    "creditsNote": "En la nube, el agente sigue a partir de los mensajes guardados y usa créditos de Genfeed en lugar de tu suscripción a {runtime}.",
+    "notice": "{runtime} se ejecuta en tu propio ordenador, así que esta conversación no puede enviar desde el navegador. Tu borrador se conserva y nada cambia de sitio si no lo eliges.",
     "openInDesktop": "Abrir en Desktop",
-    "switchToHosted": "Cambiar este hilo a alojado",
-    "title": "Este hilo se ejecuta en {runtime}",
-    "webBlocked": "Este hilo se ejecuta en {runtime}, que solo funciona en Genfeed Desktop. Tu borrador se conserva. Cambia este hilo a alojado (usa créditos de Genfeed) o ábrelo en Genfeed Desktop."
+    "switchToHosted": "Continuar en la nube",
+    "title": "Esta conversación se ejecuta en {runtime}",
+    "webBlocked": "Esta conversación se ejecuta en {runtime}, que solo funciona en Genfeed Desktop. Tu borrador se conserva. Continúa en la nube (usa créditos de Genfeed) o retómala en Genfeed Desktop."
   },
   "runFailureCard": {
     "getCredits": "Obtener más uso",

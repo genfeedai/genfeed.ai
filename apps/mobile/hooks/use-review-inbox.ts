@@ -1,5 +1,6 @@
 import {
   buildReviewInboxItemId,
+  type IReviewInboxDecisionRequest,
   type IReviewInboxDecisionResult,
   type IReviewInboxItem,
   type IScheduledReleaseBatchReview,
@@ -13,8 +14,19 @@ import {
 } from '@/hooks/use-async-data';
 import { loadRequestScope } from '@/services/api/request-scope';
 import { reviewInboxService } from '@/services/api/review-inbox.service';
+import { notificationsService } from '@/services/notifications.service';
 
 const DECISION_ERROR = 'The decision could not be saved.';
+
+async function saveDecision(
+  token: string,
+  request: IReviewInboxDecisionRequest,
+): Promise<IReviewInboxDecisionResult> {
+  const result = await reviewInboxService.decide(token, request);
+  // A first review is when "tell me about the next one" makes sense.
+  void notificationsService.offerPush(token);
+  return result;
+}
 
 async function fetchPending(
   token: string,
@@ -34,7 +46,7 @@ export function useReviewInbox() {
     async (itemId: string, decision: ReviewInboxDecision) => {
       setPendingItemId(itemId);
       const result = await execute(
-        (token) => reviewInboxService.decide(token, { decision, itemId }),
+        (token) => saveDecision(token, { decision, itemId }),
         DECISION_ERROR,
       );
       // A failed decision may still have been saved, or the item may have been
@@ -80,7 +92,7 @@ export function useReviewBatch(approvalId: string | null) {
       });
       const result = await execute(
         (token) =>
-          reviewInboxService.decide(token, {
+          saveDecision(token, {
             decision,
             excludedIndexes,
             itemId,

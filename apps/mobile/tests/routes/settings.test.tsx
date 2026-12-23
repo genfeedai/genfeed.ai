@@ -33,8 +33,14 @@ describe('mobile Settings', () => {
     expect(screen.queryAllByRole('link')).toHaveLength(0);
     expect(
       screen.getAllByRole('button').map((button) => button.textContent),
-    ).toEqual(['Privacy Policy', 'Terms of Service', 'Sign out']);
+    ).toEqual([
+      'Notifications',
+      'Privacy Policy',
+      'Terms of Service',
+      'Sign out',
+    ]);
     for (const [label, route] of [
+      ['Notifications', '/notifications'],
       ['Privacy Policy', '/legal/privacy'],
       ['Terms of Service', '/legal/terms'],
     ] as const) {

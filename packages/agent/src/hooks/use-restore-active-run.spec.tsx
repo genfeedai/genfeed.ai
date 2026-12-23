@@ -2,7 +2,7 @@ import { useRestoreActiveRun } from '@genfeedai/agent/hooks/use-restore-active-r
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
-import { DESKTOP_CLI_RUN_ID_PREFIX } from '@genfeedai/agent/utils/desktop-cli-agent-turn.util';
+import { AGENT_LOCAL_RUN_ID_PREFIX } from '@genfeedai/contracts/constants';
 import { render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -25,7 +25,7 @@ describe('useRestoreActiveRun', () => {
   });
 
   it('does not clear a live local Desktop CLI run when the API has no workflow execution for it', async () => {
-    const localRunId = `${DESKTOP_CLI_RUN_ID_PREFIX}turn-12345678`;
+    const localRunId = `${AGENT_LOCAL_RUN_ID_PREFIX}turn-12345678`;
     useAgentChatStore.getState().setActiveThread('thread-1');
     useAgentChatStore.getState().setActiveRun(localRunId, {
       startedAt: '2026-12-05T10:00:00.000Z',

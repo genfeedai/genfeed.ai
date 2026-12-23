@@ -5740,6 +5740,12 @@ model AgentTurnClaim {
   deviceId       String?
   fence          Int         @default(0)
   expiresAt      DateTime
+  /// Set when the member pressed Stop; the computer reads it when it reports in.
+  stopRequestedAt DateTime?
+  /// The last batch of live events taken from the computer.
+  liveSequence   Int         @default(0)
+  /// What the running turn wrote so far. Emptied when the turn ends.
+  liveText       String      @default("")
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 

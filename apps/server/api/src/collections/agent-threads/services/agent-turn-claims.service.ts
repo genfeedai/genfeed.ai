@@ -7,9 +7,11 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import {
+  AGENT_THREAD_ON_OTHER_COMPUTER_CODE,
   AGENT_TURN_CLAIM_RENEW_MS,
   AGENT_TURN_CLAIM_TTL_MS,
 } from '@genfeedai/contracts/constants';
+import type { IAgentLocalTurnState } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -19,6 +21,10 @@ import {
 } from '@nestjs/common';
 
 const NEVER = new Date(0);
+/** As long as a saved reply may be. Text past it waits for the saved reply. */
+const MAX_LIVE_TEXT = 200_000;
+/** What a turn leaves on the row for the one after it: nothing. */
+const NO_LIVE_VIEW = { liveSequence: 0, liveText: '', stopRequestedAt: null };
 const HOSTED_POLL_MS = 1_000;
 /** Longer than any local turn may run, so a cloud turn outwaits one. */
 const HOSTED_WAIT_MS = 20 * 60_000;
@@ -40,7 +46,8 @@ export class AgentTurnClaimsService {
   /**
    * Starts a turn on a computer, registering it on first use, and makes that
    * computer the thread's owner.
-   * Refused while another turn runs or when another computer owns the thread.
+   * Refused while another turn runs. Another computer that owns the thread
+   * keeps it unless the member chose to continue here.
    */
   async startLocal(
     input: AgentLocalTurnStart,
@@ -63,19 +70,25 @@ export class AgentTurnClaimsService {
         data: { executionDeviceId: deviceId },
         where: scopedWhere(organizationId, {
           id: threadId,
-          OR: [
-            { executionDeviceId: null },
-            { executionDeviceId: deviceId },
-            { executionDevice: { isDeleted: true } },
-          ],
+          ...(input.isContinuedHere
+            ? {}
+            : {
+                OR: [
+                  { executionDeviceId: null },
+                  { executionDeviceId: deviceId },
+                  { executionDevice: { isDeleted: true } },
+                ],
+              }),
           status: { not: AgentThreadStatus.ARCHIVED },
           userId,
         }),
       });
       if (owned.count === 0) {
-        throw new ConflictException(
-          'This conversation runs on another computer. Continue it there, or switch it to Genfeed first.',
-        );
+        throw new ConflictException({
+          code: AGENT_THREAD_ON_OTHER_COMPUTER_CODE,
+          message:
+            'This conversation runs on another computer. Continue it there, or choose to continue here.',
+        });
       }
       return { ...claim, deviceId };
     });
@@ -111,14 +124,118 @@ export class AgentTurnClaimsService {
     if (!thread) throw new NotFoundException('Thread', threadId);
   }
 
-  /** Keeps a turn's hold. False once another turn or an owner change took it. */
-  async renew(claim: AgentTurnClaimHandle): Promise<boolean> {
+  /** Keeps a turn's hold, and says whether the member asked it to stop. */
+  async renew(claim: AgentTurnClaimHandle): Promise<IAgentLocalTurnState> {
     // sql-risk-audit: ignore bulk-write-tenant-review -- One row, named by its primary key with its organization.
-    const renewed = await this.prisma.agentTurnClaim.updateMany({
+    const [renewed] = await this.prisma.agentTurnClaim.updateManyAndReturn({
       data: { expiresAt: this.expiry() },
+      select: { stopRequestedAt: true },
       where: { ...claim, organizationId: claim.organizationId },
     });
-    return renewed.count === 1;
+    return {
+      isHeld: Boolean(renewed),
+      isStopRequested: Boolean(renewed?.stopRequestedAt),
+    };
+  }
+
+  /**
+   * Takes one batch of a running turn's text and renews its hold. `added` says
+   * where the text goes in the reply so far; it is null for a batch that was
+   * already taken and for a turn that lost its hold, which publish nothing.
+   */
+  async recordLive(
+    claim: AgentTurnClaimHandle,
+    batch: { sequence: number; text: string },
+  ): Promise<
+    IAgentLocalTurnState & { added: { offset: number; text: string } | null }
+  > {
+    const row = await this.prisma.agentTurnClaim.findFirst({
+      select: { liveSequence: true, liveText: true },
+      where: { ...claim, organizationId: claim.organizationId },
+    });
+    if (!row || batch.sequence <= row.liveSequence) {
+      return { ...(await this.renew(claim)), added: null };
+    }
+    const offset = row.liveText.length;
+    const text = batch.text.slice(0, MAX_LIVE_TEXT - offset);
+    // sql-risk-audit: ignore bulk-write-tenant-review -- One row, named by its primary key with its organization.
+    const [taken] = await this.prisma.agentTurnClaim.updateManyAndReturn({
+      data: {
+        expiresAt: this.expiry(),
+        liveSequence: batch.sequence,
+        liveText: row.liveText + text,
+      },
+      select: { stopRequestedAt: true },
+      where: {
+        ...claim,
+        liveSequence: row.liveSequence,
+        organizationId: claim.organizationId,
+      },
+    });
+    return taken
+      ? {
+          added: { offset, text },
+          isHeld: true,
+          isStopRequested: Boolean(taken.stopRequestedAt),
+        }
+      : { ...(await this.renew(claim)), added: null };
+  }
+
+  /**
+   * Asks the computer running a turn to stop it. `ended` means the computer had
+   * gone quiet, so its hold ended here and it cannot pick the turn up again.
+   * `idle` means the turn was already over.
+   */
+  async requestStop(turn: {
+    organizationId: string;
+    threadId: string;
+    turnId: string;
+  }): Promise<'asked' | 'ended' | 'idle'> {
+    const { organizationId, threadId, turnId } = turn;
+    // sql-risk-audit: ignore bulk-write-tenant-review -- One row, named by its primary key with its organization.
+    const asked = await this.prisma.agentTurnClaim.updateMany({
+      data: { stopRequestedAt: new Date() },
+      where: {
+        deviceId: { not: null },
+        expiresAt: { gt: new Date() },
+        organizationId,
+        threadId,
+        turnId,
+      },
+    });
+    if (asked.count === 1) return 'asked';
+    // sql-risk-audit: ignore bulk-write-tenant-review -- One row, named by its primary key with its organization.
+    const ended = await this.prisma.agentTurnClaim.updateMany({
+      data: {
+        ...NO_LIVE_VIEW,
+        deviceId: null,
+        expiresAt: NEVER,
+        fence: { increment: 1 },
+        turnId: null,
+      },
+      where: {
+        deviceId: { not: null },
+        expiresAt: { lte: new Date() },
+        organizationId,
+        threadId,
+        turnId,
+      },
+    });
+    return ended.count === 1 ? 'ended' : 'idle';
+  }
+
+  /** Ends a local turn that has nothing to save. */
+  async releaseLocal(
+    claim: AgentTurnClaimHandle,
+  ): Promise<{ hadLiveView: boolean; isReleased: boolean }> {
+    const row = await this.prisma.agentTurnClaim.findFirst({
+      select: { liveSequence: true },
+      where: { ...claim, organizationId: claim.organizationId },
+    });
+    return {
+      hadLiveView: Boolean(row && row.liveSequence > 0),
+      isReleased: await this.release(claim),
+    };
   }
 
   async release(claim: AgentTurnClaimHandle): Promise<boolean> {
@@ -149,6 +266,7 @@ export class AgentTurnClaimsService {
       // sql-risk-audit: ignore bulk-write-tenant-review -- One row, named by its primary key with its organization.
       await tx.agentTurnClaim.updateMany({
         data: {
+          ...NO_LIVE_VIEW,
           deviceId: null,
           expiresAt: NEVER,
           fence: { increment: 1 },
@@ -246,6 +364,7 @@ export class AgentTurnClaimsService {
     // sql-risk-audit: ignore bulk-write-tenant-review -- One row, named by its primary key with its organization.
     const [taken] = await db.agentTurnClaim.updateManyAndReturn({
       data: {
+        ...NO_LIVE_VIEW,
         deviceId,
         expiresAt: this.expiry(),
         fence: { increment: 1 },
@@ -274,7 +393,12 @@ export class AgentTurnClaimsService {
   ): Promise<boolean> {
     // sql-risk-audit: ignore bulk-write-tenant-review -- One row, named by its primary key with its organization.
     const ended = await db.agentTurnClaim.updateMany({
-      data: { deviceId: null, expiresAt: NEVER, turnId: null },
+      data: {
+        ...NO_LIVE_VIEW,
+        deviceId: null,
+        expiresAt: NEVER,
+        turnId: null,
+      },
       where: { ...claim, organizationId: claim.organizationId },
     });
     return ended.count === 1;

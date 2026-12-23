@@ -621,4 +621,28 @@ describe('ActivityRecorderService', () => {
       disabledPush.deliveries.filter((delivery) => delivery.channel === 'push'),
     ).toEqual([]);
   });
+
+  it('pushes a published or failed post, and trends only after an opt-in', async () => {
+    const pushedTopics = async (key: ActivityKey, alert?: object) => {
+      const made = makeRecorder({ pushDeviceUsers: ['user-1'] });
+      await made.recorder.record({ ...base, alert, key, value: 'value' });
+      return made.deliveries
+        .filter((delivery) => delivery.channel === 'push')
+        .map((delivery) => delivery.topic);
+    };
+
+    await expect(pushedTopics(ActivityKey.POST_PUBLISHED)).resolves.toEqual([
+      'publishing.published',
+    ]);
+    await expect(pushedTopics(ActivityKey.POST_FAILED)).resolves.toEqual([
+      'publishing.status',
+    ]);
+    // A failed generation records the same key for the bell only.
+    await expect(
+      pushedTopics(ActivityKey.POST_FAILED, { channels: ['in_app'] }),
+    ).resolves.toEqual([]);
+    await expect(
+      pushedTopics(ActivityKey.TREND_SUMMARY_READY),
+    ).resolves.toEqual([]);
+  });
 });

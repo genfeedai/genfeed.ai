@@ -5,6 +5,7 @@ import {
   isAmbiguousAcknowledgementError,
   isForeignRunEvent,
 } from '@genfeedai/agent/hooks/agent-chat-stream.helpers';
+import { createTextReload } from '@genfeedai/agent/hooks/agent-chat-stream.live-text';
 import {
   isAgentStreamAwaitingRunId,
   transitionAgentStreamPhase,
@@ -142,6 +143,8 @@ export function createAgentStreamController(
   const pageContext = presentationStore.getState().pageContext;
 
   const appendStreamToken = presentationStore.getState().appendStreamToken;
+  const syncStreamText = presentationStore.getState().syncStreamText;
+  const reloadLiveText = createTextReload(entry, apiService, syncStreamText);
   const setStreamingReasoning =
     presentationStore.getState().setStreamingReasoning;
   const addActiveToolCall = presentationStore.getState().addActiveToolCall;
@@ -424,6 +427,8 @@ export function createAgentStreamController(
         addPendingUiActions,
         addWorkEvent,
         appendStreamToken,
+        reloadLiveText,
+        syncStreamText,
         applySourceActionUpdate: (sourceId, card) => {
           const state = presentationStore.getState();
           const isLoaded =
@@ -989,7 +994,7 @@ export function createAgentStreamController(
           stream: {
             ...state.stream,
             isStreaming: status === 'running',
-            streamingContent: '',
+            streamingContent: snapshot.activeRun?.liveText ?? '',
             streamingReasoning: '',
           },
         }));

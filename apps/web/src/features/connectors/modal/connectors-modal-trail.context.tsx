@@ -50,7 +50,7 @@ interface ConnectorsModalTrailProps {
  * account, one account, a key) in the modal's breadcrumb, and turns the
  * section's crumb into the way back. A page replaces the section's list:
  * never a dialog over the modal. While a page is named, the modal hides the
- * section's search and main button. Outside the modal it renders nothing.
+ * section's toolbar. Outside the modal it renders nothing.
  */
 export function ConnectorsModalTrail({
   onBack,
@@ -64,10 +64,10 @@ export function ConnectorsModalTrail({
 
   return createPortal(
     <>
-      <BreadcrumbItem>
+      <BreadcrumbItem className="min-w-0">
         <BreadcrumbLink asChild>
           <Button
-            className="cursor-pointer"
+            className="block min-w-0 cursor-pointer truncate"
             onClick={onBack}
             variant={ButtonVariant.UNSTYLED}
             withWrapper={false}
@@ -78,9 +78,11 @@ export function ConnectorsModalTrail({
       </BreadcrumbItem>
       {trail.map((crumb) => (
         <Fragment key={crumb.label}>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+          <BreadcrumbSeparator>/</BreadcrumbSeparator>
+          <BreadcrumbItem className="min-w-0">
+            <BreadcrumbPage className="truncate font-medium">
+              {crumb.label}
+            </BreadcrumbPage>
           </BreadcrumbItem>
         </Fragment>
       ))}

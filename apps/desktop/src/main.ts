@@ -1615,6 +1615,24 @@ const askWorkspaceAgentFolder = async (folder: string): Promise<boolean> => {
   return response === 0;
 };
 
+/** A conversation that runs on another computer moves here only when asked. */
+const askContinueConversationHere = async (): Promise<boolean> => {
+  const options = {
+    buttons: ['Continue on This Computer', 'Not Now'],
+    cancelId: 1,
+    defaultId: 0,
+    detail:
+      'The agent starts a new session here from the saved messages. Files and session details on the other computer do not move.',
+    message: 'This conversation runs on another computer. Continue it here?',
+    type: 'question' as const,
+  };
+  const { response } = mainWindow
+    ? await dialog.showMessageBox(mainWindow, options)
+    : await dialog.showMessageBox(options);
+
+  return response === 0;
+};
+
 const requireCliAgentRuntime = (): DesktopCliAgentRuntimeService => {
   if (!cliAgentRuntimeService) {
     throw new Error('The local agent runtime is still starting.');
@@ -1842,6 +1860,7 @@ void app
         const deviceService = new DesktopDeviceService(desktopStore);
         cliAgentRuntimeService = new DesktopCliAgentRuntimeService({
           cloud: cloudService,
+          confirmContinueHere: askContinueConversationHere,
           confirmWorkspaceFolder: (folder) =>
             workspaceAgentApprovals?.confirm(folder) ?? Promise.resolve(false),
           getDevice: () => deviceService.getDevice(),

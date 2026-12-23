@@ -30,6 +30,9 @@ vi.mock('@/services/api/request-scope', () => ({
     .fn()
     .mockResolvedValue({ brandId: 'brand-1', organizationId: 'org-1' }),
 }));
+vi.mock('@/services/notifications.service', () => ({
+  notificationsService: { offerPush: vi.fn() },
+}));
 vi.mock('@/services/api/review-inbox.service', () => ({
   reviewInboxService: {
     decide: vi.fn(),
@@ -50,6 +53,7 @@ import Review from '@/app/(protected)/review';
 import { StudioProvider } from '@/contexts/studio-context';
 import { postsService } from '@/services/api/posts.service';
 import { reviewInboxService } from '@/services/api/review-inbox.service';
+import { notificationsService } from '@/services/notifications.service';
 
 const decide = vi.mocked(reviewInboxService.decide);
 const findBatch = vi.mocked(reviewInboxService.findBatch);
@@ -122,6 +126,7 @@ describe('Review', () => {
       itemId: 'item-1',
     });
     expect(await screen.findByText('Nothing to review')).toBeTruthy();
+    expect(notificationsService.offerPush).toHaveBeenCalledWith('test-token');
   });
 
   it('keeps the list and says why a decision failed', async () => {
@@ -132,6 +137,7 @@ describe('Review', () => {
     await pressAlertButton('Reject');
 
     expect(await screen.findByText('Only an admin can do this.')).toBeTruthy();
+    expect(notificationsService.offerPush).not.toHaveBeenCalled();
     expect(screen.getByText('We shipped')).toBeTruthy();
   });
 

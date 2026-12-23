@@ -21,6 +21,8 @@ import { AcpPermissionBroker } from './acp-permission-broker';
 import { AcpSessionManager } from './acp-session-manager';
 import { AcpProviderAdapter } from './local-agent-provider.adapter';
 
+const HELD = { isHeld: true, isStopRequested: false };
+
 interface FakeAcpSpawn {
   args: string[];
   command: string;
@@ -295,9 +297,11 @@ describe('ACP provider adapter integration', () => {
       },
       createAgentThread: async () => storedThread,
       getAgentThread: async () => storedThread,
+      getAgentThreadMessages: async () => [],
       getLocalTurnCards: async () => [],
       releaseLocalTurn: async () => undefined,
-      renewLocalTurn: async () => true,
+      renewLocalTurn: async () => HELD,
+      sendLocalTurnBatch: async () => HELD,
       startLocalTurn: async () => null,
     };
   });

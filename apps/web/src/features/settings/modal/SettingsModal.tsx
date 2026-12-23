@@ -262,16 +262,11 @@ function SettingsModalDialog({
     <SettingsModalFrame
       context={context}
       headerContent={
-        <>
-          <span aria-hidden="true" className="text-sm text-muted-foreground">
-            /
-          </span>
-          <ModalPageCrumb
-            label={translateMenuLabel(activeItem.label, translateMenu)}
-            refs={refs}
-            testId="settings-modal"
-          />
-        </>
+        <ModalPageCrumb
+          label={translateMenuLabel(activeItem.label, translateMenu)}
+          refs={refs}
+          testId="settings-modal"
+        />
       }
       menu={
         visibleItems.length === 0 ? (

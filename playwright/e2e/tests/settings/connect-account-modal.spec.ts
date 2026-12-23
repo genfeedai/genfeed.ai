@@ -312,3 +312,34 @@ test.describe('Connect account page', () => {
     });
   });
 });
+
+test('keeps the import offer clear of the accounts table', async ({
+  authenticatedPage,
+}, testInfo) => {
+  await mockActiveSubscription(authenticatedPage, {
+    credits: 1000,
+    plan: 'pro',
+  });
+  await mockBrandWithXAccount(authenticatedPage);
+  const url = new URL(CONNECTED_ACCOUNTS_ROUTE, 'http://localhost');
+  url.searchParams.set('historyImportCredentialId', 'credential-x-1');
+  await authenticatedPage.goto(`${url.pathname}${url.search}`, {
+    timeout: 60000,
+    waitUntil: 'domcontentloaded',
+  });
+
+  const page = authenticatedPage.getByTestId('connectors-modal-page');
+  const offer = page.getByRole('status').filter({ hasText: 'Import' });
+  const table = page.getByRole('table');
+  await expect(offer).toBeVisible();
+  await expect(table).toBeVisible();
+  await authenticatedPage.screenshot({
+    path: testInfo.outputPath('socials-import-offer.png'),
+  });
+
+  const offerBox = await offer.boundingBox();
+  const tableBox = await table.boundingBox();
+  expect(
+    (tableBox?.y ?? 0) - ((offerBox?.y ?? 0) + (offerBox?.height ?? 0)),
+  ).toBeGreaterThanOrEqual(12);
+});

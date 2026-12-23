@@ -53,6 +53,15 @@ const CONFIG_PATTERNS: Array<{
   isRetryable?: boolean;
 }> = [
   {
+    match: /\bcomputer running this turn stopped answering\b/i,
+    reason: AgentFailureReason.CONNECTION_INTERRUPTED,
+    title: 'Computer stopped answering',
+    summary: 'The computer running this turn went offline before it finished.',
+    recovery:
+      'Check that Genfeed Desktop is open there, then send the message again.',
+    isConfigurationError: false,
+  },
+  {
     match: /\bthis approval expired\b/i,
     reason: AgentFailureReason.ACTION_NOT_ALLOWED,
     title: 'Approval expired',

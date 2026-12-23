@@ -445,7 +445,7 @@ export default function AdsResearchPageClient() {
 
       <ResearchScanLimitAlert status={watchlist.scanStatus} />
       {watchlist.loadError ? (
-        <Alert variant="destructive">
+        <Alert variant="destructive" className="mb-4">
           {translate('overview.watchlistError')}
         </Alert>
       ) : null}
