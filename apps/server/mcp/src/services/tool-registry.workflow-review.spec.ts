@@ -1,3 +1,4 @@
+import { testId } from '@helpers/testing/test-id.helper';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { ClientService } from '@mcp/services/client.service';
@@ -14,6 +15,7 @@ import type { ServerContext } from '@modelcontextprotocol/server';
 import type { HttpService } from '@nestjs/axios';
 import { describe, expect, it, vi } from 'vitest';
 
+const WORKFLOW_ID = testId('workflow');
 const inspect = {
   name: 'check_job',
   arguments: { action: 'workflow_run', input: { runId: 'run-1' } },
@@ -29,7 +31,7 @@ function setup() {
   const logger = createMockLogger();
   const attrs = {
     organizationId: 'org',
-    workflowId: 'workflow',
+    workflowId: WORKFLOW_ID,
     status: 'RUNNING',
     metadata: {
       pendingApproval: { ...gate },
@@ -150,7 +152,7 @@ describe('workflow reviews in MCP', () => {
     vi.spyOn(client, 'executeAgentTool').mockResolvedValue({
       success: true,
       creditsUsed: 0,
-      data: { id: 'run-1', workflowId: 'workflow', status: 'RUNNING' },
+      data: { id: 'run-1', workflowId: WORKFLOW_ID, status: 'RUNNING' },
     });
     // This workflow publishes nothing, so it runs without an approval.
     vi.spyOn(client, 'readPublishApproval').mockResolvedValue({
@@ -158,7 +160,7 @@ describe('workflow reviews in MCP', () => {
     });
     const result = await registry.handleToolCall({
       name: 'manage_workflow',
-      arguments: { action: 'execute', input: { workflowId: 'workflow' } },
+      arguments: { action: 'execute', input: { workflowId: WORKFLOW_ID } },
     });
     expect(result).toMatchObject({
       structuredContent: {
@@ -189,7 +191,7 @@ describe('workflow reviews in MCP', () => {
     });
     expect(writes).toEqual([
       {
-        url: '/workflows/workflow/executions/run-1/approve',
+        url: `/workflows/${WORKFLOW_ID}/executions/run-1/approve`,
         body: { nodeId: 'review', approved: true },
       },
     ]);
@@ -250,7 +252,7 @@ describe('workflow reviews in MCP', () => {
       });
       expect(writes).toEqual([
         {
-          url: '/workflows/workflow/executions/run-1/approve',
+          url: `/workflows/${WORKFLOW_ID}/executions/run-1/approve`,
           body: {
             nodeId: 'review',
             approved: decision === 'approve',

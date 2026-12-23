@@ -1,9 +1,11 @@
 import {
+  createAvailabilityRewriter,
   getMcpCatalogOperations,
   getRetiredMcpCatalogTool,
   getToolByName,
   isToolAllowedInMcpAccessMode,
   type McpToolOutput,
+  rewriteSchemaDescriptions,
 } from '@genfeedai/actions';
 import type { McpAccessMode } from '@genfeedai/mcp-kit';
 import type { UngrantedTool } from '@mcp/shared/interfaces/tool-discovery.interface';
@@ -172,7 +174,25 @@ export function permissionDenial(
     };
 }
 
+/**
+ * The tools and actions a connection may use. Text that names one it may not
+ * use says so instead of sending the model to it.
+ */
 export function visibleTools(
+  tools: McpToolOutput[],
+  permissions: McpPermissions,
+  mode: McpAccessMode,
+): McpToolOutput[] {
+  const offered = offeredTools(tools, permissions, mode);
+  const rewrite = createAvailabilityRewriter(tools, offered);
+  return offered.map((tool) => ({
+    ...tool,
+    description: rewrite(tool.description),
+    inputSchema: rewriteSchemaDescriptions(tool.inputSchema, rewrite),
+  }));
+}
+
+function offeredTools(
   tools: McpToolOutput[],
   permissions: McpPermissions,
   mode: McpAccessMode,
@@ -195,23 +215,24 @@ export function visibleTools(
       { anyOf?: unknown[] }
     >;
     const names = allowed.map((op) => op.action);
+    const options = (properties.input.anyOf ?? []).filter((_, i) =>
+      allowed.includes(operations[i]),
+    );
     return [
       {
         ...tool,
+        description: `${tool.description} This connection offers only these actions: ${names.join(', ')}.`,
         inputSchema: {
           ...tool.inputSchema,
           properties: {
             ...properties,
             action: {
               ...properties.action,
-              description: `Available actions: ${names.join(', ')}`,
               enum: names,
             },
             input: {
               ...properties.input,
-              anyOf: properties.input.anyOf?.filter((_, i) =>
-                allowed.includes(operations[i]),
-              ),
+              anyOf: options,
             },
           },
         },

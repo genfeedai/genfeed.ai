@@ -52,6 +52,7 @@ import {
   describeLostTransition,
   describeRejectedTransition,
 } from '@api/publish-approvals/publish-claim-held.util';
+import { PUBLISH_DESTINATION_DISCONNECTED_MESSAGE } from '@api/publish-approvals/publish-destination-disconnected.constants';
 import {
   assertYoutubeMemberApproval,
   assertYoutubeUploadStillApproved,
@@ -931,9 +932,7 @@ export class PublishApprovalsService {
         approval.postId,
         'The approved destination credential is no longer authorized.',
       );
-      throw new ForbiddenException(
-        'Approved publish destination is no longer authorized.',
-      );
+      throw new ForbiddenException(PUBLISH_DESTINATION_DISCONNECTED_MESSAGE);
     }
   }
 

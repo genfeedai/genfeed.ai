@@ -1,4 +1,5 @@
 import {
+  createAvailabilityRewriter,
   getToolByName,
   getToolsForSurface,
   isToolAllowedInMcpAccessMode,
@@ -54,6 +55,7 @@ import { listCallerBrands } from '@mcp/services/mcp-caller-brands.util';
 import type { CardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
 import { isCardDirectAnswerEnabled } from '@mcp/services/mcp-card-direct-answer.util';
 import {
+  assertCatalogWorkflow,
   resolveAuthorizedMcpCatalogCall,
   validateMcpCatalogDispatchCoverage,
 } from '@mcp/services/mcp-catalog-call.util';
@@ -297,6 +299,18 @@ export class ToolRegistryService implements OnModuleInit {
     return this.getToolsForRole(this.requestRole);
   }
 
+  /**
+   * Text for this connection's model, which names no tool it does not list. A
+   * signed-out caller reads what signing in gives it.
+   */
+  describeAvailability(text: string): string {
+    if (!this.permissions || this.permissions.anonymous) return text;
+    return createAvailabilityRewriter(
+      this.getRoleCatalog(this.requestRole, this.requestAccessMode),
+      this.getTools(),
+    )(text);
+  }
+
   /** The tools this connection would list had it been granted their scope. */
   get ungrantedTools(): UngrantedTool[] {
     if (!this.permissions) return [];
@@ -382,6 +396,7 @@ export class ToolRegistryService implements OnModuleInit {
         const denial = permissionDenial(name, this.permissions);
         if (denial) return mcpToolErrorResult(denial);
       }
+      await assertCatalogWorkflow(this.clientService, name, args ?? {});
       // The resolver runs the deferred action; it must not be gated as a write.
       if (name === 'resolve_approval') {
         return await this.approvals.resolve(args ?? {});

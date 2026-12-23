@@ -65,15 +65,18 @@ describe.skipIf(!connectionString)(
 
     async function createStrategy(
       overrides: {
+        brandId?: string;
         config?: Record<string, unknown>;
         isActive?: boolean;
         isDeleted?: boolean;
+        monthlyCreditBudget?: number;
         orgId?: string;
       } = {},
     ) {
       const strategy = await database().agentStrategy.create({
         data: {
           agentType: 'x_content',
+          brandId: overrides.brandId,
           config: {
             autonomyMode: 'SUPERVISED',
             dailyCreditBudget: 40,
@@ -83,6 +86,11 @@ describe.skipIf(!connectionString)(
           isDeleted: overrides.isDeleted ?? false,
           label: 'Launch writer',
           organizationId: overrides.orgId ?? organizationId,
+          policies: {
+            budgetPolicy: {
+              monthlyCreditBudget: overrides.monthlyCreditBudget,
+            },
+          },
           userId,
         },
       });
@@ -272,23 +280,59 @@ describe.skipIf(!connectionString)(
       expect(outcome).toMatchObject({ started: true });
     });
 
-    it('skips while the agent has used its daily credit budget', async () => {
-      const spent = await createStrategy();
-      await database().creditTransaction.create({
-        data: {
-          amount: 40,
-          category: 'deduct',
-          metadata: { strategyBudgetAttribution: { strategyId: spent } },
-          organizationId,
+    it.each([
+      { limit: 'daily', overrides: {} },
+      {
+        limit: 'weekly',
+        overrides: { config: { dailyCreditBudget: 0, weeklyCreditBudget: 40 } },
+      },
+      {
+        limit: 'monthly',
+        overrides: {
+          config: { dailyCreditBudget: 0 },
+          monthlyCreditBudget: 40,
         },
-      });
+      },
+      { limit: 'brand', overrides: { config: { dailyCreditBudget: 0 } } },
+    ])(
+      'skips while the $limit credit limit is used up',
+      async ({ limit, overrides }) => {
+        const brandId = limit === 'brand' ? randomUUID() : undefined;
+        if (brandId) {
+          await database().brand.create({
+            data: {
+              description: 'Brand',
+              id: brandId,
+              label: brandId,
+              organizationId,
+              slug: brandId,
+              userId,
+            },
+          });
+          await database().organizationSetting.create({
+            data: {
+              agentPolicy: { creditGovernance: { brandDailyCreditCap: 40 } },
+              organizationId,
+            },
+          });
+        }
+        const spent = await createStrategy({ ...overrides, brandId });
+        await database().creditTransaction.create({
+          data: {
+            amount: 40,
+            category: 'deduct',
+            metadata: { strategyBudgetAttribution: { strategyId: spent } },
+            organizationId,
+          },
+        });
 
-      const outcome = await event({ strategyId: spent });
+        const outcome = await event({ strategyId: spent });
 
-      expect(outcome).toEqual({ reason: 'budget_reached', started: false });
-      expect(turns).toHaveLength(0);
-      expect(await rows(organizationId, spent)).toHaveLength(0);
-    });
+        expect(outcome).toEqual({ reason: 'budget_reached', started: false });
+        expect(turns).toHaveLength(0);
+        expect(await rows(organizationId, spent)).toHaveLength(0);
+      },
+    );
 
     it('fails readably, and starts nothing, for a disabled agent', async () => {
       const disabled = await createStrategy({ isActive: false });

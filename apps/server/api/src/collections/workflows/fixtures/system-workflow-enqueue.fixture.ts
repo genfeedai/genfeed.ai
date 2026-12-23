@@ -53,6 +53,7 @@ export function createEnqueueHarness(
       recordInTransaction: async () => ({ commit: null }),
     } as never,
     {} as never,
+    {} as never,
     {
       closeTerminal: async (executionId: string) => {
         releasedHolds.push(executionId);

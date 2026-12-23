@@ -31,8 +31,6 @@ function fixture() {
     config: {
       dailyCreditBudget: 100,
       weeklyCreditBudget: 300,
-      creditsUsedThisWeek: 10,
-      monthToDateCreditsUsed: 20,
       postsPerWeek: 7,
       publishingCeilingPerWeek: 10,
       readyDraftReserve: 3,
@@ -64,27 +62,16 @@ function fixture() {
     { generationKey: 'generation-1' },
     { generationKey: 'generation-2' },
   ]);
-  // Today's settled spend and the runs still in progress, as the ledger and
-  // run history hold them.
-  const day = {
-    spent: [
-      {
-        id: 'charge-a',
-        amount: 5,
-        category: 'deduct',
-        workflowExecutionId: null,
-      },
-    ],
-    activeRuns: [] as Array<{ id: string; result: unknown }>,
+  // The strategy's settled spend, and what runs in progress still hold.
+  const ledger = {
+    daySpent: 5,
+    monthSpent: 20,
+    reserved: 0,
+    strategyId: input.strategyId,
+    weekSpent: 10,
   };
   const tx = {
-    creditTransaction: {
-      findMany: vi.fn(async (query: { where: { metadata?: unknown } }) =>
-        query.where.metadata ? day.spent : [],
-      ),
-    },
-    creditReservation: { findMany: vi.fn(async () => []) },
-    workflowExecution: { findMany: vi.fn(async () => day.activeRuns) },
+    $queryRaw: vi.fn(async () => [ledger]),
     agentStrategy: { findFirst: findStrategy },
     credential: { findFirst: vi.fn(async () => ({ id: input.credentialId })) },
     brand: { findFirst: vi.fn(async () => ({ id: input.brandId })) },
@@ -103,7 +90,7 @@ function fixture() {
   } as unknown as Prisma.TransactionClient;
   return {
     tx,
-    day,
+    ledger,
     strategy,
     wallet,
     findWallet,
@@ -175,25 +162,21 @@ describe('read-only live breakout capacity evidence', () => {
       }),
     );
   });
-  it('leaves a response only what the rest of the agent has neither spent nor reserved today', async () => {
+  it('leaves a response only what the rest of the agent has neither spent nor reserved', async () => {
     const h = fixture();
-    h.day.spent = [
-      {
-        id: 'campaign-charge',
-        amount: 30,
-        category: 'deduct',
-        workflowExecutionId: null,
-      },
-    ];
-    h.day.activeRuns = [
-      {
-        id: 'run-a',
-        result: { inputValues: { request: { creditBudget: 40 } } },
-      },
-    ];
+    Object.assign(h.ledger, {
+      daySpent: 30,
+      monthSpent: 60,
+      reserved: 40,
+      weekSpent: 50,
+    });
 
     expect(await readBreakoutLiveCapacity(h.tx, input)).toMatchObject({
-      budget: { remainingDailyCredits: 30 },
+      budget: {
+        remainingDailyCredits: 30,
+        remainingMonthlyCredits: 400,
+        remainingWeeklyCredits: 210,
+      },
     });
   });
   it('subtracts actual monthly spend plus active holds from configured platform/format sub-budgets', async () => {
@@ -473,7 +456,7 @@ describe('read-only live breakout capacity evidence', () => {
   });
   it('preserves ordinary budget pacing rather than borrowing a trend reserve', async () => {
     const h = fixture();
-    h.strategy.config.monthToDateCreditsUsed = 400;
+    h.ledger.monthSpent = 400;
     expect(await readBreakoutLiveCapacity(h.tx, input)).toMatchObject({
       budget: { remainingMonthlyCredits: 100, remainingPacingCredits: 0 },
     });

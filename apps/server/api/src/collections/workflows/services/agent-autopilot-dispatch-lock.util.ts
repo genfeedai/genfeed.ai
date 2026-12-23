@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { AgentStrategyPerformanceSnapshot } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.types';
-import { AgentDailyCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import { isAgentStrategyDue } from '@api/collections/agent-strategies/services/agent-strategy-due.util';
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import type {
   AgentStrategyConfig,
   AgentStrategySnapshot,
@@ -56,8 +56,8 @@ type ProactiveDispatchContext = {
     config: AgentStrategyConfig,
     ownership: ProactiveDispatchOwnership,
   ): Promise<number | null>;
-  /** Runs `start` with the budget held to what is left of the agent's day. */
-  startWithinDailyLimit(
+  /** Runs `start` with the budget held to what the agent's limits leave. */
+  startWithinLimits(
     strategy: AgentStrategySnapshot,
     creditBudget: number,
     start: (creditBudget: number | undefined) => Promise<string | null>,
@@ -423,7 +423,7 @@ export async function executeDueProactiveStrategy(
       return existing.id;
     }
     if (remainingBudget === null) return null;
-    const executionId = await context.startWithinDailyLimit(
+    const executionId = await context.startWithinLimits(
       strategy,
       remainingBudget,
       (creditBudget) =>
@@ -451,7 +451,7 @@ export async function executeDueProactiveStrategy(
     if (error instanceof ProactiveDispatchOwnershipError) throw error;
     ownership.assertOwned();
     // Another run took what was left since the budget was read.
-    if (error instanceof AgentDailyCreditLimitError) {
+    if (error instanceof AgentCreditLimitError) {
       await context.scheduleNextRun(
         strategyId,
         organizationId,

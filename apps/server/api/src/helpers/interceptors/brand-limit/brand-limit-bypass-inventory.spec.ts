@@ -68,6 +68,11 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
     'brand-filtered': 2,
     'checked-records': 1,
   },
+  // An agent's and a run's credit totals: the agents and the run were read
+  // through the limit first, and only sums come back.
+  'collections/agent-strategies/services/agent-strategy-daily-spend.util.ts': {
+    'checked-records': 2,
+  },
   // Name only records a limited read returned, or that are read again through
   // one before anything reaches the caller.
   'collections/clipper-projects/services/clipper-continuity-workflow.service.ts':

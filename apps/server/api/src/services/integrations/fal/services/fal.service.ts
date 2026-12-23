@@ -273,6 +273,7 @@ export class FalService {
     const body = z
       .object({
         image: asset.nullish(),
+        images: z.array(asset).optional(),
         masks: z.array(asset).optional(),
         audio: z.array(asset).optional(),
         video: asset.optional(),
@@ -282,7 +283,7 @@ export class FalService {
       .parse(result.data);
     const output =
       kind === 'image'
-        ? (body.image ?? body.masks?.[0])
+        ? (body.image ?? body.masks?.[0] ?? body.images?.[0])
         : kind === 'audio'
           ? body.audio?.[0]
           : (body.video ?? body.videos?.[0] ?? asset.safeParse(body).data);

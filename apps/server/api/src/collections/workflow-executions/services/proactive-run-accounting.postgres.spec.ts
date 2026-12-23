@@ -41,6 +41,7 @@ describe.skipIf(!connectionString)(
         { emitExecutionOutcome: vi.fn() } as never,
         activityRecorder as never,
         strategyService,
+        {} as never,
       );
     beforeEach(async () => {
       await prisma?.agentStrategy.update({
@@ -128,7 +129,7 @@ describe.skipIf(!connectionString)(
         )?.config,
         // Today's total is the ledger's, so it already holds what run 2 has been
         // charged; the run records count only the run that ended.
-      ).toMatchObject({ creditsUsedThisWeek: 0.27, creditsUsedToday: 0.4 });
+      ).toMatchObject({ creditsUsedThisWeek: 0.4, creditsUsedToday: 0.4 });
     });
     it('failure records only consumed credits, including a zero-charge failure', async () => {
       const service = makeService();
@@ -146,7 +147,7 @@ describe.skipIf(!connectionString)(
         where: { id: 'proactive-strategy-4961' },
       });
       expect(row?.config).toMatchObject({
-        creditsUsedThisWeek: 0.27,
+        creditsUsedThisWeek: 0.4,
         creditsUsedToday: 0.4,
         consecutiveFailures: 2,
       });

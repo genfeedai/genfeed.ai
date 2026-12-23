@@ -29,6 +29,7 @@ function setup(
 ) {
   const countMessages = vi.fn().mockResolvedValue(priorMessageCount);
   const prisma = {
+    $queryRaw: vi.fn(),
     agentThread: {
       findFirst: vi.fn().mockResolvedValue({
         brandId: 'brand',
@@ -415,14 +416,29 @@ describe('trusted proactive turn limits and memory routing', () => {
 
     expect(stream.runStreamLoop.mock.calls[0][0].isSubAgent).toBe(isSubAgent);
   });
+  it('holds a retried turn to what its retry was given, not to the budget it first had', async () => {
+    const { service, stream, prisma } = setup('proactive');
+    const prepared = await service.prepare(request, workflowContext);
+    // The first attempt charged 3 of 5 credits; the retry was given 1 more.
+    prisma.workflowExecution.findFirst.mockResolvedValue({
+      result: { metadata: { retryCreditAllowance: 4 } },
+    } as never);
+    prisma.$queryRaw.mockResolvedValue([{ credits: 3 }]);
+
+    await service.execute(prepared.state);
+
+    expect(stream.runStreamLoop.mock.calls[0]?.[0]).toMatchObject({
+      creditBudget: 1,
+    });
+  });
   it('preserves ordinary interactive routing', async () => {
     const { service, plan, turboRun, recurring, prisma } = setup('api');
     const prepared = await service.prepare(
       { content: 'Create a weekly task', threadId: 'thread', source: 'agent' },
       workflowContext,
     );
-    await service.execute(prepared.state);
     expect(prisma.workflowExecution.findFirst).not.toHaveBeenCalled();
+    await service.execute(prepared.state);
     expect(plan.tryHandlePlanModeTurnStream).toHaveBeenCalledOnce();
     expect(turboRun.tryHandleTurboRunTurnStream).toHaveBeenCalledOnce();
     expect(

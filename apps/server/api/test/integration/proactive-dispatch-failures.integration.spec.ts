@@ -317,6 +317,7 @@ function setup() {
       recordInTransaction: vi.fn().mockResolvedValue(null),
     } as never,
     strategies,
+    {} as never,
   );
   const queue = {
     queueSystemWorkflow: vi
@@ -352,7 +353,6 @@ function setup() {
     } as never,
     runner,
     { getOrganizationCreditsBalance: vi.fn().mockResolvedValue(1000) } as never,
-    { findOneSelect: vi.fn().mockResolvedValue({}) } as never,
     {} as never,
     {} as never,
     logger as never,
@@ -360,8 +360,8 @@ function setup() {
     new AgentAutopilotScheduleService(prisma as never, {} as never),
     { distributionBrandIds: async () => undefined } as never,
     {
-      readDailySpend: async () => ({ committedCredits: 0 }),
-      startWithinDailyLimit: async (request: {
+      readRemainingCredits: async () => 100,
+      startWithinLimits: async (request: {
         requestedCredits?: number;
         start: (creditBudget: number | undefined) => Promise<unknown>;
       }) => request.start(request.requestedCredits),

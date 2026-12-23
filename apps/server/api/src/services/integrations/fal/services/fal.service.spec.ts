@@ -873,6 +873,7 @@ describe('fal transform outputs', () => {
   it.each([
     ['audio', { audio: [{ url: 'https://cdn.example/out' }] }],
     ['image', { image: null, masks: [{ url: 'https://cdn.example/out' }] }],
+    ['image', { images: [{ url: 'https://cdn.example/out' }] }],
     ['video', { video: { url: 'https://cdn.example/out' } }],
   ] as const)('extracts %s media', async (kind, data) => {
     const { service, get } = createHarness();

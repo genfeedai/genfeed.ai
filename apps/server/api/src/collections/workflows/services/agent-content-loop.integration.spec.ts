@@ -8,7 +8,6 @@ import * as dispatchLock from '@api/collections/workflows/services/agent-autopil
 import { AgentAutopilotScheduleService } from '@api/collections/workflows/services/agent-autopilot-schedule.service';
 import { AgentAutopilotWorkflowService } from '@api/collections/workflows/services/agent-autopilot-workflow.service';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
-import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import {
   AgentAutonomyMode,
   PostCategory,
@@ -189,6 +188,7 @@ function setup(dailyCreditBudget = 20) {
     postService,
     new AgentStrategyOpportunitiesService(prisma as never, logger as never),
     new ContentPerformanceService(prisma as never, logger as never),
+    {} as never,
   );
   const memory = { syncPostPerformance: vi.fn(async () => {}) };
   const sync = new AnalyticsSyncService(
@@ -252,10 +252,6 @@ function setup(dailyCreditBudget = 20) {
     performance,
     runner as never,
     { getOrganizationCreditsBalance: vi.fn(async () => 1000) } as never,
-    {
-      findOne: vi.fn(async () => ({})),
-      findOneSelect: delegateFindOneSelect(),
-    } as never,
     {} as never,
     {} as never,
     logger as never,
@@ -263,8 +259,8 @@ function setup(dailyCreditBudget = 20) {
     new AgentAutopilotScheduleService(prisma as never, {} as never),
     { distributionBrandIds: async () => undefined } as never,
     {
-      readDailySpend: async () => ({ committedCredits: 0 }),
-      startWithinDailyLimit: async (request: {
+      readRemainingCredits: async () => 100,
+      startWithinLimits: async (request: {
         requestedCredits?: number;
         start: (creditBudget: number | undefined) => Promise<unknown>;
       }) => request.start(request.requestedCredits),

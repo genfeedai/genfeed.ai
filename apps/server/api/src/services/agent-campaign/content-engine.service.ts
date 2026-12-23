@@ -391,7 +391,7 @@ export class ContentEngineService {
         state.rotationSelection,
       );
     const summary = refused.length
-      ? `${cycleSummary}\n\n${describeRefusedDispatches(refused.map((plan) => plan.strategyId))}`
+      ? `${cycleSummary}\n\n${describeRefusedDispatches(refused)}`
       : cycleSummary;
     return {
       ...state,
@@ -606,9 +606,7 @@ export class ContentEngineService {
     dispatchedRuns: OrchestrationDispatchPlan[],
   ): ContentEngineCycleResult {
     const { started, refused } = splitCampaignDispatches(dispatchedRuns);
-    const refusals = refused.length
-      ? describeRefusedDispatches(refused.map((plan) => plan.strategyId))
-      : '';
+    const refusals = refused.length ? describeRefusedDispatches(refused) : '';
     const skippedReason =
       state.skippedReason ?? (started.length ? undefined : refusals);
     const summary =

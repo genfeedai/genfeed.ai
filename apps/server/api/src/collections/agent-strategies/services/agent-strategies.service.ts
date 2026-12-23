@@ -458,16 +458,6 @@ export class AgentStrategiesService extends BaseService<
             consecutiveFailures: failures,
             ...(failures >= 3 ? { nextRunAt: null } : {}),
             ...(failures >= 5 ? { requiresManualReactivation: true } : {}),
-            creditsUsedThisWeek: new Prisma.Decimal(
-              Number(config.creditsUsedThisWeek ?? 0),
-            )
-              .plus(run.creditsUsed)
-              .toNumber(),
-            monthToDateCreditsUsed: new Prisma.Decimal(
-              Number(config.monthToDateCreditsUsed ?? 0),
-            )
-              .plus(run.creditsUsed)
-              .toNumber(),
             lastRunAt: run.completedAt.toISOString(),
             runHistory: [
               ...history,

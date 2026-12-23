@@ -3,6 +3,7 @@ import { AgentMessagesService } from '@api/collections/agent-messages/services/a
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { SettingsService } from '@api/collections/settings/services/settings.service';
+import { readRetryCreditBudget } from '@api/collections/workflow-executions/services/strategy-run-retry.util';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
 import {
@@ -507,9 +508,24 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
     return turnCost;
   }
 
-  async execute(
+  /** The prepared request of a retried run still carries its first budget. */
+  private async withRetryBudget(
     state: PreparedAgentTurnState,
+  ): Promise<PreparedAgentTurnState> {
+    const creditBudget = await readRetryCreditBudget(
+      this.prisma,
+      state.organizationId,
+      state.executionId,
+    );
+    return creditBudget === undefined
+      ? state
+      : { ...state, request: { ...state.request, creditBudget } };
+  }
+
+  async execute(
+    prepared: PreparedAgentTurnState,
   ): Promise<AgentTurnWorkflowResult> {
+    const state = await this.withRetryBudget(prepared);
     const cadence = await this.tryExecuteCadenceTurn(state);
     if (cadence) return cadence;
     let request = state.request;

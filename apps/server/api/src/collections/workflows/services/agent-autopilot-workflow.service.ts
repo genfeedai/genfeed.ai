@@ -4,14 +4,13 @@ import { AgentGoalsService } from '@api/collections/agent-goals/services/agent-g
 import type { AgentStrategyPerformanceSnapshot } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.types';
 import { AgentStrategyAutopilotPerformanceService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-performance.service';
 import { lockAgentStrategy } from '@api/collections/agent-strategies/services/agent-strategy-config-lock.util';
-import { readStrategyDailySpend } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
+import { syncStrategySpend } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import {
   AGENT_STRATEGY_MAX_CONSECUTIVE_FAILURES,
   isAgentStrategyDue,
 } from '@api/collections/agent-strategies/services/agent-strategy-due.util';
 import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { resolveProactiveDispatchBudget } from '@api/collections/workflows/services/agent-autopilot-budget.util';
 import {
   executeDueProactiveStrategy,
@@ -21,7 +20,6 @@ import {
   withProactiveDispatchLock,
 } from '@api/collections/workflows/services/agent-autopilot-dispatch-lock.util';
 import { AgentAutopilotScheduleService } from '@api/collections/workflows/services/agent-autopilot-schedule.service';
-import { getNextWeeklyReset } from '@api/collections/workflows/services/agent-autopilot-time.util';
 import {
   hasMeasuredPerformance,
   type ProactiveRunBrief,
@@ -92,6 +90,7 @@ export type AgentStrategyConfig = {
   voice?: string;
   weeklyCreditBudget?: number;
   weeklyResetAt?: string;
+  monthlyResetAt?: string;
 };
 
 export type AgentStrategySnapshot = {
@@ -156,7 +155,6 @@ export class AgentAutopilotWorkflowService {
     @Inject(SYSTEM_WORKFLOW_RUNNER)
     private readonly workflowRunner: SystemWorkflowRunnerService,
     private readonly creditsUtilsService: CreditsUtilsService,
-    private readonly organizationSettingsService: OrganizationSettingsService,
     private readonly agentGoalsService: AgentGoalsService,
     private readonly cacheService: CacheService,
     private readonly logger: LoggerService,
@@ -209,45 +207,14 @@ export class AgentAutopilotWorkflowService {
   ): Promise<Record<string, unknown>> {
     const strategy = this.readStrategySnapshot(input.item);
     const now = new Date(this.requiredString(input.now, 'now'));
-    return this.prisma.$transaction(async (transaction) => {
-      await lockAgentStrategy(transaction, strategy.id);
-      const current = await transaction.agentStrategy.findFirst({
-        where: scopedWhere(organizationId, { id: strategy.id }),
-        select: { config: true },
-      });
-      if (!current) return { status: 'skipped', strategyId: strategy.id };
-      const config = this.readRecord(current.config) as AgentStrategyConfig;
-      const updatedConfig: AgentStrategyConfig = { ...config };
-
-      const dailyResetAt = this.parseDate(config.dailyResetAt);
-      if (!dailyResetAt || dailyResetAt <= now) {
-        const { spentCredits, dayEnd } = await readStrategyDailySpend(
-          transaction,
-          {
-            organizationId,
-            strategyId: strategy.id,
-            timezone: config.timezone,
-            now,
-          },
-        );
-        updatedConfig.creditsUsedToday = spentCredits;
-        updatedConfig.dailyCreditsUsed = spentCredits;
-        updatedConfig.dailyResetAt = dayEnd.toISOString();
-        updatedConfig.dailyCreditResetAt = dayEnd.toISOString();
-      }
-
-      const weeklyResetAt = this.parseDate(config.weeklyResetAt);
-      if (!weeklyResetAt || weeklyResetAt <= now) {
-        updatedConfig.creditsUsedThisWeek = 0;
-        updatedConfig.weeklyResetAt = getNextWeeklyReset().toISOString();
-      }
-
-      await transaction.agentStrategy.update({
-        data: { config: toPrismaJson(updatedConfig) },
-        where: scopedWhere(organizationId, { id: strategy.id }),
-      });
-      return { status: 'reset', strategyId: strategy.id };
-    });
+    const spend = await this.prisma.$transaction((transaction) =>
+      syncStrategySpend(transaction, {
+        organizationId,
+        strategyId: strategy.id,
+        now,
+      }),
+    );
+    return { status: spend ? 'reset' : 'skipped', strategyId: strategy.id };
   }
 
   async discoverProactiveStrategies(
@@ -391,8 +358,6 @@ export class AgentAutopilotWorkflowService {
               resolveProactiveDispatchBudget(
                 {
                   creditsUtilsService: this.creditsUtilsService,
-                  organizationSettingsService: this.organizationSettingsService,
-                  prisma: this.prisma,
                   schedule: this.schedule,
                   spend: this.spend,
                 },
@@ -400,8 +365,8 @@ export class AgentAutopilotWorkflowService {
                 config,
                 owner,
               ),
-            startWithinDailyLimit: (item, creditBudget, start) =>
-              this.spend.startWithinDailyLimit({
+            startWithinLimits: (item, creditBudget, start) =>
+              this.spend.startWithinLimits({
                 organizationId: item.organizationId,
                 requestedCredits: creditBudget,
                 start,
@@ -736,14 +701,14 @@ export class AgentAutopilotWorkflowService {
     now: Date,
   ): boolean {
     const config = strategy.config;
-    const dailyResetAt = this.parseDate(config.dailyResetAt);
-    const weeklyResetAt = this.parseDate(config.weeklyResetAt);
-    return (
-      !dailyResetAt ||
-      dailyResetAt <= now ||
-      !weeklyResetAt ||
-      weeklyResetAt <= now
-    );
+    return [
+      config.dailyResetAt,
+      config.weeklyResetAt,
+      config.monthlyResetAt,
+    ].some((value) => {
+      const resetAt = this.parseDate(value);
+      return !resetAt || resetAt <= now;
+    });
   }
 
   private result(

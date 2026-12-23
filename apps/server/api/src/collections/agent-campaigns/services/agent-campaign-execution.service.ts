@@ -1,7 +1,7 @@
 import { type AgentCampaignDocument } from '@api/collections/agent-campaigns/schemas/agent-campaign.schema';
 import { AgentCampaignsService } from '@api/collections/agent-campaigns/services/agent-campaigns.service';
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
-import { AgentDailyCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { AutonomousProducerInstallService } from '@api/collections/workflows/autonomous-producers/autonomous-producer-install.service';
 import type { WorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -98,7 +98,7 @@ export class AgentCampaignExecutionService {
       });
     }
 
-    const refusedStrategyIds: string[] = [];
+    const refused: AgentCreditLimitError[] = [];
     for (const agentId of campaign.agents) {
       try {
         const strategyId = agentId.toString();
@@ -170,8 +170,8 @@ export class AgentCampaignExecutionService {
           { campaignId, strategyId },
         );
       } catch (error: unknown) {
-        if (error instanceof AgentDailyCreditLimitError) {
-          refusedStrategyIds.push(error.strategyId);
+        if (error instanceof AgentCreditLimitError) {
+          refused.push(error);
           continue;
         }
         this.logger.error(
@@ -181,8 +181,8 @@ export class AgentCampaignExecutionService {
       }
     }
 
-    if (refusedStrategyIds.length > 0) {
-      await this.recordRefused(campaignId, organizationId, refusedStrategyIds);
+    if (refused.length > 0) {
+      await this.recordRefused(campaignId, organizationId, refused);
     }
 
     this.logger.log(`${this.constructorName} campaign ${campaignId} executed`, {
@@ -197,10 +197,15 @@ export class AgentCampaignExecutionService {
   private async recordRefused(
     campaignId: string,
     organizationId: string,
-    strategyIds: string[],
+    refused: AgentCreditLimitError[],
   ): Promise<void> {
     await this.agentCampaignsService.patch(campaignId, {
-      lastOrchestrationSummary: describeRefusedDispatches(strategyIds),
+      lastOrchestrationSummary: describeRefusedDispatches(
+        refused.map(({ message, strategyId }) => ({
+          skippedReason: message,
+          strategyId,
+        })),
+      ),
       organizationId,
     });
   }

@@ -4,6 +4,7 @@ import {
   type ScheduledPostWorkflowInput,
 } from '@api/collections/posts/services/scheduled-post-workflow-definition';
 import type { SystemWorkflowTerminalFailureHandler } from '@api/collections/workflows/system-workflow-runner.service';
+import { PUBLISH_DESTINATION_DISCONNECTED_MESSAGE } from '@api/publish-approvals/publish-destination-disconnected.constants';
 import {
   PublishApprovalStatus,
   TargetExecutionState,
@@ -734,6 +735,54 @@ describe('failure compensation', () => {
     expect(result).toEqual({ reason: 'not_eligible', skipped: true });
     expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();
   });
+
+  it('tells the owner to reconnect when the refused claim cleared the approval of a disconnected account', async () => {
+    const h = createHarness();
+    const post = {
+      ...eligiblePost({ id: 'approval-1', status: 'unused' }),
+      publishApproval: null,
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    };
+    h.discoveryService.findEligiblePost.mockResolvedValue(post);
+
+    await fail(
+      h.registeredActions,
+      `Nodes failed: claim-publish: ${PUBLISH_DESTINATION_DISCONNECTED_MESSAGE}`,
+    );
+
+    expect(h.deliveryService.failTerminalValidation).toHaveBeenCalledWith(
+      post,
+      new Error(PUBLISH_DESTINATION_DISCONNECTED_MESSAGE),
+    );
+  });
+
+  it.each([
+    {
+      approval: null,
+      name: 'its approval was cleared for another reason',
+      workflowError:
+        'Nodes failed: claim-publish: Publish approval is not queued.',
+    },
+    {
+      approval: { id: 'approval-2', status: PublishApprovalStatus.APPROVED },
+      name: 'a newer approval replaced the one of a disconnected account',
+      workflowError: `Nodes failed: claim-publish: ${PUBLISH_DESTINATION_DISCONNECTED_MESSAGE}`,
+    },
+  ])(
+    'leaves the post alone when $name',
+    async ({ approval, workflowError }) => {
+      const h = createHarness();
+      h.discoveryService.findEligiblePost.mockResolvedValue({
+        ...eligiblePost({ id: 'approval-1', status: 'unused' }),
+        publishApproval: approval,
+      });
+
+      const result = await fail(h.registeredActions, workflowError);
+
+      expect(result).toEqual({ reason: 'not_eligible', skipped: true });
+      expect(h.deliveryService.failTerminalValidation).not.toHaveBeenCalled();
+    },
+  );
 
   it('leaves the post alone when its approval already published', async () => {
     const h = createHarness();
