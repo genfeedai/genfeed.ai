@@ -45,6 +45,7 @@ describe('AgentTurnRoundRunnerService find_tools', () => {
 
   function state(): AgentToolRoundState {
     return {
+      allocatedCredits: 0,
       artifactMetadata: [],
       highestRiskLevel: 'low',
       latestUiBlocks: null,

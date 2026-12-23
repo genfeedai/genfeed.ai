@@ -1,9 +1,14 @@
 import { createHash } from 'node:crypto';
 import { getActionOriginContext } from '@api/action-origin/action-origin.context';
 import { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
+import {
+  SPEND_RUN_METADATA_KEY,
+  SPEND_STRATEGY_METADATA_KEY,
+} from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import { buildModelChoicesConfig } from '@api/collections/agent-threads/utils/agent-thread-model-choices.util';
 import { SettingsService } from '@api/collections/settings/services/settings.service';
 import { normalizeRequestedSkillSlugs } from '@api/collections/skills/utils/requested-skill-slugs.util';
+import { HELPER_AGENT_TURN_SOURCE } from '@api/collections/workflows/system-workflow-definition';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { AgentScopeContextService } from '@api/index';
 import { AgentStreamPublisherService } from '@api/services/agent-orchestrator/agent-stream-publisher.service';
@@ -12,6 +17,7 @@ import type {
   AgentChatRequest,
   AgentTurnAcknowledgement,
 } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
+import type { HelperRunBudget } from '@api/services/agent-spawn/helper-credit-budget.util';
 import { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -126,6 +132,24 @@ function stableUuid(...parts: string[]): string {
   ].join('-');
 }
 
+/** Ties a helper's spend to the run and strategy its budget came from. */
+function helperSpendMetadata(
+  helperBudget: HelperRunBudget | undefined,
+): Record<string, string> {
+  return helperBudget
+    ? {
+        [SPEND_RUN_METADATA_KEY]: helperBudget.parentRunId,
+        [SPEND_STRATEGY_METADATA_KEY]: helperBudget.strategyId,
+      }
+    : {};
+}
+
+function turnSource(helperBudget: HelperRunBudget | undefined): string {
+  return helperBudget
+    ? HELPER_AGENT_TURN_SOURCE
+    : 'AgentTurnAcceptanceService.accept';
+}
+
 @Traced()
 @Injectable()
 export class AgentTurnAcceptanceService {
@@ -141,9 +165,14 @@ export class AgentTurnAcceptanceService {
     private readonly settingsService?: SettingsService,
   ) {}
 
+  /**
+   * `helperBudget` comes from the spawn service only. A budget on the request
+   * itself is never read, so no client can set one.
+   */
   async accept(
     request: AgentChatRequest & { clientRequestId: string },
     context: AgentChatContext,
+    helperBudget?: HelperRunBudget,
   ): Promise<AgentTurnAcknowledgement> {
     request = {
       ...request,
@@ -186,15 +215,16 @@ export class AgentTurnAcceptanceService {
     if (existingThread) {
       assertThreadMatchesScope(existingThread, existingScope);
     }
+    const idempotencyKey = buildAgentTurnIdempotencyKey(
+      context.organizationId,
+      context.idempotencyUserId ?? context.userId,
+      request.clientRequestId,
+    );
     if (request.agentType === AgentType.BRAND_INTERVIEW) {
       await this.assertBrandInterviewTurnAllowed(
         context.organizationId,
         existingThread?.brandId ?? preparedScope.initialBrandId,
-        buildAgentTurnIdempotencyKey(
-          context.organizationId,
-          context.idempotencyUserId ?? context.userId,
-          request.clientRequestId,
-        ),
+        idempotencyKey,
       );
     }
     const thread =
@@ -235,16 +265,13 @@ export class AgentTurnAcceptanceService {
       {
         actionType: AGENT_TURN_WORKFLOW_ID,
         canonicalId: AGENT_TURN_WORKFLOW_ID,
-        idempotencyKey: buildAgentTurnIdempotencyKey(
-          context.organizationId,
-          context.idempotencyUserId ?? context.userId,
-          request.clientRequestId,
-        ),
+        idempotencyKey,
         inputValues: {
           request: this.buildDurableTurnRequest({
             brandId: thread.brandId,
             context,
             contextVersion,
+            helperBudget,
             request,
             threadId,
           }),
@@ -254,9 +281,10 @@ export class AgentTurnAcceptanceService {
           contextId,
           source: request.source ?? 'agent',
           threadId,
+          ...helperSpendMetadata(helperBudget),
         },
         organizationId: context.organizationId,
-        source: 'AgentTurnAcceptanceService.accept',
+        source: turnSource(helperBudget),
         userId: context.userId,
       },
       { dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE },
@@ -396,10 +424,18 @@ export class AgentTurnAcceptanceService {
     brandId: string | null | undefined;
     context: AgentChatContext;
     contextVersion: number;
+    helperBudget: HelperRunBudget | undefined;
     request: AgentChatRequest & { clientRequestId: string };
     threadId: string;
   }): Record<string, unknown> {
-    const { brandId, context, contextVersion, request, threadId } = input;
+    const {
+      brandId,
+      context,
+      contextVersion,
+      helperBudget,
+      request,
+      threadId,
+    } = input;
     return {
       content: request.content,
       generationEntry:
@@ -448,6 +484,13 @@ export class AgentTurnAcceptanceService {
         ? { systemPromptOverride: request.systemPromptOverride }
         : {}),
       ...(request.transferId ? { transferId: request.transferId } : {}),
+      ...(helperBudget
+        ? {
+            autonomyMode: helperBudget.autonomyMode,
+            creditBudget: helperBudget.creditBudget,
+            strategyId: helperBudget.strategyId,
+          }
+        : {}),
     };
   }
 

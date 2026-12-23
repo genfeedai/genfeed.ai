@@ -584,6 +584,7 @@ describe('AgentTurnRoundRunnerService campaign confirmations', () => {
 
 function createState(): AgentToolRoundState {
   return {
+    allocatedCredits: 0,
     artifactMetadata: [],
     highestRiskLevel: 'low' as const,
     latestUiBlocks: null,
@@ -613,6 +614,102 @@ describe('capped autonomous credit preflight', () => {
       ).toThrow('credit budget');
     }
   });
+  describe('parts of the budget given to helpers', () => {
+    const spawnCall = (id: string, creditBudget?: number) => ({
+      function: {
+        arguments: JSON.stringify({ creditBudget, task: 'Draft it' }),
+        name: 'spawn_content_agent',
+      },
+      id,
+      type: 'function' as const,
+    });
+    const runRound = (
+      executeTool: (
+        toolName: string,
+        params: Record<string, unknown>,
+        context: { creditBudget?: number },
+      ) => Promise<unknown>,
+      toolCalls: ReturnType<typeof spawnCall>[],
+    ) => {
+      const state = createState();
+      const runner = new AgentTurnRoundRunnerService(
+        { error: vi.fn() } as never,
+        {} as never,
+        { executeTool } as never,
+        {
+          buildModelVisibleResult: (_name: string, result: unknown) => result,
+          prepareToolCall: async ({ parameters }: { parameters: unknown }) => ({
+            parameters,
+          }),
+        } as never,
+        {
+          evaluateToolResult: async ({ content }: { content: string }) => ({
+            content,
+          }),
+        } as never,
+      );
+      const round = runner.executeToolRound({
+        allowedToolNames: new Set(['spawn_content_agent']),
+        assistantContent: '',
+        context: { creditBudget: 100, organizationId: 'org', userId: 'user' },
+        generationPriority: RouterPriority.BALANCED,
+        messages: [],
+        model: 'model',
+        policy: {} as never,
+        state,
+        threadId: 'thread',
+        toolCalls,
+      });
+      return { round, state };
+    };
+
+    it('leaves later calls of a round only what earlier ones did not take', async () => {
+      const offered: Array<number | undefined> = [];
+      const { round, state } = runRound(
+        async (_name, params, { creditBudget = 0 }) => {
+          offered.push(creditBudget);
+          return {
+            allocatedCredits: Math.min(
+              Number(params.creditBudget),
+              creditBudget,
+            ),
+            creditsUsed: 0,
+            success: true,
+          };
+        },
+        [spawnCall('a', 70), spawnCall('b', 70), spawnCall('c', 70)],
+      );
+      await round;
+
+      expect(offered).toEqual([100, 30, 0]);
+      expect(state.allocatedCredits).toBe(100);
+      // Reported spend stays real spend.
+      expect(state.totalCreditsUsed).toBe(0);
+    });
+
+    it.each([
+      [70, 70],
+      [undefined, 20],
+      [500, 100],
+    ])(
+      'keeps a part of %s aside when the call that asked is abandoned',
+      async (requested, aside) => {
+        vi.useFakeTimers();
+        try {
+          const { round, state } = runRound(
+            () => new Promise(() => undefined),
+            [spawnCall('a', requested)],
+          );
+          await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+          await round;
+
+          expect(state.allocatedCredits).toBe(aside);
+        } finally {
+          vi.useRealTimers();
+        }
+      },
+    );
+  });
   it('prevents a paid tool after earlier consumption reaches the cap', async () => {
     const executeTool = vi.fn();
     const prepareToolCall = vi.fn();
@@ -634,6 +731,7 @@ describe('capped autonomous credit preflight', () => {
         policy: {} as never,
         source: 'proactive',
         state: {
+          allocatedCredits: 0,
           artifactMetadata: [],
           highestRiskLevel: 'low',
           latestUiBlocks: null,

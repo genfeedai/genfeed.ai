@@ -1,4 +1,5 @@
 import {
+  BUDGETED_WORKFLOW_ID,
   RETRY_CREDIT_ALLOWANCE_KEY,
   readRunSpend,
   readRunSpendStrategyId,
@@ -12,13 +13,11 @@ import { toPrismaJson, WorkflowExecutionStatus } from '@genfeedai/prisma';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { traced } from '@libs/tracing/traced';
 
-/** The workflow whose runs hold themselves to a credit budget. */
-const BUDGETED_WORKFLOW_ID = 'agent.turn.execute';
-
 /**
  * Reopens a failed run that counts toward an agent strategy, through the check
- * a new run goes through. It gets what is left of its own budget, or less when
- * the strategy's limits leave less. False when another retry reopened it first.
+ * a new run goes through. It gets what is left of its own budget after what it
+ * charged and set aside for its helpers, or less when the strategy's limits
+ * leave less. False when another retry reopened it first.
  *
  * @throws AgentCreditLimitError when nothing is left for it.
  */
@@ -40,7 +39,11 @@ export const reopenStrategyRun = traced(
     const budget = readRecord(
       readRecord(result.inputValues).request,
     ).creditBudget;
-    const used = await readRunSpend(prisma, organizationId, runId);
+    const { allocated, charged } = await readRunSpend(prisma, organizationId, {
+      runId,
+      strategyId,
+    });
+    const used = charged + allocated;
     const requestedCredits =
       typeof budget === 'number' ? budget - used : undefined;
     if (requestedCredits !== undefined && requestedCredits <= 0)
@@ -98,7 +101,10 @@ export function countsTowardStrategy(
   );
 }
 
-/** What a retried run may still spend; undefined for a run never retried. */
+/**
+ * What a retried run may still spend, its helpers' budgets included; undefined
+ * for a run never retried.
+ */
 export const readRetryCreditBudget = traced(
   'readRetryCreditBudget',
   async (
@@ -112,16 +118,18 @@ export const readRetryCreditBudget = traced(
         id: runId,
         result: { path: ['metadata', RETRY_CREDIT_ALLOWANCE_KEY], gte: 0 },
       }),
-      select: { result: true },
+      select: { result: true, strategyId: true },
     });
-    const allowance = readRecord(readRecord(run?.result).metadata)[
+    const strategyId = run && readRunSpendStrategyId(run);
+    if (!strategyId) return undefined;
+    const allowance = readRecord(readRecord(run.result).metadata)[
       RETRY_CREDIT_ALLOWANCE_KEY
     ];
-    return typeof allowance === 'number'
-      ? Math.max(
-          0,
-          allowance - (await readRunSpend(prisma, organizationId, runId)),
-        )
-      : undefined;
+    if (typeof allowance !== 'number') return undefined;
+    const { charged } = await readRunSpend(prisma, organizationId, {
+      runId,
+      strategyId,
+    });
+    return Math.max(0, allowance - charged);
   },
 );

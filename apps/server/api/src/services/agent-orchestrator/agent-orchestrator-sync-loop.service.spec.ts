@@ -98,12 +98,14 @@ function setup() {
     creditBudget: number,
     approvedPlan?: Record<string, unknown>,
     seedTitle = '',
+    allocatedCredits?: number,
   ) =>
     service.executeSynchronousChatLoop({
       approvedPlan,
       context: {
         organizationId: 'org',
         userId: 'user',
+        allocatedCredits,
         creditBudget,
         executionId: 'approval-run',
       },
@@ -148,6 +150,24 @@ describe('LLM round credit caps', () => {
         state: expect.objectContaining({ totalCreditsUsed: 5 }),
       }),
     );
+  });
+});
+
+describe('credits set aside for helpers', () => {
+  it('leave less for the run’s own rounds', async () => {
+    const { run, provider } = setup();
+    await expect(run(20, undefined, '', 16)).rejects.toThrow('credit budget');
+    expect(provider.chatCompletion).not.toHaveBeenCalled();
+  });
+
+  it('are kept from the next round once a tool set them aside', async () => {
+    const { run, provider, runner } = setup();
+    runner.executeToolRound.mockImplementation(async ({ state }) => {
+      state.allocatedCredits += 11;
+      return { isCancelled: false };
+    });
+    await expect(run(20)).rejects.toThrow('credit budget');
+    expect(provider.chatCompletion).toHaveBeenCalledOnce();
   });
 });
 

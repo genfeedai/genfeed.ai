@@ -10,6 +10,10 @@ const SUB_AGENT_TOOL_NAMES: ReadonlySet<string> = new Set([
   'spawn_content_agent',
 ]);
 
+export function isSubAgentTool(toolName: string): boolean {
+  return SUB_AGENT_TOOL_NAMES.has(toolName);
+}
+
 /** What one tool call of a round may know about its turn. */
 export function buildToolExecutionContext(
   params: ExecuteToolRoundParams,
@@ -35,13 +39,16 @@ export function buildToolExecutionContext(
       ? {
           creditBudget: Math.max(
             0,
-            context.creditBudget - params.state.totalCreditsUsed,
+            context.creditBudget -
+              params.state.totalCreditsUsed -
+              params.state.allocatedCredits,
           ),
+          turnModel: params.model,
         }
       : {}),
     ...(context.isSubAgent ? { isSubAgent: true } : {}),
     subAgentAskCount: params.state.toolCalls.filter((call) =>
-      SUB_AGENT_TOOL_NAMES.has(call.toolName),
+      isSubAgentTool(call.toolName),
     ).length,
     brandId: policy.brandId,
     creditGovernance: policy.creditGovernance,

@@ -150,6 +150,8 @@ export interface AgentChatContext {
   generationEntry?: GenerationEntry;
   agentBrief?: AgentRunBriefTargets;
   creditBudget?: number;
+  /** Part of `creditBudget` this run gave its helpers before it was run again. */
+  allocatedCredits?: number;
   autonomyMode?: AgentAutonomyMode;
   /** Another agent started this run on its task; no person did. */
   isSubAgent?: boolean;

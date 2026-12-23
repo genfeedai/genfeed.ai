@@ -216,6 +216,7 @@ export class AgentOrchestratorStreamLoopService {
       roundCredits: 0,
       terminalContent: undefined,
       toolRoundState: {
+        allocatedCredits: context.allocatedCredits ?? 0,
         artifactMetadata: [],
         highestRiskLevel: 'low',
         latestUiBlocks: null,
@@ -494,7 +495,9 @@ export class AgentOrchestratorStreamLoopService {
     if (!state.terminalContent)
       assertAgentCreditBudget(
         context,
-        toolRoundState.totalCreditsUsed + state.roundCredits,
+        toolRoundState.totalCreditsUsed +
+          toolRoundState.allocatedCredits +
+          state.roundCredits,
         maximumRoundCredits,
       );
     // Auto-routing decision inputs (#4865): the tier depends on how the turn

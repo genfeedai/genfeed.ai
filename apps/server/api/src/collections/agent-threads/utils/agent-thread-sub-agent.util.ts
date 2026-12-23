@@ -1,4 +1,4 @@
-import { AgentThreadMode } from '@genfeedai/contracts';
+import { AgentAutonomyMode, AgentThreadMode } from '@genfeedai/contracts';
 
 /**
  * The mode that allows less. Manual confirms every spend, Plan confirms the
@@ -15,4 +15,12 @@ export function stricterThreadMode(
   return modes.includes(AgentThreadMode.PLAN)
     ? AgentThreadMode.PLAN
     : requestedMode;
+}
+
+/** Supervised drafts wait for review; only two auto-publishing modes publish. */
+export function stricterAutonomyMode(
+  parentMode: AgentAutonomyMode,
+  ownMode: AgentAutonomyMode,
+): AgentAutonomyMode {
+  return parentMode === AgentAutonomyMode.SUPERVISED ? parentMode : ownMode;
 }

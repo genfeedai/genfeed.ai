@@ -14,9 +14,19 @@ import { DateTime } from 'luxon';
 export const SPEND_STRATEGY_METADATA_KEY = 'spendStrategyId';
 
 /**
- * Metadata key holding all a retried run may have charged by its end: what it
- * charged before the retry plus the budget the retry was given. The run's
- * original budget stays on its request.
+ * Metadata key naming the agent turn that started this run: a tool's own run,
+ * whose charges come off that turn's budget, or a helper turn, whose budget was
+ * set aside from it.
+ */
+export const SPEND_RUN_METADATA_KEY = 'spendRunId';
+
+/** The workflow whose runs hold themselves to a credit budget. */
+export const BUDGETED_WORKFLOW_ID = 'agent.turn.execute';
+
+/**
+ * Metadata key holding all a retried run may have charged or set aside for its
+ * helpers by its end: what it took before the retry plus the budget the retry
+ * was given. The run's original budget stays on its request.
  */
 export const RETRY_CREDIT_ALLOWANCE_KEY = 'retryCreditAllowance';
 
@@ -51,6 +61,17 @@ interface StrategySpendQuery {
   now?: Date;
   /** The run asking: its own unspent budget is not held against it. */
   excludeRunId?: string;
+}
+
+interface StrategyRun {
+  runId: string;
+  /** The strategy the run's spend counts toward. */
+  strategyId: string;
+}
+
+interface RunSpend {
+  allocated: number;
+  charged: number;
 }
 
 type SpendClient = Pick<Prisma.TransactionClient, '$queryRaw'>;
@@ -118,11 +139,30 @@ const LEDGER_ROW = Prisma.sql`t."isDeleted" = false AND t."category" IN ('deduct
 const RUN_SPEND_STRATEGY = Prisma.sql`(e."result" #>> '{metadata,spendStrategyId}'::text[])`;
 const ATTRIBUTED_STRATEGY = Prisma.sql`(t."metadata" #>> '{strategyBudgetAttribution,strategyId}'::text[])`;
 
+const SPENT_FOR_RUN = Prisma.sql`(e."result" #>> '{metadata,spendRunId}'::text[])`;
+const REQUESTED_BUDGET = Prisma.sql`CASE
+  WHEN jsonb_typeof(e."result" #> '{inputValues,request,creditBudget}') = 'number'
+    THEN (e."result" #>> '{inputValues,request,creditBudget}')::numeric
+END`;
+
+/**
+ * The budgets a run gave its helpers, whatever became of them: what a helper
+ * leaves unspent does not return to the run.
+ */
+const helperBudgets = (
+  organizationId: string,
+  strategyId: Prisma.Sql,
+  runId: Prisma.Sql,
+) => Prisma.sql`COALESCE((SELECT SUM(${REQUESTED_BUDGET}) FROM "workflow_executions" e
+  WHERE e."organizationId" = ${organizationId}
+    AND ${RUN_SPEND_STRATEGY} = ${strategyId}
+    AND e."canonicalId" = ${BUDGETED_WORKFLOW_ID}
+    AND ${SPENT_FOR_RUN} = ${runId}), 0)`;
+
 const RUN_BUDGET = Prisma.sql`CASE
   WHEN jsonb_typeof(e."result" #> '{metadata,retryCreditAllowance}') = 'number'
     THEN (e."result" #>> '{metadata,retryCreditAllowance}')::numeric
-  WHEN jsonb_typeof(e."result" #> '{inputValues,request,creditBudget}') = 'number'
-    THEN (e."result" #>> '{inputValues,request,creditBudget}')::numeric
+  ELSE ${REQUESTED_BUDGET}
 END`;
 
 /**
@@ -212,6 +252,7 @@ function buildSpendQuery(
       FROM open_holds h JOIN strategies s ON s."strategyId" = h."attributedTo"
     ),
     -- A run may have charged before the window: all of it comes off its budget.
+    -- So do its helpers' budgets, which are held under the helpers' own runs.
     unspent AS (
       SELECT r."strategyId",
         GREATEST(b."credits"
@@ -220,7 +261,8 @@ function buildSpendQuery(
                 AND t."workflowExecutionId" = r."id" AND ${LEDGER_ROW}), 0)
           - COALESCE((SELECT SUM(h."credits") FROM holds h
               WHERE h."strategyId" = r."strategyId"
-                AND h."workflowExecutionId" = r."id"), 0),
+                AND h."workflowExecutionId" = r."id"), 0)
+          - ${helperBudgets(organizationId, Prisma.sql`r."strategyId"`, Prisma.sql`r."id"`)},
           0) AS "credits"
       FROM runs r CROSS JOIN LATERAL (
         SELECT ${RUN_BUDGET} AS "credits" FROM "workflow_executions" e
@@ -314,29 +356,50 @@ export const readStrategySpend = traced(
   },
 );
 
-/** What one run took so far: its settled charges and its open holds. */
+/**
+ * What one run took so far. `charged`: the settled charges and open holds of
+ * the run and of the tools it ran. `allocated`: the budgets it set aside for
+ * its helpers, which charge those themselves.
+ */
 export const readRunSpend = traced(
   'readRunSpend',
   async (
     client: SpendClient,
     organizationId: string,
-    runId: string,
-  ): Promise<number> => {
-    // sql-risk-audit: ignore raw-sql-review -- One run's charges and holds in one organization (the workflow_accounting indexes); returns a single total.
+    { runId, strategyId }: StrategyRun,
+  ): Promise<RunSpend> => {
+    // sql-risk-audit: ignore raw-sql-review -- One run's charges, holds and helper budgets in one organization (the spend strategy and workflow_accounting indexes); returns two totals.
     const [row] = await runHandledRawSql('checked-records', () =>
-      client.$queryRaw<{ credits: number }[]>(Prisma.sql`
+      client.$queryRaw<RunSpend[]>(Prisma.sql`
+        WITH runs AS MATERIALIZED (
+          SELECT ${runId}::text AS "id"
+          UNION
+          SELECT e."id" FROM "workflow_executions" e
+          WHERE e."organizationId" = ${organizationId}
+            AND ${RUN_SPEND_STRATEGY} = ${strategyId}
+            AND e."canonicalId" IS DISTINCT FROM ${BUDGETED_WORKFLOW_ID}
+            AND e."createdAt" >= (SELECT p."createdAt" FROM "workflow_executions" p
+              WHERE p."id" = ${runId} AND p."organizationId" = ${organizationId})
+            AND ${SPENT_FOR_RUN} = ${runId}
+        )
         SELECT GREATEST(
           COALESCE((SELECT SUM(${SIGNED_AMOUNT}) FROM "credit_transactions" t
             WHERE t."organizationId" = ${organizationId}
-              AND t."workflowExecutionId" = ${runId} AND ${LEDGER_ROW}), 0)
+              AND t."workflowExecutionId" IN (SELECT "id" FROM runs) AND ${LEDGER_ROW}), 0)
           + COALESCE((SELECT SUM(t."amount" - COALESCE(t."settledAmount", 0))::numeric
             FROM "credit_reservations" t
             WHERE t."organizationId" = ${organizationId}
-              AND t."workflowExecutionId" = ${runId}
+              AND t."workflowExecutionId" IN (SELECT "id" FROM runs)
               AND t."status" = 'RESERVED' AND t."isDeleted" = false), 0),
-          0)::float8 AS "credits"`),
+          0)::float8 AS "charged",
+          ${helperBudgets(
+            organizationId,
+            Prisma.sql`${strategyId}`,
+            Prisma.sql`${runId}`,
+          )}::float8 AS "allocated"`),
     );
-    return row?.credits ?? 0;
+    if (!row) throw new Error('The spend of a run could not be read');
+    return row;
   },
 );
 

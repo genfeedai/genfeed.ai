@@ -7,7 +7,7 @@ const params = {
   context: { organizationId: 'org-1', userId: 'user-1' },
   policy: { brandId: 'brand-1' },
   source: 'chat',
-  state: { toolCalls: [], totalCreditsUsed: 0 },
+  state: { allocatedCredits: 0, toolCalls: [], totalCreditsUsed: 0 },
   thinkingModel: 'model-1',
   threadId: 'thread-1',
 } as unknown as RoundParams;
@@ -46,6 +46,24 @@ describe('buildToolExecutionContext', () => {
     expect(
       buildToolExecutionContext(params, undefined, null),
     ).not.toHaveProperty('isSubAgent');
+  });
+
+  it('tells a tool what is left after charges and helpers’ budgets', () => {
+    expect(
+      buildToolExecutionContext(
+        {
+          ...params,
+          context: { ...params.context, creditBudget: 100 },
+          state: {
+            ...params.state,
+            allocatedCredits: 40,
+            totalCreditsUsed: 15,
+          },
+        },
+        undefined,
+        null,
+      ).creditBudget,
+    ).toBe(45);
   });
 
   it('counts every ask for a sub-agent, whatever its outcome', () => {
