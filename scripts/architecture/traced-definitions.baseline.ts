@@ -12,7 +12,6 @@ export const TRACED_DEFINITIONS_BASELINE: Readonly<Record<string, number>> = {
   'apps/server/api/src/auth/better-auth/better-auth.factory.ts': 4,
   'apps/server/api/src/authorization/brand-access/hidden-execution-chain.util.ts': 1,
   'apps/server/api/src/authorization/brand-access/workflow-actor.util.ts': 1,
-  'apps/server/api/src/collections/agent-strategies/services/agent-strategies.service.ts': 1,
   'apps/server/api/src/collections/agent-strategies/services/agent-strategy-cadence.util.ts': 1,
   'apps/server/api/src/collections/agent-strategies/services/agent-strategy-publishing-inbox-activity.util.ts': 1,
   'apps/server/api/src/collections/agent-strategies/services/agent-strategy-text-publish.util.ts': 1,

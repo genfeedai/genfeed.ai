@@ -181,12 +181,8 @@ export class AgentCampaignExecutionService {
       }
     }
 
-    // The campaign stays active: a later cycle picks these agents up again.
     if (refusedStrategyIds.length > 0) {
-      await this.agentCampaignsService.patch(campaignId, {
-        lastOrchestrationSummary: describeRefusedDispatches(refusedStrategyIds),
-        organizationId,
-      });
+      await this.recordRefused(campaignId, organizationId, refusedStrategyIds);
     }
 
     this.logger.log(`${this.constructorName} campaign ${campaignId} executed`, {
@@ -195,6 +191,18 @@ export class AgentCampaignExecutionService {
     });
 
     return updated;
+  }
+
+  /** The campaign stays active: a later cycle picks these agents up again. */
+  private async recordRefused(
+    campaignId: string,
+    organizationId: string,
+    strategyIds: string[],
+  ): Promise<void> {
+    await this.agentCampaignsService.patch(campaignId, {
+      lastOrchestrationSummary: describeRefusedDispatches(strategyIds),
+      organizationId,
+    });
   }
 
   /**

@@ -1,4 +1,4 @@
-import { lockAgentStrategy } from '@api/collections/agent-strategies/services/agent-strategies.service';
+import { lockAgentStrategy } from '@api/collections/agent-strategies/services/agent-strategy-config-lock.util';
 import type { ProactiveDispatchOwnership } from '@api/collections/workflows/services/agent-autopilot-dispatch-lock.util';
 import { scopedWhere } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';

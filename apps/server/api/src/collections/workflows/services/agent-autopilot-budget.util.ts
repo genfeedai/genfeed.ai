@@ -28,6 +28,7 @@ async function getBrandCreditsUsedToday(
   organizationId: string,
   brandId: string,
 ): Promise<number> {
+  // sql-risk-audit: ignore unbounded-read -- the agents a person set up for one brand; a cut-off list would understate the brand's spend.
   const strategies = await prisma.agentStrategy.findMany({
     select: { config: true },
     where: scopedWhere(organizationId, { brandId }),

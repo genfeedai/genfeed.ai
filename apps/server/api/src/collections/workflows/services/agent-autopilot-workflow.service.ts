@@ -1,9 +1,9 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { runForMemberBrands } from '@api/authorization/brand-access/run-for-member-brands.util';
 import { AgentGoalsService } from '@api/collections/agent-goals/services/agent-goals.service';
-import { lockAgentStrategy } from '@api/collections/agent-strategies/services/agent-strategies.service';
 import type { AgentStrategyPerformanceSnapshot } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.types';
 import { AgentStrategyAutopilotPerformanceService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-performance.service';
+import { lockAgentStrategy } from '@api/collections/agent-strategies/services/agent-strategy-config-lock.util';
 import { readStrategyDailySpend } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import {
   AGENT_STRATEGY_MAX_CONSECUTIVE_FAILURES,

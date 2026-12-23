@@ -1,4 +1,4 @@
-import { lockAgentStrategy } from '@api/collections/agent-strategies/services/agent-strategies.service';
+import { lockAgentStrategy } from '@api/collections/agent-strategies/services/agent-strategy-config-lock.util';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { CreditReservationStatus } from '@genfeedai/contracts';
 import {
@@ -16,7 +16,7 @@ import { DateTime } from 'luxon';
  */
 export const SPEND_STRATEGY_METADATA_KEY = 'spendStrategyId';
 
-export const DAILY_CREDIT_LIMIT_REASON =
+const DAILY_CREDIT_LIMIT_REASON =
   "The agent's daily credit limit is used up or held by runs still in progress. It resumes the next day.";
 
 /** A run refused because nothing is left of the strategy's daily limit. */
@@ -69,7 +69,7 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 /** Today, from midnight to midnight in the strategy's timezone. */
-export function resolveStrategyDayWindow(
+function resolveStrategyDayWindow(
   timezone: string | undefined,
   now: Date = new Date(),
 ): { dayStart: Date; dayEnd: Date } {

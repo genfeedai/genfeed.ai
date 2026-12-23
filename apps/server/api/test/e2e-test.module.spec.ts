@@ -18,6 +18,7 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AgentGoalsService } from '@api/collections/agent-goals/services/agent-goals.service';
 import { AgentStrategyAutopilotPerformanceService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-performance.service';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { BrandDataMapper } from '@api/collections/brands/services/brand-data.mapper';
@@ -336,6 +337,7 @@ describe('E2E fixture contracts', () => {
         { provide: CreditsUtilsService, useValue: {} },
         { provide: AgentGoalsService, useValue: {} },
         { provide: BrandAccessService, useValue: {} },
+        AgentStrategySpendService,
       ],
     });
     const moduleRef = await Test.createTestingModule({

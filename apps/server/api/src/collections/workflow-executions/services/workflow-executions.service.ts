@@ -676,12 +676,7 @@ export class WorkflowExecutionsService extends BaseService<
     );
 
     const { commit, result } = terminalTransition;
-    await syncRunStrategySpend(
-      this.prisma,
-      this.logger,
-      organizationId,
-      result,
-    );
+    await this.refreshStrategySpend(organizationId, result);
     if (commit) {
       await this.activityRecorder.afterCommit(commit);
     }
@@ -717,6 +712,13 @@ export class WorkflowExecutionsService extends BaseService<
     });
 
     return document;
+  }
+
+  private refreshStrategySpend(
+    organizationId: string,
+    run: { result?: unknown; strategyId?: string | null },
+  ): Promise<void> {
+    return syncRunStrategySpend(this.prisma, this.logger, organizationId, run);
   }
 
   @HandleErrors('cancel execution', 'workflow-executions')
@@ -764,12 +766,7 @@ export class WorkflowExecutionsService extends BaseService<
       organizationId,
       userId: existing.userId,
     });
-    await syncRunStrategySpend(
-      this.prisma,
-      this.logger,
-      organizationId,
-      existing,
-    );
+    await this.refreshStrategySpend(organizationId, existing);
     const updated = await this.prisma.workflowExecution.findFirst({
       where: scopedWhere(organizationId, { id: executionId }),
     });

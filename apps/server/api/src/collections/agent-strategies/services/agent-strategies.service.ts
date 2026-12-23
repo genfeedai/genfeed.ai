@@ -6,6 +6,7 @@ import {
   resolveCadencePolicy,
   type StrategyCadenceConfiguration,
 } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
+import { lockAgentStrategy } from '@api/collections/agent-strategies/services/agent-strategy-config-lock.util';
 import { resolveStrategyScheduleActorWrite } from '@api/collections/agent-strategies/services/agent-strategy-schedule-actor.util';
 import type { WorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -748,12 +749,4 @@ function normalizeWorkflowInputOverrides(
     }
   }
   return out.slice(0, 40);
-}
-
-export async function lockAgentStrategy(
-  transaction: Prisma.TransactionClient,
-  strategyId: string,
-): Promise<void> {
-  const key = `agent-strategy-config:${strategyId}`;
-  await transaction.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
 }
