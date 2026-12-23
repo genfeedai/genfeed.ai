@@ -926,7 +926,9 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         },
       } as never,
     );
-    await cleanup.sweep();
+    // Just after this order expired and before any reminder other tests left
+    // is due, so the result does not depend on today's date.
+    await cleanup.sweep(new Date(1));
     expect(removed).toEqual(['expired.jpg']);
     expect(
       await prisma.eventOrder.findUnique({ where: { id: order.id } }),

@@ -1,5 +1,6 @@
 import { AgentInputRequestOverlay } from '@genfeedai/agent/components/AgentInputRequestOverlay';
 import type { AgentInputRequest } from '@genfeedai/agent/models/agent-chat.model';
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import {
   act,
   fireEvent,
@@ -546,5 +547,29 @@ describe('AgentInputRequestOverlay docked above the prompt bar', () => {
       }),
     );
     expect(onDismiss).toHaveBeenCalledWith('input-request-1');
+  });
+
+  it('says a refused answer was not saved until the next try, on its question only', () => {
+    const message = 'Your answer was not saved. Try again.';
+    const { setRefusedInputRequestId } = useAgentChatStore.getState();
+    act(() => setRefusedInputRequestId('input-request-1'));
+    const { rerender } = render(
+      <AgentInputRequestOverlay onSubmit={vi.fn()} request={makeRequest()} />,
+    );
+    expect(screen.getByText(message)).toBeVisible();
+
+    rerender(
+      <AgentInputRequestOverlay
+        onSubmit={vi.fn()}
+        request={makeRequest({ inputRequestId: 'input-request-2' })}
+      />,
+    );
+    expect(screen.queryByText(message)).toBeNull();
+
+    rerender(
+      <AgentInputRequestOverlay onSubmit={vi.fn()} request={makeRequest()} />,
+    );
+    act(() => setRefusedInputRequestId(null));
+    expect(screen.queryByText(message)).toBeNull();
   });
 });

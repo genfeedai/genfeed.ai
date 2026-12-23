@@ -56,6 +56,7 @@ import type {
 } from '@genfeedai/props/ui/attachments.props';
 import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
 import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
+import { logger } from '@genfeedai/services/core/logger.service';
 import { useAttachments } from '@hooks/ui/use-attachments/use-attachments';
 import {
   useCallback,
@@ -767,6 +768,7 @@ export function useAgentChatContainer({
       let handoff: AgentRunHandoff | null = null;
       setIsSubmittingInputRequest(true);
       setError(null);
+      useAgentChatStore.getState().setRefusedInputRequestId(null);
       clearPendingInputRequest();
       try {
         const workEventId = `input-resolved-${request.inputRequestId}`;
@@ -803,7 +805,7 @@ export function useAgentChatContainer({
             cancelRunHandoff(handoff);
           }
         }
-      } catch {
+      } catch (error) {
         if (handoff) {
           cancelRunHandoff(handoff, request);
         }
@@ -823,20 +825,30 @@ export function useAgentChatContainer({
         ) {
           currentState.setPendingInputRequest(request);
         }
-        if (currentState.activeThreadId !== request.threadId)
-          throw new Error('Failed to submit the requested input.');
-        addWorkEvent({
-          createdAt: new Date().toISOString(),
-          detail: normalizedAnswer,
-          event: AgentWorkEventType.INPUT_SUBMITTED,
-          id: `input-resolved-${request.inputRequestId}`,
+        logger.error('Failed to submit the requested input', {
+          error,
           inputRequestId: request.inputRequestId,
-          label: 'User input submission failed',
-          runId: request.runId,
-          status: AgentWorkEventStatus.FAILED,
+          reportToSentry: !(
+            error instanceof AgentApiRequestError && error.source === 'network'
+          ),
           threadId: request.threadId,
-        } satisfies AgentWorkEvent);
-        setError('Failed to submit the requested input.');
+        });
+        // No run failed: the question is still open, and it says itself that
+        // the answer was not saved. Undo the optimistic "submitted" step.
+        currentState.setRefusedInputRequestId(request.inputRequestId);
+        if (currentState.activeThreadId === request.threadId) {
+          addWorkEvent({
+            createdAt: new Date().toISOString(),
+            detail: request.prompt,
+            event: AgentWorkEventType.INPUT_REQUESTED,
+            id: `input-resolved-${request.inputRequestId}`,
+            inputRequestId: request.inputRequestId,
+            label: request.title,
+            runId: request.runId,
+            status: AgentWorkEventStatus.PENDING,
+            threadId: request.threadId,
+          } satisfies AgentWorkEvent);
+        }
         throw new Error('Failed to submit the requested input.');
       } finally {
         if (submissionSequence === inputSubmissionSequenceRef.current)

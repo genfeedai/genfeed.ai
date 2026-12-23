@@ -745,6 +745,7 @@ describe('AgentThreadEngineService', () => {
               ...pendingRequest,
               status: 'resolved',
               answer: 'same',
+              optionIds: ['saved'],
               resolvedAt,
             },
           ],
@@ -763,6 +764,10 @@ describe('AgentThreadEngineService', () => {
       expect(resolved.resolvedAt).toBe(resolvedAt);
       expect(mockPrisma.agentThreadSnapshot.updateMany).not.toHaveBeenCalled();
       expect(append).toHaveBeenCalledOnce();
+      expect(append.mock.calls[0]?.[0].payload).toMatchObject({
+        answer: 'same',
+        optionIds: ['saved'],
+      });
     });
 
     it('throws NotFoundException when snapshot not found', async () => {

@@ -251,6 +251,8 @@ interface AgentChatState extends AgentChatAcpOutputState, ThreadWaitState {
   modelCosts: Record<string, number>;
   threadPrompts: Record<string, string | undefined>;
   pendingInputRequest: AgentInputRequest | null;
+  /** The question whose answer the server refused, until the next try. */
+  refusedInputRequestId: string | null;
   pageContext: AgentPageContextState | null;
   overlayActiveIds: string[];
   overlayAutoCollapsedAgent: boolean;
@@ -293,6 +295,7 @@ interface AgentChatActions extends AgentChatAcpOutputActions {
   ) => void;
   clearStaleActiveRun: () => void;
   clearPendingInputRequest: (inputRequestId?: string) => void;
+  setRefusedInputRequestId: (inputRequestId: string | null) => void;
   resolvePendingInputRequest: (
     threadId: string,
     inputRequestId: string,
@@ -1216,7 +1219,10 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
       }),
     setModelCosts: (costs) => set({ modelCosts: costs }),
     setPageContext: (context) => set({ pageContext: context }),
+    refusedInputRequestId: null,
     setPendingInputRequest: (request) => set({ pendingInputRequest: request }),
+    setRefusedInputRequestId: (refusedInputRequestId) =>
+      set({ refusedInputRequestId }),
     setRunStartedAt: (startedAt) =>
       set((state) =>
         runTransitionPatch(state, state.activeThreadId, {

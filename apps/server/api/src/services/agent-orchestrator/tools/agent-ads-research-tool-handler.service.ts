@@ -128,7 +128,18 @@ export class AgentAdsResearchToolHandler {
             { href: APP_ROUTES.DISCOVERY.ADS, label: 'Open all ads' },
           ],
           description: `Found ${result.summary.publicCount} public winners and ${result.summary.connectedCount} connected-account ads. Public winners stay first, and every workflow or launch prep remains paused for review.`,
-          id: `ads-search-results-${Date.now()}`,
+          // Named by what the card shows, so a repeated search that finds the
+          // same ads updates its card instead of stacking a copy.
+          id: `ads-search-results:${
+            surfacedItems.length > 0
+              ? [
+                  result.summary.selectedPlatform,
+                  result.summary.publicCount,
+                  result.summary.connectedCount,
+                  ...surfacedItems.map((item) => item.id),
+                ].join(':')
+              : 'empty'
+          }`,
           items: surfacedItems.map((item) => ({
             id: item.id,
             platform: item.platform,
