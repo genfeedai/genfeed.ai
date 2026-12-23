@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   createEnqueueHarness,
   enqueueDefinition,
-} from '@api/collections/workflows/system-workflow-enqueue.fixture';
+} from '@api/collections/workflows/fixtures/system-workflow-enqueue.fixture';
 import { PrismaClient } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';

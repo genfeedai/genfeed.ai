@@ -77,6 +77,21 @@ function isArchivedThread(thread: AcceptanceThread): boolean {
   return String(thread.status).toLowerCase() === 'archived';
 }
 
+/** The thread must still be what the scope was read from. */
+function assertThreadMatchesScope(
+  thread: AcceptanceThread,
+  scope: ValidatedAgentScope | undefined,
+): void {
+  if (
+    (thread.brandId ?? null) !== (scope?.brandId ?? null) ||
+    Number(thread.contextVersion ?? 1) !== scope?.contextVersion
+  ) {
+    throw new ConflictException(
+      'The thread context changed. Please retry the turn.',
+    );
+  }
+}
+
 const AGENT_TURN_WORKFLOW_ID = 'agent.turn.execute';
 const BRAND_INTERVIEW_MAX_TURNS = 24;
 const ARCHIVED_THREAD_WRITE_ERROR =
@@ -168,15 +183,8 @@ export class AgentTurnAcceptanceService {
         context,
       );
     }
-    if (
-      existingThread &&
-      ((existingThread.brandId ?? null) !== (existingScope?.brandId ?? null) ||
-        Number(existingThread.contextVersion ?? 1) !==
-          existingScope?.contextVersion)
-    ) {
-      throw new ConflictException(
-        'The thread context changed. Please retry the turn.',
-      );
+    if (existingThread) {
+      assertThreadMatchesScope(existingThread, existingScope);
     }
     if (request.agentType === AgentType.BRAND_INTERVIEW) {
       await this.assertBrandInterviewTurnAllowed(

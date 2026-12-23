@@ -30,8 +30,8 @@ import { withLedgerCredits } from '@api/collections/workflow-executions/services
 import { findWorkflowExecutionCompletionRow } from '@api/collections/workflow-executions/services/workflow-execution-completion-row.util';
 import {
   claimEnqueue,
+  completableRunFilter,
   releaseEnqueueClaim,
-  UNQUEUED_EXECUTION_FILTER,
 } from '@api/collections/workflow-executions/services/workflow-execution-enqueue-claim.util';
 import { logWorkflowExecutionEtaComparison } from '@api/collections/workflow-executions/services/workflow-execution-eta-log.util';
 import {
@@ -615,16 +615,7 @@ export class WorkflowExecutionsService extends BaseService<
           },
           where: scopedWhere(organizationId, {
             id: executionId,
-            ...(completion?.isUnqueuedOnly
-              ? UNQUEUED_EXECUTION_FILTER
-              : {
-                  status: {
-                    in: [
-                      PrismaWorkflowExecutionStatus.PENDING,
-                      PrismaWorkflowExecutionStatus.RUNNING,
-                    ],
-                  },
-                }),
+            ...completableRunFilter(completion?.isUnqueuedOnly),
           }),
         });
 

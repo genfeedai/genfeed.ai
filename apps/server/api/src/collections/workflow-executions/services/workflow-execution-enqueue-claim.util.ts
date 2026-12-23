@@ -10,11 +10,24 @@ import { traced } from '@libs/tracing/traced';
 // those that queued it or are still queueing it, and a failed enqueue may fail
 // the run only at zero.
 
-/** A run no submit has queued or is queueing, and no worker has started. */
-export const UNQUEUED_EXECUTION_FILTER = {
-  result: { equals: 0, path: ['enqueueClaims'] },
-  status: WorkflowExecutionStatus.PENDING,
-};
+/**
+ * The runs a completion may close: any unfinished one, or with `isUnqueuedOnly`
+ * only one no submit has queued or is queueing and no worker has started.
+ */
+export const completableRunFilter = (isUnqueuedOnly?: boolean) =>
+  isUnqueuedOnly
+    ? {
+        result: { equals: 0, path: ['enqueueClaims'] },
+        status: WorkflowExecutionStatus.PENDING,
+      }
+    : {
+        status: {
+          in: [
+            WorkflowExecutionStatus.PENDING,
+            WorkflowExecutionStatus.RUNNING,
+          ],
+        },
+      };
 
 /**
  * Adds to the run's count. Under repeatable read, a write to the row by anyone
@@ -29,10 +42,9 @@ const changeEnqueueClaims = (
   retryAbortedTransaction(() =>
     prisma.$transaction(
       async (tx) => {
-        const where = scopedWhere(organizationId, { id: executionId });
         const run = await tx.workflowExecution.findFirst({
           select: { result: true },
-          where,
+          where: scopedWhere(organizationId, { id: executionId }),
         });
         if (!run) return;
         const result = readRecordCopy(run.result);
@@ -44,7 +56,7 @@ const changeEnqueueClaims = (
               enqueueClaims: Math.max(claims + change, 0),
             }),
           },
-          where,
+          where: scopedWhere(organizationId, { id: executionId }),
         });
       },
       { isolationLevel: 'RepeatableRead' },

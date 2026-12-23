@@ -1,7 +1,7 @@
 import {
   createEnqueueHarness,
   enqueueDefinition,
-} from '@api/collections/workflows/system-workflow-enqueue.fixture';
+} from '@api/collections/workflows/fixtures/system-workflow-enqueue.fixture';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 

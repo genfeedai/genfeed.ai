@@ -41,6 +41,7 @@ export function createEnqueueHarness(
   ids: { organizationId: string; userId: string; workflowId: string },
 ) {
   const pending: PendingQueueing[] = [];
+  let announceArrival = () => {};
   /** Runs whose credit hold was closed. */
   const releasedHolds: string[] = [];
   const executions = new WorkflowExecutionsService(
@@ -65,6 +66,7 @@ export function createEnqueueHarness(
           accept: () => resolve('job'),
           fail: () => reject(new Error('queue unavailable')),
         });
+        announceArrival();
       }),
   };
   const runner = new SystemWorkflowRunnerService(prisma, {
@@ -106,14 +108,10 @@ export function createEnqueueHarness(
         ),
     /** The attempts waiting on the queue, once there are `count` of them. */
     queueing: async (count: number): Promise<PendingQueueing[]> => {
-      const deadline = Date.now() + 10_000;
       while (pending.length < count) {
-        if (Date.now() > deadline) {
-          throw new Error(
-            `${pending.length} of ${count} submits reached the queue`,
-          );
-        }
-        await new Promise((resolve) => setTimeout(resolve, 5));
+        await new Promise<void>((resolve) => {
+          announceArrival = resolve;
+        });
       }
       return pending.splice(0, count);
     },
