@@ -52,6 +52,7 @@ function buildController(accessLevel: AgentThreadAccessLevel) {
     createMockLogger(),
     {} as never,
     {} as never,
+    {} as never,
   );
 }
 

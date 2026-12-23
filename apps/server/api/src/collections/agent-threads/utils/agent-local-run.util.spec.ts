@@ -42,7 +42,11 @@ describe('a local run as the latest run of its thread', () => {
   it.each([null, 'turn-2'])(
     'failed when its computer went quiet (held turn: %s)',
     (heldTurnId) => {
-      const latest = resolveLatestRun(snapshot('running'), null, heldTurnId);
+      const latest = resolveLatestRun<typeof earlier>(
+        snapshot('running'),
+        null,
+        heldTurnId,
+      );
 
       expect(resolveRunState(snapshot('running'), latest).runStatus).toBe(
         'failed',
