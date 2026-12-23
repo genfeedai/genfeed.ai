@@ -1394,6 +1394,96 @@ describe('channel message delivery (#5197)', () => {
       },
     );
 
+    describe('about a connected account', () => {
+      const payload = {
+        credentialId: 'cred-1',
+        event: 'channel_disconnected',
+        kind: 'alert_email',
+        label: '@genfeedai',
+        summary: 'X ended the connection to Genfeed.',
+        version: 1,
+      };
+
+      async function send(credential: unknown, alert: unknown = payload) {
+        const { notifications, prisma } = setupAlert({
+          payload: alert,
+          topic: 'integration.status',
+        });
+        const findFirst = vi.fn().mockResolvedValue(credential);
+        const service = new WorkflowNotificationDeliveryService(
+          { ...prisma, credential: { findFirst } } as never,
+          notifications as never,
+          { enqueue: vi.fn() } as never,
+          { warn: vi.fn() } as never,
+          undefined,
+          { get: () => 'https://app.genfeed.ai' } as never,
+          undefined,
+          undefined,
+          {
+            avatarUrl: () => 'https://api.genfeed.ai/v1/email-media/avatar',
+          } as never,
+        );
+        await service.deliver('delivery-1');
+        return {
+          email: notifications.deliverEmail.mock.calls[0][0],
+          findFirst,
+        };
+      }
+
+      const credential = {
+        brand: { slug: 'genfeed' },
+        externalAvatar: 'https://cdn.genfeed.ai/ingredients/social-avatars/a',
+        externalHandle: 'genfeedai',
+        externalName: 'GenfeedAI',
+        id: 'cred-1',
+        label: null,
+        organization: { slug: 'acme' },
+        platform: 'TWITTER',
+      };
+      const reconnect =
+        'https://app.genfeed.ai/acme/genfeed/publishing/overview?connectors=socials';
+
+      it('shows its picture, network and handle, and links to reconnect it', async () => {
+        const { email, findFirst } = await send(credential);
+
+        expect(findFirst).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { id: 'cred-1', isDeleted: false, organizationId: 'org-1' },
+          }),
+        );
+        expect(email.subject).toBe('X account disconnected: @genfeedai');
+        expect(email.html).toContain(
+          'src="https://api.genfeed.ai/v1/email-media/avatar"',
+        );
+        expect(email.html).toContain('/assets/email/platforms/x.png');
+        expect(email.html).toContain('GenfeedAI');
+        expect(email.html).toContain('@genfeedai');
+        expect(email.html).toContain(`href="${reconnect}"`);
+        expect(email.html).toContain('Reconnect X');
+        expect(email.text).toContain(reconnect);
+      });
+
+      it('still names the account and sends when it was deleted since', async () => {
+        const { email } = await send(null);
+
+        expect(email.subject).toBe('Channel disconnected: @genfeedai');
+        expect(email.html).toContain('@genfeedai</p>');
+        expect(email.html).not.toContain('Reconnect');
+      });
+
+      it('shows the account and the post, without a reconnect button, for a failed post', async () => {
+        const { email } = await send(credential, {
+          ...payload,
+          event: 'post_failed',
+          label: 'Shipped the weekly batch',
+        });
+
+        expect(email.html).toContain('/v1/email-media/avatar');
+        expect(email.html).toContain('Shipped the weekly batch');
+        expect(email.html).not.toContain('Reconnect X');
+      });
+    });
+
     it('sends nothing to an owner who turned the email off', async () => {
       const { notifications, prisma, service } = setupAlert({
         payload: {

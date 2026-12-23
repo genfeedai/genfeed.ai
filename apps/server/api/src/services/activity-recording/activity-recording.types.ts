@@ -102,6 +102,7 @@ export interface RecordedActivity {
 /** The post fields an owner-facing activity is built from. */
 export interface ActivityPostSubject {
   brandId?: string | null;
+  credentialId?: string | null;
   description?: string | null;
   id: string;
   organizationId?: string | null;
