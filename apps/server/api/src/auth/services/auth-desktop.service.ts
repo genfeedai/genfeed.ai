@@ -21,7 +21,6 @@ import {
   ApiKeyCategory,
   ApiKeyScope,
 } from '@genfeedai/contracts';
-import { DESKTOP_SESSION_API_KEY_KIND } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -306,7 +305,7 @@ export class AuthDesktopService {
             ).toISOString(),
             label: 'Desktop',
             metadata: {
-              kind: DESKTOP_SESSION_API_KEY_KIND,
+              kind: 'desktop-session',
             },
             organizationId: record.organizationId,
             rateLimit: 120,
