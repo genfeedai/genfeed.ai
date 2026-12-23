@@ -782,7 +782,7 @@ describe('SystemWorkflowRunnerService definitions', () => {
       id: 'parent-execution',
       status: 'PENDING',
     });
-    const completeExecution = vi.fn().mockResolvedValue({
+    const failUnqueuedExecution = vi.fn().mockResolvedValue({
       id: 'parent-execution',
       status: 'FAILED',
     });
@@ -790,7 +790,7 @@ describe('SystemWorkflowRunnerService definitions', () => {
       { queueSystemWorkflow },
       {},
       {},
-      { completeExecution, createExecution },
+      { createExecution, failUnqueuedExecution },
     );
     runner.registerWorkflow(definition);
     const internals = runner as unknown as RunnerInternals;
@@ -813,7 +813,7 @@ describe('SystemWorkflowRunnerService definitions', () => {
         { dispatchClass: SystemWorkflowDispatchClass.BACKGROUND },
       ),
     ).rejects.toBe(queueError);
-    expect(completeExecution).toHaveBeenCalledWith(
+    expect(failUnqueuedExecution).toHaveBeenCalledWith(
       'parent-execution',
       'tenant-org',
       'queue unavailable',

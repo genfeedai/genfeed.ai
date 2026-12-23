@@ -66,6 +66,17 @@ function matchMultiSelectOptions(
   return [...selected.values()];
 }
 
+interface AcceptanceThread {
+  brandId: string | null;
+  contextVersion: number;
+  source?: string | null;
+  status?: string | null;
+}
+
+function isArchivedThread(thread: AcceptanceThread): boolean {
+  return String(thread.status).toLowerCase() === 'archived';
+}
+
 const AGENT_TURN_WORKFLOW_ID = 'agent.turn.execute';
 const BRAND_INTERVIEW_MAX_TURNS = 24;
 const ARCHIVED_THREAD_WRITE_ERROR =
@@ -149,6 +160,14 @@ export class AgentTurnAcceptanceService {
           existingScope.threadOwnerUserId ?? context.userId,
         )
       : undefined;
+    if (existingThread && isArchivedThread(existingThread)) {
+      return this.replayAcceptedTurn(
+        threadId,
+        existingThread,
+        request,
+        context,
+      );
+    }
     if (
       existingThread &&
       ((existingThread.brandId ?? null) !== (existingScope?.brandId ?? null) ||
@@ -173,6 +192,10 @@ export class AgentTurnAcceptanceService {
     const thread =
       existingThread ??
       (await this.createThread(threadId, request, context, preparedScope));
+    // A send that names no thread reaches the thread an earlier attempt made.
+    if (isArchivedThread(thread)) {
+      return this.replayAcceptedTurn(threadId, thread, request, context);
+    }
     const contextVersion = Number(thread.contextVersion ?? 1);
     const scope =
       existingScope ??
@@ -250,6 +273,52 @@ export class AgentTurnAcceptanceService {
       contextVersion,
       executionId,
       queuedAt,
+      status: 'queued',
+      threadId,
+    };
+  }
+
+  /**
+   * An archived thread takes no new turn. A send that was accepted before the
+   * archive, sent again, still gets that turn, with nothing queued or written.
+   * The user message carrying the run's id is what acceptance leaves behind.
+   */
+  private async replayAcceptedTurn(
+    threadId: string,
+    thread: AcceptanceThread,
+    request: AgentChatRequest & { clientRequestId: string },
+    context: AgentChatContext,
+  ): Promise<AgentTurnAcknowledgement> {
+    const execution = await this.prisma.workflowExecution.findFirst({
+      select: { createdAt: true, id: true },
+      where: scopedWhere(context.organizationId, {
+        idempotencyKey: buildAgentTurnIdempotencyKey(
+          context.organizationId,
+          context.idempotencyUserId ?? context.userId,
+          request.clientRequestId,
+        ),
+      }),
+    });
+    const accepted =
+      execution &&
+      (await this.prisma.agentMessage.findFirst({
+        select: { id: true },
+        where: scopedWhere(context.organizationId, {
+          id: execution.id,
+          threadId,
+        }),
+      }));
+    if (!accepted) {
+      throw new BadRequestException(ARCHIVED_THREAD_WRITE_ERROR);
+    }
+    const contextVersion = Number(thread.contextVersion ?? 1);
+    return {
+      brandId: thread.brandId ?? undefined,
+      clientRequestId: request.clientRequestId,
+      contextId: `${threadId}:v${contextVersion}`,
+      contextVersion,
+      executionId: execution.id,
+      queuedAt: execution.createdAt.toISOString(),
       status: 'queued',
       threadId,
     };
@@ -550,12 +619,8 @@ export class AgentTurnAcceptanceService {
     threadId: string,
     context: AgentChatContext,
     ownerUserId: string,
-  ): Promise<{
-    brandId: string | null;
-    contextVersion: number;
-    source?: string | null;
-  }> {
-    const thread = await this.prisma.agentThread.findFirstOrThrow({
+  ): Promise<AcceptanceThread> {
+    return this.prisma.agentThread.findFirstOrThrow({
       select: {
         brandId: true,
         contextVersion: true,
@@ -569,10 +634,6 @@ export class AgentTurnAcceptanceService {
         userId: ownerUserId,
       },
     });
-    if (String(thread.status).toLowerCase() === 'archived') {
-      throw new BadRequestException(ARCHIVED_THREAD_WRITE_ERROR);
-    }
-    return thread;
   }
 
   private async createThread(
@@ -582,11 +643,7 @@ export class AgentTurnAcceptanceService {
     preparedScope: Awaited<
       ReturnType<AgentScopeContextService['prepareForTurn']>
     >,
-  ): Promise<{
-    brandId: string | null;
-    contextVersion: number;
-    source?: string | null;
-  }> {
+  ): Promise<AcceptanceThread> {
     const mode =
       request.agentMode ?? (await this.resolveDefaultAgentMode(context.userId));
     const createData = {
@@ -608,7 +665,7 @@ export class AgentTurnAcceptanceService {
       skipDuplicates: true,
     });
     const thread = await this.prisma.agentThread.findFirst({
-      select: { brandId: true, contextVersion: true },
+      select: { brandId: true, contextVersion: true, status: true },
       where: scopedWhere(context.organizationId, { id: threadId }),
     });
     if (!thread) {

@@ -28,6 +28,11 @@ import { readWorkflowAccounting } from '@api/collections/workflow-executions/ser
 import { captureMissingWorkflowCostEstimate } from '@api/collections/workflow-executions/services/workflow-cost-estimate';
 import { withLedgerCredits } from '@api/collections/workflow-executions/services/workflow-execution-charges.util';
 import { findWorkflowExecutionCompletionRow } from '@api/collections/workflow-executions/services/workflow-execution-completion-row.util';
+import {
+  claimEnqueue,
+  releaseEnqueueClaim,
+  UNQUEUED_EXECUTION_FILTER,
+} from '@api/collections/workflow-executions/services/workflow-execution-enqueue-claim.util';
 import { logWorkflowExecutionEtaComparison } from '@api/collections/workflow-executions/services/workflow-execution-eta-log.util';
 import {
   buildNodeResultProgressQuery,
@@ -124,6 +129,8 @@ type WorkflowExecutionCreateInput = CreateWorkflowExecutionDto & {
   etaConfidence?: string;
   etaCurrentPhase?: string;
   idempotencyKey?: string;
+  /** The caller queues this run next, and reports a failure to do so. */
+  isEnqueueing?: boolean;
   remainingDurationMs?: number;
   totalNodes?: number;
   workflowVersionId: string;
@@ -132,6 +139,7 @@ type WorkflowExecutionCreateInput = CreateWorkflowExecutionDto & {
 type WorkflowExecutionCompletionFields = {
   creditsUsed?: number;
   failedNodeId?: string | null;
+  isUnqueuedOnly?: boolean;
 };
 type WorkflowExecutionProgressUpdate = {
   eta?: WorkflowExecutionEtaUpdate;
@@ -450,9 +458,21 @@ export class WorkflowExecutionsService extends BaseService<
       workflowVersionId: dto.workflowVersionId,
     } satisfies Prisma.WorkflowExecutionUncheckedCreateInput;
 
-    if (!dto.admission) {
-      const { idempotencyKey } = dto;
-      const result = idempotencyKey
+    const { admission, idempotencyKey } = dto;
+    const result = admission
+      ? await persistCreatedWorkflowExecutionWithAdmission(this.prisma, {
+          admission: {
+            ...admission,
+            actorUserId: userId,
+            organizationId,
+            workflowId: dto.workflowId,
+            workflowVersionId: dto.workflowVersionId,
+          },
+          data,
+          idempotencyKey,
+          organizationId,
+        })
+      : idempotencyKey
         ? await retryLostKeyedInsert(() =>
             this.upsertByIdempotencyKey(
               data,
@@ -461,26 +481,23 @@ export class WorkflowExecutionsService extends BaseService<
             ),
           )
         : await this.prisma.workflowExecution.create({ data });
-      return this.normalizeDocument(result);
+    if (dto.isEnqueueing && idempotencyKey) {
+      await claimEnqueue(this.prisma, result.id, organizationId);
     }
 
-    const result = await persistCreatedWorkflowExecutionWithAdmission(
-      this.prisma,
-      {
-        admission: {
-          ...dto.admission,
-          actorUserId: userId,
-          organizationId,
-          workflowId: dto.workflowId,
-          workflowVersionId: dto.workflowVersionId,
-        },
-        data,
-        idempotencyKey: dto.idempotencyKey,
-        organizationId,
-      },
-    );
-
     return this.normalizeDocument(result);
+  }
+
+  /** Fails a run its caller could not queue, unless another submit did. */
+  async failUnqueuedExecution(
+    executionId: string,
+    organizationId: string,
+    error: string,
+  ): Promise<WorkflowExecutionDocument | null> {
+    await releaseEnqueueClaim(this.prisma, executionId, organizationId);
+    return this.completeExecution(executionId, organizationId, error, {
+      isUnqueuedOnly: true,
+    });
   }
 
   private upsertByIdempotencyKey(
@@ -598,12 +615,16 @@ export class WorkflowExecutionsService extends BaseService<
           },
           where: scopedWhere(organizationId, {
             id: executionId,
-            status: {
-              in: [
-                PrismaWorkflowExecutionStatus.PENDING,
-                PrismaWorkflowExecutionStatus.RUNNING,
-              ],
-            },
+            ...(completion?.isUnqueuedOnly
+              ? UNQUEUED_EXECUTION_FILTER
+              : {
+                  status: {
+                    in: [
+                      PrismaWorkflowExecutionStatus.PENDING,
+                      PrismaWorkflowExecutionStatus.RUNNING,
+                    ],
+                  },
+                }),
           }),
         });
 
