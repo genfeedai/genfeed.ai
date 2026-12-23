@@ -17,7 +17,7 @@ export interface PaginationMeta {
 
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-  body?: Record<string, unknown>;
+  body?: Record<string, unknown> | readonly string[];
   params?: Record<string, string | number | boolean | undefined>;
 }
 

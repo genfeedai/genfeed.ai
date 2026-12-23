@@ -88,6 +88,24 @@ function MockPressable({
   );
 }
 
+function MockSwitch({
+  accessibilityLabel,
+  onValueChange,
+  value,
+}: {
+  accessibilityLabel?: string;
+  onValueChange?: (value: boolean) => void;
+  value?: boolean;
+}) {
+  return React.createElement('button', {
+    'aria-checked': value,
+    'aria-label': accessibilityLabel,
+    onClick: () => onValueChange?.(!value),
+    role: 'switch',
+    type: 'button',
+  });
+}
+
 function MockTextInput({
   onChangeText,
   secureTextEntry,
@@ -213,6 +231,7 @@ vi.mock('expo-router', () => ({
     ),
   useFocusEffect: vi.fn(),
   useLocalSearchParams: vi.fn(() => ({})),
+  useSegments: vi.fn(() => []),
   useRouter: vi.fn(() => ({
     back: vi.fn(),
     push: vi.fn(),
@@ -336,7 +355,11 @@ vi.mock('react-native', () => {
     Button: MockButton,
     Image: MockImage,
     KeyboardAvoidingView: MockView,
+    AppState: {
+      addEventListener: vi.fn(() => ({ remove: vi.fn() })),
+    },
     Linking: {
+      openSettings: vi.fn().mockResolvedValue(undefined),
       openURL: vi.fn().mockResolvedValue(true),
     },
     Platform: {
@@ -352,6 +375,7 @@ vi.mock('react-native', () => {
     StyleSheet: {
       create: <T extends Record<string, object>>(styles: T) => styles,
     },
+    Switch: MockSwitch,
     Text: MockText,
     TextInput: MockTextInput,
     TouchableOpacity: MockPressable,

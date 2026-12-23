@@ -8,7 +8,8 @@ import { useMobileAuth } from '@/contexts/auth-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
 
-const legalPages = [
+const pages = [
+  ['Notifications', '/notifications'],
   ['Privacy Policy', '/legal/privacy'],
   ['Terms of Service', '/legal/terms'],
 ] as const;
@@ -29,7 +30,7 @@ export default function Settings() {
         <AppearanceSelector description="Sync appearance across your devices." />
       </View>
       <View style={styles.section}>
-        {legalPages.map(([label, path]) => (
+        {pages.map(([label, path]) => (
           <Pressable
             key={path}
             accessibilityRole="button"

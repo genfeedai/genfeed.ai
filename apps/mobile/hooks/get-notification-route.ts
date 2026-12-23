@@ -1,41 +1,17 @@
 import { WEB_LINKS } from '@/constants/web-links';
 
-export interface NotificationData {
-  type?: string;
-  topic?: string;
-  id?: string;
-  contentId?: string;
-  approvalId?: string;
-}
+export type NotificationRoute = { path: '/schedule' } | { url: string } | null;
 
-export type NotificationRoute =
-  | { path: `/ingredient/${string}` }
-  | { url: string }
-  | { path: '/content' }
-  | { path: '/review' }
-  | { path: '/schedule' }
-  | null;
-
-export function getNotificationRoute(
-  data: NotificationData,
-): NotificationRoute {
-  const kind = data.type ?? data.topic;
-  switch (kind) {
-    case 'content_ready':
-      return data.contentId ? { path: `/ingredient/${data.contentId}` } : null;
-    case 'analytics_update':
-    case 'analytics.daily_brief':
-    case 'trends.summary':
-      return { url: WEB_LINKS.analytics };
+/** Where a notification opens. The phone has no draft queue or trends page. */
+export function getNotificationRoute(topic: unknown): NotificationRoute {
+  switch (topic) {
     case 'publishing.drafts_ready':
-    case 'discovery.news':
-      return { path: '/content' };
+      return { url: WEB_LINKS.approvals };
+    case 'publishing.published':
     case 'publishing.status':
       return { path: '/schedule' };
-    case 'approval_request':
-    case 'approval_reminder':
-    case 'approval_decision':
-      return { path: '/review' };
+    case 'trends.summary':
+      return { url: WEB_LINKS.trends };
     default:
       return null;
   }

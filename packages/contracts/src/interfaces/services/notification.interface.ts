@@ -130,7 +130,9 @@ export interface IPushDeliveryMessage {
   title: string;
   body: string;
   data?: Record<string, string>;
-  sound?: 'default';
+  sound?: string;
+  /** Unread count shown on the app icon (iOS). */
+  badge?: number;
 }
 
 export interface IPushDeliveryRequest {

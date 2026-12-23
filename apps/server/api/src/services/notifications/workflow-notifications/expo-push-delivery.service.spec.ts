@@ -1,3 +1,4 @@
+import { NotificationInboxService } from '@api/services/notifications/inbox/notification-inbox.service';
 import { NotificationsService } from '@api/services/notifications/notifications.service';
 import { PushDevicesService } from '@api/services/notifications/push-devices/push-devices.service';
 import { ExpoPushDeliveryService } from '@api/services/notifications/workflow-notifications/expo-push-delivery.service';
@@ -23,11 +24,8 @@ describe('ExpoPushDeliveryService', () => {
   };
 
   const baseRecipient = {
-    event: {
-      eventKey: 'drafts-ready-for-review',
-      sourceId: 'run_42',
-      sourceType: 'turbo_run',
-    },
+    event: { sourceId: 'run_42' },
+    eventId: 'event_1',
     idempotencyKey: 'drafts-ready/org_1/brand_1/123/user_1/push',
     organizationId: 'org_1',
     topic: PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC,
@@ -55,6 +53,18 @@ describe('ExpoPushDeliveryService', () => {
 
     const prisma = {
       member: { findFirst: async () => ({ id: 'mem_1' }) },
+      notificationInboxItem: {
+        findFirst: async ({
+          where,
+        }: {
+          where: { eventId: string; organizationId: string; userId: string };
+        }) =>
+          where.eventId === 'event_1' &&
+          where.organizationId === 'org_1' &&
+          where.userId === 'user_1'
+            ? { id: 'inbox_1' }
+            : null,
+      },
       notificationPreference: { findFirst: async () => storedPreference },
     };
     const pushDevicesService = {
@@ -81,6 +91,16 @@ describe('ExpoPushDeliveryService', () => {
         { provide: PrismaService, useValue: prisma },
         { provide: PushDevicesService, useValue: pushDevicesService },
         { provide: NotificationsService, useValue: notificationsService },
+        {
+          provide: NotificationInboxService,
+          useValue: {
+            count: async (organizationId: string, userId: string) => ({
+              id: organizationId,
+              unreadCount:
+                organizationId === 'org_1' && userId === 'user_1' ? 7 : 0,
+            }),
+          },
+        },
       ],
     }).compile();
 
@@ -99,24 +119,26 @@ describe('ExpoPushDeliveryService', () => {
         idempotencyKey: baseRecipient.idempotencyKey,
         messages: [
           {
+            badge: 7,
             body: 'New drafts are waiting in Approvals.',
             data: {
               id: 'run_42',
+              notificationId: 'inbox_1',
               topic: PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC,
-              type: PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC,
             },
-            sound: 'default',
+            sound: 'notification.wav',
             title: 'Drafts ready for review',
             to: 'ExponentPushToken[valid-1]',
           },
           {
+            badge: 7,
             body: 'New drafts are waiting in Approvals.',
             data: {
               id: 'run_42',
+              notificationId: 'inbox_1',
               topic: PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC,
-              type: PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC,
             },
-            sound: 'default',
+            sound: 'notification.wav',
             title: 'Drafts ready for review',
             to: 'ExponentPushToken[stale-2]',
           },
@@ -173,6 +195,28 @@ describe('ExpoPushDeliveryService', () => {
       status: 'skipped',
     });
     expect(sentRequests).toEqual([]);
+  });
+
+  it('sends a trend push only to a user who turned trends on', async () => {
+    const trend = { ...baseRecipient, topic: 'trends.summary' };
+    await expect(service.deliver(trend)).resolves.toMatchObject({
+      status: 'skipped',
+    });
+    expect(sentRequests).toEqual([]);
+
+    storedPreference = { isEnabled: true };
+    await expect(service.deliver(trend)).resolves.toMatchObject({
+      status: 'delivered',
+    });
+  });
+
+  it('does not blame the devices when Expo rejects the message itself', async () => {
+    providerResponse = { deliveredCount: 0, invalidTokens: [], ticketIds: [] };
+    await expect(service.deliver(baseRecipient)).resolves.toEqual({
+      reason: 'provider_rejected',
+      status: 'skipped',
+    });
+    expect(softDeletedTokens).toEqual([]);
   });
 
   it('skips delivery when all devices are rejected as invalid after soft-deleting them', async () => {

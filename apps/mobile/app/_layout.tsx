@@ -12,8 +12,8 @@ import { Platform } from 'react-native';
 import { MobileAuthProvider, useMobileAuth } from '@/contexts/auth-context';
 import { GuestProvider } from '@/contexts/guest-context';
 import { MobileThemeProvider, useMobileTheme } from '@/contexts/theme-context';
+import { usePushNotifications } from '@/hooks/use-push-notifications';
 import { fetchUpcoming } from '@/hooks/use-schedule';
-import { notificationsService } from '@/services/notifications.service';
 import { syncWidget } from '@/services/schedule-widget';
 import { sentryService } from '@/services/sentry.service';
 
@@ -22,6 +22,8 @@ void SplashScreen.preventAutoHideAsync();
 
 function AppInitializer() {
   const { getToken, isSignedIn, user, isLoaded } = useMobileAuth();
+  usePushNotifications();
+
   // use-effect-audit: ignore syncs the signed-in user to Sentry
   useEffect(() => {
     if (isSignedIn && user) {
@@ -35,7 +37,7 @@ function AppInitializer() {
     }
   }, [isSignedIn, user]);
 
-  // use-effect-audit: ignore sync device services with the signed-in session
+  // use-effect-audit: ignore syncs the schedule widget with the signed-in session
   useEffect(() => {
     if (!isLoaded) return;
     if (!isSignedIn || !user?.id) {
@@ -54,29 +56,6 @@ function AppInitializer() {
         )
         .catch(() => {});
     }
-    const initNotifications = async () => {
-      try {
-        const pushToken =
-          await notificationsService.registerForPushNotifications();
-        if (pushToken && !abortController.signal.aborted) {
-          const authToken = await getToken();
-
-          if (authToken && !abortController.signal.aborted) {
-            await notificationsService.registerTokenWithServer(
-              authToken,
-              pushToken,
-            );
-          }
-        }
-      } catch (error) {
-        sentryService.captureException(error as Error, {
-          context: 'notification_registration',
-        });
-      }
-    };
-
-    initNotifications();
-
     return () => {
       abortController.abort();
     };
