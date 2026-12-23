@@ -9,6 +9,7 @@ import {
   buildLifecycleVisualHtml,
   buildPublishingConnectionEmailBody,
   buildSkillsProReceiptEmailBody,
+  buildSocialAccountAlertEmailBody,
   buildWorkflowStatusEmailBody,
 } from './system-email-templates.helper';
 
@@ -230,5 +231,52 @@ describe('alert email', () => {
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;');
     expect(html).toContain('Refused: A &amp; B');
+  });
+});
+
+describe('social account alert email', () => {
+  const account = {
+    avatarUrl: null,
+    handle: '@genfeedai',
+    name: 'GenfeedAI',
+    platform: 'threads',
+    platformLabel: 'Threads',
+  };
+
+  it('draws the initial and names the network when neither picture exists', () => {
+    const html = buildSocialAccountAlertEmailBody({
+      account,
+      summary: 'Threads ended the connection.',
+    });
+
+    expect(html).not.toContain('<img');
+    expect(html).toContain('>G</td>');
+    expect(html).toContain('Threads &middot; @genfeedai');
+  });
+
+  it('does not repeat a handle that is already the name', () => {
+    const html = buildSocialAccountAlertEmailBody({
+      account: { ...account, name: '@genfeedai' },
+      summary: 'Disconnected.',
+    });
+
+    expect(html.match(/@genfeedai/g)).toHaveLength(1);
+  });
+
+  it('escapes the account and drops a picture that is not http(s)', () => {
+    const html = buildSocialAccountAlertEmailBody({
+      account: {
+        ...account,
+        avatarUrl: 'javascript:alert(1)',
+        name: '<script>x</script>',
+      },
+      postText: '<b>post</b>',
+      summary: 'A & B',
+    });
+
+    expect(html).not.toContain('<script>');
+    expect(html).not.toContain('javascript:');
+    expect(html).not.toContain('<b>');
+    expect(html).toContain('A &amp; B');
   });
 });

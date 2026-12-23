@@ -9,6 +9,7 @@ import {
   type ServerCredentialStore,
 } from '@api/server.dependencies';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { createChannelDisconnectedActivity } from '@api/services/activity-recording/channel-disconnected-activity.util';
 import {
   GOOGLE_BUSINESS_ACCOUNTS_URL,
   GOOGLE_BUSINESS_INFORMATION_URL,
@@ -29,12 +30,7 @@ import type {
   GoogleBusinessLocalPostInput,
   GoogleBusinessLocation,
 } from '@api/services/integrations/google-business/interfaces/google-business.interface';
-import type { AlertEmailNotificationPayload } from '@api/services/notifications/workflow-notifications/workflow-notification.constants';
-import {
-  ActivityKey,
-  ActivitySource,
-  CredentialPlatform,
-} from '@genfeedai/contracts';
+import { CredentialPlatform } from '@genfeedai/contracts';
 import { getChannelCapability } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
 import { buildGrantedScopesCredentialPatch } from '@genfeedai/helpers';
 import { isRecord, readString } from '@genfeedai/utils/data/extract.util';
@@ -426,27 +422,9 @@ export class GoogleBusinessService {
     }
 
     const reason = error instanceof Error ? error.message : 'Access revoked';
-    const label =
-      credential.externalName ??
-      credential.externalHandle ??
-      'Google Business Profile';
-    const alertPayload: AlertEmailNotificationPayload = {
-      event: 'channel_disconnected',
-      kind: 'alert_email',
-      label,
-      summary: `Google no longer allows Genfeed to post to this location (${reason}). Posts scheduled on it will fail until you reconnect it.`,
-      version: 1,
-    };
-
-    await this.activityRecorder.record({
-      alert: { payload: alertPayload },
-      brandId: credential.brandId,
-      key: ActivityKey.SOCIAL_INTEGRATION_DISCONNECTED,
-      organizationId: credential.organizationId,
-      source: ActivitySource.SOCIAL_INTEGRATION,
-      userId: credential.userId ?? undefined,
-      value: `Google Business Profile integration disconnected: ${reason}`,
-    });
+    await this.activityRecorder.record(
+      createChannelDisconnectedActivity(credential, reason),
+    );
 
     return null;
   }
