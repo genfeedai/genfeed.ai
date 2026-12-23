@@ -217,8 +217,14 @@ export class AgentTurnAcceptanceService {
         scopes: context.apiKeyContext?.scopes,
       }));
     // A pending question was put to the owner's turn: another member's
-    // message never answers it.
-    if (existingScope && !existingScope.threadOwnerUserId)
+    // message never answers it. Nor does the answer to another question, or
+    // work handed over from another thread.
+    if (
+      existingScope &&
+      !existingScope.threadOwnerUserId &&
+      !context.answeredInputRequestId &&
+      !request.transferId
+    )
       await this.resolveActiveInput(threadId, request.content, {
         ...context,
         scope,
