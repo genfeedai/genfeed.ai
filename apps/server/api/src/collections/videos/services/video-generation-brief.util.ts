@@ -205,6 +205,7 @@ async function resolveCompiledDispatchReferenceUrls(
   const videoArrayFields = [
     'reference_video_urls',
     'reference_videos',
+    'video_urls',
   ] as const;
 
   const resolved: Record<string, unknown> = { ...dispatch };

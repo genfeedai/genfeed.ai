@@ -122,7 +122,8 @@ export function deriveRemainingVideoReferenceRoles(
     nativeFields.includes('reference_video') ||
     nativeFields.includes('video') ||
     nativeFields.includes('reference_videos') ||
-    nativeFields.includes('reference_video_urls')
+    nativeFields.includes('reference_video_urls') ||
+    nativeFields.includes('video_urls')
   ) {
     roles.add('reference_video');
   }

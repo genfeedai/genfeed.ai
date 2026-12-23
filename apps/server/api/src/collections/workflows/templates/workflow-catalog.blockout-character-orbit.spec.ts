@@ -74,7 +74,7 @@ async function runWorkflow(inputValues: Record<string, unknown>) {
       generationSource: 'workflow',
       id: node.id,
       model: String(node.config.model),
-      provider: 'replicate',
+      provider: 'fal',
       status: 'processing',
       videoUrl: `${MEDIA_URL}/${node.id}`,
     };
@@ -156,10 +156,11 @@ describe('catalog workflow: blockout-character-orbit', () => {
     expect(dispatch).toMatchObject({
       aspect_ratio: '9:16',
       duration: 10,
-      reference_images: ['cast'],
-      reference_videos: ['blockout'],
+      image_urls: ['cast'],
+      resolution: '720p',
+      video_urls: ['blockout'],
     });
-    expect(dispatch).not.toHaveProperty('image');
-    expect(dispatch?.prompt).toContain('[Video1]');
+    expect(dispatch).not.toHaveProperty('image_url');
+    expect(dispatch?.prompt).toContain('@Video1');
   });
 });

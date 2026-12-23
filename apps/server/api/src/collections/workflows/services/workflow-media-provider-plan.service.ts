@@ -697,7 +697,7 @@ export class WorkflowMediaProviderPlanService {
       'seed',
       'draft',
     ]) {
-      if (Object.hasOwn(args.params, key)) promptParams[key] = args.params[key];
+      if (args.params[key] !== undefined) promptParams[key] = args.params[key];
     }
     if (images.length) {
       promptParams.image_url = images[0];
