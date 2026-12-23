@@ -136,7 +136,7 @@ export class EmailMediaUrlService {
     if (!key) return null;
     if (!this.config.isAuthorizedMediaDeliveryEnabled) {
       // An email needs an absolute URL; a self-hosted avatar is stored without a host.
-      return `${this.config.ingredientsEndpoint}/${key.slice('ingredients/'.length)}`;
+      return this.urls.buildUrl(key, { isSignable: false });
     }
     return this.claimUrl(
       { i: account.id, k: 'avatar', o: organizationId },

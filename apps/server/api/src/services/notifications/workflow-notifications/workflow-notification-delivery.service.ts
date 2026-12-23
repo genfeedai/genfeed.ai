@@ -8,12 +8,12 @@ import {
   NotificationsService,
   PushDeliveryError,
 } from '@api/services/notifications/notifications.service';
+import { readAlertEmailAccount } from '@api/services/notifications/workflow-notifications/alert-email-account.util';
 import { ExpoPushDeliveryService } from '@api/services/notifications/workflow-notifications/expo-push-delivery.service';
 import { readTopicEmail } from '@api/services/notifications/workflow-notifications/topic-email.util';
 import {
   AGENT_STATUS_NOTIFICATION_TOPIC,
   type AgentReviewNotificationPayload,
-  type AlertEmailAccount,
   COLLABORATION_NOTIFICATION_TOPIC,
   EMAIL_NOTIFICATION_CHANNEL,
   INTEGRATION_STATUS_NOTIFICATION_TOPIC,
@@ -25,16 +25,7 @@ import { readWorkflowNotificationPayload } from '@api/services/notifications/wor
 import { WorkflowNotificationQueueService } from '@api/services/notifications/workflow-notifications/workflow-notification-queue.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import {
-  ActivityKey,
-  fromPrismaCredentialPlatform,
-  NotificationDeliveryStatus,
-} from '@genfeedai/contracts';
-import {
-  APP_ROUTES,
-  CONNECTORS_MODAL_PARAM,
-  createBrandAppRoute,
-} from '@genfeedai/contracts/constants';
+import { ActivityKey, NotificationDeliveryStatus } from '@genfeedai/contracts';
 import {
   CHANNEL_MESSAGE_TYPES,
   type IChannelMessage,
@@ -45,7 +36,6 @@ import {
   buildAgentReviewStatusEmailBody,
   buildWorkflowStatusEmailBody,
 } from '@helpers/email/system-email-templates.helper';
-import { formatAccountHandle } from '@helpers/publisher/connected-account.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -444,11 +434,11 @@ export class WorkflowNotificationDeliveryService {
 
     try {
       const account = topicEmail.credentialId
-        ? await this.readAlertAccount(
-            recipient.organizationId,
-            recipient.userId,
-            topicEmail.credentialId,
-          ).catch((error: unknown) => {
+        ? await readAlertEmailAccount(this.prisma, this.emailMedia, {
+            credentialId: topicEmail.credentialId,
+            organizationId: recipient.organizationId,
+            userId: recipient.userId,
+          }).catch((error: unknown) => {
             // The account card is an extra: the alert goes out without it.
             this.logger.warn('Alert account could not be read', {
               ...this.context,
@@ -491,75 +481,6 @@ export class WorkflowNotificationDeliveryService {
         error,
       );
     }
-  }
-
-  /**
-   * The account an alert names, or null once it was deleted or the recipient
-   * no longer reaches its brand.
-   */
-  private async readAlertAccount(
-    organizationId: string,
-    userId: string,
-    credentialId: string,
-  ): Promise<AlertEmailAccount | null> {
-    const credential = await this.prisma.credential.findFirst({
-      select: {
-        brand: { select: { slug: true } },
-        brandId: true,
-        externalAvatar: true,
-        externalHandle: true,
-        externalName: true,
-        id: true,
-        label: true,
-        organization: { select: { slug: true } },
-        platform: true,
-      },
-      where: scopedWhere(organizationId, { id: credentialId }),
-    });
-    if (
-      !credential ||
-      !(await this.canReachBrand(organizationId, userId, credential.brandId))
-    )
-      return null;
-    const { brand, organization } = credential;
-    return {
-      avatarUrl: this.emailMedia?.avatarUrl(credential, organizationId) ?? null,
-      handle: formatAccountHandle(credential.externalHandle),
-      name: credential.label || credential.externalName || null,
-      platform:
-        fromPrismaCredentialPlatform(credential.platform) ??
-        credential.platform,
-      reconnectPath:
-        organization?.slug && brand?.slug
-          ? createBrandAppRoute(
-              organization.slug,
-              brand.slug,
-              `${APP_ROUTES.PUBLISHING.OVERVIEW}?${CONNECTORS_MODAL_PARAM}=socials`,
-            )
-          : null,
-    };
-  }
-
-  private async canReachBrand(
-    organizationId: string,
-    userId: string,
-    brandId: string | null,
-  ): Promise<boolean> {
-    const member = await this.prisma.member.findFirst({
-      select: {
-        brands: {
-          select: { id: true },
-          where: { isDeleted: false, organizationId },
-        },
-        role: { select: { key: true } },
-      },
-      where: scopedWhere(organizationId, { isActive: true, userId }),
-    });
-    if (!member) return false;
-    return (
-      !isHeldToAssignedBrands(member.role.key, member.brands.length) ||
-      member.brands.some((brand) => brand.id === brandId)
-    );
   }
 
   /** A rendered channel message (operator Discord, explicit email, Telegram or

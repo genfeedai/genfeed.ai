@@ -87,7 +87,8 @@ function fixture(
     },
   });
   const urls = {
-    buildUrl: (key: string) => `https://cdn.genfeed.ai/${key}?Signature=fresh`,
+    buildUrl: (key: string, options: { isSignable?: boolean } = {}) =>
+      `https://cdn.genfeed.ai/${key}${options.isSignable === false ? '' : '?Signature=fresh'}`,
   } as unknown as MediaUrlService;
   const files = {
     processImage: fakeProcessImage,
