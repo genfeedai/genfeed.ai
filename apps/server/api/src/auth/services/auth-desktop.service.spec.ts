@@ -32,7 +32,8 @@ vi.mock('@libs/logger/logger.service', () => ({
   LoggerService: class LoggerService {},
 }));
 
-vi.mock('@genfeedai/contracts', () => ({
+vi.mock('@genfeedai/contracts', async (original) => ({
+  ...(await original<typeof import('@genfeedai/contracts')>()),
   ActionOrigin: {
     UI: 'ui',
   },
