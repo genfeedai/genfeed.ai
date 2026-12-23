@@ -5,6 +5,8 @@ import {
 } from '@genfeedai/actions';
 import {
   type McpAccessMode,
+  type McpEndpoint,
+  mcpEndpointAccessMode,
   mostRestrictiveMcpAccessMode,
 } from '@genfeedai/mcp-kit';
 import { resolveInternalCallerKey } from '@libs/auth/internal-caller-keys';
@@ -14,6 +16,7 @@ import { ConfigService } from '@mcp/config/config.service';
 import { mcpRequestId } from '@mcp/mcp/public-discovery';
 import {
   buildMcpServerInstructions,
+  buildSeparateMcpServerInstructions,
   getMcpServerInfo,
   MCP_SERVER_CAPABILITIES,
 } from '@mcp/mcp/server-identity';
@@ -43,6 +46,8 @@ import {
 } from '@mcp/services/mcp-request-event.util';
 import { withMcpStructuredContent } from '@mcp/services/mcp-structured-result.util';
 import { PostHogAnalyticsService } from '@mcp/services/posthog-analytics.service';
+import { SeparateToolRegistry } from '@mcp/services/separate-tool-registry';
+import { SeparateWorkflowCatalog } from '@mcp/services/separate-workflow-catalog';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
 import type {
   CardDirectAnswerGrant,
@@ -102,6 +107,9 @@ export class StreamableHttpService {
 
   /** Account reads that parallel calls on one connection share. */
   private readonly sharedLookups = new McpSharedLookups();
+
+  /** The workflows `/mcp/chatgpt` lists, read from the API's live catalog. */
+  private readonly workflowCatalog = new SeparateWorkflowCatalog();
 
   constructor(
     private readonly logger: LoggerService,
@@ -168,7 +176,7 @@ export class StreamableHttpService {
       () =>
         this.buildServer(
           authContext,
-          request.routeAccessMode,
+          request.routeEndpoint,
           readMcpLocalTurn(request.headers),
           INSTRUCTION_METHODS.has(req.body?.method),
         ),
@@ -219,10 +227,11 @@ export class StreamableHttpService {
 
   private buildServer(
     authContext?: McpAuthContext,
-    routeAccessMode: McpAccessMode = 'standard',
+    endpoint: McpEndpoint = 'standard',
     localTurn?: McpLocalTurn,
     sendsInstructions = false,
   ): Server {
+    const routeAccessMode = mcpEndpointAccessMode(endpoint);
     const accessMode = mostRestrictiveMcpAccessMode(
       routeAccessMode,
       authContext?.accessMode,
@@ -231,7 +240,22 @@ export class StreamableHttpService {
       authContext,
       routeAccessMode,
       localTurn,
+      endpoint !== 'chatgpt',
     );
+    const listStandardTools = () =>
+      filterBrandKitTools(
+        toolRegistry.getTools(),
+        authContext?.hasBrandKitEditAccess,
+      );
+    const separateTools =
+      endpoint === 'chatgpt'
+        ? new SeparateToolRegistry({
+            catalog: this.workflowCatalog,
+            client: this.createClientService(authContext?.token),
+            listStandardTools,
+            registry: toolRegistry,
+          })
+        : undefined;
 
     const serverInfo = getMcpServerInfo(
       getPublicMcpUrl(),
@@ -242,12 +266,15 @@ export class StreamableHttpService {
       this.configService.get('GENFEEDAI_API_KEY'),
       authContext?.token,
     );
-    const instructions = buildMcpServerInstructions(accessMode);
+    const instructions = separateTools
+      ? buildSeparateMcpServerInstructions()
+      : buildMcpServerInstructions(accessMode);
     const server = new Server(serverInfo, {
       capabilities: MCP_SERVER_CAPABILITIES,
       // Reading the catalog takes a while, so only for a request that is told.
       instructions: sendsInstructions
-        ? toolRegistry.describeAvailability(instructions)
+        ? (separateTools?.describe(instructions) ??
+          toolRegistry.describeAvailability(instructions))
         : instructions,
       ...(approvalPromptCodec
         ? { requestState: { verify: approvalPromptCodec.verify } }
@@ -259,19 +286,18 @@ export class StreamableHttpService {
     // and scanners learn the catalog only from here. It is names and schemas,
     // already public in this repository; every `tools/call` still needs a
     // bearer token.
-    server.setRequestHandler('tools/list', () =>
+    server.setRequestHandler('tools/list', async () =>
       ListToolsResultSchema.parse({
-        tools: filterBrandKitTools(
-          toolRegistry.getTools(),
-          authContext?.hasBrandKitEditAccess,
-        ),
+        tools: separateTools
+          ? await separateTools.listTools()
+          : listStandardTools(),
       }),
     );
 
     server.setRequestHandler('tools/call', async (request, ctx) => {
       const args = request.params.arguments ?? {};
       const promptRound = readApprovalPromptRound(ctx, request.params.name);
-      const result = await toolRegistry.handleToolCall({
+      const result = await (separateTools ?? toolRegistry).handleToolCall({
         name: request.params.name,
         arguments: args,
         ...(promptRound.answer ? { approvalAnswer: promptRound.answer } : {}),
@@ -291,7 +317,9 @@ export class StreamableHttpService {
         );
         if (prompt) return prompt;
       }
-      const tool = getToolByName(request.params.name);
+      const tool = getToolByName(
+        separateTools?.executedTool(request.params.name) ?? request.params.name,
+      );
       const parsed = CallToolResultSchema.parse(result);
       if (parsed.isError)
         enrichWideEvent(describeMcpToolFailure(parsed.structuredContent));
@@ -325,15 +353,19 @@ export class StreamableHttpService {
     authContext?: McpAuthContext,
     routeAccessMode: McpAccessMode = 'standard',
     localTurn?: McpLocalTurn,
+    // The card's direct answer comes back in the standard wording, so a card
+    // of an endpoint with its own wording answers through its host.
+    canAnswerDirectly = true,
   ): ToolRegistryService {
     const serviceKey = this.configService.get('GENFEEDAI_API_KEY');
-    const cardDirectAnswers = isCardDirectAnswerEnabled(this.configService)
-      ? createCardDirectAnswers(
-          serviceKey,
-          new URL(CARD_DIRECT_ANSWER_PATH, getPublicMcpUrl()).href,
-          { ...authContext, routeAccessMode },
-        )
-      : null;
+    const cardDirectAnswers =
+      canAnswerDirectly && isCardDirectAnswerEnabled(this.configService)
+        ? createCardDirectAnswers(
+            serviceKey,
+            new URL(CARD_DIRECT_ANSWER_PATH, getPublicMcpUrl()).href,
+            { ...authContext, routeAccessMode },
+          )
+        : null;
     return new ToolRegistryService(
       this.createClientService(authContext?.token),
       this.logger,

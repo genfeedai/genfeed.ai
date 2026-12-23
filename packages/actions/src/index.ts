@@ -35,6 +35,11 @@ export type {
   ResolvedMcpCatalogCall,
 } from './interfaces/mcp-catalog-call.interface';
 export type {
+  McpStandardCall,
+  McpWorkflowEffect,
+  McpWorkflowToolSource,
+} from './interfaces/mcp-separate-tool.interface';
+export type {
   CanonicalToolDefinition,
   ToolCategory,
   ToolParameterSchema,
@@ -137,6 +142,16 @@ export {
   getMcpToolResultFamily,
   MCP_RESULT_SCHEMAS,
 } from './registry/mcp-output-schema';
+export { rewriteSeparateToolReferences } from './registry/mcp-separate/separate-references';
+export {
+  canRunCatalogWorkflows,
+  separateToolExecutes,
+  separateWorkflowToolName,
+  toSeparateMcpTools,
+  toSeparateWorkflowTools,
+  toStandardMcpCall,
+  toStandardWorkflowCall,
+} from './registry/mcp-separate/separate-tools';
 export { McpToolInputError } from './registry/mcp-tool-input-error';
 export {
   findInapplicableMediaGenerationParameters,

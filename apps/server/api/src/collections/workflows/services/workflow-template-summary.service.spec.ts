@@ -1,14 +1,60 @@
+import { buildArticleHeaderPromptWorkflowDefinition } from '@api/collections/articles/services/article-header-prompt-workflow-definition';
+import {
+  articleGenerationChildWorkflow,
+  buildArticleGenerationWorkflowDefinition,
+} from '@api/collections/articles/services/article-workflow-definitions';
 import type { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { WorkflowTemplateSummaryService } from '@api/collections/workflows/services/workflow-template-summary.service';
+import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { dailyPublishingAccountDefinition } from '@api/collections/workflows/templates/daily-publishing-workflow.template';
 
 describe('WorkflowTemplateSummaryService', () => {
   const quoteByKey = vi.fn();
-  const service = new WorkflowTemplateSummaryService({
-    quoteByKey,
-  } as unknown as ModelCreditQuoteService);
+  const systemWorkflows = new Map(
+    [
+      buildArticleGenerationWorkflowDefinition(),
+      articleGenerationChildWorkflow(),
+      buildArticleHeaderPromptWorkflowDefinition(),
+      dailyPublishingAccountDefinition(),
+    ].map((workflow) => [workflow.canonicalId, workflow]),
+  );
+  const getWorkflow = vi.fn((id: string) => systemWorkflows.get(id));
+  const service = new WorkflowTemplateSummaryService(
+    { quoteByKey } as unknown as ModelCreditQuoteService,
+    { getWorkflow } as unknown as SystemWorkflowRunnerService,
+  );
 
   beforeEach(() => {
     quoteByKey.mockReset();
+  });
+
+  it('names the workflows that reach outside the workspace, and leaves none undecided', async () => {
+    quoteByKey.mockResolvedValue(1);
+    const summaries = await service.list('org-1');
+    const keysOf = (effect: string) =>
+      summaries
+        .filter((summary) => summary.effect === effect)
+        .map(({ key }) => key)
+        .sort();
+
+    expect(keysOf('external')).toEqual([
+      'content-loop',
+      'daily-brand-social-publishing',
+      'daily-trend-loop',
+      'daily-trends-digest',
+      'provider-integration-post',
+      'release-x-post',
+    ]);
+    expect(keysOf('unknown')).toEqual([]);
+    expect(keysOf('internal')).toContain('weekly-article-batch');
+  });
+
+  it('does not guess when a workflow it starts cannot be read', async () => {
+    getWorkflow.mockImplementation(() => undefined);
+    await expect(
+      service.get('weekly-article-batch', 'org-1'),
+    ).resolves.toMatchObject({ effect: 'unknown' });
+    getWorkflow.mockImplementation((id: string) => systemWorkflows.get(id));
   });
 
   it('quotes all three thumbnails at the tier used by default dispatch', async () => {

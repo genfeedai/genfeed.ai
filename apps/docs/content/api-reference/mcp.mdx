@@ -697,14 +697,20 @@ Generation tools call the model providers whose keys you configured; see
 
 ## Tools and organizations
 
-Every connection lists the same tools, at most 30 for an ordinary user (the
-list is checked in CI). Nothing needs selecting: `?toolsets=`, `?profile=` and
+Every connection to `/mcp` lists the same tools, at most 30 for an ordinary
+user (the list is checked in CI). Nothing needs selecting: `?toolsets=`, `?profile=` and
 `?app=` are no longer read, and an old URL that still carries them connects and
 gets the same list.
 
 Most tools take an `action` and one `input` object, so one tool covers a family
 of operations. Permissions and approvals are checked on the call, whatever is
 listed.
+
+ChatGPT and Codex can connect to `/mcp/chatgpt` instead. There, each action is a
+tool of its own that says whether it only reads, changes something or reaches
+another service, and each catalog workflow is a tool that starts it. The list is
+made from the same definitions and the live catalog, and sign-in, permissions,
+credits and approvals are the same as on `/mcp`.
 
 | Tool | Actions |
 | --- | --- |

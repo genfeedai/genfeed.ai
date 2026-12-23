@@ -321,13 +321,13 @@ describe('StreamableHttpService', () => {
   it.each([
     {
       authContext: { token: 'gf_test', accessMode: 'claude' },
-      routeAccessMode: 'standard',
+      routeEndpoint: 'standard',
     },
     {
       authContext: { token: 'gf_test', accessMode: 'standard' },
-      routeAccessMode: 'claude',
+      routeEndpoint: 'claude',
     },
-    { routeAccessMode: 'claude' },
+    { routeEndpoint: 'claude' },
   ])('uses the stricter route/token policy for %j', async (request) => {
     await service.handlePost(
       {

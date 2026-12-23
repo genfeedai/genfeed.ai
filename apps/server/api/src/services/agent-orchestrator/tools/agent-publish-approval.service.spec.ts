@@ -1,0 +1,119 @@
+import { buildArticleHeaderPromptWorkflowDefinition } from '@api/collections/articles/services/article-header-prompt-workflow-definition';
+import {
+  articleGenerationChildWorkflow,
+  buildArticleGenerationWorkflowDefinition,
+} from '@api/collections/articles/services/article-workflow-definitions';
+import type { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
+import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { dailyPublishingAccountDefinition } from '@api/collections/workflows/templates/daily-publishing-workflow.template';
+import { AgentPublishApprovalService } from '@api/services/agent-orchestrator/tools/agent-publish-approval.service';
+import type { AgentWorkflowToolCreateService } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-create.service';
+import type { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
+import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import {
+  resolveMcpCatalogCall,
+  toStandardWorkflowCall,
+} from '@genfeedai/actions';
+
+const ORGANIZATION = { organizationId: 'org-1' };
+const publishStep = {
+  data: { config: { actionId: 'publish', platforms: ['twitter'] } },
+  id: 'publish',
+  type: 'genfeedAction',
+};
+
+/** The arguments the API receives for a workflow tool of `/mcp/chatgpt`. */
+function callOf(workflowKey: string, inputs: Record<string, unknown> = {}) {
+  const call = toStandardWorkflowCall(workflowKey, {
+    brandId: 'brand-1',
+    inputs,
+  });
+  const resolved = resolveMcpCatalogCall(call.name, call.arguments);
+  if (resolved?.executionName !== 'execute_workflow')
+    throw new Error('A workflow tool must run execute_workflow');
+  return resolved.arguments;
+}
+
+function build(
+  definitions: ReadonlyArray<{ canonicalId: string; definition: object }> = [],
+  installedCopy: Record<string, unknown> | null = null,
+) {
+  const graphs = new Map(definitions.map((item) => [item.canonicalId, item]));
+  return new AgentPublishApprovalService(
+    {} as PrismaService,
+    {
+      findOne: vi.fn().mockResolvedValue(installedCopy),
+    } as unknown as WorkflowsService,
+    {
+      getWorkflow: (id: string) => graphs.get(id),
+    } as unknown as SystemWorkflowRunnerService,
+    {} as AgentWorkflowToolCreateService,
+    {} as AutonomousPublishPolicyService,
+  );
+}
+
+const isWaiting = async (
+  service: AgentPublishApprovalService,
+  parameters: Record<string, unknown>,
+) =>
+  (await service.resolve('execute_workflow', parameters, ORGANIZATION))?.run
+    ?.isPublishing;
+
+describe('a workflow started from its own MCP tool', () => {
+  it.each(['content-loop', 'release-x-post', 'provider-integration-post'])(
+    'waits for approval when %s publishes',
+    async (key) => {
+      await expect(isWaiting(build(), callOf(key))).resolves.toBe(true);
+    },
+  );
+
+  it.each([{}, { autoPublish: false }, { autoPublish: true }])(
+    'waits when it publishes only with autoPublish on, given %j',
+    async (inputs) => {
+      const service = build([dailyPublishingAccountDefinition()]);
+      await expect(
+        isWaiting(service, callOf('daily-brand-social-publishing', inputs)),
+      ).resolves.toBe(true);
+    },
+  );
+
+  it('waits when only a workflow it starts publishes', async () => {
+    const child = {
+      canonicalId: 'article.generation',
+      definition: { edges: [], nodes: [publishStep] },
+    };
+    await expect(
+      isWaiting(build([child]), callOf('weekly-article-batch')),
+    ).resolves.toBe(true);
+  });
+
+  it('waits when a workflow it starts cannot be read', async () => {
+    await expect(
+      isWaiting(build(), callOf('weekly-article-batch')),
+    ).resolves.toBe(true);
+  });
+
+  it('waits when the brand edited its copy to publish', async () => {
+    const copy = { edges: [], name: 'Edited', nodes: [publishStep] };
+    await expect(
+      isWaiting(build([], copy), callOf('image-series')),
+    ).resolves.toBe(true);
+  });
+
+  it('starts at once when nothing leaves the workspace', async () => {
+    await expect(isWaiting(build(), callOf('image-series'))).resolves.toBe(
+      false,
+    );
+  });
+
+  it('starts the article batch at once: its real children only write drafts', async () => {
+    const service = build([
+      buildArticleGenerationWorkflowDefinition(),
+      articleGenerationChildWorkflow(),
+      buildArticleHeaderPromptWorkflowDefinition(),
+    ]);
+    await expect(
+      isWaiting(service, callOf('weekly-article-batch')),
+    ).resolves.toBe(false);
+  });
+});

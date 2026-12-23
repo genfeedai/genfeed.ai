@@ -116,7 +116,7 @@ async function main(): Promise<void> {
   registerWellKnownRoutes(expressApp);
 
   expressApp.post(
-    ['/mcp', '/mcp/claude', '/mcp/admin'],
+    ['/mcp', '/mcp/claude', '/mcp/chatgpt', '/mcp/admin'],
     express.json({ limit: '1mb' }),
     mcpAccessModeMiddleware,
     mcpAuthMiddleware,
@@ -137,12 +137,12 @@ async function main(): Promise<void> {
   // A browser that follows a link to the endpoint gets the page that explains
   // the connection; an MCP client falls through to its 401 challenge.
   expressApp.get(
-    ['/mcp', '/mcp/claude'],
+    ['/mcp', '/mcp/claude', '/mcp/chatgpt'],
     createBrowserRedirectMiddleware(getPublicWebsiteUrl),
   );
 
   expressApp.get(
-    ['/mcp', '/mcp/claude', '/mcp/admin'],
+    ['/mcp', '/mcp/claude', '/mcp/chatgpt', '/mcp/admin'],
     mcpAccessModeMiddleware,
     mcpAuthMiddleware,
     (req: Request, res: Response) => {
@@ -156,7 +156,7 @@ async function main(): Promise<void> {
   );
 
   expressApp.delete(
-    ['/mcp', '/mcp/claude', '/mcp/admin'],
+    ['/mcp', '/mcp/claude', '/mcp/chatgpt', '/mcp/admin'],
     mcpAccessModeMiddleware,
     mcpAuthMiddleware,
     (req: Request, res: Response) => {

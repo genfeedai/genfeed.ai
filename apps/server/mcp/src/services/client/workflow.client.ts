@@ -1,4 +1,4 @@
-import { isSavedWorkflowId } from '@genfeedai/actions';
+import { isSavedWorkflowId, type McpWorkflowEffect } from '@genfeedai/actions';
 import type { WorkflowTemplateEstimate } from '@genfeedai/contracts/constants/workflow-template-summary.constant';
 import {
   workflowReviewAssetIds,
@@ -51,12 +51,17 @@ export function isCatalogKey(id: string): boolean {
   return !isSavedWorkflowId(id);
 }
 
+function readWorkflowEffect(value: unknown): McpWorkflowEffect {
+  return value === 'internal' || value === 'external' ? value : 'unknown';
+}
+
 function mapWorkflowTemplate(value: unknown): WorkflowTemplate {
   const template = readObjectLikeOrEmpty(value);
   const estimate = readObjectLikeOrEmpty(template.estimate);
   return {
     category: asString(template.category) ?? 'general',
     description: asString(template.description) ?? 'No description available',
+    effect: readWorkflowEffect(template.effect),
     estimate: {
       credits: asNumber(estimate.credits) ?? null,
       ...(asNumber(estimate.oneVariationCredits) !== undefined

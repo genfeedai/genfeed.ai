@@ -1,8 +1,13 @@
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
+import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import {
   WORKFLOW_TEMPLATES,
   type WorkflowTemplate,
 } from '@api/collections/workflows/templates/workflow-templates';
+import {
+  assessWorkflowPublishing,
+  type PublishingGraph,
+} from '@api/collections/workflows/utils/workflow-publishing.util';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import {
   NANO_BANANA_DEFAULT_RESOLUTION,
@@ -19,7 +24,14 @@ import {
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
+/**
+ * What a run does outside the workspace, read from its steps and those of the
+ * workflows it starts. `unknown` when a step or a child cannot be read.
+ */
+export type WorkflowTemplateEffect = 'external' | 'internal' | 'unknown';
+
 export interface WorkflowTemplateWithEstimate extends WorkflowTemplateSummary {
+  effect: WorkflowTemplateEffect;
   estimate: WorkflowTemplateEstimate;
 }
 
@@ -27,7 +39,10 @@ export interface WorkflowTemplateWithEstimate extends WorkflowTemplateSummary {
 @Traced()
 @Injectable()
 export class WorkflowTemplateSummaryService {
-  constructor(private readonly quotes: ModelCreditQuoteService) {}
+  constructor(
+    private readonly quotes: ModelCreditQuoteService,
+    private readonly systemWorkflowRunner: SystemWorkflowRunnerService,
+  ) {}
 
   findTemplate(key: string): WorkflowTemplate | undefined {
     return Object.hasOwn(WORKFLOW_TEMPLATES, key)
@@ -89,11 +104,31 @@ export class WorkflowTemplateSummaryService {
     );
     return {
       ...summary,
+      effect: await this.readEffect(template.id),
       estimate: estimateWorkflowTemplateCredits(
         summary,
         (node) => prices.get(node.nodeId) ?? null,
       ),
     };
+  }
+
+  private async readEffect(key: string): Promise<WorkflowTemplateEffect> {
+    const graph = this.readGraph(key);
+    if (!graph) return 'unknown';
+    const { isPublishing, isUndetermined } = await assessWorkflowPublishing(
+      graph,
+      async (workflowId) => this.readGraph(workflowId),
+    );
+    if (isUndetermined) return 'unknown';
+    return isPublishing ? 'external' : 'internal';
+  }
+
+  /** The graph a run of this key uses, a system workflow first. */
+  private readGraph(key: string): PublishingGraph | undefined {
+    return (
+      this.systemWorkflowRunner.getWorkflow(key)?.definition ??
+      this.findTemplate(key)
+    );
   }
 
   /** The price the model tariff gives one output of a step; null when it is unavailable. */

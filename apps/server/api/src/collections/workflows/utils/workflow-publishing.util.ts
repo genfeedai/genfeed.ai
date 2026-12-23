@@ -51,6 +51,11 @@ export interface WorkflowPublishingAssessment {
    * cannot be determined from its saved graph.
    */
   isPublishing: boolean;
+  /**
+   * What some step does cannot be read from the graph, so `isPublishing` is
+   * the safe answer and not a finding.
+   */
+  isUndetermined: boolean;
 }
 
 /** Actions whose own effect is whatever the child workflow they start does. */
@@ -188,6 +193,7 @@ export const assessWorkflowPublishing = traced(
     const destinations = new Map<string, PublishingDestination>();
     let areDestinationsKnown = true;
     let isPublishing = false;
+    let isUndetermined = false;
 
     /** A step that sends somewhere the graph does not say. */
     const markUnknownSend = (): void => {
@@ -242,11 +248,14 @@ export const assessWorkflowPublishing = traced(
               TARGET_KEYS.some((key) => edge.targetHandle === key),
           );
         if (!actionId || isWiredAtRunTime) {
+          isUndetermined = true;
           markUnknownSend();
           continue;
         }
         if (!CHILD_RUNNING_ACTION_IDS.has(actionId)) {
-          if (getActionDefinition(actionId)?.isOutbound === false) continue;
+          const isOutbound = getActionDefinition(actionId)?.isOutbound;
+          if (isOutbound === false) continue;
+          if (isOutbound === undefined) isUndetermined = true;
           const named =
             actionId === PUBLISH_ACTION_ID
               ? readPublishDestinations(node, view)
@@ -276,7 +285,10 @@ export const assessWorkflowPublishing = traced(
           ? await resolveChild(childId, versionId)
           : undefined;
         if (child) await visit(child, undefined);
-        else markUnknownSend();
+        else {
+          isUndetermined = true;
+          markUnknownSend();
+        }
       }
     };
 
@@ -290,6 +302,7 @@ export const assessWorkflowPublishing = traced(
       destinations: [...destinations.values()],
       fingerprint: sha256Hex(stableStringify(graphs)),
       isPublishing,
+      isUndetermined,
     };
   },
 );

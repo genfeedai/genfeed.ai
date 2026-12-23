@@ -1,4 +1,4 @@
-import type { McpAccessMode, McpRole } from '@genfeedai/mcp-kit';
+import type { McpAccessMode, McpEndpoint, McpRole } from '@genfeedai/mcp-kit';
 import type { McpPermissions } from '@mcp/services/mcp-permissions';
 import type { Request } from 'express';
 
@@ -26,5 +26,5 @@ export interface McpAuthContext {
  */
 export interface McpRequest extends Request {
   authContext?: McpAuthContext;
-  routeAccessMode?: McpAccessMode;
+  routeEndpoint?: McpEndpoint;
 }

@@ -1,0 +1,216 @@
+import type { McpWorkflowEffect } from '@genfeedai/actions';
+import { McpApprovalStatus } from '@genfeedai/contracts';
+import type { McpRole } from '@genfeedai/mcp-kit';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import type { ClientService } from '@mcp/services/client.service';
+import type { McpPermissions } from '@mcp/services/mcp-permissions';
+import { SeparateToolRegistry } from '@mcp/services/separate-tool-registry';
+import { SeparateWorkflowCatalog } from '@mcp/services/separate-workflow-catalog';
+import { ToolRegistryService } from '@mcp/services/tool-registry.service';
+import type { WorkflowTemplate } from '@mcp/shared/interfaces/workflow.interface';
+
+const template = (id: string, effect: McpWorkflowEffect): WorkflowTemplate => ({
+  category: 'general',
+  description: 'Makes one',
+  effect,
+  estimate: { credits: 1, status: 'quoted', unpricedNodeIds: [] },
+  id,
+  inputs: [{ key: 'topic', label: 'Topic', required: false, type: 'text' }],
+  name: id,
+  outputs: [],
+  variations: 1,
+});
+
+function build({
+  permissions,
+  requiresApproval = false,
+  role = 'user',
+}: {
+  permissions?: McpPermissions;
+  requiresApproval?: boolean;
+  role?: McpRole;
+} = {}) {
+  const client = {
+    createApproval: vi.fn().mockResolvedValue({
+      id: 'approval-1',
+      status: McpApprovalStatus.PENDING,
+      toolName: 'execute_workflow',
+    }),
+    evaluateMcpToolResult: vi.fn(async (_name: string, content: string) => ({
+      content,
+      isBlocked: false,
+    })),
+    executeAgentTool: vi.fn().mockResolvedValue({
+      creditsUsed: 0,
+      data: { id: 'run-1' },
+      success: true,
+    }),
+    inspectWorkflowTemplate: vi.fn().mockResolvedValue({}),
+    isApprovalRequired: vi.fn().mockResolvedValue(true),
+    listWorkflowTemplates: vi
+      .fn()
+      .mockResolvedValue([
+        template('content-loop', 'external'),
+        template('image-series', 'internal'),
+        template('brand-new-workflow', 'internal'),
+        template('mystery', 'unknown'),
+      ]),
+    readPublishApproval: vi.fn().mockResolvedValue({
+      requiresApproval,
+      workflowFingerprint: 'graph-1',
+    }),
+    scheduler: { previewReleasePolicyHolds: vi.fn().mockResolvedValue([]) },
+  };
+  const registry = new ToolRegistryService(
+    client as unknown as ClientService,
+    createMockLogger(),
+    role,
+    undefined,
+    'standard',
+    false,
+    undefined,
+    undefined,
+    undefined,
+    permissions,
+  );
+  const separate = new SeparateToolRegistry({
+    catalog: new SeparateWorkflowCatalog(),
+    client: client as unknown as ClientService,
+    listStandardTools: () => registry.getTools(),
+    registry,
+  });
+  return { client, separate };
+}
+
+const names = async (registry: SeparateToolRegistry) =>
+  (await registry.listTools()).map(({ name }) => name);
+
+describe('SeparateToolRegistry', () => {
+  it('lists a workflow the catalog has and this build has never heard of', async () => {
+    const listed = await names(build().separate);
+    expect(listed).toContain('run_brand_new_workflow');
+    expect(listed).toContain('run_content_loop');
+    expect(listed).not.toContain('run_mystery');
+  });
+
+  it('runs the operation a tool is named after', async () => {
+    const { client, separate } = build();
+    await separate.handleToolCall({ arguments: {}, name: 'get_account' });
+    expect(client.executeAgentTool).toHaveBeenCalledWith(
+      'get_account',
+      expect.anything(),
+      undefined,
+    );
+  });
+
+  it('starts a workflow that stays inside the workspace', async () => {
+    const { client, separate } = build();
+    await separate.handleToolCall({
+      arguments: { brandId: 'brand-1', inputs: { topic: 'Rockets' } },
+      name: 'run_image_series',
+    });
+    expect(client.createApproval).not.toHaveBeenCalled();
+    expect(client.executeAgentTool).toHaveBeenCalledWith(
+      'execute_workflow',
+      expect.objectContaining({
+        brandId: 'brand-1',
+        variables: { topic: 'Rockets' },
+        workflowId: 'image-series',
+      }),
+      undefined,
+    );
+  });
+
+  it('starts nothing when the run would publish: it waits for approval', async () => {
+    const { client, separate } = build({ requiresApproval: true });
+    // Even with "Require approval for MCP requests" switched off.
+    client.isApprovalRequired.mockResolvedValue(false);
+
+    const result = await separate.handleToolCall({
+      arguments: { brandId: 'brand-1', inputs: { topic: 'Rockets' } },
+      name: 'run_content_loop',
+    });
+
+    const call = {
+      brandId: 'brand-1',
+      variables: { topic: 'Rockets' },
+      workflowId: 'content-loop',
+    };
+    expect(client.readPublishApproval).toHaveBeenCalledWith(
+      'execute_workflow',
+      call,
+    );
+    expect(client.createApproval).toHaveBeenCalledWith('execute_workflow', {
+      ...call,
+      workflowFingerprint: 'graph-1',
+    });
+    expect(client.executeAgentTool).not.toHaveBeenCalledWith(
+      'execute_workflow',
+      expect.anything(),
+      undefined,
+    );
+    expect(result.structuredContent).toMatchObject({
+      approvalId: 'approval-1',
+    });
+  });
+
+  it('starts nothing when the approval check fails', async () => {
+    const { client, separate } = build();
+    client.readPublishApproval.mockRejectedValue(new Error('unavailable'));
+    const result = await separate.handleToolCall({
+      arguments: { brandId: 'brand-1' },
+      name: 'run_image_series',
+    });
+    expect(result.isError).toBe(true);
+    expect(client.executeAgentTool).not.toHaveBeenCalled();
+  });
+
+  it('asks the person before it publishes a post', async () => {
+    const { client, separate } = build();
+    const result = await separate.handleToolCall({
+      arguments: { releaseId: 'release-1' },
+      name: 'publish_post_now',
+    });
+    expect(result.structuredContent).toMatchObject({
+      code: 'confirmation_required',
+      toolName: 'publish_post_now',
+    });
+    expect(client.executeAgentTool).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'execute_workflow',
+    'find_tools',
+    'get_context',
+    'manage_workflow',
+    'run_daily_trends_digest',
+    'run_mystery',
+    'run_not_in_the_catalog',
+  ])('refuses %s, which it does not list', async (name) => {
+    const { client, separate } = build();
+    const result = await separate.handleToolCall({
+      arguments: { action: 'execute', input: { workflowId: 'content-loop' } },
+      name,
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result)).toContain('Unknown tool');
+    expect(client.executeAgentTool).not.toHaveBeenCalled();
+  });
+
+  it('lists and runs only what the connection was granted', async () => {
+    const { client, separate } = build({
+      permissions: { scopes: ['brands:read'] },
+    });
+    const listed = await names(separate);
+    expect(listed).toContain('get_brands');
+    expect(listed).not.toContain('create_post');
+    expect(listed.filter((name) => name.startsWith('run_'))).toEqual([]);
+    expect(client.listWorkflowTemplates).not.toHaveBeenCalled();
+
+    for (const name of ['create_post', 'run_content_loop']) {
+      const result = await separate.handleToolCall({ arguments: {}, name });
+      expect(result.isError, name).toBe(true);
+    }
+    expect(client.executeAgentTool).not.toHaveBeenCalled();
+  });
+});

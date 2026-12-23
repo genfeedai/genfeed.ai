@@ -1,6 +1,7 @@
 import { JWT_BEARER_GRANT_TYPE } from '@api/oauth/enterprise-managed-auth.constants';
 import {
   deriveAdminMcpResourceIdentifier,
+  deriveChatGptMcpResourceIdentifier,
   deriveClaudeMcpResourceIdentifier,
   getMcpSupportedScopes,
   resolveMcpResourceIdentifier,
@@ -98,8 +99,8 @@ export function canonicalizeRequestedMcpResource(resource: string): string {
 
 /**
  * The canonical MCP resource a client named, or `undefined` when it is not one
- * this server protects (the standard MCP endpoint, its Claude variant or the
- * staff admin endpoint). The admin endpoint is not listed in the
+ * this server protects (the standard MCP endpoint, its Claude and ChatGPT
+ * variants or the staff admin endpoint). The admin endpoint is not listed in the
  * authorization-server metadata: it is for staff, not for discovery.
  */
 export function resolveAdvertisedMcpResource(
@@ -110,6 +111,7 @@ export function resolveAdvertisedMcpResource(
   const standard = resolveMcpResourceUrl(configService);
   return resource === standard ||
     resource === deriveClaudeMcpResourceIdentifier(standard) ||
+    resource === deriveChatGptMcpResourceIdentifier(standard) ||
     resource === deriveAdminMcpResourceIdentifier(standard)
     ? resource
     : undefined;
@@ -136,6 +138,7 @@ export function buildOAuthAuthorizationServerMetadata(
   const protectedResources = [
     resource,
     deriveClaudeMcpResourceIdentifier(resource),
+    deriveChatGptMcpResourceIdentifier(resource),
   ];
   const agentAuthRegistrationUrl = `${issuer}/v1/agent/auth`;
   const agentAuthClaimUrl = `${agentAuthRegistrationUrl}/claim`;

@@ -203,6 +203,42 @@ describe('assessWorkflowPublishing destinations of a run', () => {
     },
   );
 
+  it.each([
+    ['a publish step', publish({ platforms: ['twitter'] }), true, false],
+    [
+      'an action nobody classified',
+      {
+        data: { config: { actionId: 'no.such.action' } },
+        id: 'step',
+        type: 'genfeedAction',
+      },
+      true,
+      true,
+    ],
+    [
+      'a child that cannot be read',
+      {
+        data: {
+          config: {
+            actionId: 'workflow.run-child',
+            parameters: { childWorkflowId: 'missing' },
+          },
+        },
+        id: 'step',
+        type: 'genfeedAction',
+      },
+      true,
+      true,
+    ],
+  ])(
+    'tells a finding from a guess for %s',
+    async (_what, node, isPublishing, isUndetermined) => {
+      await expect(
+        assessWorkflowPublishing({ edges: [], nodes: [node] }, resolveChild),
+      ).resolves.toMatchObject({ isPublishing, isUndetermined });
+    },
+  );
+
   it('judges only the steps a partial run executes', async () => {
     const graph = {
       nodes: [action('draft', 'imageGen'), publish({ platforms: ['x'] })],

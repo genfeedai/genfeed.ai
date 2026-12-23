@@ -50,6 +50,7 @@ describe('OAuth metadata', () => {
     expect(metadata.protected_resources).toEqual([
       'https://mcp.genfeed.ai/mcp',
       'https://mcp.genfeed.ai/mcp/claude',
+      'https://mcp.genfeed.ai/mcp/chatgpt',
     ]);
     expect(metadata.agent_auth).toEqual({
       claim_endpoint: 'https://api.genfeed.ai/v1/agent/auth/claim',
@@ -131,6 +132,7 @@ describe('OAuth metadata', () => {
         ).toEqual([
           'https://mcp.genfeed.ai/mcp',
           'https://mcp.genfeed.ai/mcp/claude',
+          'https://mcp.genfeed.ai/mcp/chatgpt',
         ]);
       },
     );
@@ -222,6 +224,7 @@ describe('resolveAdvertisedMcpResource', () => {
   it.each([
     'https://mcp.genfeed.ai/mcp',
     'https://mcp.genfeed.ai/mcp/claude',
+    'https://mcp.genfeed.ai/mcp/chatgpt',
     'https://mcp.genfeed.ai/mcp/admin',
   ])('accepts %s', (requested) => {
     expect(resolveAdvertisedMcpResource(serviceConfig, requested)).toBe(
@@ -232,6 +235,7 @@ describe('resolveAdvertisedMcpResource', () => {
   it.each([
     'https://mcp.genfeed.ai/mcp/other',
     'https://mcp.genfeed.ai/mcp/admin/extra',
+    'https://other.example/mcp/chatgpt',
     'https://other.example/mcp/admin',
   ])('rejects %s', (requested) => {
     expect(resolveAdvertisedMcpResource(serviceConfig, requested)).toBe(
@@ -245,6 +249,7 @@ describe('resolveAdvertisedMcpResource', () => {
     ).toEqual([
       'https://mcp.genfeed.ai/mcp',
       'https://mcp.genfeed.ai/mcp/claude',
+      'https://mcp.genfeed.ai/mcp/chatgpt',
     ]);
   });
 });

@@ -11,6 +11,7 @@ import { ClientService } from '@mcp/services/client.service';
 import { StreamableHttpService } from '@mcp/services/streamable-http.service';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
 import type { McpRequest } from '@mcp/shared/interfaces/mcp-request.interface';
+import { mcpAccessModeMiddleware } from '@mcp/shared/middleware/mcp-access-mode.middleware';
 import { createMcpAuthMiddleware } from '@mcp/shared/middleware/mcp-auth.middleware';
 import { ACCOUNT_AVATAR_ORIGINS } from '@mcp/ui/avatar-origins';
 import { MCP_APP_MIME_TYPE, MCP_CARD_RESOURCE_URI } from '@mcp/ui/card-data';
@@ -103,33 +104,34 @@ describe('StreamableHttpService (real SDK integration)', () => {
           },
         }),
       );
-    app.post(['/mcp', '/mcp/claude'], (req: McpRequest, res) => {
-      const token = req.headers.authorization?.replace(/^Bearer /, '');
-      if (token)
-        req.authContext = {
-          token,
-          role: 'user',
-          organizationId: token,
-          ...(token === 'limited'
-            ? {
-                permissions: {
-                  scopes: ['posts:draft'],
-                  unavailableModules: ['analytics'],
-                  canManageSettings: false,
-                },
-              }
-            : {}),
-          hasBrandKitEditAccess: true,
-        };
-      req.routeAccessMode = req.path.endsWith('/claude')
-        ? 'claude'
-        : 'standard';
-      service.handlePost(req, res).catch(() => {
-        if (!res.headersSent) {
-          res.status(500).json({ error: 'unhandled' });
-        }
-      });
-    });
+    app.post(
+      ['/mcp', '/mcp/claude', '/mcp/chatgpt'],
+      (req: McpRequest, res) => {
+        const token = req.headers.authorization?.replace(/^Bearer /, '');
+        if (token)
+          req.authContext = {
+            token,
+            role: 'user',
+            organizationId: token,
+            ...(token === 'limited'
+              ? {
+                  permissions: {
+                    scopes: ['posts:draft'],
+                    unavailableModules: ['analytics'],
+                    canManageSettings: false,
+                  },
+                }
+              : {}),
+            hasBrandKitEditAccess: true,
+          };
+        mcpAccessModeMiddleware(req, res, () => undefined);
+        service.handlePost(req, res).catch(() => {
+          if (!res.headersSent) {
+            res.status(500).json({ error: 'unhandled' });
+          }
+        });
+      },
+    );
     return app;
   }
 
@@ -302,6 +304,75 @@ describe('StreamableHttpService (real SDK integration)', () => {
         validate.mock.calls.length +
         execute.mock.calls.length
       );
+    }
+  });
+
+  it('lists one tool per operation and workflow on the ChatGPT endpoint only', async () => {
+    const templates = vi
+      .spyOn(ClientService.prototype, 'listWorkflowTemplates')
+      .mockResolvedValue([
+        {
+          category: 'general',
+          description: 'Makes a set of images',
+          effect: 'internal',
+          estimate: { credits: 1, status: 'quoted', unpricedNodeIds: [] },
+          id: 'image-series',
+          inputs: [],
+          name: 'Image series',
+          outputs: [],
+          variations: 1,
+        },
+      ]);
+    const validate = vi
+      .spyOn(ClientService.prototype, 'validateSchedulerTarget')
+      .mockResolvedValue({ validationState: 'valid' });
+    const headers = { Authorization: 'Bearer fixture-auth' };
+    try {
+      await withServer(async (baseUrl) => {
+        const list = async (route: string) =>
+          (await postModern(baseUrl, 'tools/list', {}, headers, route)).body
+            .result.tools as Array<{
+            annotations: Record<string, unknown>;
+            name: string;
+          }>;
+        const separate = await list('/mcp/chatgpt');
+        const standard = (await list('/mcp')).map(({ name }) => name);
+        const claude = (await list('/mcp/claude')).map(({ name }) => name);
+        const names = separate.map(({ name }) => name);
+
+        expect(names).toContain('run_image_series');
+        expect(new Set(names).size).toBe(names.length);
+        for (const merged of ['check_channel', 'manage_workflow'])
+          expect(names).not.toContain(merged);
+        for (const { annotations } of separate)
+          expect(annotations).toEqual(
+            expect.objectContaining({
+              destructiveHint: expect.any(Boolean),
+              openWorldHint: expect.any(Boolean),
+              readOnlyHint: expect.any(Boolean),
+            }),
+          );
+        for (const merged of [standard, claude]) {
+          expect(merged).toContain('manage_workflow');
+          expect(merged).not.toContain('run_image_series');
+        }
+
+        const call = await postModern(
+          baseUrl,
+          'tools/call',
+          {
+            arguments: { platform: 'youtube' },
+            name: 'check_post_before_scheduling',
+          },
+          headers,
+          '/mcp/chatgpt',
+        );
+        expect(call.body.result.isError).not.toBe(true);
+        expect(validate).toHaveBeenCalledOnce();
+      });
+    } finally {
+      templates.mockRestore();
+      validate.mockRestore();
     }
   });
 
