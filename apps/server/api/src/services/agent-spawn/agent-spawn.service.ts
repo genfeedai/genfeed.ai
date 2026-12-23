@@ -210,7 +210,10 @@ export class AgentSpawnService implements OnModuleInit {
       acknowledgement = await this.orchestratorService.chat(
         request,
         parentContext,
-        helperBudget,
+        {
+          autonomyMode: normalizeAgentAutonomyMode(parentLimits.autonomyMode),
+          ...(helperBudget ? { budget: helperBudget } : {}),
+        },
       );
     } catch (error: unknown) {
       if (!allocatedCredits) throw error;
@@ -254,11 +257,7 @@ export class AgentSpawnService implements OnModuleInit {
     if (!strategyId || !model) {
       return 'Only an agent run with its own limits can share its budget';
     }
-    const grant = {
-      autonomyMode: normalizeAgentAutonomyMode(parentLimits.autonomyMode),
-      parentRunId,
-      strategyId,
-    };
+    const grant = { parentRunId, strategyId };
     if (started) {
       return started.creditBudget === undefined
         ? undefined

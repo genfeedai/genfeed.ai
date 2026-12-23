@@ -31,6 +31,7 @@ import RelatedArticles from './related-articles';
  */
 async function loadArticleGenerations(
   articleId: string,
+  address: { handle: string; slug: string },
 ): Promise<Record<string, ArticleGenerationBlockData>> {
   try {
     const [ingredients, catalog] = await Promise.all([
@@ -48,6 +49,7 @@ async function loadArticleGenerations(
               : undefined,
         })),
       ),
+      address,
     );
   } catch {
     return {};
@@ -81,7 +83,7 @@ export default async function ArticleView({
   const brand = await getPublicBrandBySlug(handle).catch(() => null);
   const [referralCode, generations] = await Promise.all([
     brand ? getPublicReferralCode(brand.id) : null,
-    loadArticleGenerations(article.id),
+    loadArticleGenerations(article.id, { handle, slug }),
   ]);
   const articlePath = creatorArticlePath(handle, slug);
   const articleUrl = `${EnvironmentService.apps.website}${articlePath}`;

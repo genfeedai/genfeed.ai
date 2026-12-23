@@ -40,6 +40,27 @@ describe('CreatorPostMedia', () => {
     );
   });
 
+  it('plays a video from its permanent address, so a cached page never holds an expired link', () => {
+    const { container } = render(
+      <CreatorPostMedia
+        alt="Launch day"
+        media={[
+          {
+            id: 'clip',
+            kind: 'video',
+            url: 'https://cdn.genfeed.ai/public/media/org/b.mp4?Expires=1&Signature=old',
+          },
+        ]}
+        rendition={{ handle: 'shayla', postId: 'post-1' }}
+      />,
+    );
+
+    expect(container.querySelector('video')).toHaveAttribute(
+      'src',
+      '/@shayla/posts/post-1/media/clip/video',
+    );
+  });
+
   it('numbers several items and plays videos inline', () => {
     const { container } = render(
       <CreatorPostMedia

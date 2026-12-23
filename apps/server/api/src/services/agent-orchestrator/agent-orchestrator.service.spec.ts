@@ -135,7 +135,7 @@ describe('AgentOrchestratorService.handleThreadUiAction', () => {
 });
 
 describe('AgentOrchestratorService.chat', () => {
-  it('hands a helper’s budget to acceptance apart from the request', async () => {
+  it('hands a helper’s limits to acceptance apart from the request', async () => {
     const accepted: unknown[][] = [];
     const orchestrator = new AgentOrchestratorService(
       {
@@ -147,15 +147,17 @@ describe('AgentOrchestratorService.chat', () => {
     );
     const request = { clientRequestId: 'helper', content: 'Write a post' };
     const context = { organizationId: 'org-1', userId: 'user-1' };
-    const helperBudget = {
+    const helperLimits = {
       autonomyMode: AgentAutonomyMode.SUPERVISED,
-      creditBudget: 20,
-      parentRunId: 'run-1',
-      strategyId: 'strategy-1',
+      budget: {
+        creditBudget: 20,
+        parentRunId: 'run-1',
+        strategyId: 'strategy-1',
+      },
     };
 
-    await orchestrator.chat(request, context, helperBudget);
+    await orchestrator.chat(request, context, helperLimits);
 
-    expect(accepted).toEqual([[request, context, helperBudget]]);
+    expect(accepted).toEqual([[request, context, helperLimits]]);
   });
 });

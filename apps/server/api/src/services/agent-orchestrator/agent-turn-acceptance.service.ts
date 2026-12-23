@@ -18,7 +18,7 @@ import type {
   AgentChatRequest,
   AgentTurnAcknowledgement,
 } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
-import type { HelperRunBudget } from '@api/services/agent-spawn/helper-credit-budget.util';
+import type { HelperRunLimits } from '@api/services/agent-spawn/helper-credit-budget.util';
 import { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -135,18 +135,18 @@ function stableUuid(...parts: string[]): string {
 
 /** Ties a helper's spend to the run and strategy its budget came from. */
 function helperSpendMetadata(
-  helperBudget: HelperRunBudget | undefined,
+  helperLimits: HelperRunLimits | undefined,
 ): Record<string, string> {
-  return helperBudget
+  return helperLimits?.budget
     ? {
-        [SPEND_RUN_METADATA_KEY]: helperBudget.parentRunId,
-        [SPEND_STRATEGY_METADATA_KEY]: helperBudget.strategyId,
+        [SPEND_RUN_METADATA_KEY]: helperLimits.budget.parentRunId,
+        [SPEND_STRATEGY_METADATA_KEY]: helperLimits.budget.strategyId,
       }
     : {};
 }
 
-function turnSource(helperBudget: HelperRunBudget | undefined): string {
-  return helperBudget
+function turnSource(helperLimits: HelperRunLimits | undefined): string {
+  return helperLimits
     ? HELPER_AGENT_TURN_SOURCE
     : 'AgentTurnAcceptanceService.accept';
 }
@@ -168,13 +168,13 @@ export class AgentTurnAcceptanceService {
   ) {}
 
   /**
-   * `helperBudget` comes from the spawn service only. A budget on the request
-   * itself is never read, so no client can set one.
+   * `helperLimits` comes from the spawn service only. A budget or autonomy mode
+   * on the request itself is never read, so no client can set one.
    */
   async accept(
     request: AgentChatRequest & { clientRequestId: string },
     context: AgentChatContext,
-    helperBudget?: HelperRunBudget,
+    helperLimits?: HelperRunLimits,
   ): Promise<AgentTurnAcknowledgement> {
     request = {
       ...request,
@@ -267,7 +267,7 @@ export class AgentTurnAcceptanceService {
             brandId: thread.brandId,
             context,
             contextVersion,
-            helperBudget,
+            helperLimits,
             request,
             threadId,
           }),
@@ -277,10 +277,10 @@ export class AgentTurnAcceptanceService {
           contextId,
           source: request.source ?? 'agent',
           threadId,
-          ...helperSpendMetadata(helperBudget),
+          ...helperSpendMetadata(helperLimits),
         },
         organizationId,
-        source: turnSource(helperBudget),
+        source: turnSource(helperLimits),
         userId: context.userId,
       },
       { dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE },
@@ -436,7 +436,7 @@ export class AgentTurnAcceptanceService {
     brandId: string | null | undefined;
     context: AgentChatContext;
     contextVersion: number;
-    helperBudget: HelperRunBudget | undefined;
+    helperLimits: HelperRunLimits | undefined;
     request: AgentChatRequest & { clientRequestId: string };
     threadId: string;
   }): Record<string, unknown> {
@@ -444,7 +444,7 @@ export class AgentTurnAcceptanceService {
       brandId,
       context,
       contextVersion,
-      helperBudget,
+      helperLimits,
       request,
       threadId,
     } = input;
@@ -496,11 +496,11 @@ export class AgentTurnAcceptanceService {
         ? { systemPromptOverride: request.systemPromptOverride }
         : {}),
       ...(request.transferId ? { transferId: request.transferId } : {}),
-      ...(helperBudget
+      ...(helperLimits ? { autonomyMode: helperLimits.autonomyMode } : {}),
+      ...(helperLimits?.budget
         ? {
-            autonomyMode: helperBudget.autonomyMode,
-            creditBudget: helperBudget.creditBudget,
-            strategyId: helperBudget.strategyId,
+            creditBudget: helperLimits.budget.creditBudget,
+            strategyId: helperLimits.budget.strategyId,
           }
         : {}),
     };
