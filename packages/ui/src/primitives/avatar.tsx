@@ -59,6 +59,9 @@ function Avatar({
 }: AvatarProps) {
   const avatar = (
     <AvatarPrimitive.Root
+      // The root remembers a loaded picture after it is gone and would keep the
+      // fallback hidden, so it starts over when the picture comes or goes.
+      key={src ? 'picture' : 'fallback'}
       ref={ref}
       className={cn(
         avatarVariants({ shape, size }),

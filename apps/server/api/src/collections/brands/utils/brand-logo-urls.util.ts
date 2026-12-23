@@ -11,14 +11,14 @@ const TRAILING_SLASHES_PATTERN = /\/+$/;
 const LEADING_SLASHES_PATTERN = /^\/+/;
 
 /**
- * Live logo CDN URLs for many brands at once, keyed by brand id. The newest
- * primary logo wins (a logo without a variant is the primary one); a brand with
- * only other variants falls back to its newest logo. Each organization's brand ids are looked up under that organization, so a
- * brand id from another tenant never resolves.
+ * Storage keys of the live logos of many brands at once, keyed by brand id. The
+ * newest primary logo wins (a logo without a variant is the primary one); a
+ * brand with only other variants falls back to its newest logo. Each
+ * organization's brand ids are looked up under that organization, so a brand id
+ * from another tenant never resolves.
  */
-export async function resolveBrandLogoCdnUrls(
+export async function resolveBrandLogoKeys(
   prisma: PrismaService,
-  cdnUrl: string,
   brandIdsByOrganization: ReadonlyMap<string, readonly string[]>,
 ): Promise<Map<string, string>> {
   const organizationScopes = [...brandIdsByOrganization.entries()]
@@ -60,8 +60,7 @@ export async function resolveBrandLogoCdnUrls(
     },
   });
 
-  const cdnBase = cdnUrl.replace(TRAILING_SLASHES_PATTERN, '');
-  const logoUrlsByBrandId = new Map<string, string>();
+  const logoKeysByBrandId = new Map<string, string>();
   const isPrimary = (asset: (typeof assets)[number]) =>
     asset.kitSlot === null || asset.kitSlot === BrandKitSlot.LOGO_PRIMARY;
   const ranked = [
@@ -69,17 +68,32 @@ export async function resolveBrandLogoCdnUrls(
     ...assets.filter((asset) => !isPrimary(asset)),
   ];
   for (const asset of ranked) {
-    if (!asset.parentBrandId || logoUrlsByBrandId.has(asset.parentBrandId)) {
+    if (!asset.parentBrandId || logoKeysByBrandId.has(asset.parentBrandId)) {
       continue;
     }
-    const objectKey =
-      asset.cloudObjectKey?.trim() ||
-      `${ASSET_UPLOAD_TYPE_BY_ROLE.logo}/${asset.id}`;
-    logoUrlsByBrandId.set(
+    logoKeysByBrandId.set(
       asset.parentBrandId,
-      `${cdnBase}/${objectKey.replace(LEADING_SLASHES_PATTERN, '')}`,
+      asset.cloudObjectKey?.trim() ||
+        `${ASSET_UPLOAD_TYPE_BY_ROLE.logo}/${asset.id}`,
     );
   }
 
-  return logoUrlsByBrandId;
+  return logoKeysByBrandId;
+}
+
+/** The logos of {@link resolveBrandLogoKeys} as CDN URLs. */
+export async function resolveBrandLogoCdnUrls(
+  prisma: PrismaService,
+  cdnUrl: string,
+  brandIdsByOrganization: ReadonlyMap<string, readonly string[]>,
+): Promise<Map<string, string>> {
+  const cdnBase = cdnUrl.replace(TRAILING_SLASHES_PATTERN, '');
+  const logoKeys = await resolveBrandLogoKeys(prisma, brandIdsByOrganization);
+
+  return new Map(
+    [...logoKeys].map(([brandId, objectKey]) => [
+      brandId,
+      `${cdnBase}/${objectKey.replace(LEADING_SLASHES_PATTERN, '')}`,
+    ]),
+  );
 }

@@ -323,6 +323,10 @@ test.describe('Routed organization context', () => {
     await authenticatedPage
       .getByRole('option', { name: 'Bravo Organization' })
       .click();
+    await authenticatedPage
+      .getByRole('group', { name: 'Bravo Organization' })
+      .getByRole('option', { name: 'All brands' })
+      .click();
 
     await expect(authenticatedPage).toHaveURL(/\/bravo\/~\/workspace/);
     await expect(scopeSwitcher(authenticatedPage)).toHaveAccessibleName(
@@ -375,6 +379,10 @@ test.describe('Routed organization context', () => {
     await scopeSwitcher(authenticatedPage).click();
     await authenticatedPage
       .getByRole('option', { name: 'Bravo Organization' })
+      .click();
+    await authenticatedPage
+      .getByRole('group', { name: 'Bravo Organization' })
+      .getByRole('option', { name: 'All brands' })
       .click();
 
     await expect(

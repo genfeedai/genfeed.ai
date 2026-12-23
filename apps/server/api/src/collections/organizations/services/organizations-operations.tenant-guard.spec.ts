@@ -89,7 +89,10 @@ describe('OrganizationsOperationsService tenant guard (CLOUD)', () => {
   };
   const billingAccountsService = { ensureForOrganization: vi.fn() };
   const userAccessCacheService = { invalidateAll: vi.fn() };
-  const organizationLogoService = { resolveLogoUrls: vi.fn() };
+  const organizationLogoService = {
+    resolveBrandLogoUrls: vi.fn(),
+    resolveLogoUrls: vi.fn(),
+  };
   const skillLibrary = { attachSharedDefaults: vi.fn() };
   const user = {
     id: 'user_1',
@@ -118,6 +121,7 @@ describe('OrganizationsOperationsService tenant guard (CLOUD)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     organizationLogoService.resolveLogoUrls.mockResolvedValue(new Map());
+    organizationLogoService.resolveBrandLogoUrls.mockResolvedValue(new Map());
     usersService.patch.mockResolvedValue({});
     usersService.findOne.mockResolvedValue({ id: 'user_1' });
   });
