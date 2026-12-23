@@ -1,5 +1,8 @@
 import { findActorApiKey } from '@api/authorization/brand-access/actor-api-key.util';
-import { isMembershipBrandViewMcpSession } from '@api/authorization/brand-access/mcp-session-brand-view.util';
+import {
+  isDesktopSessionKey,
+  isMembershipBrandViewMcpSession,
+} from '@api/authorization/brand-access/mcp-session-brand-view.util';
 import { isSystemBrandPrincipal } from '@api/authorization/brand-access/system-brand-principal.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { resolveApiKeyEffectiveMemberRole } from '@api/helpers/utils/auth/api-key-role.util';
@@ -73,6 +76,7 @@ export class BrandAccessService {
     let keyBrandIds: string[] | undefined;
     let effectiveActor = actor;
     let isMembershipBrandView = false;
+    let isDesktopSession = false;
     let brandKitGrantBrandId: string | undefined;
     let hasBrandKitGrantAllBrands = false;
     if (actor.isApiKey) {
@@ -83,6 +87,7 @@ export class BrandAccessService {
       if (!key) throw new ForbiddenException('Brand access denied');
       keyBrandIds = readApiKeyAllowedBrandIds(key.metadata);
       isMembershipBrandView = isMembershipBrandViewMcpSession(key.metadata);
+      isDesktopSession = isDesktopSessionKey(key.metadata);
       effectiveActor = {
         ...actor,
         scopes: (actor.scopes ?? []).filter((scope) =>
@@ -139,17 +144,17 @@ export class BrandAccessService {
       membershipRole,
     );
     // The `admin` scope lives on the admin MCP endpoint only, so an owner or
-    // admin connected through `/mcp` or the Claude connector has no scope to
-    // lift their role. They still see every brand their live membership
-    // allows: brand visibility follows the membership row, while the role
-    // above stays capped.
+    // admin connected through `/mcp`, the Claude connector or Genfeed Desktop
+    // has no scope to lift their role. They still see every brand their live
+    // membership allows: brand visibility follows the membership row, while
+    // the role above stays capped.
     const isMembershipPrivileged =
       membershipRole === MemberRole.OWNER ||
       membershipRole === MemberRole.ADMIN;
     const privileged =
       role === MemberRole.OWNER ||
       role === MemberRole.ADMIN ||
-      (isMembershipBrandView && isMembershipPrivileged);
+      ((isMembershipBrandView || isDesktopSession) && isMembershipPrivileged);
     const memberBrandIds = privileged
       ? undefined
       : member.brands.map((brand) => brand.id);
