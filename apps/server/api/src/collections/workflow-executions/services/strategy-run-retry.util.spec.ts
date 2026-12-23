@@ -19,7 +19,7 @@ function failedRun(input: {
     strategyId: 'strategy',
   };
   const prisma = asPrismaService({
-    $queryRaw: async () => [{ credits: input.charged }],
+    $queryRaw: async () => [{ allocated: 0, charged: input.charged }],
     workflowExecution: {
       findFirst: async () => row,
       updateMany: async ({

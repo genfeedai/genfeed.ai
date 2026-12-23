@@ -392,6 +392,11 @@ export const AGENT_CONTENT_TOOLS: SourceTool[] = [
             'Target social account credential ID. Provides the sub-agent with account-specific context (handle, platform, audience).',
           type: 'string',
         },
+        creditBudget: {
+          description:
+            'Credits to give the sub-agent from this run’s own budget. Only applies when this run has a budget; never more than is left of it. Defaults to an even share. What the sub-agent does not use cannot be used again in this run.',
+          type: 'number',
+        },
         task: {
           description:
             'Detailed content brief for the sub-agent. Include topic, tone, format, and any specific requirements.',

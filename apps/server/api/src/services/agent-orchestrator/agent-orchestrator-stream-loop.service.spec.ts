@@ -1,4 +1,5 @@
 import { AgentOrchestratorStreamLoopService } from '@api/services/agent-orchestrator/agent-orchestrator-stream-loop.service';
+import type { AgentChatContext } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { RouterPriority } from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
@@ -159,9 +160,17 @@ function setup(rounds: FakeRound[], gate: Promise<void> = Promise.resolve()) {
     { isAvailableForTurn: async () => true } as never,
   );
 
-  const run = (seedTitle: string | undefined = SEED_TITLE) =>
+  const run = (
+    seedTitle: string | undefined = SEED_TITLE,
+    budget: Pick<AgentChatContext, 'allocatedCredits' | 'creditBudget'> = {},
+  ) =>
     service.runStreamLoop(
-      { executionId: 'run-1', organizationId: 'org-1', userId: 'user-1' },
+      {
+        ...budget,
+        executionId: 'run-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      },
       'thread-1',
       undefined,
       'model',
@@ -270,5 +279,20 @@ describe('later turns', () => {
 
     expect(turn.tokens).toEqual(['Use <', 'thread_title> here.']);
     expect(turn.thread.title).toBe(SEED_TITLE);
+  });
+});
+
+describe('credits set aside for helpers', () => {
+  it('leave less for the run’s own rounds', async () => {
+    const isAnswered = async (allocatedCredits: number) => {
+      const turn = setup([{ deltas: ['Start with a tasting event.'] }]);
+      await turn
+        .run('', { allocatedCredits, creditBudget: 20 })
+        .catch(() => undefined);
+      return turn.completions.length > 0;
+    };
+
+    await expect(isAnswered(15)).resolves.toBe(true);
+    await expect(isAnswered(16)).resolves.toBe(false);
   });
 });

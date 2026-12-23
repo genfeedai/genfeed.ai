@@ -4,7 +4,10 @@ import {
 } from '@api/action-origin/action-origin.context';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
-import { AGENT_RUNTIME_TURN_SOURCE } from '@api/collections/workflows/system-workflow-definition';
+import {
+  AGENT_RUNTIME_TURN_SOURCE,
+  HELPER_AGENT_TURN_SOURCE,
+} from '@api/collections/workflows/system-workflow-definition';
 import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
 import { AgentTurnWorkflowExecutionService } from '@api/services/agent-orchestrator/agent-turn-workflow-execution.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
@@ -29,7 +32,7 @@ function setup(
 ) {
   const countMessages = vi.fn().mockResolvedValue(priorMessageCount);
   const prisma = {
-    $queryRaw: vi.fn(),
+    $queryRaw: vi.fn().mockResolvedValue([{ allocated: 0, charged: 0 }]),
     agentThread: {
       findFirst: vi.fn().mockResolvedValue({
         brandId: 'brand',
@@ -425,13 +428,109 @@ describe('trusted proactive turn limits and memory routing', () => {
     // The first attempt charged 3 of 5 credits; the retry was given 1 more.
     prisma.workflowExecution.findFirst.mockResolvedValue({
       result: { metadata: { retryCreditAllowance: 4 } },
+      strategyId: 'strategy',
     } as never);
-    prisma.$queryRaw.mockResolvedValue([{ credits: 3 }]);
+    prisma.$queryRaw.mockResolvedValue([{ allocated: 0, charged: 3 }]);
 
     await service.execute(prepared.state);
 
     expect(stream.runStreamLoop.mock.calls[0]?.[0]).toMatchObject({
       creditBudget: 1,
+    });
+  });
+  describe('a helper given part of a run’s budget', () => {
+    const helperRequest = { ...request, isSubAgent: true, source: 'agent' };
+    const trustHelper = (
+      prisma: ReturnType<typeof setup>['prisma'],
+      metadata: Record<string, unknown> = {},
+      organizationId = SYSTEM_WORKFLOW_PRINCIPAL_ID,
+    ) =>
+      prisma.workflowExecution.findFirst.mockResolvedValue({
+        result: {
+          metadata: {
+            source: HELPER_AGENT_TURN_SOURCE,
+            spendStrategyId: 'strategy',
+            ...metadata,
+          },
+        },
+        workflow: { organizationId },
+      } as never);
+
+    it('runs under the limits the server gave it', async () => {
+      const { service, prisma } = setup();
+      trustHelper(prisma);
+
+      const prepared = await service.prepare(helperRequest, workflowContext);
+
+      expect(prepared.state.request).toMatchObject({
+        autonomyMode: AgentAutonomyMode.SUPERVISED,
+        creditBudget: 5,
+      });
+    });
+
+    it.each([
+      ['a chat turn', { source: 'AgentTurnAcceptanceService.accept' }, {}],
+      ['a helper of another agent', { spendStrategyId: 'other' }, {}],
+      ['a helper of no agent', { spendStrategyId: undefined }, {}],
+      ['a turn no agent started', {}, { isSubAgent: undefined }],
+      ['a proactive turn', {}, { source: 'proactive' }],
+      ['a helper without a budget', {}, { creditBudget: undefined }],
+    ])('refuses limits on %s', async (_label, metadata, overrides) => {
+      const { service, prisma } = setup();
+      trustHelper(prisma, metadata);
+
+      await expect(
+        service.prepare({ ...helperRequest, ...overrides }, workflowContext),
+      ).rejects.toThrow('trusted internal');
+    });
+
+    it('is honoured only on a run of a server-owned workflow', async () => {
+      const { service, prisma } = setup();
+      trustHelper(prisma, {}, 'org');
+
+      await expect(
+        service.prepare(helperRequest, workflowContext),
+      ).rejects.toThrow('trusted internal');
+    });
+
+    it.each([
+      [AgentAutonomyMode.SUPERVISED, AgentAutonomyMode.AUTO_PUBLISH],
+      [AgentAutonomyMode.AUTO_PUBLISH, AgentAutonomyMode.SUPERVISED],
+    ])(
+      'is supervised when its parent is %s and its own mode is %s',
+      async (autonomyMode, ownMode) => {
+        const { service, prisma, context, stream } = setup();
+        trustHelper(prisma);
+        context.resolveSystemPromptAndModel.mockResolvedValue({
+          model: 'model',
+          policy: { autonomyMode: ownMode },
+          preparedScope: { existingScope: { brandId: 'brand' } },
+        } as never);
+        const prepared = await service.prepare(
+          { ...helperRequest, autonomyMode },
+          workflowContext,
+        );
+
+        await service.execute(prepared.state);
+
+        const [turnContext, , , , , policy] =
+          stream.runStreamLoop.mock.calls[0];
+        expect(turnContext.autonomyMode).toBe(AgentAutonomyMode.SUPERVISED);
+        expect(policy.autonomyMode).toBe(AgentAutonomyMode.SUPERVISED);
+      },
+    );
+  });
+  it('takes earlier charges and helpers’ budgets off a turn that is run again', async () => {
+    const { service, stream, prisma } = setup('proactive');
+    const prepared = await service.prepare(request, workflowContext);
+    prisma.workflowExecution.findFirst.mockResolvedValue(null as never);
+    prisma.$queryRaw.mockResolvedValueOnce([{ allocated: 1, charged: 2 }]);
+
+    await service.execute(prepared.state);
+
+    expect(stream.runStreamLoop.mock.calls[0]?.[0]).toMatchObject({
+      allocatedCredits: 1,
+      creditBudget: 3,
     });
   });
   it('preserves ordinary interactive routing', async () => {

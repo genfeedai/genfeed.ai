@@ -1,5 +1,7 @@
 import {
+  BUDGETED_WORKFLOW_ID,
   readStrategySpend,
+  SPEND_RUN_METADATA_KEY,
   SPEND_STRATEGY_METADATA_KEY,
   syncStrategySpend,
 } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
@@ -197,6 +199,40 @@ describe.skipIf(!connectionString)(
       ).resolves.toMatchObject({ day: { committedCredits: 23 } });
     });
 
+    it('counts a helper’s part of a run’s budget once, whichever ends first', async () => {
+      const { COMPLETED, RUNNING } = WorkflowExecutionStatus;
+      const committed = async () => (await read()).day.committedCredits;
+      const start = async () => {
+        const parent = await agents.createRun({
+          budget: 40,
+          status: RUNNING,
+          strategy: agents.strategyId,
+        });
+        await agents.charge(10, { run: parent });
+        const helper = await agents.createHelper(parent, {
+          budget: 20,
+          status: RUNNING,
+        });
+        return { helper, parent };
+      };
+      const first = await start();
+      await expect(committed()).resolves.toBe(40);
+      await agents.charge(5, { run: first.helper });
+      await expect(committed()).resolves.toBe(40);
+
+      // The parent ends: 10 it spent and the helper's 20 remain.
+      await agents.setStatus(first.parent, COMPLETED);
+      await expect(committed()).resolves.toBe(30);
+      await agents.setStatus(first.helper, COMPLETED);
+      await expect(committed()).resolves.toBe(15);
+
+      // The helper ends first: the 15 it left are not the parent's again.
+      const second = await start();
+      await agents.charge(5, { run: second.helper });
+      await agents.setStatus(second.helper, COMPLETED);
+      await expect(committed()).resolves.toBe(15 + 10 + 5 + 10);
+    });
+
     it('never hands two runs starting together the same remainder', async () => {
       const outcomes = await Promise.all([refusal(), refusal()]);
 
@@ -391,6 +427,21 @@ describe.skipIf(!connectionString)(
       const child = await agents.createRun({ metadata: inherited });
       await expect(stamp(child, {})).resolves.toEqual(inherited);
       await expect(stamp(stranger, {})).resolves.toEqual({});
+
+      // What an agent turn starts also names the turn, however deep it runs.
+      const turn = await agents.createRun({
+        metadata: { canonicalId: BUDGETED_WORKFLOW_ID },
+        strategy: agents.strategyId,
+      });
+      const fromTurn = { ...inherited, [SPEND_RUN_METADATA_KEY]: turn };
+      await expect(stamp(turn, {})).resolves.toEqual(fromTurn);
+      const tool = await agents.createRun({ metadata: fromTurn });
+      await expect(stamp(tool, {})).resolves.toEqual(fromTurn);
+      const helper = await agents.createHelper(turn);
+      await expect(stamp(helper, {})).resolves.toEqual({
+        ...inherited,
+        [SPEND_RUN_METADATA_KEY]: helper,
+      });
     });
   },
 );
