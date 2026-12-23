@@ -36,6 +36,7 @@ import { PrismaClient } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { ForbiddenException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import type { Request } from 'express';
 import { Pool } from 'pg';
@@ -85,6 +86,8 @@ describe.skipIf(!connectionString)(
     let outbox: IEmailDeliveryRequest[];
     const deliverBatch = vi.fn<NotificationsService['deliverEmailBatch']>();
     let rejectNextDelivery = false;
+    /** People who may no longer publish to the brand. */
+    const withoutBrandAccess = new Set<string>();
     let hasSubscriberCapacity = true;
     const checkCapacity = vi.fn(async () => hasSubscriberCapacity);
     /** Emails left this month; null is a plan without a cap. */
@@ -219,6 +222,11 @@ describe.skipIf(!connectionString)(
       const logger = createMockLogger();
       const brandAccess = {
         assert: async () => undefined,
+        assertDistribution: async ({ userId }: { userId: string }) => {
+          if (withoutBrandAccess.has(userId)) {
+            throw new ForbiddenException('Brand access denied');
+          }
+        },
       } as unknown as BrandAccessService;
       // The profile's owner organization is looked up across tenants by the
       // real directory; here the handle resolves from the disposable table.
@@ -315,6 +323,7 @@ describe.skipIf(!connectionString)(
           },
         );
       rejectNextDelivery = false;
+      withoutBrandAccess.clear();
     });
 
     async function seedBrand(slug = 'field-notes'): Promise<string> {
@@ -587,6 +596,48 @@ describe.skipIf(!connectionString)(
       await sends.processSend(sendId);
       expect(outbox).toHaveLength(51);
       expect(new Set(outbox.map((item) => item.to)).size).toBe(51);
+    });
+
+    it('holds a part-sent issue whose sender lost the brand until someone else resumes it', async () => {
+      const brandId = await seedBrand();
+      await Promise.all(
+        Array.from({ length: 51 }, (_, i) =>
+          seedSubscriber(brandId, `${i}@lost-access.test`, 'active'),
+        ),
+      );
+      const sendId = await seedSend(brandId);
+      deliverBatch.mockImplementationOnce(async ({ messages }) => {
+        await sends.control(user, sendId, 'pause');
+        outbox.push(...messages);
+        return messages.map(() => ({ emailId: randomUUID() }));
+      });
+      await sends.processSend(sendId);
+      await sends.control(user, sendId, 'resume');
+      withoutBrandAccess.add(user.userId);
+
+      await sends.processSend(sendId);
+
+      expect(outbox).toHaveLength(50);
+      expect(
+        await prisma.newsletterSend.findUnique({ where: { id: sendId } }),
+      ).toMatchObject({
+        lastError: expect.stringContaining('can no longer publish'),
+        lockedAt: null,
+        sentCount: 50,
+        status: 'paused',
+      });
+
+      await sends.control(
+        { ...user, userId: 'user-editor' } as AuthenticatedUser,
+        sendId,
+        'resume',
+      );
+      await sends.processSend(sendId);
+      expect(new Set(outbox.map((item) => item.to)).size).toBe(51);
+      expect(outbox).toHaveLength(51);
+      expect(
+        await prisma.newsletterSend.findUnique({ where: { id: sendId } }),
+      ).toMatchObject({ status: 'completed', userId: 'user-editor' });
     });
 
     it('keeps accepted mail when cancellation overlaps the batch and stops before the next page', async () => {
