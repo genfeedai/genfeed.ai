@@ -7,6 +7,7 @@ import { CreativePatternsService } from '@api/collections/creative-patterns/crea
 import { YOUTUBE_APP_ONLY_MESSAGE } from '@genfeedai/contracts';
 import type { PatternType } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -62,6 +63,9 @@ const matches = (row: PatternRow, where: Where): boolean =>
       return !(condition as Where[]).some((clause) => matches(row, clause));
     }
     if (key === 'data') return matchesData(row.data, condition as DataFilter);
+    if (condition && typeof condition === 'object' && 'not' in condition) {
+      return row[key as keyof PatternRow] !== condition.not;
+    }
     return row[key as keyof PatternRow] === condition;
   });
 
@@ -374,6 +378,41 @@ describe('CreativePatternsService', () => {
         for (const ids of await runWithActionOrigin(origin, listed)) {
           expect(ids).toEqual(['general', 'short', 'video']);
         }
+      },
+    );
+  });
+
+  describe('a brand-limited request', () => {
+    beforeEach(() => {
+      seed('market', {});
+      seed('organization-wide', { scope: 'private' });
+      seed('assigned-brand', { scope: 'private' }, { brandId: BRAND });
+    });
+
+    it.each([
+      [
+        'findAll',
+        async () =>
+          (
+            await service.findAll(
+              { organizationId: ORG },
+              { limit: 10, page: 1 },
+            )
+          ).docs,
+      ],
+      ['findRanked', () => service.findRanked({ organizationId: ORG })],
+      ['findTopForBrand', () => service.findTopForBrand(ORG, BRAND)],
+    ])(
+      '%s leaves out private patterns mined across every brand',
+      async (_method, read) => {
+        const patterns = await runWithBrandLimit([BRAND], read);
+
+        expect(idsOf(patterns).sort()).toEqual(['assigned-brand', 'market']);
+        expect(idsOf(await read()).sort()).toEqual([
+          'assigned-brand',
+          'market',
+          'organization-wide',
+        ]);
       },
     );
   });

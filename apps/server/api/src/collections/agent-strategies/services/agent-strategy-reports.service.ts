@@ -11,6 +11,7 @@ import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -99,6 +100,8 @@ export class AgentStrategyReportsService {
   ): Promise<PaginatedResult<AgentStrategyReportDocument>> {
     const { limit, page } = paging;
     const where = scopedWhere(organizationId, {
+      // A report with no brand totals every brand's performance.
+      ...(getBrandLimit() ? { brandId: { not: null } } : {}),
       ...(reportType
         ? { data: { equals: reportType, path: ['reportType'] } }
         : {}),

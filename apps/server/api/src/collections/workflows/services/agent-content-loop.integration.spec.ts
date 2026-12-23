@@ -261,6 +261,7 @@ function setup(dailyCreditBudget = 20) {
     logger as never,
     { get: () => undefined },
     new AgentAutopilotScheduleService(prisma as never, {} as never),
+    { distributionBrandIds: async () => undefined } as never,
   );
   async function ingest() {
     const discovered = await sync.discoverItems({

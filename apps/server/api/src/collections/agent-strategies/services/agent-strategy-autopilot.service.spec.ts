@@ -19,6 +19,7 @@ import {
 } from '@genfeedai/contracts';
 import { createDefaultBrandPublishPolicy } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
 import { applyExpertPublishApprovalDefault } from '@genfeedai/contracts/constants';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 
 describe('AgentStrategyAutopilotService', () => {
   // Distinct ids per entity: the autopilot helpers read the Prisma scalar `id`,
@@ -355,6 +356,23 @@ describe('AgentStrategyAutopilotService', () => {
       }),
     );
   }
+
+  describe('report now for a brand-limited request', () => {
+    it('refuses a strategy that reports on every brand, and stores nothing', async () => {
+      const deps = createService();
+      deps.agentStrategiesService.findOneById.mockResolvedValue({
+        ...baseStrategy,
+        brandId: null,
+      });
+
+      await expect(
+        runWithBrandLimit(['brand-1'], () =>
+          deps.service.generateStrategyReport(strategyId, organizationId),
+        ),
+      ).rejects.toThrow('This report covers the whole organization');
+      expect(deps.reportsService.createReport).not.toHaveBeenCalled();
+    });
+  });
 
   describe('listStrategyOpportunities', () => {
     const page = {

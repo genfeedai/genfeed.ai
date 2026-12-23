@@ -7,6 +7,7 @@ import {
   strategyOrganizationId as getStrategyOrganizationId,
   resolveCreditShare,
   selectPlannedFormats,
+  strategyBrandId,
 } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.helpers';
 import type {
   AgentStrategyPerformanceSnapshot,
@@ -33,8 +34,9 @@ import {
 import type { PaginatedResult } from '@api/helpers/utils/paginated-result/paginated-result.util';
 import { GENERATE_CONTENT_TEXT_CREDITS } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable, Optional } from '@nestjs/common';
+import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
 
 export type {
   AgentStrategyPerformanceSnapshot,
@@ -88,11 +90,26 @@ export class AgentStrategyAutopilotService {
     );
   }
 
-  generateStrategyReport(
+  /**
+   * The manual "report now" path. A strategy with no brand reports on every
+   * brand, and a brand-limited request would store a partial total.
+   */
+  async generateStrategyReport(
     strategyIdValue: string,
     organizationId: string,
     reportType: AgentStrategyReportType = 'daily',
   ) {
+    if (getBrandLimit()) {
+      const strategy = await this.requireStrategy(
+        strategyIdValue,
+        organizationId,
+      );
+      if (!strategyBrandId(strategy)) {
+        throw new ForbiddenException(
+          'This report covers the whole organization. Ask an owner or admin.',
+        );
+      }
+    }
     return this.performanceService.generateStrategyReport(
       strategyIdValue,
       organizationId,

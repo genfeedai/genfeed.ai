@@ -418,6 +418,7 @@ export class ProactiveAgentRuntimeFixture {
       this.logger as never,
       { get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined) },
       new AgentAutopilotScheduleService(this.prisma as never, {} as never),
+      { distributionBrandIds: async () => undefined } as never,
     );
     this.schedules = new PlatformWorkflowSchedulesService(
       this.prisma as never,
@@ -766,6 +767,7 @@ export class ProactiveAgentRuntimeFixture {
       this.logger as never,
       { get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined) },
       new AgentAutopilotScheduleService(this.prisma as never, {} as never),
+      { distributionBrandIds: async () => undefined } as never,
     );
     return this.autopilot;
   }

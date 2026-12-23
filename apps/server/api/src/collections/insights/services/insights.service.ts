@@ -47,9 +47,11 @@ import type { InsightGenerationWorkflowInput } from '@genfeedai/contracts/interf
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { type Forecast, type Insight, Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   type OnModuleInit,
   Optional,
@@ -59,6 +61,17 @@ import type { ZodType } from 'zod';
 
 /** Brands whose performance grounds an organisation-level insight prompt. */
 const INSIGHT_GROUNDING_BRAND_LIMIT = 3;
+
+/**
+ * Stored insights and forecasts are computed from every brand's performance,
+ * so a brand-limited request must not read or change them.
+ */
+function assertSeesWholeOrganization(): void {
+  if (!getBrandLimit()) return;
+  throw new ForbiddenException(
+    'This covers the whole organization. Ask an owner or admin.',
+  );
+}
 
 const INSIGHTS_TEXT_MODEL = LLM_DEFAULTS.planning;
 
@@ -225,6 +238,7 @@ export class InsightsService implements OnModuleInit {
     dto: GetForecastDto,
     organizationId: string,
   ): Promise<Forecast[]> {
+    assertSeesWholeOrganization();
     this.logger.debug('Generating forecasts', {
       metrics: dto.metrics,
       organizationId,
@@ -288,6 +302,7 @@ export class InsightsService implements OnModuleInit {
     organizationId: string,
     limit: number = 5,
   ): Promise<Insight[]> {
+    if (getBrandLimit()) return [];
     try {
       const cappedLimit = this.capInsightLimit(limit);
       const isHidden = isYoutubeHiddenFrom();
@@ -321,6 +336,7 @@ export class InsightsService implements OnModuleInit {
     organizationId: string,
     limit: number = 5,
   ): Promise<void> {
+    if (getBrandLimit()) return;
     if (!(await this.moduleAccess.canStartWork(organizationId, 'analytics')))
       return;
     if (!(await this.needsInsightGeneration(organizationId, limit))) {
@@ -400,6 +416,7 @@ export class InsightsService implements OnModuleInit {
     organizationId: string,
     dto: { isDismissed?: boolean; isRead?: boolean },
   ): Promise<Insight> {
+    assertSeesWholeOrganization();
     try {
       this.logger.debug('Updating insight', { insightId, organizationId });
 
