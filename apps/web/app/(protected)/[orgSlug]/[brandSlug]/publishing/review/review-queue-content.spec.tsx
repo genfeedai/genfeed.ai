@@ -619,9 +619,10 @@ describe('ReviewQueueContent', () => {
       expect(screen.getByTestId('post-detail-overlay')).toHaveTextContent(
         'post-123',
       );
-      expect(mocks.replace).toHaveBeenCalledWith(`${APPROVALS_PATH}/batch-1`, {
-        scroll: false,
-      });
+      expect(mocks.replace).toHaveBeenCalledWith(
+        `${APPROVALS_PATH}/batch-1/item-1`,
+        { scroll: false },
+      );
     });
   });
 

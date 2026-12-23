@@ -93,7 +93,7 @@
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/publishing/review/components/ReviewPostHoverPreview.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/publishing/review/components/ReviewQueueView.tsx": 4,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/publishing/review/components/ReviewWorkspaceSurfaceAdapter.tsx": 3,
-    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/publishing/review/useReviewQueueContent.ts": 4,
+    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/publishing/review/useReviewQueueContent.ts": 2,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/publishing/review/useTurboRewriteJob.ts": 4,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/settings/agent/agent-learning-tab.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/rules/content.tsx": 1,
