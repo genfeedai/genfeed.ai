@@ -483,22 +483,28 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
         })));
     if (handledDeterministically) return;
     await this.publishTurnPhase(state, 'waiting_for_lane');
-    await this.executionLaneService.runExclusive(state.threadId, () =>
-      this.streamLoopService.runStreamLoop(
-        context,
-        state.threadId,
-        resolved.systemPrompt,
-        model,
-        turnCost,
-        policy,
-        generationPriority,
-        resolved.memories ?? [],
-        request.agentType,
-        request.source,
-        seedTitle,
-        startedAt,
-        request.attachments,
-      ),
+    await this.executionLaneService.runHostedTurn(
+      {
+        organizationId: state.organizationId,
+        threadId: state.threadId,
+        turnId: state.executionId,
+      },
+      () =>
+        this.streamLoopService.runStreamLoop(
+          context,
+          state.threadId,
+          resolved.systemPrompt,
+          model,
+          turnCost,
+          policy,
+          generationPriority,
+          resolved.memories ?? [],
+          request.agentType,
+          request.source,
+          seedTitle,
+          startedAt,
+          request.attachments,
+        ),
     );
   }
 

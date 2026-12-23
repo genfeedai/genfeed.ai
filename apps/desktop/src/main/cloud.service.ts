@@ -27,6 +27,8 @@ import type {
 } from '@genfeedai/contracts/desktop';
 import type {
   IAgentExternalTurnInput,
+  IAgentLocalTurnHold,
+  IAgentLocalTurnStartInput,
   IAgentThreadExternalRuntime,
 } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces/ai/agent-ui-action.interface';
@@ -123,6 +125,9 @@ function readExternalRuntime(
   }
 
   return {
+    ...(typeof record.deviceId === 'string'
+      ? { deviceId: record.deviceId }
+      : {}),
     runtimeKey: record.runtimeKey,
     sessionId:
       typeof record.sessionId === 'string' &&
@@ -158,7 +163,7 @@ type AgentThreadResponse = {
 const CLOUD_REQUEST_TIMEOUT_MS = 30_000;
 
 /** The API answered with an error status. */
-class DesktopCloudResponseError extends Error {
+export class DesktopCloudResponseError extends Error {
   constructor(
     readonly status: number,
     statusText: string,
@@ -288,6 +293,50 @@ export class DesktopCloudService implements IDesktopDataService {
       return send();
     });
     return mapAgentThread(response);
+  }
+
+  /**
+   * Asks to run a turn on this computer. Null when the server predates this
+   * (a self-hosted server on an older release): the turn then runs as before.
+   */
+  async startLocalTurn(
+    threadId: string,
+    input: IAgentLocalTurnStartInput,
+  ): Promise<IAgentLocalTurnHold | null> {
+    try {
+      return await this.fetchJson<IAgentLocalTurnHold>(
+        `/agent/threads/${encodeURIComponent(threadId)}/local-turns`,
+        { body: JSON.stringify(input), method: 'POST' },
+      );
+    } catch (error) {
+      if (error instanceof DesktopCloudResponseError && error.status === 404) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  async renewLocalTurn(
+    threadId: string,
+    turnId: string,
+    fence: number,
+  ): Promise<boolean> {
+    const { isHeld } = await this.fetchJson<{ isHeld: boolean }>(
+      `/agent/threads/${encodeURIComponent(threadId)}/local-turns/${encodeURIComponent(turnId)}/renewals`,
+      { body: JSON.stringify({ fence }), method: 'POST' },
+    );
+    return isHeld;
+  }
+
+  async releaseLocalTurn(
+    threadId: string,
+    turnId: string,
+    fence: number,
+  ): Promise<void> {
+    await this.fetchJson(
+      `/agent/threads/${encodeURIComponent(threadId)}/local-turns/${encodeURIComponent(turnId)}/releases`,
+      { body: JSON.stringify({ fence }), method: 'POST' },
+    );
   }
 
   async listProjects(): Promise<IDesktopDataResult<IDesktopCloudProject[]>> {

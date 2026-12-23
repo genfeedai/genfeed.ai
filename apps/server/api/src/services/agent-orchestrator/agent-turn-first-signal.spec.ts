@@ -83,7 +83,7 @@ function setup() {
     }),
   };
   const lane = {
-    runExclusive: vi.fn(async (_threadId: string, run: () => Promise<void>) => {
+    runHostedTurn: vi.fn(async (_turn: unknown, run: () => Promise<void>) => {
       laneEntered.resolve();
       await laneGate.promise;
       await run();
@@ -179,7 +179,7 @@ describe('agent turn first signal', () => {
     h.settingsGate.resolve();
     await h.promptEntered.promise;
     expect(h.publisher.publishTurnPhase).toHaveBeenCalledTimes(1);
-    expect(h.lane.runExclusive).not.toHaveBeenCalled();
+    expect(h.lane.runHostedTurn).not.toHaveBeenCalled();
     h.promptGate.resolve();
     await h.laneEntered.promise;
     expect(h.publisher.publishTurnPhase).toHaveBeenNthCalledWith(2, {
@@ -192,7 +192,7 @@ describe('agent turn first signal', () => {
     });
     expect(
       h.publisher.publishTurnPhase.mock.invocationCallOrder[1],
-    ).toBeLessThan(h.lane.runExclusive.mock.invocationCallOrder[0]);
+    ).toBeLessThan(h.lane.runHostedTurn.mock.invocationCallOrder[0]);
     expect(h.streamLoop.runStreamLoop).not.toHaveBeenCalled();
     expect(h.publisher.publishStreamStart).not.toHaveBeenCalled();
     h.laneGate.resolve();
@@ -253,7 +253,7 @@ describe('agent turn first signal', () => {
     expect(h.publisher.publishTurnPhase).not.toHaveBeenCalled();
     expect(h.settings.findOne).not.toHaveBeenCalled();
     expect(h.context.resolveSystemPromptAndModel).not.toHaveBeenCalled();
-    expect(h.lane.runExclusive).not.toHaveBeenCalled();
+    expect(h.lane.runHostedTurn).not.toHaveBeenCalled();
     expect(h.streamLoop.runStreamLoop).not.toHaveBeenCalled();
   });
 });

@@ -105,6 +105,7 @@ describe.skipIf(!connectionString)(
         {} as never,
         logger as never,
         {} as never,
+        {} as never,
       );
     const comments = () =>
       new TaskCommentsService(

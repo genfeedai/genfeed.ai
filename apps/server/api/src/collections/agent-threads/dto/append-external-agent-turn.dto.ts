@@ -114,6 +114,15 @@ export class AppendExternalAgentTurnDto implements IAgentExternalTurnInput {
   @IsISO8601()
   readonly completedAt?: string;
 
+  @ApiPropertyOptional({
+    description:
+      'The fence the turn was started with. Without the hold, the turn is stored and changes nothing else.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  readonly fence?: number;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

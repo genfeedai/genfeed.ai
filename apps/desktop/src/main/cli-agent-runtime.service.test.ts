@@ -19,6 +19,7 @@ import {
   DesktopCliAgentRuntimeService,
   parseDesktopCliAgentTurnRequest,
 } from './cli-agent-runtime.service';
+import { DesktopCloudResponseError } from './cloud.service';
 
 const TOKEN = 'gf_live_desktop_secret_key';
 
@@ -108,6 +109,7 @@ describe('DesktopCliAgentRuntimeService', () => {
     new DesktopCliAgentRuntimeService({
       localControlPlane,
       cloud,
+      getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
       getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
       getSessionToken: () => session,
       killProcessTree: (target) => {
@@ -154,6 +156,9 @@ describe('DesktopCliAgentRuntimeService', () => {
       created: [],
       getAgentThread: async (threadId) => thread({ id: threadId }),
       getLocalTurnCards: async () => [],
+      releaseLocalTurn: async () => undefined,
+      renewLocalTurn: async () => true,
+      startLocalTurn: async () => null,
     };
   });
 
@@ -946,6 +951,127 @@ describe('DesktopCliAgentRuntimeService', () => {
     });
   });
 
+  describe('the hold on the thread (#14336)', () => {
+    let releases: number[];
+
+    beforeEach(() => {
+      releases = [];
+      cloud.startLocalTurn = async () => ({ deviceId: 'device-1', fence: 7 });
+      cloud.releaseLocalTurn = async (_threadId, _turnId, fence) => {
+        releases.push(fence);
+      };
+    });
+
+    const startTurn = (service: DesktopCliAgentRuntimeService) =>
+      service.startTurn(
+        {
+          prompt: 'Draft',
+          runtimeKey: 'local/claude-cli',
+          threadId: 'thread-1',
+          turnId: 'turn-hold1',
+        },
+        (event) => events.push(event),
+      );
+    const reply = () => {
+      child.emitLines([
+        { result: 'Done', session_id: 'sess-2', type: 'result' },
+      ]);
+      child.close(0);
+    };
+
+    it('starts nothing when another place runs the thread', async () => {
+      cloud.startLocalTurn = async () => {
+        throw new DesktopCloudResponseError(409, 'Conflict');
+      };
+
+      await expect(startTurn(createService())).rejects.toThrow(
+        'belongs to another computer',
+      );
+      expect(spawnCalls).toEqual([]);
+    });
+
+    it('saves the reply under its hold', async () => {
+      await startTurn(createService());
+      reply();
+
+      await waitForTerminalEvent();
+      expect(appended[0]?.input.fence).toBe(7);
+      expect(releases).toEqual([]);
+    });
+
+    it('stops the turn when the thread was moved away', async () => {
+      cloud.renewLocalTurn = async () => false;
+      await startTurn(createService({ holdRenewMs: 5 }));
+
+      await waitForTerminalEvent();
+      expect(turnError()?.code).toBe('cancelled');
+      expect(child.killedWith).toEqual(['tree']);
+    });
+
+    it('keeps running when a renewal does not get through', async () => {
+      let renewals = 0;
+      cloud.renewLocalTurn = async () => {
+        renewals += 1;
+        throw new TypeError('fetch failed');
+      };
+      await startTurn(createService({ holdRenewMs: 5 }));
+      await waitFor(() => renewals > 2);
+
+      expect(child.killedWith).toEqual([]);
+      reply();
+      await waitForTerminalEvent();
+      expect(appended).toHaveLength(1);
+    });
+
+    it('gives the thread back when the CLI cannot be launched', async () => {
+      const service = createService({
+        spawnProcess: () => {
+          throw new Error('spawn failed');
+        },
+      });
+      await startTurn(service).catch(() => undefined);
+
+      await waitFor(() => releases.length === 1);
+      expect(releases).toEqual([7]);
+    });
+
+    it('gives the thread back when the turn could not be saved', async () => {
+      cloud.appendExternalAgentTurn = async () => {
+        throw new Error('Desktop cloud request failed: 500');
+      };
+      await startTurn(createService());
+      reply();
+
+      await waitFor(() => releases.length === 1);
+    });
+
+    it("resumes this computer's session, never another one's", async () => {
+      const session = (deviceId: string) => async () =>
+        thread({
+          externalRuntime: {
+            deviceId,
+            runtimeKey: 'local/claude-cli',
+            sessionId: 'sess-1',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+          },
+        });
+      cloud.getAgentThread = session('device-1');
+      await startTurn(createService());
+      reply();
+      await waitForTerminalEvent();
+      expect(spawnCalls[0]?.args).toContain('sess-1');
+
+      child = new FakeChild();
+      events = [];
+      cloud.getAgentThread = session('device-2');
+      await startTurn(createService());
+      expect(spawnCalls[1]?.args.join(' ')).not.toMatch(/sess-[12]/);
+      expect(spawnCalls[1]?.args.join(' ')).toContain('Context handoff');
+      reply();
+      await waitForTerminalEvent();
+    });
+  });
+
   it('saves a failed turn without the failure text', async () => {
     const service = createService();
     await service.startTurn(
@@ -1613,7 +1739,11 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
           createAgentThread: async () => thread(),
           getAgentThread: async () => thread(),
           getLocalTurnCards: async () => [],
+          releaseLocalTurn: async () => undefined,
+          renewLocalTurn: async () => true,
+          startLocalTurn: async () => null,
         },
+        getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
         getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
         getSessionToken: () => TOKEN,
         localControlPlane,
@@ -1770,7 +1900,11 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
           createAgentThread: async () => thread(),
           getAgentThread: async () => thread(),
           getLocalTurnCards: async () => [],
+          releaseLocalTurn: async () => undefined,
+          renewLocalTurn: async () => true,
+          startLocalTurn: async () => null,
         },
+        getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
         getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
         getSessionToken: () => TOKEN,
         localControlPlane,
@@ -1878,7 +2012,11 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
           createAgentThread: async () => staleCloudThread,
           getAgentThread: async () => staleCloudThread,
           getLocalTurnCards: async () => [],
+          releaseLocalTurn: async () => undefined,
+          renewLocalTurn: async () => true,
+          startLocalTurn: async () => null,
         },
+        getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
         getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
         getSessionToken: () => TOKEN,
         localControlPlane,

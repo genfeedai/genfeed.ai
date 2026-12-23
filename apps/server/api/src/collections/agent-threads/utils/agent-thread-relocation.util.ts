@@ -51,13 +51,31 @@ const deleteAgentThreadSharesForRelocation = traced(
 );
 
 /**
+ * A computer is registered inside one organization, so a thread that moves out
+ * goes back to the cloud. Its turn claim follows by composite-key cascade.
+ */
+async function detachAgentThreadDevicesForRelocation(
+  tx: Prisma.TransactionClient,
+  brandId: string,
+): Promise<void> {
+  // sql-risk-audit: ignore raw-sql-review -- Touches only the moving brand's threads that name a computer.
+  await tx.$executeRaw`
+    UPDATE "agent_threads"
+    SET "executionDeviceId" = NULL
+    WHERE "brandId" = ${brandId} AND "executionDeviceId" IS NOT NULL
+  `;
+}
+
+/**
  * Everything an agent thread needs before its brand moves to another
- * organization: straddling parent links are cleared and shares are dropped.
+ * organization: straddling parent links are cleared, shares are dropped and
+ * the computer it ran on is unlinked.
  */
 export const prepareAgentThreadsForRelocation = traced(
   'prepareAgentThreadsForRelocation',
   async (tx: Prisma.TransactionClient, brandId: string): Promise<void> => {
     await unlinkStraddlingAgentThreadParents(tx, brandId);
     await deleteAgentThreadSharesForRelocation(tx, brandId);
+    await detachAgentThreadDevicesForRelocation(tx, brandId);
   },
 );

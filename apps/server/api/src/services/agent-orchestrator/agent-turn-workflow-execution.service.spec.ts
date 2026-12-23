@@ -120,6 +120,9 @@ function setup(
       runExclusive: vi.fn(async (_id: string, run: () => Promise<void>) =>
         run(),
       ),
+      runHostedTurn: vi.fn(async (_turn: unknown, run: () => Promise<void>) =>
+        run(),
+      ),
     },
     { upsertBinding: vi.fn() },
     workflows,
