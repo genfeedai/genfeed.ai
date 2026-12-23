@@ -267,7 +267,7 @@ describe('AgentThreadsPanel', () => {
   it('starts a new thread from the top of the list, also while selecting', async () => {
     const onNewThread = vi.fn();
     const user = userEvent.setup();
-    renderPanel({ onNewThread });
+    renderPanel({ newThread: { onOpen: onNewThread } });
 
     await user.click(screen.getByRole('button', { name: 'New thread' }));
     await user.click(
@@ -278,8 +278,23 @@ describe('AgentThreadsPanel', () => {
     expect(onNewThread).toHaveBeenCalledTimes(2);
   });
 
+  it('links to the new thread page from the header, also while searching', async () => {
+    const user = userEvent.setup();
+    const href = '/acme/~/agent/new';
+    const { rerenderPanel } = renderPanel({ newThread: { href } });
+    const link = () => screen.getByRole('link', { name: 'New thread' });
+
+    expect(link()).toHaveAttribute('href', href);
+    expect(link()).not.toHaveAttribute('aria-current');
+    await user.click(screen.getByTestId('agent-threads-panel-search'));
+    expect(link()).toBeVisible();
+
+    rerenderPanel({ newThread: { href, isActive: true } });
+    expect(link()).toHaveAttribute('aria-current', 'page');
+  });
+
   it('keeps the New thread button when the list is empty', () => {
-    renderPanel({ onNewThread: vi.fn(), threads: [] });
+    renderPanel({ newThread: { onOpen: vi.fn() }, threads: [] });
 
     expect(screen.getByRole('button', { name: 'New thread' })).toBeVisible();
   });

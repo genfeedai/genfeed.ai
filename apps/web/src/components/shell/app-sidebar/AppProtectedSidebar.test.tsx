@@ -124,8 +124,21 @@ vi.mock('@/components/shell/app-rail/RailAccount', () => ({
   ),
 }));
 vi.mock('@/components/workspace-shell/AgentThreadsPanel', () => ({
-  default: ({ assistantHref, brandId, paging }: AgentThreadsPanelProps) => (
+  default: ({
+    assistantHref,
+    brandId,
+    newThread,
+    paging,
+  }: AgentThreadsPanelProps) => (
     <div data-testid="threads">
+      {newThread?.href ? (
+        <a
+          aria-current={newThread.isActive ? 'page' : undefined}
+          href={newThread.href}
+        >
+          New thread
+        </a>
+      ) : null}
       {assistantHref ? <a href={assistantHref}>Assistant</a> : null}
       {paging?.hasMore ? (
         <button onClick={() => paging.loadMore(brandId ?? null)} type="button">
@@ -225,21 +238,30 @@ describe('AppProtectedSidebar', () => {
     });
   });
 
-  it('opens with New thread, Library, Calendar and Analytics above the threads', () => {
+  it('opens with Library, Calendar and Analytics above the threads', () => {
     renderSidebar();
 
-    expect(pageNames()).toEqual([
-      'New thread',
-      'Library',
-      'Calendar',
-      'Analytics',
-    ]);
+    expect(pageNames()).toEqual(['Library', 'Calendar', 'Analytics']);
     expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute(
       'href',
       expect.stringContaining('/publishing/calendar'),
     );
     expect(screen.getByTestId('threads')).toBeInTheDocument();
     expect(screen.getByTestId('account')).toBeInTheDocument();
+  });
+
+  it('starts a new thread from the Threads header, and closes the drawer', () => {
+    state.pathname = '/acme/brand/agent/new';
+    const onClose = vi.fn();
+    renderSidebar({ onClose });
+
+    const link = within(screen.getByTestId('threads')).getByRole('link', {
+      name: 'New thread',
+    });
+    expect(link).toHaveAttribute('href', '/acme/brand/agent/new');
+    expect(link).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(link);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   describe('while the pages the organization has are not known', () => {
@@ -254,7 +276,6 @@ describe('AppProtectedSidebar', () => {
       renderSidebar();
 
       expect(rows()).toEqual([
-        'New thread',
         'Library',
         'app-sidebar-page-pending-publishing',
         'app-sidebar-page-pending-analytics',
@@ -268,7 +289,7 @@ describe('AppProtectedSidebar', () => {
       const held = screen.getByTestId('app-sidebar-page-pending-publishing');
       expect(held).toHaveAttribute('aria-hidden', 'true');
       expect(held.querySelector('a, button, input, [tabindex]')).toBeNull();
-      expect(pageNames()).toEqual(['New thread', 'Library']);
+      expect(pageNames()).toEqual(['Library']);
       expect(openMore().queryByRole('link', { name: 'Calendar' })).toBeNull();
       expect(
         CommandPaletteService.getAllCommands().map(({ label }) => label),

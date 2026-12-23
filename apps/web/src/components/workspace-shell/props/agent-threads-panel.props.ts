@@ -50,6 +50,14 @@ interface AgentThreadBrand {
   logoUrl?: string | null;
 }
 
+export interface NewThreadButtonProps {
+  /** The new thread's page. Leave out where `onOpen` starts one in place. */
+  href?: string;
+  /** That page is on screen. */
+  isActive?: boolean;
+  onOpen?: () => void;
+}
+
 export interface AgentThreadsPanelProps {
   apiService: AgentThreadsPanelApi;
   /**
@@ -87,8 +95,8 @@ export interface AgentThreadsPanelProps {
   isLoadingMoreResolved?: boolean;
   /** The first read of the resolved threads is still running. */
   isLoadingResolved?: boolean;
-  /** Starts a new thread. Leave out to hide the button. */
-  onNewThread?: () => void;
+  /** Starts a new thread, from the header. Leave out to hide the button. */
+  newThread?: NewThreadButtonProps;
   /** Loads the next page of resolved threads. Leave out to hide the action. */
   onLoadMoreResolved?: () => void | Promise<void>;
   /** Threads with a resolve or reopen in flight. */

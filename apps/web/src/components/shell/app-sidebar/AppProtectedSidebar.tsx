@@ -414,15 +414,6 @@ function AppProtectedSidebarContent({
         more={
           <AppSidebarMore onKeepChange={handleKeepChange} pages={morePages} />
         }
-        newThread={
-          isAgentAvailable
-            ? {
-                href: newThreadHref,
-                isActive: agentPath === APP_ROUTES.AGENT.NEW,
-                label: translate('newThread'),
-              }
-            : undefined
-        }
         onUnpinPage={(pageId) => handleKeepChange(pageId, false)}
         pages={sidebarPages}
         search={search}
@@ -436,6 +427,14 @@ function AppProtectedSidebarContent({
             brandId={brandId || null}
             getThreadHref={buildThreadHref}
             isAssistantOpen={agentPath === APP_ROUTES.AGENT.ROOT}
+            newThread={
+              isAgentAvailable
+                ? {
+                    href: newThreadHref,
+                    isActive: agentPath === APP_ROUTES.AGENT.NEW,
+                  }
+                : undefined
+            }
             onReopenThread={resolution.reopenThread}
             onResolveThread={resolution.resolveThread}
             openThreadId={extractAgentConversationId(pathname)}

@@ -48,7 +48,6 @@ export interface AppSidebarFrameProps {
   label: string;
   /** The "More" entry, under the pages. */
   more?: ReactNode;
-  newThread?: Pick<AppSidebarPage, 'href' | 'isActive' | 'label' | 'onOpen'>;
   /** Moves a page's row to More. Leave out where the rows are fixed. */
   onUnpinPage?: (pageId: string) => void;
   pages: readonly (AppSidebarPage | AppSidebarPendingPage)[];

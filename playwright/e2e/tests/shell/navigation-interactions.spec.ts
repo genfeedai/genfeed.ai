@@ -318,7 +318,6 @@ test.describe('Shell — navigation interactions', () => {
         ),
       )
       .toEqual([
-        'app-sidebar-new-thread',
         'app-sidebar-page-library',
         'app-sidebar-page-publishing',
         'app-sidebar-page-analytics',
@@ -327,6 +326,11 @@ test.describe('Shell — navigation interactions', () => {
     await expect(
       sidebar.getByTestId('app-sidebar-page-workspace'),
     ).toHaveAttribute('aria-current', 'page');
+    await expect(
+      sidebar
+        .getByTestId('agent-threads-panel')
+        .getByRole('link', { name: 'New thread' }),
+    ).toBeVisible();
 
     const settings = sidebar
       .getByTestId('app-rail-account')

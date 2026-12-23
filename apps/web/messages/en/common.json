@@ -1765,7 +1765,6 @@
   },
   "appSidebar": {
     "navigation": "Main navigation",
-    "newThread": "New thread",
     "calendar": "Calendar",
     "more": "More",
     "pinPage": "Pin {page} to sidebar",
@@ -2185,7 +2184,6 @@
     "pageTitle": "Start",
     "pageDescription": "See Genfeed before you sign in: start a thread, look around with sample content, and get the Mac app.",
     "navLabel": "Genfeed",
-    "newThread": "New thread",
     "library": "Library",
     "calendar": "Calendar",
     "analytics": "Analytics",

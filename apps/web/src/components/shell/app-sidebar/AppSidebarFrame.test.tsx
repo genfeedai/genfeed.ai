@@ -14,7 +14,6 @@ describe('AppSidebarFrame', () => {
     render(
       <AppSidebarFrame
         label="Main navigation"
-        newThread={{ href: '/', isActive: true, label: 'New thread' }}
         pages={[
           {
             href: '/login',
@@ -91,7 +90,6 @@ describe('AppSidebarFrame', () => {
         footer={<p>Account</p>}
         label="Main navigation"
         more={<p>More</p>}
-        newThread={{ href: '/', isActive: false, label: 'New thread' }}
         pages={[
           { href: '/lib', icon: Library, id: 'library', label: 'Library' },
         ]}

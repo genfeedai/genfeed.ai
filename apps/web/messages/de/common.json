@@ -427,7 +427,6 @@
   },
   "appSidebar": {
     "navigation": "Hauptnavigation",
-    "newThread": "Neuer Thread",
     "calendar": "Kalender",
     "more": "Mehr",
     "pinPage": "{page} an die Seitenleiste anheften",
@@ -2185,7 +2184,6 @@
     "pageTitle": "Start",
     "pageDescription": "Sehen Sie sich Genfeed vor der Anmeldung an: Starten Sie einen Thread, entdecken Sie Beispielinhalte und laden Sie die Mac-App.",
     "navLabel": "Genfeed",
-    "newThread": "Neuer Thread",
     "library": "Bibliothek",
     "calendar": "Kalender",
     "analytics": "Analysen",
