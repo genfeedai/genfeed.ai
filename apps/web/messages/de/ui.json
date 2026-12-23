@@ -1051,7 +1051,7 @@
     "messageOne": "„{label}“ aus Genfeed löschen? Das lässt sich nicht rückgängig machen.",
     "messageMany": "{count} Beiträge aus Genfeed löschen? Das lässt sich nicht rückgängig machen.",
     "publishedNotice": "Ein veröffentlichter Beitrag bleibt in seinem sozialen Netzwerk online, sofern Sie ihn dort nicht auch löschen.",
-    "deleteOnPlatform": "Auch in seinem sozialen Netzwerk löschen. Funktioniert auf X und Mastodon; in jedem anderen Netzwerk bleibt der Beitrag online und Sie entfernen ihn dort.",
+    "deleteOnPlatform": "Auch in seinem sozialen Netzwerk löschen. Funktioniert auf X, Mastodon und Facebook-Seiten; in jedem anderen Netzwerk bleibt der Beitrag online und Sie entfernen ihn dort.",
     "platformSummary": "Auch im Netzwerk gelöscht: {count}.",
     "includeMedia": "Auch die Medien aus der Bibliothek löschen, die diese Beiträge verwenden. Medien, die ein anderer Beitrag nutzt, bleiben erhalten.",
     "confirm": "Löschen",

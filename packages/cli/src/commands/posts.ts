@@ -91,7 +91,7 @@ postsCommand
   .option('--with-media', 'Also delete the Library media only this post uses')
   .option(
     '--on-platform',
-    'Also delete the post on its social network first (X and Mastodon; refused on other platforms)'
+    'Also delete the post on its social network first (X, Mastodon and Facebook Pages; refused on other platforms)'
   )
   .option('-f, --force', 'Skip confirmation')
   .option('--json', 'Output as JSON')

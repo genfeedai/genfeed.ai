@@ -1051,7 +1051,7 @@
     "messageOne": "¿Eliminar «{label}» de Genfeed? No se puede deshacer.",
     "messageMany": "¿Eliminar {count} publicaciones de Genfeed? No se puede deshacer.",
     "publishedNotice": "Una publicación ya publicada sigue visible en su red social a menos que la elimines también allí.",
-    "deleteOnPlatform": "Eliminarla también en su red social. Funciona en X y Mastodon; en cualquier otra red la publicación sigue visible y la quitas allí.",
+    "deleteOnPlatform": "Eliminarla también en su red social. Funciona en X, Mastodon y páginas de Facebook; en cualquier otra red la publicación sigue visible y la quitas allí.",
     "platformSummary": "También eliminadas en la red: {count}.",
     "includeMedia": "Eliminar también los medios de la biblioteca que usan estas publicaciones. Los medios que use otra publicación se conservan.",
     "confirm": "Eliminar",

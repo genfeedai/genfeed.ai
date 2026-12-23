@@ -12,6 +12,7 @@ import { YoutubeMemberApprovalRequiredException } from '@api/publish-approvals/y
 import type { BeehiivService } from '@api/services/integrations/beehiiv/services/beehiiv.service';
 import type { DevtoService } from '@api/services/integrations/devto/services/devto.service';
 import type { DiscordWebhookService } from '@api/services/integrations/discord/services/discord-webhook.service';
+import type { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import type { GhostService } from '@api/services/integrations/ghost/services/ghost.service';
 import type { GoogleBusinessService } from '@api/services/integrations/google-business/services/google-business.service';
 import type { LinkedInPostEditService } from '@api/services/integrations/linkedin/services/linkedin-post-edit.service';
@@ -59,6 +60,7 @@ function build(
     credentialToken?: string;
     devtoFails?: boolean;
     discordFails?: boolean;
+    facebookFails?: boolean;
     ghostFails?: boolean;
     googleBusinessFails?: boolean;
     linkedinFails?: boolean;
@@ -95,6 +97,7 @@ function build(
     beehiiv: { content?: string; title?: string };
     devto: { aiDisclosureLevel?: string; body?: string; title?: string };
     discord: string;
+    facebook: string;
     ghost: { html?: string; title?: string };
     googleBusiness: string;
     linkedin: string;
@@ -109,6 +112,7 @@ function build(
     beehiiv: {},
     devto: {},
     discord: 'Old text',
+    facebook: 'Old text',
     ghost: {},
     googleBusiness: 'Old text',
     linkedin: 'Old text',
@@ -178,6 +182,19 @@ function build(
         title: input.title,
       };
       return {};
+    },
+  };
+  const facebook = {
+    updatePostMessage: async (
+      _organizationId: string,
+      brandId: string,
+      postId: string,
+      message: string,
+      credentialId: string,
+    ) => {
+      asked.push(`facebook|${brandId}|${postId}|${credentialId}`);
+      if (options.facebookFails) throw new Error('(#200) Permissions error');
+      network.facebook = message;
     },
   };
   const linkedin = {
@@ -346,6 +363,7 @@ function build(
     posts as unknown as PostsService,
     mastodon as unknown as MastodonService,
     devto as unknown as DevtoService,
+    facebook as unknown as FacebookService,
     linkedin as unknown as LinkedInPostEditService,
     youtube as unknown as YoutubeService,
     reddit as unknown as RedditPostEditService,
@@ -868,6 +886,69 @@ describe('PostPlatformEditService', () => {
       await expect(
         service.editPost({ ...params, description: 'Fixed' }),
       ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(asked).toEqual([]);
+      expect(genfeed.description).toBe('<p>Old text</p>');
+    });
+  });
+
+  describe('Facebook', () => {
+    const pagePost = {
+      _count: { ingredientLinks: 1 },
+      externalId: '1001_2002',
+      platform: 'facebook',
+      url: 'https://www.facebook.com/1001_2002',
+    };
+
+    it('edits the text of a Page post with the account it was published from, then stores it', async () => {
+      const { asked, genfeed, network, service } = build({ post: pagePost });
+
+      const result = await service.editPost({
+        ...params,
+        description: '<p>Fixed text</p>',
+      });
+
+      expect(asked).toEqual(['facebook|brand-1|1001_2002|cred-1']);
+      expect(network.facebook).toBe('Fixed text');
+      expect(genfeed.description).toBe('<p>Fixed text</p>');
+      expect(result.editedOnPlatform).toBe(true);
+    });
+
+    it('changes nothing in Genfeed when Facebook refuses', async () => {
+      const { genfeed, network, service } = build({
+        facebookFails: true,
+        post: pagePost,
+      });
+
+      await expect(
+        service.editPost({ ...params, description: 'Fixed' }),
+      ).rejects.toThrow(/Facebook did not accept the edit/);
+
+      expect(network.facebook).toBe('Old text');
+      expect(genfeed.description).toBe('<p>Old text</p>');
+    });
+
+    it('says a published video cannot be edited, without calling Facebook', async () => {
+      const { asked, genfeed, service } = build({
+        post: { ...pagePost, externalId: '3003' },
+      });
+
+      const refused = service.editPost({ ...params, description: 'Fixed' });
+      await expect(refused).rejects.toBeInstanceOf(BadRequestException);
+      await expect(refused).rejects.toThrow(/text of a published video/);
+
+      expect(asked).toEqual([]);
+      expect(genfeed.description).toBe('<p>Old text</p>');
+    });
+
+    it('never edits through another account when the post has none', async () => {
+      const { asked, genfeed, service } = build({
+        post: { ...pagePost, credentialId: null },
+      });
+
+      await expect(
+        service.editPost({ ...params, description: 'Fixed' }),
+      ).rejects.toBeInstanceOf(BadGatewayException);
 
       expect(asked).toEqual([]);
       expect(genfeed.description).toBe('<p>Old text</p>');

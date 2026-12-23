@@ -18,6 +18,7 @@ import type { PostDetailPlatformEditProps } from '@/props/components/post-detail
 export default function PostDetailPlatformEdit({
   description,
   hasTitle,
+  isTextEditable,
   label,
   platformLabel,
   onSave,
@@ -69,9 +70,13 @@ export default function PostDetailPlatformEdit({
           <h2 className="text-sm font-medium text-muted-foreground">
             {translate('title', { platform: platformLabel })}
           </h2>
-          <p className="text-xs text-muted-foreground">{translate('hint')}</p>
+          <p className="text-xs text-muted-foreground">
+            {isTextEditable
+              ? translate('hint')
+              : translate('videoLocked', { platform: platformLabel })}
+          </p>
         </div>
-        {isEditing ? null : (
+        {isEditing || !isTextEditable ? null : (
           <Button
             label={translate('edit')}
             onClick={open}

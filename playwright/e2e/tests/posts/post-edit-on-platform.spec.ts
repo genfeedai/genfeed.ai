@@ -12,6 +12,7 @@ import { PostsPage } from '../../pages/posts.page';
 const publishedAt = '2026-12-01T09:00:00.000Z';
 
 interface PublishedPostMock {
+  externalId?: string;
   id: string;
   platform: string;
 }
@@ -23,6 +24,16 @@ const mastodonPost: PublishedPostMock = {
 const linkedinPost: PublishedPostMock = {
   id: 'post-linkedin-edit',
   platform: 'linkedin',
+};
+const facebookPhotoPost: PublishedPostMock = {
+  externalId: '1001_2002',
+  id: 'post-facebook-photo-edit',
+  platform: 'facebook',
+};
+const facebookVideoPost: PublishedPostMock = {
+  externalId: '3003',
+  id: 'post-facebook-video-edit',
+  platform: 'facebook',
 };
 const youtubePost: PublishedPostMock = {
   id: 'post-youtube-edit',
@@ -100,7 +111,7 @@ test.describe('Post Detail — edit a published post on its network', () => {
                   category: 'text',
                   createdAt: publishedAt,
                   description: state.description,
-                  externalId: 'status-1',
+                  externalId: post.externalId ?? 'status-1',
                   label: '',
                   platform: post.platform,
                   publicationDate: publishedAt,
@@ -168,6 +179,50 @@ test.describe('Post Detail — edit a published post on its network', () => {
     await expect
       .poll(() => edits)
       .toEqual([{ description: '<p>Fixed LinkedIn text</p>' }]);
+  });
+
+  test('edits the text of a Facebook Page post', async ({
+    authenticatedPage,
+  }) => {
+    const edits: Array<Record<string, unknown>> = [];
+    const state = { description: '<p>Old Facebook text</p>' };
+    await mockPublishedPost(authenticatedPage, facebookPhotoPost, state, edits);
+
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(facebookPhotoPost.id);
+
+    const section = authenticatedPage.getByTestId('post-detail-platform-edit');
+    await expect(section).toBeVisible({ timeout: 15000 });
+
+    await section.getByRole('button', { name: 'Edit post' }).click();
+    await expect(section.getByLabel('Title')).toHaveCount(0);
+    await section.getByLabel('Post text').fill('Fixed Facebook text');
+    await section.getByRole('button', { name: 'Update on Facebook' }).click();
+
+    await expect
+      .poll(() => edits)
+      .toEqual([{ description: '<p>Fixed Facebook text</p>' }]);
+  });
+
+  test('says a Facebook video cannot be edited and offers no button', async ({
+    authenticatedPage,
+  }) => {
+    await mockPublishedPost(
+      authenticatedPage,
+      facebookVideoPost,
+      { description: '<p>About the video</p>' },
+      [],
+    );
+
+    const postsPage = new PostsPage(authenticatedPage);
+    await postsPage.gotoPostDetail(facebookVideoPost.id);
+
+    const section = authenticatedPage.getByTestId('post-detail-platform-edit');
+    await expect(section).toContainText(
+      'Facebook does not let apps change the text of a published video.',
+      { timeout: 15000 },
+    );
+    await expect(section.getByRole('button')).toHaveCount(0);
   });
 
   test('edits a YouTube video title and description', async ({

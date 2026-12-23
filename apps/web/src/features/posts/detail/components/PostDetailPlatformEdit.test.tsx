@@ -15,12 +15,14 @@ vi.mock('next-intl', () => ({
       textLabel: 'Post text',
       title: `Edit on ${values?.platform}`,
       titleLabel: 'Title',
+      videoLocked: `${values?.platform} does not let apps edit videos`,
     })[key] ?? key,
 }));
 
 const baseProps = {
   description: '<p>Old text</p>',
   hasTitle: false,
+  isTextEditable: true,
   label: '',
   platformLabel: 'Mastodon',
 };
@@ -88,5 +90,22 @@ describe('PostDetailPlatformEdit', () => {
     );
 
     expect(onSave).toHaveBeenCalledWith({ label: 'New title' });
+  });
+
+  it('explains a post the network cannot edit instead of offering the button', () => {
+    render(
+      <PostDetailPlatformEdit
+        {...baseProps}
+        isTextEditable={false}
+        onSave={vi.fn()}
+        platformLabel="Facebook"
+      />,
+    );
+
+    expect(
+      screen.getByText('Facebook does not let apps edit videos'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Hint')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

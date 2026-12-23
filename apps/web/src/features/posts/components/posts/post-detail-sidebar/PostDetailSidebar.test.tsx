@@ -812,6 +812,7 @@ describe('PostDetailSidebar', () => {
             platformEdit: {
               description: '<p>copy</p>',
               hasTitle: false,
+              isTextEditable: true,
               label: '',
               onSave: vi.fn().mockResolvedValue(true),
               platformLabel: 'X',
