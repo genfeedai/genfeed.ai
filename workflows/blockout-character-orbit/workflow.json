@@ -3,7 +3,7 @@
   "label": "Blockout Character Orbit",
   "category": "generation",
   "version": 1,
-  "description": "Turn one picture of your characters into a vertical 10-second video in which the camera goes once around them. First a gray-box blockout is drawn with every angle centered on the characters and the turn always in the same direction. You check those angles, then the video model follows the blockout with your characters and scene. Choose snapped angles, quick cuts or one smooth turn. Drawing the blockout uses no generation model; the final video is the paid step.",
+  "description": "Turn one picture of your characters into a vertical 10-second video in which they walk in, the camera goes once around them as they turn after it, and they walk out. First a gray-box blockout is drawn with every angle centered on the characters and the turn always in the same direction. You check those angles, then the video model follows the blockout with your characters and scene. Choose snapped angles, quick cuts or one smooth turn. Drawing the blockout uses no generation model; the final video is the paid step.",
   "icon": "video",
   "inputVariables": [
     {
@@ -46,10 +46,10 @@
     {
       "key": "scene",
       "label": "Scene",
-      "description": "What the characters do, where they are, and the look. Leave the camera out: the blockout sets it.",
+      "description": "Where the characters are, their attitude and the look. Leave out the camera and where people walk: the blockout sets both.",
       "type": "text",
       "required": true,
-      "defaultValue": "They stand still and look ahead, breathing naturally, on a quiet city street at golden hour. Photorealistic, soft warm light, shallow depth of field."
+      "defaultValue": "A rain-soaked city crossing at night, neon signs reflected in the puddles, steam rising from the street. They move with swagger, like a music video, with wind in their hair and clothes. Photorealistic, moody, high contrast."
     }
   ],
   "nodes": [
@@ -116,7 +116,7 @@
           "inputName": "scene",
           "inputType": "text",
           "required": true,
-          "defaultValue": "They stand still and look ahead, breathing naturally, on a quiet city street at golden hour. Photorealistic, soft warm light, shallow depth of field."
+          "defaultValue": "A rain-soaked city crossing at night, neon signs reflected in the puddles, steam rising from the street. They move with swagger, like a music video, with wind in their hair and clothes. Photorealistic, moody, high contrast."
         }
       }
     },
@@ -171,7 +171,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "@Video1 is a gray-box blockout. Use it only for the camera: follow its path, angles, framing, cuts, speed and timing exactly from the first frame to the last. The camera makes one full turn around the main characters, always in the same direction, and they stay in the middle of the frame at every angle. The characters do not spin: the camera travels around them, so the background behind them changes.\n\n@Image1 shows the main characters. Keep their faces, hair, clothes and proportions the same from every angle. From the side and from behind, each character wears exactly the clothes shown in @Image1 and nothing over them. In the opening frame of @Video1 the figures stand in the same left-to-right order as the characters in @Image1: match them by that order and follow each one around the turn. The colors of the figures are only labels and never appear on clothes or anything else.\n\nScene: {{scene}}\n\nReplace every figure, block and floor line of the blockout with the real scene. The gray blocks only mark where the background stands: put fitting parts of the setting there. Show no gray blocks, flat colored figures, grid lines, text or watermarks.",
+            "template": "@Video1 is a gray-box blockout. Follow its camera and its action exactly from the first frame to the last: the path, angles, framing, cuts, speed and timing. The camera makes one full turn around the main characters, always in the same direction, so the background behind them changes at every angle.\n\nThe characters do what the figures in @Video1 do, at the same moments. The picture opens without them. They walk in from the right, then keep turning on the spot after the camera, looking into the lens, and at the end they walk out of the picture. They move naturally, with real weight, swinging arms and moving clothes.\n\n@Image1 shows the main characters. Keep their faces, hair, clothes and proportions the same from every angle. From the side and from behind, each character wears exactly the clothes shown in @Image1 and nothing over them. Once the figures in @Video1 have walked in, they stand in the same left-to-right order as the characters in @Image1: match them by that order and follow each one to the end. The colors of the figures are only labels and never appear on clothes or anything else.\n\nScene: {{scene}}\n\nThe real scene fills the whole picture. Every gray block in @Video1 stands for a finished part of that setting, such as a building, a tree or a parked car: draw that object in its place, never a plain slab. Show no flat colored figures, grid lines, text overlays or watermarks.",
             "variables": {}
           }
         }

@@ -2,6 +2,7 @@ import {
   figurePositions,
   type OrbitBlockoutScene,
   orbitCamera,
+  orbitCast,
   renderOrbitFrame,
 } from '@files/services/orbit-blockout/orbit-blockout.scene';
 import { ORBIT_BLOCKOUT_MOVES } from '@genfeedai/contracts/constants';
@@ -117,7 +118,10 @@ describe('orbit blockout', () => {
     (characters, width, height) => {
       const shot = scene({ characters, height, move: 'smooth', width });
       const colors = (['red', 'blue', 'yellow'] as const).slice(0, characters);
-      for (const seconds of times(shot).filter((_, index) => index % 6 === 0)) {
+      // Between the walk in and the walk out.
+      for (const seconds of times(shot).filter(
+        (time, index) => index % 6 === 0 && time >= 1.5 && time <= 6.5,
+      )) {
         const svg = renderOrbitFrame(shot, seconds);
         const extents = colors.map((color) => figureExtent(svg, color));
         const left = Math.min(...extents.map((extent) => extent.left));
@@ -154,8 +158,44 @@ describe('orbit blockout', () => {
     },
   );
 
-  it('opens with red, blue and yellow from left to right', () => {
-    const svg = renderOrbitFrame(scene({ characters: 3 }), 0);
+  it.each(
+    ORBIT_BLOCKOUT_MOVES.flatMap((move) =>
+      [1, 2, 3].map((characters) => [move, characters] as const),
+    ),
+  )('%s has all %i characters walk in and out', (move, characters) => {
+    const shot = scene({ characters, move });
+    const colors = (['red', 'blue', 'yellow'] as const).slice(0, characters);
+    const first = renderOrbitFrame(shot, 0);
+    const last = renderOrbitFrame(shot, shot.durationSeconds - 1 / FPS);
+    for (const color of colors) {
+      expect(figureExtent(first, color).left).toBeGreaterThanOrEqual(720);
+      expect(figureExtent(last, color).right).toBeLessThanOrEqual(0);
+    }
+  });
+
+  it.each(ORBIT_BLOCKOUT_MOVES)(
+    'turns the characters after the %s camera and never against it',
+    (move) => {
+      const shot = scene({ move });
+      const facings = times(shot).map((time) => orbitCast(shot, time).facing);
+      for (const [index, facing] of facings.entries()) {
+        if (index === 0) continue;
+        const change = facing - (facings[index - 1] as number);
+        expect(change).toBeGreaterThanOrEqual(0);
+        // A cut moves the camera, never the bodies.
+        expect(change).toBeLessThan(15);
+      }
+      for (const time of [2, 3, 4, 5, 6]) {
+        const behind =
+          orbitCamera(shot, time).angle - orbitCast(shot, time).facing;
+        expect(behind).toBeGreaterThan(0);
+        expect(behind).toBeLessThan(45);
+      }
+    },
+  );
+
+  it('stands red, blue and yellow from left to right once they are in', () => {
+    const svg = renderOrbitFrame(scene({ characters: 3, move: 'cuts' }), 0.95);
     const [red, blue, yellow] = (['red', 'blue', 'yellow'] as const).map(
       (color) => figureExtent(svg, color).left,
     );

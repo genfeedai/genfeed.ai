@@ -44,6 +44,13 @@ const SNAP_HOLD = 0.6;
 const SNAP_DRIFT = 0.1;
 /** Part of an angle step covered inside one cut; the cut jumps the rest. */
 const CUT_TRAVEL = 1 / 3;
+/** Angles that pass while the characters walk in, and again while they leave. */
+const WALK_ANGLES = 1.5;
+/** Metres covered by a full left and right step. */
+const STRIDE = 1.4;
+const WALK_SWING = 0.22;
+/** Small steps on the spot while turning after the camera. */
+const TURN_SWING = 0.07;
 const NEAR_PLANE = 0.1;
 
 const SHOULDER_RADIUS = 0.35;
@@ -74,16 +81,21 @@ const SCENERY = [
   { angle: 330, height: 0.9, width: 0.3 },
 ] as const;
 
-const FIGURE_PARTS: readonly { center: Vector; isFace?: true; size: Vector }[] =
-  [
-    { center: [-0.11, 0.42, 0], size: [0.17, 0.84, 0.2] },
-    { center: [0.11, 0.42, 0], size: [0.17, 0.84, 0.2] },
-    { center: [0, 1.13, 0], size: [0.42, 0.58, 0.24] },
-    { center: [-0.28, 1.1, 0], size: [0.12, 0.62, 0.16] },
-    { center: [0.28, 1.1, 0], size: [0.12, 0.62, 0.16] },
-    { center: [0, 1.6, 0], size: [0.25, 0.36, 0.26] },
-    { center: [0, 1.65, 0.14], isFace: true, size: [0.2, 0.09, 0.02] },
-  ];
+const FIGURE_PARTS: readonly {
+  center: Vector;
+  isFace?: true;
+  size: Vector;
+  /** Which way this limb swings while the other one goes the opposite way. */
+  swing?: 1 | -1;
+}[] = [
+  { center: [-0.11, 0.42, 0], swing: 1, size: [0.17, 0.84, 0.2] },
+  { center: [0.11, 0.42, 0], swing: -1, size: [0.17, 0.84, 0.2] },
+  { center: [0, 1.13, 0], size: [0.42, 0.58, 0.24] },
+  { center: [-0.28, 1.1, 0], swing: -1, size: [0.12, 0.62, 0.16] },
+  { center: [0.28, 1.1, 0], swing: 1, size: [0.12, 0.62, 0.16] },
+  { center: [0, 1.6, 0], size: [0.25, 0.36, 0.26] },
+  { center: [0, 1.65, 0.14], isFace: true, size: [0.2, 0.09, 0.02] },
+];
 
 const BOX_FACES: readonly { corners: readonly number[]; normal: Vector }[] = [
   { corners: [1, 5, 7, 3], normal: [1, 0, 0] },
@@ -145,16 +157,18 @@ export function figurePositions(characters: number): readonly Vector[] {
   return positions;
 }
 
+/** Reach of the whole group around the pivot, shoulders included. */
+const reachOfGroup = (characters: number): number =>
+  Math.max(...figurePositions(characters).map(([x, , z]) => Math.hypot(x, z))) +
+  SHOULDER_RADIUS;
+
 /** Closest camera distance at which every character fits from every side. */
 function closestDistance({
   characters,
   height,
   width,
 }: OrbitBlockoutScene): number {
-  const groupRadius =
-    Math.max(
-      ...figurePositions(characters).map(([x, , z]) => Math.hypot(x, z)),
-    ) + SHOULDER_RADIUS;
+  const groupRadius = reachOfGroup(characters);
   const halfHeight = Math.tan(VERTICAL_FOV / 2) * FRAME_FILL;
   const halfWidth = (halfHeight * width) / height;
   return (
@@ -204,16 +218,91 @@ export function orbitCamera(
   };
 }
 
-function sceneBoxes(scene: OrbitBlockoutScene): Box[] {
+/** Camera angle averaged over the last eighth of the clip: a body turning after it. */
+function followingAngle(scene: OrbitBlockoutScene, seconds: number): number {
+  const samples = 24;
+  const lag = scene.durationSeconds / ANGLES;
+  let total = 0;
+  for (let sample = 0; sample < samples; sample += 1)
+    total += orbitAngle(scene, seconds - (lag * (sample + 0.5)) / samples);
+  return total / samples;
+}
+
+/** How far sideways the group must be for the camera to miss all of it. */
+function outOfFrame(scene: OrbitBlockoutScene, seconds: number): number {
+  const { position } = orbitCamera(scene, seconds);
+  const radius = reachOfGroup(scene.characters);
+  const depth = Math.hypot(position[0], position[2]) + radius;
+  const halfWidth =
+    (depth * Math.tan(VERTICAL_FOV / 2) * scene.width) / scene.height;
+  return halfWidth + radius + WALK_SWING;
+}
+
+export type OrbitCast = {
+  /** Degrees the bodies face; the camera is met when it equals its angle. */
+  facing: number;
+  /** Where the whole group is, relative to its place around the pivot. */
+  offset: Vector;
+  /** Forward reach of the limbs in metres; its sign swaps with every step. */
+  swing: number;
+};
+
+/**
+ * The characters at a time. They walk in from the right, keep turning after
+ * the camera and walk out on the left. Bodies turn only the way the camera
+ * travels, so nobody ever moves against it.
+ */
+export function orbitCast(
+  scene: OrbitBlockoutScene,
+  seconds: number,
+): OrbitCast {
+  const { durationSeconds } = scene;
+  const walkSeconds = (durationSeconds * WALK_ANGLES) / ANGLES;
+  const entered = Math.min(Math.max(seconds / walkSeconds, 0), 1);
+  const left = Math.min(
+    Math.max((seconds - durationSeconds + walkSeconds) / walkSeconds, 0),
+    1,
+  );
+  const following = followingAngle(scene, seconds);
+  // Both walks go towards the left edge of the picture at that moment.
+  const enterHeading = -90;
+  const exitHeading = orbitAngle(scene, durationSeconds) - 90;
+  const enterTurn = easeInOut(Math.max(entered * 2 - 1, 0));
+  const exitTurn = easeInOut(Math.min(left * 2, 1));
+  const facing =
+    left > 0
+      ? following + (Math.max(exitHeading, following) - following) * exitTurn
+      : enterHeading + (following - enterHeading) * enterTurn;
+
+  // Slowing into place, then speeding up on the way out.
+  const toGo = (1 - entered) ** 1.4 * outOfFrame(scene, 0);
+  const gone = left ** 1.4 * outOfFrame(scene, durationSeconds);
+  const [enterX, , enterZ] = onCircle(enterHeading, toGo, 0);
+  const [exitX, , exitZ] = onCircle(exitHeading, gone, 0);
+  const walking = Math.max(1 - enterTurn, exitTurn);
+  const steps = (toGo + gone) / STRIDE + facing / 90;
+  return {
+    facing,
+    offset: [exitX - enterX, 0, exitZ - enterZ],
+    swing:
+      Math.sin(steps * 2 * Math.PI) *
+      (TURN_SWING + (WALK_SWING - TURN_SWING) * walking),
+  };
+}
+
+function sceneBoxes(scene: OrbitBlockoutScene, seconds: number): Box[] {
+  const { facing, offset, swing } = orbitCast(scene, seconds);
+  const yaw = (facing * Math.PI) / 180;
   const figures = figurePositions(scene.characters).flatMap(([x, , z], index) =>
-    FIGURE_PARTS.map(
-      ({ center, isFace, size }): Box => ({
-        center: [center[0] + x, center[1], center[2] + z],
+    FIGURE_PARTS.map(({ center, isFace, size, swing: side = 0 }): Box => {
+      const part = turn([center[0], center[1], center[2] + side * swing], yaw);
+      return {
+        center: [part[0] + x + offset[0], part[1], part[2] + z + offset[2]],
         color: isFace ? FACE_COLOR : (FIGURE_COLORS[index] as Vector),
         size,
-        yaw: 0,
-      }),
-    ),
+        yaw,
+      };
+    }),
   );
   // Outside the widest orbit, so scenery is only ever behind the characters.
   const reach = closestDistance(scene) * OPENING_DISTANCE;
@@ -277,7 +366,7 @@ export function renderOrbitFrame(
   }
 
   // Boxes never cross, so drawing the farthest first hides what is behind.
-  const polygons = sceneBoxes(scene)
+  const polygons = sceneBoxes(scene, seconds)
     .map((box) => ({
       box,
       distance: Math.hypot(...subtract(box.center, position)),
