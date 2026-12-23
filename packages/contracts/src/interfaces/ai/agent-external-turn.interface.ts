@@ -73,6 +73,8 @@ export interface IAgentLocalTurnStartInput {
   deviceName: string;
   /** Random id Desktop made for this installation. */
   installKey: string;
+  /** The member chose to take the thread over from another computer. */
+  isContinuedHere?: boolean;
   turnId: string;
 }
 

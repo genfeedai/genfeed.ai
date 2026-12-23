@@ -573,12 +573,12 @@
     "suggestionsAria": "Prompt-Vorschläge"
   },
   "localCliRuntime": {
-    "creditsNote": "Gehostete Laufzeiten verbrauchen Genfeed-Credits statt Ihres {runtime}-Abonnements.",
-    "notice": "{runtime} läuft auf Ihrem eigenen Computer, deshalb kann dieser Thread nicht aus dem Browser senden. Es wurde nichts gesendet, Ihr Entwurf bleibt erhalten.",
+    "creditsNote": "In der Cloud macht der Agent mit den gespeicherten Nachrichten weiter und verbraucht Genfeed-Credits statt Ihres {runtime}-Abonnements.",
+    "notice": "{runtime} läuft auf Ihrem eigenen Computer, deshalb kann diese Unterhaltung nicht aus dem Browser senden. Ihr Entwurf bleibt erhalten, und nichts wird ohne Ihre Wahl verschoben.",
     "openInDesktop": "In Desktop öffnen",
-    "switchToHosted": "Diesen Thread auf gehostet umstellen",
-    "title": "Dieser Thread läuft auf {runtime}",
-    "webBlocked": "Dieser Thread läuft auf {runtime}, das nur in Genfeed Desktop funktioniert. Ihr Entwurf bleibt erhalten. Stellen Sie diesen Thread auf gehostet um (verbraucht Genfeed-Credits) oder öffnen Sie ihn in Genfeed Desktop."
+    "switchToHosted": "In der Cloud fortsetzen",
+    "title": "Diese Unterhaltung läuft auf {runtime}",
+    "webBlocked": "Diese Unterhaltung läuft auf {runtime}, das nur in Genfeed Desktop funktioniert. Ihr Entwurf bleibt erhalten. Setzen Sie sie in der Cloud fort (verbraucht Genfeed-Credits) oder später in Genfeed Desktop."
   },
   "runFailureCard": {
     "getCredits": "Mehr Nutzung holen",

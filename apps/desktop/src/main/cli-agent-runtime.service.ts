@@ -22,11 +22,7 @@ import type {
   IDesktopCliAgentTurnRequest,
   IDesktopCloudAgentThread,
 } from '@genfeedai/contracts/desktop';
-import type {
-  IAgentExternalTurnInput,
-  IAgentLocalTurnHold,
-  IAgentLocalTurnStartInput,
-} from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
+import type { IAgentExternalTurnInput } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
 import {
   type LocalControlPlaneServer,
   resolveProviderFeatures,
@@ -71,14 +67,16 @@ import {
   type CliAgentTurnCardsClient,
 } from './cli-agent-turn-cards';
 import {
-  CliAgentTurnHold,
+  type CliAgentTurnHold,
   type CliAgentTurnHoldClient,
+  type CliAgentTurnStartClient,
+  holdCliAgentThread,
 } from './cli-agent-turn-hold';
 import {
   type CliAgentWorkspaceFolderOptions,
   confirmCliAgentWorkspaceFolder,
 } from './cli-agent-workspace-folder.util';
-import { DesktopCloudResponseError } from './cloud.service';
+import type { DesktopCloudThreadMessage } from './cloud.service';
 import type { DesktopDevice } from './desktop-device.service';
 
 export { classifyDesktopCliAgentFailure, parseDesktopCliAgentTurnRequest };
@@ -97,7 +95,8 @@ function redactSecrets(value: string): string {
 export interface DesktopCliAgentCloudClient
   extends CliAgentLiveFeedClient,
     CliAgentTurnCardsClient,
-    CliAgentTurnHoldClient {
+    CliAgentTurnHoldClient,
+    CliAgentTurnStartClient {
   appendExternalAgentTurn(
     threadId: string,
     input: IAgentExternalTurnInput,
@@ -110,11 +109,9 @@ export interface DesktopCliAgentCloudClient
     title: string;
   }): Promise<IDesktopCloudAgentThread>;
   getAgentThread(threadId: string): Promise<IDesktopCloudAgentThread>;
-  /** Null when the server predates holds. */
-  startLocalTurn(
+  getAgentThreadMessages(
     threadId: string,
-    input: IAgentLocalTurnStartInput,
-  ): Promise<IAgentLocalTurnHold | null>;
+  ): Promise<DesktopCloudThreadMessage[]>;
 }
 
 export type DesktopCliAgentSpawn = (
@@ -144,6 +141,8 @@ export interface DesktopCliAgentRuntimeServiceOptions
    * is persisted in SQLite WAL.
    */
   localControlPlane: DesktopCliAgentLocalControlPlane;
+  /** Asks the member to move a thread here from another computer. */
+  confirmContinueHere?: () => Promise<boolean>;
   getDevice: () => Promise<DesktopDevice>;
   /** How often a running turn renews its hold on the thread (tests). */
   holdRenewMs?: number;
@@ -315,7 +314,11 @@ export class DesktopCliAgentRuntimeService {
       if (!isCurrent())
         throw new DesktopCliAgentRequestError('Session changed.');
       if (!pending.isCancelled) {
-        hold = await this.holdThread(thread.id, request.turnId);
+        hold = await holdCliAgentThread(
+          this.options,
+          thread.id,
+          request.turnId,
+        );
       }
       if (!isCurrent())
         throw new DesktopCliAgentRequestError('Session changed.');
@@ -338,14 +341,20 @@ export class DesktopCliAgentRuntimeService {
           targetRuntimeKey: request.runtimeKey,
           threadId: thread.id,
         });
-      const { resumeSessionId, systemPrompt } = planCliAgentLaunchContext({
-        deviceId: hold?.deviceId ?? null,
-        request,
-        runtimeLabel: runtime.label,
-        switchPlan,
-        thread,
-        workspaceFolder,
-      });
+      // Read under the hold, so no other turn can add to it meanwhile.
+      const messages = request.threadId
+        ? await this.options.cloud.getAgentThreadMessages(thread.id)
+        : [];
+      const { prompt, resumeSessionId, systemPrompt } =
+        planCliAgentLaunchContext({
+          messages,
+          deviceId: hold?.deviceId ?? null,
+          request,
+          runtimeLabel: runtime.label,
+          switchPlan,
+          thread,
+          workspaceFolder,
+        });
 
       await this.launch({
         emit: (event) => {
@@ -355,6 +364,7 @@ export class DesktopCliAgentRuntimeService {
         hold,
         isCurrent,
         isCancelled: () => pending.isCancelled,
+        prompt,
         request: { ...request, brandId: thread.brandId },
         resumeSessionId,
         runtime,
@@ -371,30 +381,6 @@ export class DesktopCliAgentRuntimeService {
         if (isCurrent()) void hold.release();
         else hold.stop();
       }
-    }
-  }
-
-  /** Makes this computer the one place the thread runs, for this turn. */
-  private async holdThread(
-    threadId: string,
-    turnId: string,
-  ): Promise<CliAgentTurnHold | null> {
-    const { cloud, getDevice, holdRenewMs } = this.options;
-    try {
-      const hold = await cloud.startLocalTurn(threadId, {
-        ...(await getDevice()),
-        turnId,
-      });
-      return (
-        hold && new CliAgentTurnHold(cloud, threadId, turnId, hold, holdRenewMs)
-      );
-    } catch (error) {
-      if (error instanceof DesktopCloudResponseError && error.status === 409) {
-        throw new DesktopCliAgentRequestError(
-          'This conversation is running somewhere else or belongs to another computer. Stop it there, or switch it to Genfeed first.',
-        );
-      }
-      throw error;
     }
   }
 
@@ -564,6 +550,8 @@ export class DesktopCliAgentRuntimeService {
     emit: (event: DesktopCliAgentEvent) => void;
     hold: CliAgentTurnHold | null;
     isCancelled: () => boolean;
+    /** What the CLI gets: the member's message, with history it lacks. */
+    prompt: string;
     request: IDesktopCliAgentTurnRequest;
     resumeSessionId: string | null;
     runtime: DesktopCliAgentRuntimeDefinition;
@@ -641,7 +629,7 @@ export class DesktopCliAgentRuntimeService {
           }
         },
         redactSecrets,
-        request,
+        request: { ...request, prompt: params.prompt },
         resumeSessionId: params.resumeSessionId,
         runtime,
         spawnProcess: this.spawnProcess,

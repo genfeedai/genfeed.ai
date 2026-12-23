@@ -573,12 +573,12 @@
     "suggestionsAria": "Suggestions de prompts"
   },
   "localCliRuntime": {
-    "creditsNote": "Les environnements hébergés utilisent des crédits Genfeed au lieu de votre abonnement {runtime}.",
-    "notice": "{runtime} s’exécute sur votre propre ordinateur, donc cette conversation ne peut pas envoyer depuis le navigateur. Rien n’a été envoyé et votre brouillon est conservé.",
+    "creditsNote": "Dans le cloud, l’agent reprend à partir des messages enregistrés et utilise des crédits Genfeed au lieu de votre abonnement {runtime}.",
+    "notice": "{runtime} s’exécute sur votre propre ordinateur, donc cette conversation ne peut pas envoyer depuis le navigateur. Votre brouillon est conservé et rien n’est déplacé sans votre choix.",
     "openInDesktop": "Ouvrir dans Desktop",
-    "switchToHosted": "Passer cette conversation en mode hébergé",
+    "switchToHosted": "Continuer dans le cloud",
     "title": "Cette conversation s’exécute sur {runtime}",
-    "webBlocked": "Cette conversation s’exécute sur {runtime}, qui ne fonctionne que dans Genfeed Desktop. Votre brouillon est conservé. Passez cette conversation en mode hébergé (utilise des crédits Genfeed) ou ouvrez-la dans Genfeed Desktop."
+    "webBlocked": "Cette conversation s’exécute sur {runtime}, qui ne fonctionne que dans Genfeed Desktop. Votre brouillon est conservé. Continuez dans le cloud (utilise des crédits Genfeed) ou reprenez-la dans Genfeed Desktop."
   },
   "runFailureCard": {
     "getCredits": "Obtenir plus d’utilisation",

@@ -85,5 +85,9 @@ export const AGENT_LOCAL_TURN_LIVE_INTERVAL_MS = 1_000;
 export const AGENT_LOCAL_TURN_LIVE_MAX_EVENTS = 200;
 export const AGENT_LOCAL_TURN_LIVE_MAX_TEXT = 20_000;
 
+/** Error code of a local turn refused because another computer owns the thread. */
+export const AGENT_THREAD_ON_OTHER_COMPUTER_CODE =
+  'agent_thread_on_other_computer';
+
 /** Tells the computer that runs a turn to stop it, over the thread's socket. */
 export const AGENT_LOCAL_TURN_STOP_EVENT_TYPE = 'agent:local_turn_stop';

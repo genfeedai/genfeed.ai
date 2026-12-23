@@ -297,6 +297,7 @@ describe('ACP provider adapter integration', () => {
       },
       createAgentThread: async () => storedThread,
       getAgentThread: async () => storedThread,
+      getAgentThreadMessages: async () => [],
       getLocalTurnCards: async () => [],
       releaseLocalTurn: async () => undefined,
       renewLocalTurn: async () => HELD,
