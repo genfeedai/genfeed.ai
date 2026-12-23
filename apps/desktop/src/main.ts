@@ -57,6 +57,7 @@ import {
 import { DesktopCliAgentRuntimeService } from './main/cli-agent-runtime.service';
 import { DesktopCloudService } from './main/cloud.service';
 import { DesktopConfigService } from './main/config.service';
+import { DesktopDeviceService } from './main/desktop-device.service';
 import { completeDesktopSignIn } from './main/desktop-sign-in.util';
 import { detectDesktopEditingTools } from './main/editing-tools.util';
 import { buildExternalAppUrl } from './main/external-url.util';
@@ -1838,10 +1839,12 @@ void app
         localControlPlaneServer.onStateChanged(() => {
           mainWindow?.webContents.send(DESKTOP_IPC_CHANNELS.studioStateChanged);
         });
+        const deviceService = new DesktopDeviceService(desktopStore);
         cliAgentRuntimeService = new DesktopCliAgentRuntimeService({
           cloud: cloudService,
           confirmWorkspaceFolder: (folder) =>
             workspaceAgentApprovals?.confirm(folder) ?? Promise.resolve(false),
+          getDevice: () => deviceService.getDevice(),
           getMcpEndpoint: () => environment.mcpEndpoint,
           getSessionToken: () => sessionService.getSession()?.token ?? null,
           localControlPlane: localControlPlaneServer,

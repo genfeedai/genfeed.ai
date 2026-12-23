@@ -296,6 +296,9 @@ describe('ACP provider adapter integration', () => {
       createAgentThread: async () => storedThread,
       getAgentThread: async () => storedThread,
       getLocalTurnCards: async () => [],
+      releaseLocalTurn: async () => undefined,
+      renewLocalTurn: async () => true,
+      startLocalTurn: async () => null,
     };
   });
 
@@ -410,6 +413,7 @@ describe('ACP provider adapter integration', () => {
     const service = new DesktopCliAgentRuntimeService({
       localControlPlane,
       cloud,
+      getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
       getSessionToken: () => 'gf_test_token_12345',
       killProcessTree: (child) => {
@@ -571,6 +575,7 @@ describe('ACP provider adapter integration', () => {
     const service = new DesktopCliAgentRuntimeService({
       localControlPlane,
       cloud,
+      getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
       getSessionToken: () => 'gf_test_token_12345',
       killProcessTree: (child) => {
@@ -620,6 +625,7 @@ describe('ACP provider adapter integration', () => {
     const service = new DesktopCliAgentRuntimeService({
       localControlPlane,
       cloud,
+      getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
       getSessionToken: () => 'gf_test_token_12345',
       isCommandAvailable: async (cmd) => cmd === 'claude-agent-acp',
@@ -705,6 +711,7 @@ describe('ACP provider adapter integration', () => {
     const service = new DesktopCliAgentRuntimeService({
       localControlPlane,
       cloud,
+      getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
       getSessionToken: () => 'gf_test_token_12345',
       killProcessTree: (child) => {
@@ -757,6 +764,7 @@ describe('ACP provider adapter integration', () => {
     const service = new DesktopCliAgentRuntimeService({
       localControlPlane,
       cloud,
+      getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
       getSessionToken: () => 'gf_test_token_12345',
       killProcessTree: (child) => {
@@ -875,6 +883,7 @@ describe('ACP provider adapter integration', () => {
     const service = new DesktopCliAgentRuntimeService({
       localControlPlane,
       cloud,
+      getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
       getSessionToken: () => 'gf_test_token_12345',
       killProcessTree: (child) => {
@@ -1040,6 +1049,7 @@ describe('ACP provider adapter integration', () => {
     const service = new DesktopCliAgentRuntimeService({
       localControlPlane,
       cloud,
+      getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
       getSessionToken: () => 'gf_test_token_12345',
       killProcessTree: (child) => {
@@ -1121,6 +1131,7 @@ describe('ACP provider adapter integration', () => {
         },
         getAgentThread: async () => storedThread,
       },
+      getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
       getSessionToken: () => 'gf_test_token_12345',
       killProcessTree: (child) => {

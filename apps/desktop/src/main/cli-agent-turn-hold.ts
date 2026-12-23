@@ -1,0 +1,69 @@
+import { AGENT_TURN_CLAIM_RENEW_MS } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import type { IAgentLocalTurnHold } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
+
+export interface CliAgentTurnHoldClient {
+  releaseLocalTurn(
+    threadId: string,
+    turnId: string,
+    fence: number,
+  ): Promise<void>;
+  renewLocalTurn(
+    threadId: string,
+    turnId: string,
+    fence: number,
+  ): Promise<boolean>;
+}
+
+/**
+ * This computer's hold on a thread while a turn runs. It renews on a timer. A
+ * failed request is made up by the next one, but an answer that the hold is
+ * gone means the member moved the thread, so the turn stops.
+ */
+export class CliAgentTurnHold {
+  /** The running turn ends the hold from here on, not the launch. */
+  isHandedOver = false;
+  onLost: (() => void) | null = null;
+  private timer: NodeJS.Timeout | null;
+
+  constructor(
+    private readonly client: CliAgentTurnHoldClient,
+    private readonly threadId: string,
+    private readonly turnId: string,
+    private readonly hold: IAgentLocalTurnHold,
+    renewMs = AGENT_TURN_CLAIM_RENEW_MS,
+  ) {
+    this.timer = setInterval(() => void this.renew(), renewMs);
+  }
+
+  get deviceId(): string {
+    return this.hold.deviceId;
+  }
+
+  get fence(): number {
+    return this.hold.fence;
+  }
+
+  /** Stops renewing. Saving the turn, or time, ends the hold on the server. */
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  /** Gives the thread back when nothing was saved. Otherwise it runs out. */
+  async release(): Promise<void> {
+    this.stop();
+    await this.client
+      .releaseLocalTurn(this.threadId, this.turnId, this.hold.fence)
+      .catch(() => undefined);
+  }
+
+  private async renew(): Promise<void> {
+    const isHeld = await this.client
+      .renewLocalTurn(this.threadId, this.turnId, this.hold.fence)
+      .catch(() => true);
+    if (!isHeld && this.timer) {
+      this.stop();
+      this.onLost?.();
+    }
+  }
+}
