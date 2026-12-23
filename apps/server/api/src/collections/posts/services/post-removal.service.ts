@@ -23,6 +23,12 @@ export interface PostRemovalParams {
    * (or the platform is not supported) nothing is deleted at all.
    */
   deleteOnPlatform?: boolean;
+  /**
+   * The brands the caller may publish to; undefined means every brand. A post
+   * of another brand is not found when `deleteOnPlatform` is asked. Deleting
+   * from Genfeed only is not held to it.
+   */
+  distributionBrandIds?: readonly string[];
   /** The caller, for the Library edit rule on each asset. */
   editor: { brandId: string; userId: string };
   /** Also delete the media that only this post (and its thread replies) uses. */
@@ -77,6 +83,7 @@ export class PostRemovalService {
     const {
       brandId,
       deleteOnPlatform = false,
+      distributionBrandIds,
       editor,
       includeMedia,
       organizationId,
@@ -108,6 +115,13 @@ export class PostRemovalService {
       }),
     });
     if (!post) return null;
+    if (
+      deleteOnPlatform &&
+      distributionBrandIds &&
+      !distributionBrandIds.includes(post.brandId)
+    ) {
+      return null;
+    }
     assertPlatformAvailable(post.platform);
 
     const replies = await this.prisma.post.findMany({
