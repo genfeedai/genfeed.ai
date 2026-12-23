@@ -169,6 +169,7 @@
     "platformEdit": {
       "ariaLabel": "Editar en la red",
       "title": "Editar en {platform}",
+      "videoLocked": "{platform} no permite que las aplicaciones cambien el texto de un vídeo publicado. Edítalo en {platform}, o elimínalo y publícalo de nuevo.",
       "hint": "El cambio se envía primero a la red. Genfeed guarda el mismo texto cuando la red lo acepta.",
       "edit": "Editar publicación",
       "titleLabel": "Título",

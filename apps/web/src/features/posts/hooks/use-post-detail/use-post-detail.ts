@@ -221,6 +221,7 @@ export function usePostDetail({
 
   // 4. CRUD actions (save, delete, enhance)
   const actions = usePostDetailActions({
+    adoptSavedText: drafts.adoptSavedText,
     autoSaveRefs: drafts.autoSaveRefs,
     flushDrafts: drafts.flushDrafts,
     fetchPost: state.fetchPost,

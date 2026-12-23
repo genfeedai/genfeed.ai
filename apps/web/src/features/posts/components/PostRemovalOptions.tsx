@@ -8,8 +8,8 @@ import type { PostRemovalOptionsProps } from '@/features/posts/props/post-remova
 /**
  * What the delete confirmation adds to its message: the plain statement that
  * a published post stays on the social network unless deleted there too, the
- * choice to delete it on the network (X and Mastodon), and the choice to delete
- * the Library media the posts use. The choices are written to the refs, which
+ * choice to delete it on the network where Genfeed can, and the choice to
+ * delete the Library media the posts use. The choices are written to the refs, which
  * the confirm handler reads when the person confirms.
  */
 export default function PostRemovalOptions({

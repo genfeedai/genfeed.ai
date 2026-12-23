@@ -39,8 +39,8 @@ export class PostsRemovalController {
   /**
    * Delete a post from Genfeed, published ones included, with `includeMedia`
    * the Library media only it uses, and with `deleteOnPlatform` the post on its
-   * social network first (X and Mastodon; refused elsewhere). The response says
-   * what was deleted and reads it back. The web app, the MCP actions and the
+   * social network first (X, Mastodon and Facebook Pages; refused elsewhere).
+   * The response says what was deleted and reads it back. The web app, the MCP actions and the
    * CLI all call this route.
    */
   @Post(':postId/deletions')

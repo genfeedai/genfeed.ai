@@ -28,6 +28,8 @@ export interface PostDetailPlatformEditProps {
   description: string;
   /** Whether the network keeps a title next to the body. */
   hasTitle: boolean;
+  /** False for a kind of post the network cannot edit, such as a Facebook video. */
+  isTextEditable: boolean;
   label: string;
   platformLabel: string;
   /** Resolves true once the network confirmed the edit. */
@@ -41,7 +43,7 @@ export interface PostSidebarPublishedPage {
   isHiddenFromProfile: boolean;
   isUpdatingProfileVisibility: boolean;
   onHiddenFromProfileChange: (isHidden: boolean) => void;
-  /** Set when the network offers an edit call for this post. */
+  /** Set when the network offers an edit call for published posts. */
   platformEdit?: PostDetailPlatformEditProps;
 }
 

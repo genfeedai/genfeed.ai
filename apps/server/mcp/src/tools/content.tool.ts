@@ -433,7 +433,7 @@ export async function handleContentTool(
               (removal.deletedOnPlatform
                 ? ` It is also deleted on ${removal.platform ?? 'the social network'}.`
                 : removal.previousStatus === 'public' || removal.publishedUrl
-                  ? ' It was not deleted on the social network: the owner removes that copy there, or repeat with deleteOnPlatform true where the platform supports it (X, Mastodon).'
+                  ? ' It was not deleted on the social network: the owner removes that copy there, or repeat with deleteOnPlatform true where the platform supports it (X, Mastodon, Facebook Pages).'
                   : removal.draftUrl
                     ? ` It was never published there, but the draft is still on ${removal.platform ?? 'the social network'}: the owner deletes it there. Draft link: ${removal.draftUrl}`
                     : '') +

@@ -27,7 +27,7 @@ export class DeletePostDto {
   @ApiProperty({
     default: false,
     description:
-      'Also delete the post on its social network first. Supported on X and Mastodon; any other platform is refused, and nothing is deleted when the network refuses.',
+      'Also delete the post on its social network first. Supported on X, Mastodon and Facebook Pages; any other platform is refused, and nothing is deleted when the network refuses.',
     required: false,
   })
   readonly deleteOnPlatform?: boolean;

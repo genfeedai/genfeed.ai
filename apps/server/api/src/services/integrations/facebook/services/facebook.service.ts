@@ -91,6 +91,33 @@ export class FacebookService {
     return page.accessToken;
   }
 
+  /**
+   * The Page token of the account a post was published from. Unlike other
+   * reads there is no fallback to the brand's oldest account: a change to a
+   * live post must go through the account that owns it.
+   */
+  private async getPublishedPostPageToken(
+    organizationId: string,
+    brandId: string,
+    credentialId: string,
+  ): Promise<string> {
+    const credential = await this.credentialsService.resolveBrandAccount({
+      brandId,
+      credentialId: this.requireString(credentialId, 'Facebook credential ID'),
+      organizationId,
+      platform: CredentialPlatform.FACEBOOK,
+    });
+    if (!credential) {
+      throw new Error('Facebook credential not found');
+    }
+    return this.getPageAccessToken(
+      EncryptionUtil.decrypt(
+        this.requireString(credential.accessToken, 'Facebook access token'),
+      ),
+      this.requireString(credential.externalId, 'Facebook page ID'),
+    );
+  }
+
   public generateAuthUrl(state: string): string {
     const clientId = this.configService.get('FACEBOOK_APP_ID');
     const redirectUri = this.configService.get('FACEBOOK_REDIRECT_URI');
@@ -653,27 +680,72 @@ export class FacebookService {
     }
   }
 
-  public async deletePost(
+  /**
+   * Changes the text of a published Page post. Meta accepts it only for posts
+   * this app published. Resolves only when Facebook confirmed the change.
+   */
+  public async updatePostMessage(
+    organizationId: string,
+    brandId: string,
     postId: string,
-    accessToken: string,
-  ): Promise<boolean> {
+    message: string,
+    credentialId: string,
+  ): Promise<void> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      await firstValueFrom(
-        this.httpService.delete(
-          `${this.graphUrl}/${this.apiVersion}/${postId}`,
-          {
-            params: {
-              access_token: accessToken,
-            },
-          },
+      const pageAccessToken = await this.getPublishedPostPageToken(
+        organizationId,
+        brandId,
+        credentialId,
+      );
+      const response = await firstValueFrom(
+        this.httpService.post<{ success?: boolean }>(
+          `${this.graphUrl}/${this.apiVersion}/${encodeURIComponent(postId)}`,
+          { message },
+          { params: { access_token: pageAccessToken } },
         ),
       );
+      if (response.data?.success !== true) {
+        throw new Error('Facebook did not confirm the edit');
+      }
 
-      this.loggerService.log(`${url} succeeded`);
+      this.loggerService.log(`${url} succeeded`, { postId });
+    } catch (error: unknown) {
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
+    }
+  }
 
-      return true;
+  /**
+   * Deletes a published Page post, photo or video on Facebook. Resolves only
+   * when Facebook confirmed the delete.
+   */
+  public async deletePost(
+    organizationId: string,
+    brandId: string,
+    postId: string,
+    credentialId: string,
+  ): Promise<void> {
+    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    try {
+      const pageAccessToken = await this.getPublishedPostPageToken(
+        organizationId,
+        brandId,
+        credentialId,
+      );
+      const response = await firstValueFrom(
+        this.httpService.delete<{ success?: boolean }>(
+          `${this.graphUrl}/${this.apiVersion}/${encodeURIComponent(postId)}`,
+          { params: { access_token: pageAccessToken } },
+        ),
+      );
+      if (response.data?.success !== true) {
+        throw new Error('Facebook did not confirm the delete');
+      }
+
+      this.loggerService.log(`${url} succeeded`, { postId });
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;

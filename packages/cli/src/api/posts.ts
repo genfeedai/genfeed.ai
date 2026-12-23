@@ -46,7 +46,8 @@ export interface PostRemoval {
 
 /**
  * Deletes a post, with `includeMedia` the Library media only it uses, and with
- * `deleteOnPlatform` the post on its social network first (X and Mastodon).
+ * `deleteOnPlatform` the post on its social network first (X, Mastodon and
+ * Facebook Pages).
  */
 export async function deletePost(
   id: string,
