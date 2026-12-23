@@ -47,6 +47,15 @@ const LINKEDIN_REQUIRED_WARMUP_SCOPES = [
   'profile',
   'w_member_social',
 ] as const;
+/**
+ * Scopes LinkedIn evidence reports on but the member login never requests
+ * (see `buildLinkedInAuthScopes`), so reconnecting cannot grant them.
+ */
+const LINKEDIN_UNREQUESTED_SCOPES = [
+  'r_member_social',
+  'r_organization_social',
+  'w_organization_social',
+] as const;
 
 const ENROLLMENT_UNIQUE_CONSTRAINT =
   'social_warmup_enrollments_org_credential_alive_key';
@@ -240,18 +249,20 @@ export function hasPartialSocialWarmupScopes(warmupSignals: unknown): boolean {
     hasPartialAuthorizedSnapshot(
       readRecord(stored[LINKEDIN_AUTHORIZED_STORAGE_KEY]),
       LINKEDIN_REQUIRED_WARMUP_SCOPES,
+      LINKEDIN_UNREQUESTED_SCOPES,
     )
   );
 }
 
+/**
+ * Whether a reconnect would restore missing permissions. The snapshot's
+ * `partial` state is not enough: it also covers provider failures.
+ */
 function hasPartialAuthorizedSnapshot(
   snapshot: Record<string, unknown>,
   requiredScopes: readonly string[],
+  unrequestedScopes: readonly string[] = [],
 ): boolean {
-  if (snapshot.state === 'partial') {
-    return true;
-  }
-
   const grantedScopes = Array.isArray(snapshot.grantedScopes)
     ? snapshot.grantedScopes.filter((scope) => typeof scope === 'string')
     : [];
@@ -265,7 +276,15 @@ function hasPartialAuthorizedSnapshot(
   const evidence = Array.isArray(snapshot.evidence) ? snapshot.evidence : [];
   return evidence.some((item) => {
     const record = readRecord(item);
-    return record.status === 'permission_limited';
+    if (record.status !== 'permission_limited') {
+      return false;
+    }
+    const { missing } = readRecord(record.scope);
+    return !(
+      Array.isArray(missing) &&
+      missing.length > 0 &&
+      missing.every((scope) => unrequestedScopes.includes(scope))
+    );
   });
 }
 
