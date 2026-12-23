@@ -8,7 +8,7 @@ The API requires its existing fal credentials and a JSON object with `teamId`, `
 
 The launch limits are five requests per IP per hour and 100 requests per day globally. A nonblocking Redis lock serializes the Apple check, single-image render and redemption across replicas because Apple tokens rotate. Busy or unconfigured servers decline the request. A failed render does not mark the device. A dropped connection after Apple accepts the update can consume the trial without delivering the preview.
 
-Google sign-in uses the hosted login and a PKCE exchange. Better Auth session cookies are stored with Expo Secure Store. On a physical device the app requests notification permission and attempts to register the Expo push token.
+Google sign-in uses the hosted login and a PKCE exchange. Better Auth session cookies are stored with Expo Secure Store. The app asks for notification permission after the first review or first drafts, then registers the Expo push token on a physical device. Account → Notifications turns it on later and sets the categories.
 
 ## Development
 
