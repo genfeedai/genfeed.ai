@@ -1,3 +1,4 @@
+import { brandAvatarSrc } from '@data/brand-avatar';
 import { getMarketingOgImage } from '@data/marketing-og.data';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
 import type { NewsletterArchiveRouteProps } from '@props/content/newsletter.props';
@@ -58,7 +59,7 @@ export default async function NewsletterArchivePage({
     <NewsletterArchiveContent
       archive={archive}
       bannerUrl={brand?.bannerUrl}
-      logoUrl={brand?.logoUrl}
+      logoUrl={brandAvatarSrc(brand)}
       page={page}
     />
   );

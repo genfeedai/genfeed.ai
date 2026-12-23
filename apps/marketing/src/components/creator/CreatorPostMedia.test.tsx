@@ -61,6 +61,26 @@ describe('CreatorPostMedia', () => {
     );
   });
 
+  it('holds a phone-video box until the size is known, and the real one when it is', () => {
+    const video = { id: 'b', kind: 'video' as const, url: '/b.mp4' };
+    const { container, rerender } = render(
+      <CreatorPostMedia alt="Launch day" media={[video]} />,
+    );
+    expect(container.querySelector('video')?.style.aspectRatio).toBe(
+      'auto 9 / 16',
+    );
+
+    rerender(
+      <CreatorPostMedia
+        alt="Launch day"
+        media={[{ ...video, height: 1080, width: 1920 }]}
+      />,
+    );
+    expect(container.querySelector('video')?.style.aspectRatio).toBe(
+      'auto 1920 / 1080',
+    );
+  });
+
   it('numbers several items and plays videos inline', () => {
     const { container } = render(
       <CreatorPostMedia
