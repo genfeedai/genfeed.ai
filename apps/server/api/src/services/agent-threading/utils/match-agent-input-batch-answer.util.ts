@@ -1,8 +1,20 @@
-import { resolveInputQuestionHeader } from '@genfeedai/contracts/interfaces';
 import type {
   AgentInputRequestOption,
   AgentInputRequestQuestion,
 } from '@genfeedai/contracts/interfaces/ai/agent-input-request.interface';
+
+/**
+ * The name the client puts before a question's answer. Keep it the same as the
+ * header in `normalizeInputRequestQuestions` (packages/agent).
+ */
+function resolveInputQuestionHeader(
+  question: AgentInputRequestQuestion,
+  index: number,
+): string {
+  return (
+    question.header?.trim() || question.title?.trim() || `Question ${index + 1}`
+  );
+}
 
 /** The labels the picked keys stand for, or null when a key is not on offer. */
 function joinOptionLabels(
