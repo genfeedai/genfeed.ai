@@ -51,6 +51,7 @@ describe('FacebookService', () => {
   const mockLoggerService = createMockLogger();
 
   const mockHttpService = {
+    delete: vi.fn(),
     get: vi.fn(),
     post: vi.fn(),
   };
@@ -505,6 +506,110 @@ describe('FacebookService', () => {
         expect.stringContaining('permission capture failed'),
         expect.any(Error),
       );
+    });
+  });
+
+  describe('changing a published post', () => {
+    const base = 'https://graph.facebook.com/v26.0';
+    const pages = {
+      data: {
+        data: [
+          { access_token: 'other-page-token', id: '9009' },
+          { access_token: 'page-token', id: '1001' },
+        ],
+      },
+    };
+
+    beforeEach(() => {
+      mockHttpService.delete.mockReset();
+      mockHttpService.get.mockReset().mockReturnValue(of(pages));
+      mockHttpService.post.mockReset();
+      vi.spyOn(EncryptionUtil, 'decrypt').mockReturnValue('user-token');
+      mockCredentialsService.findOne.mockReset().mockResolvedValue({
+        accessToken: 'encrypted-token',
+        externalId: '1001',
+        id: 'cred-1',
+      });
+    });
+
+    const edit = () =>
+      service.updatePostMessage(
+        'org-1',
+        'brand-1',
+        '1001_2002',
+        'New',
+        'cred-1',
+      );
+    const remove = () =>
+      service.deletePost('org-1', 'brand-1', '1001_2002', 'cred-1');
+
+    it('sends the new text to the Page post with the Page token', async () => {
+      mockHttpService.post.mockReturnValue(of({ data: { success: true } }));
+
+      await expect(edit()).resolves.toBeUndefined();
+
+      expect(mockHttpService.post).toHaveBeenCalledWith(
+        `${base}/1001_2002`,
+        { message: 'New' },
+        { params: { access_token: 'page-token' } },
+      );
+      expect(mockCredentialsService.findOne).toHaveBeenCalledWith(
+        expect.objectContaining({
+          brandId: 'brand-1',
+          credentialId: 'cred-1',
+          organizationId: 'org-1',
+        }),
+      );
+    });
+
+    it('deletes the Page post with the Page token', async () => {
+      mockHttpService.delete.mockReturnValue(of({ data: { success: true } }));
+
+      await expect(remove()).resolves.toBeUndefined();
+
+      expect(mockHttpService.delete).toHaveBeenCalledWith(`${base}/1001_2002`, {
+        params: { access_token: 'page-token' },
+      });
+    });
+
+    it.each([{ success: false }, {}])(
+      'does not call it done when Facebook answers %j',
+      async (data) => {
+        mockHttpService.post.mockReturnValue(of({ data }));
+        mockHttpService.delete.mockReturnValue(of({ data }));
+
+        await expect(edit()).rejects.toThrow(/did not confirm the edit/);
+        await expect(remove()).rejects.toThrow(/did not confirm the delete/);
+      },
+    );
+
+    it('passes a Facebook refusal on', async () => {
+      const refusal = () => throwError(() => new Error('(#200) Permissions'));
+      mockHttpService.post.mockImplementation(refusal);
+      mockHttpService.delete.mockImplementation(refusal);
+
+      await expect(edit()).rejects.toThrow('(#200) Permissions');
+      await expect(remove()).rejects.toThrow('(#200) Permissions');
+    });
+
+    it('sends nothing when the account no longer manages the Page', async () => {
+      mockHttpService.get.mockReturnValue(of({ data: { data: [] } }));
+
+      await expect(edit()).rejects.toThrow(/no authorized Facebook Page token/);
+      await expect(remove()).rejects.toThrow(
+        /no authorized Facebook Page token/,
+      );
+
+      expect(mockHttpService.post).not.toHaveBeenCalled();
+      expect(mockHttpService.delete).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing without the account the post was published from', async () => {
+      await expect(
+        service.deletePost('org-1', 'brand-1', '1001_2002', ''),
+      ).rejects.toThrow('Facebook credential ID is required');
+
+      expect(mockHttpService.delete).not.toHaveBeenCalled();
     });
   });
 });

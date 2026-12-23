@@ -228,6 +228,9 @@ function argsFor(tool: CanonicalToolDefinition): Record<string, unknown> {
   if (tool.name === 'get_preset') args.key = 'studio-banner';
   if (tool.name === 'create_clipper_project_from_youtube')
     args.brandId = 'input-private';
+  if (tool.name === 'execute_workflow') args.workflowId = 'ad-remix-review';
+  if (tool.name === 'install_system_workflow')
+    args.canonicalId = 'daily-trends-digest';
   if (tool.name === 'manage_task') args.action = 'complete';
   if (tool.name === 'manage_brand_kit')
     args.fields = { primaryColor: '#AABBCC' };

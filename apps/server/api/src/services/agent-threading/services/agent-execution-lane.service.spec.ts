@@ -2,7 +2,7 @@ import { AgentExecutionLaneService } from '@api/services/agent-threading/service
 
 describe('AgentExecutionLaneService', () => {
   it('serializes work submitted to the same lane', async () => {
-    const service = new AgentExecutionLaneService();
+    const service = new AgentExecutionLaneService({} as never);
     const order: string[] = [];
     let notifyFirstTaskStarted!: () => void;
     let releaseFirstTask!: () => void;
@@ -36,7 +36,7 @@ describe('AgentExecutionLaneService', () => {
   });
 
   it('allows different lanes to run independently', async () => {
-    const service = new AgentExecutionLaneService();
+    const service = new AgentExecutionLaneService({} as never);
     const order: string[] = [];
 
     await Promise.all([
@@ -49,5 +49,33 @@ describe('AgentExecutionLaneService', () => {
     ]);
 
     expect(order.sort()).toEqual(['lane-1', 'lane-2']);
+  });
+
+  it('holds the thread for a cloud turn once its lane is free', async () => {
+    const order: string[] = [];
+    const turn = {
+      organizationId: 'org-1',
+      threadId: 'thread-1',
+      turnId: 'run-1',
+    };
+    const runHosted = async (held: unknown, task: () => Promise<unknown>) => {
+      expect(held).toEqual(turn);
+      order.push('held');
+      return task();
+    };
+    const service = new AgentExecutionLaneService({ runHosted } as never);
+
+    const first = service.runExclusive('thread-1', async () => {
+      await Promise.resolve();
+      order.push('first');
+    });
+    const hosted = service.runHostedTurn(turn, async () => {
+      order.push('hosted');
+      return 'result';
+    });
+
+    await expect(hosted).resolves.toBe('result');
+    await first;
+    expect(order).toEqual(['first', 'held', 'hosted']);
   });
 });

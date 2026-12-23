@@ -169,6 +169,7 @@
     "platformEdit": {
       "ariaLabel": "Edit on the network",
       "title": "Edit on {platform}",
+      "videoLocked": "{platform} does not let apps change the text of a published video. Edit it on {platform}, or delete it and publish again.",
       "hint": "The change goes to the network first. Genfeed keeps the same text once the network accepts it.",
       "edit": "Edit post",
       "titleLabel": "Title",

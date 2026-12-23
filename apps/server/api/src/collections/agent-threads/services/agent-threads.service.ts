@@ -5,6 +5,9 @@ import type { AgentThreadListFilters } from '@api/collections/agent-threads/inte
 import type { AgentRoomDocument } from '@api/collections/agent-threads/schemas/agent-thread.schema';
 import {
   AGENT_THREAD_EXTERNAL_RUNTIME_CONFIG_KEY,
+  buildExternalTurnMessageId,
+  buildExternalTurnReply,
+  readAgentThreadExternalRuntime,
   toExternalToolCallMetadata,
 } from '@api/collections/agent-threads/utils/agent-thread-external-runtime.util';
 import {
@@ -298,6 +301,14 @@ export class AgentThreadsService extends BaseService<
     input: IAgentExternalTurnInput,
     /** Cards the shared executor returned for this turn, saved with the reply. */
     uiActions: readonly AgentUiAction[] = [],
+    /**
+     * Writes the thread under the turn's hold and says whether it still had
+     * it. Omitted for an older Desktop, whose turns hold nothing.
+     */
+    updateUnderHold?: (data: {
+      config: Prisma.InputJsonValue;
+      runtimeKey: string;
+    }) => Promise<boolean>,
   ): Promise<AgentExternalTurnAppendResult> {
     const thread = await this.findOne(
       scopedWhere(organizationId, { id: threadId, userId }),
@@ -318,13 +329,29 @@ export class AgentThreadsService extends BaseService<
     const completedAt = input.completedAt ?? new Date().toISOString();
     const brandId = thread.brandId ?? undefined;
     const toolCalls = input.toolCalls ?? [];
+    const isIncomplete =
+      input.outcome === 'failed' || input.outcome === 'stopped';
+    const previousRuntime = readAgentThreadExternalRuntime(thread.config);
     const externalRuntime: IAgentThreadExternalRuntime = {
+      ...(updateUnderHold && thread.executionDeviceId
+        ? { deviceId: thread.executionDeviceId }
+        : {}),
       runtimeKey: input.runtimeKey,
-      sessionId: input.sessionId ?? null,
+      // A turn cut off before its session started keeps the one before it.
+      sessionId:
+        input.sessionId ??
+        (isIncomplete && previousRuntime?.runtimeKey === input.runtimeKey
+          ? previousRuntime.sessionId
+          : null),
       updatedAt: completedAt,
     };
+    const messageId = (role: 'assistant' | 'user') =>
+      input.turnId
+        ? { id: buildExternalTurnMessageId(threadId, input.turnId, role) }
+        : {};
 
     const userMessage = await this.agentMessagesService.addMessage({
+      ...messageId('user'),
       ...(brandId ? { brandId } : {}),
       content: input.userMessage,
       metadata: {
@@ -339,14 +366,16 @@ export class AgentThreadsService extends BaseService<
     });
 
     const assistantMessage = await this.agentMessagesService.addMessage({
+      ...messageId('assistant'),
       ...(brandId ? { brandId } : {}),
-      content: input.assistantMessage,
+      content: buildExternalTurnReply(input),
       metadata: {
         externalRuntime: {
           billing: 'user-subscription',
           ...(input.turnId ? { turnId: input.turnId } : {}),
           completedAt,
           ...(input.model ? { model: input.model } : {}),
+          ...(isIncomplete ? { outcome: input.outcome } : {}),
           runtimeKey: input.runtimeKey,
           sessionId: externalRuntime.sessionId,
           ...(input.usage ? { usage: input.usage } : {}),
@@ -372,16 +401,30 @@ export class AgentThreadsService extends BaseService<
       userId,
     });
 
+    const update = {
+      config: {
+        ...(thread.config ?? {}),
+        [AGENT_THREAD_EXTERNAL_RUNTIME_CONFIG_KEY]: externalRuntime,
+      },
+      runtimeKey: input.runtimeKey,
+    };
+    if (updateUnderHold) {
+      const isApplied = await updateUnderHold(
+        update as unknown as {
+          config: Prisma.InputJsonValue;
+          runtimeKey: string;
+        },
+      );
+      return {
+        assistantMessage,
+        thread: isApplied ? { ...thread, ...update } : thread,
+        userMessage,
+      };
+    }
     const updatedThread = await this.updateThreadFields(
       threadId,
       organizationId,
-      {
-        config: {
-          ...(thread.config ?? {}),
-          [AGENT_THREAD_EXTERNAL_RUNTIME_CONFIG_KEY]: externalRuntime,
-        },
-        runtimeKey: input.runtimeKey,
-      },
+      update,
     );
 
     return { assistantMessage, thread: updatedThread, userMessage };

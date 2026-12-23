@@ -8,6 +8,7 @@ import {
   ActivityEntityModel,
   ActivityKey,
   ActivitySource,
+  formatPlatformLabel,
 } from '@genfeedai/contracts';
 
 const ALERT_POST_LABEL_LENGTH = 80;
@@ -36,10 +37,11 @@ export function createPublishFailedActivity(
   reason: string,
 ): RecordActivityInput {
   const payload: AlertEmailNotificationPayload = {
+    ...(post.credentialId ? { credentialId: post.credentialId } : {}),
     event: 'post_failed',
     kind: 'alert_email',
     label: describePostForAlert(post),
-    summary: `It was not published to ${post.platform || 'its channel'}: ${reason.slice(0, ALERT_REASON_LENGTH)}`,
+    summary: `It was not published to ${formatPlatformLabel(post.platform) ?? 'its channel'}: ${reason.slice(0, ALERT_REASON_LENGTH)}`,
     version: 1,
   };
   return {

@@ -1,4 +1,5 @@
 import {
+  DESKTOP_SESSION_API_KEY_KIND,
   MCP_ACCESS_MODE_METADATA_KEY,
   MCP_OAUTH_SESSION_KIND,
 } from '@genfeedai/contracts/constants';
@@ -19,6 +20,20 @@ function isParseableUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * True for the key Genfeed Desktop signs in with. Its owner or admin sees the
+ * brands they see on the web; the role stays capped. Only the Desktop sign-in
+ * writes this kind: a caller cannot set it on a key of their own.
+ */
+export function isDesktopSessionKey(metadata: Prisma.JsonValue): boolean {
+  return (
+    metadata !== null &&
+    typeof metadata === 'object' &&
+    !Array.isArray(metadata) &&
+    metadata.kind === DESKTOP_SESSION_API_KEY_KIND
+  );
 }
 
 /**

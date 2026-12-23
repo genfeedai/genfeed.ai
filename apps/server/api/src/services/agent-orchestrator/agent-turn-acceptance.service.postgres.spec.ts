@@ -3,6 +3,7 @@ import { AgentScopeContextService } from '@api/agent-context/agent-scope-context
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
 import { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
+import { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import type { ServerPrisma } from '@api/server.dependencies';
 import { AgentTurnAcceptanceService } from '@api/services/agent-orchestrator/agent-turn-acceptance.service';
@@ -76,6 +77,7 @@ describe.skipIf(!connectionString)(
               {} as never,
               {} as never,
               {} as never,
+              {} as never,
             ).createExecution(input.userId, input.organizationId, {
               idempotencyKey: input.idempotencyKey,
               workflowId: id,
@@ -89,6 +91,7 @@ describe.skipIf(!connectionString)(
         } as never),
         {} as never,
         { publishTurnAccepted: async () => undefined } as never,
+        new AgentTurnClaimsService(database),
       );
     };
 

@@ -19,6 +19,7 @@ import {
   APP_ROUTES,
   createPublishingApprovalsRoute,
   getPostEditCapability,
+  isPostTextEditableOnPlatform,
 } from '@genfeedai/contracts/constants';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
@@ -567,6 +568,10 @@ export default function PostDetail({
                 ? {
                     description: post.description ?? '',
                     hasTitle: platformEditCapability.title,
+                    isTextEditable: isPostTextEditableOnPlatform(
+                      post.platform,
+                      post.externalId,
+                    ),
                     label: post.label ?? '',
                     onSave: handleEditOnPlatform,
                     platformLabel: getPostsPlatformLabel(

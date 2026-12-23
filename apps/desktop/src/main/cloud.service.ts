@@ -27,6 +27,8 @@ import type {
 } from '@genfeedai/contracts/desktop';
 import type {
   IAgentExternalTurnInput,
+  IAgentLocalTurnHold,
+  IAgentLocalTurnStartInput,
   IAgentThreadExternalRuntime,
 } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces/ai/agent-ui-action.interface';
@@ -123,6 +125,9 @@ function readExternalRuntime(
   }
 
   return {
+    ...(typeof record.deviceId === 'string'
+      ? { deviceId: record.deviceId }
+      : {}),
     runtimeKey: record.runtimeKey,
     sessionId:
       typeof record.sessionId === 'string' &&
@@ -157,6 +162,16 @@ type AgentThreadResponse = {
 
 const CLOUD_REQUEST_TIMEOUT_MS = 30_000;
 
+/** The API answered with an error status. */
+export class DesktopCloudResponseError extends Error {
+  constructor(
+    readonly status: number,
+    statusText: string,
+  ) {
+    super(`Desktop cloud request failed: ${status} ${statusText}`);
+  }
+}
+
 export class DesktopCloudService implements IDesktopDataService {
   constructor(
     private readonly environment: IDesktopEnvironment,
@@ -188,9 +203,7 @@ export class DesktopCloudService implements IDesktopDataService {
     });
 
     if (!response.ok) {
-      throw new Error(
-        `Desktop cloud request failed: ${response.status} ${response.statusText}`,
-      );
+      throw new DesktopCloudResponseError(response.status, response.statusText);
     }
 
     return (await response.json()) as T;
@@ -257,20 +270,72 @@ export class DesktopCloudService implements IDesktopDataService {
 
   /**
    * Records a turn that ran on the user's own CLI subscription. The API
-   * stores it without reserving Genfeed credits.
+   * stores it without reserving Genfeed credits. A lost response is sent once
+   * more: the API stores a turn id once, so that never adds the turn twice. A
+   * request the API refused is not repeated.
    */
   async appendExternalAgentTurn(
     threadId: string,
     input: IAgentExternalTurnInput,
   ): Promise<IDesktopCloudAgentThread> {
-    return mapAgentThread(
-      await this.fetchJson<AgentThreadResponse>(
+    const send = () =>
+      this.fetchJson<AgentThreadResponse>(
         `/agent/threads/${encodeURIComponent(threadId)}/external-turns`,
         {
           body: JSON.stringify(input),
           method: 'POST',
         },
-      ),
+      );
+    const response = await send().catch((error: unknown) => {
+      const isRefused =
+        error instanceof DesktopCloudResponseError && error.status < 500;
+      if (!input.turnId || isRefused) throw error;
+      return send();
+    });
+    return mapAgentThread(response);
+  }
+
+  /**
+   * Asks to run a turn on this computer. Null when the server predates this
+   * (a self-hosted server on an older release): the turn then runs as before.
+   */
+  async startLocalTurn(
+    threadId: string,
+    input: IAgentLocalTurnStartInput,
+  ): Promise<IAgentLocalTurnHold | null> {
+    try {
+      return await this.fetchJson<IAgentLocalTurnHold>(
+        `/agent/threads/${encodeURIComponent(threadId)}/local-turns`,
+        { body: JSON.stringify(input), method: 'POST' },
+      );
+    } catch (error) {
+      if (error instanceof DesktopCloudResponseError && error.status === 404) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  async renewLocalTurn(
+    threadId: string,
+    turnId: string,
+    fence: number,
+  ): Promise<boolean> {
+    const { isHeld } = await this.fetchJson<{ isHeld: boolean }>(
+      `/agent/threads/${encodeURIComponent(threadId)}/local-turns/${encodeURIComponent(turnId)}/renewals`,
+      { body: JSON.stringify({ fence }), method: 'POST' },
+    );
+    return isHeld;
+  }
+
+  async releaseLocalTurn(
+    threadId: string,
+    turnId: string,
+    fence: number,
+  ): Promise<void> {
+    await this.fetchJson(
+      `/agent/threads/${encodeURIComponent(threadId)}/local-turns/${encodeURIComponent(turnId)}/releases`,
+      { body: JSON.stringify({ fence }), method: 'POST' },
     );
   }
 

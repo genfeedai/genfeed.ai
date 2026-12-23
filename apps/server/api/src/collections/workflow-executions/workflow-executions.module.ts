@@ -4,6 +4,7 @@ import { AgentStrategiesCoreModule } from '@api/collections/agent-strategies/age
  * Tracks execution history for workflows including node-by-node results,
  * duration, status, and error information.
  */
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { AgentThreadsModule } from '@api/collections/agent-threads/agent-threads.module';
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
@@ -46,6 +47,7 @@ import { Module } from '@nestjs/common';
   ],
   providers: [
     AdminApiKeyGuard,
+    AgentStrategySpendService,
     WorkflowExecutionAuthorizationService,
     WorkflowExecutionsService,
     WorkflowExecutionCancellationIntentService,

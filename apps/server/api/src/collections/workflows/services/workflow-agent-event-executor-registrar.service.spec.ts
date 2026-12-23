@@ -47,7 +47,7 @@ describe('the step that runs a content agent from an event', () => {
     ) => (await runStep({ reason, started: false })).output?.message;
 
     expect(await messageFor('budget_reached')).toBe(
-      "The agent's daily credit limit is used up, so no run started.",
+      'The agent or its brand used up a daily, weekly or monthly credit limit, so no run started.',
     );
     expect(await messageFor('waiting_for_credits')).toMatch(
       /^Waiting for credits: .* held by runs in progress .* within 24 hours/,

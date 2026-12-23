@@ -1,5 +1,6 @@
 import {
   ALL_TOOLS,
+  assertInstallableWorkflow,
   getMcpCatalogOperations,
   getRetiredMcpCatalogTool,
   getToolByName,
@@ -7,10 +8,14 @@ import {
   isToolAllowedInMcpAccessMode,
   type ResolvedMcpCatalogCall,
   resolveMcpCatalogCall,
+  unknownWorkflowError,
+  unlistedWorkflowKey,
   validateMcpCatalogBindings,
 } from '@genfeedai/actions';
 import type { McpAccessMode, McpRole } from '@genfeedai/mcp-kit';
 import { McpAuthGuard } from '@mcp/guards/mcp-auth.guard';
+import type { ClientService } from '@mcp/services/client.service';
+import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 
 export function resolveAuthorizedMcpCatalogCall(
   name: string,
@@ -43,6 +48,28 @@ export function resolveAuthorizedMcpCatalogCall(
     (executionName) =>
       (getToolByName(executionName)?.parameters.required?.length ?? 0) > 0,
   );
+}
+
+/**
+ * Refuses a workflow the catalog does not have. The API also runs internal
+ * system workflows by id, which no tool describes. A key newer than this build
+ * is looked up, so a workflow runs as soon as it joins the catalog.
+ */
+export async function assertCatalogWorkflow(
+  client: Pick<ClientService, 'inspectWorkflowTemplate'>,
+  executionName: string,
+  args: Record<string, unknown>,
+): Promise<void> {
+  assertInstallableWorkflow(executionName, args);
+  const key = unlistedWorkflowKey(executionName, args);
+  if (key === undefined) return;
+  try {
+    await client.inspectWorkflowTemplate(key);
+  } catch (error) {
+    if (error instanceof McpUpstreamError && error.status === 404)
+      throw unknownWorkflowError(key);
+    throw error;
+  }
 }
 
 export function validateMcpCatalogDispatchCoverage(

@@ -43,6 +43,7 @@ export interface UsePostDetailActionsOptions {
   onDeleted?: () => void;
 
   // Draft accessors
+  adoptSavedText: UsePostDetailDraftsReturn['adoptSavedText'];
   flushDrafts: UsePostDetailDraftsReturn['flushDrafts'];
   scheduleDraft: string;
   isContentDirty: boolean;
@@ -136,6 +137,7 @@ export function usePostDetailActions({
   updateActivePost,
   autoSaveRefs,
   onDeleted,
+  adoptSavedText,
   flushDrafts,
   scheduleDraft,
   isContentDirty,
@@ -426,6 +428,7 @@ export function usePostDetailActions({
       try {
         const service = await getPostsService();
         await service.editOnPlatform(requirePostId(post), changes);
+        adoptSavedText(changes);
         await fetchPost();
         notificationsService.success('Post updated on the network');
         return true;
@@ -440,7 +443,7 @@ export function usePostDetailActions({
         return false;
       }
     },
-    [post, getPostsService, fetchPost, notificationsService],
+    [post, getPostsService, adoptSavedText, fetchPost, notificationsService],
   );
 
   // AI rewrites return a proposal; the caller decides whether to apply it.

@@ -793,6 +793,7 @@ contentLearningOperations ContentLearningOperation[]
   agentMessages             AgentMessage[]
   agentTransfers            AgentTransfer[]
   scheduledConversations    ScheduledConversation[]
+  agentDevices              AgentDevice[]
   agentThreadSharesTargeted AgentThreadShare[] @relation("agent_thread_share_target_user")
   agentThreadSharesGranted  AgentThreadShare[] @relation("agent_thread_share_granted_by")
   avatarTwins               AvatarTwin[]
@@ -980,6 +981,7 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   agentMessages                 AgentMessage[]
   agentTransfers                AgentTransfer[]
   scheduledConversations        ScheduledConversation[]
+  agentDevices                  AgentDevice[]
   agentThreadShares             AgentThreadShare[]
   avatarTwins                   AvatarTwin[]
   socialConversations           SocialConversation[]
@@ -5615,6 +5617,9 @@ model AgentThread {
   mode                           String       @default("manual")
   requestedModel                 String?
   runtimeKey                     String?
+  /// The computer this thread runs on; null means the cloud (#14336).
+  executionDeviceId              String?
+  executionDevice                AgentDevice? @relation(fields: [executionDeviceId, organizationId], references: [id, organizationId], onDelete: NoAction, onUpdate: NoAction)
   source                         String?
   systemPrompt                   String?
   memoryEntryIds                 String[]     @default([])
@@ -5642,6 +5647,7 @@ model AgentThread {
   messages          AgentMessage[]
   outboundTransfers AgentTransfer[]       @relation("agent_transfer_source_thread")
   shares            AgentThreadShare[]    @relation("agent_thread_share_thread")
+  turnClaim         AgentTurnClaim?
   inboundTransfers  AgentTransfer[]       @relation("agent_transfer_destination_thread")
   posts             Post[]                @relation("post_agent_thread_scope")
   events            AgentThreadEvent[]
@@ -5699,6 +5705,48 @@ model AgentMessage {
 /// shared (the migration trigger refuses the insert). The migration also owns
 /// the scope/target CHECK and the one-live-share partial unique index, which
 /// Prisma cannot declare. Removing a share is a soft delete.
+/// A computer a member runs local agents on (#14336). `installKey` is made by
+/// Desktop on first use; the hostname is never sent.
+model AgentDevice {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  userId         String
+  user           User         @relation(fields: [userId], references: [id])
+  installKey     String
+  name           String
+  lastSeenAt     DateTime     @default(now())
+  isDeleted      Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  threads AgentThread[]
+
+  @@unique([organizationId, userId, installKey], map: "agent_devices_org_user_install_key")
+  @@unique([id, organizationId], map: "agent_devices_id_organizationId_key")
+  @@map("agent_devices")
+}
+
+/// The one turn a thread may be running, in the cloud or on a computer
+/// (#14336). One row per thread, kept between turns: `turnId` is null when
+/// nothing runs, and `fence` grows with every change of holder, so a holder
+/// that lost the thread can no longer write under it.
+model AgentTurnClaim {
+  threadId       String      @id
+  organizationId String
+  thread         AgentThread @relation(fields: [threadId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: Cascade)
+  turnId         String?
+  /// The computer running the turn; null while the cloud runs it.
+  deviceId       String?
+  fence          Int         @default(0)
+  expiresAt      DateTime
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([threadId, organizationId], map: "agent_turn_claims_thread_org_key")
+  @@map("agent_turn_claims")
+}
+
 model AgentThreadShare {
   id              String       @id @default(cuid())
   organizationId  String

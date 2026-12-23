@@ -5,6 +5,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
 import { BeehiivService } from '@api/services/integrations/beehiiv/services/beehiiv.service';
 import { DevtoService } from '@api/services/integrations/devto/services/devto.service';
+import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import { GhostService } from '@api/services/integrations/ghost/services/ghost.service';
 import { GoogleBusinessService } from '@api/services/integrations/google-business/services/google-business.service';
 import { LinkedInPostEditService } from '@api/services/integrations/linkedin/services/linkedin-post-edit.service';
@@ -27,7 +28,10 @@ import {
   resolveChannelTargetSettings,
 } from '@genfeedai/contracts/api-types/contracts';
 import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
-import { getPostEditCapability } from '@genfeedai/contracts/constants';
+import {
+  getPostEditCapability,
+  isPostTextEditableOnPlatform,
+} from '@genfeedai/contracts/constants';
 import type { PostPlatformEditResult } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -75,6 +79,7 @@ const PLATFORM_LABELS: Record<string, string> = {
   [CredentialPlatform.BEEHIIV]: 'Beehiiv',
   [CredentialPlatform.DEV_TO]: 'Dev.to',
   [CredentialPlatform.DISCORD]: 'Discord',
+  [CredentialPlatform.FACEBOOK]: 'Facebook',
   [CredentialPlatform.GHOST]: 'Ghost',
   [CredentialPlatform.GOOGLE_BUSINESS]: 'Google Business Profile',
   [CredentialPlatform.LINKEDIN]: 'LinkedIn',
@@ -105,6 +110,7 @@ export class PostPlatformEditService {
     private readonly postsService: PostsService,
     private readonly mastodonService: MastodonService,
     private readonly devtoService: DevtoService,
+    private readonly facebookService: FacebookService,
     private readonly linkedInPostEditService: LinkedInPostEditService,
     private readonly youtubeService: YoutubeService,
     private readonly redditPostEditService: RedditPostEditService,
@@ -155,6 +161,12 @@ export class PostPlatformEditService {
       if (!capability) {
         throw new BadRequestException(
           `Editing a published post on ${post.platform ?? 'this network'} is not supported: the network offers no edit call. Edit it in the network app, or delete and publish again.`,
+        );
+      }
+
+      if (!isPostTextEditableOnPlatform(post.platform, post.externalId)) {
+        throw new BadRequestException(
+          'Facebook does not let apps change the text of a published video. Edit it on Facebook, or delete and publish again.',
         );
       }
 
@@ -246,6 +258,9 @@ export class PostPlatformEditService {
           return;
         case CredentialPlatform.DISCORD:
           await this.chatMessageEdit.editDiscord(organizationId, post);
+          return;
+        case CredentialPlatform.FACEBOOK:
+          await this.editFacebookPost(organizationId, post);
           return;
         case CredentialPlatform.GHOST:
           await this.editGhostPost(organizationId, post);
@@ -363,6 +378,23 @@ export class PostPlatformEditService {
         bodyMarkdown: await htmlToDevtoMarkdown(post.description),
         title: post.label ?? undefined,
       },
+    );
+  }
+
+  /** Facebook changes the Page post's text only; the photo stays as posted. */
+  private async editFacebookPost(
+    organizationId: string,
+    post: PostForPlatformEdit,
+  ): Promise<void> {
+    if (!post.credentialId || !post.externalId) {
+      throw new Error('Facebook account or post id not found');
+    }
+    await this.facebookService.updatePostMessage(
+      organizationId,
+      post.brandId,
+      post.externalId,
+      htmlToText(post.description),
+      post.credentialId,
     );
   }
 

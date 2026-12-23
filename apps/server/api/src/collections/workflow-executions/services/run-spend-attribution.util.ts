@@ -1,18 +1,22 @@
 import {
+  BUDGETED_WORKFLOW_ID,
   readRunSpendStrategyId,
+  SPEND_RUN_METADATA_KEY,
   SPEND_STRATEGY_METADATA_KEY,
-  syncStrategyDailySpend,
+  syncStrategySpend,
 } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import { currentWorkflowAccountingScope } from '@api/collections/workflow-executions/services/workflow-accounting.context';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
+import { readRecord } from '@genfeedai/utils/data/extract.util';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { traced } from '@libs/tracing/traced';
 
 /**
  * A run started from inside another run — a sub-agent, or a workflow an agent's
  * tool launched — spends for the same strategy. Stamped under its own key, so
- * it counts toward that day without reading as one of the agent's own runs.
+ * it counts toward its limits without reading as one of the agent's own runs,
+ * together with the agent turn it was started for.
  */
 export const withInheritedSpendStrategy = traced(
   'withInheritedSpendStrategy',
@@ -42,27 +46,36 @@ export const withInheritedSpendStrategy = traced(
           },
         ],
       }),
-      select: { strategyId: true },
+      select: { canonicalId: true, strategyId: true },
     });
     if (!parent) return metadata;
-    const strategyId =
-      parent.strategyId ??
-      readRunSpendStrategyId(
-        (await prisma.workflowExecution.findFirst({
+    const stored = parent.strategyId
+      ? null
+      : await prisma.workflowExecution.findFirst({
           where: scopedWhere(organizationId, { id: scope.workflowExecutionId }),
           select: { result: true },
-        })) ?? {},
-      );
-    return strategyId
-      ? { ...metadata, [SPEND_STRATEGY_METADATA_KEY]: strategyId }
-      : metadata;
+        });
+    const strategyId =
+      parent.strategyId ?? readRunSpendStrategyId(stored ?? {});
+    if (!strategyId) return metadata;
+    const spendRunId =
+      parent.canonicalId === BUDGETED_WORKFLOW_ID
+        ? scope.workflowExecutionId
+        : readRecord(readRecord(stored?.result).metadata)[
+            SPEND_RUN_METADATA_KEY
+          ];
+    return {
+      ...metadata,
+      [SPEND_STRATEGY_METADATA_KEY]: strategyId,
+      ...(spendRunId ? { [SPEND_RUN_METADATA_KEY]: spendRunId } : {}),
+    };
   },
 );
 
 /**
- * Refreshes the daily total a strategy shows once one of its runs has ended,
+ * Refreshes the totals a strategy shows once one of its runs has ended,
  * whatever the outcome. Limits read the ledger, so a refresh that fails only
- * leaves the shown number behind until the next one.
+ * leaves the shown numbers behind until the next one.
  */
 export const syncRunStrategySpend = traced(
   'syncRunStrategySpend',
@@ -76,10 +89,10 @@ export const syncRunStrategySpend = traced(
     if (!strategyId) return;
     try {
       await prisma.$transaction((transaction) =>
-        syncStrategyDailySpend(transaction, { organizationId, strategyId }),
+        syncStrategySpend(transaction, { organizationId, strategyId }),
       );
     } catch (error: unknown) {
-      logger.warn('Failed to refresh the daily spend of an agent strategy', {
+      logger.warn('Failed to refresh the spend of an agent strategy', {
         error: error instanceof Error ? error.message : String(error),
         organizationId,
         strategyId,

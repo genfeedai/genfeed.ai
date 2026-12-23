@@ -2,6 +2,7 @@ import {
   type PostForPlatformDeletion,
   PostPlatformDeletionService,
 } from '@api/collections/posts/services/post-platform-deletion.service';
+import type { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import type { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
 import type { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -18,10 +19,12 @@ function build(
   options: {
     credential?: { accessToken: string; description: string } | null;
     xAnswers?: { deleted: boolean } | Error;
+    facebookFails?: boolean;
     mastodonFails?: boolean;
   } = {},
 ) {
   const live = {
+    facebook: new Set(['1001_2002', '3003']),
     mastodon: new Set(['status-1']),
     x: new Set(['tweet-1']),
   };
@@ -49,6 +52,18 @@ function build(
       live.mastodon.delete(statusId);
     },
   };
+  const facebook = {
+    deletePost: async (
+      _organizationId: string,
+      brandId: string,
+      postId: string,
+      credentialId: string,
+    ) => {
+      asked.push(`facebook|${brandId}|${postId}|${credentialId}`);
+      if (options.facebookFails) throw new Error('(#200) Permissions error');
+      live.facebook.delete(postId);
+    },
+  };
   const prisma = {
     credential: {
       findFirst: async () =>
@@ -61,6 +76,7 @@ function build(
     asPrismaService(prisma),
     twitter as unknown as TwitterService,
     mastodon as unknown as MastodonService,
+    facebook as unknown as FacebookService,
     createMockLogger(),
   );
   return { asked, live, service };
@@ -129,6 +145,53 @@ describe('PostPlatformDeletionService', () => {
         post({ externalId: 'status-1', platform: 'mastodon' }),
       ),
     ).rejects.toBeInstanceOf(BadGatewayException);
+  });
+
+  it.each([
+    ['photo post', '1001_2002', ['3003']],
+    ['video', '3003', ['1001_2002']],
+  ])(
+    'deletes a Facebook %s with the account it was published from',
+    async (_kind, externalId, left) => {
+      const { asked, live, service } = build();
+
+      await expect(
+        service.deleteOnPlatform(
+          'org-1',
+          post({ externalId, platform: 'facebook' }),
+        ),
+      ).resolves.toBe('deleted');
+      expect(asked).toEqual([`facebook|brand-1|${externalId}|cred-1`]);
+      expect([...live.facebook]).toEqual(left);
+    },
+  );
+
+  it('says nothing was deleted when Facebook refuses', async () => {
+    const { live, service } = build({ facebookFails: true });
+
+    await expect(
+      service.deleteOnPlatform(
+        'org-1',
+        post({ externalId: '1001_2002', platform: 'facebook' }),
+      ),
+    ).rejects.toThrow(/Facebook did not delete the post/);
+    expect(live.facebook.has('1001_2002')).toBe(true);
+  });
+
+  it('never deletes on Facebook through another account when the post has none', async () => {
+    const { asked, service } = build();
+
+    await expect(
+      service.deleteOnPlatform(
+        'org-1',
+        post({
+          credentialId: null,
+          externalId: '1001_2002',
+          platform: 'facebook',
+        }),
+      ),
+    ).rejects.toBeInstanceOf(BadGatewayException);
+    expect(asked).toEqual([]);
   });
 
   it('refuses a platform it cannot delete on, before touching anything', async () => {

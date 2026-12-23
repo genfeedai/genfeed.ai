@@ -89,6 +89,9 @@ function createFakeCloud(): DesktopCliAgentCloudClient {
       runtimeKey: 'local/claude-cli',
     }),
     getLocalTurnCards: async () => [],
+    releaseLocalTurn: async () => undefined,
+    renewLocalTurn: async () => true,
+    startLocalTurn: async () => null,
   };
 }
 
@@ -151,6 +154,7 @@ describe('StudioDelegationRunnerService end-to-end', () => {
 
     const runtimeService = new DesktopCliAgentRuntimeService({
       cloud: createFakeCloud(),
+      getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
       getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
       getSessionToken: () => 'gf_raw_secret_must_never_leak',
       isCommandAvailable: async () => true,

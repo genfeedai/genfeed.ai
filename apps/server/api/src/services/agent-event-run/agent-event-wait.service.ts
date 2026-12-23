@@ -111,7 +111,7 @@ export class AgentEventWaitService {
     }
   }
 
-  /** A disabled or deleted agent, or one with nothing left today, ends every wait. */
+  /** A disabled or deleted agent, or one that used up a credit limit, ends every wait. */
   private async readAgent(
     organizationId: string,
     strategyId: string,

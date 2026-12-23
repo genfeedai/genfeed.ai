@@ -7,13 +7,26 @@ import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/
 import type { AgentOrchestratorService } from '@api/services/agent-orchestrator/agent-orchestrator.service';
 import { buildAgentTurnIdempotencyKey } from '@api/services/agent-orchestrator/agent-turn-acceptance.service';
 import { getAgentTypeConfig } from '@api/services/agent-orchestrator/constants/agent-type-config.constant';
-import type { AgentChatContext } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
+import type {
+  AgentChatContext,
+  AgentChatRequest,
+  AgentTurnAcknowledgement,
+} from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { SYSTEM_PROMPT_MANAGER } from '@api/services/agent-spawn/constants/spawn-system-prompt.constant';
+import {
+  type HelperRunBudget,
+  resolveHelperCreditBudget,
+} from '@api/services/agent-spawn/helper-credit-budget.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { AgentThreadModeValue } from '@genfeedai/actions';
-import { AgentType } from '@genfeedai/contracts';
+import {
+  AgentThreadMode,
+  type AgentType,
+  normalizeAgentAutonomyMode,
+} from '@genfeedai/contracts';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
+import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, OnModuleInit } from '@nestjs/common';
@@ -23,11 +36,19 @@ export interface SpawnSubAgentParams {
   agentType: AgentType;
   task: string;
   credentialId?: string;
+  /** The part of a budgeted run's budget the sub-agent asks for. */
+  requestedCredits?: number;
   parentContext: AgentChatContext;
   /** What the run that asks for the sub-agent is itself held to. */
   parentLimits: {
     agentMode?: AgentThreadModeValue;
+    autonomyMode?: string;
+    /** What is left of its budget; undefined for a run without one. */
     creditBudget?: number;
+    /** The model a budgeted run answers on. */
+    model?: string;
+    /** The agent a budgeted run counts toward. */
+    strategyId?: string;
     /** True when another agent started this run, not a person. */
     isSubAgent?: boolean;
     /** Earlier asks of this run for a sub-agent, failed ones included. */
@@ -35,6 +56,11 @@ export interface SpawnSubAgentParams {
     /** The turn that asks. */
     runId?: string;
   };
+}
+
+/** The sub-agent an earlier run of the same turn queued for this ask. */
+interface StartedSubAgent {
+  creditBudget?: number;
 }
 
 function refusal(error: string): AgentToolResult {
@@ -71,15 +97,14 @@ export class AgentSpawnService implements OnModuleInit {
    * brand and API key of its parent and never runs in a freer mode. The run
    * that starts it on its task cannot start agents of its own; a person who
    * follows up in its thread can.
+   *
+   * A run with a credit budget gives its sub-agent a fixed part of it. The
+   * sub-agent charges that on its own turns, and what it leaves is not returned.
    */
   async spawnSubAgent(params: SpawnSubAgentParams): Promise<AgentToolResult> {
     const { agentType, task, credentialId, parentContext, parentLimits } =
       params;
 
-    // A sub-agent charges on its own turns, outside its parent's budget.
-    if (parentLimits.creditBudget !== undefined) {
-      return refusal("Agents with a budget can't start other agents yet");
-    }
     if (parentLimits.isSubAgent) {
       return refusal('A sub-agent cannot start another sub-agent');
     }
@@ -97,10 +122,24 @@ export class AgentSpawnService implements OnModuleInit {
     // gets the sub-agent it already started, and no other ask ever does.
     const clientRequestId = `sub-agent:${parentLimits.runId}:${subAgentAskCount}`;
 
-    const agentMode = stricterThreadMode(
+    const started = await this.findStarted(parentContext, clientRequestId);
+    const helperBudget = await this.resolveHelperBudget(
+      params,
+      parentLimits.runId,
+      started,
+    );
+    if (typeof helperBudget === 'string') return refusal(helperBudget);
+
+    const strictestMode = stricterThreadMode(
       parentLimits.agentMode,
       await this.agentThreadsService.resolveSavedMode(parentContext.userId),
     );
+    // A budgeted turn skips the plan step, so Plan would let it spend with
+    // nothing confirmed: it confirms each spend instead.
+    const agentMode =
+      helperBudget && strictestMode === AgentThreadMode.PLAN
+        ? AgentThreadMode.MANUAL
+        : strictestMode;
     const brandId = parentContext.scope?.brandId;
 
     const typeConfig = getAgentTypeConfig(agentType);
@@ -136,6 +175,7 @@ export class AgentSpawnService implements OnModuleInit {
     );
 
     const model =
+      (helperBudget && parentLimits.model) ||
       brandContext?.defaultModel ||
       (await this.agentChatModelRegistry.getDefaultModelKey());
     // The same balance the sub-agent's first turn will ask for, so an
@@ -148,34 +188,48 @@ export class AgentSpawnService implements OnModuleInit {
           parentContext.organizationId,
         ),
       );
-    if (
-      !hasCredits &&
-      !(await this.isAlreadyStarted(parentContext, clientRequestId))
-    ) {
+    if (!hasCredits && !started) {
       return refusal('Not enough credits to start a sub-agent');
     }
 
-    const acknowledgement = await this.orchestratorService.chat(
-      {
-        agentMode,
-        agentType,
-        ...(brandId ? { brandId } : {}),
-        clientRequestId,
-        content: task,
-        isSubAgent: true,
-        model,
-        source: 'agent',
-        systemPromptOverride,
-      },
-      parentContext,
-    );
+    const request: AgentChatRequest = {
+      agentMode,
+      agentType,
+      ...(brandId ? { brandId } : {}),
+      clientRequestId,
+      content: task,
+      isSubAgent: true,
+      model,
+      source: 'agent',
+      systemPromptOverride,
+    };
+    // An earlier run of this turn already counts what it set aside.
+    const allocatedCredits = started ? 0 : (helperBudget?.creditBudget ?? 0);
+    let acknowledgement: AgentTurnAcknowledgement;
+    try {
+      acknowledgement = await this.orchestratorService.chat(
+        request,
+        parentContext,
+        helperBudget,
+      );
+    } catch (error: unknown) {
+      if (!allocatedCredits) throw error;
+      // It may have been queued before the failure, and would still spend.
+      const isQueued = await this.findStarted(parentContext, clientRequestId);
+      return {
+        ...refusal(error instanceof Error ? error.message : String(error)),
+        allocatedCredits: isQueued ? allocatedCredits : 0,
+      };
+    }
 
     // The turn is queued, not executed inline — the owning workflow execution
     // bills its own credits, so the spawn call itself costs nothing.
     return {
+      ...(helperBudget ? { allocatedCredits } : {}),
       creditsUsed: 0,
       data: {
         agentType,
+        ...(helperBudget ? { creditBudget: helperBudget.creditBudget } : {}),
         executionId: acknowledgement.executionId,
         status: acknowledgement.status,
         threadId: acknowledgement.threadId,
@@ -184,13 +238,53 @@ export class AgentSpawnService implements OnModuleInit {
     };
   }
 
-  /** Whether an earlier run of this turn already queued this sub-agent. */
-  private async isAlreadyStarted(
+  /**
+   * The budget the sub-agent starts with: the one it was given before when this
+   * turn is run again, otherwise a new part of what its parent has left. A
+   * string says why there is none to give.
+   */
+  private async resolveHelperBudget(
+    { parentContext, parentLimits, requestedCredits }: SpawnSubAgentParams,
+    parentRunId: string,
+    started: StartedSubAgent | null,
+  ): Promise<HelperRunBudget | string | undefined> {
+    const remainingCredits = parentLimits.creditBudget;
+    if (remainingCredits === undefined) return undefined;
+    const { model, strategyId } = parentLimits;
+    if (!strategyId || !model) {
+      return 'Only an agent run with its own limits can share its budget';
+    }
+    const grant = {
+      autonomyMode: normalizeAgentAutonomyMode(parentLimits.autonomyMode),
+      parentRunId,
+      strategyId,
+    };
+    if (started) {
+      return started.creditBudget === undefined
+        ? undefined
+        : { ...grant, creditBudget: started.creditBudget };
+    }
+    const creditBudget = resolveHelperCreditBudget({
+      askCount: parentLimits.subAgentAskCount ?? 0,
+      remainingCredits,
+      requestedCredits,
+    });
+    const roundCredits =
+      await this.agentChatModelRegistry.getMaximumRoundCredits(
+        model,
+        parentContext.organizationId,
+      );
+    return creditBudget > 0 && creditBudget >= roundCredits
+      ? { ...grant, creditBudget }
+      : `A sub-agent would get ${creditBudget} credits of this run's budget, but one answer can cost ${roundCredits}`;
+  }
+
+  private async findStarted(
     context: AgentChatContext,
     clientRequestId: string,
-  ): Promise<boolean> {
+  ): Promise<StartedSubAgent | null> {
     const execution = await this.prisma.workflowExecution.findFirst({
-      select: { id: true },
+      select: { result: true },
       where: scopedWhere(context.organizationId, {
         idempotencyKey: buildAgentTurnIdempotencyKey(
           context.organizationId,
@@ -199,6 +293,10 @@ export class AgentSpawnService implements OnModuleInit {
         ),
       }),
     });
-    return execution !== null;
+    if (!execution) return null;
+    const { creditBudget } = readRecord(
+      readRecord(readRecord(execution.result).inputValues).request,
+    );
+    return typeof creditBudget === 'number' ? { creditBudget } : {};
   }
 }

@@ -1,4 +1,7 @@
-import type { AgentExternalRuntimeKey } from '../../constants/agent-external-runtime.constant';
+import type {
+  AgentExternalRuntimeKey,
+  AgentExternalTurnOutcome,
+} from '../../constants/agent-external-runtime.constant';
 
 /** One tool invocation made by an external CLI runtime during a turn. */
 export interface IAgentExternalTurnToolCall {
@@ -28,7 +31,18 @@ export interface IAgentExternalTurnUsage {
 export interface IAgentExternalTurnInput {
   assistantMessage: string;
   completedAt?: string;
+  /**
+   * The hold this turn was started with. A turn that lost it is still stored,
+   * and no longer changes where or how the thread runs.
+   */
+  fence?: number;
   model?: string;
+  /**
+   * Set when the turn did not complete; `assistantMessage` then holds what it
+   * wrote before it ended. The failure text stays on the computer, because it
+   * can name local paths.
+   */
+  outcome?: AgentExternalTurnOutcome;
   runtimeKey: AgentExternalRuntimeKey;
   /** CLI session id to resume on the next turn of this thread. */
   sessionId?: string;
@@ -36,7 +50,8 @@ export interface IAgentExternalTurnInput {
   toolCalls?: IAgentExternalTurnToolCall[];
   /**
    * The local turn these tool calls ran under. The cards the server kept for
-   * `(thread, turn)` are saved on the assistant message.
+   * `(thread, turn)` are saved on the assistant message. It also makes the
+   * save repeatable: the same turn sent twice is stored once.
    */
   turnId?: string;
   usage?: IAgentExternalTurnUsage;
@@ -45,7 +60,24 @@ export interface IAgentExternalTurnInput {
 
 /** Persisted in `AgentThread.config.externalRuntime`. */
 export interface IAgentThreadExternalRuntime {
+  /** The computer that made `sessionId`; the session exists only there. */
+  deviceId?: string;
   runtimeKey: AgentExternalRuntimeKey;
   sessionId: string | null;
   updatedAt: string;
+}
+
+/** Asks to run a local turn on this computer. */
+export interface IAgentLocalTurnStartInput {
+  /** Shown to the member as the place the thread runs. Never the hostname. */
+  deviceName: string;
+  /** Random id Desktop made for this installation. */
+  installKey: string;
+  turnId: string;
+}
+
+/** The hold on the thread a local turn runs under. */
+export interface IAgentLocalTurnHold {
+  deviceId: string;
+  fence: number;
 }

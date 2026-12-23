@@ -1,7 +1,9 @@
 import { ReplicateImageGenerationProviderAdapter } from '@api/collections/images/services/providers/replicate-image-generation-provider.adapter';
 import { ProviderGenerationFailedError } from '@api/collections/ingredients/errors/provider-generation-failed.error';
 import { ReplicateVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/replicate-video-generation-provider.adapter';
+import { eventImageInput } from '@api/events/event-look-generation';
 import type { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
+import type { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { MediaGenerationService } from '@api/services/media-generation/media-generation.service';
 import { createMediaGenerationService } from '@api/services/media-generation/media-generation.testing';
@@ -74,6 +76,160 @@ describe('MediaGenerationService', () => {
   beforeEach(() => {
     replicate.reset();
     submitted = [];
+  });
+
+  describe('when the Replicate account has no credit', () => {
+    const noCredit = () =>
+      new ReplicateProviderError(
+        AgentFailureReason.INSUFFICIENT_CREDITS,
+        'no credit',
+        { isRetryable: false, statusCode: 402 },
+      );
+    const submittedToFal: Array<{
+      endpoint: string;
+      input: Record<string, unknown>;
+    }> = [];
+    type FalAnswer = Awaited<ReturnType<FalService['readQueuedMedia']>>;
+    let answers: FalAnswer[];
+    let isFalConfigured: boolean;
+    const withFal = createMediaGenerationService(replicate.service, undefined, {
+      isConfigured: () => isFalConfigured,
+      readQueuedMedia: async (externalId, _key, kind) =>
+        answers.shift() ?? {
+          asset: { url: `https://fal.test/${kind}/${externalId}` },
+          state: 'completed',
+        },
+      submitQueuedMedia: async (endpoint, input) => {
+        submittedToFal.push({ endpoint, input });
+        return `fal-request:${endpoint}:job-${submittedToFal.length}`;
+      },
+    });
+    const { falPollMs } = MediaGenerationService;
+    const clip = (duration: number) =>
+      job({
+        input: {
+          duration,
+          prompt: 'they wave',
+          start_image: 'https://cdn.test/scene.jpg',
+        },
+        model: CLIP_MODEL,
+      });
+
+    beforeAll(() => {
+      MediaGenerationService.falPollMs = 1;
+    });
+    afterAll(() => {
+      MediaGenerationService.falPollMs = falPollMs;
+    });
+    beforeEach(() => {
+      submittedToFal.length = 0;
+      answers = [];
+      isFalConfigured = true;
+      state.submitErrors = [noCredit()];
+    });
+
+    it.each([
+      [MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3, 'google/nano-banana-3/edit'],
+      [
+        MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
+        'fal-ai/nano-banana-pro/edit',
+      ],
+    ])(
+      'draws a %s picture with the same model at fal',
+      async (model, endpoint) => {
+        answers = [{ state: 'pending' }];
+        const data = await withFal.generateImage(
+          job({
+            input: eventImageInput({
+              aspectRatio: '9:16',
+              prompt: 'a family by the tree',
+              sourceUrls: ['https://cdn.test/poster.jpg'],
+            }),
+            model,
+          }),
+        );
+
+        expect(submittedToFal).toEqual([
+          {
+            endpoint,
+            input: {
+              aspect_ratio: '9:16',
+              image_urls: ['https://cdn.test/poster.jpg'],
+              output_format: 'jpeg',
+              prompt: 'a family by the tree',
+              resolution: '2K',
+            },
+          },
+        ]);
+        expect(submitted).toEqual([`fal-request:${endpoint}:job-1`]);
+        expect(data.toString()).toBe(`https://fal.test/image/${submitted[0]}`);
+      },
+    );
+
+    it('animates the scene with the same model at fal', async () => {
+      const data = await withFal.generateVideo(clip(6));
+
+      expect(submittedToFal).toEqual([
+        {
+          endpoint: 'kling/v4/flash/image-to-video',
+          input: {
+            duration: 6,
+            prompt: 'they wave',
+            start_image_url: 'https://cdn.test/scene.jpg',
+          },
+        },
+      ]);
+      expect(data.toString()).toBe(`https://fal.test/video/${submitted[0]}`);
+    });
+
+    it('waits for a job fal already has instead of paying for another', async () => {
+      const resumeExternalId = 'fal-request:google/nano-banana-3/edit:earlier';
+      const data = await withFal.generateImage(job({ resumeExternalId }));
+
+      expect(data.toString()).toBe(
+        `https://fal.test/image/${resumeExternalId}`,
+      );
+      expect(submittedToFal).toHaveLength(0);
+      expect(state.submissions).toHaveLength(0);
+    });
+
+    it('tells the caller to start over when fal ends the job without an output', async () => {
+      answers = [{ reason: 'flagged', state: 'failed' }];
+
+      const error = await withFal.generateVideo(clip(6)).catch((raw) => raw);
+
+      expect(error).toBeInstanceOf(ProviderGenerationFailedError);
+      expect(error.message).toBe('flagged');
+    });
+
+    it.each([
+      ['fal has no key', () => withFal.generateImage(job()), false],
+      [
+        'the clip is too short for fal',
+        () => withFal.generateVideo(clip(2)),
+        true,
+      ],
+      [
+        'fal has no such model',
+        () => withFal.generateImage(job({ model: BATCH_MODEL })),
+        true,
+      ],
+    ])(
+      'keeps the credit error when %s',
+      async (_why, generate, isConfigured) => {
+        isFalConfigured = isConfigured;
+
+        await expect(generate()).rejects.toMatchObject({ statusCode: 402 });
+        expect(submittedToFal).toHaveLength(0);
+      },
+    );
+
+    it('does not go to fal when Replicate may have accepted the job', async () => {
+      state.submitErrors = [new Error('socket hang up')];
+
+      await expect(withFal.generateImage(job())).rejects.toThrow('hang up');
+      expect(submittedToFal).toHaveLength(0);
+    });
   });
 
   it('reports the accepted job and returns its output', async () => {

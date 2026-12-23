@@ -1,5 +1,5 @@
-import { AgentDailyCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import type { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import type { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import type { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
@@ -67,13 +67,16 @@ describe('AgentRuntimeService', () => {
         },
       } as unknown as SystemWorkflowRunnerService,
       {
-        startWithinDailyLimit: async (request: {
+        startWithinLimits: async (request: {
           requestedCredits?: number;
           start: (creditBudget: number | undefined) => Promise<unknown>;
           strategyId: string;
         }) => {
           if (creditsLeftToday <= 0) {
-            throw new AgentDailyCreditLimitError(request.strategyId);
+            throw new AgentCreditLimitError(request.strategyId, {
+              isHeldByActiveRuns: false,
+              kind: 'daily',
+            });
           }
           return request.start(
             request.requestedCredits === undefined
@@ -208,7 +211,7 @@ describe('AgentRuntimeService', () => {
     creditsLeftToday = 0;
 
     await expect(service.startTurn(minimalTurn)).rejects.toBeInstanceOf(
-      AgentDailyCreditLimitError,
+      AgentCreditLimitError,
     );
 
     expect(threads).toEqual([]);

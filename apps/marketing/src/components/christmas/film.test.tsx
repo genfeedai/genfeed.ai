@@ -321,6 +321,8 @@ describe('Christmas film', () => {
           expect.objectContaining({
             names: ['Mia'],
             email: 'mia@example.com',
+            // The "from" price of the page, not a longer film.
+            tier: 'classic',
             narrator:
               mode === 'describe'
                 ? 'pqHfZKP75CvOlQylNhV4'
@@ -611,6 +613,34 @@ describe('Christmas film', () => {
         'href',
         '/christmas/start?recipient=grandparents',
       );
+  });
+
+  it('does not call one film length the most chosen, which no sales back up', async () => {
+    const claim = /most (chosen|popular)/i;
+    const landing = render(<FilmOffer locale="en" />);
+    expect(landing.container).not.toHaveTextContent(claim);
+    landing.unmount();
+    get.mockResolvedValue({
+      slug: 'valentines-day',
+      names: ['Mia'],
+      paid: false,
+      tier: 'classic',
+      phase: 'preview',
+      filmType: 'couple',
+      addons: [],
+      extraPeople: 0,
+      hasLetter: false,
+      files: {},
+      regenerations: 0,
+      currency: 'usd',
+    });
+    const { container } = render(
+      <FilmOrderPage slug="valentines-day" token="private" locale="en" />,
+    );
+    await screen.findByRole('button', {
+      name: new RegExp(filmCopy('en', 'valentines-day').t('buy')),
+    });
+    expect(container).not.toHaveTextContent(claim);
   });
 
   it('offers playback when the finished film arrives', async () => {

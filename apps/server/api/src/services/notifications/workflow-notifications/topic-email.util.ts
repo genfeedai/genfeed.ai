@@ -7,6 +7,7 @@ import {
   readCollaborationPayload,
 } from '@api/services/notifications/workflow-notifications/collaboration-email.util';
 import {
+  type AlertEmailAccount,
   COLLABORATION_NOTIFICATION_TOPIC,
   COLLABORATION_SOURCE_TYPE,
   EMAIL_NOTIFICATION_CHANNEL,
@@ -14,11 +15,16 @@ import {
 import { defaultProductEmailPreference } from '@genfeedai/contracts/interfaces';
 
 export interface TopicEmail {
-  build: (href: string | null) => {
+  build: (
+    href: string | null,
+    account: AlertEmailAccount | null,
+  ) => {
     html: string;
     subject: string;
     text: string;
   };
+  /** The connected account the email is about. */
+  credentialId?: string;
   isEnabledByDefault: boolean;
   sourcePath?: string;
 }
@@ -44,6 +50,10 @@ export function readTopicEmail(recipient: {
   }
   const payload = readAlertEmailPayload(recipient.event.payload);
   return payload
-    ? { build: () => buildAlertEmail(payload), isEnabledByDefault: true }
+    ? {
+        build: (href, account) => buildAlertEmail(payload, account, href),
+        credentialId: payload.credentialId,
+        isEnabledByDefault: true,
+      }
     : null;
 }

@@ -56,6 +56,7 @@ describe.skipIf(!connectionString)(
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
 
     const suffix = randomUUID().slice(0, 8);

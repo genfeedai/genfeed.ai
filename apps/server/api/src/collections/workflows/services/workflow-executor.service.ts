@@ -1,6 +1,8 @@
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
 import { VideoGenerationCreditsService } from '@api/collections/videos/services/video-generation-credits.service';
 import type { WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
+import { countsTowardStrategy } from '@api/collections/workflow-executions/services/strategy-run-retry.util';
 import {
   type PendingReviewGateExecution,
   WorkflowExecutionsService,
@@ -403,17 +405,69 @@ export class WorkflowExecutorService {
         variations: execution.inputValues?.variations,
       };
     }
-    return this.executeWorkflowDocumentWithActionOrigin(
-      { ...normalizedWorkflow, userId: actorUserId },
-      resumeEvent,
-      (execution.trigger as WorkflowExecutionTrigger | null) ??
-        WorkflowExecutionTrigger.EVENT,
-      {
-        ...(execution.metadata ?? {}),
-        continuedFromExecutionId: executionId,
-      },
-      executionId,
-    );
+    const continueRun = () =>
+      this.executeWorkflowDocumentWithActionOrigin(
+        { ...normalizedWorkflow, userId: actorUserId },
+        resumeEvent,
+        (execution.trigger as WorkflowExecutionTrigger | null) ??
+          WorkflowExecutionTrigger.EVENT,
+        {
+          ...(execution.metadata ?? {}),
+          continuedFromExecutionId: executionId,
+        },
+        executionId,
+      );
+    return status === WorkflowExecutionStatus.FAILED &&
+      countsTowardStrategy(execution)
+      ? this.retryStrategyRun(execution, event, continueRun)
+      : continueRun();
+  }
+
+  /**
+   * Restarting a failed run of an agent strategy spends like starting one, so
+   * the strategy's credit limits decide first. A person who asked for it gets
+   * the refusal; a queue delivery leaves the run failed as it was.
+   */
+  private async retryStrategyRun(
+    execution: WorkflowExecutionDocument,
+    event: TriggerEvent,
+    continueRun: () => Promise<WorkflowExecutionResult>,
+  ): Promise<WorkflowExecutionResult> {
+    try {
+      const isReopened = await this.executionsService.reopenStrategyRun(
+        event.organizationId,
+        execution.id,
+      );
+      if (!isReopened)
+        return this.storedExecutionResult(
+          execution,
+          WorkflowExecutionStatus.RUNNING,
+        );
+    } catch (error: unknown) {
+      if (!(error instanceof AgentCreditLimitError) || event.type === 'resume')
+        throw error;
+      this.logger.warn(`${this.logContext} strategy run not retried`, {
+        executionId: execution.id,
+        organizationId: event.organizationId,
+        reason: error.message,
+      });
+      return this.storedExecutionResult(
+        execution,
+        WorkflowExecutionStatus.FAILED,
+      );
+    }
+    try {
+      return await continueRun();
+    } catch (error: unknown) {
+      // The run is already open. A failure before its first step must close it,
+      // or its budget stays held; a run that closed itself is left alone.
+      await this.executionsService.completeExecution(
+        execution.id,
+        event.organizationId,
+        error instanceof Error ? error.message : String(error),
+      );
+      throw error;
+    }
   }
 
   private storedExecutionResult(

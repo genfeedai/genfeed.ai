@@ -2,6 +2,7 @@ import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import { readAgentThreadModelChoices } from '@api/collections/agent-threads/utils/agent-thread-model-choices.util';
 import {
   ActionOrigin,
+  AgentAutonomyMode,
   AgentGenerationMode,
   AgentType,
   BrandInterviewStatus,
@@ -57,6 +58,7 @@ describe('AgentTurnAcceptanceService', () => {
   const streamPublisher = { publishTurnAccepted: vi.fn() };
 
   const threadEngine = { getSnapshot: vi.fn(), resolveInputRequest: vi.fn() };
+  const turnClaims = { assertNotRunningLocally: vi.fn() };
   let service: AgentTurnAcceptanceService;
 
   beforeEach(() => {
@@ -70,6 +72,7 @@ describe('AgentTurnAcceptanceService', () => {
       agentMessagesService as never,
       threadEngine as never,
       streamPublisher as never,
+      turnClaims as never,
     );
     scopeService.prepareForTurn.mockResolvedValue({
       initialBrandId: 'brand-1',
@@ -118,6 +121,34 @@ describe('AgentTurnAcceptanceService', () => {
         }),
     );
     agentMessagesService.addMessage.mockResolvedValue({});
+  });
+
+  it('queues nothing while a computer runs a turn in the thread', async () => {
+    scopeService.prepareForTurn.mockResolvedValue({
+      existingScope: { contextVersion: 1, threadId: 'thread-1' },
+    });
+    prisma.agentThread.findFirstOrThrow.mockResolvedValue({
+      brandId: null,
+      contextVersion: 1,
+      id: 'thread-1',
+      status: 'active',
+    });
+    turnClaims.assertNotRunningLocally.mockRejectedValue(
+      new Error('running on a computer'),
+    );
+
+    await expect(
+      service.accept(
+        { clientRequestId: 'r-1', content: 'Hi', threadId: 'thread-1' },
+        { organizationId: 'org-1', userId: 'user-1' },
+      ),
+    ).rejects.toThrow('running on a computer');
+    expect(turnClaims.assertNotRunningLocally).toHaveBeenCalledWith(
+      'thread-1',
+      'org-1',
+    );
+    expect(workflowRunner.enqueueWorkflow).not.toHaveBeenCalled();
+    expect(agentMessagesService.addMessage).not.toHaveBeenCalled();
   });
 
   it('creates the conversation with the picks made before its first message', async () => {
@@ -175,6 +206,55 @@ describe('AgentTurnAcceptanceService', () => {
 
     const [queued] = workflowRunner.enqueueWorkflow.mock.calls[0];
     expect(queued.inputValues.request.isSubAgent).toBe(isSubAgent);
+  });
+
+  it('takes a budget only from the server, never from the request', async () => {
+    const context = { organizationId: 'org-1', userId: 'user-1' };
+    await service.accept(
+      {
+        autonomyMode: AgentAutonomyMode.AUTO_PUBLISH,
+        clientRequestId: 'client',
+        content: 'A coast',
+        creditBudget: 1_000,
+      },
+      context,
+    );
+    await service.accept(
+      {
+        clientRequestId: 'helper',
+        content: 'A coast',
+        creditBudget: 1_000,
+        isSubAgent: true,
+      },
+      context,
+      {
+        autonomyMode: AgentAutonomyMode.SUPERVISED,
+        creditBudget: 20,
+        parentRunId: 'run-1',
+        strategyId: 'strategy-1',
+      },
+    );
+
+    const [client, helper] = workflowRunner.enqueueWorkflow.mock.calls.map(
+      ([queued]) => queued,
+    );
+    for (const key of ['autonomyMode', 'creditBudget', 'strategyId'])
+      expect(client.inputValues.request).not.toHaveProperty(key);
+    expect(client.source).toBe('AgentTurnAcceptanceService.accept');
+    expect(helper).toMatchObject({
+      inputValues: {
+        request: {
+          autonomyMode: AgentAutonomyMode.SUPERVISED,
+          creditBudget: 20,
+          isSubAgent: true,
+          strategyId: 'strategy-1',
+        },
+      },
+      metadata: { spendRunId: 'run-1', spendStrategyId: 'strategy-1' },
+      source: 'AgentSpawnService.spawnSubAgent',
+    });
+    // Its own key, so it does not read as one of the agent's scheduled runs.
+    expect(helper.metadata).not.toHaveProperty('strategyId');
   });
 
   it('captures each invocation entry instead of caller or conversation source labels', async () => {

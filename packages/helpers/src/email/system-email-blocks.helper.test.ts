@@ -1,8 +1,10 @@
+import { Platform } from '@genfeedai/contracts';
 import { describe, expect, it } from 'vitest';
 
 import {
   buildEmailBigNumber,
   buildEmailHero,
+  buildEmailPlatformLogo,
   buildEmailStatRow,
   buildEmailSteps,
   buildEmailThumbnailGrid,
@@ -277,5 +279,35 @@ describe('system email blocks', () => {
 
     expect(html).toContain('&#10003;');
     expect(html).toContain('>2<');
+  });
+
+  it.each([
+    [Platform.BLUESKY, 'bluesky'],
+    [Platform.FACEBOOK, 'facebook'],
+    [Platform.GOOGLE_ADS, 'google-ads'],
+    [Platform.GOOGLE_BUSINESS, 'google'],
+    [Platform.THREADS, 'threads'],
+    [Platform.TWITTER, 'x'],
+    [Platform.X_ADS, 'x'],
+  ])('shows the %s logo', (platform, file) => {
+    expect(buildEmailPlatformLogo(platform, 18)).toContain(
+      `/assets/email/platforms/${file}.png"`,
+    );
+  });
+
+  it('leaves out the logo only for platforms without a brand mark', () => {
+    const withoutLogo = Object.values(Platform).filter(
+      (platform) => !buildEmailPlatformLogo(platform, 18),
+    );
+
+    expect(withoutLogo.sort()).toEqual([
+      Platform.BEEHIIV,
+      Platform.FANVUE,
+      Platform.GENFEED,
+      Platform.HACKER_NEWS,
+      Platform.PRODUCT_HUNT,
+      Platform.RESTREAM,
+      Platform.UNIPILE,
+    ]);
   });
 });

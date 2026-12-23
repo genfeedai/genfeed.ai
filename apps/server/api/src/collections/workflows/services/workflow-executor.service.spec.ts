@@ -1,3 +1,4 @@
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { WorkflowEngineConverterService } from '@api/collections/workflows/services/workflow-engine-converter.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
@@ -86,7 +87,10 @@ describe('WorkflowExecutorService', () => {
       findFirst: vi.fn(),
       updateMany: vi.fn(),
     },
-    workflowExecution: { count: vi.fn(), updateMany: vi.fn() },
+    workflowExecution: {
+      count: vi.fn(),
+      updateMany: vi.fn(),
+    },
   };
   const logger = {
     debug: vi.fn(),
@@ -107,6 +111,7 @@ describe('WorkflowExecutorService', () => {
     findOne: vi.fn(),
     findOneSelect: delegateFindOneSelect(),
     getRuntimeState: vi.fn(),
+    reopenStrategyRun: vi.fn(),
     setCreditsUsed: vi.fn(),
     setFailedNodeId: vi.fn(),
     startExecution: vi.fn(),
@@ -1464,6 +1469,147 @@ describe('WorkflowExecutorService', () => {
       expect(result.executionId).toBe('existing-run');
       expect(executedNodeIds).toEqual(['publish-node']);
       expect(rows).toHaveLength(1);
+    });
+  });
+
+  describe('retrying a failed run of an agent strategy', () => {
+    const event = (type: string) => ({
+      data: {},
+      organizationId: 'org-1',
+      platform: 'manual',
+      type,
+      userId: 'user-1',
+    });
+    const usedUp = new AgentCreditLimitError('strategy-1', {
+      isHeldByActiveRuns: false,
+      kind: 'weekly',
+    });
+
+    function failedRun(counted: {
+      strategyId?: string;
+      metadata?: Record<string, unknown>;
+    }) {
+      executionsService.findOne.mockResolvedValue({
+        error: 'Provider failed',
+        id: 'exec-1',
+        nodeResults: [],
+        ...counted,
+        status: WorkflowExecutionStatus.FAILED,
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: WORKFLOW_VERSION_ID,
+      });
+      prisma.workflowVersion.findFirst.mockResolvedValue(
+        pinnedVersion({ id: 'workflow-1', label: 'Workflow' }),
+      );
+      const workflow = {
+        edges: [],
+        id: 'workflow-1',
+        lockedNodeIds: [],
+        nodes: [
+          createExecutableActionNode({
+            actionId: 'publish',
+            id: 'publish-node',
+            label: 'Publish',
+          }),
+        ],
+        organizationId: 'org-1',
+        userId: 'user-1',
+        versionId: WORKFLOW_VERSION_ID,
+      };
+      engineAdapter.convertToExecutableWorkflow.mockReturnValue(workflow);
+      engineAdapter.applyRuntimeInputValues.mockReturnValue(workflow);
+      executionsService.updateNodeResult.mockResolvedValue({ progress: 100 });
+      executionsService.completeExecution.mockResolvedValue({ metadata: {} });
+      engineAdapter.executeNode.mockResolvedValue({
+        completedAt: new Date(),
+        creditsUsed: 0,
+        nodeId: 'publish-node',
+        output: {},
+        retryCount: 0,
+        startedAt: new Date(),
+        status: 'completed',
+      });
+    }
+
+    it('tells the person who asked that the limit is reached, and runs nothing', async () => {
+      failedRun({ strategyId: 'strategy-1' });
+      executionsService.reopenStrategyRun.mockRejectedValueOnce(usedUp);
+
+      await expect(
+        service.continueExistingExecution('exec-1', event('resume')),
+      ).rejects.toBe(usedUp);
+
+      expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { strategyId: 'strategy-1' },
+      { metadata: { spendStrategyId: 'strategy-1' } },
+    ])(
+      'leaves a run counting toward %o failed when a queue delivers it over the limit',
+      async (counted) => {
+        failedRun(counted);
+        executionsService.reopenStrategyRun.mockRejectedValueOnce(usedUp);
+
+        await expect(
+          service.continueExistingExecution('exec-1', event('manual')),
+        ).resolves.toMatchObject({
+          executionId: 'exec-1',
+          status: WorkflowExecutionStatus.FAILED,
+        });
+
+        expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+      },
+    );
+
+    it('runs the retry the limits admit, and not when another one reopened it first', async () => {
+      failedRun({ strategyId: 'strategy-1' });
+      executionsService.reopenStrategyRun.mockResolvedValueOnce(false);
+      await expect(
+        service.continueExistingExecution('exec-1', event('resume')),
+      ).resolves.toMatchObject({ status: WorkflowExecutionStatus.RUNNING });
+      expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+
+      executionsService.reopenStrategyRun.mockResolvedValueOnce(true);
+      await expect(
+        service.continueExistingExecution('exec-1', event('resume')),
+      ).resolves.toMatchObject({ status: WorkflowExecutionStatus.COMPLETED });
+      expect(engineAdapter.executeNode).toHaveBeenCalledOnce();
+    });
+
+    it('closes a reopened run that breaks before its first step', async () => {
+      failedRun({ strategyId: 'strategy-1' });
+      executionsService.reopenStrategyRun.mockResolvedValueOnce(true);
+      engineAdapter.convertToExecutableWorkflow.mockImplementation(() => {
+        throw new Error('unreadable graph');
+      });
+
+      await expect(
+        service.continueExistingExecution('exec-1', event('resume')),
+      ).rejects.toThrow('unreadable graph');
+
+      expect(executionsService.completeExecution).toHaveBeenCalledWith(
+        'exec-1',
+        'org-1',
+        'unreadable graph',
+      );
+    });
+
+    it('asks no limit for a run of no strategy, or one still in progress', async () => {
+      failedRun({});
+      await service.continueExistingExecution('exec-1', event('resume'));
+
+      failedRun({ strategyId: 'strategy-1' });
+      const run = await executionsService.findOne();
+      executionsService.findOne.mockResolvedValue({
+        ...run,
+        status: WorkflowExecutionStatus.RUNNING,
+      });
+      await service.continueExistingExecution('exec-1', event('manual'));
+
+      expect(executionsService.reopenStrategyRun).not.toHaveBeenCalled();
+      expect(engineAdapter.executeNode).toHaveBeenCalledTimes(2);
     });
   });
 

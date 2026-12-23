@@ -4,6 +4,7 @@ import { AgentThreadTurnsController } from '@api/collections/agent-threads/contr
 import { AgentThreadsController } from '@api/collections/agent-threads/controllers/agent-threads.controller';
 import type { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
+import type { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import type { TeammateMentionsService } from '@api/collections/mentions/services/teammate-mentions.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -45,6 +46,7 @@ const threadMediaScope = {
 
 describe('AgentThreadsController', () => {
   let controller: AgentThreadsController;
+  let claimsService: { moveToCloud: ReturnType<typeof vi.fn> };
   let service: {
     archiveAllThreads: ReturnType<typeof vi.fn>;
     archiveThread: ReturnType<typeof vi.fn>;
@@ -121,6 +123,7 @@ describe('AgentThreadsController', () => {
       }),
     };
     const loggerService = createMockLogger();
+    claimsService = { moveToCloud: vi.fn() };
 
     // Authorization has its own real-database spec; here the viewer owns the
     // thread, so the controller's own behavior is what is asserted.
@@ -150,6 +153,7 @@ describe('AgentThreadsController', () => {
       } as unknown as TeammateMentionsService,
       usersService as unknown as UsersService,
       loggerService,
+      claimsService as unknown as AgentTurnClaimsService,
     );
   });
 
@@ -745,6 +749,35 @@ describe('AgentThreadsController', () => {
       expect(service.create).toHaveBeenCalledWith(
         expect.objectContaining({ mode: 'auto', source: 'extension' }),
       );
+    });
+  });
+
+  describe('where a thread runs (#14336)', () => {
+    const changeRuntime = (runtimeKey: string) =>
+      controller.updateThread(
+        {} as never,
+        'thread',
+        { runtimeKey } as never,
+        mockUser,
+      );
+
+    beforeEach(() => {
+      service.findOne.mockResolvedValue({ id: 'thread' });
+    });
+
+    it('takes the thread off its computer when the member chooses Genfeed', async () => {
+      await changeRuntime('hosted/genfeed');
+
+      expect(claimsService.moveToCloud).toHaveBeenCalledWith(
+        'thread',
+        expect.any(String),
+      );
+    });
+
+    it('leaves it there when the member changes the local agent', async () => {
+      await changeRuntime('local/codex-cli');
+
+      expect(claimsService.moveToCloud).not.toHaveBeenCalled();
     });
   });
 

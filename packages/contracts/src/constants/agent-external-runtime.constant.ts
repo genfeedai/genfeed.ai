@@ -44,3 +44,19 @@ export const AGENT_LOCAL_TURN_TURN_HEADER = 'X-Genfeed-Turn-Id';
 
 /** Thread and turn ids a local turn may send (a database id or a UUID). */
 export const AGENT_LOCAL_TURN_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** How a local turn ended. A turn without one completed. */
+export const AGENT_EXTERNAL_TURN_OUTCOMES = [
+  'completed',
+  'failed',
+  'stopped',
+] as const;
+
+export type AgentExternalTurnOutcome =
+  (typeof AGENT_EXTERNAL_TURN_OUTCOMES)[number];
+
+/** How long a running turn keeps its thread without renewing (#14336). */
+export const AGENT_TURN_CLAIM_TTL_MS = 45_000;
+
+/** How often the runner of a turn renews its hold on the thread. */
+export const AGENT_TURN_CLAIM_RENEW_MS = 10_000;

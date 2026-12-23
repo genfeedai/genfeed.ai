@@ -132,8 +132,6 @@ const FAQ: { answer: FilmPhrase; question: FilmPhrase }[] = [
   { answer: 'guarantee', question: 'refundQ' },
 ];
 
-const MOST_CHOSEN_TIER: FilmTier = 'keepsake';
-
 function isBeforeCutoff(): boolean {
   return Date.now() <= Date.parse(CHRISTMAS_FILM.cutoff);
 }
@@ -558,12 +556,10 @@ export function FilmOffer({ locale, recipient }: FilmLandingProps) {
           />
           <ul className="grid gap-4 md:grid-cols-3">
             {FILM_TIERS.map((k) => {
-              const isMostChosen = k === MOST_CHOSEN_TIER;
               return (
                 <Card
                   as="li"
                   className="overflow-hidden"
-                  isSelected={isMostChosen}
                   key={k}
                   padding={CardPadding.NONE}
                   variant={CardVariant.BORDERED}
@@ -585,21 +581,9 @@ export function FilmOffer({ locale, recipient }: FilmLandingProps) {
                     ))}
                   </div>
                   <div className="px-6 pb-6 pt-4 md:px-8 md:pb-8">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-4xl font-semibold tabular-nums">
-                        {filmDuration(k)}
-                      </span>
-                      {isMostChosen ? (
-                        <Badge
-                          casing="normal"
-                          shape="pill"
-                          size="lg"
-                          variant="inverse"
-                        >
-                          {t('popular')}
-                        </Badge>
-                      ) : null}
-                    </div>
+                    <span className="text-4xl font-semibold tabular-nums">
+                      {filmDuration(k)}
+                    </span>
                     <Text as="p" className="mt-1" color="muted" size="sm">
                       {CHRISTMAS_FILM.tiers[k].scenes} {t('scenes')}
                     </Text>

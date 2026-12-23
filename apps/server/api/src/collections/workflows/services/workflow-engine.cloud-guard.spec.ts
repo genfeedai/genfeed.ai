@@ -107,6 +107,7 @@ function createExecutionsService(handlers: Handlers) {
         .mockResolvedValue({ activity: { id: 'activity-1' }, commit: null }),
     } as never,
     { recordRun: vi.fn() } as never,
+    {} as never,
   );
   return { calls, service };
 }

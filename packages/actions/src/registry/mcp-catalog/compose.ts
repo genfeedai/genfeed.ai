@@ -3,7 +3,6 @@ import type { SourceTool } from '../../interfaces/source-tool.interface';
 import type { ToolParameterSchema } from '../../interfaces/tool-definition.interface';
 
 const ROLE_RANK = { admin: 1, superadmin: 2, user: 0 } as const;
-const SENTENCE_END = /(?<=[.!?])\s/u;
 
 /** The parameter schema without the fields MCP callers cannot use. */
 function visibleParameters(tool: SourceTool): ToolParameterSchema {
@@ -24,12 +23,6 @@ function visibleParameters(tool: SourceTool): ToolParameterSchema {
   };
 }
 
-/** The first sentence of a tool's description, as the one-line summary of its action. */
-function summarize(text: string): string {
-  const [first] = text.split(SENTENCE_END, 1);
-  return first.length > 160 ? `${first.slice(0, 157)}...` : first;
-}
-
 function hasRequiredInput(parameters: ToolParameterSchema): boolean {
   return (parameters.required?.length ?? 0) > 0;
 }
@@ -40,7 +33,7 @@ function hasRequiredInput(parameters: ToolParameterSchema): boolean {
  * is hand-copied, so the schema cannot drift from the tool it runs. The schema
  * is listed once: a top-level `oneOf` would list every original schema twice
  * and some clients drop it. Pricing, annotations and policy are derived from the same tools in
- * `deriveMcpCatalogPolicy`.
+ * `deriveMcpCatalogPolicy`, and `describeCatalogActions` describes each action on its input option.
  */
 export function composeMcpCatalogTool(
   spec: McpCatalogToolSpec,
@@ -73,12 +66,8 @@ export function composeMcpCatalogTool(
       additionalProperties: false,
       properties: {
         action: {
-          description: targets
-            .map(
-              ({ operation, target }) =>
-                `${operation.action}: ${operation.summary ?? summarize(target.mcpDescription ?? target.description)}`,
-            )
-            .join(' '),
+          description:
+            'The operation to run. The input option titled with the same name describes it and lists its fields.',
           enum: spec.operations.map((operation) => operation.action),
           type: 'string',
         },

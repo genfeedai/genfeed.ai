@@ -65,6 +65,20 @@ describe('story film contracts', () => {
       storySchema(1).parse({ scenes: [{ ...scene, narration: ' ' }] }),
     ).toThrow();
   });
+  it('accepts a scene without movement, however the writer leaves it out', () => {
+    const scene = { imagePrompt: 'snow', narration: 'Snow fell.' };
+    for (const motionPrompt of ['', '  ', null, undefined]) {
+      const [parsed] = storySchema(1).parse({
+        scenes: [{ ...scene, motionPrompt }],
+      }).scenes;
+      expect(parsed.motionPrompt || null).toBeNull();
+    }
+    expect(() =>
+      storySchema(1).parse({
+        scenes: [{ ...scene, motionPrompt: 'a'.repeat(301) }],
+      }),
+    ).toThrow();
+  });
   it('flattens the watermark and safely typesets buyer text', async () => {
     const raw = await sharp({
       create: { width: 300, height: 500, channels: 3, background: 'black' },

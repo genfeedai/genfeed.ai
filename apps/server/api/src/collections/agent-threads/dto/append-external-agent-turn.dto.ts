@@ -1,8 +1,10 @@
 import {
   AGENT_EXTERNAL_RUNTIME_KEY_VALUES,
   AGENT_EXTERNAL_RUNTIME_SESSION_ID_PATTERN,
+  AGENT_EXTERNAL_TURN_OUTCOMES,
   AGENT_LOCAL_TURN_ID_PATTERN,
   type AgentExternalRuntimeKey,
+  type AgentExternalTurnOutcome,
 } from '@genfeedai/contracts/constants';
 import type {
   IAgentExternalTurnInput,
@@ -112,11 +114,29 @@ export class AppendExternalAgentTurnDto implements IAgentExternalTurnInput {
   @IsISO8601()
   readonly completedAt?: string;
 
+  @ApiPropertyOptional({
+    description:
+      'The fence the turn was started with. Without the hold, the turn is stored and changes nothing else.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  readonly fence?: number;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   @MaxLength(200)
   readonly model?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'How the turn ended. Omitted means completed; otherwise `assistantMessage` is the part written before it ended.',
+    enum: AGENT_EXTERNAL_TURN_OUTCOMES,
+  })
+  @IsOptional()
+  @IsIn(AGENT_EXTERNAL_TURN_OUTCOMES)
+  readonly outcome?: AgentExternalTurnOutcome;
 
   @ApiProperty({ enum: AGENT_EXTERNAL_RUNTIME_KEY_VALUES })
   @IsIn(AGENT_EXTERNAL_RUNTIME_KEY_VALUES)

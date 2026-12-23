@@ -1051,7 +1051,7 @@
     "messageOne": "Delete \"{label}\" from Genfeed? This cannot be undone.",
     "messageMany": "Delete {count} posts from Genfeed? This cannot be undone.",
     "publishedNotice": "A published post stays live on its social network unless you also delete it there.",
-    "deleteOnPlatform": "Also delete it on its social network. Works on X and Mastodon; on any other network the post stays live and you remove it there.",
+    "deleteOnPlatform": "Also delete it on its social network. Works on X, Mastodon and Facebook Pages; on any other network the post stays live and you remove it there.",
     "platformSummary": "Also deleted on the network: {count}.",
     "includeMedia": "Also delete the Library media these posts use. Media another post uses is kept.",
     "confirm": "Delete",

@@ -1,12 +1,19 @@
 import { runWithGenerationEntry } from '@api/action-origin/action-origin.context';
 import { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
+import {
+  readRunSpend,
+  readRunSpendStrategyId,
+} from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
+import { stricterAutonomyMode } from '@api/collections/agent-threads/utils/agent-thread-sub-agent.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { SettingsService } from '@api/collections/settings/services/settings.service';
+import { readRetryCreditBudget } from '@api/collections/workflow-executions/services/strategy-run-retry.util';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
 import {
   AGENT_RUNTIME_TURN_SOURCE,
+  HELPER_AGENT_TURN_SOURCE,
   PROACTIVE_AGENT_TURN_SOURCE,
 } from '@api/collections/workflows/system-workflow-definition';
 import {
@@ -109,6 +116,39 @@ const TRUSTED_STRATEGY_RUN_SOURCES: ReadonlySet<string> = new Set([
   AGENT_RUNTIME_TURN_SOURCE,
   PROACTIVE_AGENT_TURN_SOURCE,
 ]);
+
+/**
+ * Whether the server started this run under the strategy's limits: as one of
+ * the strategy's own runs, or as a helper given part of such a run's budget.
+ */
+function isTrustedStrategyRun(
+  metadata: Record<string, unknown>,
+  request: AgentChatRequest,
+  strategyId: string,
+): boolean {
+  if (metadata.source === HELPER_AGENT_TURN_SOURCE) {
+    return (
+      request.isSubAgent === true &&
+      request.creditBudget !== undefined &&
+      request.source !== 'proactive' &&
+      readRunSpendStrategyId({ result: { metadata } }) === strategyId
+    );
+  }
+  return (
+    TRUSTED_STRATEGY_RUN_SOURCES.has(String(metadata.source)) &&
+    metadata.strategyId === strategyId
+  );
+}
+
+/** A helper is held to the mode its parent ran in, and to its own if stricter. */
+function resolveTurnAutonomyMode(
+  { autonomyMode, isSubAgent }: AgentChatContext,
+  policy: Pick<ResolvedAgentExecutionPolicy, 'autonomyMode'>,
+): AgentChatContext['autonomyMode'] {
+  return autonomyMode && isSubAgent
+    ? stricterAutonomyMode(autonomyMode, policy.autonomyMode)
+    : autonomyMode;
+}
 
 @Traced()
 @Injectable()
@@ -330,8 +370,7 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
       if (
         execution?.workflow?.organizationId !== SYSTEM_WORKFLOW_PRINCIPAL_ID ||
         !strategy ||
-        !TRUSTED_STRATEGY_RUN_SOURCES.has(String(metadata.source)) ||
-        metadata.strategyId !== strategy.id ||
+        !isTrustedStrategyRun(metadata, request, strategy.id) ||
         (metadata.source === 'proactive' &&
           (request.source !== 'proactive' ||
             thread.agentStrategyId !== strategy.id)) ||
@@ -444,22 +483,28 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
         })));
     if (handledDeterministically) return;
     await this.publishTurnPhase(state, 'waiting_for_lane');
-    await this.executionLaneService.runExclusive(state.threadId, () =>
-      this.streamLoopService.runStreamLoop(
-        context,
-        state.threadId,
-        resolved.systemPrompt,
-        model,
-        turnCost,
-        policy,
-        generationPriority,
-        resolved.memories ?? [],
-        request.agentType,
-        request.source,
-        seedTitle,
-        startedAt,
-        request.attachments,
-      ),
+    await this.executionLaneService.runHostedTurn(
+      {
+        organizationId: state.organizationId,
+        threadId: state.threadId,
+        turnId: state.executionId,
+      },
+      () =>
+        this.streamLoopService.runStreamLoop(
+          context,
+          state.threadId,
+          resolved.systemPrompt,
+          model,
+          turnCost,
+          policy,
+          generationPriority,
+          resolved.memories ?? [],
+          request.agentType,
+          request.source,
+          seedTitle,
+          startedAt,
+          request.attachments,
+        ),
     );
   }
 
@@ -507,13 +552,58 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
     return turnCost;
   }
 
-  async execute(
+  /** The prepared request of a retried run still carries its first budget. */
+  private async withRetryBudget(
     state: PreparedAgentTurnState,
+  ): Promise<PreparedAgentTurnState> {
+    const creditBudget = await readRetryCreditBudget(
+      this.prisma,
+      state.organizationId,
+      state.executionId,
+    );
+    return creditBudget === undefined
+      ? state
+      : { ...state, request: { ...state.request, creditBudget } };
+  }
+
+  /**
+   * A budgeted turn may be run again after its worker stopped, or be retried.
+   * What it charged comes off its budget, and what it gave its helpers stays
+   * set aside.
+   */
+  private async resolveTurnBudget(
+    prepared: PreparedAgentTurnState,
+    state: PreparedAgentTurnState,
+  ): Promise<Pick<AgentChatContext, 'allocatedCredits' | 'creditBudget'>> {
+    const { creditBudget } = state.request;
+    if (creditBudget === undefined) return {};
+    if (!state.strategyId) return { creditBudget };
+    const { allocated, charged } = await readRunSpend(
+      this.prisma,
+      state.organizationId,
+      { runId: state.executionId, strategyId: state.strategyId },
+    );
+    // A retry's budget is already what is left after its charges.
+    const isRetry = state !== prepared;
+    return {
+      allocatedCredits: allocated,
+      creditBudget: isRetry
+        ? creditBudget
+        : Math.max(0, creditBudget - charged),
+    };
+  }
+
+  async execute(
+    prepared: PreparedAgentTurnState,
   ): Promise<AgentTurnWorkflowResult> {
+    const state = await this.withRetryBudget(prepared);
     const cadence = await this.tryExecuteCadenceTurn(state);
     if (cadence) return cadence;
     let request = state.request;
-    const baseContext = this.buildBaseContext(state);
+    const baseContext: AgentChatContext = {
+      ...this.buildBaseContext(state),
+      ...(await this.resolveTurnBudget(prepared, state)),
+    };
     const mediaResult = await this.tryExecuteMediaTurn(state, baseContext);
     if (mediaResult) {
       return mediaResult;
@@ -548,16 +638,16 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
       ? resolved.policy.generationPriority
       : (toRouterPriority(userSettings?.generationPriority) ??
         resolved.policy.generationPriority);
+    const autonomyMode = resolveTurnAutonomyMode(baseContext, resolved.policy);
     const policy: ResolvedAgentExecutionPolicy = {
       ...resolved.policy,
-      ...(baseContext.autonomyMode
-        ? { autonomyMode: baseContext.autonomyMode }
-        : {}),
+      ...(autonomyMode ? { autonomyMode } : {}),
       brandId: scope.brandId,
       scope,
     };
     const context: AgentChatContext = {
       ...baseContext,
+      ...(autonomyMode ? { autonomyMode } : {}),
       generationPriority,
       generationSettings: request.generationSettings,
       generationEntry: parseGenerationEntry(request.generationEntry),

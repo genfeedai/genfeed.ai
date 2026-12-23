@@ -14,6 +14,7 @@ import {
   escapeSystemEmailHtml,
 } from './system-email.helper';
 import {
+  buildEmailAccount,
   buildEmailBigNumber,
   buildEmailCallout,
   buildEmailCodeBlock,
@@ -24,6 +25,7 @@ import {
   buildEmailStatRow,
   buildEmailSteps,
   buildEmailThumbnailGrid,
+  type EmailAccountInput,
   type EmailStat,
   type EmailStep,
   type EmailThumbnail,
@@ -336,6 +338,25 @@ export interface AlertEmailInput {
 export function buildAlertEmailBody(input: AlertEmailInput): string {
   const pill = buildEmailPill(input.headline, input.tone);
   return `<p style="margin:0 0 16px;">${pill}<span style="color:#949494;font-size:12px;padding-left:10px;">${escapeSystemEmailHtml(input.area)}</span></p><p style="color:#EDEDED;font-size:18px;font-weight:600;line-height:26px;margin:0 0 16px;">${escapeSystemEmailHtml(input.label)}</p>${buildSystemEmailParagraph(input.summary)}`;
+}
+
+export interface SocialAccountAlertEmailInput {
+  /** The connected account; null when it was deleted since. */
+  account: EmailAccountInput | null;
+  /** The post the alert is about; left out for an alert about the account. */
+  postText?: string;
+  /** What happened and what it means, in a sentence or two. */
+  summary: string;
+}
+
+/** An alert about a connected account or one of its posts. The title says what happened. */
+export function buildSocialAccountAlertEmailBody(
+  input: SocialAccountAlertEmailInput,
+): string {
+  const post = input.postText
+    ? `<p style="color:#EDEDED;font-size:16px;font-weight:600;line-height:24px;margin:0 0 12px;overflow-wrap:anywhere;">${escapeSystemEmailHtml(input.postText)}</p>`
+    : '';
+  return `<div style="height:8px;line-height:8px;">&nbsp;</div>${input.account ? buildEmailAccount(input.account) : ''}${post}${buildSystemEmailParagraph(input.summary)}`;
 }
 
 export interface SkillsProReceiptEmailInput {

@@ -18,6 +18,7 @@ import { AgentStrategiesService } from '@api/collections/agent-strategies/servic
 import { AgentStrategyAutopilotService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.service';
 import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strategies/services/agent-strategy-opportunities.service';
 import { AgentStrategyReportsService } from '@api/collections/agent-strategies/services/agent-strategy-reports.service';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { AgentStrategyWorkflowRunService } from '@api/collections/agent-strategies/services/agent-strategy-workflow-run.service';
 import { ArticleAnalyticsService } from '@api/collections/articles/services/article-analytics.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
@@ -137,6 +138,7 @@ import { DmCampaignExecutorService } from '@api/services/campaign/dm-campaign-ex
 import { ContentOrchestrationService } from '@api/services/content-orchestration/content-orchestration.service';
 import { StepExecutorService } from '@api/services/content-orchestration/step-executor.service';
 import { TelegramDistributionService } from '@api/services/distribution/telegram/telegram-distribution.service';
+import { EmailMediaModule } from '@api/services/email-media/email-media.module';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { DiscordWebhookService } from '@api/services/integrations/discord/services/discord-webhook.service';
@@ -259,6 +261,7 @@ const WORKER_DOMAIN_SERVICES = [
   AgentOrchestratorService,
   AgentPublishAuditsService,
   AgentStrategiesService,
+  AgentStrategySpendService,
   AgentStrategyAutopilotService,
   AgentStrategyOpportunitiesService,
   AgentStrategyReportsService,
@@ -484,6 +487,7 @@ const WORKER_DOMAIN_SERVICES = [
     OutliersCoreModule,
     CacheModule,
     ConfigModule,
+    EmailMediaModule,
     HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
     LoggerModule,
     MediaUrlsModule,

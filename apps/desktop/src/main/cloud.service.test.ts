@@ -33,6 +33,51 @@ describe('DesktopCloudService', () => {
     globalThis.fetch = originalFetch;
   });
 
+  const appendTurn = async (statuses: number[]) => {
+    const bodies: unknown[] = [];
+    globalThis.fetch = (async (
+      _input: RequestInfo | URL,
+      init?: RequestInit,
+    ): Promise<Response> => {
+      bodies.push(init?.body);
+      const status = statuses[bodies.length - 1] ?? 200;
+      if (status === 0) throw new TypeError('fetch failed');
+      return new Response(
+        JSON.stringify({ data: { attributes: {}, id: 'thread-1' } }),
+        { status },
+      );
+    }) as typeof fetch;
+    const service = new DesktopCloudService(environment, () => session);
+    const isSaved = await service
+      .appendExternalAgentTurn('thread-1', {
+        assistantMessage: 'Hello',
+        runtimeKey: 'local/claude-cli',
+        turnId: 'turn-1',
+        userMessage: 'Hi',
+      })
+      .then(
+        () => true,
+        () => false,
+      );
+    return { bodies, isSaved };
+  };
+
+  it.each([[0], [503]])(
+    'sends the same turn once more after a lost response (%i)',
+    async (status) => {
+      const { bodies, isSaved } = await appendTurn([status, 200]);
+      expect(isSaved).toBe(true);
+      expect(bodies).toHaveLength(2);
+      expect(bodies[1]).toBe(bodies[0]);
+    },
+  );
+
+  it('does not repeat a turn the API refused', async () => {
+    const { bodies, isSaved } = await appendTurn([400]);
+    expect(isSaved).toBe(false);
+    expect(bodies).toHaveLength(1);
+  });
+
   it('lists projects with the desktop bearer token and maps the response', async () => {
     globalThis.fetch = (async (
       input: RequestInfo | URL,

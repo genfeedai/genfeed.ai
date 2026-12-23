@@ -354,7 +354,8 @@ export default function FilmQuestionnaire({
         locale,
         recipient: who,
         filmType: type,
-        tier: 'keepsake',
+        // The shortest film: the "from" price a buyer came for. The order page offers the longer ones.
+        tier: 'classic',
         names,
         pets: pets.length ? pets.map(filmPet) : undefined,
         narrator,

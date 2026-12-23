@@ -2,6 +2,7 @@ import { NewsletterProviderEventsService } from '@api/collections/newsletter-sen
 import { SERVER_TOKENS } from '@api/server.dependencies';
 import { ActivityRecordingModule } from '@api/services/activity-recording/activity-recording.module';
 import { AgentReportDeliveryModule } from '@api/services/agent-reports/agent-report-delivery.module';
+import { EmailMediaModule } from '@api/services/email-media/email-media.module';
 import { EmailPerformanceController } from '@api/services/email-performance/email-performance.controller';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import { EmailPerformanceReportService } from '@api/services/email-performance/email-performance-report.service';
@@ -46,6 +47,7 @@ import { Module } from '@nestjs/common';
     ActivityRecordingModule,
     AgentReportDeliveryModule,
     ConfigModule,
+    EmailMediaModule,
     LoggerModule,
     PrismaModule,
     BullModule.registerQueue({

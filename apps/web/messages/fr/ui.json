@@ -1051,7 +1051,7 @@
     "messageOne": "Supprimer « {label} » de Genfeed ? Cette action est irréversible.",
     "messageMany": "Supprimer {count} publications de Genfeed ? Cette action est irréversible.",
     "publishedNotice": "Une publication déjà en ligne reste visible sur son réseau social, sauf si vous la supprimez aussi là-bas.",
-    "deleteOnPlatform": "La supprimer aussi sur son réseau social. Fonctionne sur X et Mastodon ; sur tout autre réseau, la publication reste en ligne et vous la retirez là-bas.",
+    "deleteOnPlatform": "La supprimer aussi sur son réseau social. Fonctionne sur X, Mastodon et les Pages Facebook ; sur tout autre réseau, la publication reste en ligne et vous la retirez là-bas.",
     "platformSummary": "Également supprimées sur le réseau : {count}.",
     "includeMedia": "Supprimer aussi les médias de la bibliothèque utilisés par ces publications. Les médias utilisés par une autre publication sont conservés.",
     "confirm": "Supprimer",

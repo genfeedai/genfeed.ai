@@ -1,5 +1,5 @@
 import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
-import { AgentDailyCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { AgentCampaignOrchestratorModule } from '@api/services/agent-campaign/agent-campaign-orchestrator.module';
 import { ContentEngineService } from '@api/services/agent-campaign/content-engine.service';
 import { getActionDefinition } from '@genfeedai/actions';
@@ -110,7 +110,7 @@ describe('ContentEngineService campaign briefs', () => {
   });
 });
 
-describe('ContentEngineService campaign dispatch and the daily credit limit', () => {
+describe('ContentEngineService campaign dispatch and the credit limits', () => {
   // The second agent has nothing left of its day.
   const engine = new ContentEngineService(
     {} as never,
@@ -124,7 +124,10 @@ describe('ContentEngineService campaign dispatch and the daily credit limit', ()
     {
       startTurn: async (turn: { strategyId: string }) => {
         if (turn.strategyId === 'spent') {
-          throw new AgentDailyCreditLimitError(turn.strategyId);
+          throw new AgentCreditLimitError(turn.strategyId, {
+            isHeldByActiveRuns: false,
+            kind: 'weekly',
+          });
         }
         return { executionId: 'execution-1', threadId: 'thread-1' };
       },
@@ -179,7 +182,7 @@ describe('ContentEngineService campaign dispatch and the daily credit limit', ()
     }
     expect(plans[0]).toMatchObject({ executionId: 'execution-1' });
     expect(plans[1]).toMatchObject({
-      skippedReason: expect.stringContaining('resumes the next day'),
+      skippedReason: expect.stringContaining('resumes next Monday'),
       strategyId: 'spent',
     });
 
@@ -188,7 +191,7 @@ describe('ContentEngineService campaign dispatch and the daily credit limit', ()
     expect(summarized.dispatchedRuns).toEqual([plans[0]]);
     expect(summarized.summary).toContain('dispatched 1 specialist run(s)');
     expect(summarized.summary).toContain(
-      'Skipped 1 agent(s) with no daily credits left; they resume the next day: spent.',
+      "Skipped 1 agent(s) with no credits left. spent: The agent's weekly credit limit is used up. It resumes next Monday.",
     );
   });
 
@@ -226,7 +229,7 @@ describe('ContentEngineService campaign dispatch and the daily credit limit', ()
     expect(result).toMatchObject({
       dispatchCount: 0,
       dispatchedRuns: [],
-      skippedReason: expect.stringContaining('resume the next day: spent'),
+      skippedReason: expect.stringContaining('spent: The agent'),
     });
     expectContract('agent-campaign.triggers.finalize-group', result);
   });

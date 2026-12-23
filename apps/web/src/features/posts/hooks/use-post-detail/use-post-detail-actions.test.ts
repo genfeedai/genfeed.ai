@@ -60,6 +60,7 @@ describe('usePostDetailActions', () => {
   const mockFetchPost = vi.fn();
   const mockUpdateActivePost = vi.fn();
   const flushDrafts = vi.fn();
+  const adoptSavedText = vi.fn();
   const mockSetIsSavingDescription = vi.fn();
   const mockSetIsSavingSchedule = vi.fn();
   const mockSetEnhancingPostId = vi.fn();
@@ -74,6 +75,7 @@ describe('usePostDetailActions', () => {
   });
 
   const baseProps = {
+    adoptSavedText,
     autoSaveRefs: makeAutoSaveRefs(),
     flushDrafts,
     fetchPost: mockFetchPost,
@@ -477,6 +479,9 @@ describe('usePostDetailActions', () => {
       expect(mockServiceEditOnPlatform).toHaveBeenCalledWith('post-1', {
         description: '<p>New</p>',
       });
+      expect(adoptSavedText).toHaveBeenCalledWith({
+        description: '<p>New</p>',
+      });
       expect(mockFetchPost).toHaveBeenCalled();
       expect(mockNotificationsService.success).toHaveBeenCalledWith(
         'Post updated on the network',
@@ -495,6 +500,7 @@ describe('usePostDetailActions', () => {
       });
 
       expect(saved).toBe(false);
+      expect(adoptSavedText).not.toHaveBeenCalled();
       expect(mockFetchPost).not.toHaveBeenCalled();
       expect(mockNotificationsService.error).toHaveBeenCalledWith(
         'The network did not accept the edit. Nothing was changed.',

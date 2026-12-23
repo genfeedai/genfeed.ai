@@ -169,6 +169,7 @@
     "platformEdit": {
       "ariaLabel": "Modifier sur le réseau",
       "title": "Modifier sur {platform}",
+      "videoLocked": "{platform} ne permet pas aux applications de modifier le texte d'une vidéo publiée. Modifiez-le sur {platform}, ou supprimez la vidéo et publiez-la à nouveau.",
       "hint": "La modification part d'abord vers le réseau. Genfeed garde le même texte une fois que le réseau l'a accepté.",
       "edit": "Modifier la publication",
       "titleLabel": "Titre",

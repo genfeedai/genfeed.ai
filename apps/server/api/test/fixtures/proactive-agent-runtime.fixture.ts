@@ -172,6 +172,7 @@ export class ProactiveAgentRuntimeFixture {
   readonly strategies: AgentStrategiesService;
   readonly reports: AgentStrategyReportsService;
   readonly performance: AgentStrategyAutopilotPerformanceService;
+  private readonly spend: AgentStrategySpendService;
   readonly analytics: AnalyticsSyncService;
   readonly executions: WorkflowExecutionsService;
   readonly runner: SystemWorkflowRunnerService;
@@ -246,12 +247,16 @@ export class ProactiveAgentRuntimeFixture {
       this.prisma as never,
       this.logger as never,
     );
+    this.spend = new AgentStrategySpendService(this.prisma as never, {
+      get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined),
+    });
     this.executions = new WorkflowExecutionsService(
       this.prisma as never,
       this.logger as never,
       { emitExecutionOutcome: vi.fn() } as never,
       this.activity as never,
       this.strategies,
+      this.spend,
     );
     this.queueService = new WorkflowExecutionQueueService(
       this.queues[0],
@@ -402,6 +407,7 @@ export class ProactiveAgentRuntimeFixture {
         this.logger as never,
       ),
       new ContentPerformanceService(this.prisma as never, this.logger as never),
+      this.spend,
     );
     this.analytics = new AnalyticsSyncService(
       this.prisma as never,
@@ -413,16 +419,13 @@ export class ProactiveAgentRuntimeFixture {
       this.performance,
       this.runner,
       this.credits as never,
-      { findOneSelect: async () => ({}) } as never,
       {} as never,
       this.cache,
       this.logger as never,
       { get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined) },
       new AgentAutopilotScheduleService(this.prisma as never, {} as never),
       { distributionBrandIds: async () => undefined } as never,
-      new AgentStrategySpendService(this.prisma as never, {
-        get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined),
-      }),
+      this.spend,
     );
     this.schedules = new PlatformWorkflowSchedulesService(
       this.prisma as never,
@@ -767,16 +770,13 @@ export class ProactiveAgentRuntimeFixture {
       this.performance,
       this.runner,
       this.credits as never,
-      { findOneSelect: async () => ({}) } as never,
       {} as never,
       this.cache,
       this.logger as never,
       { get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined) },
       new AgentAutopilotScheduleService(this.prisma as never, {} as never),
       { distributionBrandIds: async () => undefined } as never,
-      new AgentStrategySpendService(this.prisma as never, {
-        get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined),
-      }),
+      this.spend,
     );
     return this.autopilot;
   }

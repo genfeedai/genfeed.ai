@@ -5,6 +5,7 @@ import {
   AgentSpawnService,
   type SpawnSubAgentParams,
 } from '@api/services/agent-spawn/agent-spawn.service';
+import { readRequestedHelperCredits } from '@api/services/agent-spawn/helper-credit-budget.util';
 import { AgentType } from '@genfeedai/contracts';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -49,12 +50,15 @@ export class AgentSpawnToolHandler {
         success: false,
       };
     }
+    const invalidBudget = this.refuseInvalidBudget(params, ctx);
+    if (invalidBudget) return invalidBudget;
 
     return this.agentSpawnService.spawnSubAgent({
       agentType,
       credentialId,
       parentContext: this.buildParentContext(ctx),
       parentLimits: await this.readParentLimits(ctx),
+      requestedCredits: readRequestedHelperCredits(params),
       task,
     });
   }
@@ -85,6 +89,8 @@ export class AgentSpawnToolHandler {
         success: false,
       };
     }
+    const invalidBudget = this.refuseInvalidBudget(params, ctx);
+    if (invalidBudget) return invalidBudget;
 
     const specsStr = specifications
       ? ` Specifications: ${JSON.stringify(specifications)}`
@@ -110,10 +116,14 @@ export class AgentSpawnToolHandler {
           strategyId: targetAgentId,
         },
         parentLimits: await this.readParentLimits(ctx),
+        requestedCredits: readRequestedHelperCredits(params),
         task,
       });
 
       return {
+        ...(result.allocatedCredits !== undefined
+          ? { allocatedCredits: result.allocatedCredits }
+          : {}),
         creditsUsed: result.creditsUsed,
         data: {
           assetType,
@@ -140,6 +150,24 @@ export class AgentSpawnToolHandler {
     }
   }
 
+  private refuseInvalidBudget(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): AgentToolResult | null {
+    if (
+      ctx.creditBudget === undefined ||
+      params.creditBudget === undefined ||
+      readRequestedHelperCredits(params) !== undefined
+    ) {
+      return null;
+    }
+    return {
+      creditsUsed: 0,
+      error: 'creditBudget must be a number above 0',
+      success: false,
+    };
+  }
+
   private buildParentContext(ctx: ToolExecutionContext): AgentChatContext {
     return {
       apiKeyContext: ctx.apiKeyContext,
@@ -157,7 +185,10 @@ export class AgentSpawnToolHandler {
     return {
       agentMode:
         await this.mutationAuthorizationService.resolveAgentModeForContext(ctx),
+      autonomyMode: ctx.autonomyMode,
       creditBudget: ctx.creditBudget,
+      model: ctx.turnModel,
+      strategyId: ctx.strategyId,
       isSubAgent: ctx.isSubAgent,
       subAgentAskCount: ctx.subAgentAskCount,
       runId: ctx.runId,

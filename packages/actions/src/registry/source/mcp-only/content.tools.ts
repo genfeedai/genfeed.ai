@@ -207,9 +207,9 @@ export const MCP_CONTENT_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Delete a post from Genfeed, a published one included, with deleteMedia the Library media only that post uses, and with deleteOnPlatform the post on its social network first (X and Mastodon only; any other platform is refused and nothing is deleted, and so is the whole call when the network refuses). Without deleteOnPlatform the network copy stays live until the owner deletes it there, and the result says so (deletedOnPlatform false). The post disappears from get_content(action=posts) and its public page stops serving it. Media that another post still uses is kept and reported. Confirm with the person first: the first call deletes nothing, and after they agree in this conversation, with the post and media named, you repeat it with confirmed true. Afterwards read back with get_content(action=posts, postId) and get_assets to confirm both are gone.',
+      'Delete a post from Genfeed, a published one included, with deleteMedia the Library media only that post uses, and with deleteOnPlatform the post on its social network first (X, Mastodon and Facebook Pages only; any other platform is refused and nothing is deleted, and so is the whole call when the network refuses). Without deleteOnPlatform the network copy stays live until the owner deletes it there, and the result says so (deletedOnPlatform false). The post disappears from get_content(action=posts) and its public page stops serving it. Media that another post still uses is kept and reported. Confirm with the person first: the first call deletes nothing, and after they agree in this conversation, with the post and media named, you repeat it with confirmed true. Afterwards read back with get_content(action=posts, postId) and get_assets to confirm both are gone.',
     mcpDescription:
-      'Delete a post from Genfeed (published ones too), with deleteMedia the Library media only it uses, and with deleteOnPlatform the post on its network (X and Mastodon only; refused elsewhere). Without deleteOnPlatform the network copy stays (deletedOnPlatform false). First call deletes nothing; after the person agrees in this conversation, repeat with confirmed true, then read back with get_content(posts) and get_assets.',
+      'Delete a post from Genfeed (published ones too), with deleteMedia the Library media only it uses, and with deleteOnPlatform the post on its network (X, Mastodon and Facebook Pages only; refused elsewhere). Without deleteOnPlatform the network copy stays (deletedOnPlatform false). First call deletes nothing; after the person agrees in this conversation, repeat with confirmed true, then read back with get_content(posts) and get_assets.',
     name: 'delete_post',
     requiredRole: 'user',
     parameters: {
@@ -233,7 +233,7 @@ export const MCP_CONTENT_TOOLS: SourceTool[] = [
         },
         deleteOnPlatform: {
           description:
-            'Also delete the post on its social network first. Supported on X and Mastodon; any other platform is refused and nothing is deleted. Default false: the network copy stays.',
+            'Also delete the post on its social network first. Supported on X, Mastodon and Facebook Pages; any other platform is refused and nothing is deleted. Default false: the network copy stays.',
           type: 'boolean',
         },
         confirmed: REMOVAL_CONFIRMED_PROPERTY,
@@ -243,9 +243,9 @@ export const MCP_CONTENT_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Edit a published post on its social network and update Genfeed to match, or pass localOnly true to update only Genfeed’s stored copy after a manual edit on a network that offers no edit call (such as X, Instagram, Threads or TikTok). By default (localOnly false), the network copy changes first (LinkedIn, Mastodon, Dev.to, Reddit, WordPress, Ghost, Beehiiv, Shopify, Discord, Slack, Telegram, Google Business); YouTube is available only in the Genfeed app, and any other network is refused and nothing changes, and if the network refuses nothing changes in Genfeed either. Pass at least one of description or label. Confirm with the person first: the first call changes nothing, and after they agree in this conversation, with the post and exact new text shown, repeat it with confirmed true.',
+      'Edit a published post on its social network and update Genfeed to match, or pass localOnly true to update only Genfeed’s stored copy after a manual edit on a network that offers no edit call (such as X, Instagram, Threads or TikTok). By default (localOnly false), the network copy changes first (LinkedIn, Facebook Pages except videos, Mastodon, Dev.to, Reddit, WordPress, Ghost, Beehiiv, Shopify, Discord, Slack, Telegram, Google Business); YouTube is available only in the Genfeed app, and any other network is refused and nothing changes, and if the network refuses nothing changes in Genfeed either. Pass at least one of description or label. Confirm with the person first: the first call changes nothing, and after they agree in this conversation, with the post and exact new text shown, repeat it with confirmed true.',
     mcpDescription:
-      'Edit a published post on its social network (LinkedIn, Mastodon, Dev.to, Reddit, WordPress, Ghost, Beehiiv, Shopify, Discord, Slack, Telegram, Google Business) and in Genfeed, or pass localOnly true to update only Genfeed’s stored copy after a manual edit on the network (e.g. X or Instagram). YouTube is available only in the Genfeed app. First call changes nothing; repeat with confirmed true after the person agrees.',
+      'Edit a published post on its social network (LinkedIn, Facebook Pages except videos, Mastodon, Dev.to, Reddit, WordPress, Ghost, Beehiiv, Shopify, Discord, Slack, Telegram, Google Business) and in Genfeed, or pass localOnly true to update only Genfeed’s stored copy after a manual edit on the network (e.g. X or Instagram). YouTube is available only in the Genfeed app. First call changes nothing; repeat with confirmed true after the person agrees.',
     name: 'edit_published_post',
     requiredRole: 'user',
     parameters: {

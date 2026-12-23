@@ -1,30 +1,17 @@
 import type {
+  AlertEmailAccount,
   AlertEmailEvent,
   AlertEmailNotificationPayload,
 } from '@api/services/notifications/workflow-notifications/workflow-notification.constants';
+import { formatPlatformLabel } from '@genfeedai/contracts';
 import { buildSystemEmailHtml } from '@helpers/email/system-email.helper';
-import { buildAlertEmailBody } from '@helpers/email/system-email-templates.helper';
+import { buildSocialAccountAlertEmailBody } from '@helpers/email/system-email-templates.helper';
 
-const ALERT_EMAIL_HEADLINES: Record<
-  AlertEmailEvent,
-  { area: string; text: string; tone: 'danger' | 'warning' }
-> = {
-  channel_disconnected: {
-    area: 'Channels',
-    text: 'Channel disconnected',
-    tone: 'warning',
-  },
-  manual_post_needed: {
-    area: 'Publishing',
-    text: 'Post this by hand',
-    tone: 'warning',
-  },
-  post_failed: { area: 'Publishing', text: 'Post failed', tone: 'danger' },
-  publish_unverified: {
-    area: 'Publishing',
-    text: 'Check this post before reposting',
-    tone: 'warning',
-  },
+const ALERT_EMAIL_HEADLINES: Record<AlertEmailEvent, string> = {
+  channel_disconnected: 'Channel disconnected',
+  manual_post_needed: 'Post this by hand',
+  post_failed: 'Post failed',
+  publish_unverified: 'Check this post before reposting',
 };
 
 export function readAlertEmailPayload(
@@ -48,29 +35,50 @@ export function readAlertEmailPayload(
     label: payload.label.slice(0, 300),
     summary: payload.summary.slice(0, 1000),
     version: 1,
+    ...(typeof payload.credentialId === 'string' && payload.credentialId
+      ? { credentialId: payload.credentialId }
+      : {}),
   };
 }
 
 /** The email for a failed post, an unconfirmed one, a post to make by hand or a lost channel. */
-export function buildAlertEmail(payload: AlertEmailNotificationPayload): {
-  html: string;
-  subject: string;
-  text: string;
-} {
-  const headline = ALERT_EMAIL_HEADLINES[payload.event];
-  const subject = `${headline.text}: ${payload.label}`;
+export function buildAlertEmail(
+  payload: AlertEmailNotificationPayload,
+  account: AlertEmailAccount | null,
+  reconnectHref: string | null,
+): { html: string; subject: string; text: string } {
+  const isDisconnected = payload.event === 'channel_disconnected';
+  const platformLabel = formatPlatformLabel(account?.platform);
+  const headline =
+    isDisconnected && platformLabel
+      ? `${platformLabel} account disconnected`
+      : ALERT_EMAIL_HEADLINES[payload.event];
+  const subject = `${headline}: ${payload.label}`;
+  const href = isDisconnected ? reconnectHref : null;
   return {
     html: buildSystemEmailHtml({
-      bodyHtml: buildAlertEmailBody({
-        area: headline.area,
-        headline: headline.text,
-        label: payload.label,
+      action: href
+        ? { label: `Reconnect ${platformLabel ?? 'account'}`, url: href }
+        : undefined,
+      bodyHtml: buildSocialAccountAlertEmailBody({
+        account:
+          account && platformLabel
+            ? {
+                avatarUrl: account.avatarUrl,
+                handle: account.handle,
+                name: account.name ?? account.handle ?? platformLabel,
+                platform: account.platform,
+                platformLabel,
+              }
+            : null,
+        // Without the account its name would be missing from the message.
+        postText: isDisconnected && account ? undefined : payload.label,
         summary: payload.summary,
-        tone: headline.tone,
       }),
-      title: subject,
+      preheader: payload.summary,
+      title: headline,
     }),
     subject,
-    text: [subject, payload.summary].join('\n'),
+    text: [subject, payload.summary, href].filter(Boolean).join('\n'),
   };
 }

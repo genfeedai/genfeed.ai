@@ -58,6 +58,7 @@ describe.skipIf(!connectionString)(
 
     let organizationId: string;
     let userId: string;
+    let brandId: string;
     let strategyId: string;
     let workflowId: string;
     let turnWorkflowId: string;
@@ -83,6 +84,7 @@ describe.skipIf(!connectionString)(
       budget: number;
       content?: string;
       idempotencyKey?: string;
+      runStrategyId?: string;
     }) {
       const run = await database().workflowExecution.create({
         data: {
@@ -92,7 +94,7 @@ describe.skipIf(!connectionString)(
             inputValues: {
               request: { content: input.content, creditBudget: input.budget },
             },
-            metadata: { strategyId },
+            metadata: { strategyId: input.runStrategyId ?? strategyId },
           },
           status: WorkflowExecutionStatus.RUNNING,
           userId,
@@ -187,6 +189,7 @@ describe.skipIf(!connectionString)(
           recordInTransaction: async () => undefined,
         } as never,
         strategies,
+        spend,
       );
       const executor = new WorkflowExecutorService(
         db,
@@ -327,6 +330,7 @@ describe.skipIf(!connectionString)(
           userId,
         },
       });
+      brandId = brand.id;
       await db.member.create({
         data: {
           currentBrandId: brand.id,
@@ -470,6 +474,112 @@ describe.skipIf(!connectionString)(
       });
       expect(await startedRuns()).toHaveLength(0);
     });
+
+    /** Leaves the week as the only limit in reach; answers who holds it. */
+    async function limitByWeek() {
+      await database().agentStrategy.update({
+        data: {
+          config: {
+            autonomyMode: 'SUPERVISED',
+            dailyCreditBudget: 1_000,
+            weeklyCreditBudget: DAILY_LIMIT,
+          },
+        },
+        where: { id: strategyId, isDeleted: false, organizationId },
+      });
+      return strategyId;
+    }
+
+    /** Leaves the brand as the only limit in reach, taken by another agent. */
+    async function limitByBrand() {
+      const config = {
+        autonomyMode: 'SUPERVISED',
+        dailyCreditBudget: 1_000,
+      };
+      await database().organizationSetting.create({
+        data: {
+          agentPolicy: {
+            creditGovernance: { brandDailyCreditCap: DAILY_LIMIT },
+          },
+          organizationId,
+        },
+      });
+      await database().agentStrategy.update({
+        data: { brandId, config },
+        where: { id: strategyId, isDeleted: false, organizationId },
+      });
+      const other = await database().agentStrategy.create({
+        data: {
+          agentType: 'x_content',
+          brandId,
+          config,
+          isActive: true,
+          label: 'Second writer',
+          organizationId,
+          userId,
+        },
+      });
+      return other.id;
+    }
+
+    it.each([
+      ['weekly', limitByWeek],
+      ['brand', limitByBrand],
+    ])(
+      'waits while a run in progress holds only the %s limit, and starts once it is free',
+      async (_limit, applyLimit) => {
+        const runStrategyId = await applyLimit();
+        const holding = await createAgentRun({
+          budget: DAILY_LIMIT,
+          runStrategyId,
+        });
+        const worker = bootProcess();
+
+        const run = await worker.deliver();
+
+        await expect(step(run.executionId)).resolves.toMatchObject({
+          output: { reason: 'waiting_for_credits', started: false },
+          status: 'RUNNING',
+        });
+        expect(await worker.sweep()).toBe(0);
+
+        await endAgentRun(holding, 10);
+        await worker.sweep();
+
+        const [started] = await startedRuns();
+        expect(started?.result).toMatchObject({
+          inputValues: { request: { creditBudget: DAILY_LIMIT - 10 } },
+        });
+      },
+    );
+
+    it.each([
+      ['weekly', limitByWeek],
+      ['brand', limitByBrand],
+    ])(
+      'skips an event once the %s limit is used up, arriving or waiting',
+      async (_limit, applyLimit) => {
+        const runStrategyId = await applyLimit();
+        const holding = await createAgentRun({
+          budget: DAILY_LIMIT,
+          runStrategyId,
+        });
+        const worker = bootProcess();
+        const waiting = await worker.deliver('post-1');
+
+        await endAgentRun(holding, DAILY_LIMIT);
+        await worker.sweep();
+        const late = await worker.deliver('post-2');
+
+        for (const { executionId } of [waiting, late]) {
+          await expect(step(executionId)).resolves.toMatchObject({
+            output: { reason: 'budget_reached', started: false },
+            status: 'COMPLETED',
+          });
+        }
+        expect(await startedRuns()).toHaveLength(0);
+      },
+    );
 
     it('gives up 24 hours after the event arrived, and says so', async () => {
       await createAgentRun({ budget: DAILY_LIMIT });

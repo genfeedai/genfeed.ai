@@ -10,6 +10,7 @@ import type {
 } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import type { AgentInitiatingPrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import { describeThreadUiAction } from '@api/services/agent-orchestrator/utils/agent-thread-ui-action-description.util';
+import type { HelperRunBudget } from '@api/services/agent-spawn/helper-credit-budget.util';
 import {
   getAgentUiActionSourceId,
   type ValidatedAgentScope,
@@ -34,6 +35,7 @@ export class AgentOrchestratorService {
   async acceptChatStream(
     request: AgentChatRequest,
     context: AgentChatContext,
+    helperBudget?: HelperRunBudget,
   ): Promise<AgentTurnAcknowledgement> {
     if (!request.clientRequestId) {
       throw new BadRequestException('clientRequestId is required.');
@@ -41,14 +43,16 @@ export class AgentOrchestratorService {
     return this.turnAcceptanceService.accept(
       request as AgentChatRequest & { clientRequestId: string },
       context,
+      helperBudget,
     );
   }
 
   async chat(
     request: AgentChatRequest,
     context: AgentChatContext,
+    helperBudget?: HelperRunBudget,
   ): Promise<AgentTurnAcknowledgement> {
-    return this.acceptChatStream(request, context);
+    return this.acceptChatStream(request, context, helperBudget);
   }
 
   async handleThreadUiAction(

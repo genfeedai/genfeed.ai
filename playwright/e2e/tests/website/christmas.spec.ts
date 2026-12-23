@@ -261,7 +261,7 @@ test.describe('Website Christmas page', () => {
       .filter({ hasText: '3:00' })
       .first();
     await expect(keepsake.getByText('59,90 €')).toBeVisible();
-    await expect(keepsake.getByText('Am beliebtesten')).toBeVisible();
+    await expect(versions.getByText('Am beliebtesten')).toHaveCount(0);
     await expect(
       keepsake.getByText('Geschichte vor der Vertonung prüfen'),
     ).toBeVisible();

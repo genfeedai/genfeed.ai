@@ -412,9 +412,9 @@ export class PostsService extends BaseService<
 
   /**
    * Delete a post, a published one included, on request the Library media only
-   * it uses, and on request the post on its social network first (X and
-   * Mastodon; the API refuses other platforms and deletes nothing). Reads the
-   * post back and says whether it is gone.
+   * it uses, and on request the post on its social network first (X,
+   * Mastodon and Facebook Pages; the API refuses other platforms and deletes
+   * nothing). Reads the post back and says whether it is gone.
    */
   public async remove(
     id: string,

@@ -3,6 +3,7 @@ import type { BetterAuthService } from '@api/auth/better-auth/better-auth.servic
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { DESKTOP_SESSION_API_KEY_KIND } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -32,7 +33,8 @@ vi.mock('@libs/logger/logger.service', () => ({
   LoggerService: class LoggerService {},
 }));
 
-vi.mock('@genfeedai/contracts', () => ({
+vi.mock('@genfeedai/contracts', async (original) => ({
+  ...(await original<typeof import('@genfeedai/contracts')>()),
   ActionOrigin: {
     UI: 'ui',
   },
@@ -263,7 +265,8 @@ describe('AuthDesktopService', () => {
     expect(apiKeysService.createWithKey).toHaveBeenCalledWith(
       expect.objectContaining({
         expiresAt: expect.any(String),
-        metadata: { kind: 'desktop-session' },
+        // Brand access recognises the Desktop sign-in by this kind.
+        metadata: { kind: DESKTOP_SESSION_API_KEY_KIND },
         organizationId,
         scopes: expect.arrayContaining(['IMAGES_DELETE']),
         userId,

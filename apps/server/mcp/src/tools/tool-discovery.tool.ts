@@ -29,6 +29,16 @@ function listedActions(tool: McpToolOutput) {
     action?.enum ?? getMcpCatalogOperations(tool.name).map((op) => op.action)
   );
 }
+/** One line per action of a merged tool, from the input option that defines it. */
+function describedActions(tool: McpToolOutput): string[] {
+  const input = tool.inputSchema?.properties?.input as
+    | { anyOf?: Array<{ description?: string; title?: string }> }
+    | undefined;
+  return (input?.anyOf ?? []).flatMap(({ description, title }) =>
+    title && description ? [`- ${title}: ${description}`] : [],
+  );
+}
+
 function toDiscoveryEntry(tool: McpToolOutput): ToolDiscoveryEntry {
   return {
     actions: listedActions(tool),
@@ -140,8 +150,9 @@ function handleDescribeTool(
         : undefined;
     return `- ${key}${required.has(key) ? ' (required)' : ' (optional)'}${typeof description === 'string' ? `: ${description}` : ''}`;
   });
+  const actions = describedActions(tool);
   return textResult(
-    `${tool.title || readableLabel(tool.name)}\n\n${retired ? `Use ${retired.canonicalName}(action=${retired.action}).\n\n` : ''}${tool.description}\n\nParameters:\n${parameters.length ? parameters.join('\n') : 'None.'}`,
+    `${tool.title || readableLabel(tool.name)}\n\n${retired ? `Use ${retired.canonicalName}(action=${retired.action}).\n\n` : ''}${tool.description}\n\nParameters:\n${parameters.length ? parameters.join('\n') : 'None.'}${actions.length ? `\n\nActions:\n${actions.join('\n')}` : ''}`,
     {
       tool,
     },

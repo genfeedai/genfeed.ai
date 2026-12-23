@@ -18,14 +18,14 @@ const MAX_WAIT_HOURS = AGENT_EVENT_RUN_MAX_WAIT_MS / 3_600_000;
 
 const HOLD_MESSAGES: Record<AgentEventRunHoldReason, string> = {
   budget_reached:
-    "The agent's daily credit limit is used up, so no run started.",
+    'The agent or its brand used up a daily, weekly or monthly credit limit, so no run started.',
   daily_cap_reached: `The agent already started its limit of runs from events in the last ${AGENT_EVENT_RUN_WINDOW_MS / 3_600_000} hours, so no run started.`,
   duplicate_event:
     'This event already started a run or is waiting to start one, so no new run started.',
   event_withheld:
     'The event text looked like instructions to the agent, so it was withheld and no run started.',
-  [AGENT_EVENT_WAITING_REASON]: `Waiting for credits: the rest of the agent's daily limit is held by runs in progress or by events that arrived earlier. The run starts once enough is free, within ${MAX_WAIT_HOURS} hours of the event.`,
-  wait_expired: `The event waited ${MAX_WAIT_HOURS} hours for credits held by the agent's runs in progress, so no run started.`,
+  [AGENT_EVENT_WAITING_REASON]: `Waiting for credits: the rest of a credit limit of the agent or its brand is held by runs in progress or by events that arrived earlier. The run starts once enough is free, within ${MAX_WAIT_HOURS} hours of the event.`,
+  wait_expired: `The event waited ${MAX_WAIT_HOURS} hours for credits held by runs in progress, so no run started.`,
 };
 
 function readInputText(

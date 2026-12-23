@@ -31,9 +31,9 @@ export class AgentRuntimeService {
 
   /**
    * Every run here belongs to a strategy, so it is admitted against that
-   * strategy's daily limit and held to what is left of it.
+   * strategy's credit limits and held to what they leave.
    *
-   * @throws AgentDailyCreditLimitError when nothing is left.
+   * @throws AgentCreditLimitError when nothing is left.
    */
   async startTurn(
     input: IAgentRuntimeStartTurnInput,
@@ -52,7 +52,7 @@ export class AgentRuntimeService {
     if (idempotencyKey && (await this.isQueued(input, idempotencyKey))) {
       return this.queueTurn(input, idempotencyKey, input.creditBudget);
     }
-    return this.spend.startWithinDailyLimit({
+    return this.spend.startWithinLimits({
       organizationId: input.organizationId,
       requestedCredits: input.creditBudget,
       start: (creditBudget) =>

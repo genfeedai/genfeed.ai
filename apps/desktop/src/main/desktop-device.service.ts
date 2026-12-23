@@ -1,0 +1,49 @@
+import { randomUUID } from 'node:crypto';
+import type { IAgentLocalTurnStartInput } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
+import type { DesktopKeyValueStore } from './store.service';
+
+const INSTALL_KEY = 'agentInstallKey';
+
+const DEVICE_NAMES: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: 'Mac',
+  win32: 'Windows PC',
+};
+
+export type DesktopDevice = Pick<
+  IAgentLocalTurnStartInput,
+  'deviceName' | 'installKey'
+>;
+
+/**
+ * Tells Genfeed one computer from another. The key is random and the name is
+ * the kind of computer: the hostname often holds a person's name, so it stays
+ * here.
+ */
+export class DesktopDeviceService {
+  private device: Promise<DesktopDevice> | null = null;
+
+  constructor(
+    private readonly store: DesktopKeyValueStore,
+    private readonly platform: NodeJS.Platform = process.platform,
+  ) {}
+
+  getDevice(): Promise<DesktopDevice> {
+    this.device ??= this.load().catch((error: unknown) => {
+      this.device = null;
+      throw error;
+    });
+    return this.device;
+  }
+
+  private async load(): Promise<DesktopDevice> {
+    let installKey = await this.store.getValue(INSTALL_KEY);
+    if (!installKey) {
+      installKey = randomUUID();
+      await this.store.setValue(INSTALL_KEY, installKey);
+    }
+    return {
+      deviceName: DEVICE_NAMES[this.platform] ?? 'Linux computer',
+      installKey,
+    };
+  }
+}

@@ -110,12 +110,6 @@ const phrases = {
     'Choisissez votre film',
     'Elige tu película',
   ],
-  popular: [
-    'Most chosen',
-    'Am beliebtesten',
-    'Le plus choisi',
-    'La más elegida',
-  ],
   scenes: ['scenes', 'Szenen', 'scènes', 'escenas'],
   extras: [
     'Make it yours',

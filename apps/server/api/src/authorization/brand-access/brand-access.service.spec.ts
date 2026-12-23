@@ -308,6 +308,7 @@ describe('live Cloud member brand policy', () => {
       mcpAccessMode: 'claude',
       resource: `${resource}/claude`,
     });
+    const desktopSession = { kind: 'desktop-session' };
 
     it('resolves the live role for the selected Brand Kit grant without lifting the key role', async () => {
       const f = fixture();
@@ -445,6 +446,8 @@ describe('live Cloud member brand policy', () => {
       [MemberRole.ADMIN, 'standard', session()],
       [MemberRole.OWNER, 'Claude connector', claudeSession],
       [MemberRole.ADMIN, 'Claude connector', claudeSession],
+      [MemberRole.OWNER, 'Desktop', desktopSession],
+      [MemberRole.ADMIN, 'Desktop', desktopSession],
     ])(
       'lists every brand to an %s on a %s session without the admin scope, with the role still capped',
       async (role, _endpoint, metadata) => {
@@ -465,22 +468,45 @@ describe('live Cloud member brand policy', () => {
       },
     );
 
-    it.each([
-      MemberRole.CREATOR,
-      MemberRole.ANALYTICS,
-      MemberRole.USER,
-      MemberRole.SUPPORT,
-    ])('keeps a %s to the brands assigned to them', async (role) => {
+    it.each(
+      [
+        MemberRole.CREATOR,
+        MemberRole.ANALYTICS,
+        MemberRole.USER,
+        MemberRole.SUPPORT,
+      ].flatMap((role) => [
+        [role, 'Claude connector', claudeSession] as const,
+        [role, 'Desktop', desktopSession] as const,
+      ]),
+    )(
+      'keeps a %s to the brands assigned to them on a %s session',
+      async (role, _client, metadata) => {
+        const f = fixture();
+        f.member.role.key = role;
+        f.findKey.mockResolvedValue({ scopes: ['read', 'write'], metadata });
+        expect((await f.service.resolve(keyActor)).brandIds).toEqual([
+          'brand-a',
+        ]);
+        await expect(f.service.assert(keyActor, 'brand-b')).rejects.toThrow(
+          'Brand access denied',
+        );
+      },
+    );
+
+    it("keeps a Desktop key's own brand limit and gives it no Brand Kit grant", async () => {
       const f = fixture();
-      f.member.role.key = role;
+      f.member.role.key = MemberRole.OWNER;
+      const scopes = ['brands:read', 'brand-kit:write'];
       f.findKey.mockResolvedValue({
-        scopes: ['read', 'write'],
-        metadata: claudeSession,
+        metadata: { ...desktopSession, allowedBrandIds: ['brand-a'] },
+        scopes,
       });
-      expect((await f.service.resolve(keyActor)).brandIds).toEqual(['brand-a']);
-      await expect(f.service.assert(keyActor, 'brand-b')).rejects.toThrow(
-        'Brand access denied',
-      );
+      expect(await f.service.resolve({ ...keyActor, scopes })).toMatchObject({
+        brandIds: ['brand-a'],
+        brandKitGrantBrandId: undefined,
+        hasBrandKitGrantAllBrands: false,
+        role: MemberRole.USER,
+      });
     });
 
     it('drops the wider view the moment the member is demoted', async () => {

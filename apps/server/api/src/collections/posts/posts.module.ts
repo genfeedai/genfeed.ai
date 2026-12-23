@@ -1,3 +1,4 @@
+import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 import { EvaluationReadModule } from '@api/collections/evaluations/evaluation-read.module';
 import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
 import {
@@ -66,6 +67,7 @@ import { ByokModule } from '@api/services/byok/byok.module';
 import { BeehiivModule } from '@api/services/integrations/beehiiv/beehiiv.module';
 import { DevtoModule } from '@api/services/integrations/devto/devto.module';
 import { DiscordModule } from '@api/services/integrations/discord/discord.module';
+import { FacebookModule } from '@api/services/integrations/facebook/facebook.module';
 import { GhostModule } from '@api/services/integrations/ghost/ghost.module';
 import { GoogleBusinessModule } from '@api/services/integrations/google-business/google-business.module';
 import { LinkedInModule } from '@api/services/integrations/linkedin/linkedin.module';
@@ -119,6 +121,7 @@ import { Module } from '@nestjs/common';
     BeehiivModule,
     DevtoModule,
     DiscordModule,
+    FacebookModule,
     GhostModule,
     GoogleBusinessModule,
     LinkedInModule,
@@ -142,6 +145,7 @@ import { Module } from '@nestjs/common';
     ApiKeysModule,
     PostsCoreModule,
     TurboRunModule,
+    BrandAccessModule,
     BrandsCoreModule,
     ByokModule,
     ContentIntelligenceModule,

@@ -1,3 +1,4 @@
+import { isSavedWorkflowId } from '@genfeedai/actions';
 import type { WorkflowTemplateEstimate } from '@genfeedai/contracts/constants/workflow-template-summary.constant';
 import {
   workflowReviewAssetIds,
@@ -45,12 +46,9 @@ function resourceId(resource: JsonApiResource | undefined): string {
   return String(resource?.id ?? attrs.id ?? '');
 }
 
-const SAVED_WORKFLOW_ID_PATTERN =
-  /^(?:[0-9a-f]{24}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
-
-/** Saved workflow ids are UUIDs or 24-character hex ids; anything else is a catalog key. */
+/** Anything that is not a saved workflow id is a catalog key. */
 export function isCatalogKey(id: string): boolean {
-  return !SAVED_WORKFLOW_ID_PATTERN.test(id);
+  return !isSavedWorkflowId(id);
 }
 
 function mapWorkflowTemplate(value: unknown): WorkflowTemplate {

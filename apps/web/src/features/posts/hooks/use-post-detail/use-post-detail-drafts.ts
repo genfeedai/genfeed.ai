@@ -49,6 +49,8 @@ export interface UsePostDetailDraftsReturn {
   flushDrafts: () => Promise<boolean>;
   updateDescriptionRefs: (id: string, value: string) => void;
   updateLabelRefs: (id: string, value: string) => void;
+  /** Shows text the network and Genfeed already hold, with nothing left to save. */
+  adoptSavedText: (changes: { description?: string; label?: string }) => void;
   performAutoSaveForPost: (postId: string) => Promise<void>;
 }
 
@@ -126,6 +128,24 @@ export function usePostDetailDrafts({
       session.refs.lastSavedLabels.current.set(id, value);
     },
     [session],
+  );
+
+  const currentSession = useRef(session);
+  currentSession.current = session;
+  const adoptSavedText = useCallback(
+    ({ description, label }: { description?: string; label?: string }) => {
+      // Another post may have opened while the network answered.
+      const isOpen = currentSession.current === session;
+      if (description !== undefined) {
+        updateDescriptionRefs(postId, description);
+        if (isOpen) setDescriptionState(description);
+      }
+      if (label !== undefined) {
+        updateLabelRefs(postId, label);
+        if (isOpen) setLabelState(label);
+      }
+    },
+    [postId, session, updateDescriptionRefs, updateLabelRefs],
   );
 
   // Dirty flags
@@ -469,6 +489,7 @@ export function usePostDetailDrafts({
   }, [session, scope, hasChanges, save]);
 
   return {
+    adoptSavedText,
     autoSaveRefs: session.refs,
     childDescriptions,
     flushDrafts,

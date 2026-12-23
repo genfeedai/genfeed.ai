@@ -650,7 +650,7 @@ the agent repeats the call with `confirmed: true`. By default they delete in
 Genfeed only: a post that went out stays live on its social network until its
 owner deletes it there, and the result says so (`deletedOnPlatform: false`).
 With `deleteOnPlatform: true` `remove_post` deletes the post on its network
-first, on X and Mastodon; any other platform is refused, and when the network
+first, on X, Mastodon and Facebook Pages; any other platform is refused, and when the network
 refuses nothing is deleted at all. The result also
 reads the post and media back, and the agent confirms with `get_content` and
 `get_assets`. The CLI
@@ -660,10 +660,12 @@ each asking for confirmation unless `--force` is given.
 Editing a published post is confirmed the same way. `control_release(action=edit_post)`
 takes `postId`, at least one of `description` or `label`, optional `brandId`,
 and optional `localOnly`. By default (`localOnly: false`), it edits the live
-post on its social network first (LinkedIn, Mastodon, Dev.to, Reddit,
-WordPress, Ghost, Beehiiv, Shopify, Discord, Slack, Telegram, Google Business)
+post on its social network first (LinkedIn, Facebook Pages, Mastodon,
+Dev.to, Reddit, WordPress, Ghost, Beehiiv, Shopify, Discord, Slack, Telegram,
+Google Business)
 and stores the same text in Genfeed only once confirmed; any other network is
-refused so nothing changes. With `localOnly: true`, it updates only Genfeed's
+refused so nothing changes. The text of a published Facebook video cannot be
+edited, because Meta offers no edit call for it. With `localOnly: true`, it updates only Genfeed's
 stored copy (for posts already edited manually on a network with no edit API,
 such as X or Instagram) and reports `editedOnPlatform: false`. The CLI has
 `genfeed posts edit <id> --text "..." [--title "..."] [--local-only]` (or
@@ -723,7 +725,7 @@ listed.
 | `get_knowledge`, `manage_knowledge` | read and search; capture, assign purpose, archive, retry |
 | `get_workspace`, `manage_workspace` | tasks, activity, inbox, review queue, conversations; new task, task update, chat |
 | `manage_social` | `draft_reply`, `approve_draft`, `reject_draft`, `reply`, `dm`, `assign`, `tag`, `resolve` |
-| `find_workflows`, `manage_workflow` | list, templates, runs, inspect; create, duplicate, install, schedule, execute |
+| `find_workflows`, `manage_workflow` | list, templates, runs, inspect; create, duplicate, install, schedule, execute. `execute` runs a saved workflow or any catalog workflow `find_workflows(action=templates)` returns, and `install` takes an id its `canonicalId` field lists; any other id is refused |
 | `run_video_project` | clip and editor projects: create, analyze, run, recut, editor draft, render |
 | `find_inspiration`, `save_remix`, `run_remix` | Instagram and X inspiration; import and edit a saved concept; quote, start, control |
 | `manage_skill` | `create`, `fork`, `publish`, `rollback`, `archive`, `export`, `verify_pro`, `install_pro` |
