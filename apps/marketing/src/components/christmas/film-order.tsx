@@ -161,7 +161,6 @@ function Offer({ data, token, locale }: OrderProps) {
                 key={k}
                 value={k}
                 title={`${filmDuration(k)} · ${config.tiers[k].scenes} ${t('scenes')}`}
-                description={k === 'keepsake' ? t('popular') : undefined}
                 trailing={
                   <strong>
                     {formatPrice(config.tiers[k].prices[currency], locale)}

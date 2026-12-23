@@ -7,6 +7,7 @@ import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { exportStory } from '@api/collections/workflows/utils/story-export';
 import { eventEmailLocale } from '@api/events/event-email.copy';
 import { classifyEventFailure } from '@api/events/event-failure-kind.util';
+import { EventFilmCastService } from '@api/events/event-film-cast.service';
 import { filmScore, filmScoreCredit } from '@api/events/event-film-catalog';
 import { filmMotionPrompt } from '@api/events/event-film-pets';
 import { type FilmWithItems, filmEdition } from '@api/events/event-film-render';
@@ -74,6 +75,7 @@ export class EventFilmMediaService {
     private readonly llm: LlmDispatcherService,
     private readonly queue: FileQueueService,
     private readonly config: ConfigService,
+    private readonly cast: EventFilmCastService,
   ) {}
 
   async reference(order: FilmOrder) {
@@ -219,24 +221,43 @@ export class EventFilmMediaService {
           item,
           onSubmitted,
         ) => {
-          const data = await this.media.generateImage({
-            input: eventImageInput({
-              aspectRatio: isWide ? '16:9' : '9:16',
-              prompt: z.string().min(1).parse(input.prompt),
-              sourceUrls: await this.sources(order, kind, position),
-            }),
-            model,
-            onSubmitted,
-            requestId: order.id,
-            resumeExternalId: item.predictionId,
-          });
-          return {
-            ...scene,
+          const prompt = z.string().min(1).parse(input.prompt);
+          const sourceUrls = await this.sources(order, kind, position);
+          const draw = async (
+            text: string,
+            resumeExternalId: string | null,
+          ) => ({
             costCents:
               model === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO
                 ? 15
                 : EVENT_IMAGE_COST_CENTS,
-            storageKey: await this.store(data, 'images', 'image/jpeg', 'jpg'),
+            storageKey: await this.store(
+              await this.media.generateImage({
+                input: eventImageInput({
+                  aspectRatio: isWide ? '16:9' : '9:16',
+                  prompt: text,
+                  sourceUrls,
+                }),
+                model,
+                onSubmitted,
+                requestId: order.id,
+                resumeExternalId,
+              }),
+              'images',
+              'image/jpeg',
+              'jpg',
+            ),
+          });
+          const picture = await draw(prompt, item.predictionId);
+          if (kind === 'cover') return { ...scene, ...picture };
+          return {
+            ...scene,
+            ...(await this.cast.keep(
+              sourceUrls[0],
+              await this.sign(picture.storageKey),
+              picture,
+              (correction) => draw(`${prompt} ${correction}`, null),
+            )),
           };
         };
         const raw = await checkpoint(kind, async (item, onSubmitted) => {
@@ -500,9 +521,9 @@ export class EventFilmMediaService {
   private scene(order: FilmOrder, position: number) {
     const item = order.film.items.find((row) => row.kind === 'script');
     const count = filmSceneCount(order.film.tier);
-    return storySchema(count).parse(JSON.parse(item?.narration ?? '')).scenes[
-      position
-    ];
+    const scene = storySchema(count).parse(JSON.parse(item?.narration ?? ''))
+      .scenes[position];
+    return { ...scene, motionPrompt: scene.motionPrompt || null };
   }
   private approvedScene(order: FilmOrder, position: number) {
     const key = order.film.items.find(
