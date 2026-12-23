@@ -5,7 +5,7 @@ import type { ElevenLabsService } from '@api/services/integrations/elevenlabs/se
 import type { FalService } from '@api/services/integrations/fal/services/fal.service';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { MediaGenerationService } from '@api/services/media-generation/media-generation.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 /**
  * The real shared service and provider adapters around fake provider clients,
@@ -23,6 +23,6 @@ export function createMediaGenerationService(
     speech as ElevenLabsService,
     fal as FalService,
     { getApiKey: () => 'test-key' } as unknown as ApiKeyHelperService,
-    { warn: () => {} } as unknown as LoggerService,
+    createMockLogger(),
   );
 }

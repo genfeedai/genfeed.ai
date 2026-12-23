@@ -40,6 +40,7 @@ export * from './event-pages.constant';
 export * from './expert-path.constant';
 export * from './expert-positioning.constant';
 export * from './facebook.constant';
+export * from './fal-backup-models.constant';
 export * from './feature-flags.constant';
 export * from './flux-3-image.constant';
 export * from './forwarded-request.constant';

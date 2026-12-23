@@ -1,15 +1,12 @@
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  FAL_BACKUP_ENDPOINTS,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 
 interface FalBackupRequest {
   endpoint: string;
   input: Record<string, unknown>;
 }
-
-/** The picture models fal also runs; drawing from source pictures is its `/edit`. */
-const PICTURE_ENDPOINTS: Record<string, string> = {
-  [MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3]: 'google/nano-banana-3',
-  [MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO]: 'fal-ai/nano-banana-pro',
-};
 
 /** fal refuses a Kling 4.0 Flash clip shorter than this. */
 const MIN_CLIP_SECONDS = 3;
@@ -27,7 +24,7 @@ export function falBackupRequest(
     case MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO: {
       const sources = input.image_input;
       return {
-        endpoint: `${PICTURE_ENDPOINTS[model]}${sources ? '/edit' : ''}`,
+        endpoint: `${FAL_BACKUP_ENDPOINTS[model]}${sources ? '/edit' : ''}`,
         input: {
           // fal's "auto" follows the source picture.
           aspect_ratio:
@@ -45,7 +42,7 @@ export function falBackupRequest(
       if (!input.start_image || Number(input.duration) < MIN_CLIP_SECONDS)
         return null;
       return {
-        endpoint: 'kling/v4/flash/image-to-video',
+        endpoint: FAL_BACKUP_ENDPOINTS[model],
         input: {
           duration: input.duration,
           prompt: input.prompt,
