@@ -1108,7 +1108,7 @@ describe('PublishApprovalsService', () => {
         postId: 'post-1',
         versionPinId: 'pin-1',
       }),
-    ).rejects.toThrow('destination is no longer authorized');
+    ).rejects.toThrow('Reconnect it');
 
     expect(
       artifactReferenceService.assertVersionPinCurrent,
