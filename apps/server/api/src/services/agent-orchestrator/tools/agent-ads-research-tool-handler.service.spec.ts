@@ -88,6 +88,80 @@ describe('AgentAdsResearchToolHandler CTA hrefs', () => {
     ]);
   });
 
+  describe('what an ads search finds', () => {
+    const response = (publicIds: string[]) => ({
+      connectedAds: [],
+      filters: {},
+      publicAds: publicIds.map((id) => ({ id, source: 'public' })),
+      summary: {
+        connectedCount: 0,
+        publicCount: publicIds.length,
+        reviewPolicy: 'manual',
+        selectedPlatform: 'all',
+      },
+    });
+
+    it('finds saved ads that carry no industry', async () => {
+      const { adsResearchService, handler } = createHandler({
+        listAds: vi.fn(async (_org: string, filters: { industry?: string }) =>
+          response(filters.industry ? [] : ['ad-1']),
+        ),
+      });
+
+      const result = await handler.listAdsResearch(
+        { industry: 'SaaS' },
+        BRANDED_CONTEXT,
+      );
+
+      expect(result.data).toMatchObject({ publicAds: [{ id: 'ad-1' }] });
+      expect(result.nextActions?.[0]).toMatchObject({
+        description: expect.stringContaining(
+          'No saved public ads are labelled "SaaS"',
+        ),
+        items: [{ id: 'ad-1' }],
+      });
+      expect(adsResearchService.listAds).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the industry filter when it matches', async () => {
+      const { adsResearchService, handler } = createHandler({
+        listAds: vi.fn().mockResolvedValue(response(['ad-1'])),
+      });
+
+      const result = await handler.listAdsResearch(
+        { industry: 'SaaS' },
+        CONTEXT,
+      );
+
+      expect(adsResearchService.listAds).toHaveBeenCalledOnce();
+      expect(result.nextActions?.[0]?.description).not.toContain('labelled');
+    });
+
+    it.each([
+      ['all', 'Open the ads hub', 'ad account connected'],
+      ['public', 'Open the ads hub', undefined],
+      ['my_accounts', 'ad account connected', undefined],
+    ])(
+      'says what to do when a search of %s finds nothing',
+      async (source, help, moreHelp) => {
+        const { handler } = createHandler({
+          listAds: vi.fn().mockResolvedValue(response([])),
+        });
+
+        const result = await handler.listAdsResearch(
+          { industry: 'SaaS', source },
+          CONTEXT,
+        );
+
+        const description = result.nextActions?.[0]?.description;
+        expect(description).toMatch(/^No /);
+        expect(description).toContain(help);
+        if (moreHelp) expect(description).toContain(moreHelp);
+        expect(result.data).toMatchObject({ resultSummary: description });
+      },
+    );
+  });
+
   it('gives searches that show the same ads one card id', async () => {
     vi.useFakeTimers();
     try {

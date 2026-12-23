@@ -202,6 +202,7 @@ describe('Threading AgentThreadRuntimeController', () => {
         organizationId,
         userId,
         generationEntry: undefined,
+        answeredInputRequestId: `onboarding-url:${threadId}`,
         initiatingPrincipal: expect.objectContaining({
           organizationId,
           userId,
@@ -255,6 +256,7 @@ describe('Threading AgentThreadRuntimeController', () => {
         organizationId,
         userId,
         generationEntry: undefined,
+        answeredInputRequestId: 'req-1',
         initiatingPrincipal: expect.objectContaining({
           organizationId,
           userId,
@@ -284,6 +286,7 @@ describe('Threading AgentThreadRuntimeController', () => {
         organizationId,
         userId,
         generationEntry,
+        answeredInputRequestId: 'req-1',
         initiatingPrincipal: expect.objectContaining({
           organizationId,
           userId,
@@ -318,6 +321,7 @@ describe('Threading AgentThreadRuntimeController', () => {
         organizationId,
         userId,
         generationEntry: undefined,
+        answeredInputRequestId: 'req-1',
         initiatingPrincipal: expect.objectContaining({
           organizationId,
           userId,

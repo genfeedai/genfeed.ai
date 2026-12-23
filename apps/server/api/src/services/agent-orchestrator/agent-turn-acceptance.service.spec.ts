@@ -647,6 +647,46 @@ describe('AgentTurnAcceptanceService', () => {
     });
   });
 
+  it.each([
+    ['the answer to another question', {}, { answeredInputRequestId: 'ask-a' }],
+    ['a handoff from another thread', { transferId: 'transfer-1' }, {}],
+  ])(
+    'leaves an open question open when the turn carries %s',
+    async (_label, requestFields, contextFields) => {
+      scopeService.prepareForTurn.mockResolvedValue({
+        existingScope: {
+          threadId: 'thread-1',
+          brandId: 'brand-1',
+          contextVersion: 1,
+        },
+      });
+      prisma.agentThread.findFirstOrThrow.mockResolvedValue({
+        id: 'thread-1',
+        brandId: 'brand-1',
+        contextVersion: 1,
+        status: 'active',
+      });
+      threadEngine.getSnapshot.mockResolvedValue({
+        pendingInputRequests: [
+          { requestId: 'ask-b', allowFreeText: true, options: [] },
+        ],
+      });
+
+      const result = await service.accept(
+        {
+          clientRequestId: 'turn-1',
+          content: 'Leads',
+          threadId: 'thread-1',
+          ...requestFields,
+        },
+        { organizationId: 'org-1', userId: 'user-1', ...contextFields },
+      );
+
+      expect(result.status).toBe('queued');
+      expect(threadEngine.resolveInputRequest).not.toHaveBeenCalled();
+    },
+  );
+
   it.each(['Awareness, Sales', 'awareness, SALES', 'Awareness, Sales, sales'])(
     'resolves and deduplicates typed multi-select labels: %s',
     async (content) => {

@@ -312,6 +312,7 @@ export class AgentThreadRuntimeController {
             userId,
             initiatingPrincipal,
             generationEntry: getActionOriginContext().generationEntry,
+            answeredInputRequestId: requestId,
             ...resolveContinuationIdempotency(inputRequest, userId),
           },
         );

@@ -142,6 +142,11 @@ export interface AgentChatContext {
    * starting a second one (#10029).
    */
   idempotencyUserId?: string;
+  /**
+   * The question this turn's content answered. It is already saved, so the
+   * content must not also answer another question still open in the thread.
+   */
+  answeredInputRequestId?: string;
   generationEntry?: GenerationEntry;
   agentBrief?: AgentRunBriefTargets;
   creditBudget?: number;
