@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const stopPushSession = vi.hoisted(() => vi.fn());
+const phone = vi.hoisted(() => ({ badge: 0, pushSessions: 0 }));
 const { sentryServiceMock } = vi.hoisted(() => ({
   sentryServiceMock: {
     captureException: vi.fn(),
@@ -13,8 +13,15 @@ const { sentryServiceMock } = vi.hoisted(() => ({
 
 vi.mock('@/hooks/use-schedule', () => ({ fetchUpcoming: vi.fn() }));
 vi.mock('@/services/push-session', () => ({
-  clearPushBadge: vi.fn(),
-  startPushSession: vi.fn(() => stopPushSession),
+  clearPushBadge: () => {
+    phone.badge = 0;
+  },
+  startPushSession: () => {
+    phone.pushSessions += 1;
+    return () => {
+      phone.pushSessions -= 1;
+    };
+  },
 }));
 
 vi.mock('@/services/sentry.service', () => ({
@@ -24,11 +31,11 @@ vi.mock('@/services/sentry.service', () => ({
 import { useSegments } from 'expo-router';
 import RootLayout from '@/app/_layout';
 import { useMobileAuth } from '@/contexts/auth-context';
-import { clearPushBadge, startPushSession } from '@/services/push-session';
 
 describe('RootLayout', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    Object.assign(phone, { badge: 3, pushSessions: 0 });
   });
 
   it('clears Sentry user state for signed-out sessions', async () => {
@@ -116,15 +123,13 @@ describe('RootLayout', () => {
       render(<RootLayout />);
     });
     await setSession(true, '(public)', 'login');
-    expect(startPushSession).not.toHaveBeenCalled();
+    expect(phone).toEqual({ badge: 3, pushSessions: 0 });
 
     await setSession(true, '(protected)', 'welcome');
     await setSession(true, '(protected)', '(tabs)', 'agent');
-    expect(startPushSession).toHaveBeenCalledExactlyOnceWith(getToken);
-    expect(clearPushBadge).not.toHaveBeenCalled();
+    expect(phone).toEqual({ badge: 3, pushSessions: 1 });
 
     await setSession(false, '(public)', 'login');
-    expect(stopPushSession).toHaveBeenCalled();
-    expect(clearPushBadge).toHaveBeenCalled();
+    expect(phone).toEqual({ badge: 0, pushSessions: 0 });
   });
 });
