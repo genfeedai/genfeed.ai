@@ -14,11 +14,12 @@ import {
   SYSTEM_WORKFLOW_PRINCIPAL_ID,
 } from '@api/collections/workflows/system-workflow.contract';
 import { resolveApiKeyEffectiveMemberRole } from '@api/helpers/utils/auth/api-key-role.util';
+import type { AgentRunPublishing } from '@api/services/agent-orchestrator/interfaces/agent-publish-approval.interface';
 import type { AgentPrepareToolHandler } from '@api/services/agent-orchestrator/tools/agent-prepare-tool-handler.service';
+import { AgentPublishApprovalService } from '@api/services/agent-orchestrator/tools/agent-publish-approval.service';
 import { readPublishContentId } from '@api/services/agent-orchestrator/tools/agent-publish-mcp-draft-only.util';
 import type { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/agent-publish-tool-handler.service';
 import type { AgentRouteRewriteService } from '@api/services/agent-orchestrator/tools/agent-route-rewrite.service';
-import { AgentScheduleApprovalService } from '@api/services/agent-orchestrator/tools/agent-schedule-approval.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import {
   hasTrustedMutationApproval,
@@ -28,10 +29,7 @@ import type {
   AgentMutationAuthorization,
   ProactiveTextPostGrant,
 } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-policy.types';
-import {
-  WORKFLOW_FINGERPRINT_PARAMETER,
-  workflowChangedRefusal,
-} from '@api/services/agent-orchestrator/tools/agent-workflow-fingerprint-argument.util';
+import { workflowChangedRefusal } from '@api/services/agent-orchestrator/tools/agent-workflow-fingerprint-argument.util';
 import { buildMutationApprovalCard } from '@api/services/agent-orchestrator/tools/mutation-approval-card';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PopulateBuilder } from '@api/shared/utils/populate/populate.util';
@@ -41,7 +39,7 @@ import type {
 } from '@genfeedai/actions';
 import {
   AGENT_ACTION_CLASS,
-  canStartPublishingSchedule,
+  canStartPublishing,
   getAgentActionClass,
   getToolByName,
   getVisualGenerationReviewType,
@@ -114,7 +112,7 @@ export class AgentToolMutationAuthorizationService {
     @Optional()
     private readonly mcpApprovalPolicy?: McpApprovalPolicyService,
     @Optional()
-    private readonly scheduleApproval?: AgentScheduleApprovalService,
+    private readonly publishApproval?: AgentPublishApprovalService,
   ) {}
 
   /**
@@ -239,34 +237,21 @@ export class AgentToolMutationAuthorizationService {
       effectivePolicy = 'approval-required';
     }
     let approvalParameters = parameters;
-    if (canStartPublishingSchedule(toolName)) {
-      if (!this.scheduleApproval) {
-        throw new Error('Schedule approval checks are unavailable.');
+    let publishingRun: AgentRunPublishing | undefined;
+    if (canStartPublishing(toolName)) {
+      if (!this.publishApproval) {
+        throw new Error('Publishing approval checks are unavailable.');
       }
-      const requirement = await this.scheduleApproval.resolve(
+      const gate = await this.publishApproval.gate(
         toolName,
         parameters,
         context,
+        agentMode,
       );
-      if (
-        context.approvedApprovalId &&
-        context.approvedWorkflowFingerprint &&
-        context.approvedWorkflowFingerprint !== requirement?.workflowFingerprint
-      ) {
-        return workflowChangedRefusal();
-      }
-      if (requirement) {
-        effectivePolicy = 'approval-required';
-        approvalParameters = {
-          ...parameters,
-          ...(requirement.workflowFingerprint
-            ? {
-                [WORKFLOW_FINGERPRINT_PARAMETER]:
-                  requirement.workflowFingerprint,
-              }
-            : {}),
-        };
-      }
+      if (gate.isChanged) return workflowChangedRefusal();
+      if (gate.isApprovalRequired) effectivePolicy = 'approval-required';
+      approvalParameters = gate.approvalParameters;
+      publishingRun = gate.run;
     }
     if (
       isAvailableOnSurface &&
@@ -294,6 +279,7 @@ export class AgentToolMutationAuthorizationService {
       context,
       effectivePolicy,
       isAvailableOnSurface,
+      publishingRun,
     );
   }
 
@@ -583,6 +569,7 @@ export class AgentToolMutationAuthorizationService {
     context: ToolExecutionContext,
     effectivePolicy: ReturnType<typeof resolveEffectiveMutationPolicy>,
     isAvailableOnSurface: boolean,
+    publishingRun?: AgentRunPublishing,
   ): Promise<AgentMutationAuthorization> {
     const idempotencyKey = buildLogicalWriteKey({
       arguments: parameters,
@@ -681,7 +668,12 @@ export class AgentToolMutationAuthorizationService {
       };
     }
 
-    return this.createMutationApproval(toolName, parameters, context);
+    return this.createMutationApproval(
+      toolName,
+      parameters,
+      context,
+      publishingRun,
+    );
   }
 
   /**
@@ -803,6 +795,7 @@ export class AgentToolMutationAuthorizationService {
     toolName: CuratedActionName,
     parameters: Record<string, unknown>,
     context: ToolExecutionContext,
+    publishingRun?: AgentRunPublishing,
   ): Promise<AgentMutationAuthorization> {
     if (!this.mcpApprovalsService) {
       throw new Error(
@@ -850,6 +843,7 @@ export class AgentToolMutationAuthorizationService {
             parameters,
             context,
             approvalGenerationQuote(approval.pricingQuote),
+            publishingRun,
           ),
         ],
         success: true,

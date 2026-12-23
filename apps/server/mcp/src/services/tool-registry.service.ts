@@ -36,7 +36,7 @@ import { ClientService } from '@mcp/services/client.service';
 import { executeAgentToolCall } from '@mcp/services/execute-agent-tool-call.util';
 import { withAccountOrganizations } from '@mcp/services/mcp-account-organizations.util';
 import {
-  readMcpScheduleApproval,
+  readMcpPublishApproval,
   requiresMcpAgentConfirmation,
   requiresMcpToolApproval,
 } from '@mcp/services/mcp-approval-gate.util';
@@ -450,15 +450,15 @@ export class ToolRegistryService implements OnModuleInit {
         if (card) return card;
       }
 
-      const scheduled = await readMcpScheduleApproval(
+      const publishing = await readMcpPublishApproval(
         this.clientService,
         name,
         args,
       );
-      args = scheduled.args;
+      args = publishing.args;
 
       if (
-        scheduled.isRequired ||
+        publishing.isRequired ||
         isMemberApprovalCall ||
         (isCardReview && !isConversationConfirmed) ||
         (await requiresMcpToolApproval(this.clientService, name, args))

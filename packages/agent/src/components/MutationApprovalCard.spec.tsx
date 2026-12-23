@@ -466,4 +466,16 @@ describe('contextual approval recovery', () => {
     expect(onUiAction).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
+
+  it('says which workflow will publish before Approve', () => {
+    const card = approval();
+    const publishNotice =
+      'Runs the workflow "Launch", which publishes to X and LinkedIn.';
+    card.data = { ...card.data, publishNotice };
+
+    render(<MutationApprovalCard action={card} onUiAction={vi.fn()} />);
+
+    expect(screen.getByRole('note')).toHaveTextContent(publishNotice);
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled();
+  });
 });

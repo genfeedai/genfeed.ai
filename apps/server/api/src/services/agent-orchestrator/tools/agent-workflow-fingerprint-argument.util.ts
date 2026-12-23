@@ -2,7 +2,7 @@ import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tool
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 
 /**
- * Stored in a schedule approval's arguments: the workflow as it was when the
+ * Stored in a publishing approval's arguments: the workflow as it was when the
  * person was asked. No tool declares it, and tool contracts are closed, so a
  * replayed approval carries it in the call context instead.
  */
@@ -34,7 +34,7 @@ export function workflowChangedRefusal(): {
     result: {
       creditsUsed: 0,
       error:
-        'The workflow changed after this was approved, so nothing was scheduled. Request it again to approve the current version.',
+        'The workflow changed after this was approved, so nothing ran and nothing was scheduled. Request it again to approve the current version.',
       success: false,
     },
   };

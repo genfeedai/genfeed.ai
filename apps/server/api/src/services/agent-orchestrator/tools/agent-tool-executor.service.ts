@@ -223,7 +223,7 @@ export interface ToolExecutionContext {
   validatedScope?: ValidatedAgentScope;
   /** Server-only proof that this execution came from a confirmed thread UI action. */
   confirmationOrigin?: 'thread-ui-action';
-  /** The workflow fingerprint a replayed schedule approval was given for. */
+  /** The workflow fingerprint a replayed publishing approval was given for. */
   approvedWorkflowFingerprint?: string;
   /**
    * Whether this invoking host can persist and resume an approval.

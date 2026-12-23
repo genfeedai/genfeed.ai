@@ -152,6 +152,10 @@ describe('workflow reviews in MCP', () => {
       creditsUsed: 0,
       data: { id: 'run-1', workflowId: 'workflow', status: 'RUNNING' },
     });
+    // This workflow publishes nothing, so it runs without an approval.
+    vi.spyOn(client, 'readPublishApproval').mockResolvedValue({
+      requiresApproval: false,
+    });
     const result = await registry.handleToolCall({
       name: 'manage_workflow',
       arguments: { action: 'execute', input: { workflowId: 'workflow' } },

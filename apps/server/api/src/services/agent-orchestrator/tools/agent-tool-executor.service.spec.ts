@@ -1279,8 +1279,14 @@ describe('AgentToolExecutorService', () => {
         undefined,
         undefined,
         undefined,
-        // No schedule here publishes; the schedule approval specs own that.
-        { resolve: vi.fn().mockResolvedValue(null) } as never,
+        // Nothing here publishes; the publishing approval specs own that.
+        {
+          gate: vi.fn(async (_name: string, parameters: unknown) => ({
+            approvalParameters: parameters,
+            isApprovalRequired: false,
+            isChanged: false,
+          })),
+        } as never,
       );
     const service = new AgentToolExecutorService(
       loggerService,

@@ -142,7 +142,7 @@ export interface McpApprovalRunnerDeps {
   ): Promise<McpAppResult>;
 }
 
-export interface McpScheduleApproval {
+export interface McpPublishApproval {
   requiresApproval: boolean;
   /** The workflow as it is now; stored with the queued approval. */
   workflowFingerprint?: string;

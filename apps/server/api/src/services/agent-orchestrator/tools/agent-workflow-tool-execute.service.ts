@@ -20,6 +20,11 @@ import {
   readOptionalNumber,
   readOptionalString,
 } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
+import {
+  findInstalledCatalogCopy,
+  isCatalogWorkflowKey,
+  readRunInputValues,
+} from '@api/services/agent-orchestrator/tools/agent-workflow-run-source.util';
 import { resolveToolSchedulePrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import {
   WorkflowExecutionStatus,
@@ -363,16 +368,7 @@ export class AgentWorkflowToolExecuteService {
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
     const requestedId = params.workflowId as string;
-    const variations = params.variations;
-    const inputValues = {
-      ...((params.inputs as Record<string, unknown> | undefined) ??
-        (params.inputValues as Record<string, unknown> | undefined) ??
-        (params.variables as Record<string, unknown> | undefined) ??
-        {}),
-      // How many variations to make; the engine rejects a count the workflow
-      // cannot honour, naming the allowed range.
-      ...(variations === undefined ? {} : { variations }),
-    };
+    const inputValues = readRunInputValues(params);
 
     const paramsError = this.validateExecuteWorkflowParams(params);
     if (paramsError) return paramsError;
@@ -453,11 +449,7 @@ export class AgentWorkflowToolExecuteService {
     | { error: string }
     | null
   > {
-    if (
-      typeof workflowKey !== 'string' ||
-      this.systemWorkflowRunner.getWorkflow(workflowKey) ||
-      !Object.hasOwn(WORKFLOW_TEMPLATES, workflowKey)
-    ) {
+    if (!isCatalogWorkflowKey(workflowKey, this.systemWorkflowRunner)) {
       return null;
     }
 
@@ -472,11 +464,10 @@ export class AgentWorkflowToolExecuteService {
       };
     }
 
-    const existing = await this.workflowsService.findOne({
-      isDeleted: false,
-      sourceTemplateId: workflowKey,
+    const existing = await findInstalledCatalogCopy(this.workflowsService, {
+      brandId,
       organizationId: ctx.organizationId,
-      ...(brandId ? { brandId } : {}),
+      workflowKey,
     });
     if (existing) {
       return {
@@ -568,6 +559,13 @@ export class AgentWorkflowToolExecuteService {
   private validateExecuteWorkflowParams(
     params: Record<string, unknown>,
   ): AgentToolResult | null {
+    if (typeof params.workflowId !== 'string' || !params.workflowId.trim()) {
+      return {
+        creditsUsed: 0,
+        error: 'workflowId is required',
+        success: false,
+      };
+    }
     const nodeIds = params.nodeIds;
     if (
       nodeIds !== undefined &&

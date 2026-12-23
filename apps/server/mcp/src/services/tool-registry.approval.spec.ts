@@ -155,7 +155,7 @@ function build(
       .mockResolvedValue({ id: 'apr-1', status: 'APPROVED' }),
     claimApprovalExecution: vi.fn().mockResolvedValue(true),
     isApprovalRequired: vi.fn().mockResolvedValue(true),
-    readScheduleApproval: vi
+    readPublishApproval: vi
       .fn<
         () => Promise<{
           requiresApproval: boolean;
@@ -1518,7 +1518,7 @@ describe('ToolRegistryService — approval queue', () => {
 
     function buildPublishing(current: string | undefined) {
       const built = build();
-      built.client.readScheduleApproval.mockResolvedValue({
+      built.client.readPublishApproval.mockResolvedValue({
         requiresApproval: Boolean(current),
         ...(current ? { workflowFingerprint: current } : {}),
       });
@@ -1583,7 +1583,7 @@ describe('ToolRegistryService — approval queue', () => {
 
     it('runs nothing when the check cannot be made', async () => {
       const { client, registry } = build();
-      client.readScheduleApproval.mockRejectedValue(new Error('unavailable'));
+      client.readPublishApproval.mockRejectedValue(new Error('unavailable'));
 
       const result = (await registry.handleToolCall({
         name: 'set_workflow_schedule',

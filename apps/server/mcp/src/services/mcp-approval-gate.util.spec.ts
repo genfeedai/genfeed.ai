@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   isMcpApprovalGated,
   isMcpApprovalRedeemable,
+  readMcpPublishApproval,
   requiresMcpAgentConfirmation,
   requiresMcpToolApproval,
 } from './mcp-approval-gate.util';
@@ -155,4 +156,28 @@ describe('a queued schedule', () => {
   ])('can run %s once approved', (name) => {
     expect(isMcpApprovalRedeemable(name)).toBe(true);
   });
+});
+
+describe('a workflow run', () => {
+  it.each([true, false])(
+    'asks the API whether it publishes and follows the answer (%s)',
+    async (requiresApproval) => {
+      const client = {
+        readPublishApproval: async () => ({
+          requiresApproval,
+          workflowFingerprint: 'graph-1',
+        }),
+      };
+
+      await expect(
+        readMcpPublishApproval(client, 'execute_workflow', {
+          workflowFingerprint: 'sent-by-caller',
+          workflowId: 'wf-1',
+        }),
+      ).resolves.toEqual({
+        args: { workflowFingerprint: 'graph-1', workflowId: 'wf-1' },
+        isRequired: requiresApproval,
+      });
+    },
+  );
 });

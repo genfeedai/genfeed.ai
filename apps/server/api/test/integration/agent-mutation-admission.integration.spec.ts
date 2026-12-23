@@ -144,6 +144,7 @@ describe('atomic agent mutation admission with PostgreSQL', () => {
       executor as never,
       { finalizeStructuredAssistantTurn: vi.fn() } as never,
       prisma,
+      { resolve: async () => null } as never,
     );
     const params: ThreadUiActionExecutionParams = {
       threadId,
@@ -263,6 +264,7 @@ describe('atomic agent mutation admission with PostgreSQL', () => {
       executor as never,
       finalizer as never,
       prisma,
+      { resolve: async () => null } as never,
     );
     await service.execute('confirm_mutation', {
       threadId,
@@ -366,6 +368,7 @@ describe('atomic agent mutation admission with PostgreSQL', () => {
       executor as never,
       finalizer as never,
       prisma,
+      { resolve: async () => null } as never,
     );
     await expect(
       service.execute('confirm_mutation', {

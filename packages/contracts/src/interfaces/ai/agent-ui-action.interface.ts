@@ -98,6 +98,8 @@ export interface AgentMutationApprovalData {
   estimatedCredits?: number;
   /** Set for `create_post`: the draft per target, so the card can render the platform preview. */
   postPreviews?: AgentMutationApprovalPostPreview[];
+  /** Set when approving starts a workflow run that publishes: what and where. */
+  publishNotice?: string;
   /** `running` once approved and dispatched, until the action settles. */
   executionStatus?: AgentMutationExecutionStatus;
   error?: string;

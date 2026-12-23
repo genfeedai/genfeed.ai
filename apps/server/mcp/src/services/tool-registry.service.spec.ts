@@ -236,7 +236,7 @@ describe('ToolRegistryService', () => {
     inspectWorkflowTemplate: ReturnType<typeof vi.fn>;
     duplicateWorkflow: ReturnType<typeof vi.fn>;
     setWorkflowSchedule: ReturnType<typeof vi.fn>;
-    readScheduleApproval: ReturnType<typeof vi.fn>;
+    readPublishApproval: ReturnType<typeof vi.fn>;
     listWorkflowRuns: ReturnType<typeof vi.fn>;
     getWorkflowRun: ReturnType<typeof vi.fn>;
     getOrganizationAnalytics: ReturnType<typeof vi.fn>;
@@ -319,7 +319,7 @@ describe('ToolRegistryService', () => {
               name: 'System Flow (Copy)',
               status: 'draft',
             }),
-            readScheduleApproval: vi
+            readPublishApproval: vi
               .fn()
               .mockResolvedValue({ requiresApproval: false }),
             setWorkflowSchedule: vi.fn().mockResolvedValue({
@@ -1187,7 +1187,7 @@ describe('ToolRegistryService', () => {
       name: 'manage_workflow',
     });
 
-    expect(clientService.readScheduleApproval).toHaveBeenCalledWith(
+    expect(clientService.readPublishApproval).toHaveBeenCalledWith(
       'set_workflow_schedule',
       expect.objectContaining({ workflowId: 'wf-copy-1' }),
     );

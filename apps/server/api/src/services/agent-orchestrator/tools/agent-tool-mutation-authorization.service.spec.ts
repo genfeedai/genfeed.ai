@@ -34,7 +34,13 @@ describe('AgentToolMutationAuthorizationService content agent auto-publish', () 
       undefined,
       undefined,
       undefined,
-      { resolve: vi.fn().mockResolvedValue(null) } as never,
+      {
+        gate: vi.fn(async (_name: string, parameters: unknown) => ({
+          approvalParameters: parameters,
+          isApprovalRequired: false,
+          isChanged: false,
+        })),
+      } as never,
     );
     return { approvals, service };
   }
