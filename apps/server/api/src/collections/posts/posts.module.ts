@@ -1,3 +1,4 @@
+import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 import { EvaluationReadModule } from '@api/collections/evaluations/evaluation-read.module';
 import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
 import {
@@ -142,6 +143,7 @@ import { Module } from '@nestjs/common';
     ApiKeysModule,
     PostsCoreModule,
     TurboRunModule,
+    BrandAccessModule,
     BrandsCoreModule,
     ByokModule,
     ContentIntelligenceModule,
