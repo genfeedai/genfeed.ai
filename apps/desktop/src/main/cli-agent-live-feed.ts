@@ -46,6 +46,7 @@ export class CliAgentLiveFeed {
 
   constructor(
     private readonly options: {
+      cleanToolText: (value: string) => string;
       client: CliAgentLiveFeedClient;
       fence: number;
       intervalMs?: number;
@@ -64,13 +65,14 @@ export class CliAgentLiveFeed {
 
   push(event: DesktopCliAgentEvent): void {
     if (this.isClosed) return;
+    const { cleanToolText } = this.options;
     if (event.type === 'text-delta') {
       this.text += event.text;
     } else if (event.type === 'tool-call-started') {
       this.takeText(true);
       const { argsSummary, id, name } = event.toolCall;
       this.events.push({
-        ...(argsSummary ? { argsSummary } : {}),
+        ...(argsSummary ? { argsSummary: cleanToolText(argsSummary) } : {}),
         id,
         name,
         type: 'tool-started',
@@ -78,7 +80,7 @@ export class CliAgentLiveFeed {
     } else if (event.type === 'tool-call-finished') {
       this.takeText(true);
       this.events.push({
-        ...toPersistedToolCall(event.toolCall),
+        ...toPersistedToolCall(event.toolCall, cleanToolText),
         id: event.toolCall.id,
         type: 'tool-finished',
       });

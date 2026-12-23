@@ -222,19 +222,23 @@ export function killDesktopCliProcessTree(child: ChildProcess): void {
   forceKill.unref();
 }
 
+/** The part of a tool call that leaves the computer, with its texts cleaned. */
 export function toPersistedToolCall(
   toolCall: IDesktopCliAgentToolCall,
+  cleanText: (value: string) => string,
 ): IAgentExternalTurnToolCall {
   const isFailed = toolCall.status !== 'completed';
 
   return {
-    ...(toolCall.argsSummary ? { argsSummary: toolCall.argsSummary } : {}),
+    ...(toolCall.argsSummary
+      ? { argsSummary: cleanText(toolCall.argsSummary) }
+      : {}),
     ...(isFailed
-      ? { error: toolCall.error ?? 'The tool call did not finish.' }
+      ? { error: cleanText(toolCall.error ?? 'The tool call did not finish.') }
       : {}),
     name: toolCall.name,
     ...(toolCall.resultSummary
-      ? { resultSummary: toolCall.resultSummary }
+      ? { resultSummary: cleanText(toolCall.resultSummary) }
       : {}),
     status: isFailed ? 'failed' : 'completed',
   };

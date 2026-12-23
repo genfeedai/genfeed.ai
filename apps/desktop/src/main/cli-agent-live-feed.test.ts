@@ -21,6 +21,7 @@ function createFeed(
   const sent: IAgentLocalTurnLiveBatch[] = [];
   const states: IAgentLocalTurnState[] = [];
   const feed = new CliAgentLiveFeed({
+    cleanToolText: (value) => value.replaceAll('/Users/ada', '~'),
     client: {
       sendLocalTurnBatch: async (_threadId, _turnId, batch) => {
         sent.push(structuredClone(batch));
@@ -68,11 +69,21 @@ describe('CliAgentLiveFeed', () => {
     const { feed, sent } = createFeed(async () => HELD);
     feed.push(text('Looking'));
     feed.push({
-      toolCall: { id: '1', name: 'get_context', status: 'running' },
+      toolCall: {
+        argsSummary: '/Users/ada/a.ts',
+        id: '1',
+        name: 'get_context',
+        status: 'running',
+      },
       type: 'tool-call-started',
     } as DesktopCliAgentEvent);
     feed.push({
-      toolCall: { id: '1', name: 'get_context', status: 'completed' },
+      toolCall: {
+        id: '1',
+        name: 'get_context',
+        resultSummary: 'read /Users/ada/a.ts',
+        status: 'completed',
+      },
       type: 'tool-call-finished',
     } as DesktopCliAgentEvent);
     feed.push(text('Found it.\n'));
@@ -82,10 +93,16 @@ describe('CliAgentLiveFeed', () => {
 
     expect(sent[0]?.events).toEqual([
       { text: 'Looking', type: 'text' },
-      { id: '1', name: 'get_context', type: 'tool-started' },
+      {
+        argsSummary: '~/a.ts',
+        id: '1',
+        name: 'get_context',
+        type: 'tool-started',
+      },
       {
         id: '1',
         name: 'get_context',
+        resultSummary: 'read ~/a.ts',
         status: 'completed',
         type: 'tool-finished',
       },

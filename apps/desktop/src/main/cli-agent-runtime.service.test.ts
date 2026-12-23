@@ -337,7 +337,13 @@ describe('DesktopCliAgentRuntimeService', () => {
       {
         type: 'user',
         message: {
-          content: [{ type: 'tool_result', tool_use_id: 't1', content: 'ok' }],
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: 't1',
+              content: `read /Users/ada/notes.md with ${TOKEN}`,
+            },
+          ],
         },
       },
       {
@@ -361,7 +367,7 @@ describe('DesktopCliAgentRuntimeService', () => {
       localControlPlane
         .getEphemeralOutput('turn-12345678')
         .map((chunk) => chunk.text),
-    ).toContain('ok');
+    ).toContain('read /Users/ada/notes.md with [redacted]');
     expect(child.stdinText).toBe('Write a launch post');
     expect(events.every((item) => item.turnId === 'turn-12345678')).toBe(true);
     expect(events.map((item) => item.event.type)).toEqual([
@@ -387,7 +393,7 @@ describe('DesktopCliAgentRuntimeService', () => {
             {
               argsSummary: '{"brandId":"brand-1"}',
               name: 'get_brand_context',
-              resultSummary: 'ok',
+              resultSummary: 'read ~/notes.md with [redacted]',
               status: 'completed',
             },
           ],

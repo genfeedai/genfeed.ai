@@ -51,6 +51,7 @@ import {
   type CliAgentLiveFeedClient,
 } from './cli-agent-live-feed';
 import { CliAgentModelCatalog } from './cli-agent-model-catalog';
+import { createToolTextCleaner } from './cli-agent-outgoing-text.util';
 import {
   DESKTOP_CLI_AGENT_CARDS_FINAL_READ_BUDGET_MS,
   DESKTOP_CLI_AGENT_IDLE_TIMEOUT_MS,
@@ -169,6 +170,8 @@ interface PendingCliTurn {
 }
 
 interface ActiveCliTurn {
+  /** Cleans what a tool call says before it leaves the computer. */
+  cleanToolText: (value: string) => string;
   isCurrent: () => boolean;
   cancel: (reason: 'cancelled' | 'timeout') => void;
   cards: CliAgentTurnCards;
@@ -594,9 +597,15 @@ export class DesktopCliAgentRuntimeService {
     );
 
     const { hold } = params;
+    const cleanToolText = createToolTextCleaner({
+      folders: [params.workspaceFolder, request.workspaceFolder],
+      homeDir: this.options.homeDir,
+      redactSecrets,
+    });
     const liveFeed =
       hold &&
       new CliAgentLiveFeed({
+        cleanToolText,
         client: this.options.cloud,
         fence: hold.fence,
         onState: (state) => hold.apply(state),
@@ -613,17 +622,7 @@ export class DesktopCliAgentRuntimeService {
         classifyFailure: classifyDesktopCliAgentFailure,
         emit: (event) => {
           if (!params.isCurrent()) return;
-          const text =
-            event.type === 'text-delta'
-              ? event.text
-              : event.type === 'tool-call-finished'
-                ? event.toolCall.resultSummary
-                : undefined;
-          if (text)
-            localControlPlane.appendEphemeralOutput(
-              request.turnId,
-              redactSecrets(text),
-            );
+          this.recordOutput(request.turnId, event);
           params.emit(event);
           liveFeed?.push(event);
           if (event.type === 'tool-call-finished' && activeTurn) {
@@ -691,6 +690,7 @@ export class DesktopCliAgentRuntimeService {
     }
 
     activeTurn = this.registerActiveTurn({
+      cleanToolText,
       isCurrent: params.isCurrent,
       adapter,
       emit: params.emit,
@@ -706,6 +706,21 @@ export class DesktopCliAgentRuntimeService {
     });
   }
 
+  /** Keeps what the CLI just wrote for this computer's own run log. */
+  private recordOutput(turnId: string, event: DesktopCliAgentEvent): void {
+    const text =
+      event.type === 'text-delta'
+        ? event.text
+        : event.type === 'tool-call-finished'
+          ? event.toolCall.resultSummary
+          : undefined;
+    if (!text) return;
+    this.options.localControlPlane.appendEphemeralOutput(
+      turnId,
+      redactSecrets(text),
+    );
+  }
+
   private reportCancelledLaunch(turn: {
     emit: (event: DesktopCliAgentEvent) => void;
     request: IDesktopCliAgentTurnRequest;
@@ -719,6 +734,7 @@ export class DesktopCliAgentRuntimeService {
   }
 
   private registerActiveTurn(params: {
+    cleanToolText: ActiveCliTurn['cleanToolText'];
     isCurrent: () => boolean;
     adapter: LocalAgentProviderAdapter;
     emit: (event: DesktopCliAgentEvent) => void;
@@ -733,6 +749,7 @@ export class DesktopCliAgentRuntimeService {
     threadId: string;
   }): ActiveCliTurn {
     const turn: ActiveCliTurn = {
+      cleanToolText: params.cleanToolText,
       isCurrent: params.isCurrent,
       cancel: params.handle.cancel,
       cards: new CliAgentTurnCards({
@@ -889,7 +906,9 @@ export class DesktopCliAgentRuntimeService {
         runtimeKey: turn.request.runtimeKey,
         ...(outcome.sessionId ? { sessionId: outcome.sessionId } : {}),
         startedAt: turn.startedAt,
-        toolCalls: outcome.toolCalls.map(toPersistedToolCall),
+        toolCalls: outcome.toolCalls.map((toolCall) =>
+          toPersistedToolCall(toolCall, turn.cleanToolText),
+        ),
         turnId: turn.request.turnId,
         ...(outcome.usage ? { usage: outcome.usage } : {}),
         userMessage: turn.request.prompt,
@@ -955,7 +974,9 @@ export class DesktopCliAgentRuntimeService {
         runtimeKey: turn.request.runtimeKey,
         ...(outcome.sessionId ? { sessionId: outcome.sessionId } : {}),
         startedAt: turn.startedAt,
-        toolCalls: outcome.toolCalls.map(toPersistedToolCall),
+        toolCalls: outcome.toolCalls.map((toolCall) =>
+          toPersistedToolCall(toolCall, turn.cleanToolText),
+        ),
         turnId: turn.request.turnId,
         ...(outcome.usage ? { usage: outcome.usage } : {}),
         userMessage: turn.request.prompt,
