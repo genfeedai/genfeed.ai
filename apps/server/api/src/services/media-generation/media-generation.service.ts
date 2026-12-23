@@ -8,11 +8,14 @@ import { generateSong } from '@api/collections/workflows/utils/story-audio';
 import { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.service';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
+import { parseFalRequestRef } from '@api/services/integrations/fal/services/fal-request-ref';
 import {
+  isReplicateQuotaError,
   ReplicateProviderError,
   toReplicateProviderError,
 } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import { falBackupRequest } from '@api/services/media-generation/fal-backup';
 import type {
   MediaGenerationJob,
   MediaJobLimits,
@@ -22,6 +25,7 @@ import { createConcurrencyLimit } from '@api/shared/utils/create-concurrency-lim
 import { ApiKeyCategory, ModelCategory } from '@genfeedai/contracts';
 import { MODEL_OUTPUT_CAPABILITIES } from '@genfeedai/contracts/constants';
 import { sleep } from '@genfeedai/helpers/async/sleep';
+import { LoggerService } from '@libs/logger/logger.service';
 import { downloadBounded } from '@libs/security/bounded-download';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -64,6 +68,8 @@ const MAX_THROTTLE_WAITS = 10;
 export class MediaGenerationService {
   /** How long a throttled call waits before it goes again; specs shorten it. */
   static throttleWaitMs = 15_000;
+  /** How often a job at fal is asked for its output; specs shorten it. */
+  static falPollMs = 2_000;
 
   private readonly imageLanes = new Map<
     string,
@@ -77,6 +83,7 @@ export class MediaGenerationService {
     private readonly speech: ElevenLabsService,
     private readonly fal: FalService,
     private readonly keys: ApiKeyHelperService,
+    private readonly logger: LoggerService,
   ) {}
 
   /** How many outputs of one request may be with the provider at once. */
@@ -175,13 +182,60 @@ export class MediaGenerationService {
   ): Promise<Buffer> {
     let externalId = job.resumeExternalId;
     if (!externalId) {
-      externalId = await this.retryWhileThrottled(submit);
+      externalId = await this.submitWithBackup(job, submit);
       await job.onSubmitted(externalId);
     }
-    return this.download(
-      await this.waitForOutput(externalId, limits.waitMs),
-      limits,
-    );
+    const url = parseFalRequestRef(externalId)
+      ? await this.waitForFalOutput(job.model, externalId, limits.waitMs)
+      : await this.waitForOutput(externalId, limits.waitMs);
+    return this.download(url, limits);
+  }
+
+  /**
+   * Submits to Replicate, or to the same model at fal when Replicate refuses
+   * because our account there has no credit. A refused request started no work,
+   * so the output is never paid for twice.
+   */
+  private async submitWithBackup(
+    { input, model }: MediaGenerationJob,
+    submit: () => Promise<string>,
+  ): Promise<string> {
+    try {
+      return await this.retryWhileThrottled(submit);
+    } catch (error: unknown) {
+      const backup = falBackupRequest(model, input);
+      if (!isReplicateQuotaError(error) || !backup || !this.fal.isConfigured())
+        throw error;
+      this.logger.warn('Replicate has no credit, the job goes to fal', {
+        endpoint: backup.endpoint,
+        model,
+        reason: error.reason,
+      });
+      return this.fal.submitQueuedMedia(backup.endpoint, backup.input);
+    }
+  }
+
+  private async waitForFalOutput(
+    model: string,
+    externalId: string,
+    waitMs: number,
+  ): Promise<string> {
+    const kind =
+      MODEL_OUTPUT_CAPABILITIES[model]?.category === ModelCategory.VIDEO
+        ? 'video'
+        : 'image';
+    for (const deadline = Date.now() + waitMs; Date.now() < deadline; ) {
+      const result = await this.fal.readQueuedMedia(
+        externalId,
+        undefined,
+        kind,
+      );
+      if (result.state === 'completed') return result.asset.url;
+      if (result.state === 'failed')
+        throw new ProviderGenerationFailedError(externalId, result.reason);
+      await sleep(MediaGenerationService.falPollMs);
+    }
+    throw new Error(`fal request ${externalId} is still running`);
   }
 
   private async waitForOutput(
