@@ -153,14 +153,8 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     focusedScopeKey,
     setCrunRestoreStatus,
   } = useStudioCrunRestore({ brandId, organizationId });
-  const {
-    composerDockRef,
-    composerHeight,
-    focusReturnRef,
-    focusedScope,
-    galleryScrollRef,
-    setFocusedScope,
-  } = useStudioGalleryLayout();
+  const { focusReturnRef, focusedScope, galleryScrollRef, setFocusedScope } =
+    useStudioGalleryLayout();
   const {
     agentPromptSeed,
     contentLibraryRole,
@@ -705,58 +699,58 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
       />
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-          <StudioPlaygroundGallery
-            clearFilters={clearFilters}
-            resultType={resultType}
-            assetActions={assetActions}
-            cancelJob={cancelJob}
-            canUseGeneratedReference={canUseGeneratedReference}
-            composerHeight={composerHeight}
-            galleryError={galleryError}
-            galleryScrollRef={galleryScrollRef}
-            handleCloseFocusedPreview={handleCloseFocusedPreview}
-            handleEditJob={handleEditJob}
-            handleRemixJob={handleRemixJob}
-            handleSelectJob={handleSelectJob}
-            handleUseGeneratedReference={handleUseGeneratedReference}
-            handleVaryRecipe={handleVaryRecipe}
-            isFocusedPreview={isFocusedPreview}
-            isLoadingGallery={isLoadingGallery}
-            previewRevisions={previewRevisions}
-            recoverPreview={recoverPreview}
-            recoveredJobs={recoveredJobs}
-            refresh={refresh}
-            selectedJob={selectedJob}
-            selectedJobId={selectedJobId}
-            selectedParentJob={selectedParentJob}
-            selectedRunJobs={selectedRunJobs}
-            showEmptyState={showEmptyState}
-            transformActions={transformActions}
-            visibleJobs={visibleJobs}
-          />
-          {showEmptyState && !isFocusedPreview ? (
-            <StudioPlaygroundEmptyState
-              brandId={brandId || undefined}
-              character={pickStarterCharacter(characterMentions)}
-              offeringKind={starterOffering}
-              onSelect={handleStarterIdea}
-              productReference={pickStarterProductReference(
-                selectedBrand?.references,
-              )}
-              type={type}
+        {/* One column, like the Agent page: the results scroll, and the prompt
+            bar is the footer below them, so it never covers an image. */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="relative min-h-0 flex-1">
+            <StudioPlaygroundGallery
+              clearFilters={clearFilters}
+              resultType={resultType}
+              assetActions={assetActions}
+              cancelJob={cancelJob}
+              canUseGeneratedReference={canUseGeneratedReference}
+              galleryError={galleryError}
+              galleryScrollRef={galleryScrollRef}
+              handleCloseFocusedPreview={handleCloseFocusedPreview}
+              handleEditJob={handleEditJob}
+              handleRemixJob={handleRemixJob}
+              handleSelectJob={handleSelectJob}
+              handleUseGeneratedReference={handleUseGeneratedReference}
+              handleVaryRecipe={handleVaryRecipe}
+              isFocusedPreview={isFocusedPreview}
+              isLoadingGallery={isLoadingGallery}
+              previewRevisions={previewRevisions}
+              recoverPreview={recoverPreview}
+              recoveredJobs={recoveredJobs}
+              refresh={refresh}
+              selectedJob={selectedJob}
+              selectedJobId={selectedJobId}
+              selectedParentJob={selectedParentJob}
+              selectedRunJobs={selectedRunJobs}
+              showEmptyState={showEmptyState}
+              transformActions={transformActions}
+              visibleJobs={visibleJobs}
             />
-          ) : null}
+            {showEmptyState && !isFocusedPreview ? (
+              <StudioPlaygroundEmptyState
+                brandId={brandId || undefined}
+                character={pickStarterCharacter(characterMentions)}
+                offeringKind={starterOffering}
+                onSelect={handleStarterIdea}
+                productReference={pickStarterProductReference(
+                  selectedBrand?.references,
+                )}
+                type={type}
+              />
+            ) : null}
+          </div>
           <PromptBarContainer
-            className="px-5 pb-5"
-            layoutMode="surface-fixed"
+            className="shrink-0 px-5 pb-3"
+            layoutMode="inflow"
             maxWidth="5xl"
             zIndex={40}
           >
-            <div
-              ref={composerDockRef}
-              {...(capabilities.hasReferences ? dragHandlers : {})}
-            >
+            <div {...(capabilities.hasReferences ? dragHandlers : {})}>
               <StudioPlaygroundComposer
                 notice={
                   referenceValidation.errors.length > 0 ||

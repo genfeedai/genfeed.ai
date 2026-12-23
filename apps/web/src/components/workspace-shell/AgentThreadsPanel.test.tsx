@@ -251,6 +251,20 @@ describe('AgentThreadsPanel', () => {
     );
   });
 
+  it('fades both scroll areas instead of slicing the row above the account', () => {
+    renderPanel();
+
+    expect(screen.getByTestId('agent-threads-panel-list')).toHaveClass(
+      'scroll-fade-bottom',
+    );
+    // The foot only scrolls once a group is open.
+    const foot = screen.getByTestId('agent-threads-panel-foot');
+    expect(foot).not.toHaveClass('scroll-fade-bottom');
+    expect(foot).toHaveClass(
+      'has-[h3>button[aria-expanded=true]]:scroll-fade-bottom',
+    );
+  });
+
   it('folds and opens one group without the others', async () => {
     const user = userEvent.setup();
     renderPanel();

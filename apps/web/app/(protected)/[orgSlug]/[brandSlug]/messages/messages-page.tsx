@@ -811,7 +811,7 @@ export default function MessagesPage() {
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
+              <div className="scroll-fade-bottom min-h-0 flex-1 space-y-3 overflow-y-auto px-5 pt-4">
                 {!isDmThread &&
                 (selectedConversation.sourceContentTitle ||
                   selectedConversation.sourceContentUrl) ? (

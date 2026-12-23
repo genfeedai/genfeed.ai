@@ -219,7 +219,7 @@ export function AgentThreadList({
 
       <div
         data-testid="agent-thread-list-scroll"
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-thin"
+        className="scroll-fade-bottom min-h-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-thin"
       >
         {showEmptyOrLoadStates ? (
           shouldShowEmptyState ? (
@@ -252,7 +252,7 @@ export function AgentThreadList({
         ) : (
           <div
             data-testid="agent-thread-list-content"
-            className="flex flex-col gap-1 px-0.5 pb-3"
+            className="flex flex-col gap-1 px-0.5"
           >
             {isArchivedView ? (
               <ConversationSidebarSection

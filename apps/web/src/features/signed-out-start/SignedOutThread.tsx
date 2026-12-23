@@ -113,7 +113,7 @@ export default function SignedOutThread({
 
   return (
     <div className="mx-auto flex h-full w-full max-w-2xl flex-col gap-4 px-4 py-4">
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+      <div className="scroll-fade-bottom flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
         <ol className="flex flex-col gap-3">
           {messages.map((message, index) => (
             <Card

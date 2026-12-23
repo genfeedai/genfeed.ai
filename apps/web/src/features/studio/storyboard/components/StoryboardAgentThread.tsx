@@ -56,7 +56,9 @@ export default function StoryboardAgentThread({
         aria-live="polite"
         className={cn(
           'relative flex min-h-0 flex-1 flex-col',
-          isEmpty ? 'overflow-hidden' : 'gap-4 overflow-y-auto px-4 py-4',
+          isEmpty
+            ? 'overflow-hidden'
+            : 'scroll-fade-bottom gap-4 overflow-y-auto px-4 pt-4',
         )}
         role="log"
       >

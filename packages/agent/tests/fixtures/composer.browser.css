@@ -1,2 +1,3 @@
 @import "../../../styles/globals.css";
 @source "../../../ui/src/components/prompt-bars/components/shell/PromptBarShell.tsx";
+@source "../../src/constants/conversation-layout.constant.ts";
