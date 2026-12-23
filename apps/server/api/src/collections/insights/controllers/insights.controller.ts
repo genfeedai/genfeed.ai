@@ -222,6 +222,7 @@ export class InsightsController {
   /**
    * Update an insight's read/dismissed flags.
    */
+  @AssignedBrandsOnly()
   @Patch(':insightId')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

@@ -10,6 +10,7 @@ import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-di
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
 import { Timeframe, YOUTUBE_APP_ONLY_MESSAGE } from '@genfeedai/contracts';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type MockInsightDelegate = {
@@ -735,6 +736,56 @@ describe('InsightsService', () => {
           service.update('a', 'org-1', { isRead: true }),
         ),
       ).rejects.toThrow(YOUTUBE_APP_ONLY_MESSAGE);
+      expect(delegate.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a brand-limited request', () => {
+    const limited = <T>(work: () => Promise<T>): Promise<T> =>
+      runWithBrandLimit(['brand-1'], work);
+
+    it('reads no stored insight and queues no organization-wide fill', async () => {
+      delegate.findMany.mockResolvedValue([existing]);
+
+      await expect(
+        limited(() => service.getInsights('org-1', 5)),
+      ).resolves.toEqual([]);
+      await limited(() => service.enqueueInsightGenerationIfNeeded('org-1', 5));
+
+      expect(queueSystemWorkflow).not.toHaveBeenCalled();
+    });
+
+    it('is refused a stored forecast', async () => {
+      forecastDelegate.findMany.mockResolvedValue([
+        {
+          data: {
+            metric: 'engagement',
+            period: Timeframe.D30,
+            validUntil: new Date(Date.now() + 60_000).toISOString(),
+          },
+          id: 'forecast-1',
+          organizationId: 'org-1',
+        },
+      ]);
+
+      await expect(
+        limited(() =>
+          service.getForecast(
+            { metrics: ['engagement'], period: Timeframe.D30 },
+            'org-1',
+          ),
+        ),
+      ).rejects.toThrow('This covers the whole organization');
+    });
+
+    it('cannot change a stored insight', async () => {
+      delegate.findFirst.mockResolvedValue(existing);
+
+      await expect(
+        limited(() =>
+          service.update('insight-1', 'org-1', { isDismissed: true }),
+        ),
+      ).rejects.toThrow('This covers the whole organization');
       expect(delegate.update).not.toHaveBeenCalled();
     });
   });

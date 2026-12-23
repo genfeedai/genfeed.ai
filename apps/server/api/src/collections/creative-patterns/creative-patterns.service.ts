@@ -14,6 +14,7 @@ import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { PatternType } from '@genfeedai/contracts/interfaces';
 import { Prisma, toPrismaJson } from '@genfeedai/prisma';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -27,6 +28,23 @@ import { Injectable } from '@nestjs/common';
 const PATTERN_CANDIDATE_LIMIT = 500;
 const DEFAULT_RANKED_PATTERN_LIMIT = 100;
 const DEFAULT_TOP_PATTERN_LIMIT = 10;
+
+/**
+ * A private pattern stored with no brand is mined from every brand's
+ * performance, so a brand-limited request must not read it. Public market
+ * patterns hold none of the organization's performance.
+ */
+function brandLimitFilters(): Prisma.CreativePatternWhereInput[] {
+  if (!getBrandLimit()) return [];
+  return [
+    {
+      OR: [
+        { brandId: { not: null } },
+        { data: { equals: 'public', path: ['scope'] } },
+      ],
+    },
+  ];
+}
 
 export interface CreativePatternListFilters {
   organizationId: string;
@@ -184,6 +202,7 @@ export class CreativePatternsService {
     const now = new Date();
     const dataFilters: Prisma.CreativePatternWhereInput[] = [
       ...knownOffYoutubeDataFilters(),
+      ...brandLimitFilters(),
       {
         OR: [
           { data: { equals: 'public', path: ['scope'] } },
@@ -276,6 +295,7 @@ export class CreativePatternsService {
       AND: [
         ...this.buildDataFilters(filters),
         this.buildNotExpiredFilter(new Date()),
+        ...brandLimitFilters(),
       ],
       ...(filters.brandId ? { brandId: filters.brandId } : {}),
     });
@@ -307,7 +327,10 @@ export class CreativePatternsService {
     filters: CreativePatternRankedFilters,
   ): Promise<CreativePatternDocument[]> {
     const now = new Date();
-    const dataFilters = this.buildDataFilters(filters);
+    const dataFilters = [
+      ...this.buildDataFilters(filters),
+      ...brandLimitFilters(),
+    ];
     const patterns = await this.prisma.creativePattern.findMany({
       orderBy: { updatedAt: 'desc' },
       take: PATTERN_CANDIDATE_LIMIT,

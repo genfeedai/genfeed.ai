@@ -300,6 +300,7 @@ export class AgentStrategiesController extends BaseCRUDController<
     );
   }
 
+  @AssignedBrandsOnly()
   @Post(':id/report-now')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(HttpStatus.OK)
