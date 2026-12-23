@@ -1,5 +1,6 @@
+import { selectFilterOption } from '@app-tests/filter-menu.helpers';
 import type { SocialConversationModel } from '@genfeedai/models/social/social-conversation.model';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { describe, expect, it, vi } from 'vitest';
@@ -94,6 +95,7 @@ function renderSidebar(
         platform="all"
         search=""
         selectedId={null}
+        unreadCount={0}
         view="inbox"
         {...overrides}
       />
@@ -137,5 +139,90 @@ describe('MessagesConversationSidebar', () => {
     expect(row).toHaveTextContent('can you ship this to lisbon?');
     expect(row).toHaveClass('normal-case');
     expect(row).not.toHaveClass('capitalize');
+  });
+
+  it('switches between Inbox, Unread and Review from the status tabs', async () => {
+    const user = userEvent.setup();
+    const onViewChange = vi.fn();
+    renderSidebar({ onViewChange, unreadCount: 3 });
+
+    const tabs = within(screen.getByRole('radiogroup', { name: 'Status' }));
+    expect(tabs.getAllByRole('radio').map((tab) => tab.textContent)).toEqual([
+      'Inbox',
+      'Unread3',
+      'Review',
+    ]);
+    expect(tabs.getByRole('radio', { name: 'Inbox' })).toBeChecked();
+
+    await user.click(tabs.getByRole('radio', { name: /^Unread/ }));
+    await user.click(tabs.getByRole('radio', { name: 'Review' }));
+    expect(onViewChange.mock.calls).toEqual([['unread'], ['review']]);
+  });
+
+  it('offers in the Filters menu only the statuses without a tab', async () => {
+    const user = userEvent.setup();
+    const onViewChange = vi.fn();
+    renderSidebar({ onViewChange, view: 'unread' });
+
+    // The tab is not a filter, so it adds nothing to the menu's count.
+    const trigger = screen.getByRole('button', { name: 'Filters' });
+    await user.click(trigger);
+    const status = await screen.findByRole('menuitem', { name: /^Status/ });
+    expect(status).toHaveTextContent('StatusUnread');
+    status.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(
+      (await screen.findAllByRole('menuitemradio')).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual(['Resolved', 'Archived', 'All']);
+
+    await user.click(screen.getByRole('menuitemradio', { name: 'Resolved' }));
+    expect(onViewChange).toHaveBeenCalledWith('resolved');
+  });
+
+  it('selects no tab while a status from the Filters menu is on', () => {
+    renderSidebar({ view: 'archived' });
+
+    for (const tab of screen.getAllByRole('radio')) {
+      expect(tab).not.toBeChecked();
+    }
+    expect(
+      screen.getByRole('button', { name: /^Filters.*1 active filter/ }),
+    ).toBeInTheDocument();
+  });
+
+  it('picks the channel in the Filters menu and nowhere else', async () => {
+    const user = userEvent.setup();
+    const onPlatformChange = vi.fn();
+    renderSidebar({ hasConnectedAccounts: true, onPlatformChange });
+
+    expect(screen.queryByRole('button', { name: 'Instagram' })).toBeNull();
+    await selectFilterOption(user, 'Platform', 'Instagram');
+
+    expect(onPlatformChange).toHaveBeenCalledWith('instagram');
+  });
+
+  it('explains an empty list and syncs from it', async () => {
+    const user = userEvent.setup();
+    const onSync = vi.fn();
+    renderSidebar({
+      hasConnectedAccounts: true,
+      hasSyncableAccounts: true,
+      onSync,
+    });
+
+    const empty = within(screen.getByTestId('empty-state'));
+    expect(empty.getByText('No conversations yet')).toBeVisible();
+    await user.click(empty.getByRole('button', { name: 'Sync inbox' }));
+    expect(onSync).toHaveBeenCalledOnce();
+  });
+
+  it('asks for an account, without a sync button, when none is connected', () => {
+    renderSidebar();
+
+    const empty = within(screen.getByTestId('empty-state'));
+    expect(empty.getByText('Connect your social accounts')).toBeVisible();
+    expect(empty.queryByRole('button')).toBeNull();
   });
 });

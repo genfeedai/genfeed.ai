@@ -1660,7 +1660,12 @@
       "review": "Examiner",
       "openExternal": "Ouvrir",
       "readSynced": "Lecture synchronisée",
-      "replyingToPost": "En réponse à la publication"
+      "replyingToPost": "En réponse à la publication",
+      "avatarAlt": "Photo de profil de {name}",
+      "comment": "Commentaire",
+      "noPreview": "Aucun aperçu du message disponible",
+      "openAria": "Ouvrir la conversation sociale avec {name}",
+      "unknownSender": "Expéditeur inconnu"
     },
     "dmReconnect": {
       "action": "Reconnecter X",
@@ -1726,7 +1731,32 @@
       "syncIssuesAria": "Voir les erreurs de synchronisation",
       "syncIssuesTooltip": "Erreurs de synchronisation",
       "syncStatusAria": "Voir l’état de synchronisation",
-      "syncStatusTooltip": "État de synchronisation"
+      "syncStatusTooltip": "État de synchronisation",
+      "automationStates": {
+        "all": "Toutes les automatisations",
+        "automated": "Automatisé",
+        "drafted": "Brouillon rédigé",
+        "failed": "Échec",
+        "manual": "Manuel",
+        "pending_approval": "En attente d’approbation"
+      },
+      "empty": {
+        "brandCommentsBody": "Aucun commentaire pour cette marque pour l’instant. Synchronisez ou changez de marque.",
+        "commentsBody": "Synchronisez vos comptes connectés pour récupérer les commentaires dans cette boîte de réception.",
+        "commentsTitle": "Aucun commentaire pour l’instant",
+        "connectBody": "Rassemblez au même endroit les commentaires et messages privés de tous vos réseaux connectés.",
+        "connectTitle": "Connectez vos comptes sociaux",
+        "dmsBody": "Les messages privés sont récupérés par synchronisation. Synchronisez maintenant pour remplir cette liste de conversations.",
+        "dmsTitle": "Aucun message privé pour l’instant",
+        "inboxBody": "Vos comptes sont connectés. Synchronisez maintenant pour récupérer les derniers commentaires et messages privés.",
+        "inboxTitle": "Aucune conversation pour l’instant",
+        "unsupportedBody": "Vos comptes connectés ne permettent pas de synchroniser ce type de conversation. Les conversations apparaîtront ici dès qu’elles seront disponibles."
+      },
+      "sync": {
+        "comments": "Synchroniser les commentaires",
+        "dms": "Synchroniser les messages privés",
+        "inbox": "Synchroniser la boîte de réception"
+      }
     },
     "title": "Messages",
     "unreadBadge": "{count, plural, one {# conversation non lue} other {# conversations non lues}}",

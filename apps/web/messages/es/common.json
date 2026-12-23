@@ -1660,7 +1660,12 @@
       "review": "Revisar",
       "openExternal": "Abrir",
       "readSynced": "Lectura sincronizada",
-      "replyingToPost": "Respondiendo a la publicación"
+      "replyingToPost": "Respondiendo a la publicación",
+      "avatarAlt": "Foto de perfil de {name}",
+      "comment": "Comentario",
+      "noPreview": "Vista previa del mensaje no disponible",
+      "openAria": "Abrir conversación social con {name}",
+      "unknownSender": "Remitente desconocido"
     },
     "dmReconnect": {
       "action": "Reconectar X",
@@ -1726,7 +1731,32 @@
       "syncIssuesAria": "Ver errores de sincronización",
       "syncIssuesTooltip": "Errores de sincronización",
       "syncStatusAria": "Ver estado de sincronización",
-      "syncStatusTooltip": "Estado de sincronización"
+      "syncStatusTooltip": "Estado de sincronización",
+      "automationStates": {
+        "all": "Todas las automatizaciones",
+        "automated": "Automatizado",
+        "drafted": "Borrador creado",
+        "failed": "Fallido",
+        "manual": "Manual",
+        "pending_approval": "Pendiente de aprobación"
+      },
+      "empty": {
+        "brandCommentsBody": "Aún no hay comentarios para esta marca. Sincroniza o cambia de marca.",
+        "commentsBody": "Sincroniza tus cuentas conectadas para traer los comentarios a esta bandeja de entrada.",
+        "commentsTitle": "Aún no hay comentarios",
+        "connectBody": "Reúne en un solo lugar los comentarios y mensajes directos de todos tus canales conectados.",
+        "connectTitle": "Conecta tus cuentas sociales",
+        "dmsBody": "Los mensajes directos se obtienen al sincronizar. Sincroniza ahora para llenar esta lista de conversaciones.",
+        "dmsTitle": "Aún no hay mensajes directos",
+        "inboxBody": "Tus cuentas están conectadas. Sincroniza ahora para obtener los últimos comentarios y mensajes directos.",
+        "inboxTitle": "Aún no hay conversaciones",
+        "unsupportedBody": "Tus cuentas conectadas no permiten sincronizar este tipo de conversación. Las conversaciones aparecerán aquí cuando estén disponibles."
+      },
+      "sync": {
+        "comments": "Sincronizar comentarios",
+        "dms": "Sincronizar mensajes directos",
+        "inbox": "Sincronizar bandeja de entrada"
+      }
     },
     "title": "Mensajes",
     "unreadBadge": "{count, plural, one {# conversación sin leer} other {# conversaciones sin leer}}",

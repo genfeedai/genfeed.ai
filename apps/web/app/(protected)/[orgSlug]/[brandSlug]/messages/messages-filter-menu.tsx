@@ -1,5 +1,8 @@
 import { SocialConversationType } from '@genfeedai/contracts';
-import type { SocialPlatform } from '@genfeedai/contracts/interfaces';
+import type {
+  SocialAutomationState,
+  SocialPlatform,
+} from '@genfeedai/contracts/interfaces';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
 import { accountFilterOption } from '@ui/display/connected-account/account-filter-option';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
@@ -9,14 +12,13 @@ import type {
   MessagesInboxView,
   MessagesSurface,
 } from '@/props/messages/messages-conversation-sidebar.props';
-import { ALL_BRANDS_FILTER, AUTOMATION_OPTIONS } from './messages-page.helpers';
+import {
+  ALL_BRANDS_FILTER,
+  isMessagesStatusTab,
+} from './messages-page.helpers';
 
-export const DEFAULT_MESSAGES_VIEW: MessagesInboxView = 'inbox';
-
+/** The statuses without a tab above the list (`MESSAGES_STATUS_TABS`). */
 const VIEW_OPTIONS = [
-  'inbox',
-  'unread',
-  'review',
   'resolved',
   'archived',
   'all',
@@ -43,10 +45,20 @@ const PLATFORM_OPTIONS = [
   'threads',
 ] as const satisfies ReadonlyArray<SocialPlatform | 'all'>;
 
+const AUTOMATION_OPTIONS = [
+  'all',
+  'manual',
+  'drafted',
+  'pending_approval',
+  'automated',
+  'failed',
+] as const satisfies ReadonlyArray<SocialAutomationState | 'all'>;
+
 /**
  * Every inbox narrowing — status, type, brand, platform, automation, account —
  * as facets of the shared Filters menu, so the conversation list has no
- * in-content selects. Status defaults to Inbox; the page keeps it in `?status=`.
+ * in-content selects. Inbox, Unread and Review are the tabs above the list, so
+ * Status here offers only the others; the page keeps either in `?status=`.
  */
 export default function MessagesFilterMenu({
   accounts,
@@ -70,10 +82,11 @@ export default function MessagesFilterMenu({
 
   return (
     <FilterMenu
+      // Only Status can hold a value it does not list: the selected tab.
+      allLabel={translate(`sidebar.views.${view}`)}
       isAttached
       facets={[
         {
-          defaultValue: DEFAULT_MESSAGES_VIEW,
           key: 'status',
           label: translate('sidebar.status'),
           onChange: (value) => onViewChange(value as MessagesInboxView),
@@ -82,7 +95,7 @@ export default function MessagesFilterMenu({
             value,
           })),
           selection: 'single',
-          value: view,
+          value: isMessagesStatusTab(view) ? '' : view,
         },
         {
           defaultValue: 'all',
@@ -139,7 +152,10 @@ export default function MessagesFilterMenu({
           label: translate('actions.automation'),
           onChange: (value) =>
             onAutomationStateChange(value as typeof automationState),
-          options: AUTOMATION_OPTIONS,
+          options: AUTOMATION_OPTIONS.map((value) => ({
+            label: translate(`sidebar.automationStates.${value}`),
+            value,
+          })),
           selection: 'single',
           value: automationState,
         },
