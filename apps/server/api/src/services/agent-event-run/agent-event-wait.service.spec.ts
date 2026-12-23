@@ -26,9 +26,13 @@ async function sweep(
     isActive?: boolean;
     /** An agent whose spend cannot be read. */
     unreadableStrategyId?: string;
+    /** The open agent steps of each run, and the agent each one names. */
+    openSteps?: Record<string, string>;
   } = {},
 ) {
+  const openSteps = options.openSteps ?? { 'agent-run': 'strategy-1' };
   const woken: string[] = [];
+  const wokenSteps: string[] = [];
   const closed: string[] = [];
   const cancelled: string[] = [];
   const ended: string[] = [];
@@ -64,6 +68,21 @@ async function sweep(
         },
       },
       workflowExecution: {
+        findFirst: async () => ({
+          workflowVersion: {
+            graph: {
+              nodes: Object.entries(openSteps).map(([id, strategyId]) => ({
+                data: {
+                  config: {
+                    actionId: 'agentEventRun',
+                    parameters: { strategyId },
+                  },
+                },
+                id,
+              })),
+            },
+          },
+        }),
         findMany: async ({ where }: { where: { id: { in: string[] } } }) =>
           where.id.in
             .filter((id) => waiting[id]?.execution !== 'cancelled')
@@ -75,7 +94,8 @@ async function sweep(
             })),
       },
       workflowExecutionNodeResult: {
-        findFirst: async () => ({ nodeId: 'agent-run' }),
+        findMany: async () =>
+          Object.keys(openSteps).map((nodeId) => ({ nodeId })),
       },
     }),
     {
@@ -104,13 +124,18 @@ async function sweep(
       }),
     } as unknown as WorkflowExecutionsService,
     {
-      queueWaitingNodeWakeUp: async (input: { executionId: string }) =>
-        woken.push(input.executionId),
+      queueWaitingNodeWakeUp: async (input: {
+        executionId: string;
+        nodeId: string;
+      }) => {
+        woken.push(input.executionId);
+        wokenSteps.push(input.nodeId);
+      },
     } as unknown as WorkflowExecutionQueueService,
     createMockLogger(),
   );
   await service.wakeWaitingEvents();
-  return { cancelled, closed, ended, woken };
+  return { cancelled, closed, ended, woken, wokenSteps };
 }
 
 describe('the sweep over events waiting for credits (#14337)', () => {
@@ -119,7 +144,13 @@ describe('the sweep over events waiting for credits (#14337)', () => {
   it('leaves events asleep while runs in progress hold the credits', async () => {
     const result = await sweep(both, { credits: 'held' });
 
-    expect(result).toEqual({ cancelled: [], closed: [], ended: [], woken: [] });
+    expect(result).toEqual({
+      cancelled: [],
+      closed: [],
+      ended: [],
+      woken: [],
+      wokenSteps: [],
+    });
   });
 
   it('wakes the event that arrived first once credits are free', async () => {
@@ -188,5 +219,28 @@ describe('the sweep over events waiting for credits (#14337)', () => {
     );
 
     expect(woken).toEqual(['fine']);
+  });
+
+  it('wakes only the step of its own agent when a run holds two (#14345)', async () => {
+    const openSteps = { first: 'strategy-1', second: 'strategy-2' };
+
+    const { wokenSteps } = await sweep(
+      { run: { hoursAgo: 1, strategyId: 'strategy-2' } },
+      { openSteps },
+    );
+
+    expect(wokenSteps).toEqual(['second']);
+  });
+
+  it('wakes every open step when the graph names the agent only at run time', async () => {
+    const openSteps = { first: '{{agent}}', second: '{{agent}}' };
+
+    const { ended, wokenSteps } = await sweep(
+      { run: { hoursAgo: 1 } },
+      { openSteps },
+    );
+
+    expect(wokenSteps).toEqual(['first', 'second']);
+    expect(ended).toEqual([]);
   });
 });

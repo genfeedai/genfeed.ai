@@ -1,4 +1,24 @@
+import type { WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
+import type { TriggerEvent } from '@api/collections/workflows/services/workflow-executor.types';
 import type { ValidatedAgentScope } from '@genfeedai/contracts/interfaces';
+
+/** The event a run started with, read back from its own row. */
+export function readStoredTriggerEvent(
+  execution: Pick<
+    WorkflowExecutionDocument,
+    'inputValues' | 'metadata' | 'organizationId' | 'userId'
+  >,
+  defaultPlatform = 'manual',
+): TriggerEvent {
+  const { platform, triggerType } = execution.metadata ?? {};
+  return {
+    data: execution.inputValues ?? {},
+    organizationId: execution.organizationId,
+    platform: typeof platform === 'string' ? platform : defaultPlatform,
+    type: typeof triggerType === 'string' ? triggerType : 'manual',
+    userId: execution.userId,
+  };
+}
 
 /**
  * The nodes a partial run was started for, as recorded on its execution.

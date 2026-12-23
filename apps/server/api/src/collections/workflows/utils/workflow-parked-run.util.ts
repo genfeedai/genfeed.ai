@@ -4,6 +4,10 @@ import type {
   TriggerEvent,
 } from '@api/collections/workflows/services/workflow-executor.types';
 import {
+  type DelayPause,
+  readDelayPause,
+} from '@api/collections/workflows/utils/workflow-delay-pause.util';
+import {
   buildRunningGraphResult,
   type GraphRunResultState,
 } from '@api/collections/workflows/utils/workflow-graph-run-result.util';
@@ -23,6 +27,8 @@ type ParkedRunState = GraphRunResultState & {
   workflow: ExecutableWorkflow;
 };
 
+export type PendingDelay = { data: DelayResumeJobData; pause: DelayPause };
+
 type ExecutionReader = Pick<WorkflowExecutionsService, 'findOne'>;
 
 /**
@@ -36,17 +42,15 @@ export const findParkedRunResult = traced(
   async (
     state: ParkedRunState,
     executions: ExecutionReader | undefined,
-  ): Promise<
-    (ExecutionRunResult & { _delayJobData?: DelayResumeJobData }) | null
-  > => {
+  ): Promise<{
+    pendingDelay?: PendingDelay;
+    result: ExecutionRunResult;
+  } | null> => {
     for (const node of state.workflow.nodes) {
       if (node.type === 'delay') {
-        const delayJobData = buildPendingDelayJobData(state, node.id);
-        if (delayJobData) {
-          return {
-            ...buildRunningGraphResult(state),
-            _delayJobData: delayJobData,
-          };
+        const pendingDelay = findPendingDelay(state, node.id);
+        if (pendingDelay) {
+          return { pendingDelay, result: buildRunningGraphResult(state) };
         }
       }
       if (
@@ -55,42 +59,40 @@ export const findParkedRunResult = traced(
         !state.skippedNodes.has(node.id) &&
         (await isAwaitingApproval(state, node.id, executions))
       ) {
-        return buildRunningGraphResult(state);
+        return { result: buildRunningGraphResult(state) };
       }
     }
     return null;
   },
 );
 
-function buildPendingDelayJobData(
+function findPendingDelay(
   state: ParkedRunState,
   nodeId: string,
-): DelayResumeJobData | null {
+): PendingDelay | null {
   // The resume job passes the delay's own output back in; that run is the one
   // meant to go past it.
   if (state.options.nodeOutputCache?.[nodeId] !== undefined) return null;
-  const output = state.nodeResults.get(nodeId)?.output as
-    | { paused?: unknown; resumeAt?: unknown }
-    | undefined;
-  if (output?.paused !== true || typeof output.resumeAt !== 'string') {
-    return null;
-  }
-  const remainingMs = Date.parse(output.resumeAt) - Date.now();
-  if (!(remainingMs > 0)) return null;
+  const pause = readDelayPause(state.nodeResults.get(nodeId)?.output);
+  if (!pause || pause.resumeAt.getTime() <= Date.now()) return null;
+  return { data: buildDelayResumeJobData(state, nodeId), pause };
+}
+
+export function buildDelayResumeJobData(
+  state: Omit<ParkedRunState, 'executionStatus' | 'options'>,
+  delayNodeId: string,
+): DelayResumeJobData {
   return {
-    delayNodeId: nodeId,
+    delayNodeId,
     executionId: state.executionId,
-    nodeOutputCache: {
-      ...Object.fromEntries(
-        [...state.nodeCache].filter(
-          ([id]) => state.nodeResults.get(id)?.status !== 'failed',
-        ),
+    nodeOutputCache: Object.fromEntries(
+      [...state.nodeCache].filter(
+        ([id]) => state.nodeResults.get(id)?.status !== 'failed',
       ),
-      [nodeId]: { ...output, delayMs: remainingMs },
-    },
+    ),
     organizationId: state.workflow.organizationId,
     remainingNodeIds: state.executionOrder
-      .slice(state.executionOrder.indexOf(nodeId) + 1)
+      .slice(state.executionOrder.indexOf(delayNodeId) + 1)
       .filter(
         (id) => !state.completedNodes.has(id) && !state.skippedNodes.has(id),
       ),

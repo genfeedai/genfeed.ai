@@ -905,6 +905,24 @@ describe('WorkflowExecutionQueueService', () => {
       );
       expect(mockQueue.add).not.toHaveBeenCalled();
     });
+
+    it.each(['active', 'completed', 'delayed', 'failed', 'waiting'])(
+      'leaves the first resume job of a delay alone while it is %s, whichever queue holds it (#14345)',
+      async (state) => {
+        const remove = vi.fn();
+        mockBackgroundQueue.getJob.mockResolvedValue({
+          getState: async () => state,
+          remove,
+        });
+
+        await service.queueDelayedResume(createDelayResumeData(), 5000);
+
+        expect(mockQueue.add).not.toHaveBeenCalled();
+        expect(mockBackgroundQueue.add).not.toHaveBeenCalled();
+        expect(remove).not.toHaveBeenCalled();
+      },
+    );
+
     it('should add a delayed resume job with correct delay', async () => {
       const data = createDelayResumeData();
       const delayMs = 1800000; // 30 minutes

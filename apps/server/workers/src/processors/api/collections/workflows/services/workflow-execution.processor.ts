@@ -11,6 +11,7 @@ import {
 import { isRevokedWorkflowActorMessage } from '@api/collections/workflows/services/workflow-resume-actor.util';
 import { WorkflowSchedulerService } from '@api/collections/workflows/services/workflow-scheduler.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { runOnWorkflowQueue } from '@api/collections/workflows/utils/workflow-delay-pause.util';
 import { runWithActionOrigin } from '@api/index';
 import { ActionOrigin, WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { WORKFLOW_EXECUTION_QUEUE } from '@genfeedai/contracts/queue';
@@ -43,9 +44,8 @@ import { DelayedError, Job, UnrecoverableError } from 'bullmq';
  *   ScheduledConversationRunnerService.executeScheduledFire
  * - `system-run` jobs: executes one code-owned graph through the same engine
  *
- * When a workflow execution encounters a delay node, the executor returns
- * delay metadata. This processor detects it and schedules a new delayed job
- * via WorkflowExecutionQueueService.
+ * A run that pauses at a delay node queues its own `delay-resume` job, on the
+ * queue this processor runs it from (#14345).
  */
 @Processor(
   WORKFLOW_EXECUTION_QUEUE,
@@ -84,7 +84,9 @@ export class WorkflowExecutionProcessor extends WorkerHost {
       job.data.actionContext ?? { origin: ActionOrigin.WORKFLOW },
       async () => {
         const startedAt = new Date();
-        const result = await this.processWithActionOrigin(job);
+        const result = await runOnWorkflowQueue(job.queueName, () =>
+          this.processWithActionOrigin(job),
+        );
         if (token) {
           await this.delayWhileClaimsAreHeld(job, token, result, startedAt);
         }
@@ -440,9 +442,6 @@ export class WorkflowExecutionProcessor extends WorkerHost {
         systemRun: {
           ...systemRun,
           priorExecution: {
-            ...(result.execution._delayJobData
-              ? { delayResumeData: result.execution._delayJobData }
-              : {}),
             executionId: result.provenance.executionId,
             status: result.execution.status,
             userId: result.userId,
@@ -539,13 +538,6 @@ export class WorkflowExecutionProcessor extends WorkerHost {
         `System workflow ${systemRun.input.canonicalId} was cancelled`,
       );
     }
-    if (result.execution._delayJobData) {
-      await this.queueService.queueDelayedResume(
-        result.execution._delayJobData,
-        this.calculateDelayMs(result.execution._delayJobData),
-        job.queueName,
-      );
-    }
     return {
       executionId: result.provenance.executionId,
       status: result.execution.status,
@@ -591,9 +583,6 @@ export class WorkflowExecutionProcessor extends WorkerHost {
           status: prior.status,
           totalCreditsUsed: 0,
           workflowId: prior.workflowId,
-          ...(prior.delayResumeData
-            ? { _delayJobData: prior.delayResumeData }
-            : {}),
         },
         provenance: {
           executionId: prior.executionId,
@@ -639,7 +628,6 @@ export class WorkflowExecutionProcessor extends WorkerHost {
 
   /**
    * Process a trigger event: find matching workflows and execute them.
-   * If any execution pauses for a delay, schedule the resume job.
    */
   private async processTrigger(
     job: Job<WorkflowExecutionJobData>,
@@ -674,19 +662,6 @@ export class WorkflowExecutionProcessor extends WorkerHost {
         continued.push(result);
       }
 
-      for (const result of continued) {
-        const delayData = (result as unknown as Record<string, unknown>)
-          ._delayJobData as DelayResumeJobData | undefined;
-        if (delayData) {
-          const delayMs = this.calculateDelayMs(delayData);
-          await this.queueService.queueDelayedResume(
-            delayData,
-            delayMs,
-            job.queueName,
-          );
-        }
-      }
-
       return {
         continuedOnRetry: true,
         executionCount: continued.length,
@@ -707,30 +682,6 @@ export class WorkflowExecutionProcessor extends WorkerHost {
         idempotencyKeyPrefix: this.buildDeliveryKey(job, 'queued-trigger'),
       },
     );
-
-    // Check for delay pauses — schedule resume jobs
-    for (const result of results) {
-      // The executor attaches _delayJobData when execution pauses at a delay node
-      const delayData = (result as unknown as Record<string, unknown>)
-        ._delayJobData as DelayResumeJobData | undefined;
-
-      if (delayData) {
-        const delayMs = this.calculateDelayMs(delayData);
-        await this.queueService.queueDelayedResume(
-          delayData,
-          delayMs,
-          job.queueName,
-        );
-
-        this.logger.log(
-          `${this.logContext} scheduled delay resume for workflow ${delayData.workflowId}`,
-          {
-            delayMs,
-            executionId: delayData.executionId,
-          },
-        );
-      }
-    }
 
     this.logger.log(`${this.logContext} trigger processed`, {
       executionCount: results.length,
@@ -770,14 +721,6 @@ export class WorkflowExecutionProcessor extends WorkerHost {
     delayResumeData: DelayResumeJobData,
   ): Promise<unknown> {
     const result = await this.executorService.resumeAfterDelay(delayResumeData);
-
-    if (result._delayJobData) {
-      await this.queueService.queueDelayedResume(
-        result._delayJobData,
-        this.calculateDelayMs(result._delayJobData),
-        job.queueName,
-      );
-    }
 
     this.logger.log(`${this.logContext} delay resume completed`, {
       executionId: result.executionId,
@@ -833,29 +776,5 @@ export class WorkflowExecutionProcessor extends WorkerHost {
     );
 
     return { scheduledConversationId };
-  }
-
-  /**
-   * Calculate delay in ms from the delay job data.
-   * Reads the resumeAt from the delay node's output in the cache.
-   */
-  private calculateDelayMs(data: DelayResumeJobData): number {
-    const cache = data.nodeOutputCache;
-    const delayNodeOutput = cache[data.delayNodeId] as
-      | Record<string, unknown>
-      | undefined;
-
-    if (delayNodeOutput && typeof delayNodeOutput.delayMs === 'number') {
-      return Math.max(0, delayNodeOutput.delayMs);
-    }
-
-    if (delayNodeOutput && typeof delayNodeOutput.resumeAt === 'string') {
-      const resumeAt = new Date(delayNodeOutput.resumeAt);
-      const now = new Date();
-      return Math.max(0, resumeAt.getTime() - now.getTime());
-    }
-
-    // Default: no delay (execute immediately)
-    return 0;
   }
 }

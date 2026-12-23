@@ -3,6 +3,8 @@ import { isStrategyEnabled } from '@api/collections/agent-strategies/services/ag
 import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
+import { MAX_EXECUTION_NODES } from '@api/collections/workflows/services/workflow-executor.constants';
+import { readStoredTriggerEvent } from '@api/collections/workflows/utils/workflow-persisted-run-options.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
@@ -15,6 +17,7 @@ import {
   AGENT_EVENT_RUN_MAX_WAIT_MS,
   AGENT_EVENT_RUN_WAIT_GRACE_MS,
 } from './agent-event-run.constants';
+import { findAgentStepIds } from './agent-event-run.util';
 
 /** Waiting events looked at per agent and sweep, oldest first. */
 const WAITING_PAGE_SIZE = 100;
@@ -24,7 +27,7 @@ const UNRESUMABLE_WAIT_ERROR =
 
 type WaitingRun = Pick<
   AgentEventRun,
-  'createdAt' | 'id' | 'organizationId' | 'workflowExecutionId'
+  'createdAt' | 'id' | 'organizationId' | 'strategyId' | 'workflowExecutionId'
 >;
 
 /**
@@ -76,6 +79,7 @@ export class AgentEventWaitService {
         createdAt: true,
         id: true,
         organizationId: true,
+        strategyId: true,
         workflowExecutionId: true,
       },
       take: WAITING_PAGE_SIZE,
@@ -162,42 +166,61 @@ export class AgentEventWaitService {
   private async resume(run: WaitingRun): Promise<void> {
     const { organizationId, workflowExecutionId } = run;
     if (!workflowExecutionId) return;
-    const [execution, step] = await Promise.all([
+    const [execution, nodeIds] = await Promise.all([
       this.executions.findOne({ id: workflowExecutionId, organizationId }),
-      this.prisma.workflowExecutionNodeResult.findFirst({
+      this.findWaitingSteps(
+        organizationId,
+        workflowExecutionId,
+        run.strategyId,
+      ),
+    ]);
+    if (!execution || nodeIds.length === 0) {
+      // The step settled without its row: nothing is waiting any more.
+      await this.endWaits(organizationId, [run]);
+      return;
+    }
+    for (const nodeId of nodeIds) {
+      await this.queue.queueWaitingNodeWakeUp({
+        executionId: execution.id,
+        nodeId,
+        organizationId,
+        triggerEvent: readStoredTriggerEvent(execution),
+        userId: execution.userId,
+        workflowId: String(execution.workflowId),
+      });
+    }
+  }
+
+  /**
+   * The open steps of a run that belong to this agent. A run can hold several
+   * waiting steps, and waking another agent's would leave this one asleep.
+   */
+  private async findWaitingSteps(
+    organizationId: string,
+    executionId: string,
+    strategyId: string,
+  ): Promise<string[]> {
+    const [steps, execution] = await Promise.all([
+      this.prisma.workflowExecutionNodeResult.findMany({
+        orderBy: { nodeId: 'asc' },
         select: { nodeId: true },
+        take: MAX_EXECUTION_NODES,
         where: {
-          executionId: workflowExecutionId,
+          executionId,
           nodeType: AGENT_EVENT_RUN_ACTION_ID,
           organizationId,
           status: WorkflowExecutionStatus.RUNNING,
         },
       }),
+      this.prisma.workflowExecution.findFirst({
+        select: { workflowVersion: { select: { graph: true } } },
+        where: scopedWhere(organizationId, { id: executionId }),
+      }),
     ]);
-    if (!execution || !step) {
-      // The step settled without its row: nothing is waiting any more.
-      await this.endWaits(organizationId, [run]);
-      return;
-    }
-    const metadata = execution.metadata ?? {};
-    await this.queue.queueWaitingNodeWakeUp({
-      executionId: execution.id,
-      nodeId: step.nodeId,
-      organizationId,
-      triggerEvent: {
-        data: execution.inputValues ?? {},
-        organizationId,
-        platform:
-          typeof metadata.platform === 'string' ? metadata.platform : 'manual',
-        type:
-          typeof metadata.triggerType === 'string'
-            ? metadata.triggerType
-            : 'manual',
-        userId: execution.userId,
-      },
-      userId: execution.userId,
-      workflowId: String(execution.workflowId),
-    });
+    const nodeIds = steps.map((step) => step.nodeId);
+    const own = findAgentStepIds(execution?.workflowVersion?.graph, strategyId);
+    // A graph that names the agent only while it runs cannot tell them apart.
+    return own.size > 0 ? nodeIds.filter((id) => own.has(id)) : nodeIds;
   }
 
   /** No wait outlives its limit, even where the run itself cannot go on. */

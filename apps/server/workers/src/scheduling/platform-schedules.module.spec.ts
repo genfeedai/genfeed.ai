@@ -7,6 +7,7 @@ vi.hoisted(() => {
 });
 
 import { CreditsModule } from '@api/collections/credits/credits.module';
+import { WorkflowDelayRecoveryService } from '@api/collections/workflows/services/workflow-delay-recovery.service';
 import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
 import { WebhooksMediaModule } from '@api/endpoints/webhooks/webhooks-media.module';
 import { AgentEventWaitService } from '@api/services/agent-event-run/agent-event-wait.service';
@@ -101,19 +102,18 @@ describe('PlatformSchedulesModule', () => {
     ).toContain(VideoCompletionService);
   });
 
-  it('reaches the sweep over waiting agent events through WorkflowsModule (#14337)', () => {
+  it.each([
+    ['waiting agent events (#14337)', AgentEventWaitService],
+    ['delayed runs (#14345)', WorkflowDelayRecoveryService],
+  ])('reaches the sweep over %s through WorkflowsModule', (_name, sweep) => {
     const read = (key: string, target: object): unknown[] =>
       Reflect.getMetadata(key, target) ?? [];
 
     expect(read(MODULE_METADATA.IMPORTS, PlatformSchedulesModule)).toContain(
       WorkflowsModule,
     );
-    expect(read(MODULE_METADATA.PROVIDERS, WorkflowsModule)).toContain(
-      AgentEventWaitService,
-    );
-    expect(read(MODULE_METADATA.EXPORTS, WorkflowsModule)).toContain(
-      AgentEventWaitService,
-    );
+    expect(read(MODULE_METADATA.PROVIDERS, WorkflowsModule)).toContain(sweep);
+    expect(read(MODULE_METADATA.EXPORTS, WorkflowsModule)).toContain(sweep);
   });
 
   it('registers every BullMQ queue its providers inject', () => {

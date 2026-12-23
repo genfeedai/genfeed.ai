@@ -3,7 +3,7 @@ import { AGENT_CONVERSATION_WORKFLOW_IDS } from '@api/collections/workflows/serv
 import type {
   DelayResumeJobData,
   TriggerEvent,
-} from '@api/collections/workflows/services/workflow-executor.service';
+} from '@api/collections/workflows/services/workflow-executor.types';
 import { isProtectedSystemWorkflowMetadata } from '@api/collections/workflows/system-workflow.contract';
 import type { RunSystemWorkflowInput } from '@api/collections/workflows/system-workflow-definition';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
@@ -77,7 +77,6 @@ export interface WorkflowExecutionJobData {
     failureWorkflow?: SystemWorkflowFailureReference;
     input: Omit<RunSystemWorkflowInput, 'runtimeContext'>;
     priorExecution?: {
-      delayResumeData?: DelayResumeJobData;
       executionId: string;
       status: WorkflowExecutionStatus;
       userId: string;
@@ -530,13 +529,26 @@ export class WorkflowExecutionQueueService {
   }
 
   /**
-   * Queue a delayed resume job.
-   * The processor will resume workflow execution after the delay.
+   * Queue the job that resumes a run after its delay. Asked again for the same
+   * delay it changes nothing, whichever queue holds the first job: the wait is
+   * neither repeated nor started over.
    */
   async queueDelayedResume(
     data: DelayResumeJobData,
     delayMs: number,
     queueName: string = WORKFLOW_EXECUTION_QUEUE,
+  ): Promise<string> {
+    const jobId = delayedResumeJobId(data.executionId, data.delayNodeId);
+    for (const queue of this.systemWorkflowQueues()) {
+      if (await queue.getJob(jobId)) return jobId;
+    }
+    return this.addResumeJob(data, delayMs, queueName);
+  }
+
+  private async addResumeJob(
+    data: DelayResumeJobData,
+    delayMs: number,
+    queueName: string,
   ): Promise<string> {
     const moduleContext = await this.captureOrganizationModule(
       data.organizationId,
@@ -598,7 +610,7 @@ export class WorkflowExecutionQueueService {
       delayedResumeJobId(run.executionId, nodeId),
     );
     if (reservation.alreadyQueued) return;
-    await this.queueDelayedResume(
+    await this.addResumeJob(
       {
         ...run,
         delayNodeId: nodeId,
@@ -606,6 +618,7 @@ export class WorkflowExecutionQueueService {
         remainingNodeIds: [],
       },
       0,
+      WORKFLOW_EXECUTION_QUEUE,
     );
   }
 
