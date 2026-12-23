@@ -202,6 +202,13 @@ test.describe('Post Detail — edit a published post on its network', () => {
     await expect
       .poll(() => edits)
       .toEqual([{ description: '<p>Fixed Facebook text</p>' }]);
+    await expect(section.getByLabel('Post text')).toHaveCount(0);
+    await expect(
+      authenticatedPage.getByText('Fixed Facebook text'),
+    ).toBeVisible();
+    await expect(authenticatedPage.getByText('Old Facebook text')).toHaveCount(
+      0,
+    );
   });
 
   test('says a Facebook video cannot be edited and offers no button', async ({
