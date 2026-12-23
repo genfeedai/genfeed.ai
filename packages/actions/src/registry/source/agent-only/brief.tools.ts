@@ -82,7 +82,7 @@ export const AGENT_BRIEF_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Show the versions of a brief as one card after you made them: one tile per version with its own progress, a preview when it is done, why it is on brand, and the follow-up buttons. Make each version first with its own generate (media) call, then pass the brief id and the asset ids. It generates nothing and reads only assets of this organization. Read-only.',
+      'Show the versions of a brief as one card after you made them: one tile per version with its own progress, a preview when it is done, why it is on brand, and the follow-up buttons. Make each version first with the generate tool, then pass the brief id and the asset ids. It generates nothing and reads only assets of this organization. Read-only.',
     name: 'show_versions',
     parameters: {
       properties: {

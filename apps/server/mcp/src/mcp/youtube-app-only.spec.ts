@@ -19,7 +19,7 @@ const APP_ONLY_WORDING =
 /**
  * A catalog workflow outside agents run, which makes a file such as a
  * thumbnail. The API's `mcp-catalog-workflows.contract.spec.ts` fails when one
- * of them reads from or publishes to YouTube.
+ * named after YouTube reads from it or publishes to it.
  */
 function isRunnableWorkflowChoice(value: object): boolean {
   return (

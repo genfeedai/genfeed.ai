@@ -36,10 +36,30 @@ describe('catalog workflows the MCP tools list', () => {
     );
   });
 
-  it('neither read from nor publish to YouTube', () => {
-    const offenders = Object.keys(MCP_RUNNABLE_WORKFLOWS).filter((key) =>
-      isYoutubeWorkflow({ nodes: WORKFLOW_TEMPLATES[key]?.nodes ?? [] }),
-    );
-    expect(offenders).toEqual([]);
+  it('make files only, when their name says YouTube', () => {
+    const named = [
+      ...Object.entries(WORKFLOW_TEMPLATES).map(([id, { name, nodes }]) => ({
+        id,
+        name,
+        nodes: nodes ?? [],
+      })),
+      ...listInstallableSystemWorkflowCatalog().map(
+        ({ canonicalId, label, nodes }) => ({
+          id: canonicalId,
+          name: label,
+          nodes,
+        }),
+      ),
+    ].filter(({ id, name }) => /youtube/i.test(`${id} ${name}`));
+    expect(named.length).toBeGreaterThan(APP_ONLY_INSTALLABLE.length);
+
+    const usesYoutube = named.filter(({ nodes }) => {
+      const steps = nodes.map(({ data }) => ({ config: data.config }));
+      return (
+        isYoutubeWorkflow({ nodes: steps }) ||
+        steps.some(({ config }) => /youtube/i.test(String(config.actionId)))
+      );
+    });
+    expect(usesYoutube.map(({ id }) => id)).toEqual(APP_ONLY_INSTALLABLE);
   });
 });
