@@ -1,4 +1,7 @@
-import { createEnqueueHarness } from '@api/collections/workflows/system-workflow-enqueue.fixture';
+import {
+  createEnqueueHarness,
+  enqueueDefinition,
+} from '@api/collections/workflows/system-workflow-enqueue.fixture';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -32,18 +35,14 @@ function createRunTable() {
       ? where.status === undefined || run.status === where.status
       : where.status.in.includes(run.status)) &&
     (!where.result || run.result[where.result.path[0]] === where.result.equals);
+  // One transaction at a time, as a row written by both would force.
+  let last: Promise<unknown> = Promise.resolve();
   const prisma = {
-    // The two writes of the queueing count, told apart by their arithmetic.
-    $executeRaw: async (sql: TemplateStringsArray, ...values: unknown[]) => {
-      const run = runs.get(String(values[0]));
-      if (!run) return 0;
-      const count = Number(run.result.enqueueClaims ?? 0);
-      run.result.enqueueClaims = sql.join('').includes('GREATEST')
-        ? Math.max(count - 1, 0)
-        : count + 1;
-      return 1;
+    $transaction: (work: (client: unknown) => Promise<unknown>) => {
+      const next = last.then(() => work(prisma));
+      last = next.catch(() => undefined);
+      return next;
     },
-    $transaction: async (work: (client: unknown) => unknown) => work(prisma),
     workflow: { findFirst: async () => null },
     workflowExecution: {
       create: async ({ data }: { data: Omit<Run, 'id'> }) => insert(data),
@@ -60,7 +59,7 @@ function createRunTable() {
       }) => {
         const run = runs.get(where.id);
         if (!run || !matches(run, where)) return { count: 0 };
-        run.status = data.status ?? run.status;
+        Object.assign(run, data);
         return { count: 1 };
       },
       upsert: async ({ create }: { create: Omit<Run, 'id'> }) =>
@@ -81,6 +80,7 @@ describe('a system run that could not be queued', () => {
   beforeEach(() => {
     table = createRunTable();
     harness = createEnqueueHarness(asPrismaService(table.prisma), ids);
+    harness.runner.registerWorkflow(enqueueDefinition);
   });
 
   it('stays live when another submit of it already queued it', async () => {

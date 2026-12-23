@@ -10,7 +10,7 @@ import { createGenfeedActionNode } from '@genfeedai/actions';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { createMockLogger } from '@libs/logger/logger.mock';
 
-const definition: SystemWorkflowGraphDefinition = {
+export const enqueueDefinition: SystemWorkflowGraphDefinition = {
   canonicalId: 'clipper-hook-review',
   definition: {
     edges: [],
@@ -71,25 +71,25 @@ export function createEnqueueHarness(
     get: (token: unknown) =>
       token === WorkflowExecutionQueueService ? queue : executions,
   } as never);
-  runner.registerWorkflow(definition);
   Object.assign(runner, {
     ensureHiddenSystemWorkflowMirror: async () => ({
       currentVersion: { id: ids.workflowId },
       id: ids.workflowId,
-      label: definition.label,
+      label: enqueueDefinition.label,
     }),
   });
 
   return {
-    executions,
+    /** The spec registers `enqueueDefinition` on it before submitting. */
+    runner,
     releasedHolds,
     /** One submit; resolves with the run it queued, or why it failed. */
     submit: (idempotencyKey?: string) =>
       runner
         .enqueueWorkflow(
           {
-            actionType: definition.canonicalId,
-            canonicalId: definition.canonicalId,
+            actionType: enqueueDefinition.canonicalId,
+            canonicalId: enqueueDefinition.canonicalId,
             idempotencyKey,
             organizationId: ids.organizationId,
             source: 'test',

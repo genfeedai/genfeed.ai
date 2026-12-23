@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { createEnqueueHarness } from '@api/collections/workflows/system-workflow-enqueue.fixture';
+import {
+  createEnqueueHarness,
+  enqueueDefinition,
+} from '@api/collections/workflows/system-workflow-enqueue.fixture';
 import { PrismaClient } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -19,12 +22,15 @@ describe.skipIf(!connectionString)(
       adapter: new PrismaPg({ connectionString: connectionString ?? '' }),
     });
     const id = randomUUID();
-    const harness = () =>
-      createEnqueueHarness(asPrismaService(prisma), {
+    const harness = () => {
+      const created = createEnqueueHarness(asPrismaService(prisma), {
         organizationId: id,
         userId: id,
         workflowId: id,
       });
+      created.runner.registerWorkflow(enqueueDefinition);
+      return created;
+    };
     const stored = (idempotencyKey: string) =>
       prisma.workflowExecution.findMany({
         select: { id: true, status: true },
