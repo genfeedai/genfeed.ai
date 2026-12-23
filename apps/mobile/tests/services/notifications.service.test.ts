@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const phone = vi.hoisted(() => ({
@@ -21,6 +21,9 @@ vi.mock('@/services/api/base-http.service', () => ({ apiRequest }));
 vi.mock('expo-notifications', () => ({
   AndroidImportance: { MAX: 5 },
   addNotificationResponseReceivedListener: () => ({ remove: vi.fn() }),
+  clearLastNotificationResponse: () => {
+    launchTap.value = null;
+  },
   getExpoPushTokenAsync: async () => ({ data: 'ExponentPushToken[a]' }),
   getLastNotificationResponse: () => launchTap.value,
   getPermissionsAsync: async () => phone.permission,
@@ -91,10 +94,35 @@ describe('notificationsService', () => {
     );
   });
 
-  it('reports the tap that started the app', () => {
-    launchTap.value = { notification: {} };
+  it('reports the tap that started the app once', () => {
+    launchTap.value = {
+      notification: {
+        request: { content: { data: { topic: 'a' } }, identifier: 'tap-1' },
+      },
+    };
+    const relaunchTap = launchTap.value;
     const onTapped = vi.fn();
     notificationsService.onTapped(onTapped);
-    expect(onTapped).toHaveBeenCalledWith(launchTap.value);
+    notificationsService.onTapped(onTapped);
+    launchTap.value = relaunchTap;
+    notificationsService.onTapped(onTapped);
+    expect(onTapped).toHaveBeenCalledExactlyOnceWith({ topic: 'a' });
+  });
+
+  it('notices a permission changed in the phone settings', async () => {
+    const onChange = vi.fn();
+    const stop = notificationsService.subscribeToPermission(onChange);
+    await vi.waitFor(() =>
+      expect(notificationsService.getPermissionSnapshot()).toBe('askable'),
+    );
+
+    phone.permission = phone.answer;
+    const resume = vi.mocked(AppState.addEventListener).mock.calls[0][1];
+    resume('active');
+    await vi.waitFor(() =>
+      expect(notificationsService.getPermissionSnapshot()).toBe('granted'),
+    );
+    expect(onChange).toHaveBeenCalledTimes(2);
+    stop();
   });
 });

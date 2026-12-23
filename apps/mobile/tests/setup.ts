@@ -229,6 +229,7 @@ vi.mock('expo-router', () => ({
       },
       children,
     ),
+  router: { push: vi.fn() },
   useFocusEffect: vi.fn(),
   useLocalSearchParams: vi.fn(() => ({})),
   useSegments: vi.fn(() => []),

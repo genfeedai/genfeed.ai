@@ -2,7 +2,7 @@ import { nativeThemeColors } from '@genfeedai/ui/semantic/mobile';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { apiRequest } from '@/services/api/base-http.service';
 import { sentryService } from '@/services/sentry.service';
 
@@ -20,7 +20,7 @@ Notifications.setNotificationHandler({
  * - `askable`: the system prompt can still be shown.
  * - `blocked`: only the phone's own settings can turn notifications on.
  */
-export type PushPermission = 'askable' | 'blocked' | 'granted';
+type PushPermission = 'askable' | 'blocked' | 'granted';
 
 function toPushPermission({
   canAskAgain,
@@ -32,15 +32,18 @@ function toPushPermission({
 
 class NotificationsService {
   private expoPushToken: string | null = null;
+  private lastTappedId: string | null = null;
+  private permission: PushPermission | null = null;
+  private readonly permissionListeners = new Set<() => void>();
 
   async getPermission(): Promise<PushPermission> {
-    return toPushPermission(await Notifications.getPermissionsAsync());
+    return this.setPermission(await Notifications.getPermissionsAsync());
   }
 
   async requestPermission(): Promise<PushPermission> {
     // Android 13 only shows the prompt once a channel exists.
     await this.createAndroidChannel();
-    return toPushPermission(await Notifications.requestPermissionsAsync());
+    return this.setPermission(await Notifications.requestPermissionsAsync());
   }
 
   /**
@@ -102,21 +105,49 @@ class NotificationsService {
     return () => subscription.remove();
   }
 
-  /** Reports taps, including the one that started the app. */
-  onTapped(
-    callback: (response: Notifications.NotificationResponse) => void,
-  ): () => void {
+  /**
+   * Reports each tapped notification's data once, including the tap that
+   * started the app.
+   */
+  onTapped(callback: (data: Record<string, unknown>) => void): () => void {
     // The web build has no notification responses and throws on this read.
     if (Platform.OS === 'web') return () => {};
+    const report = ({ notification }: Notifications.NotificationResponse) => {
+      const { content, identifier } = notification.request;
+      if (identifier === this.lastTappedId) return;
+      this.lastTappedId = identifier;
+      Notifications.clearLastNotificationResponse();
+      callback(content.data ?? {});
+    };
     const subscription =
-      Notifications.addNotificationResponseReceivedListener(callback);
+      Notifications.addNotificationResponseReceivedListener(report);
     const launchResponse = Notifications.getLastNotificationResponse();
-    if (launchResponse) callback(launchResponse);
+    if (launchResponse) report(launchResponse);
     return () => subscription.remove();
   }
 
-  clearTapped(): void {
-    Notifications.clearLastNotificationResponse();
+  readonly getPermissionSnapshot = (): PushPermission | null => this.permission;
+
+  /** For `useSyncExternalStore`: the user can change this outside the app. */
+  readonly subscribeToPermission = (onChange: () => void): (() => void) => {
+    this.permissionListeners.add(onChange);
+    const read = () => void this.getPermission().catch(() => undefined);
+    read();
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') read();
+    });
+    return () => {
+      this.permissionListeners.delete(onChange);
+      appState.remove();
+    };
+  };
+
+  private setPermission(
+    status: Notifications.NotificationPermissionsStatus,
+  ): PushPermission {
+    this.permission = toPushPermission(status);
+    for (const listener of this.permissionListeners) listener();
+    return this.permission;
   }
 
   private async createAndroidChannel(): Promise<void> {

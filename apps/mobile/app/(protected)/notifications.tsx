@@ -7,9 +7,8 @@ import type {
   NotificationTopic,
 } from '@genfeedai/contracts/interfaces';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import {
-  AppState,
   Linking,
   Pressable,
   RefreshControl,
@@ -30,10 +29,7 @@ import {
   notificationInboxService,
   type PushCategory,
 } from '@/services/api/notification-inbox.service';
-import {
-  notificationsService,
-  type PushPermission,
-} from '@/services/notifications.service';
+import { notificationsService } from '@/services/notifications.service';
 import { formatDay, formatTime } from '@/utils/format-date';
 
 function notificationTitle(item: INotificationInboxItem): string {
@@ -47,25 +43,14 @@ function notificationTitle(item: INotificationInboxItem): string {
 function PermissionSection() {
   const styles = useThemedStyles(createWorkflowScreenStyles);
   const { getToken } = useMobileAuth();
-  const [permission, setPermission] = useState<PushPermission | null>(null);
-
-  // use-effect-audit: ignore re-reads the permission when the user returns from the phone's settings
-  useEffect(() => {
-    const read = () =>
-      void notificationsService
-        .getPermission()
-        .then(setPermission)
-        .catch(() => setPermission('blocked'));
-    read();
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') read();
-    });
-    return () => subscription.remove();
-  }, []);
+  const permission = useSyncExternalStore(
+    notificationsService.subscribeToPermission,
+    notificationsService.getPermissionSnapshot,
+    notificationsService.getPermissionSnapshot,
+  );
 
   const turnOn = async () => {
     const next = await notificationsService.requestPermission();
-    setPermission(next);
     const token = next === 'granted' ? await getToken() : null;
     if (token) await notificationsService.registerDevice(token);
   };

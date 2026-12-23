@@ -31,7 +31,8 @@ vi.mock('@/contexts/auth-context', () => {
 });
 vi.mock('@/services/notifications.service', () => ({
   notificationsService: {
-    getPermission: async () => phone.permission,
+    getPermissionSnapshot: () => phone.permission,
+    subscribeToPermission: () => () => {},
     registerDevice: phone.registerDevice,
     requestPermission: async () => {
       phone.permission = 'granted';

@@ -3,6 +3,7 @@ import {
   DefaultTheme,
   ThemeProvider as NavigationThemeProvider,
   Slot,
+  useSegments,
 } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -12,8 +13,8 @@ import { Platform } from 'react-native';
 import { MobileAuthProvider, useMobileAuth } from '@/contexts/auth-context';
 import { GuestProvider } from '@/contexts/guest-context';
 import { MobileThemeProvider, useMobileTheme } from '@/contexts/theme-context';
-import { usePushNotifications } from '@/hooks/use-push-notifications';
 import { fetchUpcoming } from '@/hooks/use-schedule';
+import { clearPushBadge, startPushSession } from '@/services/push-session';
 import { syncWidget } from '@/services/schedule-widget';
 import { sentryService } from '@/services/sentry.service';
 
@@ -22,7 +23,10 @@ void SplashScreen.preventAutoHideAsync();
 
 function AppInitializer() {
   const { getToken, isSignedIn, user, isLoaded } = useMobileAuth();
-  usePushNotifications();
+  const [area] = useSegments();
+  // The entry and login screens replace themselves after sign-in, which would
+  // drop a screen that a notification opened on top of them.
+  const isInApp = isSignedIn && Boolean(area) && area !== '(public)';
 
   // use-effect-audit: ignore syncs the signed-in user to Sentry
   useEffect(() => {
@@ -37,13 +41,15 @@ function AppInitializer() {
     }
   }, [isSignedIn, user]);
 
-  // use-effect-audit: ignore syncs the schedule widget with the signed-in session
+  // use-effect-audit: ignore syncs device services with the signed-in session
   useEffect(() => {
     if (!isLoaded) return;
     if (!isSignedIn || !user?.id) {
+      clearPushBadge();
       if (Platform.OS === 'ios') syncWidget();
       return;
     }
+    if (!isInApp) return;
 
     const abortController = new AbortController();
 
@@ -56,10 +62,13 @@ function AppInitializer() {
         )
         .catch(() => {});
     }
+    const stopPushSession = startPushSession(getToken);
+
     return () => {
       abortController.abort();
+      stopPushSession();
     };
-  }, [isLoaded, isSignedIn, user?.id, getToken]);
+  }, [isInApp, isLoaded, isSignedIn, user?.id, getToken]);
 
   return null;
 }
