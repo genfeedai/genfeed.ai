@@ -79,6 +79,11 @@ function prismaDouble(sim: Simulation, world: World) {
           { id: where.installKey },
         ],
       },
+      // No turn of the model answers a message from another client.
+      agentDeviceCommand: {
+        findFirst: async () => null,
+        updateMany: async () => ({ count: 0 }),
+      },
       agentThread: {
         updateMany: ({ data, where }: { data: Row; where: Row }) =>
           run('UPDATE thread', () => {

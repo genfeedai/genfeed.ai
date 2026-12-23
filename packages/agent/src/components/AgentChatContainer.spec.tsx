@@ -506,6 +506,7 @@ function createApiService(overrides: Record<string, unknown> = {}) {
     getActiveWorkflowExecutions: vi.fn().mockResolvedValue([]),
     getMessages: vi.fn(),
     getMessagesPage: vi.fn(),
+    getThreadComputer: vi.fn().mockResolvedValue(null),
     respondToInputRequest: vi.fn(),
     respondToUiAction: vi.fn(),
     updateThread: vi.fn(),

@@ -3,6 +3,7 @@ import type { IAgentLocalTurnStartInput } from '@genfeedai/contracts/interfaces/
 import type { DesktopKeyValueStore } from './store.service';
 
 const INSTALL_KEY = 'agentInstallKey';
+const REMOVED_KEY = 'agentInstallRemoved';
 
 const DEVICE_NAMES: Partial<Record<NodeJS.Platform, string>> = {
   darwin: 'Mac',
@@ -33,6 +34,19 @@ export class DesktopDeviceService {
       throw error;
     });
     return this.device;
+  }
+
+  /** The member took this computer off their list. */
+  async markRemoved(): Promise<void> {
+    await this.store.setValue(REMOVED_KEY, 'true');
+  }
+
+  /** A removed computer comes back as a new one with the next sign-in. */
+  async handleSignedOut(): Promise<void> {
+    if (!(await this.store.getValue(REMOVED_KEY))) return;
+    await this.store.deleteValue(INSTALL_KEY);
+    await this.store.deleteValue(REMOVED_KEY);
+    this.device = null;
   }
 
   private async load(): Promise<DesktopDevice> {

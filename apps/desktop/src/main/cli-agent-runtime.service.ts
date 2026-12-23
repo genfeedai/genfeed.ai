@@ -131,6 +131,12 @@ type DesktopCliAgentLocalControlPlane = Pick<
   | 'recordRunStart'
 >;
 
+/** What a turn may ask at this computer before it starts. */
+export type DesktopCliAgentTurnQuestions = Pick<
+  DesktopCliAgentRuntimeServiceOptions,
+  'confirmContinueHere' | 'confirmWorkspaceFolder'
+>;
+
 export interface DesktopCliAgentRuntimeServiceOptions
   extends CliAgentWorkspaceFolderOptions {
   cloud: DesktopCliAgentCloudClient;
@@ -144,6 +150,7 @@ export interface DesktopCliAgentRuntimeServiceOptions
   /** Asks the member to move a thread here from another computer. */
   confirmContinueHere?: () => Promise<boolean>;
   getDevice: () => Promise<DesktopDevice>;
+  onDeviceRemoved?: () => Promise<void>;
   /** How often a running turn renews its hold on the thread (tests). */
   holdRenewMs?: number;
   getMcpEndpoint: () => string;
@@ -253,6 +260,7 @@ export class DesktopCliAgentRuntimeService {
   async startTurn(
     rawRequest: unknown,
     emit: (event: IDesktopCliAgentTurnEvent) => void,
+    questions: DesktopCliAgentTurnQuestions = this.options,
   ): Promise<IDesktopCliAgentTurnHandle> {
     const request = parseDesktopCliAgentTurnRequest(rawRequest);
     const generation = this.sessionGeneration;
@@ -291,7 +299,7 @@ export class DesktopCliAgentRuntimeService {
         ? await confirmCliAgentWorkspaceFolder(
             request.workspaceFolder,
             runtime,
-            this.options,
+            { ...this.options, ...questions },
           )
         : null;
 
@@ -315,7 +323,7 @@ export class DesktopCliAgentRuntimeService {
         throw new DesktopCliAgentRequestError('Session changed.');
       if (!pending.isCancelled) {
         hold = await holdCliAgentThread(
-          this.options,
+          { ...this.options, ...questions },
           thread.id,
           request.turnId,
         );

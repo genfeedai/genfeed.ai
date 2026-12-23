@@ -50,5 +50,11 @@
     "errors": {
       "loadFailed": "No se pudieron comprobar las herramientas de edición."
     }
+  },
+  "remoteControl": {
+    "title": "Mensajes desde otros dispositivos",
+    "label": "Permitir mensajes a este ordenador",
+    "description": "Cuando hayas iniciado sesión en Genfeed en otro lugar, envía mensajes a Claude Code y Codex en este ordenador. Solo puedes hacerlo tú, y funciona mientras Genfeed Desktop está abierto.",
+    "saveError": "No se pudo cambiar este ajuste. Inténtalo de nuevo."
   }
 }

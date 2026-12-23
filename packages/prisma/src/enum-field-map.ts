@@ -363,6 +363,8 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
   AgentDevice: {
     allFields: [
       'createdAt',
+      'credentialExpiresAt',
+      'credentialHash',
       'id',
       'installKey',
       'isDeleted',
@@ -370,6 +372,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'name',
       'organization',
       'organizationId',
+      'remoteControlAt',
       'updatedAt',
       'user',
       'userId',
@@ -379,6 +382,28 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     relationIdFields: {
       organization: 'organizationId',
       user: 'userId',
+    },
+  },
+  AgentDeviceCommand: {
+    allFields: [
+      'createdAt',
+      'deviceId',
+      'expiresAt',
+      'id',
+      'message',
+      'organizationId',
+      'refusal',
+      'status',
+      'thread',
+      'threadId',
+      'turnId',
+      'updatedAt',
+      'userId',
+    ],
+    listFields: [],
+    enumFields: {},
+    relationIdFields: {
+      thread: 'threadId',
     },
   },
   AgentEventRun: {
@@ -748,6 +773,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     listFields: [
       'childThreads',
       'contextStates',
+      'deviceCommands',
       'events',
       'executionReadScopes',
       'inboundTransfers',
@@ -10578,6 +10604,7 @@ export const PRISMA_RELATION_METADATA: Readonly<
     user: ['User', 'required', 'userId'],
     threads: ['AgentThread', 'list'],
   },
+  AgentDeviceCommand: { thread: ['AgentThread', 'required', 'threadId'] },
   AgentEventRun: {
     organization: ['Organization', 'required', 'organizationId'],
     strategy: ['AgentStrategy', 'required', 'strategyId'],
@@ -10660,6 +10687,7 @@ export const PRISMA_RELATION_METADATA: Readonly<
     outboundTransfers: ['AgentTransfer', 'list'],
     shares: ['AgentThreadShare', 'list'],
     turnClaim: ['AgentTurnClaim', 'optional'],
+    deviceCommands: ['AgentDeviceCommand', 'list'],
     inboundTransfers: ['AgentTransfer', 'list'],
     posts: ['Post', 'list'],
     events: ['AgentThreadEvent', 'list'],
@@ -12982,6 +13010,7 @@ export const PRISMA_TABLE_NAMES: Readonly<Record<string, string>> = {
   AgentAuthRegistration: 'agent_auth_registrations',
   AgentCampaign: 'agent_campaigns',
   AgentDevice: 'agent_devices',
+  AgentDeviceCommand: 'agent_device_commands',
   AgentEventRun: 'agent_event_runs',
   AgentGoal: 'agent_goals',
   AgentMemory: 'agent_memories',

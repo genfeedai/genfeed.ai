@@ -23,6 +23,8 @@ import type { ModelChoices } from '@genfeedai/contracts/constants/generation-cho
 import type {
   AgentScopePayload,
   AgentTransferPresentation,
+  IAgentRemoteMessageState,
+  IAgentThreadComputer,
   IAgentTransfer,
 } from '@genfeedai/contracts/interfaces';
 
@@ -422,6 +424,44 @@ export async function stopLocalTurn(
     `${api.config.baseUrl}${AGENT_THREADS_ENDPOINT}/${threadId}/local-turns/${encodeURIComponent(turnId)}/stops`,
     { method: 'POST', signal },
     'Failed to stop the turn',
+  );
+}
+
+/** The computer the caller's own thread runs on. */
+export async function getThreadComputer(
+  api: AgentBaseApiService,
+  threadId: string,
+  signal?: AbortSignal,
+): Promise<IAgentThreadComputer> {
+  return api.fetchJson<IAgentThreadComputer>(
+    `${api.config.baseUrl}${AGENT_THREADS_ENDPOINT}/${threadId}/computer`,
+    { signal },
+    'Failed to check the computer',
+  );
+}
+
+/** Sends a message to the computer the thread runs on. */
+export async function sendRemoteMessage(
+  api: AgentBaseApiService,
+  threadId: string,
+  body: { message: string; turnId: string },
+): Promise<IAgentRemoteMessageState> {
+  return api.fetchJson<IAgentRemoteMessageState>(
+    `${api.config.baseUrl}${AGENT_THREADS_ENDPOINT}/${threadId}/remote-messages`,
+    { body: JSON.stringify(body), method: 'POST' },
+    'Failed to send the message',
+  );
+}
+
+export async function getRemoteMessage(
+  api: AgentBaseApiService,
+  threadId: string,
+  turnId: string,
+): Promise<IAgentRemoteMessageState> {
+  return api.fetchJson<IAgentRemoteMessageState>(
+    `${api.config.baseUrl}${AGENT_THREADS_ENDPOINT}/${threadId}/remote-messages/${encodeURIComponent(turnId)}`,
+    {},
+    'Failed to check the message',
   );
 }
 
