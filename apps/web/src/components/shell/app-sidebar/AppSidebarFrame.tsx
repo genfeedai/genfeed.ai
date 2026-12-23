@@ -2,7 +2,7 @@
 
 import { SidebarHighlightGroup } from '@ui/primitives/sidebar-active-highlight';
 import { Skeleton } from '@ui/primitives/skeleton';
-import { ArrowLeft, Lock, PinOff, SquarePen } from 'lucide-react';
+import { ArrowLeft, Lock, PinOff } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import MenuItem from '@/components/menus/item/MenuItem';
 import type {
@@ -25,8 +25,7 @@ function PendingPageRow({ id }: Pick<AppSidebarPendingPage, 'id'>) {
 }
 
 /**
- * The app's one navigation column: New thread, the pages the person keeps, More,
- * then whatever fills the rest. Space tells the parts apart, not lines. What it
+ * The app's one navigation column: the pages the person keeps, More, then whatever fills the rest. Space tells the parts apart, not lines. What it
  * shows comes in through props, so it is the same signed out. On a short
  * screen the pages scroll, so the body and the account stay in reach. With
  * `back`, the open page's own menu replaces all of it but the footer.
@@ -37,7 +36,6 @@ export default function AppSidebarFrame({
   footer,
   label,
   more,
-  newThread,
   onUnpinPage,
   pages,
   search,
@@ -83,18 +81,6 @@ export default function AppSidebarFrame({
                 className="flex flex-col gap-px"
                 data-testid="app-sidebar-pages"
               >
-                {newThread ? (
-                  <MenuItem
-                    href={newThread.href}
-                    isActive={newThread.isActive}
-                    isCollapsed={false}
-                    label={newThread.label}
-                    onClick={newThread.onOpen}
-                    outline={SquarePen}
-                    testId="app-sidebar-new-thread"
-                    variant="icon"
-                  />
-                ) : null}
                 {pages.map((page) =>
                   'isPending' in page ? (
                     <PendingPageRow id={page.id} key={page.id} />

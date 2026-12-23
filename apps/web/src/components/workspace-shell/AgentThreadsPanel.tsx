@@ -27,7 +27,7 @@ import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Avatar } from '@ui/primitives/avatar';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { Search, SquarePen } from 'lucide-react';
+import { Search } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -44,6 +44,7 @@ import {
 } from './AgentThreadsPaging';
 import AgentThreadTime from './AgentThreadTime';
 import AssistantPicture from './AssistantPicture';
+import NewThreadButton from './NewThreadButton';
 import { reloadOpenThreadMessages } from './reload-open-thread-messages.util';
 
 // The list is on every page, so each dialog's form controls load when it opens.
@@ -101,6 +102,8 @@ export default function AgentThreadsPanel({
   isLoading = false,
   isLoadingMoreResolved = false,
   isLoadingResolved = false,
+  isNewThreadOpen = false,
+  newThreadHref,
   onLoadMoreResolved,
   onNewThread,
   onOpenThread,
@@ -114,7 +117,6 @@ export default function AgentThreadsPanel({
   threads,
 }: AgentThreadsPanelProps) {
   const translate = useTranslations('common.agentThreads');
-  const translateOutput = useTranslations('common.agentOutput');
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -631,16 +633,11 @@ export default function AgentThreadsPanel({
             />
           </>
         )}
-        {onNewThread ? (
-          <Button
-            ariaLabel={translateOutput('newThread')}
-            data-testid="agent-threads-panel-new-thread"
-            icon={<SquarePen className="size-4" />}
-            onClick={onNewThread}
-            size={ButtonSize.SM}
-            tooltip={translateOutput('newThread')}
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
+        {newThreadHref || onNewThread ? (
+          <NewThreadButton
+            href={newThreadHref}
+            isActive={isNewThreadOpen}
+            onOpen={onNewThread}
           />
         ) : null}
       </div>

@@ -50,6 +50,14 @@ interface AgentThreadBrand {
   logoUrl?: string | null;
 }
 
+export interface NewThreadButtonProps {
+  /** The new thread's page. Leave out where `onOpen` starts one in place. */
+  href?: string;
+  /** That page is on screen. */
+  isActive?: boolean;
+  onOpen?: VoidFunction;
+}
+
 export interface AgentThreadsPanelProps {
   apiService: AgentThreadsPanelApi;
   /**
@@ -59,6 +67,10 @@ export interface AgentThreadsPanelProps {
   assistantHref?: string;
   /** The assistant is the conversation on screen. */
   isAssistantOpen?: boolean;
+  /** The new thread's page, for a link in place of `onNewThread`. */
+  newThreadHref?: string;
+  /** The new thread's page is on screen. */
+  isNewThreadOpen?: boolean;
   /**
    * The workspace's current brand (the topbar's). The list shows only that
    * brand's threads and offers no filter of its own; leave out to list all.

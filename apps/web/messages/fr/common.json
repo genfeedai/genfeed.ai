@@ -427,7 +427,6 @@
   },
   "appSidebar": {
     "navigation": "Navigation principale",
-    "newThread": "Nouveau fil",
     "calendar": "Calendrier",
     "more": "Plus",
     "pinPage": "Épingler {page} dans la barre latérale",
@@ -2185,7 +2184,6 @@
     "pageTitle": "Accueil",
     "pageDescription": "Découvrez Genfeed avant de vous connecter : commencez un fil, parcourez des exemples et obtenez l’app Mac.",
     "navLabel": "Genfeed",
-    "newThread": "Nouveau fil",
     "library": "Bibliothèque",
     "calendar": "Calendrier",
     "analytics": "Analytique",

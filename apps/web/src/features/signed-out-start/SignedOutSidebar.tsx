@@ -17,6 +17,7 @@ import {
 } from '@/components/shell/app-rail/app-rail.registry';
 import AppSidebarFrame from '@/components/shell/app-sidebar/AppSidebarFrame';
 import AppSidebarMore from '@/components/shell/app-sidebar/AppSidebarMore';
+import NewThreadButton from '@/components/workspace-shell/NewThreadButton';
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
 import type {
   SignedOutSampleSection,
@@ -106,12 +107,6 @@ export default function SignedOutSidebar({
           })}
         />
       }
-      newThread={{
-        href: APP_ROUTES.LOGIN_START,
-        isActive: section === 'new',
-        label: t('newThread'),
-        onOpen: onNavigate,
-      }}
       pages={SAMPLE_PAGES.map(({ icon, id }) => ({
         href: `${APP_ROUTES.LOGIN_START}?section=${id}`,
         icon,
@@ -121,9 +116,16 @@ export default function SignedOutSidebar({
         onOpen: onNavigate,
       }))}
     >
-      <h2 className="flex h-10 shrink-0 items-center px-4 text-xs font-medium text-muted-foreground">
-        {translateThreads('title')}
-      </h2>
+      <div className="flex h-10 shrink-0 items-center px-2">
+        <h2 className="min-w-0 flex-1 truncate px-2 text-xs font-medium text-muted-foreground">
+          {translateThreads('title')}
+        </h2>
+        <NewThreadButton
+          href={APP_ROUTES.LOGIN_START}
+          isActive={section === 'new'}
+          onOpen={onNavigate}
+        />
+      </div>
       <p className="px-4 text-sm text-muted-foreground">{t('threadsEmpty')}</p>
     </AppSidebarFrame>
   );

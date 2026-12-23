@@ -1042,19 +1042,18 @@ stays for buttons, links and other non-field controls in content.
 The app's one navigation column (see Shell Layout). Below its header row and the
 brand and organization switcher, from the top:
 
-1. New thread.
-2. The pages the person keeps. Library, Calendar and Analytics come first and are
+1. The pages the person keeps. Library, Calendar and Analytics come first and are
    kept by default; the rest follow the registry. A page that is not kept still
    shows while it is open. A kept page shows an unpin button on hover.
-3. More, a popover beside the menu (under it in the phone drawer) with the pages
+2. More, a popover beside the menu (under it in the phone drawer) with the pages
    that are not kept, in the manifest's Daily and Apps groups, each with what it
    is for and a pin on hover. Customize sidebar, at its end, opens a dialog with a
    switch per page.
-4. The body: the threads, under a header with Search and Filters as icons. The
+3. The body: the threads, under a header with Search, Filters and New thread as icons. The
    assistant is the first row, then the threads by what they need, with idle ones
    under Earlier. Snoozed and Resolved hold the bottom, closed, each a full-width
    row with its count and chevron, while the rest scrolls.
-5. The foot: the account, with its avatar and name, then Settings. The account
+4. The foot: the account, with its avatar and name, then Settings. The account
    menu carries credits, the settings scopes, Connectors, the Mac app, Admin for
    superadmins, and Sign out.
 
@@ -1069,7 +1068,7 @@ Space separates these parts, not lines. Search opens in place of the Threads
 header and folds away once it is empty and loses focus, or on Escape. Signed out,
 the pages under More show a lock and lead to sign in.
 
-A page with its own menu replaces 1 to 4: Back on top, then the section's name,
+A page with its own menu replaces 1 to 3: Back on top, then the section's name,
 its action and its items. Back returns to the main menu. Back and More use
 `SIDEBAR_ROW_CLASS`, the same row as the pages.
 

@@ -254,6 +254,24 @@ describe('SignedOutStart', () => {
     expect(menu.queryByRole('button')).toBeNull();
   });
 
+  it('starts a new thread from the Threads header, not from the pages', () => {
+    navigationMock.search = 'section=library';
+    render(<SignedOutStart />);
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+
+    const menu = within(screen.getByRole('dialog', { name: 'Menu' }));
+    const pages = within(menu.getByTestId('app-sidebar-pages'));
+    expect(pages.queryByRole('link', { name: 'New thread' })).toBeNull();
+    const link = within(menu.getByTestId('app-sidebar-body')).getByRole(
+      'link',
+      { name: 'New thread' },
+    );
+    expect(link).toHaveAttribute('href', '/login/start');
+    fireEvent.click(link);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('closes the phone menu once a page is picked', () => {
     render(<SignedOutStart />);
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));

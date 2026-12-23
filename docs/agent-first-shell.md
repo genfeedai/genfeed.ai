@@ -14,7 +14,7 @@ protected application routes use the same agent-first shell.
 One sidebar (`app-sidebar/AppSidebarFrame`) carries the whole app, on desktop
 and in the phone drawer. There is no app rail and no app switcher.
 
-- New thread stays at the top, then the pages the person keeps, and More.
+- The pages the person keeps come first, then More.
 - More lists the pages that are not kept, and a pin moves one into the sidebar.
   A kept page unpins from its own row, and Customize sidebar, in More, switches
   every page on or off, also on a phone. The choice is per device. Library,
@@ -24,7 +24,8 @@ and in the phone drawer. There is no app rail and no app switcher.
   holds its place with a placeholder that opens nothing, so the rows under it
   do not move. A page the organization does not have, or a failed read, closes
   the gap.
-- The threads fill the rest, with the assistant as the first row. Snoozed and Resolved stay at the foot of the
+- The threads fill the rest. Their header holds Search, Filters and New thread,
+  and the assistant is the first row. Snoozed and Resolved stay at the foot of the
   list, above the account, while the other groups scroll.
 - A thread row leads with what the thread made last, its brand's logo when it
   made words only, or the initials of its title, and names its status under the
