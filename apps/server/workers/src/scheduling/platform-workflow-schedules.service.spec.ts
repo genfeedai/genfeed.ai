@@ -28,6 +28,7 @@ describe('PlatformWorkflowSchedulesService', () => {
     taskOrchestrator as never,
     moduleAccess as never,
     { wakeWaitingEvents: vi.fn() } as never,
+    { recoverOverdueDelays: vi.fn() } as never,
   );
   beforeEach(() => {
     vi.resetAllMocks();

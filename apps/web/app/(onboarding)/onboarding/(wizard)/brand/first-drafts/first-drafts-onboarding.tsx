@@ -508,7 +508,7 @@ export default function FirstDraftsOnboarding() {
             <>
               <main
                 aria-label={t('conversation.threadLabel')}
-                className={`${AGENT_CONVERSATION_SCROLL_CLASS} py-6`}
+                className={`${AGENT_CONVERSATION_SCROLL_CLASS} pt-6`}
                 ref={syncTranscriptScroll}
               >
                 <div

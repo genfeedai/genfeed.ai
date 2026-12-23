@@ -103,7 +103,7 @@ describe('PromptBarContainer', () => {
     expect(topStack).toHaveTextContent('banner');
   });
 
-  it('leaves the prompt slot transparent so the glass surface can sample the canvas', () => {
+  it('paints no block of its own behind the prompt', () => {
     const { container } = render(
       <PromptBarContainer>
         <div>content</div>
@@ -136,6 +136,7 @@ describe('PromptBarContainer', () => {
     ).toBeNull();
   });
 
+  // The fade belongs to the scroll area above the bar (`scroll-fade-bottom`).
   it('never paints a fade, gradient or shadow around the prompt bar', () => {
     const { container } = render(
       <PromptBarContainer topContent={<div>banner</div>}>

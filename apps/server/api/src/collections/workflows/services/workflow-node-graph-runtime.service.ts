@@ -1,11 +1,17 @@
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
+import type { WorkflowDelayResumeService } from '@api/collections/workflows/services/workflow-delay-resume.service';
 import { WorkflowEngineAdapterService } from '@api/collections/workflows/services/workflow-engine-adapter.service';
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
 import { WorkflowExecutionProgressService } from '@api/collections/workflows/services/workflow-execution-progress.service';
-import type {
-  DelayResumeJobData,
-  TriggerEvent,
-} from '@api/collections/workflows/services/workflow-executor.types';
+import type { TriggerEvent } from '@api/collections/workflows/services/workflow-executor.types';
+import {
+  buildDelayPauseOutput,
+  readDelayPause,
+} from '@api/collections/workflows/utils/workflow-delay-pause.util';
+import {
+  buildDelayResumeJobData,
+  type PendingDelay,
+} from '@api/collections/workflows/utils/workflow-parked-run.util';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import type {
   ExecutableNode,
@@ -21,6 +27,7 @@ export class WorkflowNodeGraphRuntimeService {
     private readonly graphService: WorkflowExecutionGraphService,
     private readonly progressService: WorkflowExecutionProgressService,
     private readonly executionsService?: WorkflowExecutionsService,
+    private readonly delayResumes?: WorkflowDelayResumeService,
   ) {}
 
   @Traced()
@@ -71,7 +78,7 @@ export class WorkflowNodeGraphRuntimeService {
         if (isCompleted) completedNodes.add(nodeId);
         if (isFailed) completedNodes.delete(nodeId);
         if (isCompleted && output !== undefined && !nodeCache.has(nodeId)) {
-          nodeCache.set(nodeId, output);
+          nodeCache.set(nodeId, readDelayPause(output)?.output ?? output);
         }
         if (isFailed || !nodeResults.has(nodeId)) {
           const creditsUsed =
@@ -116,45 +123,23 @@ export class WorkflowNodeGraphRuntimeService {
       baselineEstimatedDurationMs?: number;
       workflowLabel: string;
     };
-  }): Promise<
-    (ExecutionRunResult & { _delayJobData?: DelayResumeJobData }) | null
-  > {
+  }): Promise<ExecutionRunResult | null> {
     const delayMeta = this.graphService.extractDelayMetadata(
       input.nodeResult.output,
     );
     if (!delayMeta.requiresDelayedJob || delayMeta.delayMs <= 0) return null;
-    const currentIndex = input.executionOrder.indexOf(input.nodeId);
-    const remainingNodeIds = input.executionOrder
-      .slice(currentIndex + 1)
-      .filter(
-        (id) => !input.completedNodes.has(id) && !input.skippedNodes.has(id),
-      );
-    const nodeOutputCache = Object.fromEntries(
-      [...input.nodeCache].filter(
-        ([nodeId]) => input.nodeResults.get(nodeId)?.status !== 'failed',
-      ),
-    );
-    const delayJobData: DelayResumeJobData = {
-      delayNodeId: input.nodeId,
-      executionId: input.executionId,
-      nodeOutputCache,
-      organizationId: input.workflow.organizationId,
-      remainingNodeIds,
-      triggerEvent: input.triggerEvent,
-      userId: input.workflow.userId,
-      workflowId: input.workflow.id,
-    };
+    const pauseOutput = buildDelayPauseOutput({
+      ...(input.nodeResult.output as Record<string, unknown>),
+      delayMs: delayMeta.delayMs,
+      resumeAt: delayMeta.resumeAt,
+    });
     const delayedExecution = await this.progressService.trackNodeResult(
       input.executionId,
       input.nodeId,
       input.node.type,
       {
         completedAt: new Date(),
-        output: {
-          delayMs: delayMeta.delayMs,
-          paused: true,
-          resumeAt: delayMeta.resumeAt,
-        },
+        output: pauseOutput,
         status: WorkflowExecutionStatus.COMPLETED,
       },
     );
@@ -188,6 +173,13 @@ export class WorkflowNodeGraphRuntimeService {
         workflowLabel: input.options.workflowLabel,
       },
     );
+    // Last: a short delay may resume before this pass has returned.
+    const pause = readDelayPause(pauseOutput);
+    if (!pause) throw new Error(`Delay ${input.nodeId} has no resume time`);
+    await this.queueDelayResume(
+      { data: buildDelayResumeJobData(input, input.nodeId), pause },
+      delayedExecution !== null,
+    );
     return {
       completedAt: undefined,
       error: undefined,
@@ -197,8 +189,19 @@ export class WorkflowNodeGraphRuntimeService {
       status: 'running',
       totalCreditsUsed: input.totalCreditsUsed,
       workflowId: input.workflow.id,
-      _delayJobData: delayJobData,
     };
+  }
+
+  /** One job per run and delay: a run left paused again keeps its first one. */
+  @Traced()
+  async queueDelayResume(
+    { data, pause }: PendingDelay,
+    isRecorded: boolean,
+  ): Promise<void> {
+    if (!this.delayResumes) {
+      throw new Error(`Delay ${data.delayNodeId} has no resume service`);
+    }
+    await this.delayResumes.queueResume(data, pause, isRecorded);
   }
 
   @Traced()

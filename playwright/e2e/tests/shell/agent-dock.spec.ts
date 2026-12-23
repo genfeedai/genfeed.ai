@@ -18,13 +18,21 @@ import { expectNoErrorOverlay } from '../../utils/route-assertions';
  * @module agent-dock.spec
  */
 
+/**
+ * The Agent toggle is shown and enabled before the lazy shell loads, but ⌘J is
+ * only heard once the shell registers its side panel. The notifications toggle
+ * stays disabled until that moment, so it marks the panel as ready.
+ */
+async function expectPanelReady(page: Page): Promise<void> {
+  await expect(page.getByTestId('topbar-agent-dock-toggle')).toBeVisible();
+  await expect(page.getByTestId('topbar-notifications-toggle')).toBeEnabled();
+}
+
 async function openLibrary(page: Page): Promise<void> {
   await page.goto(brandPath(APP_ROUTES.LIBRARY.IMAGES), {
     waitUntil: 'domcontentloaded',
   });
-  await expect(page.getByTestId('topbar-agent-dock-toggle')).toBeVisible();
-  // The topbar renders before the lazy shell registers the dock shortcuts.
-  await expect(page.getByTestId('topbar-agent-dock-toggle')).toBeEnabled();
+  await expectPanelReady(page);
 }
 
 test.describe('Agent dock', () => {
@@ -109,7 +117,7 @@ test.describe('Agent dock', () => {
 
     await page.reload({ waitUntil: 'domcontentloaded' });
 
-    await expect(toggle).toBeEnabled();
+    await expectPanelReady(page);
     await expect(dock).toBeVisible();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
 
@@ -117,7 +125,7 @@ test.describe('Agent dock', () => {
     await expect(dock).toHaveCount(0);
     await page.reload({ waitUntil: 'domcontentloaded' });
 
-    await expect(toggle).toBeEnabled();
+    await expectPanelReady(page);
     await expect(dock).toHaveCount(0);
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expectNoErrorOverlay(page);

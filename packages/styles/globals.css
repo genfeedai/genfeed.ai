@@ -36,12 +36,14 @@
   --color-accent: hsl(var(--accent));
   --color-accent-foreground: hsl(var(--accent-foreground));
   /*
-   * The shell owns the dark fill. Collapsed Studio keeps its inset only in light mode.
-   * Alphas are per theme (shadcn-theme.css), keyed on data-theme. The app sets no
-   * color-scheme, and a color-scheme switch was polyfilled by the production CSS
-   * build into an invalid value that left the bar transparent.
+   * The shell owns the fill, and it is opaque: content scrolling behind a prompt
+   * bar must never show through it. Collapsed Studio keeps its inset only in
+   * light mode, drawn over that opaque shell. Values are per theme
+   * (shadcn-theme.css), keyed on data-theme. The app sets no color-scheme, and a
+   * color-scheme switch was polyfilled by the production CSS build into an
+   * invalid value that left the bar transparent.
    */
-  --color-composer: hsl(var(--accent) / var(--composer-alpha));
+  --color-composer: hsl(var(--composer));
   --color-composer-inset: hsl(var(--card) / var(--composer-inset-alpha));
   --color-destructive: hsl(var(--destructive));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
@@ -216,6 +218,19 @@ body.gf-studio-app {
    same geometry at roughly a tenth of the opacity, because on white a
    dark-mode shadow is a bruise.
    ────────────────────────────────────────────────────────────────────────── */
+/*
+ * The one bottom fade: a scroll area above a fixed footer or prompt bar fades
+ * out instead of being sliced by its edge. It masks the content, so it works on
+ * any surface colour and never takes a click. The padding is the fade's own
+ * height, so the last item is fully readable at the end of the scroll. Do not
+ * combine it with another bottom padding (`p-*`, `py-*`, `pb-*`).
+ */
+@utility scroll-fade-bottom {
+  padding-bottom: 2rem;
+  /* Scrolling or tabbing to an item stops it above the fade, not inside it. */
+  scroll-padding-bottom: 2rem;
+  mask-image: linear-gradient(to top, transparent, #000 2rem);
+}
 @utility shadow-border {
   box-shadow: inset 0 0 0 1px hsl(var(--border));
 }

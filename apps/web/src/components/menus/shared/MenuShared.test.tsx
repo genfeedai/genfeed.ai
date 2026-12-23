@@ -322,6 +322,15 @@ describe('MenuShared', () => {
     );
   });
 
+  it('fades the menu rows out above the account instead of slicing them', () => {
+    render(<MenuShared config={config} />);
+
+    expect(screen.getByTestId('sidebar-navigation-section')).toHaveClass(
+      'overflow-y-auto',
+      'scroll-fade-bottom',
+    );
+  });
+
   it('omits the org switcher slot when not provided', () => {
     render(<MenuShared config={config} />);
 

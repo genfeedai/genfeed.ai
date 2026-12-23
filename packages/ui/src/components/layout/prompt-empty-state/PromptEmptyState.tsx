@@ -40,7 +40,7 @@ export default function PromptEmptyState({
     <div
       className={cn(
         isInFlow
-          ? 'flex min-h-0 flex-1 flex-col overflow-y-auto px-4 md:px-6'
+          ? 'scroll-fade-bottom flex min-h-0 flex-1 flex-col overflow-y-auto px-4 md:px-6'
           : 'pointer-events-none absolute inset-0 flex items-center justify-center px-4 md:px-6',
         className,
       )}
@@ -50,7 +50,7 @@ export default function PromptEmptyState({
         className={cn(
           'flex w-full max-w-2xl flex-col items-center gap-5',
           isInFlow
-            ? 'm-auto py-6'
+            ? 'm-auto pt-6'
             : 'pointer-events-auto max-h-[calc(100%-10rem)] overflow-y-auto',
           isWide && 'md:max-w-3xl',
         )}

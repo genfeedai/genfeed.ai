@@ -200,7 +200,9 @@ export default function StudioPlaygroundEmptyState({
 
   return (
     <PromptEmptyState
+      className="absolute inset-0"
       description={translate('start.description')}
+      isInFlow
       isWide
       title={translate('start.title')}
     >

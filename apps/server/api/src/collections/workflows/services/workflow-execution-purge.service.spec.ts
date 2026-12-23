@@ -70,6 +70,19 @@ describe('WorkflowExecutionPurgeService transaction start', () => {
     expect(await result).toBe(2);
   });
 
+  it('spares a run whose delay is not over, or ended within the last day (#14345)', async () => {
+    const tx = transaction(1, 0);
+    const { service } = build((callback) => callback(tx));
+
+    await service.failStaleExecutions({ now: NOW });
+
+    const [sql, ...values] = tx.$executeRaw.mock.lastCall ?? [];
+    const exemption = (sql as string[]).findIndex((part) =>
+      part.includes(`"output" ->> 'resumeAt' >`),
+    );
+    expect(values[exemption]).toBe('2026-11-15T12:00:00.000Z');
+  });
+
   it('surfaces a persistent start failure after a bounded number of attempts', async () => {
     const { $transaction, service } = build(() =>
       Promise.reject(startFailure()),

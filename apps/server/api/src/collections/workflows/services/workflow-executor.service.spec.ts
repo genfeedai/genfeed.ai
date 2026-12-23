@@ -1,7 +1,6 @@
 import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { WorkflowEngineConverterService } from '@api/collections/workflows/services/workflow-engine-converter.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
-import { WorkflowNodeGraphRuntimeService } from '@api/collections/workflows/services/workflow-node-graph-runtime.service';
 import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import {
@@ -9,6 +8,7 @@ import {
   WorkflowExecutionTrigger,
   WorkflowStatus,
 } from '@genfeedai/contracts';
+import { WORKFLOW_EXECUTION_QUEUE } from '@genfeedai/contracts/queue';
 import {
   createExecutableActionNode,
   type ExecutableNode,
@@ -119,6 +119,9 @@ describe('WorkflowExecutorService', () => {
     updateExecutionProgress: vi.fn(),
     updateNodeResult: vi.fn(),
   };
+  const queueService = {
+    queueDelayedResume: vi.fn(),
+  };
   const websocketService = {
     emit: vi.fn(),
     publishBackgroundTaskUpdate: vi.fn(),
@@ -143,6 +146,7 @@ describe('WorkflowExecutorService', () => {
       logger as never,
       engineAdapter as never,
       executionsService as never,
+      queueService as never,
       websocketService as never,
     );
   });
@@ -162,6 +166,7 @@ describe('WorkflowExecutorService', () => {
       logger as never,
       engineAdapter as never,
       executionsService as never,
+      queueService as never,
       websocketService as never,
     );
 
@@ -840,10 +845,6 @@ describe('WorkflowExecutorService', () => {
 
   it('reuses the previous ETA duration when resuming after a delay', async () => {
     const startedAt = new Date();
-    const delayPass = vi.spyOn(
-      WorkflowNodeGraphRuntimeService.prototype,
-      'handleDelayNode',
-    );
     const executableWorkflow = {
       organizationId: 'org-1',
       edges: [
@@ -948,9 +949,6 @@ describe('WorkflowExecutorService', () => {
       workflowId: 'workflow-1',
     });
 
-    const delayedResult = await delayPass.mock.results[0]?.value;
-    delayPass.mockRestore();
-
     // The version tuple is globally unique, so the pinned lookup is keyed on
     // it alone and tenant ownership is asserted against the loaded row.
     expect(prisma.workflowVersion.findFirst).toHaveBeenCalledWith({
@@ -996,14 +994,18 @@ describe('WorkflowExecutorService', () => {
       expect.objectContaining({ userId: 'recorded-delay-actor' }),
       expect.objectContaining({ executionId: 'exec-1' }),
     );
-    expect(delayedResult?._delayJobData).toEqual(
+    // The run queued its own resume: nothing is left for the caller to do.
+    expect(queueService.queueDelayedResume).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
+        delayNodeId: 'pause-node',
         userId: 'recorded-delay-actor',
         remainingNodeIds: ['after-pause'],
         triggerEvent: expect.objectContaining({
           userId: 'recorded-delay-actor',
         }),
       }),
+      expect.any(Number),
+      WORKFLOW_EXECUTION_QUEUE,
     );
     expect(prisma.workflow.update).not.toHaveBeenCalled();
     expect(executionsService.completeExecution).not.toHaveBeenCalled();
@@ -1074,6 +1076,7 @@ describe('WorkflowExecutorService', () => {
       logger as never,
       engineAdapter as never,
       executionsService as never,
+      queueService as never,
       websocketService as never,
       undefined,
       scopeService as never,
@@ -1120,6 +1123,7 @@ describe('WorkflowExecutorService', () => {
       logger as never,
       engineAdapter as never,
       executionsService as never,
+      queueService as never,
       websocketService as never,
       undefined,
       scopeService as never,
@@ -1186,8 +1190,8 @@ describe('WorkflowExecutorService', () => {
         logger as never,
         engineAdapter as never,
         executionsService as never,
+        queueService as never,
         websocketService as never,
-        undefined,
         undefined,
         undefined,
         undefined,
@@ -1751,6 +1755,7 @@ describe('WorkflowExecutorService', () => {
         });
         executionsService.findOne.mockResolvedValue({
           id: 'exec-actor',
+          organizationId: 'org-1',
           status: WorkflowExecutionStatus.FAILED,
           userId: actor,
           workflowId: 'workflow-1',
@@ -1835,6 +1840,7 @@ describe('WorkflowExecutorService', () => {
         prisma.member.findFirst.mockResolvedValue(null);
         executionsService.findOne.mockResolvedValue({
           id: 'exec-removed',
+          organizationId: 'org-1',
           startedAt: new Date('2026-01-01T00:00:00.000Z'),
           status: WorkflowExecutionStatus.FAILED,
           userId: 'removed-user',

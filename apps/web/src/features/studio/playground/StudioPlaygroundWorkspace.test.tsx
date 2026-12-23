@@ -1361,16 +1361,20 @@ describe('StudioPlaygroundWorkspace', () => {
     );
   });
 
-  it('floats the composer over the gallery like the Agent dock', () => {
+  it('docks the composer below the gallery, which fades out above it', () => {
     render(<StudioPlaygroundWorkspace />);
 
     const container = screen
       .getByTestId('studio-composer')
       .closest('[data-layout-mode]');
 
-    expect(container).toHaveAttribute('data-layout-mode', 'surface-fixed');
+    // A footer with its own height: no image can sit behind it.
+    expect(container).toHaveAttribute('data-layout-mode', 'inflow');
     expect(container).toHaveAttribute('data-max-width', '5xl');
-    expect(container).not.toHaveClass('bg-background');
+    expect(container?.previousElementSibling?.firstElementChild).toHaveClass(
+      'overflow-auto',
+      'scroll-fade-bottom',
+    );
     expect(container).toHaveStyle({ zIndex: '40' });
     expect(container?.querySelector('[data-composer-top-fade]')).toBeNull();
   });

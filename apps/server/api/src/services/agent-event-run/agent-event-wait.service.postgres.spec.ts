@@ -202,6 +202,7 @@ describe.skipIf(!connectionString)(
           {} as never,
         ),
         executions,
+        {} as unknown as WorkflowExecutionQueueService,
       );
       const jobs: DelayResumeJobData[] = [];
       const waits = new AgentEventWaitService(

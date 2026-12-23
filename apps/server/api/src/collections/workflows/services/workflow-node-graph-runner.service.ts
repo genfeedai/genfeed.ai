@@ -3,6 +3,7 @@ import { runUnderStoredBrandLimit } from '@api/collections/workflow-executions/s
 import { runWithWorkflowAccounting } from '@api/collections/workflow-executions/services/workflow-accounting.context';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { runWithWorkflowGenerationDispatch } from '@api/collections/workflow-executions/services/workflow-generation-dispatch.context';
+import type { WorkflowDelayResumeService } from '@api/collections/workflows/services/workflow-delay-resume.service';
 import { WorkflowEngineAdapterService } from '@api/collections/workflows/services/workflow-engine-adapter.service';
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
 import { WorkflowExecutionProgressService } from '@api/collections/workflows/services/workflow-execution-progress.service';
@@ -124,12 +125,14 @@ export class WorkflowNodeGraphRunnerService {
     private readonly nodeClaimService?: WorkflowNodeClaimService,
     private readonly nodeContinuationService?: WorkflowNodeContinuationService,
     private readonly generationBilling?: WorkflowGenerationBillingService,
+    delayResumes?: WorkflowDelayResumeService,
   ) {
     this.runtimeService = new WorkflowNodeGraphRuntimeService(
       this.engineAdapter,
       this.graphService,
       this.progressService,
       this.executionsService,
+      delayResumes,
     );
   }
 
@@ -182,8 +185,11 @@ export class WorkflowNodeGraphRunnerService {
     const state = initialized.state;
     const parked = await findParkedRunResult(state, this.executionsService);
     if (parked) {
+      if (parked.pendingDelay) {
+        await this.runtimeService.queueDelayResume(parked.pendingDelay, true);
+      }
       await this.runWokenNode(state);
-      return parked;
+      return parked.result;
     }
     const pending = [...state.executionOrder];
     let earlyReturnResult: ExecutionRunResult | undefined;
@@ -562,6 +568,20 @@ export class WorkflowNodeGraphRunnerService {
         `Node ${node.id} is already running (durable claim busy)`,
       );
     }
+    if (node.type === 'delay' && durable.status === 'completed') {
+      // An earlier pass settled the claim and stopped before it recorded the
+      // pause: the run still has to wait.
+      const settledAt = new Date();
+      return this.applyCompletedNode(state, node, {
+        completedAt: settledAt,
+        creditsUsed: 0,
+        nodeId: node.id,
+        output: durable.output,
+        retryCount: 0,
+        startedAt: settledAt,
+        status: 'completed',
+      });
+    }
     this.applyClaimedNodeResult(state, node.id, durable);
     return { kind: 'continue' };
   }
@@ -843,20 +863,10 @@ export class WorkflowNodeGraphRunnerService {
     }
     if (node.type === 'delay') {
       const paused = await this.runtimeService.handleDelayNode({
-        completedNodes: state.completedNodes,
-        executionId: state.executionId,
-        executionOrder: state.executionOrder,
+        ...state,
         node,
-        nodeCache: state.nodeCache,
         nodeId: node.id,
         nodeResult,
-        nodeResults: state.nodeResults,
-        options: state.options,
-        skippedNodes: state.skippedNodes,
-        startedAt: state.startedAt,
-        totalCreditsUsed: state.totalCreditsUsed,
-        triggerEvent: state.triggerEvent,
-        workflow: state.workflow,
       });
       if (paused) return { kind: 'return', result: paused };
     }

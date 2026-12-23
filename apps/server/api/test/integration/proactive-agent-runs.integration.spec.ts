@@ -525,6 +525,7 @@ describe('proactive organization to strategy run and attributed draft integratio
       { recoverStalledRollups: vi.fn() } as never,
       { canStartWork: vi.fn() } as never,
       { wakeWaitingEvents: vi.fn() } as never,
+      { recoverOverdueDelays: vi.fn() } as never,
     );
     // The task groups are not exercised here; only the proactive-agent
     // strategy task (owned by workflowSchedules) runs.

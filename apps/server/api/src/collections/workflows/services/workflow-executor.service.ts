@@ -10,10 +10,12 @@ import {
 import type { WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
 import { ReviewGateNotificationService } from '@api/collections/workflows/services/review-gate-notification.service';
 import { WorkflowArtifactLifecycleService } from '@api/collections/workflows/services/workflow-artifact-lifecycle.service';
+import { WorkflowDelayResumeService } from '@api/collections/workflows/services/workflow-delay-resume.service';
 import { WorkflowEngineAdapterService } from '@api/collections/workflows/services/workflow-engine-adapter.service';
 import { WorkflowExecutionFinalizerService } from '@api/collections/workflows/services/workflow-execution-finalizer.service';
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
 import { WorkflowExecutionProgressService } from '@api/collections/workflows/services/workflow-execution-progress.service';
+import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { WorkflowExecutionRunnerService } from '@api/collections/workflows/services/workflow-execution-runner.service';
 import {
   EXECUTABLE_WORKFLOW_SELECT,
@@ -42,6 +44,7 @@ import {
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
 import { WorkflowReviewGateService } from '@api/collections/workflows/services/workflow-review-gate.service';
 import { WorkflowReviewGateFeedbackService } from '@api/collections/workflows/services/workflow-review-gate-feedback.service';
+import { readStoredTriggerEvent } from '@api/collections/workflows/utils/workflow-persisted-run-options.util';
 import {
   AgentScopeContextService,
   resolveNestedActionOrigin,
@@ -105,14 +108,13 @@ export class WorkflowExecutorService {
     private readonly logger: LoggerService,
     private readonly engineAdapter: WorkflowEngineAdapterService,
     private readonly executionsService: WorkflowExecutionsService,
+    queueService: WorkflowExecutionQueueService,
     @Optional()
     private readonly websocketService?: NotificationsPublisherService,
     @Optional()
     private readonly reviewGateNotifier?: ReviewGateNotificationService,
     @Optional()
     private readonly agentScopeContextService?: AgentScopeContextService,
-    @Optional()
-    private readonly nodeClaimService?: WorkflowNodeClaimService,
     @Optional()
     private readonly artifactLifecycleService?: WorkflowArtifactLifecycleService,
     @Optional()
@@ -170,11 +172,7 @@ export class WorkflowExecutorService {
     this.nodeProgressTracker = new WorkflowNodeProgressTrackerService(
       this.progressService,
     );
-    // Prefer injected claim service; fall back to a prisma-backed instance so
-    // durable (executionId, nodeId) claims always exist in process (#2359).
-    this.durableClaims =
-      this.nodeClaimService ??
-      new WorkflowNodeClaimService(this.prisma, this.logger);
+    this.durableClaims = new WorkflowNodeClaimService(this.prisma, this.logger);
     this.graphRunner = new WorkflowNodeGraphRunnerService(
       this.engineAdapter,
       this.graphService,
@@ -185,6 +183,7 @@ export class WorkflowExecutorService {
       this.durableClaims,
       this.nodeContinuationService,
       this.generationBilling,
+      new WorkflowDelayResumeService(queueService, this.logger),
     );
     this.executionRunner = new WorkflowExecutionRunnerService(
       this.prisma,
@@ -516,19 +515,10 @@ export class WorkflowExecutorService {
       );
     }
 
-    return this.continueExistingExecution(input.executionId, {
-      data: execution.inputValues ?? {},
-      organizationId: input.organizationId,
-      platform:
-        typeof execution.metadata?.platform === 'string'
-          ? execution.metadata.platform
-          : 'provider-callback',
-      type:
-        typeof execution.metadata?.triggerType === 'string'
-          ? execution.metadata.triggerType
-          : 'manual',
-      userId: execution.userId,
-    });
+    return this.continueExistingExecution(
+      input.executionId,
+      readStoredTriggerEvent(execution, 'provider-callback'),
+    );
   }
 
   async executeTriggeredWorkflow(
