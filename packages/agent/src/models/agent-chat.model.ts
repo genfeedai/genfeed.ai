@@ -332,6 +332,8 @@ export interface AgentThreadSnapshot {
     startedAt?: string;
     completedAt?: string;
     error?: string;
+    /** What a run on a member's computer wrote so far. */
+    liveText?: string;
   } | null;
   lastAssistantMessage: {
     messageId: string;
@@ -541,6 +543,8 @@ export interface AgentStreamTokenPayload {
   runId?: string;
   userId: string;
   token: string;
+  /** Place of `token` in the reply so far. Only local runs send it. */
+  offset?: number;
   timestamp: string;
 }
 
@@ -595,7 +599,8 @@ export interface AgentStreamDonePayload {
   userId: string;
   fullContent: string;
   creditsUsed: number;
-  creditsRemaining: number;
+  /** Missing when the run cost no credits, so the balance did not change. */
+  creditsRemaining?: number;
   runId?: string;
   startedAt?: string;
   /** Set when this run generated and persisted the thread's title. */

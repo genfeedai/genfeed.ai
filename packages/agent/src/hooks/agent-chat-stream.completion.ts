@@ -23,6 +23,7 @@ import {
 import { extractLastGeneratedAssetFromMetadata } from '@genfeedai/agent/utils/extract-last-generated-asset.util';
 import { serializeAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
+import { readAgentLocalTurnId } from '@genfeedai/contracts/constants';
 import type { IWorkflowExecution } from '@genfeedai/contracts/interfaces';
 import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 
@@ -92,11 +93,28 @@ function readReplyScope(
   };
 }
 
+const LOCAL_RUN_EXECUTION_STATUS: Partial<
+  Record<string, WorkflowExecutionStatus>
+> = {
+  cancelled: WorkflowExecutionStatus.CANCELLED,
+  completed: WorkflowExecutionStatus.COMPLETED,
+  failed: WorkflowExecutionStatus.FAILED,
+  running: WorkflowExecutionStatus.RUNNING,
+};
+
 async function readPersistedRun(
   pending: PendingStreamCompletion,
   apiService: AgentApiService,
 ): Promise<Pick<IWorkflowExecution, 'status' | 'error'> | null> {
   if (!pending.runId) return null;
+  // A run on a member's computer has no execution. The server says it is
+  // running only while that computer reports in, so a quiet one is not stalled.
+  if (readAgentLocalTurnId(pending.runId)) {
+    const { activeRun } = await apiService.getThreadSnapshot(pending.threadId);
+    if (activeRun?.runId !== pending.runId) return null;
+    const status = LOCAL_RUN_EXECUTION_STATUS[activeRun.status ?? ''];
+    return status ? { error: activeRun.error, status } : null;
+  }
   try {
     const execution = await apiService.getWorkflowExecution(pending.runId);
     pending.missingExecutionPolls = 0;

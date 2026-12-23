@@ -1,6 +1,12 @@
 import { captureAgentRunRestore } from '@genfeedai/agent/hooks/agent-chat-stream.restore-guard';
-import { captureAgentStreamHydration } from '@genfeedai/agent/hooks/agent-chat-stream.runtime';
-import type { AgentThread } from '@genfeedai/agent/models/agent-chat.model';
+import {
+  captureAgentStreamHydration,
+  findAgentStreamEntry,
+} from '@genfeedai/agent/hooks/agent-chat-stream.runtime';
+import type {
+  AgentThread,
+  AgentThreadSnapshot,
+} from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import {
@@ -11,6 +17,7 @@ import {
   mapSnapshotWorkEvents,
   readSnapshotRunError,
 } from '@genfeedai/agent/utils/agent-thread-snapshot.util';
+import { isDesktopCliTurnRunningHere } from '@genfeedai/agent/utils/desktop-cli-agent-turn.util';
 
 export type RestoreThreadFromSnapshotDeps = {
   apiService: AgentApiService;
@@ -46,6 +53,25 @@ export type RestoreThreadFromSnapshotDeps = {
   ) => void;
   updateThreadSummary: (threadId: string, patch: Partial<AgentThread>) => void;
 };
+
+/**
+ * Follows a run the snapshot says is running, from what it wrote so far. A turn
+ * this window runs itself is already shown from its own events.
+ */
+export function followSnapshotRun(
+  threadId: string,
+  snapshot: AgentThreadSnapshot,
+  markStreamLive: () => void,
+): void {
+  if (isDesktopCliTurnRunningHere(threadId)) return;
+  markStreamLive();
+  const text = snapshot.activeRun?.liveText;
+  if (!text) return;
+  useAgentChatStore.getState().syncStreamText({ offset: 0, text });
+  findAgentStreamEntry(threadId)
+    ?.presentation.getState()
+    .syncStreamText({ offset: 0, text });
+}
 
 /** Rehydrate visible thread state after reconnect or explicit restore. */
 export async function restoreThreadFromSnapshot(
@@ -97,7 +123,7 @@ export async function restoreThreadFromSnapshot(
   });
   deps.setRunStartedAt(snapshot.activeRun?.startedAt ?? null);
   if (snapshot.activeRun && activeRunStatus === 'running') {
-    deps.markStreamLive();
+    followSnapshotRun(threadId, snapshot, deps.markStreamLive);
   }
 
   if (!snapshot.activeRun && !pendingInputRequest) {

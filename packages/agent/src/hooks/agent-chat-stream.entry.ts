@@ -142,6 +142,30 @@ export function createAgentStreamController(
   const pageContext = presentationStore.getState().pageContext;
 
   const appendStreamToken = presentationStore.getState().appendStreamToken;
+  const syncStreamText = presentationStore.getState().syncStreamText;
+  let isReloadingLiveText = false;
+  const reloadLiveText = () => {
+    const threadId = entry.activeStreamThreadRef.current;
+    const runId = entry.activeStreamRunIdRef.current;
+    if (!threadId || isReloadingLiveText) return;
+    isReloadingLiveText = true;
+    void apiService
+      .getThreadSnapshot(threadId)
+      .then(({ activeRun }) => {
+        if (
+          isCurrentAgentStreamEntry(entry) &&
+          entry.terminalAt === null &&
+          activeRun?.runId === runId &&
+          activeRun?.liveText
+        )
+          syncStreamText({ offset: 0, text: activeRun.liveText });
+      })
+      // The next part that does not fit asks again.
+      .catch(() => undefined)
+      .finally(() => {
+        isReloadingLiveText = false;
+      });
+  };
   const setStreamingReasoning =
     presentationStore.getState().setStreamingReasoning;
   const addActiveToolCall = presentationStore.getState().addActiveToolCall;
@@ -424,6 +448,8 @@ export function createAgentStreamController(
         addPendingUiActions,
         addWorkEvent,
         appendStreamToken,
+        reloadLiveText,
+        syncStreamText,
         applySourceActionUpdate: (sourceId, card) => {
           const state = presentationStore.getState();
           const isLoaded =
@@ -989,7 +1015,7 @@ export function createAgentStreamController(
           stream: {
             ...state.stream,
             isStreaming: status === 'running',
-            streamingContent: '',
+            streamingContent: snapshot.activeRun?.liveText ?? '',
             streamingReasoning: '',
           },
         }));

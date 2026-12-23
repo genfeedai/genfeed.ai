@@ -2,12 +2,13 @@ import { captureAgentRunRestore } from '@genfeedai/agent/hooks/agent-chat-stream
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
-import { DESKTOP_CLI_RUN_ID_PREFIX } from '@genfeedai/agent/utils/desktop-cli-agent-turn.util';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
+import { readAgentLocalTurnId } from '@genfeedai/contracts/constants';
 import { useEffect } from 'react';
 
+/** A run on a member's computer has no workflow execution to look up. */
 function isLocalDesktopCliRunId(runId: string | null | undefined): boolean {
-  return Boolean(runId?.startsWith(DESKTOP_CLI_RUN_ID_PREFIX));
+  return readAgentLocalTurnId(runId) !== null;
 }
 
 /**

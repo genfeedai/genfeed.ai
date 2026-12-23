@@ -21,6 +21,8 @@ import {
 } from './cli-agent-runtime.service';
 import { DesktopCloudResponseError } from './cloud.service';
 
+const HELD = { isHeld: true, isStopRequested: false };
+
 const TOKEN = 'gf_live_desktop_secret_key';
 
 class FakeChild extends EventEmitter {
@@ -157,7 +159,8 @@ describe('DesktopCliAgentRuntimeService', () => {
       getAgentThread: async (threadId) => thread({ id: threadId }),
       getLocalTurnCards: async () => [],
       releaseLocalTurn: async () => undefined,
-      renewLocalTurn: async () => true,
+      renewLocalTurn: async () => HELD,
+      sendLocalTurnBatch: async () => HELD,
       startLocalTurn: async () => null,
     };
   });
@@ -1000,12 +1003,77 @@ describe('DesktopCliAgentRuntimeService', () => {
     });
 
     it('stops the turn when the thread was moved away', async () => {
-      cloud.renewLocalTurn = async () => false;
+      cloud.renewLocalTurn = async () => ({
+        isHeld: false,
+        isStopRequested: false,
+      });
       await startTurn(createService({ holdRenewMs: 5 }));
 
       await waitForTerminalEvent();
       expect(turnError()?.code).toBe('cancelled');
       expect(child.killedWith).toEqual(['tree']);
+    });
+
+    it('stops the turn, and saves it under its hold, when Stop is pressed elsewhere', async () => {
+      cloud.renewLocalTurn = async () => ({
+        isHeld: true,
+        isStopRequested: true,
+      });
+      await startTurn(createService({ holdRenewMs: 5 }));
+
+      await waitForTerminalEvent();
+      expect(turnError()?.code).toBe('cancelled');
+      await waitFor(() => appended.length === 1);
+      expect(appended[0]?.input).toMatchObject({
+        fence: 7,
+        outcome: 'stopped',
+      });
+    });
+
+    it('shows the turn on other clients while it runs', async () => {
+      const batches: IAgentLocalTurnLiveBatch[] = [];
+      cloud.sendLocalTurnBatch = async (_threadId, _turnId, batch) => {
+        batches.push(batch);
+        return HELD;
+      };
+      await startTurn(createService());
+      await waitFor(() => batches.length === 1);
+      child.emitLines([
+        {
+          message: { content: [{ text: 'First half ', type: 'text' }] },
+          session_id: 'sess-1',
+          type: 'assistant',
+        },
+      ]);
+      await waitFor(() => batches.length === 2);
+
+      expect(batches).toEqual([
+        {
+          events: [],
+          fence: 7,
+          sequence: 1,
+          start: { runtimeKey: 'local/claude-cli', userMessage: 'Draft' },
+        },
+        {
+          events: [{ text: 'First half ', type: 'text' }],
+          fence: 7,
+          sequence: 2,
+        },
+      ]);
+      reply();
+      await waitForTerminalEvent();
+    });
+
+    it('finishes and saves the turn when the live view cannot be sent', async () => {
+      cloud.sendLocalTurnBatch = async () => {
+        throw new TypeError('fetch failed');
+      };
+      await startTurn(createService());
+      reply();
+
+      await waitForTerminalEvent();
+      expect(turnError()).toBeUndefined();
+      expect(appended).toHaveLength(1);
     });
 
     it('keeps running when a renewal does not get through', async () => {
@@ -1740,7 +1808,8 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
           getAgentThread: async () => thread(),
           getLocalTurnCards: async () => [],
           releaseLocalTurn: async () => undefined,
-          renewLocalTurn: async () => true,
+          renewLocalTurn: async () => HELD,
+          sendLocalTurnBatch: async () => HELD,
           startLocalTurn: async () => null,
         },
         getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
@@ -1901,7 +1970,8 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
           getAgentThread: async () => thread(),
           getLocalTurnCards: async () => [],
           releaseLocalTurn: async () => undefined,
-          renewLocalTurn: async () => true,
+          renewLocalTurn: async () => HELD,
+          sendLocalTurnBatch: async () => HELD,
           startLocalTurn: async () => null,
         },
         getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
@@ -2013,7 +2083,8 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
           getAgentThread: async () => staleCloudThread,
           getLocalTurnCards: async () => [],
           releaseLocalTurn: async () => undefined,
-          renewLocalTurn: async () => true,
+          renewLocalTurn: async () => HELD,
+          sendLocalTurnBatch: async () => HELD,
           startLocalTurn: async () => null,
         },
         getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),

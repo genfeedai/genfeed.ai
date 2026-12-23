@@ -4,6 +4,10 @@ import { AgentMessagesService } from '@api/collections/agent-messages/services/a
 import type { AgentThreadListFilters } from '@api/collections/agent-threads/interfaces/agent-thread-list-filters.interface';
 import type { AgentRoomDocument } from '@api/collections/agent-threads/schemas/agent-thread.schema';
 import {
+  readHeldLocalTurns,
+  resolveLatestRun,
+} from '@api/collections/agent-threads/utils/agent-local-run.util';
+import {
   AGENT_THREAD_EXTERNAL_RUNTIME_CONFIG_KEY,
   buildExternalTurnMessageId,
   buildExternalTurnReply,
@@ -104,6 +108,38 @@ export type AgentExternalTurnAppendResult = {
   thread: AgentRoomDocument;
   userMessage: AgentMessageDocument;
 };
+
+function toExternalTurnUserMessage(
+  turn: {
+    brandId?: string;
+    organizationId: string;
+    threadId: string;
+    turnId?: string;
+    userId: string;
+  },
+  input: Pick<
+    IAgentExternalTurnInput,
+    'runtimeKey' | 'startedAt' | 'userMessage'
+  >,
+) {
+  const { brandId, organizationId, threadId, turnId, userId } = turn;
+  return {
+    ...(turnId
+      ? { id: buildExternalTurnMessageId(threadId, turnId, 'user') }
+      : {}),
+    ...(brandId ? { brandId } : {}),
+    content: input.userMessage,
+    metadata: {
+      externalRuntime: { runtimeKey: input.runtimeKey },
+      source: AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE,
+      ...(input.startedAt ? { startedAt: input.startedAt } : {}),
+    },
+    organizationId,
+    role: AgentMessageRole.USER,
+    room: threadId,
+    userId,
+  };
+}
 
 @Traced()
 @Injectable()
@@ -294,6 +330,29 @@ export class AgentThreadsService extends BaseService<
    * and assistant messages and remembers the CLI session for resume. It
    * deliberately never touches credits: the model call was not Genfeed's.
    */
+  /** The member's message of a local turn, ready to save when it starts. */
+  async buildExternalTurnUserMessage(
+    turn: {
+      organizationId: string;
+      threadId: string;
+      turnId: string;
+      userId: string;
+    },
+    input: Pick<IAgentExternalTurnInput, 'runtimeKey' | 'userMessage'>,
+  ) {
+    const thread = await this.findOne(
+      scopedWhere(turn.organizationId, {
+        id: turn.threadId,
+        userId: turn.userId,
+      }),
+    );
+    if (!thread) throw new NotFoundException('Thread', turn.threadId);
+    return toExternalTurnUserMessage(
+      { ...turn, brandId: thread.brandId ?? undefined },
+      input,
+    );
+  }
+
   async appendExternalTurn(
     threadId: string,
     organizationId: string,
@@ -345,28 +404,21 @@ export class AgentThreadsService extends BaseService<
           : null),
       updatedAt: completedAt,
     };
-    const messageId = (role: 'assistant' | 'user') =>
-      input.turnId
-        ? { id: buildExternalTurnMessageId(threadId, input.turnId, role) }
-        : {};
 
-    const userMessage = await this.agentMessagesService.addMessage({
-      ...messageId('user'),
-      ...(brandId ? { brandId } : {}),
-      content: input.userMessage,
-      metadata: {
-        externalRuntime: { runtimeKey: input.runtimeKey },
-        source: AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE,
-        ...(input.startedAt ? { startedAt: input.startedAt } : {}),
-      },
-      organizationId,
-      role: AgentMessageRole.USER,
-      room: threadId,
-      userId,
-    });
+    // Already there when the turn was shown live: the id is the same.
+    const userMessage = await this.agentMessagesService.addMessage(
+      toExternalTurnUserMessage(
+        { brandId, organizationId, threadId, turnId: input.turnId, userId },
+        input,
+      ),
+    );
 
     const assistantMessage = await this.agentMessagesService.addMessage({
-      ...messageId('assistant'),
+      ...(input.turnId
+        ? {
+            id: buildExternalTurnMessageId(threadId, input.turnId, 'assistant'),
+          }
+        : {}),
       ...(brandId ? { brandId } : {}),
       content: buildExternalTurnReply(input),
       metadata: {
@@ -605,9 +657,19 @@ export class AgentThreadsService extends BaseService<
         )
       : new Map<string, string>();
 
+    const heldTurnsByThreadId = await readHeldLocalTurns(
+      this.prisma,
+      organizationId,
+      snapshotsByThreadId,
+    );
+
     return threads.map((thread) => {
       const snapshot = snapshotsByThreadId.get(String(thread.id));
-      const latestExecution = latestExecutionsByThreadId.get(String(thread.id));
+      const latestExecution = resolveLatestRun(
+        snapshot,
+        latestExecutionsByThreadId.get(String(thread.id)),
+        heldTurnsByThreadId.get(String(thread.id))?.turnId,
+      );
       const brandLabel = thread.brandId
         ? brandLabelsById.get(thread.brandId)
         : undefined;

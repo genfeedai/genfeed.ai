@@ -46,6 +46,10 @@ import {
 } from './cli-agent-gateway.util';
 import { planCliAgentLaunchContext } from './cli-agent-launch-context.util';
 import { buildCliAgentLaunchEnvironment } from './cli-agent-launch-environment.util';
+import {
+  CliAgentLiveFeed,
+  type CliAgentLiveFeedClient,
+} from './cli-agent-live-feed';
 import { CliAgentModelCatalog } from './cli-agent-model-catalog';
 import {
   DESKTOP_CLI_AGENT_CARDS_FINAL_READ_BUDGET_MS,
@@ -90,7 +94,8 @@ function redactSecrets(value: string): string {
 
 /** The Genfeed API calls the runtime needs (implemented by DesktopCloudService). */
 export interface DesktopCliAgentCloudClient
-  extends CliAgentTurnCardsClient,
+  extends CliAgentLiveFeedClient,
+    CliAgentTurnCardsClient,
     CliAgentTurnHoldClient {
   appendExternalAgentTurn(
     threadId: string,
@@ -173,6 +178,8 @@ interface ActiveCliTurn {
   /** Null when the server predates holds. */
   hold: CliAgentTurnHold | null;
   idleTimer: NodeJS.Timeout | null;
+  /** Shows the turn on other clients. Null when the thread is not held. */
+  liveFeed: CliAgentLiveFeed | null;
   isFinished: boolean;
   request: IDesktopCliAgentTurnRequest;
   runtime: DesktopCliAgentRuntimeDefinition;
@@ -586,6 +593,18 @@ export class DesktopCliAgentRuntimeService {
       },
     );
 
+    const { hold } = params;
+    const liveFeed =
+      hold &&
+      new CliAgentLiveFeed({
+        client: this.options.cloud,
+        fence: hold.fence,
+        onState: (state) => hold.apply(state),
+        redactSecrets,
+        threadId: params.threadId,
+        turnId: request.turnId,
+      });
+
     params.emit({ phase: 'launching', type: 'startup-phase' });
     let handle: Awaited<ReturnType<LocalAgentProviderAdapter['executeTurn']>>;
     try {
@@ -606,6 +625,7 @@ export class DesktopCliAgentRuntimeService {
               redactSecrets(text),
             );
           params.emit(event);
+          liveFeed?.push(event);
           if (event.type === 'tool-call-finished' && activeTurn) {
             void activeTurn.cards.queueRead();
           }
@@ -676,7 +696,8 @@ export class DesktopCliAgentRuntimeService {
       emit: params.emit,
       gatewayHandle,
       handle,
-      hold: params.hold,
+      hold,
+      liveFeed,
       request,
       resumeSessionId: params.resumeSessionId,
       runtime,
@@ -703,6 +724,7 @@ export class DesktopCliAgentRuntimeService {
     emit: (event: DesktopCliAgentEvent) => void;
     gatewayHandle: CliAgentGateway;
     hold: CliAgentTurnHold | null;
+    liveFeed: CliAgentLiveFeed | null;
     handle: Awaited<ReturnType<LocalAgentProviderAdapter['executeTurn']>>;
     request: IDesktopCliAgentTurnRequest;
     resumeSessionId: string | null;
@@ -728,6 +750,7 @@ export class DesktopCliAgentRuntimeService {
       hold: params.hold,
       idleTimer: null,
       isFinished: false,
+      liveFeed: params.liveFeed,
       request: params.request,
       runtime: params.runtime,
       startedAt: params.startedAt,
@@ -739,6 +762,11 @@ export class DesktopCliAgentRuntimeService {
       params.hold.isHandedOver = true;
       params.hold.onEnd(() => turn.cancel('cancelled'));
     }
+    params.liveFeed?.open({
+      ...(params.request.model ? { model: params.request.model } : {}),
+      runtimeKey: params.request.runtimeKey,
+      userMessage: params.request.prompt,
+    });
     params.emit({ phase: 'ready', type: 'startup-phase' });
     this.options.log?.(
       'info',
@@ -804,6 +832,7 @@ export class DesktopCliAgentRuntimeService {
     if (turn.turnTimer) clearTimeout(turn.turnTimer);
     if (turn.idleTimer) clearTimeout(turn.idleTimer);
     this.turns.delete(turn.request.turnId);
+    const liveFeedClosed = turn.liveFeed?.close();
     if (!turn.isCurrent()) {
       turn.hold?.stop();
       return;
@@ -827,6 +856,7 @@ export class DesktopCliAgentRuntimeService {
       );
       // Stop answers at once; the save follows.
       turn.emit({ ...outcome.failure, type: 'error' });
+      await liveFeedClosed;
       await this.saveIncompleteTurn(turn, outcome, completedAt);
       return;
     }
@@ -844,7 +874,7 @@ export class DesktopCliAgentRuntimeService {
 
     // Saving the reply takes the kept cards with it, so read them one last
     // time before.
-    await turn.cards.readFinal();
+    await Promise.all([turn.cards.readFinal(), liveFeedClosed]);
     if (!turn.isCurrent()) {
       turn.hold?.stop();
       return;

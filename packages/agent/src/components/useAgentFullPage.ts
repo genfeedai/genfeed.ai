@@ -1,6 +1,7 @@
 import { isThreadGoneError } from '@genfeedai/agent/components/agent-thread-list.helpers';
 import { useAgentSetupStatus } from '@genfeedai/agent/components/useAgentSetupStatus';
 import { AGENT_MESSAGE_PAGE_SIZE } from '@genfeedai/agent/constants/agent-message-pagination.constant';
+import { followSnapshotRun } from '@genfeedai/agent/hooks/agent-chat-stream.restore';
 import {
   captureAgentStreamHydration,
   disposeAgentStreamEntry,
@@ -553,7 +554,9 @@ export function useAgentFullPage({
             setWorkEvents(mapSnapshotWorkEvents(snapshot));
             setError(readSnapshotRunError(snapshot));
             if (mapSnapshotRunStatus(snapshot.activeRun?.status) === 'running')
-              useAgentChatStore.getState().markStreamLive?.();
+              followSnapshotRun(threadId, snapshot, () =>
+                useAgentChatStore.getState().markStreamLive?.(),
+              );
             const retained = findAgentStreamEntry(threadId);
             if (retained)
               retained.presentation.setState((state) => ({

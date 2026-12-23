@@ -153,6 +153,26 @@ describe('thread stream registry', () => {
     ).toBe('updated');
     expect(a.owner.completionTimeoutRef.current).toBeNull();
   });
+  it('fills a gap in the text of a run on a computer, and keeps the balance', async () => {
+    const getThreadSnapshot = vi.fn().mockResolvedValue({
+      activeRun: { liveText: 'One two three', runId: 'run-a' },
+    });
+    const a = entry('a', { getThreadSnapshot });
+    await a.controller.sendMessage('A');
+    const text = () => a.owner.presentation.getState().stream.streamingContent;
+
+    emit('agent:token', 'a', { offset: 0, token: 'One ' });
+    emit('agent:token', 'a', { offset: 0, token: 'One ' });
+    expect(text()).toBe('One ');
+    expect(getThreadSnapshot).not.toHaveBeenCalled();
+    emit('agent:token', 'a', { offset: 8, token: 'three' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(text()).toBe('One two three');
+
+    useAgentChatStore.getState().setCreditsRemaining(42);
+    emit('agent:done', 'a', { fullContent: 'One two three.', toolCalls: [] });
+    expect(useAgentChatStore.getState().creditsRemaining).toBe(42);
+  });
   it('accepts a late background ACK without navigating back', async () => {
     const response = deferred<ReturnType<typeof accepted>>();
     const a = entry('a', { chatStream: vi.fn(() => response.promise) });

@@ -7,11 +7,9 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
  */
 
 import { AgentMessagesModule } from '@api/collections/agent-messages/agent-messages.module';
-import { AgentLocalTurnsController } from '@api/collections/agent-threads/controllers/agent-local-turns.controller';
 import { AgentMasterThreadController } from '@api/collections/agent-threads/controllers/agent-master-thread.controller';
 import { AgentRunsController } from '@api/collections/agent-threads/controllers/agent-runs.controller';
 import { AgentThreadSharesController } from '@api/collections/agent-threads/controllers/agent-thread-shares.controller';
-import { AgentThreadTurnsController } from '@api/collections/agent-threads/controllers/agent-thread-turns.controller';
 import { AgentThreadsController } from '@api/collections/agent-threads/controllers/agent-threads.controller';
 import { AgentLocalTurnCardsService } from '@api/collections/agent-threads/services/agent-local-turn-cards.service';
 import { AgentMasterThreadService } from '@api/collections/agent-threads/services/agent-master-thread.service';
@@ -39,8 +37,6 @@ import { Module } from '@nestjs/common';
     AgentMasterThreadController,
     AgentThreadsController,
     AgentThreadSharesController,
-    AgentThreadTurnsController,
-    AgentLocalTurnsController,
   ],
   exports: [
     AgentLocalTurnCardsService,

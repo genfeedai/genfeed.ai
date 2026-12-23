@@ -11,7 +11,7 @@ describe('CliAgentTurnHold', () => {
         releaseLocalTurn: async () => undefined,
         renewLocalTurn: async () => {
           answered.resolve();
-          return false;
+          return { isHeld: false, isStopRequested: false };
         },
       },
       'thread-1',

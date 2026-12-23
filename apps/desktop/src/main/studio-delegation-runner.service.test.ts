@@ -12,6 +12,8 @@ import {
 } from './cli-agent-runtime.service';
 import { StudioDelegationRunnerService } from './studio-delegation-runner.service';
 
+const HELD = { isHeld: true, isStopRequested: false };
+
 interface FakeSpawnRecord {
   args: string[];
   child: ChildProcess;
@@ -90,7 +92,8 @@ function createFakeCloud(): DesktopCliAgentCloudClient {
     }),
     getLocalTurnCards: async () => [],
     releaseLocalTurn: async () => undefined,
-    renewLocalTurn: async () => true,
+    renewLocalTurn: async () => HELD,
+    sendLocalTurnBatch: async () => HELD,
     startLocalTurn: async () => null,
   };
 }

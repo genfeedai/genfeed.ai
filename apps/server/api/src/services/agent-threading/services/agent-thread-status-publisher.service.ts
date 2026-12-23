@@ -1,11 +1,13 @@
 import { AgentThreadAudienceService } from '@api/collections/agent-threads/services/agent-thread-audience.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
+import { resolveLatestRun } from '@api/collections/agent-threads/utils/agent-local-run.util';
 import type { AgentThreadSnapshotDocument } from '@api/services/agent-threading/schemas/agent-thread-snapshot.schema';
 import { AgentInputAlertService } from '@api/services/agent-threading/services/agent-input-alert.service';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import {
   AGENT_CHAT_CHANNEL,
   AGENT_THREAD_STATUS_EVENT_TYPE,
+  readAgentLocalTurnId,
 } from '@genfeedai/contracts/constants';
 import type {
   AgentChatAudience,
@@ -117,13 +119,16 @@ export class AgentThreadStatusPublisherService {
           params.organizationId,
           params.threadId,
         );
-      const before = this.agentThreadsService.resolveThreadRunState(
-        params.before,
-        latestExecution,
-      );
-      const after = this.agentThreadsService.resolveThreadRunState(
-        params.after,
-        latestExecution,
+      // A local run that records an event is held by its computer.
+      const [before, after] = [params.before, params.after].map((snapshot) =>
+        this.agentThreadsService.resolveThreadRunState(
+          snapshot,
+          resolveLatestRun(
+            snapshot,
+            latestExecution,
+            readAgentLocalTurnId(snapshot.activeRun?.runId),
+          ),
+        ),
       );
       if (isSameRunState(before, after)) {
         return false;

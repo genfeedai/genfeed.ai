@@ -547,3 +547,33 @@ it('resets the missing-execution count when the lookup succeeds again', async ()
   expect(deps.markRunStalled).not.toHaveBeenCalled();
   expect(pending.missingExecutionPolls).toBe(1);
 });
+
+describe('a quiet run on a computer (#14336)', () => {
+  const recover = async (status: string, error?: string) => {
+    const snapshot = recoverySnapshot();
+    snapshot.activeRun = { error, runId: 'desktop-cli:turn-1', status };
+    const deps = { ...recoveryDeps(snapshot), markRunStalled: vi.fn() };
+    const pending = { ...recoveryPending(), runId: 'desktop-cli:turn-1' };
+    for (let polls = 0; polls < 10; polls += 1) {
+      await resolveStreamFromMessages(pending, deps as never);
+    }
+    expect(deps.apiService.getWorkflowExecution).not.toHaveBeenCalled();
+    return deps;
+  };
+
+  it('is waited for as long as its computer reports in', async () => {
+    const deps = await recover('running');
+
+    expect(deps.scheduleCompletionWatchdog).toHaveBeenCalledTimes(10);
+    expect(deps.markRunStalled).not.toHaveBeenCalled();
+    expect(deps.setError).not.toHaveBeenCalled();
+  });
+
+  it('fails with what the server says once its computer went quiet', async () => {
+    const deps = await recover('failed', 'The computer stopped answering.');
+
+    expect(deps.setError).toHaveBeenCalledWith(
+      expect.stringContaining('The computer stopped answering.'),
+    );
+  });
+});

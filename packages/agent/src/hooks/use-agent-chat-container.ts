@@ -32,7 +32,7 @@ import {
   readConversationComposerDraft,
   writeConversationComposerAttachments,
 } from '@genfeedai/agent/stores/conversation-composer-draft.store';
-import type { MappedSnapshotRunStatus } from '@genfeedai/agent/utils/agent-thread-snapshot.util';
+import { isAgentRunActive } from '@genfeedai/agent/utils/agent-thread-snapshot.util';
 import type { ComposerFollowUp } from '@genfeedai/agent/utils/composer-follow-up-queue.util';
 import {
   computeStableTimelineEntries,
@@ -50,6 +50,10 @@ import {
 import { hasRenderableThreadState } from '@genfeedai/agent/utils/has-renderable-thread-state';
 import { resolveRetryPrompt } from '@genfeedai/agent/utils/resolve-retry-prompt';
 import { UploadStatus } from '@genfeedai/contracts';
+import {
+  AGENT_TURN_CLAIM_TTL_MS,
+  readAgentLocalTurnId,
+} from '@genfeedai/contracts/constants';
 import type {
   AttachmentItem,
   ChatAttachment,
@@ -66,6 +70,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { reloadThreadMessages } from './use-agent-shared-thread-sync';
 import { useRestoreActiveRun } from './use-restore-active-run';
 
 interface UseAgentChatContainerParams {
@@ -82,10 +87,6 @@ interface UseAgentChatContainerParams {
 }
 
 const CANCEL_SETTLE_TIMEOUT_MS = 10_000;
-
-function isAgentRunActive(status: MappedSnapshotRunStatus): boolean {
-  return status === 'running' || status === 'cancelling';
-}
 
 function restoreComposerAttachments(
   attachments: PersistedConversationComposerAttachment[],
@@ -457,8 +458,40 @@ export function useAgentChatContainer({
 
     setActiveRunStatus('cancelling');
 
+    const settleCancelled = () => {
+      cancelSettleTimerRef.current = null;
+      const state = useAgentChatStore.getState();
+      const liveRun = selectActiveRun(state);
+      if (liveRun.runId !== activeRunId || liveRun.status !== 'cancelling') {
+        return;
+      }
+      state.setActiveRunStatus('cancelled');
+      state.setIsGenerating(false);
+      state.resetStreamState();
+      if (state.activeThreadId) {
+        state.updateThread(state.activeThreadId, {
+          attentionState: null,
+          pendingInputCount: 0,
+          runStatus: 'cancelled',
+        });
+      }
+    };
+    const localTurnId = readAgentLocalTurnId(activeRunId);
+
     try {
-      await apiService.cancelWorkflowExecution(activeRunId);
+      if (localTurnId && activeThreadId) {
+        const { isStopping } = await apiService.stopLocalTurn(
+          activeThreadId,
+          localTurnId,
+        );
+        if (!isStopping) {
+          settleCancelled();
+          await reloadThreadMessages(activeThreadId, apiService);
+          return true;
+        }
+      } else {
+        await apiService.cancelWorkflowExecution(activeRunId);
+      }
       // The server confirms a stop with an `agent:error` "cancelled" event. If
       // the run's stream is already gone (server restart, dropped socket) that
       // event never comes and the composer would sit on "cancelling" forever.
@@ -466,26 +499,23 @@ export function useAgentChatContainer({
       if (cancelSettleTimerRef.current) {
         clearTimeout(cancelSettleTimerRef.current);
       }
-      cancelSettleTimerRef.current = setTimeout(() => {
-        cancelSettleTimerRef.current = null;
-        const state = useAgentChatStore.getState();
-        const liveRun = selectActiveRun(state);
-        if (liveRun.runId !== activeRunId || liveRun.status !== 'cancelling') {
-          return;
-        }
-        state.setActiveRunStatus('cancelled');
-        state.setIsGenerating(false);
-        state.resetStreamState();
-        if (state.activeThreadId) {
-          state.updateThread(state.activeThreadId, {
-            attentionState: null,
-            pendingInputCount: 0,
-            runStatus: 'cancelled',
-          });
-        }
-      }, CANCEL_SETTLE_TIMEOUT_MS);
+      // A computer that never confirms has lost its hold on the thread by then.
+      cancelSettleTimerRef.current = setTimeout(
+        settleCancelled,
+        localTurnId ? AGENT_TURN_CLAIM_TTL_MS : CANCEL_SETTLE_TIMEOUT_MS,
+      );
       return true;
     } catch (error) {
+      if (localTurnId) {
+        // It is still running: only its owner may stop it, or the request failed.
+        setActiveRunStatus('running');
+        setError(
+          error instanceof AgentApiRequestError && error.status === 404
+            ? 'Only the owner of this conversation can stop it.'
+            : 'Failed to stop the turn on the computer that runs it.',
+        );
+        return false;
+      }
       if (error instanceof AgentApiRequestError && error.status === 404) {
         clearStaleActiveRun();
         return true;
@@ -497,6 +527,7 @@ export function useAgentChatContainer({
   }, [
     activeRunId,
     activeRunStatus,
+    activeThreadId,
     apiService,
     cancelDesktopCliTurn,
     clearStaleActiveRun,

@@ -145,15 +145,15 @@ describe.skipIf(!connectionString)(
       const first = await start(deviceId, 'turn');
       const second = await start(deviceId, 'turn');
 
-      expect(await service.renew(first)).toBe(false);
-      expect(await service.renew(second)).toBe(true);
+      expect((await service.renew(first)).isHeld).toBe(false);
+      expect((await service.renew(second)).isHeld).toBe(true);
     });
 
     it('renews after a sleep while nobody took the thread', async () => {
       const claim = await start(randomUUID());
       await expireHold();
 
-      expect(await service.renew(claim)).toBe(true);
+      expect((await service.renew(claim)).isHeld).toBe(true);
     });
 
     it('changes nothing for a turn whose thread moved to the cloud', async () => {
@@ -177,7 +177,7 @@ describe.skipIf(!connectionString)(
       });
       await service.moveToCloud(threadId, organizationId);
 
-      expect(claim && (await service.renew(claim))).toBe(true);
+      expect(claim && (await service.renew(claim)).isHeld).toBe(true);
     });
 
     it('refuses a cloud turn only while a computer runs one', async () => {
@@ -208,6 +208,75 @@ describe.skipIf(!connectionString)(
         service.assertOwner(threadId, organizationId, other.userId),
       ).rejects.toThrow(/not found/i);
       expect((await readThread()).executionDeviceId).toBeNull();
+    });
+
+    const readClaim = () =>
+      database().agentTurnClaim.findUniqueOrThrow({ where: { threadId } });
+
+    it('keeps the reply so far in order and takes each batch once', async () => {
+      const claim = await start(randomUUID());
+
+      expect(
+        await service.recordLive(claim, { sequence: 1, text: 'One ' }),
+      ).toEqual({
+        added: { offset: 0, text: 'One ' },
+        isHeld: true,
+        isStopRequested: false,
+      });
+      const [again, next] = [
+        await service.recordLive(claim, { sequence: 1, text: 'One ' }),
+        await service.recordLive(claim, { sequence: 2, text: 'two' }),
+      ];
+      expect(again.added).toBeNull();
+      expect(next.added).toEqual({ offset: 4, text: 'two' });
+      expect((await readClaim()).liveText).toBe('One two');
+
+      await service.finishLocal(claim, { runtimeKey: 'local/codex-cli' });
+      expect(await readClaim()).toMatchObject({
+        liveSequence: 0,
+        liveText: '',
+        stopRequestedAt: null,
+      });
+    });
+
+    it('takes no live text from a turn that lost the thread', async () => {
+      const claim = await start(randomUUID());
+      await service.moveToCloud(threadId, organizationId);
+
+      expect(
+        await service.recordLive(claim, { sequence: 1, text: 'late' }),
+      ).toEqual({ added: null, isHeld: false, isStopRequested: false });
+      expect((await readClaim()).liveText).toBe('');
+    });
+
+    it('tells the running turn to stop, and forgets it for the next one', async () => {
+      const installKey = randomUUID();
+      const claim = await start(installKey, 'turn');
+      const stop = (turnId: string) =>
+        service.requestStop({ organizationId, threadId, turnId });
+
+      expect(await stop('another-turn')).toBe('idle');
+      expect((await service.renew(claim)).isStopRequested).toBe(false);
+      expect(await stop('turn')).toBe('asked');
+      expect(await service.renew(claim)).toEqual({
+        isHeld: true,
+        isStopRequested: true,
+      });
+      await service.release(claim);
+      expect(await stop('turn')).toBe('idle');
+      expect(
+        (await service.renew(await start(installKey))).isStopRequested,
+      ).toBe(false);
+    });
+
+    it('ends the hold of a computer that went quiet, so it cannot resume', async () => {
+      const claim = await start(randomUUID(), 'turn');
+      await expireHold();
+
+      expect(
+        await service.requestStop({ organizationId, threadId, turnId: 'turn' }),
+      ).toBe('ended');
+      expect((await service.renew(claim)).isHeld).toBe(false);
     });
 
     it('cannot link a thread to a computer of another organization', async () => {

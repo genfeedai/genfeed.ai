@@ -60,3 +60,30 @@ export const AGENT_TURN_CLAIM_TTL_MS = 45_000;
 
 /** How often the runner of a turn renews its hold on the thread. */
 export const AGENT_TURN_CLAIM_RENEW_MS = 10_000;
+
+/**
+ * Run id of a local turn on every client and in the thread's events. Desktop
+ * uses the same one, so its window knows the live events of its own turn.
+ */
+export const AGENT_LOCAL_RUN_ID_PREFIX = 'desktop-cli:';
+
+export function buildAgentLocalRunId(turnId: string): string {
+  return `${AGENT_LOCAL_RUN_ID_PREFIX}${turnId}`;
+}
+
+/** The turn id of a local run, or null for a run the cloud executes. */
+export function readAgentLocalTurnId(
+  runId: string | null | undefined,
+): string | null {
+  return runId?.startsWith(AGENT_LOCAL_RUN_ID_PREFIX)
+    ? runId.slice(AGENT_LOCAL_RUN_ID_PREFIX.length)
+    : null;
+}
+
+/** How often a running local turn sends what is new to the thread. */
+export const AGENT_LOCAL_TURN_LIVE_INTERVAL_MS = 500;
+export const AGENT_LOCAL_TURN_LIVE_MAX_EVENTS = 200;
+export const AGENT_LOCAL_TURN_LIVE_MAX_TEXT = 20_000;
+
+/** Tells the computer that runs a turn to stop it, over the thread's socket. */
+export const AGENT_LOCAL_TURN_STOP_EVENT_TYPE = 'agent:local_turn_stop';

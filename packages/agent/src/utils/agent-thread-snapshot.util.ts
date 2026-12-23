@@ -26,6 +26,10 @@ export type MappedSnapshotRunStatus =
   | 'interrupted'
   | 'restoring';
 
+export function isAgentRunActive(status: MappedSnapshotRunStatus): boolean {
+  return status === 'running' || status === 'cancelling';
+}
+
 export function mapSnapshotRunStatus(
   status?: string | null,
 ): MappedSnapshotRunStatus {
