@@ -67,6 +67,7 @@ export class AgentLocalTurnsController {
       const { deviceId, fence } = await this.claims.startLocal({
         deviceName: body.deviceName,
         installKey: body.installKey,
+        isContinuedHere: body.isContinuedHere,
         organizationId: resolveAgentThreadOrganizationId(user),
         threadId,
         turnId: body.turnId,

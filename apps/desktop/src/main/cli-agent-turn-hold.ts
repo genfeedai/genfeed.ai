@@ -1,8 +1,23 @@
-import { AGENT_TURN_CLAIM_RENEW_MS } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import {
+  AGENT_THREAD_ON_OTHER_COMPUTER_CODE,
+  AGENT_TURN_CLAIM_RENEW_MS,
+} from '@genfeedai/contracts/constants/agent-external-runtime.constant';
 import type {
   IAgentLocalTurnHold,
+  IAgentLocalTurnStartInput,
   IAgentLocalTurnState,
 } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
+import { DesktopCliAgentRequestError } from './cli-agent-runtime-request.util';
+import { DesktopCloudResponseError } from './cloud.service';
+import type { DesktopDevice } from './desktop-device.service';
+
+export interface CliAgentTurnStartClient {
+  /** Null when the server predates holds. */
+  startLocalTurn(
+    threadId: string,
+    input: IAgentLocalTurnStartInput,
+  ): Promise<IAgentLocalTurnHold | null>;
+}
 
 export interface CliAgentTurnHoldClient {
   releaseLocalTurn(
@@ -83,4 +98,59 @@ export class CliAgentTurnHold {
       .catch(() => null);
     if (state && this.timer) this.apply(state);
   }
+}
+
+/**
+ * Makes this computer the one place the thread runs, for this turn. When
+ * another computer owns the thread, the member decides whether it moves here.
+ * Null when the server predates holds.
+ */
+export async function holdCliAgentThread(
+  options: {
+    cloud: CliAgentTurnHoldClient & CliAgentTurnStartClient;
+    /** Without it a thread of another computer stays there. */
+    confirmContinueHere?: () => Promise<boolean>;
+    getDevice: () => Promise<DesktopDevice>;
+    holdRenewMs?: number;
+  },
+  threadId: string,
+  turnId: string,
+): Promise<CliAgentTurnHold | null> {
+  const { cloud, confirmContinueHere, holdRenewMs } = options;
+  const input = { ...(await options.getDevice()), turnId };
+  try {
+    const hold = await cloud
+      .startLocalTurn(threadId, input)
+      .catch(async (error: unknown) => {
+        if (!isOnOtherComputer(error) || !(await confirmContinueHere?.())) {
+          throw error;
+        }
+        return cloud.startLocalTurn(threadId, {
+          ...input,
+          isContinuedHere: true,
+        });
+      });
+    return (
+      hold && new CliAgentTurnHold(cloud, threadId, turnId, hold, holdRenewMs)
+    );
+  } catch (error) {
+    if (isOnOtherComputer(error)) {
+      throw new DesktopCliAgentRequestError(
+        'This conversation stays on the other computer. Continue it there, or send your message again to move it here.',
+      );
+    }
+    if (error instanceof DesktopCloudResponseError && error.status === 409) {
+      throw new DesktopCliAgentRequestError(
+        'This conversation is running somewhere else. Wait for the reply or stop it first.',
+      );
+    }
+    throw error;
+  }
+}
+
+function isOnOtherComputer(error: unknown): boolean {
+  return (
+    error instanceof DesktopCloudResponseError &&
+    error.code === AGENT_THREAD_ON_OTHER_COMPUTER_CODE
+  );
 }

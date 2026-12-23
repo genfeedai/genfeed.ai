@@ -20,6 +20,7 @@ import {
   ArrayMaxSize,
   Equals,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -45,6 +46,13 @@ export class StartAgentLocalTurnDto implements IAgentLocalTurnStartInput {
   @ApiProperty({ description: 'Random id of this Desktop installation.' })
   @IsUUID()
   readonly installKey!: string;
+
+  @ApiPropertyOptional({
+    description: 'Takes the thread over from another computer that is idle.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  readonly isContinuedHere?: boolean;
 
   @ApiProperty()
   @Matches(AGENT_LOCAL_TURN_ID_PATTERN)

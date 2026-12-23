@@ -8,19 +8,27 @@ import {
   type LocalControlPlaneServer,
 } from '@genfeedai/local-server';
 import { buildDesktopCliAgentSystemPrompt } from './cli-agent-runtime.constants';
+import {
+  isCliAgentSessionCurrent,
+  withThreadHistory,
+} from './cli-agent-thread-history.util';
+import type { DesktopCloudThreadMessage } from './cloud.service';
 import { buildWorkspaceAgentPromptRule } from './workspace-agent.util';
 
-/** Which CLI session a turn continues, and what its system prompt says. */
+/** Which CLI session a turn continues, and what the CLI is told. */
 export function planCliAgentLaunchContext(input: {
   /** This computer. Null when the server predates holds. */
   deviceId: string | null;
+  /** The saved conversation, oldest first. */
+  messages: readonly DesktopCloudThreadMessage[];
   request: IDesktopCliAgentTurnRequest;
   runtimeLabel: string;
   switchPlan: ReturnType<LocalControlPlaneServer['planThreadProviderSwitch']>;
   thread: IDesktopCloudAgentThread;
   workspaceFolder: string | null;
-}): { resumeSessionId: string | null; systemPrompt: string } {
-  const { deviceId, request, switchPlan, thread, workspaceFolder } = input;
+}): { prompt: string; resumeSessionId: string | null; systemPrompt: string } {
+  const { deviceId, messages, request, switchPlan, thread, workspaceFolder } =
+    input;
   const previous = thread.externalRuntime;
   const cloudResumeSessionId =
     previous?.runtimeKey === request.runtimeKey ? previous.sessionId : null;
@@ -29,10 +37,18 @@ export function planCliAgentLaunchContext(input: {
   const isFromOtherComputer = Boolean(
     deviceId && previous?.deviceId && previous.deviceId !== deviceId,
   );
-  const resumeSessionId =
+  const knownSessionId =
     isFromOtherComputer || switchPlan.strategy === 'handoff-context'
       ? null
       : (switchPlan.resumeSessionId ?? cloudResumeSessionId);
+  // A session that missed something starts over from the saved messages.
+  const resumeSessionId =
+    knownSessionId && isCliAgentSessionCurrent(messages, knownSessionId)
+      ? knownSessionId
+      : null;
+  const prompt = resumeSessionId
+    ? request.prompt
+    : withThreadHistory(request.prompt, messages);
   const handoffPrompt =
     isFromOtherComputer && previous
       ? buildPortableContextHandoffPrompt({
@@ -63,5 +79,5 @@ export function planCliAgentLaunchContext(input: {
   ]
     .filter((part): part is string => Boolean(part))
     .join('\n\n');
-  return { resumeSessionId, systemPrompt };
+  return { prompt, resumeSessionId, systemPrompt };
 }

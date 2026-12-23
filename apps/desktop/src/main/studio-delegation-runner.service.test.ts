@@ -90,6 +90,7 @@ function createFakeCloud(): DesktopCliAgentCloudClient {
       organizationId: null,
       runtimeKey: 'local/claude-cli',
     }),
+    getAgentThreadMessages: async () => [],
     getLocalTurnCards: async () => [],
     releaseLocalTurn: async () => undefined,
     renewLocalTurn: async () => HELD,

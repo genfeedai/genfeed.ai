@@ -44,7 +44,11 @@ describe.skipIf(!connectionString)(
     const start = (
       installKey: string,
       turnId: string = randomUUID(),
-      owner = { organizationId, userId },
+      owner: {
+        isContinuedHere?: boolean;
+        organizationId: string;
+        userId: string;
+      } = { organizationId, userId },
     ) =>
       service.startLocal({
         deviceName: 'Mac',
@@ -97,6 +101,36 @@ describe.skipIf(!connectionString)(
           turnId: 'cloud',
         }),
       ).not.toBeNull();
+    });
+
+    it('moves an idle thread to the computer the member continues on', async () => {
+      const [first, second] = [randomUUID(), randomUUID()];
+      const chosen = { isContinuedHere: true, organizationId, userId };
+      const running = await start(first);
+
+      await expect(start(second, 'taken', chosen)).rejects.toThrow(
+        'already running',
+      );
+      expect((await readThread()).executionDeviceId).toBe(running.deviceId);
+
+      await service.release(running);
+      await expect(start(second)).rejects.toMatchObject({
+        response: { code: 'agent_thread_on_other_computer' },
+      });
+      const moved = await start(second, 'moved', chosen);
+      expect((await readThread()).executionDeviceId).toBe(moved.deviceId);
+      await service.release(moved);
+      await expect(start(first)).rejects.toThrow('another computer');
+    });
+
+    it("cannot continue another member's thread", async () => {
+      await expect(
+        start(randomUUID(), 'theirs', {
+          ...(await createMember()),
+          isContinuedHere: true,
+        }),
+      ).rejects.toThrow();
+      expect((await readThread()).executionDeviceId).toBeNull();
     });
 
     it('takes over from a computer that was removed', async () => {

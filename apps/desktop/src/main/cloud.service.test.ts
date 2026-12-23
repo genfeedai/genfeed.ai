@@ -33,6 +33,56 @@ describe('DesktopCloudService', () => {
     globalThis.fetch = originalFetch;
   });
 
+  it('reads who wrote each saved message, and skips the ones without text', async () => {
+    globalThis.fetch = (async () =>
+      Response.json({
+        data: [
+          { attributes: { content: 'Hi', role: 'user' }, id: '1' },
+          { attributes: { content: '  ', role: 'assistant' }, id: '2' },
+          { attributes: { content: 'Rules', role: 'system' }, id: '3' },
+          {
+            attributes: {
+              content: 'Hello',
+              metadata: {
+                externalRuntime: {
+                  runtimeKey: 'local/codex-cli',
+                  sessionId: 'sess-1',
+                },
+              },
+              role: 'assistant',
+            },
+            id: '4',
+          },
+        ],
+      })) as unknown as typeof fetch;
+    const service = new DesktopCloudService(environment, () => session);
+
+    expect(await service.getAgentThreadMessages('thread-1')).toEqual([
+      { content: 'Hi', role: 'user', sessionId: null },
+      { content: 'Hello', role: 'assistant', sessionId: 'sess-1' },
+    ]);
+  });
+
+  it('keeps the reason the API gave for a refusal', async () => {
+    globalThis.fetch = (async () =>
+      Response.json(
+        { errors: [{ code: 'agent_thread_on_other_computer' }] },
+        { status: 409 },
+      )) as unknown as typeof fetch;
+    const service = new DesktopCloudService(environment, () => session);
+
+    await expect(
+      service.startLocalTurn('thread-1', {
+        deviceName: 'Mac',
+        installKey: 'install-1',
+        turnId: 'turn-1',
+      }),
+    ).rejects.toMatchObject({
+      code: 'agent_thread_on_other_computer',
+      status: 409,
+    });
+  });
+
   const appendTurn = async (statuses: number[]) => {
     const bodies: unknown[] = [];
     globalThis.fetch = (async (

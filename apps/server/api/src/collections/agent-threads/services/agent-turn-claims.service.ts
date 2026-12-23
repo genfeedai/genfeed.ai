@@ -7,6 +7,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import {
+  AGENT_THREAD_ON_OTHER_COMPUTER_CODE,
   AGENT_TURN_CLAIM_RENEW_MS,
   AGENT_TURN_CLAIM_TTL_MS,
 } from '@genfeedai/contracts/constants';
@@ -45,7 +46,8 @@ export class AgentTurnClaimsService {
   /**
    * Starts a turn on a computer, registering it on first use, and makes that
    * computer the thread's owner.
-   * Refused while another turn runs or when another computer owns the thread.
+   * Refused while another turn runs. Another computer that owns the thread
+   * keeps it unless the member chose to continue here.
    */
   async startLocal(
     input: AgentLocalTurnStart,
@@ -68,19 +70,25 @@ export class AgentTurnClaimsService {
         data: { executionDeviceId: deviceId },
         where: scopedWhere(organizationId, {
           id: threadId,
-          OR: [
-            { executionDeviceId: null },
-            { executionDeviceId: deviceId },
-            { executionDevice: { isDeleted: true } },
-          ],
+          ...(input.isContinuedHere
+            ? {}
+            : {
+                OR: [
+                  { executionDeviceId: null },
+                  { executionDeviceId: deviceId },
+                  { executionDevice: { isDeleted: true } },
+                ],
+              }),
           status: { not: AgentThreadStatus.ARCHIVED },
           userId,
         }),
       });
       if (owned.count === 0) {
-        throw new ConflictException(
-          'This conversation runs on another computer. Continue it there, or switch it to Genfeed first.',
-        );
+        throw new ConflictException({
+          code: AGENT_THREAD_ON_OTHER_COMPUTER_CODE,
+          message:
+            'This conversation runs on another computer. Continue it there, or choose to continue here.',
+        });
       }
       return { ...claim, deviceId };
     });
