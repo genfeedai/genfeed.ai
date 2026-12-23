@@ -25,7 +25,6 @@ import type {
   SignedOutMessage,
   SignedOutStartProps,
 } from './props/signed-out-start.props';
-import SignedOutSearch from './SignedOutSearch';
 import SignedOutSidebar from './SignedOutSidebar';
 import SignedOutThread from './SignedOutThread';
 import SignedOutTopbar from './SignedOutTopbar';
@@ -123,8 +122,8 @@ function SignedOutStartContent({ techniques }: SignedOutStartProps) {
           signUpHref,
         }}
       >
-        <CommandPaletteProvider>
-          <SignedOutSearch />
+        {/* Search looks through an account, so it leads to one. */}
+        <CommandPaletteProvider onOpen={signIn}>
           <div className="contents" onClickCapture={keepDraftOnLeave}>
             <AppLayout
               bannerComponent={<ConsentSlot />}

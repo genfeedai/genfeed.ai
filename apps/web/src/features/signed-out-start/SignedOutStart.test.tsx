@@ -253,6 +253,15 @@ describe('SignedOutStart', () => {
     expect(readSignedOutMessage()).toBe('Half a thought');
   });
 
+  it('leads the search shortcut to sign-in and keeps an unsent draft', async () => {
+    renderStart();
+    await type('Half a thought');
+    await userEvent.keyboard('{Meta>}k{/Meta}');
+
+    expect(getOpenedHref()).toMatch(/^\/login\?/);
+    expect(readSignedOutMessage()).toBe('Half a thought');
+  });
+
   it.each(['Attach files', 'Library'])(
     'asks for sign-in when %s is picked in the prompt bar',
     async (name) => {
