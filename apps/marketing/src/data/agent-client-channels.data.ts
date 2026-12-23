@@ -122,7 +122,7 @@ const CHANNEL_COPY: Record<AgentClientChannelSlug, ChannelCopy> = {
     noun: 'Posts',
     prompts: [
       'Turn this podcast transcript into an X thread and hold it for review.',
-      'Draft five X posts from our changelog, each under 280 characters.',
+      'Draft five X posts from our changelog.',
       'Schedule the approved posts across tomorrow at peak times.',
     ],
   },

@@ -1,4 +1,7 @@
-import { Platform } from '@genfeedai/contracts';
+import {
+  getCaptionCeiling,
+  X_CAPTION_LIMITS,
+} from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import { Form } from '@ui/primitives/form';
@@ -6,10 +9,6 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
-import {
-  isCharacterCountOnly,
-  resolvePlatformCharLimit,
-} from '@ui-constants/platform-char-limit.constant';
 import { Globe } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { AnnouncementComposeFormProps as Props } from '@/features/admin/props/announcements.props';
@@ -65,9 +64,9 @@ export default function AnnouncementComposeForm({
             size="xs"
             tone={tweetOverLimit ? 'error' : 'muted'}
           >
-            {isCharacterCountOnly(Platform.TWITTER, tweetCharCount)
-              ? tweetCharCount
-              : `${tweetCharCount}/${resolvePlatformCharLimit(Platform.TWITTER)}`}
+            {tweetOverLimit
+              ? `${tweetCharCount}/${getCaptionCeiling(X_CAPTION_LIMITS)}`
+              : tweetCharCount}
           </InlineMessage>
         </div>
       </div>

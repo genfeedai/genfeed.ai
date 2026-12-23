@@ -1,7 +1,11 @@
 'use client';
 
 import { Platform } from '@genfeedai/contracts';
-import { measurePlatformText } from '@genfeedai/contracts/api-types/contracts';
+import {
+  getCaptionCeiling,
+  X_CAPTION_LIMITS,
+} from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
+import { measurePlatformText } from '@genfeedai/contracts/api-types/contracts/platform-text-length.contract';
 import {
   EMPTY_PAGE_TOTALS,
   ITEMS_PER_PAGE,
@@ -14,7 +18,6 @@ import SearchField from '@ui/content/search-field/SearchField';
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
 import HeaderTabs from '@ui/layout/container/header-tabs';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
-import { resolvePlatformCharLimit } from '@ui-constants/platform-char-limit.constant';
 import { Megaphone } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -222,8 +225,7 @@ export default function AnnouncementsPage({
   }
 
   const tweetCharCount = measurePlatformText(form.tweetText, Platform.TWITTER);
-  const tweetOverLimit =
-    tweetCharCount > resolvePlatformCharLimit(Platform.TWITTER);
+  const tweetOverLimit = tweetCharCount > getCaptionCeiling(X_CAPTION_LIMITS);
 
   // On a phone the title takes the whole header row, so the tabs sit under it.
   const isDesktopNavigation = useIsDesktopNavigation();
