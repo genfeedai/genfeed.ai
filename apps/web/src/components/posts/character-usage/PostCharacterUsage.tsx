@@ -2,6 +2,7 @@
 
 import { cn } from '@genfeedai/helpers';
 import { formatNumberWithCommas } from '@genfeedai/helpers/formatting/format/format.helper';
+import { isCharacterCountOnly } from '@ui-constants/platform-char-limit.constant';
 import type { PostCharacterUsageProps } from '@/props/posts/post-character-usage.props';
 
 /**
@@ -45,8 +46,9 @@ export default function PostCharacterUsage({
                   isOverLimit ? 'text-destructive' : 'text-foreground/60',
                 )}
               >
-                {formatNumberWithCommas(item.used)}/
-                {formatNumberWithCommas(item.limit)}
+                {isCharacterCountOnly(item.platform, item.used)
+                  ? formatNumberWithCommas(item.used)
+                  : `${formatNumberWithCommas(item.used)}/${formatNumberWithCommas(item.limit)}`}
               </span>
             </li>
           );

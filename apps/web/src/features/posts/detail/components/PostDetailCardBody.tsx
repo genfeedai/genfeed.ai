@@ -1,6 +1,10 @@
 'use client';
 
-import { PostStatus } from '@genfeedai/contracts';
+import { Platform, PostStatus } from '@genfeedai/contracts';
+import {
+  resolveXLongPostSupport,
+  X_CAPTION_LIMITS,
+} from '@genfeedai/contracts/api-types/contracts';
 import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { calculateTweetLength } from '@helpers/formatting/tweet-length/tweet-length.helper';
@@ -14,6 +18,10 @@ import { Alert } from '@ui/primitives/alert';
 import FormControl from '@ui/primitives/field';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
+import {
+  isCharacterCountOnly,
+  resolvePlatformCharLimit,
+} from '@ui-constants/platform-char-limit.constant';
 import { Eye, Heart, MessageSquare } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { MutableRefObject, ReactNode } from 'react';
@@ -81,14 +89,23 @@ export default function PostDetailCardBody({
   const translateText = useTranslations('pages.posts.detail.cardBody');
 
   const translate = useTranslations('pages.posts.detail');
+  const composerTranslate = useTranslations('ui.postComposer');
   // A draft written by generation is plain text with blank lines. TipTap and
   // HtmlContent read a string as HTML, where newlines are whitespace, so the
   // text is turned into paragraphs here. Stored HTML reaches the editor as is:
   // rewriting it would make the value differ from what the editor just typed.
   const editorValue = plainTextToEditorHtml(descriptionValue);
   const tweetLength = calculateTweetLength(stripHtmlToPlainText(editorValue));
-  const tweetLimit = 280;
+  // A thread post keeps the standard length; a stand-alone post is only counted.
+  const isThreadPost = isThread || !isParent;
+  const tweetLimit = isThreadPost
+    ? X_CAPTION_LIMITS.maxLength
+    : resolvePlatformCharLimit(Platform.TWITTER);
   const isTweetOverLimit = tweetLength > tweetLimit;
+  const isLongPostLikelyRefused =
+    !isThreadPost &&
+    tweetLength > X_CAPTION_LIMITS.maxLength &&
+    resolveXLongPostSupport(post.credential?.warmupSignals) === false;
 
   return (
     <PostDetailCardFrame
@@ -140,7 +157,10 @@ export default function PostDetailCardBody({
                     size="xs"
                     tone={isTweetOverLimit ? 'error' : 'muted'}
                   >
-                    {tweetLength} / {tweetLimit}
+                    {!isThreadPost &&
+                    isCharacterCountOnly(Platform.TWITTER, tweetLength)
+                      ? tweetLength
+                      : `${tweetLength} / ${tweetLimit}`}
                   </InlineMessage>
                 </div>
               ) : undefined
@@ -160,6 +180,12 @@ export default function PostDetailCardBody({
             />
           </FormControl>
         ) : null}
+
+        {isEditable && isTwitter && isLongPostLikelyRefused && (
+          <Alert role="status" size="sm" variant="warning">
+            {composerTranslate('longPostsUnavailable')}
+          </Alert>
+        )}
 
         {/* Read-only content display for non-publisher scopes */}
         {!isEditable && post.description && (

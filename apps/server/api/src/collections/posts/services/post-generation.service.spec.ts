@@ -411,6 +411,30 @@ Tweet 3: Tech innovation is changing the world.`,
       ).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
 
+    const threadPost = { ...mockPost, parentId: 'post-root' } as never;
+
+    it('accepts a stand-alone X rewrite over 280 characters and names no limit', async () => {
+      mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(
+        'a'.repeat(900),
+      );
+
+      const result = await service.enhanceDescription(
+        mockPost,
+        { prompt: 'Improve' },
+        identity,
+        dispatch,
+      );
+
+      expect(result).toBe('a'.repeat(900));
+      expect(mockPromptBuilderService.buildPrompt).toHaveBeenCalledWith(
+        dispatch.modelKey,
+        expect.objectContaining({
+          prompt: expect.not.stringContaining('characters max'),
+        }),
+        organizationId,
+      );
+    });
+
     it('puts the X limit in the prompt and returns a rewrite that fits (#7493)', async () => {
       const fitting = 'a'.repeat(280);
       mockReplicateService.generateTextCompletionSync.mockResolvedValueOnce(
@@ -418,7 +442,7 @@ Tweet 3: Tech innovation is changing the world.`,
       );
 
       const result = await service.enhanceDescription(
-        mockPost,
+        threadPost,
         { prompt: 'Improve' },
         identity,
         dispatch,
@@ -441,7 +465,7 @@ Tweet 3: Tech innovation is changing the world.`,
         .mockResolvedValueOnce('Short and complete.');
 
       const result = await service.enhanceDescription(
-        mockPost,
+        threadPost,
         { prompt: 'Improve' },
         identity,
         dispatch,
@@ -468,7 +492,7 @@ Tweet 3: Tech innovation is changing the world.`,
         .mockResolvedValueOnce('😀'.repeat(140));
 
       const result = await service.enhanceDescription(
-        mockPost,
+        threadPost,
         { prompt: 'Improve' },
         identity,
         dispatch,
@@ -484,7 +508,7 @@ Tweet 3: Tech innovation is changing the world.`,
 
       await expect(
         service.enhanceDescription(
-          mockPost,
+          threadPost,
           { prompt: 'Improve' },
           identity,
           dispatch,

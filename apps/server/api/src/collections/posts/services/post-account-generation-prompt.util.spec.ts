@@ -21,6 +21,29 @@ const input = {
 } as unknown as Parameters<typeof buildAccountPostPrompt>[0];
 
 describe('account generation prompts', () => {
+  it('names no length for a stand-alone post with no length target', () => {
+    const prompt = buildAccountPostPrompt({
+      ...input,
+      context: {
+        ...input.context,
+        constraints: { ...input.context.constraints, isLengthOpen: true },
+      },
+      index: 0,
+      limit: 25_000,
+    });
+
+    expect(prompt).toContain('whatever length the idea needs');
+    expect(prompt).not.toContain('25000');
+    expect(
+      acceptsAccountText('x'.repeat(900), {
+        count: 1,
+        isThread: false,
+        limit: 25_000,
+        usesWeightedCharacters: true,
+      }),
+    ).toBe(true);
+  });
+
   it('asks for one distinct post per dispatch', () => {
     const prompt = buildAccountPostPrompt({ ...input, index: 1 });
 

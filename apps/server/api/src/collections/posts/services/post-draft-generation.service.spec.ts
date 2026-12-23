@@ -44,6 +44,15 @@ describe('PostDraftGenerationService', () => {
       usesWeightedCharacters: true,
     },
   };
+  const openXContext = {
+    ...mockPublishingContext,
+    constraints: {
+      isLengthOpen: true,
+      maxWeightedCharacters: 25_000,
+      notes: [],
+      usesWeightedCharacters: true,
+    },
+  };
   const mockAccountPublishingContextService = {
     resolveDraft: vi.fn(),
     resolve: vi.fn(),
@@ -183,13 +192,39 @@ describe('PostDraftGenerationService', () => {
         },
         text: 'Long text',
       });
+      mockAccountPublishingContextService.resolveDraft.mockResolvedValue(
+        openXContext,
+      );
       await service.generateDraftText(
         { ...dto, format: PostFormat.LONG_FORM },
         identity,
       );
       const request = mockBrandedText.generate.mock.calls[0][0];
-      expect(request.input.originalPrompt).toContain('25000');
+      expect(request.input.originalPrompt).toContain('chose a long post');
       expect(request.acceptText('x'.repeat(20000))).toBe(true);
+    });
+
+    it('accepts a stand-alone X draft over 280 characters and names no length', async () => {
+      mockAccountPublishingContextService.resolveDraft.mockResolvedValue(
+        openXContext,
+      );
+      mockBrandedText.generate.mockResolvedValue({
+        hasNewDispatch: true,
+        kind: 'completed',
+        postId: 'post-1',
+        receipt: {
+          artifact: null,
+          compliance: 'unverified',
+          id: 'receipt-1',
+          revision: 1,
+          state: 'needs_review',
+        },
+        text: 'x'.repeat(900),
+      });
+      await service.generateDraftText(dto, identity);
+      const request = mockBrandedText.generate.mock.calls[0][0];
+      expect(request.input.originalPrompt).not.toMatch(/280|25000/);
+      expect(request.acceptText('x'.repeat(900))).toBe(true);
     });
   });
 

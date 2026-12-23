@@ -939,6 +939,52 @@ describe('ModalPost', () => {
       expect(screen.getByRole('button', { name: 'Save draft' })).toBeDisabled();
     });
 
+    it('shows a neutral X count past 280 and does not block', async () => {
+      const user = userEvent.setup();
+      renderComposer();
+      await user.click(screen.getByRole('button', { name: '@acme_x, X' }));
+      await goToContent(user);
+      await writeCaption(user, 'a'.repeat(281));
+
+      expect(screen.getByText('281')).toBeInTheDocument();
+      expect(screen.queryByText(/281 \//)).not.toBeInTheDocument();
+      expect(screen.queryByText(/long posts/i)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled();
+    });
+
+    it('tells a person whose X account has no long posts, keeping the text', async () => {
+      const user = userEvent.setup();
+      render(
+        <ModalPost
+          isComposer
+          credentials={[
+            {
+              ...xAccount,
+              warmupSignals: {
+                twitterAuthorized: {
+                  evidence: [
+                    {
+                      key: 'profile-completeness-signal',
+                      value: { subscriptionType: 'None' },
+                    },
+                  ],
+                },
+              },
+            } as unknown as ICredential,
+          ]}
+          modalId={ModalEnum.POST_COMPOSE}
+        />,
+      );
+      await user.click(screen.getByRole('button', { name: '@acme_x, X' }));
+      await goToContent(user);
+      await writeCaption(user, 'a'.repeat(281));
+
+      expect(
+        screen.getByText(/X will probably refuse this post/),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Save draft' })).toBeEnabled();
+    });
+
     it('warns that an X post with a link uses more credits', async () => {
       const user = userEvent.setup();
       renderComposer();

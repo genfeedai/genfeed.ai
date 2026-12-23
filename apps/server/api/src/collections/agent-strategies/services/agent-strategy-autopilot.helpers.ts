@@ -269,7 +269,7 @@ function findPlatformLengthViolation(
   segments?: readonly string[],
 ): { instruction: string; reason: string } | undefined {
   if (!platform) return undefined;
-  const maxLength = getPlatformTextLimit(platform);
+  const maxLength = getPlatformTextLimit(platform, (segments?.length ?? 0) > 1);
   if (maxLength === undefined) return undefined;
   // A thread posts each segment on its own, so each must fit, not the whole.
   const parts = segments?.length ? segments : [content];

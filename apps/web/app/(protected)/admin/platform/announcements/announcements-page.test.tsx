@@ -1,6 +1,6 @@
 import { paginatedResponse } from '@app-tests/paginated-response';
 import '@testing-library/jest-dom/vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AnnouncementsPage from './announcements-page';
@@ -135,5 +135,26 @@ describe('AnnouncementsPage tabs', () => {
 
     await waitFor(() => expect(mocks.getAnnouncements).toHaveBeenCalled());
     expect(screen.getByRole('radio', { name: 'History' })).toBeChecked();
+  });
+});
+
+describe('AnnouncementsPage tweet count', () => {
+  it('shows the weighted count of a long post with no limit', () => {
+    mocks.getAnnouncements.mockResolvedValue(
+      paginatedResponse([], { totalDocs: 0, totalPages: 1 }),
+    );
+    const { container } = render(<AnnouncementsPage />);
+
+    // A link weighs 23, so this is 294 on X and 391 characters long.
+    fireEvent.change(
+      container.querySelector('#announcement-tweet') as HTMLTextAreaElement,
+      {
+        target: {
+          value: `${'a'.repeat(270)} https://example.com/${'p'.repeat(100)}`,
+        },
+      },
+    );
+
+    expect(screen.getByText('294')).toBeInTheDocument();
   });
 });

@@ -34,6 +34,7 @@ import {
   toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
 import {
+  TWITTER_AUTHORIZED_SIGNALS_STORAGE_KEY,
   type TwitterAuthorizedSignalEvidence,
   type TwitterAuthorizedSignalsSnapshot,
   type TwitterOwnedPostSignal,
@@ -60,7 +61,6 @@ import {
 
 const TWITTER_AUTHORIZED_SIGNALS_CACHE_TTL_SECONDS = 5 * 60;
 const TWITTER_STALE_SIGNALS_CACHE_TTL_SECONDS = 60;
-const TWITTER_AUTHORIZED_SIGNALS_STORAGE_KEY = 'twitterAuthorized';
 const TWITTER_AUTHORIZATION_STORAGE_KEY = 'twitterAuthorization';
 const TWITTER_SIGNAL_MAX_ATTEMPTS = 2;
 const TWITTER_SIGNAL_RETRY_FALLBACK_MS = 1_000;
@@ -76,6 +76,7 @@ const USER_PROVIDER_FIELDS = [
   'profile_image_url',
   'protected',
   'public_metrics',
+  'subscription_type',
   'url',
   'username',
   'verified',

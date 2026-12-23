@@ -74,6 +74,7 @@ const profileValueSchema = z
     location: z.string().optional(),
     name: z.string().optional(),
     profileImageUrl: z.string().url().optional(),
+    subscriptionType: z.string().optional(),
     url: z.string().url().optional(),
     username: z.string().optional(),
     verifiedType: z.string().optional(),
@@ -305,3 +306,47 @@ export type TwitterOwnedPostSignal = z.infer<
 export type TwitterAuthorizedSignalsSnapshot = z.infer<
   typeof twitterAuthorizedSignalsSnapshotSchema
 >;
+
+/** Where the snapshot lives inside a credential's `warmupSignals`. */
+export const TWITTER_AUTHORIZED_SIGNALS_STORAGE_KEY = 'twitterAuthorized';
+
+const LONG_POST_SUBSCRIPTION_TYPES = new Set([
+  'Basic',
+  'Premium',
+  'PremiumPlus',
+]);
+
+/** The one field read back, leniently: clients get the snapshot over the wire. */
+const longPostSignalSchema = z.object({
+  [TWITTER_AUTHORIZED_SIGNALS_STORAGE_KEY]: z.object({
+    evidence: z.array(
+      z.object({
+        key: z.string(),
+        value: z
+          .object({ subscriptionType: z.unknown().optional() })
+          .optional(),
+      }),
+    ),
+  }),
+});
+
+/**
+ * Whether the connected X account may publish long posts, from the
+ * `subscription_type` X returned about that account itself
+ * (https://docs.x.com/x-api/fundamentals/data-dictionary). Undefined when X
+ * has not said, or said something this list does not know.
+ */
+export function resolveXLongPostSupport(
+  warmupSignals: unknown,
+): boolean | undefined {
+  const stored = longPostSignalSchema.safeParse(warmupSignals);
+  const type = stored.success
+    ? stored.data[TWITTER_AUTHORIZED_SIGNALS_STORAGE_KEY].evidence.find(
+        (entry) => entry.key === 'profile-completeness-signal',
+      )?.value?.subscriptionType
+    : undefined;
+  if (type === 'None') return false;
+  return typeof type === 'string' && LONG_POST_SUBSCRIPTION_TYPES.has(type)
+    ? true
+    : undefined;
+}

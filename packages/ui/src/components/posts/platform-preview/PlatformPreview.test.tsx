@@ -383,13 +383,11 @@ describe('PlatformPreview', () => {
 
     expect(
       screen.getByText(
-        `${countPreviewCharacters(caption, CredentialPlatform.TWITTER)}/${capability.caption.maxLength}`,
+        `${countPreviewCharacters(caption, CredentialPlatform.TWITTER)}`,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Truncated after/)).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/need an account with long posts enabled/),
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/long posts/)).not.toBeInTheDocument();
   });
 
   it('counts a long link as 23 characters on X', () => {
@@ -407,10 +405,7 @@ describe('PlatformPreview', () => {
       />,
     );
 
-    expect(screen.getByText('28/280')).toBeInTheDocument();
-    expect(
-      screen.queryByText(/need an account with long posts enabled/),
-    ).not.toBeInTheDocument();
+    expect(screen.getByText('28')).toBeInTheDocument();
   });
 
   it('cuts an X caption by weighted length, so CJK stops at half the ceiling', () => {
@@ -538,6 +533,25 @@ describe('PlatformPreview', () => {
     expect(reply.getByText('@team')).toBeInTheDocument();
     expect(screen.getByText('#launch')).toBeInTheDocument();
     expect(screen.getByText('@team')).toBeInTheDocument();
+  });
+
+  it('holds each post of an X thread to 280', () => {
+    render(
+      <PlatformPreview
+        target={{
+          capability: requireCapability(CredentialPlatform.TWITTER),
+          caption: 'First segment',
+          platform: CredentialPlatform.TWITTER,
+          threadSegments: [
+            { caption: 'a'.repeat(281), id: 'segment-1' },
+            { caption: 'b'.repeat(282), id: 'segment-2' },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('281/280')).toBeInTheDocument();
+    expect(screen.getByText('282/280')).toBeInTheDocument();
   });
 
   it('keeps hidden publishing warnings on dedicated Reddit previews', () => {
@@ -992,11 +1006,11 @@ describe('a published post preview', () => {
       platform: CredentialPlatform.TWITTER,
     };
     const draft = render(<PlatformPreview target={target} />);
-    expect(screen.getByText('10/280')).toBeInTheDocument();
+    expect(screen.getByText('10')).toBeInTheDocument();
     draft.unmount();
 
     render(<PlatformPreview isPublished target={target} />);
-    expect(screen.queryByText('10/280')).not.toBeInTheDocument();
+    expect(screen.queryByText('10')).not.toBeInTheDocument();
     expect(screen.getByText('Launch day')).toBeInTheDocument();
   });
 

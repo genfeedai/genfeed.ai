@@ -10,6 +10,11 @@ import {
   CredentialPlatform,
   fromPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
+import {
+  getCaptionCeiling,
+  X_CAPTION_LIMITS,
+} from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
+import { resolveXLongPostSupport } from '@genfeedai/contracts/api-types/contracts/twitter-authorized-signals.contract';
 import { isNewsletterDeliveryPlatform } from '@genfeedai/contracts/constants';
 import type {
   AccountPublishingConstraints,
@@ -44,7 +49,6 @@ const PLATFORM_CHARACTER_LIMITS: Partial<Record<CredentialPlatform, number>> = {
   [CredentialPlatform.MASTODON]: 500,
   [CredentialPlatform.THREADS]: 500,
   [CredentialPlatform.TIKTOK]: 2200,
-  [CredentialPlatform.TWITTER]: 280,
   [CredentialPlatform.YOUTUBE]: 5000,
 };
 
@@ -75,6 +79,7 @@ export class AccountPublishingContextService {
     brandId: string;
     organizationId: string;
     platform: CredentialPlatform;
+    surface?: 'post' | 'thread';
   }): Promise<Pick<AccountPublishingContext, 'brand' | 'constraints'>> {
     const brand = await this.prisma.brand.findFirst({
       where: {
@@ -96,7 +101,10 @@ export class AccountPublishingContextService {
         description: readString(brand.description),
         voice: readString(brand.text),
       },
-      constraints: this.getConstraints(params.platform, 'post'),
+      constraints: this.getConstraints(
+        params.platform,
+        params.surface ?? 'post',
+      ),
     };
   }
 
@@ -168,7 +176,13 @@ export class AccountPublishingContextService {
         slug: readString(brand?.slug),
         voice: readString(brand?.text),
       },
-      constraints: this.getConstraints(platform, params.surface),
+      constraints: this.getConstraints(
+        platform,
+        params.surface,
+        platform === CredentialPlatform.TWITTER
+          ? resolveXLongPostSupport(credential.warmupSignals)
+          : undefined,
+      ),
       promptHints: [],
       publishability: this.getPublishability(platform, params.surface),
       readiness: await this.credentialPublishingReadinessService.resolve({
@@ -227,6 +241,7 @@ export class AccountPublishingContextService {
   private getConstraints(
     platform: CredentialPlatform,
     surface: ContentSurface,
+    hasLongPosts?: boolean,
   ): AccountPublishingConstraints {
     if (platform === CredentialPlatform.TWITTER) {
       if (surface === 'x-article') {
@@ -244,8 +259,7 @@ export class AccountPublishingContextService {
       }
 
       return {
-        maxWeightedCharacters: 280,
-        notes: ['Standard X posts use the 280 weighted-character limit.'],
+        ...this.getXLengthConstraints(surface, hasLongPosts),
         supportsDirectPublishing: true,
         supportsRichArticleCopy: false,
         supportsThreads: true,
@@ -261,6 +275,36 @@ export class AccountPublishingContextService {
       supportsRichArticleCopy: false,
       supportsThreads: platform === CredentialPlatform.THREADS,
       usesWeightedCharacters: false,
+    };
+  }
+
+  /**
+   * A stand-alone X post has no length target. A thread post keeps the standard
+   * length, as does every post of an account X says has no long posts.
+   */
+  private getXLengthConstraints(
+    surface: ContentSurface,
+    hasLongPosts: boolean | undefined,
+  ): Pick<
+    AccountPublishingConstraints,
+    'isLengthOpen' | 'maxWeightedCharacters' | 'notes'
+  > {
+    if (surface !== 'thread' && hasLongPosts !== false) {
+      return {
+        isLengthOpen: true,
+        maxWeightedCharacters: getCaptionCeiling(X_CAPTION_LIMITS),
+        notes: [
+          'No length target: the idea, the brief and the brand voice decide, and a long post is fine.',
+        ],
+      };
+    }
+    return {
+      maxWeightedCharacters: X_CAPTION_LIMITS.maxLength,
+      notes: [
+        surface === 'thread'
+          ? `Each post of an X thread uses the ${X_CAPTION_LIMITS.maxLength} weighted-character limit.`
+          : `This X account has no long posts: the limit is ${X_CAPTION_LIMITS.maxLength} weighted characters.`,
+      ],
     };
   }
 
@@ -321,7 +365,11 @@ export class AccountPublishingContextService {
       hints.push(`Provider action: ${context.readiness.requiredAction}`);
     }
 
-    if (context.constraints.maxWeightedCharacters) {
+    // An open length names no number, so the ceiling never reads as a target.
+    if (
+      context.constraints.maxWeightedCharacters &&
+      !context.constraints.isLengthOpen
+    ) {
       hints.push(
         `Limit: ${context.constraints.maxWeightedCharacters} weighted characters`,
       );

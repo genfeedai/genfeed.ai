@@ -221,3 +221,14 @@ it('excludes URL scans from general default tools', () => {
     'scan_brand_url',
   );
 });
+
+describe('X agent length guidance', () => {
+  it('holds only replies and thread posts to 280 characters', () => {
+    const prompts = Object.values(AGENT_TYPE_CONFIGS)
+      .map((config) => config.systemPromptSuffix)
+      .join('\n');
+
+    expect(prompts).not.toContain('Keep posts under 280 characters');
+    expect(prompts).toContain('A stand-alone post has no length target');
+  });
+});

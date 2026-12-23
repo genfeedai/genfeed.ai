@@ -75,6 +75,7 @@ function planAction(action: NativeHostAction, hasBrandVoice: boolean): ActionPla
       maxCharacters,
       prompt: buildTextActionPrompt({
         hasBrandVoice,
+        isLengthOpen: capability.caption.extendedMaxLength !== undefined,
         maxCharacters,
         mode: action.mode,
         platformLabel: capability.label,

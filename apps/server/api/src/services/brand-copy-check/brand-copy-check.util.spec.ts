@@ -112,4 +112,16 @@ describe('checkBrandCopy', () => {
       }),
     ]);
   });
+
+  it('does not hold a stand-alone X post to 280 characters', () => {
+    const check = checkBrandCopy({
+      contentType: 'post',
+      guardrails: [],
+      platform: 'twitter',
+      text: 'a'.repeat(281),
+    });
+
+    expect(check.checkedRules).toContain('channel_length');
+    expect(check.violations).toEqual([]);
+  });
 });

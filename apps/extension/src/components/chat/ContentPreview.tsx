@@ -5,6 +5,7 @@ import {
   CardPadding,
   CardVariant,
 } from '@genfeedai/contracts';
+import { measurePlatformText } from '@genfeedai/contracts/api-types/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -29,7 +30,6 @@ const PLATFORM_CHAR_LIMITS: Record<string, number> = {
   reddit: 40000,
   threads: 500,
   tiktok: 2200,
-  twitter: 280,
   youtube: 5000,
 };
 
@@ -52,6 +52,10 @@ export function ContentPreview({ message }: ContentPreviewProps): ReactElement {
   const charLimit = currentPlatform
     ? PLATFORM_CHAR_LIMITS[currentPlatform]
     : undefined;
+  const xCharacterCount =
+    currentPlatform === 'twitter'
+      ? measurePlatformText(content, currentPlatform)
+      : undefined;
 
   async function handleCopy() {
     await navigator.clipboard.writeText(content);
@@ -130,6 +134,19 @@ export function ContentPreview({ message }: ContentPreviewProps): ReactElement {
         variant={CardVariant.BORDERED}
       >
         <p className="whitespace-pre-wrap text-sm text-foreground">{content}</p>
+
+        {/* X has no length target: the weighted count is information only. */}
+        {xCharacterCount !== undefined && (
+          <InlineMessage
+            as="span"
+            className="mt-2 block"
+            role="none"
+            size="xs"
+            tone="muted"
+          >
+            {xCharacterCount} characters
+          </InlineMessage>
+        )}
 
         {charLimit && (
           <div className="mt-2 flex items-center gap-1">

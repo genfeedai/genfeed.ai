@@ -235,3 +235,40 @@ it('preserves first-seen platform normalization without aliases', () => {
   expect(normalizePublishPlatforms('twitter')).toEqual([]);
   expect(normalizePublishPlatforms(null)).toEqual([]);
 });
+
+describe('long X captions in publish proposals', () => {
+  const warningsFor = (subscriptionType: string) => {
+    const [proposal] = buildAgentPublishTargetProposals({
+      resolveCaption: () => 'a'.repeat(281),
+      credentials: [
+        {
+          id: 'cred-twitter',
+          platform: 'twitter',
+          warmupSignals: {
+            twitterAuthorized: {
+              evidence: [
+                {
+                  key: 'profile-completeness-signal',
+                  value: { subscriptionType },
+                },
+              ],
+            },
+          },
+        },
+      ],
+      defaultPlatforms: ['twitter'],
+      media: [],
+      publishMode: 'publish_now',
+      visibility: PostVisibility.PUBLIC,
+    });
+    return JSON.stringify(proposal);
+  };
+
+  it('warns when the account has no long posts', () => {
+    expect(warningsFor('None')).toContain('does not have long posts');
+  });
+
+  it('says nothing for a Premium account', () => {
+    expect(warningsFor('Premium')).not.toContain('long posts');
+  });
+});

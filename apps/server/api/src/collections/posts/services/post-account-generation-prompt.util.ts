@@ -1,4 +1,5 @@
 import { isValidPostLength } from '@api/collections/posts/services/post-generation-text.util';
+import { OPEN_POST_LENGTH } from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
 import type { AccountPublishingContext } from '@genfeedai/contracts/interfaces';
 
 const PARAGRAPH_BREAKS_PATTERN = /\n{2,}/u;
@@ -36,7 +37,9 @@ export function buildAccountPostPrompt(
 ): string {
   const { account } = input.context;
   return [
-    `Write one ${account.platform} post for the selected account, at most ${input.limit} characters.`,
+    input.context.constraints.isLengthOpen
+      ? `Write one ${account.platform} post for the selected account. Its length: ${OPEN_POST_LENGTH}.`
+      : `Write one ${account.platform} post for the selected account, at most ${input.limit} characters.`,
     `This is post ${input.index + 1} of ${input.count}; take a distinct angle on the topic.`,
     `Topic: ${input.topic}`,
     `Tone: ${input.tone}`,

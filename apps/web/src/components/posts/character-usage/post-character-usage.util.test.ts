@@ -32,12 +32,15 @@ function config(
 }
 
 describe('countCaptionCharacters', () => {
-  it('counts code points so one emoji costs one character', () => {
-    expect(countCaptionCharacters('ab🎉')).toBe(3);
+  it('counts the way the channel counts: weighted on X, code points elsewhere', () => {
+    expect(countCaptionCharacters('ab🎉', CredentialPlatform.LINKEDIN)).toBe(3);
+    expect(countCaptionCharacters('ab🎉', CredentialPlatform.TWITTER)).toBe(4);
   });
 
   it('treats a missing caption as empty', () => {
-    expect(countCaptionCharacters(undefined)).toBe(0);
+    expect(countCaptionCharacters(undefined, CredentialPlatform.LINKEDIN)).toBe(
+      0,
+    );
   });
 });
 
@@ -59,7 +62,7 @@ describe('buildPostCharacterUsageItems', () => {
 
     expect(items.map((item) => [item.platformLabel, item.limit])).toEqual([
       ['LinkedIn', 3000],
-      ['X (Twitter)', 280],
+      ['X (Twitter)', 25_000],
     ]);
     expect(items.every((item) => item.used === 5)).toBe(true);
   });
