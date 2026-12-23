@@ -332,28 +332,35 @@ export function MessagesConversationSidebar({
   const hasUnreadConversations = conversations.some(
     (conversation) => conversation.unreadCount > 0,
   );
+  // Nothing unread, to review, resolved or archived is normal in an inbox that
+  // has conversations, so those views never claim that it has none.
+  const emptyStatusView = view === 'inbox' || view === 'all' ? null : view;
   const emptyStateTitle = !hasConnectedAccounts
     ? translate('sidebar.empty.connectTitle')
-    : conversationType === 'all'
-      ? translate('sidebar.empty.inboxTitle')
-      : isDmSurface
-        ? translate('sidebar.empty.dmsTitle')
-        : translate('sidebar.empty.commentsTitle');
+    : emptyStatusView
+      ? translate(`sidebar.empty.views.${emptyStatusView}.title`)
+      : conversationType === 'all'
+        ? translate('sidebar.empty.inboxTitle')
+        : isDmSurface
+          ? translate('sidebar.empty.dmsTitle')
+          : translate('sidebar.empty.commentsTitle');
   // DMs are polled rather than pushed, so an empty DM surface is the expected
   // state until the first sync — say so instead of implying something is wrong.
   const emptyStateBody =
     writeBlockedReason ??
     (!hasConnectedAccounts
       ? translate('sidebar.empty.connectBody')
-      : !hasSyncableAccounts
-        ? translate('sidebar.empty.unsupportedBody')
-        : conversationType === 'all'
-          ? translate('sidebar.empty.inboxBody')
-          : isDmSurface
-            ? translate('sidebar.empty.dmsBody')
-            : brandFilter === 'all'
-              ? translate('sidebar.empty.commentsBody')
-              : translate('sidebar.empty.brandCommentsBody'));
+      : emptyStatusView
+        ? translate(`sidebar.empty.views.${emptyStatusView}.body`)
+        : !hasSyncableAccounts
+          ? translate('sidebar.empty.unsupportedBody')
+          : conversationType === 'all'
+            ? translate('sidebar.empty.inboxBody')
+            : isDmSurface
+              ? translate('sidebar.empty.dmsBody')
+              : brandFilter === 'all'
+                ? translate('sidebar.empty.commentsBody')
+                : translate('sidebar.empty.brandCommentsBody'));
   const singleSectionLabel =
     view === 'resolved'
       ? translate('sidebar.views.resolved')

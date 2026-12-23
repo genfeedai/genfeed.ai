@@ -1750,7 +1750,25 @@
         "dmsTitle": "Noch keine Direktnachrichten",
         "inboxBody": "Ihre Konten sind verbunden. Synchronisieren Sie jetzt, um die neuesten Kommentare und Direktnachrichten abzurufen.",
         "inboxTitle": "Noch keine Unterhaltungen",
-        "unsupportedBody": "Ihre verbundenen Konten unterstützen die Synchronisierung dieses Unterhaltungstyps nicht. Unterhaltungen erscheinen hier, sobald sie verfügbar sind."
+        "unsupportedBody": "Ihre verbundenen Konten unterstützen die Synchronisierung dieses Unterhaltungstyps nicht. Unterhaltungen erscheinen hier, sobald sie verfügbar sind.",
+        "views": {
+          "archived": {
+            "body": "Archivierte Unterhaltungen erscheinen hier.",
+            "title": "Keine archivierten Unterhaltungen"
+          },
+          "resolved": {
+            "body": "Erledigte Unterhaltungen erscheinen hier.",
+            "title": "Keine erledigten Unterhaltungen"
+          },
+          "review": {
+            "body": "Unterhaltungen, die Sie prüfen müssen, erscheinen hier.",
+            "title": "Nichts zu prüfen"
+          },
+          "unread": {
+            "body": "Neue Nachrichten erscheinen hier, bis Sie sie lesen.",
+            "title": "Keine ungelesenen Unterhaltungen"
+          }
+        }
       },
       "sync": {
         "comments": "Kommentare synchronisieren",

@@ -218,6 +218,24 @@ describe('MessagesConversationSidebar', () => {
     expect(onSync).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ['unread', 'No unread conversations'],
+    ['review', 'Nothing to review'],
+    ['resolved', 'No resolved conversations'],
+    ['archived', 'No archived conversations'],
+  ] as const)('says what is missing in an empty %s view', (view, title) => {
+    renderSidebar({
+      hasConnectedAccounts: true,
+      hasSyncableAccounts: true,
+      view,
+    });
+
+    const empty = within(screen.getByTestId('empty-state'));
+    expect(empty.getByText(title)).toBeVisible();
+    expect(empty.queryByText('No conversations yet')).toBeNull();
+    expect(empty.queryByText(/Your accounts are connected/)).toBeNull();
+  });
+
   it('asks for an account, without a sync button, when none is connected', () => {
     renderSidebar();
 

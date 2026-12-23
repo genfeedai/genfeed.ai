@@ -1722,7 +1722,7 @@
       "views": {
         "all": "Todas",
         "archived": "Archivadas",
-        "inbox": "Bandeja de entrada",
+        "inbox": "Recibidos",
         "resolved": "Resueltas",
         "review": "Revisión",
         "unread": "No leídas"
@@ -1750,7 +1750,25 @@
         "dmsTitle": "Aún no hay mensajes directos",
         "inboxBody": "Tus cuentas están conectadas. Sincroniza ahora para obtener los últimos comentarios y mensajes directos.",
         "inboxTitle": "Aún no hay conversaciones",
-        "unsupportedBody": "Tus cuentas conectadas no permiten sincronizar este tipo de conversación. Las conversaciones aparecerán aquí cuando estén disponibles."
+        "unsupportedBody": "Tus cuentas conectadas no permiten sincronizar este tipo de conversación. Las conversaciones aparecerán aquí cuando estén disponibles.",
+        "views": {
+          "archived": {
+            "body": "Las conversaciones que archives aparecerán aquí.",
+            "title": "No hay conversaciones archivadas"
+          },
+          "resolved": {
+            "body": "Las conversaciones que resuelvas aparecerán aquí.",
+            "title": "No hay conversaciones resueltas"
+          },
+          "review": {
+            "body": "Las conversaciones que requieran tu revisión aparecerán aquí.",
+            "title": "Nada que revisar"
+          },
+          "unread": {
+            "body": "Los mensajes nuevos aparecerán aquí hasta que los leas.",
+            "title": "No hay conversaciones sin leer"
+          }
+        }
       },
       "sync": {
         "comments": "Sincronizar comentarios",

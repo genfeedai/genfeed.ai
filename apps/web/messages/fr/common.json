@@ -1722,7 +1722,7 @@
       "views": {
         "all": "Toutes",
         "archived": "Archivées",
-        "inbox": "Boîte de réception",
+        "inbox": "Réception",
         "resolved": "Résolues",
         "review": "À examiner",
         "unread": "Non lues"
@@ -1750,7 +1750,25 @@
         "dmsTitle": "Aucun message privé pour l’instant",
         "inboxBody": "Vos comptes sont connectés. Synchronisez maintenant pour récupérer les derniers commentaires et messages privés.",
         "inboxTitle": "Aucune conversation pour l’instant",
-        "unsupportedBody": "Vos comptes connectés ne permettent pas de synchroniser ce type de conversation. Les conversations apparaîtront ici dès qu’elles seront disponibles."
+        "unsupportedBody": "Vos comptes connectés ne permettent pas de synchroniser ce type de conversation. Les conversations apparaîtront ici dès qu’elles seront disponibles.",
+        "views": {
+          "archived": {
+            "body": "Les conversations que vous archivez apparaissent ici.",
+            "title": "Aucune conversation archivée"
+          },
+          "resolved": {
+            "body": "Les conversations que vous marquez comme résolues apparaissent ici.",
+            "title": "Aucune conversation résolue"
+          },
+          "review": {
+            "body": "Les conversations à examiner apparaissent ici.",
+            "title": "Rien à examiner"
+          },
+          "unread": {
+            "body": "Les nouveaux messages apparaissent ici jusqu’à ce que vous les lisiez.",
+            "title": "Aucune conversation non lue"
+          }
+        }
       },
       "sync": {
         "comments": "Synchroniser les commentaires",

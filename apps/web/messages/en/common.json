@@ -1316,7 +1316,25 @@
         "dmsTitle": "No direct messages yet",
         "inboxBody": "Your accounts are connected. Sync now to collect the latest comments and direct messages.",
         "inboxTitle": "No conversations yet",
-        "unsupportedBody": "Your connected accounts do not support syncing this conversation type. Conversations will appear here when available."
+        "unsupportedBody": "Your connected accounts do not support syncing this conversation type. Conversations will appear here when available.",
+        "views": {
+          "archived": {
+            "body": "Conversations you archive appear here.",
+            "title": "No archived conversations"
+          },
+          "resolved": {
+            "body": "Conversations you resolve appear here.",
+            "title": "No resolved conversations"
+          },
+          "review": {
+            "body": "Conversations that need your review appear here.",
+            "title": "Nothing to review"
+          },
+          "unread": {
+            "body": "New messages appear here until you read them.",
+            "title": "No unread conversations"
+          }
+        }
       },
       "sync": {
         "comments": "Sync comments",
