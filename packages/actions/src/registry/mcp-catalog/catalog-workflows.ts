@@ -109,10 +109,10 @@ export const MCP_INSTALLABLE_WORKFLOWS: Readonly<Record<string, string>> = {
 };
 
 const SAVED_WORKFLOW_ID_SOURCE =
-  '^(?:[0-9a-fA-F]{24}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$';
+  '^(?:c[a-z0-9]{24}|[0-9a-fA-F]{24}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$';
 const SAVED_WORKFLOW_ID_PATTERN = new RegExp(SAVED_WORKFLOW_ID_SOURCE);
 
-/** Saved workflow ids are UUIDs or 24-character hex ids; anything else is a catalog key. */
+/** Saved workflow ids are cuids; older shapes are UUIDs and 24-character hex ids. */
 export function isSavedWorkflowId(id: string): boolean {
   return SAVED_WORKFLOW_ID_PATTERN.test(id);
 }

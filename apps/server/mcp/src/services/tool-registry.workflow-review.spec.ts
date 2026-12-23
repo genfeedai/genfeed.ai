@@ -1,3 +1,4 @@
+import { testId } from '@helpers/testing/test-id.helper';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { ClientService } from '@mcp/services/client.service';
@@ -14,7 +15,7 @@ import type { ServerContext } from '@modelcontextprotocol/server';
 import type { HttpService } from '@nestjs/axios';
 import { describe, expect, it, vi } from 'vitest';
 
-const WORKFLOW_ID = '0123456789abcdef01234567';
+const WORKFLOW_ID = testId('workflow');
 const inspect = {
   name: 'check_job',
   arguments: { action: 'workflow_run', input: { runId: 'run-1' } },

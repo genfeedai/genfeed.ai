@@ -9,7 +9,8 @@ import {
   MCP_RUNNABLE_WORKFLOWS,
 } from './catalog-workflows';
 
-const SAVED_ID = '0b9f6c0e-3b0a-4c39-9a53-6f3f1f0c7d11';
+/** The shape Prisma gives a saved workflow: `c` and 24 characters. */
+const SAVED_ID = `cworkflow${'1'.padStart(16, '0')}`;
 
 interface Choice {
   const?: string;
@@ -52,7 +53,7 @@ describe('catalog workflows manage_workflow can start', () => {
   it.each([
     ['execute_workflow', { workflowId: 'daily-trends-digest' }],
     ['execute_workflow', { workflowId: SAVED_ID }],
-    ['execute_workflow', { workflowId: '0123456789abcdef01234567' }],
+    ['execute_workflow', { workflowId: 'a'.repeat(24) }],
     ['install_system_workflow', { canonicalId: 'daily-trends-digest' }],
     ['create_post', { workflowId: 'anything' }],
   ])('%s accepts %j', (name, args) => {

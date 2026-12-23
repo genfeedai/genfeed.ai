@@ -1,3 +1,4 @@
+import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ClientService } from '@mcp/services/client.service';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
@@ -41,8 +42,9 @@ describe('manage_workflow runs only what its definition lists', () => {
 
   it.each([
     ['execute', { workflowId: 'ad-remix-review' }],
+    ['execute', { workflowId: testId('workflow') }],
     ['install', { canonicalId: 'daily-trends-digest' }],
-  ])('%s sends a listed id to the API', async (action, input) => {
+  ])('%s sends a listed or saved id to the API', async (action, input) => {
     const { reached } = await callWorkflow(action, input);
     expect(reached.length).toBeGreaterThan(0);
   });
