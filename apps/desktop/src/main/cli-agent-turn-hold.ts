@@ -22,7 +22,8 @@ export interface CliAgentTurnHoldClient {
 export class CliAgentTurnHold {
   /** The running turn ends the hold from here on, not the launch. */
   isHandedOver = false;
-  onLost: (() => void) | null = null;
+  private hasEnded = false;
+  private endTurn: (() => void) | null = null;
   private timer: NodeJS.Timeout | null;
 
   constructor(
@@ -57,13 +58,20 @@ export class CliAgentTurnHold {
       .catch(() => undefined);
   }
 
+  /** Runs once when the turn has to end, at once if that already happened. */
+  onEnd(endTurn: () => void): void {
+    this.endTurn = endTurn;
+    if (this.hasEnded) endTurn();
+  }
+
   private async renew(): Promise<void> {
     const isHeld = await this.client
       .renewLocalTurn(this.threadId, this.turnId, this.hold.fence)
       .catch(() => true);
     if (!isHeld && this.timer) {
       this.stop();
-      this.onLost?.();
+      this.hasEnded = true;
+      this.endTurn?.();
     }
   }
 }

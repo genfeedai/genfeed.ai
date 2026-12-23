@@ -737,7 +737,7 @@ export class DesktopCliAgentRuntimeService {
     this.turns.set(params.request.turnId, turn);
     if (params.hold) {
       params.hold.isHandedOver = true;
-      params.hold.onLost = () => turn.cancel('cancelled');
+      params.hold.onEnd(() => turn.cancel('cancelled'));
     }
     params.emit({ phase: 'ready', type: 'startup-phase' });
     this.options.log?.(
