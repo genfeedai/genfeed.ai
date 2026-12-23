@@ -1,9 +1,14 @@
+import type { WorkflowExecutionProgressService } from '@api/collections/workflows/services/workflow-execution-progress.service';
 import { EVENT_TYPE_TO_NODE_TYPE } from '@api/collections/workflows/services/workflow-executor.constants';
-import type {
-  ExecutableNode,
-  ExecutableWorkflow,
-  NodeExecutionResult,
+import { WORKFLOW_NODE_RESULT_SKIPPED } from '@genfeedai/contracts';
+import {
+  createSkippedNodeResult,
+  type ExecutableNode,
+  type ExecutableWorkflow,
+  getExecutableNodeOperationId,
+  type NodeExecutionResult,
 } from '@genfeedai/workflows/engine';
+import { traced } from '@libs/tracing/traced';
 
 export interface WorkflowInitialNodeSelection {
   respectLocks?: boolean;
@@ -41,6 +46,36 @@ export function prepopulateInitialWorkflowLockedNodes(
     }
   }
 }
+
+/** Records the variation branches this run was not asked for as skipped. */
+export const recordSkippedVariations = traced(
+  'recordSkippedVariations',
+  async (
+    progress: Pick<WorkflowExecutionProgressService, 'trackNodeResult'>,
+    skippedNodes: ExecutableNode[],
+    state: {
+      executionId: string;
+      nodeResults: Map<string, NodeExecutionResult>;
+      startedAt: Date;
+    },
+  ): Promise<void> => {
+    for (const node of skippedNodes) {
+      const result = createSkippedNodeResult(node.id, state.startedAt);
+      state.nodeResults.set(node.id, result);
+      await progress.trackNodeResult(
+        state.executionId,
+        node.id,
+        getExecutableNodeOperationId(node),
+        {
+          completedAt: result.completedAt,
+          creditsUsed: result.creditsUsed,
+          startedAt: result.startedAt,
+          status: WORKFLOW_NODE_RESULT_SKIPPED,
+        },
+      );
+    }
+  },
+);
 
 /** Marks the outputs a resume job passed back in as already run. */
 export function seedCachedNodeOutputs(

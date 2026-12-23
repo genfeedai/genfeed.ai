@@ -25,6 +25,7 @@ import {
 } from '@api/collections/workflows/utils/workflow-graph-run-result.util';
 import {
   prepopulateInitialWorkflowLockedNodes,
+  recordSkippedVariations,
   seedCachedNodeOutputs,
 } from '@api/collections/workflows/utils/workflow-initial-node-state.util';
 import {
@@ -41,14 +42,15 @@ import {
   restorePersistedGraphBranches,
 } from '@api/collections/workflows/utils/workflow-node-retry-eligibility.util';
 import { findParkedRunResult } from '@api/collections/workflows/utils/workflow-parked-run.util';
+import {
+  isWaitingNodeResult,
+  suspendWaitingNode,
+} from '@api/collections/workflows/utils/workflow-waiting-node.util';
 import { WorkflowFundingAdmissionClosedException } from '@api/exceptions/business-logic.exception';
 import { workflowGenerationOperationId } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { getActionDefinition } from '@genfeedai/actions';
-import {
-  WORKFLOW_NODE_RESULT_SKIPPED,
-  WorkflowExecutionStatus,
-} from '@genfeedai/contracts';
+import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import type {
   ExecutableNode,
   ExecutableWorkflow,
@@ -56,7 +58,6 @@ import type {
   NodeExecutionResult,
 } from '@genfeedai/workflows/engine';
 import {
-  createSkippedNodeResult,
   getExecutableNodeOperationId,
   planPartialExecution,
 } from '@genfeedai/workflows/engine';
@@ -69,6 +70,8 @@ type GraphRunOptions = {
   respectLocks?: boolean;
   selectedNodeIds?: string[];
   startedAt: Date;
+  /** The step this pass resumes the run for, when it stopped to wait. */
+  wokenNodeId?: string;
   workflowLabel: string;
 };
 
@@ -179,6 +182,7 @@ export class WorkflowNodeGraphRunnerService {
     const state = initialized.state;
     const parked = await findParkedRunResult(state, this.executionsService);
     if (parked) {
+      await this.runWokenNode(state);
       return parked;
     }
     const pending = [...state.executionOrder];
@@ -257,6 +261,15 @@ export class WorkflowNodeGraphRunnerService {
     return finalizeGraphRunResult(state);
   }
 
+  /** A delay or gate elsewhere holds the rest of the run, not the woken step. */
+  @Traced()
+  private async runWokenNode(state: GraphExecutionState): Promise<void> {
+    const nodeId = state.options.wokenNodeId;
+    if (nodeId && this.areNodeDependenciesReady(state, nodeId)) {
+      await this.executeGraphNode(state, nodeId);
+    }
+  }
+
   @Traced()
   private async initializeGraphExecution(input: {
     executionId: string;
@@ -300,7 +313,7 @@ export class WorkflowNodeGraphRunnerService {
         state.nodeResults,
         state.completedNodes,
       );
-    await this.recordSkippedVariations(skippedNodes, state);
+    await recordSkippedVariations(this.progressService, skippedNodes, state);
     await reopenRetryableFailedNodes({
       completedNodes: state.completedNodes,
       edges: state.workflow.edges,
@@ -356,28 +369,6 @@ export class WorkflowNodeGraphRunnerService {
       state.executionOrder = partialPlan.executionOrder;
     }
     return { kind: 'ready', state };
-  }
-
-  @Traced()
-  private async recordSkippedVariations(
-    skippedNodes: ExecutableNode[],
-    state: GraphExecutionState,
-  ): Promise<void> {
-    for (const node of skippedNodes) {
-      const result = createSkippedNodeResult(node.id, state.startedAt);
-      state.nodeResults.set(node.id, result);
-      await this.progressService.trackNodeResult(
-        state.executionId,
-        node.id,
-        getExecutableNodeOperationId(node),
-        {
-          completedAt: result.completedAt,
-          creditsUsed: result.creditsUsed,
-          startedAt: result.startedAt,
-          status: WORKFLOW_NODE_RESULT_SKIPPED,
-        },
-      );
-    }
   }
 
   @Traced()
@@ -662,6 +653,14 @@ export class WorkflowNodeGraphRunnerService {
               (signal) => executeNode(signal),
             )
           : await executeNode();
+      if (isWaitingNodeResult(node, initialResult)) {
+        await suspendWaitingNode(state, node, initialResult, {
+          lease: claimed.durableLease,
+          nodeClaims: this.nodeClaimService,
+          progress: this.progressService,
+        });
+        return { kind: 'suspended' };
+      }
       const settled = await this.settleNodeContinuation(
         state,
         node,

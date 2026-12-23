@@ -953,6 +953,54 @@ describe('WorkflowExecutionQueueService', () => {
     });
   });
 
+  describe('queueWaitingNodeWakeUp', () => {
+    const wakeUp = {
+      executionId: 'exec-1',
+      nodeId: 'agent-run',
+      organizationId: 'org-1',
+      triggerEvent: createTriggerEvent(),
+      userId: 'user-1',
+      workflowId: 'wf-1',
+    };
+
+    it('resumes the run at once, with no output for the waiting step', async () => {
+      await service.queueWaitingNodeWakeUp(wakeUp);
+
+      expect(mockQueue.add).toHaveBeenCalledWith(
+        'delay-resume',
+        expect.objectContaining({
+          delayResumeData: expect.objectContaining({
+            delayNodeId: 'agent-run',
+            executionId: 'exec-1',
+            nodeOutputCache: {},
+          }),
+        }),
+        expect.objectContaining({ delay: 0 }),
+      );
+    });
+
+    it('adds nothing while an earlier wake-up is still queued', async () => {
+      mockQueue.getJob.mockResolvedValue({ getState: async () => 'waiting' });
+
+      await service.queueWaitingNodeWakeUp(wakeUp);
+
+      expect(mockQueue.add).not.toHaveBeenCalled();
+    });
+
+    it('can wake the same step again once its last wake-up is done', async () => {
+      const remove = vi.fn().mockResolvedValue(undefined);
+      mockQueue.getJob.mockResolvedValue({
+        getState: async () => 'completed',
+        remove,
+      });
+
+      await service.queueWaitingNodeWakeUp(wakeUp);
+
+      expect(remove).toHaveBeenCalled();
+      expect(mockQueue.add).toHaveBeenCalled();
+    });
+  });
+
   describe('upsertWorkflowScheduler', () => {
     it('should upsert a job scheduler keyed on the workflow id', async () => {
       await service.upsertWorkflowScheduler({

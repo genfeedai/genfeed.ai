@@ -2,6 +2,7 @@ import {
   AgentDailyCreditLimitError,
   readStrategyDailySpend,
   resolveStrategyDailyLimit,
+  type StrategyCreditState,
   type StrategyDailySpend,
   type StrategySpendAdmissionRequest,
   syncStrategyDailySpend,
@@ -41,22 +42,23 @@ export class AgentStrategySpendService {
     });
   }
 
-  /** Whether a run started now would be given anything. */
-  async hasDailyCredit(
+  /** Whether a run started now would be given anything, and if not, why. */
+  async readCreditState(
     organizationId: string,
     strategyId: string,
-  ): Promise<boolean> {
+  ): Promise<StrategyCreditState> {
     const { limit, timezone } = await this.readLimit(
       organizationId,
       strategyId,
     );
-    if (limit === null) return true;
+    if (limit === null) return 'free';
     const spend = await this.readDailySpend(
       organizationId,
       strategyId,
       timezone,
     );
-    return spend.committedCredits < limit;
+    if (spend.spentCredits >= limit) return 'used_up';
+    return spend.committedCredits < limit ? 'free' : 'held';
   }
 
   /**

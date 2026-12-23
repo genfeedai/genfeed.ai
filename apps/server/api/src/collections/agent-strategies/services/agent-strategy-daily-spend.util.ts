@@ -48,6 +48,13 @@ export interface StrategyDailySpend {
   dayEnd: Date;
 }
 
+/**
+ * Whether a run started now would be given anything: `held` means the limit is
+ * reached only by what runs in progress may still spend, so credits can come
+ * free; `used_up` means settled spend alone reaches it.
+ */
+export type StrategyCreditState = 'free' | 'held' | 'used_up';
+
 export interface StrategySpendAdmissionRequest<T> {
   organizationId: string;
   strategyId: string;

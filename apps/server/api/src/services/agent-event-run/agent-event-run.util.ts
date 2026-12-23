@@ -7,6 +7,7 @@ import {
   AGENT_EVENT_RUN_DAILY_CAP_DEFAULT,
   AGENT_EVENT_RUN_DAILY_CAP_MAX,
   AGENT_EVENT_TEXT_MAX_LENGTH,
+  AGENT_EVENT_WAITING_REASON,
 } from './agent-event-run.constants';
 
 /**
@@ -53,4 +54,13 @@ export function resolveAgentEventDailyCap(value: unknown): number {
     return AGENT_EVENT_RUN_DAILY_CAP_DEFAULT;
   }
   return Math.min(cap, AGENT_EVENT_RUN_DAILY_CAP_MAX);
+}
+
+/** Whether the step's output says its event still waits for credits. */
+export function isWaitingAgentEventOutput(output: unknown): boolean {
+  return (
+    typeof output === 'object' &&
+    output !== null &&
+    (output as { reason?: unknown }).reason === AGENT_EVENT_WAITING_REASON
+  );
 }
