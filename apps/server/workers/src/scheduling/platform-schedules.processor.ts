@@ -90,6 +90,8 @@ export class PlatformSchedulesProcessor extends WorkerHost {
         this.workflowSchedules.recoverWorkspaceTaskRollups(),
       [PLATFORM_SCHEDULED_TASKS.AGENT_TRANSFER_RECOVERY]: () =>
         this.workflowSchedules.recoverAgentTransfers(),
+      [PLATFORM_SCHEDULED_TASKS.AGENT_EVENT_WAITS]: () =>
+        this.workflowSchedules.wakeWaitingAgentEvents(),
     } satisfies Partial<Record<SystemSweepTaskName, PlatformTaskHandler>>;
   }
 

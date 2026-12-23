@@ -740,4 +740,38 @@ describe('WorkflowNodeClaimService (#2359)', () => {
       }),
     ).resolves.toBeNull();
   });
+
+  it('gives back only a claim this worker still holds (#14337)', async () => {
+    const lease = {
+      executionId: 'exec-1',
+      leaseOwnerId: 'owner-1',
+      nodeId: 'agent-run',
+      organizationId: 'org-1',
+    };
+    let held = [{ ...lease, status: 'running' }];
+    const claims = new WorkflowNodeClaimService(
+      {
+        workflowNodeClaim: {
+          deleteMany: async ({ where }: { where: Record<string, string> }) => {
+            const kept = held.filter((claim) =>
+              Object.entries(where).some(
+                ([key, value]) => claim[key as keyof typeof claim] !== value,
+              ),
+            );
+            const count = held.length - kept.length;
+            held = kept;
+            return { count };
+          },
+        },
+      } as never,
+      logger as never,
+    );
+
+    await expect(
+      claims.release({ ...lease, leaseOwnerId: 'owner-2' }),
+    ).rejects.toThrow();
+    expect(held).toHaveLength(1);
+    await claims.release(lease);
+    expect(held).toHaveLength(0);
+  });
 });

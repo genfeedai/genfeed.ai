@@ -7,6 +7,7 @@ import { PLATFORM_WORKFLOW_SCHEDULE_SOURCE } from '@api/collections/workflows/sy
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
+import { AgentEventWaitService } from '@api/services/agent-event-run/agent-event-wait.service';
 import { TaskOrchestratorService } from '@api/services/task-orchestration/task-orchestrator.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -117,6 +118,7 @@ export class PlatformWorkflowSchedulesService {
     private readonly pendingExecutions: PendingWorkflowExecutionReconcileService,
     private readonly taskOrchestrator: TaskOrchestratorService,
     private readonly moduleAccess: OrganizationModuleAccessService,
+    private readonly agentEventWaits: AgentEventWaitService,
   ) {}
 
   async reconcileContinuations(): Promise<void> {
@@ -125,6 +127,10 @@ export class PlatformWorkflowSchedulesService {
 
   async reconcilePendingExecutions(): Promise<void> {
     await this.pendingExecutions.reconcile();
+  }
+
+  async wakeWaitingAgentEvents(): Promise<void> {
+    await this.agentEventWaits.wakeWaitingEvents();
   }
 
   async recoverWorkspaceTaskRollups(): Promise<void> {

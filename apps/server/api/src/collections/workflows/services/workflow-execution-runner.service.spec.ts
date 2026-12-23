@@ -2,7 +2,11 @@ import { sumPersistedNodeCredits } from '@api/collections/workflow-executions/se
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
 import { WorkflowExecutionRunnerService } from '@api/collections/workflows/services/workflow-execution-runner.service';
 import type { DelayResumeJobData } from '@api/collections/workflows/services/workflow-executor.types';
-import { WorkflowExecutionStatus, WorkflowStatus } from '@genfeedai/contracts';
+import {
+  WorkflowExecutionStatus,
+  WorkflowExecutionTrigger,
+  WorkflowStatus,
+} from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock(
@@ -304,4 +308,68 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
     expect(result.status).toBe(WorkflowExecutionStatus.COMPLETED);
     expect(prisma.workflow.update).not.toHaveBeenCalled();
   });
+
+  it.each([
+    WorkflowExecutionStatus.CANCELLED,
+    WorkflowExecutionStatus.COMPLETED,
+  ])(
+    'runs nothing for a run that settled as %s while it waited (#14337)',
+    async (status) => {
+      executionsService.findOne.mockResolvedValue({
+        startedAt: new Date('2026-01-01T00:00:00.000Z'),
+        status,
+        userId: 'user-1',
+        workflowVersionId: 'version-1',
+      });
+
+      const result = await runner.resumeAfterDelay(jobData);
+
+      expect(result.status).toBe(status);
+      expect(graphRunner.executeNodeGraph).not.toHaveBeenCalled();
+      expect(executionsService.completeExecution).not.toHaveBeenCalled();
+    },
+  );
+
+  it('hands back the job of a second delay, so the run is resumed again (#14337)', async () => {
+    const nextDelay = { ...jobData, delayNodeId: 'delay-2' };
+    graphRunner.executeNodeGraph.mockResolvedValue({
+      _delayJobData: nextDelay,
+      nodeResults: new Map(),
+      runId: 'execution-1',
+      startedAt: new Date(),
+      status: 'running',
+      totalCreditsUsed: 0,
+      workflowId: 'workflow-1',
+    });
+    finalizer.mapRunResultToExecutionStatus.mockReturnValue(
+      WorkflowExecutionStatus.RUNNING,
+    );
+
+    await expect(runner.resumeAfterDelay(jobData)).resolves.toMatchObject({
+      _delayJobData: nextDelay,
+      status: WorkflowExecutionStatus.RUNNING,
+    });
+  });
+
+  it.each([
+    [WorkflowExecutionTrigger.EVENT, WorkflowStatus.ACTIVE],
+    [WorkflowExecutionTrigger.SCHEDULED, WorkflowStatus.ACTIVE],
+    [WorkflowExecutionTrigger.MANUAL, WorkflowStatus.FAILED],
+  ])(
+    'leaves the workflow of a resumed %s run that fails %s (#14337)',
+    async (trigger, expected) => {
+      executionsService.findOne.mockResolvedValue({
+        trigger,
+        userId: 'user-1',
+        workflowVersionId: 'version-1',
+      });
+      graphRunner.executeNodeGraph.mockRejectedValue(new Error('node failed'));
+
+      await runner.resumeAfterDelay(jobData);
+
+      expect(prisma.workflow.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { status: expected } }),
+      );
+    },
+  );
 });

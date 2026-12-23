@@ -235,6 +235,15 @@ const ENQUEUED_JOB_STATES = new Set<string>([
   'failed',
 ]);
 
+/** One resume job per run and node, however often it is asked for. */
+function delayedResumeJobId(executionId: string, nodeId: string): string {
+  const identity = createHash('sha256')
+    .update(`${executionId}:${nodeId}`)
+    .digest('hex')
+    .slice(0, 32);
+  return `workflow-delay-${identity}`;
+}
+
 function requireQueueJobId(
   jobId: string | undefined,
   operation: string,
@@ -538,10 +547,6 @@ export class WorkflowExecutionQueueService {
     ) {
       throw new Error('Invalid queued organization module execution context');
     }
-    const identity = createHash('sha256')
-      .update(`${data.executionId}:${data.delayNodeId}`)
-      .digest('hex')
-      .slice(0, 32);
     const queue = this.queueByName(queueName);
     const job = await queue.add(
       'delay-resume',
@@ -555,7 +560,7 @@ export class WorkflowExecutionQueueService {
         attempts: 3,
         backoff: { delay: 5000, type: 'exponential' },
         delay: delayMs,
-        jobId: `workflow-delay-${identity}`,
+        jobId: delayedResumeJobId(data.executionId, data.delayNodeId),
         removeOnComplete: 200,
         removeOnFail: 100,
       },
@@ -569,6 +574,39 @@ export class WorkflowExecutionQueueService {
     });
 
     return requireQueueJobId(job.id, 'queueing a delayed workflow resume');
+  }
+
+  /**
+   * Resume a run whose step waits for something no job is timed for (#14337).
+   * The step ran without finishing, so it carries no output and runs again.
+   * A step may be woken more than once: a finished wake-up gives its job id
+   * back, and one still queued or running stands for this one.
+   */
+  async queueWaitingNodeWakeUp(
+    input: Pick<
+      DelayResumeJobData,
+      | 'executionId'
+      | 'organizationId'
+      | 'triggerEvent'
+      | 'userId'
+      | 'workflowId'
+    > & { nodeId: string },
+  ): Promise<void> {
+    const { nodeId, ...run } = input;
+    const reservation = await reserveIdempotentJob(
+      this.executionQueue,
+      delayedResumeJobId(run.executionId, nodeId),
+    );
+    if (reservation.alreadyQueued) return;
+    await this.queueDelayedResume(
+      {
+        ...run,
+        delayNodeId: nodeId,
+        nodeOutputCache: {},
+        remainingNodeIds: [],
+      },
+      0,
+    );
   }
 
   /**

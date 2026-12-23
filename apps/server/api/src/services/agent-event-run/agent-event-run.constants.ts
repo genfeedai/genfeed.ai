@@ -14,5 +14,23 @@ export const AGENT_EVENT_RUN_WINDOW_MS = 24 * 60 * 60 * 1000;
  */
 export const AGENT_EVENT_RUN_CLAIM_LEASE_MS = 10 * 60 * 1000;
 
+/**
+ * How long an event may wait, from its arrival, for credits held by the
+ * agent's runs in progress.
+ */
+export const AGENT_EVENT_RUN_MAX_WAIT_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How long after its wait ended a run still gets to finish the step itself.
+ * Past that its workflow cannot be resumed, and the run is closed instead.
+ */
+export const AGENT_EVENT_RUN_WAIT_GRACE_MS = 60 * 60 * 1000;
+
+/** The workflow step that starts an agent run from an event. */
+export const AGENT_EVENT_RUN_ACTION_ID = 'agentEventRun';
+
+/** The reason a step reports while its event waits. The step is not finished. */
+export const AGENT_EVENT_WAITING_REASON = 'waiting_for_credits';
+
 /** Event text longer than this is cut before it reaches the agent. */
 export const AGENT_EVENT_TEXT_MAX_LENGTH = 4000;
