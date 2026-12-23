@@ -549,14 +549,28 @@ it('resets the missing-execution count when the lookup succeeds again', async ()
 });
 
 describe('a quiet run on a computer (#14336)', () => {
-  const recover = async (status: string, error?: string) => {
+  const reply = (turnId: string) => ({
+    content: `Reply of ${turnId}`,
+    createdAt: '2026-10-08T20:14:00.000Z',
+    id: `server-${turnId}`,
+    metadata: { externalRuntime: { turnId } },
+    role: 'assistant',
+    threadId: 'thread-1',
+  });
+  const recover = async (status: string, error?: string, turnId = 'turn-0') => {
     const snapshot = recoverySnapshot();
     snapshot.activeRun = { error, runId: 'desktop-cli:turn-1', status };
     const deps = { ...recoveryDeps(snapshot), markRunStalled: vi.fn() };
-    const pending = { ...recoveryPending(), runId: 'desktop-cli:turn-1' };
-    for (let polls = 0; polls < 10; polls += 1) {
-      await resolveStreamFromMessages(pending, deps as never);
-    }
+    // The page shows the turn before under an id of its own.
+    deps.apiService.getMessages.mockResolvedValue([reply(turnId)]);
+    const pending = {
+      ...recoveryPending(),
+      initiatedAt: Date.now(),
+      requireRunId: false,
+      runId: 'desktop-cli:turn-1',
+      startedAt: null,
+    };
+    await resolveStreamFromMessages(pending, deps as never);
     expect(deps.apiService.getWorkflowExecution).not.toHaveBeenCalled();
     return deps;
   };
@@ -564,16 +578,35 @@ describe('a quiet run on a computer (#14336)', () => {
   it('is waited for as long as its computer reports in', async () => {
     const deps = await recover('running');
 
-    expect(deps.scheduleCompletionWatchdog).toHaveBeenCalledTimes(10);
+    expect(deps.scheduleCompletionWatchdog).toHaveBeenCalledOnce();
     expect(deps.markRunStalled).not.toHaveBeenCalled();
     expect(deps.setError).not.toHaveBeenCalled();
   });
 
   it('fails with what the server says once its computer went quiet', async () => {
-    const deps = await recover('failed', 'The computer stopped answering.');
+    const reason = 'The computer running this turn stopped answering.';
+    const deps = await recover('failed', reason);
 
-    expect(deps.setError).toHaveBeenCalledWith(
-      expect.stringContaining('The computer stopped answering.'),
+    expect(formatAgentError(deps.setError.mock.lastCall?.[0])).toMatchObject({
+      recovery: expect.stringContaining('Genfeed Desktop is open there'),
+      title: 'Computer stopped answering',
+    });
+    expect(deps.updateThreadSummary).toHaveBeenLastCalledWith(
+      'thread-1',
+      expect.objectContaining({ runStatus: 'failed' }),
+    );
+  });
+
+  it('settles on the reply its own turn saved', async () => {
+    const deps = await recover('completed', undefined, 'turn-1');
+
+    expect(deps.setError).toHaveBeenCalledWith(null);
+    expect(deps.updateThreadSummary).toHaveBeenLastCalledWith(
+      'thread-1',
+      expect.objectContaining({
+        lastAssistantPreview: 'Reply of turn-1',
+        runStatus: 'completed',
+      }),
     );
   });
 });

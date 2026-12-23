@@ -20,7 +20,6 @@ import { AgentThreadSharesService } from '@api/collections/agent-threads/service
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import { BrandsCoreModule } from '@api/collections/brands/brands-core.module';
-import { MembersModule } from '@api/collections/members/members.module';
 import { MentionsModule } from '@api/collections/mentions/mentions.module';
 import { OrganizationsCoreModule } from '@api/collections/organizations/organizations-core.module';
 import { UsersCoreModule } from '@api/collections/users/users-core.module';
@@ -51,7 +50,6 @@ import { Module } from '@nestjs/common';
   ],
   imports: [
     BrandAccessModule,
-    MembersModule,
     MentionsModule,
     AgentMessagesModule,
     UsersCoreModule,

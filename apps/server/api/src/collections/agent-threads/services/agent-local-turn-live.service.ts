@@ -3,7 +3,10 @@ import type { AgentTurnClaimHandle } from '@api/collections/agent-threads/interf
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import { AgentStreamPublisherService } from '@api/services/agent-orchestrator/agent-stream-publisher.service';
-import { buildAgentLocalRunId } from '@genfeedai/contracts/constants';
+import {
+  AGENT_LOCAL_TURN_STOP_EVENT_TYPE,
+  buildAgentLocalRunId,
+} from '@genfeedai/contracts/constants';
 import type {
   AgentLocalTurnLiveEvent,
   IAgentExternalTurnInput,
@@ -55,14 +58,7 @@ export class AgentLocalTurnLiveService {
           start,
         ),
       );
-      await this.publisher.publishLocalTurnStart({
-        content: start.userMessage,
-        model: start.model ?? start.runtimeKey,
-        runId: buildAgentLocalRunId(claim.turnId),
-        startedAt: new Date().toISOString(),
-        threadId: claim.threadId,
-        userId,
-      });
+      await this.publishStart(turn, start);
     }
 
     const { added, ...state } = await this.claims.recordLive(claim, {
@@ -73,6 +69,33 @@ export class AgentLocalTurnLiveService {
     });
     if (added) await this.publish(turn, batch.events, added);
     return state;
+  }
+
+  /**
+   * Makes the turn the thread's active run, so every client follows it like a
+   * cloud run. Safe to repeat: the events are recorded once.
+   */
+  private async publishStart(
+    { threadId, turnId, userId }: LocalTurnRef,
+    start: NonNullable<IAgentLocalTurnLiveBatch['start']>,
+  ): Promise<void> {
+    const runId = buildAgentLocalRunId(turnId);
+    const model = start.model ?? start.runtimeKey;
+    const startedAt = new Date().toISOString();
+    await this.publisher.persistThreadEvent(threadId, {
+      commandId: `turn-requested:${runId}`,
+      payload: { content: start.userMessage, model, startedAt },
+      runId,
+      type: 'thread.turn_requested',
+      userId,
+    });
+    await this.publisher.publishStreamStart({
+      model,
+      runId,
+      startedAt,
+      threadId,
+      userId,
+    });
   }
 
   private async publish(
@@ -87,7 +110,17 @@ export class AgentLocalTurnLiveService {
       if (event.type === 'text') {
         const token = event.text.slice(0, end - offset);
         if (token) {
-          await this.publisher.publishLocalTurnText({ ...run, offset, token });
+          // It arrives in batches, so it is not buffered again. `offset` lets a
+          // client that joined mid-turn put it after the text it already has.
+          await this.publisher.publishAgentChat({
+            data: {
+              ...run,
+              offset,
+              timestamp: new Date().toISOString(),
+              token,
+            },
+            type: 'agent:token',
+          });
         }
         offset += token.length;
         continue;
@@ -170,10 +203,13 @@ export class AgentLocalTurnLiveService {
     if (result !== 'asked') return false;
     // The computer also reads the request when it next reports in.
     await this.settle(turn, () =>
-      this.publisher.publishLocalTurnStop({
-        runId: buildAgentLocalRunId(turn.turnId),
-        threadId: turn.threadId,
-        userId,
+      this.publisher.publishAgentChat({
+        data: {
+          runId: buildAgentLocalRunId(turn.turnId),
+          threadId: turn.threadId,
+          userId,
+        },
+        type: AGENT_LOCAL_TURN_STOP_EVENT_TYPE,
       }),
     );
     return true;

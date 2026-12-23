@@ -173,8 +173,12 @@ export async function resolveStreamFromMessages(
   pending: PendingStreamCompletion,
   deps: ResolveStreamFromMessagesDeps,
 ): Promise<void> {
+  const isLocalRun = readAgentLocalTurnId(pending.runId) !== null;
   const hasExceededGracePeriod =
     Date.now() - pending.initiatedAt >= STREAM_COMPLETION_GRACE_PERIOD_MS;
+  // The server knows at once when a computer went quiet: no need to wait.
+  let isOver = hasExceededGracePeriod;
+  let localRunError: string | undefined;
   let settled = false;
 
   try {
@@ -191,7 +195,7 @@ export async function resolveStreamFromMessages(
       pending.runId,
       {
         notBefore: pending.startedAt,
-        requireRunId: pending.requireRunId === true,
+        requireRunId: isLocalRun || pending.requireRunId === true,
       },
     );
 
@@ -211,7 +215,7 @@ export async function resolveStreamFromMessages(
       completedExecution?.status === WorkflowExecutionStatus.COMPLETED;
 
     if (!recoveredAssistantMessage && !isCompletedWithoutReply) {
-      if (!hasExceededGracePeriod) {
+      if (!hasExceededGracePeriod && !isLocalRun) {
         deps.scheduleCompletionWatchdog();
         return;
       }
@@ -245,6 +249,10 @@ export async function resolveStreamFromMessages(
         return;
       }
 
+      if (isLocalRun && persistedExecution) {
+        isOver = true;
+        localRunError = persistedExecution.error;
+      }
       throw new Error(
         persistedExecution?.error ||
           'Agent run did not finish before the recovery timeout.',
@@ -316,7 +324,7 @@ export async function resolveStreamFromMessages(
     if (!deps.isCurrentPending(pending)) {
       return;
     }
-    if (!hasExceededGracePeriod) {
+    if (!isOver) {
       deps.scheduleCompletionWatchdog();
       return;
     }
@@ -339,12 +347,13 @@ export async function resolveStreamFromMessages(
     });
     if (deps.isThreadVisible(pending.threadId)) {
       deps.setError(
-        serializeAgentError({
-          detail: failure,
-          message: 'Agent run recovery timed out',
-          source: 'stream_recovery',
-          status: 408,
-        }),
+        localRunError ??
+          serializeAgentError({
+            detail: failure,
+            message: 'Agent run recovery timed out',
+            source: 'stream_recovery',
+            status: 408,
+          }),
       );
       deps.setActiveRunStatus('failed');
       deps.resetStreamState();

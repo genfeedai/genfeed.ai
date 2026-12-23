@@ -15,7 +15,9 @@ import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { LocalTurnBudget } from '@api/helpers/guards/api-key/local-turn-budget.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
@@ -79,6 +81,7 @@ export class AgentLocalTurnsController {
 
   @Post(':turnId/renewals')
   @RolesDecorator(...WRITE_ROLES)
+  @LocalTurnBudget()
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RateLimit({ limit: 120, scope: 'user', windowMs: 60_000 })
   @ApiOperation({ summary: 'Keep the hold of a running local turn' })
@@ -128,8 +131,10 @@ export class AgentLocalTurnsController {
   }
 
   @Post(':turnId/live-batches')
+  @LocalTurnBudget()
+  @RolesDecorator(...WRITE_ROLES)
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
-  @RateLimit({ limit: 1_200, scope: 'user', windowMs: 60_000 })
+  @RateLimit({ limit: 600, scope: 'user', windowMs: 60_000 })
   @ApiOperation({ summary: 'Show what a running local turn just did' })
   async recordLive(
     @Param('threadId') threadId: string,
@@ -150,6 +155,7 @@ export class AgentLocalTurnsController {
 
   /** Stop works from every client of the thread's owner, and only theirs. */
   @Post(':turnId/stops')
+  @RolesDecorator(...WRITE_ROLES)
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RateLimit({ limit: 60, scope: 'user', windowMs: 60_000 })
   @ApiOperation({ summary: 'Stop a local turn on the computer that runs it' })

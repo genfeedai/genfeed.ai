@@ -1,6 +1,7 @@
 import { captureAgentRunRestore } from '@genfeedai/agent/hooks/agent-chat-stream.restore-guard';
 import {
   captureAgentStreamHydration,
+  disposeAgentStreamEntry,
   findAgentStreamEntry,
 } from '@genfeedai/agent/hooks/agent-chat-stream.runtime';
 import type {
@@ -64,6 +65,9 @@ export function followSnapshotRun(
   markStreamLive: () => void,
 ): void {
   if (isDesktopCliTurnRunningHere(threadId)) return;
+  // The record of a run that ended here would bring its result back.
+  const ended = findAgentStreamEntry(threadId);
+  if (ended && ended.terminalAt !== null) disposeAgentStreamEntry(ended);
   markStreamLive();
   const text = snapshot.activeRun?.liveText;
   if (!text) return;

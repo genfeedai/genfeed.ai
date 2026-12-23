@@ -3,6 +3,7 @@ import { AgentThreadsModule } from '@api/collections/agent-threads/agent-threads
 import { AgentLocalTurnsController } from '@api/collections/agent-threads/controllers/agent-local-turns.controller';
 import { AgentThreadTurnsController } from '@api/collections/agent-threads/controllers/agent-thread-turns.controller';
 import { AgentLocalTurnLiveService } from '@api/collections/agent-threads/services/agent-local-turn-live.service';
+import { MembersModule } from '@api/collections/members/members.module';
 import { MentionsModule } from '@api/collections/mentions/mentions.module';
 import { UsersCoreModule } from '@api/collections/users/users-core.module';
 import { AgentStreamPublisherModule } from '@api/services/agent-orchestrator/agent-stream-publisher.module';
@@ -17,6 +18,7 @@ import { Module } from '@nestjs/common';
   imports: [
     AgentThreadsModule,
     AgentMessagesModule,
+    MembersModule,
     MentionsModule,
     UsersCoreModule,
     AgentStreamPublisherModule,

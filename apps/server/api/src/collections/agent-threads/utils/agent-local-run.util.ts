@@ -6,6 +6,7 @@ import {
   resolveAgentRuntimeState,
 } from '@genfeedai/contracts';
 import { readAgentLocalTurnId } from '@genfeedai/contracts/constants';
+import { traced } from '@libs/tracing/traced';
 
 export interface LocalRunExecution {
   completedAt: Date | null;
@@ -42,30 +43,35 @@ function readState(status: string | undefined): AgentRuntimeState {
  * The turns computers still hold, by thread. Threads whose snapshot shows no
  * open local run are not looked up, so most reads ask the database nothing.
  */
-export async function readHeldLocalTurns(
-  prisma: Pick<PrismaService, 'agentTurnClaim'>,
-  organizationId: string,
-  snapshots: ReadonlyMap<string, RunSnapshot>,
-): Promise<Map<string, HeldLocalTurn>> {
-  const threadIds = [...snapshots]
-    .filter(([, snapshot]) => readOpenLocalTurnId(snapshot))
-    .map(([threadId]) => threadId);
-  if (threadIds.length === 0) return new Map();
-  const rows = await prisma.agentTurnClaim.findMany({
-    select: { liveText: true, threadId: true, turnId: true },
-    where: {
-      deviceId: { not: null },
-      expiresAt: { gt: new Date() },
-      organizationId,
-      threadId: { in: threadIds },
-    },
-  });
-  return new Map(
-    rows.flatMap(({ liveText, threadId, turnId }) =>
-      turnId ? [[threadId, { liveText, turnId }] as const] : [],
-    ),
-  );
-}
+export const readHeldLocalTurns = traced(
+  'readHeldLocalTurns',
+  async (
+    prisma: Pick<PrismaService, 'agentTurnClaim'>,
+    organizationId: string,
+    snapshots: ReadonlyMap<string, RunSnapshot>,
+  ): Promise<Map<string, HeldLocalTurn>> => {
+    const threadIds = [...snapshots]
+      .filter(([, snapshot]) => readOpenLocalTurnId(snapshot))
+      .map(([threadId]) => threadId);
+    if (threadIds.length === 0) return new Map();
+    const rows = await prisma.agentTurnClaim.findMany({
+      select: { liveText: true, threadId: true, turnId: true },
+      // One row per thread.
+      take: threadIds.length,
+      where: {
+        deviceId: { not: null },
+        expiresAt: { gt: new Date() },
+        organizationId,
+        threadId: { in: threadIds },
+      },
+    });
+    return new Map(
+      rows.flatMap(({ liveText, threadId, turnId }) =>
+        turnId ? [[threadId, { liveText, turnId }] as const] : [],
+      ),
+    );
+  },
+);
 
 /**
  * The thread's newest run. A local run has no workflow execution, so it is

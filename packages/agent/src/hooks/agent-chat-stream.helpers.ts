@@ -4,6 +4,7 @@ import type {
   AgentUiAction,
 } from '@genfeedai/agent/models/agent-chat.model';
 import { isMutationApprovalReplacement } from '@genfeedai/agent/utils/is-mutation-approval-replacement.util';
+import { buildAgentLocalRunId } from '@genfeedai/contracts/constants';
 
 /**
  * True when a send failed in a way that leaves it unknown whether the server
@@ -64,6 +65,15 @@ export function collectAssistantMessageIds(
   return ids;
 }
 
+/** The run that wrote a reply. A reply from a computer names its turn. */
+function readReplyRunId(message: AgentChatMessage): string | undefined {
+  const turnId = message.metadata?.externalRuntime?.turnId;
+  return (
+    message.metadata?.runId ??
+    (turnId ? buildAgentLocalRunId(turnId) : undefined)
+  );
+}
+
 /**
  * The reply that settles a run the socket did not. A reply stamped with the
  * run's id is its own, even when it is already loaded (one fetch can load the
@@ -81,7 +91,7 @@ export function findRecoveredAssistantMessage(
   if (runId) {
     for (let index = messages.length - 1; index >= 0; index -= 1) {
       const message = messages[index];
-      if (message?.role === 'assistant' && message.metadata?.runId === runId) {
+      if (message?.role === 'assistant' && readReplyRunId(message) === runId) {
         return message;
       }
     }
@@ -92,7 +102,7 @@ export function findRecoveredAssistantMessage(
     if (message?.role !== 'assistant' || preAssistantIds.has(message.id)) {
       continue;
     }
-    if (message.metadata?.runId) {
+    if (readReplyRunId(message)) {
       // Another run's reply; with no run tracked, any new reply settles it.
       if (!runId) {
         return message;

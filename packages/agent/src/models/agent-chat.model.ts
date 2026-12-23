@@ -32,6 +32,8 @@ import type { StructuredProgressDebugPayload } from '@genfeedai/utils/progress/s
 export interface AgentChatMessageMetadata {
   /** The thread scope the server wrote this reply under. */
   agentScope?: AgentScopeMetadata;
+  /** Set on a reply that a member's computer wrote. */
+  externalRuntime?: { turnId?: string };
   /**
    * Set when the run that wrote this reply failed without throwing (a
    * structured failure): the reply is its result, and the run failed.

@@ -5,7 +5,6 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { EntityIdUtil } from '@api/helpers/utils/entity-id/entity-id.util';
 import { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
-import { AGENT_LOCAL_TURN_STOP_EVENT_TYPE } from '@genfeedai/contracts/constants';
 import type {
   AgentDashboardOperation,
   AgentUIBlock,
@@ -134,7 +133,7 @@ export class AgentStreamPublisherService {
     };
   }
 
-  private async publishAgentChat(message: AgentChatMessage): Promise<void> {
+  async publishAgentChat(message: AgentChatMessage): Promise<void> {
     await this.redisService.publish(CHANNEL, await this.withAudience(message));
   }
 
@@ -269,7 +268,7 @@ export class AgentStreamPublisherService {
       });
   }
 
-  private async persistThreadEvent(
+  async persistThreadEvent(
     threadId: string,
     params: {
       commandId: string;
@@ -442,60 +441,6 @@ export class AgentStreamPublisherService {
     await this.publishAgentChat({
       data: { ...data, timestamp: new Date().toISOString() },
       type: 'agent:stream_start',
-    });
-  }
-
-  /**
-   * A turn that runs on a member's computer began (#14336). It becomes the
-   * thread's active run, so every client follows it like a cloud run. Safe to
-   * repeat: the events are recorded once.
-   */
-  async publishLocalTurnStart(data: {
-    content: string;
-    model: string;
-    runId: string;
-    startedAt: string;
-    threadId: string;
-    userId: string;
-  }): Promise<void> {
-    const { content, ...start } = data;
-    await this.persistThreadEvent(data.threadId, {
-      commandId: `turn-requested:${data.runId}`,
-      payload: { content, model: data.model, startedAt: data.startedAt },
-      runId: data.runId,
-      type: 'thread.turn_requested',
-      userId: data.userId,
-    });
-    await this.publishStreamStart(start);
-  }
-
-  /**
-   * Text a local turn wrote. It arrives in batches already, so it is not
-   * buffered again. `offset` is its place in the reply, which lets a client
-   * that joined mid-turn put it after the text its snapshot had.
-   */
-  async publishLocalTurnText(data: {
-    offset: number;
-    runId: string;
-    threadId: string;
-    token: string;
-    userId: string;
-  }): Promise<void> {
-    await this.publishAgentChat({
-      data: { ...data, timestamp: new Date().toISOString() },
-      type: 'agent:token',
-    });
-  }
-
-  /** Asks the computer running a local turn to stop it now. */
-  async publishLocalTurnStop(data: {
-    runId: string;
-    threadId: string;
-    userId: string;
-  }): Promise<void> {
-    await this.publishAgentChat({
-      data,
-      type: AGENT_LOCAL_TURN_STOP_EVENT_TYPE,
     });
   }
 

@@ -81,7 +81,7 @@ export function readAgentLocalTurnId(
 }
 
 /** How often a running local turn sends what is new to the thread. */
-export const AGENT_LOCAL_TURN_LIVE_INTERVAL_MS = 500;
+export const AGENT_LOCAL_TURN_LIVE_INTERVAL_MS = 1_000;
 export const AGENT_LOCAL_TURN_LIVE_MAX_EVENTS = 200;
 export const AGENT_LOCAL_TURN_LIVE_MAX_TEXT = 20_000;
 

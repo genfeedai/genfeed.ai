@@ -52,10 +52,12 @@ describe('AgentLocalTurnLiveService', () => {
       new Proxy(
         {},
         {
-          get: (_target, name) => async (data: Record<string, unknown>) => {
-            if (isPublishFailing) throw new Error('Redis is down');
-            published.push([String(name), data]);
-          },
+          get:
+            (_target, name) =>
+            async (...args: Record<string, unknown>[]) => {
+              if (isPublishFailing) throw new Error('Redis is down');
+              published.push([String(name), args.at(-1) ?? {}]);
+            },
         },
       ) as never,
       createMockLogger(),
@@ -77,8 +79,17 @@ describe('AgentLocalTurnLiveService', () => {
     expect(addMessage).toHaveBeenCalledWith({ id: 'user-message' });
     expect(published).toEqual([
       [
-        'publishLocalTurnStart',
-        expect.objectContaining({ ...run, content: 'Plan my week' }),
+        'persistThreadEvent',
+        expect.objectContaining({
+          commandId: `turn-requested:${run.runId}`,
+          payload: expect.objectContaining({ content: 'Plan my week' }),
+          runId: run.runId,
+          type: 'thread.turn_requested',
+        }),
+      ],
+      [
+        'publishStreamStart',
+        expect.objectContaining({ ...run, model: 'local/claude-cli' }),
       ],
     ]);
   });
@@ -102,13 +113,19 @@ describe('AgentLocalTurnLiveService', () => {
     await service.record(turn, { events, sequence: 2 });
 
     expect(published).toMatchObject([
-      ['publishLocalTurnText', { ...run, offset: 10, token: 'Looking' }],
+      [
+        'publishAgentChat',
+        { data: { ...run, offset: 10, token: 'Looking' }, type: 'agent:token' },
+      ],
       ['publishToolStart', { ...run, toolCallId: 'turn-1:1' }],
       [
         'publishToolComplete',
         { ...run, status: 'completed', toolCallId: 'turn-1:1' },
       ],
-      ['publishLocalTurnText', { ...run, offset: 17, token: ' done' }],
+      [
+        'publishAgentChat',
+        { data: { ...run, offset: 17, token: ' done' }, type: 'agent:token' },
+      ],
     ]);
   });
 
@@ -160,7 +177,7 @@ describe('AgentLocalTurnLiveService', () => {
   });
 
   it.each([
-    ['asked', true, ['publishLocalTurnStop']],
+    ['asked', true, ['publishAgentChat']],
     ['ended', false, ['publishWorkEvent', 'publishError']],
     ['idle', false, []],
   ] as const)('stops a turn: %s', async (result, isStopping, calls) => {
