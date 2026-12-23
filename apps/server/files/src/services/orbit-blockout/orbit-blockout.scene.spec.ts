@@ -1,0 +1,165 @@
+import {
+  figurePositions,
+  type OrbitBlockoutScene,
+  orbitCamera,
+  renderOrbitFrame,
+} from '@files/services/orbit-blockout/orbit-blockout.scene';
+import { ORBIT_BLOCKOUT_MOVES } from '@genfeedai/contracts/constants';
+
+const FPS = 24;
+const scene = (
+  overrides: Partial<OrbitBlockoutScene> = {},
+): OrbitBlockoutScene => ({
+  characters: 1,
+  durationSeconds: 8,
+  height: 1280,
+  move: 'snap',
+  width: 720,
+  ...overrides,
+});
+const times = ({ durationSeconds }: OrbitBlockoutScene): number[] =>
+  Array.from({ length: durationSeconds * FPS + 1 }, (_, frame) => frame / FPS);
+
+const FIGURE_COLORS = {
+  blue: ([r, g, b]: number[]) => b > r * 2 && b > g * 1.2,
+  red: ([r, g, b]: number[]) => r > g * 3 && r > b * 3,
+  yellow: ([r, g, b]: number[]) => r > 100 && g > 80 && b < 20,
+} as const;
+
+/** The x and y extent of every polygon drawn in one figure's color. */
+function figureExtent(svg: string, color: keyof typeof FIGURE_COLORS) {
+  const points = [
+    ...svg.matchAll(/<polygon points="([^"]+)" fill="rgb\(([^)]+)\)"/g),
+  ]
+    .filter(([, , fill]) =>
+      FIGURE_COLORS[color]((fill as string).split(',').map(Number)),
+    )
+    .flatMap(([, list]) =>
+      (list as string)
+        .split(' ')
+        .map((point) => point.split(',').map(Number) as [number, number]),
+    );
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  return {
+    bottom: Math.max(...ys),
+    left: Math.min(...xs),
+    right: Math.max(...xs),
+    top: Math.min(...ys),
+  };
+}
+
+describe('orbit blockout', () => {
+  it.each(ORBIT_BLOCKOUT_MOVES)(
+    '%s travels one way around one fixed pivot',
+    (move) => {
+      const shot = scene({ move });
+      const cameras = times(shot).map((seconds) => orbitCamera(shot, seconds));
+      const [first] = cameras;
+
+      expect(first?.angle).toBe(0);
+      for (const [index, camera] of cameras.entries()) {
+        const previous = cameras[index - 1];
+        expect(camera.target).toEqual(first?.target);
+        if (!previous) continue;
+        expect(camera.angle).toBeGreaterThan(previous.angle);
+        // The push-in is steady, so the distance never jumps between angles.
+        const change =
+          Math.hypot(previous.position[0], previous.position[2]) -
+          Math.hypot(camera.position[0], camera.position[2]);
+        expect(change).toBeGreaterThan(0);
+        expect(change).toBeLessThan(0.05);
+      }
+    },
+  );
+
+  it('stands on the side the angle names', () => {
+    const shot = scene({ move: 'smooth' });
+    const [x, , z] = orbitCamera(shot, 2).position;
+    expect(orbitCamera(shot, 2).angle).toBe(90);
+    expect(x).toBeGreaterThan(1);
+    expect(z).toBeCloseTo(0);
+  });
+
+  it.each(['snap', 'smooth'] as const)('%s ends where it began', (move) => {
+    expect(orbitCamera(scene({ move }), 8).angle).toBeCloseTo(360);
+  });
+
+  it('holds each snapped angle, then whips an eighth of the way round', () => {
+    const angles = [1, 1.6, 2].map((t) => orbitCamera(scene(), t).angle);
+    expect(angles[0]).toBeCloseTo(45);
+    expect(angles[1]).toBeCloseTo(49.5);
+    expect(angles[2]).toBeCloseTo(90);
+  });
+
+  it.each([4, 10, 15])('makes the same eight stops in %i seconds', (length) => {
+    const shot = scene({ durationSeconds: length });
+    for (let stop = 0; stop < 8; stop += 1)
+      expect(orbitCamera(shot, (length * stop) / 8).angle).toBeCloseTo(
+        stop * 45,
+      );
+  });
+
+  it('jumps far enough on a cut to read as a new angle', () => {
+    const shot = scene({ move: 'cuts' });
+    const jump =
+      orbitCamera(shot, 3).angle - orbitCamera(shot, 3 - 1 / FPS).angle;
+    expect(jump).toBeGreaterThanOrEqual(30);
+  });
+
+  it.each([
+    [1, 720, 1280],
+    [2, 720, 1280],
+    [3, 720, 1280],
+    [3, 1280, 720],
+  ])(
+    'keeps %i characters whole and centered at %ix%i from every side',
+    (characters, width, height) => {
+      const shot = scene({ characters, height, move: 'smooth', width });
+      const colors = (['red', 'blue', 'yellow'] as const).slice(0, characters);
+      for (const seconds of times(shot).filter((_, index) => index % 6 === 0)) {
+        const svg = renderOrbitFrame(shot, seconds);
+        const extents = colors.map((color) => figureExtent(svg, color));
+        const left = Math.min(...extents.map((extent) => extent.left));
+        const right = Math.max(...extents.map((extent) => extent.right));
+        expect(left).toBeGreaterThan(0);
+        expect(right).toBeLessThan(width);
+        expect(Math.min(...extents.map(({ top }) => top))).toBeGreaterThan(0);
+        expect(Math.max(...extents.map(({ bottom }) => bottom))).toBeLessThan(
+          height,
+        );
+        expect(Math.abs((left + right) / 2 - width / 2)).toBeLessThan(
+          width * 0.12,
+        );
+      }
+    },
+  );
+
+  it.each([2, 3])(
+    'never hides one of %i characters at a held angle',
+    (characters) => {
+      const positions = figurePositions(characters);
+      for (let stop = 0; stop < 8; stop += 1) {
+        const angle = (stop * Math.PI) / 4;
+        const sideways = positions
+          .map(([x, , z]) => x * Math.cos(angle) - z * Math.sin(angle))
+          .sort((a, b) => a - b);
+        for (const [index, value] of sideways.entries()) {
+          if (index > 0)
+            expect(value - (sideways[index - 1] as number)).toBeGreaterThan(
+              0.35,
+            );
+        }
+      }
+    },
+  );
+
+  it('opens with red, blue and yellow from left to right', () => {
+    const svg = renderOrbitFrame(scene({ characters: 3 }), 0);
+    const [red, blue, yellow] = (['red', 'blue', 'yellow'] as const).map(
+      (color) => figureExtent(svg, color).left,
+    );
+    expect(red).toBeLessThan(blue as number);
+    expect(blue).toBeLessThan(yellow as number);
+  });
+});

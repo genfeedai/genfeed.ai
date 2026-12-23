@@ -36,6 +36,7 @@ describe('workflow presentation node registry', () => {
       'effect-color-grade',
       'effect-ken-burns',
       'effect-label-composite',
+      'orbitBlockout',
       'effect-portrait-blur',
       'effect-split-screen',
       'effect-text-overlay',

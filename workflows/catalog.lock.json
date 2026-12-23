@@ -21,6 +21,10 @@
       "sha256": "4cd983f8ace5ce35fba6d7e8aaa194c54deaa6bf0c3d0fba1180e2fdc84c0b23"
     },
     {
+      "path": "blockout-character-orbit/workflow.json",
+      "sha256": "f54e100baf12cc391bc573935bd2606a36f238bd45fb76e642e9fcdca8b9b787"
+    },
+    {
       "path": "camera-motion-test/workflow.json",
       "sha256": "a00958adf73c99730bcc18e77204dfeb043fd1d1fa6341d1dd1a5c297aae3526"
     },
@@ -246,7 +250,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "e48338a3dda96a5b6ea05e85e74f6f477d7f4671",
-  "sourceCommittedAt": "2026-12-22T08:35:13.000Z",
+  "sourceCommit": "924adb82023255321733297778128aa821ef9367",
+  "sourceCommittedAt": "2026-12-23T16:11:28.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

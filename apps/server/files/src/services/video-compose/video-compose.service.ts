@@ -9,7 +9,14 @@ import {
   LabelLockService,
   type LabelLockShape,
 } from '@files/services/label-lock/label-lock.service';
+import { OrbitBlockoutService } from '@files/services/orbit-blockout/orbit-blockout.service';
 import { UploadService } from '@files/services/upload/upload.service';
+import {
+  ORBIT_BLOCKOUT_MAX_CHARACTERS,
+  ORBIT_BLOCKOUT_MOVES,
+  ORBIT_BLOCKOUT_SECONDS,
+  type OrbitBlockoutMove,
+} from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
   HttpException,
@@ -23,6 +30,9 @@ const VIDEO_DOWNLOAD_LIMIT_BYTES = 500 * 1024 * 1024;
 const MAX_LABEL_CHARS = 80;
 const MIN_FONT_SIZE = 8;
 const MAX_FONT_SIZE = 400;
+/** Reference-video models refuse a guide clip smaller than this on a side. */
+const MIN_BLOCKOUT_SIDE = 480;
+const MAX_BLOCKOUT_SIDE = 1920;
 const COLOR_PATTERN = /^(#[0-9a-fA-F]{6}|[a-z]{3,20})$/;
 
 export type SplitScreenRequest = {
@@ -51,6 +61,15 @@ export type LabelCompositeRequest = {
   videoUrl: string;
 };
 
+export type OrbitBlockoutRequest = {
+  characters: number;
+  durationSeconds: number;
+  height: number;
+  move: OrbitBlockoutMove;
+  outputKey?: string;
+  width: number;
+};
+
 export type VideoComposeResponse = {
   duration: number;
   publicUrl: string;
@@ -63,9 +82,15 @@ type ComposeSource = { extension: '.mp4' | '.png'; url: string };
 const video = (url: string): ComposeSource => ({ extension: '.mp4', url });
 const image = (url: string): ComposeSource => ({ extension: '.png', url });
 
+const isWholeNumberIn = (value: unknown, min: number, max: number): boolean =>
+  Number.isInteger(value) &&
+  (value as number) >= min &&
+  (value as number) <= max;
+
 /**
- * Stacks two videos into one frame, sets a text label on one video, or paints
- * product label artwork over the marker on a product in one video.
+ * Stacks two videos into one frame, sets a text label on one video, paints
+ * product label artwork over the marker on a product in one video, or draws a
+ * blockout of characters with the camera travelling around them.
  */
 @Injectable()
 export class VideoComposeService {
@@ -75,6 +100,8 @@ export class VideoComposeService {
     @Inject(UploadService) private readonly uploadService: UploadService,
     @Inject(LabelLockService)
     private readonly labelLockService: LabelLockService,
+    @Inject(OrbitBlockoutService)
+    private readonly orbitBlockoutService: OrbitBlockoutService,
     @Optional() private readonly configService?: ConfigService,
   ) {}
 
@@ -186,8 +213,41 @@ export class VideoComposeService {
     );
   }
 
+  async orbitBlockout(
+    body: OrbitBlockoutRequest,
+  ): Promise<VideoComposeResponse> {
+    const { characters, durationSeconds, height, width } = body;
+    const move = ORBIT_BLOCKOUT_MOVES.find((option) => option === body.move);
+    const { max, min } = ORBIT_BLOCKOUT_SECONDS;
+    if (
+      !move ||
+      !isWholeNumberIn(characters, 1, ORBIT_BLOCKOUT_MAX_CHARACTERS) ||
+      !isWholeNumberIn(durationSeconds, min, max) ||
+      ![width, height].every(
+        (side) =>
+          isWholeNumberIn(side, MIN_BLOCKOUT_SIDE, MAX_BLOCKOUT_SIDE) &&
+          side % 2 === 0,
+      )
+    ) {
+      throw new HttpException(
+        `A blockout needs 1 to ${ORBIT_BLOCKOUT_MAX_CHARACTERS} characters, ${min} to ${max} seconds, a move (${ORBIT_BLOCKOUT_MOVES.join(', ')}) and even sides of ${MIN_BLOCKOUT_SIDE} to ${MAX_BLOCKOUT_SIDE} pixels`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    return this.run('orbit-blockout', [], body.outputKey, (_inputs, output) =>
+      this.orbitBlockoutService.render(
+        { characters, durationSeconds, height, move, width },
+        output,
+      ),
+    );
+  }
+
   private async run(
-    kind: 'label-composite' | 'split-screen' | 'text-overlay',
+    kind:
+      | 'label-composite'
+      | 'orbit-blockout'
+      | 'split-screen'
+      | 'text-overlay',
     sources: readonly ComposeSource[],
     outputKey: string | undefined,
     render: (inputs: string[], output: string) => Promise<void>,
