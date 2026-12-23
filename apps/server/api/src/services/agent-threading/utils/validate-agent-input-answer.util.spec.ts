@@ -225,6 +225,14 @@ describe('validateAgentInputAnswer with batched questions', () => {
     );
   });
 
+  it('accepts a retry of a saved answer that new answers may not give', () => {
+    const saved = { ...BATCH, answer: 'Dental', status: 'resolved' };
+    expect(answerBatch('Dental', undefined, saved)).toBe('Dental');
+    expect(() => answerBatch('Fame', undefined, saved)).toThrow(
+      'This request was already answered.',
+    );
+  });
+
   it('accepts one free answer when every question takes typed text', () => {
     const request = {
       ...BATCH,

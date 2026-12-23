@@ -768,6 +768,7 @@ export function useAgentChatContainer({
       let handoff: AgentRunHandoff | null = null;
       setIsSubmittingInputRequest(true);
       setError(null);
+      useAgentChatStore.getState().setRefusedInputRequestId(null);
       clearPendingInputRequest();
       try {
         const workEventId = `input-resolved-${request.inputRequestId}`;
@@ -834,6 +835,7 @@ export function useAgentChatContainer({
         });
         // No run failed: the question is still open, and it says itself that
         // the answer was not saved. Undo the optimistic "submitted" step.
+        currentState.setRefusedInputRequestId(request.inputRequestId);
         if (currentState.activeThreadId === request.threadId) {
           addWorkEvent({
             createdAt: new Date().toISOString(),

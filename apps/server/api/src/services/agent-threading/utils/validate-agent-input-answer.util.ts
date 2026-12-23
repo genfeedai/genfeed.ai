@@ -31,8 +31,12 @@ export function validateAgentInputAnswer(
 
   const answer = typeof params.answer === 'string' ? params.answer.trim() : '';
   if (!answer) throw new BadRequestException('An answer is required.');
-  if (request.status === 'resolved' && request.answer !== answer)
-    throw new BadRequestException('This request was already answered.');
+  if (request.status === 'resolved') {
+    if (request.answer !== answer)
+      throw new BadRequestException('This request was already answered.');
+    // Already accepted and saved: a retry only repairs its delivery.
+    return answer;
+  }
   const questions = Array.isArray(request.questions)
     ? (request.questions as AgentInputRequestQuestion[])
     : [];

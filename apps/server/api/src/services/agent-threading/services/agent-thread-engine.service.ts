@@ -528,8 +528,12 @@ export class AgentThreadEngineService {
     )
       throw new BadRequestException('This request was already answered.');
     const answer = validateAgentInputAnswer(request, params);
-    const optionIds = params.optionIds;
-    params = { ...params, answer };
+    // A retry repeats the saved selection, whatever it sends.
+    const optionIds =
+      request.status === 'resolved'
+        ? (request.optionIds as string[] | undefined)
+        : params.optionIds;
+    params = { ...params, answer, optionIds };
     // Same-answer retries repair event delivery without rewriting snapshot state.
     if (request.status === 'pending') {
       const updatedRequests = inputRequests.map((item, index) =>

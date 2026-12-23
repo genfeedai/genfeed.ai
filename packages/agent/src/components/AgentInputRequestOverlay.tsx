@@ -1,4 +1,5 @@
 import type { AgentInputRequestOverlayProps } from '@genfeedai/agent/components/agent-input-request-overlay.types';
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import {
   buildPendingInputSubmission,
   derivePendingInputProgress,
@@ -89,8 +90,15 @@ export function AgentInputRequestOverlay({
 
   const answers = isControlled ? controlledAnswers : localAnswers;
   const questionIndex = controlledQuestionIndex ?? localQuestionIndex;
-  // A clicked choice is submitted here even when the composer holds the draft.
-  const submissionError = controlledSubmissionError ?? localSubmissionError;
+  // Sending an answer unmounts its question, so a refusal is read from the
+  // store: the local error belongs to the instance that is gone.
+  const isRefused = useAgentChatStore(
+    (state) => state.refusedInputRequestId === request.inputRequestId,
+  );
+  const submissionError =
+    controlledSubmissionError ??
+    localSubmissionError ??
+    (isRefused ? translate('failed') : null);
 
   const progress = useMemo(
     () => derivePendingInputProgress(questions, answers, questionIndex),
