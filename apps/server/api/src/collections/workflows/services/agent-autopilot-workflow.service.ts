@@ -12,6 +12,7 @@ import { CreditsUtilsService } from '@api/collections/credits/services/credits.u
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import {
   executeDueProactiveStrategy,
+  type LoadedRunBrief,
   type ProactiveDispatchDatabaseConfig,
   type ProactiveDispatchOwnership,
   withProactiveDispatchLock,
@@ -700,7 +701,7 @@ export class AgentAutopilotWorkflowService {
     strategy: AgentStrategySnapshot,
     remainingBudget: number,
   ) {
-    return runForMemberBrands(
+    return runForMemberBrands<LoadedRunBrief>(
       this.brandAccess,
       { organizationId: strategy.organizationId, userId: strategy.userId },
       strategy.brandId,
@@ -722,7 +723,6 @@ export class AgentAutopilotWorkflowService {
       },
       async () => ({
         brief: await this.buildRunBrief(strategy, remainingBudget),
-        performanceSnapshot: undefined,
       }),
     );
   }

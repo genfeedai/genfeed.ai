@@ -35,6 +35,11 @@ export type ProactiveDispatchOwnership = {
   verifyOwned(): Promise<void>;
 };
 
+export type LoadedRunBrief = {
+  brief: ProactiveRunBrief;
+  performanceSnapshot?: AgentStrategyPerformanceSnapshot;
+};
+
 type ProactiveDispatchContext = {
   prisma: PrismaService;
   workflowRunner: Pick<SystemWorkflowRunnerService, 'enqueueWorkflow'>;
@@ -54,10 +59,7 @@ type ProactiveDispatchContext = {
   loadRunBrief(
     strategy: AgentStrategySnapshot,
     remainingBudget: number,
-  ): Promise<{
-    brief: ProactiveRunBrief;
-    performanceSnapshot?: AgentStrategyPerformanceSnapshot;
-  }>;
+  ): Promise<LoadedRunBrief>;
   resolveStrategyThread(
     strategy: AgentStrategySnapshot,
     ownership: ProactiveDispatchOwnership,

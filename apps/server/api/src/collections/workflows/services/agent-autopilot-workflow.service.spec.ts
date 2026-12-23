@@ -98,6 +98,7 @@ describe('AgentAutopilotWorkflowService atomic actions', () => {
       {} as never,
       { get: () => undefined },
       {} as never,
+      {} as never,
     );
 
     const discovery = await service.discoverCreditResetStrategies('org-1', {
@@ -156,6 +157,7 @@ describe('AgentAutopilotWorkflowService.resetCreditWindow', () => {
       {} as never,
       {} as never,
       { get: () => undefined },
+      {} as never,
       {} as never,
     );
     const result = await service.resetCreditWindow('org-1', {
@@ -994,6 +996,7 @@ describe('AgentAutopilotWorkflowService.discoverProactiveStrategies', () => {
       {} as never,
       { get: () => undefined },
       {} as never,
+      {} as never,
     );
 
     const result = await service.discoverProactiveStrategies('org-1', {
@@ -1044,6 +1047,7 @@ describe('AgentAutopilotWorkflowService.discoverProactiveStrategies', () => {
       {} as never,
       { get: () => undefined },
       {} as never,
+      {} as never,
     );
 
     const result = await service.discoverProactiveStrategies('org-1', {
@@ -1085,6 +1089,7 @@ describe('AgentAutopilotWorkflowService.discoverProactiveStrategies', () => {
       {} as never,
       {} as never,
       { get: () => undefined },
+      {} as never,
       {} as never,
     );
 
