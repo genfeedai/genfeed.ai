@@ -1,4 +1,3 @@
-import { safeSharp } from '@libs/media/safe-sharp.util';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
@@ -6,6 +5,7 @@ import {
   type OrbitBlockoutScene,
   renderOrbitFrame,
 } from '@files/services/orbit-blockout/orbit-blockout.scene';
+import { safeSharp } from '@libs/media/safe-sharp.util';
 import { Inject, Injectable } from '@nestjs/common';
 
 const FPS = 24;
