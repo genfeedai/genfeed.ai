@@ -64,10 +64,10 @@ export function ConnectorsModalTrail({
 
   return createPortal(
     <>
-      <BreadcrumbItem>
+      <BreadcrumbItem className="min-w-0">
         <BreadcrumbLink asChild>
           <Button
-            className="cursor-pointer"
+            className="block min-w-0 cursor-pointer truncate"
             onClick={onBack}
             variant={ButtonVariant.UNSTYLED}
             withWrapper={false}
