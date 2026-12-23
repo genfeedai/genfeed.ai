@@ -349,7 +349,6 @@ export class AiInfluencerService {
       'Requirements:',
       '- Be authentic and engaging',
       `- Hashtags at the end: ${describeChannelHashtagRule(CredentialPlatform.INSTAGRAM)}, each naming what the photo shows`,
-      '- Keep it under 280 characters for Twitter compatibility',
       '- Do NOT include any URLs or links',
       '- Do NOT use emojis excessively (1-2 max)',
       '- Write ONLY the caption text, nothing else',

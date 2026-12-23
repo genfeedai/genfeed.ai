@@ -17,9 +17,9 @@ import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
 import { FormInput } from '@ui/primitives/input.form';
 import { FormSelectField } from '@ui/primitives/select.form';
-
 import { Switch } from '@ui/primitives/switch';
 import { Textarea } from '@ui/primitives/textarea';
+import { isCharacterCountOnly } from '@ui-constants/platform-char-limit.constant';
 import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
@@ -53,6 +53,7 @@ export default function ModalPostSimpleFields({
   charLimit,
   currentLength,
   isOverLimit,
+  isLongPostLikelyRefused,
   isTitleRequired,
   isTitleError,
   composer,
@@ -248,7 +249,10 @@ export default function ModalPostSimpleFields({
                   <span
                     className={`text-xs ${isOverLimit ? 'text-destructive' : 'text-foreground/60'}`}
                   >
-                    {currentLength} / {charLimit}
+                    {isCharacterCountOnly(selectedPlatform, currentLength) &&
+                    !isOverLimit
+                      ? currentLength
+                      : `${currentLength} / ${charLimit}`}
                   </span>
                 </div>
               }
@@ -286,6 +290,12 @@ export default function ModalPostSimpleFields({
               edited={form.watch('description') || ''}
             />
 
+            {isLongPostLikelyRefused ? (
+              <Alert role="status" size="sm" variant="warning">
+                {composerTranslate('longPostsUnavailable')}
+              </Alert>
+            ) : null}
+
             {composer?.hasXTarget ? (
               <div className="space-y-1">
                 <Switch
@@ -302,11 +312,6 @@ export default function ModalPostSimpleFields({
                       })
                     : composerTranslate('splitIntoThreadHelp')}
                 </p>
-                {composer.isLongPost ? (
-                  <p className="text-xs text-foreground/60">
-                    {composerTranslate('longPostHelp')}
-                  </p>
-                ) : null}
                 {composer.hasLinkCost ? (
                   <Alert role="status" size="sm" variant="warning">
                     {composerTranslate('linkCostHelp')}

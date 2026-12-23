@@ -99,12 +99,21 @@ describe('TwitterPipelineController', () => {
   describe('publish', () => {
     it('should call service.publish', async () => {
       service.publish.mockResolvedValue({ success: true });
-      await controller.publish('org-1', {
-        brandId: 'b',
-        text: 'hi',
-        type: TwitterPublishType.REPLY,
-      });
-      expect(service.publish).toHaveBeenCalled();
+      await controller.publish(
+        'org-1',
+        { brandId: 'b', text: 'hi', type: TwitterPublishType.REPLY },
+        { userId: 'user-1' } as never,
+      );
+      expect(service.publish).toHaveBeenCalledWith(
+        'org-1',
+        'b',
+        {
+          targetTweetId: undefined,
+          text: 'hi',
+          type: TwitterPublishType.REPLY,
+        },
+        'user-1',
+      );
     });
   });
 });

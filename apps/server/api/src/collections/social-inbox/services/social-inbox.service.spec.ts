@@ -38,6 +38,7 @@ import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertio
 import { createSystemWorkflowRunnerMock } from '@api/shared/testing/system-workflow-runner-mock';
 import {
   ActionOrigin,
+  MemberRole,
   Platform,
   SocialConversationType,
 } from '@genfeedai/contracts';
@@ -48,8 +49,15 @@ import {
   BadGatewayException,
   BadRequestException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
+
+const runtime = vi.hoisted(() => ({ cloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.cloud,
+}));
 
 vi.mock('@sentry/nestjs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@sentry/nestjs')>()),
@@ -160,6 +168,7 @@ type StorePost = {
 
 type PrismaMock = {
   $transaction: ReturnType<typeof vi.fn>;
+  member: { findFirst: ReturnType<typeof vi.fn> };
   credential: {
     findFirst: ReturnType<typeof vi.fn>;
     findMany: ReturnType<typeof vi.fn>;
@@ -379,6 +388,7 @@ function createContext(): TestContext {
 
   const prisma = {
     $transaction: vi.fn(),
+    member: { findFirst: vi.fn().mockResolvedValue(null) },
     credential: {
       findFirst: vi
         .fn()
@@ -4814,6 +4824,51 @@ describe('SocialInboxService', () => {
         workflowRunId: 'run-1',
       });
       expect(youtubeService.postCommentReply).toHaveBeenCalledOnce();
+    });
+
+    describe('hosted', () => {
+      beforeEach(() => {
+        runtime.cloud = true;
+      });
+      afterEach(() => {
+        runtime.cloud = false;
+      });
+
+      function asMember(
+        context: ReturnType<typeof createContext>,
+        brandIds: string[],
+      ) {
+        context.prisma.member.findFirst.mockResolvedValue({
+          brands: brandIds.map((id) => ({ id })),
+          role: { key: MemberRole.CREATOR },
+        });
+      }
+
+      it('sends for a run whose person is assigned the brand', async () => {
+        const context = createContext();
+        asMember(context, ['brand-1']);
+        const inbound = await ingestComment(context.service);
+
+        const result = await replyAsWorkflow(
+          context.service,
+          inbound.conversationId,
+          reply(),
+        );
+
+        expect(result.status).toBe('sent');
+        expect(context.youtubeService.postCommentReply).toHaveBeenCalledOnce();
+      });
+
+      it('sends nothing for a run whose person is not assigned the brand', async () => {
+        const context = createContext();
+        asMember(context, ['brand-2']);
+        const inbound = await ingestComment(context.service);
+
+        await expect(
+          replyAsWorkflow(context.service, inbound.conversationId, reply()),
+        ).rejects.toThrow(ForbiddenException);
+        expect(context.youtubeService.postCommentReply).not.toHaveBeenCalled();
+      });
     });
 
     it('drafts a YouTube reply when no member saved the workflow version', async () => {

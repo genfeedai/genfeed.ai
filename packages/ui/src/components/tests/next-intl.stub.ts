@@ -903,7 +903,8 @@ const UI_TEST_MESSAGES = {
       splitIntoThreadHelp:
         'Publishes to X as a linked thread, split into posts of 280 characters or fewer.',
       threadCount: '{count} posts in this thread',
-      longPostHelp: 'Over 280 characters, X publishes this as a long post.',
+      longPostsUnavailable:
+        'This X account does not have long posts, so X will probably refuse this post. Your text is kept as written.',
       linkCostHelp:
         'A link in an X post uses more credits to publish than a post without one.',
       titleOptional: 'Title',

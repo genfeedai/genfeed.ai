@@ -70,8 +70,9 @@ const FORMAT_GUIDE: Record<PostCategory, FormatGuide> = {
     maxTokens: 80,
   },
   [PostCategory.TEXT]: {
-    length: 'a text post or tweet, under 280 characters',
-    maxTokens: 140,
+    length:
+      'a text post; short is usually right, and a long one is fine when the idea or the brief needs it',
+    maxTokens: 700,
   },
   [PostCategory.VIDEO]: {
     length: 'a video caption, 1 to 3 sentences',

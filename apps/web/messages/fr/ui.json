@@ -180,7 +180,7 @@
     "splitIntoThread": "Diviser en fil",
     "splitIntoThreadHelp": "Publie sur X sous forme de fil lié, découpé en publications de 280 caractères maximum.",
     "threadCount": "{count} publications dans ce fil",
-    "longPostHelp": "Au-delà de 280 caractères, X publie ceci comme une longue publication.",
+    "longPostsUnavailable": "Ce compte X n’a pas les longues publications, X refusera donc probablement celle-ci. Votre texte est conservé tel quel.",
     "linkCostHelp": "Publier un lien sur X consomme plus de crédits qu’une publication sans lien.",
     "titleOptional": "Titre",
     "createThread": "Créer un fil",

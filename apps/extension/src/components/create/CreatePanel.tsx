@@ -65,7 +65,7 @@ const CHAT_TEMPLATES: ChatTemplate[] = [
     label: 'Twitter Post',
     platform: 'twitter',
     systemPrompt:
-      'Help me write an engaging tweet. Keep it under 280 characters, punchy and shareable.',
+      'Help me write an engaging X post. Make it as long as the idea needs, punchy and shareable.',
   },
   {
     description: 'Create a multi-tweet thread',

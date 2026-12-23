@@ -10,7 +10,10 @@ import type {
   WorkflowExecutionDocument,
   WorkflowNodeResult,
 } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
-import { persistCreatedWorkflowExecutionWithAdmission } from '@api/collections/workflow-executions/services/persist-created-workflow-execution.util';
+import {
+  persistCreatedWorkflowExecutionWithAdmission,
+  retryLostKeyedInsert,
+} from '@api/collections/workflow-executions/services/persist-created-workflow-execution.util';
 import { recordProactiveRunCompletion } from '@api/collections/workflow-executions/services/proactive-run-accounting';
 import {
   claimReviewGate,
@@ -448,17 +451,15 @@ export class WorkflowExecutionsService extends BaseService<
     } satisfies Prisma.WorkflowExecutionUncheckedCreateInput;
 
     if (!dto.admission) {
-      const result = dto.idempotencyKey
-        ? await this.prisma.workflowExecution.upsert({
-            create: data,
-            update: {},
-            where: {
-              organizationId_idempotencyKey: {
-                idempotencyKey: dto.idempotencyKey,
-                organizationId,
-              },
-            },
-          })
+      const { idempotencyKey } = dto;
+      const result = idempotencyKey
+        ? await retryLostKeyedInsert(() =>
+            this.upsertByIdempotencyKey(
+              data,
+              { idempotencyKey },
+              organizationId,
+            ),
+          )
         : await this.prisma.workflowExecution.create({ data });
       return this.normalizeDocument(result);
     }
@@ -480,6 +481,23 @@ export class WorkflowExecutionsService extends BaseService<
     );
 
     return this.normalizeDocument(result);
+  }
+
+  private upsertByIdempotencyKey(
+    data: Prisma.WorkflowExecutionUncheckedCreateInput,
+    dto: { idempotencyKey: string },
+    organizationId: string,
+  ) {
+    return this.prisma.workflowExecution.upsert({
+      create: data,
+      update: {},
+      where: {
+        organizationId_idempotencyKey: {
+          idempotencyKey: dto.idempotencyKey,
+          organizationId,
+        },
+      },
+    });
   }
 
   @HandleErrors('start execution', 'workflow-executions')

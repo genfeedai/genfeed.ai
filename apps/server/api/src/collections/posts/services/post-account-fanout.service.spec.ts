@@ -140,10 +140,17 @@ describe('PostAccountFanoutService', () => {
     ).toEqual(['twitter', 'linkedin']);
   });
 
+  it('accepts an X post over 280 characters for a single account', async () => {
+    credentials.findConnectedAccounts.mockResolvedValue([{ id: 'account-1' }]);
+    await expect(
+      service.resolveTargets({ ...input, caption: 'x'.repeat(900) }),
+    ).resolves.toHaveLength(1);
+  });
+
   it('does not accept over-limit source text for a single account', async () => {
     credentials.findConnectedAccounts.mockResolvedValue([{ id: 'account-1' }]);
     await expect(
-      service.resolveTargets({ ...input, caption: 'x'.repeat(281) }),
+      service.resolveTargets({ ...input, caption: 'x'.repeat(25_001) }),
     ).rejects.toThrow('platform');
   });
 

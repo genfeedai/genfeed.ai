@@ -20,7 +20,11 @@ import {
   validatedWorkflowAccountingAttribution,
   validatedWorkflowFundingAttribution,
 } from '@api/collections/workflow-executions/services/workflow-accounting.context';
-import { retryTransactionStart } from '@api/collections/workflows/utils/serializable-retry.util';
+import {
+  MAX_SERIALIZABLE_CONFLICT_ATTEMPTS,
+  retryTransactionStart,
+  waitForConflictBackoff,
+} from '@api/collections/workflows/utils/serializable-retry.util';
 import {
   BusinessLogicException,
   UnsettleableReservationException,
@@ -56,15 +60,12 @@ import type {
   IReserveCreditsInput,
   ISettleCreditReservationInput,
 } from '@genfeedai/contracts/interfaces/billing';
-import { sleep } from '@genfeedai/helpers/async/sleep';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const DEFAULT_RESERVATION_TTL_MS = 2 * 60 * 60 * 1000;
-const MAX_SERIALIZATION_ATTEMPTS = 5;
-const SERIALIZATION_BACKOFF_MS = 25;
 const BIND_ROUNDING_TOLERANCE = 1e-6;
 const PRISMA_UNIQUE_CONSTRAINT_VIOLATION = 'P2002';
 
@@ -904,10 +905,10 @@ export class CreditReservationService {
     operation: TransactionOperation,
     work: (tx: PrismaTransactionClient) => Promise<T>,
   ): Promise<T> {
-    for (let attempt = 0; attempt < MAX_SERIALIZATION_ATTEMPTS; attempt += 1) {
+    for (let attempt = 1; ; attempt += 1) {
       const willRetry = (error: unknown) =>
         isCreditTransactionConflict(error)
-          ? attempt < MAX_SERIALIZATION_ATTEMPTS - 1
+          ? attempt < MAX_SERIALIZABLE_CONFLICT_ATTEMPTS
           : undefined;
       try {
         // A pool that cannot hand out a connection never ran the operation,
@@ -924,12 +925,9 @@ export class CreditReservationService {
           throw error;
         }
         // Stagger aborted wallet writers so concurrent outputs can commit.
-        await sleep(
-          SERIALIZATION_BACKOFF_MS * (attempt + 1) * (1 + Math.random()),
-        );
+        await waitForConflictBackoff(attempt);
       }
     }
-    throw new Error('Serializable reservation transition exhausted retries');
   }
 
   private readSource(value: string | null): ActivitySource | null {

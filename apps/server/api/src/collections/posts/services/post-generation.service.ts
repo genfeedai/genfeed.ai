@@ -29,6 +29,7 @@ import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builde
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import {
   ModelCategory,
+  PostFormat,
   PromptTemplateKey,
   SystemPromptKey,
 } from '@genfeedai/contracts';
@@ -187,7 +188,8 @@ export class PostGenerationService {
   }
 
   async enhanceDescription(
-    post: Pick<PostDocument, 'description' | 'platform'>,
+    post: Pick<PostDocument, 'description' | 'platform'> &
+      Partial<Pick<PostDocument, 'format' | 'parentId'>>,
     dto: EnhancePostDto,
     identity: Pick<AuthenticatedUser, 'organizationId'>,
     dispatch: TextDispatch,
@@ -240,7 +242,11 @@ export class PostGenerationService {
       const { input } = await this.promptBuilderService.buildPrompt(
         dispatch.modelKey,
         {
-          maxTokens: TEXT_GENERATION_LIMITS.postEnhancement,
+          // A long post is rewritten whole, so the budget follows its length.
+          maxTokens: Math.max(
+            TEXT_GENERATION_LIMITS.postEnhancement,
+            currentDescription.length,
+          ),
           modelCategory: ModelCategory.TEXT,
           prompt: promptText,
           systemPromptTemplate: systemPromptKey,
@@ -259,8 +265,13 @@ export class PostGenerationService {
       return (completion ?? '').trim();
     };
 
-    const limit = getPlatformTextLimit(platform);
-    const limitRule = describePlatformTextLimit(platform);
+    const isThreadPost =
+      Boolean(post.parentId) || post.format === PostFormat.THREAD;
+    const limit = getPlatformTextLimit(platform, isThreadPost);
+    const limitRule = describePlatformTextLimit(
+      platform,
+      isThreadPost ? limit : undefined,
+    );
     const firstPrompt = limitRule
       ? `${prompt}\n\nLength: ${limitRule}. The rewrite must be a complete post that fits, not a cut-off one.`
       : prompt;

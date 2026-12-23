@@ -8,7 +8,10 @@ import {
   PostVisibility,
   parsePlatform,
 } from '@genfeedai/contracts';
-import { resolveChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts';
+import {
+  resolveChannelTargetSettings,
+  resolveXLongPostSupport,
+} from '@genfeedai/contracts/api-types/contracts';
 import type {
   IIngredient,
   IPostPlatformConfig,
@@ -53,6 +56,7 @@ import {
   PLATFORM_TO_SYSTEM_PROMPT_KEY,
   PLATFORM_TO_TITLE_CATEGORY,
 } from './platform-map.constants';
+import { X_STANDARD_POST_LIMIT } from './post-submit.helper';
 
 /**
  * Right column of the schedule modal. Channels: saved posting sets and one row
@@ -355,6 +359,7 @@ export default function ModalPostPlatformsTab({
     // override when set, the shared caption otherwise.
     const currentLength = countCaptionCharacters(
       config.description || globalDescription,
+      config.platform,
     );
 
     return (
@@ -370,6 +375,14 @@ export default function ModalPostPlatformsTab({
           isInstagram={config.platform === CredentialPlatform.INSTAGRAM}
           currentLength={currentLength}
           charLimit={resolvePlatformCharLimit(config.platform)}
+          isLongPostLikelyRefused={
+            config.platform === CredentialPlatform.TWITTER &&
+            currentLength > X_STANDARD_POST_LIMIT &&
+            resolveXLongPostSupport(
+              credentials.find((account) => account.id === config.credentialId)
+                ?.warmupSignals,
+            ) === false
+          }
           globalLabel={globalLabel}
           globalDescription={globalDescription}
           generatingTitleFor={generatingTitleFor}

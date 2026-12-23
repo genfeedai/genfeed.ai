@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { getActionOriginContext } from '@api/action-origin/action-origin.context';
 import { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
 import { buildModelChoicesConfig } from '@api/collections/agent-threads/utils/agent-thread-model-choices.util';
-import { AGENT_THREAD_SUB_AGENT_CONFIG_KEY } from '@api/collections/agent-threads/utils/agent-thread-sub-agent.util';
 import { SettingsService } from '@api/collections/settings/services/settings.service';
 import { normalizeRequestedSkillSlugs } from '@api/collections/skills/utils/requested-skill-slugs.util';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
@@ -590,18 +589,9 @@ export class AgentTurnAcceptanceService {
   }> {
     const mode =
       request.agentMode ?? (await this.resolveDefaultAgentMode(context.userId));
-    const picks = buildModelChoicesConfig(request.modelChoices);
     const createData = {
       ...preparedScope.initialScopeFields,
-      ...picks,
-      ...(request.isSubAgent
-        ? {
-            config: {
-              ...picks.config,
-              [AGENT_THREAD_SUB_AGENT_CONFIG_KEY]: true,
-            },
-          }
-        : {}),
+      ...buildModelChoicesConfig(request.modelChoices),
       id: threadId,
       mode,
       organizationId: context.organizationId,
@@ -610,15 +600,21 @@ export class AgentTurnAcceptanceService {
       title: request.content.trim().slice(0, 120) || 'New thread',
       userId: context.userId,
     } satisfies Prisma.AgentThreadUncheckedCreateInput;
-    return this.prisma.agentThread.upsert({
-      create: createData,
-      select: { brandId: true, contextVersion: true },
-      update: {},
-      where: {
-        id: threadId,
-        isDeleted: false,
-        organizationId: context.organizationId,
-      },
+    // Insert-if-absent as one statement (ON CONFLICT DO NOTHING). An upsert
+    // keyed on `id` plus other filters is not a single statement: two sends of
+    // one request both miss the row, and the second insert fails.
+    await this.prisma.agentThread.createMany({
+      data: [createData],
+      skipDuplicates: true,
     });
+    const thread = await this.prisma.agentThread.findFirst({
+      select: { brandId: true, contextVersion: true },
+      where: scopedWhere(context.organizationId, { id: threadId }),
+    });
+    if (!thread) {
+      // The id is taken by a deleted thread or one of another organization.
+      throw new ConflictException('Agent thread id is already in use');
+    }
+    return thread;
   }
 }

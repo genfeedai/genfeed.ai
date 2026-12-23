@@ -1,5 +1,11 @@
 'use client';
 
+import { Platform } from '@genfeedai/contracts';
+import {
+  getCaptionCeiling,
+  X_CAPTION_LIMITS,
+} from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
+import { measurePlatformText } from '@genfeedai/contracts/api-types/contracts/platform-text-length.contract';
 import {
   EMPTY_PAGE_TOTALS,
   ITEMS_PER_PAGE,
@@ -34,8 +40,6 @@ const INITIAL_FORM: AnnouncementComposeFormState = {
   tweetText: '',
   twitterEnabled: false,
 };
-
-const TWEET_MAX_CHARS = 280;
 
 function pageReducer(state: PageState, action: PageAction): PageState {
   switch (action.type) {
@@ -220,8 +224,8 @@ export default function AnnouncementsPage({
     }
   }
 
-  const tweetCharCount = form.tweetText.length;
-  const tweetOverLimit = tweetCharCount > TWEET_MAX_CHARS;
+  const tweetCharCount = measurePlatformText(form.tweetText, Platform.TWITTER);
+  const tweetOverLimit = tweetCharCount > getCaptionCeiling(X_CAPTION_LIMITS);
 
   // On a phone the title takes the whole header row, so the tabs sit under it.
   const isDesktopNavigation = useIsDesktopNavigation();

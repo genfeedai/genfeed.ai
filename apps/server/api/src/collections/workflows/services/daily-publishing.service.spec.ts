@@ -647,6 +647,18 @@ describe('daily account publishing', () => {
       };
     }
 
+    it('asks for an X post with no character maximum', async () => {
+      const { generator, generate } = generateSetup([{ content: body }]);
+
+      await generate();
+
+      const prompt = JSON.stringify(
+        generator.generateContentWorkflow.mock.calls[0],
+      );
+      expect(prompt).toContain('Length: whatever length the idea needs');
+      expect(prompt).not.toContain('Maximum 280 characters');
+    });
+
     it('charges two credits once the post is saved', async () => {
       const { credits, generate } = generateSetup([{ content: body }]);
 

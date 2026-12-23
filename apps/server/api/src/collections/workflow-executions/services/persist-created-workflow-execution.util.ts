@@ -1,3 +1,4 @@
+import { isPrismaUniqueConstraintError } from '@api/collections/shared/slug-allocation.util';
 import { retryAbortedTransaction } from '@api/collections/workflows/utils/serializable-retry.util';
 import {
   assertWorkflowAdmissionRequestMatch,
@@ -6,6 +7,7 @@ import {
 } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 
 /**
  * Persist a new execution with frozen admission evidence. Extracted from
@@ -59,3 +61,22 @@ export async function persistCreatedWorkflowExecutionWithAdmission(
     }),
   );
 }
+
+/**
+ * Runs a keyed upsert again when it lost the insert to another create.
+ *
+ * An upsert with nothing to update is a read and then an insert, so two
+ * creates of one key can both insert. The loser's second pass reads the
+ * winner's row; a violation of any other constraint fails again and surfaces.
+ */
+export const retryLostKeyedInsert = traced(
+  'retryLostKeyedInsert',
+  async <T>(upsert: () => Promise<T>): Promise<T> => {
+    try {
+      return await upsert();
+    } catch (error: unknown) {
+      if (!isPrismaUniqueConstraintError(error)) throw error;
+      return upsert();
+    }
+  },
+);

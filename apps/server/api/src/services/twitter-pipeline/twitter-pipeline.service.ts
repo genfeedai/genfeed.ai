@@ -18,6 +18,11 @@ import {
   type TwitterOpportunities,
   twitterOpportunitiesSchema,
 } from '@genfeedai/contracts/api-types/contracts';
+import {
+  getCaptionCeiling,
+  OPEN_POST_LENGTH,
+  X_CAPTION_LIMITS,
+} from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import type {
   IReplyBotCredentialData,
@@ -44,9 +49,6 @@ import {
 
 const TWITTER_DRAFT_BRAND_CONTEXT_UNAVAILABLE =
   'Brand context is unavailable for these drafts. Please retry.';
-
-/** An X post, reply or quote is held to the standard 280 weighted characters. */
-const TWITTER_DRAFT_MAX_CHARACTERS = 280;
 
 /** Who asked for the drafts; brand access for the brief is checked for them. */
 export type TwitterDraftCaller = Pick<
@@ -227,6 +229,7 @@ export class TwitterPipelineService implements OnModuleInit {
     orgId: string,
     brandId: string,
     request: TwitterPublishRequest,
+    actorUserId: string | undefined,
   ): Promise<ITwitterPublishResult> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -238,6 +241,7 @@ export class TwitterPipelineService implements OnModuleInit {
           canonicalId: definition.canonicalId,
           inputValues: {
             request: {
+              actorUserId,
               brandId,
               ...(request.credentialId
                 ? { credentialId: request.credentialId }
@@ -326,7 +330,9 @@ export class TwitterPipelineService implements OnModuleInit {
         .opportunities.filter((opportunity) =>
           isValidPostLength(
             opportunity.suggestedText,
-            TWITTER_DRAFT_MAX_CHARACTERS,
+            opportunity.type === 'reply'
+              ? X_CAPTION_LIMITS.maxLength
+              : getCaptionCeiling(X_CAPTION_LIMITS),
             true,
           ),
         ),
@@ -410,6 +416,11 @@ export class TwitterPipelineService implements OnModuleInit {
               text: '',
             },
             publish.request.text,
+            {
+              actorUserId: publish.actorUserId,
+              brandId: publish.brandId,
+              organizationId: publish.organizationId,
+            },
           )
         : publish.request.type === 'quote'
           ? await this.botActionExecutorService.postQuoteTweet(
@@ -508,7 +519,7 @@ Rules:
 - For reply/quote entries, set "tweetIndex" (1-${tweets.length}) matching the tweet number above; leave it out for original ideas
 - Skip a tweet when you have nothing specific to add: never reply with agreement, praise, or a question that only asks for engagement
 - Generate 2 original ideas, plus at most one reply/quote suggestion per tweet
-- Keep responses under 280 characters
+- Keep replies under ${X_CAPTION_LIMITS.maxLength} characters. Quotes and original posts have no length target: ${OPEN_POST_LENGTH}
 - Be authentic to the voice, not generic or cringe
 - Say in "reason" why each one is worth posting`;
   }
@@ -547,6 +558,7 @@ Rules:
   }
 
   private readPublishRequest(input: Record<string, unknown>): {
+    actorUserId: string | undefined;
     brandId: string;
     organizationId: string;
     request: TwitterPublishRequest;
@@ -562,6 +574,10 @@ Rules:
       throw new Error(`Unsupported X publish type: ${String(type)}`);
     }
     return {
+      actorUserId:
+        typeof request.actorUserId === 'string'
+          ? request.actorUserId
+          : undefined,
       brandId: this.requiredString(request.brandId, 'brandId'),
       organizationId: this.requiredString(
         request.organizationId,

@@ -3,9 +3,16 @@ import { InstagramCommentDmService } from '@api/services/reply-bot/instagram-com
 import {
   BotActivitySkipReason,
   BotActivityStatus,
+  MemberRole,
   ReplyBotType,
 } from '@genfeedai/contracts';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const runtime = vi.hoisted(() => ({ cloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.cloud,
+}));
 
 const CREDENTIAL = {
   brandId: 'brand-1',
@@ -33,11 +40,13 @@ function rule(overrides: Record<string, unknown> = {}) {
     },
     filters: { excludeKeywords: ['scam'], includeKeywords: ['link'] },
     id: 'rule-1',
+    userId: 'rule-owner',
     ...overrides,
   };
 }
 
 interface SetupOptions {
+  assignedBrandIds?: string[];
   credentials?: unknown[];
   rateLimit?: { allowed: boolean; reason?: string };
   rules?: unknown[];
@@ -106,6 +115,15 @@ function setup(options: SetupOptions = {}) {
       credential: {
         findMany: async () => options.credentials ?? [CREDENTIAL],
       },
+      member: {
+        findFirst: async ({ where }: { where: { userId: string } }) =>
+          where.userId === 'rule-owner'
+            ? {
+                brands: (options.assignedBrandIds ?? []).map((id) => ({ id })),
+                role: { key: MemberRole.CREATOR },
+              }
+            : null,
+      },
     } as never,
     {
       tryClaim: async (key: string) => {
@@ -153,6 +171,28 @@ function setup(options: SetupOptions = {}) {
 }
 
 describe('InstagramCommentDmService', () => {
+  beforeEach(() => {
+    runtime.cloud = false;
+  });
+
+  it.each([
+    ['is assigned the brand', ['brand-1'], 1],
+    ['lost the brand', ['brand-2'], 0],
+  ])(
+    'hosted: sends only while the rule owner %s',
+    async (_label, assignedBrandIds, sent) => {
+      runtime.cloud = true;
+      const { service, state } = setup({ assignedBrandIds });
+
+      await expect(service.handleComments([EVENT])).resolves.toBe(sent);
+
+      expect(state.sent).toHaveLength(sent);
+      expect(state.activities[0]).toMatchObject({
+        status: sent ? BotActivityStatus.COMPLETED : BotActivityStatus.FAILED,
+      });
+    },
+  );
+
   it('sends one private reply for a matching comment and records it', async () => {
     const { service, state } = setup();
 

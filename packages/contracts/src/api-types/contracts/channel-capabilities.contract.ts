@@ -16,6 +16,7 @@ import { blueskyChannelCapability } from './channel-capabilities.bluesky';
 import {
   collectCaptionWarnings,
   validateCaption,
+  X_CAPTION_LIMITS,
 } from './channel-caption.contract';
 import {
   channelDocumentCapabilitySchema,
@@ -237,6 +238,7 @@ export const channelTargetValidationMediaSchema = z.object({
 export const validateChannelTargetSettingsInputSchema = z.object({
   caption: z.string().optional(),
   credentialId: z.string().min(1).optional(),
+  hasLongPosts: z.boolean().optional(),
   media: z.array(channelTargetValidationMediaSchema).optional(),
   platform: z.union([z.nativeEnum(CredentialPlatform), z.string().min(1)]),
   publishMode: channelPublishModeSchema.optional(),
@@ -531,10 +533,9 @@ const channelCapabilities = [
   },
   {
     // X allows more than 280 characters when the account has X Premium
-    // (https://docs.x.com/x-api/posts/create-post). Genfeed cannot see the
-    // account's tier, so it counts against 280 and lets X refuse a long post
-    // from an account without Premium.
-    caption: { extendedMaxLength: 25_000, maxLength: 280, required: true },
+    // (https://docs.x.com/x-api/posts/create-post). Stand-alone posts may use
+    // the ceiling (X refuses it without long posts); threads and replies keep 280.
+    caption: X_CAPTION_LIMITS,
     description:
       'Text, media, and link posts for X with a bounded attachment count.',
     helpers: [

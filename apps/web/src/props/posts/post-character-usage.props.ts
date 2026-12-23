@@ -1,4 +1,5 @@
 export interface PostCharacterUsageItem {
+  platform: string;
   /** Stable row key — the credential id of the channel being counted. */
   id: string;
   /** Account name shown to the creator, e.g. `Nevo David`. */

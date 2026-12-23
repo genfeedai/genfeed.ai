@@ -4,6 +4,7 @@ import { CreditTransactionsService } from '@api/collections/credits/services/cre
 import { GenerationPausedAfterFailuresException } from '@api/collections/credits/services/generation-failure-cap.util';
 import { ReservationEvidenceChangedException } from '@api/collections/credits/services/reservation-evidence-changed.exception';
 import { runWithStrategyBudgetAttribution } from '@api/collections/credits/services/strategy-budget-attribution.context';
+import { MAX_SERIALIZABLE_CONFLICT_ATTEMPTS } from '@api/collections/workflows/utils/serializable-retry.util';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
@@ -380,35 +381,54 @@ describe('CreditReservationService', () => {
       ).rejects.toBe(conflict);
       await vi.runAllTimersAsync();
       await exhausted;
-      expect(levels).toEqual(['warn', 'warn', 'warn', 'warn', 'error']);
+      expect(levels).toEqual([
+        ...Array.from(
+          { length: MAX_SERIALIZABLE_CONFLICT_ATTEMPTS - 1 },
+          () => 'warn',
+        ),
+        'error',
+      ]);
     },
   );
 
-  it('yields between wallet conflicts and recovers after four aborted attempts', async () => {
+  it('takes the hold once after losing the wallet to sibling turns seven times', async () => {
     vi.useFakeTimers();
+    prisma.creditReservation.findFirst.mockResolvedValue(null);
+    prisma.creditReservation.create.mockResolvedValue({
+      amount: 20,
+      billingAccountId: 'ba_1',
+      createdAt: new Date(),
+      expiresAt: new Date(),
+      id: 'res_contended',
+      organizationId: 'org_1',
+      status: CreditReservationStatus.RESERVED,
+      updatedAt: new Date(),
+    });
     const conflict = {
       code: 'P2010',
       meta: { driverAdapterError: { cause: { originalCode: '40001' } } },
     };
-    const operation = vi
-      .fn()
-      .mockRejectedValueOnce(conflict)
-      .mockRejectedValueOnce(conflict)
-      .mockRejectedValueOnce(conflict)
-      .mockRejectedValueOnce(conflict)
-      .mockResolvedValueOnce('reserved');
-    const result = service.runSerializable('reservation.settle', operation);
-    const assertion = expect(result).resolves.toBe('reserved');
+    for (let lost = 0; lost < 7; lost += 1) {
+      creditBalanceService.applyDelta.mockRejectedValueOnce(conflict);
+    }
+
+    const result = service.reserve({
+      actorUserId: 'user_1',
+      amount: 20,
+      billingAccountId: 'ba_1',
+      idempotencyKey: 'contended_1',
+      organizationId: 'org_1',
+    });
+    const assertion = expect(result).resolves.toMatchObject({
+      id: 'res_contended',
+    });
     void assertion.catch(() => {});
-    await vi.advanceTimersByTimeAsync(0);
-    expect(operation).toHaveBeenCalledTimes(1);
     await vi.runAllTimersAsync();
     await assertion;
-    expect(operation).toHaveBeenCalledTimes(5);
-    expect(transactionUtil.runInTransaction).toHaveBeenCalledTimes(5);
+    expect(prisma.creditReservation.create).toHaveBeenCalledTimes(1);
   });
 
-  it('stops retrying raw reservation conflicts after five attempts', async () => {
+  it('gives up on a wallet that keeps conflicting and holds nothing', async () => {
     vi.useFakeTimers();
     prisma.creditReservation.findFirst.mockResolvedValue(null);
     const error = { code: 'P2010', meta: { code: '40001' } };
@@ -424,7 +444,9 @@ describe('CreditReservationService', () => {
     void assertion.catch(() => {});
     await vi.runAllTimersAsync();
     await assertion;
-    expect(transactionUtil.runInTransaction).toHaveBeenCalledTimes(5);
+    expect(transactionUtil.runInTransaction).toHaveBeenCalledTimes(
+      MAX_SERIALIZABLE_CONFLICT_ATTEMPTS,
+    );
     expect(prisma.creditReservation.create).not.toHaveBeenCalled();
   });
 

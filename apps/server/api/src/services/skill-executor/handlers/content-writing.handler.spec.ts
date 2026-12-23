@@ -235,8 +235,10 @@ describe('ContentWritingHandler', () => {
     const [request] = mockLlmDispatcherService.chatCompletion.mock.calls[0];
     const systemPrompt = request.messages[0].content as string;
     expect(systemPrompt).toContain('Guardrails: no hype claims.');
-    expect(systemPrompt).toContain('twitter post of 280 characters max');
-    expect(systemPrompt).toContain('each link counts 23');
+    expect(systemPrompt).toContain(
+      'twitter post of whatever length the idea needs',
+    );
+    expect(systemPrompt).not.toMatch(/\b(280|25,?000)\b/);
     expect(systemPrompt).toContain('strong hook in the first line');
   });
 
@@ -245,7 +247,9 @@ describe('ContentWritingHandler', () => {
       { content: 'Fits on X', hashtags: [], patternUsed: 'freeform' },
     ]);
     mockLlmDispatcherService.chatCompletion.mockResolvedValue({
-      choices: [{ message: { content: 'a'.repeat(281), role: 'assistant' } }],
+      choices: [
+        { message: { content: 'a'.repeat(25_001), role: 'assistant' } },
+      ],
     });
 
     const result = await handler.execute(baseContext, {
@@ -258,6 +262,22 @@ describe('ContentWritingHandler', () => {
       'content-writing rewrite exceeded the platform limit, using base draft',
       { platform: 'twitter' },
     );
+  });
+
+  it('keeps an X rewrite that runs past 280 characters', async () => {
+    mockContentGeneratorService.generateContentWorkflow.mockResolvedValue([
+      { content: 'Fits on X', hashtags: [], patternUsed: 'freeform' },
+    ]);
+    mockLlmDispatcherService.chatCompletion.mockResolvedValue({
+      choices: [{ message: { content: 'a'.repeat(281), role: 'assistant' } }],
+    });
+
+    const result = await handler.execute(baseContext, {
+      platform: 'twitter',
+      topic: 'AI hooks',
+    });
+
+    expect(result.content).toBe('a'.repeat(281));
   });
 
   describe('charge', () => {

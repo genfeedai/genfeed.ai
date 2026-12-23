@@ -40,6 +40,7 @@ import {
   readCommenterName,
 } from '@api/collections/social-inbox/services/social-inbox-commenter-name.util';
 import { SocialInboxDmSenderService } from '@api/collections/social-inbox/services/social-inbox-dm-sender.service';
+import { assertOutboundSendAllowed } from '@api/collections/social-inbox/services/social-inbox-outbound-guard.util';
 import {
   buildSocialInboxOutboundWorkflowDefinition,
   SOCIAL_INBOX_OUTBOUND_ACTION_IDS,
@@ -57,11 +58,10 @@ import {
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
 import { scopedWhere } from '@api/index';
-import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util';
-import { Platform, WorkflowExecutionTrigger } from '@genfeedai/contracts';
+import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { Traced } from '@libs/tracing/traced';
@@ -460,17 +460,15 @@ export class SocialInboxActionService implements OnModuleInit {
     input: SocialActionInput,
     options: OutboundWorkflowOptions = {},
   ): Promise<SocialMessageDocument> {
-    // A YouTube comment reply goes out only on a member's request: one made in
-    // the app, or a workflow version a member saved there. Drafts stay open to
-    // MCP and agents; approving one here is the member's yes.
-    if (messageType === 'reply' && !options.hasYoutubeMemberConsent) {
-      const conversation = await this.queryService.getConversation(
+    await assertOutboundSendAllowed(this.prisma, {
+      conversation: await this.queryService.getConversation(
         scope,
         conversationId,
-      );
-      if (conversation.platform === Platform.YOUTUBE)
-        assertYoutubeMemberApproval('reply');
-    }
+      ),
+      messageType,
+      options,
+      scope,
+    });
     const definition = buildSocialInboxOutboundWorkflowDefinition(messageType);
     const { result } =
       await this.systemWorkflowRunner.runWorkflow<SocialInboxOutboundWorkflowState>(

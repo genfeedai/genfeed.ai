@@ -38,7 +38,10 @@ import {
   requireExecutableOutreachPair,
 } from '@api/services/campaign/outreach-capability.util';
 import { toReplyBotCredentialData } from '@api/services/campaign/reply-bot-credential.util';
-import { BotActionExecutorService } from '@api/services/reply-bot/bot-action-executor.service';
+import {
+  BotActionExecutorService,
+  type ReplyBotSender,
+} from '@api/services/reply-bot/bot-action-executor.service';
 import {
   type ReplyGenerationOptions,
   ReplyGenerationService,
@@ -405,6 +408,11 @@ export class CampaignExecutorService implements OnModuleInit {
       credential,
       target,
       this.requiredString(state.replyText, 'replyText'),
+      {
+        actorUserId: resolveCampaignScope(campaign).userId,
+        brandId: credential.brandId,
+        organizationId: state.organizationId,
+      },
     );
     return { ...state, sendResult };
   }
@@ -656,6 +664,7 @@ export class CampaignExecutorService implements OnModuleInit {
     credential: IReplyBotCredentialData,
     target: CampaignTargetDocument,
     replyText: string,
+    sender: ReplyBotSender,
   ):
     | Promise<{
         success: boolean;
@@ -682,6 +691,7 @@ export class CampaignExecutorService implements OnModuleInit {
               text: this.asString(target.contentText) ?? '',
             },
             replyText,
+            sender,
           )
           .then((replyResult) => {
             const error = replyResult.error;

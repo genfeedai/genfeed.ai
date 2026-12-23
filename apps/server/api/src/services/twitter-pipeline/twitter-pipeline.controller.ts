@@ -70,11 +70,17 @@ export class TwitterPipelineController {
   publish(
     @Param('organizationId') organizationId: string,
     @Body() dto: TwitterPipelinePublishDto,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.twitterqueryService.publish(organizationId, dto.brandId, {
-      targetTweetId: dto.targetTweetId,
-      text: dto.text,
-      type: dto.type,
-    });
+    return this.twitterqueryService.publish(
+      organizationId,
+      dto.brandId,
+      {
+        targetTweetId: dto.targetTweetId,
+        text: dto.text,
+        type: dto.type,
+      },
+      user.userId,
+    );
   }
 }

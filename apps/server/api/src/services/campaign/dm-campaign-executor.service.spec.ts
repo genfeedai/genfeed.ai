@@ -85,4 +85,53 @@ describe('DmCampaignExecutorService workflow boundary', () => {
       }),
     ).rejects.toThrow('own organization');
   });
+
+  it('sends for the person who owns the campaign', async () => {
+    const send = vi.fn().mockResolvedValue({ success: true });
+    new DmCampaignExecutorService(
+      { error: vi.fn(), log: vi.fn() } as never,
+      {
+        findOneById: async () => ({
+          id: 'campaign-1',
+          organizationId: 'org-1',
+          platform: CampaignPlatform.TWITTER,
+          userId: 'user-1',
+        }),
+      } as never,
+      { findOne: async () => ({ id: 'target-1' }) } as never,
+      {
+        findOne: async () => ({
+          accessToken: 'token',
+          brandId: 'brand-1',
+          id: 'credential-1',
+        }),
+      } as never,
+      {} as never,
+      { sendDm: send } as never,
+      runner as never,
+    ).onModuleInit();
+    const action = runner.registerAction.mock.calls.find(
+      ([actionId]) => actionId === CAMPAIGN_DM_ACTION_IDS.SEND,
+    )?.[1] as (request: unknown) => Promise<unknown>;
+
+    await action({
+      context: { organizationId: 'org-1' },
+      input: {
+        state: {
+          campaignId: 'campaign-1',
+          credentialId: 'credential-1',
+          organizationId: 'org-1',
+          targetId: 'target-1',
+          dmText: 'hello',
+          recipientUserId: 'recipient-1',
+        },
+      },
+    });
+
+    expect(send.mock.calls[0]?.[3]).toEqual({
+      actorUserId: 'user-1',
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+    });
+  });
 });
