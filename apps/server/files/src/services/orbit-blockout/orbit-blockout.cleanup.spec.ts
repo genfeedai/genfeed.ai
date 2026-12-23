@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
@@ -12,7 +12,7 @@ vi.mock('@libs/media/safe-sharp.util', () => ({
       removeAlpha: () => picture,
       toFile: async (file: string) => {
         if (file.endsWith('frame-0000.png')) throw new Error('disk is full');
-        await writeFile(file, '');
+        await fs.writeFile(file, '');
         written += 1;
       },
     };
@@ -20,8 +20,14 @@ vi.mock('@libs/media/safe-sharp.util', () => ({
   },
 }));
 
-it('waits for the other frames before it cleans up after a failed one', async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'orbit-blockout-'));
+it('cleans up after a failed frame only once the others are written', async () => {
+  const dir = await fs.mkdtemp(path.join(tmpdir(), 'orbit-blockout-'));
+  const remove = fs.rm.bind(fs);
+  let writtenAtCleanup: number | undefined;
+  const cleanup = vi.spyOn(fs, 'rm').mockImplementation((...args) => {
+    writtenAtCleanup ??= written;
+    return remove(...args);
+  });
   try {
     await expect(
       new OrbitBlockoutService({} as FFmpegService).render(
@@ -35,9 +41,10 @@ it('waits for the other frames before it cleans up after a failed one', async ()
         path.join(dir, 'out.mp4'),
       ),
     ).rejects.toThrow('disk is full');
-    expect(written).toBe(3);
-    expect(await readdir(dir)).toEqual([]);
+    expect(writtenAtCleanup).toBe(3);
+    expect(await fs.readdir(dir)).toEqual([]);
   } finally {
-    await rm(dir, { force: true, recursive: true });
+    cleanup.mockRestore();
+    await fs.rm(dir, { force: true, recursive: true });
   }
 });
