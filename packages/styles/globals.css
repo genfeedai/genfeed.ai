@@ -227,6 +227,8 @@ body.gf-studio-app {
  */
 @utility scroll-fade-bottom {
   padding-bottom: 2rem;
+  /* Scrolling or tabbing to an item stops it above the fade, not inside it. */
+  scroll-padding-bottom: 2rem;
   mask-image: linear-gradient(to top, transparent, #000 2rem);
 }
 @utility shadow-border {

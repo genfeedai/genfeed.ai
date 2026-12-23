@@ -500,6 +500,19 @@ describe('AgentThreadsPanel', () => {
       expect(list().scrollTop).toBe(1246 + 56 - LIST_HEIGHT);
     });
 
+    it('stops the row above the bottom fade', () => {
+      layOutRowsAt(1246);
+      const readStyle = window.getComputedStyle.bind(window);
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element) =>
+        Object.assign(readStyle(element), { scrollPaddingBottom: '32px' }),
+      );
+      const { rerenderPanel } = renderPanel();
+
+      rerenderPanel({ openThreadId: 'old' });
+
+      expect(list().scrollTop).toBe(1246 + 56 - (LIST_HEIGHT - 32));
+    });
+
     it('scrolls once the open thread arrives in the list', () => {
       layOutRowsAt(1246);
       const { rerenderPanel } = renderPanel({

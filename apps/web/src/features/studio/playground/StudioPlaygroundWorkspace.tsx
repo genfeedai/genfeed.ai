@@ -700,8 +700,10 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {/* One column, like the Agent page: the results scroll, and the prompt
-            bar is the footer below them, so it never covers an image. */}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            bar is the footer below them, so it never covers an image.
+            `justify-end` keeps its toolbar on screen when the bar is taller
+            than the column. */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col justify-end overflow-hidden">
           <div className="relative min-h-0 flex-1">
             <StudioPlaygroundGallery
               clearFilters={clearFilters}

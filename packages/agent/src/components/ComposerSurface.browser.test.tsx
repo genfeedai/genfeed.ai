@@ -59,3 +59,28 @@ it('fades the last lines above a footer and leaves the end of the scroll clear',
     scroll.getBoundingClientRect().bottom - fadeHeight,
   );
 });
+
+it('stops an item it scrolls to above the fade', async () => {
+  await render(
+    <div className={AGENT_CONVERSATION_SCROLL_CLASS} data-testid="scroll">
+      <div style={{ flexShrink: 0, height: 600 }}>Before</div>
+      <p data-testid="target">Target</p>
+      <div style={{ flexShrink: 0, height: 600 }}>After</div>
+    </div>,
+    {
+      wrapper: ({ children }) => (
+        <div style={{ display: 'flex', flexDirection: 'column', height: 200 }}>
+          {children}
+        </div>
+      ),
+    },
+  );
+
+  const scroll = page.getByTestId('scroll').element();
+  const target = page.getByTestId('target').element();
+  target.scrollIntoView({ behavior: 'instant', block: 'nearest' });
+
+  const fadeTop = scroll.getBoundingClientRect().bottom - 32;
+  expect(scroll.scrollTop).toBeGreaterThan(0);
+  expect(target.getBoundingClientRect().bottom).toBeLessThanOrEqual(fadeTop);
+});
