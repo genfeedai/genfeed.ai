@@ -49,7 +49,6 @@ export class AgentEventWaitService {
 
   async wakeWaitingEvents(): Promise<void> {
     // tenant-scope-ignore: platform sweep over every tenant's waiting events; each agent is handled with its own organizationId
-    // sql-risk-audit: ignore unbounded-read -- one group per agent that has an event waiting right now
     const agents = await this.prisma.agentEventRun.groupBy({
       by: ['organizationId', 'strategyId'],
       where: { isDeleted: false, status: AgentEventRunStatus.WAITING },
