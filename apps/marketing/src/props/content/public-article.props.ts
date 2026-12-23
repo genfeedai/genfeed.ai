@@ -41,6 +41,10 @@ export interface PublicArticleRouteProps {
   params: Promise<PublicArticleRouteParams>;
 }
 
+export interface PublicArticleMediaRouteProps {
+  params: Promise<PublicArticleRouteParams & { mediaId: string }>;
+}
+
 export interface PublicArticlePreviewRouteProps
   extends PublicArticleRouteProps {
   searchParams: Promise<PublicArticlePreviewSearchParams>;

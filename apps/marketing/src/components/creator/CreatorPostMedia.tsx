@@ -3,6 +3,7 @@
 import {
   postMediaRenditionPath,
   postMediaSrcSet,
+  postMediaVideoPath,
 } from '@data/post-media-rendition';
 import type { CreatorPostMediaProps } from '@props/content/creator.props';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
@@ -36,7 +37,11 @@ export default function CreatorPostMedia({
       {item.kind === 'video' ? (
         <VideoPlayer
           ariaLabel={`${alt} (video ${index + 1})`}
-          src={item.url}
+          src={
+            rendition
+              ? postMediaVideoPath(rendition.handle, rendition.postId, item.id)
+              : item.url
+          }
           mediaProps={{ preload: 'metadata' }}
           className="h-auto"
           mediaClassName="h-auto max-h-[80vh]"

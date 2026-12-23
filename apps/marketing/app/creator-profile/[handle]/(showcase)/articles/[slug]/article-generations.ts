@@ -1,4 +1,7 @@
-import { findHtmlBlocks } from '@genfeedai/contracts/constants';
+import {
+  creatorArticleMediaPath,
+  findHtmlBlocks,
+} from '@genfeedai/contracts/constants';
 import type { IMetadata } from '@genfeedai/contracts/interfaces';
 import type { Ingredient } from '@models/content/ingredient.model';
 import type {
@@ -178,11 +181,11 @@ export function buildRecreatePrompt(
 export function toArticleGenerationBlocks(
   ingredients: readonly Ingredient[],
   modelLabels: Readonly<Record<string, string>>,
+  article: { handle: string; slug: string },
 ): Record<string, ArticleGenerationBlockData> {
   return Object.fromEntries(
     ingredients.flatMap((ingredient) => {
-      const url = ingredient.ingredientUrl;
-      if (!url) {
+      if (!ingredient.ingredientUrl) {
         return [];
       }
       const metadata =
@@ -206,7 +209,12 @@ export function toArticleGenerationBlocks(
         modelKey,
         modelLabel: modelKey ? (modelLabels[modelKey] ?? null) : null,
         prompt: ingredient.promptText.trim() || null,
-        url,
+        // Permanent: the page is cached for longer than a signed link lives.
+        url: creatorArticleMediaPath(
+          article.handle,
+          article.slug,
+          ingredient.id,
+        ),
         width: metadata?.width,
       };
       return [[ingredient.id, block]];

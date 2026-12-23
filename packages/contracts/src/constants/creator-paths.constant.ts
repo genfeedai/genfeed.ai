@@ -39,6 +39,15 @@ export function creatorArticlePreviewPath(
   return `${creatorArticlePath(handle, slug)}/preview`;
 }
 
+/** The permanent address of a generation embedded in the article. */
+export function creatorArticleMediaPath(
+  handle: string,
+  slug: string,
+  mediaId: string,
+): string {
+  return `${creatorArticlePath(handle, slug)}/media/${encodeURIComponent(mediaId)}`;
+}
+
 /** Every public article of the creator, newest first. */
 export function creatorArticlesPath(handle: string): string {
   return `${creatorProfilePath(handle)}/articles`;
