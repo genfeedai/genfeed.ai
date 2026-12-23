@@ -31,7 +31,7 @@ describe('manage_workflow runs only what its definition lists', () => {
     '%s refuses an unlisted id before the API is called',
     async (action, input) => {
       const { reached, result } = await callWorkflow(action, input);
-      expect(result.isError).toBe(true);
+      expect(result).toMatchObject({ isError: true });
       expect(JSON.stringify(result.content)).toContain(
         'not a workflow this tool',
       );
