@@ -1,7 +1,12 @@
+import { IntegrationPlatform, IntegrationStatus } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
-import { BaseBotManager, type BotManagerLogger } from './base-bot-manager';
-import { REDIS_EVENTS } from './constants';
+import {
+  BaseBotManager,
+  type BotManagerEventSource,
+  type BotManagerLogger,
+} from './base-bot-manager';
+import { INTEGRATION_EVENTS, REDIS_EVENTS } from './constants';
 import type { OrgIntegration } from './types';
 
 /**
@@ -11,10 +16,10 @@ class TestBotManager extends BaseBotManager<{ id: string; token: string }> {
   initializeCalled = false;
   shutdownCalled = false;
   destroyedInstances: Array<{ id: string; token: string }> = [];
-  fetchAndAddCalls: string[] = [];
-  fetchAndUpdateCalls: string[] = [];
-  /** Set to make the next integration fetch fail. */
-  fetchAndAddError: Error | null = null;
+  /** Stands in for the internal API lookup each bot service provides. */
+  readonly loadIntegrationMock = vi.fn<
+    (integrationId: string) => Promise<OrgIntegration | null>
+  >(async () => null);
   protected readonly platformName = 'Test';
 
   constructor(logger: BotManagerLogger) {
@@ -42,19 +47,17 @@ class TestBotManager extends BaseBotManager<{ id: string; token: string }> {
     this.destroyedInstances.push(botInstance);
   }
 
-  protected async loadIntegration(): Promise<OrgIntegration | null> {
-    return null;
-  }
-
-  protected async fetchAndAddIntegration(integrationId: string): Promise<void> {
-    this.fetchAndAddCalls.push(integrationId);
-    if (this.fetchAndAddError) throw this.fetchAndAddError;
-  }
-
-  protected async fetchAndUpdateIntegration(
+  protected loadIntegration(
     integrationId: string,
-  ): Promise<void> {
-    this.fetchAndUpdateCalls.push(integrationId);
+  ): Promise<OrgIntegration | null> {
+    return this.loadIntegrationMock(integrationId);
+  }
+
+  subscribe(source: BotManagerEventSource): Promise<void> {
+    return this.subscribeToIntegrationEvents(
+      source,
+      IntegrationPlatform.TELEGRAM,
+    );
   }
 
   /** Expose protected bots map for assertions. */
@@ -321,45 +324,124 @@ describe('BaseBotManager', () => {
   });
 
   describe('handleRedisEvent', () => {
-    it('should call fetchAndAddIntegration for INTEGRATION_CREATED', async () => {
-      await manager.handleRedisEvent(REDIS_EVENTS.INTEGRATION_CREATED, {
-        integrationId: 'int-1',
+    function handle(event: string, integrationId = 'int-1'): Promise<void> {
+      return manager.handleRedisEvent(event, {
+        integrationId,
         orgId: 'org-1',
         platform: 'TELEGRAM',
       });
+    }
 
-      expect(manager.fetchAndAddCalls).toEqual(['int-1']);
+    it('should start a bot from the loaded integration on INTEGRATION_CREATED', async () => {
+      manager.loadIntegrationMock.mockResolvedValueOnce(createIntegration());
+
+      await handle(REDIS_EVENTS.INTEGRATION_CREATED);
+
+      expect(manager.loadIntegrationMock).toHaveBeenCalledWith('int-1');
+      expect(manager.getBotsMap().get('int-1')).toEqual({
+        id: 'int-1',
+        token: 'tok-abc',
+      });
     });
 
-    it('should call fetchAndUpdateIntegration for INTEGRATION_UPDATED', async () => {
-      await manager.handleRedisEvent(REDIS_EVENTS.INTEGRATION_UPDATED, {
-        integrationId: 'int-2',
-        orgId: 'org-1',
-        platform: 'SLACK',
-      });
+    it('should replace the running bot on INTEGRATION_UPDATED', async () => {
+      await manager.addIntegration(createIntegration());
+      manager.loadIntegrationMock.mockResolvedValueOnce(
+        createIntegration({ botToken: 'tok-new' }),
+      );
 
-      expect(manager.fetchAndUpdateCalls).toEqual(['int-2']);
+      await handle(REDIS_EVENTS.INTEGRATION_UPDATED);
+
+      expect(manager.destroyedInstances).toEqual([
+        { id: 'int-1', token: 'tok-abc' },
+      ]);
+      expect(manager.getBotsMap().get('int-1')).toEqual({
+        id: 'int-1',
+        token: 'tok-new',
+      });
     });
 
-    it('should call removeIntegration for INTEGRATION_DELETED', async () => {
-      const integration = createIntegration({ id: 'int-3' });
-      await manager.addIntegration(integration);
+    it.each([IntegrationStatus.PAUSED, IntegrationStatus.ERROR])(
+      'should stop the running bot when an update leaves it %s',
+      async (status) => {
+        await manager.addIntegration(createIntegration());
+        manager.loadIntegrationMock.mockResolvedValueOnce(
+          createIntegration({ status }),
+        );
 
-      await manager.handleRedisEvent(REDIS_EVENTS.INTEGRATION_DELETED, {
-        integrationId: 'int-3',
-        orgId: 'org-1',
-        platform: 'DISCORD',
-      });
+        await handle(REDIS_EVENTS.INTEGRATION_UPDATED);
 
-      expect(manager.getBotsMap().size).toBe(0);
+        expect(manager.destroyedInstances).toEqual([
+          { id: 'int-1', token: 'tok-abc' },
+        ]);
+        expect(manager.getActiveCount()).toBe(0);
+      },
+    );
+
+    it('should not start a bot for an integration that is no longer active', async () => {
+      manager.loadIntegrationMock.mockResolvedValueOnce(
+        createIntegration({ status: IntegrationStatus.PAUSED }),
+      );
+
+      await handle(REDIS_EVENTS.INTEGRATION_CREATED);
+
+      expect(manager.getActiveCount()).toBe(0);
+    });
+
+    it.each([
+      REDIS_EVENTS.INTEGRATION_CREATED,
+      REDIS_EVENTS.INTEGRATION_UPDATED,
+    ])(
+      'should leave bots untouched when %s loads an unusable payload',
+      async (event) => {
+        await manager.addIntegration(createIntegration({ id: 'int-2' }));
+
+        await handle(event);
+
+        expect(manager.getActiveCount()).toBe(1);
+        expect(manager.destroyedInstances).toHaveLength(0);
+        expect(mockLogger.warn).toHaveBeenCalledWith(
+          'Unable to normalize Test integration payload: int-1',
+        );
+      },
+    );
+
+    it.each([
+      [REDIS_EVENTS.INTEGRATION_CREATED, 'add'],
+      [REDIS_EVENTS.INTEGRATION_UPDATED, 'update'],
+    ])(
+      'should keep the running bot and log when %s cannot load',
+      async (event, verb) => {
+        await manager.addIntegration(createIntegration());
+        manager.loadIntegrationMock.mockRejectedValueOnce(
+          new Error('fetch failed'),
+        );
+
+        await expect(handle(event)).resolves.toBeUndefined();
+
+        expect(manager.getActiveCount()).toBe(1);
+        expect(mockLogger.error).toHaveBeenCalledWith(
+          `Failed to fetch and ${verb} integration int-1:`,
+          {
+            code: undefined,
+            message: 'fetch failed',
+            status: undefined,
+            statusText: undefined,
+          },
+        );
+      },
+    );
+
+    it('should remove the bot on INTEGRATION_DELETED', async () => {
+      await manager.addIntegration(createIntegration());
+
+      await handle(REDIS_EVENTS.INTEGRATION_DELETED);
+
+      expect(manager.getActiveCount()).toBe(0);
     });
 
     it('should warn on unknown event type', async () => {
-      await manager.handleRedisEvent('unknown:event', {
-        integrationId: 'int-1',
-        orgId: 'org-1',
-        platform: 'TELEGRAM',
-      });
+      await handle('unknown:event');
 
       expect(mockLogger.warn).toHaveBeenCalledWith(
         'Unknown Redis event: unknown:event',
@@ -367,26 +449,79 @@ describe('BaseBotManager', () => {
     });
 
     it('should catch and log errors without throwing', async () => {
-      const error = new Error('fetch failed');
-      manager.fetchAndAddError = error;
+      await manager.addIntegration(createIntegration());
+      vi.spyOn(manager, 'destroyBotInstance').mockRejectedValueOnce(
+        new Error('destroy failed'),
+      );
 
       await expect(
-        manager.handleRedisEvent(REDIS_EVENTS.INTEGRATION_CREATED, {
-          integrationId: 'int-1',
-          orgId: 'org-1',
-          platform: 'TELEGRAM',
-        }),
+        handle(REDIS_EVENTS.INTEGRATION_DELETED),
       ).resolves.toBeUndefined();
 
       expect(mockLogger.error).toHaveBeenCalledWith(
-        `Failed to handle Redis event ${REDIS_EVENTS.INTEGRATION_CREATED}:`,
+        `Failed to handle Redis event ${REDIS_EVENTS.INTEGRATION_DELETED}:`,
         {
           code: undefined,
-          message: 'fetch failed',
+          message: 'destroy failed',
           status: undefined,
           statusText: undefined,
         },
       );
+    });
+  });
+
+  describe('subscribeToIntegrationEvents', () => {
+    let handlers: Map<string, Array<(data: unknown) => void>>;
+    let source: BotManagerEventSource;
+
+    function publish(event: string, data: unknown): void {
+      for (const handler of handlers.get(event) ?? []) handler(data);
+    }
+
+    beforeEach(() => {
+      handlers = new Map();
+      source = {
+        subscribe: async (channel, handler) => {
+          handlers.set(channel, [...(handlers.get(channel) ?? []), handler]);
+        },
+      };
+    });
+
+    it('should follow each integration event once across repeated calls', async () => {
+      await manager.subscribe(source);
+      await manager.subscribe(source);
+
+      expect(
+        [...handlers].map(([channel, list]) => [channel, list.length]),
+      ).toEqual(INTEGRATION_EVENTS.map((event) => [event, 1]));
+    });
+
+    it('should apply a published event for its own platform', async () => {
+      manager.loadIntegrationMock.mockResolvedValue(createIntegration());
+      await manager.subscribe(source);
+
+      publish(REDIS_EVENTS.INTEGRATION_CREATED, {
+        integrationId: 'int-1',
+        orgId: 'org-1',
+        platform: 'TELEGRAM',
+      });
+
+      await vi.waitFor(() => expect(manager.getActiveCount()).toBe(1));
+    });
+
+    it.each([
+      [
+        'another platform',
+        { integrationId: 'int-1', orgId: 'org-1', platform: 'SLACK' },
+      ],
+      ['a payload without an integration id', { platform: 'TELEGRAM' }],
+      ['a non-object payload', 'int-1'],
+    ])('should ignore %s', async (_label, data) => {
+      await manager.subscribe(source);
+
+      publish(REDIS_EVENTS.INTEGRATION_CREATED, data);
+
+      expect(manager.loadIntegrationMock).not.toHaveBeenCalled();
     });
   });
 });
