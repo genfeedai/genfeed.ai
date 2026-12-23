@@ -216,6 +216,7 @@ describe('agent approval for public actions with PostgreSQL', () => {
       executor,
       { finalizeStructuredAssistantTurn: async () => ({}) } as never,
       prisma,
+      { resolve: async () => null } as never,
     );
   });
 

@@ -5,11 +5,9 @@ import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator
 import { assertApiKeyAgentToolBaselineAccess } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
 import { assertMcpAccessModeAllowsTool } from '@api/helpers/utils/auth/mcp-access-mode.util';
 import { ExecuteAgentToolDto } from '@api/services/agent-orchestrator/dto/execute-agent-tool.dto';
-import { AgentScheduleApprovalService } from '@api/services/agent-orchestrator/tools/agent-schedule-approval.service';
-import {
-  canStartPublishingSchedule,
-  isCuratedActionName,
-} from '@genfeedai/actions';
+import { AgentPublishApprovalService } from '@api/services/agent-orchestrator/tools/agent-publish-approval.service';
+import { keyDefaultBrandId } from '@api/services/agent-orchestrator/tools/agent-tool-key-brand.util';
+import { canStartPublishing, isCuratedActionName } from '@genfeedai/actions';
 import {
   BadRequestException,
   Body,
@@ -23,22 +21,20 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 @ApiTags('Agent Tools')
 @FeatureFlag('agent')
 @Controller('agent-tools')
-export class AgentScheduleApprovalController {
-  constructor(
-    private readonly scheduleApproval: AgentScheduleApprovalService,
-  ) {}
+export class AgentPublishApprovalController {
+  constructor(private readonly publishApproval: AgentPublishApprovalService) {}
 
   /**
-   * Whether this call would put publishing on a schedule. The MCP server asks
-   * before it runs a tool that writes a schedule, and queues the call for the
-   * person's approval when it would.
+   * Whether this call would publish, now or on a schedule. The MCP server asks
+   * before it runs such a tool, and queues the call for the person's approval
+   * when it would.
    */
-  @Post(':name/schedule-approval')
+  @Post(':name/publish-approval')
   @ApiKeyReadAccess()
   @ApiOperation({
-    summary: 'Check whether a tool call needs schedule approval',
+    summary: 'Check whether a tool call needs publishing approval',
   })
-  async readScheduleApproval(
+  async readPublishApproval(
     @Param('name') name: string,
     @Body() body: ExecuteAgentToolDto,
     @CurrentUser() user: User,
@@ -46,19 +42,23 @@ export class AgentScheduleApprovalController {
     const parameters = body.parameters ?? {};
     assertMcpAccessModeAllowsTool(user, name, 'agent');
     assertApiKeyAgentToolBaselineAccess(user, name, parameters);
-    if (!isCuratedActionName(name) || !canStartPublishingSchedule(name)) {
-      throw new BadRequestException(`Tool ${name} starts no schedule`);
+    if (!isCuratedActionName(name) || !canStartPublishing(name)) {
+      throw new BadRequestException(`Tool ${name} starts no publishing`);
     }
     if (!user.organizationId) {
       throw new UnauthorizedException(
         'Invalid organization context. Please sign in again.',
       );
     }
-    const requirement = await this.scheduleApproval.resolve(name, parameters, {
+    const requirement = await this.publishApproval.resolve(name, parameters, {
+      // Where the call would act when its parameters name no brand.
+      ...(user.allowedBrandIds ? { brandId: keyDefaultBrandId(user) } : {}),
       organizationId: user.organizationId,
     });
     return {
-      requiresApproval: requirement !== null,
+      // A run that publishes nothing needs no approval.
+      requiresApproval:
+        requirement !== null && requirement.run?.isPublishing !== false,
       workflowFingerprint: requirement?.workflowFingerprint,
     };
   }

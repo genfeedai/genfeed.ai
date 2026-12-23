@@ -8,7 +8,7 @@ import type {
   McpApprovalCreateOptions,
   McpApprovalDecision,
   McpApprovalResource,
-  McpScheduleApproval,
+  McpPublishApproval,
 } from '@mcp/shared/interfaces/approval.interface';
 import { McpGenerationTimeoutError } from '@mcp/tools/mcp-tool-error';
 import type { BaseApiClient } from './base-api-client';
@@ -61,26 +61,26 @@ export class AgentClient {
     );
   }
 
-  /** Whether the call would put publishing on a schedule (needs Approve). */
-  readScheduleApproval(
+  /** Whether the call would publish, now or on a schedule (needs Approve). */
+  readPublishApproval(
     name: string,
     parameters: Record<string, unknown>,
-  ): Promise<McpScheduleApproval> {
+  ): Promise<McpPublishApproval> {
     return this.base.request(
-      `checking the schedule of ${name}`,
+      `checking whether ${name} publishes`,
       async (http) => {
         const response = await http.post(
-          `/agent-tools/${encodeURIComponent(name)}/schedule-approval`,
+          `/agent-tools/${encodeURIComponent(name)}/publish-approval`,
           { parameters },
         );
-        const result = response.data as McpScheduleApproval | undefined;
+        const result = response.data as McpPublishApproval | undefined;
         // An answer that says nothing must not let the call run.
         if (typeof result?.requiresApproval !== 'boolean') {
-          throw new Error(`Could not check the schedule of ${name}`);
+          throw new Error(`Could not check whether ${name} publishes`);
         }
         return result;
       },
-      this.base.failWithDetail(`Failed to check the schedule of ${name}`),
+      this.base.failWithDetail(`Failed to check whether ${name} publishes`),
     );
   }
 

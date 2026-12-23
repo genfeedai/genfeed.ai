@@ -259,6 +259,19 @@ describe('AgentWorkflowToolExecuteService list / execute / inputs (tenant + cont
     });
   });
 
+  it('refuses a workflow id that is not text before reading any workflow', async () => {
+    const result = await handler.executeWorkflow(
+      { workflowId: { not: 'wf-1' } },
+      ctx,
+    );
+
+    expect(result).toMatchObject({
+      error: 'workflowId is required',
+      success: false,
+    });
+    expect(workflowsService.findOne).not.toHaveBeenCalled();
+  });
+
   it('starts one batch over a list of items and returns its id', async () => {
     batchService.startItemBatchExecution.mockResolvedValue('batch-1');
 

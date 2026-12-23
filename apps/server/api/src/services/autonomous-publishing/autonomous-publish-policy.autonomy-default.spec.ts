@@ -109,4 +109,47 @@ describe('AutonomousPublishPolicyService organization autonomy default', () => {
 
     expect(db.organizationSetting.findFirst).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['the brand and platform of its strategy', 'brand-1', 'linkedin', true],
+    ['another brand', 'brand-2', 'linkedin', false],
+    ['an unknown brand', null, 'linkedin', false],
+    ['a platform it blocked', 'brand-1', 'tiktok', false],
+  ])(
+    'judges a run destination naming %s',
+    async (_why, brandId, platform, is) => {
+      db.agentStrategy.findFirst.mockResolvedValue({
+        brandId: 'brand-1',
+        config: {},
+        id: 'strategy-1',
+        isActive: true,
+        policies: {
+          publishPolicy: {
+            autoPublishEnabled: true,
+            platformStates: { tiktok: { autoPublishEnabled: false } },
+          },
+        },
+      });
+
+      await expect(
+        service.isAutoPublishPermitted({
+          destinations: [{ brandId, platform }],
+          organizationId: 'org-1',
+          strategyId: 'strategy-1',
+        }),
+      ).resolves.toBe(is);
+    },
+  );
+
+  it('permits no run whose destinations are empty', async () => {
+    strategyWithConfig({});
+
+    await expect(
+      service.isAutoPublishPermitted({
+        destinations: [],
+        organizationId: 'org-1',
+        strategyId: 'strategy-1',
+      }),
+    ).resolves.toBe(false);
+  });
 });

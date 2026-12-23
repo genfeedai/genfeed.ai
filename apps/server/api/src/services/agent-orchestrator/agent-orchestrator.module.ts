@@ -104,7 +104,7 @@ import { AgentOrchestratorUiActionConfirmedToolService } from '@api/services/age
 import { AgentOrchestratorUiActionFinalizerService } from '@api/services/agent-orchestrator/agent-orchestrator-ui-action-finalizer.service';
 import { AgentOrchestratorUiActionMutationService } from '@api/services/agent-orchestrator/agent-orchestrator-ui-action-mutation.service';
 import { AgentOrchestratorUiActionPlanService } from '@api/services/agent-orchestrator/agent-orchestrator-ui-action-plan.service';
-import { AgentScheduleApprovalController } from '@api/services/agent-orchestrator/agent-schedule-approval.controller';
+import { AgentPublishApprovalController } from '@api/services/agent-orchestrator/agent-publish-approval.controller';
 import { AgentStreamEffectsService } from '@api/services/agent-orchestrator/agent-stream-effects.service';
 import { AgentStreamPublisherModule } from '@api/services/agent-orchestrator/agent-stream-publisher.module';
 import { AgentStudioHandoffController } from '@api/services/agent-orchestrator/agent-studio-handoff.controller';
@@ -152,12 +152,12 @@ import { AgentPostTimeSuggestionService } from '@api/services/agent-orchestrator
 import { AgentPrepBriefToolHandler } from '@api/services/agent-orchestrator/tools/agent-prep-brief-tool-handler.service';
 import { AgentPrepareToolHandler } from '@api/services/agent-orchestrator/tools/agent-prepare-tool-handler.service';
 import { AgentProactiveToolHandler } from '@api/services/agent-orchestrator/tools/agent-proactive-tool-handler.service';
+import { AgentPublishApprovalService } from '@api/services/agent-orchestrator/tools/agent-publish-approval.service';
 import { AgentPublishToolHandler } from '@api/services/agent-orchestrator/tools/agent-publish-tool-handler.service';
 import { AgentQualityToolHandler } from '@api/services/agent-orchestrator/tools/agent-quality-tool-handler.service';
 import { AgentRepurposeToolHandler } from '@api/services/agent-orchestrator/tools/agent-repurpose-tool-handler.service';
 import { AgentReviewToolHandler } from '@api/services/agent-orchestrator/tools/agent-review-tool-handler.service';
 import { AgentRouteRewriteService } from '@api/services/agent-orchestrator/tools/agent-route-rewrite.service';
-import { AgentScheduleApprovalService } from '@api/services/agent-orchestrator/tools/agent-schedule-approval.service';
 import { AgentSpawnToolHandler } from '@api/services/agent-orchestrator/tools/agent-spawn-tool-handler.service';
 import { AgentStoryboardToolHandler } from '@api/services/agent-orchestrator/tools/agent-storyboard-tool-handler.service';
 import { AgentStoryboardVideoTool } from '@api/services/agent-orchestrator/tools/agent-storyboard-video-tool.service';
@@ -225,7 +225,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentBrandContextController,
     AgentOrchestratorController,
     AgentStudioHandoffController,
-    AgentScheduleApprovalController,
+    AgentPublishApprovalController,
     AgentToolsController,
   ],
   exports: [
@@ -433,7 +433,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentThreadEventRecorderService,
     AgentTurnAcceptanceService,
     AgentToolExecutorService,
-    AgentScheduleApprovalService,
+    AgentPublishApprovalService,
     AgentToolMutationAuthorizationService,
     AgentWorkObjectService,
     {

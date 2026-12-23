@@ -1,22 +1,31 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
-import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  getActionOriginContext,
+  runWithActionOrigin,
+} from '@api/action-origin/action-origin.context';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { McpApprovalsService } from '@api/collections/mcp-approvals/services/mcp-approvals.service';
 import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
 import { AD_SYNC_CHILD_WORKFLOWS } from '@api/collections/workflows/templates/ad-automation-workflows.template';
+import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
 import { AgentOrchestratorUiActionMutationService } from '@api/services/agent-orchestrator/agent-orchestrator-ui-action-mutation.service';
-import { AgentScheduleApprovalService } from '@api/services/agent-orchestrator/tools/agent-schedule-approval.service';
+import { AgentPublishApprovalService } from '@api/services/agent-orchestrator/tools/agent-publish-approval.service';
 import {
   AgentToolExecutorService,
   type ToolExecutionContext,
 } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentToolMutationAuthorizationService } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-authorization.service';
 import { AgentWorkflowToolCreateService } from '@api/services/agent-orchestrator/tools/agent-workflow-tool-create.service';
+import { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import type { CuratedActionName } from '@genfeedai/actions';
-import { ActionOrigin, MemberRole } from '@genfeedai/contracts';
+import {
+  ActionOrigin,
+  AgentAutonomyMode,
+  MemberRole,
+} from '@genfeedai/contracts';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -25,18 +34,19 @@ import { ConfigService as EnvironmentConfigService } from '@nestjs/config';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 /**
- * The approval flow of agent calls that schedule a workflow, on the real tool
+ * The approval flow of agent calls that can publish, on the real tool
  * executor, publishing check, approval records and approval card. Only the
- * services that save a schedule are fakes, and they record what they were asked
- * to do.
+ * services that save a schedule or start a run are fakes, and they record what
+ * they were asked to do.
  */
-describe('agent approval for publishing schedules with PostgreSQL', () => {
+describe('agent approval for publishing with PostgreSQL', () => {
   let prisma: PrismaService;
   const userId = randomUUID();
   const organizationId = randomUUID();
   const brandId = randomUUID();
   let threadId: string;
   let performed: string[];
+  let runOrigins: ReturnType<typeof getActionOriginContext>[];
   let executor: AgentToolExecutorService;
   let cards: AgentOrchestratorUiActionMutationService;
 
@@ -49,10 +59,15 @@ describe('agent approval for publishing schedules with PostgreSQL', () => {
   const runChild = (childWorkflowId: string) =>
     step('workflow.run-child', { childWorkflowId });
 
-  const workflows = new Map<string, { nodes: Step[]; edges: object[] }>();
+  const workflows = new Map<
+    string,
+    { label: string; nodes: Step[]; edges: object[] }
+  >();
   const saveWorkflow = (id: string, ...nodes: Step[]) => {
-    workflows.set(id, { nodes, edges: [] });
+    workflows.set(id, { label: id, nodes, edges: [] });
   };
+  const publishTo = (...platforms: string[]) =>
+    step('publish', { brandId, platforms });
   const systemWorkflows = new Map<string, { definition: object }>(
     AD_SYNC_CHILD_WORKFLOWS.map((child) => [child.canonicalId, child]),
   );
@@ -138,6 +153,7 @@ describe('agent approval for publishing schedules with PostgreSQL', () => {
         userId,
         label: 'Approval brand',
         slug: brandId,
+        agentConfig: { enabled: true, autoPublish: { enabled: true } },
       },
     });
 
@@ -154,11 +170,28 @@ describe('agent approval for publishing schedules with PostgreSQL', () => {
         perform(`install:${params.canonicalId}`),
       setWorkflowSchedule: async (params: Record<string, unknown>) =>
         perform(`schedule:${params.workflowId}:${params.enabled}`),
+      executeWorkflow: async (params: Record<string, unknown>) => {
+        runOrigins.push(getActionOriginContext());
+        return perform(`run:${params.workflowId}`);
+      },
     } as never;
     const proactiveHandler = {
       saveContentAgent: async (params: Record<string, unknown>) =>
         perform(`agent:${params.runFrequency}`),
     } as never;
+    const publishApproval = new AgentPublishApprovalService(
+      prisma,
+      workflowsService as never,
+      {
+        getWorkflow: (id: string) => systemWorkflows.get(id),
+      } as never,
+      new AgentWorkflowToolCreateService(
+        workflowsService as never,
+        unused,
+        unused,
+      ),
+      new AutonomousPublishPolicyService(prisma, {} as never),
+    );
     executor = new AgentToolExecutorService(
       logger,
       { scopeToolResultHrefs: async (result: unknown) => result } as never,
@@ -193,18 +226,7 @@ describe('agent approval for publishing schedules with PostgreSQL', () => {
         prisma,
         undefined,
         undefined,
-        new AgentScheduleApprovalService(
-          prisma,
-          workflowsService as never,
-          {
-            getWorkflow: (id: string) => systemWorkflows.get(id),
-          } as never,
-          new AgentWorkflowToolCreateService(
-            workflowsService as never,
-            unused,
-            unused,
-          ),
-        ),
+        publishApproval,
       ),
       { assertConsequentialBoundary: async () => undefined } as never,
       undefined,
@@ -242,11 +264,13 @@ describe('agent approval for publishing schedules with PostgreSQL', () => {
       executor,
       { finalizeStructuredAssistantTurn: async () => ({}) } as never,
       prisma,
+      publishApproval,
     );
   });
 
   beforeEach(async () => {
     performed = [];
+    runOrigins = [];
     workflows.clear();
     saveWorkflow('publishing', step('imageGen'), step('publish'));
     saveWorkflow('drafting', step('imageGen'), step('postGen'));
@@ -548,4 +572,249 @@ describe('agent approval for publishing schedules with PostgreSQL', () => {
       expect(performed).toEqual(['schedule:drafting:true']);
     },
   );
+
+  describe('a workflow run that publishes', () => {
+    const run = { workflowId: 'campaign' };
+
+    /** A turn a signed-in person sent in the app. */
+    const fromPerson = (): ToolExecutionContext => ({
+      ...inThread(),
+      initiatingPrincipal: {
+        isApiKey: false,
+        organizationId,
+        scopes: [],
+        userId,
+      },
+    });
+
+    /** A background turn of a content agent, in the Auto thread made for it. */
+    const fromAgent = async (
+      strategy: {
+        platformStates?: Record<string, { autoPublishEnabled: boolean }>;
+        autoPublishEnabled?: boolean;
+      } = {},
+    ): Promise<ToolExecutionContext> => {
+      const { autoPublishEnabled = true, platformStates } = strategy;
+      const created = await prisma.agentStrategy.create({
+        data: {
+          organizationId,
+          userId,
+          brandId,
+          label: 'Agent',
+          isActive: true,
+          config: { autonomyMode: AgentAutonomyMode.AUTO_PUBLISH },
+          policies: {
+            publishPolicy: {
+              autoPublishEnabled,
+              ...(platformStates ? { platformStates } : {}),
+            },
+          },
+        },
+      });
+      await prisma.agentThread.update({
+        where: { id: threadId, organizationId },
+        data: { source: 'proactive' },
+      });
+      return { ...inThread(), isProactive: true, strategyId: created.id };
+    };
+
+    const call = async (
+      context: ToolExecutionContext,
+      parameters: Record<string, unknown> = run,
+    ) => {
+      const result = await executor.executeTool(
+        'execute_workflow',
+        parameters,
+        context,
+      );
+      if (result.approvalStatus === 'pending') {
+        await prisma.agentMessage.create({
+          data: {
+            organizationId,
+            threadId,
+            role: 'assistant',
+            metadata: toPrismaJson({ uiActions: result.nextActions ?? [] }),
+          },
+        });
+      }
+      return result;
+    };
+
+    beforeEach(() => {
+      saveWorkflow(
+        'campaign',
+        step('imageGen'),
+        publishTo('twitter', 'linkedin'),
+      );
+    });
+
+    it('asks first, then runs once without asking again', async () => {
+      const proposed = await call(inThread());
+
+      expect(proposed.approvalStatus).toBe('pending');
+      expect(performed).toEqual([]);
+      const [card] = proposed.nextActions ?? [];
+      const notice =
+        'Runs the workflow "campaign", which publishes to X and LinkedIn.';
+      expect(card?.description).toBe(notice);
+      expect(card?.data).toMatchObject({ publishNotice: notice });
+      expect(card?.data).not.toHaveProperty('estimatedCredits');
+
+      await answer('confirm_mutation', proposed.approvalId);
+      await answer('confirm_mutation', proposed.approvalId);
+
+      expect(performed).toEqual(['run:campaign']);
+    });
+
+    it('runs at once in a conversation the person set to Auto', async () => {
+      const result = await call(fromPerson());
+
+      expect(result.approvalStatus).toBeUndefined();
+      expect(performed).toEqual(['run:campaign']);
+    });
+
+    it('asks a person whose conversation is in Manual mode', async () => {
+      await prisma.agentThread.update({
+        where: { id: threadId, organizationId },
+        data: { mode: 'manual' },
+      });
+
+      const result = await call(fromPerson());
+
+      expect(result.approvalStatus).toBe('pending');
+      expect(performed).toEqual([]);
+    });
+
+    it.each<[string, Partial<ToolExecutionContext>]>([
+      ['a background turn', { isProactive: true }],
+      ['a delegated turn', { isSubAgent: true }],
+      [
+        'an API key turn',
+        { apiKeyContext: { isApiKey: true, apiKeyId: 'key-1', scopes: ['*'] } },
+      ],
+    ])('does not read %s as a person choosing Auto', async (_turn, turn) => {
+      const result = await call({ ...fromPerson(), ...turn });
+
+      expect(result.approvalStatus).toBe('pending');
+      expect(performed).toEqual([]);
+    });
+
+    it('does not read a thread the system created in Auto as a choice', async () => {
+      await prisma.agentThread.update({
+        where: { id: threadId, organizationId },
+        data: { source: 'proactive' },
+      });
+
+      const result = await call(fromPerson());
+
+      expect(result.approvalStatus).toBe('pending');
+    });
+
+    it('runs at once a workflow that publishes nothing', async () => {
+      const result = await call(inThread(), { workflowId: 'drafting' });
+
+      expect(result.approvalStatus).toBeUndefined();
+      expect(performed).toEqual(['run:drafting']);
+    });
+
+    it('asks only when the selected steps publish', async () => {
+      const selected = await call(inThread(), {
+        ...run,
+        nodeIds: ['imageGen'],
+      });
+
+      expect(selected.approvalStatus).toBeUndefined();
+      expect(performed).toEqual(['run:campaign']);
+    });
+
+    it('runs at once for an agent set to auto-publish', async () => {
+      const result = await call(await fromAgent());
+
+      expect(result.approvalStatus).toBeUndefined();
+      expect(performed).toEqual(['run:campaign']);
+    });
+
+    it.each([
+      ['auto-publish is off', { autoPublishEnabled: false }],
+      [
+        'a destination is blocked',
+        { platformStates: { linkedin: { autoPublishEnabled: false } } },
+      ],
+    ])('asks an agent when %s', async (_why, strategy) => {
+      const context = await fromAgent({
+        ...strategy,
+        ...('autoPublishEnabled' in strategy
+          ? { platformStates: undefined }
+          : {}),
+      });
+
+      const result = await call(context);
+
+      expect(result.approvalStatus).toBe('pending');
+      expect(performed).toEqual([]);
+    });
+
+    it.each([
+      [
+        'a destination is added',
+        () => saveWorkflow('campaign', publishTo('twitter', 'tiktok')),
+      ],
+      [
+        'publishing is removed',
+        () => saveWorkflow('campaign', step('imageGen')),
+      ],
+    ])('does not run when %s after the request', async (_change, change) => {
+      const proposed = await call(inThread());
+
+      change();
+      await answer('confirm_mutation', proposed.approvalId);
+
+      expect(performed).toEqual([]);
+    });
+
+    it('does not spend an approval on other inputs', async () => {
+      const proposed = await call(inThread());
+
+      const other = await call(
+        { ...inThread(), approvedApprovalId: proposed.approvalId },
+        { ...run, inputs: { topic: 'another' } },
+      );
+
+      expect(other.success).toBe(false);
+      expect(performed).toEqual([]);
+    });
+
+    it('leaves a YouTube upload in the run to a member', async () => {
+      saveWorkflow('campaign', publishTo('youtube'));
+      const proposed = await call(inThread());
+
+      await answer('confirm_mutation', proposed.approvalId);
+
+      expect(runOrigins).toHaveLength(1);
+      expect(runOrigins[0]?.origin).toBe(ActionOrigin.AGENT);
+      expect(() =>
+        assertYoutubeMemberApproval('upload', runOrigins[0]),
+      ).toThrow('A member must approve');
+    });
+
+    it.each([ActionOrigin.API, ActionOrigin.MCP])(
+      'holds a %s call that has no thread',
+      async (origin) => {
+        const context = {
+          organizationId,
+          userId,
+          brandId,
+          hostSupportsApproval: false,
+          apiKeyContext: { isApiKey: true, apiKeyId: 'key-1', scopes: ['*'] },
+        };
+
+        const result = await runWithActionOrigin({ origin }, () =>
+          executor.executeTool('execute_workflow', run, context),
+        );
+
+        expect(result.success).toBe(false);
+        expect(performed).toEqual([]);
+      },
+    );
+  });
 });

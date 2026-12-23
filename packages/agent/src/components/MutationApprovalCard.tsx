@@ -209,6 +209,11 @@ export function MutationApprovalCard({
       <p className="whitespace-pre-wrap break-words text-sm font-medium text-foreground">
         {approval.summary}
       </p>
+      {isNonemptyString(action.data?.publishNotice) && (
+        <Alert className="mt-3" role="note" variant="warning">
+          <AlertDescription>{action.data.publishNotice}</AlertDescription>
+        </Alert>
+      )}
       {postPreviews.length > 0 && (
         <MutationApprovalPostPreviews previews={postPreviews} />
       )}

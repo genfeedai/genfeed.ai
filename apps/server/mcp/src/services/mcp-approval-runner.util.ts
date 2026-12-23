@@ -9,7 +9,7 @@ import {
   settleApprovalAnswer,
 } from '@mcp/services/mcp-approval-answer.util';
 import {
-  hasScheduledWorkflowChanged,
+  hasPublishingWorkflowChanged,
   isMcpApprovalRedeemable,
   requiresMcpAgentConfirmation,
 } from '@mcp/services/mcp-approval-gate.util';
@@ -219,7 +219,7 @@ export class McpApprovalRunner {
     // direct-dispatch schedule is checked here, before it takes the claim.
     if (
       !apiOwnsOutcome &&
-      (await hasScheduledWorkflowChanged(
+      (await hasPublishingWorkflowChanged(
         this.deps.client,
         approval.toolName,
         recordedArgs,

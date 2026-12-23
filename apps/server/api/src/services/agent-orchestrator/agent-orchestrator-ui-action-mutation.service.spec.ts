@@ -87,12 +87,14 @@ describe('persisted mutation approvals', () => {
   const finalizer = {
     finalizeStructuredAssistantTurn: vi.fn(async (value) => value),
   };
+  const publishApproval = { resolve: vi.fn() };
   const service = new AgentOrchestratorUiActionMutationService(
     approvals as never,
     messages as never,
     executor as never,
     finalizer as never,
     prisma as never,
+    publishApproval as never,
   );
   beforeEach(() => {
     vi.clearAllMocks();
@@ -1115,6 +1117,47 @@ describe('persisted mutation approvals', () => {
         toolCalls: [],
         result: { success: true, creditsUsed: 0, nextActions: [fresh] },
       }),
+    );
+  });
+  it('says again what a refreshed publishing run card approves', async () => {
+    const runArgs = { workflowId: 'wf-1' };
+    const run = {
+      ...approval(),
+      arguments: runArgs,
+      toolName: 'execute_workflow',
+      idempotencyKey: buildLogicalWriteKey({
+        arguments: runArgs,
+        organizationId: 'org-1',
+        userId: 'user-1',
+        threadId: 'thread-1',
+        scope: { brandId: 'brand-1', contextVersion: 2 },
+        toolName: 'execute_workflow',
+      }),
+    };
+    approvals.findOwned.mockResolvedValue(run);
+    approvals.replacePending.mockResolvedValue({ ...run, id: 'apr-2' });
+    publishApproval.resolve.mockResolvedValue({
+      run: {
+        areDestinationsKnown: true,
+        destinations: [{ brandId: 'brand-1', platform: 'linkedin' }],
+        isPublishing: true,
+        workflowName: 'Launch',
+      },
+      workflowFingerprint: 'graph-1',
+    });
+    const old = card();
+    old.data.expiresAt = new Date(0).toISOString();
+    messages.getMessagesByRoom.mockResolvedValue([
+      { id: 'message-1', role: 'assistant', metadata: { uiActions: [old] } },
+    ]);
+
+    await service.execute('reprepare_mutation', params());
+
+    const [fresh] =
+      transaction.agentMessage.updateMany.mock.calls[0][0].data.metadata
+        .uiActions;
+    expect(fresh.data.publishNotice).toBe(
+      'Runs the workflow "Launch", which publishes to LinkedIn.',
     );
   });
   it('can repair an expired duplicate even when another copy has a newer deadline', async () => {

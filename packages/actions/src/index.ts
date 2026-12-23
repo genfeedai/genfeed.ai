@@ -85,7 +85,7 @@ export type {
 } from './registry/curated-action-catalog';
 export {
   CURATED_ACTION_CATALOG,
-  canStartPublishingSchedule,
+  canStartPublishing,
   getMcpCardKind,
   isActionOnSurface,
   isCuratedActionName,

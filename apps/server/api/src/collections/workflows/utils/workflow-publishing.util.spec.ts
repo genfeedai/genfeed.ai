@@ -115,3 +115,107 @@ describe('assessWorkflowPublishing', () => {
     expect(assessment.isPublishing).toBe(true);
   });
 });
+
+describe('assessWorkflowPublishing destinations of a run', () => {
+  const action = (id: string, actionId: string, config: object = {}) => ({
+    data: { config: { actionId, ...config } },
+    id,
+    type: 'genfeedAction',
+  });
+  const publish = (parameters: object, id = 'publish') =>
+    action(id, 'publish', { parameters });
+
+  it('names each platform and brand a publish step posts to', async () => {
+    const assessment = await assessWorkflowPublishing(
+      {
+        brandId: 'workflow-brand',
+        edges: [
+          { source: 'brand', target: 'connected', targetHandle: 'brand' },
+          { source: 'input', target: 'typed', targetHandle: 'brand' },
+        ],
+        nodes: [
+          action('brand', 'brandContext'),
+          {
+            data: { config: { inputName: 'brandId' } },
+            id: 'input',
+            type: 'workflowInput',
+          },
+          publish({ platforms: ['Twitter'] }, 'connected'),
+          publish({ platforms: ['linkedin'] }, 'typed'),
+          publish({ brandId: 'step-brand', platforms: ['tiktok'] }, 'set'),
+        ],
+      },
+      resolveChild,
+      { inputValues: { brandId: 'input-brand' } },
+    );
+
+    expect(assessment.areDestinationsKnown).toBe(true);
+    expect(assessment.destinations).toEqual([
+      { brandId: 'workflow-brand', platform: 'twitter' },
+      { brandId: 'input-brand', platform: 'linkedin' },
+      { brandId: 'step-brand', platform: 'tiktok' },
+    ]);
+  });
+
+  it('reads the platforms this run sets through a workflow input', async () => {
+    const graph = {
+      inputVariables: [{ defaultValue: ['twitter'], key: 'platforms' }],
+      nodes: [
+        {
+          ...publish({}),
+          data: {
+            config: { actionId: 'publish' },
+            inputVariableKeys: ['platforms'],
+          },
+        },
+      ],
+    };
+    const platforms = async (inputValues?: Record<string, unknown>) =>
+      (
+        await assessWorkflowPublishing(graph, resolveChild, { inputValues })
+      ).destinations.map(({ platform }) => platform);
+
+    await expect(platforms()).resolves.toEqual(['twitter']);
+    await expect(platforms({ platforms: ['youtube'] })).resolves.toEqual([
+      'youtube',
+    ]);
+  });
+
+  it.each([
+    ['another step sends', { nodes: [action('mail', 'sendEmail')] }],
+    ['a publish step names no platform', { nodes: [publish({})] }],
+    [
+      'the platforms are wired from a step',
+      {
+        edges: [{ source: 'a', target: 'publish', targetHandle: 'platforms' }],
+        nodes: [publish({ platforms: ['twitter'] })],
+      },
+    ],
+  ])(
+    'does not claim to list every destination when %s',
+    async (_why, graph) => {
+      const assessment = await assessWorkflowPublishing(graph, resolveChild);
+
+      expect(assessment).toMatchObject({
+        areDestinationsKnown: false,
+        isPublishing: true,
+      });
+    },
+  );
+
+  it('judges only the steps a partial run executes', async () => {
+    const graph = {
+      nodes: [action('draft', 'imageGen'), publish({ platforms: ['x'] })],
+    };
+
+    const partial = await assessWorkflowPublishing(graph, resolveChild, {
+      selectedNodeIds: ['draft'],
+    });
+
+    expect(partial.isPublishing).toBe(false);
+    expect(partial.destinations).toEqual([]);
+    expect(partial.fingerprint).toBe(
+      (await assessWorkflowPublishing(graph, resolveChild)).fingerprint,
+    );
+  });
+});

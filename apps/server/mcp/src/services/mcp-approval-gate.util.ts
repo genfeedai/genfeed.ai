@@ -1,5 +1,5 @@
 import {
-  canStartPublishingSchedule,
+  canStartPublishing,
   getToolByName,
   isMcpAgentConfirmedTool,
   isMcpApprovalSkippable,
@@ -97,22 +97,22 @@ export async function requiresMcpToolApproval(
 }
 
 /**
- * A call that would put publishing on a schedule waits for Approve, like the
+ * A call that would publish, now or on a schedule, waits for Approve, like the
  * agent's own approval card. The queued arguments carry the workflow as it is
  * now; a fingerprint the caller sent is never used.
  */
-export async function readMcpScheduleApproval(
-  client: Pick<ClientService, 'readScheduleApproval'>,
+export async function readMcpPublishApproval(
+  client: Pick<ClientService, 'readPublishApproval'>,
   name: string,
   args: Record<string, unknown>,
 ): Promise<{
   args: Record<string, unknown>;
   isRequired: boolean;
 }> {
-  if (!canStartPublishingSchedule(name)) return { args, isRequired: false };
+  if (!canStartPublishing(name)) return { args, isRequired: false };
   const { [WORKFLOW_FINGERPRINT_ARGUMENT]: _sent, ...sent } = args;
   const { requiresApproval, workflowFingerprint } =
-    await client.readScheduleApproval(name, sent);
+    await client.readPublishApproval(name, sent);
   return {
     args: workflowFingerprint
       ? { ...sent, [WORKFLOW_FINGERPRINT_ARGUMENT]: workflowFingerprint }
@@ -121,14 +121,14 @@ export async function readMcpScheduleApproval(
   };
 }
 
-/** Whether an approved schedule's workflow differs from what was approved. */
-export async function hasScheduledWorkflowChanged(
-  client: Pick<ClientService, 'readScheduleApproval'>,
+/** Whether an approved call's workflow differs from what was approved. */
+export async function hasPublishingWorkflowChanged(
+  client: Pick<ClientService, 'readPublishApproval'>,
   name: string,
   approvedArgs: Record<string, unknown>,
 ): Promise<boolean> {
   const approved = approvedArgs[WORKFLOW_FINGERPRINT_ARGUMENT];
   if (typeof approved !== 'string') return false;
-  const current = await readMcpScheduleApproval(client, name, approvedArgs);
+  const current = await readMcpPublishApproval(client, name, approvedArgs);
   return current.args[WORKFLOW_FINGERPRINT_ARGUMENT] !== approved;
 }
