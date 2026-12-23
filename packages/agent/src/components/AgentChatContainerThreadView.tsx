@@ -170,8 +170,7 @@ export function AgentChatContainerThreadView({
         <div
           className={cn(AGENT_CONVERSATION_TRACK_CLASS, 'grow space-y-1 pt-4')}
           data-composer-padding={String(composerTranscriptPaddingPx)}
-          // The last row keeps a little air above the composer below it.
-          style={{ paddingBottom: Math.max(composerTranscriptPaddingPx, 16) }}
+          style={{ paddingBottom: composerTranscriptPaddingPx }}
         >
           {/* Thread title lives in the shell topbar — no second title chrome. */}
           {activeThreadTitle ? (
@@ -217,13 +216,6 @@ export function AgentChatContainerThreadView({
           className="relative z-20 shrink-0 bg-background"
           data-testid="agent-column-composer"
         >
-          {/* The transcript fades out above the footer instead of being sliced
-              mid-line by its hard edge. */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-full h-8 bg-gradient-to-t from-background to-transparent"
-            data-testid="agent-transcript-fade"
-          />
           {!isAtBottom ? (
             <div className="pointer-events-none absolute inset-x-0 bottom-full z-20 flex justify-center pb-2">
               <Button

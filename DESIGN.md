@@ -511,8 +511,8 @@ Four planes, one step apart, and no fifth:
    in Dark so they lift off the card plane, white in Light.
 3. `bg-tertiary` / `accent` — one step above the card: fills nested *inside* a
    card, inputs, chips, and the hover state of a row that sits on a card. The
-   prompt bar uses `bg-composer`, which draws `accent` at 80% opacity in Dark
-   and at full opacity in Light. Suggestion chips keep the solid `accent` fill.
+   prompt bar uses `bg-composer`, an opaque fill in both themes: `#181818` in
+   Dark, `accent` in Light. Nothing behind the bar shows through it. Suggestion chips keep the solid `accent` fill.
    `accent` is `gray-200` in both themes; `tertiary` is `gray-200` in Light and
    `#1A1A1A` in Dark, half a step below `gray-200` so a filled input stays
    quieter than its hover.
@@ -750,9 +750,15 @@ plane shift** — a card that differs from the canvas by 1.09:1 and has no edge 
 invisible, which is exactly what the previous `#080808`-on-`#030303` card was.
 
 The docked composer uses the shared `PROMPT_BAR_SURFACE_CLASS` for its fill,
-border and radius. Apply opacity to the background alone so the editor, controls
-and border stay crisp. Collapsed Studio keeps its inset fill only in Light.
-The shell has no shadow or blur and never changes size or animates on its own.
+border and radius. The fill is opaque, so content never shows through the bar.
+Collapsed Studio keeps its inset fill only in Light. The shell has no shadow or
+blur and never changes size or animates on its own.
+
+A scroll area above a fixed footer or prompt bar carries `scroll-fade-bottom`:
+its last 32px fade out, so no row or line is sliced by the footer's edge. The
+utility also sets the matching bottom padding, so the last item is fully readable
+at the end of the scroll; do not add another bottom padding. The footer sits
+below the scroll area, never over it, and paints no fade of its own.
 
 Reserve plain `border` for structural dividers (the shell panel's outline, the
 lines between sidebar, page and side panel, header separators) where there is no

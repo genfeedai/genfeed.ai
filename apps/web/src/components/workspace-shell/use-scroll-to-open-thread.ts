@@ -41,10 +41,15 @@ export function useScrollToOpenThread(
         // Only this list scrolls: `scrollIntoView` would move the page as well.
         const view = container.getBoundingClientRect();
         const bounds = row.getBoundingClientRect();
+        // The bottom fade sets a scroll padding; a row stops above it.
+        const fade =
+          Number.parseFloat(getComputedStyle(container).scrollPaddingBottom) ||
+          0;
+        const viewBottom = view.bottom - fade;
         if (bounds.top < view.top) {
           container.scrollTop -= view.top - bounds.top;
-        } else if (bounds.bottom > view.bottom) {
-          container.scrollTop += bounds.bottom - view.bottom;
+        } else if (bounds.bottom > viewBottom) {
+          container.scrollTop += bounds.bottom - viewBottom;
         }
         return;
       }

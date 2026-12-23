@@ -3,15 +3,25 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentArchivedComposerBar } from './AgentArchivedComposerBar';
 
+const composerShellMock = vi.hoisted(() => vi.fn());
+
 vi.mock('@genfeedai/agent/components/ConversationComposerShellContext', () => ({
-  useConversationComposerShell: () => null,
+  useConversationComposerShell: () => composerShellMock(),
 }));
 
 vi.mock('@ui/layout/prompt-bar-container/PromptBarContainer', () => ({
   default: function MockPromptBarContainer(props: {
     children?: React.ReactNode;
+    layoutMode?: string;
   }) {
-    return <div data-testid="prompt-bar-container">{props.children}</div>;
+    return (
+      <div
+        data-layout-mode={props.layoutMode}
+        data-testid="prompt-bar-container"
+      >
+        {props.children}
+      </div>
+    );
   },
 }));
 
@@ -39,6 +49,7 @@ vi.mock('@ui/primitives/button', () => ({
 describe('AgentArchivedComposerBar', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    composerShellMock.mockReturnValue(null);
   });
 
   it('renders the archive notice and unarchive control', () => {
@@ -56,6 +67,20 @@ describe('AgentArchivedComposerBar', () => {
     expect(
       screen.getByRole('button', { name: 'Unarchive thread' }),
     ).toBeInTheDocument();
+  });
+
+  it('takes its own height as the footer of a full-page thread', () => {
+    composerShellMock.mockReturnValue({
+      placement: 'surface',
+      portalTarget: null,
+    });
+    render(<AgentArchivedComposerBar layoutMode="surface-fixed" />);
+
+    expect(
+      screen
+        .getByTestId('agent-archived-composer-bar')
+        .closest('[data-layout-mode]'),
+    ).toHaveAttribute('data-layout-mode', 'inflow');
   });
 
   it('shows only the notice when there is nothing to unarchive', () => {

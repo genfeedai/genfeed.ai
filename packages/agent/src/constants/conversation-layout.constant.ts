@@ -22,10 +22,10 @@ export const AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS =
  * reserve equal scrollbar gutters so the transcript stays centered on the
  * composer when a vertical scrollbar is present. Only the transcript scrolls:
  * the composer is a sibling below it, never inside it, so nothing the
- * transcript does can move the prompt bar.
+ * transcript does can move the prompt bar. Its last lines fade out above it.
  */
 export const AGENT_CONVERSATION_SCROLL_CLASS =
-  'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]';
+  'scroll-fade-bottom flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [overflow-anchor:none] [scrollbar-gutter:stable_both-edges]';
 
 /** Timeline product cards — not the docked composer (`--radius-workspace-composer`). */
 export const AGENT_CONVERSATION_SURFACE_RADIUS_CLASS = 'rounded-xl';

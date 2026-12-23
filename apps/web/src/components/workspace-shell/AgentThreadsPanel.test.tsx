@@ -251,6 +251,20 @@ describe('AgentThreadsPanel', () => {
     );
   });
 
+  it('fades both scroll areas instead of slicing the row above the account', () => {
+    renderPanel();
+
+    expect(screen.getByTestId('agent-threads-panel-list')).toHaveClass(
+      'scroll-fade-bottom',
+    );
+    // The foot only scrolls once a group is open.
+    const foot = screen.getByTestId('agent-threads-panel-foot');
+    expect(foot).not.toHaveClass('scroll-fade-bottom');
+    expect(foot).toHaveClass(
+      'has-[h3>button[aria-expanded=true]]:scroll-fade-bottom',
+    );
+  });
+
   it('folds and opens one group without the others', async () => {
     const user = userEvent.setup();
     renderPanel();
@@ -484,6 +498,19 @@ describe('AgentThreadsPanel', () => {
       rerenderPanel({ openThreadId: 'old' });
 
       expect(list().scrollTop).toBe(1246 + 56 - LIST_HEIGHT);
+    });
+
+    it('stops the row above the bottom fade', () => {
+      layOutRowsAt(1246);
+      const readStyle = window.getComputedStyle.bind(window);
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element) =>
+        Object.assign(readStyle(element), { scrollPaddingBottom: '32px' }),
+      );
+      const { rerenderPanel } = renderPanel();
+
+      rerenderPanel({ openThreadId: 'old' });
+
+      expect(list().scrollTop).toBe(1246 + 56 - (LIST_HEIGHT - 32));
     });
 
     it('scrolls once the open thread arrives in the list', () => {
