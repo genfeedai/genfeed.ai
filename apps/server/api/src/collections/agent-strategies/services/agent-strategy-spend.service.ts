@@ -2,7 +2,7 @@ import {
   readStrategiesSpend,
   readStrategySpend,
   type StrategySpend,
-} from '@api/collections/agent-strategies/services/agent-strategy-spend.util';
+} from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import {
   AgentCreditLimitError,
   type CreditLimitUsage,

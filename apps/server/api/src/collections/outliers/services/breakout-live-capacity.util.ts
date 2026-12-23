@@ -4,7 +4,7 @@ import {
   getCadenceWeek,
   resolveCadencePolicy,
 } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
-import { readStrategySpend } from '@api/collections/agent-strategies/services/agent-strategy-spend.util';
+import { readStrategySpend } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import {
   readBreakoutCreditUsage,
   readBreakoutMonthlyUsage,

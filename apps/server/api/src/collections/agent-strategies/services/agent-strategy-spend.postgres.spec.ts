@@ -2,7 +2,7 @@ import {
   readStrategySpend,
   SPEND_STRATEGY_METADATA_KEY,
   syncStrategySpend,
-} from '@api/collections/agent-strategies/services/agent-strategy-spend.util';
+} from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import type { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { withInheritedSpendStrategy } from '@api/collections/workflow-executions/services/run-spend-attribution.util';
 import { runWithWorkflowAccounting } from '@api/collections/workflow-executions/services/workflow-accounting.context';

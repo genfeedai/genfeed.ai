@@ -1,9 +1,9 @@
-import type { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import {
   RETRY_CREDIT_ALLOWANCE_KEY,
   readRunSpend,
   readRunSpendStrategyId,
-} from '@api/collections/agent-strategies/services/agent-strategy-spend.util';
+} from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
+import type { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import type { WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';

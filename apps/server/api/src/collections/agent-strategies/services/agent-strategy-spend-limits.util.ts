@@ -1,4 +1,4 @@
-import type { StrategySpend } from '@api/collections/agent-strategies/services/agent-strategy-spend.util';
+import type { StrategySpend } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import {
   resolveMonthlyCreditBudget,
   resolveWeeklyCreditBudget,

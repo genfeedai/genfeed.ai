@@ -1,4 +1,4 @@
-import { SPEND_STRATEGY_METADATA_KEY } from '@api/collections/agent-strategies/services/agent-strategy-spend.util';
+import { SPEND_STRATEGY_METADATA_KEY } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import {
   readRetryCreditBudget,
   reopenStrategyRun,

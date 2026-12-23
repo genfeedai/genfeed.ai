@@ -2,7 +2,7 @@ import {
   readRunSpendStrategyId,
   SPEND_STRATEGY_METADATA_KEY,
   syncStrategySpend,
-} from '@api/collections/agent-strategies/services/agent-strategy-spend.util';
+} from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import { currentWorkflowAccountingScope } from '@api/collections/workflow-executions/services/workflow-accounting.context';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';

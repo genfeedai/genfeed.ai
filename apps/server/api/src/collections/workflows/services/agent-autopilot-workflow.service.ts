@@ -4,12 +4,12 @@ import { AgentGoalsService } from '@api/collections/agent-goals/services/agent-g
 import type { AgentStrategyPerformanceSnapshot } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.types';
 import { AgentStrategyAutopilotPerformanceService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-performance.service';
 import { lockAgentStrategy } from '@api/collections/agent-strategies/services/agent-strategy-config-lock.util';
+import { syncStrategySpend } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import {
   AGENT_STRATEGY_MAX_CONSECUTIVE_FAILURES,
   isAgentStrategyDue,
 } from '@api/collections/agent-strategies/services/agent-strategy-due.util';
 import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
-import { syncStrategySpend } from '@api/collections/agent-strategies/services/agent-strategy-spend.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { resolveProactiveDispatchBudget } from '@api/collections/workflows/services/agent-autopilot-budget.util';
 import {
