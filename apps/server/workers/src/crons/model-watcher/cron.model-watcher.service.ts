@@ -58,6 +58,9 @@ const LISTING_INCOMPLETE_CODE = 'replicate_listing_incomplete';
 /** Timeout for individual Replicate API requests (30 seconds) */
 const API_TIMEOUT_MS = 30_000;
 
+/** Reads of one list page before the scan gives up on it. */
+const LIST_PAGE_ATTEMPTS = 3;
+
 /** Sync failure codes for the states the provider put a model in. */
 const DELISTED_CODE = 'delisted_by_provider';
 const REMOVED_CODE = 'removed_by_provider';
@@ -367,36 +370,24 @@ export class CronModelWatcherService {
         );
       }
 
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
-
       try {
-        const response = await fetch(nextUrl, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          method: 'GET',
-          signal: controller.signal,
-        });
+        const page = await this.readListPage(nextUrl, token, context);
 
-        if (!response.ok) {
-          const failure = `Replicate returned ${response.status} on model list page ${pageCount + 1} (${allModels.length} models read), so discovery is incomplete.`;
+        if ('status' in page) {
+          const failure = `Replicate returned ${page.status} on model list page ${pageCount + 1} (${allModels.length} models read), so discovery is incomplete.`;
           this.logger.error(`${context} ${failure}`);
           return { failure, models: allModels };
         }
 
-        const data = (await response.json()) as IReplicateModelsResponse;
-
-        if (data.results && data.results.length > 0) {
-          allModels.push(...data.results);
+        if (page.results && page.results.length > 0) {
+          allModels.push(...page.results);
         }
 
-        nextUrl = data.next;
+        nextUrl = page.next;
         pageCount++;
 
         this.logger.log(
-          `${context} fetched page ${pageCount}, ${data.results?.length || 0} models (total: ${allModels.length})`,
+          `${context} fetched page ${pageCount}, ${page.results?.length || 0} models (total: ${allModels.length})`,
         );
       } catch (error: unknown) {
         const reason =
@@ -406,12 +397,51 @@ export class CronModelWatcherService {
         const failure = `Replicate model list page ${pageCount + 1} ${reason} (${allModels.length} models read), so discovery is incomplete.`;
         this.logger.error(`${context} ${failure}`, { error });
         return { failure, models: allModels };
-      } finally {
-        clearTimeout(timeoutId);
       }
     }
 
     return { failure: null, models: allModels };
+  }
+
+  /**
+   * One slow page used to end the whole scan, so a page that times out or
+   * drops the connection is read again. An HTTP error status is an answer and
+   * is returned as it is.
+   */
+  private async readListPage(
+    url: string,
+    token: string,
+    context: string,
+  ): Promise<IReplicateModelsResponse | { status: number }> {
+    for (let attempt = 1; ; attempt++) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+
+      try {
+        const response = await fetch(url, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          method: 'GET',
+          signal: controller.signal,
+        });
+
+        return response.ok
+          ? ((await response.json()) as IReplicateModelsResponse)
+          : { status: response.status };
+      } catch (error: unknown) {
+        if (attempt >= LIST_PAGE_ATTEMPTS) {
+          throw error;
+        }
+        this.logger.warn(`${context} list page not read, trying again`, {
+          attempt,
+          error: (error as Error)?.message,
+        });
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
   }
 
   /**
