@@ -1586,7 +1586,11 @@ export function mount(origins: readonly string[]) {
           params:
             method === 'tools/call'
               ? cardToolCall(
-                  params as Parameters<typeof cardToolCall>[0],
+                  {
+                    ...params,
+                    arguments: record(params.arguments),
+                    name: String(params.name),
+                  },
                   record(record(latest)._meta)[SEPARATE_TOOLS_META_KEY] ===
                     true,
                 )
