@@ -17,7 +17,6 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { LocalTurnBudget } from '@api/helpers/guards/api-key/local-turn-budget.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
-
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
