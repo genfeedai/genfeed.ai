@@ -113,7 +113,8 @@ export interface AgentRuntimeSelection {
   onRuntimeChange: (runtime: AgentRuntimeOption) => void;
   /**
    * What the composer must say about local CLIs: why the selected local
-   * runtime cannot run, else which installed CLI needs an update.
+   * runtime cannot run, else, before a new thread starts, which installed CLI
+   * needs an update. An open thread that does not need that CLI says nothing.
    */
   runtimeNotice: string | null;
   selectedRuntime: AgentRuntimeOption;
@@ -360,7 +361,9 @@ export function useAgentRuntimeSelection(params: {
       isDesktopCliRuntimeKey(option.key),
     ),
     onRuntimeChange,
-    runtimeNotice: selectedRuntimeBlocker ?? catalog.localToolNotice,
+    runtimeNotice:
+      selectedRuntimeBlocker ??
+      (activeThreadId ? null : catalog.localToolNotice),
     selectedRuntime,
     switchToHosted,
     webBlockedRuntime: webBlockedRuntimeKey

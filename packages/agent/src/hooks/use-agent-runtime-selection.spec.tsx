@@ -7,6 +7,7 @@ import {
   resolveDefaultDesktopRuntimeKey,
   useAgentRuntimeSelection,
 } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
+import { resetDesktopLocalToolsCache } from '@genfeedai/agent/hooks/use-desktop-local-tools';
 import { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import {
@@ -18,8 +19,8 @@ import {
   clearRequestOrganizationId,
   setRequestOrganizationId,
 } from '@services/core/interceptor.service';
-import { act, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 function makeService() {
   return new AgentApiService({
@@ -235,6 +236,72 @@ describe('runtime thread update request lifecycle', () => {
     expect(result.current.selectedRuntime.key).toBe('hosted/genfeed');
     expect(useAgentChatStore.getState().draftRuntimeKey).toBeNull();
     expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('runtimeNotice in a Desktop build that cannot run local agents', () => {
+  const desktopWindow = window as Window & { genfeedDesktop?: unknown };
+
+  beforeEach(() => {
+    useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
+    window.localStorage.clear();
+    resetDesktopLocalToolsCache();
+    desktopWindow.genfeedDesktop = {
+      app: {
+        detectLocalTools: vi.fn().mockResolvedValue({
+          anyDetected: true,
+          claude: true,
+          codex: true,
+          detected: ['claude', 'codex'],
+          grok: false,
+        }),
+      },
+    };
+  });
+
+  afterEach(() => {
+    delete desktopWindow.genfeedDesktop;
+    resetDesktopLocalToolsCache();
+  });
+
+  async function renderDetectedSelection() {
+    const { result } = renderHook(() =>
+      useAgentRuntimeSelection({ apiService: makeService(), isActive: false }),
+    );
+    await waitFor(() =>
+      expect(result.current.catalog.localToolNotice).toContain(
+        'Update Genfeed Desktop',
+      ),
+    );
+    return result;
+  }
+
+  it.each([undefined, 'hosted/genfeed'])(
+    'stays quiet on an open thread that runs on Genfeed (%s)',
+    async (runtimeKey) => {
+      seedThread();
+      useAgentChatStore
+        .getState()
+        .updateThread('deleted-thread', { runtimeKey });
+
+      const result = await renderDetectedSelection();
+
+      expect(result.current.runtimeNotice).toBeNull();
+    },
+  );
+
+  it('says why an open thread set to a local agent cannot run', async () => {
+    seedThread();
+
+    const result = await renderDetectedSelection();
+
+    expect(result.current.runtimeNotice).toContain('This thread runs on Codex');
+  });
+
+  it('asks for the update before a new thread starts', async () => {
+    const result = await renderDetectedSelection();
+
+    expect(result.current.runtimeNotice).toContain('Update Genfeed Desktop');
   });
 });
 
