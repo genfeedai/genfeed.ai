@@ -239,19 +239,19 @@ describe('social account alert email', () => {
     avatarUrl: null,
     handle: '@genfeedai',
     name: 'GenfeedAI',
-    platform: 'threads',
-    platformLabel: 'Threads',
+    platform: 'beehiiv',
+    platformLabel: 'beehiiv',
   };
 
   it('draws the initial and names the network when neither picture exists', () => {
     const html = buildSocialAccountAlertEmailBody({
       account,
-      summary: 'Threads ended the connection.',
+      summary: 'beehiiv ended the connection.',
     });
 
     expect(html).not.toContain('<img');
     expect(html).toContain('>G</td>');
-    expect(html).toContain('Threads &middot; @genfeedai');
+    expect(html).toContain('beehiiv &middot; @genfeedai');
   });
 
   it('does not repeat a handle that is already the name', () => {

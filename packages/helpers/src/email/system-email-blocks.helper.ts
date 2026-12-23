@@ -425,12 +425,33 @@ export function buildEmailPill(label: string, tone: EmailTone): string {
 
 /** Platforms with a logo tile on the CDN (`assets/email/platforms`). */
 const PLATFORM_LOGO_FILES: Readonly<Record<string, string>> = {
+  bluesky: 'bluesky',
+  devto: 'devto',
+  discord: 'discord',
+  facebook: 'facebook',
+  ghost: 'ghost',
+  google_ads: 'google-ads',
+  google_business: 'google',
+  google_search_console: 'google',
   instagram: 'instagram',
   linkedin: 'linkedin',
+  linkedin_ads: 'linkedin',
+  mastodon: 'mastodon',
+  medium: 'medium',
   pinterest: 'pinterest',
   reddit: 'reddit',
+  shopify: 'shopify',
+  slack: 'slack',
+  snapchat: 'snapchat',
+  telegram: 'telegram',
+  threads: 'threads',
   tiktok: 'tiktok',
+  tiktok_ads: 'tiktok',
+  twitch: 'twitch',
   twitter: 'x',
+  whatsapp: 'whatsapp',
+  wordpress: 'wordpress',
+  x_ads: 'x',
   youtube: 'youtube',
 };
 
