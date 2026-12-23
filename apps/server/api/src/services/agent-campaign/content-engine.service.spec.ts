@@ -1,7 +1,10 @@
+import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
+import { AgentCampaignOrchestratorModule } from '@api/services/agent-campaign/agent-campaign-orchestrator.module';
 import { ContentEngineService } from '@api/services/agent-campaign/content-engine.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { ForbiddenException } from '@nestjs/common';
+import { MODULE_METADATA } from '@nestjs/common/constants';
 
 const campaign = {
   agents: ['strategy-1'],
@@ -92,5 +95,14 @@ describe('ContentEngineService campaign briefs', () => {
     expect(orchestration.analyticsOverview.totalViews).toBe(totalViews);
     expect(item.objective).toContain(`${totalViews ?? 0} views`);
     expect(item.objective.includes('Goal over')).toBe(goalSummaries.length > 0);
+  });
+
+  it('is given the brand access service by its module', () => {
+    expect(
+      Reflect.getMetadata(
+        MODULE_METADATA.IMPORTS,
+        AgentCampaignOrchestratorModule,
+      ),
+    ).toContain(BrandAccessModule);
   });
 });
