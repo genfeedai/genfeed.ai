@@ -6,9 +6,32 @@ import {
   classifySourceCollectorFailure,
   SourceCollectionFailedException,
 } from '@api/services/source-collector/source-collection-failed.exception';
+import { getActionDefinition } from '@genfeedai/actions';
+import {
+  type ActionContractJsonSchema,
+  compileActionContract,
+} from '@genfeedai/workflows/engine';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
+
+/** Checks a result the way the workflow engine does after the action runs. */
+function validateRunOutput(result: unknown): void {
+  const actionId = 'social-source.history-import.run';
+  const action = getActionDefinition(actionId);
+  if (!action) {
+    throw new Error(`missing action: ${actionId}`);
+  }
+  compileActionContract(actionId, {
+    inputSchema: action.inputSchema as ActionContractJsonSchema,
+    outputSchema: action.outputSchema as ActionContractJsonSchema,
+  }).validateOutput(result, {
+    nodeId: 'run-history-import',
+    runId: 'run-1',
+    workflowId: 'history-import',
+    workflowVersionId: 'v1',
+  });
+}
 
 describe('SocialSourceHistoryImportWorkflowService', () => {
   function createHarness() {
@@ -108,6 +131,7 @@ describe('SocialSourceHistoryImportWorkflowService', () => {
       sourceId: 'source-1',
     });
     expect(warnings).toHaveLength(1);
+    expect(() => validateRunOutput(result)).not.toThrow();
   });
 
   it('still rethrows unexpected internal errors after marking the import failed', async () => {
