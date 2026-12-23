@@ -101,7 +101,9 @@ export function useReviewQueueContent(search = '') {
   const [activeFilters, setActiveFilters] = useState<ReviewStatusFilter[]>(
     () => requestedFilters ?? DEFAULT_STATUS_FILTERS,
   );
-  const [activeItemId, setActiveItemId] = useState<string | null>(
+  // The draft last picked, by a tap or by the address. `activeItemId` below is
+  // the one the page shows: a pick the filters hide falls back to a visible row.
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(
     requestedItemId,
   );
   const [selectedPostId, setSelectedPostId] = useSelectedIdParam();
@@ -109,7 +111,8 @@ export function useReviewQueueContent(search = '') {
   const [isActioning, setIsActioning] = useState(false);
 
   // Last href we wrote — ignore echo updates from our own replace().
-  const lastWrittenHrefRef = useRef<string | null>(null);
+  const [lastWrittenHref, setLastWrittenHref] = useState<string | null>(null);
+  const [adoptedHref, setAdoptedHref] = useState(currentHref);
   const hasExplainedAutoBroadenRef = useRef(false);
 
   const {
@@ -134,47 +137,6 @@ export function useReviewQueueContent(search = '') {
   const hasInvalidTurboRunPayload = !Array.isArray(turboRuns);
   const activeTurboRunId =
     selectedTurboRunId ?? requestedTurboRunId ?? turboRunList[0]?.id ?? null;
-
-  const syncReviewLocation = useCallback(
-    (input: {
-      turboRunId?: string | null;
-      filters?: readonly ReviewStatusFilter[];
-      itemId?: string | null;
-    }) => {
-      const nextTurboRunId =
-        input.turboRunId === undefined ? activeTurboRunId : input.turboRunId;
-      const nextFilters =
-        input.filters === undefined ? activeFilters : input.filters;
-      const nextItemId =
-        input.itemId === undefined ? activeItemId : input.itemId;
-
-      const nextHref = buildReviewHref({
-        baseParams: new URLSearchParams(searchParamsString),
-        basePath: approvalsPath.basePath,
-        turboRunId: nextTurboRunId,
-        filters: nextFilters,
-        itemId: nextItemId,
-      });
-
-      // Critical: no-op when nothing changed — replace() on an identical URL
-      // still churns the router state in App Router and retriggers effects.
-      lastWrittenHrefRef.current = nextHref;
-      if (nextHref === currentHref) {
-        return;
-      }
-
-      replace(nextHref, { scroll: false });
-    },
-    [
-      activeTurboRunId,
-      activeFilters,
-      activeItemId,
-      approvalsPath.basePath,
-      currentHref,
-      replace,
-      searchParamsString,
-    ],
-  );
 
   const {
     data: activeTurboRun = null,
@@ -231,6 +193,23 @@ export function useReviewQueueContent(search = '') {
     activeTurboRun !== null &&
     activeTurboRun.status !== TurboRunStatus.CANCELLED;
 
+  // Derived, not stored: until the run has loaded nothing is known to be hidden,
+  // so the pick stands and a deep link keeps its draft.
+  const activeItemId = useMemo(() => {
+    if (activeTurboRun === null) {
+      return selectedItemId;
+    }
+    const isVisible = (id: string | null) =>
+      id !== null && visibleItems.some((item) => item.id === id);
+    if (isVisible(selectedItemId)) {
+      return selectedItemId;
+    }
+    if (isVisible(requestedItemId)) {
+      return requestedItemId;
+    }
+    return visibleItems[0]?.id ?? null;
+  }, [activeTurboRun, requestedItemId, selectedItemId, visibleItems]);
+
   const activeItem = useMemo(
     () => visibleItems.find((item) => item.id === activeItemId) ?? null,
     [activeItemId, visibleItems],
@@ -252,80 +231,60 @@ export function useReviewQueueContent(search = '') {
   }
 
   // External URL changes only (back/forward / pasted link). Skip our own writes.
-  // use-effect-audit: ignore adopts review state from route changes made outside this hook
-  useEffect(() => {
-    if (currentHref === lastWrittenHrefRef.current) {
-      return;
-    }
-
-    const parsedFilters = parseReviewFilters(filterParam);
-    if (parsedFilters !== null) {
-      setActiveFilters((current) =>
-        areReviewFiltersEqual(current, parsedFilters) ? current : parsedFilters,
-      );
-    }
-
-    if (requestedTurboRunId) {
-      setSelectedTurboRunId((current) =>
-        current === requestedTurboRunId ? current : requestedTurboRunId,
-      );
-    }
-
-    setActiveItemId((current) => {
-      if (requestedItemId) {
-        return current === requestedItemId ? current : requestedItemId;
-      }
-      // URL dropped item — keep local selection until visible-items guard runs.
-      return current;
-    });
-  }, [currentHref, filterParam, requestedTurboRunId, requestedItemId]);
-
-  // use-effect-audit: ignore keeps the active row inside the current filter window (local only; URL writes happen below)
-  useEffect(() => {
-    if (visibleItems.length === 0) {
-      setActiveItemId((current) => (current === null ? current : null));
-      return;
-    }
-
-    setActiveItemId((current) => {
-      if (current && visibleItems.some((item) => item.id === current)) {
-        return current;
-      }
-      // Prefer deep-linked item when still visible after a filter change.
+  // Adopted while rendering, so the write below never sees the new address with
+  // the old selection: it would put the old one back, and the two would then
+  // replace each other without end.
+  if (currentHref !== adoptedHref) {
+    setAdoptedHref(currentHref);
+    if (currentHref !== lastWrittenHref) {
       if (
-        requestedItemId &&
-        visibleItems.some((item) => item.id === requestedItemId)
+        requestedFilters !== null &&
+        !areReviewFiltersEqual(activeFilters, requestedFilters)
       ) {
-        return requestedItemId;
+        setActiveFilters(requestedFilters);
       }
-      return visibleItems[0]?.id ?? null;
-    });
-  }, [requestedItemId, visibleItems]);
+      if (requestedTurboRunId) {
+        setSelectedTurboRunId(requestedTurboRunId);
+      }
+      // An address without an item keeps the current pick.
+      if (requestedItemId) {
+        setSelectedItemId(requestedItemId);
+      }
+    }
+  }
 
-  // Single URL write path for settled local state — only when query would change.
+  // Single URL write path for settled local state — only when the URL would change.
   // use-effect-audit: ignore writes the review state to the route in the router
   useEffect(() => {
-    if (!activeTurboRunId) {
+    // Wait until the run is known so we don't thrash empty filters.
+    if (!activeTurboRunId || (activeTurboRun === null && isTurboRunLoading)) {
       return;
     }
 
-    // Wait until batch list is known so we don't thrash empty filters.
-    if (activeTurboRun === null && isTurboRunLoading) {
-      return;
-    }
-
-    syncReviewLocation({
+    const nextHref = buildReviewHref({
+      baseParams: new URLSearchParams(searchParamsString),
+      basePath: approvalsPath.basePath,
       turboRunId: activeTurboRunId,
       filters: activeFilters,
       itemId: activeItemId,
     });
+
+    setLastWrittenHref(nextHref);
+    // Critical: no-op when nothing changed — replace() on an identical URL
+    // still churns the router state in App Router and retriggers effects.
+    if (nextHref !== currentHref) {
+      replace(nextHref, { scroll: false });
+    }
   }, [
     activeTurboRun,
     activeTurboRunId,
     activeFilters,
     activeItemId,
+    approvalsPath.basePath,
+    currentHref,
     isTurboRunLoading,
-    syncReviewLocation,
+    replace,
+    searchParamsString,
   ]);
 
   // use-effect-audit: ignore opens all filters when the default ready-only view is empty but the batch has other work
@@ -375,7 +334,7 @@ export function useReviewQueueContent(search = '') {
   }, []);
 
   const handleSelectItem = useCallback((itemId: string) => {
-    setActiveItemId(itemId);
+    setSelectedItemId(itemId);
   }, []);
 
   const handleFilterChange = useCallback(
@@ -387,7 +346,7 @@ export function useReviewQueueContent(search = '') {
       const nextItemId = getNextActiveItemId(nextVisibleItems, activeItemId);
 
       setActiveFilters(filters);
-      setActiveItemId(nextItemId);
+      setSelectedItemId(nextItemId);
     },
     [activeTurboRun?.items, activeItemId, search],
   );
@@ -418,7 +377,7 @@ export function useReviewQueueContent(search = '') {
         });
         await refreshTurboRun();
         const nextItemId = getNextActiveItemId(remainingItems, activeItemId);
-        setActiveItemId(nextItemId);
+        setSelectedItemId(nextItemId);
         captureWorkspaceShellApproval({
           action,
           integrity: 'not_applicable',
@@ -491,7 +450,7 @@ export function useReviewQueueContent(search = '') {
         const cancelledTurboRun = await service.cancelTurboRun(turboRunId);
         updateTurboRunCaches(cancelledTurboRun);
         setSelectedIds(new Set());
-        setActiveItemId(null);
+        setSelectedItemId(null);
         setActiveFilters(DEFAULT_STATUS_FILTERS);
         notifications.success('Review batch discarded');
       } catch (error) {
@@ -590,7 +549,7 @@ export function useReviewQueueContent(search = '') {
         }
 
         const nextItemId = getNextActiveItemId(remainingItems, itemId);
-        setActiveItemId(nextItemId);
+        setSelectedItemId(nextItemId);
       } catch (error) {
         captureWorkspaceShellApproval({
           action: 'approve',
@@ -640,7 +599,7 @@ export function useReviewQueueContent(search = '') {
           return next;
         });
         const nextItemId = getNextActiveItemId(remainingItems, itemId);
-        setActiveItemId(nextItemId);
+        setSelectedItemId(nextItemId);
       } catch (error) {
         logger.error('Request changes failed', error);
       } finally {
@@ -729,7 +688,7 @@ export function useReviewQueueContent(search = '') {
         });
 
         const nextItemId = getNextActiveItemId(remainingItems, itemId);
-        setActiveItemId(nextItemId);
+        setSelectedItemId(nextItemId);
       } catch (error) {
         captureWorkspaceShellApproval({
           action: 'reject',
@@ -746,7 +705,7 @@ export function useReviewQueueContent(search = '') {
 
   const handleTurboRunChange = useCallback((value: string) => {
     setSelectedTurboRunId(value);
-    setActiveItemId(null);
+    setSelectedItemId(null);
     setSelectedIds(new Set());
     setActiveFilters(DEFAULT_STATUS_FILTERS);
   }, []);
