@@ -18,6 +18,7 @@ import {
   type PublishResult,
   scopedWhere,
 } from '@api/index';
+import { PUBLISH_DESTINATION_DISCONNECTED_MESSAGE } from '@api/publish-approvals/publish-destination-disconnected.constants';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { isDatabaseClientText } from '@api/services/agent-orchestrator/tools/agent-tool-failure.util';
 import { EmailMediaUrlService } from '@api/services/email-media/email-media-url.service';
@@ -581,9 +582,16 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
     }
     // A run whose approval was superseded (e.g. by Publish Now) or already
     // published must not fail the post another run owns.
+    // Refusing a disconnected account clears the approval, so that run finds a
+    // post without one and is the only place that still knows the reason.
+    const reason = toWorkflowFailureReason(workflowError);
+    const isClearedByDisconnect =
+      !post.publishApproval &&
+      reason === PUBLISH_DESTINATION_DISCONNECTED_MESSAGE;
     if (
-      post.publishApproval?.id !== request.approvalId ||
-      post.publishApproval?.status === PublishApprovalStatus.PUBLISHED
+      !isClearedByDisconnect &&
+      (post.publishApproval?.id !== request.approvalId ||
+        post.publishApproval?.status === PublishApprovalStatus.PUBLISHED)
     ) {
       this.logger.warn('Skipped failing a post owned by another approval', {
         activeApprovalId: post.publishApproval?.id ?? null,
@@ -593,7 +601,6 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
       });
       return { reason: 'not_eligible', skipped: true };
     }
-    const reason = toWorkflowFailureReason(workflowError);
     return this.deliveryService.failTerminalValidation(
       post,
       new Error(isDatabaseClientText(reason) ? UNKNOWN_FAILURE_REASON : reason),
