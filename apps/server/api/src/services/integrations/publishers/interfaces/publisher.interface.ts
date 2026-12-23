@@ -213,6 +213,8 @@ export type ThreadChild = {
   description?: string | null;
   ingredients?: Array<ServerPublisherIngredientInput | string>;
   order?: number;
+  /** Attempts made before this one. */
+  retryCount?: number | null;
 };
 
 /**

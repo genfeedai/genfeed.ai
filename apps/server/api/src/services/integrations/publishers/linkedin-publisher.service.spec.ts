@@ -819,6 +819,69 @@ describe('LinkedInPublisherService', () => {
       expect(postsService.patch).toHaveBeenCalledTimes(2);
     });
 
+    describe('when LinkedIn does not know the new post yet', () => {
+      const notFound = Object.assign(
+        new Error('Request failed with status code 404'),
+        { response: { status: 404 } },
+      );
+
+      it('leaves the comment and the ones behind it scheduled for another try', async () => {
+        const [first, second] = mockChildren;
+        linkedInService.postComment.mockRejectedValue(notFound);
+        postsService.patch.mockResolvedValue({} as unknown as PostDocument);
+
+        await service.publishThreadChildren(
+          createPublishContext(mockVideoPost),
+          [first, second],
+          mockParentExternalId,
+        );
+
+        expect(postsService.patch.mock.calls).toEqual([
+          [first.id, { lastAttemptAt: expect.any(Date), retryCount: 1 }],
+          [second.id, { lastAttemptAt: expect.any(Date), retryCount: 1 }],
+        ]);
+        expect(linkedInService.postComment).toHaveBeenCalledTimes(1);
+      });
+
+      it('fails the comment once its attempts run out', async () => {
+        const child = { ...mockChildren[0], retryCount: 14 };
+        linkedInService.postComment.mockRejectedValue(notFound);
+        postsService.patch.mockResolvedValue({} as unknown as PostDocument);
+
+        await service.publishThreadChildren(
+          createPublishContext(mockVideoPost),
+          [child],
+          mockParentExternalId,
+        );
+
+        expect(postsService.patch.mock.calls).toEqual([
+          [child.id, { targetExecutionState: TargetExecutionState.FAILED }],
+        ]);
+      });
+
+      it('never retries a refusal that may have posted the comment', async () => {
+        linkedInService.postComment.mockRejectedValue(
+          Object.assign(new Error('Server error'), {
+            response: { status: 500 },
+          }),
+        );
+        postsService.patch.mockResolvedValue({} as unknown as PostDocument);
+
+        await service.publishThreadChildren(
+          createPublishContext(mockVideoPost),
+          [mockChildren[0]],
+          mockParentExternalId,
+        );
+
+        expect(postsService.patch.mock.calls).toEqual([
+          [
+            mockChildren[0].id,
+            { targetExecutionState: TargetExecutionState.FAILED },
+          ],
+        ]);
+      });
+    });
+
     it('should update child with externalId and PUBLIC status on success', async () => {
       const context = createPublishContext(mockImagePost);
       const singleChild = [mockChildren[0]];

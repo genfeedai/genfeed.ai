@@ -29,7 +29,7 @@ type TestCommentResult = { commentId?: string | null } | null | undefined;
 type TestThreadChildUpdate = {
   externalId?: string;
   publicationDate?: Date;
-  targetExecutionState: TargetExecutionState;
+  targetExecutionState?: TargetExecutionState;
 };
 
 class TestPublisher extends BasePublisherService {
