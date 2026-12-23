@@ -498,13 +498,13 @@ export class SystemWorkflowRunnerService
           : {}),
         idempotencyKey: input.idempotencyKey,
         inputValues: input.inputValues ?? {},
+        isEnqueueing: true,
         metadata: {
           ...(input.metadata ?? {}),
           actionType: input.actionType,
           canonicalId: input.canonicalId,
-          // Persisted so `executeForEach` routes a `scheduled`-mode child by the
-          // class of the parent that dispatched this run, not by the workflow's
-          // canonical id (#5271) — see `resolveInheritedDispatch`.
+          // Persisted so `executeForEach` routes a `scheduled`-mode child by its
+          // parent's dispatch class (#5271): see `resolveInheritedDispatch`.
           dispatchClass: options.dispatchClass,
           ...systemRunMetadata(definition.retention, options.dispatchClass),
           source: input.source,
@@ -542,7 +542,7 @@ export class SystemWorkflowRunnerService
         },
       );
     } catch (error: unknown) {
-      await this.getWorkflowExecutions().completeExecution(
+      await this.getWorkflowExecutions().failUnqueuedExecution(
         execution.id,
         input.organizationId,
         error instanceof Error ? error.message : String(error),
