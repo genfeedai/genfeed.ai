@@ -806,7 +806,9 @@ function attachStreamJsonLifecycle(params: {
         failure,
         model,
         sessionId: parsedResult?.sessionId ?? parser.getSessionId(),
-        text: parsedResult?.text || parser.getText(),
+        // An error result carries the failure as its text, which is no reply.
+        text:
+          (parsedResult?.isError ? '' : parsedResult?.text) || parser.getText(),
         toolCalls: parser.getToolCalls(),
         usage: parsedResult?.usage,
       });

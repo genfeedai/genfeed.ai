@@ -1,4 +1,7 @@
-import type { AgentExternalRuntimeKey } from '../../constants/agent-external-runtime.constant';
+import type {
+  AgentExternalRuntimeKey,
+  AgentExternalTurnOutcome,
+} from '../../constants/agent-external-runtime.constant';
 
 /** One tool invocation made by an external CLI runtime during a turn. */
 export interface IAgentExternalTurnToolCall {
@@ -29,6 +32,12 @@ export interface IAgentExternalTurnInput {
   assistantMessage: string;
   completedAt?: string;
   model?: string;
+  /**
+   * Set when the turn did not complete; `assistantMessage` then holds what it
+   * wrote before it ended. The failure text stays on the computer, because it
+   * can name local paths.
+   */
+  outcome?: AgentExternalTurnOutcome;
   runtimeKey: AgentExternalRuntimeKey;
   /** CLI session id to resume on the next turn of this thread. */
   sessionId?: string;
@@ -36,7 +45,8 @@ export interface IAgentExternalTurnInput {
   toolCalls?: IAgentExternalTurnToolCall[];
   /**
    * The local turn these tool calls ran under. The cards the server kept for
-   * `(thread, turn)` are saved on the assistant message.
+   * `(thread, turn)` are saved on the assistant message. It also makes the
+   * save repeatable: the same turn sent twice is stored once.
    */
   turnId?: string;
   usage?: IAgentExternalTurnUsage;

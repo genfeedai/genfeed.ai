@@ -44,3 +44,13 @@ export const AGENT_LOCAL_TURN_TURN_HEADER = 'X-Genfeed-Turn-Id';
 
 /** Thread and turn ids a local turn may send (a database id or a UUID). */
 export const AGENT_LOCAL_TURN_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** How a local turn ended. A turn without one completed. */
+export const AGENT_EXTERNAL_TURN_OUTCOMES = [
+  'completed',
+  'failed',
+  'stopped',
+] as const;
+
+export type AgentExternalTurnOutcome =
+  (typeof AGENT_EXTERNAL_TURN_OUTCOMES)[number];

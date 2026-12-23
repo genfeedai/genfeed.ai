@@ -914,6 +914,16 @@ describe('DesktopCliAgentRuntimeService', () => {
       },
       (event) => events.push(event),
     );
+    child.emitLines([
+      {
+        message: { content: [{ text: 'First half', type: 'text' }] },
+        session_id: 'sess-1',
+        type: 'assistant',
+      },
+    ]);
+    await waitFor(() =>
+      events.some(({ event }) => event.type === 'text-delta'),
+    );
 
     service.cancelTurn('turn-cancel12');
 
@@ -924,6 +934,70 @@ describe('DesktopCliAgentRuntimeService', () => {
       message: 'Stopped.',
       type: 'error',
     });
+    await waitFor(() => appended.length === 1);
+    expect(appended[0]).toMatchObject({
+      input: {
+        assistantMessage: 'First half',
+        outcome: 'stopped',
+        turnId: 'turn-cancel12',
+        userMessage: 'Long task',
+      },
+      threadId: 'thread-1',
+    });
+  });
+
+  it('saves a failed turn without the failure text', async () => {
+    const service = createService();
+    await service.startTurn(
+      {
+        prompt: 'Read it',
+        runtimeKey: 'local/claude-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-failed12',
+      },
+      (event) => events.push(event),
+    );
+    child.emitLines([
+      {
+        is_error: true,
+        result: 'ENOENT /Users/someone/private/brief.md',
+        subtype: 'error_during_execution',
+        type: 'result',
+      },
+    ]);
+    child.close(1);
+
+    await waitFor(() => appended.length === 1);
+    expect(appended[0]?.input).toMatchObject({
+      outcome: 'failed',
+      userMessage: 'Read it',
+    });
+    expect(JSON.stringify(appended)).not.toContain('/Users/someone');
+  });
+
+  it('saves nothing for a turn the CLI could not start', async () => {
+    const service = createService();
+    await service.startTurn(
+      {
+        prompt: 'Hello',
+        runtimeKey: 'local/claude-cli',
+        threadId: 'thread-1',
+        turnId: 'turn-signedout',
+      },
+      (event) => events.push(event),
+    );
+    child.emitLines([
+      {
+        is_error: true,
+        result: 'Invalid API key · Please run /login',
+        type: 'result',
+      },
+    ]);
+    child.close(1);
+
+    await waitForTerminalEvent();
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(turnError()?.code).toBe('not-authenticated');
     expect(appended).toEqual([]);
   });
 

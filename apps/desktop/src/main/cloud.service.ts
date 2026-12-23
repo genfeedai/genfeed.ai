@@ -157,6 +157,16 @@ type AgentThreadResponse = {
 
 const CLOUD_REQUEST_TIMEOUT_MS = 30_000;
 
+/** The API answered with an error status. */
+class DesktopCloudResponseError extends Error {
+  constructor(
+    readonly status: number,
+    statusText: string,
+  ) {
+    super(`Desktop cloud request failed: ${status} ${statusText}`);
+  }
+}
+
 export class DesktopCloudService implements IDesktopDataService {
   constructor(
     private readonly environment: IDesktopEnvironment,
@@ -188,9 +198,7 @@ export class DesktopCloudService implements IDesktopDataService {
     });
 
     if (!response.ok) {
-      throw new Error(
-        `Desktop cloud request failed: ${response.status} ${response.statusText}`,
-      );
+      throw new DesktopCloudResponseError(response.status, response.statusText);
     }
 
     return (await response.json()) as T;
@@ -257,21 +265,29 @@ export class DesktopCloudService implements IDesktopDataService {
 
   /**
    * Records a turn that ran on the user's own CLI subscription. The API
-   * stores it without reserving Genfeed credits.
+   * stores it without reserving Genfeed credits. A lost response is sent once
+   * more: the API stores a turn id once, so that never adds the turn twice. A
+   * request the API refused is not repeated.
    */
   async appendExternalAgentTurn(
     threadId: string,
     input: IAgentExternalTurnInput,
   ): Promise<IDesktopCloudAgentThread> {
-    return mapAgentThread(
-      await this.fetchJson<AgentThreadResponse>(
+    const send = () =>
+      this.fetchJson<AgentThreadResponse>(
         `/agent/threads/${encodeURIComponent(threadId)}/external-turns`,
         {
           body: JSON.stringify(input),
           method: 'POST',
         },
-      ),
-    );
+      );
+    const response = await send().catch((error: unknown) => {
+      const isRefused =
+        error instanceof DesktopCloudResponseError && error.status < 500;
+      if (!input.turnId || isRefused) throw error;
+      return send();
+    });
+    return mapAgentThread(response);
   }
 
   async listProjects(): Promise<IDesktopDataResult<IDesktopCloudProject[]>> {
