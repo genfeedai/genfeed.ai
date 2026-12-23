@@ -9,9 +9,13 @@ import { useMobileAuth } from '@/contexts/auth-context';
 import { GuestProvider } from '@/contexts/guest-context';
 import { apiRequest } from '@/services/api/base-http.service';
 import { tryImage } from '@/services/guest-image.service';
+import { notificationsService } from '@/services/notifications.service';
 
 vi.mock('@/services/guest-image.service', () => ({ tryImage: vi.fn() }));
 vi.mock('@/services/api/base-http.service', () => ({ apiRequest: vi.fn() }));
+vi.mock('@/services/notifications.service', () => ({
+  notificationsService: { offerPush: vi.fn() },
+}));
 const replace = vi.fn();
 const token = async () => 'session';
 const workspace = {
@@ -97,6 +101,7 @@ it('restores existing drafts and writes completion only on confirmation', async 
     method: 'PATCH',
     body: { isOnboardingCompleted: true },
   });
+  expect(notificationsService.offerPush).toHaveBeenCalledWith('session');
 });
 it('prefills the native brand form and requires a separate action to generate', async () => {
   vi.mocked(apiRequest)

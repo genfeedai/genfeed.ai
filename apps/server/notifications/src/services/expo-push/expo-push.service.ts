@@ -104,6 +104,7 @@ export class ExpoPushService {
       const response = await fetch(EXPO_PUSH_ENDPOINT, {
         body: JSON.stringify(
           chunk.map((message) => ({
+            ...(message.badge === undefined ? {} : { badge: message.badge }),
             body: message.body,
             ...(message.data ? { data: message.data } : {}),
             sound: message.sound ?? 'default',
@@ -151,6 +152,12 @@ export class ExpoPushService {
           if (token) {
             invalidTokens.push(token);
           }
+        } else {
+          // A missing APNs or FCM credential only shows up here.
+          this.loggerService.warn('Expo rejected a push message', {
+            ...this.context,
+            errorCode,
+          });
         }
       }
 

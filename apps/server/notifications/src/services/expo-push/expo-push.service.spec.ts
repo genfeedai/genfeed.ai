@@ -7,10 +7,13 @@ import {
 
 describe('ExpoPushService', () => {
   let service: ExpoPushService;
-  let loggerService: { error: ReturnType<typeof vi.fn> };
+  let loggerService: {
+    error: ReturnType<typeof vi.fn>;
+    warn: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
-    loggerService = { error: vi.fn() };
+    loggerService = { error: vi.fn(), warn: vi.fn() };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ExpoPushService,
@@ -92,6 +95,30 @@ describe('ExpoPushService', () => {
       invalidTokens: ['ExponentPushToken[stale-2]'],
       ticketIds: ['ticket-1'],
     });
+    expect(loggerService.warn).toHaveBeenCalledExactlyOnceWith(
+      'Expo rejected a push message',
+      expect.objectContaining({ errorCode: 'MessageRateExceeded' }),
+    );
+  });
+
+  it('forwards the badge, including zero, and the custom sound', async () => {
+    const bodies: unknown[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      bodies.push(...JSON.parse(String(init?.body)));
+      return new Response(
+        JSON.stringify({ data: [{ id: 't', status: 'ok' }] }),
+      );
+    });
+    const message = { body: 'Body', title: 'Title', to: 'token' };
+    await service.sendPushMessages({
+      messages: [{ ...message, badge: 0, sound: 'notification.wav' }],
+    });
+    await service.sendPushMessages({ messages: [message] });
+
+    expect(bodies).toEqual([
+      { ...message, badge: 0, sound: 'notification.wav' },
+      { ...message, sound: 'default' },
+    ]);
   });
 
   it('throws a retryable ExpoPushDeliveryError on 5xx responses', async () => {

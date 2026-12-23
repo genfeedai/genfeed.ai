@@ -1,26 +1,29 @@
+import { NotificationInboxService } from '@api/services/notifications/inbox/notification-inbox.service';
 import { NotificationsService } from '@api/services/notifications/notifications.service';
 import { PushDevicesService } from '@api/services/notifications/push-devices/push-devices.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   ANALYTICS_DAILY_BRIEF_NOTIFICATION_TOPIC,
   DISCOVERY_NEWS_NOTIFICATION_TOPIC,
   defaultPushNotificationPreference,
   PUBLISHING_DRAFTS_READY_NOTIFICATION_TOPIC,
+  PUBLISHING_PUBLISHED_NOTIFICATION_TOPIC,
 } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
+/** Bundled by `expo-notifications` in `apps/mobile/app.config.js`. */
+const PUSH_SOUND = 'notification.wav';
+
 interface PushRecipientDelivery {
+  eventId: string;
   idempotencyKey: string;
   organizationId: string;
   topic: string;
   userId: string;
   user: { isDeleted: boolean };
-  event: {
-    eventKey: string;
-    sourceId: string;
-    sourceType: string;
-  };
+  event: { sourceId: string };
 }
 
 type PushDeliveryOutcome =
@@ -40,8 +43,12 @@ const TOPIC_COPY: Readonly<Record<string, { title: string; body: string }>> = {
     body: 'Your daily performance brief is ready.',
     title: 'Daily analytics brief',
   },
+  [PUBLISHING_PUBLISHED_NOTIFICATION_TOPIC]: {
+    body: 'Your post is live.',
+    title: 'Post published',
+  },
   'publishing.status': {
-    body: 'A scheduled post needs your attention.',
+    body: 'A post needs your attention.',
     title: 'Publishing update',
   },
   'trends.summary': {
@@ -71,6 +78,7 @@ export class ExpoPushDeliveryService {
     private readonly prisma: PrismaService,
     private readonly pushDevicesService: PushDevicesService,
     private readonly notificationsService: NotificationsService,
+    private readonly inbox: NotificationInboxService,
   ) {}
 
   async deliver(
@@ -121,18 +129,29 @@ export class ExpoPushDeliveryService {
     }
 
     const copy = buildPrivacySafeCopy(recipient.topic);
+    const [inboxItem, { unreadCount }] = await Promise.all([
+      this.prisma.notificationInboxItem.findFirst({
+        select: { id: true },
+        where: scopedWhere(recipient.organizationId, {
+          eventId: recipient.eventId,
+          userId: recipient.userId,
+        }),
+      }),
+      this.inbox.count(recipient.organizationId, recipient.userId),
+    ]);
     const data: Record<string, string> = {
       id: recipient.event.sourceId,
       topic: recipient.topic,
-      type: recipient.topic,
+      ...(inboxItem ? { notificationId: inboxItem.id } : {}),
     };
 
     const result = await this.notificationsService.deliverPush({
       idempotencyKey: recipient.idempotencyKey,
       messages: devices.map((device) => ({
+        badge: unreadCount,
         body: copy.body,
         data,
-        sound: 'default',
+        sound: PUSH_SOUND,
         title: copy.title,
         to: device.token,
       })),
@@ -147,7 +166,13 @@ export class ExpoPushDeliveryService {
     }
 
     if (result.deliveredCount === 0) {
-      return { reason: 'all_devices_invalid', status: 'skipped' };
+      return {
+        reason:
+          result.invalidTokens.length === devices.length
+            ? 'all_devices_invalid'
+            : 'provider_rejected',
+        status: 'skipped',
+      };
     }
 
     return {
