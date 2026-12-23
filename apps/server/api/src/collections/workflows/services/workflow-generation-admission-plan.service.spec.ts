@@ -539,6 +539,84 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
     });
   });
 
+  describe('a guide video drawn by an earlier step', () => {
+    const step = (
+      id: string,
+      type: string,
+      config: Record<string, unknown>,
+    ) => ({
+      id,
+      type,
+      label: id,
+      config,
+      inputs: [],
+      isLocked: false,
+      cachedOutput: undefined,
+    });
+    const wire = (
+      source: string,
+      sourceHandle: string,
+      target: string,
+      targetHandle: string,
+    ) => ({
+      id: `${source}-${target}`,
+      source,
+      sourceHandle,
+      target,
+      targetHandle,
+    });
+    const secondsFor = async (
+      guide: Record<string, unknown>,
+      actionId = 'orbitBlockout',
+    ) => {
+      const { sourceHash: _sourceHash, ...rest } = available();
+      const base = executable();
+      const workflow = projectWorkflowAdmissionExecutable({
+        ...base,
+        nodes: [
+          ...base.nodes,
+          step('guide', 'genfeedAction', { actionId, parameters: guide }),
+          step('review', 'reviewGate', {}),
+          step('film', 'genfeedAction', {
+            actionId: 'videoGen',
+            parameters: {},
+          }),
+        ],
+        edges: [
+          ...base.edges,
+          wire('guide', 'videoUrl', 'review', 'media'),
+          wire('review', 'media', 'film', 'videoReference'),
+        ],
+      });
+      const body = {
+        ...rest,
+        selectedNodeIds: topologicalSort(workflow.nodes, workflow.edges),
+        workflow,
+      };
+      const { billingPlan, service } = makeService({
+        source: workflowAdmissionAvailableSourceSchema.parse({
+          ...body,
+          sourceHash: quoteSnapshotHash(body),
+        }),
+      });
+      await service.fundExecution('execution-1', 'org');
+      const film = billingPlan.prepareAllocation.mock.calls.find(
+        ([call]) => call.node.id === 'film',
+      );
+      if (!film) throw new Error('The video step was not priced');
+      return film[0].pendingGuideSeconds;
+    };
+
+    it('is priced through the review gate at the length the step draws', async () => {
+      expect(await secondsFor({ duration: 10 })).toBe(10);
+      expect(await secondsFor({})).toBe(8);
+    });
+
+    it('is not assumed for another kind of step', async () => {
+      expect(await secondsFor({ duration: 10 }, 'imageGen')).toBeUndefined();
+    });
+  });
+
   it('names the field problem that stops a media node from being admitted', async () => {
     const { billingPlan, generationBilling, service } = makeService({
       source: available(),

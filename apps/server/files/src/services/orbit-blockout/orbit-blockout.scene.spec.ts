@@ -100,6 +100,12 @@ describe('orbit blockout', () => {
       );
   });
 
+  it.each(ORBIT_BLOCKOUT_MOVES)('%s goes all the way round', (move) => {
+    const shot = scene({ move });
+    expect(orbitCamera(shot, 0).angle).toBeCloseTo(0);
+    expect(orbitCamera(shot, shot.durationSeconds).angle).toBeCloseTo(360);
+  });
+
   it('jumps far enough on a cut to read as a new angle', () => {
     const shot = scene({ move: 'cuts' });
     const jump =

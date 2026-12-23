@@ -9,6 +9,9 @@ const SEEDANCE_2_5_REFERENCE_TO_VIDEO_PATTERN =
   /^bytedance\/seedance-2\.5\/(?:us\/)?reference-to-video$/;
 const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
 
+/** Seedance 2.0 on fal: combined length of its reference clips. */
+export const SEEDANCE_2_0_MAX_REFERENCE_SECONDS = 15;
+
 /** Populated only by tenant-scoped stored-asset lookup and measured file bytes. */
 export interface SeedanceVideoReferenceEvidence {
   assetId: string;
@@ -144,7 +147,10 @@ export function bindSeedanceVideoReferences(
   );
   if (
     !Number.isFinite(inputDuration) ||
-    (v25 ? inputDuration > 30.2 : inputDuration < 2 || inputDuration > 15) ||
+    (v25
+      ? inputDuration > 30.2
+      : inputDuration < 2 ||
+        inputDuration > SEEDANCE_2_0_MAX_REFERENCE_SECONDS) ||
     (!v25 &&
       references.reduce((total, reference) => total + reference.sizeBytes, 0) >=
         50_000_000)

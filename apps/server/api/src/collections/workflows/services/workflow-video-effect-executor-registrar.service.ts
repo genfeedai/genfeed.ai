@@ -1,5 +1,6 @@
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
+import { ORBIT_BLOCKOUT_DEFAULT_SECONDS } from '@api/collections/workflows/utils/orbit-blockout.constant';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { resolveAssetProcessingUrl } from '@api/services/media-urls/processing-media-url.util';
@@ -252,7 +253,7 @@ export class WorkflowVideoEffectExecutorRegistrarService {
         (outputKey) =>
           files.orbitBlockout({
             characters,
-            durationSeconds: number('duration', 8),
+            durationSeconds: number('duration', ORBIT_BLOCKOUT_DEFAULT_SECONDS),
             height: number('height', 1280),
             move,
             outputKey,

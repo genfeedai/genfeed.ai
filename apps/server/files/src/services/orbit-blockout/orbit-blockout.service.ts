@@ -25,11 +25,14 @@ export class OrbitBlockoutService {
       const frameCount = scene.durationSeconds * FPS;
       for (let start = 0; start < frameCount; start += FRAME_BATCH) {
         const batch = Math.min(FRAME_BATCH, frameCount - start);
-        await Promise.all(
+        // Every frame settles first, so no late write outlives the cleanup.
+        const frames = await Promise.allSettled(
           Array.from({ length: batch }, (_, offset) =>
             this.drawFrame(scene, start + offset, framesDir),
           ),
         );
+        for (const frame of frames)
+          if (frame.status === 'rejected') throw frame.reason;
       }
       await this.ffmpegService.encodeFrames(
         path.join(framesDir, 'frame-%04d.png'),

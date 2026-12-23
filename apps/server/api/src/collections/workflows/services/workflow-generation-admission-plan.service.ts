@@ -8,6 +8,7 @@ import {
   type WorkflowGenerationAdmissionCaptureInput,
 } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
 import { parseWorkflowGenerationAdmissionSource } from '@api/collections/workflows/utils/workflow-generation-admission-source.util';
+import { pendingGuideSeconds } from '@api/collections/workflows/utils/workflow-pending-guide.util';
 import type { WorkflowAdmissionAvailableSourceV1 } from '@api/collections/workflows/workflow-generation-admission.interface';
 import { isWorkflowInputNodeType } from '@api/collections/workflows/workflow-node-predicates';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
@@ -275,6 +276,7 @@ export class WorkflowGenerationAdmissionPlanService {
           executionId,
           inputs,
           isImagePending: isMotionImagePending(node, source, inputs),
+          pendingGuideSeconds: pendingGuideSeconds(node, source, inputs),
           node,
         });
         allocations.push(prepared.allocation);

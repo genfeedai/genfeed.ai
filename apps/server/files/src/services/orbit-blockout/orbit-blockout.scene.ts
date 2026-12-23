@@ -208,7 +208,9 @@ function orbitAngle(
   if (move === 'smooth') return progress * 360;
   const beat = Math.min(Math.floor(progress * ANGLES + 1e-9), ANGLES - 1);
   const inBeat = Math.max(progress * ANGLES - beat, 0);
-  if (move === 'cuts') return (beat + inBeat * CUT_TRAVEL) * ANGLE_STEP;
+  // Spaced so the last shot, which travels too, ends where the first began.
+  if (move === 'cuts')
+    return ((beat + inBeat * CUT_TRAVEL) * 360) / (ANGLES - 1 + CUT_TRAVEL);
   const travelled =
     inBeat <= SNAP_HOLD
       ? (inBeat / SNAP_HOLD) * SNAP_DRIFT

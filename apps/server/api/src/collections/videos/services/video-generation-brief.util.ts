@@ -3,7 +3,10 @@ import type { CreateVideoDto } from '@api/collections/videos/dto/create-video.dt
 import { resolveAdPresetBriefReferences } from '@api/collections/videos/services/ad-preset-submit.util';
 import { attachAvatarAudioToCompiledDispatch } from '@api/collections/videos/services/avatar-compiled-dispatch.util';
 import { assertMinimaxH3ReferenceDurations } from '@api/collections/videos/services/minimax-h3-reference.util';
-import { assertSeedanceReferenceVideoDuration } from '@api/collections/videos/services/seedance-reference-evidence.util';
+import {
+  assertSeedanceReferenceVideoDuration,
+  SEEDANCE_2_0_MAX_REFERENCE_SECONDS,
+} from '@api/collections/videos/services/seedance-reference-evidence.util';
 import type { ResolvedVideoGenerationRequest } from '@api/collections/videos/services/video-generation.types';
 import { buildVideoDirection } from '@api/collections/videos/services/video-generation-direction.util';
 import {
@@ -39,6 +42,8 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 function videoReferenceOptions(
   model: string | undefined,
 ): StoredVideoReferenceOptions | undefined {
+  if (model === MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_0_MINI)
+    return { maxSeconds: SEEDANCE_2_0_MAX_REFERENCE_SECONDS };
   const limits = model ? getProviderVideoInputLimits(model) : undefined;
   return limits ? { limits, namedSource: true } : undefined;
 }

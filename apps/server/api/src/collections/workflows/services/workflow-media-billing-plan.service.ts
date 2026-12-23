@@ -3,6 +3,7 @@ import { findReviewedReplicateOutputContract } from '@api/collections/models/uti
 import { WorkflowMediaCredentialRouteService } from '@api/collections/workflows/services/workflow-media-credential-route.service';
 import type { WorkflowMediaProviderPlan } from '@api/collections/workflows/services/workflow-media-provider-plan.interface';
 import { WorkflowMediaProviderPlanService } from '@api/collections/workflows/services/workflow-media-provider-plan.service';
+import { pendingGuideEvidence } from '@api/collections/workflows/utils/workflow-pending-guide.util';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { normalizeModelProviderQuoteRequest } from '@api/helpers/utils/credits/model-provider-quote-request.util';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
@@ -44,6 +45,8 @@ export interface WorkflowMediaAllocationInput {
   executionId: string;
   /** An earlier step of this run still has to make the motion control image. */
   isImagePending?: boolean;
+  /** Seconds of the guide video an earlier step of this run still has to draw. */
+  pendingGuideSeconds?: number;
 }
 /** Funding and graph context must come from the authoritative tenant-scoped execution row. */
 export interface WorkflowMediaDispatchInput
@@ -136,7 +139,10 @@ export class WorkflowMediaBillingPlanService {
       args.node,
       args.inputs,
       args.context,
-      { isImagePending: args.isImagePending },
+      {
+        isImagePending: args.isImagePending,
+        pendingGuideSeconds: args.pendingGuideSeconds,
+      },
     );
     if (
       prepared.generationBriefEvidence.modelKey !== prepared.model ||
@@ -171,6 +177,10 @@ export class WorkflowMediaBillingPlanService {
     if (args.isImagePending && route.kind !== 'platform')
       unavailable(
         'Motion control cannot use an image made earlier in the same run with your own Replicate key. Choose a finished image from the Library, or run it on credits',
+      );
+    if (args.pendingGuideSeconds !== undefined && route.kind !== 'platform')
+      unavailable(
+        'This video step cannot use a guide drawn earlier in the same run with your own provider key. Choose a finished guide from the Library, or run it on credits',
       );
     const quote =
       route.kind === 'platform'
@@ -319,6 +329,23 @@ export class WorkflowMediaBillingPlanService {
           : undefined,
       );
       quantities = { ...actual, requests: 1, outputs: 1 };
+      // Funded before its guide was drawn: the hold names the run, the node and
+      // the length instead of the file. Any other length keeps its own hash and
+      // is refused below.
+      if (actual.referenceEvidenceHash && actual.inputDuration) {
+        const pending = pendingGuideEvidence({
+          endpoint: contract.reviewedOutput.endpoint,
+          executionId: args.executionId,
+          nodeId: args.node.id,
+          organizationId: args.context.organizationId,
+          seconds: actual.inputDuration,
+        });
+        if (
+          frozen.dispatch.quantities.referenceEvidenceHash ===
+          pending.referenceEvidenceHash
+        )
+          quantities.referenceEvidenceHash = pending.referenceEvidenceHash;
+      }
       assertWorkflowMediaPricingUnits(frozen.quote.pricingProfile, quantities);
     } else {
       const policy = frozen.dispatch.projectionPolicy;

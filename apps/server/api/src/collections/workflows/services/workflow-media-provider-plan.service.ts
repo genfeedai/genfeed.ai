@@ -7,6 +7,7 @@ import {
 } from '@api/collections/videos/services/muse-video-reference-evidence.util';
 import { prepareFalVideoDispatch } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import { prepareSeedanceNativeOutputQuote } from '@api/collections/videos/services/seedance-native-output-quote.util';
+import { seedanceVideoReferenceLimit } from '@api/collections/videos/services/seedance-reference-evidence.util';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import type {
   WorkflowImageProviderPlan,
@@ -29,6 +30,11 @@ import {
   type WorkflowReferenceScope,
   workflowImageReferenceFields,
 } from '@api/collections/workflows/utils/workflow-media-plan-values.util';
+import {
+  PENDING_GUIDE_ASSET_ID,
+  PENDING_GUIDE_URL,
+  pendingGuideEvidence,
+} from '@api/collections/workflows/utils/workflow-pending-guide.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import {
@@ -140,7 +146,11 @@ export class WorkflowMediaProviderPlanService {
     context: ExecutionContext,
     {
       isImagePending,
-    }: Pick<WorkflowMediaProviderPlanInput, 'isImagePending'> = {},
+      pendingGuideSeconds,
+    }: Pick<
+      WorkflowMediaProviderPlanInput,
+      'isImagePending' | 'pendingGuideSeconds'
+    > = {},
   ): Promise<WorkflowMediaProviderPlan> {
     const executable = unwrapExecutableActionNode(node);
     if (executable.type === 'imageGen') {
@@ -149,7 +159,12 @@ export class WorkflowMediaProviderPlanService {
     }
     if (executable.type === 'videoGen') {
       const request = buildVideoGenerationResolverRequest(executable, inputs);
-      return this.prepareVideo({ ...request, context, node: executable });
+      return this.prepareVideo({
+        ...request,
+        context,
+        node: executable,
+        pendingGuideSeconds,
+      });
     }
     if (executable.type === 'motionControl') {
       const request = buildMotionControlResolverRequest(executable, inputs);
@@ -484,6 +499,7 @@ export class WorkflowMediaProviderPlanService {
     params,
     context,
     node,
+    pendingGuideSeconds,
   }: WorkflowMediaProviderPlanInput): Promise<WorkflowVideoProviderPlan> {
     const { brandId, identityReferences, availableAvatarIds, personaId } =
       await this.admitVideoSource({ model, params, context, node });
@@ -497,6 +513,16 @@ export class WorkflowMediaProviderPlanService {
       organizationId: context.organizationId,
       availableAvatarIds,
     });
+    // Only Seedance on fal is priced on the seconds of its reference clip.
+    const isGuidePending =
+      pendingGuideSeconds !== undefined &&
+      videoReferenceAssetIds.length === 0 &&
+      isFalDestination(model) &&
+      seedanceVideoReferenceLimit(model.slice('fal/'.length)) !== null;
+    if (isGuidePending) {
+      videoReferenceAssetIds.push(PENDING_GUIDE_ASSET_ID);
+      referenceReplacements.set(PENDING_GUIDE_ASSET_ID, PENDING_GUIDE_URL);
+    }
     await this.resolveExtensionAssetUrls(
       params,
       context,
@@ -588,6 +614,8 @@ export class WorkflowMediaProviderPlanService {
           videoReferenceAssetIds,
           referenceReplacements,
           endFrameId,
+          nodeId: node.id,
+          pendingGuideSeconds: isGuidePending ? pendingGuideSeconds : undefined,
         })
       : {
           provider: 'replicate' as const,
@@ -654,6 +682,8 @@ export class WorkflowMediaProviderPlanService {
     videoReferenceAssetIds: string[];
     referenceReplacements: ReadonlyMap<string, string>;
     endFrameId?: string;
+    nodeId: string;
+    pendingGuideSeconds?: number;
   }) {
     const prisma = this.prisma;
     if (!prisma)
@@ -677,13 +707,24 @@ export class WorkflowMediaProviderPlanService {
     const isMuseContract =
       reviewed.contract.endpoint === MUSE_VIDEO_2_TEXT_ENDPOINT;
     const { measuredReferences, referenceQuoteEvidence } =
-      await measureFalWorkflowVideoReferences({
-        assetIds: args.videoReferenceAssetIds,
-        endpoint: reviewed.contract.endpoint,
-        getFiles: () => this.requireReferenceFiles(),
-        organizationId: args.context.organizationId,
-        prisma,
-      });
+      args.pendingGuideSeconds === undefined
+        ? await measureFalWorkflowVideoReferences({
+            assetIds: args.videoReferenceAssetIds,
+            endpoint: reviewed.contract.endpoint,
+            getFiles: () => this.requireReferenceFiles(),
+            organizationId: args.context.organizationId,
+            prisma,
+          })
+        : {
+            measuredReferences: undefined,
+            referenceQuoteEvidence: pendingGuideEvidence({
+              endpoint: reviewed.contract.endpoint,
+              executionId: args.context.executionId,
+              nodeId: args.nodeId,
+              organizationId: args.context.organizationId,
+              seconds: args.pendingGuideSeconds,
+            }),
+          };
     const videos = measuredReferences
       ? measuredReferences.map((reference) => reference.url)
       : args.videoReferenceAssetIds.map(resolve);
