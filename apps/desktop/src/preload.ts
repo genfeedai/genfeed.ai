@@ -7,6 +7,24 @@ import {
 } from './main/boot-runtime-env.util';
 
 const desktopBridge: IGenfeedDesktopBridge = {
+  agentRemoteControl: {
+    getState: async () =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.agentRemoteControlGetState),
+    onStateChanged: (callback) => {
+      const listener = (_event: unknown, state: unknown) =>
+        callback(state as Parameters<typeof callback>[0]);
+      ipcRenderer.on(DESKTOP_IPC_CHANNELS.agentRemoteControlChanged, listener);
+
+      return () => {
+        ipcRenderer.off(
+          DESKTOP_IPC_CHANNELS.agentRemoteControlChanged,
+          listener,
+        );
+      };
+    },
+    setOn: async (isOn) =>
+      ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.agentRemoteControlSetOn, isOn),
+  },
   agentRuntime: {
     cancelTurn: async (turnId) =>
       ipcRenderer.invoke(DESKTOP_IPC_CHANNELS.agentRuntimeCancelTurn, turnId),

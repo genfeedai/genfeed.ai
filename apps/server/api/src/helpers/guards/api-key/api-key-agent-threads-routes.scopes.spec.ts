@@ -1,4 +1,6 @@
+import { AgentDevicesController } from '@api/collections/agent-threads/controllers/agent-devices.controller';
 import { AgentLocalTurnsController } from '@api/collections/agent-threads/controllers/agent-local-turns.controller';
+import { AgentRemoteMessagesController } from '@api/collections/agent-threads/controllers/agent-remote-messages.controller';
 import { AgentThreadSharesController } from '@api/collections/agent-threads/controllers/agent-thread-shares.controller';
 import { AgentThreadTurnsController } from '@api/collections/agent-threads/controllers/agent-thread-turns.controller';
 import { AgentThreadsController } from '@api/collections/agent-threads/controllers/agent-threads.controller';
@@ -53,6 +55,51 @@ const GEN_ROUTES: readonly ScopedRoute[] = [
     'POST /agent/threads/:threadId/local-turns/:turnId/stops',
     AgentLocalTurnsController,
     AgentLocalTurnsController.prototype.stop,
+  ],
+  [
+    'GET /agent/devices',
+    AgentDevicesController,
+    AgentDevicesController.prototype.list,
+  ],
+  [
+    'POST /agent/devices/remote-control-sessions',
+    AgentDevicesController,
+    AgentDevicesController.prototype.openRemoteControl,
+  ],
+  [
+    'POST /agent/devices/check-ins',
+    AgentDevicesController,
+    AgentDevicesController.prototype.checkIn,
+  ],
+  [
+    'DELETE /agent/devices/:deviceId/remote-control',
+    AgentDevicesController,
+    AgentDevicesController.prototype.turnOffRemoteControl,
+  ],
+  [
+    'DELETE /agent/devices/:deviceId',
+    AgentDevicesController,
+    AgentDevicesController.prototype.remove,
+  ],
+  [
+    'GET /agent/threads/:threadId/computer',
+    AgentRemoteMessagesController,
+    AgentRemoteMessagesController.prototype.getComputer,
+  ],
+  [
+    'POST /agent/threads/:threadId/remote-messages',
+    AgentRemoteMessagesController,
+    AgentRemoteMessagesController.prototype.send,
+  ],
+  [
+    'GET /agent/threads/:threadId/remote-messages/:turnId',
+    AgentRemoteMessagesController,
+    AgentRemoteMessagesController.prototype.getState,
+  ],
+  [
+    'POST /agent/threads/:threadId/remote-messages/:turnId/refusals',
+    AgentRemoteMessagesController,
+    AgentRemoteMessagesController.prototype.refuse,
   ],
   [
     'POST /agent/threads',

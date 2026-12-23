@@ -5648,6 +5648,7 @@ model AgentThread {
   outboundTransfers AgentTransfer[]       @relation("agent_transfer_source_thread")
   shares            AgentThreadShare[]    @relation("agent_thread_share_thread")
   turnClaim         AgentTurnClaim?
+  deviceCommands    AgentDeviceCommand[]
   inboundTransfers  AgentTransfer[]       @relation("agent_transfer_destination_thread")
   posts             Post[]                @relation("post_agent_thread_scope")
   events            AgentThreadEvent[]
@@ -5716,6 +5717,11 @@ model AgentDevice {
   installKey     String
   name           String
   lastSeenAt     DateTime     @default(now())
+  /// When the member turned remote control on at the computer; null while off.
+  remoteControlAt DateTime?
+  /// SHA-256 of the short-lived credential the computer collects messages with.
+  credentialHash      String?
+  credentialExpiresAt DateTime?
   isDeleted      Boolean      @default(false)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
@@ -5751,6 +5757,33 @@ model AgentTurnClaim {
 
   @@unique([threadId, organizationId], map: "agent_turn_claims_thread_org_key")
   @@map("agent_turn_claims")
+}
+
+/// A message its thread's owner sent from another client to the computer the
+/// thread runs on (#14336). `turnId` is made by that client and names the turn
+/// the message starts, so the same send twice is one command.
+model AgentDeviceCommand {
+  id             String      @id @default(cuid())
+  organizationId String
+  threadId       String
+  thread         AgentThread @relation(fields: [threadId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: Cascade)
+  /// Who sent it: always the owner of both the thread and the computer.
+  userId         String
+  deviceId       String
+  turnId         String
+  /// Emptied once the computer answered; the turn keeps the message.
+  message        String
+  /// `waiting`, `taken` by the computer, `held` while its turn gets ready,
+  /// `started` or `refused`.
+  status         String      @default("waiting")
+  refusal        String?
+  expiresAt      DateTime
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([threadId, turnId], map: "agent_device_commands_thread_turn_key")
+  @@index([deviceId, status])
+  @@map("agent_device_commands")
 }
 
 model AgentThreadShare {

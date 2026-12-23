@@ -50,5 +50,11 @@
     "errors": {
       "loadFailed": "Les outils d’édition n’ont pas pu être vérifiés."
     }
+  },
+  "remoteControl": {
+    "title": "Messages depuis d’autres appareils",
+    "label": "Autoriser les messages vers cet ordinateur",
+    "description": "Quand vous êtes connecté à Genfeed ailleurs, envoyez des messages à Claude Code et Codex sur cet ordinateur. Vous seul le pouvez, et cela fonctionne tant que Genfeed Desktop est ouvert.",
+    "saveError": "Impossible de modifier ce réglage. Réessayez."
   }
 }

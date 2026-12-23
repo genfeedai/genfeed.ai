@@ -58,6 +58,7 @@ import { DesktopCliAgentRuntimeService } from './main/cli-agent-runtime.service'
 import { DesktopCloudService } from './main/cloud.service';
 import { DesktopConfigService } from './main/config.service';
 import { DesktopDeviceService } from './main/desktop-device.service';
+import { DesktopRemoteControlService } from './main/desktop-remote-control.service';
 import { completeDesktopSignIn } from './main/desktop-sign-in.util';
 import { detectDesktopEditingTools } from './main/editing-tools.util';
 import { buildExternalAppUrl } from './main/external-url.util';
@@ -136,6 +137,8 @@ const terminalService = new DesktopTerminalService(() => {
 let isLocalTerminalApproved = false;
 let localControlPlaneServer: LocalControlPlaneServer | null = null;
 let cliAgentRuntimeService: DesktopCliAgentRuntimeService | null = null;
+let deviceService: DesktopDeviceService | null = null;
+let remoteControlService: DesktopRemoteControlService | null = null;
 let studioDelegationRunner: StudioDelegationRunnerService | null = null;
 let workspaceAgentApprovals: DesktopWorkspaceAgentApprovalService | null = null;
 let serverService: DesktopServerService;
@@ -243,6 +246,8 @@ const emitSession = async (): Promise<void> => {
     }),
   );
   if (didSwitch) cliAgentRuntimeService?.dispose();
+  if (!session) await deviceService?.handleSignedOut();
+  void remoteControlService?.sync();
   telemetryService.setUser(session);
   if (!session) {
     trayService.updateStatus({
@@ -1149,6 +1154,7 @@ const registerIpcHandlers = (): void => {
     },
   );
   registerPrivilegedIpcHandler(DESKTOP_IPC_CHANNELS.authLogout, async () => {
+    await remoteControlService?.turnOff();
     await sessionService.clearSession('the user signed out');
     await showSignedOut();
   });
@@ -1288,12 +1294,33 @@ const registerIpcHandlers = (): void => {
 
   registerPrivilegedIpcHandler(
     DESKTOP_IPC_CHANNELS.agentRuntimeStartTurn,
-    async (event, request: unknown) =>
-      requireCliAgentRuntime().startTurn(request, (payload) => {
-        if (!event.sender.isDestroyed()) {
-          event.sender.send(DESKTOP_IPC_CHANNELS.agentRuntimeEvent, payload);
-        }
-      }),
+    async (event, request: unknown) => {
+      const handle = await requireCliAgentRuntime().startTurn(
+        request,
+        (payload) => {
+          if (!event.sender.isDestroyed()) {
+            event.sender.send(DESKTOP_IPC_CHANNELS.agentRuntimeEvent, payload);
+          }
+        },
+      );
+      const folder = isRecord(request) ? request.workspaceFolder : null;
+      void remoteControlService
+        ?.rememberFolder(
+          handle.threadId,
+          typeof folder === 'string' ? folder : null,
+        )
+        .catch(() => undefined);
+      return handle;
+    },
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.agentRemoteControlGetState,
+    async () => remoteControlService?.getState() ?? { isOn: false },
+  );
+  registerPrivilegedIpcHandler(
+    DESKTOP_IPC_CHANNELS.agentRemoteControlSetOn,
+    async (_event: unknown, isOn: unknown) =>
+      remoteControlService?.setOn(isOn === true) ?? { isOn: false },
   );
 
   registerPrivilegedIpcHandler(
@@ -1633,6 +1660,24 @@ const askContinueConversationHere = async (): Promise<boolean> => {
   return response === 0;
 };
 
+/** Only an answer here, at the computer, turns remote control on. */
+const askTurnOnRemoteControl = async (): Promise<boolean> => {
+  const options = {
+    buttons: ['Allow', 'Cancel'],
+    cancelId: 1,
+    defaultId: 1,
+    detail:
+      'When you are signed in to Genfeed somewhere else, you can send messages to Claude Code and Codex on this computer. They work with your subscription, and in the project folder a conversation already uses. Anyone who can sign in to your account can do the same. You can turn this off at any time.',
+    message: 'Allow messages from your other devices to this computer?',
+    type: 'question' as const,
+  };
+  const { response } = mainWindow
+    ? await dialog.showMessageBox(mainWindow, options)
+    : await dialog.showMessageBox(options);
+
+  return response === 0;
+};
+
 const requireCliAgentRuntime = (): DesktopCliAgentRuntimeService => {
   if (!cliAgentRuntimeService) {
     throw new Error('The local agent runtime is still starting.');
@@ -1684,6 +1729,7 @@ const switchDesktopServer = async (
     logService?.info(`switching desktop server to ${profile.id}`);
     studioDelegationRunner?.dispose();
     studioDelegationRunner = null;
+    remoteControlService?.dispose();
     cliAgentRuntimeService?.dispose();
     await localControlPlaneServer?.stop();
     localControlPlaneServer = null;
@@ -1715,6 +1761,7 @@ app.on('before-quit', (event) => {
       sessionRefreshService?.dispose();
       studioDelegationRunner?.dispose();
       studioDelegationRunner = null;
+      remoteControlService?.dispose();
       cliAgentRuntimeService?.dispose();
       // Never let a stuck control-plane shutdown keep the app from quitting.
       await Promise.race([
@@ -1857,13 +1904,15 @@ void app
         localControlPlaneServer.onStateChanged(() => {
           mainWindow?.webContents.send(DESKTOP_IPC_CHANNELS.studioStateChanged);
         });
-        const deviceService = new DesktopDeviceService(desktopStore);
+        const devices = new DesktopDeviceService(desktopStore);
+        deviceService = devices;
         cliAgentRuntimeService = new DesktopCliAgentRuntimeService({
           cloud: cloudService,
           confirmContinueHere: askContinueConversationHere,
           confirmWorkspaceFolder: (folder) =>
             workspaceAgentApprovals?.confirm(folder) ?? Promise.resolve(false),
-          getDevice: () => deviceService.getDevice(),
+          getDevice: () => devices.getDevice(),
+          onDeviceRemoved: () => devices.markRemoved(),
           getMcpEndpoint: () => environment.mcpEndpoint,
           getSessionToken: () => sessionService.getSession()?.token ?? null,
           localControlPlane: localControlPlaneServer,
@@ -1871,6 +1920,32 @@ void app
           protectedDirs: [app.getPath('userData')],
           workDir: path.join(app.getPath('userData'), 'cli-agent'),
         });
+        remoteControlService = new DesktopRemoteControlService({
+          cloud: cloudService,
+          confirmTurnOn: askTurnOnRemoteControl,
+          getAccount: () => {
+            const userId = sessionService.getSession()?.userId;
+            return userId ? `${environment.serverId}:${userId}` : null;
+          },
+          getDevice: () => devices.getDevice(),
+          onDeviceRemoved: () => devices.markRemoved(),
+          listApprovedFolders: async () =>
+            (await workspaceAgentApprovals?.list()) ?? [],
+          log: writeLog,
+          onStateChanged: (state) =>
+            mainWindow?.webContents.send(
+              DESKTOP_IPC_CHANNELS.agentRemoteControlChanged,
+              state,
+            ),
+          startTurn: (request, questions) =>
+            requireCliAgentRuntime().startTurn(
+              request,
+              () => undefined,
+              questions,
+            ),
+          store: desktopStore,
+        });
+        void remoteControlService.sync();
         studioDelegationRunner = new StudioDelegationRunnerService({
           cliAgentRuntime: cliAgentRuntimeService,
           localControlPlane: localControlPlaneServer,

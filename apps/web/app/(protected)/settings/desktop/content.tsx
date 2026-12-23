@@ -6,6 +6,7 @@ import { Monitor } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useSyncExternalStore } from 'react';
 import DesktopEditingToolsSettings from '@/components/desktop/DesktopEditingToolsSettings';
+import DesktopRemoteControlSettings from '@/components/desktop/DesktopRemoteControlSettings';
 import DesktopStartupSettings from '@/components/desktop/DesktopStartupSettings';
 import DesktopWorkspaceSettings from '@/components/desktop/DesktopWorkspaceSettings';
 
@@ -25,6 +26,7 @@ export default function DesktopContent() {
       {surface === 'desktop' ? (
         <>
           <DesktopStartupSettings />
+          <DesktopRemoteControlSettings />
           <DesktopWorkspaceSettings />
           <DesktopEditingToolsSettings />
         </>

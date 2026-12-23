@@ -56,6 +56,9 @@ export class AgentApiService extends AgentBaseApiService {
   getThread = threadsApi.getThread.bind(null, this);
   getMasterThread = threadsApi.getMasterThread.bind(null, this);
   stopLocalTurn = threadsApi.stopLocalTurn.bind(null, this);
+  getThreadComputer = threadsApi.getThreadComputer.bind(null, this);
+  sendRemoteMessage = threadsApi.sendRemoteMessage.bind(null, this);
+  getRemoteMessage = threadsApi.getRemoteMessage.bind(null, this);
   getThreadSnapshot = threadsApi.getThreadSnapshot.bind(null, this);
   updateThread = threadsApi.updateThread.bind(null, this);
   updateThreadContext = threadsApi.updateThreadContext.bind(null, this);

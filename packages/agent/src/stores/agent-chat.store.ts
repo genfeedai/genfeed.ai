@@ -175,6 +175,8 @@ interface AgentStreamState {
 
 interface AgentComposerSeed {
   content: string;
+  /** A message that was not sent: it goes before what was typed since. */
+  isGivenBack?: boolean;
   nonce: number;
   threadId: string | null;
 }
@@ -382,7 +384,11 @@ interface AgentChatActions extends AgentChatAcpOutputActions {
     streamSequenceFloor?: number,
   ) => 'applied' | 'stale' | 'unknown-thread';
   clearThreadAttention: (threadId: string) => void;
-  seedComposer: (content: string, threadId?: string | null) => void;
+  seedComposer: (
+    content: string,
+    threadId?: string | null,
+    isGivenBack?: boolean,
+  ) => void;
   clearComposerSeed: () => void;
   setDraftRuntimeKey: (runtimeKey: string | null) => void;
   setLatestProposedPlan: (plan: AgentProposedPlan | null) => void;
@@ -1112,10 +1118,11 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
 
       return true;
     },
-    seedComposer: (content, threadId = null) =>
+    seedComposer: (content, threadId = null, isGivenBack = false) =>
       set({
         composerSeed: {
           content,
+          ...(isGivenBack ? { isGivenBack } : {}),
           nonce: Date.now(),
           threadId,
         },

@@ -54,6 +54,7 @@ import {
   AGENT_TURN_CLAIM_TTL_MS,
   readAgentLocalTurnId,
 } from '@genfeedai/contracts/constants';
+import type { IAgentThreadComputer } from '@genfeedai/contracts/interfaces';
 import type {
   AttachmentItem,
   ChatAttachment,
@@ -74,6 +75,7 @@ import { reloadThreadMessages } from './use-agent-shared-thread-sync';
 import { useRestoreActiveRun } from './use-restore-active-run';
 
 interface UseAgentChatContainerParams {
+  threadComputer?: IAgentThreadComputer | null;
   apiService: AgentApiService;
   isLoadingThread: boolean;
   isReadOnly: boolean;
@@ -135,6 +137,7 @@ export function useAgentChatContainer({
   onRegenerate,
   onCreateFollowUpTasks,
   onSelectIngredient: onSelectIngredientProp,
+  threadComputer,
   workspacePlanningTaskId,
 }: UseAgentChatContainerParams) {
   const composerShell = useConversationComposerShell();
@@ -212,7 +215,10 @@ export function useAgentChatContainer({
 
   // Threads on `local/claude-cli` / `local/codex-cli` run in Genfeed Desktop
   // on the user's own CLI subscription instead of the hosted API stream.
-  const desktopCliChat = useDesktopCliAgentChat({ apiService });
+  const desktopCliChat = useDesktopCliAgentChat({
+    apiService,
+    threadComputer,
+  });
   const cancelDesktopCliTurn = desktopCliChat.cancelActiveTurn;
   const desktopCliBlockedReason = desktopCliChat.blockedReason;
   const sendMessage = desktopCliChat.isEnabled

@@ -20,6 +20,7 @@ import { AGENT_CONVERSATION_TRACK_CLASS } from '@genfeedai/agent/constants/conve
 import { useAgentChatContainer } from '@genfeedai/agent/hooks/use-agent-chat-container';
 import { useAgentModelChoices } from '@genfeedai/agent/hooks/use-agent-model-choices';
 import { useAgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
+import { useAgentThreadComputer } from '@genfeedai/agent/hooks/use-agent-thread-computer';
 import { useOverlayElementHeight } from '@genfeedai/agent/hooks/use-overlay-element-height';
 import { useStableSocketConnectionState } from '@genfeedai/agent/hooks/use-stable-socket-connection-state';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
@@ -105,6 +106,10 @@ export function AgentChatContainer({
       />
     );
   const activeThreadId = useAgentChatStore((state) => state.activeThreadId);
+  const threadComputer = useAgentThreadComputer(
+    apiService,
+    !isReadOnly && runtimeSelection.webBlockedRuntime ? activeThreadId : null,
+  );
   // Desktop's runtime controls sit in the prompt bar's toolbar, before `+`.
   const composerControls =
     isReadOnly ||
@@ -136,6 +141,7 @@ export function AgentChatContainer({
       <AgentWebLocalCliNotice
         onSwitchToHosted={runtimeSelection.switchToHosted}
         runtime={runtimeSelection.webBlockedRuntime}
+        threadComputer={threadComputer}
         threadId={activeThreadId}
       />
     ) : runtimeSelection.runtimeNotice ? (
@@ -167,6 +173,7 @@ export function AgentChatContainer({
     onRegenerate,
     onCreateFollowUpTasks,
     onSelectIngredient,
+    threadComputer,
     workspacePlanningTaskId,
   });
   // Debounce non-connected chrome so nest-fast-dev / Next HMR restarts do not
