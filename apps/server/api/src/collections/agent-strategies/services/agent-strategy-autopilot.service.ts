@@ -144,7 +144,10 @@ export class AgentStrategyAutopilotService {
       if (workflowResult) return workflowResult;
     }
 
-    const pacing = this.planningService.computeBudgetPacingState(strategy);
+    const pacing = await this.planningService.computeBudgetPacingState(
+      strategy,
+      input.runId,
+    );
     if (input.creditBudget !== undefined)
       pacing.remainingDailyBudget = Math.min(
         pacing.remainingDailyBudget,
@@ -210,12 +213,6 @@ export class AgentStrategyAutopilotService {
 
     await this.agentStrategiesService.patch(input.strategyId, {
       expectedSpendToDate: pacing.expectedSpendToDate,
-      ...(!cadencePolicy.separate
-        ? {
-            monthToDateCreditsUsed:
-              (strategy.monthToDateCreditsUsed ?? 0) + creditsUsed,
-          }
-        : {}),
       reserveTrendBudgetRemaining: Math.max(
         0,
         pacing.reserveTrendBudgetRemaining -

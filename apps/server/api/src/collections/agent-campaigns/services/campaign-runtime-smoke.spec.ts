@@ -1,5 +1,5 @@
 import { AgentCampaignExecutionService } from '@api/collections/agent-campaigns/services/agent-campaign-execution.service';
-import { AgentDailyCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { AGENT_RUNTIME_TURN_SOURCE } from '@api/collections/workflows/system-workflow-definition';
 import { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
@@ -36,7 +36,7 @@ describe('campaign → runtime → thread snapshot smoke', () => {
   };
   const producerInstall = { installOnOptIn: vi.fn() };
   const spend = {
-    startWithinDailyLimit: vi.fn(
+    startWithinLimits: vi.fn(
       async (request: {
         requestedCredits?: number;
         start: (creditBudget: number | undefined) => Promise<unknown>;
@@ -165,7 +165,7 @@ describe('campaign → runtime → thread snapshot smoke', () => {
     );
   });
 
-  it('execute leaves the campaign active and says why when an agent has no daily credits left', async () => {
+  it('execute leaves the campaign active and says why when an agent has no credits left', async () => {
     agentCampaignsService.findOneById.mockResolvedValue({
       agents: ['strategy-1'],
       id: 'campaign-1',
@@ -186,8 +186,11 @@ describe('campaign → runtime → thread snapshot smoke', () => {
       isActive: true,
       label: 'Engagement specialist',
     });
-    spend.startWithinDailyLimit.mockRejectedValueOnce(
-      new AgentDailyCreditLimitError('strategy-1'),
+    spend.startWithinLimits.mockRejectedValueOnce(
+      new AgentCreditLimitError('strategy-1', {
+        isHeldByActiveRuns: false,
+        kind: 'monthly',
+      }),
     );
 
     const updated = await executionService.execute(
@@ -201,7 +204,7 @@ describe('campaign → runtime → thread snapshot smoke', () => {
     expect(logger.error).not.toHaveBeenCalled();
     expect(agentCampaignsService.patch).toHaveBeenLastCalledWith('campaign-1', {
       lastOrchestrationSummary:
-        'Skipped 1 agent(s) with no daily credits left; they resume the next day: strategy-1.',
+        "Skipped 1 agent(s) with no credits left. strategy-1: The agent's monthly credit limit is used up. It resumes next month.",
       organizationId: 'org-1',
     });
   });

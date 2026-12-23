@@ -1,7 +1,7 @@
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
-import { AgentDailyCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import { isStrategyEnabled } from '@api/collections/agent-strategies/services/agent-strategy-schedule-actor.util';
 import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { isPrismaUniqueConstraintError } from '@api/collections/shared/slug-allocation.util';
 import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
 import { requireAgentType } from '@api/services/agent-campaign/content-engine-parsing.util';
@@ -216,8 +216,12 @@ export class AgentEventRunService {
         threadId: handle.threadId,
       };
     } catch (error: unknown) {
-      if (error instanceof AgentDailyCreditLimitError) {
-        return this.settleRefusedStart(request, claim.runId);
+      if (error instanceof AgentCreditLimitError) {
+        return this.settleRefusedStart(
+          request.organizationId,
+          claim.runId,
+          error,
+        );
       }
       await this.releaseClaim(request.organizationId, claim.runId);
       throw error;
@@ -226,20 +230,17 @@ export class AgentEventRunService {
 
   /** Another run took the credits between the check and the start. */
   private async settleRefusedStart(
-    request: AgentEventRunRequest,
+    organizationId: string,
     runId: string,
+    refusal: AgentCreditLimitError,
   ): Promise<AgentEventRunOutcome> {
-    const creditState = await this.spend.readCreditState(
-      request.organizationId,
-      request.strategyId,
-    );
-    if (creditState === 'used_up') {
-      await this.releaseClaim(request.organizationId, runId);
+    if (!refusal.isHeldByActiveRuns) {
+      await this.releaseClaim(organizationId, runId);
       return { reason: 'budget_reached', started: false };
     }
     await this.prisma.agentEventRun.updateMany({
       data: { status: AgentEventRunStatus.WAITING },
-      where: scopedWhere(request.organizationId, {
+      where: scopedWhere(organizationId, {
         id: runId,
         status: AgentEventRunStatus.CLAIMED,
       }),

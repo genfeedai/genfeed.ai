@@ -211,6 +211,7 @@ describe.skipIf(!connectionString)(
           recordInTransaction: async () => undefined,
         } as never,
         {} as never,
+        {} as never,
       );
       const queue = new (
         WorkflowExecutionQueueService as unknown as new (

@@ -21,6 +21,7 @@ import {
 } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
 import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strategies/services/agent-strategy-opportunities.service';
 import { AgentStrategyReportsService } from '@api/collections/agent-strategies/services/agent-strategy-reports.service';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import type { ContentPerformanceDocument } from '@api/collections/content-performance/schemas/content-performance.schema';
 import { ContentPerformanceService } from '@api/collections/content-performance/services/content-performance.service';
 import type { PostDocument } from '@api/collections/posts/post.schema';
@@ -83,6 +84,7 @@ export class AgentStrategyAutopilotPerformanceService {
     private readonly postsService: PostsService,
     private readonly opportunitiesService: AgentStrategyOpportunitiesService,
     private readonly contentPerformanceService: ContentPerformanceService,
+    private readonly spend: AgentStrategySpendService,
   ) {}
 
   async getPerformanceSnapshot(
@@ -646,17 +648,24 @@ export class AgentStrategyAutopilotPerformanceService {
         .filter((item) => item.status === 'held' && item.createdAt >= start)
         .slice(0, 3))
         if (item.decisionReason) reasons.push(item.decisionReason);
+      const spend = await this.spend.readSpend(
+        getStrategyOrganizationId(strategy),
+        {
+          id: getStrategyId(strategy),
+          timezone: strategy.timezone ?? undefined,
+        },
+      );
       const creditsRemaining = Math.min(
-        (strategy.dailyCreditBudget ?? 0) - (strategy.dailyCreditsUsed ?? 0),
+        (strategy.dailyCreditBudget ?? 0) - spend.day.spentCredits,
         resolveWeeklyCreditBudget(
           strategy.dailyCreditBudget,
           strategy.weeklyCreditBudget,
-        ) - (strategy.creditsUsedThisWeek ?? 0),
+        ) - spend.week.spentCredits,
         resolveMonthlyCreditBudget(
           strategy.dailyCreditBudget,
           strategy.budgetPolicy?.monthlyCreditBudget,
           now,
-        ) - (strategy.monthToDateCreditsUsed ?? 0),
+        ) - spend.month.spentCredits,
       );
       if (creditsRemaining <= 0)
         reasons.push(

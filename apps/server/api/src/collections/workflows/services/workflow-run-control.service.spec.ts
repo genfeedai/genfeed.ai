@@ -3,6 +3,7 @@ import {
   IN_APP_CALLERS,
   OUTSIDE_CALLERS,
 } from '@api/action-origin/youtube-app-only.testing';
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
@@ -237,6 +238,45 @@ describe('WorkflowRunControlService.validateCredits', () => {
     it('does not price a run of another organization', async () => {
       await expect(estimateAgain('org-2')).rejects.toThrow();
       expect(quoteRun).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('WorkflowRunControlService.resumeFromFailed', () => {
+  it('answers a retry over a credit limit with 422 and the limit reached', async () => {
+    const service = new WorkflowRunControlService(
+      { findOne: async () => ({ id: 'wf-1' }) } as never,
+      {
+        continueExistingExecution: async () => {
+          throw new AgentCreditLimitError('strategy-1', {
+            isHeldByActiveRuns: true,
+            kind: 'brand',
+          });
+        },
+      } as never,
+      {
+        findOne: async () => ({
+          failedNodeId: 'node-1',
+          id: 'run-1',
+          status: 'FAILED',
+          workflowId: 'wf-1',
+        }),
+      } as never,
+      {} as never,
+      {} as never,
+    );
+
+    const refused = await service
+      .resumeFromFailed('wf-1', 'run-1', 'user-1', 'org-1')
+      .catch((error: unknown) => error);
+
+    expect(refused).toBeInstanceOf(BusinessLogicException);
+    const exception = refused as BusinessLogicException;
+    expect(exception.getStatus()).toBe(422);
+    expect(exception.getResponse()).toMatchObject({
+      code: 'AGENT_CREDIT_LIMIT_REACHED',
+      detail: expect.stringContaining("brand's daily credit limit"),
+      meta: { isHeldByActiveRuns: true, limit: 'brand' },
     });
   });
 });

@@ -1,6 +1,6 @@
 import type { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
-import type { StrategyCreditState } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import type { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
+import type { StrategyCreditState } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import type { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import type { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { AgentEventWaitService } from '@api/services/agent-event-run/agent-event-wait.service';

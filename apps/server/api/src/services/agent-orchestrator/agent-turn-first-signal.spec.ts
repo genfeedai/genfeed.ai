@@ -103,7 +103,7 @@ function setup() {
     }),
   };
   const dependencies = [
-    {},
+    { workflowExecution: { findFirst: vi.fn().mockResolvedValue(null) } },
     settings,
     {
       findOne: vi.fn().mockResolvedValue({

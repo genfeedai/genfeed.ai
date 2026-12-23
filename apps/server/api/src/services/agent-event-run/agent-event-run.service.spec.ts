@@ -1,9 +1,9 @@
 import type { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
-import {
-  AgentDailyCreditLimitError,
-  type StrategyCreditState,
-} from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import type { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
+import {
+  AgentCreditLimitError,
+  type StrategyCreditState,
+} from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { AgentEventRunService } from '@api/services/agent-event-run/agent-event-run.service';
 import { buildAgentEventKey } from '@api/services/agent-event-run/agent-event-run.util';
 import type { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
@@ -52,17 +52,16 @@ const waitingRow = (hoursAgo: number) =>
 
 /** The service over a table that holds at most this one event's row. */
 function harness(options: {
-  /** Credit answers in order; the last one repeats. */
-  credits?: StrategyCreditState[];
+  credits?: StrategyCreditState;
   isActive?: boolean;
   /** Another delivery commits `winner` just before our insert. */
   lostInsert?: { error: Error; winner: Row };
   startedInWindow?: number;
   stored?: Row;
-  isStartRefused?: boolean;
+  /** What the limit looks like when the runtime refuses the start. */
+  refusedAtStart?: Exclude<StrategyCreditState, 'free'>;
 }) {
   let committed: Row | null = options.stored ?? null;
-  const credits = [...(options.credits ?? ['free'])];
   const agentEventRun = {
     count: async () => options.startedInWindow ?? 0,
     create: async ({ data }: { data: Partial<Row> }) => {
@@ -90,8 +89,11 @@ function harness(options: {
   const isStepWaiting =
     options.stored?.workflowExecutionId === EVENT.workflowExecutionId;
   const startTurn = vi.fn(async () => {
-    if (options.isStartRefused) {
-      throw new AgentDailyCreditLimitError('strategy-1');
+    if (options.refusedAtStart) {
+      throw new AgentCreditLimitError('strategy-1', {
+        isHeldByActiveRuns: options.refusedAtStart === 'held',
+        kind: 'weekly',
+      });
     }
     return { executionId: 'exec-1', threadId: 'thread-1' };
   });
@@ -120,8 +122,7 @@ function harness(options: {
     } as unknown as AgentStrategiesService,
     { startTurn } as unknown as AgentRuntimeService,
     {
-      readCreditState: async () =>
-        credits.length > 1 ? credits.shift() : credits[0],
+      readCreditState: async () => options.credits ?? 'free',
     } as unknown as AgentStrategySpendService,
     { warn: vi.fn() } as never,
   );
@@ -176,9 +177,9 @@ describe('agent event runs, an insert lost to another delivery', () => {
   });
 });
 
-describe("agent event runs and the agent's daily credit limit", () => {
-  it('starts nothing once the day has no credits left', async () => {
-    const { deliver, startTurn, stored } = harness({ credits: ['used_up'] });
+describe("agent event runs and the agent's credit limits", () => {
+  it('starts nothing once a limit is used up', async () => {
+    const { deliver, startTurn, stored } = harness({ credits: 'used_up' });
 
     await expect(deliver()).resolves.toEqual({
       reason: 'budget_reached',
@@ -189,7 +190,7 @@ describe("agent event runs and the agent's daily credit limit", () => {
   });
 
   it('leaves the event waiting while runs in progress hold the credits', async () => {
-    const { deliver, startTurn, stored } = harness({ credits: ['held'] });
+    const { deliver, startTurn, stored } = harness({ credits: 'held' });
 
     await expect(deliver()).resolves.toEqual({
       reason: 'waiting_for_credits',
@@ -199,10 +200,9 @@ describe("agent event runs and the agent's daily credit limit", () => {
     expect(stored()?.status).toBe(AgentEventRunStatus.WAITING);
   });
 
-  it('gives the event back when another run uses up the day first', async () => {
+  it('gives the event back when another run uses up a limit first', async () => {
     const { deliver, stored } = harness({
-      credits: ['free', 'used_up'],
-      isStartRefused: true,
+      refusedAtStart: 'used_up',
     });
 
     await expect(deliver()).resolves.toEqual({
@@ -213,10 +213,9 @@ describe("agent event runs and the agent's daily credit limit", () => {
     expect(stored()?.status).toBe(AgentEventRunStatus.FAILED);
   });
 
-  it('waits when another run takes hold of the rest of the day first', async () => {
+  it('waits when another run takes hold of the rest of a limit first', async () => {
     const { deliver, stored } = harness({
-      credits: ['free', 'held'],
-      isStartRefused: true,
+      refusedAtStart: 'held',
     });
 
     await expect(deliver()).resolves.toEqual({
@@ -239,7 +238,7 @@ describe('agent event runs, a step woken from its wait', () => {
   it('keeps waiting from its arrival when the credits are still held', async () => {
     const waiting = waitingRow(3);
     const { deliver, stored } = harness({
-      credits: ['held'],
+      credits: 'held',
       stored: waiting,
     });
 
@@ -260,9 +259,9 @@ describe('agent event runs, a step woken from its wait', () => {
     expect(stored()?.status).toBe(AgentEventRunStatus.FAILED);
   });
 
-  it('ends when settled spend used up the day meanwhile', async () => {
+  it('ends when settled spend used up a limit meanwhile', async () => {
     const { deliver, stored } = harness({
-      credits: ['used_up'],
+      credits: 'used_up',
       stored: waitingRow(1),
     });
 

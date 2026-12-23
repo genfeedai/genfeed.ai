@@ -1,4 +1,5 @@
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
 import { IngredientGenerationCancellationService } from '@api/collections/ingredients/services/ingredient-generation-cancellation.service';
 import type { WorkflowExecutionQueryDto } from '@api/collections/workflow-executions/dto/create-workflow-execution.dto';
@@ -29,6 +30,7 @@ import {
   syncRunStrategySpend,
   withInheritedSpendStrategy,
 } from '@api/collections/workflow-executions/services/run-spend-attribution.util';
+import { reopenStrategyRun } from '@api/collections/workflow-executions/services/strategy-run-retry.util';
 import { readWorkflowAccounting } from '@api/collections/workflow-executions/services/workflow-accounting';
 import { captureMissingWorkflowCostEstimate } from '@api/collections/workflow-executions/services/workflow-cost-estimate';
 import { withLedgerCredits } from '@api/collections/workflow-executions/services/workflow-execution-charges.util';
@@ -188,6 +190,7 @@ export class WorkflowExecutionsService extends BaseService<
     private readonly workflowEventWebhookService: WorkflowEventWebhookService,
     private readonly activityRecorder: ActivityRecorderService,
     private readonly agentStrategiesService: AgentStrategiesService,
+    private readonly strategySpend: AgentStrategySpendService,
     @Optional()
     private readonly generationBilling?: WorkflowGenerationBillingService,
     @Optional() private readonly events?: EventEmitter2,
@@ -942,6 +945,16 @@ export class WorkflowExecutionsService extends BaseService<
       query,
     );
     return scope.where;
+  }
+
+  /** Reopens a failed run of an agent strategy if its credit limits allow it. */
+  reopenStrategyRun(organizationId: string, runId: string): Promise<boolean> {
+    return reopenStrategyRun(
+      this.prisma,
+      this.strategySpend,
+      organizationId,
+      runId,
+    );
   }
 
   async getCustomerSummary(

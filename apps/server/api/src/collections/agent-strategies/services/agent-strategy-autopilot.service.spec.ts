@@ -21,6 +21,21 @@ import { createDefaultBrandPublishPolicy } from '@genfeedai/contracts/api-types/
 import { applyExpertPublishApprovalDefault } from '@genfeedai/contracts/constants';
 import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 
+/** Ledger totals where nothing is held: committed equals spent. */
+function ledgerSpend(spent: { day?: number; week?: number; month?: number }) {
+  const period = (credits = 0) => ({
+    committedCredits: credits,
+    end: new Date('2027-01-01T00:00:00.000Z'),
+    spentCredits: credits,
+    start: new Date('2026-12-01T00:00:00.000Z'),
+  });
+  return {
+    day: period(spent.day),
+    month: period(spent.month),
+    week: period(spent.week),
+  };
+}
+
 describe('AgentStrategyAutopilotService', () => {
   // Distinct ids per entity: the autopilot helpers read the Prisma scalar `id`,
   // so every assertion below can pin the exact value it expects instead of
@@ -50,12 +65,9 @@ describe('AgentStrategyAutopilotService', () => {
       reserveTrendBudget: 125,
     },
     contentMix: {},
-    creditsUsedThisWeek: 0,
     dailyCreditBudget: 100,
-    dailyCreditsUsed: 0,
     goalProfile: 'reach_traffic',
     label: 'Autopilot',
-    monthToDateCreditsUsed: 0,
     opportunitySources: {
       eventTriggersEnabled: false,
       evergreenCadenceEnabled: false,
@@ -228,12 +240,14 @@ describe('AgentStrategyAutopilotService', () => {
       activitiesService as never,
     );
 
+    const spend = { readSpend: vi.fn().mockResolvedValue(ledgerSpend({})) };
     const performanceService = new AgentStrategyAutopilotPerformanceService(
       agentStrategiesService as never,
       reportsService as never,
       postsService as never,
       opportunitiesService as never,
       contentPerformanceService as never,
+      spend as never,
     );
     const planningService = new AgentStrategyAutopilotPlanningService(
       opportunitiesService as never,
@@ -243,6 +257,7 @@ describe('AgentStrategyAutopilotService', () => {
       newsRadar as never,
       moduleAccess as never,
       logger as never,
+      spend as never,
     );
     const executionService = new AgentStrategyAutopilotExecutionService(
       opportunitiesService as never,
@@ -286,6 +301,7 @@ describe('AgentStrategyAutopilotService', () => {
       postsService,
       reportsService,
       service,
+      spend,
     };
   }
 
@@ -590,10 +606,12 @@ describe('AgentStrategyAutopilotService', () => {
   it('returns early when monthly pacing budget is exhausted', async () => {
     const deps = createService();
 
+    // The stored copy of the total is stale; the ledger decides.
     deps.agentStrategiesService.findOneById.mockResolvedValue({
       ...baseStrategy,
-      monthToDateCreditsUsed: 500,
+      monthToDateCreditsUsed: 0,
     });
+    deps.spend.readSpend.mockResolvedValue(ledgerSpend({ month: 500 }));
     deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([
       {
         id: opportunityId,
@@ -1687,13 +1705,13 @@ describe('AgentStrategyAutopilotService', () => {
           docs: [],
           hasNextPage: false,
         });
+        deps.spend.readSpend.mockResolvedValue(
+          ledgerSpend({ month: 500, week: 500 }),
+        );
         const status = await deps.performanceService.getCadenceStatus({
           ...baseStrategy,
           budgetPolicy: { monthlyCreditBudget },
-          creditsUsedThisWeek: 500,
           dailyCreditBudget: 500,
-          dailyCreditsUsed: 0,
-          monthToDateCreditsUsed: 500,
           publishingCeilingPerWeek: 14,
           weeklyCreditBudget: undefined,
         } as unknown as AgentStrategyDocument);
@@ -2421,12 +2439,15 @@ describe('AgentStrategyAutopilotService', () => {
       vi.useRealTimers();
     });
 
-    it('still runs on day two after spending the first day in full', () => {
-      const pacing = createService().planningService.computeBudgetPacingState({
-        ...dailyOnly,
-        creditsUsedThisWeek: 500,
-        monthToDateCreditsUsed: 500,
-      } as never);
+    it('still runs on day two after spending the first day in full', async () => {
+      const deps = createService();
+      deps.spend.readSpend.mockResolvedValue(
+        ledgerSpend({ month: 500, week: 500 }),
+      );
+      const pacing = await deps.planningService.computeBudgetPacingState(
+        dailyOnly as never,
+        'run-1',
+      );
       expect(pacing).toMatchObject({
         expectedSpendToDate: 1000,
         monthBudget: 15_500,
@@ -2436,12 +2457,16 @@ describe('AgentStrategyAutopilotService', () => {
       });
     });
 
-    it('keeps explicit limits, including zero', () => {
-      const pacing = createService().planningService.computeBudgetPacingState({
-        ...dailyOnly,
-        budgetPolicy: { monthlyCreditBudget: 0 },
-        weeklyCreditBudget: 0,
-      } as never);
+    it('keeps explicit limits, including zero', async () => {
+      const pacing =
+        await createService().planningService.computeBudgetPacingState(
+          {
+            ...dailyOnly,
+            budgetPolicy: { monthlyCreditBudget: 0 },
+            weeklyCreditBudget: 0,
+          } as never,
+          'run-1',
+        );
       expect(pacing).toMatchObject({
         remainingMonthlyBudget: 0,
         remainingWeeklyBudget: 0,
@@ -2449,7 +2474,7 @@ describe('AgentStrategyAutopilotService', () => {
     });
   });
 
-  it("does not select yesterday's budget-blocked daily opportunity", () => {
+  it("does not select yesterday's budget-blocked daily opportunity", async () => {
     const deps = createService();
     const opportunity = {
       id: opportunityId,
@@ -2464,7 +2489,10 @@ describe('AgentStrategyAutopilotService', () => {
       deps.planningService.selectOpportunities(
         baseStrategy as never,
         [opportunity] as never,
-        deps.planningService.computeBudgetPacingState(baseStrategy as never),
+        await deps.planningService.computeBudgetPacingState(
+          baseStrategy as never,
+          'run-1',
+        ),
       ),
     ).toEqual([]);
   });

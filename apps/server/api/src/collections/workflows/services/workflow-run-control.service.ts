@@ -1,3 +1,4 @@
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { type WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
@@ -150,16 +151,22 @@ export class WorkflowRunControlService {
       throw new BadRequestException('No failed node ID recorded');
     }
 
-    const result = await this.workflowExecutorService.continueExistingExecution(
-      runId,
-      {
+    const result = await this.workflowExecutorService
+      .continueExistingExecution(runId, {
         data: failedRun.inputValues ?? {},
         organizationId,
         platform: 'manual',
         type: 'resume',
         userId,
-      },
-    );
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof AgentCreditLimitError)) throw error;
+        throw new BusinessLogicException(
+          error.message,
+          { isHeldByActiveRuns: error.isHeldByActiveRuns, limit: error.limit },
+          'AGENT_CREDIT_LIMIT_REACHED',
+        );
+      });
 
     return {
       message: isAvatarClaimAbort(failedRun)
