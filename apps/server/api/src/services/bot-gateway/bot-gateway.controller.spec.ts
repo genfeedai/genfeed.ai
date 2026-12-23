@@ -174,6 +174,8 @@ describe('BotGatewayController', () => {
           response,
         ),
       ).rejects.toThrow(BadRequestException);
+      // Anyone can post here unsigned: a refused probe is not our error.
+      expect(logger.error).not.toHaveBeenCalled();
     });
 
     it('returns 401 when signature validation fails', async () => {
@@ -626,6 +628,20 @@ describe('BotGatewayController', () => {
           response,
         ),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('refuses an unsigned request without reporting an error', async () => {
+      await expect(
+        controller.handleSlackEvent(
+          makeReq(Buffer.from('{}')),
+          { type: 'event_callback' },
+          '',
+          '',
+          response,
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(slackAdapter.validateSignature).not.toHaveBeenCalled();
+      expect(logger.error).not.toHaveBeenCalled();
     });
 
     it('answers a signed URL challenge', async () => {

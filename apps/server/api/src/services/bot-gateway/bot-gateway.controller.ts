@@ -80,7 +80,7 @@ export class BotGatewayController {
     }
 
     if (!signature || !timestamp) {
-      this.loggerService.error(`${url} missing signature headers`);
+      this.loggerService.warn(`${url} missing signature headers`);
       throw new BadRequestException('Invalid request: missing signature');
     }
 
@@ -336,7 +336,7 @@ export class BotGatewayController {
     }
 
     if (!signature || !timestamp) {
-      this.loggerService.error(`${url} missing Slack signature headers`);
+      this.loggerService.warn(`${url} missing Slack signature headers`);
       throw new BadRequestException('Invalid request: missing signature');
     }
 
