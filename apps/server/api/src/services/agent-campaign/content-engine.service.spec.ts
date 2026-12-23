@@ -1,6 +1,9 @@
 import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
+import { AgentDailyCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import { AgentCampaignOrchestratorModule } from '@api/services/agent-campaign/agent-campaign-orchestrator.module';
 import { ContentEngineService } from '@api/services/agent-campaign/content-engine.service';
+import { getActionDefinition } from '@genfeedai/actions';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { ForbiddenException } from '@nestjs/common';
@@ -104,5 +107,127 @@ describe('ContentEngineService campaign briefs', () => {
         AgentCampaignOrchestratorModule,
       ),
     ).toContain(BrandAccessModule);
+  });
+});
+
+describe('ContentEngineService campaign dispatch and the daily credit limit', () => {
+  // The second agent has nothing left of its day.
+  const engine = new ContentEngineService(
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    createMockLogger(),
+    {
+      startTurn: async (turn: { strategyId: string }) => {
+        if (turn.strategyId === 'spent') {
+          throw new AgentDailyCreditLimitError(turn.strategyId);
+        }
+        return { executionId: 'execution-1', threadId: 'thread-1' };
+      },
+    } as never,
+    {} as never,
+  );
+  const item = (strategyId: string) => ({
+    campaign: campaign as never,
+    objective: 'Post',
+    organizationId: 'org-1',
+    reason: 'Due',
+    strategy: { ...strategy, id: strategyId } as never,
+    userId: 'owner-1',
+  });
+  const state = {
+    analyticsOverview: {},
+    campaign: campaign as never,
+    goalSummaries: [],
+    organizationId: 'org-1',
+    perStrategyBudget: null,
+    selectedStrategies: [],
+  };
+
+  const expectContract = (actionId: string, output: unknown) => {
+    const action = getActionDefinition(actionId);
+    const contract = compileActionContract(actionId, {
+      inputSchema: (action?.inputSchema ?? {}) as Readonly<
+        Record<string, unknown>
+      >,
+      outputSchema: (action?.outputSchema ?? {}) as Readonly<
+        Record<string, unknown>
+      >,
+    });
+    expect(() =>
+      contract.validateOutput(output, {
+        nodeId: 'node',
+        runId: 'run',
+        workflowId: 'workflow',
+        workflowVersionId: 'v1',
+      }),
+    ).not.toThrow();
+  };
+
+  it('records a refused agent with the reason, without failing the cycle', async () => {
+    const plans = [
+      await engine.dispatchOrchestrationItem(item('ready')),
+      await engine.dispatchOrchestrationItem(item('spent')),
+    ];
+
+    for (const plan of plans) {
+      expectContract('agent-campaign.orchestration.dispatch-run', plan);
+    }
+    expect(plans[0]).toMatchObject({ executionId: 'execution-1' });
+    expect(plans[1]).toMatchObject({
+      skippedReason: expect.stringContaining('resumes the next day'),
+      strategyId: 'spent',
+    });
+
+    const summarized = engine.summarizeOrchestration(state, plans);
+
+    expect(summarized.dispatchedRuns).toEqual([plans[0]]);
+    expect(summarized.summary).toContain('dispatched 1 specialist run(s)');
+    expect(summarized.summary).toContain(
+      'Skipped 1 agent(s) with no daily credits left; they resume the next day: spent.',
+    );
+  });
+
+  it('says a triggered cycle started nothing when every agent is spent', async () => {
+    const input = {
+      campaignId: 'campaign-1',
+      contentMixSummary: null,
+      organizationId: 'org-1',
+      postingRecommendations: [],
+      strategies: [],
+      triggerContextLines: [],
+      triggerMetadata: {},
+      triggerSummary: 'Spike',
+      triggerType: 'trend_spike' as const,
+    };
+    const plan = await engine.dispatchTriggeredItem({
+      ...item('spent'),
+      input,
+    });
+    expectContract('agent-campaign.triggers.dispatch-run', {
+      dispatch: plan,
+      trigger: input,
+    });
+
+    const result = engine.finalizeTriggeredDispatches(
+      {
+        campaign: campaign as never,
+        input,
+        items: [],
+        nextOrchestratedAt: null,
+      },
+      [plan],
+    );
+
+    expect(result).toMatchObject({
+      dispatchCount: 0,
+      dispatchedRuns: [],
+      skippedReason: expect.stringContaining('resume the next day: spent'),
+    });
+    expectContract('agent-campaign.triggers.finalize-group', result);
   });
 });

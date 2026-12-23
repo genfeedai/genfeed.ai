@@ -1,3 +1,5 @@
+import { AgentDailyCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
+import type { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import * as dispatchLock from '@api/collections/workflows/services/agent-autopilot-dispatch-lock.util';
 import { AgentAutopilotScheduleService } from '@api/collections/workflows/services/agent-autopilot-schedule.service';
 import { AgentAutopilotWorkflowService } from '@api/collections/workflows/services/agent-autopilot-workflow.service';
@@ -13,6 +15,8 @@ import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { compileActionContract } from '@genfeedai/workflows/engine';
 import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.unmock('@genfeedai/prisma');
 
 beforeEach(() => {
   vi.spyOn(dispatchLock, 'withProactiveDispatchLock').mockImplementation(
@@ -48,6 +52,8 @@ describe('AgentAutopilotWorkflowService atomic actions', () => {
   it('discovers and resets one due credit window without iterating strategies internally', async () => {
     const config = {
       creditsUsedThisWeek: 8,
+      dailyCreditsUsed: 99,
+      timezone: 'Pacific/Auckland',
       dailyResetAt: '2020-01-01T00:00:00.000Z',
       weeklyResetAt: '2020-01-01T00:00:00.000Z',
     };
@@ -86,6 +92,23 @@ describe('AgentAutopilotWorkflowService atomic actions', () => {
         findMany: vi.fn().mockResolvedValue([strategyRow]),
         update: vi.fn().mockResolvedValue(strategyRow),
       },
+      // One charge attributed to the strategy inside its current day.
+      creditTransaction: {
+        findMany: vi.fn(async (query: { where: { metadata?: unknown } }) =>
+          query.where.metadata
+            ? [
+                {
+                  id: 'charge',
+                  amount: 7,
+                  category: 'deduct',
+                  workflowExecutionId: null,
+                },
+              ]
+            : [],
+        ),
+      },
+      creditReservation: { findMany: vi.fn().mockResolvedValue([]) },
+      workflowExecution: { findMany: vi.fn().mockResolvedValue([]) },
     };
     const service = new AgentAutopilotWorkflowService(
       prisma as never,
@@ -97,6 +120,7 @@ describe('AgentAutopilotWorkflowService atomic actions', () => {
       {} as never,
       {} as never,
       { get: () => undefined },
+      {} as never,
       {} as never,
       {} as never,
     );
@@ -130,6 +154,18 @@ describe('AgentAutopilotWorkflowService atomic actions', () => {
         where: { id: 'strategy-1', isDeleted: false, organizationId: 'org-1' },
       }),
     );
+    // Noon UTC is 00:00 the next day in Auckland: its day ends a day later.
+    expect(prisma.agentStrategy.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          config: expect.objectContaining({
+            creditsUsedToday: 7,
+            dailyCreditsUsed: 7,
+            dailyResetAt: '2026-08-28T12:00:00.000Z',
+          }),
+        },
+      }),
+    );
   });
 });
 
@@ -157,6 +193,7 @@ describe('AgentAutopilotWorkflowService.resetCreditWindow', () => {
       {} as never,
       {} as never,
       { get: () => undefined },
+      {} as never,
       {} as never,
       {} as never,
     );
@@ -277,6 +314,19 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
         .fn<() => Promise<string[] | undefined>>()
         .mockResolvedValue(undefined),
     };
+    // What the day already holds: settled spend and runs still in progress.
+    const day = { committedCredits: 0 };
+    const spend = {
+      readDailySpend: vi.fn(async () => ({
+        committedCredits: day.committedCredits,
+      })),
+      startWithinDailyLimit: vi.fn(
+        async (request: {
+          requestedCredits?: number;
+          start: (creditBudget: number | undefined) => Promise<unknown>;
+        }) => request.start(request.requestedCredits),
+      ),
+    };
     const service = new AgentAutopilotWorkflowService(
       prisma as never,
       performance as never,
@@ -292,8 +342,11 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
         activityRecorder as never,
       ),
       brandAccess as never,
+      spend as unknown as AgentStrategySpendService,
     );
     return {
+      day,
+      spend,
       activityRecorder,
       brandAccess,
       service,
@@ -900,13 +953,54 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
     );
   });
   it.each([
-    { dailyCreditBudget: 10, weeklyCreditBudget: 0 },
-    { dailyCreditBudget: 10, creditsUsedToday: 10 },
-    { dailyCreditBudget: 10, creditsUsedThisWeek: 70 },
-  ])('preserves zero and spent credit gates', async (config) => {
-    const { service, runner, row } = setup(config);
+    { config: { dailyCreditBudget: 10, weeklyCreditBudget: 0 }, committed: 0 },
+    { config: { dailyCreditBudget: 10 }, committed: 10 },
+    {
+      config: { dailyCreditBudget: 10, creditsUsedThisWeek: 70 },
+      committed: 0,
+    },
+  ])('preserves zero and spent credit gates', async ({ config, committed }) => {
+    const { service, runner, row, day } = setup(config);
+    day.committedCredits = committed;
     await service.dispatchProactiveStrategy({ item: row });
     expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
+  });
+  it('gives a run only what the other runs of the agent have left of the day', async () => {
+    const { service, runner, row, day } = setup({ dailyCreditBudget: 100 });
+    day.committedCredits = 80;
+
+    await service.dispatchProactiveStrategy({ item: row });
+
+    expect(runner.enqueueWorkflow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        inputValues: { request: expect.objectContaining({ creditBudget: 20 }) },
+      }),
+      expect.anything(),
+    );
+  });
+  it('waits for the next slot, with no failure recorded, when another run takes the rest of the day first', async () => {
+    const { service, runner, prisma, row, spend } = setup({
+      dailyCreditBudget: 100,
+    });
+    spend.startWithinDailyLimit.mockRejectedValue(
+      new AgentDailyCreditLimitError('strategy'),
+    );
+
+    await expect(
+      service.dispatchProactiveStrategy({ item: row }),
+    ).resolves.toEqual({ status: 'skipped' });
+
+    expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
+    expect(prisma.agentStrategy.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          config: expect.objectContaining({ nextRunAt: expect.any(String) }),
+        }),
+      }),
+    );
+    for (const [update] of prisma.agentStrategy.update.mock.calls) {
+      expect(update.data.config).not.toHaveProperty('consecutiveFailures');
+    }
   });
   it('rejects a foreign snapshot and a strategy paused after discovery', async () => {
     const { service, runner, prisma, row } = setup({ dailyCreditBudget: 10 });
@@ -997,6 +1091,7 @@ describe('AgentAutopilotWorkflowService.discoverProactiveStrategies', () => {
       { get: () => undefined },
       {} as never,
       {} as never,
+      {} as never,
     );
 
     const result = await service.discoverProactiveStrategies('org-1', {
@@ -1048,6 +1143,7 @@ describe('AgentAutopilotWorkflowService.discoverProactiveStrategies', () => {
       { get: () => undefined },
       {} as never,
       {} as never,
+      {} as never,
     );
 
     const result = await service.discoverProactiveStrategies('org-1', {
@@ -1089,6 +1185,7 @@ describe('AgentAutopilotWorkflowService.discoverProactiveStrategies', () => {
       {} as never,
       {} as never,
       { get: () => undefined },
+      {} as never,
       {} as never,
       {} as never,
     );

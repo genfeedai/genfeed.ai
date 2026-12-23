@@ -1,5 +1,6 @@
 vi.unmock('@genfeedai/prisma');
 
+import { runWithWorkflowAccounting } from '@api/collections/workflow-executions/services/workflow-accounting.context';
 import { runWithActionOrigin } from '@api/index';
 import {
   ActionOrigin,
@@ -579,6 +580,119 @@ describe('WorkflowExecutionsService', () => {
       }),
     );
     expect(prisma.workflowExecution.update).not.toHaveBeenCalled();
+  });
+
+  describe("an agent strategy's daily total", () => {
+    const run = {
+      estimatedDurationMs: null,
+      id: 'execution-1',
+      organizationId: 'org-1',
+      result: { metadata: { strategyId: 'strategy' } },
+      startedAt: new Date(),
+      strategyId: 'strategy',
+      trigger: 'scheduled',
+      userId: 'actor',
+      workflow: { label: 'Agent turn', metadata: {}, userId: 'system' },
+      workflowId: 'workflow',
+    };
+
+    function strategyRun() {
+      const context = makeService();
+      const { prisma } = context;
+      prisma.workflowExecution.findFirst.mockResolvedValue(run);
+      prisma.workflowExecution.findMany.mockImplementation(
+        async (query: { where: { AND?: unknown } }) =>
+          query.where.AND ? [{ id: 'execution-1' }] : [],
+      );
+      prisma.creditTransaction.findMany.mockImplementation(
+        async (query: { where: { metadata?: unknown } }) =>
+          query.where.metadata
+            ? []
+            : [
+                {
+                  amount: 2,
+                  category: 'deduct',
+                  id: 'charge',
+                  workflowExecutionId: 'execution-1',
+                },
+              ],
+      );
+      prisma.agentStrategy.findFirst.mockResolvedValue({
+        config: { dailyCreditsUsed: 0 },
+      } as never);
+      const update = vi.fn().mockResolvedValue({});
+      Object.assign(prisma.agentStrategy, { update });
+      Object.assign(prisma, {
+        creditReservation: { findMany: vi.fn().mockResolvedValue([]) },
+      });
+      return { ...context, update };
+    }
+
+    it.each([
+      [
+        'completes',
+        (service: WorkflowExecutionsService) =>
+          service.completeExecution('execution-1', 'org-1'),
+      ],
+      [
+        'fails',
+        (service: WorkflowExecutionsService) =>
+          service.completeExecution('execution-1', 'org-1', 'Provider failed'),
+      ],
+      [
+        'is cancelled',
+        (service: WorkflowExecutionsService) =>
+          service.cancelExecution('execution-1', 'org-1'),
+      ],
+    ])('is read from the ledger once a run %s', async (_outcome, finish) => {
+      const { service, update } = strategyRun();
+
+      await finish(service);
+      await finish(service);
+
+      // Written as the total, so a repeated finish cannot add it again.
+      expect(update).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: {
+            config: { creditsUsedToday: 2, dailyCreditsUsed: 2 },
+          },
+        }),
+      );
+    });
+
+    it('takes on the spend of a run started from inside a strategy run', async () => {
+      const { prisma, service } = makeService();
+      prisma.workflowExecution.findFirst.mockResolvedValue({
+        strategyId: 'strategy',
+      } as never);
+
+      await runWithWorkflowAccounting(
+        {
+          organizationId: 'org-1',
+          workflowExecutionId: 'parent',
+          workflowNodeId: 'node',
+          workflowOperationId: 'operation',
+        },
+        () =>
+          service.createExecution('user-1', 'org-1', {
+            idempotencyKey: 'child-run',
+            workflowId: 'workflow-1',
+            workflowVersionId: 'version-1',
+          }),
+      );
+
+      expect(prisma.workflowExecution.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: expect.objectContaining({
+            result: expect.objectContaining({
+              metadata: expect.objectContaining({
+                spendStrategyId: 'strategy',
+              }),
+            }),
+          }),
+        }),
+      );
+    });
   });
 
   it('uses the organization-scoped unique key for idempotent child creation', async () => {

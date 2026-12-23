@@ -323,7 +323,14 @@ describe('proactive organization to strategy run and attributed draft integratio
         }),
       },
       workflowExecution: {
-        findMany: vi.fn(async () => []),
+        // Which of the runs that charged today belong to the strategy.
+        findMany: vi.fn(async ({ where }: { where: Row }) =>
+          where.AND
+            ? [...executions.values()].filter(
+                (row) => row.strategyId === 'strategy',
+              )
+            : [],
+        ),
         groupBy: vi.fn(async () => []),
         findFirst: vi.fn(async ({ where }: { where: Row }) => {
           const resultFilter = where.result as
@@ -379,11 +386,26 @@ describe('proactive organization to strategy run and attributed draft integratio
         })),
       },
       creditTransaction: {
-        findMany: vi.fn(async () => [
-          { amount: -0.3, category: 'deduct' },
-          { amount: 0.03, category: 'refund' },
-        ]),
+        findMany: vi.fn(async ({ where }: { where: Row }) =>
+          where.metadata
+            ? []
+            : [
+                {
+                  id: 'debit',
+                  amount: -0.3,
+                  category: 'deduct',
+                  workflowExecutionId: 'turn-1',
+                },
+                {
+                  id: 'refund',
+                  amount: 0.03,
+                  category: 'refund',
+                  workflowExecutionId: 'turn-1',
+                },
+              ],
+        ),
       },
+      creditReservation: { findMany: vi.fn(async () => []) },
       post: { count: vi.fn(async () => 0) },
       turboRun: {
         create: vi.fn(async ({ data }) => {
@@ -438,6 +460,7 @@ describe('proactive organization to strategy run and attributed draft integratio
         const id = `turn-${executions.size + 1}`;
         executions.set(id, {
           id,
+          strategyId: input.metadata?.strategyId,
           organizationId: input.organizationId,
           isDeleted: false,
           userId: input.userId,
@@ -489,6 +512,13 @@ describe('proactive organization to strategy run and attributed draft integratio
       { get: () => undefined },
       new AgentAutopilotScheduleService(prisma as never, {} as never),
       { distributionBrandIds: async () => undefined } as never,
+      {
+        readDailySpend: async () => ({ committedCredits: 0 }),
+        startWithinDailyLimit: async (request: {
+          requestedCredits?: number;
+          start: (creditBudget: number | undefined) => Promise<unknown>;
+        }) => request.start(request.requestedCredits),
+      } as never,
     );
     const schedules = new PlatformWorkflowSchedulesService(
       prisma as never,

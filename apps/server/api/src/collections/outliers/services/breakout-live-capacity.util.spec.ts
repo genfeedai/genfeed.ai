@@ -8,6 +8,8 @@ import type { BreakoutLiveCapacityInput } from '@genfeedai/contracts/interfaces'
 import type { Prisma } from '@genfeedai/prisma';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.unmock('@genfeedai/prisma');
+
 vi.mock(
   '@api/collections/outliers/services/breakout-monthly-usage.util',
   () => ({
@@ -28,7 +30,6 @@ function fixture() {
   const strategy = {
     config: {
       dailyCreditBudget: 100,
-      dailyCreditsUsed: 5,
       weeklyCreditBudget: 300,
       creditsUsedThisWeek: 10,
       monthToDateCreditsUsed: 20,
@@ -63,7 +64,27 @@ function fixture() {
     { generationKey: 'generation-1' },
     { generationKey: 'generation-2' },
   ]);
+  // Today's settled spend and the runs still in progress, as the ledger and
+  // run history hold them.
+  const day = {
+    spent: [
+      {
+        id: 'charge-a',
+        amount: 5,
+        category: 'deduct',
+        workflowExecutionId: null,
+      },
+    ],
+    activeRuns: [] as Array<{ id: string; result: unknown }>,
+  };
   const tx = {
+    creditTransaction: {
+      findMany: vi.fn(async (query: { where: { metadata?: unknown } }) =>
+        query.where.metadata ? day.spent : [],
+      ),
+    },
+    creditReservation: { findMany: vi.fn(async () => []) },
+    workflowExecution: { findMany: vi.fn(async () => day.activeRuns) },
     agentStrategy: { findFirst: findStrategy },
     credential: { findFirst: vi.fn(async () => ({ id: input.credentialId })) },
     brand: { findFirst: vi.fn(async () => ({ id: input.brandId })) },
@@ -82,6 +103,7 @@ function fixture() {
   } as unknown as Prisma.TransactionClient;
   return {
     tx,
+    day,
     strategy,
     wallet,
     findWallet,
@@ -119,7 +141,7 @@ describe('read-only live breakout capacity evidence', () => {
       }),
     );
   });
-  it('subtracts actual daily and weekly spend plus active holds using the scheduler UTC boundaries', async () => {
+  it("subtracts daily spend over the strategy's own day and weekly spend over the UTC week, plus active holds", async () => {
     const h = fixture();
     vi.mocked(readBreakoutCreditUsage).mockImplementation(
       async (_tx, snapshot) => ({
@@ -139,8 +161,8 @@ describe('read-only live breakout capacity evidence', () => {
     expect(readBreakoutCreditUsage).toHaveBeenCalledWith(
       h.tx,
       expect.objectContaining({
-        periodStartMs: Date.parse('2026-10-15T00:00:00Z'),
-        periodEndMs: Date.parse('2026-10-16T00:00:00Z'),
+        periodStartMs: Date.parse('2026-10-14T22:00:00Z'),
+        periodEndMs: Date.parse('2026-10-15T22:00:00Z'),
         storedUsed: 5,
       }),
     );
@@ -152,6 +174,27 @@ describe('read-only live breakout capacity evidence', () => {
         storedUsed: 10,
       }),
     );
+  });
+  it('leaves a response only what the rest of the agent has neither spent nor reserved today', async () => {
+    const h = fixture();
+    h.day.spent = [
+      {
+        id: 'campaign-charge',
+        amount: 30,
+        category: 'deduct',
+        workflowExecutionId: null,
+      },
+    ];
+    h.day.activeRuns = [
+      {
+        id: 'run-a',
+        result: { inputValues: { request: { creditBudget: 40 } } },
+      },
+    ];
+
+    expect(await readBreakoutLiveCapacity(h.tx, input)).toMatchObject({
+      budget: { remainingDailyCredits: 30 },
+    });
   });
   it('subtracts actual monthly spend plus active holds from configured platform/format sub-budgets', async () => {
     const h = fixture();

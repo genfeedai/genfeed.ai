@@ -31,15 +31,17 @@ const requestInput = (
     ...required,
   ]);
 
+// A started run carries executionId; a refused one carries skippedReason.
 const DISPATCH_PLAN = closedObjectSchema(
   {
     agentType: STRING_SCHEMA,
+    executionId: STRING_SCHEMA,
     objective: STRING_SCHEMA,
     reason: STRING_SCHEMA,
-    runId: STRING_SCHEMA,
+    skippedReason: STRING_SCHEMA,
     strategyId: STRING_SCHEMA,
   },
-  ['agentType', 'objective', 'reason', 'runId', 'strategyId'],
+  ['agentType', 'objective', 'reason', 'strategyId'],
 );
 const NULLABLE_STRING = nullableSchema(STRING_SCHEMA);
 const CAMPAIGN_DISPATCH_ITEM = closedObjectSchema(

@@ -12,6 +12,11 @@ import {
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import {
+  describeRefusedDispatches,
+  splitCampaignDispatches,
+  startCampaignDispatch,
+} from '@api/services/agent-campaign/campaign-dispatch.util';
+import {
   type AnalyticsOverview,
   loadCampaignGrounding,
 } from '@api/services/agent-campaign/campaign-grounding.util';
@@ -43,9 +48,12 @@ import { forwardRef, Inject, Injectable } from '@nestjs/common';
 
 export interface OrchestrationDispatchPlan {
   agentType: AgentType;
-  executionId: string;
+  /** Absent when the run was not started. */
+  executionId?: string;
   objective: string;
   reason: string;
+  /** Why the run was not started. */
+  skippedReason?: string;
   strategyId: string;
 }
 
@@ -327,36 +335,38 @@ export class ContentEngineService {
     item: CampaignOrchestrationDispatchItem,
   ): Promise<OrchestrationDispatchPlan> {
     const campaignId = String(item.campaign.id);
-    const handle = await this.agentRuntimeService.startTurn({
-      agentType: requireAgentType(item.strategy.agentType),
-      autonomyMode: item.strategy.autonomyMode,
-      brandId: item.campaign.brandId ?? undefined,
-      campaignId,
-      creditBudget: item.creditBudget,
-      // Automated due-orchestration sweep, not a live click — #5271.
-      dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-      label: `Campaign orchestrator: ${item.campaign.label} -> ${item.strategy.label}`,
-      metadata: {
-        campaignId,
-        ...this.buildRotationMetadata(item.rotationSelection),
-        dispatchedBy: 'campaign_orchestrator',
-        dispatchedStrategyId: String(item.strategy.id),
+    return startCampaignDispatch(
+      {
+        agentType: requireAgentType(item.strategy.agentType),
+        objective: item.objective,
         reason: item.reason,
+        strategyId: String(item.strategy.id),
       },
-      model: normalizeModel(item.strategy.model),
-      objective: item.objective,
-      organizationId: item.organizationId,
-      strategyId: String(item.strategy.id),
-      threadTitle: `${item.campaign.label ?? 'Campaign'} · ${item.strategy.label ?? item.strategy.id}`,
-      userId: item.userId,
-    });
-    return {
-      agentType: requireAgentType(item.strategy.agentType),
-      objective: item.objective,
-      reason: item.reason,
-      executionId: handle.executionId,
-      strategyId: String(item.strategy.id),
-    };
+      () =>
+        this.agentRuntimeService.startTurn({
+          agentType: requireAgentType(item.strategy.agentType),
+          autonomyMode: item.strategy.autonomyMode,
+          brandId: item.campaign.brandId ?? undefined,
+          campaignId,
+          creditBudget: item.creditBudget,
+          // Automated due-orchestration sweep, not a live click — #5271.
+          dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
+          label: `Campaign orchestrator: ${item.campaign.label} -> ${item.strategy.label}`,
+          metadata: {
+            campaignId,
+            ...this.buildRotationMetadata(item.rotationSelection),
+            dispatchedBy: 'campaign_orchestrator',
+            dispatchedStrategyId: String(item.strategy.id),
+            reason: item.reason,
+          },
+          model: normalizeModel(item.strategy.model),
+          objective: item.objective,
+          organizationId: item.organizationId,
+          strategyId: String(item.strategy.id),
+          threadTitle: `${item.campaign.label ?? 'Campaign'} · ${item.strategy.label ?? item.strategy.id}`,
+          userId: item.userId,
+        }),
+    );
   }
 
   summarizeOrchestration(
@@ -370,24 +380,28 @@ export class ContentEngineService {
       summary: string;
     }>;
   } {
-    const summary =
+    const { started, refused } = splitCampaignDispatches(dispatchedRuns);
+    const cycleSummary =
       state.summary ??
       this.buildCycleSummary(
         state.campaign,
-        dispatchedRuns,
+        started,
         state.analyticsOverview,
         state.goalSummaries,
         state.rotationSelection,
       );
+    const summary = refused.length
+      ? `${cycleSummary}\n\n${describeRefusedDispatches(refused.map((plan) => plan.strategyId))}`
+      : cycleSummary;
     return {
       ...state,
-      annotationItems: dispatchedRuns.map((plan) => ({
+      annotationItems: started.map((plan) => ({
         organizationId: state.organizationId,
         plan,
         rotationSelection: state.rotationSelection,
         summary,
       })),
-      dispatchedRuns,
+      dispatchedRuns: started,
       nextOrchestratedAt:
         state.nextOrchestratedAt ??
         this.computeNextRunAt(state.campaign, new Date()).toISOString(),
@@ -545,36 +559,38 @@ export class ContentEngineService {
   async dispatchTriggeredItem(
     item: TriggeredCampaignDispatchItem,
   ): Promise<OrchestrationDispatchPlan> {
-    const handle = await this.agentRuntimeService.startTurn({
-      agentType: requireAgentType(item.strategy.agentType),
-      autonomyMode: item.strategy.autonomyMode,
-      brandId: item.campaign.brandId ?? undefined,
-      campaignId: item.input.campaignId,
-      creditBudget: item.creditBudget,
-      // Automated trigger-evaluation sweep, not a live click — #5271.
-      dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
-      label: `Campaign trigger: ${item.campaign.label} -> ${item.strategy.label}`,
-      metadata: {
-        campaignId: item.input.campaignId,
-        dispatchedBy: 'campaign_trigger_evaluator',
-        dispatchedStrategyId: String(item.strategy.id),
-        triggerMetadata: item.input.triggerMetadata,
-        triggerType: item.input.triggerType,
+    return startCampaignDispatch(
+      {
+        agentType: requireAgentType(item.strategy.agentType),
+        objective: item.objective,
+        reason: item.reason,
+        strategyId: String(item.strategy.id),
       },
-      model: normalizeModel(item.strategy.model),
-      objective: item.objective,
-      organizationId: item.input.organizationId,
-      strategyId: String(item.strategy.id),
-      threadTitle: `${item.campaign.label ?? 'Campaign'} · ${item.strategy.label ?? item.strategy.id}`,
-      userId: item.userId,
-    });
-    return {
-      agentType: requireAgentType(item.strategy.agentType),
-      objective: item.objective,
-      reason: item.reason,
-      executionId: handle.executionId,
-      strategyId: String(item.strategy.id),
-    };
+      () =>
+        this.agentRuntimeService.startTurn({
+          agentType: requireAgentType(item.strategy.agentType),
+          autonomyMode: item.strategy.autonomyMode,
+          brandId: item.campaign.brandId ?? undefined,
+          campaignId: item.input.campaignId,
+          creditBudget: item.creditBudget,
+          // Automated trigger-evaluation sweep, not a live click — #5271.
+          dispatchClass: SystemWorkflowDispatchClass.BACKGROUND,
+          label: `Campaign trigger: ${item.campaign.label} -> ${item.strategy.label}`,
+          metadata: {
+            campaignId: item.input.campaignId,
+            dispatchedBy: 'campaign_trigger_evaluator',
+            dispatchedStrategyId: String(item.strategy.id),
+            triggerMetadata: item.input.triggerMetadata,
+            triggerType: item.input.triggerType,
+          },
+          model: normalizeModel(item.strategy.model),
+          objective: item.objective,
+          organizationId: item.input.organizationId,
+          strategyId: String(item.strategy.id),
+          threadTitle: `${item.campaign.label ?? 'Campaign'} · ${item.strategy.label ?? item.strategy.id}`,
+          userId: item.userId,
+        }),
+    );
   }
 
   async annotateTriggeredRun(input: {
@@ -589,15 +605,26 @@ export class ContentEngineService {
     state: TriggeredCampaignDispatchState,
     dispatchedRuns: OrchestrationDispatchPlan[],
   ): ContentEngineCycleResult {
+    const { started, refused } = splitCampaignDispatches(dispatchedRuns);
+    const refusals = refused.length
+      ? describeRefusedDispatches(refused.map((plan) => plan.strategyId))
+      : '';
+    const skippedReason =
+      state.skippedReason ?? (started.length ? undefined : refusals);
     const summary =
       state.summary ??
-      `Dispatched ${dispatchedRuns.length} run(s) for ${state.input.triggerType}.`;
+      [
+        `Dispatched ${started.length} run(s) for ${state.input.triggerType}.`,
+        refusals,
+      ]
+        .filter(Boolean)
+        .join(' ');
     return {
       campaignId: state.input.campaignId,
-      dispatchCount: dispatchedRuns.length,
-      dispatchedRuns,
+      dispatchCount: started.length,
+      dispatchedRuns: started,
       nextOrchestratedAt: state.nextOrchestratedAt,
-      ...(state.skippedReason ? { skippedReason: state.skippedReason } : {}),
+      ...(skippedReason ? { skippedReason } : {}),
       summary,
     };
   }

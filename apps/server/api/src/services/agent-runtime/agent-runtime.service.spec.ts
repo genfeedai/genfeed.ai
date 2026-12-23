@@ -1,9 +1,12 @@
+import { AgentDailyCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
+import type { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import type { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import type { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
 import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AgentRuntimeService } from './agent-runtime.service';
 
@@ -19,6 +22,8 @@ describe('AgentRuntimeService', () => {
   let isEventStoreDown: boolean;
   let warnings: string[];
   let service: AgentRuntimeService;
+  let creditsLeftToday: number;
+  let queuedKeys: string[];
 
   const minimalTurn = {
     dispatchClass: SystemWorkflowDispatchClass.INTERACTIVE,
@@ -36,6 +41,8 @@ describe('AgentRuntimeService', () => {
     events = [];
     isEventStoreDown = false;
     warnings = [];
+    creditsLeftToday = Number.POSITIVE_INFINITY;
+    queuedKeys = [];
 
     service = new AgentRuntimeService(
       createMockLogger({
@@ -59,6 +66,30 @@ describe('AgentRuntimeService', () => {
           return { executionId: `execution-${enqueued.length}` };
         },
       } as unknown as SystemWorkflowRunnerService,
+      {
+        startWithinDailyLimit: async (request: {
+          requestedCredits?: number;
+          start: (creditBudget: number | undefined) => Promise<unknown>;
+          strategyId: string;
+        }) => {
+          if (creditsLeftToday <= 0) {
+            throw new AgentDailyCreditLimitError(request.strategyId);
+          }
+          return request.start(
+            request.requestedCredits === undefined
+              ? undefined
+              : Math.min(request.requestedCredits, creditsLeftToday),
+          );
+        },
+      } as unknown as AgentStrategySpendService,
+      asPrismaService({
+        workflowExecution: {
+          findFirst: async (query: { where: { idempotencyKey: string } }) =>
+            queuedKeys.includes(query.where.idempotencyKey)
+              ? { id: 'execution-queued' }
+              : null,
+        },
+      }),
       {
         appendEvent: async (event: Record<string, unknown>) => {
           if (isEventStoreDown) {
@@ -161,6 +192,40 @@ describe('AgentRuntimeService', () => {
       metadata: { strategyId: 'strategy-1' },
       source: 'AgentRuntimeService.startTurn',
     });
+  });
+
+  it('startTurn holds the run to what is left of the daily limit', async () => {
+    creditsLeftToday = 5;
+
+    await service.startTurn({ ...minimalTurn, creditBudget: 12 });
+
+    expect(enqueued[0]?.workflow).toMatchObject({
+      inputValues: { request: { creditBudget: 5 } },
+    });
+  });
+
+  it('startTurn starts nothing once the daily limit is used up', async () => {
+    creditsLeftToday = 0;
+
+    await expect(service.startTurn(minimalTurn)).rejects.toBeInstanceOf(
+      AgentDailyCreditLimitError,
+    );
+
+    expect(threads).toEqual([]);
+    expect(enqueued).toEqual([]);
+  });
+
+  it('startTurn rejoins a queued request without asking for room again', async () => {
+    creditsLeftToday = 0;
+    queuedKeys = ['agent.turn.execute:org-1:user-1:client-1'];
+
+    await expect(
+      service.startTurn({
+        ...minimalTurn,
+        metadata: { clientRequestId: 'client-1' },
+        threadId: 'thread-9',
+      }),
+    ).resolves.toEqual({ executionId: 'execution-1', threadId: 'thread-9' });
   });
 
   it('startTurn continues when thread event append fails', async () => {

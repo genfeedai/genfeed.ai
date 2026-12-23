@@ -462,16 +462,6 @@ export class AgentStrategiesService extends BaseService<
             )
               .plus(run.creditsUsed)
               .toNumber(),
-            creditsUsedToday: new Prisma.Decimal(
-              Number(config.creditsUsedToday ?? 0),
-            )
-              .plus(run.creditsUsed)
-              .toNumber(),
-            dailyCreditsUsed: new Prisma.Decimal(
-              Number(config.dailyCreditsUsed ?? 0),
-            )
-              .plus(run.creditsUsed)
-              .toNumber(),
             monthToDateCreditsUsed: new Prisma.Decimal(
               Number(config.monthToDateCreditsUsed ?? 0),
             )

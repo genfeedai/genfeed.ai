@@ -126,7 +126,9 @@ describe.skipIf(!connectionString)(
             where: { id: 'proactive-strategy-4961' },
           })
         )?.config,
-      ).toMatchObject({ creditsUsedToday: 0.27 });
+        // Today's total is the ledger's, so it already holds what run 2 has been
+        // charged; the run records count only the run that ended.
+      ).toMatchObject({ creditsUsedThisWeek: 0.27, creditsUsedToday: 0.4 });
     });
     it('failure records only consumed credits, including a zero-charge failure', async () => {
       const service = makeService();
@@ -144,7 +146,8 @@ describe.skipIf(!connectionString)(
         where: { id: 'proactive-strategy-4961' },
       });
       expect(row?.config).toMatchObject({
-        creditsUsedToday: 0.27,
+        creditsUsedThisWeek: 0.27,
+        creditsUsedToday: 0.4,
         consecutiveFailures: 2,
       });
       expect(

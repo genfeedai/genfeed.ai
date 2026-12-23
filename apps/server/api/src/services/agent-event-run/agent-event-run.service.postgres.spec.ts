@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { AgentEventRunService } from '@api/services/agent-event-run/agent-event-run.service';
 import { buildAgentEventKey } from '@api/services/agent-event-run/agent-event-run.util';
 import type { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
@@ -102,7 +103,6 @@ describe.skipIf(!connectionString)(
           autonomyMode: config.autonomyMode,
           config,
           dailyCreditBudget: Number(config.dailyCreditBudget ?? 0),
-          dailyCreditsUsed: Number(config.dailyCreditsUsed ?? 0),
           model: null,
         };
       },
@@ -162,6 +162,10 @@ describe.skipIf(!connectionString)(
         asPrismaService(database()),
         strategies,
         { startTurn } as unknown as AgentRuntimeService,
+        new AgentStrategySpendService(asPrismaService(database()), {
+          get: (key: string) =>
+            key === 'DATABASE_URL' ? connectionString : undefined,
+        }),
         logger as never,
       );
       service.bindContentGate({ isWithheld });
@@ -268,8 +272,14 @@ describe.skipIf(!connectionString)(
     });
 
     it('skips while the agent has used its daily credit budget', async () => {
-      const spent = await createStrategy({
-        config: { dailyCreditBudget: 40, dailyCreditsUsed: 40 },
+      const spent = await createStrategy();
+      await database().creditTransaction.create({
+        data: {
+          amount: 40,
+          category: 'deduct',
+          metadata: { strategyBudgetAttribution: { strategyId: spent } },
+          organizationId,
+        },
       });
 
       const outcome = await event({ strategyId: spent });

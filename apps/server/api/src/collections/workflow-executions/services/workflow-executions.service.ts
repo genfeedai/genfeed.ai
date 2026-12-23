@@ -10,6 +10,7 @@ import type {
   WorkflowExecutionDocument,
   WorkflowNodeResult,
 } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
+import { cancelStartedGenerations } from '@api/collections/workflow-executions/services/cancel-started-generations.util';
 import {
   persistCreatedWorkflowExecutionWithAdmission,
   retryLostKeyedInsert,
@@ -24,6 +25,10 @@ import {
   resolveRunBrandLimit,
   withStoredBrandLimit,
 } from '@api/collections/workflow-executions/services/run-brand-limit.util';
+import {
+  syncRunStrategySpend,
+  withInheritedSpendStrategy,
+} from '@api/collections/workflow-executions/services/run-spend-attribution.util';
 import { readWorkflowAccounting } from '@api/collections/workflow-executions/services/workflow-accounting';
 import { captureMissingWorkflowCostEstimate } from '@api/collections/workflow-executions/services/workflow-cost-estimate';
 import { withLedgerCredits } from '@api/collections/workflow-executions/services/workflow-execution-charges.util';
@@ -415,9 +420,13 @@ export class WorkflowExecutionsService extends BaseService<
     organizationId: string,
     dto: WorkflowExecutionCreateInput,
   ): Promise<WorkflowExecutionDocument> {
-    const metadata = withStoredBrandLimit(
-      withActionOriginMetadata(dto.metadata),
-      await resolveRunBrandLimit(this.prisma, organizationId, dto),
+    const metadata = await withInheritedSpendStrategy(
+      this.prisma,
+      organizationId,
+      withStoredBrandLimit(
+        withActionOriginMetadata(dto.metadata),
+        await resolveRunBrandLimit(this.prisma, organizationId, dto),
+      ),
     );
     const retention = parseWorkflowExecutionRetention(metadata);
     const executionResult = {
@@ -667,6 +676,12 @@ export class WorkflowExecutionsService extends BaseService<
     );
 
     const { commit, result } = terminalTransition;
+    await syncRunStrategySpend(
+      this.prisma,
+      this.logger,
+      organizationId,
+      result,
+    );
     if (commit) {
       await this.activityRecorder.afterCommit(commit);
     }
@@ -744,36 +759,21 @@ export class WorkflowExecutionsService extends BaseService<
       status: 'cancelled',
     });
     await this.generationBilling?.closeTerminal(executionId, organizationId);
-    await this.cancelStartedGenerations(existing, executionId, organizationId);
+    await cancelStartedGenerations(this.generationCancellation, this.logger, {
+      executionId,
+      organizationId,
+      userId: existing.userId,
+    });
+    await syncRunStrategySpend(
+      this.prisma,
+      this.logger,
+      organizationId,
+      existing,
+    );
     const updated = await this.prisma.workflowExecution.findFirst({
       where: scopedWhere(organizationId, { id: executionId }),
     });
     return this.normalizeDocument(updated);
-  }
-
-  /**
-   * A stopped run must not leave its generations running at the provider.
-   * Best effort: the run is already cancelled, so a failure here is logged and
-   * never fails the stop.
-   */
-  private async cancelStartedGenerations(
-    execution: { userId?: string | null },
-    executionId: string,
-    organizationId: string,
-  ): Promise<void> {
-    if (!this.generationCancellation) return;
-    try {
-      await this.generationCancellation.cancelProcessingForExecution({
-        executionId,
-        organizationId,
-        userId: execution.userId ?? undefined,
-      });
-    } catch (error: unknown) {
-      this.logger.warn('Stopping a run could not cancel its generations', {
-        error: (error as Error)?.message,
-        executionId,
-      });
-    }
   }
 
   @HandleErrors('update node result', 'workflow-executions')

@@ -1,4 +1,6 @@
 import type { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
+import { AgentDailyCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
+import type { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { AgentEventRunService } from '@api/services/agent-event-run/agent-event-run.service';
 import type { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
 import { AgentEventRunStatus } from '@genfeedai/prisma';
@@ -10,7 +12,11 @@ vi.unmock('@genfeedai/prisma');
 type ClaimRow = { claimedAt: Date; id: string; status: AgentEventRunStatus };
 
 /** A table where another delivery commits `winner` just before our insert. */
-function serviceLosingTheInsert(error: Error, winner: ClaimRow) {
+function serviceLosingTheInsert(
+  error: Error,
+  winner: ClaimRow,
+  day: { hasCredit: boolean; isTakenAtStart?: boolean } = { hasCredit: true },
+) {
   let committed: ClaimRow | null = null;
   const agentEventRun = {
     count: async () => 0,
@@ -23,12 +29,17 @@ function serviceLosingTheInsert(error: Error, winner: ClaimRow) {
       committed = { ...winner, ...data };
       return committed;
     },
-    updateMany: async () => ({ count: 1 }),
+    updateMany: async ({ data }: { data: Partial<ClaimRow> }) => {
+      committed = committed && { ...committed, ...data };
+      return { count: 1 };
+    },
   };
-  const startTurn = vi.fn(async () => ({
-    executionId: 'exec-1',
-    threadId: 'thread-1',
-  }));
+  const startTurn = vi.fn(async () => {
+    if (day.isTakenAtStart) {
+      throw new AgentDailyCreditLimitError('strategy-1');
+    }
+    return { executionId: 'exec-1', threadId: 'thread-1' };
+  });
   const service = new AgentEventRunService(
     asPrismaService({
       $transaction: (run: (tx: unknown) => Promise<unknown>) =>
@@ -46,6 +57,9 @@ function serviceLosingTheInsert(error: Error, winner: ClaimRow) {
       }),
     } as unknown as AgentStrategiesService,
     { startTurn } as unknown as AgentRuntimeService,
+    {
+      hasDailyCredit: async () => day.hasCredit,
+    } as unknown as AgentStrategySpendService,
     { warn: vi.fn() } as never,
   );
   const deliver = () =>
@@ -57,7 +71,7 @@ function serviceLosingTheInsert(error: Error, winner: ClaimRow) {
       strategyId: 'strategy-1',
       userId: 'user-1',
     });
-  return { deliver, startTurn };
+  return { claimed: () => committed, deliver, startTurn };
 }
 
 const uniqueViolation = () =>
@@ -96,5 +110,42 @@ describe('agent event runs, an insert lost to another delivery', () => {
     });
 
     await expect(deliver()).rejects.toThrow('connection lost');
+  });
+});
+
+describe("agent event runs and the agent's daily credit limit", () => {
+  const winner = {
+    claimedAt: new Date(),
+    id: 'run-1',
+    status: AgentEventRunStatus.FAILED,
+  };
+
+  it('starts nothing once the day has no credits left', async () => {
+    const { deliver, startTurn } = serviceLosingTheInsert(
+      uniqueViolation(),
+      winner,
+      { hasCredit: false },
+    );
+
+    await expect(deliver()).resolves.toEqual({
+      reason: 'budget_reached',
+      started: false,
+    });
+    expect(startTurn).not.toHaveBeenCalled();
+  });
+
+  it('gives the event back when another run takes the rest of the day first', async () => {
+    const { claimed, deliver } = serviceLosingTheInsert(
+      uniqueViolation(),
+      winner,
+      { hasCredit: true, isTakenAtStart: true },
+    );
+
+    await expect(deliver()).resolves.toEqual({
+      reason: 'budget_reached',
+      started: false,
+    });
+    // Released, so the event can be delivered again.
+    expect(claimed()?.status).toBe(AgentEventRunStatus.FAILED);
   });
 });
