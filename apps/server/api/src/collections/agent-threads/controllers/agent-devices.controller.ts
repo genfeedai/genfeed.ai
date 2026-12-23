@@ -5,6 +5,7 @@ import {
 } from '@api/collections/agent-threads/dto/agent-device.dto';
 import type { AgentMember } from '@api/collections/agent-threads/interfaces/agent-device.interface';
 import { AgentDevicesService } from '@api/collections/agent-threads/services/agent-devices.service';
+import { resolveAgentThreadReadOrganizationId } from '@api/collections/agent-threads/utils/agent-thread-actor.util';
 import {
   resolveAgentThreadDatabaseUserId,
   resolveAgentThreadOrganizationId,
@@ -34,9 +35,11 @@ import {
   HttpCode,
   Param,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
 
 const WRITE_ROLES = [
   MemberRole.OWNER,
@@ -60,9 +63,12 @@ export class AgentDevicesController {
 
   @Get()
   @ApiOperation({ summary: 'List your computers' })
-  async list(@CurrentUser() user: User): Promise<{ data: IAgentDevice[] }> {
+  async list(
+    @Req() req: Request,
+    @CurrentUser() user: User,
+  ): Promise<{ data: IAgentDevice[] }> {
     try {
-      return { data: await this.devices.list(await this.member(user)) };
+      return { data: await this.devices.list(await this.member(user, req)) };
     } catch (error: unknown) {
       return ErrorResponse.handle(error, this.loggerService, 'listDevices');
     }
@@ -147,9 +153,12 @@ export class AgentDevicesController {
     }
   }
 
-  private async member(user: User): Promise<AgentMember> {
+  /** Reads pass their request: a superadmin may name another organization. */
+  private async member(user: User, read?: Request): Promise<AgentMember> {
     return {
-      organizationId: resolveAgentThreadOrganizationId(user),
+      organizationId: read
+        ? resolveAgentThreadReadOrganizationId(read, user)
+        : resolveAgentThreadOrganizationId(user),
       userId: await resolveAgentThreadDatabaseUserId(user, this.usersService),
     };
   }

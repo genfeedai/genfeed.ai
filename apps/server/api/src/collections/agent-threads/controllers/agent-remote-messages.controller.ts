@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { SendAgentRemoteMessageDto } from '@api/collections/agent-threads/dto/agent-device.dto';
 import type { AgentMember } from '@api/collections/agent-threads/interfaces/agent-device.interface';
 import { AgentRemoteMessagesService } from '@api/collections/agent-threads/services/agent-remote-messages.service';
+import { resolveAgentThreadReadOrganizationId } from '@api/collections/agent-threads/utils/agent-thread-actor.util';
 import {
   resolveAgentThreadDatabaseUserId,
   resolveAgentThreadOrganizationId,
@@ -30,9 +31,11 @@ import {
   HttpCode,
   Param,
   Post,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
 
 const WRITE_ROLES = [
   MemberRole.OWNER,
@@ -61,12 +64,13 @@ export class AgentRemoteMessagesController {
   @Get('computer')
   @ApiOperation({ summary: 'The computer your thread runs on' })
   async getComputer(
+    @Req() req: Request,
     @Param('threadId') threadId: string,
     @CurrentUser() user: User,
   ): Promise<IAgentThreadComputer> {
     try {
       return await this.remoteMessages.getComputer(
-        await this.member(user),
+        await this.member(user, req),
         threadId,
       );
     } catch (error: unknown) {
@@ -110,13 +114,14 @@ export class AgentRemoteMessagesController {
   @Get('remote-messages/:turnId')
   @ApiOperation({ summary: 'Whether the computer started your message' })
   async getState(
+    @Req() req: Request,
     @Param('threadId') threadId: string,
     @Param('turnId') turnId: string,
     @CurrentUser() user: User,
   ): Promise<IAgentRemoteMessageState> {
     try {
       return await this.remoteMessages.getState(
-        await this.member(user),
+        await this.member(user, req),
         threadId,
         turnId,
       );
@@ -155,9 +160,12 @@ export class AgentRemoteMessagesController {
     }
   }
 
-  private async member(user: User): Promise<AgentMember> {
+  /** Reads pass their request: a superadmin may name another organization. */
+  private async member(user: User, read?: Request): Promise<AgentMember> {
     return {
-      organizationId: resolveAgentThreadOrganizationId(user),
+      organizationId: read
+        ? resolveAgentThreadReadOrganizationId(read, user)
+        : resolveAgentThreadOrganizationId(user),
       userId: await resolveAgentThreadDatabaseUserId(user, this.usersService),
     };
   }
