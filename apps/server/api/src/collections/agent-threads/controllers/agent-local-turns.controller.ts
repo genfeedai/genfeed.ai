@@ -10,15 +10,26 @@ import {
 } from '@api/collections/agent-threads/utils/agent-thread-identity.util';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
+import { MemberRole } from '@genfeedai/contracts';
 import type { IAgentLocalTurnHold } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
-import { Body, Controller, Param, Post } from '@nestjs/common';
+import { Body, Controller, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+
+/** Everyone but the read-only roles. */
+const WRITE_ROLES = [
+  MemberRole.OWNER,
+  MemberRole.ADMIN,
+  MemberRole.CREATOR,
+  MemberRole.USER,
+] as const;
 
 /**
  * The hold a Genfeed Desktop turn keeps on its thread while it runs on the
@@ -27,6 +38,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 @ApiTags('Agent Threads')
 @FeatureFlag('agent')
 @Controller('agent/threads/:threadId/local-turns')
+@UseGuards(RolesGuard)
 export class AgentLocalTurnsController {
   constructor(
     private readonly claims: AgentTurnClaimsService,
@@ -35,6 +47,7 @@ export class AgentLocalTurnsController {
   ) {}
 
   @Post()
+  @RolesDecorator(...WRITE_ROLES)
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({ summary: 'Start a turn on this computer' })
@@ -59,6 +72,7 @@ export class AgentLocalTurnsController {
   }
 
   @Post(':turnId/renewals')
+  @RolesDecorator(...WRITE_ROLES)
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RateLimit({ limit: 120, scope: 'user', windowMs: 60_000 })
   @ApiOperation({ summary: 'Keep the hold of a running local turn' })
@@ -80,6 +94,7 @@ export class AgentLocalTurnsController {
   }
 
   @Post(':turnId/releases')
+  @RolesDecorator(...WRITE_ROLES)
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RateLimit({ limit: 60, scope: 'user', windowMs: 60_000 })
   @ApiOperation({ summary: 'End a local turn that has nothing to save' })

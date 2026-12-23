@@ -153,9 +153,15 @@ export class AgentTurnAcceptanceService {
         request.requestedSkillSlugs,
       ),
     };
+    const { organizationId } = context;
+    const idempotencyKey = buildAgentTurnIdempotencyKey(
+      organizationId,
+      context.idempotencyUserId ?? context.userId,
+      request.clientRequestId,
+    );
     const preparedScope = await this.scopeService.prepareForTurn({
       expectedContextVersion: request.expectedContextVersion,
-      organizationId: context.organizationId,
+      organizationId,
       // A member with a live collaborate share sends turns in a thread they
       // do not own; the turn runs as them, never as the owner (#9937).
       isSharedCollaborationAllowed: true,
@@ -186,21 +192,14 @@ export class AgentTurnAcceptanceService {
       );
     }
     if (existingThread) {
-      await this.turnClaims.assertNotRunningLocally(
-        threadId,
-        context.organizationId,
-      );
+      await this.turnClaims.assertNotRunningLocally(threadId, organizationId);
       assertThreadMatchesScope(existingThread, existingScope);
     }
     if (request.agentType === AgentType.BRAND_INTERVIEW) {
       await this.assertBrandInterviewTurnAllowed(
-        context.organizationId,
+        organizationId,
         existingThread?.brandId ?? preparedScope.initialBrandId,
-        buildAgentTurnIdempotencyKey(
-          context.organizationId,
-          context.idempotencyUserId ?? context.userId,
-          request.clientRequestId,
-        ),
+        idempotencyKey,
       );
     }
     const thread =
@@ -215,7 +214,7 @@ export class AgentTurnAcceptanceService {
       existingScope ??
       (await this.scopeService.resolveCreatedThreadScope({
         brandId: thread.brandId ?? undefined,
-        organizationId: context.organizationId,
+        organizationId,
         threadId,
         userId: context.userId,
         isApiKey: context.apiKeyContext?.isApiKey,
@@ -241,11 +240,7 @@ export class AgentTurnAcceptanceService {
       {
         actionType: AGENT_TURN_WORKFLOW_ID,
         canonicalId: AGENT_TURN_WORKFLOW_ID,
-        idempotencyKey: buildAgentTurnIdempotencyKey(
-          context.organizationId,
-          context.idempotencyUserId ?? context.userId,
-          request.clientRequestId,
-        ),
+        idempotencyKey,
         inputValues: {
           request: this.buildDurableTurnRequest({
             brandId: thread.brandId,
@@ -261,7 +256,7 @@ export class AgentTurnAcceptanceService {
           source: request.source ?? 'agent',
           threadId,
         },
-        organizationId: context.organizationId,
+        organizationId,
         source: 'AgentTurnAcceptanceService.accept',
         userId: context.userId,
       },
@@ -270,7 +265,7 @@ export class AgentTurnAcceptanceService {
 
     await this.publishTurnAccepted({
       clientRequestId: request.clientRequestId,
-      organizationId: context.organizationId,
+      organizationId,
       runId: executionId,
       threadId,
       userId: context.userId,

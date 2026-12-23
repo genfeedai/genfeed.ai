@@ -1,7 +1,6 @@
 import { runWithGenerationEntry } from '@api/action-origin/action-origin.context';
 import { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
-import { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { SettingsService } from '@api/collections/settings/services/settings.service';
 import { readRetryCreditBudget } from '@api/collections/workflow-executions/services/strategy-run-retry.util';
@@ -134,7 +133,6 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
     private readonly executionLaneService: AgentExecutionLaneService,
     private readonly runtimeSessionService: AgentRuntimeSessionService,
     private readonly workflowRunner: SystemWorkflowRunnerService,
-    private readonly turnClaims: AgentTurnClaimsService,
   ) {}
 
   onModuleInit(): void {
@@ -447,30 +445,28 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
         })));
     if (handledDeterministically) return;
     await this.publishTurnPhase(state, 'waiting_for_lane');
-    await this.executionLaneService.runExclusive(state.threadId, () =>
-      this.turnClaims.runHosted(
-        {
-          organizationId: state.organizationId,
-          threadId: state.threadId,
-          turnId: state.executionId,
-        },
-        () =>
-          this.streamLoopService.runStreamLoop(
-            context,
-            state.threadId,
-            resolved.systemPrompt,
-            model,
-            turnCost,
-            policy,
-            generationPriority,
-            resolved.memories ?? [],
-            request.agentType,
-            request.source,
-            seedTitle,
-            startedAt,
-            request.attachments,
-          ),
-      ),
+    await this.executionLaneService.runHostedTurn(
+      {
+        organizationId: state.organizationId,
+        threadId: state.threadId,
+        turnId: state.executionId,
+      },
+      () =>
+        this.streamLoopService.runStreamLoop(
+          context,
+          state.threadId,
+          resolved.systemPrompt,
+          model,
+          turnCost,
+          policy,
+          generationPriority,
+          resolved.memories ?? [],
+          request.agentType,
+          request.source,
+          seedTitle,
+          startedAt,
+          request.attachments,
+        ),
     );
   }
 

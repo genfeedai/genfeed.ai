@@ -116,7 +116,7 @@ export class AgentTurnClaimsService {
     // sql-risk-audit: ignore bulk-write-tenant-review -- One row, named by its primary key with its organization.
     const renewed = await this.prisma.agentTurnClaim.updateMany({
       data: { expiresAt: this.expiry() },
-      where: claim,
+      where: { ...claim, organizationId: claim.organizationId },
     });
     return renewed.count === 1;
   }
@@ -275,7 +275,7 @@ export class AgentTurnClaimsService {
     // sql-risk-audit: ignore bulk-write-tenant-review -- One row, named by its primary key with its organization.
     const ended = await db.agentTurnClaim.updateMany({
       data: { deviceId: null, expiresAt: NEVER, turnId: null },
-      where: claim,
+      where: { ...claim, organizationId: claim.organizationId },
     });
     return ended.count === 1;
   }

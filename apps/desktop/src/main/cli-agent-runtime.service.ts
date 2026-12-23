@@ -28,8 +28,6 @@ import type {
   IAgentLocalTurnStartInput,
 } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
 import {
-  buildPortableContextHandoffPrompt,
-  getContentSpecialist,
   type LocalControlPlaneServer,
   resolveProviderFeatures,
 } from '@genfeedai/local-server';
@@ -46,10 +44,10 @@ import {
   bindCliAgentGateway,
   type CliAgentGateway,
 } from './cli-agent-gateway.util';
+import { planCliAgentLaunchContext } from './cli-agent-launch-context.util';
 import { buildCliAgentLaunchEnvironment } from './cli-agent-launch-environment.util';
 import { CliAgentModelCatalog } from './cli-agent-model-catalog';
 import {
-  buildDesktopCliAgentSystemPrompt,
   DESKTOP_CLI_AGENT_CARDS_FINAL_READ_BUDGET_MS,
   DESKTOP_CLI_AGENT_IDLE_TIMEOUT_MS,
   DESKTOP_CLI_AGENT_RUNTIMES,
@@ -77,7 +75,6 @@ import {
 } from './cli-agent-workspace-folder.util';
 import { DesktopCloudResponseError } from './cloud.service';
 import type { DesktopDevice } from './desktop-device.service';
-import { buildWorkspaceAgentPromptRule } from './workspace-agent.util';
 
 export { classifyDesktopCliAgentFailure, parseDesktopCliAgentTurnRequest };
 
@@ -331,48 +328,14 @@ export class DesktopCliAgentRuntimeService {
           targetRuntimeKey: request.runtimeKey,
           threadId: thread.id,
         });
-      const cloudResumeSessionId =
-        thread.externalRuntime?.runtimeKey === request.runtimeKey
-          ? thread.externalRuntime.sessionId
-          : null;
-      // A CLI session exists only on the computer that made it, and this
-      // computer's own one misses the turns made there since.
-      const previous = thread.externalRuntime;
-      const isFromOtherComputer = Boolean(
-        hold && previous?.deviceId && previous.deviceId !== hold.deviceId,
-      );
-      const resumeSessionId =
-        isFromOtherComputer || switchPlan.strategy === 'handoff-context'
-          ? null
-          : (switchPlan.resumeSessionId ?? cloudResumeSessionId);
-      const handoffPrompt =
-        isFromOtherComputer && previous
-          ? buildPortableContextHandoffPrompt({
-              previousModel: null,
-              previousRuntimeKey: previous.runtimeKey,
-              threadId: thread.id,
-            })
-          : switchPlan.handoffPrompt;
-
-      const baseSystemPrompt = buildDesktopCliAgentSystemPrompt({
-        brandId: thread.brandId,
-        organizationId: thread.organizationId,
+      const { resumeSessionId, systemPrompt } = planCliAgentLaunchContext({
+        deviceId: hold?.deviceId ?? null,
+        request,
         runtimeLabel: runtime.label,
-        threadId: thread.id,
-        ...(workspaceFolder
-          ? {
-              workspaceRule: buildWorkspaceAgentPromptRule({
-                folder: workspaceFolder,
-              }),
-            }
-          : {}),
+        switchPlan,
+        thread,
+        workspaceFolder,
       });
-      const specialistPrompt = request.specialistRole
-        ? getContentSpecialist(request.specialistRole).steeringPrompt
-        : null;
-      const systemPrompt = [baseSystemPrompt, specialistPrompt, handoffPrompt]
-        .filter((part): part is string => Boolean(part))
-        .join('\n\n');
 
       await this.launch({
         emit: (event) => {
