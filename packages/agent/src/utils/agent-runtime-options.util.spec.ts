@@ -2,6 +2,8 @@ import type { AgentInstallReadiness } from '@genfeedai/agent/services/agent-api.
 import { describe, expect, it } from 'vitest';
 import {
   buildAgentRuntimeCatalog,
+  isDesktopCliRuntimeKey,
+  requireDesktopUpdateForLocalTools,
   resolveDesktopCliRuntimeBlocker,
   resolveDesktopCliRuntimeKey,
   resolveThreadRuntimeOption,
@@ -144,6 +146,25 @@ describe('buildAgentRuntimeCatalog', () => {
     expect(
       buildAgentRuntimeCatalog({ desktopTools: DESKTOP_TOOLS }).localToolNotice,
     ).toBeNull();
+  });
+
+  it('says once that Desktop needs an update when it cannot run any local CLI', () => {
+    const catalog = buildAgentRuntimeCatalog({
+      desktopTools: requireDesktopUpdateForLocalTools({
+        anyDetected: true,
+        claude: true,
+        codex: true,
+        detected: ['claude', 'codex', 'grok'],
+        grok: true,
+      }),
+    });
+
+    expect(
+      catalog.options.some((option) => isDesktopCliRuntimeKey(option.key)),
+    ).toBe(false);
+    expect(catalog.localToolNotice?.match(/Update Genfeed Desktop/g)).toEqual([
+      'Update Genfeed Desktop',
+    ]);
   });
 
   it('only offers the CLIs that are installed', () => {

@@ -26,6 +26,16 @@ describe('AgentWorkspaceFolderControl', () => {
     expect(screen.queryByTestId('agent-workspace-folder')).toBeNull();
   });
 
+  it('renders nothing in a Desktop build without local agents', () => {
+    Object.defineProperty(window, 'genfeedDesktop', {
+      configurable: true,
+      value: {},
+    });
+    render(<AgentWorkspaceFolderControl />);
+
+    expect(screen.queryByTestId('agent-workspace-folder')).toBeNull();
+  });
+
   it('asks Desktop for a folder and shows its name', async () => {
     installBridge();
     chooseWorkspaceFolder.mockResolvedValue('/Users/me/Genfeed/Koro');

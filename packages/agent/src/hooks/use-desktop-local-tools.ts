@@ -1,5 +1,6 @@
 'use client';
 
+import { requireDesktopUpdateForLocalTools } from '@genfeedai/agent/utils/agent-runtime-options.util';
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
 import type { IDesktopLocalToolReadiness } from '@genfeedai/contracts/desktop';
 import { useEffect, useState } from 'react';
@@ -17,10 +18,15 @@ function loadDesktopLocalTools(): Promise<IDesktopLocalToolReadiness | null> {
     return Promise.resolve(null);
   }
 
-  cachedDetection ??= bridge.app.detectLocalTools().catch(() => {
-    cachedDetection = null;
-    return null;
-  });
+  cachedDetection ??= bridge.app
+    .detectLocalTools()
+    .then((tools) =>
+      bridge.agentRuntime ? tools : requireDesktopUpdateForLocalTools(tools),
+    )
+    .catch(() => {
+      cachedDetection = null;
+      return null;
+    });
   return cachedDetection;
 }
 

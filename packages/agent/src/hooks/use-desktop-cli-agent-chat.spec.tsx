@@ -213,6 +213,41 @@ describe('useDesktopCliAgentChat transport selection', () => {
     expect(useAgentChatStore.getState().error).toContain(CODEX_UPGRADE_MESSAGE);
   });
 
+  it('blocks a CLI thread when this Desktop build cannot run agent turns', async () => {
+    const bridge = installBridge({ claude: true, codex: true });
+    Reflect.deleteProperty(bridge, 'agentRuntime');
+    setActiveThread('local/claude-cli');
+
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
+
+    await waitFor(() =>
+      expect(result.current.blockedReason).toContain('Update Genfeed Desktop'),
+    );
+    expect(result.current.isEnabled).toBe(true);
+
+    await act(async () => {
+      await result.current.sendMessage('Draft a launch post');
+    });
+    expect(useAgentChatStore.getState().error).toContain(
+      'Update Genfeed Desktop',
+    );
+    expect(useAgentChatStore.getState().messages).toEqual([]);
+    expect(result.current.cancelActiveTurn()).toBe(false);
+  });
+
+  it('starts new threads on Genfeed when this Desktop build cannot run agent turns', async () => {
+    const bridge = installBridge({ claude: true, codex: true });
+    Reflect.deleteProperty(bridge, 'agentRuntime');
+
+    const { result } = renderHook(() => useDesktopCliAgentChat({ apiService }));
+
+    await act(async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+    });
+    expect(result.current.isEnabled).toBe(false);
+    expect(result.current.blockedReason).toBeNull();
+  });
+
   it('refuses a send while CLI detection is pending instead of dispatching it later', async () => {
     let finishDetection: () => void = () => undefined;
     const detection = new Promise<void>((resolve) => {
