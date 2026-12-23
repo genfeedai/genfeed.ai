@@ -15,7 +15,7 @@ import type { ClientService } from '@mcp/services/client.service';
 import { toSeparateToolResult } from '@mcp/services/separate-tool-result.util';
 import type { SeparateWorkflowCatalog } from '@mcp/services/separate-workflow-catalog';
 import type { ToolRegistryService } from '@mcp/services/tool-registry.service';
-import { mcpToolFailureResult } from '@mcp/tools/mcp-tool-error';
+import { mcpToolFailureResult } from '@mcp/tools/requested-organization.util';
 import { withCardMetadata } from '@mcp/ui/card-data';
 
 type StandardRegistry = Pick<

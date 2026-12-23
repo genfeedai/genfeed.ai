@@ -352,8 +352,9 @@ describe('StreamableHttpService (real SDK integration)', () => {
               readOnlyHint: expect.any(Boolean),
             }),
           );
+        expect(standard).toContain('manage_workflow');
         for (const merged of [standard, claude]) {
-          expect(merged).toContain('manage_workflow');
+          expect(merged).toContain('check_channel');
           expect(merged).not.toContain('run_image_series');
         }
 

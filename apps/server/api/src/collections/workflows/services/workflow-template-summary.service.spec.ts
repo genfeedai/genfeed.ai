@@ -28,7 +28,7 @@ describe('WorkflowTemplateSummaryService', () => {
     quoteByKey.mockReset();
   });
 
-  it('names the workflows that reach outside the workspace, and leaves none undecided', async () => {
+  it('names the workflows that reach outside the workspace, and the one it cannot tell', async () => {
     quoteByKey.mockResolvedValue(1);
     const summaries = await service.list('org-1');
     const keysOf = (effect: string) =>
@@ -45,8 +45,8 @@ describe('WorkflowTemplateSummaryService', () => {
       'provider-integration-post',
       'release-x-post',
     ]);
-    expect(keysOf('unknown')).toEqual([]);
-    expect(keysOf('internal')).toContain('weekly-article-batch');
+    // The steps of the article workflows it starts declare no outbound class.
+    expect(keysOf('unknown')).toEqual(['weekly-article-batch']);
   });
 
   it('does not guess when a workflow it starts cannot be read', async () => {

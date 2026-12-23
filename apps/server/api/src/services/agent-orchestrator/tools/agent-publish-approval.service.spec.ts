@@ -155,7 +155,7 @@ describe('a workflow started from its own MCP tool', () => {
     );
   });
 
-  it('starts the article batch at once: its real children only write drafts', async () => {
+  it('waits for the article batch, whose real children do not say what they do', async () => {
     const service = build([
       buildArticleGenerationWorkflowDefinition(),
       articleGenerationChildWorkflow(),
@@ -163,6 +163,9 @@ describe('a workflow started from its own MCP tool', () => {
     ]);
     await expect(
       isWaiting(service, callOf('weekly-article-batch')),
-    ).resolves.toBe(false);
+    ).resolves.toBe(true);
+    await expect(
+      effectOf(service, callOf('weekly-article-batch')),
+    ).resolves.toBe('unknown');
   });
 });

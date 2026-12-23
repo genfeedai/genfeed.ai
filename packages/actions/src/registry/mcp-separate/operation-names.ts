@@ -31,7 +31,7 @@ export const SEPARATE_TOOL_NAMES: Readonly<Record<string, string>> = {
   fetch_x_account_activity: 'get_x_account_posts',
   fetch_x_posts: 'search_x_posts',
   generate_content: 'write_content',
-  generate_turbo_content: 'generate_content_batch',
+  generate_turbo_content: 'write_content_batch',
   get_ad_research_detail: 'get_researched_ad',
   get_ads_ad_insights: 'get_ad_performance',
   get_ads_adset_insights: 'get_ad_set_performance',

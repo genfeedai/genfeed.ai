@@ -137,7 +137,9 @@ describe('separate tools', () => {
     for (const { name } of tools) {
       const call = toStandardMcpCall(name, { organization: 'acme' });
       expect(call?.arguments.organization, name).toBe('acme');
-      const resolved = call && resolveMcpCatalogCall(call.name, call.arguments);
+      // The server takes the organization off before it resolves the action.
+      const { organization: _organization, ...args } = call?.arguments ?? {};
+      const resolved = call && resolveMcpCatalogCall(call.name, args);
       expect(resolved?.executionName ?? call?.name, name).toBe(
         separateToolExecutes(name),
       );

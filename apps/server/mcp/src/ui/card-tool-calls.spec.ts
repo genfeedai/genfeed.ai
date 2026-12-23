@@ -22,9 +22,10 @@ describe('cardToolCall', () => {
     'names the tool $name stands for where each operation is a tool',
     (call) => {
       const separate = cardToolCall(call, true);
+      const { organization: _organization, ...merged } = call.arguments;
 
       expect(separateToolExecutes(separate.name)).toBe(
-        resolveMcpCatalogCall(call.name, call.arguments)?.executionName,
+        resolveMcpCatalogCall(call.name, merged)?.executionName,
       );
       expect(separate.arguments).toEqual({
         ...('input' in call.arguments ? call.arguments.input : {}),

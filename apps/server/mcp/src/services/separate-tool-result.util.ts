@@ -3,7 +3,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
 import {
-  type McpToolErrorCode,
+  type McpToolError,
   mcpToolErrorResult,
 } from '@mcp/tools/mcp-tool-error';
 import { SEPARATE_TOOLS_META_KEY } from '@mcp/ui/card-tool-calls';
@@ -70,7 +70,7 @@ function mapStrings(value: unknown, map: (text: string) => string): unknown {
   );
 }
 
-const PAYMENT_REFUSALS: Partial<Record<McpToolErrorCode, string>> = {
+const PAYMENT_REFUSALS: Partial<Record<McpToolError['code'], string>> = {
   insufficient_credits: CREDITS_NEEDED,
   plan_required: PLAN_NEEDED,
 };
@@ -86,11 +86,11 @@ interface ToolResult {
 function paymentRefusal(result: ToolResult) {
   if (!result.isError || !isRecord(result.structuredContent)) return null;
   const { code, estimatedCredits, nextStepUrl } = result.structuredContent;
-  const message = PAYMENT_REFUSALS[code as McpToolErrorCode];
+  const message = PAYMENT_REFUSALS[code as McpToolError['code']];
   // Without a page to go to, the refusal names a module that is switched off.
   if (!message || (code === 'plan_required' && !nextStepUrl)) return null;
   return mcpToolErrorResult({
-    code: code as McpToolErrorCode,
+    code: code as McpToolError['code'],
     ...(typeof estimatedCredits === 'number' ? { estimatedCredits } : {}),
     message,
   });

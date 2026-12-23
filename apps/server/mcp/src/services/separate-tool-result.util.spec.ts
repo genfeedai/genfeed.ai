@@ -59,7 +59,7 @@ describe('toSeparateToolResult', () => {
       message: 'This organization does not have access to turbo.',
     });
     expect(
-      toSeparateToolResult(refusal, 'generate_content_batch').structuredContent,
+      toSeparateToolResult(refusal, 'write_content_batch').structuredContent,
     ).toMatchObject({
       message: 'This organization does not have access to turbo.',
     });
