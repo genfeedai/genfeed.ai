@@ -335,6 +335,20 @@ describe('IngredientsList', () => {
     expect(capturedConversionModal?.image?.id).toBe('source-owned');
   });
 
+  it('keeps the cached-data warning clear of the grid under it', () => {
+    mockUseBrand.mockReturnValue({ selectedBrand: undefined });
+    mockUseIngredientsList.mockReturnValue(
+      buildIngredientsListReturn({ isUsingCache: true }),
+    );
+
+    render(<IngredientsList type="images" />);
+
+    // jsdom lays nothing out, so the gap is read from the spacing class.
+    expect(
+      screen.getByText('Live ingredients are unavailable.').closest('[role]'),
+    ).toHaveClass('mb-4');
+  });
+
   it('keeps the list full width in the admin scope, which has no folders column', () => {
     mockUseBrand.mockReturnValue({ selectedBrand: undefined });
     mockUseIngredientsList.mockReturnValue(buildIngredientsListReturn());

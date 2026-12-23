@@ -286,6 +286,10 @@ describe('ConnectorsModal', () => {
       'aria-current',
       'page',
     );
+    // The same separator as the rest of the header.
+    expect(screen.getByTestId('connectors-modal-trail')).toHaveTextContent(
+      'Socials/Connect account',
+    );
     fireEvent.click(trail.getByRole('button', { name: 'Socials' }));
     expect(modal.onBack).toHaveBeenCalled();
   });
