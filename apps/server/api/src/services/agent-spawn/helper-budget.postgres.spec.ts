@@ -250,7 +250,7 @@ class HelperBudgetRuntime {
       {},
       { publishTurnPhase: ignore },
       { recordThreadTurnRequested: ignore },
-      { runExclusive: (_id: string, run: () => Promise<void>) => run() },
+      { runHostedTurn: (_turn: object, run: () => Promise<void>) => run() },
       { upsertBinding: ignore },
       {},
     ]) as AgentTurnWorkflowExecutionService;
@@ -279,6 +279,7 @@ class HelperBudgetRuntime {
       messages as never,
       {} as never,
       { publishTurnAccepted: async () => undefined } as never,
+      { assertNotRunningLocally: async () => undefined } as never,
     );
     const service = new AgentSpawnService(
       createMockLogger(),

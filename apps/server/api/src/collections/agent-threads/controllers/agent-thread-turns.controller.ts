@@ -6,6 +6,7 @@ import { AgentLocalTurnCardsService } from '@api/collections/agent-threads/servi
 import { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
 import { AgentThreadMentionsService } from '@api/collections/agent-threads/services/agent-thread-mentions.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
+import { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import { buildAgentThreadActor } from '@api/collections/agent-threads/utils/agent-thread-actor.util';
 import { withAgentThreadConfigFields } from '@api/collections/agent-threads/utils/agent-thread-config-fields.util';
 import {
@@ -57,6 +58,7 @@ export class AgentThreadTurnsController {
     private readonly usersService: UsersService,
     private readonly loggerService: LoggerService,
     private readonly localTurnCards: AgentLocalTurnCardsService,
+    private readonly claims: AgentTurnClaimsService,
   ) {}
 
   @Post('messages')
@@ -156,12 +158,27 @@ export class AgentThreadTurnsController {
       const keptCards = body.turnId
         ? await this.localTurnCards.list(threadId, body.turnId)
         : [];
+      const hold =
+        body.turnId && body.fence
+          ? {
+              fence: body.fence,
+              organizationId,
+              threadId,
+              turnId: body.turnId,
+            }
+          : null;
       const { thread } = await this.agentThreadsService.appendExternalTurn(
         threadId,
         organizationId,
         userId,
         body,
         keptCards,
+        ...(hold
+          ? [
+              (data: Parameters<AgentTurnClaimsService['finishLocal']>[1]) =>
+                this.claims.finishLocal(hold, data),
+            ]
+          : []),
       );
       if (body.turnId && keptCards.length > 0) {
         await this.localTurnCards.clear(threadId, body.turnId);

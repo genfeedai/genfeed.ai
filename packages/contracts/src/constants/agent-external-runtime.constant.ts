@@ -54,3 +54,9 @@ export const AGENT_EXTERNAL_TURN_OUTCOMES = [
 
 export type AgentExternalTurnOutcome =
   (typeof AGENT_EXTERNAL_TURN_OUTCOMES)[number];
+
+/** How long a running turn keeps its thread without renewing (#14336). */
+export const AGENT_TURN_CLAIM_TTL_MS = 45_000;
+
+/** How often the runner of a turn renews its hold on the thread. */
+export const AGENT_TURN_CLAIM_RENEW_MS = 10_000;

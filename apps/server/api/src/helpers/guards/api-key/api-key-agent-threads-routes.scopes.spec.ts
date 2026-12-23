@@ -1,3 +1,4 @@
+import { AgentLocalTurnsController } from '@api/collections/agent-threads/controllers/agent-local-turns.controller';
 import { AgentThreadSharesController } from '@api/collections/agent-threads/controllers/agent-thread-shares.controller';
 import { AgentThreadTurnsController } from '@api/collections/agent-threads/controllers/agent-thread-turns.controller';
 import { AgentThreadsController } from '@api/collections/agent-threads/controllers/agent-threads.controller';
@@ -27,6 +28,21 @@ const GEN_ROUTES: readonly ScopedRoute[] = [
     'POST /agent/threads/:threadId/external-turns',
     AgentThreadTurnsController,
     AgentThreadTurnsController.prototype.appendExternalTurn,
+  ],
+  [
+    'POST /agent/threads/:threadId/local-turns',
+    AgentLocalTurnsController,
+    AgentLocalTurnsController.prototype.start,
+  ],
+  [
+    'POST /agent/threads/:threadId/local-turns/:turnId/renewals',
+    AgentLocalTurnsController,
+    AgentLocalTurnsController.prototype.renew,
+  ],
+  [
+    'POST /agent/threads/:threadId/local-turns/:turnId/releases',
+    AgentLocalTurnsController,
+    AgentLocalTurnsController.prototype.release,
   ],
   [
     'POST /agent/threads',

@@ -217,7 +217,7 @@ function buildQueuedTurnHarness(keyState: KeyState) {
       recordUiActionRequested: async () => undefined,
     },
     {
-      runExclusive: async (_id: string, run: () => Promise<void>) => run(),
+      runHostedTurn: async (_turn: unknown, run: () => Promise<void>) => run(),
     },
     { upsertBinding: async () => undefined },
     workflowRunner,

@@ -31,6 +31,11 @@ export interface IAgentExternalTurnUsage {
 export interface IAgentExternalTurnInput {
   assistantMessage: string;
   completedAt?: string;
+  /**
+   * The hold this turn was started with. A turn that lost it is still stored,
+   * and no longer changes where or how the thread runs.
+   */
+  fence?: number;
   model?: string;
   /**
    * Set when the turn did not complete; `assistantMessage` then holds what it
@@ -55,7 +60,24 @@ export interface IAgentExternalTurnInput {
 
 /** Persisted in `AgentThread.config.externalRuntime`. */
 export interface IAgentThreadExternalRuntime {
+  /** The computer that made `sessionId`; the session exists only there. */
+  deviceId?: string;
   runtimeKey: AgentExternalRuntimeKey;
   sessionId: string | null;
   updatedAt: string;
+}
+
+/** Asks to run a local turn on this computer. */
+export interface IAgentLocalTurnStartInput {
+  /** Shown to the member as the place the thread runs. Never the hostname. */
+  deviceName: string;
+  /** Random id Desktop made for this installation. */
+  installKey: string;
+  turnId: string;
+}
+
+/** The hold on the thread a local turn runs under. */
+export interface IAgentLocalTurnHold {
+  deviceId: string;
+  fence: number;
 }

@@ -5,6 +5,7 @@ import {
   SPEND_RUN_METADATA_KEY,
   SPEND_STRATEGY_METADATA_KEY,
 } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
+import { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import { buildModelChoicesConfig } from '@api/collections/agent-threads/utils/agent-thread-model-choices.util';
 import { SettingsService } from '@api/collections/settings/services/settings.service';
 import { normalizeRequestedSkillSlugs } from '@api/collections/skills/utils/requested-skill-slugs.util';
@@ -161,6 +162,7 @@ export class AgentTurnAcceptanceService {
     private readonly agentMessagesService: AgentMessagesService,
     private readonly threadEngine: AgentThreadEngineService,
     private readonly streamPublisher: AgentStreamPublisherService,
+    private readonly turnClaims: AgentTurnClaimsService,
     @Optional()
     private readonly settingsService?: SettingsService,
   ) {}
@@ -180,9 +182,15 @@ export class AgentTurnAcceptanceService {
         request.requestedSkillSlugs,
       ),
     };
+    const { organizationId } = context;
+    const idempotencyKey = buildAgentTurnIdempotencyKey(
+      organizationId,
+      context.idempotencyUserId ?? context.userId,
+      request.clientRequestId,
+    );
     const preparedScope = await this.scopeService.prepareForTurn({
       expectedContextVersion: request.expectedContextVersion,
-      organizationId: context.organizationId,
+      organizationId,
       // A member with a live collaborate share sends turns in a thread they
       // do not own; the turn runs as them, never as the owner (#9937).
       isSharedCollaborationAllowed: true,
@@ -213,16 +221,12 @@ export class AgentTurnAcceptanceService {
       );
     }
     if (existingThread) {
+      await this.turnClaims.assertNotRunningLocally(threadId, organizationId);
       assertThreadMatchesScope(existingThread, existingScope);
     }
-    const idempotencyKey = buildAgentTurnIdempotencyKey(
-      context.organizationId,
-      context.idempotencyUserId ?? context.userId,
-      request.clientRequestId,
-    );
     if (request.agentType === AgentType.BRAND_INTERVIEW) {
       await this.assertBrandInterviewTurnAllowed(
-        context.organizationId,
+        organizationId,
         existingThread?.brandId ?? preparedScope.initialBrandId,
         idempotencyKey,
       );
@@ -237,15 +241,7 @@ export class AgentTurnAcceptanceService {
     const contextVersion = Number(thread.contextVersion ?? 1);
     const scope =
       existingScope ??
-      (await this.scopeService.resolveCreatedThreadScope({
-        brandId: thread.brandId ?? undefined,
-        organizationId: context.organizationId,
-        threadId,
-        userId: context.userId,
-        isApiKey: context.apiKeyContext?.isApiKey,
-        apiKeyId: context.apiKeyContext?.apiKeyId,
-        scopes: context.apiKeyContext?.scopes,
-      }));
+      (await this.resolveNewThreadScope(threadId, thread.brandId, context));
     // A pending question was put to the owner's turn: another member's
     // message never answers it. Nor does the answer to another question, or
     // work handed over from another thread.
@@ -283,7 +279,7 @@ export class AgentTurnAcceptanceService {
           threadId,
           ...helperSpendMetadata(helperBudget),
         },
-        organizationId: context.organizationId,
+        organizationId,
         source: turnSource(helperBudget),
         userId: context.userId,
       },
@@ -292,7 +288,7 @@ export class AgentTurnAcceptanceService {
 
     await this.publishTurnAccepted({
       clientRequestId: request.clientRequestId,
-      organizationId: context.organizationId,
+      organizationId,
       runId: executionId,
       threadId,
       userId: context.userId,
@@ -318,6 +314,22 @@ export class AgentTurnAcceptanceService {
       status: 'queued',
       threadId,
     };
+  }
+
+  private resolveNewThreadScope(
+    threadId: string,
+    brandId: string | null | undefined,
+    context: AgentChatContext,
+  ) {
+    return this.scopeService.resolveCreatedThreadScope({
+      apiKeyId: context.apiKeyContext?.apiKeyId,
+      brandId: brandId ?? undefined,
+      isApiKey: context.apiKeyContext?.isApiKey,
+      organizationId: context.organizationId,
+      scopes: context.apiKeyContext?.scopes,
+      threadId,
+      userId: context.userId,
+    });
   }
 
   /**

@@ -270,6 +270,49 @@ describe('AgentThreadsService.appendExternalTurn', () => {
     ).toBe(sessionId);
   });
 
+  it('stores a turn that lost its hold without changing the thread', async () => {
+    const updateUnderHold = vi.fn().mockResolvedValue(false);
+    const { thread } = await service.appendExternalTurn(
+      'thread-1',
+      'org-1',
+      'user-1',
+      baseInput,
+      [],
+      updateUnderHold,
+    );
+
+    expect(addMessage).toHaveBeenCalledTimes(2);
+    expect(update).not.toHaveBeenCalled();
+    expect(thread.config).toEqual({ sessionIngredientIds: ['ing-1'] });
+  });
+
+  it('records which computer made the CLI session', async () => {
+    findFirst.mockResolvedValue({
+      config: {},
+      executionDeviceId: 'device-1',
+      id: 'thread-1',
+      organizationId: 'org-1',
+      status: AgentThreadStatus.ACTIVE,
+      userId: 'user-1',
+    });
+    const updateUnderHold = vi.fn().mockResolvedValue(true);
+    await service.appendExternalTurn(
+      'thread-1',
+      'org-1',
+      'user-1',
+      baseInput,
+      [],
+      updateUnderHold,
+    );
+
+    expect(updateUnderHold.mock.calls[0]?.[0].config.externalRuntime).toEqual({
+      deviceId: 'device-1',
+      runtimeKey: baseInput.runtimeKey,
+      sessionId: baseInput.sessionId,
+      updatedAt: baseInput.completedAt,
+    });
+  });
+
   it('never touches credits or billing state', async () => {
     const touchedModels: string[] = [];
     const trackingPrisma = new Proxy(prisma, {
