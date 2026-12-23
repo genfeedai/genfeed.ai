@@ -16,6 +16,9 @@ import {
   CarouselPrevious,
 } from '@ui/primitives/carousel';
 
+/** The box a video holds until its own size is known: a phone video. */
+const FALLBACK_VIDEO_RATIO = '9 / 16';
+
 /**
  * A post's media on its own page: one item full width, several as a
  * swipeable carousel. Videos play inline with their controls.
@@ -42,7 +45,12 @@ export default function CreatorPostMedia({
               ? postMediaVideoPath(rendition.handle, rendition.postId, item.id)
               : item.url
           }
-          mediaProps={{ preload: 'metadata' }}
+          mediaProps={{
+            preload: 'metadata',
+            style: {
+              aspectRatio: `auto ${item.width && item.height ? `${item.width} / ${item.height}` : FALLBACK_VIDEO_RATIO}`,
+            },
+          }}
           className="h-auto"
           mediaClassName="h-auto max-h-[80vh]"
         />

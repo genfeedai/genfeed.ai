@@ -6,6 +6,7 @@ import {
   creatorArticlePath,
   creatorArticlePreviewPath,
   creatorArticlesPath,
+  creatorAvatarPath,
   creatorPostPath,
   creatorPostsPath,
   creatorProfilePath,
@@ -17,6 +18,12 @@ describe('creator-paths.constant', () => {
     expect(creatorProfilePath('genfeedai')).toBe('/@genfeedai');
     expect(creatorProfileTypePath('genfeedai', 'videos')).toBe(
       '/@genfeedai?type=videos',
+    );
+  });
+
+  it('names the logo in the avatar address', () => {
+    expect(creatorAvatarPath('genfeedai', 'logo-1')).toBe(
+      '/@genfeedai/avatar/logo-1.webp',
     );
   });
 

@@ -17,6 +17,11 @@ export function creatorProfilePath(handle: string): string {
   return `/@${handle}`;
 }
 
+/** The creator's logo as a small picture; a new logo gets a new address. */
+export function creatorAvatarPath(handle: string, logoId: string): string {
+  return `${creatorProfilePath(handle)}/avatar/${encodeURIComponent(logoId)}.webp`;
+}
+
 /**
  * The profile's wall narrowed to one kind of work. The wall is one page: the
  * kind is a query parameter, never a path of its own.

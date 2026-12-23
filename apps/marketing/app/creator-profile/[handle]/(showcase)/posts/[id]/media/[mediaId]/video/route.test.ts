@@ -33,7 +33,7 @@ describe('post media video route', () => {
     getCreatorPost.mockReset();
   });
 
-  it('redirects to the post video link read fresh, cached for a minute', async () => {
+  it('redirects to the post video link read fresh, cached well inside its life', async () => {
     getCreatorPost.mockResolvedValue(publicPost('VIDEO'));
 
     const response = await request('vid-1');
@@ -41,7 +41,7 @@ describe('post media video route', () => {
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe(SIGNED_VIDEO_URL);
     expect(response.headers.get('cache-control')).toBe(
-      'public, max-age=60, s-maxage=60',
+      'public, max-age=60, s-maxage=300',
     );
   });
 
