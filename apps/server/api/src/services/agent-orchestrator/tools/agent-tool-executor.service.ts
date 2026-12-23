@@ -153,7 +153,10 @@ export interface ToolExecutionContext {
   isProactive?: boolean;
   /** Transient constraint issued by mutation authorization; stripped from incoming contexts. */
   proactiveTextDraftOnly?: true;
+  /** What is left of the run's budget. */
   creditBudget?: number;
+  /** The model a budgeted run answers on; its helpers answer on the same one. */
+  turnModel?: string;
   /** Another agent started this run on its task; no person did. */
   isSubAgent?: boolean;
   /**

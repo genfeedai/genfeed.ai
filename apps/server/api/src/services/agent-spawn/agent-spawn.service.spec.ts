@@ -3,7 +3,12 @@ import type { CreditsUtilsService } from '@api/collections/credits/services/cred
 import type { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import type { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { AgentSpawnService } from '@api/services/agent-spawn/agent-spawn.service';
-import { AgentThreadMode, AgentType } from '@genfeedai/contracts';
+import type { HelperRunBudget } from '@api/services/agent-spawn/helper-credit-budget.util';
+import {
+  AgentAutonomyMode,
+  AgentThreadMode,
+  AgentType,
+} from '@genfeedai/contracts';
 import { DEFAULT_AGENT_CHAT_MODEL_KEY } from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -20,6 +25,7 @@ vi.mock('@api/services/agent-orchestrator/agent-orchestrator.service', () => ({
 
 interface ChatTurn {
   context: Record<string, unknown>;
+  helperBudget?: HelperRunBudget;
   request: Record<string, unknown>;
 }
 
@@ -45,6 +51,8 @@ describe('AgentSpawnService', () => {
   let savedMode: AgentThreadMode;
   let balance: number;
   let startedTurnKeys: string[];
+  let startedBudget: number | undefined;
+  let queueFailure: { isQueued: boolean } | undefined;
 
   let brandContext: BrandContext;
   let contextRequests: Array<Record<string, unknown>>;
@@ -64,17 +72,31 @@ describe('AgentSpawnService', () => {
     savedMode = AgentThreadMode.AUTO;
     balance = 100;
     startedTurnKeys = [];
+    startedBudget = undefined;
+    queueFailure = undefined;
 
     const orchestrator = {
       chat: async (
         request: Record<string, unknown>,
         context: Record<string, unknown>,
+        helperBudget?: HelperRunBudget,
       ) => {
         // The real turn queue refuses a request without one.
         if (!request.clientRequestId) {
           throw new Error('clientRequestId is required.');
         }
-        turns.push({ context, request });
+        if (queueFailure) {
+          if (queueFailure.isQueued)
+            startedTurnKeys.push(
+              `agent.turn.execute:org-1:user-1:${request.clientRequestId}`,
+            );
+          throw new Error('queue unavailable');
+        }
+        turns.push({
+          context,
+          request,
+          ...(helperBudget ? { helperBudget } : {}),
+        });
         return {
           clientRequestId: 'client-request-1',
           contextId: 'context-1',
@@ -125,7 +147,11 @@ describe('AgentSpawnService', () => {
           }) =>
             where.organizationId === 'org-1' &&
             startedTurnKeys.includes(where.idempotencyKey)
-              ? { id: 'execution-123' }
+              ? {
+                  result: {
+                    inputValues: { request: { creditBudget: startedBudget } },
+                  },
+                }
               : null,
         },
       }),
@@ -256,13 +282,6 @@ describe('AgentSpawnService', () => {
       expect(turns[0]?.request.isSubAgent).toBe(true);
     });
 
-    it('is not started by a run with a credit budget', async () => {
-      const result = await spawn({ parentLimits: { creditBudget: 50 } });
-
-      expect(result.success).toBe(false);
-      expect(turns).toEqual([]);
-    });
-
     it('cannot start a sub-agent of its own', async () => {
       const result = await spawn({ parentLimits: { isSubAgent: true } });
 
@@ -343,5 +362,128 @@ describe('AgentSpawnService', () => {
         expect(turns).toHaveLength(isStarted ? 1 : 0);
       },
     );
+  });
+
+  describe('a run with a credit budget', () => {
+    const budgeted = {
+      autonomyMode: AgentAutonomyMode.SUPERVISED,
+      creditBudget: 50,
+      model: 'model-1',
+      runId: 'run-1',
+      strategyId: 'strategy-1',
+    };
+
+    it.each([
+      // An even share for each of the 5 helpers it may still start.
+      { askCount: 0, left: 50, requested: undefined, given: 10 },
+      { askCount: 3, left: 50, requested: undefined, given: 25 },
+      { askCount: 4, left: 50, requested: undefined, given: 50 },
+      { askCount: 0, left: 50, requested: 30, given: 30 },
+      { askCount: 0, left: 50, requested: 1_000, given: 50 },
+      { askCount: 0, left: 3, requested: 3, given: 3 },
+    ])(
+      'gives ask $askCount for $requested credits $given of the $left left',
+      async ({ askCount, left, requested, given }) => {
+        const result = await spawn({
+          parentLimits: {
+            ...budgeted,
+            creditBudget: left,
+            subAgentAskCount: askCount,
+          },
+          requestedCredits: requested,
+        });
+
+        expect(result).toMatchObject({
+          allocatedCredits: given,
+          creditsUsed: 0,
+          data: { creditBudget: given },
+          success: true,
+        });
+        expect(turns[0]?.helperBudget).toEqual({
+          autonomyMode: AgentAutonomyMode.SUPERVISED,
+          creditBudget: given,
+          parentRunId: 'run-1',
+          strategyId: 'strategy-1',
+        });
+      },
+    );
+
+    it.each([
+      { left: 14, requested: undefined },
+      { left: 50, requested: 2 },
+      { left: 2, requested: 50 },
+    ])(
+      'refuses $requested of $left credits, less than one answer can cost',
+      async ({ left, requested }) => {
+        const result = await spawn({
+          parentLimits: { ...budgeted, creditBudget: left },
+          requestedCredits: requested,
+        });
+
+        expect(result).toMatchObject({
+          error: expect.stringContaining('one answer can cost 3'),
+          success: false,
+        });
+        expect(result.allocatedCredits ?? 0).toBe(0);
+        expect(turns).toEqual([]);
+      },
+    );
+
+    it('returns the same helper and part when it is run again', async () => {
+      startedTurnKeys = ['agent.turn.execute:org-1:user-1:sub-agent:run-1:0'];
+      startedBudget = 30;
+
+      const result = await spawn({
+        parentLimits: { ...budgeted, creditBudget: 1 },
+        requestedCredits: 45,
+      });
+
+      // Nothing new is set aside: the turn started with the 30 counted.
+      expect(result).toMatchObject({
+        allocatedCredits: 0,
+        data: { creditBudget: 30, executionId: 'execution-123' },
+        success: true,
+      });
+      expect(turns[0]?.helperBudget?.creditBudget).toBe(30);
+    });
+
+    it.each([
+      [true, 10],
+      [false, 0],
+    ])(
+      'when starting it fails and it was queued: %s, keeps %s credits aside',
+      async (isQueued, allocatedCredits) => {
+        queueFailure = { isQueued };
+
+        await expect(spawn({ parentLimits: budgeted })).resolves.toMatchObject({
+          allocatedCredits,
+          success: false,
+        });
+      },
+    );
+
+    it('has its helper confirm each spend where a plan was to be confirmed', async () => {
+      savedMode = AgentThreadMode.PLAN;
+
+      await spawn({ parentLimits: budgeted });
+
+      expect(turns[0]?.request.agentMode).toBe(AgentThreadMode.MANUAL);
+    });
+
+    it('still lets no helper start one of its own', async () => {
+      const result = await spawn({
+        parentLimits: { ...budgeted, isSubAgent: true },
+      });
+
+      expect(result.success).toBe(false);
+      expect(turns).toEqual([]);
+    });
+
+    it('gives a helper no budget when the run has none', async () => {
+      const result = await spawn({ requestedCredits: 10 });
+
+      expect(result).not.toHaveProperty('allocatedCredits');
+      expect(turns[0]).not.toHaveProperty('helperBudget');
+    });
   });
 });

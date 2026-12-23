@@ -176,6 +176,7 @@ export class AgentOrchestratorSyncLoopService {
     const { context, threadId, generationPriority, model, policy, request } =
       params;
     const toolRoundState: AgentToolRoundState = {
+      allocatedCredits: context.allocatedCredits ?? 0,
       artifactMetadata: [],
       highestRiskLevel: 'low',
       latestUiBlocks: null,
@@ -422,7 +423,9 @@ export class AgentOrchestratorSyncLoopService {
     if (!terminalContent)
       assertAgentCreditBudget(
         context,
-        toolRoundState.totalCreditsUsed + loopState.roundCredits,
+        toolRoundState.totalCreditsUsed +
+          toolRoundState.allocatedCredits +
+          loopState.roundCredits,
         maximumRoundCredits,
       );
     const { defaultModelKey, dispatchedModel, resolution } =

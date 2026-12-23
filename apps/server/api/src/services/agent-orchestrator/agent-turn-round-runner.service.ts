@@ -51,11 +51,18 @@ import {
   reserveAgentToolCredits,
   settleAgentToolCredits,
 } from '@api/services/agent-orchestrator/utils/agent-tool-credit-hold.util';
-import { buildToolExecutionContext } from '@api/services/agent-orchestrator/utils/agent-tool-execution-context.util';
+import {
+  buildToolExecutionContext,
+  isSubAgentTool,
+} from '@api/services/agent-orchestrator/utils/agent-tool-execution-context.util';
 import { raceToolExecution } from '@api/services/agent-orchestrator/utils/agent-tool-race.util';
 import { buildToolResultSummary } from '@api/services/agent-orchestrator/utils/agent-tool-result-summary.util';
 import { recordUnknownToolFailure } from '@api/services/agent-orchestrator/utils/agent-unknown-tool-failure.util';
 import { buildUnknownToolRecoveryParams } from '@api/services/agent-orchestrator/utils/agent-unknown-tool-recovery.util';
+import {
+  readRequestedHelperCredits,
+  resolveHelperCreditBudget,
+} from '@api/services/agent-spawn/helper-credit-budget.util';
 import type {
   OpenRouterMessage,
   OpenRouterToolCallResponse,
@@ -380,7 +387,7 @@ export class AgentTurnRoundRunnerService {
 
     assertAgentCreditBudget(
       context,
-      state.totalCreditsUsed,
+      state.totalCreditsUsed + state.allocatedCredits,
       preflightCreditCost,
     );
 
@@ -677,6 +684,8 @@ export class AgentTurnRoundRunnerService {
     const modelVisibleResult =
       this.toolConfirmationService.buildModelVisibleResult(toolName, result);
 
+    state.allocatedCredits += result.allocatedCredits ?? 0;
+
     const durationMs = finishedAt - startTime;
     state.artifactMetadata.push(buildArtifactMetadata(result.data, context));
 
@@ -900,15 +909,16 @@ export class AgentTurnRoundRunnerService {
   ): Promise<AgentToolResult | null> {
     const { toolName } = invocation;
     const { onBeforeTool } = params.strategy ?? {};
+    const toolContext = buildToolExecutionContext(
+      params,
+      confirmed.confirmationContext,
+      currentOperatorMessage,
+    );
     const outcome = await raceToolExecution(
       this.toolExecutorService.executeTool(
         toolName,
         confirmed.parameters,
-        buildToolExecutionContext(
-          params,
-          confirmed.confirmationContext,
-          currentOperatorMessage,
-        ),
+        toolContext,
       ),
       {
         isCancelled: onBeforeTool
@@ -935,6 +945,18 @@ export class AgentTurnRoundRunnerService {
         creditsUsed: 0,
         error: `${toolName} did not finish within ${TOOL_EXECUTION_TIMEOUT_MS / 1000}s`,
         success: false,
+        // The abandoned call may still start its helper: keep its part aside.
+        ...(isSubAgentTool(toolName) && toolContext.creditBudget !== undefined
+          ? {
+              allocatedCredits: resolveHelperCreditBudget({
+                askCount: toolContext.subAgentAskCount ?? 0,
+                remainingCredits: toolContext.creditBudget,
+                requestedCredits: readRequestedHelperCredits(
+                  confirmed.parameters,
+                ),
+              }),
+            }
+          : {}),
       };
     }
     return outcome.value;

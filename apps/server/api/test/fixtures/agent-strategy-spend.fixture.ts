@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import {
+  BUDGETED_WORKFLOW_ID,
+  SPEND_RUN_METADATA_KEY,
+  SPEND_STRATEGY_METADATA_KEY,
+} from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import type { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
+import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
 import {
@@ -11,6 +17,7 @@ import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import {
   type Prisma,
   PrismaClient,
+  toPrismaJson,
   WorkflowExecutionStatus,
 } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -20,7 +27,9 @@ interface RunInput {
   strategy?: string;
   status?: WorkflowExecutionStatus;
   budget?: number;
-  metadata?: Record<string, string>;
+  metadata?: Record<string, unknown>;
+  /** The run's stored request, besides its budget. */
+  request?: Record<string, unknown>;
   isDeleted?: boolean;
   idempotencyKey?: string;
 }
@@ -140,16 +149,20 @@ export class AgentStrategySpendFixture {
         idempotencyKey: input.idempotencyKey,
         isDeleted: input.isDeleted ?? false,
         organizationId: this.organizationId,
-        result: {
+        result: toPrismaJson({
           inputValues: {
-            request:
-              input.budget === undefined ? {} : { creditBudget: input.budget },
+            request: {
+              ...input.request,
+              ...(input.budget === undefined
+                ? {}
+                : { creditBudget: input.budget }),
+            },
           },
           metadata: {
             ...(input.strategy ? { strategyId: input.strategy } : {}),
             ...input.metadata,
           },
-        },
+        }),
         status: input.status ?? WorkflowExecutionStatus.COMPLETED,
         userId: this.userId,
         workflowId: this.workflowId,
@@ -157,6 +170,47 @@ export class AgentStrategySpendFixture {
       },
     });
     return run.id;
+  }
+
+  /** Makes the runs' workflow the server's own, as the agent turn's is. */
+  async useSystemWorkflow(): Promise<void> {
+    const id = SYSTEM_WORKFLOW_PRINCIPAL_ID;
+    const { database } = this;
+    await database.user.createMany({
+      data: [{ handle: id, id }],
+      skipDuplicates: true,
+    });
+    await database.organization.createMany({
+      data: [{ id, label: id, slug: id, userId: id }],
+      skipDuplicates: true,
+    });
+    await database.workflow.updateMany({
+      data: { organizationId: id },
+      where: {
+        id: this.workflowId,
+        isDeleted: false,
+        organizationId: this.organizationId,
+      },
+    });
+  }
+
+  /** A helper turn given part of another run's budget. */
+  createHelper(parent: string, input: RunInput = {}): Promise<string> {
+    return this.createRun({
+      ...input,
+      metadata: {
+        canonicalId: BUDGETED_WORKFLOW_ID,
+        [SPEND_RUN_METADATA_KEY]: parent,
+        [SPEND_STRATEGY_METADATA_KEY]: this.strategyId,
+      },
+    });
+  }
+
+  async setStatus(run: string, status: WorkflowExecutionStatus): Promise<void> {
+    await this.database.workflowExecution.updateMany({
+      data: { status },
+      where: { id: run, isDeleted: false, organizationId: this.organizationId },
+    });
   }
 
   readRun(id: string) {

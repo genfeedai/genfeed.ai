@@ -1,4 +1,7 @@
-import { SPEND_STRATEGY_METADATA_KEY } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
+import {
+  SPEND_RUN_METADATA_KEY,
+  SPEND_STRATEGY_METADATA_KEY,
+} from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import {
   readRetryCreditBudget,
   reopenStrategyRun,
@@ -168,6 +171,46 @@ describe.skipIf(!connectionString)(
       await agents.spend(100);
 
       await expect(reopen(run)).rejects.toMatchObject({ limit: 'daily' });
+    });
+
+    it('keeps a retried helper inside the part it was given, tools included', async () => {
+      const parent = await agents.createRun({ strategy: agents.strategyId });
+      const helper = await agents.createHelper(parent, {
+        budget: 40,
+        status: WorkflowExecutionStatus.FAILED,
+      });
+      await agents.charge(5, { run: helper });
+      // A tool that bills itself charges on a run of its own.
+      const tool = await agents.createRun({
+        metadata: {
+          [SPEND_RUN_METADATA_KEY]: helper,
+          [SPEND_STRATEGY_METADATA_KEY]: agents.strategyId,
+        },
+      });
+      await agents.charge(25, { run: tool });
+
+      await expect(reopen(helper)).resolves.toBe(true);
+
+      await expect(retryBudget(helper)).resolves.toBe(10);
+    });
+
+    it('does not give a retried run what its helpers were given', async () => {
+      const run = await failedTurn(40, 10);
+      await agents.createHelper(run, { budget: 25 });
+
+      await expect(reopen(run)).resolves.toBe(true);
+
+      // 30 left, of which 25 stay set aside for the helper.
+      await expect(retryBudget(run)).resolves.toBe(30);
+      await expect(
+        agents
+          .spendService()
+          .readSpend(agents.organizationId, { id: agents.strategyId }),
+      ).resolves.toMatchObject({ day: { committedCredits: 15 } });
+
+      const spent = await failedTurn(40, 10);
+      await agents.createHelper(spent, { budget: 30 });
+      await expect(reopen(spent)).rejects.toMatchObject({ limit: 'run' });
     });
 
     it('has no retry budget for a run that was never retried', async () => {

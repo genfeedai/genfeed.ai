@@ -28,6 +28,9 @@ export const PROACTIVE_AGENT_TURN_SOURCE = 'proactive';
 /** The source of the turns `AgentRuntimeService` starts: campaign and event runs. */
 export const AGENT_RUNTIME_TURN_SOURCE = 'AgentRuntimeService.startTurn';
 
+/** The source of the turns a budgeted agent run starts for its helpers. */
+export const HELPER_AGENT_TURN_SOURCE = 'AgentSpawnService.spawnSubAgent';
+
 type SystemWorkflowGraphMetadata = {
   canonicalId: string;
   changeSummary?: string;

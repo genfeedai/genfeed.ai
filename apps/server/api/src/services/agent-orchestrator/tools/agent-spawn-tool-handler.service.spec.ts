@@ -118,12 +118,15 @@ describe('AgentSpawnToolHandler', () => {
         params,
         createContext({
           apiKeyContext: apiKeyContext as never,
+          autonomyMode: 'SUPERVISED',
           creditBudget: 25,
           initiatingPrincipal: initiatingPrincipal as never,
           isSubAgent: true,
           subAgentAskCount: 2,
           runId: 'run-1',
+          strategyId: 'strategy-1',
           threadId: 'thread-1',
+          turnModel: 'model-1',
         }),
       );
 
@@ -131,12 +134,36 @@ describe('AgentSpawnToolHandler', () => {
         parentContext: { apiKeyContext, initiatingPrincipal },
         parentLimits: {
           agentMode: 'manual',
+          autonomyMode: 'SUPERVISED',
           creditBudget: 25,
+          model: 'model-1',
+          // Never the agent a tool call named.
+          strategyId: 'strategy-1',
           isSubAgent: true,
           subAgentAskCount: 2,
           runId: 'run-1',
         },
       });
+
+      agentSpawnService.spawnSubAgent.mockResolvedValue({
+        allocatedCredits: 12,
+        creditsUsed: 0,
+        success: true,
+      });
+      const budgeted = createContext({ creditBudget: 25 });
+      await expect(
+        handler[method]({ ...params, creditBudget: 12 }, budgeted),
+      ).resolves.toMatchObject({ allocatedCredits: 12, creditsUsed: 0 });
+      expect(
+        agentSpawnService.spawnSubAgent.mock.lastCall?.[0].requestedCredits,
+      ).toBe(12);
+
+      const asks = agentSpawnService.spawnSubAgent.mock.calls.length;
+      for (const creditBudget of [0, -5, Number.NaN, '40'])
+        await expect(
+          handler[method]({ ...params, creditBudget }, budgeted),
+        ).resolves.toMatchObject({ success: false });
+      expect(agentSpawnService.spawnSubAgent.mock.calls).toHaveLength(asks);
     },
   );
 });
