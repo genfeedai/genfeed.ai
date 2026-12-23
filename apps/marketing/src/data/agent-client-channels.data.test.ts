@@ -33,6 +33,14 @@ describe('agent client channel pages', () => {
     },
   );
 
+  it('holds no sample prompt for a stand-alone X post to 280 characters', () => {
+    for (const client of agentClients) {
+      const page = buildAgentClientChannelPage(client, 'twitter');
+
+      expect(JSON.stringify(page)).not.toContain('280 characters');
+    }
+  });
+
   it('builds a unique title and a short description for every client and channel', () => {
     const titles = new Set<string>();
 
