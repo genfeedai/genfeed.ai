@@ -1,8 +1,20 @@
 import '@testing-library/jest-dom/vitest';
+import { queryClientWrapper } from '@app-tests/query-client.harness';
 import { readSignedOutMessage } from '@genfeedai/agent/stores/signed-out-message.store';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { TooltipProvider } from '@ui/primitives/tooltip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useConsentSlotStore } from '@/components/consent/consent-slot.store';
+import { pickCatalogTechniques } from '@/features/agents/start-screen/pick-techniques.util';
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
 import SignedOutStart from './SignedOutStart';
 
@@ -12,14 +24,21 @@ vi.mock('next-intl', async () => {
 });
 
 const navigationMock = vi.hoisted(() => ({
-  router: { prefetch: vi.fn() },
-  search: '',
+  router: {
+    back: vi.fn(),
+    forward: vi.fn(),
+    prefetch: vi.fn(),
+    push: vi.fn(),
+    replace: vi.fn(),
+  },
 }));
 
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
+  useParams: () => ({}),
+  usePathname: () => '/login/start',
   useRouter: () => navigationMock.router,
-  useSearchParams: () => new URLSearchParams(navigationMock.search),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 const desktopClientMock = vi.hoisted(() => ({ current: false }));
@@ -29,94 +48,129 @@ vi.mock('@genfeedai/config/deployment', async (importOriginal) => ({
   isDesktopClient: () => desktopClientMock.current,
 }));
 
-// CSS hides one of the two on each screen width; jsdom applies no CSS.
-const getSidebar = () => within(screen.getByRole('complementary'));
-const getPhoneBar = () => within(screen.getByRole('banner'));
+const TECHNIQUES = pickCatalogTechniques(WORKFLOW_CATALOG_DATA);
 
-const getComposer = () => screen.getByRole('textbox', { name: 'Message' });
-
-function send(message: string) {
-  fireEvent.change(getComposer(), { target: { value: message } });
-  fireEvent.keyDown(getComposer(), { key: 'Enter' });
+/** jsdom has no `matchMedia`: `isWide` picks the desktop or the phone layout. */
+function renderStart({ isWide = true } = {}) {
+  vi.stubGlobal('matchMedia', () =>
+    Object.assign(new EventTarget(), { matches: isWide }),
+  );
+  return render(
+    <TooltipProvider>
+      <SignedOutStart techniques={TECHNIQUES} />
+    </TooltipProvider>,
+    { wrapper: queryClientWrapper() },
+  );
 }
 
-/** jsdom has no `matchMedia`: a phone that a test can widen past `md`. */
-function stubScreenWidth() {
-  const query = Object.assign(new EventTarget(), { matches: false });
-  vi.stubGlobal('matchMedia', () => query);
-  return (isWide: boolean) =>
-    act(() => {
-      query.matches = isWide;
-      query.dispatchEvent(new Event('change'));
-    });
+const getComposer = () =>
+  screen.findByRole('textbox', { name: 'Conversation prompt' });
+const getSidebar = () => within(screen.getByTestId('app-sidebar'));
+const getTopbar = () =>
+  within(screen.getByTestId('app-protected-topbar-trailing'));
+const getStartScreen = () => within(screen.getByTestId('agent-start-screen'));
+
+async function type(text: string) {
+  await userEvent.type(await getComposer(), text);
+}
+
+const send = (text: string) => type(`${text}{Enter}`);
+
+/** Where the last button or link took the visitor. */
+function getOpenedHref(): string {
+  expect(navigationMock.router.push).toHaveBeenCalledTimes(1);
+  return navigationMock.router.push.mock.calls[0][0];
+}
+
+function openAccountMenu() {
+  fireEvent.pointerDown(
+    screen.getByRole('button', { name: 'Account, Open account menu' }),
+  );
+  return within(screen.getByRole('menu'));
 }
 
 describe('SignedOutStart', () => {
-  let setIsWide: ReturnType<typeof stubScreenWidth>;
   const fetchSpy = vi.fn();
 
   beforeEach(() => {
     localStorage.clear();
     desktopClientMock.current = false;
-    navigationMock.search = '';
+    navigationMock.router.push.mockReset();
     fetchSpy.mockReset();
     vi.stubGlobal('fetch', fetchSpy);
-    setIsWide = stubScreenWidth();
     // jsdom has no layout, so it does not implement scrolling.
     Element.prototype.scrollIntoView = vi.fn();
+    Document.prototype.elementFromPoint = () => null;
+    Range.prototype.getClientRects = () =>
+      document.createElement('div').getClientRects();
+    Range.prototype.getBoundingClientRect = () => new DOMRect();
   });
 
   afterEach(() => {
+    // Nothing on this page may ask the API for anything.
     expect(fetchSpy).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 
-  it('keeps a place for the privacy choice above the message box', () => {
-    render(<SignedOutStart />);
+  it('shows the example cards and techniques of the new-thread screen', async () => {
+    renderStart();
+    await getComposer();
 
-    const { slot } = useConsentSlotStore.getState();
-    expect(screen.getByRole('main')).toContainElement(slot);
-    expect(slot?.nextElementSibling).toContainElement(getComposer());
-  });
-
-  it('offers sign-in, an account and the Mac app before anything is typed', () => {
-    render(<SignedOutStart />);
-
-    for (const area of [getSidebar(), getPhoneBar()]) {
-      expect(area.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
-        'href',
-        '/login',
-      );
-      expect(
-        area.getByRole('link', { name: 'Create account' }),
-      ).toHaveAttribute('href', '/sign-up');
-    }
     expect(
-      getSidebar().getByRole('link', { name: 'Get the Mac app' }),
-    ).toHaveAttribute('href', DESKTOP_DOWNLOAD_URL);
-    expect(screen.getByRole('link', { name: 'Download' })).toHaveAttribute(
-      'href',
-      DESKTOP_DOWNLOAD_URL,
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'What do you want to make?',
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('navigation', { name: 'Breadcrumb' }),
+    ).toHaveTextContent('Agent/New Conversation');
+    expect(
+      getSidebar().getByRole('link', { name: 'New thread' }),
+    ).toHaveAttribute('aria-current', 'page');
+    const startHere = within(
+      getStartScreen().getByRole('region', { name: 'Start here' }),
     );
+    expect(startHere.getAllByRole('button')).toHaveLength(6);
+    expect(
+      within(
+        getStartScreen().getByRole('region', { name: 'Techniques' }),
+      ).getAllByRole('button'),
+    ).toHaveLength(8);
   });
 
-  it('answers a message with sign-in and keeps the words out of the link', () => {
-    render(<SignedOutStart />);
-    send('Make a secret reel');
+  it('sends a picked card and answers with sign-in', async () => {
+    renderStart();
+    const card = getStartScreen().getAllByRole('button')[0];
+    await userEvent.click(card);
 
-    expect(screen.getByText('Make a secret reel')).toBeVisible();
+    const kept = readSignedOutMessage();
+    expect(kept).toBeTruthy();
+    expect(screen.queryByTestId('agent-start-screen')).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent(
       "you're not signed in and have no credits",
     );
-    expect(getComposer()).toHaveValue('');
+    const href = screen
+      .getByRole('link', { name: 'Sign in and buy credits' })
+      .getAttribute('href');
+    expect(decodeURIComponent(href ?? '')).toContain('/agent/new?kept=');
+  });
+
+  it('shows a sent message, keeps it and leaves the words out of every link', async () => {
+    renderStart();
+    await send('Make a secret reel');
+
+    const message = await screen.findByText('Make a secret reel');
+    expect(message.closest('.ph-no-capture.ph-mask')).not.toBeNull();
     expect(readSignedOutMessage()).toBe('Make a secret reel');
+    expect(await getComposer()).toHaveTextContent('');
 
     const links = [
       screen.getByRole('link', { name: 'Sign in and buy credits' }),
-      ...screen.getAllByRole('link', { name: 'Sign in' }),
-      ...screen.getAllByRole('link', { name: 'Create account' }),
+      getTopbar().getByRole('link', { name: 'Sign in' }),
+      getTopbar().getByRole('link', { name: 'Create account' }),
+      getSidebar().getByRole('link', { name: 'Library' }),
     ];
-    expect(links).toHaveLength(5);
     for (const link of links) {
       const href = link.getAttribute('href');
       expect(decodeURIComponent(href ?? '')).toContain('/agent/new?kept=');
@@ -124,172 +178,170 @@ describe('SignedOutStart', () => {
     }
   });
 
-  it('signs in through the desktop app without offering the app itself', () => {
-    desktopClientMock.current = true;
-    render(<SignedOutStart />);
-
-    const expectOnlySignIn = () => {
-      for (const name of ['Download', 'Get the Mac app', 'Create account']) {
-        expect(screen.queryByRole('link', { name })).toBeNull();
-      }
-      for (const area of [getSidebar(), getPhoneBar()]) {
-        expect(area.getByRole('link', { name: 'Sign in' })).toBeVisible();
-      }
-    };
-    expectOnlySignIn();
-
-    send('Make a reel');
-
-    expectOnlySignIn();
-    for (const link of [
-      screen.getByRole('link', { name: 'Sign in and buy credits' }),
-      ...screen.getAllByRole('link', { name: 'Sign in' }),
-    ]) {
-      const href = link.getAttribute('href');
-      expect(href).toMatch(/^\/login\?/);
-      expect(decodeURIComponent(href ?? '')).toContain('/agent/new?kept=');
-    }
-  });
-
-  it('keeps every message that was sent', () => {
-    render(<SignedOutStart />);
-    send('Make a reel');
-    send('Make it short');
-
+  it('keeps every message that was sent, also after a new thread', async () => {
+    renderStart();
+    await send('Make a reel');
+    await send('Make it short');
     expect(readSignedOutMessage()).toBe('Make a reel\n\nMake it short');
-  });
 
-  it('does not send blank text, a new line or unfinished input', () => {
-    render(<SignedOutStart />);
-    send('   ');
-    fireEvent.change(getComposer(), { target: { value: 'Hello' } });
-    fireEvent.keyDown(getComposer(), { key: 'Enter', shiftKey: true });
-    fireEvent.keyDown(getComposer(), { isComposing: true, key: 'Enter' });
+    fireEvent.click(getSidebar().getByRole('link', { name: 'New thread' }));
+    expect(screen.queryByText('Make a reel')).toBeNull();
+    expect(screen.getByTestId('agent-start-screen')).toBeVisible();
 
-    expect(readSignedOutMessage()).toBeNull();
-    expect(getComposer()).toHaveValue('Hello');
-  });
-
-  it('fills the composer from a suggestion without sending it', () => {
-    render(<SignedOutStart />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Cut my podcast into shorts' }),
+    await send('And a cover');
+    expect(readSignedOutMessage()).toBe(
+      'Make a reel\n\nMake it short\n\nAnd a cover',
     );
+  });
 
-    expect(getComposer()).toHaveValue('Cut my podcast into shorts');
-    expect(getComposer()).toHaveFocus();
+  it('does not send blank text', async () => {
+    renderStart();
+    await send('   ');
+
     expect(readSignedOutMessage()).toBeNull();
+    expect(screen.getByTestId('agent-start-screen')).toBeVisible();
+  });
+
+  it('hides what is typed from session recordings', async () => {
+    renderStart();
+
+    expect(
+      (await getComposer()).closest('.ph-no-capture.ph-mask'),
+    ).not.toBeNull();
   });
 
   it.each([
-    ['Library', 'library'],
-    ['Calendar', 'calendar'],
-    ['Analytics', 'analytics'],
-  ])('labels what %s shows as a sample', (name, section) => {
-    const { rerender } = render(<SignedOutStart />);
-    const href = getSidebar().getByRole('link', { name }).getAttribute('href');
-    expect(href).toBe(`/login/start?section=${section}`);
+    ['Search', () => screen.getByRole('button', { name: 'Search' })],
+    ['Settings', () => screen.getByRole('button', { name: 'Settings' })],
+    ['Quick create', () => screen.getByRole('link', { name: 'Quick create' })],
+    ['Library', () => getSidebar().getByRole('link', { name: 'Library' })],
+    ['Calendar', () => getSidebar().getByRole('link', { name: 'Calendar' })],
+    ['Analytics', () => getSidebar().getByRole('link', { name: 'Analytics' })],
+    ['Sign in', () => getTopbar().getByRole('link', { name: 'Sign in' })],
+  ])('%s leads to sign-in and keeps an unsent draft', async (_name, find) => {
+    renderStart();
+    await type('Half a thought');
+    await userEvent.click(find());
 
-    navigationMock.search = href?.split('?')[1] ?? '';
-    rerender(<SignedOutStart />);
-
-    const main = within(screen.getByRole('main'));
-    expect(main.getByRole('heading', { level: 1, name })).toBeVisible();
-    expect(
-      main.getByText('Sample content. Sign in to see yours.'),
-    ).toBeVisible();
-    expect(getSidebar().getByRole('link', { name })).toHaveAttribute(
-      'aria-current',
-      'page',
+    await waitFor(() =>
+      expect(navigationMock.router.push).toHaveBeenCalledOnce(),
     );
-    expect(
-      getSidebar().getByRole('link', { name: 'New thread' }),
-    ).not.toHaveAttribute('aria-current');
+    const href = getOpenedHref();
+    expect(href).toMatch(/^\/login\?/);
+    expect(decodeURIComponent(href)).toContain('/agent/new?kept=');
+    expect(href).not.toContain('thought');
+    expect(readSignedOutMessage()).toBe('Half a thought');
   });
 
-  it('opens a new thread for a section it does not have', () => {
-    navigationMock.search = 'section=billing';
-    render(<SignedOutStart />);
+  it.each(['Attach files', 'Library'])(
+    'asks for sign-in when %s is picked in the prompt bar',
+    async (name) => {
+      const openFilePicker = vi.spyOn(HTMLInputElement.prototype, 'click');
+      renderStart();
+      await getComposer();
+      const shell = within(screen.getByTestId('agent-chat-input-shell'));
+      await userEvent.click(
+        shell.getByRole('button', { name: /add|attach|reference/i }),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: new RegExp(name, 'i') }),
+      );
 
-    expect(getComposer()).toBeVisible();
-    expect(
-      getSidebar().getByRole('link', { name: 'New thread' }),
-    ).toHaveAttribute('aria-current', 'page');
-  });
+      expect(getOpenedHref()).toBe('/login');
+      expect(openFilePicker).not.toHaveBeenCalled();
+      openFilePicker.mockRestore();
+    },
+  );
 
-  it('returns to the sent message after looking around', () => {
-    const { rerender } = render(<SignedOutStart />);
-    send('Make a reel');
-    navigationMock.search = 'section=library';
-    rerender(<SignedOutStart />);
-    expect(screen.queryByText('Make a reel')).toBeNull();
+  it('asks for sign-in when a file is pasted', async () => {
+    renderStart();
+    await getComposer();
+    const image = new File(['x'], 'shot.png', { type: 'image/png' });
+    fireEvent.paste(screen.getByTestId('agent-chat-input-shell'), {
+      clipboardData: {
+        files: [image],
+        getData: () => '',
+        items: [{ getAsFile: () => image, kind: 'file', type: 'image/png' }],
+      },
+    });
 
-    navigationMock.search = '';
-    rerender(<SignedOutStart />);
-
-    expect(screen.getByText('Make a reel')).toBeVisible();
-  });
-
-  it('keeps an unsent draft while looking around', () => {
-    const { rerender } = render(<SignedOutStart />);
-    fireEvent.change(getComposer(), { target: { value: 'Half a thought' } });
-    navigationMock.search = 'section=library';
-    rerender(<SignedOutStart />);
-    navigationMock.search = '';
-    rerender(<SignedOutStart />);
-
-    expect(getComposer()).toHaveValue('Half a thought');
+    expect(getOpenedHref()).toBe('/login');
   });
 
   it('lists the rest of the app under More, behind sign in', () => {
-    render(<SignedOutStart />);
+    renderStart();
     fireEvent.click(getSidebar().getByRole('button', { name: 'More' }));
 
     const menu = within(screen.getByTestId('app-sidebar-more-menu'));
     expect(
       menu.getByRole('link', { name: 'Messages: sign in to open' }),
-    ).toHaveAttribute('href', expect.stringMatching(/^\/login/));
+    ).toHaveAttribute('href', '/login');
     // Library has its own row, and nothing can be pinned without an account.
     expect(menu.queryByRole('link', { name: /^Library/ })).toBeNull();
     expect(menu.queryByRole('button')).toBeNull();
   });
 
-  it('starts a new thread from the Threads header, not from the pages', () => {
-    navigationMock.search = 'section=library';
-    render(<SignedOutStart />);
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  it('puts sign-in, an account and the Mac app in the account menu', () => {
+    renderStart();
+    const menu = openAccountMenu();
 
-    const menu = within(screen.getByRole('dialog', { name: 'Menu' }));
-    const pages = within(menu.getByTestId('app-sidebar-pages'));
-    expect(pages.queryByRole('link', { name: 'New thread' })).toBeNull();
-    const link = within(menu.getByTestId('app-sidebar-body')).getByRole(
-      'link',
-      { name: 'New thread' },
+    expect(menu.getByRole('menuitem', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/login',
     );
-    expect(link).toHaveAttribute('href', '/login/start');
-    fireEvent.click(link);
-
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      menu.getByRole('menuitem', { name: 'Create account' }),
+    ).toHaveAttribute('href', '/sign-up');
+    expect(
+      menu.getByRole('menuitem', { name: 'Get the Mac app' }),
+    ).toHaveAttribute('href', DESKTOP_DOWNLOAD_URL);
+    expect(menu.getAllByRole('menuitem')).toHaveLength(3);
   });
 
-  it('closes the phone menu once a page is picked', () => {
-    render(<SignedOutStart />);
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  it('signs in through the desktop app without offering the app itself', async () => {
+    desktopClientMock.current = true;
+    renderStart();
+    await send('Make a reel');
 
-    const menu = screen.getByRole('dialog', { name: 'Menu' });
-    expect(within(menu).getByText('Your threads show up here.')).toBeVisible();
-    fireEvent.click(within(menu).getByRole('link', { name: 'Library' }));
-
-    expect(screen.queryByRole('dialog')).toBeNull();
+    for (const name of ['Get the Mac app', 'Create account']) {
+      expect(screen.queryByRole('link', { name })).toBeNull();
+    }
+    expect(getTopbar().getByRole('link', { name: 'Sign in' })).toBeVisible();
+    expect(
+      openAccountMenu()
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Sign in']);
   });
 
-  it('closes the phone menu when the screen grows to show the sidebar', () => {
-    render(<SignedOutStart />);
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+  it('keeps a place for the privacy choice above the message box', async () => {
+    renderStart();
 
-    setIsWide(true);
+    const { slot } = useConsentSlotStore.getState();
+    expect(screen.getByRole('main')).toContainElement(slot);
+    const composer = await getComposer();
+    expect(
+      (slot as HTMLElement).compareDocumentPosition(composer) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 
-    expect(screen.queryByRole('dialog')).toBeNull();
+  it('opens the same menu in the phone drawer and closes it on a new thread', async () => {
+    renderStart({ isWide: false });
+    await act(async () => {});
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Open navigation menu' }),
+    );
+
+    const drawer = within(
+      await screen.findByRole('dialog', { name: 'Navigation' }),
+    );
+    expect(drawer.getByRole('link', { name: 'Library' })).toHaveAttribute(
+      'href',
+      '/login',
+    );
+    await userEvent.click(drawer.getByRole('link', { name: 'New thread' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
