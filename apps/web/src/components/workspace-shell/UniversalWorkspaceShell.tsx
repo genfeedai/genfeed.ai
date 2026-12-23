@@ -1249,7 +1249,7 @@ function UniversalWorkspaceShellContent({
           apiService={agentApiService}
           assistantHref={orgHref(APP_ROUTES.AGENT.ROOT)}
           getThreadHref={getThreadHref}
-          newThread={{ onOpen: dockThreads.startThread }}
+          onNewThread={dockThreads.startThread}
           threads={threads}
         />
       ),

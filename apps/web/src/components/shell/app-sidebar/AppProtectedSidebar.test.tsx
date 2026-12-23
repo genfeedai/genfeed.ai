@@ -127,14 +127,15 @@ vi.mock('@/components/workspace-shell/AgentThreadsPanel', () => ({
   default: ({
     assistantHref,
     brandId,
-    newThread,
+    isNewThreadOpen,
+    newThreadHref,
     paging,
   }: AgentThreadsPanelProps) => (
     <div data-testid="threads">
-      {newThread?.href ? (
+      {newThreadHref ? (
         <a
-          aria-current={newThread.isActive ? 'page' : undefined}
-          href={newThread.href}
+          aria-current={isNewThreadOpen ? 'page' : undefined}
+          href={newThreadHref}
         >
           New thread
         </a>

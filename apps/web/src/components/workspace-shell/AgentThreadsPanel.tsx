@@ -102,8 +102,10 @@ export default function AgentThreadsPanel({
   isLoading = false,
   isLoadingMoreResolved = false,
   isLoadingResolved = false,
-  newThread,
+  isNewThreadOpen = false,
+  newThreadHref,
   onLoadMoreResolved,
+  onNewThread,
   onOpenThread,
   onReopenThread,
   onRetryLoad,
@@ -631,7 +633,13 @@ export default function AgentThreadsPanel({
             />
           </>
         )}
-        {newThread ? <NewThreadButton {...newThread} /> : null}
+        {newThreadHref || onNewThread ? (
+          <NewThreadButton
+            href={newThreadHref}
+            isActive={isNewThreadOpen}
+            onOpen={onNewThread}
+          />
+        ) : null}
       </div>
 
       <div

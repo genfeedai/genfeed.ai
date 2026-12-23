@@ -427,14 +427,8 @@ function AppProtectedSidebarContent({
             brandId={brandId || null}
             getThreadHref={buildThreadHref}
             isAssistantOpen={agentPath === APP_ROUTES.AGENT.ROOT}
-            newThread={
-              isAgentAvailable
-                ? {
-                    href: newThreadHref,
-                    isActive: agentPath === APP_ROUTES.AGENT.NEW,
-                  }
-                : undefined
-            }
+            isNewThreadOpen={agentPath === APP_ROUTES.AGENT.NEW}
+            newThreadHref={isAgentAvailable ? newThreadHref : undefined}
             onReopenThread={resolution.reopenThread}
             onResolveThread={resolution.resolveThread}
             openThreadId={extractAgentConversationId(pathname)}

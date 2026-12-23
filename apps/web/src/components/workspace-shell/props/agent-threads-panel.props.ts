@@ -55,7 +55,7 @@ export interface NewThreadButtonProps {
   href?: string;
   /** That page is on screen. */
   isActive?: boolean;
-  onOpen?: () => void;
+  onOpen?: VoidFunction;
 }
 
 export interface AgentThreadsPanelProps {
@@ -67,6 +67,10 @@ export interface AgentThreadsPanelProps {
   assistantHref?: string;
   /** The assistant is the conversation on screen. */
   isAssistantOpen?: boolean;
+  /** The new thread's page, for a link in place of `onNewThread`. */
+  newThreadHref?: string;
+  /** The new thread's page is on screen. */
+  isNewThreadOpen?: boolean;
   /**
    * The workspace's current brand (the topbar's). The list shows only that
    * brand's threads and offers no filter of its own; leave out to list all.
@@ -95,8 +99,8 @@ export interface AgentThreadsPanelProps {
   isLoadingMoreResolved?: boolean;
   /** The first read of the resolved threads is still running. */
   isLoadingResolved?: boolean;
-  /** Starts a new thread, from the header. Leave out to hide the button. */
-  newThread?: NewThreadButtonProps;
+  /** Starts a new thread. Leave out to hide the button. */
+  onNewThread?: () => void;
   /** Loads the next page of resolved threads. Leave out to hide the action. */
   onLoadMoreResolved?: () => void | Promise<void>;
   /** Threads with a resolve or reopen in flight. */
