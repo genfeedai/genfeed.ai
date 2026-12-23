@@ -298,8 +298,8 @@ describe.skipIf(!connectionString)(
 
     it('takes a moved thread off its computer and moves its turn claim along', async () => {
       const s = await seed(prisma);
-      const { userId } = await prisma.brand.findUniqueOrThrow({
-        where: { id: s.brand },
+      const { userId } = await prisma.organization.findUniqueOrThrow({
+        where: { id: s.source },
       });
       const device = await prisma.agentDevice.create({
         data: {
