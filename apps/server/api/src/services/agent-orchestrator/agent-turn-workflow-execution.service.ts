@@ -1,9 +1,6 @@
 import { runWithGenerationEntry } from '@api/action-origin/action-origin.context';
 import { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
-import {
-  readRunSpend,
-  readRunSpendStrategyId,
-} from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
+import { readRunSpend } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { stricterAutonomyMode } from '@api/collections/agent-threads/utils/agent-thread-sub-agent.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
@@ -11,11 +8,6 @@ import { SettingsService } from '@api/collections/settings/services/settings.ser
 import { readRetryCreditBudget } from '@api/collections/workflow-executions/services/strategy-run-retry.util';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
-import {
-  AGENT_RUNTIME_TURN_SOURCE,
-  HELPER_AGENT_TURN_SOURCE,
-  PROACTIVE_AGENT_TURN_SOURCE,
-} from '@api/collections/workflows/system-workflow-definition';
 import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
@@ -49,6 +41,10 @@ import {
   buildSeedThreadTitle,
   maybeUpdateThreadTitle,
 } from '@api/services/agent-orchestrator/utils/agent-thread-title.util';
+import {
+  isHelperHeldToModeOnly,
+  isTrustedStrategyRun,
+} from '@api/services/agent-orchestrator/utils/agent-turn-limit-trust.util';
 import {
   optionalString,
   projectAgentTurnRequest,
@@ -110,35 +106,6 @@ export type AgentTurnWorkflowResult = {
 
 const ARCHIVED_THREAD_WRITE_ERROR =
   'This thread is archived. Unarchive it before sending messages or running actions.';
-
-/** Who the server says started a run that carries a strategy's limits. */
-const TRUSTED_STRATEGY_RUN_SOURCES: ReadonlySet<string> = new Set([
-  AGENT_RUNTIME_TURN_SOURCE,
-  PROACTIVE_AGENT_TURN_SOURCE,
-]);
-
-/**
- * Whether the server started this run under the strategy's limits: as one of
- * the strategy's own runs, or as a helper given part of such a run's budget.
- */
-function isTrustedStrategyRun(
-  metadata: Record<string, unknown>,
-  request: AgentChatRequest,
-  strategyId: string,
-): boolean {
-  if (metadata.source === HELPER_AGENT_TURN_SOURCE) {
-    return (
-      request.isSubAgent === true &&
-      request.creditBudget !== undefined &&
-      request.source !== 'proactive' &&
-      readRunSpendStrategyId({ result: { metadata } }) === strategyId
-    );
-  }
-  return (
-    TRUSTED_STRATEGY_RUN_SOURCES.has(String(metadata.source)) &&
-    metadata.strategyId === strategyId
-  );
-}
 
 /** A helper is held to the mode its parent ran in, and to its own if stricter. */
 function resolveTurnAutonomyMode(
@@ -365,16 +332,18 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
             select: { id: true },
           })
         : null;
-      // Strategy limits are honoured on runs of server-owned workflows only,
-      // where the server writes the source and strategy read below.
+      // Limits are honoured on runs of server-owned workflows only, where the
+      // server writes the source and strategy read here.
       if (
         execution?.workflow?.organizationId !== SYSTEM_WORKFLOW_PRINCIPAL_ID ||
-        !strategy ||
-        !isTrustedStrategyRun(metadata, request, strategy.id) ||
-        (metadata.source === 'proactive' &&
-          (request.source !== 'proactive' ||
-            thread.agentStrategyId !== strategy.id)) ||
-        (request.agentBrief !== undefined && request.source !== 'proactive')
+        !(
+          isHelperHeldToModeOnly(metadata, request) ||
+          (strategy &&
+            isTrustedStrategyRun(metadata, request, {
+              strategyId: strategy.id,
+              threadStrategyId: thread.agentStrategyId,
+            }))
+        )
       ) {
         throw new Error(
           'Agent execution limits require a trusted internal scoped strategy',
