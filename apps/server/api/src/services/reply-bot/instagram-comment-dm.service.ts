@@ -3,6 +3,7 @@ import { ProcessedTweetsService } from '@api/collections/processed-tweets/servic
 import type { ReplyBotConfigDocument } from '@api/collections/reply-bot-configs/schemas/reply-bot-config.schema';
 import { ReplyBotConfigsService } from '@api/collections/reply-bot-configs/services/reply-bot-configs.service';
 import type { InstagramCommentEvent } from '@api/collections/social-inbox/services/instagram-webhook.util';
+import { assertSenderPublishesBrand } from '@api/publish-approvals/publish-approval-authorization';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import {
   matchesCommentKeywords,
@@ -180,6 +181,11 @@ export class InstagramCommentDmService {
       }
 
       try {
+        await assertSenderPublishesBrand(this.prisma, {
+          actorUserId: rule.userId,
+          brandId: owner.brandId,
+          organizationId: owner.organizationId,
+        });
         await this.instagramService.sendPrivateReply(
           owner.organizationId,
           owner.brandId,

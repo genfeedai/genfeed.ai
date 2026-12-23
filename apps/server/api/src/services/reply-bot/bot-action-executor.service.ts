@@ -1,4 +1,5 @@
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
+import { assertSenderPublishesBrand } from '@api/publish-approvals/publish-approval-authorization';
 import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
@@ -7,6 +8,7 @@ import {
   normalizeReplyBotPlatform,
   unsupportedReplyBotPlatformMessage,
 } from '@api/services/reply-bot/reply-bot-platform.util';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ReplyBotPlatform } from '@genfeedai/contracts';
 import type {
   IReplyBotContentData,
@@ -19,11 +21,18 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
-import { Injectable, Optional } from '@nestjs/common';
+import { ForbiddenException, Injectable, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { TwitterApi } from 'twitter-api-v2';
 
 const LEADING_AT_SIGN_PATTERN = /^@/;
+
+/** Who a reply or direct message goes out for, and from which brand. */
+export interface ReplyBotSender {
+  actorUserId: string | null | undefined;
+  brandId: string | null | undefined;
+  organizationId: string;
+}
 
 @Traced()
 @Injectable()
@@ -34,6 +43,7 @@ export class BotActionExecutorService {
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
     private readonly instagramService: InstagramService,
+    private readonly prisma: PrismaService,
     @Optional() private readonly youtubeService: YoutubeService | undefined,
     @Optional() private readonly twitterService: TwitterService | undefined,
     @Optional() private readonly moduleRef?: ModuleRef,
@@ -217,13 +227,16 @@ export class BotActionExecutorService {
   }
 
   /**
-   * Post a reply routed by platform
+   * Post a reply routed by platform, for a sender who may publish to the brand
    */
-  postReply(
+  async postReply(
     credential: IReplyBotCredentialData,
     targetContent: IReplyBotContentData,
     replyText: string,
+    sender: ReplyBotSender,
   ): Promise<IReplyBotReplyResult> {
+    const refusal = await this.readSendRefusal(sender);
+    if (refusal) return { error: refusal, success: false };
     const platformInput = credential.platform ?? ReplyBotPlatform.TWITTER;
     const platform = normalizeReplyBotPlatform(platformInput);
 
@@ -239,22 +252,25 @@ export class BotActionExecutorService {
           replyText,
         );
       default:
-        return Promise.resolve({
+        return {
           error: unsupportedReplyBotPlatformMessage(platformInput),
           success: false,
-        });
+        };
     }
   }
 
   /**
-   * Send a DM routed by platform
+   * Send a DM routed by platform, for a sender who may publish to the brand
    */
-  sendDm(
+  async sendDm(
     credential: IReplyBotCredentialData,
     recipientUserId: string,
     message: string,
+    sender: ReplyBotSender,
     commentId?: string,
   ): Promise<IReplyBotDmResult> {
+    const refusal = await this.readSendRefusal(sender);
+    if (refusal) return { error: refusal, success: false };
     const platformInput = credential.platform ?? ReplyBotPlatform.TWITTER;
     const platform = normalizeReplyBotPlatform(platformInput);
 
@@ -269,10 +285,22 @@ export class BotActionExecutorService {
           commentId,
         );
       default:
-        return Promise.resolve({
+        return {
           error: unsupportedReplyBotPlatformMessage(platformInput),
           success: false,
-        });
+        };
+    }
+  }
+
+  private async readSendRefusal(
+    sender: ReplyBotSender,
+  ): Promise<string | undefined> {
+    try {
+      await assertSenderPublishesBrand(this.prisma, sender);
+      return undefined;
+    } catch (error: unknown) {
+      if (!(error instanceof ForbiddenException)) throw error;
+      return error.message;
     }
   }
 

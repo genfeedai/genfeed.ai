@@ -5,6 +5,7 @@ import { fillCommenterName } from '@api/collections/social-inbox/services/social
 import { SocialAdapterFactory } from '@api/collections/workflows/services/adapters/social-adapter.factory';
 import { YoutubeSocialAdapter } from '@api/collections/workflows/services/adapters/youtube-social.adapter';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
+import { assertSenderPublishesBrand } from '@api/publish-approvals/publish-approval-authorization';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { isTwitterCreditsDepletedError } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
@@ -467,6 +468,11 @@ export class WorkflowSocialExecutorRegistrarService {
       return this.publishSocialInboxReply(params, conversationId);
     }
 
+    await assertSenderPublishesBrand(this.prisma, {
+      actorUserId: params.userId,
+      brandId: params.brandId,
+      organizationId: params.organizationId,
+    });
     // Outside the Inbox no commenter is known, so {{name}} is left out.
     return requireSocialAdapter(
       this.socialAdapterFactory,
@@ -477,11 +483,16 @@ export class WorkflowSocialExecutorRegistrarService {
     });
   }
 
-  private sendDm(params: Parameters<DmSender>[0]): ReturnType<DmSender> {
+  private async sendDm(params: Parameters<DmSender>[0]): ReturnType<DmSender> {
     if (params.conversationId) {
       return this.sendSocialInboxDm(params);
     }
 
+    await assertSenderPublishesBrand(this.prisma, {
+      actorUserId: params.userId,
+      brandId: params.brandId,
+      organizationId: params.organizationId,
+    });
     return requireSocialAdapter(
       this.socialAdapterFactory,
       params.platform,

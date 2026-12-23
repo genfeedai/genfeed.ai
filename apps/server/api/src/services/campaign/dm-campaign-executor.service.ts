@@ -407,10 +407,16 @@ export class DmCampaignExecutorService implements OnModuleInit {
         )
       : null;
     if (!credential) throw new Error('Campaign DM credential is unavailable');
+    const { campaign } = await this.loadWorkflowRecords(state);
     const sendResult = await this.botActionExecutorService.sendDm(
       credential,
       this.requiredString(state.recipientUserId, 'recipientUserId'),
       this.requiredString(state.dmText, 'dmText'),
+      {
+        actorUserId: resolveCampaignScope(campaign).userId,
+        brandId: credential.brandId,
+        organizationId: state.organizationId,
+      },
     );
     return { ...state, sendResult };
   }

@@ -229,6 +229,7 @@ export class TwitterPipelineService implements OnModuleInit {
     orgId: string,
     brandId: string,
     request: TwitterPublishRequest,
+    actorUserId: string | undefined,
   ): Promise<ITwitterPublishResult> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -240,6 +241,7 @@ export class TwitterPipelineService implements OnModuleInit {
           canonicalId: definition.canonicalId,
           inputValues: {
             request: {
+              actorUserId,
               brandId,
               ...(request.credentialId
                 ? { credentialId: request.credentialId }
@@ -414,6 +416,11 @@ export class TwitterPipelineService implements OnModuleInit {
               text: '',
             },
             publish.request.text,
+            {
+              actorUserId: publish.actorUserId,
+              brandId: publish.brandId,
+              organizationId: publish.organizationId,
+            },
           )
         : publish.request.type === 'quote'
           ? await this.botActionExecutorService.postQuoteTweet(
@@ -551,6 +558,7 @@ Rules:
   }
 
   private readPublishRequest(input: Record<string, unknown>): {
+    actorUserId: string | undefined;
     brandId: string;
     organizationId: string;
     request: TwitterPublishRequest;
@@ -566,6 +574,10 @@ Rules:
       throw new Error(`Unsupported X publish type: ${String(type)}`);
     }
     return {
+      actorUserId:
+        typeof request.actorUserId === 'string'
+          ? request.actorUserId
+          : undefined,
       brandId: this.requiredString(request.brandId, 'brandId'),
       organizationId: this.requiredString(
         request.organizationId,

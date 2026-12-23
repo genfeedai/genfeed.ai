@@ -6,6 +6,7 @@ import {
 } from '@api/action-origin/youtube-app-only.testing';
 import { AuthorReplyLoopService } from '@api/services/reply-bot/author-reply-loop.service';
 import {
+  AUTHOR_REPLY_ACTION_IDS,
   buildAuthorReplyDraftWorkflowDefinition,
   buildAuthorReplySendWorkflowDefinition,
 } from '@api/services/reply-bot/author-reply-workflow-definition';
@@ -347,6 +348,68 @@ describe('AuthorReplyLoopService', () => {
     );
     expect(result.success).toBe(true);
     expect(result.contentId).toBe('x-reply-1');
+  });
+
+  it('sends a reply for the person who asked for it', async () => {
+    credentialsService.findOne.mockResolvedValue({
+      accessToken: 'token',
+      id: 'x-cred',
+    });
+    replyBotConfigsService.find.mockResolvedValue([
+      {
+        brandId: 'brand-1',
+        config: { credentialId: 'x-cred' },
+        id: 'bot-x',
+        platform: 'twitter',
+        type: 'comment_responder',
+      },
+    ]);
+    const botActionExecutor = {
+      postReply: vi.fn().mockResolvedValue({ success: true }),
+    };
+    new AuthorReplyLoopService(
+      prisma as never,
+      logger as never,
+      socialMonitorService as never,
+      replyGenerationService as never,
+      systemWorkflowRunner as never,
+      replyBotConfigsService as never,
+      credentialsService as never,
+      processedTweetsService as never,
+      xActivitySubscriptionService as never,
+      replyIntentClassifierService as never,
+      undefined,
+      botActionExecutor as never,
+    ).onModuleInit();
+    const send = [...systemWorkflowRunner.registerAction.mock.calls]
+      .reverse()
+      .find(([actionId]) => actionId === AUTHOR_REPLY_ACTION_IDS.SEND)?.[1] as (
+      action: unknown,
+    ) => Promise<unknown>;
+
+    await send({
+      input: {
+        state: {
+          credentialId: 'x-cred',
+          platform: 'twitter',
+          replyText: 'Thanks!',
+          request: {
+            brandId: 'brand-1',
+            commentAuthor: 'reader',
+            commentId: 'c1',
+            commentText: 'Great point',
+            organizationId: 'org-1',
+            userId: 'user-1',
+          },
+        },
+      },
+    });
+
+    expect(botActionExecutor.postReply.mock.calls[0]?.[3]).toEqual({
+      actorUserId: 'user-1',
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+    });
   });
 
   it('sends YouTube replies via YouTube credential and executor', async () => {

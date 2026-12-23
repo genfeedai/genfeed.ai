@@ -1,4 +1,7 @@
-import { assertActorPublishesBrand } from '@api/publish-approvals/publish-approval-authorization';
+import {
+  assertActorPublishesBrand,
+  assertSenderPublishesBrand,
+} from '@api/publish-approvals/publish-approval-authorization';
 import { PublishApprovalsService } from '@api/publish-approvals/publish-approvals.service';
 import {
   CredentialPlatform,
@@ -84,6 +87,61 @@ describe.each(RESTRICTED_ROLES)('publishing as a %s', (role) => {
       expect(prisma.member.findFirst).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('a send that needs no publish approval', () => {
+  const send = (
+    prisma: { member: unknown },
+    actorUserId: string | null,
+    brandId: string | null = 'brand-1',
+  ) =>
+    assertSenderPublishesBrand(prisma as never, {
+      actorUserId,
+      brandId,
+      organizationId: 'org-1',
+    });
+
+  it('goes out for a member assigned the brand', async () => {
+    const prisma = membership(MemberRole.CREATOR, ['brand-1']);
+
+    await expect(send(prisma, 'user-1')).resolves.toBeUndefined();
+  });
+
+  it.each([
+    ['another brand', 'user-1', 'brand-2'],
+    ['no brand on the account', 'user-1', null],
+    ['nobody to send for', null, 'brand-1'],
+  ])('is refused with %s', async (_label, actorUserId, brandId) => {
+    const prisma = membership(MemberRole.CREATOR, ['brand-1']);
+
+    await expect(send(prisma, actorUserId, brandId)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it('is refused for someone who is no longer a member', async () => {
+    const prisma = membership(MemberRole.CREATOR, ['brand-1']);
+    prisma.state.isMember = false;
+
+    await expect(send(prisma, 'user-1')).rejects.toThrow(ForbiddenException);
+  });
+
+  it('is refused when membership cannot be read', async () => {
+    await expect(
+      assertSenderPublishesBrand(undefined, {
+        actorUserId: 'user-1',
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('is not limited on self-hosted', async () => {
+    runtime.cloud = false;
+    const prisma = membership(MemberRole.CREATOR, []);
+
+    await expect(send(prisma, null)).resolves.toBeUndefined();
+  });
 });
 
 describe('publishing as an owner or admin', () => {

@@ -153,17 +153,19 @@ describe('TwitterPipelineService workflow boundary', () => {
       result: { success: true },
     });
 
-    await service.publish('org-1', 'brand-1', {
-      credentialId: 'credential-1',
-      text: 'Hello',
-      type: 'original',
-    });
+    await service.publish(
+      'org-1',
+      'brand-1',
+      { credentialId: 'credential-1', text: 'Hello', type: 'original' },
+      'user-1',
+    );
 
     expect(runner.runWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({
         canonicalId: 'twitter.pipeline.publish',
         inputValues: {
           request: {
+            actorUserId: 'user-1',
             brandId: 'brand-1',
             credentialId: 'credential-1',
             organizationId: 'org-1',
@@ -173,6 +175,51 @@ describe('TwitterPipelineService workflow boundary', () => {
         },
       }),
     );
+  });
+});
+
+describe('TwitterPipelineService publish action', () => {
+  it('posts a reply for the member who published it', async () => {
+    const postReply = vi.fn().mockResolvedValue({ success: true });
+    const actions = new Map<string, (request: unknown) => Promise<unknown>>();
+    new TwitterPipelineService(
+      { error: vi.fn(), log: vi.fn() } as never,
+      {} as never,
+      {} as never,
+      { postReply } as never,
+      {
+        resolveBrandAccount: async () => ({
+          accessToken: 'token',
+          id: 'credential-1',
+        }),
+      } as never,
+      {
+        registerAction: (
+          id: string,
+          handler: (request: unknown) => Promise<unknown>,
+        ) => actions.set(id, handler),
+      } as never,
+    ).onModuleInit();
+
+    await actions.get(TWITTER_PIPELINE_ACTION_IDS.PUBLISH_SEND)?.({
+      input: {
+        credential: { credentialId: 'credential-1' },
+        request: {
+          actorUserId: 'user-1',
+          brandId: 'brand-1',
+          organizationId: 'org-1',
+          targetTweetId: 'tweet-1',
+          text: 'Hello',
+          type: 'reply',
+        },
+      },
+    });
+
+    expect(postReply.mock.calls[0]?.[3]).toEqual({
+      actorUserId: 'user-1',
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+    });
   });
 });
 

@@ -15,11 +15,18 @@ vi.mock('twitter-api-v2', () => ({
   TwitterApi: MockTwitterApi,
 }));
 
+const runtime = vi.hoisted(() => ({ cloud: false }));
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => runtime.cloud,
+}));
+
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { BotActionExecutorService } from '@api/services/reply-bot/bot-action-executor.service';
-import { ReplyBotPlatform } from '@genfeedai/contracts';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { MemberRole, ReplyBotPlatform } from '@genfeedai/contracts';
 import type {
   IReplyBotContentData,
   IReplyBotCredentialData,
@@ -31,6 +38,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 type BotActionExecutorRouting = {
   postTwitterReply: BotActionExecutorService['postReply'];
   sendTwitterDm: BotActionExecutorService['sendDm'];
+};
+
+const SENDER = {
+  actorUserId: 'user-1',
+  brandId: 'brand-1',
+  organizationId: 'org-1',
 };
 
 describe('BotActionExecutorService', () => {
@@ -62,13 +75,19 @@ describe('BotActionExecutorService', () => {
     postTweet: vi.fn(),
   };
 
+  const mockPrisma = {
+    member: { findFirst: vi.fn() },
+  };
+
   beforeEach(async () => {
+    runtime.cloud = false;
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         BotActionExecutorService,
         { provide: ConfigService, useValue: mockConfigService },
         { provide: LoggerService, useValue: mockLoggerService },
         { provide: InstagramService, useValue: mockInstagramService },
+        { provide: PrismaService, useValue: mockPrisma },
         { provide: YoutubeService, useValue: mockYoutubeService },
         { provide: TwitterService, useValue: mockTwitterService },
       ],
@@ -83,6 +102,64 @@ describe('BotActionExecutorService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe.each([
+    ['is assigned the brand', ['brand-1'], true],
+    ['is assigned another brand', ['brand-2'], false],
+    ['has no brand', [] as string[], false],
+  ])('hosted, when the sender %s', (_label, brandIds, isSent) => {
+    const credential = {
+      accessToken: 'token',
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      platform: ReplyBotPlatform.INSTAGRAM,
+    } as IReplyBotCredentialData;
+
+    beforeEach(() => {
+      runtime.cloud = true;
+      mockPrisma.member.findFirst.mockResolvedValue({
+        brands: brandIds.map((id) => ({ id })),
+        role: { key: MemberRole.CREATOR },
+      });
+      mockInstagramService.postComment.mockResolvedValue({ commentId: 'c-1' });
+      mockInstagramService.sendPrivateReply.mockResolvedValue('m-1');
+    });
+
+    it('replies only when assigned', async () => {
+      const result = await service.postReply(
+        credential,
+        {
+          authorId: 'author-1',
+          authorUsername: 'user1',
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+          id: 'media-1',
+          text: 'question',
+        },
+        'answer',
+        SENDER,
+      );
+
+      expect(result.success).toBe(isSent);
+      expect(mockInstagramService.postComment.mock.calls.length > 0).toBe(
+        isSent,
+      );
+    });
+
+    it('sends a direct message only when assigned', async () => {
+      const result = await service.sendDm(
+        credential,
+        'recipient-1',
+        'hello',
+        SENDER,
+        'comment-1',
+      );
+
+      expect(result.success).toBe(isSent);
+      expect(mockInstagramService.sendPrivateReply.mock.calls.length > 0).toBe(
+        isSent,
+      );
+    });
   });
 
   describe('postReply', () => {
@@ -126,6 +203,7 @@ describe('BotActionExecutorService', () => {
           credential,
           targetContent,
           'Nice post!',
+          SENDER,
         );
 
         expect(result.success).toBe(isSupported);
@@ -171,6 +249,7 @@ describe('BotActionExecutorService', () => {
         credential,
         targetContent,
         'Nice post!',
+        SENDER,
       );
 
       expect(result.success).toBe(true);
@@ -201,6 +280,7 @@ describe('BotActionExecutorService', () => {
         credential,
         targetContent,
         'reply',
+        SENDER,
       );
 
       expect(result.success).toBe(false);
@@ -226,6 +306,7 @@ describe('BotActionExecutorService', () => {
         credential,
         targetContent,
         'Thanks for watching!',
+        SENDER,
       );
 
       expect(result.success).toBe(false);
@@ -252,6 +333,7 @@ describe('BotActionExecutorService', () => {
         credential,
         targetContent,
         'reply',
+        SENDER,
       );
 
       expect(result.success).toBe(false);
@@ -273,6 +355,7 @@ describe('BotActionExecutorService', () => {
         credential,
         targetContent,
         'Thanks!',
+        SENDER,
       );
 
       expect(result).toEqual({
@@ -303,6 +386,7 @@ describe('BotActionExecutorService', () => {
         credential,
         targetContent,
         'Thanks!',
+        SENDER,
       );
 
       expect(result.success).toBe(true);
@@ -321,6 +405,7 @@ describe('BotActionExecutorService', () => {
         { accessToken: 'oauth2-access', platform: ReplyBotPlatform.TWITTER },
         targetContent,
         'See https://youtu.be/dQw4w9WgXcQ?utm_source=x',
+        SENDER,
       );
 
       expect(mockTweet.mock.lastCall?.[0]).toBe(
@@ -343,6 +428,7 @@ describe('BotActionExecutorService', () => {
         credential,
         targetContent,
         'Legacy reply',
+        SENDER,
       );
 
       expect(result.success).toBe(true);
@@ -375,6 +461,7 @@ describe('BotActionExecutorService', () => {
         credential,
         targetContent,
         'Thanks!',
+        SENDER,
       );
 
       expect(result.success).toBe(false);
@@ -434,6 +521,7 @@ describe('BotActionExecutorService', () => {
         text: 'question',
       },
       'answer',
+      SENDER,
     );
     expect(result).toMatchObject({ success: true, contentId: 'reply' });
     expect(mockInstagramService.replyToComment).toHaveBeenCalledWith(
@@ -456,6 +544,7 @@ describe('BotActionExecutorService', () => {
       } as IReplyBotCredentialData,
       'author',
       'hello',
+      SENDER,
       'comment',
     );
     expect(result).toMatchObject({ success: true, contentId: 'reply' });
@@ -498,6 +587,7 @@ describe('BotActionExecutorService', () => {
           credential,
           'recipient-1',
           'Hello!',
+          SENDER,
         );
 
         expect(result.success).toBe(isSupported);
@@ -529,7 +619,12 @@ describe('BotActionExecutorService', () => {
       };
       mockInstagramService.sendDirectMessage.mockResolvedValue('message-1');
 
-      const result = await service.sendDm(credential, 'recipient-1', 'Hello!');
+      const result = await service.sendDm(
+        credential,
+        'recipient-1',
+        'Hello!',
+        SENDER,
+      );
 
       expect(result.success).toBe(true);
       expect(mockInstagramService.sendDirectMessage).toHaveBeenCalledWith(
@@ -547,7 +642,12 @@ describe('BotActionExecutorService', () => {
         platform: ReplyBotPlatform.INSTAGRAM,
       };
 
-      const result = await service.sendDm(credential, 'recipient-1', 'Hello!');
+      const result = await service.sendDm(
+        credential,
+        'recipient-1',
+        'Hello!',
+        SENDER,
+      );
 
       expect(result.success).toBe(false);
       expect(result.error).toContain('organizationId and brandId required');
