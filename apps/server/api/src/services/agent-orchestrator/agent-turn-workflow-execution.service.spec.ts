@@ -120,6 +120,7 @@ function setup(
     },
     { upsertBinding: vi.fn() },
     workflows,
+    { runHosted: (_input: unknown, run: () => Promise<unknown>) => run() },
   ]) as AgentTurnWorkflowExecutionService;
   return {
     countMessages,

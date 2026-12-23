@@ -31,6 +31,9 @@ export function readAgentThreadExternalRuntime(
       : null;
 
   return {
+    ...(typeof stored.deviceId === 'string'
+      ? { deviceId: stored.deviceId }
+      : {}),
     runtimeKey: stored.runtimeKey,
     sessionId,
     updatedAt:

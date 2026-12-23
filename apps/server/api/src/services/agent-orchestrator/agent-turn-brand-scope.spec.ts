@@ -221,6 +221,7 @@ function buildQueuedTurnHarness(keyState: KeyState) {
     },
     { upsertBinding: async () => undefined },
     workflowRunner,
+    { runHosted: (_input: unknown, run: () => Promise<unknown>) => run() },
   ]) as AgentTurnWorkflowExecutionService;
   turnService.onModuleInit();
 

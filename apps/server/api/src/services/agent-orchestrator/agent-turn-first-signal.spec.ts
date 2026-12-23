@@ -137,6 +137,7 @@ function setup() {
     lane,
     { upsertBinding: vi.fn() },
     {},
+    { runHosted: (_input: unknown, run: () => Promise<unknown>) => run() },
   ];
   const service = Reflect.construct(
     AgentTurnWorkflowExecutionService,

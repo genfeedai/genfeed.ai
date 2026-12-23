@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { getActionOriginContext } from '@api/action-origin/action-origin.context';
 import { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
+import { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import { buildModelChoicesConfig } from '@api/collections/agent-threads/utils/agent-thread-model-choices.util';
 import { SettingsService } from '@api/collections/settings/services/settings.service';
 import { normalizeRequestedSkillSlugs } from '@api/collections/skills/utils/requested-skill-slugs.util';
@@ -137,6 +138,7 @@ export class AgentTurnAcceptanceService {
     private readonly agentMessagesService: AgentMessagesService,
     private readonly threadEngine: AgentThreadEngineService,
     private readonly streamPublisher: AgentStreamPublisherService,
+    private readonly turnClaims: AgentTurnClaimsService,
     @Optional()
     private readonly settingsService?: SettingsService,
   ) {}
@@ -184,6 +186,10 @@ export class AgentTurnAcceptanceService {
       );
     }
     if (existingThread) {
+      await this.turnClaims.assertNotRunningLocally(
+        threadId,
+        context.organizationId,
+      );
       assertThreadMatchesScope(existingThread, existingScope);
     }
     if (request.agentType === AgentType.BRAND_INTERVIEW) {

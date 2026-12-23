@@ -57,6 +57,7 @@ describe('AgentTurnAcceptanceService', () => {
   const streamPublisher = { publishTurnAccepted: vi.fn() };
 
   const threadEngine = { getSnapshot: vi.fn(), resolveInputRequest: vi.fn() };
+  const turnClaims = { assertNotRunningLocally: vi.fn() };
   let service: AgentTurnAcceptanceService;
 
   beforeEach(() => {
@@ -70,6 +71,7 @@ describe('AgentTurnAcceptanceService', () => {
       agentMessagesService as never,
       threadEngine as never,
       streamPublisher as never,
+      turnClaims as never,
     );
     scopeService.prepareForTurn.mockResolvedValue({
       initialBrandId: 'brand-1',
@@ -118,6 +120,34 @@ describe('AgentTurnAcceptanceService', () => {
         }),
     );
     agentMessagesService.addMessage.mockResolvedValue({});
+  });
+
+  it('queues nothing while a computer runs a turn in the thread', async () => {
+    scopeService.prepareForTurn.mockResolvedValue({
+      existingScope: { contextVersion: 1, threadId: 'thread-1' },
+    });
+    prisma.agentThread.findFirstOrThrow.mockResolvedValue({
+      brandId: null,
+      contextVersion: 1,
+      id: 'thread-1',
+      status: 'active',
+    });
+    turnClaims.assertNotRunningLocally.mockRejectedValue(
+      new Error('running on a computer'),
+    );
+
+    await expect(
+      service.accept(
+        { clientRequestId: 'r-1', content: 'Hi', threadId: 'thread-1' },
+        { organizationId: 'org-1', userId: 'user-1' },
+      ),
+    ).rejects.toThrow('running on a computer');
+    expect(turnClaims.assertNotRunningLocally).toHaveBeenCalledWith(
+      'thread-1',
+      'org-1',
+    );
+    expect(workflowRunner.enqueueWorkflow).not.toHaveBeenCalled();
+    expect(agentMessagesService.addMessage).not.toHaveBeenCalled();
   });
 
   it('creates the conversation with the picks made before its first message', async () => {

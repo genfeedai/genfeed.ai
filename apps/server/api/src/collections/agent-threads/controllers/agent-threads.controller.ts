@@ -7,6 +7,7 @@ import { UpdateAgentThreadDto } from '@api/collections/agent-threads/dto/update-
 import { UpdateAgentThreadContextDto } from '@api/collections/agent-threads/dto/update-agent-thread-context.dto';
 import { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
+import { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import {
   buildAgentThreadActor,
   resolveAgentThreadReadOrganizationId,
@@ -45,6 +46,7 @@ import { AgentScopeContextService } from '@api/index';
 import { setRequestMediaScope } from '@api/services/media-urls/request-media-scope';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { AgentThreadStatus, ApiKeyScope } from '@genfeedai/contracts';
+import { isAgentExternalRuntimeKey } from '@genfeedai/contracts/constants';
 import {
   AgentThreadSerializer,
   ThreadMessageSerializer,
@@ -79,6 +81,7 @@ export class AgentThreadsController {
     private readonly teammateMentionsService: TeammateMentionsService,
     private readonly usersService: UsersService,
     private readonly loggerService: LoggerService,
+    private readonly agentTurnClaimsService: AgentTurnClaimsService,
   ) {}
 
   @TenantReadPolicy('owner')
@@ -428,6 +431,10 @@ export class AgentThreadsController {
       });
       if (!owned) throw new NotFoundException('Thread', threadId);
       assertThreadArchivable(owned, body.status);
+      // Choosing Genfeed is how a member takes a thread off a computer.
+      if (body.runtimeKey && !isAgentExternalRuntimeKey(body.runtimeKey)) {
+        await this.agentTurnClaimsService.moveToCloud(threadId, organizationId);
+      }
       const updated =
         body.status === AgentThreadStatus.ARCHIVED
           ? await this.agentThreadsService.archiveThread(
