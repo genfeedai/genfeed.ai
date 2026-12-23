@@ -12,6 +12,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { TooltipProvider } from '@ui/primitives/tooltip';
+import { use } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useConsentSlotStore } from '@/components/consent/consent-slot.store';
 import { pickCatalogTechniques } from '@/features/agents/start-screen/pick-techniques.util';
@@ -47,6 +48,21 @@ vi.mock('@genfeedai/config/deployment', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@genfeedai/config/deployment')>()),
   isDesktopClient: () => desktopClientMock.current,
 }));
+
+/** Every place that asked who is signed in, and whether it was told "nobody". */
+const identityReads = vi.hoisted(() => ({ inSignedOutScope: [] as boolean[] }));
+
+vi.mock('@genfeedai/auth-client', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@genfeedai/auth-client')>();
+  return {
+    ...actual,
+    useBetterAuthIdentity: () => {
+      identityReads.inSignedOutScope.push(use(actual.SignedOutScopeContext));
+      return actual.useBetterAuthIdentity();
+    },
+  };
+});
 
 const TECHNIQUES = pickCatalogTechniques(WORKFLOW_CATALOG_DATA);
 
@@ -109,6 +125,10 @@ describe('SignedOutStart', () => {
   afterEach(() => {
     // Nothing on this page may ask the API for anything.
     expect(fetchSpy).not.toHaveBeenCalled();
+    // Outside the scope this read subscribes to the session and requests it.
+    expect(identityReads.inSignedOutScope.length).toBeGreaterThan(0);
+    expect(identityReads.inSignedOutScope).not.toContain(false);
+    identityReads.inSignedOutScope.length = 0;
     vi.unstubAllGlobals();
   });
 
