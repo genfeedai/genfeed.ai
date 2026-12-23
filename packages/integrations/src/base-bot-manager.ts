@@ -1,4 +1,7 @@
-import type { IntegrationPlatform } from '@genfeedai/contracts';
+import {
+  type IntegrationPlatform,
+  IntegrationStatus,
+} from '@genfeedai/contracts';
 import { redactSensitiveValue } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import {
   INTEGRATION_EVENTS,
@@ -212,7 +215,7 @@ export abstract class BaseBotManager<TBotInstance = unknown>
   protected async fetchAndAddIntegration(integrationId: string): Promise<void> {
     try {
       const integration = await this.loadUsableIntegration(integrationId);
-      if (integration) {
+      if (integration?.status === IntegrationStatus.ACTIVE) {
         await this.addIntegration(integration);
       }
     } catch (error) {
@@ -228,8 +231,15 @@ export abstract class BaseBotManager<TBotInstance = unknown>
   ): Promise<void> {
     try {
       const integration = await this.loadUsableIntegration(integrationId);
-      if (integration) {
+      if (!integration) {
+        return;
+      }
+      // Startup only loads active integrations, but this lookup returns any
+      // status, so pausing one has to stop its bot here.
+      if (integration.status === IntegrationStatus.ACTIVE) {
         await this.updateIntegration(integration);
+      } else {
+        await this.removeIntegration(integrationId);
       }
     } catch (error) {
       this.logger.error(
