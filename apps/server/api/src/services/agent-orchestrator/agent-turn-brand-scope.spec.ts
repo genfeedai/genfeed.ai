@@ -685,7 +685,7 @@ describe('queued and resumed agent turns preserve API key brand limits', () => {
       toolContext,
     );
     expect(emptyResult.success).toBe(false);
-    expect(emptyResult.error).toContain('was not found or is disconnected');
+    expect(emptyResult.error).toContain('No brand is assigned to you');
     expect(harness.getAdapter).not.toHaveBeenCalled();
 
     // 3. An unlimited key (allowedBrandIds: undefined) can still reach the credential.
