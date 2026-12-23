@@ -153,8 +153,9 @@ export interface CreatorPostMediaProps {
   alt: string;
   media: CreatorPostMediaItem[];
   /**
-   * The post the media belongs to. When set, pictures are served from the
-   * post's permanent resized addresses (#11617) instead of the signed original.
+   * The post the media belongs to. When set, media is served from the post's
+   * permanent addresses (#11617) instead of signed links, which expire while
+   * the page that carries them is still cached.
    */
   rendition?: { handle: string; postId: string };
 }

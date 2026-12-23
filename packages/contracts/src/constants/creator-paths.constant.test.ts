@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   articleHandle,
   creatorAnalyticsPath,
+  creatorArticleMediaPath,
   creatorArticlePath,
   creatorArticlePreviewPath,
   creatorArticlesPath,
@@ -25,6 +26,9 @@ describe('creator-paths.constant', () => {
     );
     expect(creatorArticlePreviewPath('genfeedai', 'launch-week')).toBe(
       '/@genfeedai/articles/launch-week/preview',
+    );
+    expect(creatorArticleMediaPath('genfeedai', 'launch-week', 'ing-1')).toBe(
+      '/@genfeedai/articles/launch-week/media/ing-1',
     );
   });
 

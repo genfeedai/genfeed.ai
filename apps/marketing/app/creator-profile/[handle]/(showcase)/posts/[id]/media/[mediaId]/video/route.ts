@@ -1,16 +1,15 @@
 import { getCreatorPost } from '@creator/(showcase)/posts/[id]/post-loader';
-import { isTrustedMediaSource } from '@data/post-media-rendition';
+import { freshMediaRedirect } from '@data/fresh-media-redirect';
 import { getPostMedia } from '@genfeedai/helpers/content/public-post.helper';
 
 /**
  * A public post's video at a permanent address: `/@handle/posts/<post>/media/<media>/video`.
  *
  * A video's delivery link is signed and lasts about 15 to 20 minutes, but a
- * page that carries it (the homepage proof wall) is cached for much longer, so
- * the tile broke once the link in the cached HTML expired. This route reads the
- * public post again, so it only serves media the post lists as public, and
- * redirects to a freshly signed link. The redirect is kept for a minute only,
- * well inside the grant's life.
+ * page that carries it (the homepage proof wall, the post's own page) is cached
+ * for much longer, so the video broke once the link in the cached HTML expired.
+ * This route reads the public post again, so it only serves media the post
+ * lists as public, and redirects to a freshly signed link.
  */
 
 interface PostVideoRouteProps {
@@ -20,8 +19,6 @@ interface PostVideoRouteProps {
     mediaId: string;
   }>;
 }
-
-const REDIRECT_CACHE_CONTROL = 'public, max-age=60, s-maxage=60';
 
 export async function GET(
   _request: Request,
@@ -35,21 +32,6 @@ export async function GET(
         (item) => item.kind === 'video' && item.id === mediaId,
       )
     : undefined;
-  if (!video || !isTrustedMediaSource(video.url)) {
-    return new Response('Video not found\n', {
-      headers: {
-        'Cache-Control': 'public, max-age=60',
-        'Content-Type': 'text/plain; charset=utf-8',
-      },
-      status: 404,
-    });
-  }
 
-  return new Response(null, {
-    headers: {
-      'Cache-Control': REDIRECT_CACHE_CONTROL,
-      Location: video.url,
-    },
-    status: 302,
-  });
+  return freshMediaRedirect(video?.url);
 }
