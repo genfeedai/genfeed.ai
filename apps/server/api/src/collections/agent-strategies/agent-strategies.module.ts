@@ -12,6 +12,7 @@ import { BrandContentAgentsController } from '@api/collections/agent-strategies/
 import { AgentStrategyAutopilotService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.service';
 import { AgentStrategyAutopilotExecutionService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-execution.service';
 import { AgentStrategyAutopilotPlanningService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-planning.service';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { AgentStrategyWorkflowRunService } from '@api/collections/agent-strategies/services/agent-strategy-workflow-run.service';
 import { BrandsCoreModule } from '@api/collections/brands/brands-core.module';
 import { ContentPerformanceModule } from '@api/collections/content-performance/content-performance.module';
@@ -61,6 +62,7 @@ import { Module } from '@nestjs/common';
     AgentStrategyAutopilotExecutionService,
     AgentStrategyAutopilotPlanningService,
     AgentStrategyAutopilotService,
+    AgentStrategySpendService,
     AgentStrategyWorkflowRunService,
     RolesGuard,
   ],

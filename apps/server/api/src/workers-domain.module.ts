@@ -18,6 +18,7 @@ import { AgentStrategiesService } from '@api/collections/agent-strategies/servic
 import { AgentStrategyAutopilotService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.service';
 import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strategies/services/agent-strategy-opportunities.service';
 import { AgentStrategyReportsService } from '@api/collections/agent-strategies/services/agent-strategy-reports.service';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { AgentStrategyWorkflowRunService } from '@api/collections/agent-strategies/services/agent-strategy-workflow-run.service';
 import { ArticleAnalyticsService } from '@api/collections/articles/services/article-analytics.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
@@ -259,6 +260,7 @@ const WORKER_DOMAIN_SERVICES = [
   AgentOrchestratorService,
   AgentPublishAuditsService,
   AgentStrategiesService,
+  AgentStrategySpendService,
   AgentStrategyAutopilotService,
   AgentStrategyOpportunitiesService,
   AgentStrategyReportsService,

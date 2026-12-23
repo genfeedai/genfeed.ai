@@ -1,6 +1,6 @@
 import type { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
-import { AgentDailyCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import type { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { AgentEventRunService } from '@api/services/agent-event-run/agent-event-run.service';
 import type { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
 import { AgentEventRunStatus } from '@genfeedai/prisma';
@@ -36,7 +36,10 @@ function serviceLosingTheInsert(
   };
   const startTurn = vi.fn(async () => {
     if (day.isTakenAtStart) {
-      throw new AgentDailyCreditLimitError('strategy-1');
+      throw new AgentCreditLimitError('strategy-1', {
+        isHeldByActiveRuns: false,
+        kind: 'daily',
+      });
     }
     return { executionId: 'exec-1', threadId: 'thread-1' };
   });
@@ -58,7 +61,13 @@ function serviceLosingTheInsert(
     } as unknown as AgentStrategiesService,
     { startTurn } as unknown as AgentRuntimeService,
     {
-      hasDailyCredit: async () => day.hasCredit,
+      findRefusal: async () =>
+        day.hasCredit
+          ? null
+          : new AgentCreditLimitError('strategy-1', {
+              isHeldByActiveRuns: false,
+              kind: 'weekly',
+            }),
     } as unknown as AgentStrategySpendService,
     { warn: vi.fn() } as never,
   );
@@ -113,7 +122,7 @@ describe('agent event runs, an insert lost to another delivery', () => {
   });
 });
 
-describe("agent event runs and the agent's daily credit limit", () => {
+describe("agent event runs and the agent's credit limits", () => {
   const winner = {
     claimedAt: new Date(),
     id: 'run-1',

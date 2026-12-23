@@ -29,6 +29,7 @@ import {
   toOpportunityNewsStory,
   toOpportunitySourcePosts,
 } from '@api/collections/agent-strategies/services/agent-strategy-opportunity-brief.util';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { NewsRadarService } from '@api/collections/news-radar/services/news-radar.service';
 import { TrendBrandNicheService } from '@api/collections/trends/services/modules/trend-brand-niche.service';
 import { TrendsService } from '@api/collections/trends/services/trends.service';
@@ -76,10 +77,20 @@ export class AgentStrategyAutopilotPlanningService {
     private readonly newsRadar: NewsRadarService,
     private readonly moduleAccess: OrganizationModuleAccessService,
     private readonly logger: LoggerService,
+    private readonly spend: AgentStrategySpendService,
   ) {}
 
-  computeBudgetPacingState(strategy: AgentStrategyDocument): BudgetPacingState {
+  /** What the run may still plan to spend. Its own budget is not held against it. */
+  async computeBudgetPacingState(
+    strategy: AgentStrategyDocument,
+    runId: string,
+  ): Promise<BudgetPacingState> {
     const now = new Date();
+    const spend = await this.spend.readSpend(
+      getStrategyOrganizationId(strategy),
+      { id: getStrategyId(strategy), timezone: strategy.timezone ?? undefined },
+      runId,
+    );
     const monthBudget = resolveMonthlyCreditBudget(
       strategy.dailyCreditBudget,
       strategy.budgetPolicy?.monthlyCreditBudget,
@@ -94,21 +105,21 @@ export class AgentStrategyAutopilotPlanningService {
     return {
       expectedSpendToDate,
       monthBudget,
-      monthToDateCreditsUsed: strategy.monthToDateCreditsUsed ?? 0,
+      monthToDateCreditsUsed: spend.month.spentCredits,
       remainingDailyBudget: Math.max(
         0,
-        (strategy.dailyCreditBudget ?? 0) - (strategy.dailyCreditsUsed ?? 0),
+        (strategy.dailyCreditBudget ?? 0) - spend.day.committedCredits,
       ),
       remainingMonthlyBudget: Math.max(
         0,
-        monthBudget - (strategy.monthToDateCreditsUsed ?? 0),
+        monthBudget - spend.month.committedCredits,
       ),
       remainingWeeklyBudget: Math.max(
         0,
         resolveWeeklyCreditBudget(
           strategy.dailyCreditBudget,
           strategy.weeklyCreditBudget,
-        ) - (strategy.creditsUsedThisWeek ?? 0),
+        ) - spend.week.committedCredits,
       ),
       reserveTrendBudgetRemaining:
         strategy.reserveTrendBudgetRemaining ??

@@ -76,6 +76,7 @@ describe.skipIf(!connectionString)(
               {} as never,
               {} as never,
               {} as never,
+              {} as never,
             ).createExecution(input.userId, input.organizationId, {
               idempotencyKey: input.idempotencyKey,
               workflowId: id,

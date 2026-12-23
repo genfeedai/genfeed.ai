@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
+import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { WorkflowCrudController } from '@api/collections/workflows/controllers/workflow-crud.controller';
 import { WorkflowExecutionController } from '@api/collections/workflows/controllers/workflow-execution.controller';
@@ -341,6 +342,7 @@ describe('system action admission over HTTP (real PostgreSQL)', () => {
           },
         },
         { provide: AgentStrategiesService, useValue: {} },
+        { provide: AgentStrategySpendService, useValue: {} },
         {
           provide: CacheService,
           useValue: {

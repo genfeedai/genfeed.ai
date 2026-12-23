@@ -200,7 +200,7 @@ const strategies = {
 const logger = { debug: vi.fn(), error: vi.fn(), log: vi.fn(), warn: vi.fn() };
 
 const spend = {
-  hasDailyCredit: async () => true,
+  findRefusal: async () => null,
 } as unknown as AgentStrategySpendService;
 
 function executionsOpened(world: World): number {

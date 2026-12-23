@@ -1,7 +1,7 @@
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
-import { AgentDailyCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
 import { isStrategyEnabled } from '@api/collections/agent-strategies/services/agent-strategy-schedule-actor.util';
 import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
+import { AgentCreditLimitError } from '@api/collections/agent-strategies/services/agent-strategy-spend-limits.util';
 import { isPrismaUniqueConstraintError } from '@api/collections/shared/slug-allocation.util';
 import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
 import { requireAgentType } from '@api/services/agent-campaign/content-engine-parsing.util';
@@ -78,10 +78,7 @@ export class AgentEventRunService {
     // Checked before the content gate, which costs money itself. The runtime
     // decides again when it starts the turn.
     if (
-      !(await this.spend.hasDailyCredit(
-        request.organizationId,
-        request.strategyId,
-      ))
+      await this.spend.findRefusal(request.organizationId, request.strategyId)
     ) {
       return { reason: 'budget_reached', started: false };
     }
@@ -144,7 +141,7 @@ export class AgentEventRunService {
       };
     } catch (error: unknown) {
       await this.releaseClaim(request.organizationId, claim.runId);
-      if (error instanceof AgentDailyCreditLimitError) {
+      if (error instanceof AgentCreditLimitError) {
         return { reason: 'budget_reached', started: false };
       }
       throw error;

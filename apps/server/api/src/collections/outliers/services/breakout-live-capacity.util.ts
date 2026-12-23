@@ -4,13 +4,12 @@ import {
   getCadenceWeek,
   resolveCadencePolicy,
 } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
-import { readStrategyDailySpend } from '@api/collections/agent-strategies/services/agent-strategy-daily-spend.util';
+import { readStrategySpend } from '@api/collections/agent-strategies/services/agent-strategy-spend.util';
 import {
   readBreakoutCreditUsage,
   readBreakoutMonthlyUsage,
 } from '@api/collections/outliers/services/breakout-monthly-usage.util';
 import { currentWorkflowAccountingScope } from '@api/collections/workflow-executions/services/workflow-accounting.context';
-import { getNextWeeklyReset } from '@api/collections/workflows/services/agent-autopilot-time.util';
 import { resolveBillingAccountAccess } from '@api/tenancy/billing-account-scope';
 import {
   billingAccountScopedWhere,
@@ -42,8 +41,6 @@ const capList = z
 const policySchema = z.object({
   dailyCreditBudget: credits.default(0),
   weeklyCreditBudget: credits.optional(),
-  creditsUsedThisWeek: credits.default(0),
-  monthToDateCreditsUsed: credits.default(0),
   postsPerWeek: z.number().int().optional(),
   publishingCeilingPerWeek: z.number().int().optional(),
   readyDraftReserve: z.number().int().optional(),
@@ -136,19 +133,32 @@ export async function readBreakoutLiveCapacity(
         })
       ).map((row) => row.generationKey)
     : [];
+  const now = new Date(input.nowMs);
+  const spend = await readStrategySpend(
+    tx,
+    { id: strategyId, timezone: c.timezone },
+    {
+      organizationId,
+      now,
+      excludeRunId: currentWorkflowAccountingScope()?.workflowExecutionId,
+    },
+  );
   const usage = await readBreakoutMonthlyUsage(tx, {
     ...input,
     ownGenerationKeys,
-    storedMonthlyUsed: c.monthToDateCreditsUsed,
+    storedMonthlyUsed: spend.month.spentCredits,
   });
   if (usage.status === 'held') return usage;
-  const now = new Date(input.nowMs);
   const monthlyCreditBudget = resolveMonthlyCreditBudget(
     c.dailyCreditBudget,
     b.monthlyCreditBudget,
     now,
   );
-  const monthly = Math.max(0, monthlyCreditBudget - usage.usedCredits);
+  const monthly = Math.max(
+    0,
+    monthlyCreditBudget -
+      Math.max(usage.usedCredits, spend.month.committedCredits),
+  );
   const scope = await resolveBillingAccountAccess(organizationId, tx);
   const wallet = await tx.creditBalance.findFirst({
     where: billingAccountScopedWhere(scope),
@@ -161,26 +171,18 @@ export async function readBreakoutLiveCapacity(
     !credits.safeParse(wallet.heldAmount).success
   )
     return { status: 'held', reason: 'wallet_unavailable' };
-  const today = await readStrategyDailySpend(tx, {
-    organizationId,
-    strategyId,
-    timezone: c.timezone,
-    now,
-    excludeRunId: currentWorkflowAccountingScope()?.workflowExecutionId,
-  });
-  const weeklyEnd = getNextWeeklyReset(now).getTime();
   const dailyUsage = await readBreakoutCreditUsage(tx, {
     ...input,
-    periodStartMs: today.dayStart.getTime(),
-    periodEndMs: today.dayEnd.getTime(),
-    storedUsed: today.spentCredits,
+    periodStartMs: spend.day.start.getTime(),
+    periodEndMs: spend.day.end.getTime(),
+    storedUsed: spend.day.spentCredits,
   });
   if (dailyUsage.status === 'held') return dailyUsage;
   const weeklyUsage = await readBreakoutCreditUsage(tx, {
     ...input,
-    periodStartMs: weeklyEnd - 7 * 24 * 60 * 60_000,
-    periodEndMs: weeklyEnd,
-    storedUsed: c.creditsUsedThisWeek,
+    periodStartMs: spend.week.start.getTime(),
+    periodEndMs: spend.week.end.getTime(),
+    storedUsed: spend.week.spentCredits,
   });
   if (weeklyUsage.status === 'held') return weeklyUsage;
   const expectedSpend = Number(
@@ -274,12 +276,12 @@ export async function readBreakoutLiveCapacity(
       remainingDailyCredits: Math.max(
         0,
         c.dailyCreditBudget -
-          Math.max(dailyUsage.usedCredits, today.committedCredits),
+          Math.max(dailyUsage.usedCredits, spend.day.committedCredits),
       ),
       remainingWeeklyCredits: Math.max(
         0,
         resolveWeeklyCreditBudget(c.dailyCreditBudget, c.weeklyCreditBudget) -
-          weeklyUsage.usedCredits,
+          Math.max(weeklyUsage.usedCredits, spend.week.committedCredits),
       ),
       remainingMonthlyCredits: monthly,
       availableOrganizationCredits: Math.max(

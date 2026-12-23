@@ -41,6 +41,7 @@ describe.skipIf(!connectionString)(
         { emitExecutionOutcome: vi.fn() } as never,
         activityRecorder as never,
         strategyService,
+        {} as never,
       );
     beforeEach(async () => {
       await prisma?.agentStrategy.update({

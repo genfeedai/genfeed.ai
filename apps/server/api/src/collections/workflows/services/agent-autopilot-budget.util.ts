@@ -1,46 +1,19 @@
 import type { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import type { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import type { ProactiveDispatchOwnership } from '@api/collections/workflows/services/agent-autopilot-dispatch-lock.util';
 import type { AgentAutopilotScheduleService } from '@api/collections/workflows/services/agent-autopilot-schedule.service';
 import type {
   AgentStrategyConfig,
   AgentStrategySnapshot,
 } from '@api/collections/workflows/services/agent-autopilot-workflow.service';
-import { scopedWhere } from '@api/index';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import {
-  DEFAULT_AGENT_MIN_CREDIT_THRESHOLD,
-  resolveWeeklyCreditBudget,
-} from '@genfeedai/contracts/constants';
+import { DEFAULT_AGENT_MIN_CREDIT_THRESHOLD } from '@genfeedai/contracts/constants';
 import { traced } from '@libs/tracing/traced';
 
 type ProactiveBudgetDependencies = {
   creditsUtilsService: CreditsUtilsService;
-  organizationSettingsService: OrganizationSettingsService;
-  prisma: PrismaService;
   schedule: AgentAutopilotScheduleService;
   spend: AgentStrategySpendService;
 };
-
-async function getBrandCreditsUsedToday(
-  prisma: PrismaService,
-  organizationId: string,
-  brandId: string,
-): Promise<number> {
-  // sql-risk-audit: ignore unbounded-read -- the agents a person set up for one brand; a cut-off list would understate the brand's spend.
-  const strategies = await prisma.agentStrategy.findMany({
-    select: { config: true },
-    where: scopedWhere(organizationId, { brandId }),
-  });
-
-  return strategies.reduce((sum, strategy) => {
-    const config = (strategy.config ?? {}) as AgentStrategyConfig;
-    return (
-      sum + Math.max(config.creditsUsedToday ?? 0, config.dailyCreditsUsed ?? 0)
-    );
-  }, 0);
-}
 
 /**
  * The most a proactive run may spend now, or null when the run is skipped or
@@ -54,13 +27,7 @@ export const resolveProactiveDispatchBudget = traced(
     config: AgentStrategyConfig,
     ownership?: ProactiveDispatchOwnership,
   ): Promise<number | null> => {
-    const {
-      creditsUtilsService,
-      organizationSettingsService,
-      prisma,
-      schedule,
-      spend,
-    } = dependencies;
+    const { creditsUtilsService, schedule, spend } = dependencies;
     const organizationId = strategy.organizationId;
     const strategyId = strategy.id;
     const skipUntilNextRun = async (): Promise<null> => {
@@ -74,52 +41,15 @@ export const resolveProactiveDispatchBudget = traced(
       return null;
     };
 
-    const organizationSettings =
-      await organizationSettingsService.findOneSelect(
-        { organizationId },
-        { agentPolicy: true },
-      );
-    ownership?.assertOwned();
-    const orgAgentDailyCap =
-      organizationSettings?.agentPolicy?.creditGovernance
-        ?.agentDailyCreditCap ?? null;
-    const brandDailyCap =
-      organizationSettings?.agentPolicy?.creditGovernance
-        ?.brandDailyCreditCap ?? null;
-
-    const dailyCreditBudget = config.dailyCreditBudget ?? 0;
-    const weeklyCreditBudget = resolveWeeklyCreditBudget(
-      dailyCreditBudget,
-      config.weeklyCreditBudget,
-    );
-    const effectiveDailyBudget =
-      orgAgentDailyCap !== null
-        ? Math.min(dailyCreditBudget, orgAgentDailyCap)
-        : dailyCreditBudget;
-
-    const { committedCredits } = await spend.readDailySpend(
+    // A scheduled run needs a daily budget of its own; other limits only lower it.
+    if ((config.dailyCreditBudget ?? 0) <= 0) return skipUntilNextRun();
+    const remainingCredits = await spend.readRemainingCredits(
       organizationId,
       strategyId,
-      config.timezone,
     );
     ownership?.assertOwned();
-    if (committedCredits >= effectiveDailyBudget) return skipUntilNextRun();
-
-    const creditsUsedThisWeek = config.creditsUsedThisWeek ?? 0;
-    if (creditsUsedThisWeek >= weeklyCreditBudget) return skipUntilNextRun();
-
-    let brandRemainingBudget = Number.POSITIVE_INFINITY;
-    if (brandDailyCap !== null && strategy.brandId) {
-      const brandCreditsUsedToday = await getBrandCreditsUsedToday(
-        prisma,
-        organizationId,
-        strategy.brandId,
-      );
-
-      ownership?.assertOwned();
-      brandRemainingBudget = brandDailyCap - brandCreditsUsedToday;
-      if (brandCreditsUsedToday >= brandDailyCap) return skipUntilNextRun();
-    }
+    if (remainingCredits === null || remainingCredits <= 0)
+      return skipUntilNextRun();
 
     const orgBalance =
       await creditsUtilsService.getOrganizationCreditsBalance(organizationId);
@@ -143,12 +73,7 @@ export const resolveProactiveDispatchBudget = traced(
       );
     }
 
-    const remainingBudget = Math.min(
-      effectiveDailyBudget - committedCredits,
-      weeklyCreditBudget - creditsUsedThisWeek,
-      brandRemainingBudget,
-      orgBalance,
-    );
+    const remainingBudget = Math.min(remainingCredits, orgBalance);
     if (!Number.isFinite(remainingBudget) || remainingBudget <= 0)
       return skipUntilNextRun();
     return remainingBudget;

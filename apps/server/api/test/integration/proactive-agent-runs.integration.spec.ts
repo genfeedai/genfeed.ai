@@ -274,7 +274,18 @@ describe('proactive organization to strategy run and attributed draft integratio
         Array.isArray(query) &&
         String(query[0]).includes('pg_try_advisory_xact_lock')
           ? [{ acquired: true }]
-          : [],
+          : Array.isArray(query)
+            ? []
+            : // The ledger totals of the one run this test dispatches.
+              [
+                {
+                  daySpent: 0.27,
+                  monthSpent: 0.27,
+                  reserved: 0,
+                  strategyId: 'strategy',
+                  weekSpent: 0.27,
+                },
+              ],
       ),
       $transaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
         fn(prisma),
@@ -386,26 +397,11 @@ describe('proactive organization to strategy run and attributed draft integratio
         })),
       },
       creditTransaction: {
-        findMany: vi.fn(async ({ where }: { where: Row }) =>
-          where.metadata
-            ? []
-            : [
-                {
-                  id: 'debit',
-                  amount: -0.3,
-                  category: 'deduct',
-                  workflowExecutionId: 'turn-1',
-                },
-                {
-                  id: 'refund',
-                  amount: 0.03,
-                  category: 'refund',
-                  workflowExecutionId: 'turn-1',
-                },
-              ],
-        ),
+        findMany: vi.fn(async () => [
+          { amount: -0.3, category: 'deduct', id: 'debit' },
+          { amount: 0.03, category: 'refund', id: 'refund' },
+        ]),
       },
-      creditReservation: { findMany: vi.fn(async () => []) },
       post: { count: vi.fn(async () => 0) },
       turboRun: {
         create: vi.fn(async ({ data }) => {
@@ -444,6 +440,7 @@ describe('proactive organization to strategy run and attributed draft integratio
         recordInTransaction: vi.fn().mockResolvedValue(null),
       } as never,
       strategies,
+      {} as never,
     );
     const jobs: Row[] = [];
     const runner = {
@@ -502,7 +499,6 @@ describe('proactive organization to strategy run and attributed draft integratio
       {
         getOrganizationCreditsBalance: vi.fn().mockResolvedValue(1000),
       } as never,
-      { findOneSelect: vi.fn().mockResolvedValue({}) } as never,
       {} as never,
       {
         acquireLock: vi.fn().mockResolvedValue(true),
@@ -513,8 +509,8 @@ describe('proactive organization to strategy run and attributed draft integratio
       new AgentAutopilotScheduleService(prisma as never, {} as never),
       { distributionBrandIds: async () => undefined } as never,
       {
-        readDailySpend: async () => ({ committedCredits: 0 }),
-        startWithinDailyLimit: async (request: {
+        readRemainingCredits: async () => 10,
+        startWithinLimits: async (request: {
           requestedCredits?: number;
           start: (creditBudget: number | undefined) => Promise<unknown>;
         }) => request.start(request.requestedCredits),

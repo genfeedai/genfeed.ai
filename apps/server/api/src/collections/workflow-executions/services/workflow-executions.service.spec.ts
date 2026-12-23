@@ -110,6 +110,7 @@ describe('WorkflowExecutionsService', () => {
         workflowEventWebhookService as never,
         activityRecorder as never,
         { recordRun: vi.fn() } as never,
+        {} as never,
         generationBilling as never,
         events as never,
         generationCancellation as never,
@@ -582,7 +583,7 @@ describe('WorkflowExecutionsService', () => {
     expect(prisma.workflowExecution.update).not.toHaveBeenCalled();
   });
 
-  describe("an agent strategy's daily total", () => {
+  describe("an agent strategy's spend totals", () => {
     const run = {
       estimatedDurationMs: null,
       id: 'execution-1',
@@ -600,31 +601,24 @@ describe('WorkflowExecutionsService', () => {
       const context = makeService();
       const { prisma } = context;
       prisma.workflowExecution.findFirst.mockResolvedValue(run);
-      prisma.workflowExecution.findMany.mockImplementation(
-        async (query: { where: { AND?: unknown } }) =>
-          query.where.AND ? [{ id: 'execution-1' }] : [],
-      );
-      prisma.creditTransaction.findMany.mockImplementation(
-        async (query: { where: { metadata?: unknown } }) =>
-          query.where.metadata
-            ? []
-            : [
-                {
-                  amount: 2,
-                  category: 'deduct',
-                  id: 'charge',
-                  workflowExecutionId: 'execution-1',
-                },
-              ],
+      prisma.$queryRaw.mockImplementation(async (query: unknown) =>
+        Array.isArray(query)
+          ? []
+          : [
+              {
+                daySpent: 2,
+                monthSpent: 4,
+                reserved: 0,
+                strategyId: 'strategy',
+                weekSpent: 3,
+              },
+            ],
       );
       prisma.agentStrategy.findFirst.mockResolvedValue({
         config: { dailyCreditsUsed: 0 },
       } as never);
       const update = vi.fn().mockResolvedValue({});
       Object.assign(prisma.agentStrategy, { update });
-      Object.assign(prisma, {
-        creditReservation: { findMany: vi.fn().mockResolvedValue([]) },
-      });
       return { ...context, update };
     }
 
@@ -644,7 +638,7 @@ describe('WorkflowExecutionsService', () => {
         (service: WorkflowExecutionsService) =>
           service.cancelExecution('execution-1', 'org-1'),
       ],
-    ])('is read from the ledger once a run %s', async (_outcome, finish) => {
+    ])('are read from the ledger once a run %s', async (_outcome, finish) => {
       const { service, update } = strategyRun();
 
       await finish(service);
@@ -654,7 +648,12 @@ describe('WorkflowExecutionsService', () => {
       expect(update).toHaveBeenLastCalledWith(
         expect.objectContaining({
           data: {
-            config: { creditsUsedToday: 2, dailyCreditsUsed: 2 },
+            config: expect.objectContaining({
+              creditsUsedThisWeek: 3,
+              creditsUsedToday: 2,
+              dailyCreditsUsed: 2,
+              monthToDateCreditsUsed: 4,
+            }),
           },
         }),
       );
