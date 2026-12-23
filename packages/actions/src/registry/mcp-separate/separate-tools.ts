@@ -323,7 +323,7 @@ function workflowTool(
       SENTENCE_END_PATTERN.test(summary) ? summary : `${summary}.`,
       'Starts a run in the workspace and may use credits.',
       isExternal
-        ? 'It can publish or send outside Genfeed, and waits for the person to approve it first.'
+        ? 'It has a step that can publish or send outside Genfeed, so it waits for the person to approve it first.'
         : 'It publishes and sends nothing.',
       'Follow the run with get_workflow_run.',
     ].join(' '),
