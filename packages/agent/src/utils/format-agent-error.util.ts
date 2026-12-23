@@ -33,7 +33,9 @@ export type AgentErrorDescriptor = {
     | 'api'
     | 'network'
     | 'provider'
-    | 'stream_recovery';
+    | 'stream_recovery'
+    /** A message that never started a run. `message` says why. */
+    | 'unsent';
   status?: number;
 };
 
@@ -333,6 +335,17 @@ export function formatAgentError(
   const structured = parseStructuredError(raw);
   if (structured?.source) {
     const source = structured.source;
+    if (source === 'unsent') {
+      return {
+        detail: null,
+        isConfigurationError: false,
+        isRetryable: false,
+        recovery: '',
+        summary: structured.message ?? '',
+        reason: AgentFailureReason.UNKNOWN,
+        title: 'Message not sent',
+      };
+    }
     if (source === 'acknowledgement') {
       return {
         detail: null,

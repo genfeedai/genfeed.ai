@@ -1,6 +1,8 @@
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
+import { formatAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { sendRemoteMessage } from '@genfeedai/agent/utils/send-remote-message.util';
+import { AgentThreadStatus } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const THREAD_ID = 'thread-1';
@@ -48,16 +50,34 @@ describe('sendRemoteMessage', () => {
   });
 
   it('gives the message back when the computer does not start it', async () => {
+    useAgentChatStore.setState({
+      threads: [
+        {
+          contextVersion: 1,
+          createdAt: '2026-12-23T00:00:00.000Z',
+          id: THREAD_ID,
+          runStatus: 'completed',
+          status: AgentThreadStatus.ACTIVE,
+          updatedAt: '2026-12-23T00:00:00.000Z',
+        },
+      ],
+    });
     apiService.sendRemoteMessage.mockResolvedValue(WAITING);
     apiService.getRemoteMessage.mockResolvedValue({
       refusal: 'offline',
       status: 'refused',
     });
 
-    await send();
+    const sent = send();
+    expect(store().threads[0].runStatus).toBe('running');
+    await sent;
 
+    expect(store().threads[0].runStatus).toBe('completed');
     expect(store().messages).toEqual([]);
-    expect(store().error).toBe('offline');
+    expect(formatAgentError(store().error)).toMatchObject({
+      summary: 'offline',
+      title: 'Message not sent',
+    });
     expect(store().composerSeed).toMatchObject({ content: 'Plan my week' });
     expect(selectActiveRun(store()).runId).toBeNull();
     expect(onStarted).not.toHaveBeenCalled();
@@ -99,7 +119,10 @@ describe('sendRemoteMessage', () => {
     await send();
 
     expect(apiService.sendRemoteMessage).toHaveBeenCalledOnce();
-    expect(store().error).toBe('failed');
+    expect(formatAgentError(store().error)).toMatchObject({
+      summary: 'failed',
+      title: 'Message not sent',
+    });
     expect(store().composerSeed).toMatchObject({ content: 'Plan my week' });
   });
 
@@ -119,7 +142,10 @@ describe('sendRemoteMessage', () => {
     await send({ attachments: [{ id: 'file-1' }] } as never);
 
     expect(apiService.sendRemoteMessage).not.toHaveBeenCalled();
-    expect(store().error).toBe('attachments');
+    expect(formatAgentError(store().error)).toMatchObject({
+      summary: 'attachments',
+      title: 'Message not sent',
+    });
     expect(store().composerSeed).toMatchObject({ content: 'Plan my week' });
   });
 });

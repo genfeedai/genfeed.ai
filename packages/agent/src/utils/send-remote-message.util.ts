@@ -2,6 +2,7 @@ import type { SendStreamMessageOptions } from '@genfeedai/agent/hooks/agent-chat
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { recordOf } from '@genfeedai/agent/stores/agent-chat.store.run';
+import { serializeAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import {
   type AgentRemoteMessageRefusal,
   buildAgentLocalRunId,
@@ -34,7 +35,13 @@ export async function sendRemoteMessage(params: {
   const isOpen = () => store.getState().activeThreadId === threadId;
   const giveBack = (problem: RemoteMessageProblem) => {
     store.getState().seedComposer(content, threadId, true);
-    if (isOpen()) store.getState().setError(describe(problem));
+    if (isOpen()) {
+      store
+        .getState()
+        .setError(
+          serializeAgentError({ message: describe(problem), source: 'unsent' }),
+        );
+    }
   };
   if (options?.attachments?.length || options?.artifactReferences?.length) {
     giveBack('attachments');
@@ -46,6 +53,7 @@ export async function sendRemoteMessage(params: {
   const messageId = `user-${turnId}`;
   const startedAt = new Date().toISOString();
   const state = store.getState();
+  const before = state.threads.find(({ id }) => id === threadId);
   state.setError(null);
   state.addMessage({
     content,
@@ -65,6 +73,17 @@ export async function sendRemoteMessage(params: {
   // Another turn may have started in the thread meanwhile.
   if (recordOf(store.getState(), threadId).runId === runId) {
     store.getState().transitionRun(threadId, { type: 'reset' });
+    // A reset says nothing about the thread, so its row would stay "Working".
+    if (before) {
+      const { attentionState, pendingInputCount, runStatus, runtimeState } =
+        before;
+      store.getState().updateThread(threadId, {
+        attentionState,
+        pendingInputCount,
+        runStatus,
+        runtimeState,
+      });
+    }
   }
   if (isOpen()) {
     store.setState(({ messages }) => ({
