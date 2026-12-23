@@ -168,12 +168,12 @@ function SignedOutStartContent({ techniques }: SignedOutStartProps) {
  * account leads to sign-in, with the typed message kept.
  */
 export default function SignedOutStart(props: SignedOutStartProps) {
-  const translatePending = useTranslations('pages.organizationRouting.pending');
+  const translate = useTranslations('common.navigationProgress');
 
   // The shell reads the address, which only the browser knows.
   return (
     <Suspense
-      fallback={<WorkspaceFrameSkeleton label={translatePending('loading')} />}
+      fallback={<WorkspaceFrameSkeleton label={translate('loading')} />}
     >
       <SignedOutStartContent {...props} />
     </Suspense>
