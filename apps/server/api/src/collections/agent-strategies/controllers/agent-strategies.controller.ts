@@ -349,6 +349,7 @@ export class AgentStrategiesController extends BaseCRUDController<
   }
 
   @TenantReadPolicy('selected')
+  @AssignedBrandsOnly()
   @Get(':id/reports')
   @ApiOperation({ summary: 'List strategy report history' })
   async listReports(

@@ -3,8 +3,11 @@ import { verifySeatAdmission } from '@api/collections/members/services/seat-admi
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
+import { isCloudDeployment } from '@genfeedai/config';
+import { hasAllBrandAccess } from '@genfeedai/contracts/constants';
+import type { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 
 const NON_ALPHANUMERIC_RUNS_PATTERN = /[^a-z0-9]+/g;
 const EDGE_HYPHENS_PATTERN = /^-+|-+$/g;
@@ -12,6 +15,8 @@ const EDGE_HYPHENS_PATTERN = /^-+|-+$/g;
 type AdminMemberRoleKey = 'admin' | 'member';
 
 export interface AdminAddMemberInput {
+  /** Brands to assign. Required in Cloud for a `member` who holds none. */
+  brandIds?: string[];
   email: string;
   firstName?: string;
   lastName?: string;
@@ -112,6 +117,28 @@ export class AdminOrganizationMembersService {
         select: { id: true },
         where: { email, isDeleted: false },
       });
+      const existingMember = existingUser
+        ? await tx.member.findFirst({
+            select: {
+              brands: {
+                select: { id: true },
+                where: { isDeleted: false, organizationId },
+              },
+              currentBrandId: true,
+              id: true,
+              isActive: true,
+            },
+            where: scopedWhere(organizationId, { userId: existingUser.id }),
+          })
+        : null;
+
+      // Settled before the first write, so a refusal leaves nothing behind.
+      const brands = await this.planMemberBrands(tx, organizationId, {
+        heldBrandIds: existingMember?.brands.map(({ id }) => id) ?? [],
+        requestedBrandIds: input.brandIds ?? [],
+        roleKey: role.key,
+      });
+
       const firstName = input.firstName?.trim() || undefined;
       const lastName = input.lastName?.trim() || undefined;
       const user =
@@ -135,13 +162,23 @@ export class AdminOrganizationMembersService {
         where: { userId: user.id },
       });
 
-      const existingMember = await tx.member.findFirst({
-        select: { id: true, isActive: true },
-        where: scopedWhere(organizationId, { userId: user.id }),
-      });
       if (existingMember) {
-        await tx.member.updateMany({
-          data: { isActive: true, roleId: role.id, roleKey: role.key },
+        // Keep the current brand unless the member could not open it.
+        const nextCurrentBrandId =
+          brands.isBrandBound &&
+          !brands.heldBrandIds.includes(existingMember.currentBrandId)
+            ? brands.heldBrandIds[0]
+            : undefined;
+        await tx.member.update({
+          data: {
+            brands: { connect: brands.connections },
+            ...(nextCurrentBrandId
+              ? { currentBrandId: nextCurrentBrandId }
+              : {}),
+            isActive: true,
+            roleId: role.id,
+            roleKey: role.key,
+          },
           where: scopedWhere(organizationId, { id: existingMember.id }),
         });
         if (!existingMember.isActive)
@@ -156,20 +193,15 @@ export class AdminOrganizationMembersService {
         };
       }
 
-      // currentBrandId is required per member (#5219): default to the
-      // organization's oldest brand, as invitation acceptance does.
-      const defaultBrand = await tx.brand.findFirst({
-        orderBy: { createdAt: 'asc' },
-        select: { id: true },
-        where: scopedWhere(organizationId),
-      });
-      if (!defaultBrand) {
+      const currentBrandId = brands.defaultBrandId;
+      if (!currentBrandId) {
         throw new NotFoundException('Brand', organizationId);
       }
 
       const member = await tx.member.create({
         data: {
-          currentBrandId: defaultBrand.id,
+          brands: { connect: brands.connections },
+          currentBrandId,
           isActive: true,
           organizationId,
           roleId: role.id,
@@ -189,5 +221,73 @@ export class AdminOrganizationMembersService {
         userId: user.id,
       };
     });
+  }
+
+  /**
+   * The brands a member gets and the ones they will then hold. In Cloud a
+   * member reaches only their assigned brands, so a member role with none is
+   * refused, unless the organization has no brand to assign.
+   */
+  private async planMemberBrands(
+    tx: Prisma.TransactionClient,
+    organizationId: string,
+    member: {
+      heldBrandIds: string[];
+      requestedBrandIds: readonly string[];
+      roleKey: string;
+    },
+  ) {
+    const grantedBrandIds = await this.resolveGrantedBrandIds(
+      tx,
+      organizationId,
+      member.requestedBrandIds,
+    );
+    const heldBrandIds = [...grantedBrandIds, ...member.heldBrandIds];
+    const isBrandBound =
+      isCloudDeployment() && !hasAllBrandAccess(member.roleKey);
+    const oldestBrand = await tx.brand.findFirst({
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+      where: scopedWhere(organizationId),
+    });
+    if (isBrandBound && heldBrandIds.length === 0 && oldestBrand) {
+      throw new BadRequestException({
+        detail: 'Pass brandIds with at least one brand for the member role',
+        title: 'Brands required',
+      });
+    }
+    return {
+      connections: grantedBrandIds.map((id) => ({ id })),
+      // currentBrandId is required per member (#5219): default to the
+      // organization's oldest brand, as invitation acceptance does.
+      defaultBrandId: grantedBrandIds[0] ?? oldestBrand?.id,
+      heldBrandIds,
+      isBrandBound,
+    };
+  }
+
+  /** The requested brands, oldest first. Each must be the organization's own. */
+  private async resolveGrantedBrandIds(
+    tx: Prisma.TransactionClient,
+    organizationId: string,
+    brandIds: readonly string[],
+  ): Promise<string[]> {
+    const requested = [...new Set(brandIds)];
+    if (requested.length === 0) {
+      return [];
+    }
+    // sql-risk-audit: ignore unbounded-read -- bounded by the requested ids, which the request schema caps
+    const brands = await tx.brand.findMany({
+      orderBy: { createdAt: 'asc' },
+      select: { id: true },
+      where: scopedWhere(organizationId, { id: { in: requested } }),
+    });
+    if (brands.length !== requested.length) {
+      throw new BadRequestException({
+        detail: 'Every brandId must be a brand of this organization',
+        title: 'Unknown brand',
+      });
+    }
+    return brands.map(({ id }) => id);
   }
 }

@@ -131,6 +131,7 @@ export interface OrganizationCreditLedgerEntry {
 }
 
 export interface OrganizationMemberInput {
+  brandIds?: string[];
   email: string;
   firstName?: string;
   lastName?: string;

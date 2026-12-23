@@ -106,6 +106,7 @@ export class CampaignsController {
     return serializeCollection(request, CampaignSerializer, data);
   }
 
+  @AssignedBrandsOnly()
   @Get('compare')
   async compare(
     @Req() request: Request,

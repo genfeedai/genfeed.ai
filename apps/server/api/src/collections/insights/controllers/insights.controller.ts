@@ -61,6 +61,7 @@ export class InsightsController {
    * Get trend forecasts
    */
   @AnyMemberWrite()
+  @AssignedBrandsOnly()
   @Post('forecast')
   @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
