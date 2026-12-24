@@ -12,7 +12,7 @@ import { formatModelCostLabel } from '@ui/dropdowns/model-selector/model-selecto
 import ModelAvatar from '@ui/models/ModelAvatar';
 import { Button } from '@ui/primitives/button';
 import { buttonVariants } from '@ui/primitives/button.variants';
-import { ChevronsUpDown, Cpu, Sparkles } from 'lucide-react';
+import { ChevronsUpDown, Cpu } from 'lucide-react';
 import { type ButtonHTMLAttributes, memo, type Ref } from 'react';
 
 const ModelSelectorTrigger = memo(function ModelSelectorTrigger({
@@ -58,10 +58,7 @@ const ModelSelectorTrigger = memo(function ModelSelectorTrigger({
       {...buttonProps}
     >
       {isAutoSelected ? (
-        <Sparkles
-          className={cn(SHELL_ICON_CLASS, 'text-primary')}
-          aria-hidden
-        />
+        <Cpu className={cn(SHELL_ICON_CLASS, 'text-primary')} aria-hidden />
       ) : model ? (
         <ModelAvatar
           isProviderVisible={false}

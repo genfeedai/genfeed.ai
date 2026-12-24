@@ -22,9 +22,9 @@ import {
   Lightbulb,
   MessageSquareText,
   Mic,
+  Plus,
   Search,
   Send,
-  Sparkles,
   Undo2,
   Video,
   Wand,
@@ -44,7 +44,7 @@ const COMMAND_ICONS: Record<string, ReactElement> = {
   analyze: <ChartColumn className="size-4" />,
   audio: <AudioLines className="size-4" />,
   caption: <MessageSquareText className="size-4" />,
-  create: <Sparkles className="size-4" />,
+  create: <Plus className="size-4" />,
   'create-post': <FileText className="size-4" />,
   discover: <FlaskConical className="size-4" />,
   discovery: <Search className="size-4" />,
@@ -136,7 +136,7 @@ export function PromptCommandList({
       {items.map((item, index) => (
         <Fragment key={item.name}>
           {item.group && item.group !== items[index - 1]?.group ? (
-            <span className="block px-3 pb-1 pt-2.5 text-2xs font-medium uppercase tracking-label text-muted-foreground">
+            <span className="block px-3 pb-1 pt-2.5 text-xs font-medium text-muted-foreground">
               {item.group}
             </span>
           ) : null}

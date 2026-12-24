@@ -75,10 +75,7 @@ export function ChartContainer({
     <ChartContext.Provider value={{ config }}>
       <div
         data-chart={chartId}
-        className={cn(
-          'rounded-xl bg-muted p-4 text-foreground shadow-dropdown',
-          className,
-        )}
+        className={cn('text-foreground', className)}
         style={chartStyle}
         {...props}
       >
@@ -168,7 +165,7 @@ export function ChartTooltipContent({
       {...props}
     >
       {!hideLabel && resolvedLabel ? (
-        <div className="mb-2 font-medium text-2xs text-muted-foreground uppercase tracking-label">
+        <div className="mb-2 text-xs font-medium text-muted-foreground">
           {resolvedLabel}
         </div>
       ) : null}
@@ -194,7 +191,7 @@ export function ChartTooltipContent({
                   <Icon className="size-3.5 shrink-0 text-foreground" />
                 ) : (
                   <span
-                    className="size-2.5 shrink-0 rounded-full border border-border"
+                    className="size-2 shrink-0 rounded-[2px]"
                     style={{ backgroundColor: color }}
                   />
                 )}

@@ -4,7 +4,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import ViewMenu from '@ui/navigation/view-menu/ViewMenu';
 import { Button } from '@ui/primitives/button';
-import { Maximize2, Sparkles } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, Maximize2 } from 'lucide-react';
 import {
   type ReactElement,
   type ReactNode,
@@ -100,12 +100,13 @@ function AgentPanelShell({
             onClick={onToggle}
             className="gen-shell-control flex items-center justify-center size-7 rounded-md"
             data-active={isOpen ? 'true' : 'false'}
+            aria-expanded={isOpen}
             ariaLabel={isOpen ? 'Collapse terminal' : 'Expand terminal'}
           >
             {isOpen ? (
-              <Sparkles className="size-3.5" />
+              <ChevronsRight className="size-3.5" />
             ) : (
-              <Sparkles className="size-3.5" />
+              <ChevronsLeft className="size-3.5" />
             )}
           </Button>
         </div>

@@ -57,3 +57,13 @@ describe('Button action', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Button deslop defaults', () => {
+  it('preserves authored casing by default without pulsing', () => {
+    render(<Button isPulsing label="Connect to YouTube" />);
+    const button = screen.getByRole('button', { name: 'Connect to YouTube' });
+
+    expect(button).toHaveClass('normal-case');
+    expect(button).not.toHaveClass('capitalize', 'uppercase', 'animate-pulse');
+  });
+});

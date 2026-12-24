@@ -27,16 +27,14 @@ const DENSITY = {
     accent: 'text-sm leading-6 text-muted-foreground',
     body: 'flex h-full flex-col justify-between gap-6 p-5',
     card: 'min-h-[136px]',
-    label:
-      'text-2xs font-semibold uppercase tracking-label text-muted-foreground',
+    label: 'text-xs font-medium text-muted-foreground',
     value: 'text-3xl font-semibold tracking-tight text-foreground',
   },
   compact: {
     accent: 'text-2xs text-muted-foreground',
     body: 'p-4',
     card: '',
-    label:
-      'text-2xs font-medium uppercase tracking-label text-muted-foreground',
+    label: 'text-xs font-medium text-muted-foreground',
     value: 'text-2xl font-semibold tracking-tight text-foreground',
   },
 } as const;
