@@ -29,6 +29,7 @@ describe('manual publish recovery', () => {
     { code: '403', message: 'Forbidden' },
     { code: 'rate_limited', isRetryable: false },
     { code: 'provider_error', isRetryable: false },
+    { code: 'provider_refused', isRetryable: false },
     { code: 'provider_timeout', isRetryable: true },
   ])('keeps manual retry for %j', (error) => {
     expect(publishRecovery(error)).toBeNull();

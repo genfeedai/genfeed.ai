@@ -101,9 +101,10 @@ const INSTAGRAM_TRY_AGAIN_SUBCODES: ReadonlySet<number> = new Set([
 
 /**
  * A server-fault code Meta answered with a 4xx and an explicit
- * `is_transient: false` refuses the request itself: the same media fails again
- * (subcode 2207085, for example, which Meta does not document). A 5xx or an
- * error without the flag leaves the outcome open.
+ * `is_transient: false` refuses the request without saying why (subcode 2207085,
+ * for example, which Meta does not document). It is not proof against the
+ * content: media refused this way on one account published on another. A 5xx or
+ * an error without the flag leaves the outcome open.
  */
 function isPermanentRefusal(
   body: Record<string, unknown>,
@@ -172,7 +173,7 @@ function classifyGraphError(
   if (code === 368) return PublishErrorKind.RETRY_LATER;
   if (META_SERVER_FAULT_CODES.has(code)) {
     return isPermanent
-      ? PublishErrorKind.CONTENT_REJECTED
+      ? PublishErrorKind.PROVIDER_REFUSED
       : PublishErrorKind.OUTCOME_UNKNOWN;
   }
   if (META_CONTENT_REJECTED_CODES.has(code)) {

@@ -34,6 +34,7 @@ import {
   type IPublishingProviderReadiness,
   PublishError,
 } from '@genfeedai/contracts/interfaces';
+import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { ForbiddenException } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
@@ -2752,6 +2753,30 @@ describe('ScheduledPostDeliveryService', () => {
         error: { code: 'duplicate_content', isRetryable: false },
       });
       expect(mocks.logger.error).not.toHaveBeenCalled();
+    });
+
+    it('fails a refusal without a reason once, under a code the owner can retry', async () => {
+      const publish = mockPublisherThrowing(
+        new PublishError(
+          PublishErrorKind.PROVIDER_REFUSED,
+          'Graph said no (code -1, subcode 2207085)',
+          { httpStatus: 400, providerCode: '-1' },
+        ),
+      );
+
+      await executeDelivery(
+        mocks,
+        createScheduledPost({ retryCount: 0 }),
+        'scheduled_sweep',
+      );
+
+      expect(publish).toHaveBeenCalledTimes(1);
+      const error = failedWrite()?.error;
+      expect(error).toMatchObject({
+        code: 'provider_refused',
+        isRetryable: false,
+      });
+      expect(publishRecovery(error)).toBeNull();
     });
 
     it('still logs an error for a failure the provider never explained', async () => {
