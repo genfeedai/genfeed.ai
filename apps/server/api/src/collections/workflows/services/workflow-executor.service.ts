@@ -168,6 +168,8 @@ export class WorkflowExecutorService {
           },
         ),
       presignedRefresh ? (urls) => presignedRefresh.refresh(urls) : undefined,
+      (executionId, organizationId) =>
+        this.renewFunding(executionId, organizationId),
     );
     this.nodeProgressTracker = new WorkflowNodeProgressTrackerService(
       this.progressService,
@@ -197,7 +199,16 @@ export class WorkflowExecutorService {
       this.graphRunner,
       this.agentScopeContextService,
       this.admissionPlan,
+      (executionId, organizationId) =>
+        this.renewFunding(executionId, organizationId),
     );
+  }
+
+  private async renewFunding(
+    executionId: string,
+    organizationId: string,
+  ): Promise<void> {
+    await this.generationBilling?.renewAdmission(executionId, organizationId);
   }
 
   /**

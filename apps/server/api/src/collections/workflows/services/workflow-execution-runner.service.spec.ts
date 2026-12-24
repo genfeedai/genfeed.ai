@@ -57,6 +57,7 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
     settleClipChainReservationForWorkflow: vi.fn(),
   };
   const graphRunner = { executeNodeGraph: vi.fn() };
+  const renewFunding = vi.fn<(...run: string[]) => Promise<void>>();
 
   let runner: WorkflowExecutionRunnerService;
 
@@ -138,7 +139,24 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
       finalizer as never,
       graphRunner as never,
       undefined,
+      undefined,
+      renewFunding,
     );
+  });
+
+  it('renews the funding before the graph continues, as the delay may outlast it', async () => {
+    const steps: string[] = [];
+    renewFunding.mockImplementation(async (...run: string[]) => {
+      steps.push(`renew ${run.join(' ')}`);
+    });
+    graphRunner.executeNodeGraph.mockImplementation(async () => {
+      steps.push('run');
+      return { status: 'completed' };
+    });
+
+    await runner.resumeAfterDelay(jobData);
+
+    expect(steps).toEqual(['renew execution-1 org-1', 'run']);
   });
 
   it('uses the recorded delay actor for hydration, graph context, event and failure settlement', async () => {

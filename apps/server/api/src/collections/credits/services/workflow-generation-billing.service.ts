@@ -7,7 +7,10 @@ import {
   retryTransactionStart,
   waitForConflictBackoff,
 } from '@api/collections/workflows/utils/serializable-retry.util';
-import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
+import {
+  BusinessLogicException,
+  WorkflowFundingAdmissionClosedException,
+} from '@api/exceptions/business-logic.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import {
   assertWorkflowExecutionAdmission,
@@ -19,6 +22,7 @@ import {
 } from '@api/helpers/utils/credits/workflow-generation-billing.schema';
 import {
   applyWorkflowOperationEvidence,
+  assertWorkflowDispatchOpen,
   assertWorkflowFundingIdentity,
   closeWorkflowDispatch,
   parseWorkflowGenerationProviderEvidence,
@@ -257,6 +261,54 @@ export class WorkflowGenerationBillingService {
     if (funded.dispatchClosed)
       await this.settleExecution(executionId, organizationId);
     return funded;
+  }
+
+  /**
+   * Gives a run that waited, at a review or a delay, a new deadline for starting
+   * its next steps. The run keeps its one hold RESERVED until it ends, so this
+   * reserves nothing, charges nothing and changes neither amount nor price; the
+   * end of the run still settles or releases that hold. Funding that is closed
+   * stays closed.
+   */
+  async renewAdmission(
+    executionId: string,
+    organizationId: string,
+    now = new Date(),
+  ): Promise<void> {
+    await this.serializable(async (tx) => {
+      const plan = await lockWorkflowExecutionFunding(
+        tx,
+        executionId,
+        organizationId,
+      );
+      // A legacy run has no funding, so it has no deadline either.
+      if (!plan) return;
+      const renewed = {
+        ...plan,
+        expiresAt: new Date(
+          Math.max(
+            Date.parse(plan.expiresAt),
+            now.getTime() + MEDIA_GENERATION_HOLD_TTL_MS,
+          ),
+        ).toISOString(),
+      };
+      assertWorkflowDispatchOpen(renewed, now);
+      if (workflowGenerationHoldAmount(plan).greaterThan(0)) {
+        const hold = plan.reservationId
+          ? await tx.creditReservation.findFirst({
+              where: {
+                id: plan.reservationId,
+                organizationId,
+                isDeleted: false,
+              },
+              select: { status: true },
+            })
+          : null;
+        if (hold?.status !== CreditReservationStatus.RESERVED)
+          throw new WorkflowFundingAdmissionClosedException();
+      }
+      await this.persist(tx, renewed);
+    });
   }
 
   /** Legacy and hidden-mirror runs have no source or funding and stay unfenced. */
@@ -932,6 +984,7 @@ export class WorkflowGenerationBillingService {
           metadata: { equals: toPrismaJson(metadata) },
         },
         data: {
+          expiresAt: new Date(plan.expiresAt),
           metadata: toPrismaJson({ ...metadata, workflowFunding: plan }),
         },
       });

@@ -95,12 +95,8 @@ export class UnsettleableReservationException extends BusinessLogicException {
  * not funded, or it expired. Retrying the same run cannot change the answer.
  */
 export class WorkflowFundingAdmissionClosedException extends BusinessLogicException {
-  constructor() {
-    super(
-      'Workflow funding admission is closed',
-      undefined,
-      'WORKFLOW_FUNDING_ADMISSION_CLOSED',
-    );
+  constructor(detail = 'Workflow funding admission is closed') {
+    super(detail, undefined, 'WORKFLOW_FUNDING_ADMISSION_CLOSED');
   }
 }
 

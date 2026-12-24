@@ -96,6 +96,10 @@ export class WorkflowExecutionRunnerService {
     private readonly graphRunner: WorkflowNodeGraphRunnerService,
     private readonly agentScopeContextService?: AgentScopeContextService,
     private readonly admissionPlan?: WorkflowGenerationAdmissionPlanService,
+    private readonly renewFunding?: (
+      executionId: string,
+      organizationId: string,
+    ) => Promise<void>,
   ) {
     this.actorMembership = new WorkflowActorMembershipVerifier(this.prisma);
   }
@@ -188,6 +192,8 @@ export class WorkflowExecutionRunnerService {
     const keepsWorkflowActive = isKeptActiveBy(delayedExecution?.trigger);
     try {
       await this.recordDelayOver(jobData);
+      // The wait may have outlasted the time the run had to start paid steps.
+      await this.renewFunding?.(executionId, organizationId);
       const result = await this.graphRunner.executeNodeGraph(
         executableWorkflow,
         triggerEvent,
