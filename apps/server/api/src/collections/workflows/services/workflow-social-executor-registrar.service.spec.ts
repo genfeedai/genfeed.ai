@@ -316,6 +316,29 @@ describe('WorkflowSocialExecutorRegistrarService workflow comment replies', () =
     return { engine, socialInboxService };
   }
 
+  it('hands the inbox no consent for a YouTube reply, whoever saved the workflow', async () => {
+    const { engine, socialInboxService } = createReplyHarness();
+
+    await executeReply(engine, {
+      brandId: 'brand-1',
+      conversationId: 'conversation-1',
+      platform: 'youtube',
+      postId: 'comment-1',
+      text: 'Guide',
+    });
+
+    expect(socialInboxService.postWorkflowReply).toHaveBeenCalledWith(
+      { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
+      'conversation-1',
+      {
+        idempotencyKey: 'workflow:execution-1:reply-node',
+        isAutoSendEnabled: true,
+        text: 'Guide',
+        workflowRunId: expect.any(String),
+      },
+    );
+  });
+
   it('passes Auto-send off through to the inbox', async () => {
     const { engine, socialInboxService } = createReplyHarness();
 

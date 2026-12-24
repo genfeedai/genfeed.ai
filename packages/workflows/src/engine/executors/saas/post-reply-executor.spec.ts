@@ -224,12 +224,15 @@ describe('PostReplyExecutor', () => {
     expect(mockPublisher.mock.calls[1]?.[0].isAutoSendEnabled).toBe(false);
   });
 
-  it('passes the running workflow version for the consent check', async () => {
+  it('gives the publisher the reply, and nothing about who saved the workflow', async () => {
     await executor.execute(
       makeInput({ platform: 'youtube', postId: 'comment-1', text: 'Thanks!' }),
     );
 
-    expect(mockPublisher).toHaveBeenCalledWith(expect.objectContaining({}));
+    const [sent] = mockPublisher.mock.calls[0] ?? [];
+    expect(sent).toMatchObject({ postId: 'comment-1', text: 'Thanks!' });
+    expect(sent).not.toHaveProperty('workflowId');
+    expect(sent).not.toHaveProperty('workflowVersionId');
   });
 
   it('reports a reply the publisher drafted or skipped instead of sent', async () => {
