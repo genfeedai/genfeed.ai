@@ -33,6 +33,8 @@ export interface AgentChatInputToolbarProps {
   generationMode: ConversationComposerGenerationMode;
   /** Live prompt text — drives Auto's keyword-based media inference. */
   promptText: string;
+  /** Signed out: attaching and the Library lead to sign-in. */
+  onAccountNeeded?: () => void;
   onAddFiles?: (files: File[]) => void;
   onInsertReference: () => void;
   onGenerationModeChange: (mode: ConversationComposerGenerationMode) => void;
@@ -59,6 +61,7 @@ function AgentChatInputToolbarInner({
   modelChoices,
   generationMode,
   promptText,
+  onAccountNeeded,
   onAddFiles,
   onInsertReference,
   onGenerationModeChange,
@@ -156,7 +159,8 @@ function AgentChatInputToolbarInner({
             isAttachmentDisabled={disabled}
             isLibraryDisabled={disabled || !hasEditor}
             onAddFiles={onAddFiles}
-            onOpenLibrary={onInsertReference}
+            onAttach={onAccountNeeded}
+            onOpenLibrary={onAccountNeeded ?? onInsertReference}
           />
         )
       }

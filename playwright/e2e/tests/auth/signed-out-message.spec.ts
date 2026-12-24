@@ -45,11 +45,11 @@ test.describe('Signed-out message', () => {
         await messageBox.fill('Make a reel');
         await messageBox.press('Enter');
         await expect(
-          page.getByRole('listitem').filter({ hasText: 'Make a reel' }),
+          page.locator('[data-message-role=user]', { hasText: 'Make a reel' }),
         ).toBeVisible({ timeout: 1_000 });
       }).toPass();
       await page
-        .getByTestId('app-sidebar')
+        .getByTestId('app-protected-topbar-trailing')
         .getByRole('link', { name: linkName })
         .click();
       await expect(page).toHaveURL(/callbackUrl=/);

@@ -1,0 +1,90 @@
+'use client';
+
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { cn } from '@genfeedai/helpers';
+import { Button } from '@ui/primitives/button';
+import { TOPBAR_CONTROL_GAP_CLASS } from '@ui-constants/shell-chrome.constant';
+import { Menu, X } from 'lucide-react';
+import type { AppTopbarFrameProps } from '@/props/ui/app-topbar-frame.props';
+
+/**
+ * The app's one top bar: the page's header row, then the side panel's. Phones
+ * get one bar with the menu button and the brand switcher. Every control is
+ * h-8. What it shows comes in through props, so it is the same signed out.
+ */
+export default function AppTopbarFrame({
+  breadcrumb,
+  isBesideMenu = false,
+  isBreadcrumbOnPhone = false,
+  isMenuOpen,
+  onMenuToggle,
+  panel,
+  scope,
+  trailing,
+}: AppTopbarFrameProps) {
+  const ToggleIcon = isMenuOpen ? X : Menu;
+
+  return (
+    <header className="h-full w-full">
+      <div
+        data-testid="app-protected-topbar-inner"
+        className={cn(
+          'flex h-full w-full items-center gap-1 px-2 md:gap-0',
+          panel && 'md:pr-0',
+          // Beside the open menu it lines up with the page's own title.
+          isBesideMenu ? 'md:pl-6' : 'md:pl-1',
+        )}
+      >
+        <div className="flex h-full min-w-0 flex-1 items-center gap-1 md:gap-3">
+          <div
+            className={cn(
+              'pointer-events-auto flex min-w-0 items-center gap-1 md:gap-1.5',
+              isBesideMenu && 'md:hidden',
+            )}
+          >
+            {onMenuToggle ? (
+              <Button
+                type="button"
+                variant={ButtonVariant.GHOST}
+                size={ButtonSize.ICON}
+                className="size-8 md:hidden"
+                data-active={isMenuOpen ? 'true' : 'false'}
+                ariaLabel={
+                  isMenuOpen ? 'Close navigation menu' : 'Open navigation menu'
+                }
+                onClick={onMenuToggle}
+                withWrapper={false}
+              >
+                <ToggleIcon className="size-4" />
+              </Button>
+            ) : null}
+
+            {isBesideMenu ? null : scope}
+          </div>
+
+          <div
+            className={cn(
+              'pointer-events-auto min-w-0 flex-1 md:flex',
+              !isBreadcrumbOnPhone && 'hidden',
+            )}
+            data-testid="app-protected-topbar-breadcrumb"
+          >
+            {breadcrumb}
+          </div>
+
+          <div
+            className={cn(
+              'pointer-events-auto ml-auto flex min-w-0 shrink-0 items-center justify-end',
+              TOPBAR_CONTROL_GAP_CLASS,
+            )}
+            data-testid="app-protected-topbar-trailing"
+          >
+            {trailing}
+          </div>
+        </div>
+
+        {panel}
+      </div>
+    </header>
+  );
+}

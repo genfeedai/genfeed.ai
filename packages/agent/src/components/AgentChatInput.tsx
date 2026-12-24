@@ -62,6 +62,11 @@ interface AgentChatInputProps {
    * the controls that only make sense there: the Library reference picker. Send, voice and the editor stay the same.
    */
   isAgentControlsHidden?: boolean;
+  /**
+   * Signed out: what needs an account calls this instead, and session
+   * recordings never see what is typed.
+   */
+  onAccountNeeded?: () => void;
   onSend: (
     content: string,
     mentions?: ExtractedMention[],
@@ -114,6 +119,7 @@ function mapAttachmentToTrayAsset(
 
 export function AgentChatInput({
   isAgentControlsHidden = false,
+  onAccountNeeded,
   onSend,
   onPromoteQueuedFollowUp,
   onPromptTextChange,
@@ -170,6 +176,7 @@ export function AgentChatInput({
     startListening,
     stopListening,
   } = useAgentChatInput({
+    onAccountNeeded,
     addFiles,
     apiService,
     attachments,
@@ -268,7 +275,7 @@ export function AgentChatInput({
       >
         <PromptEditor
           ariaLabel="Conversation prompt"
-          className="flex-1"
+          className={cn('flex-1', onAccountNeeded && 'ph-no-capture ph-mask')}
           editor={editor}
         />
 
@@ -285,6 +292,7 @@ export function AgentChatInput({
           modelChoices={modelChoices}
           generationMode={generationMode}
           promptText={promptText}
+          onAccountNeeded={onAccountNeeded}
           onAddFiles={addFiles}
           onInsertReference={handleInsertReference}
           onGenerationModeChange={setGenerationMode}
