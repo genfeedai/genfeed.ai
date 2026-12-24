@@ -457,6 +457,7 @@ export function MessagesConversationSidebar({
         >
           {filterAction}
         </SearchField>
+        {/* ui-guard-allow:view-tabs -- the product owner approved status tabs for this header */}
         <SegmentedControl
           ariaLabel={translate('sidebar.status')}
           isFullWidth
