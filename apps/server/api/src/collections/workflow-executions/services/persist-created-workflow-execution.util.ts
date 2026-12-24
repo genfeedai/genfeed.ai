@@ -8,6 +8,21 @@ import {
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
+import { ConflictException } from '@nestjs/common';
+
+/**
+ * A key stays taken after its run is deleted, so a repeated create is refused:
+ * the deleted run is not a result, and a new one would repeat finished work.
+ */
+export function assertKeyedRunNotDeleted(
+  run: { isDeleted: boolean } | null,
+): void {
+  if (run?.isDeleted) {
+    throw new ConflictException(
+      'The workflow run created with this idempotency key was deleted. Use a new key to start another run.',
+    );
+  }
+}
 
 /**
  * Persist a new execution with frozen admission evidence. Extracted from
@@ -39,6 +54,16 @@ export async function persistCreatedWorkflowExecutionWithAdmission(
         );
         return existing;
       }
+      assertKeyedRunNotDeleted(
+        await tx.workflowExecution.findFirst({
+          select: { isDeleted: true },
+          where: {
+            idempotencyKey: input.idempotencyKey,
+            isDeleted: true,
+            organizationId: input.organizationId,
+          },
+        }),
+      );
     }
     const source = await captureWorkflowGenerationAdmissionSource(
       tx,
@@ -54,29 +79,33 @@ export async function persistCreatedWorkflowExecutionWithAdmission(
 
   // Capturing the pinned version and inserting its execution can exceed
   // Prisma's five-second default. Keep the same budget as workflow funding.
-  return retryAbortedTransaction(() =>
-    prisma.$transaction(persist, {
-      isolationLevel: 'Serializable',
-      timeout: 30_000,
-    }),
+  // PostgreSQL can report a lost race for the key as a unique violation
+  // instead of a serialization failure, so that gets its second pass too.
+  return retryLostKeyedInsert(() =>
+    retryAbortedTransaction(() =>
+      prisma.$transaction(persist, {
+        isolationLevel: 'Serializable',
+        timeout: 30_000,
+      }),
+    ),
   );
 }
 
 /**
- * Runs a keyed upsert again when it lost the insert to another create.
+ * Runs a keyed create again when it lost the insert to another create.
  *
- * An upsert with nothing to update is a read and then an insert, so two
- * creates of one key can both insert. The loser's second pass reads the
+ * A keyed create is a read and then an insert, so two creates of one key can
+ * both insert. The loser's second pass reads the
  * winner's row; a violation of any other constraint fails again and surfaces.
  */
 export const retryLostKeyedInsert = traced(
   'retryLostKeyedInsert',
-  async <T>(upsert: () => Promise<T>): Promise<T> => {
+  async <T>(create: () => Promise<T>): Promise<T> => {
     try {
-      return await upsert();
+      return await create();
     } catch (error: unknown) {
       if (!isPrismaUniqueConstraintError(error)) throw error;
-      return upsert();
+      return create();
     }
   },
 );
