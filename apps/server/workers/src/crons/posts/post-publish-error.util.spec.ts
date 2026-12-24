@@ -79,6 +79,7 @@ describe('post publish error policy', () => {
       [PublishErrorKind.OUTCOME_UNKNOWN, true, true, 'outcome_unknown'],
       [PublishErrorKind.TOKEN_MUST_REFRESH, false, false, 'token_must_refresh'],
       [PublishErrorKind.CONTENT_REJECTED, false, false, 'content_rejected'],
+      [PublishErrorKind.PROVIDER_REFUSED, false, false, 'provider_refused'],
       [
         PublishErrorKind.PROVIDER_CREDITS_DEPLETED,
         false,

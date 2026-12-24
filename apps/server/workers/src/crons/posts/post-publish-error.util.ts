@@ -79,6 +79,8 @@ function codeForKind(kind: PublishErrorKind): string {
       return 'token_must_refresh';
     case PublishErrorKind.CONTENT_REJECTED:
       return 'content_rejected';
+    case PublishErrorKind.PROVIDER_REFUSED:
+      return 'provider_refused';
     case PublishErrorKind.PROVIDER_CREDITS_DEPLETED:
       return 'provider_credits_depleted';
     case PublishErrorKind.CHANNEL_DISCONNECTED:
