@@ -35,6 +35,13 @@ export interface EarlyPrompt {
   text: string;
 }
 
+declare global {
+  interface Window {
+    /** Set by `PromptEarlySendScript`; the first prompt bar takes it. */
+    __genfeedEarlyPrompt?: EarlyPrompt;
+  }
+}
+
 export interface PromptEditorFieldProps {
   ariaLabel: string;
   className?: string;

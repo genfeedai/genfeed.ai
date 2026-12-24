@@ -169,14 +169,14 @@ describe('AgentChatInput', () => {
     render(<AgentChatInput onSend={onSend} />);
     const field = screen.getByRole('textbox', { name: 'Conversation prompt' });
     expect(field.tagName).toBe('TEXTAREA');
-    const send = screen.getByRole('button', { name: 'Send message' });
-    expect(send).toBeDisabled();
+    const send = () => screen.getByRole('button', { name: 'Send message' });
+    expect(send()).toBeDisabled();
 
     fireEvent.change(field, { target: { value: 'Make a reel' } });
-    expect(send).toBeEnabled();
-    fireEvent.click(send);
-    expect(send).toHaveAttribute('aria-busy', 'true');
-    fireEvent.click(send);
+    expect(send()).toBeEnabled();
+    fireEvent.click(send());
+    expect(send()).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(send());
     fireEvent.keyDown(field, { key: 'Enter' });
     expect(field).toHaveValue('Make a reel');
     expect(onSend).not.toHaveBeenCalled();
@@ -185,15 +185,17 @@ describe('AgentChatInput', () => {
     await waitFor(() => expect(onSend).toHaveBeenCalled());
     await waitFor(() =>
       expect(
-        screen.getByRole('textbox', { name: 'Conversation prompt' }),
-      ).toHaveTextContent(/^$/),
+        screen.getByRole('textbox', { name: 'Conversation prompt' })
+          .textContent,
+      ).toBe(''),
     );
-    expect(onSend.mock.calls).toEqual([
-      ['Make a reel', undefined, undefined, expect.anything()],
-    ]);
-    expect(
-      screen.getByRole('button', { name: 'Send message' }),
-    ).not.toHaveAttribute('aria-busy');
+    expect(onSend).toHaveBeenCalledExactlyOnceWith(
+      'Make a reel',
+      undefined,
+      undefined,
+      expect.anything(),
+    );
+    expect(send()).not.toHaveAttribute('aria-busy');
   });
 
   it('keeps the text of an early send the host turns down', async () => {

@@ -1,11 +1,5 @@
 import type { EarlyPrompt } from '@genfeedai/props/prompt-bars/prompt-editor.props';
 
-declare global {
-  interface Window {
-    __genfeedEarlyPrompt?: EarlyPrompt;
-  }
-}
-
 /**
  * Runs in the page before React: lights up the send button while there is text,
  * and keeps the words and the first Enter or tap for `PromptEditorField`. They
