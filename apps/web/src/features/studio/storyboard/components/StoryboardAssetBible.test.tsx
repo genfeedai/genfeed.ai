@@ -59,8 +59,13 @@ function renderBible(
   overrides: Partial<Parameters<typeof StoryboardAssetBible>[0]> = {},
 ) {
   const onGenerate = vi.fn();
-  render(<Harness onGenerate={onGenerate} {...overrides} />);
-  return { requests: () => onGenerate.mock.calls.map(([request]) => request) };
+  const { unmount } = render(
+    <Harness onGenerate={onGenerate} {...overrides} />,
+  );
+  return {
+    unmount,
+    requests: () => onGenerate.mock.calls.map(([request]) => request),
+  };
 }
 
 describe('StoryboardAssetBible', () => {
@@ -95,6 +100,37 @@ describe('StoryboardAssetBible', () => {
         angles: ['the back', 'the left side'],
       },
     ]);
+  });
+
+  it('makes a product sheet for a prop once it has a photo or a chosen image', () => {
+    const prop = {
+      id: 'mug',
+      kind: 'prop' as const,
+      label: 'White mug',
+      sourceAssetIds: [] as string[],
+      variantAssetIds: [],
+    };
+    const empty = renderBible({ plan: { ...plan, assetBible: [prop] } });
+    expect(
+      screen.getByRole('button', { name: 'Make product sheet' }),
+    ).toBeDisabled();
+    empty.unmount();
+
+    const { requests } = renderBible({
+      plan: {
+        ...plan,
+        assetBible: [{ ...prop, sourceAssetIds: ['mug-photo'] }],
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Make product sheet' }));
+    expect(requests()).toEqual([{ entryId: 'mug', action: 'sheet' }]);
+  });
+
+  it('offers no product sheet for a character', () => {
+    renderBible();
+    expect(
+      screen.queryByRole('button', { name: 'Make product sheet' }),
+    ).not.toBeInTheDocument();
   });
 
   it('says how many images are generating and locks the entry', () => {

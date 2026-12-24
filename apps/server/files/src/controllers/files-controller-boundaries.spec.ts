@@ -81,6 +81,11 @@ const routes = [
     'processing/text-overlay',
   ],
   [
+    FilesVideoComposeController.prototype.trimVideo,
+    RequestMethod.POST,
+    'processing/trim',
+  ],
+  [
     FilesProcessingController.prototype.generateThumbnail,
     RequestMethod.POST,
     'processing/generate-thumbnail',

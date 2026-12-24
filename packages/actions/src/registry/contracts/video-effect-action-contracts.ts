@@ -65,6 +65,16 @@ const VIDEO_EFFECT_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
       }),
       outputSchema: VIDEO_EFFECT_OUTPUT,
     },
+    'process-trim': {
+      inputSchema: closedObjectSchema({
+        brandId: STRING_SCHEMA,
+        endTime: NUMBER_SCHEMA,
+        // A workflow input can hand its number on as text.
+        startTime: { anyOf: [NUMBER_SCHEMA, STRING_SCHEMA] },
+        video: MEDIA_VALUE_SCHEMA,
+      }),
+      outputSchema: VIDEO_EFFECT_OUTPUT,
+    },
   };
 
 export function getVideoEffectActionContract(

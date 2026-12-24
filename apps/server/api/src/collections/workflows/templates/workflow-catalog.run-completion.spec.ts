@@ -16,18 +16,24 @@ import { describe, expect, it } from 'vitest';
 const MEDIA_URL = 'https://media.example.test';
 
 /** Real converter, engine, prompt builder and stitch node; only paid I/O is faked. */
-async function runTemplate(key: string) {
+async function runTemplate(
+  key: string,
+  runInputs: Record<string, unknown> = {},
+) {
   const template = WORKFLOW_TEMPLATES[key];
   if (!template) throw new Error(`${key} is not in the pinned catalog`);
-  const inputValues = Object.fromEntries(
-    (template.inputVariables ?? []).map((variable) => [
-      variable.key,
-      variable.defaultValue ||
-        (variable.type === 'image'
-          ? `${MEDIA_URL}/${variable.key}`
-          : `Sample ${variable.label}`),
-    ]),
-  );
+  const inputValues: Record<string, unknown> = {
+    ...Object.fromEntries(
+      (template.inputVariables ?? []).map((variable) => [
+        variable.key,
+        variable.defaultValue ||
+          (variable.type === 'image' || variable.type === 'video'
+            ? `${MEDIA_URL}/${variable.key}`
+            : `Sample ${variable.label}`),
+      ]),
+    ),
+    ...runInputs,
+  };
   const { workflow } = prepareWorkflowRunGraph(
     new WorkflowEngineConverterService(),
     {
@@ -83,8 +89,21 @@ async function runTemplate(key: string) {
     text: `<${node.id}>`,
   }));
   const imagePrompts: unknown[] = [];
+  const imageReferences: unknown[] = [];
+  const trims: unknown[] = [];
+  engine.registerExecutor('process-trim', async (node, inputs) => {
+    trims.push(buildActionExecutionInput(node.config, inputs));
+    return effect(node);
+  });
+  engine.registerExecutor('videoFrameExtract', async (node) => ({
+    image: `${MEDIA_URL}/${node.id}`,
+    last_frame: `${MEDIA_URL}/${node.id}`,
+    sourceVideo: `${MEDIA_URL}/video`,
+  }));
   engine.registerExecutor('imageGen', async (node, inputs) => {
-    imagePrompts.push(buildActionExecutionInput(node.config, inputs).prompt);
+    const input = buildActionExecutionInput(node.config, inputs);
+    imagePrompts.push(input.prompt);
+    imageReferences.push(input.references);
     return { ...generated(node), imageUrl: `${MEDIA_URL}/${node.id}` };
   });
   engine.registerExecutor('videoGen', async (node) => ({
@@ -100,6 +119,12 @@ async function runTemplate(key: string) {
   ]) {
     engine.registerExecutor(actionId, effect);
   }
+  // The creator swap runs these after its start frame, which is all it is checked for.
+  for (const actionId of ['lipSync', 'motionControl', 'textToSpeech']) {
+    engine.registerExecutor(actionId, async () => {
+      throw new Error(`${actionId} is not part of this check`);
+    });
+  }
   // An approved gate passes on what it was shown.
   engine.registerExecutor('reviewGate', async (_node, inputs) => ({
     caption: inputs.get('caption') ?? null,
@@ -113,7 +138,7 @@ async function runTemplate(key: string) {
   const errors = [...result.nodeResults.entries()].flatMap(([id, node]) =>
     node.error ? [`${id}: ${node.error}`] : [],
   );
-  return { errors, imagePrompts, result, stitches };
+  return { errors, imagePrompts, imageReferences, result, stitches, trims };
 }
 
 const urls = (prefix: string, count: number) =>
@@ -151,6 +176,68 @@ describe('catalog workflows that failed after paid steps', () => {
       expect(result.nodeResults.get('output-video')?.output).toMatchObject({
         value: `${MEDIA_URL}/${output}`,
       });
+    },
+  );
+
+  it.each([
+    { key: 'ugc-product-demo', person: 'character' },
+    { key: 'ugc-hook-test', person: 'opening-frame' },
+  ])(
+    '$key draws the start frame with and without a product photo',
+    async ({ key, person }) => {
+      const withPhoto = await runTemplate(key);
+      const withoutPhoto = await runTemplate(key, { productImage: undefined });
+
+      expect([...withPhoto.errors, ...withoutPhoto.errors]).toEqual([]);
+      expect(withPhoto.imageReferences).toEqual([
+        [`${MEDIA_URL}/${person}`, `${MEDIA_URL}/productImage`],
+      ]);
+      expect(withoutPhoto.imageReferences).toEqual([
+        [`${MEDIA_URL}/${person}`],
+      ]);
+    },
+  );
+
+  it('ugc-creator-swap draws its start frame without the optional product photo', async () => {
+    const { imageReferences, result } = await runTemplate('ugc-creator-swap', {
+      productImage: undefined,
+    });
+
+    expect(result.nodeResults.get('still')?.error).toBeUndefined();
+    expect(imageReferences).toEqual([[`${MEDIA_URL}/character`]]);
+  });
+
+  it.each([
+    { hooks: [1, 2, 3, 4, 5], runInputs: {} },
+    { hooks: [1, 2], runInputs: { variations: 2 } },
+  ])(
+    'ugc-hook-test joins hooks $hooks to the same rest of the ad',
+    async ({ hooks, runInputs }) => {
+      const { errors, result, stitches, trims } = await runTemplate(
+        'ugc-hook-test',
+        runInputs,
+      );
+
+      expect(errors).toEqual([]);
+      expect(result.status).toBe('completed');
+      expect(trims).toEqual([
+        expect.objectContaining({
+          startTime: 5,
+          video: `${MEDIA_URL}/video`,
+        }),
+      ]);
+      expect(
+        Object.fromEntries(
+          [...stitches].map(([id, params]) => [id, params.videoUrls]),
+        ),
+      ).toEqual(
+        Object.fromEntries(
+          hooks.map((hook) => [
+            `hook-${hook}-join`,
+            [`${MEDIA_URL}/hook-${hook}-captions`, `${MEDIA_URL}/body`],
+          ]),
+        ),
+      );
     },
   );
 

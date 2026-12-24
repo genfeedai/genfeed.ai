@@ -93,6 +93,7 @@ export class WorkflowVideoEffectExecutorRegistrarService {
   /**
    * `effect-split-screen` stacks two videos into one frame (first on top or
    * left); `effect-text-overlay` sets one label on one video;
+   * `process-trim` cuts one video to a time range;
    * `effect-label-composite` paints label artwork over the marker on a
    * product in one video; `orbitBlockout` draws a guide video of a camera
    * turning around the characters. Each stores the result as a new Library video, so
@@ -102,6 +103,7 @@ export class WorkflowVideoEffectExecutorRegistrarService {
     const files = this.filesClientService;
     if (!files) return;
     this.registerOrbitBlockout(engine, files);
+    this.registerTrim(engine, files);
     engine.registerExecutor(
       'effect-split-screen',
       async (node, inputs, context) => {
@@ -217,6 +219,41 @@ export class WorkflowVideoEffectExecutorRegistrarService {
         );
       },
     );
+  }
+
+  private registerTrim(
+    engine: WorkflowEngine,
+    files: FilesClientService,
+  ): void {
+    engine.registerExecutor('process-trim', async (node, inputs, context) => {
+      const startTime = Number(
+        inputs.get('startTime') ?? node.config.startTime ?? 0,
+      );
+      const endTime =
+        typeof node.config.endTime === 'number'
+          ? node.config.endTime
+          : undefined;
+      if (
+        !Number.isFinite(startTime) ||
+        startTime < 0 ||
+        (endTime !== undefined && endTime <= startTime)
+      )
+        throw new Error(
+          'process-trim needs a start time of 0 or more and an end time after it',
+        );
+      return this.runVideoEffect(
+        node,
+        context,
+        [videoSource(inputs.get('video') ?? inputs.get('media'))],
+        ([url], outputKey) =>
+          files.trimVideo({
+            ...(endTime === undefined ? {} : { endTime }),
+            outputKey,
+            startTime,
+            videoUrl: url as string,
+          }),
+      );
+    });
   }
 
   private registerOrbitBlockout(

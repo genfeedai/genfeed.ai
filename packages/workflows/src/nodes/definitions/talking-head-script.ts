@@ -32,5 +32,5 @@ export const DEFAULT_TALKING_HEAD_SCRIPT_DATA: Partial<TalkingHeadScriptNodeData
     productContext: null,
     status: 'idle',
     type: 'talkingHeadScript',
-    wordsPerSecond: 3.5,
+    wordsPerSecond: 3,
   };

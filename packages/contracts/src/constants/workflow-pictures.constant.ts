@@ -95,6 +95,7 @@ export const WORKFLOW_PICTURE_SIZES: Readonly<
   'trend-summary-notifications-hourly': [1200, 1200],
   'trend-summary-notifications-weekly': [1122, 1402],
   'ugc-creator-swap': [941, 1672],
+  'ugc-hook-test': [941, 1672],
   'ugc-product-demo': [941, 1672],
   'virtual-staging-rescue': [1200, 900],
   'weekly-article-batch': [1122, 1402],

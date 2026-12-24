@@ -3,9 +3,9 @@
   "label": "UGC Video Demo",
   "category": "generation",
   "icon": "video",
-  "version": 4,
-  "changeSummary": "Accept the claims to avoid as text, and join the draft and final clips into one video.",
-  "description": "UGC video ad: turn a product, an angle and one character photo into a vertical 20 second phone-style product demo with a spoken script. It stops for your approval three times: the script with five alternative hooks, a start frame of her holding the product, and a draft reel of four cut shots on a fast model, before the final clips run on the top model with hard cuts and captions. Every shot restates the place, the light and the identity lock and bans the polished defaults, because a video model forgets the previous shot. It shows what the product does instead of a personal result, so label the post as AI-generated where the platform asks. Each shot is generated at most twice, so a run is at most eight clips and one still.",
+  "version": 5,
+  "changeSummary": "Take a product photo, so the start frame shows the real product and label, and keep music out of every clip.",
+  "description": "UGC video ad: turn a product, its photo, an angle and one character photo into a vertical 20 second phone-style product demo with a spoken script. It stops for your approval three times: the script with five alternative hooks, a start frame of her holding the product, and a draft reel of four cut shots on a fast model, before the final clips run on the top model with hard cuts and captions. Every shot restates the place, the light and the identity lock and bans the polished defaults, because a video model forgets the previous shot. It shows what the product does instead of a personal result, so label the post as AI-generated where the platform asks. Each shot is generated at most twice, so a run is at most eight clips and one still.",
   "inputVariables": [
     {
       "key": "product",
@@ -13,6 +13,13 @@
       "type": "text",
       "required": true,
       "description": "The product and the one thing it does, in one sentence."
+    },
+    {
+      "key": "productImage",
+      "label": "Product photo",
+      "type": "image",
+      "required": false,
+      "description": "A clear photo of the real product with a readable label. Add it whenever you can: a label described in words alone comes out wrong."
     },
     {
       "key": "angle",
@@ -40,7 +47,7 @@
       "label": "Product look",
       "type": "text",
       "required": false,
-      "description": "Shape, color, material and the words on the label, so the product holds its form.",
+      "description": "Used when there is no product photo: shape, color, material and the words on the label.",
       "defaultValue": "the product exactly as named, with a clean readable label"
     },
     {
@@ -134,6 +141,22 @@
       }
     },
     {
+      "id": "input-productImage",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 1270
+      },
+      "data": {
+        "label": "Product photo",
+        "config": {
+          "inputName": "productImage",
+          "inputType": "image",
+          "required": false
+        }
+      }
+    },
+    {
       "id": "input-productLook",
       "type": "workflowInput",
       "position": {
@@ -213,7 +236,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Write the script for a four shot phone-style product demo ad of about 20 seconds, vertical 9:16.\n\nProduct: {{product}}\nAngle and audience: {{angle}}\nProof to show on camera: {{proof}}\nPlace: {{setting}}\nVoice direction: {{voiceDirection}}\nClaims to avoid: {{claimsToAvoid}}\n\nReply with exactly four lines, one per shot, each starting with SHOT 1:, SHOT 2:, SHOT 3:, SHOT 4:. Then a line HOOKS: followed by five alternative opening lines for shot 1, one per line, each a different pattern (call-out, mistake, mechanism, comparison, specific number).\n\nShot plan: shot 1 is the hook: it names the person it is for, opens a loop, and shows the product in her hand by second 3. Shot 2 is the problem in the audience's own words. Shot 3 is the demo: the proof, shown with the product in use and hands in frame. Shot 4 is the closing proof and one call to action.\n\nEach shot is a video model prompt of 3 to 5 sentences that stands alone. It restates the place, calls her 'the woman in the reference image', states the light, the handheld front-camera framing and the slight wobble, says one action in 5 seconds, and gives the spoken line in quotes. It ends with this line: Keep her face, hair, clothes, the product and the background identical to the reference image. Avoid jitter.\n\nSpoken lines: write for the mouth, with contractions, one pause or restart in the opening line, and about 12 to 15 words per shot. Describe what the product does and show it. Never write a first-person experience line such as 'I tried it for a month' or a result she personally got. Check every claim against the product description and drop any you cannot back.\n\nNever name another shot. The video model sees one shot at a time. Do not ask for captions, titles, logos or any generated words on screen. Do not use quality-booster words such as 4K, ultra HD or cinematic. No promises about views, followers or reach.",
+            "template": "Write the script for a four shot phone-style product demo ad of about 20 seconds, vertical 9:16.\n\nProduct: {{product}}\nAngle and audience: {{angle}}\nProof to show on camera: {{proof}}\nPlace: {{setting}}\nVoice direction: {{voiceDirection}}\nClaims to avoid: {{claimsToAvoid}}\n\nReply with exactly four lines, one per shot, each starting with SHOT 1:, SHOT 2:, SHOT 3:, SHOT 4:. Then a line HOOKS: followed by five alternative opening lines for shot 1, one per line, each a different pattern (call-out, mistake, mechanism, comparison, specific number).\n\nShot plan: shot 1 is the hook: it names the person it is for, opens a loop, and shows the product in her hand by second 3. Shot 2 is the problem in the audience's own words. Shot 3 is the demo: the proof, shown with the product in use and hands in frame. Shot 4 is the closing proof and one call to action.\n\nEach shot is a video model prompt of 3 to 5 sentences that stands alone. It restates the place, calls her 'the woman in the reference image', states the light, the handheld front-camera framing and the slight wobble, says one action in 5 seconds, and gives the spoken line in quotes. It ends with this line: Keep her face, hair, clothes, the product and the background identical to the reference image. Avoid jitter. No background music, only her voice and quiet room sound.\n\nSpoken lines: write for the mouth, with contractions, one pause or restart in the opening line, and about 12 to 15 words per shot. Describe what the product does and show it. Never write a first-person experience line such as 'I tried it for a month' or a result she personally got. Check every claim against the product description and drop any you cannot back.\n\nNever name another shot. The video model sees one shot at a time. Do not ask for captions, titles, logos or any generated words on screen. Do not use quality-booster words such as 4K, ultra HD or cinematic. No promises about views, followers or reach.",
             "variables": {}
           }
         },
@@ -311,7 +334,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Candid front-camera phone photo of the woman in the reference image, in {{setting}}. She holds the product in one hand at chest height, fingers wrapped around the middle, label facing the lens. Product: {{product}}. Look of the product: {{productLook}}. Flat, slightly uneven everyday daylight, a slightly blown-out background, handheld eye-level framing, 24mm phone lens. Natural skin texture with visible pores, flyaway hairs and small asymmetries, a lived-in background. Match the opening of this shot: {{opening}}",
+            "template": "Candid front-camera phone photo of the woman in image 1, in {{setting}}. She holds the product in one hand at chest height, fingers wrapped around the middle, label facing the lens. Product: {{product}}. If there is an image 2, it shows the real product: copy its exact shape, size, colors, material and label text from that photo, and take nothing else from it. Without an image 2, the product looks like this: {{productLook}}. Flat, slightly uneven everyday daylight, a slightly blown-out background, handheld eye-level framing, 24mm phone lens. Natural skin texture with visible pores, flyaway hairs and small asymmetries, a lived-in background. Match the opening of this shot: {{opening}}",
             "variables": {}
           }
         },
@@ -1004,11 +1027,18 @@
       "targetHandle": "prompt"
     },
     {
-      "id": "e-input-character-still-image",
+      "id": "e-input-character-still-references",
       "source": "input-character",
       "target": "still",
       "sourceHandle": "value",
-      "targetHandle": "image"
+      "targetHandle": "references"
+    },
+    {
+      "id": "e-input-productImage-still-references",
+      "source": "input-productImage",
+      "target": "still",
+      "sourceHandle": "value",
+      "targetHandle": "references"
     },
     {
       "id": "e-still-review-still-media",

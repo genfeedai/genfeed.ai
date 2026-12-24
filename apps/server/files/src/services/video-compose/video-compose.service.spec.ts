@@ -42,6 +42,7 @@ function buildService(options: { isEncoderBroken?: boolean } = {}) {
     getTempPath: () => '/tmp/compose',
     probe: async () => ({ format: { duration: '8' } }),
     stackVideos: render('stackVideos'),
+    trimVideoToDuration: render('trimVideoToDuration'),
   };
   const upload = {
     uploadToS3: async (
@@ -144,6 +145,31 @@ describe('VideoComposeService', () => {
     expect(String(text).length).toBeLessThanOrEqual(80);
     expect(String(text).startsWith('Kling 4.0')).toBe(true);
     expect(options).toMatchObject({ fontColor: '#FFFFFF', position: 'top' });
+  });
+
+  it('keeps a video from the start time to its end', async () => {
+    const { calls, service } = buildService();
+
+    await service.trimVideo({
+      startTime: 5,
+      videoUrl: 'https://cdn.example.com/a.mp4',
+    });
+
+    // The probed clip is 8 seconds long.
+    expect(calls[0]?.args.slice(2)).toEqual([3, 5]);
+  });
+
+  it('refuses a trim that leaves nothing of the video', async () => {
+    const { calls, service } = buildService();
+    const videoUrl = 'https://cdn.example.com/a.mp4';
+
+    await expect(
+      service.trimVideo({ endTime: 2, startTime: 5, videoUrl }),
+    ).rejects.toBeInstanceOf(HttpException);
+    await expect(service.trimVideo({ startTime: 8, videoUrl })).rejects.toThrow(
+      'nothing is left',
+    );
+    expect(calls).toEqual([]);
   });
 
   it('refuses a label without text or with a color that is not a color', async () => {
