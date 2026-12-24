@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import type { AgentPermissionDecision } from '@genfeedai/contracts/constants/agent-device.constant';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   DesktopCreativeDecisionStatus,
@@ -59,6 +60,7 @@ import { DesktopCloudService } from './main/cloud.service';
 import { DesktopConfigService } from './main/config.service';
 import { DesktopDeviceService } from './main/desktop-device.service';
 import { DesktopRemoteControlService } from './main/desktop-remote-control.service';
+import type { DesktopPermissionQuestion } from './main/desktop-remote-permissions';
 import { completeDesktopSignIn } from './main/desktop-sign-in.util';
 import { detectDesktopEditingTools } from './main/editing-tools.util';
 import { buildExternalAppUrl } from './main/external-url.util';
@@ -1667,7 +1669,7 @@ const askTurnOnRemoteControl = async (): Promise<boolean> => {
     cancelId: 1,
     defaultId: 1,
     detail:
-      'When you are signed in to Genfeed somewhere else, you can send messages to Claude Code and Codex on this computer. They work with your subscription, and in the project folder a conversation already uses. Anyone who can sign in to your account can do the same. You can turn this off at any time.',
+      'When you are signed in to Genfeed somewhere else, you can send messages to the coding agents on this computer and answer what they ask to do. They work with your subscription, and in the project folder a conversation already uses. Anyone who can sign in to your account can do the same. You can turn this off at any time.',
     message: 'Allow messages from your other devices to this computer?',
     type: 'question' as const,
   };
@@ -1676,6 +1678,26 @@ const askTurnOnRemoteControl = async (): Promise<boolean> => {
     : await dialog.showMessageBox(options);
 
   return response === 0;
+};
+
+/** For a turn another client started, which no window here follows. */
+const askPermissionAtComputer = async (
+  { command, title }: DesktopPermissionQuestion,
+  signal: AbortSignal,
+): Promise<AgentPermissionDecision | null> => {
+  // Without a window macOS shows the question in a way that stops the app.
+  if (!mainWindow) return null;
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    buttons: ['Allow Once', 'Decline'],
+    cancelId: 1,
+    defaultId: 1,
+    detail: command ? `${title}\n\n${command}` : title,
+    message: 'Allow local command? You started this from another device.',
+    signal,
+    type: 'warning',
+  });
+  if (signal.aborted) return null;
+  return response === 0 ? 'allow-once' : 'deny';
 };
 
 const requireCliAgentRuntime = (): DesktopCliAgentRuntimeService => {
@@ -1917,10 +1939,17 @@ void app
           getSessionToken: () => sessionService.getSession()?.token ?? null,
           localControlPlane: localControlPlaneServer,
           log: writeLog,
+          permissionObserver: {
+            opened: (prompt) =>
+              remoteControlService?.permissions.opened(prompt),
+            settled: (requestId) =>
+              remoteControlService?.permissions.settled(requestId),
+          },
           protectedDirs: [app.getPath('userData')],
           workDir: path.join(app.getPath('userData'), 'cli-agent'),
         });
         remoteControlService = new DesktopRemoteControlService({
+          askPermissionHere: askPermissionAtComputer,
           cloud: cloudService,
           confirmTurnOn: askTurnOnRemoteControl,
           getAccount: () => {
@@ -1937,10 +1966,18 @@ void app
               DESKTOP_IPC_CHANNELS.agentRemoteControlChanged,
               state,
             ),
+          respondPermission: (response) =>
+            requireCliAgentRuntime().respondPermission(response),
           startTurn: (request, questions) =>
             requireCliAgentRuntime().startTurn(
               request,
-              () => undefined,
+              ({ event }) => {
+                if (event.type === 'permission-request') {
+                  void remoteControlService?.permissions.askHere(
+                    event.requestId,
+                  );
+                }
+              },
               questions,
             ),
           store: desktopStore,

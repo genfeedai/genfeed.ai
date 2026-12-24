@@ -54,7 +54,7 @@
   "remoteControl": {
     "title": "Nachrichten von anderen Geräten",
     "label": "Nachrichten an diesen Computer erlauben",
-    "description": "Wenn Sie anderswo bei Genfeed angemeldet sind, senden Sie Nachrichten an Claude Code und Codex auf diesem Computer. Nur Sie können das, und es funktioniert, solange Genfeed Desktop geöffnet ist.",
+    "description": "Wenn Sie anderswo bei Genfeed angemeldet sind, senden Sie Nachrichten an die Coding-Agenten auf diesem Computer und beantworten Sie, was sie tun möchten. Nur Sie können das, und es funktioniert, solange Genfeed Desktop geöffnet ist.",
     "saveError": "Diese Einstellung konnte nicht geändert werden. Versuchen Sie es erneut."
   }
 }

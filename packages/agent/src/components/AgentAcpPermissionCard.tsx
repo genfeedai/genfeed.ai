@@ -1,37 +1,23 @@
 'use client';
 
 import {
+  AgentPermissionPrompt,
+  AgentPermissionReceipt,
+} from '@genfeedai/agent/components/AgentPermissionPrompt';
+import { AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
+import {
   type PendingAcpPermission,
   useAgentChatStore,
 } from '@genfeedai/agent/stores/agent-chat.store';
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import type {
-  DesktopCliAgentPermissionOutcome,
-  IDesktopCliAgentPermissionResponse,
-} from '@genfeedai/contracts/desktop';
-import {
-  Alert,
-  AlertActions,
-  AlertDescription,
-  AlertTitle,
-} from '@ui/primitives/alert';
-import { Badge } from '@ui/primitives/badge';
+import type { IDesktopCliAgentPermissionResponse } from '@genfeedai/contracts/desktop';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
-import { InlineMessage } from '@ui/primitives/inline-message';
-import { CheckCircle2, Clock, ShieldAlert, XCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
 
 const EMPTY_PERMISSIONS: PendingAcpPermission[] = [];
-
-const RECEIPT_KEYS = {
-  'allowed-once': 'allowedOnce',
-  'allowed-workspace': 'allowedInWorkspace',
-  cancelled: 'notAllowed',
-  denied: 'declined',
-  expired: 'expired',
-} as const satisfies Record<DesktopCliAgentPermissionOutcome, string>;
 
 interface AgentAcpPermissionCardProps {
   permission: PendingAcpPermission;
@@ -90,98 +76,55 @@ export function AgentAcpPermissionCard({
   };
 
   if (permission.resolution) {
-    const isAllowed =
-      permission.resolution === 'allowed-once' ||
-      permission.resolution === 'allowed-workspace';
     return (
-      <div
-        className="flex items-center justify-between gap-3 rounded-lg border border-border bg-secondary/60 px-3 py-2 text-xs"
-        data-testid={`acp-permission-resolved-${permission.requestId}`}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          {isAllowed ? (
-            <CheckCircle2 className="size-4 shrink-0 text-success" />
-          ) : permission.resolution === 'expired' ? (
-            <Clock className="size-4 shrink-0 text-muted-foreground" />
-          ) : (
-            <XCircle className="size-4 shrink-0 text-destructive" />
-          )}
-          <span className="truncate font-medium text-foreground">
-            {translate(RECEIPT_KEYS[permission.resolution], {
-              title: permission.title,
-            })}
-          </span>
-        </div>
-        {permission.commandPreview ? (
-          <code className="max-w-[260px] truncate rounded bg-card px-1.5 py-0.5 font-mono text-2xs text-muted-foreground">
-            {permission.commandPreview}
-          </code>
-        ) : null}
-      </div>
+      <AgentPermissionReceipt
+        command={permission.commandPreview ?? null}
+        requestId={permission.requestId}
+        resolution={permission.resolution}
+        title={permission.title}
+      />
     );
   }
 
   return (
-    <Alert
-      data-testid={`acp-permission-card-${permission.requestId}`}
-      icon={<ShieldAlert className="size-4 shrink-0" />}
-      size="sm"
-      variant="warning"
+    <AgentPermissionPrompt
+      command={permission.commandPreview ?? null}
+      error={hasSubmitFailed ? translate('submitFailed') : null}
+      kind={permission.kind}
+      requestId={permission.requestId}
+      title={permission.title}
     >
-      <AlertTitle className="flex items-center justify-between gap-2 text-xs text-foreground">
-        <span>{translate('title')}</span>
-        <Badge isMono size="sm" variant="outline">
-          {permission.kind}
-        </Badge>
-      </AlertTitle>
-
-      <AlertDescription className="space-y-2 text-xs">
-        <p>{permission.title}</p>
-        {permission.commandPreview ? (
-          <pre className="overflow-x-auto rounded-md border border-border bg-card px-2.5 py-1.5 font-mono text-2xs text-foreground">
-            {permission.commandPreview}
-          </pre>
-        ) : null}
-        {hasSubmitFailed ? (
-          <InlineMessage size="xs" tone="error">
-            {translate('submitFailed')}
-          </InlineMessage>
-        ) : null}
-      </AlertDescription>
-
-      <AlertActions>
-        <Button
-          isDisabled={submittingDecision !== null}
-          isLoading={submittingDecision === 'allow-once'}
-          onClick={() => handleDecision('allow-once')}
-          size={ButtonSize.SM}
-          variant={ButtonVariant.DEFAULT}
-          withWrapper={false}
-        >
-          {translate('allowOnce')}
-        </Button>
-        <Button
-          isDisabled={submittingDecision !== null}
-          isLoading={submittingDecision === 'allow-always-workspace'}
-          onClick={() => handleDecision('allow-always-workspace')}
-          size={ButtonSize.SM}
-          variant={ButtonVariant.SECONDARY}
-          withWrapper={false}
-        >
-          {translate('alwaysInWorkspace')}
-        </Button>
-        <Button
-          isDisabled={submittingDecision !== null}
-          isLoading={submittingDecision === 'deny'}
-          onClick={() => handleDecision('deny')}
-          size={ButtonSize.SM}
-          variant={ButtonVariant.GHOST}
-          withWrapper={false}
-        >
-          {translate('decline')}
-        </Button>
-      </AlertActions>
-    </Alert>
+      <Button
+        isDisabled={submittingDecision !== null}
+        isLoading={submittingDecision === 'allow-once'}
+        onClick={() => handleDecision('allow-once')}
+        size={ButtonSize.SM}
+        variant={ButtonVariant.DEFAULT}
+        withWrapper={false}
+      >
+        {translate('allowOnce')}
+      </Button>
+      <Button
+        isDisabled={submittingDecision !== null}
+        isLoading={submittingDecision === 'allow-always-workspace'}
+        onClick={() => handleDecision('allow-always-workspace')}
+        size={ButtonSize.SM}
+        variant={ButtonVariant.SECONDARY}
+        withWrapper={false}
+      >
+        {translate('alwaysInWorkspace')}
+      </Button>
+      <Button
+        isDisabled={submittingDecision !== null}
+        isLoading={submittingDecision === 'deny'}
+        onClick={() => handleDecision('deny')}
+        size={ButtonSize.SM}
+        variant={ButtonVariant.GHOST}
+        withWrapper={false}
+      >
+        {translate('decline')}
+      </Button>
+    </AgentPermissionPrompt>
   );
 }
 
@@ -201,7 +144,10 @@ export function AgentAcpPermissionStack(): ReactElement | null {
 
   return (
     <div
-      className="flex flex-col gap-2 px-4 pb-2"
+      className={cn(
+        AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS,
+        'flex w-full flex-col gap-2',
+      )}
       data-testid="acp-permission-stack"
     >
       {visiblePermissions.map((permission) => (

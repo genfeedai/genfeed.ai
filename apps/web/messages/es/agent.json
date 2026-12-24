@@ -800,6 +800,11 @@
     "declined": "Rechazado: {title}",
     "expired": "Ya no está en espera: {title}",
     "notAllowed": "No permitido: {title}",
+    "remote": {
+      "note": "Solicitado en «{computer}». Tu respuesta vale solo para esta solicitud.",
+      "onlyAtComputer": "Una parte no se puede mostrar aquí, así que solo se puede permitir en «{computer}». Aquí puedes rechazarlo.",
+      "submitFailed": "Tu respuesta no llegó a «{computer}». Inténtalo de nuevo."
+    },
     "submitFailed": "No se pudo confirmar tu respuesta con el agente local. Inténtalo de nuevo.",
     "title": "¿Permitir comando local?"
   },

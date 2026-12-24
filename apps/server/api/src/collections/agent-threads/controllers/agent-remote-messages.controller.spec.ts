@@ -1,4 +1,5 @@
 import { AgentDevicesController } from '@api/collections/agent-threads/controllers/agent-devices.controller';
+import { AgentPermissionRequestsController } from '@api/collections/agent-threads/controllers/agent-permission-requests.controller';
 import { AgentRemoteMessagesController } from '@api/collections/agent-threads/controllers/agent-remote-messages.controller';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpStatus } from '@nestjs/common';
@@ -21,6 +22,22 @@ describe('AgentRemoteMessagesController', () => {
       ),
     ).rejects.toMatchObject({ status: HttpStatus.FORBIDDEN });
     expect(remoteMessages.send).not.toHaveBeenCalled();
+  });
+
+  it('refuses an answer from an API key, which the agent may hold', async () => {
+    const permissionRequests = { answer: vi.fn() };
+    const controller = new AgentPermissionRequestsController(
+      permissionRequests as never,
+      {} as never,
+      createMockLogger(),
+    );
+
+    await expect(
+      controller.answer('thread-1', 'perm_1', { decision: 'allow-once' }, {
+        isApiKey: true,
+      } as never),
+    ).rejects.toMatchObject({ status: HttpStatus.FORBIDDEN });
+    expect(permissionRequests.answer).not.toHaveBeenCalled();
   });
 
   it.each([

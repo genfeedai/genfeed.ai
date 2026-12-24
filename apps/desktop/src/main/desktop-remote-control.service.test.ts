@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from 'bun:test';
-import type { IAgentRemoteMessage } from '@genfeedai/contracts/interfaces/ai/agent-device.interface';
+import type {
+  IAgentPermissionAnswer,
+  IAgentRemoteMessage,
+} from '@genfeedai/contracts/interfaces/ai/agent-device.interface';
 import type { DesktopCliAgentTurnQuestions } from './cli-agent-runtime.service';
 import {
   type DesktopRemoteControlOptions,
@@ -30,6 +33,7 @@ function createServer() {
   return {
     credentials: 0,
     isOn: false,
+    answers: [] as IAgentPermissionAnswer[],
     messages: [] as IAgentRemoteMessage[],
     refused: [] as string[],
     expiresInMs: 15 * 60_000,
@@ -45,14 +49,22 @@ function createComputer(overrides: Partial<DesktopRemoteControlOptions> = {}) {
     request: Record<string, unknown>;
   }> = [];
   const states: boolean[] = [];
+  const answered: string[] = [];
   const service = new DesktopRemoteControlService({
+    askPermissionHere: async () => null,
     checkInMs: 1,
     cloud: {
+      closePermissionRequest: async () => undefined,
+      openPermissionRequest: async () => undefined,
       checkInDevice: async (credential) => {
         if (!server.isOn || credential !== `c${server.credentials}`) {
           return { isAccepted: false, messages: [] };
         }
-        return { isAccepted: true, messages: server.messages.splice(0) };
+        return {
+          isAccepted: true,
+          messages: server.messages.splice(0),
+          permissionAnswers: server.answers.splice(0),
+        };
       },
       openRemoteControl: async ({ isTurningOn }) => {
         if (isTurningOn) server.isOn = true;
@@ -79,6 +91,10 @@ function createComputer(overrides: Partial<DesktopRemoteControlOptions> = {}) {
     log: () => undefined,
     onDeviceRemoved: async () => undefined,
     onStateChanged: ({ isOn }) => states.push(isOn),
+    respondPermission: (response) => {
+      answered.push(response.decision);
+      return 'allowed-once';
+    },
     startTurn: async (request, questions) => {
       turns.push({ questions, request: request as Record<string, unknown> });
       return { threadId: MESSAGE.threadId, turnId: MESSAGE.turnId };
@@ -87,7 +103,7 @@ function createComputer(overrides: Partial<DesktopRemoteControlOptions> = {}) {
     ...overrides,
   });
   open.push(service);
-  return { server, service, states, turns };
+  return { answered, server, service, states, turns };
 }
 
 async function until(isTrue: () => boolean): Promise<void> {
@@ -127,6 +143,19 @@ describe('DesktopRemoteControlService', () => {
       turnId: 'turn-1',
       workspaceFolder: '/work/menu',
     });
+  });
+
+  it('brings an answer from elsewhere to the waiting call', async () => {
+    const { answered, server, service } = createComputer();
+    await service.setOn(true);
+    server.answers.push({
+      decision: 'allow-once',
+      requestId: 'perm_1',
+      turnId: 'turn-1',
+    });
+
+    await until(() => answered.length === 1);
+    expect(answered).toEqual(['allow-once']);
   });
 
   it('never gains a permission at the computer from elsewhere', async () => {

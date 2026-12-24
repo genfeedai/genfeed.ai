@@ -53,12 +53,10 @@ export function AgentWebLocalCliNotice({
 
   const computer = threadComputer?.computer;
   const isReachable = canSendToComputer(threadComputer);
-  const isRemoteControlOn =
-    threadComputer?.isRemoteRuntime && computer?.isRemoteControlOn;
   const names = { computer: computer?.name ?? '', runtime: runtime.label };
   const [title, notice] = isReachable
     ? [translate('remote.title', names), translate('remote.notice', names)]
-    : isRemoteControlOn
+    : computer?.isRemoteControlOn
       ? [
           translate('remote.offlineTitle', names),
           translate('remote.offlineNotice', names),
@@ -79,9 +77,7 @@ export function AgentWebLocalCliNotice({
         <p className="text-xs">
           {notice} {translate('creditsNote', names)}
         </p>
-        {threadComputer?.isRemoteRuntime &&
-        computer &&
-        !computer.isRemoteControlOn ? (
+        {computer && !computer.isRemoteControlOn ? (
           <p className="text-xs">{translate('remote.turnOnHint', names)}</p>
         ) : null}
         <div className="flex flex-wrap items-center gap-2">

@@ -800,6 +800,11 @@
     "declined": "Declined: {title}",
     "expired": "No longer waiting: {title}",
     "notAllowed": "Not allowed: {title}",
+    "remote": {
+      "note": "Asked on “{computer}”. Your answer covers this one request.",
+      "onlyAtComputer": "Part of this cannot be shown here, so it can only be allowed on “{computer}”. You can decline it here.",
+      "submitFailed": "Your answer did not reach “{computer}”. Try again."
+    },
     "submitFailed": "Your answer could not be confirmed with the local agent. Try again.",
     "title": "Allow local command?"
   },
