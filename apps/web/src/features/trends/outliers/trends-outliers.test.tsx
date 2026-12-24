@@ -100,6 +100,7 @@ function post(
       handle: `creator-${id}`,
       id: `creator-${id}`,
       nicheTags: [],
+      postedBy: null,
     },
     externalId: id,
     format: null,
@@ -253,6 +254,23 @@ describe('TrendsOutliers', () => {
     );
   });
 
+  it('asks for brands or creators only when exactly one is chosen', () => {
+    mocks.params = { postedBy: 'brand' };
+    const { unmount } = render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    expect(mocks.listPosts).toHaveBeenLastCalledWith(
+      { limit: 100, page: 1, postedBy: 'brand' },
+      expect.any(AbortSignal),
+    );
+    unmount();
+
+    mocks.params = { postedBy: 'creator,brand' };
+    render(<TrendsOutliers onSourceChange={vi.fn()} />);
+    expect(mocks.listPosts).toHaveBeenLastCalledWith(
+      { limit: 100, page: 1 },
+      expect.any(AbortSignal),
+    );
+  });
+
   it('starts on the brand’s own niche, and a cleared niche stays cleared', () => {
     mocks.brandNiche = 'beauty';
     const { unmount } = render(<TrendsOutliers onSourceChange={vi.fn()} />);
@@ -280,6 +298,7 @@ describe('TrendsOutliers', () => {
           handle: 'dogperson',
           id: 'c1',
           nicheTags: ['pets'],
+          postedBy: null,
         },
       }),
       post('plain'),

@@ -40,6 +40,16 @@ describe('hand-authored action definitions', () => {
     expect(new Set(names).size).toBe(names.length);
   });
 
+  it('lets get_trends narrow outliers to creators or brands', () => {
+    const tool = SOURCE_TOOLS.find(
+      (candidate) => candidate.name === 'get_trends',
+    );
+    expect(tool?.parameters.properties.outlierPostedBy).toMatchObject({
+      enum: ['creator', 'brand'],
+      type: 'string',
+    });
+  });
+
   it('concatenates every definition shard in order', () => {
     const authored = [
       ...VISUAL_CODE_TOOLS,

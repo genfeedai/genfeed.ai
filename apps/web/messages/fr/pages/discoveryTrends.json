@@ -230,6 +230,7 @@
       "group": "Regrouper par",
       "niche": "Niche",
       "platform": "Plateforme",
+      "postedBy": "Publié par",
       "size": "Taille du compte",
       "tier": "Ampleur du succès",
       "type": "Type"
@@ -294,6 +295,10 @@
       "post": "Publication",
       "reel": "Reel",
       "video": "Vidéo"
+    },
+    "postedBy": {
+      "brand": "Marque",
+      "creator": "Créateur"
     },
     "sizes": {
       "macro": "1 M d’abonnés ou plus",

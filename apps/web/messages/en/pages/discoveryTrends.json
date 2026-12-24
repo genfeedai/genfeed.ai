@@ -230,6 +230,7 @@
       "group": "Group by",
       "niche": "Niche",
       "platform": "Platform",
+      "postedBy": "Posted by",
       "size": "Account size",
       "tier": "Size of the win",
       "type": "Type"
@@ -294,6 +295,10 @@
       "post": "Post",
       "reel": "Reel",
       "video": "Video"
+    },
+    "postedBy": {
+      "brand": "Brand",
+      "creator": "Creator"
     },
     "sizes": {
       "macro": "1M followers or more",
