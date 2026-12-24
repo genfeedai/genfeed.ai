@@ -111,17 +111,18 @@ export default function ByokProviderRow({
     <ListRow
       data-testid={`provider-${providerStatus.provider}`}
       density="compact"
-      description={
-        isConnected && !isMixed && providerStatus.maskedKey ? (
-          <code className="font-mono text-xs">{providerStatus.maskedKey}</code>
-        ) : undefined
-      }
+      description={providerStatus.description || undefined}
       leading={
         <ProviderLogo
           docsUrl={providerStatus.docsUrl}
           label={providerStatus.label}
           provider={providerStatus.provider}
         />
+      }
+      meta={
+        isConnected && !isMixed && providerStatus.maskedKey ? (
+          <code className="font-mono text-xs">{providerStatus.maskedKey}</code>
+        ) : undefined
       }
       title={providerStatus.label}
       trailing={

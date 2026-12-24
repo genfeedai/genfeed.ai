@@ -161,6 +161,18 @@ function render(ui: ReactElement, client = createTestQueryClient()) {
 function providerStatuses() {
   return [
     {
+      description: 'Hosted open-source image, video, and audio models',
+      docsUrl: 'https://replicate.com/account/api-tokens',
+      hasKey: true,
+      isEnabled: true,
+      isValid: true,
+      label: 'Replicate',
+      maskedKey: 'r8_****1234',
+      provider: 'replicate',
+      requiresSecret: true,
+    },
+    {
+      description: 'Language, image, audio, and video models',
       docsUrl: 'https://platform.openai.com/api-keys',
       hasKey: false,
       isEnabled: false,
@@ -171,14 +183,15 @@ function providerStatuses() {
       requiresSecret: false,
     },
     {
-      docsUrl: 'https://replicate.com/account/api-tokens',
-      hasKey: true,
-      isEnabled: true,
-      isValid: true,
-      label: 'Replicate',
-      maskedKey: 'r8_****1234',
-      provider: 'replicate',
-      requiresSecret: true,
+      description: 'Hosted image, video, and audio models',
+      docsUrl: 'https://fal.ai/dashboard/keys',
+      hasKey: false,
+      isEnabled: false,
+      isValid: false,
+      label: 'fal.ai',
+      maskedKey: null,
+      provider: 'fal',
+      requiresSecret: false,
     },
   ];
 }
@@ -216,6 +229,28 @@ describe('SettingsIntegrationsPage', () => {
     expect(screen.getByText('Replicate')).toBeInTheDocument();
     expect(screen.getByText('r8_****1234')).toBeInTheDocument();
     expect(
+      within(screen.getByTestId('provider-openai')).getByText(
+        'Language, image, audio, and video models',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('provider-replicate')).getByText(
+        'Hosted open-source image, video, and audio models',
+      ),
+    ).toBeInTheDocument();
+
+    const list = screen.getByTestId('integrations-list');
+    const renderedProviderIds = Array.from(
+      list.querySelectorAll('[data-testid^="provider-"]'),
+    )
+      .map((element) => element.getAttribute('data-testid'))
+      .filter((id) => id !== 'provider-key-organization');
+    expect(renderedProviderIds).toEqual([
+      'provider-fal',
+      'provider-openai',
+      'provider-replicate',
+    ]);
+    expect(
       screen.queryByText(/server-configured providers by default/),
     ).not.toBeInTheDocument();
   });
@@ -246,10 +281,15 @@ describe('SettingsIntegrationsPage', () => {
 
   it('offers Vexqo through the existing provider-key flow and refreshes the connected card', async () => {
     const vexqo = {
-      ...providerStatuses()[0],
-      provider: 'vexqo',
-      label: 'Vexqo',
+      description: 'Meta Ad Library research and analytics',
       docsUrl: 'https://vexqo.dev/meta-ad-library-api/',
+      hasKey: false,
+      isEnabled: false,
+      isValid: false,
+      label: 'Vexqo',
+      maskedKey: null,
+      provider: 'vexqo',
+      requiresSecret: false,
     };
     mocks.getByokAllProviders
       .mockResolvedValueOnce([vexqo])
