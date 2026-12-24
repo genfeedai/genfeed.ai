@@ -128,7 +128,11 @@ async function mockOrganizationContext(
       state.switchCount += 1;
       if (options.failSwitch) {
         await route.fulfill({
-          body: JSON.stringify({ message: 'switch rejected' }),
+          body: JSON.stringify({
+            errors: [
+              { detail: 'switch rejected', status: '403', title: 'Forbidden' },
+            ],
+          }),
           contentType: 'application/json',
           status: 403,
         });
