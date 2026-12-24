@@ -1,10 +1,9 @@
 'use client';
 
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import type { PromptEditorProps } from '@genfeedai/props/prompt-bars/prompt-editor.props';
+import type { PromptEditorFieldProps } from '@genfeedai/props/prompt-bars/prompt-editor.props';
 import type { Editor } from '@tiptap/core';
 import { Textarea } from '@ui/primitives/textarea';
-import PromptEditorView from '@ui/prompt-editor/PromptEditorView';
 import { type ReactElement, useRef, useState } from 'react';
 
 /** Adds what was typed before the editor was there to its document. */
@@ -20,21 +19,29 @@ function addTextToEditor(editor: Editor, text: string): void {
 }
 
 /**
- * An editor its owner creates. The server can render the page long before that
- * editor's code arrives, so until then a plain field stands in its place: it
- * can be typed in from the first paint, and its text moves over.
+ * The place of an editor whose code loads on its own. The server can render the
+ * page long before that code arrives, so until then a plain field stands here:
+ * it can be typed in from the first paint, and its text moves over.
  */
-export default function OwnedPromptEditor(
-  props: PromptEditorProps & { editor: Editor | null },
-): ReactElement {
-  const { ariaLabel, className, editor, isDisabled, placeholder } = props;
+export default function PromptEditorField({
+  ariaLabel,
+  className,
+  isDisabled,
+  onEditor,
+  placeholder,
+  renderEditor,
+}: PromptEditorFieldProps): ReactElement {
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState('');
   const [isEditorReady, setIsEditorReady] = useState(false);
 
   // Called while React puts the editor on the page: the field leaves before the
   // next paint, so the two are never seen together.
-  const showEditor = () => {
+  const showEditor = (editor: Editor) => {
+    onEditor(editor);
+    if (isEditorReady) {
+      return;
+    }
     const field = fieldRef.current;
     const typed = field?.value.trimEnd();
     const isFieldFocused = document.activeElement === field;
@@ -42,7 +49,7 @@ export default function OwnedPromptEditor(
     // By then the owner's effects have run. They load a saved draft, which the
     // typed text goes after.
     queueMicrotask(() => {
-      if (!editor || editor.isDestroyed) {
+      if (editor.isDestroyed) {
         return;
       }
       if (typed) {
@@ -79,12 +86,7 @@ export default function OwnedPromptEditor(
           variant="bare"
         />
       )}
-      {editor ? (
-        <PromptEditorView
-          {...props}
-          onReady={isEditorReady ? undefined : showEditor}
-        />
-      ) : null}
+      {renderEditor({ ariaLabel, className, onReady: showEditor })}
     </>
   );
 }

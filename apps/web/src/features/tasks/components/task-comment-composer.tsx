@@ -1,6 +1,6 @@
 'use client';
 
-import { buildMentionSuggestion } from '@genfeedai/agent/components/agent-chat-input.mentions';
+import { buildMentionSuggestion } from '@genfeedai/agent/components/agent-chat-input.mention-suggestion';
 import { TeamMentionList } from '@genfeedai/agent/components/TeamMentionList';
 import { TeamMention } from '@genfeedai/agent/extensions/team-mention.extension';
 import type { TeamMentionItem } from '@genfeedai/agent/types/mention.types';

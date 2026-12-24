@@ -1,5 +1,6 @@
 'use client';
 
+import { AgentChatInput } from '@genfeedai/agent/components/AgentChatInput';
 import { AgentChatMessageView } from '@genfeedai/agent/components/AgentChatMessageView';
 import {
   AgentChatComposerFrame,
@@ -20,8 +21,6 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import PromptBarContainer from '@ui/layout/prompt-bar-container/PromptBarContainer';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { Skeleton } from '@ui/primitives/skeleton';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { DragEvent } from 'react';
@@ -30,18 +29,6 @@ import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desk
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
 import type { SignedOutThreadProps } from './props/signed-out-start.props';
 import { useSignedOutAccount } from './signed-out-account.context';
-
-// The server renders the prompt bar with the page; the editor behind it is the
-// largest part of this screen, so it arrives apart and holds nothing else up.
-const AgentChatInput = dynamic(
-  () =>
-    import('@genfeedai/agent/components/AgentChatInput').then(
-      (input) => input.AgentChatInput,
-    ),
-  {
-    loading: () => <Skeleton className="h-[102px] w-full rounded-card" />,
-  },
-);
 
 const NO_DRAG = { isActive: false };
 

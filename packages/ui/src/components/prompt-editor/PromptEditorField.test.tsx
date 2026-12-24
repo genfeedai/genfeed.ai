@@ -2,9 +2,11 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Editor } from '@tiptap/core';
 import { createPromptEditorExtensions } from '@ui/prompt-editor/create-prompt-editor-extensions';
-import OwnedPromptEditor from '@ui/prompt-editor/OwnedPromptEditor';
+import PromptEditorField from '@ui/prompt-editor/PromptEditorField';
+import PromptEditorView from '@ui/prompt-editor/PromptEditorView';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+const onEditor = vi.fn();
 let editor: Editor | null = null;
 
 function createEditor(content = ''): Editor {
@@ -19,6 +21,24 @@ function createEditor(content = ''): Editor {
   return editor;
 }
 
+function Prompt({ editor: current }: { editor: Editor | null }) {
+  return (
+    <PromptEditorField
+      ariaLabel="Prompt"
+      onEditor={onEditor}
+      renderEditor={({ onReady, ...field }) =>
+        current ? (
+          <PromptEditorView
+            {...field}
+            editor={current}
+            onReady={() => onReady(current)}
+          />
+        ) : null
+      }
+    />
+  );
+}
+
 async function waitForEditor() {
   await waitFor(() =>
     expect(screen.getByRole('textbox', { name: 'Prompt' })).toHaveAttribute(
@@ -28,7 +48,7 @@ async function waitForEditor() {
   );
 }
 
-describe('OwnedPromptEditor', () => {
+describe('PromptEditorField', () => {
   beforeAll(() => {
     Range.prototype.getClientRects = () =>
       document.createElement('div').getClientRects();
@@ -42,9 +62,7 @@ describe('OwnedPromptEditor', () => {
   });
 
   it('takes text before the editor is there and moves it over', async () => {
-    const { rerender } = render(
-      <OwnedPromptEditor ariaLabel="Prompt" editor={null} />,
-    );
+    const { rerender } = render(<Prompt editor={null} />);
     await userEvent.type(
       screen.getByRole('textbox', { name: 'Prompt' }),
       'Make a reel{Enter}Keep it short',
@@ -53,24 +71,23 @@ describe('OwnedPromptEditor', () => {
     const owned = createEditor();
     const onUpdate = vi.fn();
     owned.on('update', onUpdate);
-    rerender(<OwnedPromptEditor ariaLabel="Prompt" editor={owned} />);
+    rerender(<Prompt editor={owned} />);
     await waitForEditor();
 
     expect(owned.getText({ blockSeparator: '\n' })).toBe(
       'Make a reel\nKeep it short',
     );
+    expect(onEditor).toHaveBeenCalledWith(owned);
     // The owner reads the text from the editor's own events.
     expect(onUpdate).toHaveBeenCalled();
     expect(screen.getByRole('textbox', { name: 'Prompt' })).toHaveFocus();
   });
 
   it('adds the text after a draft the editor already holds', async () => {
-    const { rerender } = render(
-      <OwnedPromptEditor ariaLabel="Prompt" editor={null} />,
-    );
+    const { rerender } = render(<Prompt editor={null} />);
     await userEvent.type(screen.getByRole('textbox'), 'and a cover');
     const owned = createEditor('<p>Make a reel</p>');
-    rerender(<OwnedPromptEditor ariaLabel="Prompt" editor={owned} />);
+    rerender(<Prompt editor={owned} />);
     await waitForEditor();
 
     expect(owned.getText({ blockSeparator: '\n' })).toBe(
@@ -81,7 +98,7 @@ describe('OwnedPromptEditor', () => {
   it('leaves the focus where someone put it', async () => {
     const page = (current: Editor | null) => (
       <>
-        <OwnedPromptEditor ariaLabel="Prompt" editor={current} />
+        <Prompt editor={current} />
         <a href="/login">Sign in</a>
       </>
     );

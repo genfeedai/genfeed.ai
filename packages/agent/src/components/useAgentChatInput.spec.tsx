@@ -1,3 +1,4 @@
+import AgentChatEditor from '@genfeedai/agent/components/AgentChatEditor';
 import { ConversationComposerShellProvider } from '@genfeedai/agent/components/ConversationComposerShellContext';
 import {
   areAgentChatMentionReferencesEqual,
@@ -17,10 +18,10 @@ import {
 } from '@genfeedai/agent/stores/signed-out-message.store';
 import { AgentGenerationMode, UploadStatus } from '@genfeedai/contracts';
 import type { AgentArtifactReference } from '@genfeedai/contracts/interfaces';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { Slice } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const storeState = {
@@ -74,6 +75,53 @@ vi.mock('@genfeedai/agent/stores/agent-chat.store', () => ({
   useAgentChatStore: (selector: (state: Record<string, unknown>) => unknown) =>
     selector(storeState),
 }));
+
+type Composer = ReturnType<typeof useAgentChatInput>;
+
+interface ComposerHostProps {
+  onRender: (composer: Composer) => void;
+  useComposer: () => Composer;
+}
+
+/** The hook with the editor its prompt bar draws and hands to it. */
+function ComposerHost({ onRender, useComposer }: ComposerHostProps) {
+  const composer = useComposer();
+  onRender(composer);
+  return (
+    <AgentChatEditor
+      {...composer.editorProps}
+      ariaLabel="Conversation prompt"
+      onReady={composer.setEditor}
+    />
+  );
+}
+
+function renderComposer<Props>(
+  useComposer: (props: Props) => Composer,
+  {
+    initialProps,
+    wrapper,
+  }: {
+    initialProps?: Props;
+    wrapper?: ComponentType<{ children: ReactNode }>;
+  } = {},
+) {
+  const result = {} as { current: Composer };
+  const host = (hookProps: Props) => (
+    <ComposerHost
+      onRender={(composer) => {
+        result.current = composer;
+      }}
+      useComposer={() => useComposer(hookProps)}
+    />
+  );
+  const view = render(host(initialProps as Props), { wrapper });
+  return {
+    rerender: (hookProps?: Props) => view.rerender(host(hookProps as Props)),
+    result,
+    unmount: view.unmount,
+  };
+}
 
 const draftScopeKey = 'acme:thread-overlap:1';
 const workspaceReferences = [
@@ -218,7 +266,7 @@ describe('useAgentChatInput voice exclusivity', () => {
     );
 
     const onSend = vi.fn();
-    const { result } = renderHook(() => useAgentChatInput({ onSend }), {
+    const { result } = renderComposer(() => useAgentChatInput({ onSend }), {
       wrapper: Wrapper,
     });
 
@@ -236,7 +284,7 @@ describe('useAgentChatInput voice exclusivity', () => {
     // The handleSend closure reads isListening from the latest render of the
     // hook; mock module state is read on each useMicrophoneInput() call, so
     // remount the hook.
-    const { result: listeningResult, unmount } = renderHook(
+    const { result: listeningResult, unmount } = renderComposer(
       () => useAgentChatInput({ onSend }),
       { wrapper: Wrapper },
     );
@@ -262,7 +310,7 @@ describe('useAgentChatInput generation mode', () => {
 
   it('sends the selected generation mode with the turn', async () => {
     const onSend = vi.fn();
-    const { result } = renderHook(
+    const { result } = renderComposer(
       () =>
         useAgentChatInput({
           generationMode: AgentGenerationMode.VIDEO,
@@ -303,7 +351,7 @@ describe('useAgentChatInput generation mode', () => {
 
   it('promotes Auto sends to image when the prompt is a generate request', async () => {
     const onSend = vi.fn();
-    const { result } = renderHook(
+    const { result } = renderComposer(
       () =>
         useAgentChatInput({
           generationMode: AgentGenerationMode.AUTO,
@@ -363,7 +411,7 @@ describe('useAgentChatInput generation mode', () => {
     );
     const onSend = vi.fn();
 
-    const { result } = renderHook(() => useAgentChatInput({ onSend }), {
+    const { result } = renderComposer(() => useAgentChatInput({ onSend }), {
       wrapper: BrandScopedWrapper,
     });
 
@@ -397,7 +445,7 @@ describe('useAgentChatInput signed-out message', () => {
       ),
     );
     const onSend = vi.fn();
-    const { result } = renderHook(() => useAgentChatInput({ onSend }), {
+    const { result } = renderComposer(() => useAgentChatInput({ onSend }), {
       wrapper: ({ children }: { children: ReactNode }) => (
         <ConversationComposerShellProvider
           contextLabel="Acme"
@@ -447,7 +495,7 @@ describe('useAgentChatInput references', () => {
 
   it('deduplicates displayed stable IDs without changing workspace selections', async () => {
     const onSend = vi.fn();
-    const { result } = renderHook(() => useAgentChatInput({ onSend }), {
+    const { result } = renderComposer(() => useAgentChatInput({ onSend }), {
       wrapper: Wrapper,
     });
 
@@ -514,7 +562,7 @@ describe('useAgentChatInput draft restore selection', () => {
       'k fldsjf slkdj slkdj f',
     );
 
-    const { result } = renderHook(
+    const { result } = renderComposer(
       () => useAgentChatInput({ onSend: vi.fn() }),
       {
         wrapper: Wrapper,
@@ -575,7 +623,7 @@ describe('useAgentChatInput draft restore selection', () => {
       'go',
     );
 
-    const { result } = renderHook(
+    const { result } = renderComposer(
       () => useAgentChatInput({ onSend: vi.fn() }),
       {
         wrapper: Wrapper,
@@ -640,7 +688,7 @@ describe('useAgentChatInput media paste', () => {
 
   it('suppresses the editor default paste path when clipboard has media files', async () => {
     const onSend = vi.fn();
-    const { result } = renderHook(() => useAgentChatInput({ onSend }), {
+    const { result } = renderComposer(() => useAgentChatInput({ onSend }), {
       wrapper: Wrapper,
     });
 
@@ -691,7 +739,7 @@ describe('useAgentChatInput follow-up queue submit', () => {
   it('promotes the queued follow-up on empty submit and no-ops without a queue', async () => {
     const onPromoteQueuedFollowUp = vi.fn();
     const onSend = vi.fn();
-    const { rerender, result } = renderHook(
+    const { rerender, result } = renderComposer(
       ({ hasQueuedFollowUps }: { hasQueuedFollowUps: boolean }) =>
         useAgentChatInput({
           hasQueuedFollowUps,
@@ -733,7 +781,7 @@ describe('useAgentChatInput follow-up queue submit', () => {
       'Queue me',
     );
     const onSend = vi.fn(() => false);
-    const { result } = renderHook(() => useAgentChatInput({ onSend }), {
+    const { result } = renderComposer(() => useAgentChatInput({ onSend }), {
       wrapper: Wrapper,
     });
 
@@ -767,7 +815,7 @@ describe('useAgentChatInput follow-up queue submit', () => {
       'With photo',
     );
     const onSend = vi.fn();
-    const { result } = renderHook(
+    const { result } = renderComposer(
       () =>
         useAgentChatInput({
           attachments: [
@@ -816,7 +864,7 @@ describe('useAgentChatInput follow-up queue submit', () => {
     );
     const onPromoteQueuedFollowUp = vi.fn();
     const onSend = vi.fn();
-    const { result } = renderHook(
+    const { result } = renderComposer(
       () =>
         useAgentChatInput({
           hasQueuedFollowUps: true,
@@ -860,7 +908,7 @@ describe('useAgentChatInput live content attach', () => {
 
   it('shows a chip for a record attached to this scope while mounted, and focuses the editor at the end', async () => {
     const onSend = vi.fn();
-    const { result } = renderHook(() => useAgentChatInput({ onSend }), {
+    const { result } = renderComposer(() => useAgentChatInput({ onSend }), {
       wrapper: Wrapper,
     });
 
@@ -914,7 +962,7 @@ describe('useAgentChatInput live content attach', () => {
 
   it('sends a live-attached record as an artifact reference with its kind and the organization id', async () => {
     const onSend = vi.fn();
-    const { result } = renderHook(() => useAgentChatInput({ onSend }), {
+    const { result } = renderComposer(() => useAgentChatInput({ onSend }), {
       wrapper: Wrapper,
     });
 
@@ -963,7 +1011,7 @@ describe('useAgentChatInput live content attach', () => {
   });
 
   it('ignores a draft-updated event for a different scope', async () => {
-    const { result } = renderHook(
+    const { result } = renderComposer(
       () => useAgentChatInput({ onSend: vi.fn() }),
       { wrapper: Wrapper },
     );
@@ -996,7 +1044,7 @@ describe('useAgentChatInput surface artifact chip dismissal', () => {
 
   it('hides a dismissed surface chip, excludes it from send, and restores it after a successful send', async () => {
     const onSend = vi.fn();
-    const { result } = renderHook(() => useAgentChatInput({ onSend }), {
+    const { result } = renderComposer(() => useAgentChatInput({ onSend }), {
       wrapper: Wrapper,
     });
 
@@ -1044,7 +1092,7 @@ describe('useAgentChatInput surface artifact chip dismissal', () => {
   });
 
   it('accumulates dismissals in a composer without a draft scope', async () => {
-    const { result } = renderHook(
+    const { result } = renderComposer(
       () => useAgentChatInput({ onSend: vi.fn() }),
       { wrapper: UnscopedWrapper },
     );
@@ -1066,7 +1114,7 @@ describe('useAgentChatInput surface artifact chip dismissal', () => {
   });
 
   it('keeps a dismissal when the composer remounts before sending', async () => {
-    const first = renderHook(() => useAgentChatInput({ onSend: vi.fn() }), {
+    const first = renderComposer(() => useAgentChatInput({ onSend: vi.fn() }), {
       wrapper: Wrapper,
     });
     await waitFor(() => {
@@ -1082,9 +1130,12 @@ describe('useAgentChatInput surface artifact chip dismissal', () => {
     // An overlay taking the prompt bar remounts the composer.
     first.unmount();
 
-    const second = renderHook(() => useAgentChatInput({ onSend: vi.fn() }), {
-      wrapper: Wrapper,
-    });
+    const second = renderComposer(
+      () => useAgentChatInput({ onSend: vi.fn() }),
+      {
+        wrapper: Wrapper,
+      },
+    );
     await waitFor(() => {
       expect(second.result.current.editor).not.toBeNull();
     });
@@ -1108,7 +1159,7 @@ describe('useAgentChatInput attached record brand scope', () => {
 
   async function sendWithAttached(brandId: string | undefined) {
     const onSend = vi.fn();
-    const { result } = renderHook(() => useAgentChatInput({ onSend }), {
+    const { result } = renderComposer(() => useAgentChatInput({ onSend }), {
       wrapper: BrandWrapper,
     });
     await waitFor(() => {
@@ -1186,7 +1237,7 @@ describe('useAgentChatInput picked post context', () => {
     'sends successfully while including only matching picked posts (%s)',
     async (pickedBrandId) => {
       const onSend = vi.fn().mockResolvedValue(true);
-      const { result } = renderHook(() => useAgentChatInput({ onSend }), {
+      const { result } = renderComposer(() => useAgentChatInput({ onSend }), {
         wrapper: BoundWrapper,
       });
       await waitFor(() => expect(result.current.editor).not.toBeNull());
@@ -1229,7 +1280,7 @@ describe('useAgentChatInput picked post context', () => {
   it('uses organization scope for an unbound conversation even on a brand route', async () => {
     storeState.threads = [{ id: 'thread-1', brandId: null }];
     const onSend = vi.fn().mockResolvedValue(true);
-    const { result } = renderHook(() => useAgentChatInput({ onSend }), {
+    const { result } = renderComposer(() => useAgentChatInput({ onSend }), {
       wrapper: BoundWrapper,
     });
     await waitFor(() => expect(result.current.editor).not.toBeNull());
@@ -1268,7 +1319,7 @@ describe('composer typing performance and draft durability', () => {
   it('does not rerender the composer for each edit in a typing burst', async () => {
     const onSend = vi.fn();
     let renderCount = 0;
-    const view = renderHook(
+    const view = renderComposer(
       () => {
         renderCount += 1;
         return useAgentChatInput({ onSend });
@@ -1290,7 +1341,7 @@ describe('composer typing performance and draft durability', () => {
   });
 
   it('flushes the latest draft when unmounted before the debounce completes', async () => {
-    const view = renderHook(() => useAgentChatInput({ onSend: vi.fn() }), {
+    const view = renderComposer(() => useAgentChatInput({ onSend: vi.fn() }), {
       wrapper: Wrapper,
     });
     await waitFor(() => expect(view.result.current.editor).not.toBeNull());
