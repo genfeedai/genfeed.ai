@@ -409,6 +409,14 @@
       "rewriteBusy": "Wait until the current draft finishes before requesting another rewrite.",
       "rewriteUnavailable": "No rewrites left for that channel.",
       "threadLabel": "Onboarding conversation",
+      "startTitle": "Let's build your Brand Kit",
+      "examples": {
+        "title": "What you can make once your Brand Kit is ready",
+        "portraits": "Portraits",
+        "animations": "Animations",
+        "banners": "Banners",
+        "thumbnails": "Thumbnails"
+      },
       "welcome": "Welcome to Genfeed. Drop your website URL and I'll read your site to build your Brand Kit — or tell me what you're building.",
       "quickStartHeader": "Quick start",
       "quickStartPrompt": "Pick how you'd like to start, or paste any website link below.",

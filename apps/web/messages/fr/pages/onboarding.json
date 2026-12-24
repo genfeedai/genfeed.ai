@@ -409,6 +409,14 @@
       "rewriteBusy": "Attendez la fin du brouillon en cours avant de demander une autre réécriture.",
       "rewriteUnavailable": "Il ne reste plus de réécriture pour ce canal.",
       "threadLabel": "Conversation d'onboarding",
+      "startTitle": "Créons votre Brand Kit",
+      "examples": {
+        "title": "Ce que vous pourrez créer une fois votre Brand Kit prêt",
+        "portraits": "Portraits",
+        "animations": "Animations",
+        "banners": "Bannières",
+        "thumbnails": "Miniatures"
+      },
       "welcome": "Bienvenue sur Genfeed. Déposez l'URL de votre site et j'analyserai votre page pour créer votre Brand Kit — ou décrivez ce que vous construisez.",
       "quickStartHeader": "Démarrage rapide",
       "quickStartPrompt": "Choisissez comment commencer, ou collez un lien ci-dessous.",

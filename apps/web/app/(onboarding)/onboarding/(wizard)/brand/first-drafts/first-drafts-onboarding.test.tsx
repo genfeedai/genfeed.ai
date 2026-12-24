@@ -452,6 +452,34 @@ describe('FirstDraftsOnboarding', () => {
     expect(mocks.scanBrand).not.toHaveBeenCalled();
   });
 
+  it('opens on the first question with example pictures, then gives way to the conversation', async () => {
+    render(<FirstDraftsOnboarding />);
+    expect(
+      await screen.findByRole('heading', {
+        name: "Let's build your Brand Kit",
+      }),
+    ).toBeVisible();
+    const examples = screen.getByRole('region', {
+      name: 'What you can make once your Brand Kit is ready',
+    });
+    expect(
+      within(examples)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Portraits', 'Animations', 'Banners', 'Thumbnails']);
+    for (const item of within(examples).getAllByRole('listitem'))
+      expect(item.querySelector('img')).toHaveAttribute(
+        'src',
+        expect.stringMatching(/^https:\/\//),
+      );
+
+    await startFromLink();
+    expect(
+      await screen.findByRole('main', { name: 'Onboarding conversation' }),
+    ).toHaveTextContent('acme.co');
+    expect(examples).not.toBeInTheDocument();
+  });
+
   it('submits a single-line brand link and shows the existing social preview cards in the conversation', async () => {
     render(<FirstDraftsOnboarding />);
     await startFromLink();
@@ -599,9 +627,10 @@ describe('FirstDraftsOnboarding', () => {
       /doesn.t look like a web address/i,
     );
     expect(mocks.scanBrand).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByRole('textbox'), {
-      target: { value: 'acme.co' },
-    });
+    const field = screen.getByRole('textbox');
+    fireEvent.change(field, { target: { value: 'acme.co' } });
+    // The same field, so typing is not cut off when the message goes away.
+    expect(screen.getByRole('textbox')).toBe(field);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
