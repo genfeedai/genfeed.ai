@@ -363,7 +363,7 @@ export const GENERATION_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
       entryId:
         'For stage assets: the reference entry id, from get_storyboard_video.',
       assetAction:
-        'For stage assets. variants: new candidates. angles: the chosen image from other angles. costume: the real person dressed in the chosen costume. edit: change the chosen place (instruction).',
+        'For stage assets. variants: new candidates. angles: the chosen image from other angles. sheet: one image of a prop or product from four sides, from its photos. costume: the real person dressed in the chosen costume. edit: change the chosen place (instruction).',
       shotIds:
         'For stages stills, draft and final: these shots. Omit for every shot that needs it.',
       count: 'For assetAction variants: how many.',

@@ -87,6 +87,7 @@ const ADDITIVE_STEPS: ReadonlySet<string> = new Set([
   'newsletterGen',
   'orbitBlockout',
   'postGen',
+  'process-trim',
   'promptConstructor',
   'read_knowledge_source',
   'reframe',
