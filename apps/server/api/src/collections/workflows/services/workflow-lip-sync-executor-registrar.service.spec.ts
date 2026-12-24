@@ -62,6 +62,7 @@ function setup(options: {
   fundingError?: Error;
   photo?: ReturnType<typeof vi.fn>;
   runModel?: ReturnType<typeof vi.fn>;
+  audioExtension?: string;
   isAuthorizedMediaDeliveryEnabled?: boolean;
   issuer?: { issueServerPublish: ReturnType<typeof vi.fn> };
 }) {
@@ -102,6 +103,7 @@ function setup(options: {
     buildVideoIngredientUrl: (id: string) => `https://api.test/videos/${id}`,
     createAndLinkProcessingOutput,
     failProviderContinuationSubmission,
+    findStoredExtension: async () => options.audioExtension ?? 'MP3',
     readConfigString: (config: Record<string, unknown>, key: string) =>
       config[key],
     requireMediaAsset,
@@ -119,6 +121,10 @@ function setup(options: {
       : vi.fn().mockResolvedValue(funding),
   };
   const files = {
+    copyInS3: vi.fn(async () => undefined),
+    getPresignedDownloadUrlForObjectKey: vi.fn(
+      async (key: string) => `https://storage.test/${key}?sig=1`,
+    ),
     getPresignedDownloadUrl: vi.fn(
       async (key: string) => `https://storage.test/${key}`,
     ),
@@ -292,9 +298,9 @@ describe('WorkflowLipSyncExecutorRegistrarService video lip-sync', () => {
     expect(state.runModel).toHaveBeenCalledWith(
       'sync/lipsync-2',
       {
-        audio: 'https://storage.test/speech-key',
+        audio: 'https://storage.test/provider-inputs/audios/speech.mp3?sig=1',
         sync_mode: 'silence',
-        video: 'https://storage.test/source-key',
+        video: 'https://storage.test/provider-inputs/videos/source.mp4?sig=1',
       },
       'connection-key',
       'continuation-1',
@@ -340,8 +346,10 @@ describe('WorkflowLipSyncExecutorRegistrarService video lip-sync', () => {
         expect(state.runModel).toHaveBeenCalledWith(
           'sync/lipsync-2',
           expect.objectContaining({
-            audio: 'https://authorized.test/speech?signature=grant',
-            video: 'https://authorized.test/source?signature=grant',
+            audio:
+              'https://storage.test/provider-inputs/audios/speech.mp3?sig=1',
+            video:
+              'https://storage.test/provider-inputs/videos/source.mp4?sig=1',
           }),
           'connection-key',
           'continuation-1',
@@ -350,6 +358,23 @@ describe('WorkflowLipSyncExecutorRegistrarService video lip-sync', () => {
       expect(state.files.getPresignedDownloadUrl).not.toHaveBeenCalled();
     },
   );
+
+  it.each([
+    ['WAV', 'https://storage.test/provider-inputs/audios/speech.wav?sig=1'],
+    // Never claim a format the stored file does not have.
+    ['MP4', 'https://storage.test/speech-key'],
+  ])('sends a voice stored as %s under %s', async (audioExtension, audio) => {
+    const state = setup({ audioExtension, category: IngredientCategory.VIDEO });
+
+    await state.execute({ mode: 'video' });
+
+    expect(state.runModel).toHaveBeenCalledWith(
+      'sync/lipsync-2',
+      expect.objectContaining({ audio }),
+      'connection-key',
+      'continuation-1',
+    );
+  });
 
   it('rejects a foreign or unfinished source before any funding or dispatch', async () => {
     const state = setup({ category: IngredientCategory.VIDEO });

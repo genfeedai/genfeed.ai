@@ -589,6 +589,18 @@ export class WorkflowEngineExecutorHelperService {
     };
   }
 
+  /** The format a Library asset is stored in, or undefined when it is unknown. */
+  async findStoredExtension(
+    ingredientId: string,
+    organizationId: string,
+  ): Promise<string | undefined> {
+    const asset = await this.ingredientsService?.findOne(
+      scopedWhere(organizationId, { id: ingredientId }),
+      [{ path: 'metadata', select: ['extension'] }],
+    );
+    return asset?.metadata?.extension ?? undefined;
+  }
+
   resolveMediaOutputCategory(mediaValue: unknown): IngredientCategory {
     const mediaUrl =
       typeof mediaValue === 'string'

@@ -30,6 +30,10 @@ import {
   workflowImageReferenceFields,
 } from '@api/collections/workflows/utils/workflow-media-plan-values.util';
 import {
+  authorizeWorkflowProviderInput,
+  needsNamedVideoSource,
+} from '@api/collections/workflows/utils/workflow-named-video-source.util';
+import {
   pendingGuideEvidence,
   standInForPendingGuide,
 } from '@api/collections/workflows/utils/workflow-pending-guide.util';
@@ -49,7 +53,6 @@ import {
 } from '@api/services/generation-brief';
 import { resolvePredictionTarget } from '@api/services/integrations/replicate/helpers/replicate-prediction-target.util';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
-import { authorizeProviderMediaInput } from '@api/services/media-urls/provider-media-input.util';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -210,7 +213,7 @@ export class WorkflowMediaProviderPlanService {
     organizationId: string;
     values: readonly unknown[];
   }) {
-    const hosts = this.internalHosts();
+    const hosts = internalMediaHosts(this.internalOrigins());
     const targets: Array<{ id?: string; isInternalUrl: boolean }> = [];
     for (const value of args.values) {
       if (typeof value === 'string') {
@@ -255,35 +258,39 @@ export class WorkflowMediaProviderPlanService {
   }
 
   /**
-   * Replaces the internal media URLs of a prepared provider input with fresh
-   * grants, at dispatch and before the output exists. Preparation keeps the stable
-   * canonical URL because the prepared input is hashed between quote and
-   * dispatch; a grant changes with its expiry. Unchanged when authorized
-   * delivery is off.
+   * The provider input to send, made at dispatch and before the output exists.
+   * Its internal media URLs become fresh grants while authorized delivery is
+   * on, and the videos of a model that reads the container from the URL become
+   * `.mp4`-named copies. Preparation keeps the stable canonical URL because the
+   * prepared input is hashed between quote and dispatch; a signed URL changes
+   * with its expiry.
    */
-  authorizeProviderInput<T>(
-    input: T,
+  async authorizeProviderInput(
+    input: Record<string, unknown>,
     scope: { brandId?: string; organizationId: string; userId: string },
-  ): Promise<T> {
-    if (!this.configService?.isAuthorizedMediaDeliveryEnabled) {
-      return Promise.resolve(input);
-    }
+    model: string,
+  ): Promise<Record<string, unknown>> {
     const issuer = this.mediaIssuer;
-    if (!issuer) throw new Error('Authorized media delivery is unavailable');
-    const config = this.configService;
-    return authorizeProviderMediaInput(input, {
-      issue: (ids) => issuer.issueExecutionUrls(scope, ids),
-      origins: [config.cdnUrl, config.ingredientsEndpoint, config.apiUrl],
+    const hasGrants = this.configService?.isAuthorizedMediaDeliveryEnabled;
+    if (hasGrants && !issuer)
+      throw new Error('Authorized media delivery is unavailable');
+    return authorizeWorkflowProviderInput(input, model, {
+      files: () => this.requireReferenceFiles(),
+      findVideo: (assetId) =>
+        this.helper.requireMediaAsset(assetId, scope.organizationId, [
+          IngredientCategory.VIDEO,
+        ]),
+      issue:
+        hasGrants && issuer
+          ? (ids) => issuer.issueExecutionUrls(scope, ids)
+          : undefined,
+      origins: this.internalOrigins(),
     });
   }
 
-  private internalHosts(): Set<string> {
+  private internalOrigins(): Array<string | undefined> {
     const config = this.configService;
-    return internalMediaHosts([
-      config?.cdnUrl,
-      config?.ingredientsEndpoint,
-      config?.apiUrl,
-    ]);
+    return [config?.cdnUrl, config?.ingredientsEndpoint, config?.apiUrl];
   }
 
   async prepareImage({
@@ -523,7 +530,7 @@ export class WorkflowMediaProviderPlanService {
       referenceAssetIds,
       referenceReplacements,
       videoReferenceAssetIds,
-    } = await this.resolveVideoReferenceInputs(params, {
+    } = await this.resolveVideoReferenceInputs(model, params, {
       brandId,
       organizationId: context.organizationId,
       availableAvatarIds,
@@ -818,6 +825,7 @@ export class WorkflowMediaProviderPlanService {
    * videos) to brief asset ids and the provider URL each id resolves to.
    */
   private async resolveVideoReferenceInputs(
+    model: string,
     params: Record<string, unknown>,
     scope: WorkflowReferenceScope,
   ): Promise<{
@@ -884,6 +892,9 @@ export class WorkflowMediaProviderPlanService {
           ).get(ingredientId);
           if (!authorizedUrl)
             throw new Error('The reference video is unavailable');
+          providerUrl = this.helper.buildVideoIngredientUrl(ingredientId);
+        } else if (ingredientId && needsNamedVideoSource(model)) {
+          // `authorizeProviderInput` names the file at dispatch.
           providerUrl = this.helper.buildVideoIngredientUrl(ingredientId);
         } else if (ingredientId && this.filesClientService) {
           providerUrl = await this.filesClientService.getPresignedDownloadUrl(

@@ -301,6 +301,7 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
     expect(authorizeProviderInput).toHaveBeenCalledWith(
       { image: 'https://api.test/images/source-1' },
       { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
+      QWEN_IMAGE_MODEL_KEY,
     );
     expect(replicateService.runModel).toHaveBeenCalledWith(
       QWEN_IMAGE_MODEL_KEY,

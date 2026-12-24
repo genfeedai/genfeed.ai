@@ -385,10 +385,11 @@ describe('WorkflowMediaProviderPlanService', () => {
         new Map([[id, grant]]),
       );
       expect(
-        await f.service.authorizeProviderInput(plan.input, {
-          ...context,
-          brandId: 'brand-1',
-        }),
+        await f.service.authorizeProviderInput(
+          plan.input,
+          { ...context, brandId: 'brand-1' },
+          plan.model,
+        ),
       ).toMatchObject({ image_input: [grant] });
     }
   });
@@ -652,6 +653,7 @@ describe('WorkflowMediaProviderPlanService', () => {
   });
 
   describe('authorizeProviderInput', () => {
+    const IMAGE_MODEL = MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO;
     const scope = {
       brandId: 'brand-1',
       organizationId: 'org-1',
@@ -662,7 +664,7 @@ describe('WorkflowMediaProviderPlanService', () => {
       const f = fixture();
       const input = { image: 'https://api.test/images/image-1' };
       await expect(
-        f.service.authorizeProviderInput(input, scope),
+        f.service.authorizeProviderInput(input, scope, IMAGE_MODEL),
       ).resolves.toBe(input);
       expect(f.mediaIssuer.issueExecutionUrls).not.toHaveBeenCalled();
     });
@@ -676,6 +678,7 @@ describe('WorkflowMediaProviderPlanService', () => {
       const result = await f.service.authorizeProviderInput(
         { image: 'https://api.test/images/image-1', prompt: 'a sea' },
         scope,
+        IMAGE_MODEL,
       );
       expect(f.mediaIssuer.issueExecutionUrls).toHaveBeenCalledWith(scope, [
         'image-1',
@@ -696,6 +699,7 @@ describe('WorkflowMediaProviderPlanService', () => {
         f.service.authorizeProviderInput(
           { image: 'https://api.test/images/foreign-1' },
           scope,
+          IMAGE_MODEL,
         ),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
