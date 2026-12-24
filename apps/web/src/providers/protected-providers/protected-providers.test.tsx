@@ -52,8 +52,11 @@ vi.mock('@genfeedai/contexts/ui/background-task-context', () => ({
     children,
 }));
 
-vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
+vi.mock('@genfeedai/contexts/user/brand-context/brand-provider', () => ({
   BrandProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ organizationId: null, settings: null }),
 }));
 

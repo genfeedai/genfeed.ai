@@ -234,10 +234,13 @@ describe('AgentChatInput', () => {
       />,
     );
 
-    const editor = await screen.findByRole('textbox');
+    // The field that holds the editor's place leaves when the editor arrives.
     await waitFor(() => {
-      expect(editor).toHaveTextContent('A pitch for a sneaker drop');
+      expect(screen.getByRole('textbox')).toHaveTextContent(
+        'A pitch for a sneaker drop',
+      );
     });
+    const editor = screen.getByRole('textbox');
     expect(onSend).not.toHaveBeenCalled();
 
     rerender(

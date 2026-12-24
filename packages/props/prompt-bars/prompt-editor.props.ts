@@ -18,6 +18,8 @@ export interface PromptEditorProps {
   isAutoFocused?: boolean;
   isDisabled?: boolean;
   onDocumentChange?: (document: JSONContent) => void;
+  /** The editor is on the page and takes input. */
+  onReady?: () => void;
   onSubmit?: () => void;
   onValueChange?: (plainText: string) => void;
   placeholder?: string;

@@ -29,7 +29,7 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import PromptBarComposer from '@ui/prompt-bars/components/shell/PromptBarComposer';
-import PromptEditor from '@ui/prompt-editor/PromptEditor';
+import OwnedPromptEditor from '@ui/prompt-editor/OwnedPromptEditor';
 import { BookOpen } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -168,6 +168,7 @@ export function AgentChatInput({
     isEmptyComposer,
     isListening,
     isTranscribing,
+    composerPlaceholder,
     promptText,
     references,
     selectedContentIds,
@@ -273,10 +274,11 @@ export function AgentChatInput({
         density={isCompact ? 'compact' : 'default'}
         onPointerDown={handleShellPointerDown}
       >
-        <PromptEditor
+        <OwnedPromptEditor
           ariaLabel="Conversation prompt"
           className={cn('flex-1', onAccountNeeded && 'ph-no-capture ph-mask')}
           editor={editor}
+          placeholder={composerPlaceholder}
         />
 
         <AgentChatInputToolbar

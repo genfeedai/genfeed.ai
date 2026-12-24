@@ -3,6 +3,7 @@ import type {
   AgentThread,
   AgentThreadShare,
 } from '@genfeedai/agent';
+import type { AgentThreadOwnerFilter } from '@genfeedai/contracts/enums';
 import type { IAgentThreadGeneratedAsset } from '@genfeedai/contracts/interfaces';
 import type { ThreadListStatus } from '@genfeedai/props/ui/lists/thread-list.props';
 import type { AgentThreadListPaging } from '@/components/workspace-shell/props/agent-thread-directory.props';
@@ -59,8 +60,7 @@ export interface NewThreadButtonProps {
 }
 
 export interface AgentThreadsPanelProps {
-  /** Leave out signed out, where there is no thread to share or hand off. */
-  apiService?: AgentThreadsPanelApi;
+  apiService: AgentThreadsPanelApi;
   /**
    * The assistant's own page; its row is pinned above the threads. Leave out
    * where there is no assistant.
@@ -110,6 +110,22 @@ export interface AgentThreadsPanelProps {
   onResolveThread?: (threadId: string) => void | Promise<void>;
   onReopenThread?: (threadId: string) => void | Promise<void>;
   threads: readonly AgentThread[];
+}
+
+export interface AgentThreadDialogRequest {
+  kind: 'handoff' | 'share';
+  threadId: string;
+}
+
+/** What the list shows, with the account's data handed in. */
+export interface AgentThreadsPanelViewProps
+  extends Omit<AgentThreadsPanelProps, 'apiService'> {
+  /** Names the owner of a thread that is shared with the viewer. */
+  membersById?: ReadonlyMap<string, AgentThreadMember>;
+  /** Opens a thread's share or hand-off dialog. */
+  onOpenDialog?: (request: AgentThreadDialogRequest) => void;
+  onOwnerFilterChange: (filter: AgentThreadOwnerFilter) => void;
+  ownerFilter: AgentThreadOwnerFilter;
 }
 
 export interface AgentThreadShareActionDialogProps {

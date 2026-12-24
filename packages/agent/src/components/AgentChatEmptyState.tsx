@@ -2,6 +2,10 @@ import {
   AgentChatInput,
   type ExtractedMention,
 } from '@genfeedai/agent/components/AgentChatInput';
+import {
+  AgentChatComposerFrame,
+  AgentChatStartLayout,
+} from '@genfeedai/agent/components/AgentChatStartLayout';
 import { ComposerDrawer } from '@genfeedai/agent/components/ComposerDrawer';
 import { ComposerFollowUpQueue } from '@genfeedai/agent/components/ComposerFollowUpQueue';
 import type { ConversationComposerSendOptions } from '@genfeedai/agent/models/conversation-composer.model';
@@ -14,8 +18,6 @@ import type {
   DragHandlers,
   DragState,
 } from '@genfeedai/props/ui/attachments.props';
-import { cn } from '@helpers/formatting/cn/cn.util';
-import PromptBarContainer from '@ui/layout/prompt-bar-container/PromptBarContainer';
 import PromptEmptyState from '@ui/layout/prompt-empty-state/PromptEmptyState';
 import type { ReactElement, ReactNode } from 'react';
 
@@ -159,12 +161,9 @@ export function AgentChatEmptyState({
   }
 
   const composer = isComposerVisible ? (
-    <PromptBarContainer
-      className={cn('mx-auto w-full max-w-2xl', isWideLayout && 'md:max-w-3xl')}
-      layoutMode="inflow"
-      maxWidth="full"
+    <AgentChatComposerFrame
+      isWide={isWideLayout}
       topContent={composerTopContent}
-      zIndex={60}
     >
       <AgentChatInput
         addFiles={addFiles}
@@ -191,20 +190,14 @@ export function AgentChatEmptyState({
         willQueueFollowUp={isBusy}
         creditsAvailable={creditsAvailable}
       />
-    </PromptBarContainer>
+    </AgentChatComposerFrame>
   ) : null;
 
   if (startScreen) {
     return (
-      <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 py-10">
-          <h1 className="px-4 text-center text-3xl font-semibold tracking-tight text-foreground md:px-6">
-            {emptyStateTitle}
-          </h1>
-          {composer ? <div className="px-4 md:px-6">{composer}</div> : null}
-          {startScreen}
-        </div>
-      </div>
+      <AgentChatStartLayout composer={composer} title={emptyStateTitle}>
+        {startScreen}
+      </AgentChatStartLayout>
     );
   }
 

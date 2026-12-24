@@ -69,8 +69,11 @@ vi.mock('@providers/access-state/access-state.provider', () => ({
   useAccessState: () => mocks.access,
 }));
 
-vi.mock('@contexts/user/brand-context/brand-context', () => ({
+vi.mock('@contexts/user/brand-context/brand-provider', () => ({
   BrandProvider: ({ children }: { children: ReactNode }) => children,
+}));
+
+vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
     brands: [],
     selectedBrand: {

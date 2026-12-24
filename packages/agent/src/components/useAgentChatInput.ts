@@ -26,6 +26,7 @@ import { CharacterMention } from '@genfeedai/agent/extensions/character-mention.
 import { CredentialMention } from '@genfeedai/agent/extensions/credential-mention.extension';
 import { TeamMention } from '@genfeedai/agent/extensions/team-mention.extension';
 import { useCharacterMentions } from '@genfeedai/agent/hooks/use-character-mentions';
+import { useClientEditor } from '@genfeedai/agent/hooks/use-client-editor';
 import { useContentMentions } from '@genfeedai/agent/hooks/use-content-mentions';
 import { useCredentialMentions } from '@genfeedai/agent/hooks/use-credential-mentions';
 import { useMicrophoneInput } from '@genfeedai/agent/hooks/use-microphone-input';
@@ -75,7 +76,6 @@ import { extractRequestedSkillSlugs } from '@helpers/content/prompt-command.help
 import { useSurfaceSkillCommands } from '@hooks/data/skills/use-surface-skill-commands';
 import type { Editor } from '@tiptap/core';
 import Placeholder from '@tiptap/extension-placeholder';
-import { useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { applyPromptEditorPasteText } from '@ui/prompt-editor/apply-prompt-editor-paste';
 import { normalizePromptEditorPasteText } from '@ui/prompt-editor/normalize-prompt-editor-paste';
@@ -313,7 +313,7 @@ export function useAgentChatInput({
     return stripRedundantContextMentionNodes(restoredDraft.document);
   }, [restoredDraft.document]);
 
-  const editor = useEditor({
+  const editor = useClientEditor({
     content: initialEditorContent,
     editorProps: {
       attributes: {
@@ -1016,6 +1016,7 @@ export function useAgentChatInput({
     actionFeedback,
     canSendMessage,
     canUseVoiceInput,
+    composerPlaceholder: placeholder,
     contentLibraryItems,
     editor,
     handlePasteImages,

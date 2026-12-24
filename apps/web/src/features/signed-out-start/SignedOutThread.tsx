@@ -1,8 +1,10 @@
 'use client';
 
-import { AgentChatEmptyState } from '@genfeedai/agent/components/AgentChatEmptyState';
-import { AgentChatInput } from '@genfeedai/agent/components/AgentChatInput';
-import { AgentChatMessage } from '@genfeedai/agent/components/AgentChatMessage';
+import { AgentChatMessageView } from '@genfeedai/agent/components/AgentChatMessageView';
+import {
+  AgentChatComposerFrame,
+  AgentChatStartLayout,
+} from '@genfeedai/agent/components/AgentChatStartLayout';
 import {
   AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS,
   AGENT_CONVERSATION_SCROLL_CLASS,
@@ -18,6 +20,8 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import PromptBarContainer from '@ui/layout/prompt-bar-container/PromptBarContainer';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { Skeleton } from '@ui/primitives/skeleton';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { DragEvent } from 'react';
@@ -26,6 +30,18 @@ import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desk
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
 import type { SignedOutThreadProps } from './props/signed-out-start.props';
 import { useSignedOutAccount } from './signed-out-account.context';
+
+// The server renders the prompt bar with the page; the editor behind it is the
+// largest part of this screen, so it arrives apart and holds nothing else up.
+const AgentChatInput = dynamic(
+  () =>
+    import('@genfeedai/agent/components/AgentChatInput').then(
+      (input) => input.AgentChatInput,
+    ),
+  {
+    loading: () => <Skeleton className="h-[102px] w-full rounded-card" />,
+  },
+);
 
 const NO_DRAG = { isActive: false };
 
@@ -88,24 +104,20 @@ export default function SignedOutThread({
 
   if (messages.length === 0) {
     return (
-      <AgentChatEmptyState
-        {...composerProps}
-        chatAttachments={[]}
-        emptyStateTitle={translateStart('title')}
-        isAttachmentUploading={false}
-        isBusy={false}
-        isComposerVisible
-        isReadOnly={false}
-        isRunActive={false}
-        isWideLayout
-        startScreen={
-          <AgentStartScreenView
-            onSend={onSend}
-            quickCreateHref={signInHref}
-            techniques={techniques}
-          />
+      <AgentChatStartLayout
+        composer={
+          <AgentChatComposerFrame isWide>
+            <AgentChatInput {...composerProps} />
+          </AgentChatComposerFrame>
         }
-      />
+        title={translateStart('title')}
+      >
+        <AgentStartScreenView
+          onSend={onSend}
+          quickCreateHref={signInHref}
+          techniques={techniques}
+        />
+      </AgentChatStartLayout>
     );
   }
 
@@ -120,11 +132,11 @@ export default function SignedOutThread({
         >
           <div className="ph-no-capture ph-mask">
             {messages.map((message, index) => (
-              <AgentChatMessage
+              <AgentChatMessageView
                 key={message.id}
+                content={message.content}
                 message={{ ...message, role: 'user', threadId: 'signed-out' }}
                 messageIndex={index}
-                showFooter={false}
               />
             ))}
           </div>

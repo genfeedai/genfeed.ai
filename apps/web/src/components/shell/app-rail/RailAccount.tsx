@@ -1,27 +1,18 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthUser } from '@genfeedai/hooks/auth/use-auth-user/use-auth-user';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import { Button } from '@ui/primitives/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@ui/primitives/tooltip';
-import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
-import { type LucideIcon, Plug, Settings } from 'lucide-react';
+import { Plug } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import UserDropdown from '@/components/menus/user-dropdown/UserDropdown';
 import { useSidebarClose } from '@/components/shell/app-sidebar/sidebar-close.context';
+import AccountCredits from '@/components/topbars/credits-bar/AccountCredits';
 import { useConnectorsModal } from '@/features/connectors/modal/use-connectors-modal';
 import { useSettingsModal } from '@/features/settings/modal/use-settings-modal';
-import type {
-  AccountAdminLink,
-  SignedOutAccount,
-} from '@/props/ui/app-sidebar.props';
+import type { AccountAdminLink } from '@/props/ui/app-sidebar.props';
+import RailAccountFrame, { RailLink } from './RailAccountFrame';
 
 function resolveDisplayName(
   fullName: string | null | undefined,
@@ -50,8 +41,6 @@ interface RailAccountProps {
   isOnboarding?: boolean;
   /** `row`: side by side, for the foot of a full-width sidebar. */
   orientation?: 'column' | 'row';
-  /** Nobody is signed in: the row leads to an account instead. */
-  signedOut?: SignedOutAccount;
 }
 
 interface RailAccountAvatarProps {
@@ -61,61 +50,6 @@ interface RailAccountAvatarProps {
   onOpenConnectors?: () => void;
   showName?: boolean;
   side: 'bottom' | 'right' | 'top';
-}
-
-interface RailLinkProps {
-  icon: LucideIcon;
-  isActive?: boolean;
-  /** Onboarding: the link shows but does nothing until onboarding is done. */
-  isDisabled?: boolean;
-  label: string;
-  onClick?: () => void;
-  testId: string;
-  tooltipSide?: 'right' | 'top';
-}
-
-/** One icon button in the rail's bottom group, with its label as the tooltip. */
-function RailLink({
-  icon: Icon,
-  isActive = false,
-  isDisabled = false,
-  label,
-  onClick,
-  testId,
-  tooltipSide = 'right',
-}: RailLinkProps) {
-  const className = cn(
-    'inline-flex size-8 shrink-0 items-center justify-center rounded-lg',
-    'hover:bg-foreground/5 hover:text-foreground',
-    SHELL_CHROME_FOCUS_CLASS,
-    isActive ? 'bg-foreground/5 text-foreground' : 'text-foreground/50',
-    // Onboarding: the link shows but does nothing until onboarding is done.
-    isDisabled && 'cursor-not-allowed opacity-50 hover:bg-transparent',
-  );
-  const icon = <Icon aria-hidden="true" className="size-4" />;
-  const translate = useTranslations('common.appRail');
-
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          ariaLabel={label}
-          aria-disabled={isDisabled || undefined}
-          aria-pressed={isDisabled ? undefined : isActive}
-          className={className}
-          data-testid={testId}
-          onClick={isDisabled ? undefined : onClick}
-          variant={ButtonVariant.UNSTYLED}
-          withWrapper={false}
-        >
-          {icon}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side={tooltipSide} sideOffset={10}>
-        {isDisabled ? translate('onboardingLockedLink', { label }) : label}
-      </TooltipContent>
-    </Tooltip>
-  );
 }
 
 /**
@@ -143,6 +77,7 @@ export function RailAccountAvatar({
     >
       <UserDropdown
         admin={admin}
+        credits={<AccountCredits />}
         imageUrl={user.imageUrl}
         isOnboarding={isOnboarding}
         onOpenConnectors={onOpenConnectors}
@@ -172,7 +107,6 @@ export default function RailAccount({
   admin,
   isOnboarding = false,
   orientation = 'column',
-  signedOut,
 }: RailAccountProps = {}) {
   const isRow = orientation === 'row';
   const side = isRow ? 'top' : 'right';
@@ -190,60 +124,39 @@ export default function RailAccount({
   };
 
   return (
-    <div
-      className={cn(
-        'flex items-center gap-1',
-        isRow ? 'justify-end' : 'flex-col',
-      )}
-      data-testid="app-rail-account"
-    >
-      {signedOut ? (
-        <div className="flex h-8 min-w-0 flex-1 items-center">
-          <UserDropdown
+    <RailAccountFrame
+      isDisabled={isOnboarding}
+      isSettingsOpen={settings.pageId !== null}
+      onOpenSettings={() => {
+        settings.open(orgSlug ? 'organization/general' : 'personal/personal');
+        closeSidebar?.();
+      }}
+      orientation={orientation}
+      start={
+        isRow ? (
+          <RailAccountAvatar
+            admin={admin}
+            isOnboarding={isOnboarding}
+            onOpenConnectors={openConnectors}
             showName
             side={side}
-            signedOut={signedOut}
-            userName={translate('account')}
           />
-        </div>
-      ) : isRow ? (
-        <RailAccountAvatar
-          admin={admin}
-          isOnboarding={isOnboarding}
-          onOpenConnectors={openConnectors}
-          showName
-          side={side}
-        />
-      ) : (
-        <RailLink
-          isDisabled={isOnboarding}
-          icon={Plug}
-          isActive={connectors.section !== null}
-          label={translate('connectors')}
-          onClick={openConnectors}
-          testId="app-rail-connectors"
-          tooltipSide={side}
-        />
-      )}
-      <RailLink
-        isDisabled={isOnboarding}
-        icon={Settings}
-        isActive={settings.pageId !== null}
-        label={translate('settings')}
-        onClick={() => {
-          if (signedOut) {
-            signedOut.onSignIn();
-            return;
-          }
-          settings.open(orgSlug ? 'organization/general' : 'personal/personal');
-          closeSidebar?.();
-        }}
-        testId="app-rail-settings"
-        tooltipSide={side}
-      />
-      {isRow ? null : (
-        <RailAccountAvatar isOnboarding={isOnboarding} side={side} />
-      )}
-    </div>
+        ) : (
+          <RailLink
+            isDisabled={isOnboarding}
+            icon={Plug}
+            isActive={connectors.section !== null}
+            label={translate('connectors')}
+            onClick={openConnectors}
+            testId="app-rail-connectors"
+          />
+        )
+      }
+      end={
+        isRow ? null : (
+          <RailAccountAvatar isOnboarding={isOnboarding} side={side} />
+        )
+      }
+    />
   );
 }

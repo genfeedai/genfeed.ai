@@ -14,11 +14,9 @@ import {
 } from '@genfeedai/contracts/constants';
 import TopbarLogo from '@ui/topbars/logo/TopbarLogo';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
-import { type MouseEvent, Suspense, useRef, useState } from 'react';
+import { type MouseEvent, useRef, useState } from 'react';
 import ConsentSlot from '@/components/consent/ConsentSlot';
 import AppLayout from '@/components/layouts/app/AppLayout';
-import WorkspaceFrameSkeleton from '@/components/shell/workspace-frame-skeleton/WorkspaceFrameSkeleton';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import { resolveWorkspaceShellRoute } from '@/lib/workspace-shell/workspace-shell-registry';
 import type {
@@ -45,7 +43,14 @@ function toMessageText(
   return [...skills, message].join(' ');
 }
 
-function SignedOutStartContent({ techniques }: SignedOutStartProps) {
+/**
+ * The new-thread screen before an account: the app's own shell, prompt and
+ * start screen. It reads no account data and calls no API; whatever needs an
+ * account leads to sign-in, with the typed message kept. Nothing in it may read
+ * the query (`useSearchParams`): that would take the page out of the server's
+ * HTML and leave it blank until the code arrives.
+ */
+export default function SignedOutStart({ techniques }: SignedOutStartProps) {
   const router = useRouter();
   const isDesktop = useIsDesktopClient();
   const [messages, setMessages] = useState<readonly SignedOutMessage[]>([]);
@@ -158,23 +163,5 @@ function SignedOutStartContent({ techniques }: SignedOutStartProps) {
         </CommandPaletteProvider>
       </SignedOutAccountContext>
     </SignedOutScopeContext>
-  );
-}
-
-/**
- * The new-thread screen before an account: the app's own shell, prompt and
- * start screen. It reads no account data and calls no API; whatever needs an
- * account leads to sign-in, with the typed message kept.
- */
-export default function SignedOutStart(props: SignedOutStartProps) {
-  const translate = useTranslations('common.navigationProgress');
-
-  // The shell reads the address, which only the browser knows.
-  return (
-    <Suspense
-      fallback={<WorkspaceFrameSkeleton label={translate('loading')} />}
-    >
-      <SignedOutStartContent {...props} />
-    </Suspense>
   );
 }
