@@ -75,7 +75,7 @@ describe('workflow presentation node registry', () => {
       configSchema: {
         clipCount: { default: 5, max: 20, min: 2 },
         durationSeconds: { default: 30, max: 300, min: 1 },
-        wordsPerSecond: { default: 3.5, max: 6, min: 1 },
+        wordsPerSecond: { default: 3, max: 6, min: 1 },
       },
       icon: 'FileText',
       label: 'Talking-head Script',

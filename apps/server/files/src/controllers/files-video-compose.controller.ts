@@ -3,6 +3,7 @@ import {
   type OrbitBlockoutRequest,
   type SplitScreenRequest,
   type TextOverlayRequest,
+  type TrimVideoRequest,
   VideoComposeService,
 } from '@files/services/video-compose/video-compose.service';
 import { Body, Controller, Post } from '@nestjs/common';
@@ -29,5 +30,10 @@ export class FilesVideoComposeController {
   @Post('processing/text-overlay')
   async textOverlay(@Body() body: TextOverlayRequest) {
     return this.videoComposeService.textOverlay(body);
+  }
+
+  @Post('processing/trim')
+  async trimVideo(@Body() body: TrimVideoRequest) {
+    return this.videoComposeService.trimVideo(body);
   }
 }

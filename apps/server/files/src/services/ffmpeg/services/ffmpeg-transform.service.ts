@@ -132,7 +132,7 @@ export class FFmpegTransformService {
   }
 
   /**
-   * Keep the first `duration` seconds, frame-accurately. `trimVideo` copies
+   * Keep `duration` seconds from `startTime`, frame-accurately. `trimVideo` copies
    * streams and so cuts on keyframes; a cut that must land on a beat is
    * re-encoded instead.
    */
@@ -140,6 +140,7 @@ export class FFmpegTransformService {
     inputPath: string,
     outputPath: string,
     duration: number,
+    startTime = 0,
   ): Promise<void> {
     const validatedInputPath = SecurityUtil.validateFilePath(inputPath);
     const validatedOutputPath = SecurityUtil.validateFilePath(outputPath);
@@ -151,9 +152,13 @@ export class FFmpegTransformService {
     if (!Number.isFinite(duration) || duration <= 0) {
       throw new Error('Duration must be positive');
     }
+    if (!Number.isFinite(startTime) || startTime < 0) {
+      throw new Error('Start time must be non-negative');
+    }
 
     await this.core.executeFFmpeg(
       SecurityUtil.sanitizeCommandArgs([
+        ...(startTime > 0 ? ['-ss', startTime.toFixed(3)] : []),
         '-i',
         validatedInputPath,
         '-t',

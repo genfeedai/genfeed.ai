@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { buildActionExecutionInput } from './action-input';
+import {
+  buildActionExecutionInput,
+  wrapSingleListInputs,
+} from './action-input';
 
 describe('buildActionExecutionInput', () => {
   it('removes engine metadata and unwraps payload', () => {
@@ -62,4 +65,42 @@ describe('buildActionExecutionInput', () => {
       ),
     ).toStrictEqual({ aspectRatio: '1:1', outputs: 1 });
   });
+});
+
+describe('wrapSingleListInputs', () => {
+  const schema = {
+    properties: {
+      prompt: { type: 'string' },
+      references: { items: { type: 'string' }, type: 'array' },
+    },
+    type: 'object',
+  };
+
+  it('wraps one value on a list input and leaves every other input alone', () => {
+    expect([
+      ...wrapSingleListInputs(
+        new Map([
+          ['prompt', 'a mug'],
+          ['references', 'image-1'],
+          ['undeclared', 'x'],
+        ]),
+        schema,
+      ),
+    ]).toEqual([
+      ['prompt', 'a mug'],
+      ['references', ['image-1']],
+      ['undeclared', 'x'],
+    ]);
+  });
+
+  it.each([[['image-1', 'image-2']], [null], [undefined]])(
+    'keeps %j on a list input as it is',
+    (value) => {
+      expect(
+        wrapSingleListInputs(new Map([['references', value]]), schema).get(
+          'references',
+        ),
+      ).toEqual(value);
+    },
+  );
 });

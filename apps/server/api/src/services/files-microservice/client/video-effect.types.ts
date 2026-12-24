@@ -24,6 +24,14 @@ export type TextOverlayParams = {
   outputKey?: string;
 };
 
+export type TrimVideoParams = {
+  videoUrl: string;
+  startTime: number;
+  /** Omit to keep the video to its end. */
+  endTime?: number;
+  outputKey?: string;
+};
+
 export type OrbitBlockoutParams = {
   characters: number;
   durationSeconds: number;

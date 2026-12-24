@@ -193,9 +193,9 @@ export class QuoteStoryboardAssetsDto extends ControlStoryboardRunDto {
   @IsString()
   entryId!: string;
 
-  @ApiProperty({ enum: ['variants', 'angles', 'costume', 'edit'] })
-  @IsIn(['variants', 'angles', 'costume', 'edit'])
-  action!: 'variants' | 'angles' | 'costume' | 'edit';
+  @ApiProperty({ enum: ['variants', 'angles', 'sheet', 'costume', 'edit'] })
+  @IsIn(['variants', 'angles', 'sheet', 'costume', 'edit'])
+  action!: 'variants' | 'angles' | 'sheet' | 'costume' | 'edit';
 
   @ApiProperty({ maximum: 4, minimum: 1, required: false })
   @IsOptional()

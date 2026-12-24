@@ -218,6 +218,24 @@ export function planAssetRequest(
         })),
       };
     }
+    case 'sheet': {
+      if (entry.kind !== 'prop')
+        throw new BadRequestException('Only a prop takes a product sheet.');
+      // Real photos show the label as printed; a generated variant may not.
+      const references = entry.sourceAssetIds.length
+        ? entry.sourceAssetIds
+        : [chosen(entry)];
+      return {
+        stepId: 'asset-angles',
+        aspectRatio: '16:9',
+        items: [
+          {
+            prompt: `A product reference sheet of the ${entry.label} in the reference images. The same single product shown four times in one row on a plain white background: front, three-quarter, side and top-down. Keep its shape, proportions, materials, colors, label and printed text exactly as photographed, the same in every view. Soft even light. No added text, captions, arrows, hands or other objects.`,
+            referenceAssetIds: references,
+          },
+        ],
+      };
+    }
     case 'costume': {
       if (entry.kind !== 'character_body')
         throw new BadRequestException(

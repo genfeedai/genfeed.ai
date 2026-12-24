@@ -1044,10 +1044,6 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
       ]),
       outputSchema: objectOutput({ media: MEDIA_VALUE_SCHEMA }),
     },
-    'process-trim': {
-      inputSchema: inputSchema(['endTime', 'startTime', 'video']),
-      outputSchema: objectOutput({ video: MEDIA_VALUE_SCHEMA }),
-    },
     promptConstructor: {
       inputSchema: promptConstructorInputSchema(),
       // Text mode emits the bare prompt string; JSON mode emits

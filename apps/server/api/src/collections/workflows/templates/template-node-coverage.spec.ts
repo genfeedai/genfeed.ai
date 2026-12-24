@@ -331,6 +331,7 @@ describe('workflow template wiring guard (#5533)', () => {
         'effect-text-overlay',
         'imageGen',
         'orbitBlockout',
+        'process-trim',
         'publish',
         'reframe',
         'search_knowledge',

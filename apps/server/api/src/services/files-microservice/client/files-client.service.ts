@@ -17,6 +17,7 @@ import type {
   OrbitBlockoutParams,
   SplitScreenParams,
   TextOverlayParams,
+  TrimVideoParams,
   VideoEffectResult,
 } from '@api/services/files-microservice/client/video-effect.types';
 import type {
@@ -431,6 +432,11 @@ export class FilesClientService {
 
   textOverlay(params: TextOverlayParams): Promise<VideoEffectResult> {
     return this.postVideoEffect('textOverlay', 'text-overlay', params);
+  }
+
+  /** Cut one video to a time range, accurate to the frame. */
+  trimVideo(params: TrimVideoParams): Promise<VideoEffectResult> {
+    return this.postVideoEffect('trimVideo', 'trim', params);
   }
 
   /** Paint the label artwork over the marker on the product in a clip. */
