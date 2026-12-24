@@ -1,11 +1,17 @@
-import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
+import {
+  BusinessLogicException,
+  WorkflowFundingAdmissionClosedException,
+} from '@api/exceptions/business-logic.exception';
 import { workflowExecutionGenerationBillingSchema } from '@api/helpers/utils/credits/workflow-generation-billing.schema';
 import {
   assertWorkflowDispatchOpen,
   assertWorkflowFundingIdentity,
 } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { CreditReservationStatus } from '@genfeedai/contracts';
-import { WORKFLOW_GENERATION_WORKLOAD_TYPE } from '@genfeedai/contracts/constants';
+import {
+  MEDIA_GENERATION_HOLD_TTL_MS,
+  WORKFLOW_GENERATION_WORKLOAD_TYPE,
+} from '@genfeedai/contracts/constants';
 import type { WorkflowExecutionGenerationBilling } from '@genfeedai/contracts/interfaces/billing';
 import { Prisma } from '@genfeedai/prisma';
 
@@ -90,4 +96,40 @@ export async function assertWorkflowExecutionAdmission(
       );
   }
   return funding;
+}
+
+/**
+ * The funding of a run with a later deadline for starting its next steps, ready
+ * to be saved. Refuses funding that is closed or whose hold is gone. Null for a
+ * legacy run, which has no funding and so no deadline.
+ */
+export async function renewWorkflowExecutionDeadline(
+  tx: Prisma.TransactionClient,
+  executionId: string,
+  organizationId: string,
+  now: Date,
+): Promise<WorkflowExecutionGenerationBilling | null> {
+  const plan = await lockWorkflowExecutionFunding(
+    tx,
+    executionId,
+    organizationId,
+  );
+  if (!plan) return null;
+  const deadline = Math.max(
+    Date.parse(plan.expiresAt),
+    now.getTime() + MEDIA_GENERATION_HOLD_TTL_MS,
+  );
+  const renewed = { ...plan, expiresAt: new Date(deadline).toISOString() };
+  assertWorkflowDispatchOpen(renewed, now);
+  if (new Prisma.Decimal(plan.holdAmount).greaterThan(0)) {
+    const hold = plan.reservationId
+      ? await tx.creditReservation.findFirst({
+          where: { id: plan.reservationId, organizationId, isDeleted: false },
+          select: { status: true },
+        })
+      : null;
+    if (hold?.status !== CreditReservationStatus.RESERVED)
+      throw new WorkflowFundingAdmissionClosedException();
+  }
+  return renewed;
 }

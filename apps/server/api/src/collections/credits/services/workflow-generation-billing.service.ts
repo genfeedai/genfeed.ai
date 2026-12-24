@@ -7,14 +7,12 @@ import {
   retryTransactionStart,
   waitForConflictBackoff,
 } from '@api/collections/workflows/utils/serializable-retry.util';
-import {
-  BusinessLogicException,
-  WorkflowFundingAdmissionClosedException,
-} from '@api/exceptions/business-logic.exception';
+import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import {
   assertWorkflowExecutionAdmission,
   lockWorkflowExecutionFunding,
+  renewWorkflowExecutionDeadline,
 } from '@api/helpers/utils/credits/workflow-execution-admission.util';
 import {
   workflowExecutionGenerationBillingSchema as fundingSchema,
@@ -22,7 +20,6 @@ import {
 } from '@api/helpers/utils/credits/workflow-generation-billing.schema';
 import {
   applyWorkflowOperationEvidence,
-  assertWorkflowDispatchOpen,
   assertWorkflowFundingIdentity,
   closeWorkflowDispatch,
   parseWorkflowGenerationProviderEvidence,
@@ -276,38 +273,13 @@ export class WorkflowGenerationBillingService {
     now = new Date(),
   ): Promise<void> {
     await this.serializable(async (tx) => {
-      const plan = await lockWorkflowExecutionFunding(
+      const renewed = await renewWorkflowExecutionDeadline(
         tx,
         executionId,
         organizationId,
+        now,
       );
-      // A legacy run has no funding, so it has no deadline either.
-      if (!plan) return;
-      const renewed = {
-        ...plan,
-        expiresAt: new Date(
-          Math.max(
-            Date.parse(plan.expiresAt),
-            now.getTime() + MEDIA_GENERATION_HOLD_TTL_MS,
-          ),
-        ).toISOString(),
-      };
-      assertWorkflowDispatchOpen(renewed, now);
-      if (workflowGenerationHoldAmount(plan).greaterThan(0)) {
-        const hold = plan.reservationId
-          ? await tx.creditReservation.findFirst({
-              where: {
-                id: plan.reservationId,
-                organizationId,
-                isDeleted: false,
-              },
-              select: { status: true },
-            })
-          : null;
-        if (hold?.status !== CreditReservationStatus.RESERVED)
-          throw new WorkflowFundingAdmissionClosedException();
-      }
-      await this.persist(tx, renewed);
+      if (renewed) await this.persist(tx, renewed);
     });
   }
 

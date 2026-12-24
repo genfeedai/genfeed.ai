@@ -25,6 +25,7 @@ import {
   WorkflowActorMembershipVerifier,
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
 import { assertNoRetiredWorkflowModels } from '@api/collections/workflows/utils/assert-no-retired-workflow-models.util';
+import type { RenewWorkflowFunding } from '@api/collections/workflows/utils/review-gate-funding.util';
 import { settleWorkflowStatus } from '@api/collections/workflows/utils/settle-workflow-status.util';
 import { readDelayPause } from '@api/collections/workflows/utils/workflow-delay-pause.util';
 import {
@@ -96,10 +97,8 @@ export class WorkflowExecutionRunnerService {
     private readonly graphRunner: WorkflowNodeGraphRunnerService,
     private readonly agentScopeContextService?: AgentScopeContextService,
     private readonly admissionPlan?: WorkflowGenerationAdmissionPlanService,
-    private readonly renewFunding?: (
-      executionId: string,
-      organizationId: string,
-    ) => Promise<void>,
+    /** For a wait that outlasted the time the run had to start paid steps. */
+    private readonly renewFunding?: RenewWorkflowFunding,
   ) {
     this.actorMembership = new WorkflowActorMembershipVerifier(this.prisma);
   }
@@ -192,7 +191,6 @@ export class WorkflowExecutionRunnerService {
     const keepsWorkflowActive = isKeptActiveBy(delayedExecution?.trigger);
     try {
       await this.recordDelayOver(jobData);
-      // The wait may have outlasted the time the run had to start paid steps.
       await this.renewFunding?.(executionId, organizationId);
       const result = await this.graphRunner.executeNodeGraph(
         executableWorkflow,

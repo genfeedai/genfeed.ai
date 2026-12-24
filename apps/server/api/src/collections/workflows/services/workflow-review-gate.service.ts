@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import type { WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
-import {
-  extractReviewMediaPreview,
-  extractReviewMediaUrls,
-} from '@api/collections/workflows/services/review-gate-media.util';
+import { extractReviewMediaPreview } from '@api/collections/workflows/services/review-gate-media.util';
 import { refreshReviewMediaUrls } from '@api/collections/workflows/services/review-gate-media-refresh.util';
 import type { ReviewGateNotificationService } from '@api/collections/workflows/services/review-gate-notification.service';
 import { WorkflowEngineAdapterService } from '@api/collections/workflows/services/workflow-engine-adapter.service';
@@ -26,8 +23,13 @@ import {
   requireRecordedWorkflowActor,
   type WorkflowActorMembershipVerifier,
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
+import {
+  type RenewWorkflowFunding,
+  renewFundingForApproval,
+  resolveUnansweredReview,
+} from '@api/collections/workflows/utils/review-gate-funding.util';
+import { buildReviewGateNodeOutput } from '@api/collections/workflows/utils/review-gate-node-output.util';
 import { isYoutubeWorkflow } from '@api/collections/workflows/utils/youtube-workflow.util';
-import { WorkflowFundingAdmissionClosedException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { WorkflowExecutionStatus, WorkflowStatus } from '@genfeedai/contracts';
 import type {
@@ -43,12 +45,6 @@ const REVIEW_GATE_SYSTEM_ACTOR = 'system';
 
 /** Registry defaults mirrored from the reviewGate node configSchema. */
 const REVIEW_GATE_DEFAULT_TIMEOUT_HOURS = 24;
-
-/** Shown to the reviewer; the gate stays open so the run can be rejected. */
-const FUNDING_CLOSED_MESSAGE =
-  'The credits held for this run are no longer available, so it cannot continue. Reject this review and start the workflow again.';
-const FUNDING_CLOSED_TIMEOUT_REASON =
-  'Review timed out and the credits held for this run are no longer available';
 
 type ContinueWorkflowGraph = (input: {
   executionId: string;
@@ -96,10 +92,7 @@ export class WorkflowReviewGateService {
     private readonly notifier?: ReviewGateNotificationService,
     private readonly continueWorkflowGraph?: ContinueWorkflowGraph,
     private readonly refreshMediaUrls?: (urls: string[]) => Promise<string[]>,
-    private readonly renewFunding?: (
-      executionId: string,
-      organizationId: string,
-    ) => Promise<void>,
+    private readonly renewFunding?: RenewWorkflowFunding,
   ) {}
 
   @Traced()
@@ -281,25 +274,20 @@ export class WorkflowReviewGateService {
       return null;
     }
 
-    const resolve = (approved: boolean, rejectionReason?: string) =>
-      this.submitReviewGateApproval(
-        workflowId,
-        executionId,
-        REVIEW_GATE_SYSTEM_ACTOR,
-        organizationId,
-        nodeId,
-        approved,
-        rejectionReason,
-      );
     try {
-      const result = pending.autoApproveIfNoResponse
-        ? await resolve(true).catch((error: unknown) => {
-            // Nobody is there to reject it, and the next sweep cannot do better.
-            if (error instanceof WorkflowFundingAdmissionClosedException)
-              return resolve(false, FUNDING_CLOSED_TIMEOUT_REASON);
-            throw error;
-          })
-        : await resolve(false, 'Review timed out with no reviewer response');
+      const result = await resolveUnansweredReview(
+        pending.autoApproveIfNoResponse,
+        (approved, rejectionReason) =>
+          this.submitReviewGateApproval(
+            workflowId,
+            executionId,
+            REVIEW_GATE_SYSTEM_ACTOR,
+            organizationId,
+            nodeId,
+            approved,
+            rejectionReason,
+          ),
+      );
 
       return {
         executionId,
@@ -365,7 +353,7 @@ export class WorkflowReviewGateService {
       ),
       webhookUrl: this.readStringConfig(config.webhookUrl),
     };
-    const output = this.buildReviewGateNodeOutput(
+    const output = buildReviewGateNodeOutput(
       pendingApproval,
       input.executionId,
       'pending',
@@ -486,7 +474,7 @@ export class WorkflowReviewGateService {
       error: rejectionMessage,
       nodeId: input.nodeId,
       nodeType: 'reviewGate',
-      output: this.buildReviewGateNodeOutput(
+      output: buildReviewGateNodeOutput(
         input.pendingApproval,
         input.executionId,
         'rejected',
@@ -561,13 +549,18 @@ export class WorkflowReviewGateService {
       this.prepareApprovedWorkflow(input, approvedOutput);
     // Before the approval is recorded: a run that cannot be paid for must stay
     // at its gate instead of failing at the next step.
-    if (remainingNodeIds.length > 0) await this.renewRunFunding(input);
+    if (remainingNodeIds.length > 0)
+      await renewFundingForApproval(
+        this.renewFunding,
+        input.executionId,
+        input.execution.organizationId,
+      );
 
     await this.executionsService.updateNodeResult(input.executionId, {
       completedAt: input.approvedAt,
       nodeId: input.nodeId,
       nodeType: 'reviewGate',
-      output: this.buildReviewGateNodeOutput(
+      output: buildReviewGateNodeOutput(
         pendingApproval,
         input.executionId,
         'approved',
@@ -690,22 +683,6 @@ export class WorkflowReviewGateService {
       nodeId: input.nodeId,
       status: 'approved',
     };
-  }
-
-  /** The review may have outlasted the time the run had to start paid steps. */
-  private async renewRunFunding(input: ApproveReviewGateInput): Promise<void> {
-    try {
-      await this.renewFunding?.(
-        input.executionId,
-        input.execution.organizationId,
-      );
-    } catch (error: unknown) {
-      if (error instanceof WorkflowFundingAdmissionClosedException)
-        throw new WorkflowFundingAdmissionClosedException(
-          FUNDING_CLOSED_MESSAGE,
-        );
-      throw error;
-    }
   }
 
   private prepareApprovedWorkflow(
@@ -911,49 +888,6 @@ export class WorkflowReviewGateService {
       (channel): channel is string =>
         typeof channel === 'string' && channel.length > 0,
     );
-  }
-
-  private buildReviewGateNodeOutput(
-    pendingApproval: PendingReviewGateState,
-    approvalId: string,
-    approvalStatus: 'approved' | 'pending' | 'rejected',
-    approvedBy?: string,
-    approvedAt?: string,
-    rejectionReason?: string,
-  ): Record<string, unknown> {
-    return {
-      approvalId,
-      approvalStatus,
-      approvedAt: approvedAt ?? null,
-      approvedBy: approvedBy ?? null,
-      inputCaption: pendingApproval.inputCaption,
-      inputMedia: pendingApproval.inputMedia,
-      inputMediaUrls: extractReviewMediaUrls(pendingApproval.rawMedia),
-      ...(pendingApproval.rawMedia &&
-      typeof pendingApproval.rawMedia === 'object' &&
-      typeof (pendingApproval.rawMedia as Record<string, unknown>).audioUrl ===
-        'string'
-        ? { inputType: 'audio' }
-        : {}),
-      outputCaption:
-        approvalStatus === 'approved'
-          ? (pendingApproval.rawCaption ?? null)
-          : null,
-      outputMedia:
-        approvalStatus === 'approved'
-          ? (pendingApproval.rawMedia ?? null)
-          : null,
-      rejectionReason: rejectionReason ?? null,
-      // The handles a continuation reads in memory (`caption`, `media`) are
-      // also stored, so a run resumed from this saved result, such as a
-      // provider callback, sees the approved values on the same handles.
-      ...(approvalStatus === 'approved'
-        ? {
-            caption: pendingApproval.rawCaption ?? null,
-            media: pendingApproval.rawMedia ?? null,
-          }
-        : {}),
-    };
   }
 
   private withFreshMedia(
