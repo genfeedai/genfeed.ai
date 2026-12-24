@@ -1,6 +1,7 @@
 import { logger } from '@genfeedai/services/core/logger.service';
 import { ContextAuthenticationTokenUnavailableError } from '../internal/context-authed-service';
 import {
+  RouteConfirmationTimeoutError,
   type RoutedOrganizationMismatchReason,
   VERIFICATION_FAILED_MESSAGE,
 } from './organization-controller';
@@ -64,6 +65,8 @@ export function emitSanitizedMismatch(
   const failure = error === undefined ? undefined : classifyFailure(error);
   const errorName = failure === 'unknown' ? errorNameOf(error) : undefined;
   const errorStatus = failure === 'unknown' ? errorStatusOf(error) : undefined;
+  const progress =
+    error instanceof RouteConfirmationTimeoutError ? error.progress : null;
   // A request that never reached the server (offline, aborted by a
   // navigation, timed out) says nothing about which organization is active,
   // so it is logged with its cause but is not a context mismatch to alert on.
@@ -72,11 +75,13 @@ export function emitSanitizedMismatch(
     reportToSentry:
       (reason === 'cross-tab-sync-failed' || reason === 'switch-failed') &&
       !isTransportFailure,
+    ...(progress ? { stepDurationsMs: progress.durationsMs } : {}),
     tags: {
       eventType: 'organization-context-mismatch',
       ...(failure ? { failure } : {}),
       ...(errorName ? { errorName } : {}),
       ...(errorStatus ? { errorStatus } : {}),
+      ...(progress?.pendingStep ? { pendingStep: progress.pendingStep } : {}),
       reason,
     },
   });

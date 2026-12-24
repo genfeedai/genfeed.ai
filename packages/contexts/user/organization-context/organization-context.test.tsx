@@ -1527,6 +1527,67 @@ describe('RoutedOrganizationProvider', () => {
     }
   });
 
+  it.each([
+    {
+      hang: () =>
+        getMyOrganizationsMock.mockImplementationOnce(
+          () => new Promise(() => undefined),
+        ),
+      name: 'the membership read',
+      pendingStep: 'membership-read',
+      stepsBefore: ['clear-caches', 'device-wipe', 'session-token'],
+    },
+    {
+      hang: () =>
+        getOrganizationsServiceMock.mockImplementationOnce(
+          () => new Promise(() => undefined),
+        ),
+      name: 'the session token',
+      pendingStep: 'session-token',
+      stepsBefore: ['clear-caches', 'device-wipe'],
+    },
+    {
+      hang: () => {
+        getMyOrganizationsMock.mockResolvedValue(BRAVO_ACTIVE);
+        switchOrganizationMock.mockImplementationOnce(
+          () => new Promise(() => undefined),
+        );
+      },
+      name: 'the activation',
+      pendingStep: 'activate',
+      stepsBefore: [
+        'clear-caches',
+        'device-wipe',
+        'membership-read',
+        'session-token',
+      ],
+    },
+  ])(
+    'names $name as the step a timed-out confirmation was waiting on',
+    async ({ hang, pendingStep, stepsBefore }) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        hang();
+        renderProvider();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(ROUTE_CONFIRMATION_TIMEOUT_MS + 1);
+        });
+
+        expect(screen.getByTestId('status')).toHaveTextContent('failed');
+        const report = loggerWarnMock.mock.calls
+          .map((call) => call[1])
+          .find((context) => context.tags.reason === 'switch-failed');
+        expect(report).toMatchObject({
+          reportToSentry: true,
+          tags: { errorName: 'RouteConfirmationTimeoutError', pendingStep },
+        });
+        expect(Object.keys(report.stepDurationsMs).sort()).toEqual(stepsBefore);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it('ends a confirmed switch whose route change never arrives in the failed state', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
