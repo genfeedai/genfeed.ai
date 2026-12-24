@@ -12,6 +12,10 @@ import type { WorkflowMissingInput } from '@genfeedai/contracts/interfaces';
 import { redactSensitiveString } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import {
+  findCausedProviderBalanceFailure,
+  providerBalanceFingerprint,
+} from '@libs/logger/sentry-error-reporter';
 import { recordWideEventError } from '@libs/logger/wide-event/wide-event.context';
 import {
   ArgumentsHost,
@@ -51,6 +55,19 @@ export class AllExceptionFilter implements ExceptionFilter {
         const value: unknown = this.configService.get(key);
         return typeof value === 'string' ? value : undefined;
       }) === 'cloud';
+  }
+
+  /** An empty provider account is one issue, not one per route it broke. */
+  protected captureServerError(exception: unknown): void {
+    const balance = findCausedProviderBalanceFailure(exception);
+    if (!balance) {
+      Sentry.captureException(exception);
+      return;
+    }
+    Sentry.captureException(exception, {
+      fingerprint: providerBalanceFingerprint(balance),
+      tags: { provider: balance.provider, providerBalance: balance.failure },
+    });
   }
 
   public catch(exception: unknown, host: ArgumentsHost) {
@@ -115,7 +132,7 @@ export class AllExceptionFilter implements ExceptionFilter {
     // expected client/bot traffic (404 probes, bad input) and must not page
     // Sentry — see HttpExceptionFilter for the HttpException equivalent.
     if (this.SENTRY_ENVIRONMENT !== 'development' && status >= 500) {
-      Sentry.captureException(exception);
+      this.captureServerError(exception);
     }
 
     this.writeJsonApiError(res, {

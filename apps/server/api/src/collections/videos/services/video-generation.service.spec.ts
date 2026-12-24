@@ -2280,3 +2280,41 @@ describe('VideoGenerationService reference video seconds on MiniMax H3', () => {
     ).resolves.toBeUndefined();
   });
 });
+
+it.each([true, undefined])(
+  'tells the caller whether the saved jobs can still finish (%s)',
+  async (isFailureConfirmed) => {
+    const context = {
+      ingredientData: { id: 'persisted-video' },
+      isFailureConfirmed,
+      pendingIngredientIds: ['persisted-video'],
+    };
+    const service = new VideoGenerationService(
+      {} as never,
+      {} as never,
+      {
+        execute: vi.fn().mockRejectedValue(new Error('refused')),
+        failPlaceholderBeforeDispatch: vi
+          .fn()
+          .mockRejectedValue(new Error('refused')),
+      } as never,
+      {
+        prepare: vi.fn().mockResolvedValue(context),
+        resolve: vi.fn().mockResolvedValue({
+          model: 'model',
+          user: { organizationId: 'org' },
+        }),
+      } as never,
+      {} as never,
+      {} as never,
+      videoDispatchClaimsFixture() as never,
+    );
+
+    await expect(
+      service.generateVideo({} as never, {} as never, {} as never),
+    ).rejects.toMatchObject({
+      isFailureConfirmed: isFailureConfirmed ?? false,
+      persistedVideoIngredientIds: ['persisted-video'],
+    });
+  },
+);

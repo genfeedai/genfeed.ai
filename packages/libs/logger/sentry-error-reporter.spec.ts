@@ -200,6 +200,19 @@ describe('buildLoggedErrorReport', () => {
       expect(report?.tags).not.toHaveProperty('provider');
     });
 
+    it('finds the balance failure a client-facing error wraps', () => {
+      const refusal = Object.assign(new Error('no credit'), {
+        providerBalance: { failure: 'insufficient-credit', provider: 'fal' },
+      });
+      const report = buildLoggedErrorReport({
+        message: 'Video failed',
+        trace: new Error('job video-1', {
+          cause: new Error('Provider out of credit', { cause: refusal }),
+        }),
+      });
+      expect(report?.fingerprint).toEqual(['provider-balance', 'fal']);
+    });
+
     it('ignores a malformed providerBalance', () => {
       const report = buildLoggedErrorReport({
         message: 'ReplicateService runModel failed',

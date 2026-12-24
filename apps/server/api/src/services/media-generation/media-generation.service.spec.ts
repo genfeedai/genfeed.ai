@@ -3,6 +3,7 @@ import { ProviderGenerationFailedError } from '@api/collections/ingredients/erro
 import { ReplicateVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/replicate-video-generation-provider.adapter';
 import { eventImageInput } from '@api/events/event-look-generation';
 import type { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import type { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { MediaGenerationService } from '@api/services/media-generation/media-generation.service';
@@ -92,6 +93,7 @@ describe('MediaGenerationService', () => {
     type FalAnswer = Awaited<ReturnType<FalService['readQueuedMedia']>>;
     let answers: FalAnswer[];
     let isFalConfigured: boolean;
+    let falRefusal: Error | null;
     const withFal = createMediaGenerationService(replicate.service, undefined, {
       isConfigured: () => isFalConfigured,
       readQueuedMedia: async (externalId, _key, kind) =>
@@ -100,6 +102,7 @@ describe('MediaGenerationService', () => {
           state: 'completed',
         },
       submitQueuedMedia: async (endpoint, input) => {
+        if (falRefusal) throw falRefusal;
         submittedToFal.push({ endpoint, input });
         return `fal-request:${endpoint}:job-${submittedToFal.length}`;
       },
@@ -125,7 +128,20 @@ describe('MediaGenerationService', () => {
       submittedToFal.length = 0;
       answers = [];
       isFalConfigured = true;
+      falRefusal = null;
       state.submitErrors = [noCredit()];
+    });
+
+    it('leaves no job behind when fal has no credit either, so a retry submits once', async () => {
+      falRefusal = new FalOutOfCreditError({ isCustomerKey: false });
+      await expect(withFal.generateVideo(clip(5))).rejects.toBe(falRefusal);
+      expect(submitted).toHaveLength(0);
+
+      falRefusal = null;
+      state.submitErrors = [noCredit()];
+      await withFal.generateVideo(clip(5));
+      expect(submittedToFal).toHaveLength(1);
+      expect(submitted).toHaveLength(1);
     });
 
     it.each([

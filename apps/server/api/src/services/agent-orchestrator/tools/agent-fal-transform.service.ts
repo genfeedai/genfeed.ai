@@ -2,6 +2,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { ByokService } from '@api/services/byok/byok.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import {
   encodeFalRequestRef,
@@ -354,8 +355,9 @@ export class AgentFalTransformService {
       ref = parseFalRequestRef(
         await this.fal.submitQueuedMedia(endpoint, input, apiKey),
       );
-    } catch {
+    } catch (error: unknown) {
       await release();
+      if (error instanceof FalOutOfCreditError) return fail(error.message);
       return fail(
         'Submission unconfirmed. Check fal before resubmitting to avoid a second charge.',
       );

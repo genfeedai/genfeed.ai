@@ -151,6 +151,8 @@ export interface VideoGenerationContext extends ResolvedVideoGenerationRequest {
   generationSource?: string;
   height: number;
   ingredientData: VideoGenerationSaveDocumentsResult['ingredientData'];
+  /** Every output was refused or failed for certain: none can still finish. */
+  isFailureConfirmed?: boolean;
   metadataData: VideoGenerationSaveDocumentsResult['metadataData'];
   pendingIngredientIds: string[];
   promptData: VideoGenerationResolvedPrompt;

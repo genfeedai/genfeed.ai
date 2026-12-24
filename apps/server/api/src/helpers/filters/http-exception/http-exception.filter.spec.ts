@@ -4,6 +4,7 @@ import { ClientClosedRequestException } from '@api/helpers/exceptions/client-clo
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import { ResearchScanLimitReachedException } from '@api/helpers/exceptions/research-scan-limit/research-scan-limit.exception';
 import { WorkflowMissingInputException } from '@api/helpers/exceptions/workflow-missing-input/workflow-missing-input.exception';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { createMockExecutionContext } from '@api-test/mocks/controller.mocks';
 import { runWithWideEvent } from '@libs/logger/wide-event/wide-event.context';
 import { startWideEvent } from '@libs/logger/wide-event/wide-event.lifecycle';
@@ -612,6 +613,24 @@ describe('HttpExceptionFilter', () => {
     ).toBeUndefined();
     filter.catch(original, mockArgumentsHost);
     expect(mockResponse.json.mock.calls[1][0].errors[0].meta).toBeUndefined();
+  });
+  it('names an empty fal account and groups it into one Sentry issue', () => {
+    const exception = PersistedVideoGenerationException.from(
+      new FalOutOfCreditError({ isCustomerKey: false }),
+      ['saved'],
+    ) as HttpException;
+
+    filter.catch(exception, mockArgumentsHost);
+
+    expect(mockResponse.json.mock.calls[0][0].errors[0]).toMatchObject({
+      detail: 'fal reported insufficient credit for this request.',
+      status: '502',
+      title: 'Provider out of credit',
+    });
+    expect(Sentry.captureException).toHaveBeenCalledWith(
+      exception,
+      expect.objectContaining({ fingerprint: ['provider-balance', 'fal'] }),
+    );
   });
   it('places persisted identity only on the first validation member', () => {
     const original = new HttpException(

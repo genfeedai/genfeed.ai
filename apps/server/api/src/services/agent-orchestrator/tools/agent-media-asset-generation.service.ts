@@ -570,7 +570,6 @@ export class AgentMediaAssetGenerationService {
         ...failure,
         assetKind: 'video',
         promptPreview,
-        status: Status.PROCESSING,
       });
     }
     const id = readMediaResponseString(response, 'id');
