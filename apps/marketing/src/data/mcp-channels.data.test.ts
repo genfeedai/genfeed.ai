@@ -82,9 +82,9 @@ describe('MCP channel pages', () => {
     );
   });
 
-  it('says YouTube takes video only', () => {
+  it('lists YouTube video, short video, images and carousels', () => {
     expect(buildMcpChannelPage('youtube').limits[0]).toContain(
-      'Supports video and short video',
+      'Supports video, short video, images and carousels',
     );
   });
 

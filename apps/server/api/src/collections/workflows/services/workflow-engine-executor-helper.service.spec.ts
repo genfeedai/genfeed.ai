@@ -103,6 +103,38 @@ describe('WorkflowEngineExecutorHelperService.resolveBrandIdFromInputOrFail', ()
   });
 });
 
+describe('WorkflowEngineExecutorHelperService.findStoredExtension', () => {
+  const voice = {
+    id: testId('ingredient'),
+    metadata: { extension: MetadataExtension.WAV },
+    organizationId: 'org-1',
+  };
+  // A store that answers only for the organization that owns the asset.
+  const service = new WorkflowEngineExecutorHelperService(
+    asConfigService({}),
+    undefined,
+    undefined,
+    {
+      findOne: async (where: { id: string; organizationId: string }) =>
+        where.id === voice.id && where.organizationId === voice.organizationId
+          ? voice
+          : null,
+    } as unknown as IngredientsService,
+  );
+
+  it('reads the format a Library asset is stored in', async () => {
+    await expect(service.findStoredExtension(voice.id, 'org-1')).resolves.toBe(
+      MetadataExtension.WAV,
+    );
+  });
+
+  it("knows nothing about another organization's asset", async () => {
+    await expect(
+      service.findStoredExtension(voice.id, 'org-2'),
+    ).resolves.toBeUndefined();
+  });
+});
+
 describe('WorkflowEngineExecutorHelperService.createWorkflowOutputIngredient', () => {
   it('forwards canonical generation provenance to media persistence', async () => {
     const createMediaDocumentsInternal = vi.fn().mockResolvedValue({

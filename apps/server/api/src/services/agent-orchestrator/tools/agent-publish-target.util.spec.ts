@@ -74,24 +74,24 @@ describe('agent-publish-target.util', () => {
     const proposals = buildAgentPublishTargetProposals({
       resolveCaption: () => 'Launch video',
       credentials: [
-        { id: 'cred-youtube', platform: CredentialPlatform.YOUTUBE },
+        { id: 'cred-beehiiv', platform: CredentialPlatform.BEEHIIV },
         { id: 'cred-linkedin', platform: CredentialPlatform.LINKEDIN },
       ],
-      defaultPlatforms: ['youtube', 'linkedin'],
+      defaultPlatforms: ['beehiiv', 'linkedin'],
       media: [{ id: 'ingredient-1', kind: 'image' }],
       publishMode: 'publish_now',
       visibility: PostVisibility.PUBLIC,
     });
 
-    const youtube = proposals.find(
-      (target) => target.platform === CredentialPlatform.YOUTUBE,
+    const beehiiv = proposals.find(
+      (target) => target.platform === CredentialPlatform.BEEHIIV,
     );
     const linkedin = proposals.find(
       (target) => target.platform === CredentialPlatform.LINKEDIN,
     );
 
-    expect(youtube?.blockers.map((blocker) => blocker.message)).toEqual(
-      expect.arrayContaining(['YouTube does not support image media.']),
+    expect(beehiiv?.blockers.map((blocker) => blocker.message)).toEqual(
+      expect.arrayContaining(['Beehiiv does not support image media.']),
     );
     expect(linkedin?.blockers).toEqual([]);
   });
