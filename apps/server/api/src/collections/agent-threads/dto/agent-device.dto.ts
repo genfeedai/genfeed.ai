@@ -1,3 +1,4 @@
+import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import {
   AGENT_LOCAL_TURN_ID_PATTERN,
   AGENT_PERMISSION_COMMAND_MAX_LENGTH,
@@ -93,9 +94,7 @@ export class OpenAgentPermissionRequestDto
   readonly requestId!: string;
 
   @ApiProperty()
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(100)
+  @IsEntityId()
   readonly threadId!: string;
 
   @ApiProperty({ maxLength: AGENT_PERMISSION_TITLE_MAX_LENGTH })
