@@ -76,3 +76,11 @@ export const CLIPPER_AUDIO_EXTRACTION_JOB_TIMEOUT_MS = 45 * 60_000;
 export const DEFAULT_LABELS = {
   MERGED_STORYBOARD: 'Merged Storyboard',
 } as const;
+
+/** How the blockout camera travels its one full turn around the characters. */
+export const ORBIT_BLOCKOUT_MOVES = ['snap', 'cuts', 'smooth'] as const;
+export type OrbitBlockoutMove = (typeof ORBIT_BLOCKOUT_MOVES)[number];
+/** Each character needs its own flat color that the video prompt can name. */
+export const ORBIT_BLOCKOUT_MAX_CHARACTERS = 3;
+/** The lengths a reference-to-video model accepts for one guide clip. */
+export const ORBIT_BLOCKOUT_SECONDS = { max: 15, min: 4 } as const;

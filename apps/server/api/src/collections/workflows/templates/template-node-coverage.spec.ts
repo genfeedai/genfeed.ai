@@ -330,6 +330,7 @@ describe('workflow template wiring guard (#5533)', () => {
         'effect-split-screen',
         'effect-text-overlay',
         'imageGen',
+        'orbitBlockout',
         'publish',
         'reframe',
         'search_knowledge',

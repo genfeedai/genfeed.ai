@@ -32,7 +32,9 @@ const context: ExecutionContext = {
   workflowId: 'workflow-1',
   workflowVersionId: 'version-1',
 };
-function fixture() {
+function fixture(
+  contract: { endpoint?: string; inputSchema?: Record<string, unknown> } = {},
+) {
   const raw = {
     endpoint: 'bytedance/seedance-2.5/reference-to-video',
     schemaFamily: 'video-reference-v1',
@@ -62,6 +64,7 @@ function fixture() {
     },
     openapi: null,
     pricing: null,
+    ...(contract as object),
   };
   const snapshot = {
     ...raw,
@@ -237,6 +240,68 @@ describe('reviewed Fal workflow provider preparation', () => {
     });
     expect(prepared.output.parentIngredientId).toBe('source-1');
     expect(prepared.output.references).toContain('source-1');
+  });
+  it('sends a guide clip and a cast picture to Seedance 2.0 Mini as references', async () => {
+    const f = fixture({
+      endpoint: 'bytedance/seedance-2.0/mini/reference-to-video',
+      inputSchema: {
+        type: 'object',
+        required: ['prompt'],
+        properties: {
+          prompt: { type: 'string' },
+          duration: {
+            type: 'string',
+            enum: ['auto', '4', '5', '6', '7', '8', '9', '10'],
+            default: 'auto',
+          },
+          resolution: {
+            type: 'string',
+            enum: ['480p', '720p'],
+            default: '720p',
+          },
+          aspect_ratio: {
+            type: 'string',
+            enum: ['auto', '16:9', '9:16'],
+            default: 'auto',
+          },
+          generate_audio: { type: 'boolean', default: true },
+          image_urls: { type: 'array', items: { type: 'string' } },
+          video_urls: { type: 'array', items: { type: 'string' } },
+        },
+      },
+    });
+    f.files.probeMediaFromUrl.mockResolvedValue({
+      sizeBytes: 1000,
+      durationSeconds: 10,
+      width: 720,
+      height: 1280,
+      frameRate: 24,
+    });
+    const prepared = await f.prepare({
+      aspect_ratio: undefined,
+      duration: 10,
+      height: 1280,
+      prompt: 'Follow the camera of @Video1 around @Image1.',
+      references: ['https://api.test/images/cast-1'],
+      resolution: '720p',
+      videoReferences: ['https://api.test/videos/guide-1'],
+      width: 720,
+    });
+
+    // Never `auto`: fal would pick the shape and length, and so the price.
+    expect(prepared.input).toEqual({
+      aspect_ratio: '9:16',
+      duration: '10',
+      generate_audio: true,
+      image_urls: ['https://api.test/images/cast-1'],
+      prompt: 'Follow the camera of @Video1 around @Image1',
+      resolution: '720p',
+      video_urls: ['https://stored.test/source.mp4'],
+    });
+    if (prepared.provider !== 'fal') throw new Error('Expected Fal plan');
+    expect(prepared.referenceQuoteEvidence).toMatchObject({
+      inputDuration: 10,
+    });
   });
   it('refuses an admitted video whose bytes changed while measuring the quote input', async () => {
     const f = fixture();

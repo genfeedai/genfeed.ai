@@ -1,3 +1,4 @@
+import { ORBIT_BLOCKOUT_MOVES } from '@genfeedai/contracts/constants';
 import type { ActionContractSchemas } from './action-contract.interface';
 import {
   arraySchema,
@@ -49,6 +50,18 @@ const VIDEO_EFFECT_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         text: STRING_SCHEMA,
         textColor: STRING_SCHEMA,
         video: JSON_DOCUMENT_SCHEMA,
+      }),
+      outputSchema: VIDEO_EFFECT_OUTPUT,
+    },
+    orbitBlockout: {
+      inputSchema: closedObjectSchema({
+        brandId: STRING_SCHEMA,
+        // A workflow select hands its choice on as text.
+        characters: { anyOf: [NUMBER_SCHEMA, STRING_SCHEMA] },
+        duration: NUMBER_SCHEMA,
+        height: NUMBER_SCHEMA,
+        move: enumSchema(ORBIT_BLOCKOUT_MOVES),
+        width: NUMBER_SCHEMA,
       }),
       outputSchema: VIDEO_EFFECT_OUTPUT,
     },

@@ -14,6 +14,12 @@ import {
 } from '@api/services/files-microservice/client/files-request-retry.util';
 import { selfHostedUploadTarget } from '@api/services/files-microservice/client/self-hosted-upload-target.util';
 import type {
+  OrbitBlockoutParams,
+  SplitScreenParams,
+  TextOverlayParams,
+  VideoEffectResult,
+} from '@api/services/files-microservice/client/video-effect.types';
+import type {
   VideoQaInspection,
   VideoQaInspectionParams,
 } from '@api/services/files-microservice/client/video-qa-inspection.types';
@@ -110,12 +116,6 @@ function filenameForUpload(contentType: string, filename = 'upload'): string {
       return filename;
   }
 }
-
-type VideoEffectResult = {
-  publicUrl: string;
-  s3Key: string;
-  duration?: number;
-};
 
 @Traced()
 @Injectable()
@@ -425,25 +425,11 @@ export class FilesClientService {
   }
 
   /** Stack two videos into one frame; `textOverlay` labels one (POST processing/*). */
-  splitScreen(params: {
-    urls: [string, string];
-    layout?: 'horizontal' | 'vertical';
-    width?: number;
-    height?: number;
-    audioFrom?: 'first' | 'none' | 'second';
-    outputKey?: string;
-  }): Promise<VideoEffectResult> {
+  splitScreen(params: SplitScreenParams): Promise<VideoEffectResult> {
     return this.postVideoEffect('splitScreen', 'split-screen', params);
   }
 
-  textOverlay(params: {
-    videoUrl: string;
-    text: string;
-    position?: 'bottom' | 'center' | 'top';
-    fontSize?: number;
-    fontColor?: string;
-    outputKey?: string;
-  }): Promise<VideoEffectResult> {
+  textOverlay(params: TextOverlayParams): Promise<VideoEffectResult> {
     return this.postVideoEffect('textOverlay', 'text-overlay', params);
   }
 
@@ -461,6 +447,11 @@ export class FilesClientService {
       params,
       FILES_REQUEST_TIMEOUT_MS.LABEL_COMPOSITE,
     );
+  }
+
+  /** Draw a guide video of the camera turning around blocky characters. */
+  orbitBlockout(params: OrbitBlockoutParams): Promise<VideoEffectResult> {
+    return this.postVideoEffect('orbitBlockout', 'orbit-blockout', params);
   }
 
   private async postVideoEffect(

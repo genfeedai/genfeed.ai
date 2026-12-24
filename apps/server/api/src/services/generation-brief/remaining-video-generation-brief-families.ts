@@ -1,5 +1,6 @@
 import { KLING_V4_VIDEO_GENERATION_BRIEF_FAMILIES } from '@api/services/generation-brief/kling-v4-video-generation-brief-families';
 import { MUSE_VIDEO_GENERATION_BRIEF_FAMILY } from '@api/services/generation-brief/muse-video-generation-brief-family';
+import { SEEDANCE_2_0_MINI_VIDEO_GENERATION_BRIEF_FAMILY } from '@api/services/generation-brief/seedance-2-0-mini-video-generation-brief-family';
 import { SEEDANCE_2_6_VIDEO_GENERATION_BRIEF_FAMILY } from '@api/services/generation-brief/seedance-2-6-video-generation-brief-family';
 import {
   FAL_STABLE_VIDEO_COMPILER_ID,
@@ -66,13 +67,16 @@ interface RemainingVideoFamilyDispatchSpec {
     | 'reference_video'
     | 'reference_video_urls'
     | 'reference_videos'
-    | 'video';
+    | 'video'
+    | 'video_urls';
 }
 
 export interface RemainingVideoGenerationBriefFamily {
   compilerId: string;
   compilerVersion: number;
   profiles: readonly RemainingVideoCapabilityProfile[];
+  /** The endpoint has no frame inputs: every image is a reference, and one image or clip is required. */
+  isReferenceOnly?: boolean;
   requireFirstFrame?: boolean;
   spec: RemainingVideoFamilyDispatchSpec;
 }
@@ -894,6 +898,7 @@ export const REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES: readonly RemainingVideoG
       },
     },
     MUSE_VIDEO_GENERATION_BRIEF_FAMILY,
+    SEEDANCE_2_0_MINI_VIDEO_GENERATION_BRIEF_FAMILY,
     SEEDANCE_2_6_VIDEO_GENERATION_BRIEF_FAMILY,
     {
       compilerId: HIGGSFIELD_CINEMA_STUDIO_VIDEO_COMPILER_ID,

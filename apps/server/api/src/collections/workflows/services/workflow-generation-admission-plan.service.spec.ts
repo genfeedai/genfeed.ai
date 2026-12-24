@@ -539,6 +539,107 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
     });
   });
 
+  describe('a guide video drawn by an earlier step', () => {
+    const step = (
+      id: string,
+      type: string,
+      config: Record<string, unknown>,
+    ) => ({
+      id,
+      type,
+      label: id,
+      config,
+      inputs: [],
+      isLocked: false,
+      cachedOutput: undefined,
+    });
+    const wire = (
+      source: string,
+      sourceHandle: string,
+      target: string,
+      targetHandle: string,
+    ) => ({
+      id: `${source}-${target}`,
+      source,
+      sourceHandle,
+      target,
+      targetHandle,
+    });
+    const filmFor = async (
+      guide: Record<string, unknown>,
+      actionId = 'orbitBlockout',
+      drawn?: { videoUrl: string },
+    ) => {
+      const { sourceHash: _sourceHash, ...rest } = available();
+      const base = executable();
+      const workflow = projectWorkflowAdmissionExecutable({
+        ...base,
+        nodes: [
+          ...base.nodes,
+          {
+            ...step('guide', 'genfeedAction', { actionId, parameters: guide }),
+            cachedOutput: drawn,
+            isLocked: drawn !== undefined,
+          },
+          step('review', 'reviewGate', {}),
+          step('film', 'genfeedAction', {
+            actionId: 'videoGen',
+            parameters: {},
+          }),
+        ],
+        edges: [
+          ...base.edges,
+          wire('guide', 'videoUrl', 'review', 'media'),
+          wire('review', 'media', 'film', 'videoReference'),
+        ],
+        lockedNodeIds: [...base.lockedNodeIds, ...(drawn ? ['guide'] : [])],
+      });
+      const initial = createInitialWorkflowNodeState(workflow, rest.trigger, {
+        respectLocks: true,
+      });
+      const body = {
+        ...rest,
+        initialNodeOutputs: Object.fromEntries(initial.nodeCache),
+        initiallyCompletedNodeIds: [...initial.completedNodes],
+        selectedNodeIds: topologicalSort(workflow.nodes, workflow.edges),
+        workflow,
+      };
+      const { billingPlan, service } = makeService({
+        source: workflowAdmissionAvailableSourceSchema.parse({
+          ...body,
+          sourceHash: quoteSnapshotHash(body),
+        }),
+      });
+      await service.fundExecution('execution-1', 'org');
+      const film = billingPlan.prepareAllocation.mock.calls.find(
+        ([call]) => call.node.id === 'film',
+      );
+      if (!film) throw new Error('The video step was not priced');
+      return film[0];
+    };
+
+    it('is priced through the review gate at the length the step draws', async () => {
+      expect(await filmFor({ duration: 10 })).toMatchObject({
+        pendingGuideSeconds: 10,
+      });
+      expect(await filmFor({})).toMatchObject({ pendingGuideSeconds: 8 });
+    });
+
+    it('is not assumed for another kind of step', async () => {
+      const film = await filmFor({ duration: 10 }, 'imageGen');
+      expect(film.pendingGuideSeconds).toBeUndefined();
+    });
+
+    it('prices a locked guide from its own file while its review runs again', async () => {
+      const videoUrl = 'https://api.test/videos/guide-1';
+      const film = await filmFor({ duration: 10 }, 'orbitBlockout', {
+        videoUrl,
+      });
+      expect(film.pendingGuideSeconds).toBeUndefined();
+      expect(film.inputs.get('videoReference')).toBe(videoUrl);
+    });
+  });
+
   it('names the field problem that stops a media node from being admitted', async () => {
     const { billingPlan, generationBilling, service } = makeService({
       source: available(),
