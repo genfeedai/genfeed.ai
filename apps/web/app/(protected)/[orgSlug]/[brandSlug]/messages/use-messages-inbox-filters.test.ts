@@ -290,4 +290,22 @@ describe('useMessagesInboxFilters', () => {
       search: 'launch',
     });
   });
+
+  it('keeps the selected status tab when the filters are cleared', () => {
+    const { result } = renderHook(() =>
+      useMessagesInboxFilters({
+        brandSlug: 'demo',
+        initialInboxView: 'unread',
+        routeBrandId: 'brand-1',
+      }),
+    );
+    act(() => result.current.setPlatform('instagram'));
+    act(() => result.current.clearFilters());
+
+    expect(result.current).toMatchObject({
+      inboxView: 'unread',
+      platform: 'all',
+    });
+    expect(result.current.query).toMatchObject({ unread: true });
+  });
 });

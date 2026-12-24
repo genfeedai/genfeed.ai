@@ -1226,7 +1226,12 @@
       "review": "Review",
       "openExternal": "Open",
       "readSynced": "Read synced",
-      "replyingToPost": "Replying to post"
+      "replyingToPost": "Replying to post",
+      "avatarAlt": "{name} profile picture",
+      "comment": "Comment",
+      "noPreview": "No message preview available",
+      "openAria": "Open social conversation with {name}",
+      "unknownSender": "Unknown sender"
     },
     "dmReconnect": {
       "action": "Reconnect X",
@@ -1292,7 +1297,50 @@
       "syncIssuesAria": "View sync issues",
       "syncIssuesTooltip": "Channel sync issues",
       "syncStatusAria": "View channel sync status",
-      "syncStatusTooltip": "Channel sync status"
+      "syncStatusTooltip": "Channel sync status",
+      "automationStates": {
+        "all": "All automation",
+        "automated": "Automated",
+        "drafted": "Drafted",
+        "failed": "Failed",
+        "manual": "Manual",
+        "pending_approval": "Pending approval"
+      },
+      "empty": {
+        "brandCommentsBody": "No comments for this brand yet. Sync or switch brands.",
+        "commentsBody": "Sync your connected accounts to pull comments into this inbox.",
+        "commentsTitle": "No comments yet",
+        "connectBody": "Bring comments and direct messages from every connected channel into one place.",
+        "connectTitle": "Connect your social accounts",
+        "dmsBody": "Direct messages are pulled in by sync. Sync now to fill this conversation list.",
+        "dmsTitle": "No direct messages yet",
+        "inboxBody": "Your accounts are connected. Sync now to collect the latest comments and direct messages.",
+        "inboxTitle": "No conversations yet",
+        "unsupportedBody": "Your connected accounts do not support syncing this conversation type. Conversations will appear here when available.",
+        "views": {
+          "archived": {
+            "body": "Conversations you archive appear here.",
+            "title": "No archived conversations"
+          },
+          "resolved": {
+            "body": "Conversations you resolve appear here.",
+            "title": "No resolved conversations"
+          },
+          "review": {
+            "body": "Conversations that need your review appear here.",
+            "title": "Nothing to review"
+          },
+          "unread": {
+            "body": "New messages appear here until you read them.",
+            "title": "No unread conversations"
+          }
+        }
+      },
+      "sync": {
+        "comments": "Sync comments",
+        "dms": "Sync direct messages",
+        "inbox": "Sync inbox"
+      }
     },
     "title": "Messages",
     "unreadBadge": "{count, plural, one {# unread conversation} other {# unread conversations}}",

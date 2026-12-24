@@ -3,7 +3,6 @@ import type {
   ICredential,
   IPaginatedResponse,
   SocialActionProvenance,
-  SocialAutomationState,
   SocialInboxSyncRealtimeEvent,
 } from '@genfeedai/contracts/interfaces';
 import type { SocialMessageModel } from '@genfeedai/models/social/social-message.model';
@@ -87,17 +86,18 @@ export function parseMessagesInboxView(
   return MESSAGES_INBOX_VIEWS.find((view) => view === value) ?? 'inbox';
 }
 
-export const AUTOMATION_OPTIONS: Array<{
-  label: string;
-  value: SocialAutomationState | 'all';
-}> = [
-  { label: 'All Automation', value: 'all' },
-  { label: 'Manual', value: 'manual' },
-  { label: 'Drafted', value: 'drafted' },
-  { label: 'Pending Approval', value: 'pending_approval' },
-  { label: 'Automated', value: 'automated' },
-  { label: 'Failed', value: 'failed' },
-];
+/** The statuses shown as tabs; the Filters menu holds the others. */
+export const MESSAGES_STATUS_TABS = [
+  'inbox',
+  'unread',
+  'review',
+] as const satisfies readonly MessagesInboxView[];
+
+export function isMessagesStatusTab(
+  view: MessagesInboxView,
+): view is (typeof MESSAGES_STATUS_TABS)[number] {
+  return MESSAGES_STATUS_TABS.some((tab) => tab === view);
+}
 
 export const STATUS_LABELS: Record<string, string> = {
   archived: 'Archived',
