@@ -76,7 +76,14 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
-vi.mock('./provider-balances', () => ({ default: () => null }));
+vi.mock('./provider-balances', () => ({
+  default: () => null,
+  useProviderBalances: () => ({
+    isFetching: false,
+    isLoading: false,
+    reload: vi.fn(),
+  }),
+}));
 
 vi.mock('../use-economics-report', () => ({
   useEconomicsReport: vi.fn(() => ({

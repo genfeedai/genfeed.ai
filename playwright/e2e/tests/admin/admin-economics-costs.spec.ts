@@ -113,9 +113,41 @@ test.describe('Admin economics costs', () => {
   });
 });
 
-test('shows platform credits in their own units and refreshes independently of spend', async ({
+test('shows platform balances below KPIs and refreshes both reports together', async ({
   adminPage: page,
 }) => {
+  let cost = 187.75;
+  await page.route(
+    createPlaywrightMockApiRoutePattern('admin/economics/costs(?:\\?.*)?$'),
+    async (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            type: 'economics-costs-report',
+            id: 'mock-costs',
+            attributes: {
+              from: '2026-10-04',
+              to: '2026-11-02',
+              models: [],
+              mediaCategories: [],
+              daily: [],
+              totals: {
+                providerCostUsd: cost,
+                llmCostUsd: 32.5,
+                mediaCostUsd: 155.25,
+                mediaGenerations: 150,
+                costPerGenerationUsd: 1.04,
+                marginPerGenerationUsd: 0.91,
+                llmCostPerCompletionUsd: 0.0625,
+                topModelsCostSharePercent: 79.4,
+                unpricedSharePercent: 0,
+                unpricedCalls: 0,
+              },
+            },
+          },
+        },
+      }),
+  );
   const checkedAt = '2026-11-02T10:42:00.000Z';
   await page.route(
     createPlaywrightMockApiRoutePattern(
@@ -181,6 +213,46 @@ test('shows platform credits in their own units and refreshes independently of s
             'Key rejected. Check account credits access (may require a management key).',
           lastSuccessAt: null,
         },
+        ...[
+          ['beatapi', 'BeatAPI', 54.1, 'USD'],
+          ['crun', 'Crun', 80, 'credits'],
+          ['hedra', 'Hedra', 26, 'USD'],
+          ['leonardoai', 'Leonardo.Ai', 2340, 'tokens'],
+          ['mureka', 'Mureka', 11.7, 'USD'],
+          ['twilio', 'Twilio', 27.45, 'EUR'],
+        ].map(([provider, name, balance, unit]) => ({
+          ...common,
+          provider,
+          name,
+          balance,
+          unit,
+          status: provider === 'crun' ? 'low' : 'ok',
+          reason:
+            provider === 'crun'
+              ? 'At or below 100 credits'
+              : 'Balance above threshold',
+        })),
+        ...[
+          ['anthropic', 'Anthropic'],
+          ['apify', 'Apify'],
+          ['argil', 'Argil'],
+          ['fliq', 'Fliq'],
+          ['giphy', 'GIPHY'],
+          ['higgsfield', 'Higgsfield'],
+          ['klingai', 'Kling AI'],
+          ['newsapi', 'News API'],
+          ['openai', 'OpenAI'],
+          ['opuspro', 'OpusClip'],
+          ['typesafe', 'TypeSafe Jev'],
+          ['unipile', 'Unipile'],
+        ].map(([provider, name]) => ({
+          ...common,
+          provider,
+          name,
+          lastSuccessAt: null,
+          status: 'unavailable',
+          reason: `Balance not available from ${name}`,
+        })),
       ];
       await route.fulfill({
         json: {
@@ -200,13 +272,53 @@ test('shows platform credits in their own units and refreshes independently of s
   await expect(table).toContainText('$2.40');
   await expect(table).toContainText('12,600 characters');
   await expect(table).toContainText('0 credits');
-  await expect(table).toContainText('Balance not available from Replicate');
-  await expect(table.getByRole('row', { name: /Replicate/ })).toContainText(
-    '$21.75',
+  const kpis = page.getByTestId('metric-card-grid');
+  await expect(kpis).toContainText('$187.75');
+  expect(
+    await kpis.evaluate((el) => el.getBoundingClientRect().y),
+  ).toBeLessThan(await table.evaluate((el) => el.getBoundingClientRect().y));
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Provider',
+    'Remaining',
+    'Status',
+  ]);
+  await expect(table.getByRole('columnheader').first()).toHaveCSS(
+    'text-transform',
+    'none',
   );
+  await expect(table.getByRole('row')).toHaveCount(11);
+  await expect(table.getByRole('row').nth(1)).toContainText('HeyGen');
+  await expect(table.getByRole('row').nth(4)).toContainText('OpenRouter');
+  await expect(table).not.toContainText('Balance above threshold');
+  await expect(table).not.toContainText('Replicate');
   await expect(
     table.getByRole('link', { name: 'Open fal.ai billing' }),
   ).toHaveAttribute('href', 'https://fal.ai/dashboard/billing');
-  await page.getByRole('button', { name: 'Refresh provider balances' }).click();
+  const more = page.getByRole('button', { name: 'Balance not available (13)' });
+  await more.click();
+  const unavailable = page.getByRole('table', {
+    name: 'Balance not available (13)',
+  });
+  await expect(unavailable.getByRole('row')).toHaveCount(14);
+  await unavailable.getByRole('button', { name: 'Replicate details' }).click();
+  const details = page.getByRole('dialog');
+  await expect(details).toContainText('Balance not available from Replicate');
+  await expect(details).toContainText('$21.75');
+  await expect(details).toContainText('Nov 1');
+  await page.keyboard.press('Escape');
+  await more.click();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await expect
+    .poll(() =>
+      table.evaluate(
+        (el) => el.scrollWidth <= (el.parentElement?.clientWidth ?? 0),
+      ),
+    )
+    .toBe(true);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await expect(page.getByRole('button', { name: /^Refresh/ })).toHaveCount(1);
+  cost = 192.5;
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(table).toContainText('$52.40');
+  await expect(kpis).toContainText('$192.50');
 });
