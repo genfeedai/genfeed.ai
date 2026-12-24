@@ -249,6 +249,45 @@ describe('PostGroupPersistenceService', () => {
     });
   });
 
+  it('reads how often a text post was seen, not only its video plays', async () => {
+    const stored = {
+      brandId: 'brand-1',
+      date: new Date('2026-07-21T00:00:00.000Z'),
+      engagementRate: 0.2,
+      id: 'analytics-1',
+      impressions: 15,
+      organizationId: 'org-1',
+      platform: CredentialPlatform.TWITTER,
+      postId: 'target-1',
+      totalComments: 1,
+      totalLikes: 2,
+      totalSaves: 0,
+      totalShares: 0,
+      totalViews: 0,
+      updatedAt: new Date('2026-07-21T12:30:00.000Z'),
+    };
+    prisma.postGroup.findFirst.mockResolvedValue(makeGroup());
+    prisma.post.findMany.mockResolvedValue([makeTarget()]);
+    // Like the database, return only the columns the query selects.
+    prisma.$queryRaw.mockImplementation(async ({ sql }: { sql: string }) => {
+      const selected = sql.slice(0, sql.indexOf('FROM "post_analytics"'));
+      return [
+        Object.fromEntries(
+          Object.entries(stored).filter(([column]) =>
+            selected.includes(`"${column}"`),
+          ),
+        ),
+      ];
+    });
+
+    const release = await service.findByIdempotencyKey('org-1', 'request-1');
+
+    expect(release?.targets?.[0]?.analytics).toMatchObject({
+      snapshot: { impressions: 15, views: 0 },
+      state: 'ready',
+    });
+  });
+
   it('degrades analytics to unavailable when the snapshot query fails', async () => {
     prisma.postGroup.findFirst.mockResolvedValue(makeGroup());
     prisma.post.findMany.mockResolvedValue([makeTarget()]);

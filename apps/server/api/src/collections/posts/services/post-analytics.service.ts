@@ -467,6 +467,8 @@ export class PostAnalyticsService extends BaseService<
   ): Promise<{
     redditUpvoteRatio?: number;
     linkedInMemberStatistics?: Prisma.JsonValue;
+    /** What X shows as "views". Null when no platform reported it. */
+    totalImpressions: number | null;
     totalViews: number;
     totalLikes: number;
     totalComments: number;
@@ -476,6 +478,7 @@ export class PostAnalyticsService extends BaseService<
     platforms: Record<
       string,
       {
+        totalImpressions: number | null;
         totalViews: number;
         totalLikes: number;
         totalComments: number;
@@ -496,8 +499,9 @@ export class PostAnalyticsService extends BaseService<
     const platformMap = new Map<
       string,
       {
-        engagementRates: number[];
         comments: number;
+        engagementRate: number;
+        impressions: number | null;
         likes: number;
         saves: number;
         shares: number;
@@ -514,11 +518,19 @@ export class PostAnalyticsService extends BaseService<
         existing.comments = Math.max(existing.comments, doc.totalComments);
         existing.shares = Math.max(existing.shares, doc.totalShares);
         existing.saves = Math.max(existing.saves, doc.totalSaves);
-        existing.engagementRates.push(doc.engagementRate);
+        if (doc.impressions != null) {
+          existing.impressions = Math.max(
+            existing.impressions ?? 0,
+            doc.impressions,
+          );
+        }
       } else {
         platformMap.set(doc.platform, {
           comments: doc.totalComments,
-          engagementRates: [doc.engagementRate],
+          // Snapshots are cumulative and sorted newest first: the first one
+          // carries the current rate, and averaging in older days skews it.
+          engagementRate: doc.engagementRate,
+          impressions: doc.impressions ?? null,
           likes: doc.totalLikes,
           saves: doc.totalSaves,
           shares: doc.totalShares,
@@ -530,6 +542,7 @@ export class PostAnalyticsService extends BaseService<
     const platforms: Record<
       string,
       {
+        totalImpressions: number | null;
         totalViews: number;
         totalLikes: number;
         totalComments: number;
@@ -539,6 +552,7 @@ export class PostAnalyticsService extends BaseService<
       }
     > = {};
 
+    let totalImpressions: number | null = null;
     let totalViews = 0;
     let totalLikes = 0;
     let totalComments = 0;
@@ -547,27 +561,25 @@ export class PostAnalyticsService extends BaseService<
     let totalEngagement = 0;
 
     for (const [platform, data] of platformMap.entries()) {
-      const avgEngagementRate =
-        data.engagementRates.length > 0
-          ? data.engagementRates.reduce((a, b) => a + b, 0) /
-            data.engagementRates.length
-          : 0;
-
       platforms[platform] = {
-        engagementRate: avgEngagementRate,
+        engagementRate: data.engagementRate,
         totalComments: data.comments,
+        totalImpressions: data.impressions,
         totalLikes: data.likes,
         totalSaves: data.saves,
         totalShares: data.shares,
         totalViews: data.views,
       };
 
+      if (data.impressions !== null) {
+        totalImpressions = (totalImpressions ?? 0) + data.impressions;
+      }
       totalViews += data.views;
       totalLikes += data.likes;
       totalComments += data.comments;
       totalShares += data.shares;
       totalSaves += data.saves;
-      totalEngagement += avgEngagementRate;
+      totalEngagement += data.engagementRate;
     }
 
     const platformCount = platformMap.size;
@@ -585,6 +597,7 @@ export class PostAnalyticsService extends BaseService<
         platformCount > 0 ? totalEngagement / platformCount : 0,
       platforms,
       totalComments,
+      totalImpressions,
       totalLikes,
       totalSaves,
       totalShares,
