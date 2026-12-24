@@ -919,7 +919,7 @@ describe('FalService without account credit', () => {
 
   beforeEach(() => vi.clearAllMocks());
 
-  it.each(['image', 'video', 'run', 'queue'])(
+  it.each(['image', 'video', 'run', 'queue'] as const)(
     'names the refusal and flags our own account (%s)',
     async (kind) => {
       const { service, post, loggerService } = createHarness();
@@ -932,7 +932,7 @@ describe('FalService without account credit', () => {
           queue: () => service.submitQueuedMedia('fal-ai/wan', {}),
           run: () => service.run('fal-ai/music', {}),
           video: () => service.generateVideo('fal-ai/wan', {}),
-        }[kind]?.() as Promise<unknown>,
+        }[kind](),
       );
 
       expect(error).toBeInstanceOf(FalOutOfCreditError);
