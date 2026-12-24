@@ -283,6 +283,7 @@ export default function BrandDetailSocialMediaCard({
         }
       } catch (error) {
         if (!signal?.aborted) {
+          setAccountHealth([]);
           logger.error('Failed to load account health', error);
         }
       } finally {
@@ -291,7 +292,8 @@ export default function BrandDetailSocialMediaCard({
         }
       }
     },
-    [brandId, connections.length, getToken],
+    // Reconnecting replaces the credentials but keeps the same row count.
+    [brandId, connections, getToken],
   );
 
   // use-effect-audit: ignore abortable work
