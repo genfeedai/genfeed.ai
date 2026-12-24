@@ -14,6 +14,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import type { ProviderBalanceFailure } from '@libs/logger/sentry-error-reporter';
 import { mayShareCache } from '@libs/prisma/brand-limit.context';
 import { RedisService } from '@libs/redis/redis.service';
+import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import { firstValueFrom, from, timeout } from 'rxjs';
@@ -58,6 +59,7 @@ function lowThreshold(
   return provider === 'fal' ? 10 : 5;
 }
 
+@Traced()
 @Injectable()
 export class ProviderBalancesService {
   private cached?: { until: number; report: IProviderBalanceReport };
@@ -77,7 +79,7 @@ export class ProviderBalancesService {
     // when the report already exists or another caller is loading it.
     if (!mayShareCache())
       throw new ForbiddenException('Super admin session required');
-    if (this.pending) return this.pending;
+    if (this.pending !== undefined) return this.pending;
     if (!refresh && this.cached && this.cached.until > Date.now())
       return this.cached.report;
     this.pending = this.load();
@@ -117,7 +119,7 @@ export class ProviderBalancesService {
     provider: PlatformProvider,
     key: string,
   ): Promise<IProviderBalance> {
-    const { name, billingUrl, provider: id } = provider;
+    const { name, provider: id } = provider;
     const refusal =
       id === 'fal' || id === 'replicate'
         ? bounded(this.cache.get<string>(refusalKey(id)))
@@ -125,7 +127,6 @@ export class ProviderBalancesService {
     const row: IProviderBalance = {
       name,
       provider: id,
-      billingUrl,
       balance: null,
       unit: null,
       status: 'unavailable',
@@ -200,6 +201,7 @@ export class ProviderBalancesService {
     const since = new Date(Date.now() - ACTIVITY_MS);
     // tenant-scope-ignore: superadmin platform ledger only. A reserved job or
     // recorded charge alone does not establish a successful generation.
+    // sql-risk-audit: ignore raw-sql-review -- Both ledgers use their (isDeleted, createdAt) indexes over 30 days, join ingredients by primary key and return one aggregate per provider.
     return this.prisma.$queryRaw<Activity[]>(Prisma.sql`
       SELECT provider, MAX(success) AS "lastSuccessAt", SUM(cost)::bigint AS "costMicros"
       FROM (

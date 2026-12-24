@@ -273,9 +273,31 @@ export interface IStripeProcessingFee {
 
 /** A current platform account reading. Activity covers the last 30 days. */
 export interface IProviderBalance {
-  provider: string;
+  provider:
+    | 'fal'
+    | 'replicate'
+    | 'heygen'
+    | 'elevenlabs'
+    | 'openrouter'
+    | 'beatapi'
+    | 'crun'
+    | 'hedra'
+    | 'leonardoai'
+    | 'mureka'
+    | 'twilio'
+    | 'giphy'
+    | 'anthropic'
+    | 'apify'
+    | 'argil'
+    | 'fliq'
+    | 'higgsfield'
+    | 'klingai'
+    | 'newsapi'
+    | 'openai'
+    | 'opuspro'
+    | 'typesafe'
+    | 'unipile';
   name: string;
-  billingUrl: string;
   balance: number | null;
   unit:
     | 'USD'

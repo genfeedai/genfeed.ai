@@ -17,6 +17,33 @@ import { useRef } from 'react';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
 import { formatCount, formatUsd } from '../economics-report.util';
 
+const billingPages: Record<IProviderBalance['provider'], string> = {
+  fal: 'https://fal.ai/dashboard/billing',
+  replicate: 'https://replicate.com/account/billing',
+  heygen: 'https://platform.heygen.com/billing',
+  elevenlabs: 'https://elevenlabs.io/app/subscription',
+  openrouter: 'https://openrouter.ai/settings/credits',
+  beatapi: 'https://beatapi.io/dashboard/billing',
+  crun: 'https://crun.ai/pricing',
+  hedra: 'https://www.hedra.com/develop/billing',
+  leonardoai: 'https://app.leonardo.ai/api-access',
+  mureka: 'https://platform.mureka.ai/console',
+  twilio:
+    'https://console.twilio.com/us1/billing/manage-billing/billing-overview',
+  giphy: 'https://developers.giphy.com/dashboard/',
+  anthropic: 'https://platform.claude.com/settings/billing',
+  apify: 'https://console.apify.com/billing',
+  argil: 'https://app.argil.ai/?workspaceSettingsModalOpen=true',
+  fliq: 'https://letsfliq.com/app/billing',
+  higgsfield: 'https://console.higgsfield.ai/billing',
+  klingai: 'https://app.klingai.com/global/dev/pricing',
+  newsapi: 'https://newsapi.org/account',
+  openai: 'https://platform.openai.com/settings/organization/billing/overview',
+  opuspro: 'https://www.opus.pro/pricing',
+  typesafe: 'https://console.typesafe.ai/settings/billing',
+  unipile: 'https://dashboard.unipile.com/billing',
+};
+
 const tones = {
   ok: 'success',
   low: 'warning',
@@ -62,15 +89,19 @@ export default function ProviderBalances() {
       key: 'name',
       header: t('provider'),
       render: (row) => (
-        <Button asChild size={ButtonSize.INLINE} variant={ButtonVariant.LINK}>
+        <Button
+          asChild
+          size={ButtonSize.INLINE}
+          variant={ButtonVariant.UNSTYLED}
+        >
           <NextLink
-            href={row.billingUrl}
+            href={billingPages[row.provider]}
             target="_blank"
             rel="noopener noreferrer"
             aria-label={t('billing', { provider: row.name })}
           >
             {row.name}
-            <ExternalLink aria-hidden="true" className="size-3" />
+            <ExternalLink aria-hidden="true" className="size-3.5" />
           </NextLink>
         </Button>
       ),

@@ -13,9 +13,8 @@ type Reading = {
 };
 
 export interface PlatformProvider {
-  provider: string;
+  provider: IProviderBalance['provider'];
   name: string;
-  billingUrl: string;
   key: string;
   accountKey?: string;
   read?: (
@@ -108,7 +107,6 @@ export const PLATFORM_PROVIDERS: readonly PlatformProvider[] = [
     provider: 'fal',
     name: 'fal.ai',
     key: 'FAL_API_KEY',
-    billingUrl: 'https://fal.ai/dashboard/billing',
     read: readFalBalance,
     permission: 'billing:usage:read',
   },
@@ -116,20 +114,17 @@ export const PLATFORM_PROVIDERS: readonly PlatformProvider[] = [
     provider: 'replicate',
     name: 'Replicate',
     key: 'REPLICATE_KEY',
-    billingUrl: 'https://replicate.com/account/billing',
   },
   {
     provider: 'heygen',
     name: 'HeyGen',
     key: 'HEYGEN_KEY',
-    billingUrl: 'https://platform.heygen.com/billing',
     read: readHeygen,
   },
   {
     provider: 'elevenlabs',
     name: 'ElevenLabs',
     key: 'ELEVENLABS_API_KEY',
-    billingUrl: 'https://elevenlabs.io/app/subscription',
     permission: 'user read access',
     async read(http, key) {
       const data = await readBilling(
@@ -148,7 +143,6 @@ export const PLATFORM_PROVIDERS: readonly PlatformProvider[] = [
     provider: 'openrouter',
     name: 'OpenRouter',
     key: 'OPENROUTER_API_KEY',
-    billingUrl: 'https://openrouter.ai/settings/credits',
     permission: 'account credits access (may require a management key)',
     async read(http, key) {
       const { data } = await readBilling(
@@ -169,7 +163,6 @@ export const PLATFORM_PROVIDERS: readonly PlatformProvider[] = [
     provider: 'beatapi',
     name: 'BeatAPI',
     key: 'BEATAPI_API_KEY',
-    billingUrl: 'https://beatapi.io/dashboard/billing',
     permission: 'usage:read access',
     async read(http, key) {
       const usage = z.object({ credit_balance: z.number() });
@@ -186,7 +179,6 @@ export const PLATFORM_PROVIDERS: readonly PlatformProvider[] = [
     provider: 'crun',
     name: 'Crun',
     key: 'CRUN_API_KEY',
-    billingUrl: 'https://crun.ai/pricing',
     async read(http, key) {
       const { data } = await readBilling(
         http,
@@ -204,7 +196,6 @@ export const PLATFORM_PROVIDERS: readonly PlatformProvider[] = [
     provider: 'hedra',
     name: 'Hedra',
     key: 'HEDRA_KEY',
-    billingUrl: 'https://www.hedra.com/develop/billing',
     permission: 'v3 API wallet access',
     async read(http, key) {
       const data = await readBilling(
@@ -223,7 +214,6 @@ export const PLATFORM_PROVIDERS: readonly PlatformProvider[] = [
     provider: 'leonardoai',
     name: 'Leonardo.Ai',
     key: 'LEONARDO_KEY',
-    billingUrl: 'https://app.leonardo.ai/api-access',
     async read(http, key) {
       const {
         user_details: [account],
@@ -250,7 +240,6 @@ export const PLATFORM_PROVIDERS: readonly PlatformProvider[] = [
     provider: 'mureka',
     name: 'Mureka',
     key: 'MUREKA_API_KEY',
-    billingUrl: 'https://platform.mureka.ai/console',
     async read(http, key) {
       const data = await readBilling(
         http,
@@ -266,8 +255,6 @@ export const PLATFORM_PROVIDERS: readonly PlatformProvider[] = [
     name: 'Twilio',
     key: 'WHATSAPP_TWILIO_AUTH_TOKEN',
     accountKey: 'WHATSAPP_TWILIO_ACCOUNT_SID',
-    billingUrl:
-      'https://console.twilio.com/us1/billing/manage-billing/billing-overview',
     async read(http, key, account) {
       const sid = twilioSid.parse(account);
       const data = await readBilling(
@@ -285,73 +272,60 @@ export const PLATFORM_PROVIDERS: readonly PlatformProvider[] = [
     provider: 'giphy',
     name: 'GIPHY',
     key: 'GIPHY_API_KEY',
-    billingUrl: 'https://developers.giphy.com/dashboard/',
   },
   {
     provider: 'anthropic',
     name: 'Anthropic',
     key: 'ANTHROPIC_API_KEY',
-    billingUrl: 'https://platform.claude.com/settings/billing',
   },
   {
     provider: 'apify',
     name: 'Apify',
     key: 'APIFY_API_TOKEN',
-    billingUrl: 'https://console.apify.com/billing',
   },
   {
     provider: 'argil',
     name: 'Argil',
     key: 'ARGIL_KEY',
-    billingUrl: 'https://app.argil.ai/?workspaceSettingsModalOpen=true',
   },
   {
     provider: 'fliq',
     name: 'Fliq',
     key: 'FLIQ_API_KEY',
-    billingUrl: 'https://letsfliq.com/app/billing',
   },
   {
     provider: 'higgsfield',
     name: 'Higgsfield',
     key: 'HIGGSFIELD_API_KEY',
-    billingUrl: 'https://console.higgsfield.ai/billing',
   },
   {
     provider: 'klingai',
     name: 'Kling AI',
     key: 'KLINGAI_KEY',
-    billingUrl: 'https://app.klingai.com/global/dev/pricing',
   },
   {
     provider: 'newsapi',
     name: 'News API',
     key: 'NEWS_API_KEY',
-    billingUrl: 'https://newsapi.org/account',
   },
   {
     provider: 'openai',
     name: 'OpenAI',
     key: 'OPENAI_API_KEY',
-    billingUrl:
-      'https://platform.openai.com/settings/organization/billing/overview',
   },
   {
     provider: 'opuspro',
     name: 'OpusClip',
     key: 'OPUS_PRO_KEY',
-    billingUrl: 'https://www.opus.pro/pricing',
   },
   {
     provider: 'typesafe',
     name: 'TypeSafe Jev',
     key: 'TYPESAFE_API_KEY',
-    billingUrl: 'https://console.typesafe.ai/settings/billing',
   },
   {
     provider: 'unipile',
     name: 'Unipile',
     key: 'UNIPILE_API_KEY',
-    billingUrl: 'https://dashboard.unipile.com/billing',
   },
 ];

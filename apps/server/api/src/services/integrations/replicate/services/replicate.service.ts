@@ -309,10 +309,6 @@ export class ReplicateService {
     }
   }
 
-  /**
-   * Create a training job on Replicate using the Trainings API.
-   * Falls back to configured trainer version if not provided.
-   */
   public async runTraining(
     destination: `${string}/${string}`,
     input: {
