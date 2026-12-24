@@ -6,10 +6,10 @@ import { useTranslations } from 'next-intl';
 
 /** The catalog pictures shown before a Brand Kit exists, by catalog key. */
 const EXAMPLES = [
-  { key: 'studio-profile-picture', label: 'portraits' },
-  { key: 'studio-animation', label: 'animations' },
-  { key: 'studio-banner', label: 'banners' },
-  { key: 'studio-youtube-thumbnail', label: 'thumbnails' },
+  { key: 'studio-profile-picture', messageKey: 'portraits' },
+  { key: 'studio-animation', messageKey: 'animations' },
+  { key: 'studio-banner', messageKey: 'banners' },
+  { key: 'studio-youtube-thumbnail', messageKey: 'thumbnails' },
 ] as const;
 
 /** What Genfeed makes, under the first question of onboarding. */
@@ -27,7 +27,7 @@ export default function OnboardingStartExamples() {
         {t('title')}
       </h2>
       <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        {EXAMPLES.map(({ key, label }) => {
+        {EXAMPLES.map(({ key, messageKey }) => {
           const cover = PROMPT_CATALOG_DATA.find(
             (prompt) => prompt.key === key,
           )?.cover;
@@ -49,7 +49,7 @@ export default function OnboardingStartExamples() {
                     unoptimized
                   />
                 </div>
-                <p className="p-3 text-sm font-medium">{t(label)}</p>
+                <p className="p-3 text-sm font-medium">{t(messageKey)}</p>
               </Card>
             </li>
           ) : null;
