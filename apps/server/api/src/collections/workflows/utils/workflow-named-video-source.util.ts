@@ -1,3 +1,16 @@
+import {
+  classifyInternalMediaUrl,
+  internalMediaHosts,
+} from '@api/helpers/utils/reference/internal-media-url.util';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import {
+  authorizeProviderMediaInput,
+  type ProviderMediaAuthorizer,
+} from '@api/services/media-urls/provider-media-input.util';
+import {
+  type ProviderVideoSourceAsset,
+  presignNamedProviderVideoSource,
+} from '@api/services/media-urls/provider-video-source.util';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { traced } from '@libs/tracing/traced';
 
@@ -21,29 +34,49 @@ export function needsNamedVideoSource(model: string): boolean {
   return NAMED_VIDEO_FIELDS.has(model);
 }
 
+interface WorkflowProviderInputDelivery {
+  files: () => FilesClientService;
+  /** The Library video behind an internal URL; rejects one the run may not use. */
+  findVideo: (assetId?: string) => Promise<ProviderVideoSourceAsset>;
+  /** Mints media grants. Absent while authorized delivery is off. */
+  issue?: ProviderMediaAuthorizer['issue'];
+  origins: ProviderMediaAuthorizer['origins'];
+}
+
 /**
- * The video fields of a prepared input with each Library video replaced by the
- * URL `name` returns for it. Empty for a model that takes any URL. Run it at
- * dispatch: the prepared input is hashed, and a signed URL changes every time.
+ * A prepared provider input as it is sent: grants for its internal media while
+ * authorized delivery is on, and an `.mp4`-named URL for each Library video of a
+ * model that needs one. Run it at dispatch: the prepared input is hashed, and a
+ * signed URL changes every time.
  */
-export const nameWorkflowVideoSources = traced(
-  'nameWorkflowVideoSources',
+export const authorizeWorkflowProviderInput = traced(
+  'authorizeWorkflowProviderInput',
   async (
+    input: Record<string, unknown>,
     model: string,
-    input: Readonly<Record<string, unknown>>,
-    name: (url: string) => Promise<string>,
+    { files, findVideo, issue, origins }: WorkflowProviderInputDelivery,
   ): Promise<Record<string, unknown>> => {
+    // First, so media the run may not use is refused before it is signed.
+    const authorized = issue
+      ? await authorizeProviderMediaInput(input, { issue, origins })
+      : input;
+    const fields = NAMED_VIDEO_FIELDS.get(model);
+    if (!fields) return authorized;
+    const hosts = internalMediaHosts(origins);
+    const name = async (value: unknown): Promise<unknown> => {
+      if (typeof value !== 'string') return value;
+      const { assetId, isInternal } = classifyInternalMediaUrl(value, hosts);
+      if (!isInternal) return value;
+      return presignNamedProviderVideoSource(files(), await findVideo(assetId));
+    };
     const named: Record<string, unknown> = {};
-    for (const field of NAMED_VIDEO_FIELDS.get(model) ?? []) {
+    for (const field of fields) {
       const value = input[field];
-      if (typeof value === 'string') named[field] = await name(value);
-      else if (Array.isArray(value))
-        named[field] = await Promise.all(
-          value.map((entry: unknown) =>
-            typeof entry === 'string' ? name(entry) : entry,
-          ),
-        );
+      if (value === undefined) continue;
+      named[field] = Array.isArray(value)
+        ? await Promise.all(value.map(name))
+        : await name(value);
     }
-    return named;
+    return { ...authorized, ...named };
   },
 );

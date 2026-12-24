@@ -30,7 +30,7 @@ import {
   workflowImageReferenceFields,
 } from '@api/collections/workflows/utils/workflow-media-plan-values.util';
 import {
-  nameWorkflowVideoSources,
+  authorizeWorkflowProviderInput,
   needsNamedVideoSource,
 } from '@api/collections/workflows/utils/workflow-named-video-source.util';
 import {
@@ -53,8 +53,6 @@ import {
 } from '@api/services/generation-brief';
 import { resolvePredictionTarget } from '@api/services/integrations/replicate/helpers/replicate-prediction-target.util';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
-import { authorizeProviderMediaInput } from '@api/services/media-urls/provider-media-input.util';
-import { presignNamedProviderVideoSource } from '@api/services/media-urls/provider-video-source.util';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -215,7 +213,7 @@ export class WorkflowMediaProviderPlanService {
     organizationId: string;
     values: readonly unknown[];
   }) {
-    const hosts = this.internalHosts();
+    const hosts = internalMediaHosts(this.internalOrigins());
     const targets: Array<{ id?: string; isInternalUrl: boolean }> = [];
     for (const value of args.values) {
       if (typeof value === 'string') {
@@ -272,48 +270,27 @@ export class WorkflowMediaProviderPlanService {
     scope: { brandId?: string; organizationId: string; userId: string },
     model: string,
   ): Promise<Record<string, unknown>> {
-    const authorized = await this.grantProviderInput(input, scope);
-    if (!needsNamedVideoSource(model)) return authorized;
-    const hosts = this.internalHosts();
-    const named = await nameWorkflowVideoSources(model, input, async (url) => {
-      const { assetId, isInternal } = classifyInternalMediaUrl(url, hosts);
-      if (!isInternal) return url;
-      const asset = await this.helper.requireMediaAsset(
-        assetId,
-        scope.organizationId,
-        [IngredientCategory.VIDEO],
-      );
-      return presignNamedProviderVideoSource(
-        this.requireReferenceFiles(),
-        asset,
-      );
-    });
-    return { ...authorized, ...named };
-  }
-
-  private grantProviderInput(
-    input: Record<string, unknown>,
-    scope: { brandId?: string; organizationId: string; userId: string },
-  ): Promise<Record<string, unknown>> {
-    if (!this.configService?.isAuthorizedMediaDeliveryEnabled) {
-      return Promise.resolve(input);
-    }
     const issuer = this.mediaIssuer;
-    if (!issuer) throw new Error('Authorized media delivery is unavailable');
-    const config = this.configService;
-    return authorizeProviderMediaInput(input, {
-      issue: (ids) => issuer.issueExecutionUrls(scope, ids),
-      origins: [config.cdnUrl, config.ingredientsEndpoint, config.apiUrl],
+    const hasGrants = this.configService?.isAuthorizedMediaDeliveryEnabled;
+    if (hasGrants && !issuer)
+      throw new Error('Authorized media delivery is unavailable');
+    return authorizeWorkflowProviderInput(input, model, {
+      files: () => this.requireReferenceFiles(),
+      findVideo: (assetId) =>
+        this.helper.requireMediaAsset(assetId, scope.organizationId, [
+          IngredientCategory.VIDEO,
+        ]),
+      issue:
+        hasGrants && issuer
+          ? (ids) => issuer.issueExecutionUrls(scope, ids)
+          : undefined,
+      origins: this.internalOrigins(),
     });
   }
 
-  private internalHosts(): Set<string> {
+  private internalOrigins(): Array<string | undefined> {
     const config = this.configService;
-    return internalMediaHosts([
-      config?.cdnUrl,
-      config?.ingredientsEndpoint,
-      config?.apiUrl,
-    ]);
+    return [config?.cdnUrl, config?.ingredientsEndpoint, config?.apiUrl];
   }
 
   async prepareImage({
