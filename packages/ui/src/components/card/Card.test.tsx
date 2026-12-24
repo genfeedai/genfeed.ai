@@ -368,10 +368,8 @@ describe('Card looks', () => {
     const { container, rerender } = render(<Card isSelected>Body text</Card>);
     expect(container.firstChild).toHaveClass('ring-primary/50');
     rerender(<Card tone={CardTone.WARNING}>Body text</Card>);
-    expect(container.firstChild).not.toHaveClass(
-      'border-l-2',
-      'border-l-warning/40',
-    );
+    expect(container.firstChild).not.toHaveClass('border-l-2');
+    expect(container.firstChild).not.toHaveClass('border-l-warning/40');
   });
 
   it('gives a linked card hover feedback without making it a button', () => {

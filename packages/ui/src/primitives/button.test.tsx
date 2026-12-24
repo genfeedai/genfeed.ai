@@ -64,6 +64,8 @@ describe('Button deslop defaults', () => {
     const button = screen.getByRole('button', { name: 'Connect to YouTube' });
 
     expect(button).toHaveClass('normal-case');
-    expect(button).not.toHaveClass('capitalize', 'uppercase', 'animate-pulse');
+    expect(button).not.toHaveClass('capitalize');
+    expect(button).not.toHaveClass('uppercase');
+    expect(button).not.toHaveClass('animate-pulse');
   });
 });

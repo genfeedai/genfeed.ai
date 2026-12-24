@@ -61,9 +61,11 @@ describe('film conversions in the Christmas GTM data layer', () => {
       pets: ['Bruno'],
     });
     render(page);
-    const line = await screen.findByText(/Bruno/);
+    const line = (await screen.findByText(/Bruno/)).closest(
+      '[data-slot="meta-line"]',
+    );
     expect(line).toHaveTextContent(
-      `2 × ${t('extraPerson')} · Bruno · ${formatPrice(980, 'en')}`,
+      `2 × ${t('extraPerson')} Bruno ${formatPrice(980, 'en')}`,
     );
     const buy = screen.getByRole('button', {
       name: (name) => name.includes(t('buy')),

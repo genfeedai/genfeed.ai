@@ -165,7 +165,8 @@ describe('Text', () => {
         'font-medium',
         'text-muted-foreground',
       );
-      expect(text).not.toHaveClass('uppercase', 'tracking-label');
+      expect(text).not.toHaveClass('uppercase');
+      expect(text).not.toHaveClass('tracking-label');
       expect(text).not.toHaveClass('text-base');
       expect(text).not.toHaveClass('text-foreground');
       expect(text).not.toHaveClass('font-normal');
@@ -185,7 +186,8 @@ describe('Text', () => {
       );
       const text = screen.getByText('Toned');
       expect(text).toHaveClass(className, 'text-xs', 'font-medium');
-      expect(text).not.toHaveClass('text-muted-foreground', 'uppercase');
+      expect(text).not.toHaveClass('text-muted-foreground');
+      expect(text).not.toHaveClass('uppercase');
     });
 
     it('lede renders a paragraph with the reading scale', () => {
