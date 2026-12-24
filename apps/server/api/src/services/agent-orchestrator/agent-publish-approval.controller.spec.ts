@@ -60,6 +60,7 @@ describe('AgentPublishApprovalController', () => {
     const run = (isPublishing: boolean) => ({
       run: {
         effect: isPublishing ? 'external' : 'internal',
+        isDestructive: isPublishing,
         isOpenWorld: true,
         isPublishing,
       },
@@ -76,12 +77,14 @@ describe('AgentPublishApprovalController', () => {
       );
 
     await expect(read()).resolves.toEqual({
+      isRunDestructive: true,
       isRunOpenWorld: true,
       requiresApproval: true,
       runEffect: 'external',
       workflowFingerprint: 'graph-1',
     });
     await expect(read()).resolves.toEqual({
+      isRunDestructive: false,
       isRunOpenWorld: true,
       requiresApproval: false,
       runEffect: 'internal',

@@ -42,6 +42,7 @@ const workflow = (
       type: 'text',
     },
   ],
+  isDestructive: false,
   isOpenWorld: false,
   name: 'Make thumbnail',
   variations: 3,

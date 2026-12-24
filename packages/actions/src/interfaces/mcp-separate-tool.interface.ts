@@ -49,6 +49,8 @@ export interface McpWorkflowToolSource {
     required: boolean;
     type: string;
   }>;
+  /** A step can change what exists, by the rule operations follow too. */
+  isDestructive: boolean;
   /** A step reaches past the workspace, by the rule operations follow too. */
   isOpenWorld: boolean;
   name: string;
@@ -58,6 +60,7 @@ export interface McpWorkflowToolSource {
 /** What the tool that starts a workflow run says about that run. */
 export interface McpDeclaredRun {
   effect: McpWorkflowEffect;
+  isDestructive: boolean;
   isOpenWorld: boolean;
 }
 

@@ -145,6 +145,8 @@ export interface McpApprovalRunnerDeps {
 
 export interface McpPublishApproval {
   requiresApproval: boolean;
+  /** Whether the run can change what exists; null when it starts none. */
+  isRunDestructive?: boolean | null;
   /** Whether the run reaches past the workspace; null when it starts none. */
   isRunOpenWorld?: boolean | null;
   /** What the run would do as the workflow is now; null when it starts none. */

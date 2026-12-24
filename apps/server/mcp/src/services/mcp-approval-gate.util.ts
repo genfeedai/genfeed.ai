@@ -14,7 +14,10 @@ import {
   mcpToolErrorResult,
 } from '@mcp/tools/mcp-tool-error';
 
-type RunReach = Pick<McpPublishApproval, 'isRunOpenWorld' | 'runEffect'>;
+type RunReach = Pick<
+  McpPublishApproval,
+  'isRunDestructive' | 'isRunOpenWorld' | 'runEffect'
+>;
 
 /** The argument the API reads an approved workflow fingerprint from. */
 const WORKFLOW_FINGERPRINT_ARGUMENT = 'workflowFingerprint';
@@ -116,15 +119,14 @@ export async function readMcpPublishApproval(
 ): Promise<RunReach & { args: Record<string, unknown>; isRequired: boolean }> {
   if (!canStartPublishing(name)) return { args, isRequired: false };
   const { [WORKFLOW_FINGERPRINT_ARGUMENT]: _sent, ...sent } = args;
-  const { isRunOpenWorld, requiresApproval, runEffect, workflowFingerprint } =
+  const { requiresApproval, workflowFingerprint, ...reach } =
     await client.readPublishApproval(name, sent);
   return {
     args: workflowFingerprint
       ? { ...sent, [WORKFLOW_FINGERPRINT_ARGUMENT]: workflowFingerprint }
       : sent,
     isRequired: requiresApproval,
-    isRunOpenWorld,
-    runEffect,
+    ...reach,
   };
 }
 
@@ -134,15 +136,20 @@ export async function readMcpPublishApproval(
  */
 export function undeclaredRunRefusal(
   declared: McpDeclaredRun | undefined,
-  { isRunOpenWorld, runEffect }: RunReach,
+  { isRunDestructive, isRunOpenWorld, runEffect }: RunReach,
 ): McpToolErrorResult | null {
   if (declared === undefined || runEffect === null) return null;
   if (runEffect === 'internal') {
-    if (declared.isOpenWorld || isRunOpenWorld === false) return null;
+    if (
+      (declared.isOpenWorld || isRunOpenWorld === false) &&
+      (declared.isDestructive || isRunDestructive === false)
+    ) {
+      return null;
+    }
     return mcpToolErrorResult({
       code: 'unavailable_in_connector',
       message:
-        "This brand's copy of the workflow was edited and may now use public web content, which this tool does not say, so it cannot run from here. Nothing was started. Run it in the Genfeed app.",
+        "This brand's copy of the workflow was edited and may now use public web content or change saved content, which this tool does not say, so it cannot run from here. Nothing was started. Run it in the Genfeed app.",
     });
   }
   if (runEffect === 'external' && declared.effect === 'external') return null;

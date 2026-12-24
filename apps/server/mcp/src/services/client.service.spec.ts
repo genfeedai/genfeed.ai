@@ -1139,7 +1139,8 @@ describe('ClientService (MCP)', () => {
           estimate: { credits: 48, status: 'quoted', unpricedNodeIds: [] },
           id: 'image-to-video',
           inputs: summary.inputs,
-          // An answer without the field is never understated.
+          // An answer without the fields is never understated.
+          isDestructive: true,
           isOpenWorld: true,
           name: 'Image to Video',
           outputs: ['video'],

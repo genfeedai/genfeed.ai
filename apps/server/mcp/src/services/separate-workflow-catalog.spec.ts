@@ -8,6 +8,7 @@ const template = (id: string): WorkflowTemplate => ({
   estimate: { credits: 12, status: 'quoted', unpricedNodeIds: [] },
   id,
   inputs: [],
+  isDestructive: false,
   isOpenWorld: true,
   name: id,
   outputs: [],

@@ -155,6 +155,7 @@ export {
   toStandardMcpCall,
   toStandardWorkflowCall,
 } from './registry/mcp-separate/separate-tools';
+export { isDestructiveWorkflowStep } from './registry/mcp-separate/write-hints';
 export { McpToolInputError } from './registry/mcp-tool-input-error';
 export {
   findInapplicableMediaGenerationParameters,

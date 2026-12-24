@@ -29,14 +29,16 @@ import {
 } from './operation-names';
 import { rewriteSeparateToolReferences } from './separate-references';
 import { MCP_SPLIT_TOOLS } from './split-operations';
+import { separateWriteHints } from './write-hints';
 
 /** Every catalog workflow tool is named after its key with this prefix. */
 export const SEPARATE_WORKFLOW_TOOL_PREFIX = 'run_';
 const WORKFLOW_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SENTENCE_END_PATTERN = /[.!?]$/;
 const VALUE_LIST_PATTERN = /^\w+:/;
-/** The sentence `describeAction` adds for the shared open-world hint. */
+/** The sentences `describeAction` adds for the shared hints. */
 const OPEN_WORLD_SENTENCE = ' Reaches services outside Genfeed.';
+const WRITE_SENTENCE = /(?:Read-only|Adds data|Changes existing data)\.(?= |$)/;
 const CREDIT_VALUE_PATTERN = / ?1 credit is \$0\.01\.?/g;
 
 interface SeparateBinding {
@@ -175,20 +177,38 @@ function annotationsOf(
   operation?: McpSplitOperation,
 ): McpToolOutput['annotations'] {
   const startsPublishing = canStartPublishing(source.name);
-  const isReadOnly = operation?.isReadOnly ?? source.annotations.readOnlyHint;
+  const { destructiveHint, readOnlyHint } = separateWriteHints(name, {
+    destructiveHint:
+      operation?.isDestructive ?? source.annotations.destructiveHint === true,
+    readOnlyHint:
+      operation?.isReadOnly ?? source.annotations.readOnlyHint === true,
+  });
   return {
     ...source.annotations,
-    destructiveHint:
-      !isReadOnly &&
-      (startsPublishing ||
-        (operation?.isDestructive ??
-          source.annotations.destructiveHint === true)),
-    idempotentHint: isReadOnly || source.annotations.idempotentHint === true,
+    destructiveHint: !readOnlyHint && (startsPublishing || destructiveHint),
+    idempotentHint: readOnlyHint || source.annotations.idempotentHint === true,
     openWorldHint:
       startsPublishing ||
       isOpenWorldSeparateTool(name, source.annotations.openWorldHint === true),
-    readOnlyHint: isReadOnly === true,
+    readOnlyHint,
   };
+}
+
+/** Makes the sentences about the shared hints say what the hints here say. */
+function describeHints(
+  description: string,
+  {
+    destructiveHint,
+    openWorldHint,
+    readOnlyHint,
+  }: McpToolOutput['annotations'],
+): string {
+  const effect = destructiveHint ? 'Changes existing data.' : 'Adds data.';
+  const worded = description.replace(
+    WRITE_SENTENCE,
+    readOnlyHint ? 'Read-only.' : effect,
+  );
+  return openWorldHint ? worded : worded.replace(OPEN_WORLD_SENTENCE, '');
 }
 
 function separateTool(
@@ -202,11 +222,7 @@ function separateTool(
   return {
     ...source,
     annotations,
-    description: text(
-      annotations.openWorldHint
-        ? description
-        : description.replace(OPEN_WORLD_SENTENCE, ''),
-    ),
+    description: text(describeHints(description, annotations)),
     inputSchema: rewriteSchemaDescriptions(
       operationSchema(source, spec, operation),
       text,
@@ -316,6 +332,7 @@ export function declaredWorkflowRun(
 ): McpDeclaredRun {
   return {
     effect: workflow.effect,
+    isDestructive: workflow.isDestructive || workflow.effect !== 'internal',
     isOpenWorld:
       workflow.isOpenWorld ||
       workflow.effect !== 'internal' ||
@@ -328,6 +345,7 @@ function workflowTool(
   source: McpToolOutput,
 ): McpToolOutput {
   const isExternal = workflow.effect === 'external';
+  const { isDestructive, isOpenWorld } = declaredWorkflowRun(workflow);
   const inputs = workflowInputs(workflow);
   const hasInputs = workflow.inputs.length > 0;
   const summary = workflow.description.trim();
@@ -342,9 +360,9 @@ function workflowTool(
     ...source,
     _meta: meta,
     annotations: {
-      destructiveHint: isExternal,
+      destructiveHint: isDestructive,
       idempotentHint: false,
-      openWorldHint: declaredWorkflowRun(workflow).isOpenWorld,
+      openWorldHint: isOpenWorld,
       readOnlyHint: false,
     },
     description: [
@@ -353,6 +371,7 @@ function workflowTool(
       isExternal
         ? 'It has a step that can publish or send outside Genfeed, so it waits for the person to approve it first.'
         : 'It publishes and sends nothing.',
+      ...(isDestructive && !isExternal ? ['It can change saved content.'] : []),
       'Follow the run with get_workflow_run.',
     ].join(' '),
     inputSchema: rewriteSchemaDescriptions(

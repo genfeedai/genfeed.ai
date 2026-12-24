@@ -45,7 +45,12 @@ describe('get_workflow_templates', () => {
 
   it('answers without the fields only the ChatGPT tool list uses', async () => {
     const { client } = clientWith([
-      { ...template, effect: 'internal', isOpenWorld: true },
+      {
+        ...template,
+        effect: 'internal',
+        isDestructive: true,
+        isOpenWorld: true,
+      },
     ]);
 
     const result = await handleWorkflowStatusTool(

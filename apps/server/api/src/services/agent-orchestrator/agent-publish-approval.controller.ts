@@ -62,6 +62,7 @@ export class AgentPublishApprovalController {
       // Null when the call would start no run; the tool then says why.
       ...(name === 'execute_workflow'
         ? {
+            isRunDestructive: requirement?.run?.isDestructive ?? null,
             isRunOpenWorld: requirement?.run?.isOpenWorld ?? null,
             runEffect: requirement?.run?.effect ?? null,
           }

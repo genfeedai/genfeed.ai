@@ -20,6 +20,7 @@ const template = (
   estimate: { credits: 1, status: 'quoted', unpricedNodeIds: [] },
   id,
   inputs: [{ key: 'topic', label: 'Topic', required: false, type: 'text' }],
+  isDestructive: effect !== 'internal',
   isOpenWorld,
   name: id,
   outputs: [],
@@ -29,10 +30,12 @@ const template = (
 function build({
   permissions,
   requiresApproval = false,
+  isRunDestructive = requiresApproval,
   isRunOpenWorld = requiresApproval,
   runEffect = requiresApproval ? 'external' : 'internal',
   role = 'user',
 }: {
+  isRunDestructive?: boolean;
   isRunOpenWorld?: boolean;
   permissions?: McpPermissions;
   requiresApproval?: boolean;
@@ -66,6 +69,7 @@ function build({
         template('mystery', 'unknown'),
       ]),
     readPublishApproval: vi.fn().mockResolvedValue({
+      isRunDestructive,
       isRunOpenWorld,
       requiresApproval,
       runEffect,
@@ -202,6 +206,18 @@ describe('SeparateToolRegistry', () => {
     await run('run_image_series');
     expect(client.createApproval).not.toHaveBeenCalled();
     expect(client.executeAgentTool).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a copy that can now change saved content when its tool does not say so', async () => {
+    const { client, separate } = build({ isRunDestructive: true });
+    const result = await separate.handleToolCall({
+      arguments: { brandId: 'brand-1' },
+      name: 'run_image_series',
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result)).toContain('change saved content');
+    expect(client.createApproval).not.toHaveBeenCalled();
+    expect(client.executeAgentTool).not.toHaveBeenCalled();
   });
 
   it('refuses a run when the API does not say what it does', async () => {

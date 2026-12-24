@@ -28,6 +28,7 @@ const SAME_WORK = [
   ['postGen', 'write_content'],
   ['search_knowledge', 'search_knowledge'],
   ['read_knowledge_source', 'read_knowledge_source'],
+  ['attachPostIngredient', 'create_post'],
   ['capture_knowledge', 'save_knowledge_source'],
   ['publish', 'publish_post_now'],
   ['sendEmail', 'send_newsletter'],
@@ -94,10 +95,21 @@ describe('WorkflowTemplateSummaryService', () => {
     expect(markOf('run_founder_x_post')).toBe(markOf('write_content'));
   });
 
+  it('calls a workflow destructive when it can change what exists, and only then', async () => {
+    quoteByKey.mockResolvedValue(1);
+    const internal = (await service.list('org-1')).filter(
+      ({ effect, isDestructive }) => effect === 'internal' && isDestructive,
+    );
+    expect(internal.map(({ key }) => key).sort()).toEqual([
+      'source-maintenance',
+      'weekly-brand-ai-content-loop',
+    ]);
+  });
+
   it.each(SAME_WORK)(
     'marks the step %s and the action %s alike',
     async (actionId, name) => {
-      const { isOpenWorld } = await assessWorkflowPublishing(
+      const { isDestructive, isOpenWorld } = await assessWorkflowPublishing(
         {
           nodes: [
             {
@@ -112,7 +124,10 @@ describe('WorkflowTemplateSummaryService', () => {
       const action = toSeparateMcpTools(
         toMcpTools(getToolsForSurface('mcp')),
       ).find((tool) => tool.name === name);
-      expect(action?.annotations.openWorldHint).toBe(isOpenWorld);
+      expect(action?.annotations).toMatchObject({
+        destructiveHint: isDestructive,
+        openWorldHint: isOpenWorld,
+      });
     },
   );
 

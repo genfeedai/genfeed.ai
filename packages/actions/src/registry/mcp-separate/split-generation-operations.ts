@@ -460,6 +460,7 @@ export const GENERATION_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
           'instruction',
         ],
         required: [...REVISION, 'stage'],
+        isReadOnly: true,
       },
       {
         value: 'estimate',
@@ -553,6 +554,7 @@ export const GENERATION_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
           'Get the credit price of the slide images of a slideshow, and the inputHash that start_storyboard_slideshow needs. Starts nothing.',
         fields: [...REVISION, 'slideIds'],
         required: REVISION,
+        isReadOnly: true,
       },
       {
         value: 'reconcile',
@@ -636,6 +638,7 @@ export const GENERATION_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
           'Get the credit price of one stage of a long video, and the inputHash that start_storyboard_long_form needs. Starts nothing.',
         fields: [...REVISION, 'stage', 'cutawayIds'],
         required: [...REVISION, 'stage'],
+        isReadOnly: true,
       },
       {
         value: 'estimate',

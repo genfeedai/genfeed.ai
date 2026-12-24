@@ -76,7 +76,8 @@ function mapWorkflowTemplate(value: unknown): WorkflowTemplate {
     },
     id: asString(template.key) ?? asString(template.id) ?? '',
     inputs: asArray(template.inputs) as WorkflowTemplate['inputs'],
-    // Unread means open, never understated.
+    // Unread means yes, never understated.
+    isDestructive: template.isDestructive !== false,
     isOpenWorld: template.isOpenWorld !== false,
     name: asString(template.name) ?? 'Untitled template',
     outputs: asArray(template.outputs).filter(

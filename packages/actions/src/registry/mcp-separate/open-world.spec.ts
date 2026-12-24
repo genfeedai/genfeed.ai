@@ -25,6 +25,7 @@ const workflow = (
   effect: 'internal',
   id: 'make-one',
   inputs: [],
+  isDestructive: false,
   isOpenWorld: false,
   name: 'Make one',
   variations: 1,
@@ -96,6 +97,7 @@ describe('the open-world hint of separate tools', () => {
     );
     expect(declaredWorkflowRun(workflow({ effect: 'external' }))).toEqual({
       effect: 'external',
+      isDestructive: true,
       isOpenWorld: true,
     });
   });

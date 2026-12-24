@@ -9,9 +9,13 @@ export const WORKFLOW_STATUS_TOOL_NAMES: ReadonlySet<string> = new Set<string>([
 /** A template without the fields only `/mcp/chatgpt` builds its hints from. */
 export function toTemplateAnswer({
   effect: _effect,
+  isDestructive: _isDestructive,
   isOpenWorld: _isOpenWorld,
   ...template
-}: WorkflowTemplate): Omit<WorkflowTemplate, 'effect' | 'isOpenWorld'> {
+}: WorkflowTemplate): Omit<
+  WorkflowTemplate,
+  'effect' | 'isDestructive' | 'isOpenWorld'
+> {
   return template;
 }
 

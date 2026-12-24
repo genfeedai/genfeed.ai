@@ -29,6 +29,8 @@ import { Injectable } from '@nestjs/common';
 export interface WorkflowTemplateWithEstimate extends WorkflowTemplateSummary {
   effect: McpWorkflowEffect;
   estimate: WorkflowTemplateEstimate;
+  /** A step can change what exists, by OpenAI's destructive rule. */
+  isDestructive: boolean;
   /** A step reaches past the workspace, by OpenAI's open-world rule. */
   isOpenWorld: boolean;
 }
@@ -112,13 +114,15 @@ export class WorkflowTemplateSummaryService {
 
   private async readReach(key: string): Promise<McpDeclaredRun> {
     const graph = this.readGraph(key);
-    if (!graph) return { effect: 'unknown', isOpenWorld: true };
+    if (!graph)
+      return { effect: 'unknown', isDestructive: true, isOpenWorld: true };
     const assessment = await assessWorkflowPublishing(
       graph,
       async (workflowId) => this.readGraph(workflowId),
     );
     return {
       effect: workflowEffectOf(assessment),
+      isDestructive: assessment.isDestructive,
       isOpenWorld: assessment.isOpenWorld,
     };
   }

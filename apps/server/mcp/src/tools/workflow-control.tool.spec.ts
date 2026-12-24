@@ -98,6 +98,7 @@ describe('handleWorkflowControlTool system workflow catalog', () => {
     const inspectWorkflowTemplate = vi.fn().mockResolvedValue({
       ...template,
       effect: 'internal',
+      isDestructive: true,
       isOpenWorld: true,
     });
 
