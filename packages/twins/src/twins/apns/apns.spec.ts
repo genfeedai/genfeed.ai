@@ -71,11 +71,13 @@ it('runs on a Node whose fetch reaches an HTTP/2-only server, as Apple is', asyn
   const certificate = await (await getCA(authority)).generateCertificate(
     'localhost',
   );
-  const server = createSecureServer({ ...certificate, allowHTTP1: false });
-  server.on('stream', (stream, headers) => {
-    stream.respond({ ':status': 200, 'x-path': headers[':path'] });
-    stream.end();
-  });
+  const server = createSecureServer(
+    { ...certificate, allowHTTP1: false },
+    (request, response) => {
+      response.setHeader('x-path', request.url);
+      response.end();
+    },
+  );
   await new Promise<void>((resolve) => server.listen(0, resolve));
   const trusted = tls.getCACertificates('default');
   tls.setDefaultCACertificates([...trusted, authority.cert]);
