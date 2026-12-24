@@ -21,7 +21,7 @@ import type { AgentArtifactReference } from '@genfeedai/contracts/interfaces';
 import { act, render, waitFor } from '@testing-library/react';
 import { Slice } from '@tiptap/pm/model';
 import { TextSelection } from '@tiptap/pm/state';
-import type { ComponentType, ReactNode } from 'react';
+import { Activity, type ComponentType, type ReactNode, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const storeState = {
@@ -152,6 +152,19 @@ function Wrapper({ children }: { children: ReactNode }) {
     >
       {children}
     </ConversationComposerShellProvider>
+  );
+}
+
+let showKeptPage: (isShown: boolean) => void = () => {};
+
+/** Next.js keeps a page that was left, hidden, and shows it again on Back. */
+function KeptPageWrapper({ children }: { children: ReactNode }) {
+  const [isShown, setIsShown] = useState(true);
+  showKeptPage = setIsShown;
+  return (
+    <Activity mode={isShown ? 'visible' : 'hidden'}>
+      <Wrapper>{children}</Wrapper>
+    </Activity>
   );
 }
 
@@ -1354,5 +1367,36 @@ describe('composer typing performance and draft durability', () => {
     );
     expect(raw).not.toBeNull();
     expect(JSON.parse(raw ?? '{}').plainText).toBe('Do not lose this draft');
+  });
+
+  it('keeps the draft and takes text after its page is left and shown again', async () => {
+    const { result } = renderComposer(
+      () =>
+        useAgentChatInput({
+          onSend: vi.fn(),
+          prefill: { content: 'First idea', nonce: 1 },
+        }),
+      { wrapper: KeptPageWrapper },
+    );
+    await waitFor(() =>
+      expect(result.current.editor?.getText()).toBe('First idea'),
+    );
+    const firstEditor = result.current.editor;
+    act(() => {
+      firstEditor?.commands.setContent('Written before leaving');
+    });
+
+    act(() => showKeptPage(false));
+    await waitFor(() => expect(firstEditor?.isDestroyed).toBe(true));
+    act(() => showKeptPage(true));
+
+    await waitFor(() => expect(result.current.editor?.isDestroyed).toBe(false));
+    expect(result.current.editor?.getText()).toBe('Written before leaving');
+    act(() => {
+      result.current.editor?.commands.setContent('Written after coming back');
+    });
+    await waitFor(() =>
+      expect(result.current.promptText).toBe('Written after coming back'),
+    );
   });
 });

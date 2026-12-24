@@ -286,6 +286,8 @@ export function useAgentChatInput({
   }, [restoredDraft.document]);
 
   // The editor's own code arrives after the prompt bar, which hands it over.
+  // A page left and shown again on Back runs its effects before its new editor is
+  // there, so each effect skips the destroyed one it still holds.
   const [editor, setEditor] = useState<Editor | null>(null);
   const editorProps = {
     characterMentions,
@@ -300,7 +302,7 @@ export function useAgentChatInput({
   // Track editor state and keep the tab-scoped reload draft current.
   // use-effect-audit: ignore subscribes to editor and browser events
   useEffect(() => {
-    if (!editor) {
+    if (!editor || editor.isDestroyed) {
       return;
     }
     let presentationTimer: ReturnType<typeof setTimeout> | undefined;
@@ -348,7 +350,7 @@ export function useAgentChatInput({
 
   // use-effect-audit: ignore loads the saved draft into the editor and focuses it
   useEffect(() => {
-    if (!editor) {
+    if (!editor || editor.isDestroyed) {
       return;
     }
 
@@ -410,7 +412,7 @@ export function useAgentChatInput({
   // Refresh the empty-state placeholder after editor or copy changes.
   useLayoutEffect(() => {
     placeholderRef.current = placeholder;
-    if (!editor?.isEmpty) {
+    if (!editor || editor.isDestroyed || !editor.isEmpty) {
       return;
     }
     editor.view.dispatch(editor.state.tr);
