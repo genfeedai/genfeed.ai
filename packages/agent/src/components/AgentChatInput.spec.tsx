@@ -9,7 +9,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ComponentProps, Suspense, use, useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const storeState = {
   activeThreadId: null as string | null,
@@ -142,6 +142,12 @@ function SwapsComposerOnSend() {
 }
 
 describe('AgentChatInput', () => {
+  // They load on use; a busy machine can take longer than a test waits.
+  beforeAll(async () => {
+    await import('@genfeedai/agent/components/AgentChatEditor');
+    await import('@genfeedai/agent/components/ContentLibraryPicker');
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
@@ -225,7 +231,7 @@ describe('AgentChatInput', () => {
     expect(screen.getByTestId('agent-chat-input-shell')).toBeTruthy();
   });
 
-  it('shows an explicit Knowledge selection as a chip that reopens the library', () => {
+  it('shows an explicit Knowledge selection as a chip that reopens the library', async () => {
     render(
       <AgentChatInput
         knowledgeSection={<section aria-label="Knowledge">Sources</section>}
@@ -241,7 +247,7 @@ describe('AgentChatInput', () => {
       screen.getByRole('button', { name: 'Knowledge · 2 selected' }),
     );
     expect(
-      screen.getByRole('region', { name: 'Knowledge' }),
+      await screen.findByRole('region', { name: 'Knowledge' }),
     ).toBeInTheDocument();
   });
 
