@@ -91,7 +91,7 @@ export default function ProviderBalances() {
       render: (row) => (
         <Button
           asChild
-          className="inline-flex items-center gap-1.5 hover:underline"
+          className="inline-flex items-center gap-1.5"
           variant={ButtonVariant.UNSTYLED}
         >
           <NextLink
