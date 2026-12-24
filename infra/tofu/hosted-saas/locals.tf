@@ -134,6 +134,7 @@ locals {
     # Do not add it here: ECS forbids the same name in environment and secrets.
     notifications = toset([
       "API_SECRET_KEY",
+      "APNS_CREDENTIALS",
       "CHROME_EXTENSION_ID",
       "DISCORD_BOT_TOKEN",
       "DISCORD_CLIENT_ID",

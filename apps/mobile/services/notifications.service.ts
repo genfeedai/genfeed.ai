@@ -1,5 +1,3 @@
-import { nativeThemeColors } from '@genfeedai/ui/semantic/mobile';
-import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { AppState, Platform } from 'react-native';
@@ -31,18 +29,21 @@ function toPushPermission({
 }
 
 class NotificationsService {
-  private expoPushToken: string | null = null;
+  private deviceToken: string | null = null;
   private lastTappedId: string | null = null;
   private permission: PushPermission | null = null;
   private readonly permissionListeners = new Set<() => void>();
+
+  /** The server only sends through Apple, so there is nothing to offer elsewhere. */
+  get isSupported(): boolean {
+    return Platform.OS === 'ios';
+  }
 
   async getPermission(): Promise<PushPermission> {
     return this.setPermission(await Notifications.getPermissionsAsync());
   }
 
   async requestPermission(): Promise<PushPermission> {
-    // Android 13 only shows the prompt once a channel exists.
-    await this.createAndroidChannel();
     return this.setPermission(await Notifications.requestPermissionsAsync());
   }
 
@@ -51,6 +52,7 @@ class NotificationsService {
    * already answered is never asked again here; Account has the way back.
    */
   async offerPush(authToken: string): Promise<void> {
+    if (!this.isSupported) return;
     try {
       const { status } = await Notifications.getPermissionsAsync();
       if (status !== Notifications.PermissionStatus.UNDETERMINED) return;
@@ -66,15 +68,12 @@ class NotificationsService {
 
   /** Links this phone to the signed-in user, if notifications are allowed. */
   async registerDevice(authToken: string, signal?: AbortSignal): Promise<void> {
-    if (!Device.isDevice || Platform.OS === 'web') return;
+    if (!Device.isDevice || !this.isSupported) return;
     if ((await this.getPermission()) !== 'granted') return;
-    await this.createAndroidChannel();
 
-    const { data: token } = await Notifications.getExpoPushTokenAsync({
-      projectId: Constants.expoConfig?.extra?.eas?.projectId,
-    });
+    const { data: token } = await Notifications.getDevicePushTokenAsync();
     if (signal?.aborted) return;
-    this.expoPushToken = token;
+    this.deviceToken = token;
     await apiRequest(authToken, 'notifications/register', {
       body: { platform: Platform.OS, token },
       method: 'POST',
@@ -82,17 +81,17 @@ class NotificationsService {
   }
 
   async unregisterToken(authToken: string): Promise<void> {
-    const token = this.expoPushToken;
+    const token = this.deviceToken;
     if (!token) return;
-    this.expoPushToken = null;
+    this.deviceToken = null;
     await apiRequest(authToken, 'notifications/unregister', {
       body: { token },
       method: 'POST',
     });
   }
 
-  getExpoPushToken(): string | null {
-    return this.expoPushToken;
+  getDeviceToken(): string | null {
+    return this.deviceToken;
   }
 
   async setBadgeCount(count: number): Promise<void> {
@@ -148,17 +147,6 @@ class NotificationsService {
     this.permission = toPushPermission(status);
     for (const listener of this.permissionListeners) listener();
     return this.permission;
-  }
-
-  private async createAndroidChannel(): Promise<void> {
-    if (Platform.OS !== 'android') return;
-    await Notifications.setNotificationChannelAsync('default', {
-      importance: Notifications.AndroidImportance.MAX,
-      lightColor: nativeThemeColors.dark.agent,
-      name: 'Default',
-      sound: 'notification.wav',
-      vibrationPattern: [0, 250, 250, 250],
-    });
   }
 }
 

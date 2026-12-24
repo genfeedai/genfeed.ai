@@ -297,6 +297,8 @@ export interface IEnvConfig {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_BOT_USERNAME?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
+  /** JSON with the Apple push key for the mobile app; push is off without it. */
+  APNS_CREDENTIALS?: string;
   RESEND_API_KEY?: string;
   /** Explicit dev opt-out: hosted-mode API may enforce email verification without a mailer. */
   ALLOW_EMAIL_VERIFICATION_WITHOUT_MAILER?: string;

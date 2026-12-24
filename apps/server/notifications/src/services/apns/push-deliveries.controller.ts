@@ -10,19 +10,18 @@ import {
   HttpStatus,
   Post,
   ServiceUnavailableException,
-  UnprocessableEntityException,
   UseGuards,
 } from '@nestjs/common';
 import { InternalApiKeyGuard } from '@notifications/guards/internal-api-key.guard';
 import {
-  ExpoPushDeliveryError,
-  ExpoPushService,
-} from '@notifications/services/expo-push/expo-push.service';
+  ApnsService,
+  ApnsUnavailableError,
+} from '@notifications/services/apns/apns.service';
 
 @Controller('internal/push-deliveries')
 @UseGuards(InternalApiKeyGuard)
 export class PushDeliveriesController {
-  constructor(private readonly expoPushService: ExpoPushService) {}
+  constructor(private readonly apnsService: ApnsService) {}
 
   @HttpCode(HttpStatus.OK)
   @Post()
@@ -30,22 +29,14 @@ export class PushDeliveriesController {
     @Body() payload: IPushDeliveryRequest,
   ): Promise<IPushDeliveryResponse> {
     try {
-      return await this.expoPushService.sendPushMessages(payload);
+      return await this.apnsService.sendPushMessages(payload);
     } catch (error: unknown) {
-      if (error instanceof ExpoPushDeliveryError) {
-        if (error.retryable) {
-          throw new ServiceUnavailableException({
-            message: 'Push delivery is temporarily unavailable',
-            retryable: true,
-          } satisfies IEmailDeliveryErrorResponse);
-        }
-
-        throw new UnprocessableEntityException({
-          message: 'Push provider rejected delivery',
-          retryable: false,
+      if (error instanceof ApnsUnavailableError) {
+        throw new ServiceUnavailableException({
+          message: 'Push delivery is temporarily unavailable',
+          retryable: true,
         } satisfies IEmailDeliveryErrorResponse);
       }
-
       throw error;
     }
   }

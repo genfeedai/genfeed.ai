@@ -78,11 +78,13 @@ function readPushDeliveryResponse(
   if (typeof value !== 'object' || value === null) return null;
   const deliveredCount = Reflect.get(value, 'deliveredCount');
   const invalidTokens = Reflect.get(value, 'invalidTokens');
-  const ticketIds = Reflect.get(value, 'ticketIds');
+  const isConfigured = Reflect.get(value, 'isConfigured');
+  const messageIds = Reflect.get(value, 'messageIds');
   if (
     typeof deliveredCount !== 'number' ||
     !Array.isArray(invalidTokens) ||
-    !Array.isArray(ticketIds)
+    typeof isConfigured !== 'boolean' ||
+    !Array.isArray(messageIds)
   ) {
     return null;
   }
@@ -91,7 +93,8 @@ function readPushDeliveryResponse(
     invalidTokens: invalidTokens.filter(
       (token): token is string => typeof token === 'string',
     ),
-    ticketIds: ticketIds.filter((id): id is string => typeof id === 'string'),
+    isConfigured,
+    messageIds: messageIds.filter((id): id is string => typeof id === 'string'),
   };
 }
 
@@ -592,8 +595,8 @@ export class NotificationsService {
   }
 
   /**
-   * Send a batch of Expo push notifications through the notifications service
-   * and return delivery counts plus any tokens Expo reported invalid (#6313).
+   * Send mobile push notifications through the notifications service
+   * and return delivery counts plus any tokens Apple reported invalid (#6313).
    */
   async deliverPush(
     request: IPushDeliveryRequest,

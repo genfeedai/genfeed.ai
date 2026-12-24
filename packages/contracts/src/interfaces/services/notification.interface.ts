@@ -143,7 +143,10 @@ export interface IPushDeliveryRequest {
 export interface IPushDeliveryResponse {
   deliveredCount: number;
   invalidTokens: string[];
-  ticketIds: string[];
+  /** False when the server has no Apple push key, so nothing was sent. */
+  isConfigured: boolean;
+  /** Apple's id for each delivered message. */
+  messageIds: string[];
 }
 
 export interface IReviewGatePendingEmailPayload {
