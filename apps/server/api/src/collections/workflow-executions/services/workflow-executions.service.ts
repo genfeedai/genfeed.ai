@@ -13,6 +13,7 @@ import type {
 } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
 import { cancelStartedGenerations } from '@api/collections/workflow-executions/services/cancel-started-generations.util';
 import {
+  assertKeyedRunNotDeleted,
   persistCreatedWorkflowExecutionWithAdmission,
   retryLostKeyedInsert,
 } from '@api/collections/workflow-executions/services/persist-created-workflow-execution.util';
@@ -512,12 +513,12 @@ export class WorkflowExecutionsService extends BaseService<
     });
   }
 
-  private upsertByIdempotencyKey(
+  private async upsertByIdempotencyKey(
     data: Prisma.WorkflowExecutionUncheckedCreateInput,
     dto: { idempotencyKey: string },
     organizationId: string,
   ) {
-    return this.prisma.workflowExecution.upsert({
+    const run = await this.prisma.workflowExecution.upsert({
       create: data,
       update: {},
       where: {
@@ -527,6 +528,8 @@ export class WorkflowExecutionsService extends BaseService<
         },
       },
     });
+    assertKeyedRunNotDeleted(run);
+    return run;
   }
 
   @HandleErrors('start execution', 'workflow-executions')

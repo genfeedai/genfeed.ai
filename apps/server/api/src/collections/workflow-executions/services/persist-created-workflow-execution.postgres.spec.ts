@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { persistCreatedWorkflowExecutionWithAdmission } from '@api/collections/workflow-executions/services/persist-created-workflow-execution.util';
+import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { PrismaClient } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { ConflictException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -71,6 +73,99 @@ describe.skipIf(!connectionString)(
           where: { idempotencyKey, isDeleted: false, organizationId: id },
         }),
       ).resolves.toBe(1);
+    });
+
+    it('returns the winner when the lost race is a unique violation', async () => {
+      const idempotencyKey = `lost-race:${id}`;
+      const data = {
+        idempotencyKey,
+        organizationId: id,
+        userId: id,
+        workflowId: id,
+        workflowVersionId: id,
+      };
+      let winnerId: string | undefined;
+      const database = {
+        $transaction: async (...args: unknown[]) => {
+          if (!winnerId) {
+            winnerId = (await prisma.workflowExecution.create({ data })).id;
+            // The loser read before the winner's insert, so its own insert fails.
+            await prisma.workflowExecution.create({ data });
+          }
+          return Reflect.apply(prisma.$transaction, prisma, args);
+        },
+      };
+
+      const run = await persistCreatedWorkflowExecutionWithAdmission(
+        asPrismaService(database as never),
+        {
+          admission: {
+            actorUserId: id,
+            organizationId: id,
+            selection: { mode: 'full', respectLocks: false },
+            trigger: { data: {}, platform: 'twitter', type: 'mention' },
+            workflowId: id,
+            workflowVersionId: id,
+          },
+          data,
+          idempotencyKey,
+          organizationId: id,
+        },
+      );
+
+      expect(run.id).toBe(winnerId);
+    });
+
+    describe.each([
+      { admission: undefined, path: 'plain' },
+      {
+        admission: {
+          selection: { mode: 'full' as const, respectLocks: false },
+          trigger: { data: {}, platform: 'twitter', type: 'mention' },
+        },
+        path: 'admission',
+      },
+    ])('a repeated key on the $path path', ({ admission, path }) => {
+      const service = () =>
+        new WorkflowExecutionsService(
+          asPrismaService(prisma),
+          { debug: vi.fn(), error: vi.fn(), log: vi.fn() } as never,
+          {} as never,
+          {} as never,
+          {} as never,
+          {} as never,
+        );
+      const create = (idempotencyKey: string) =>
+        service().createExecution(id, id, {
+          admission,
+          idempotencyKey,
+          workflowId: id,
+          workflowVersionId: id,
+        } as never);
+
+      it('returns the run while it exists', async () => {
+        const key = `repeated:${path}:${id}`;
+        const first = await create(key);
+
+        await expect(create(key)).resolves.toMatchObject({ id: first.id });
+      });
+
+      it('refuses the key once its run is deleted', async () => {
+        const key = `deleted:${path}:${id}`;
+        const first = await create(key);
+        await prisma.workflowExecution.update({
+          data: { isDeleted: true },
+          where: { id: first.id },
+        });
+
+        await expect(create(key)).rejects.toBeInstanceOf(ConflictException);
+        await expect(
+          prisma.workflowExecution.findMany({
+            select: { id: true, isDeleted: true },
+            where: { idempotencyKey: key, organizationId: id },
+          }),
+        ).resolves.toEqual([{ id: first.id, isDeleted: true }]);
+      });
     });
   },
 );
