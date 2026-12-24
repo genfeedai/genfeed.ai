@@ -164,7 +164,7 @@ describe('ClipperInputForm', () => {
     const reviewFirst = screen.getByRole('button', {
       name: /review highlights first/i,
     });
-    expect(reviewFirst).toHaveClass('capitalize');
+    expect(reviewFirst).toHaveClass('normal-case');
     fireEvent.click(reviewFirst);
 
     expect(props.onAnalyze).toHaveBeenCalledTimes(1);

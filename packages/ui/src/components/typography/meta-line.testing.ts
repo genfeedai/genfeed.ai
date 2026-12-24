@@ -6,11 +6,22 @@ import type { MatcherFunction } from '@testing-library/react';
  * which reads one element's own text nodes, cannot find the line.
  */
 export function metaLineText(expected: string | RegExp): MatcherFunction {
+  const matchesText = (text: string): boolean =>
+    typeof expected === 'string' ? text === expected : expected.test(text);
+
   const matches = (node: Element): boolean => {
     const text = (node.textContent ?? '').replace(/\s+/g, ' ').trim();
-    return typeof expected === 'string'
-      ? text === expected
-      : expected.test(text);
+    if (matchesText(text)) {
+      return true;
+    }
+    if (node.getAttribute('data-slot') === 'meta-line') {
+      const joined = Array.from(node.children)
+        .map((child) => (child.textContent ?? '').replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .join(' · ');
+      return matchesText(joined);
+    }
+    return false;
   };
 
   return (_content, element) =>

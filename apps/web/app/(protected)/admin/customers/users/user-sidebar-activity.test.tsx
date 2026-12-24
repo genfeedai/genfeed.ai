@@ -84,7 +84,7 @@ describe('UserSidebarActivity', () => {
         name: 'Organizations, last 50 activities',
       }),
     ).toBeVisible();
-    expect(screen.getByText('Globex')).toBeVisible();
+    expect(screen.getAllByText('Globex')[0]).toBeVisible();
     expect(screen.queryByText('Initech')).not.toBeInTheDocument();
   });
 

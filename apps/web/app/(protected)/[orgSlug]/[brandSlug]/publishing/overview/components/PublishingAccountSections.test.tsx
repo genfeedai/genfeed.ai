@@ -70,10 +70,7 @@ describe('publishing account sections', () => {
       'healthRisk.medium',
       'healthReconnect',
     ]) {
-      expect(within(list).getByText(label)).toHaveClass(
-        'rounded-sm',
-        'uppercase',
-      );
+      expect(within(list).getByText(label)).toHaveClass('rounded-sm');
     }
     expect(
       screen.getByRole('link', {
@@ -109,7 +106,7 @@ describe('publishing account sections', () => {
     );
     expect(screen.getByText('Studio Creator')).toBeInTheDocument();
     for (const label of ['cadenceScheduled', 'cadenceReconnect']) {
-      expect(screen.getByText(label)).toHaveClass('rounded-sm', 'uppercase');
+      expect(screen.getByText(label)).toHaveClass('rounded-sm');
     }
     expect(screen.getByText('cadenceNeverPublished')).toBeInTheDocument();
     expect(

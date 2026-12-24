@@ -154,7 +154,7 @@ describe('DiscoveryOrgBrandGate', () => {
 
     const [moonrise, paperclip] = screen.getAllByTestId('discovery-brand-card');
 
-    expect(moonrise).toHaveTextContent('@moonrise · 2 platforms');
+    expect(moonrise).toHaveTextContent('@moonrise 2 platforms');
     expect(paperclip).toHaveTextContent('@paperclip');
     expect(paperclip).not.toHaveTextContent('platform');
     // No logo: the avatar frame shows the initials, never an empty box.

@@ -179,7 +179,7 @@ describe('IngredientReviewPanel (#9948)', () => {
 
     render(<IngredientReviewPanel ingredient={ASSET} />);
     const approve = await screen.findByRole('button', { name: 'Approve' });
-    expect(approve).toHaveClass('capitalize');
+    expect(approve).toHaveClass('normal-case');
     await user.click(approve);
 
     await waitFor(() => expect(mocks.approve).toHaveBeenCalledWith('task-1'));

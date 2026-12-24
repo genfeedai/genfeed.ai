@@ -97,7 +97,7 @@ describe('PostCardFooter', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes');
     const save = screen.getByRole('button', { name: 'Save' });
-    expect(save).toHaveClass('capitalize');
+    expect(save).toHaveClass('normal-case');
     fireEvent.click(save);
     expect(onSave).toHaveBeenCalledOnce();
   });

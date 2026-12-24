@@ -195,7 +195,7 @@ describe('FoldersSidebar navigation tree', () => {
     expect(input).toHaveValue('PAdel');
     const save = screen.getByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
-    expect(save).toHaveClass('capitalize');
+    expect(save).toHaveClass('normal-case');
 
     await user.clear(input);
     await user.type(input, '  Padel  ');

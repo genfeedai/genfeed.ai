@@ -320,8 +320,7 @@ describe('IngredientsMediaGrid', () => {
 
     const heading = screen.getByTestId('ingredient-time-group-heading');
 
-    expect(heading).toHaveTextContent('September 2026');
-    expect(heading).toHaveTextContent('· 2');
+    expect(heading).toHaveTextContent('September 2026 2');
     expect(heading).toHaveClass('bg-background', 'sticky');
     expect(heading.className).not.toContain('backdrop-blur');
     expect(heading.getAttribute('style')).toContain(
