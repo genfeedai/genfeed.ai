@@ -1,3 +1,4 @@
+import { describeDeliveryFailureCause } from '@api/services/notifications/delivery-failure-cause.util';
 import {
   SystemNotificationDeliveryError,
   systemNotificationStatusCode,
@@ -498,7 +499,10 @@ export class NotificationsService {
       this.logger.error(
         `${this.constructorName} synchronous email delivery failed`,
         new Error('Synchronous email provider request failed'),
-        statusCode === undefined ? undefined : { statusCode },
+        {
+          ...describeDeliveryFailureCause(error),
+          ...(statusCode === undefined ? {} : { statusCode }),
+        },
       );
       throw new EmailDeliveryError(
         explicitRetryability ?? isRetryableEmailDeliveryStatus(statusCode),
@@ -575,6 +579,7 @@ export class NotificationsService {
         {
           action: request.message.action,
           channel: request.message.type,
+          ...describeDeliveryFailureCause(error),
           ...(statusCode === undefined ? {} : { statusCode }),
         },
       );
@@ -650,6 +655,7 @@ export class NotificationsService {
         new Error('Push delivery request failed'),
         {
           messageCount: request.messages.length,
+          ...describeDeliveryFailureCause(error),
           ...(statusCode === undefined ? {} : { statusCode }),
         },
       );
