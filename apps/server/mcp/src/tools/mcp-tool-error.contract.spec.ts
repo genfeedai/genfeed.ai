@@ -281,6 +281,14 @@ describe('MCP tool error contract', () => {
     },
   );
 
+  it('sends nobody to check_job when the refused video will not finish', () => {
+    const result = toMcpToolErrorResult(
+      'fal reported insufficient credit for this request. The video job asset-1 failed and will not finish.',
+    );
+    expect(result?.structuredContent.code).toBe('provider_out_of_credit');
+    expect(result?.content[0].text).not.toContain('check_job');
+  });
+
   it('retains the check_job warning when the provider refusal left a persisted video', () => {
     const result = toMcpToolErrorResult(
       'Provider out of credit: Replicate reported insufficient credit for this request. The video job asset-1 was created and may still finish. Check it with check_job before retrying: a retry can create and bill a second job.',

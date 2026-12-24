@@ -203,6 +203,7 @@ export class VideoGenerationService {
       throw PersistedVideoGenerationException.from(
         error,
         context.pendingIngredientIds,
+        context.isFailureConfirmed,
       );
     }
   }

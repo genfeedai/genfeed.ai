@@ -1,5 +1,6 @@
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { BeatApiConfirmedFailureError } from '@api/services/integrations/beatapi/beatapi.service';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { FalRequestFailedError } from '@api/services/integrations/fal/errors/fal-request-failed.error';
 import { FliqSubmissionRejectedError } from '@api/services/integrations/fliq/fliq.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
@@ -29,6 +30,7 @@ export function isKnownVideoDispatchFailure(error: unknown): boolean {
     (isAxiosError(error) &&
       [400, 401, 403, 404, 422, 429].includes(error.response?.status ?? 0)) ||
     error instanceof BeatApiConfirmedFailureError ||
+    error instanceof FalOutOfCreditError ||
     error instanceof FalRequestFailedError ||
     error instanceof FalValidationError ||
     (error instanceof HiggsFieldProviderError &&
@@ -91,6 +93,7 @@ export function toVideoDispatchException(
         title: 'Provider out of credit',
       },
       HttpStatus.BAD_GATEWAY,
+      { cause: error },
     );
   }
   if (!isReplicateSubmissionRejected(error)) return error;

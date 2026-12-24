@@ -1988,6 +1988,28 @@ describe('AgentMediaGenerationToolHandler generateVideo', () => {
     });
   });
 
+  it('reports a job the provider refused as failed, not as processing', async () => {
+    const { gateway, handler } = createHandler();
+    gateway.generateVideo.mockRejectedValue(
+      PersistedVideoGenerationException.from(
+        new Error('refused'),
+        ['video-created'],
+        true,
+      ),
+    );
+
+    const result = await handler.generate(
+      { type: 'video', prompt: 'red apple' },
+      context,
+    );
+
+    expect(result.data).toMatchObject({
+      id: 'video-created',
+      status: 'failed',
+    });
+    expect(result.error).not.toContain('may still finish');
+  });
+
   it('keeps the plain error when no job was created', async () => {
     const { gateway, handler } = createHandler();
     gateway.generateVideo.mockRejectedValue(

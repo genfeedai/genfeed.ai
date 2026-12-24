@@ -4,6 +4,7 @@ import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
+import { FalOutOfCreditError } from '../errors/fal-out-of-credit.error';
 import { FalRequestFailedError } from '../errors/fal-request-failed.error';
 
 const falConfig = vi.fn();
@@ -133,10 +134,13 @@ describe('FalService', () => {
         url: 'https://cdn.test/a.png',
         width: 512,
       });
-      expect(falSubscribe).toHaveBeenCalledWith('fal-ai/flux', {
-        input: { prompt: 'a cat' },
-        logs: false,
-      });
+      expect(falSubscribe).toHaveBeenCalledWith(
+        'fal-ai/flux',
+        expect.objectContaining({
+          input: { prompt: 'a cat' },
+          logs: false,
+        }),
+      );
     });
 
     it('falls back to a singular image field', async () => {
@@ -890,5 +894,100 @@ describe('fal transform outputs', () => {
       state: 'completed',
       asset: { url: 'https://cdn.example/out' },
     });
+  });
+});
+
+describe('FalService without account credit', () => {
+  const detail =
+    'User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing.';
+  const restRefusal = (text = detail) =>
+    Object.assign(new Error('Request failed with status code 403'), {
+      isAxiosError: true,
+      response: { data: { detail: text }, status: 403 },
+    });
+  const clientRefusal = (text = detail) =>
+    Object.assign(new Error('Forbidden'), {
+      body: { detail: text },
+      name: 'ApiError',
+      status: 403,
+    });
+  const caught = (work: Promise<unknown>) =>
+    work.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it.each(['image', 'video', 'run', 'queue'])(
+    'names the refusal and flags our own account (%s)',
+    async (kind) => {
+      const { service, post, loggerService } = createHarness();
+      falSubscribe.mockRejectedValue(clientRefusal());
+      post.mockReturnValue(throwError(() => restRefusal()));
+
+      const error = await caught(
+        {
+          image: () => service.generateImage('fal-ai/flux', {}),
+          queue: () => service.submitQueuedMedia('fal-ai/wan', {}),
+          run: () => service.run('fal-ai/music', {}),
+          video: () => service.generateVideo('fal-ai/wan', {}),
+        }[kind]?.() as Promise<unknown>,
+      );
+
+      expect(error).toBeInstanceOf(FalOutOfCreditError);
+      expect(error).toMatchObject({
+        providerBalance: { failure: 'insufficient-credit', provider: 'fal' },
+        status: 502,
+      });
+      expect(JSON.stringify([error, String(error)])).not.toMatch(
+        /billing|locked/i,
+      );
+      expect(loggerService.error).toHaveBeenCalledWith(
+        expect.stringContaining('out of credit'),
+        error,
+      );
+    },
+  );
+
+  it.each(['image', 'queue'])(
+    "blames a customer's own key without flagging our account (%s)",
+    async (kind) => {
+      const { service, post } = createHarness();
+      post.mockReturnValue(throwError(() => restRefusal()));
+
+      const error = await caught(
+        kind === 'image'
+          ? service.generateImage('fal-ai/flux', {}, 'customer-key')
+          : service.submitQueuedMedia('fal-ai/wan', {}, 'customer-key'),
+      );
+
+      expect(error).toBeInstanceOf(FalOutOfCreditError);
+      expect(error).toMatchObject({ providerBalance: undefined, status: 400 });
+      expect((error as Error).message).toContain('Your fal account');
+    },
+  );
+
+  it('leaves every other 403 as it is', async () => {
+    const { service, post } = createHarness();
+    const denied = restRefusal('You do not have access to this model.');
+    post.mockReturnValue(throwError(() => denied));
+
+    expect(await caught(service.submitQueuedMedia('fal-ai/wan', {}))).toBe(
+      denied,
+    );
+  });
+
+  it('does not call an accepted job refused when a later read is locked', async () => {
+    const { service } = createHarness();
+    const locked = clientRefusal();
+    falSubscribe.mockImplementation(
+      async (_model: string, options: { onEnqueue: (id: string) => void }) => {
+        options.onEnqueue('req-1');
+        throw locked;
+      },
+    );
+
+    expect(await caught(service.generateVideo('fal-ai/wan', {}))).toBe(locked);
   });
 });

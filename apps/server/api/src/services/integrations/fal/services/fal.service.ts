@@ -1,3 +1,7 @@
+import {
+  FalOutOfCreditError,
+  isFalExhaustedBalance,
+} from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { FalRequestFailedError } from '@api/services/integrations/fal/errors/fal-request-failed.error';
 import type {
   FalRequestEnqueued,
@@ -174,14 +178,7 @@ export class FalService {
         this.ensureConfigured();
         await onProviderSubmissionStarted?.();
         const enqueued = this.trackEnqueue(modelId, onRequestEnqueued);
-        const result = await this.withSubscribeTimeout(
-          modelId,
-          fal.subscribe(modelId, {
-            input,
-            logs: false,
-            ...(enqueued.onEnqueue ? { onEnqueue: enqueued.onEnqueue } : {}),
-          }),
-        );
+        const result = await this.subscribe(modelId, input, enqueued.onEnqueue);
         await enqueued.settled();
         data = result.data as FalResponseData;
       }
@@ -231,6 +228,8 @@ export class FalService {
         headers: { Authorization: `Key ${apiKey}` },
         timeout: 30_000,
       }),
+    ).catch((error: unknown) =>
+      this.rejectSubmission(error, Boolean(apiKeyOverride)),
     );
     const data = z
       .object({ request_id: z.string().min(1) })
@@ -323,13 +322,10 @@ export class FalService {
           return onRequestEnqueued?.(ref);
         });
         try {
-          const result = await this.withSubscribeTimeout(
+          const result = await this.subscribe(
             modelId,
-            fal.subscribe(modelId, {
-              input,
-              logs: false,
-              ...(enqueued.onEnqueue ? { onEnqueue: enqueued.onEnqueue } : {}),
-            }),
+            input,
+            enqueued.onEnqueue,
           );
           await enqueued.settled();
           data = result.data as FalResponseData;
@@ -394,13 +390,7 @@ export class FalService {
 
     this.ensureConfigured();
 
-    const result = await this.withSubscribeTimeout(
-      modelId,
-      fal.subscribe(modelId, {
-        input,
-        logs: false,
-      }),
-    );
+    const result = await this.subscribe(modelId, input);
 
     return result.data as Record<string, unknown>;
   }
@@ -490,7 +480,7 @@ export class FalService {
           },
         },
       ),
-    );
+    ).catch((error: unknown) => this.rejectSubmission(error, true));
 
     const requestId = submitRes.data?.request_id;
     if (!requestId) {
@@ -621,6 +611,47 @@ export class FalService {
       );
     }
     throw timeoutError;
+  }
+
+  /**
+   * Rethrows a failed submission, naming the one refusal that means the
+   * account has no credit. Every caller submits through here, so an empty
+   * platform account is always logged, even by callers that only warn.
+   */
+  private rejectSubmission(error: unknown, isCustomerKey: boolean): never {
+    if (!isFalExhaustedBalance(error)) throw error;
+    const refusal = new FalOutOfCreditError({ isCustomerKey });
+    if (!isCustomerKey) {
+      this.loggerService.error(
+        `${this.logContext} platform account is out of credit`,
+        refusal,
+      );
+    }
+    throw refusal;
+  }
+
+  /** Runs a request on the platform key and waits for its output. */
+  private async subscribe(
+    modelId: string,
+    input: Record<string, unknown>,
+    onEnqueue?: (requestId: string) => void,
+  ) {
+    let isAccepted = false;
+    return this.withSubscribeTimeout(
+      modelId,
+      fal.subscribe(modelId, {
+        input,
+        logs: false,
+        onEnqueue: (requestId) => {
+          isAccepted = true;
+          onEnqueue?.(requestId);
+        },
+      }),
+    ).catch((error: unknown) => {
+      // Once fal took the job, a refused status read does not end it.
+      if (isAccepted) throw error;
+      return this.rejectSubmission(error, false);
+    });
   }
 
   private async withSubscribeTimeout<T>(

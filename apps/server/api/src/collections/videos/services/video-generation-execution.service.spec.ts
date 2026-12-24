@@ -10,6 +10,7 @@ import {
   BeatApiConfirmedFailureError,
   BeatApiSubmissionUncertainError,
 } from '@api/services/integrations/beatapi/beatapi.service';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { FalRequestFailedError } from '@api/services/integrations/fal/errors/fal-request-failed.error';
 import { FliqSubmissionRejectedError } from '@api/services/integrations/fliq/fliq.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
@@ -1496,6 +1497,28 @@ describe('VideoGenerationExecutionService', () => {
         state.generationBilling.releaseOutput,
       ).toHaveBeenCalledExactlyOnceWith('ingredient-2', 'org-1');
     });
+
+    it.each([
+      [new FalOutOfCreditError({ isCustomerKey: false }), true],
+      [new Error('socket hang up after submission'), undefined],
+    ])(
+      'confirms the failure only when fal refused the job (%s)',
+      async (error, isConfirmed) => {
+        const state = createHarness();
+        state.providerDispatchService.dispatch.mockImplementation(
+          async (params) => {
+            params.onProviderSubmissionStarted();
+            throw error;
+          },
+        );
+        const context = buildContext({
+          pendingIngredientIds: ['ingredient-1'],
+        });
+
+        await expect(state.service.execute(context)).rejects.toBe(error);
+        expect(context.isFailureConfirmed).toBe(isConfirmed);
+      },
+    );
 
     it.each([
       [429, 'Provider throttled', HttpStatus.SERVICE_UNAVAILABLE],

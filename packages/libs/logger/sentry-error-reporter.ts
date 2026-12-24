@@ -174,6 +174,30 @@ function readProviderBalanceFailure(
     : null;
 }
 
+/** Wrappers around one provider error: job id, client-facing exception. */
+const MAX_CAUSE_DEPTH = 5;
+
+/** The balance failure an error carries itself or as the cause it wraps. */
+export function findCausedProviderBalanceFailure(
+  error: unknown,
+): ProviderBalanceFailure | null {
+  let current = error;
+  for (let depth = 0; depth < MAX_CAUSE_DEPTH; depth += 1) {
+    const balance = readProviderBalanceFailure(current);
+    if (balance) return balance;
+    if (!(current instanceof Error)) return null;
+    current = current.cause;
+  }
+  return null;
+}
+
+/** One issue per provider, whichever call site or filter reports it. */
+export function providerBalanceFingerprint(
+  balance: ProviderBalanceFailure,
+): string[] {
+  return ['provider-balance', balance.provider];
+}
+
 /**
  * Callers pass the caught exception either as the trace or as the `error`
  * field of a context object, like the HTTP status reads above.
@@ -182,9 +206,9 @@ function findProviderBalanceFailure(
   trace: unknown,
 ): ProviderBalanceFailure | null {
   return (
-    readProviderBalanceFailure(trace) ??
+    findCausedProviderBalanceFailure(trace) ??
     (trace && typeof trace === 'object' && 'error' in trace
-      ? readProviderBalanceFailure((trace as { error: unknown }).error)
+      ? findCausedProviderBalanceFailure((trace as { error: unknown }).error)
       : null)
   );
 }
@@ -237,7 +261,7 @@ export function buildLoggedErrorReport(
       ...(input.errorData !== undefined && { loggedError: input.errorData }),
     },
     fingerprint: balance
-      ? ['provider-balance', balance.provider]
+      ? providerBalanceFingerprint(balance)
       : (malformedRequest ?? [
           'logger.error',
           normalizeErrorMessageForFingerprint(input.message),

@@ -1,3 +1,4 @@
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { describe, expect, it, vi } from 'vitest';
 import { AgentFalTransformService } from './agent-fal-transform.service';
 
@@ -285,4 +286,22 @@ it('refuses unknown frame counts and releases the hold on submission failure', a
     organizationId: 'org',
   });
   expect(credits.settleReservation).not.toHaveBeenCalled();
+});
+
+it('says fal is out of credit instead of asking the caller to check fal', async () => {
+  const { service, credits, submitQueuedMedia } = harness();
+  submitQueuedMedia.mockRejectedValueOnce(
+    new FalOutOfCreditError({ isCustomerKey: false }),
+  );
+
+  const result = await service.run(
+    'video_sfx',
+    { maximumCredits: 500, prompt: 'ball', videoId: 'source' },
+    ctx,
+  );
+
+  expect(result).toMatchObject({ creditsUsed: 0, success: false });
+  expect(result.error).toContain('Provider out of credit');
+  expect(result.error).not.toContain('unconfirmed');
+  expect(credits.releaseReservation).toHaveBeenCalledTimes(1);
 });

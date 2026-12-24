@@ -184,6 +184,22 @@ describe('AllExceptionFilter', () => {
     expect(Sentry.captureException).toHaveBeenCalledWith(exception);
   });
 
+  it('groups an empty provider account into one issue across routes', () => {
+    const exception = PersistedVideoGenerationException.from(
+      Object.assign(new Error('no credit'), {
+        providerBalance: { failure: 'insufficient-credit', provider: 'fal' },
+      }),
+      ['video-1'],
+    );
+
+    filter.catch(exception, mockArgumentsHost);
+
+    expect(Sentry.captureException).toHaveBeenCalledWith(
+      exception,
+      expect.objectContaining({ fingerprint: ['provider-balance', 'fal'] }),
+    );
+  });
+
   it('should not capture exceptions that resolve to a 4xx status', () => {
     const exception = {
       getResponse: () => ({ message: 'Cannot POST /' }),
