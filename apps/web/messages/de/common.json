@@ -2237,6 +2237,46 @@
     "getMacApp": "Mac-App laden",
     "notSignedIn": "Das geht noch nicht: Sie sind nicht angemeldet und haben keine Credits.",
     "signInAndBuy": "Anmelden und Credits kaufen",
-    "messageKept": "Ihre Nachricht bleibt erhalten."
+    "messageKept": "Ihre Nachricht bleibt erhalten.",
+    "examples": {
+      "video": "Video",
+      "image": "Bild",
+      "views": "Aufrufe",
+      "engagements": "Interaktionen",
+      "followers": "Follower",
+      "posts": "Beiträge",
+      "likes": "Likes",
+      "comments": "Kommentare",
+      "topPosts": "Top-Beiträge",
+      "emptyTitle": "Gerade keine Beispiele verfügbar",
+      "emptyDescription": "Die öffentlichen Beiträge von Genfeed konnten nicht geladen werden. Versuche es in einer Minute erneut oder melde dich an und starte mit eigenen.",
+      "library": {
+        "title": "Aus der Bibliothek von Genfeed",
+        "description": "Mit Genfeed erstellt und veröffentlicht. Melde dich an, um deine eigene Bibliothek zu sehen.",
+        "ideas": {
+          "first": "Eine Videoanzeige für ein Produkt erstellen",
+          "second": "Aus einer Idee ein Karussell machen",
+          "third": "Ein Foto animieren"
+        }
+      },
+      "publishing": {
+        "title": "Der Kalender von Genfeed",
+        "description": "Was Genfeed auf den eigenen Kanälen veröffentlicht hat. Melde dich an, um deine Beiträge zu planen.",
+        "ideas": {
+          "first": "Eine Woche mit Beiträgen planen",
+          "second": "Einen Launch planen",
+          "third": "Drei Beiträge für X schreiben"
+        }
+      },
+      "analytics": {
+        "title": "Die Ergebnisse von Genfeed",
+        "description": "Echte Zahlen der Beiträge von Genfeed. Melde dich an, um deine zu sehen.",
+        "ideas": {
+          "first": "Welche meiner Beiträge liefen am besten?",
+          "second": "Mehr Beiträge wie meinen besten schreiben",
+          "third": "Wann sollte ich posten?"
+        }
+      }
+    }
   }
 }

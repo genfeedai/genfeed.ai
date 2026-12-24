@@ -3,6 +3,7 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { AgentThreadOwnerFilter } from '@genfeedai/contracts/enums';
 import type { AppRailItemConfig } from '@genfeedai/contracts/interfaces/ui/app-rail.interface';
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import SidebarSearchTrigger from '@/components/menus/sidebar-search-trigger/SidebarSearchTrigger';
@@ -15,27 +16,39 @@ import RailAccountFrame from '@/components/shell/app-rail/RailAccountFrame';
 import AppSidebarFrame from '@/components/shell/app-sidebar/AppSidebarFrame';
 import AppSidebarMore from '@/components/shell/app-sidebar/AppSidebarMore';
 import AgentThreadsPanelView from '@/components/workspace-shell/AgentThreadsPanelView';
+import {
+  isSignedOutExampleSection,
+  SIGNED_OUT_EXAMPLE_SECTIONS,
+} from './examples/signed-out-example-sections';
+import type { SignedOutExampleSection } from './props/signed-out-examples.props';
 import type { SignedOutSidebarProps } from './props/signed-out-start.props';
 import { useSignedOutAccount } from './signed-out-account.context';
 
 const AGENT_APP_ID = 'agent';
 const CALENDAR_APP_ID = 'publishing';
 /** The pages a new account starts with, in the signed-in order. */
-const SHOWN_APP_IDS = ['library', CALENDAR_APP_ID, 'analytics'];
+const SHOWN_APP_IDS: readonly SignedOutExampleSection[] = [
+  'library',
+  CALENDAR_APP_ID,
+  'analytics',
+];
 
 const SHOWN_APPS = SHOWN_APP_IDS.flatMap((id) =>
-  APP_RAIL_REGISTRY.filter((app) => app.id === id),
+  APP_RAIL_REGISTRY.filter((app) => app.id === id).map((app) => ({
+    app,
+    href: SIGNED_OUT_EXAMPLE_SECTIONS[id].href,
+  })),
 );
 
 /** The rest of the app, with the platform's default switches. */
 const MORE_APPS = APP_RAIL_REGISTRY.filter(
   (app) =>
     app.id !== AGENT_APP_ID &&
-    !SHOWN_APP_IDS.includes(app.id) &&
+    !isSignedOutExampleSection(app.id) &&
     isAppRailItemEnabled(app, {}),
 );
 
-/** The app's own sidebar with no threads in it. Its pages lead to sign-in. */
+/** The app's own sidebar with no threads in it. Its pages show examples. */
 export default function SignedOutSidebar({
   isNewThreadOpen,
   onClose,
@@ -46,6 +59,7 @@ export default function SignedOutSidebar({
   const translateRail = useTranslations('common.appRail');
   const translateSidebar = useTranslations('common.sidebar');
   const { onSignIn, signInHref, signUpHref } = useSignedOutAccount();
+  const pathname = usePathname();
   const [ownerFilter, setOwnerFilter] = useState(AgentThreadOwnerFilter.ALL);
 
   const toPage = (app: AppRailItemConfig) => ({
@@ -91,7 +105,11 @@ export default function SignedOutSidebar({
           })}
         />
       }
-      pages={SHOWN_APPS.map(toPage)}
+      pages={SHOWN_APPS.map(({ app, href }) => ({
+        ...toPage(app),
+        href,
+        isActive: pathname === href,
+      }))}
       search={
         onClose ? (
           <SidebarSearchTrigger label={translateSidebar('search')} />

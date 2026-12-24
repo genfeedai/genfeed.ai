@@ -29,6 +29,7 @@ import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desk
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
 import type { SignedOutThreadProps } from './props/signed-out-start.props';
 import { useSignedOutAccount } from './signed-out-account.context';
+import { useSignedOutThread } from './signed-out-thread.context';
 
 const NO_DRAG = { isActive: false };
 
@@ -43,12 +44,8 @@ function scrollReplyIntoView(reply: HTMLDivElement | null) {
 }
 
 /** The agent's new thread and its first messages, up to the sign-in step. */
-export default function SignedOutThread({
-  messages,
-  onDraftChange,
-  onSend,
-  techniques,
-}: SignedOutThreadProps) {
+export default function SignedOutThread({ techniques }: SignedOutThreadProps) {
+  const { messages, onDraftChange, onSend } = useSignedOutThread();
   const t = useTranslations('common.signedOutStart');
   const translateStart = useTranslations('common.agentWorkspace.start');
   const translateChat = useTranslations('agent.fullPage');

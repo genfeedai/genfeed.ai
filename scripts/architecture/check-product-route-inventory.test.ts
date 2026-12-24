@@ -284,12 +284,13 @@ describe('runCheckProductRouteInventory', () => {
     // Analytics gained Short links, per brand and per organization (#13577).
     // Login gained its signed-out start page (/login/start, #13757).
     // A chat app's private link opens its own consent page (/oauth/chat, #8198).
+    // The start page gained Library, Calendar and Analytics examples (#14428).
     expect(runCheckProductRouteInventory()).toMatchObject({
-      appPublicRouteCount: 28,
+      appPublicRouteCount: 31,
       issues: [],
       protectedPageCount: 253,
       protectedRouteCount: 282,
-      publicRouteCount: 162,
+      publicRouteCount: 165,
       websitePublicRouteCount: 134,
     });
   });

@@ -2237,6 +2237,46 @@
     "getMacApp": "Obtener la app para Mac",
     "notSignedIn": "Todavía no puedo hacerlo: no has iniciado sesión y no tienes créditos.",
     "signInAndBuy": "Iniciar sesión y comprar créditos",
-    "messageKept": "Tu mensaje se ha guardado."
+    "messageKept": "Tu mensaje se ha guardado.",
+    "examples": {
+      "video": "Vídeo",
+      "image": "Imagen",
+      "views": "Visualizaciones",
+      "engagements": "Interacciones",
+      "followers": "Seguidores",
+      "posts": "Publicaciones",
+      "likes": "Me gusta",
+      "comments": "Comentarios",
+      "topPosts": "Mejores publicaciones",
+      "emptyTitle": "No hay ejemplos que mostrar ahora",
+      "emptyDescription": "No pudimos cargar las publicaciones públicas de Genfeed. Inténtalo de nuevo en un minuto o inicia sesión para crear las tuyas.",
+      "library": {
+        "title": "De la biblioteca de Genfeed",
+        "description": "Creado y publicado con Genfeed. Inicia sesión para ver tu biblioteca.",
+        "ideas": {
+          "first": "Crear un anuncio en vídeo de un producto",
+          "second": "Convertir una idea en un carrusel",
+          "third": "Animar una foto"
+        }
+      },
+      "publishing": {
+        "title": "El calendario de Genfeed",
+        "description": "Lo que Genfeed publicó en sus propios canales. Inicia sesión para planificar tus publicaciones.",
+        "ideas": {
+          "first": "Planificar una semana de publicaciones",
+          "second": "Programar un lanzamiento",
+          "third": "Escribir tres publicaciones para X"
+        }
+      },
+      "analytics": {
+        "title": "Los resultados de Genfeed",
+        "description": "Cifras reales de las publicaciones de Genfeed. Inicia sesión para ver las tuyas.",
+        "ideas": {
+          "first": "¿Qué publicaciones mías funcionaron mejor?",
+          "second": "Escribir más publicaciones como la mejor",
+          "third": "¿Cuándo debería publicar?"
+        }
+      }
+    }
   }
 }
