@@ -51,8 +51,9 @@ describe('brand analytics without a conversation thread', () => {
     } as never,
     {
       getPostAnalyticsSummary: async (id: string) => ({
-        platforms: id === 'measured' ? { twitter: { totalViews: 0 } } : {},
-        totalViews: 0,
+        platforms: id === 'pending' ? {} : { twitter: { totalViews: 0 } },
+        totalImpressions: { 'text-post': 15, video: 121 }[id] ?? null,
+        totalViews: id === 'video' ? 31 : 0,
         totalComments: 0,
         totalLikes: 0,
         avgEngagementRate: 0,
@@ -177,6 +178,27 @@ describe('brand analytics without a conversation thread', () => {
       metricsAvailable: true,
       summary: { totalViews: 0 },
     });
+  });
+  it.each([
+    ['measured', [['Views', 0]]],
+    ['text-post', [['Impressions', 15]]],
+    [
+      'video',
+      [
+        ['Views', 31],
+        ['Impressions', 121],
+      ],
+    ],
+  ])('labels how often a %s was seen', async (postId, expected) => {
+    const result = await handler.getAnalytics({ postId }, actor);
+    const metrics = result.nextActions?.[0]?.metrics as
+      | { items: { label: string; value: number }[] }
+      | undefined;
+    expect(
+      metrics?.items
+        .filter(({ label }) => ['Views', 'Impressions'].includes(label))
+        .map(({ label, value }) => [label, value]),
+    ).toEqual(expected);
   });
   it('checks source post access even without a thread', async () => {
     await expect(

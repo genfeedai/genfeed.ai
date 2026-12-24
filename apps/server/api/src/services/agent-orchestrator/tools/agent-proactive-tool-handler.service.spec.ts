@@ -33,6 +33,17 @@ describe('AgentProactiveToolHandler', () => {
         totalSaves: 1,
         totalViews: 200,
       },
+      {
+        postId: 'post-2',
+        platform: 'TWITTER',
+        post: { description: 'Text post' },
+        impressions: 120,
+        totalLikes: 3,
+        totalComments: 0,
+        totalShares: 0,
+        totalSaves: 0,
+        totalViews: 0,
+      },
     ]);
     const handler = new AgentProactiveToolHandler(
       {} as never,
@@ -64,9 +75,22 @@ describe('AgentProactiveToolHandler', () => {
     expect(result).toMatchObject({
       success: true,
       data: {
-        totalPosts: 1,
+        totalPosts: 2,
         topPerformers: [
-          { id: 'post-1', engagement: 14, views: 200, platform: 'instagram' },
+          {
+            id: 'post-1',
+            engagement: 14,
+            impressions: null,
+            views: 200,
+            platform: 'instagram',
+          },
+          {
+            id: 'post-2',
+            engagement: 3,
+            impressions: 120,
+            views: 0,
+            platform: 'twitter',
+          },
         ],
       },
     });

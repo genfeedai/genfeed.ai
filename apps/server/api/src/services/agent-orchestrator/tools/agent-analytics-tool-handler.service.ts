@@ -214,15 +214,24 @@ export class AgentAnalyticsToolHandler {
     return post ?? null;
   }
 
-  /** The four-metric card shared by every per-item analytics response. */
+  /** The metric card shared by every per-item analytics response. */
   private buildEngagementMetrics(summary: {
     avgEngagementRate: number;
     totalComments: number;
+    totalImpressions?: number | null;
     totalLikes: number;
     totalViews: number;
   }): Record<string, unknown> {
+    const impressions = summary.totalImpressions ?? null;
     return this.buildMetricItems([
-      { label: 'Views', value: summary.totalViews },
+      // X counts views only for video, so a text post has impressions and no
+      // views. Showing "0 views" there would read as nobody having seen it.
+      ...(impressions === null || summary.totalViews > 0
+        ? [{ label: 'Views', value: summary.totalViews }]
+        : []),
+      ...(impressions === null
+        ? []
+        : [{ label: 'Impressions', value: impressions }]),
       { label: 'Likes', value: summary.totalLikes },
       { label: 'Comments', value: summary.totalComments },
       {
