@@ -170,6 +170,7 @@ export const PLATFORM_PROVIDERS: readonly PlatformProvider[] = [
     name: 'BeatAPI',
     key: 'BEATAPI_API_KEY',
     billingUrl: 'https://beatapi.io/dashboard/billing',
+    permission: 'usage:read access',
     async read(http, key) {
       const usage = z.object({ credit_balance: z.number() });
       const result = await readBilling(
@@ -204,6 +205,7 @@ export const PLATFORM_PROVIDERS: readonly PlatformProvider[] = [
     name: 'Hedra',
     key: 'HEDRA_KEY',
     billingUrl: 'https://www.hedra.com/develop/billing',
+    permission: 'v3 API wallet access',
     async read(http, key) {
       const data = await readBilling(
         http,
@@ -307,7 +309,7 @@ export const PLATFORM_PROVIDERS: readonly PlatformProvider[] = [
     provider: 'fliq',
     name: 'Fliq',
     key: 'FLIQ_API_KEY',
-    billingUrl: 'https://letsfliq.com/pricing',
+    billingUrl: 'https://letsfliq.com/app/billing',
   },
   {
     provider: 'higgsfield',
