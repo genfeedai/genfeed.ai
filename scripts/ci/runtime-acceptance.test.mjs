@@ -5048,6 +5048,39 @@ for (const mediaKind of ['image', 'video'])
       0o600,
     );
   });
+test('group shutdown waits for absence after a transient EPERM probe', async (t) => {
+  let exiting = false;
+  t.mock.method(process, 'kill', (_group, signal) => {
+    if (signal === 'SIGTERM') {
+      exiting = true;
+      setImmediate(() => {
+        exiting = false;
+      });
+      return true;
+    }
+    throw Object.assign(new Error('group probe'), {
+      code: exiting ? 'EPERM' : 'ESRCH',
+    });
+  });
+  await stopVisualGroups([12345], {
+    term: 100,
+    kill: 100,
+    deadline: Date.now() + 1000,
+  });
+  assert.equal(exiting, false);
+});
+
+test('group shutdown never accepts persistent EPERM as absence', async (t) => {
+  t.mock.method(process, 'kill', (_group, signal) => {
+    if (signal !== 0) return true;
+    throw Object.assign(new Error('permission'), { code: 'EPERM' });
+  });
+  await assert.rejects(
+    stopVisualGroups([12345], { term: 0, kill: 0, deadline: Date.now() }),
+    { code: 'TERMINATION_UNCONFIRMED' },
+  );
+});
+
 for (const mediaKind of ['image', 'video'])
   test(`direct child close with surviving same-group descendant still requires actual group termination (${mediaKind})`, async (t) => {
     const directory = await fixture(t),
