@@ -117,7 +117,6 @@ export type { ConversationSidebarFilter } from './sidebar/ConversationSidebar';
 export {
   ConversationSidebarSearch,
   ConversationSidebarSection,
-  conversationSidebarRowClassName,
 } from './sidebar/ConversationSidebar';
 export type { StatusKey } from './tokens/status-colors';
 // Status & priority color tokens

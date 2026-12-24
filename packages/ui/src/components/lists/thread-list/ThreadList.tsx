@@ -220,6 +220,9 @@ export function ThreadListSubtitle({
  * picture shows the status as an icon in the picture's place. With a large
  * picture the status and the subtitle have a line each.
  *
+ * With an `href` the row is a link. Without one it is a button that opens the
+ * thread in place.
+ *
  * No border or fill until hover. On hover or keyboard focus the date gives way
  * to the ⋯ menu; touch shows both. The menu sits beside the link, not inside
  * it, so the row stays valid markup and a click on the menu never opens the
@@ -228,10 +231,16 @@ export function ThreadListSubtitle({
 export function ThreadListRow({
   actions,
   actionsLabel,
+  ariaLabel,
+  badge,
   'data-testid': dataTestId,
   href,
   isCurrent = false,
+  isDisabled = false,
   leading,
+  marker,
+  meta,
+  onIntentChange,
   onSelect,
   pictureSize = 'md',
   selection,
@@ -275,6 +284,88 @@ export function ThreadListRow({
     </span>
   ) : null;
 
+  const intentProps = onIntentChange
+    ? {
+        onBlur: () => onIntentChange(false),
+        onFocus: () => onIntentChange(true),
+        onPointerEnter: () => onIntentChange(true),
+        onPointerLeave: () => onIntentChange(false),
+      }
+    : undefined;
+  const targetClassName = cn(
+    'flex rounded-lg py-1.5 outline-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+    isLarge ? 'items-center gap-3 px-1.5' : 'items-start gap-2 px-2',
+    // The menu always shows on touch and keeps its own space there. With a
+    // hover pointer it covers the time, so the title gets that width.
+    hasActions && 'pr-10',
+    hasActions && time && '[@media(hover:hover)]:pr-2',
+  );
+  const content = (
+    <>
+      {hasPicture ? (
+        <span
+          className={cn('shrink-0 transition-opacity', checkboxYieldClassName)}
+        >
+          {leading}
+        </span>
+      ) : status ? (
+        <span
+          className={cn('mt-0.5 shrink-0', checkboxYieldClassName)}
+          {...(statusLabel
+            ? { 'aria-label': statusLabel, role: 'img' }
+            : { 'aria-hidden': true })}
+        >
+          <ThreadListStatusIcon status={status} />
+        </span>
+      ) : null}
+      <span className="flex min-w-0 flex-1 flex-col">
+        {isLarge ? (
+          <>
+            <span className="flex items-start gap-2">
+              {marker ? (
+                <span className="flex h-5 shrink-0 items-center">{marker}</span>
+              ) : null}
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                {title}
+              </span>
+              {timeLabel}
+            </span>
+            {statusLine ? (
+              <span className="truncate text-xs">{statusLine}</span>
+            ) : null}
+            {badge ? (
+              <span className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                  {subtitle}
+                </span>
+                <span className="shrink-0">{badge}</span>
+              </span>
+            ) : subtitle ? (
+              <span className="truncate text-xs text-muted-foreground">
+                {subtitle}
+              </span>
+            ) : null}
+            {meta ? <span className="mt-1 min-w-0">{meta}</span> : null}
+          </>
+        ) : (
+          <>
+            <span className="truncate text-sm text-foreground">{title}</span>
+            {statusLine || subtitle ? (
+              <span className="truncate text-xs text-muted-foreground">
+                {statusLine}
+                {statusLine && subtitle ? (
+                  <span aria-hidden="true"> · </span>
+                ) : null}
+                {subtitle}
+              </span>
+            ) : null}
+          </>
+        )}
+      </span>
+      {isLarge ? null : timeLabel}
+    </>
+  );
+
   return (
     <li
       className={cn(
@@ -283,90 +374,50 @@ export function ThreadListRow({
       )}
       data-testid={dataTestId}
     >
-      <Link
-        aria-current={isCurrent ? 'page' : undefined}
-        className={cn(
-          'flex rounded-lg py-1.5 outline-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-          isLarge ? 'items-center gap-3 px-1.5' : 'items-start gap-2 px-2',
-          // The menu always shows on touch and keeps its own space there. With a
-          // hover pointer it covers the time, so the title gets that width.
-          hasActions && 'pr-10',
-          hasActions && time && '[@media(hover:hover)]:pr-2',
-        )}
-        href={href}
-        onClick={
-          onSelect
-            ? (event) => {
-                // A modified click keeps the link's own behaviour (new tab).
-                if (
-                  event.metaKey ||
-                  event.ctrlKey ||
-                  event.shiftKey ||
-                  event.altKey ||
-                  event.button !== 0
-                ) {
-                  return;
+      {href === undefined ? (
+        <Button
+          aria-pressed={isCurrent}
+          ariaLabel={ariaLabel}
+          className={cn(targetClassName, 'w-full text-left')}
+          isDisabled={isDisabled}
+          onClick={onSelect}
+          // A title is what someone typed; buttons title-case by default.
+          textTransform="none"
+          variant={ButtonVariant.UNSTYLED}
+          withWrapper={false}
+          {...intentProps}
+        >
+          {content}
+        </Button>
+      ) : (
+        <Link
+          aria-current={isCurrent ? 'page' : undefined}
+          aria-label={ariaLabel}
+          className={targetClassName}
+          href={href}
+          onClick={
+            onSelect
+              ? (event) => {
+                  // A modified click keeps the link's own behaviour (new tab).
+                  if (
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey ||
+                    event.button !== 0
+                  ) {
+                    return;
+                  }
+                  event.preventDefault();
+                  onSelect();
                 }
-                event.preventDefault();
-                onSelect();
-              }
-            : undefined
-        }
-      >
-        {hasPicture ? (
-          <span
-            className={cn(
-              'shrink-0 transition-opacity',
-              checkboxYieldClassName,
-            )}
-          >
-            {leading}
-          </span>
-        ) : status ? (
-          <span
-            className={cn('mt-0.5 shrink-0', checkboxYieldClassName)}
-            {...(statusLabel
-              ? { 'aria-label': statusLabel, role: 'img' }
-              : { 'aria-hidden': true })}
-          >
-            <ThreadListStatusIcon status={status} />
-          </span>
-        ) : null}
-        <span className="flex min-w-0 flex-1 flex-col">
-          {isLarge ? (
-            <>
-              <span className="flex items-start gap-2">
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-                  {title}
-                </span>
-                {timeLabel}
-              </span>
-              {statusLine ? (
-                <span className="truncate text-xs">{statusLine}</span>
-              ) : null}
-              {subtitle ? (
-                <span className="truncate text-xs text-muted-foreground">
-                  {subtitle}
-                </span>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <span className="truncate text-sm text-foreground">{title}</span>
-              {statusLine || subtitle ? (
-                <span className="truncate text-xs text-muted-foreground">
-                  {statusLine}
-                  {statusLine && subtitle ? (
-                    <span aria-hidden="true"> · </span>
-                  ) : null}
-                  {subtitle}
-                </span>
-              ) : null}
-            </>
-          )}
-        </span>
-        {isLarge ? null : timeLabel}
-      </Link>
+              : undefined
+          }
+          {...intentProps}
+        >
+          {content}
+        </Link>
+      )}
       {selection ? (
         <Checkbox
           aria-label={selection.label}
