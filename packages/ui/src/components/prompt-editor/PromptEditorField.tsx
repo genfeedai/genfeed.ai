@@ -4,7 +4,7 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { PromptEditorFieldProps } from '@genfeedai/props/prompt-bars/prompt-editor.props';
 import type { Editor } from '@tiptap/core';
 import { Textarea } from '@ui/primitives/textarea';
-import { type ReactElement, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactElement, useRef, useState } from 'react';
 
 /** Adds what was typed before the editor was there to its document. */
 function addTextToEditor(editor: Editor, text: string): void {
@@ -27,13 +27,53 @@ export default function PromptEditorField({
   ariaLabel,
   className,
   isDisabled,
+  isSendWaiting = false,
   onEditor,
+  onEditorFilled,
+  onEarlySend,
+  onEarlyText,
   placeholder,
   renderEditor,
 }: PromptEditorFieldProps): ReactElement {
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState('');
   const [isEditorReady, setIsEditorReady] = useState(false);
+
+  const takeText = (typed: string) => {
+    setText(typed);
+    onEarlyText?.(typed);
+  };
+
+  // Takes over from `PromptEarlySendScript`: what was typed, and a send that
+  // was asked for, before React was there.
+  const takeOverField = (field: HTMLTextAreaElement | null) => {
+    if (!field?.dataset.promptEarly) {
+      return;
+    }
+    const isSendAsked = field.dataset.promptEarly === 'send';
+    delete field.dataset.promptEarly;
+    if (field.value) {
+      takeText(field.value);
+    }
+    if (isSendAsked) {
+      onEarlySend?.();
+    }
+  };
+
+  // Enter sends here as it does in the editor.
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (
+      event.key !== 'Enter' ||
+      event.shiftKey ||
+      event.nativeEvent.isComposing
+    ) {
+      return;
+    }
+    event.preventDefault();
+    if (event.currentTarget.value.trim()) {
+      onEarlySend?.();
+    }
+  };
 
   // Called while React puts the editor on the page: the field leaves before the
   // next paint, so the two are never seen together.
@@ -59,6 +99,7 @@ export default function PromptEditorField({
         editor.view.focus();
         editor.commands.setTextSelection(editor.state.doc.content.size);
       }
+      onEditorFilled?.();
     });
   };
 
@@ -71,16 +112,14 @@ export default function PromptEditorField({
             'min-h-9 min-w-0 flex-1 resize-none p-0 py-1.5 text-sm leading-6 placeholder:text-muted-foreground',
             className,
           )}
+          data-prompt-early="open"
           isDisabled={isDisabled}
+          isReadOnly={isSendWaiting}
           maxHeight={112}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => takeText(event.target.value)}
+          onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          // Typed before React arrived: the page's HTML takes input already.
-          ref={(field) => {
-            if (field?.value) {
-              setText(field.value);
-            }
-          }}
+          ref={takeOverField}
           textareaRef={fieldRef}
           value={text}
           variant="bare"

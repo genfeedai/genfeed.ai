@@ -65,7 +65,7 @@ describe('PromptEditorField', () => {
     const { rerender } = render(<Prompt editor={null} />);
     await userEvent.type(
       screen.getByRole('textbox', { name: 'Prompt' }),
-      'Make a reel{Enter}Keep it short',
+      'Make a reel{Shift>}{Enter}{/Shift}Keep it short',
     );
 
     const owned = createEditor();

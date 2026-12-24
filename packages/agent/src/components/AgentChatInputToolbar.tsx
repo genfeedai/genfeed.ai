@@ -26,6 +26,8 @@ export interface AgentChatInputToolbarProps {
   /** No text and no ready attachments: the mic owns the submit slot. */
   isEmptyComposer: boolean;
   isListening: boolean;
+  /** Sent before the editor was there; it goes out once it is. */
+  isSendWaiting?: boolean;
   isTranscribing: boolean;
   isUploading: boolean;
   /** The control for what this conversation makes things with. */
@@ -56,6 +58,7 @@ function AgentChatInputToolbarInner({
   isAgentControlsHidden = false,
   isEmptyComposer,
   isListening,
+  isSendWaiting = false,
   isTranscribing,
   isUploading,
   modelChoices,
@@ -143,7 +146,8 @@ function AgentChatInputToolbarInner({
                 ? 'Generate video'
                 : 'Send message'
         }
-        isDisabled={disabled || !hasEditor || !canSendMessage || isUploading}
+        isDisabled={disabled || !canSendMessage || isUploading}
+        isLoading={isSendWaiting}
         onClick={onSend}
         tooltip={willQueueFollowUp ? 'Queue follow-up (Enter)' : 'Send (Enter)'}
       />

@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { type ComponentProps, use, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const storeState = {
@@ -84,6 +84,35 @@ vi.mock('@genfeedai/agent/stores/agent-chat.store', () => ({
     selector(storeState),
 }));
 
+/** Set by a test that needs the time before the editor's code arrives. */
+const editorCode = vi.hoisted(() => ({
+  arrival: null as Promise<void> | null,
+}));
+
+vi.mock(
+  '@genfeedai/agent/components/AgentChatEditor',
+  async (importOriginal) => {
+    const { default: AgentChatEditor } =
+      await importOriginal<
+        typeof import('@genfeedai/agent/components/AgentChatEditor')
+      >();
+    return {
+      default: (props: ComponentProps<typeof AgentChatEditor>) => {
+        if (editorCode.arrival) {
+          use(editorCode.arrival);
+        }
+        return <AgentChatEditor {...props} />;
+      },
+    };
+  },
+);
+
+function holdEditorCode(): () => Promise<void> {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  editorCode.arrival = promise;
+  return () => act(async () => resolve());
+}
+
 import { AgentChatInput } from '@genfeedai/agent/components/AgentChatInput';
 import { ConversationComposerShellProvider } from '@genfeedai/agent/components/ConversationComposerShellContext';
 
@@ -111,6 +140,7 @@ describe('AgentChatInput', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    editorCode.arrival = null;
     storeState.activeThreadId = null;
     storeState.composerSeed = null;
     storeState.threads = [];
@@ -120,6 +150,54 @@ describe('AgentChatInput', () => {
     render(<AgentChatInput onSend={vi.fn()} />);
 
     expect(screen.getByTestId('agent-chat-input-shell')).toBeTruthy();
+  });
+
+  it('keeps a send from before the editor and sends the text once', async () => {
+    const deliverEditorCode = holdEditorCode();
+    const onSend = vi.fn(() => true);
+    render(<AgentChatInput onSend={onSend} />);
+    const field = screen.getByRole('textbox', { name: 'Conversation prompt' });
+    expect(field.tagName).toBe('TEXTAREA');
+    const send = screen.getByRole('button', { name: 'Send message' });
+    expect(send).toBeDisabled();
+
+    fireEvent.change(field, { target: { value: 'Make a reel' } });
+    expect(send).toBeEnabled();
+    fireEvent.click(send);
+    expect(send).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(send);
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(field).toHaveValue('Make a reel');
+    expect(onSend).not.toHaveBeenCalled();
+
+    await deliverEditorCode();
+    await waitFor(() => expect(onSend).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('textbox', { name: 'Conversation prompt' }),
+      ).toHaveTextContent(/^$/),
+    );
+    expect(onSend.mock.calls).toEqual([
+      ['Make a reel', undefined, undefined, expect.anything()],
+    ]);
+    expect(
+      screen.getByRole('button', { name: 'Send message' }),
+    ).not.toHaveAttribute('aria-busy');
+  });
+
+  it('keeps the text of an early send the host turns down', async () => {
+    const deliverEditorCode = holdEditorCode();
+    const onSend = vi.fn(() => false);
+    render(<AgentChatInput onSend={onSend} />);
+    const field = screen.getByRole('textbox', { name: 'Conversation prompt' });
+    fireEvent.change(field, { target: { value: 'Make a reel' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+
+    await deliverEditorCode();
+    await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
+    expect(
+      screen.getByRole('textbox', { name: 'Conversation prompt' }),
+    ).toHaveTextContent('Make a reel');
   });
 
   it('leaves the placeholder to the shared editor, so one that wraps is not cut off', () => {

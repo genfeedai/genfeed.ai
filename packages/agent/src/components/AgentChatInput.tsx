@@ -167,6 +167,8 @@ export function AgentChatInput({
     handleRemoveReference,
     handleInsertReference,
     handleSelectContentReference,
+    handleEarlyText,
+    handleEditorFilled,
     handleSend,
     handleShellPointerDown,
     hasAttachments,
@@ -174,6 +176,7 @@ export function AgentChatInput({
     isContentPickerOpen,
     isDragActive,
     isEmptyComposer,
+    isSendWaiting,
     isListening,
     isTranscribing,
     composerPlaceholder,
@@ -287,7 +290,11 @@ export function AgentChatInput({
           ariaLabel="Conversation prompt"
           className={cn('flex-1', onAccountNeeded && 'ph-no-capture ph-mask')}
           isDisabled={disabled}
+          isSendWaiting={isSendWaiting}
+          onEarlySend={handleToolbarSend}
+          onEarlyText={handleEarlyText}
           onEditor={setEditor}
+          onEditorFilled={handleEditorFilled}
           placeholder={composerPlaceholder}
           renderEditor={(field) => (
             <AgentChatEditor {...editorProps} {...field} />
@@ -302,6 +309,7 @@ export function AgentChatInput({
           isAgentControlsHidden={isAgentControlsHidden}
           isEmptyComposer={isEmptyComposer}
           isListening={isListening}
+          isSendWaiting={isSendWaiting}
           isTranscribing={isTranscribing}
           isUploading={isUploading}
           modelChoices={modelChoices}

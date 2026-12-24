@@ -26,8 +26,14 @@ export default function PromptBarSendButton({
     <Button
       {...buttonProps}
       ariaLabel={ariaLabel}
+      aria-busy={isLoading || undefined}
       aria-disabled={isAriaDisabled || undefined}
-      className={cn(PROMPT_BAR_ICON_BUTTON_CLASS, className)}
+      className={cn(
+        PROMPT_BAR_ICON_BUTTON_CLASS,
+        'aria-busy:animate-pulse',
+        className,
+      )}
+      data-prompt-send=""
       data-testid={testId}
       icon={icon ?? <ArrowUp className="size-3.5" />}
       isDisabled={isDisabled}

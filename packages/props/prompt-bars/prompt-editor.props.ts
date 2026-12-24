@@ -32,8 +32,16 @@ export interface PromptEditorFieldProps {
   ariaLabel: string;
   className?: string;
   isDisabled?: boolean;
+  /** A send waits for the editor, so the text stays as it was sent. */
+  isSendWaiting?: boolean;
   /** The editor is on the page. Called again if it is replaced. */
   onEditor: (editor: Editor) => void;
+  /** The editor holds what was typed before it was there. */
+  onEditorFilled?: () => void;
+  /** Send was asked for before the editor was there. */
+  onEarlySend?: () => void;
+  /** The text typed so far, before the editor is there. */
+  onEarlyText?: (text: string) => void;
   placeholder?: string;
   /** Draws the editor, or nothing while its code loads. */
   renderEditor: (field: {
