@@ -170,6 +170,7 @@ describe('PostGroupsService', () => {
       update: ReturnType<typeof vi.fn>;
       updateMany: ReturnType<typeof vi.fn>;
     };
+    postProviderPublishReceipt: { findFirst: ReturnType<typeof vi.fn> };
     publishApproval: {
       findFirst: ReturnType<typeof vi.fn>;
       update: ReturnType<typeof vi.fn>;
@@ -224,6 +225,9 @@ describe('PostGroupsService', () => {
             Promise.resolve(makeGroup({ ...data, id: 'group-1' })),
           ),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      postProviderPublishReceipt: {
+        findFirst: vi.fn().mockResolvedValue(null),
       },
       publishApproval: {
         findFirst: vi.fn(),
@@ -3172,6 +3176,166 @@ describe('PostGroupsService', () => {
     expect(result.targets).toHaveLength(1);
   });
 
+  describe('moving a failed post to a new date', () => {
+    const scheduledDate = '2026-07-09T12:00:00.000Z';
+    let target: MockPostTarget;
+
+    beforeEach(() => {
+      target = makeTarget({
+        lastAttemptAt: now,
+        retryCount: 3,
+        scheduledDate: now,
+        targetError: {
+          code: 'provider_refused',
+          isRetryable: false,
+          message: 'Refused',
+        },
+        targetExecutionState: TargetExecutionState.FAILED,
+      });
+      prisma.postGroup.findFirst.mockResolvedValue(
+        makeGroup({ scheduledAt: now, status: ReleaseStatus.FAILED }),
+      );
+      prisma.post.findFirst.mockImplementation(async () => ({ ...target }));
+      prisma.post.findMany.mockImplementation(async ({ where }) =>
+        where.parentId ? [] : [{ ...target }],
+      );
+      prisma.post.updateMany.mockImplementation(async ({ data }) => {
+        Object.assign(target, data);
+        return { count: 1 };
+      });
+      postLifecycleService.transition.mockImplementation(
+        async ({ mutation, nextState }) => {
+          Object.assign(target, mutation, { targetExecutionState: nextState });
+          return { kind: 'transitioned', target };
+        },
+      );
+    });
+
+    it.each(['release', 'target', 'republish'] as const)(
+      'schedules the same post via %s without dispatching now',
+      async (scope) => {
+        const result =
+          scope === 'republish'
+            ? await service.republishAt('org-1', 'user-1', 'group-1', {
+                scheduledDate,
+              })
+            : scope === 'release'
+              ? await service.update('org-1', 'user-1', 'group-1', {
+                  scheduledDate,
+                })
+              : await service.updateTarget(
+                  'org-1',
+                  'user-1',
+                  'group-1',
+                  'target-1',
+                  { scheduledDate },
+                );
+
+        expect(result.targets).toMatchObject([
+          {
+            id: 'target-1',
+            scheduledAt: scheduledDate,
+            executionState: TargetExecutionState.SCHEDULED,
+            lastAttemptAt: null,
+            retryCount: 0,
+          },
+        ]);
+        expect(result.status).toBe(ReleaseStatus.SCHEDULED);
+        expect(
+          publishApprovalsService.createForCurrentPost,
+        ).toHaveBeenCalledWith(
+          expect.objectContaining({
+            actorUserId: 'user-1',
+            mode: 'scheduled',
+            postId: 'target-1',
+          }),
+        );
+        expect(postPublishQueueService.enqueue).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      'outcome_unknown',
+      'publish_outcome_unverified',
+      'publish_retries_exhausted',
+      'content_rejected',
+      'duplicate_content',
+      'unknown',
+      null,
+    ])('refuses to infer non-delivery from %s', async (code) => {
+      target.targetError = code ? { code, isRetryable: true } : null;
+      await expect(
+        service.update('org-1', 'user-1', 'group-1', { scheduledDate }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(target.targetExecutionState).toBe(TargetExecutionState.FAILED);
+      expect(
+        publishApprovalsService.createForCurrentPost,
+      ).not.toHaveBeenCalled();
+    });
+
+    it.each(['accepted', 'uncertain', 'attempting'])(
+      'blocks a new occurrence when a prior receipt is %s',
+      async (status) => {
+        prisma.postProviderPublishReceipt.findFirst.mockImplementation(
+          async ({ where }) =>
+            where.organizationId === 'org-1' &&
+            where.postId === target.id &&
+            where.OR.some(
+              (filter: { status?: { not: string } }) =>
+                filter.status && filter.status.not !== status,
+            )
+              ? { id: 'receipt' }
+              : null,
+        );
+        await expect(
+          service.updateTarget('org-1', 'user-1', 'group-1', 'target-1', {
+            scheduledDate,
+          }),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(target.targetExecutionState).toBe(TargetExecutionState.FAILED);
+        expect(postPublishQueueService.enqueue).not.toHaveBeenCalled();
+      },
+    );
+
+    it('allows a verified absent publish after the retry budget ran out', async () => {
+      target.targetError = { code: 'publish_retries_exhausted' };
+      prisma.postProviderPublishReceipt.findFirst.mockImplementation(
+        async ({ where }) =>
+          where.status === 'released' ? { id: 'receipt' } : null,
+      );
+      const result = await service.update('org-1', 'user-1', 'group-1', {
+        scheduledDate,
+      });
+      expect(result.status).toBe(ReleaseStatus.SCHEDULED);
+    });
+
+    it('does not turn a repeated date into a new attempt', async () => {
+      target.scheduledDate = new Date(scheduledDate);
+      const result = await service.update('org-1', 'user-1', 'group-1', {
+        scheduledDate,
+      });
+      expect(result.status).toBe(ReleaseStatus.FAILED);
+    });
+
+    it('does not reschedule a post with a provider id', async () => {
+      target.externalId = 'already-sent';
+      await expect(
+        service.republishAt('org-1', 'user-1', 'group-1', { scheduledDate }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(target.targetExecutionState).toBe(TargetExecutionState.FAILED);
+    });
+
+    it('does not approve a stale transition', async () => {
+      postLifecycleService.transition.mockResolvedValueOnce({ kind: 'stale' });
+      await expect(
+        service.update('org-1', 'user-1', 'group-1', { scheduledDate }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(
+        publishApprovalsService.createForCurrentPost,
+      ).not.toHaveBeenCalled();
+    });
+  });
+
   it('reschedules an unpublished past-due item in place without enqueueing', async () => {
     const scheduledAt = '2026-07-09T12:00:00.000Z';
     prisma.postGroup.findFirst.mockResolvedValue(
@@ -3201,38 +3365,6 @@ describe('PostGroupsService', () => {
     );
     expect(prisma.post.updateMany).toHaveBeenCalled();
     expect(postPublishQueueService.enqueue).not.toHaveBeenCalled();
-  });
-
-  // A failed post whose date was only moved stayed failed and never fired.
-  it('schedules a failed target again on the same record when republishing', async () => {
-    const scheduledAt = '2026-07-09T12:00:00.000Z';
-    prisma.postGroup.findFirst.mockResolvedValue(
-      makeGroup({ id: 'group-1', status: ReleaseStatus.FAILED }),
-    );
-    prisma.post.findMany.mockResolvedValue([
-      makeTarget({
-        id: 'target-1',
-        targetExecutionState: TargetExecutionState.FAILED,
-      }),
-    ]);
-    const scheduleTarget = vi
-      .spyOn(service, 'scheduleTarget')
-      .mockResolvedValue({ id: 'group-1', targets: [] } as never);
-
-    await service.republishAt('org-1', 'user-1', 'group-1', {
-      scheduledDate: scheduledAt,
-    });
-
-    expect(prisma.postGroup.create).not.toHaveBeenCalled();
-    expect(scheduleTarget).toHaveBeenCalledTimes(1);
-    expect(scheduleTarget).toHaveBeenCalledWith(
-      'org-1',
-      'user-1',
-      'group-1',
-      'target-1',
-      scheduledAt,
-      { source: 'calendar-republish' },
-    );
   });
 
   it('does not reschedule a target that is already scheduled when republishing', async () => {
