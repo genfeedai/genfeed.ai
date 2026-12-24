@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ComponentProps, use, useState } from 'react';
+import { type ComponentProps, Suspense, use, useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const storeState = {
@@ -96,13 +96,18 @@ vi.mock(
       await importOriginal<
         typeof import('@genfeedai/agent/components/AgentChatEditor')
       >();
+    function LateEditor(props: ComponentProps<typeof AgentChatEditor>) {
+      if (editorCode.arrival) {
+        use(editorCode.arrival);
+      }
+      return <AgentChatEditor {...props} />;
+    }
     return {
-      default: (props: ComponentProps<typeof AgentChatEditor>) => {
-        if (editorCode.arrival) {
-          use(editorCode.arrival);
-        }
-        return <AgentChatEditor {...props} />;
-      },
+      default: (props: ComponentProps<typeof AgentChatEditor>) => (
+        <Suspense>
+          <LateEditor {...props} />
+        </Suspense>
+      ),
     };
   },
 );

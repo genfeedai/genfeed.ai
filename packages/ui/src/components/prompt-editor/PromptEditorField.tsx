@@ -44,18 +44,24 @@ export default function PromptEditorField({
     onEarlyText?.(typed);
   };
 
-  // Takes over from `PromptEarlySendScript`: what was typed, and a send that
-  // was asked for, before React was there.
+  // Takes over from `PromptEarlySendScript`, once. This can be the field that
+  // was typed in or a new one: React draws the page again when something above
+  // it changes before the page's code is there.
   const takeOverField = (field: HTMLTextAreaElement | null) => {
-    if (!field?.dataset.promptEarly) {
+    if (!field?.hasAttribute('data-prompt-early')) {
       return;
     }
-    const isSendAsked = field.dataset.promptEarly === 'send';
-    delete field.dataset.promptEarly;
-    if (field.value) {
-      takeText(field.value);
+    field.removeAttribute('data-prompt-early');
+    const early = window.__genfeedEarlyPrompt;
+    window.__genfeedEarlyPrompt = undefined;
+    const typed = field.value || early?.text;
+    if (typed) {
+      takeText(typed);
     }
-    if (isSendAsked) {
+    if (early?.isFocused && document.activeElement === document.body) {
+      field.focus();
+    }
+    if (early?.isSendAsked) {
       onEarlySend?.();
     }
   };
@@ -112,7 +118,7 @@ export default function PromptEditorField({
             'min-h-9 min-w-0 flex-1 resize-none p-0 py-1.5 text-sm leading-6 placeholder:text-muted-foreground',
             className,
           )}
-          data-prompt-early="open"
+          data-prompt-early=""
           isDisabled={isDisabled}
           isReadOnly={isSendWaiting}
           maxHeight={112}

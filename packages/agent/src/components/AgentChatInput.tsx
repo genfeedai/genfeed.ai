@@ -2,7 +2,6 @@ import { AgentChatInputAttachmentTray } from '@genfeedai/agent/components/AgentC
 import { AgentChatInputStyles } from '@genfeedai/agent/components/AgentChatInputStyles';
 import { AgentChatInputToolbar } from '@genfeedai/agent/components/AgentChatInputToolbar';
 import type { PendingInputComposerAction } from '@genfeedai/agent/components/agent-input-request-overlay.types';
-import { ContentLibraryPicker } from '@genfeedai/agent/components/ContentLibraryPicker';
 import {
   type AgentChatInputPrefill,
   useAgentChatInput,
@@ -44,6 +43,14 @@ import {
 // The prompt bar is on the page first; it takes text while this loads.
 const AgentChatEditor = dynamic(
   () => import('@genfeedai/agent/components/AgentChatEditor'),
+  { ssr: false },
+);
+
+const ContentLibraryPicker = dynamic(
+  () =>
+    import('@genfeedai/agent/components/ContentLibraryPicker').then(
+      (module) => module.ContentLibraryPicker,
+    ),
   { ssr: false },
 );
 
@@ -227,6 +234,11 @@ export function AgentChatInput({
       ),
     [attachments],
   );
+  // Its code loads with the first opening; it then stays to animate closing.
+  const [hasOpenedPicker, setHasOpenedPicker] = useState(false);
+  if (isContentPickerOpen && !hasOpenedPicker) {
+    setHasOpenedPicker(true);
+  }
   const handleToolbarSend = useCallback(() => {
     void handleSend();
   }, [handleSend]);
@@ -329,15 +341,17 @@ export function AgentChatInput({
         />
       </PromptBarComposer>
 
-      <ContentLibraryPicker
-        isLoading={isContentLibraryLoading}
-        isOpen={isContentPickerOpen}
-        items={contentLibraryItems}
-        knowledgeSection={knowledgeSection}
-        onOpenChange={setIsContentPickerOpen}
-        onSelect={handleSelectContentReference}
-        selectedIds={selectedContentIds}
-      />
+      {hasOpenedPicker ? (
+        <ContentLibraryPicker
+          isLoading={isContentLibraryLoading}
+          isOpen={isContentPickerOpen}
+          items={contentLibraryItems}
+          knowledgeSection={knowledgeSection}
+          onOpenChange={setIsContentPickerOpen}
+          onSelect={handleSelectContentReference}
+          selectedIds={selectedContentIds}
+        />
+      ) : null}
     </div>
   );
 }

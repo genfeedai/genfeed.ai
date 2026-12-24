@@ -1,30 +1,53 @@
+import type { EarlyPrompt } from '@genfeedai/props/prompt-bars/prompt-editor.props';
+
+declare global {
+  interface Window {
+    __genfeedEarlyPrompt?: EarlyPrompt;
+  }
+}
+
 /**
  * Runs in the page before React: lights up the send button while there is text,
- * and keeps the first Enter or tap for `PromptEditorField`, which removes the
- * field's `data-prompt-early` mark when it takes over.
+ * and keeps the words and the first Enter or tap for `PromptEditorField`. They
+ * are kept outside the field, which React may replace. The field's
+ * `data-prompt-early` mark is gone once React has taken over.
  */
-function keepEarlySend() {
+function keepEarlyPrompt() {
+  const early: EarlyPrompt = { isFocused: false, isSendAsked: false, text: '' };
+  window.__genfeedEarlyPrompt = early;
   const getField = () =>
     document.querySelector<HTMLTextAreaElement>('textarea[data-prompt-early]');
   const getButton = () =>
     document.querySelector<HTMLButtonElement>('button[data-prompt-send]');
   const askToSend = (field: HTMLTextAreaElement) => {
-    const button = getButton();
-    if (!field.value.trim() || field.dataset.promptEarly === 'send') {
+    if (early.isSendAsked || !field.value.trim()) {
       return;
     }
-    field.dataset.promptEarly = 'send';
+    early.isSendAsked = true;
     field.readOnly = true;
+    const button = getButton();
     if (button) {
       button.disabled = true;
       button.setAttribute('aria-busy', 'true');
     }
   };
 
+  document.addEventListener('focusin', (event) => {
+    early.isFocused = event.target === getField();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (event.target !== getField()) {
+      early.isFocused = false;
+    }
+  });
   document.addEventListener('input', (event) => {
     const field = getField();
+    if (!field || event.target !== field) {
+      return;
+    }
+    early.text = field.value;
     const button = getButton();
-    if (field && button && event.target === field) {
+    if (button) {
       button.disabled = !field.value.trim();
     }
   });
@@ -63,7 +86,7 @@ export default function PromptEarlySendScript() {
     <script
       suppressHydrationWarning
       // biome-ignore lint/security/noDangerouslySetInnerHtml: trusted static script that has to run before React
-      dangerouslySetInnerHTML={{ __html: `(${keepEarlySend.toString()})()` }}
+      dangerouslySetInnerHTML={{ __html: `(${keepEarlyPrompt.toString()})()` }}
     />
   );
 }

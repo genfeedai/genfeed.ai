@@ -4,9 +4,9 @@ import PromptBarSendButton from '@ui/prompt-bars/components/toolbar/PromptBarSen
 import PromptEarlySendScript from '@ui/prompt-editor/PromptEarlySendScript';
 import PromptEditorField from '@ui/prompt-editor/PromptEditorField';
 import { useState } from 'react';
-import { hydrateRoot, type Root } from 'react-dom/client';
+import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const onSend = vi.fn();
 let container: HTMLElement;
@@ -38,6 +38,13 @@ const startReact = () =>
   act(() => {
     root = hydrateRoot(container, <Prompt />);
   });
+/** What React does when something above the page changes before its code. */
+const redrawPage = () =>
+  act(() => {
+    container.replaceChildren();
+    root = createRoot(container);
+    root.render(<Prompt />);
+  });
 
 beforeEach(() => {
   // The page as the server sends it, with its script run by the browser.
@@ -48,11 +55,7 @@ beforeEach(() => {
   container = document.createElement('div');
   container.innerHTML = renderToString(<Prompt />);
   document.body.append(container);
-  if (!document.documentElement.dataset.scriptRan) {
-    // Its listeners stay on the document, as on the one page it runs in.
-    document.documentElement.dataset.scriptRan = 'true';
-    new Function(script.textContent)();
-  }
+  new Function(script.textContent)();
 });
 
 afterEach(() => {
@@ -62,22 +65,36 @@ afterEach(() => {
   onSend.mockClear();
 });
 
-it.each([
-  ['a double tap', () => userEvent.dblClick(button())],
-  ['Enter pressed twice', () => userEvent.type(field(), '{Enter}{Enter}')],
-])('keeps %s from before React and asks to send once', async (_, send) => {
-  expect(button()).toBeDisabled();
-  await userEvent.type(field(), 'Make a reel');
-  expect(button()).toBeEnabled();
+describe.each([
+  ['the field stays', startReact],
+  ['React draws a new field', redrawPage],
+])('when %s', (_, start) => {
+  it.each([
+    ['a double tap', () => userEvent.dblClick(button())],
+    ['Enter pressed twice', () => userEvent.type(field(), '{Enter}{Enter}')],
+  ])('keeps %s from before React and asks to send once', async (_, send) => {
+    expect(button()).toBeDisabled();
+    await userEvent.type(field(), 'Make a reel');
+    expect(button()).toBeEnabled();
 
-  await send();
-  expect(button()).toHaveAttribute('aria-busy', 'true');
-  expect(field()).toHaveValue('Make a reel');
-  expect(onSend).not.toHaveBeenCalled();
+    await send();
+    expect(button()).toHaveAttribute('aria-busy', 'true');
+    expect(field()).toHaveValue('Make a reel');
+    expect(onSend).not.toHaveBeenCalled();
 
-  startReact();
-  expect(onSend).toHaveBeenCalledOnce();
-  expect(field()).toHaveValue('Make a reel');
+    start();
+    expect(onSend).toHaveBeenCalledOnce();
+    expect(field()).toHaveValue('Make a reel');
+  });
+
+  it('keeps the words and the focus of an unsent message', async () => {
+    await userEvent.type(field(), 'Make a reel');
+    start();
+
+    expect(field()).toHaveValue('Make a reel');
+    expect(field()).toHaveFocus();
+    expect(onSend).not.toHaveBeenCalled();
+  });
 });
 
 it('sends nothing on its own, and leaves later taps to React', async () => {

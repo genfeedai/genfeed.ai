@@ -28,6 +28,13 @@ export interface PromptEditorProps {
   value?: string;
 }
 
+/** What happened in the prompt bar of the server's HTML, before React. */
+export interface EarlyPrompt {
+  isFocused: boolean;
+  isSendAsked: boolean;
+  text: string;
+}
+
 export interface PromptEditorFieldProps {
   ariaLabel: string;
   className?: string;
