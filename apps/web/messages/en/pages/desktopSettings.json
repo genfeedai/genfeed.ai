@@ -54,7 +54,7 @@
   "remoteControl": {
     "title": "Messages from other devices",
     "label": "Allow messages to this computer",
-    "description": "When you are signed in to Genfeed somewhere else, send messages to Claude Code and Codex on this computer. Only you can, and it works while Genfeed Desktop is open.",
+    "description": "When you are signed in to Genfeed somewhere else, send messages to the coding agents on this computer and answer what they ask to do. Only you can, and it works while Genfeed Desktop is open.",
     "saveError": "Could not change this setting. Try again."
   }
 }

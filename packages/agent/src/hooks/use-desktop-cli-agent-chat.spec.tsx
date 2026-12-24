@@ -27,7 +27,7 @@ const threadComputer = (isOnline: boolean) => ({
     lastSeenAt: '2026-12-23T00:00:00.000Z',
     name: 'Mac',
   },
-  isRemoteRuntime: true,
+  permissionRequests: [],
 });
 
 type TestBridge = {

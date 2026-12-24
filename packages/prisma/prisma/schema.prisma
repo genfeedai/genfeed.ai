@@ -5649,6 +5649,7 @@ model AgentThread {
   shares            AgentThreadShare[]    @relation("agent_thread_share_thread")
   turnClaim         AgentTurnClaim?
   deviceCommands    AgentDeviceCommand[]
+  permissionRequests AgentPermissionRequest[]
   inboundTransfers  AgentTransfer[]       @relation("agent_transfer_destination_thread")
   posts             Post[]                @relation("post_agent_thread_scope")
   events            AgentThreadEvent[]
@@ -5784,6 +5785,39 @@ model AgentDeviceCommand {
   @@unique([threadId, turnId], map: "agent_device_commands_thread_turn_key")
   @@index([deviceId, status])
   @@map("agent_device_commands")
+}
+
+/// A question a local agent asks before it runs something on its owner's
+/// computer, while remote control is on (#14336). The text never holds keys or
+/// local folder names, and is emptied once the computer closes the request.
+model AgentPermissionRequest {
+  id             String      @id @default(cuid())
+  organizationId String
+  threadId       String
+  thread         AgentThread @relation(fields: [threadId, organizationId], references: [id, organizationId], onDelete: Cascade, onUpdate: Cascade)
+  /// Who may answer: always the owner of both the thread and the computer.
+  userId         String
+  deviceId       String
+  turnId         String
+  /// Made by the computer.
+  requestId      String
+  kind           String
+  title          String
+  command        String?
+  /// False when the text here is not all of what would run.
+  isAllowableRemotely Boolean
+  /// `open`, `answered` or `closed`.
+  status         String      @default("open")
+  /// `allow-once` or `deny`; null until answered from another client.
+  decision       String?
+  expiresAt      DateTime
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@unique([deviceId, requestId], map: "agent_permission_requests_device_request_key")
+  @@index([deviceId, status])
+  @@index([threadId, status])
+  @@map("agent_permission_requests")
 }
 
 model AgentThreadShare {

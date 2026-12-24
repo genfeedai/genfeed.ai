@@ -14,6 +14,11 @@ import type {
 import type { DesktopCliAgentTurnQuestions } from './cli-agent-runtime.service';
 import { DesktopCloudResponseError } from './cloud.service';
 import type { DesktopDevice } from './desktop-device.service';
+import {
+  DesktopRemotePermissions,
+  type DesktopRemotePermissionsClient,
+  type DesktopRemotePermissionsOptions,
+} from './desktop-remote-permissions';
 import type { DesktopKeyValueStore } from './store.service';
 
 const ACCOUNT_KEY = 'agentRemoteControlAccount';
@@ -28,7 +33,7 @@ const RENEW_BEFORE_MS = 60_000;
 
 type OpenSession = Extract<IAgentRemoteControlSession, { isOn: true }>;
 
-interface DesktopRemoteControlClient {
+interface DesktopRemoteControlClient extends DesktopRemotePermissionsClient {
   checkInDevice(credential: string): Promise<IAgentDeviceCheckIn>;
   openRemoteControl(
     input: IAgentRemoteControlSessionInput,
@@ -38,6 +43,8 @@ interface DesktopRemoteControlClient {
 }
 
 export interface DesktopRemoteControlOptions {
+  /** Asks at this computer about a turn another client started. */
+  askPermissionHere: DesktopRemotePermissionsOptions['askHere'];
   checkInMs?: number;
   cloud: DesktopRemoteControlClient;
   /** Asks at this computer before its first message can come in. */
@@ -51,6 +58,7 @@ export interface DesktopRemoteControlOptions {
   /** The member took this computer off their list. */
   onDeviceRemoved: () => Promise<void>;
   onStateChanged: (state: IDesktopRemoteControlState) => void;
+  respondPermission: DesktopRemotePermissionsOptions['respond'];
   startTurn: (
     request: unknown,
     questions: DesktopCliAgentTurnQuestions,
@@ -64,17 +72,27 @@ export interface DesktopRemoteControlOptions {
  * The switch is kept here, for one account, and only a native question at this
  * computer turns it on, so neither the server nor the page can. While it is on,
  * Desktop asks the server for messages; no port is opened. A message runs as
- * the member's own would, except that nobody is here to answer: anything that
- * needs a new permission at this computer is refused.
+ * the member's own would, except that nobody may be here: a folder that was not
+ * allowed at this computer before is refused, and what the agent asks on the
+ * way is asked on the member's other clients too.
  */
 export class DesktopRemoteControlService {
+  readonly permissions: DesktopRemotePermissions;
   private session: OpenSession | null = null;
   private timer: NodeJS.Timeout | null = null;
   /** Rises when the loop starts or stops, so an older one ends by itself. */
   private generation = 0;
   private folderWrites: Promise<unknown> = Promise.resolve();
 
-  constructor(private readonly options: DesktopRemoteControlOptions) {}
+  constructor(private readonly options: DesktopRemoteControlOptions) {
+    this.permissions = new DesktopRemotePermissions({
+      askHere: options.askPermissionHere,
+      cloud: options.cloud,
+      getCredential: () => this.session?.credential ?? null,
+      log: options.log,
+      respond: options.respondPermission,
+    });
+  }
 
   async getState(): Promise<IDesktopRemoteControlState> {
     const account = this.options.getAccount();
@@ -215,11 +233,12 @@ export class DesktopRemoteControlService {
       }
       this.session = session;
     }
-    const { isAccepted, messages } = await cloud.checkInDevice(
-      this.session.credential,
-    );
+    const { isAccepted, messages, permissionAnswers } =
+      await cloud.checkInDevice(this.session.credential);
     if (generation !== this.generation) return 0;
     if (!isAccepted) this.session = null;
+    this.permissions.answer(permissionAnswers ?? []);
+    void this.permissions.send();
     for (const message of messages) void this.run(message);
     return checkInMs;
   }

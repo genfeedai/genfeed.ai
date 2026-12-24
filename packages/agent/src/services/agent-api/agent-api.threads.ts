@@ -19,10 +19,12 @@ import {
   AgentThreadStatus,
   AgentTransferDeliveryMode,
 } from '@genfeedai/contracts';
+import type { AgentPermissionDecision } from '@genfeedai/contracts/constants';
 import type { ModelChoices } from '@genfeedai/contracts/constants/generation-choices.constant';
 import type {
   AgentScopePayload,
   AgentTransferPresentation,
+  IAgentPermissionAnswerResult,
   IAgentRemoteMessageState,
   IAgentThreadComputer,
   IAgentTransfer,
@@ -450,6 +452,20 @@ export async function sendRemoteMessage(
     `${api.config.baseUrl}${AGENT_THREADS_ENDPOINT}/${threadId}/remote-messages`,
     { body: JSON.stringify(body), method: 'POST' },
     'Failed to send the message',
+  );
+}
+
+/** Allows or declines, once, what the agent on the computer asks. */
+export async function answerPermissionRequest(
+  api: AgentBaseApiService,
+  threadId: string,
+  requestId: string,
+  decision: AgentPermissionDecision,
+): Promise<IAgentPermissionAnswerResult> {
+  return api.fetchJson<IAgentPermissionAnswerResult>(
+    `${api.config.baseUrl}${AGENT_THREADS_ENDPOINT}/${threadId}/permission-requests/${requestId}/answers`,
+    { body: JSON.stringify({ decision }), method: 'POST' },
+    'Failed to answer the permission request',
   );
 }
 

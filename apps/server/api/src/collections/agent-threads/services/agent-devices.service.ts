@@ -8,12 +8,14 @@ import {
   AGENT_DEVICE_CREDENTIAL_TTL_MS,
   AGENT_DEVICE_ONLINE_MS,
   AGENT_DEVICE_REMOVED_CODE,
+  AGENT_PERMISSION_DECISIONS,
   AGENT_REMOTE_MESSAGE_TTL_MS,
-  isAgentRemoteRuntimeKey,
+  isAgentExternalRuntimeKey,
 } from '@genfeedai/contracts/constants';
 import type {
   IAgentDevice,
   IAgentDeviceCheckIn,
+  IAgentPermissionAnswer,
   IAgentRemoteControlSession,
   IAgentRemoteControlSessionInput,
   IAgentRemoteMessage,
@@ -97,6 +99,17 @@ export class AgentDevicesService {
       }),
     });
     if (device) {
+      // What a computer that quit in the middle of a turn never closed.
+      // sql-risk-audit: ignore bulk-write-tenant-review -- The old requests of one computer, scoped by its organization.
+      await this.prisma.agentPermissionRequest.updateMany({
+        data: { command: null, status: 'closed', title: '' },
+        where: {
+          deviceId: device.id,
+          expiresAt: { lte: now },
+          organizationId,
+          status: { in: ['open', 'answered'] },
+        },
+      });
       return {
         credential,
         deviceId: device.id,
@@ -137,21 +150,33 @@ export class AgentDevicesService {
     });
   }
 
-  /** Hands a computer the messages waiting for it. Each is handed out once. */
-  async checkIn(
+  /** The computer holding this credential, while its switch is on. */
+  async findConnected(
     { organizationId, userId }: AgentMember,
     credential: string,
-  ): Promise<IAgentDeviceCheckIn> {
-    const now = new Date();
-    const device = await this.prisma.agentDevice.findFirst({
+  ): Promise<Pick<AgentDevice, 'id' | 'lastSeenAt'> | null> {
+    return this.prisma.agentDevice.findFirst({
       select: { id: true, lastSeenAt: true },
       where: scopedWhere(organizationId, {
-        credentialExpiresAt: { gt: now },
+        credentialExpiresAt: { gt: new Date() },
         credentialHash: hash(credential),
         remoteControlAt: { not: null },
         userId,
       }),
     });
+  }
+
+  /**
+   * Hands a computer the messages waiting for it, each once, and the answers to
+   * what it asked until it closes the request.
+   */
+  async checkIn(
+    member: AgentMember,
+    credential: string,
+  ): Promise<IAgentDeviceCheckIn> {
+    const { organizationId, userId } = member;
+    const now = new Date();
+    const device = await this.findConnected(member, credential);
     if (!device) return { isAccepted: false, messages: [] };
     if (now.getTime() - device.lastSeenAt.getTime() > SEEN_WRITE_MS) {
       await this.prisma.agentDevice.updateMany({
@@ -160,6 +185,7 @@ export class AgentDevicesService {
       });
     }
 
+    const permissionAnswers = await this.readAnswers(member, device.id);
     const taken = await this.prisma.agentDeviceCommand.updateManyAndReturn({
       data: {
         expiresAt: new Date(now.getTime() + AGENT_REMOTE_MESSAGE_TTL_MS),
@@ -174,7 +200,9 @@ export class AgentDevicesService {
         userId,
       },
     });
-    if (taken.length === 0) return { isAccepted: true, messages: [] };
+    if (taken.length === 0) {
+      return { isAccepted: true, messages: [], permissionAnswers };
+    }
 
     // Checked again here: the thread may have moved since the message was sent.
     const threads = await this.prisma.agentThread.findMany({
@@ -189,7 +217,7 @@ export class AgentDevicesService {
     const messages = taken.flatMap(
       ({ message, threadId, turnId }): IAgentRemoteMessage[] => {
         const thread = threads.find(({ id }) => id === threadId);
-        return thread && isAgentRemoteRuntimeKey(thread.runtimeKey)
+        return thread && isAgentExternalRuntimeKey(thread.runtimeKey)
           ? [
               {
                 message,
@@ -202,7 +230,28 @@ export class AgentDevicesService {
           : [];
       },
     );
-    return { isAccepted: true, messages };
+    return { isAccepted: true, messages, permissionAnswers };
+  }
+
+  private async readAnswers(
+    { organizationId, userId }: AgentMember,
+    deviceId: string,
+  ): Promise<IAgentPermissionAnswer[]> {
+    const answered = await this.prisma.agentPermissionRequest.findMany({
+      select: { decision: true, requestId: true, turnId: true },
+      take: 50,
+      where: {
+        deviceId,
+        expiresAt: { gt: new Date() },
+        organizationId,
+        status: 'answered',
+        userId,
+      },
+    });
+    return answered.flatMap(({ decision: stored, requestId, turnId }) => {
+      const decision = AGENT_PERMISSION_DECISIONS.find((key) => key === stored);
+      return decision ? [{ decision, requestId, turnId }] : [];
+    });
   }
 
   private async disconnect(
@@ -228,6 +277,15 @@ export class AgentDevicesService {
         deviceId,
         organizationId,
         status: { in: ['waiting', 'taken'] },
+      },
+    });
+    // sql-risk-audit: ignore bulk-write-tenant-review -- The open requests of one computer, scoped by its organization.
+    await tx.agentPermissionRequest.updateMany({
+      data: { command: null, decision: null, status: 'closed', title: '' },
+      where: {
+        deviceId,
+        organizationId,
+        status: { in: ['open', 'answered'] },
       },
     });
   }

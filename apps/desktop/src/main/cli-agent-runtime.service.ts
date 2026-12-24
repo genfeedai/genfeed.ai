@@ -78,6 +78,7 @@ import {
 } from './cli-agent-workspace-folder.util';
 import type { DesktopCloudThreadMessage } from './cloud.service';
 import type { DesktopDevice } from './desktop-device.service';
+import type { DesktopRemotePermissions } from './desktop-remote-permissions';
 
 export { classifyDesktopCliAgentFailure, parseDesktopCliAgentTurnRequest };
 
@@ -161,6 +162,7 @@ export interface DesktopCliAgentRuntimeServiceOptions
   log?: (level: 'error' | 'info', message: string) => void;
   maxConcurrentTurns?: number;
   now?: () => Date;
+  permissionObserver?: Pick<DesktopRemotePermissions, 'opened' | 'settled'>;
   resolveAdapter?: (
     runtime: DesktopCliAgentRuntimeDefinition,
   ) => Promise<LocalAgentProviderAdapter>;
@@ -205,7 +207,11 @@ interface ActiveCliTurn {
  * each finished turn is appended to the Genfeed thread (no credit billing).
  */
 export class DesktopCliAgentRuntimeService {
-  private readonly permissionBroker = new AcpPermissionBroker();
+  private readonly permissionBroker = new AcpPermissionBroker({
+    onOpened: (prompt) => this.options.permissionObserver?.opened(prompt),
+    onSettled: (requestId) =>
+      this.options.permissionObserver?.settled(requestId),
+  });
   private readonly sessionManager = new AcpSessionManager();
   private readonly acpAdapter = new AcpProviderAdapter(
     this.sessionManager,
