@@ -1,5 +1,6 @@
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
+import { ORBIT_BLOCKOUT_DEFAULT_SECONDS } from '@api/collections/workflows/utils/orbit-blockout.constant';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { resolveAssetProcessingUrl } from '@api/services/media-urls/processing-media-url.util';
@@ -8,6 +9,10 @@ import {
   IngredientStatus,
   MetadataExtension,
 } from '@genfeedai/contracts';
+import {
+  ORBIT_BLOCKOUT_MAX_CHARACTERS,
+  ORBIT_BLOCKOUT_MOVES,
+} from '@genfeedai/contracts/constants';
 import type {
   ExecutableNode,
   WorkflowEngine,
@@ -20,6 +25,12 @@ const SPLIT_SCREEN_LAYOUTS = ['horizontal', 'vertical'] as const;
 const SPLIT_AUDIO_SOURCES = ['first', 'none', 'second'] as const;
 const TEXT_POSITIONS = ['bottom', 'center', 'top'] as const;
 const LABEL_SHAPES = ['box', 'can'] as const;
+
+interface RenderedVideo {
+  duration?: number;
+  publicUrl: string;
+  s3Key: string;
+}
 
 /** A node input the effect reads, and the Library category it must be. */
 interface EffectSource {
@@ -83,12 +94,14 @@ export class WorkflowVideoEffectExecutorRegistrarService {
    * `effect-split-screen` stacks two videos into one frame (first on top or
    * left); `effect-text-overlay` sets one label on one video;
    * `effect-label-composite` paints label artwork over the marker on a
-   * product in one video. Each stores the result as a new Library video, so
+   * product in one video; `orbitBlockout` draws a guide video of a camera
+   * turning around the characters. Each stores the result as a new Library video, so
    * the next node reads it like a clip.
    */
   register(engine: WorkflowEngine): void {
     const files = this.filesClientService;
     if (!files) return;
+    this.registerOrbitBlockout(engine, files);
     engine.registerExecutor(
       'effect-split-screen',
       async (node, inputs, context) => {
@@ -206,6 +219,50 @@ export class WorkflowVideoEffectExecutorRegistrarService {
     );
   }
 
+  private registerOrbitBlockout(
+    engine: WorkflowEngine,
+    files: FilesClientService,
+  ): void {
+    engine.registerExecutor('orbitBlockout', async (node, inputs, context) => {
+      const characters = Number(
+        inputs.get('characters') ?? node.config.characters ?? 1,
+      );
+      if (
+        !Number.isInteger(characters) ||
+        characters < 1 ||
+        characters > ORBIT_BLOCKOUT_MAX_CHARACTERS
+      )
+        throw new Error(
+          `A blockout shows 1 to ${ORBIT_BLOCKOUT_MAX_CHARACTERS} main characters`,
+        );
+      const move =
+        pickOption(
+          this.helper.getOptionalStringInput(inputs, 'move') ??
+            this.helper.readConfigString(node.config, 'move'),
+          ORBIT_BLOCKOUT_MOVES,
+          `Blockout move must be ${ORBIT_BLOCKOUT_MOVES.join(', ')}`,
+        ) ?? 'snap';
+      const number = (key: string, fallback: number) =>
+        this.helper.getOptionalNumberConfig(node.config, key, fallback);
+      return this.storeVideo(
+        {
+          brandId: this.helper.getRequiredBrandId(node),
+          organizationId: context.organizationId,
+          userId: context.userId,
+        },
+        (outputKey) =>
+          files.orbitBlockout({
+            characters,
+            durationSeconds: number('duration', ORBIT_BLOCKOUT_DEFAULT_SECONDS),
+            height: number('height', 1280),
+            move,
+            outputKey,
+            width: number('width', 720),
+          }),
+      );
+    });
+  }
+
   /**
    * Runs one files-service video effect on Library media and stores its
    * output as a new video. The first source is the video the output derives
@@ -215,10 +272,7 @@ export class WorkflowVideoEffectExecutorRegistrarService {
     node: ExecutableNode,
     context: { organizationId: string; userId: string },
     sources: readonly EffectSource[],
-    render: (
-      urls: string[],
-      outputKey: string,
-    ) => Promise<{ duration?: number; publicUrl: string; s3Key: string }>,
+    render: (urls: string[], outputKey: string) => Promise<RenderedVideo>,
   ): Promise<{ id: string; status: IngredientStatus; videoUrl: string }> {
     const assets = await Promise.all(
       sources.map(({ category, value }) =>
@@ -233,29 +287,51 @@ export class WorkflowVideoEffectExecutorRegistrarService {
       this.helper.readConfigString(node.config, 'brandId') ?? first.brandId;
     if (assets.some((asset) => asset.brandId !== brandId))
       throw new Error('Every source must belong to the brand');
+    return this.storeVideo(
+      {
+        brandId,
+        organizationId: context.organizationId,
+        parentIngredientId: first.id,
+        references: assets.map((asset) => asset.id),
+        userId: context.userId,
+      },
+      async (outputKey) =>
+        render(
+          await Promise.all(
+            assets.map((asset) =>
+              this.processingMediaUrl(context.organizationId, asset),
+            ),
+          ),
+          outputKey,
+        ),
+    );
+  }
+
+  /** Renders a video and stores it in the Library; a failed render fails its record. */
+  private async storeVideo(
+    output: {
+      brandId: string;
+      organizationId: string;
+      parentIngredientId?: string;
+      references?: string[];
+      userId: string;
+    },
+    render: (outputKey: string) => Promise<RenderedVideo>,
+  ): Promise<{ id: string; status: IngredientStatus; videoUrl: string }> {
     const pending = await this.helper.createWorkflowOutputIngredient({
-      brandId,
+      ...output,
       category: IngredientCategory.VIDEO,
       extension: MetadataExtension.MP4,
-      organizationId: context.organizationId,
-      parentIngredientId: first.id,
-      references: assets.map((asset) => asset.id),
-      userId: context.userId,
     });
     try {
-      const urls = await Promise.all(
-        assets.map((asset) =>
-          this.processingMediaUrl(context.organizationId, asset),
-        ),
-      );
-      const result = await render(urls, `${pending.ingredientId}.mp4`);
+      const result = await render(`${pending.ingredientId}.mp4`);
       await this.helper.patchMetadata(
         pending.metadataId,
         new MetadataEntity({ duration: result.duration }),
       );
       await this.helper.completeOutput(
         pending.ingredientId,
-        context.organizationId,
+        output.organizationId,
         { s3Key: result.s3Key },
       );
       return {
@@ -264,10 +340,7 @@ export class WorkflowVideoEffectExecutorRegistrarService {
         videoUrl: this.helper.buildVideoIngredientUrl(pending.ingredientId),
       };
     } catch (error) {
-      await this.helper.failOutput(
-        pending.ingredientId,
-        context.organizationId,
-      );
+      await this.helper.failOutput(pending.ingredientId, output.organizationId);
       throw error;
     }
   }

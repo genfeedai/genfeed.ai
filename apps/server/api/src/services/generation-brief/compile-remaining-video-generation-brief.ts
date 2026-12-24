@@ -218,6 +218,11 @@ export function compileRemainingVideoGenerationBrief(
       firstFrameAssetId = reference.assetId;
       continue;
     }
+    if (family.isReferenceOnly && reference.role === 'first_frame') {
+      extraReferenceAssetIds.push(reference.assetId);
+      extraReferenceRoles.add('subject');
+      continue;
+    }
     if (!profile.references.roles.includes(reference.role)) {
       recordOmittedGenerationBriefSignal(
         omitted,
@@ -335,6 +340,16 @@ export function compileRemainingVideoGenerationBrief(
     throw new GenerationBriefCompileError(
       `${spec.modelLabel} accepts at most ${maxVideoReferences} video references.`,
       'invalid_brief',
+    );
+  }
+
+  if (
+    family.isReferenceOnly &&
+    imageReferenceCount + videoReferenceAssetIds.length === 0
+  ) {
+    throw new GenerationBriefCompileError(
+      `${spec.modelLabel} requires at least one reference image or video.`,
+      'unsupported_required_signal',
     );
   }
 

@@ -21,7 +21,8 @@ import type { ReactElement, ReactNode } from 'react';
 
 type AgentChatEmptyStateProps = {
   addFiles: (files: File[]) => void;
-  apiService: AgentApiService;
+  /** Leave out where nobody is signed in: the composer then reads nothing. */
+  apiService?: AgentApiService;
   /** Knowledge selection sent with every turn from the composer. */
   knowledgeSelection?: KnowledgeSelection;
   /** Host-provided Knowledge picker rendered inside the composer. */
@@ -33,7 +34,8 @@ type AgentChatEmptyStateProps = {
   dragHandlers: DragHandlers;
   dragState: DragState;
   emptyStateTitle: string;
-  emptyStateDescription: string;
+  /** Shown where there is no start screen. */
+  emptyStateDescription?: string;
   followUps?: readonly ComposerFollowUp[];
   getCompletedAttachments: () => ChatAttachment[];
   isAttachmentUploading: boolean;
@@ -45,6 +47,8 @@ type AgentChatEmptyStateProps = {
   isWideLayout: boolean;
   /** Compact rail layout for the workspace agent dock. */
   variant?: 'default' | 'dock';
+  /** Signed out: what needs an account calls this instead. */
+  onAccountNeeded?: () => void;
   onMoveFollowUp?: (fromIndex: number, toIndex: number) => void;
   onPromoteQueuedFollowUp?: () => void;
   onRemoveFollowUp?: (id: string) => void;
@@ -55,11 +59,12 @@ type AgentChatEmptyStateProps = {
     attachments?: ChatAttachment[],
     options?: ConversationComposerSendOptions,
   ) => boolean | undefined | Promise<boolean | undefined>;
+  onPromptTextChange?: (text: string) => void;
   onSendFollowUpNow?: (id: string) => void;
   isInterruptingFollowUps?: boolean;
   onStop: () => void;
   placeholder?: string;
-  promptBarSuggestions: ReactNode;
+  promptBarSuggestions?: ReactNode;
   /** A host's start screen: the prompt is centred under the title with it below. */
   startScreen?: ReactNode;
   removeAttachment: (id: string) => void;
@@ -77,7 +82,7 @@ export function AgentChatEmptyState({
   dragHandlers,
   dragState,
   emptyStateTitle,
-  emptyStateDescription,
+  emptyStateDescription = '',
   followUps = [],
   getCompletedAttachments,
   isAttachmentUploading,
@@ -88,8 +93,10 @@ export function AgentChatEmptyState({
   isRunActive,
   isWideLayout,
   variant = 'default',
+  onAccountNeeded,
   onMoveFollowUp,
   onPromoteQueuedFollowUp,
+  onPromptTextChange,
   onSend,
   onSendFollowUpNow,
   onStop,
@@ -174,6 +181,8 @@ export function AgentChatEmptyState({
         dragState={dragState}
         getCompletedAttachments={getCompletedAttachments}
         isUploading={isAttachmentUploading}
+        onAccountNeeded={onAccountNeeded}
+        onPromptTextChange={onPromptTextChange}
         onSend={onSend}
         onStop={onStop}
         placeholder={placeholder}

@@ -71,6 +71,11 @@ const routes = [
     'processing/label-composite',
   ],
   [
+    FilesVideoComposeController.prototype.orbitBlockout,
+    RequestMethod.POST,
+    'processing/orbit-blockout',
+  ],
+  [
     FilesVideoComposeController.prototype.textOverlay,
     RequestMethod.POST,
     'processing/text-overlay',

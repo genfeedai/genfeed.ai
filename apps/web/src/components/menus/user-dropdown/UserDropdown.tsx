@@ -20,11 +20,13 @@ import {
   ChevronsUpDown,
   CircleQuestionMark,
   Download,
+  LogIn,
   LogOut,
   Plug,
   ShieldCheck,
   Tag,
   User,
+  UserPlus,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -32,7 +34,10 @@ import AccountCredits from '@/components/topbars/credits-bar/AccountCredits';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import { useIsMacBrowser } from '@/hooks/ui/use-is-mac-browser/use-is-mac-browser';
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
-import type { AccountAdminLink } from '@/props/ui/app-sidebar.props';
+import type {
+  AccountAdminLink,
+  SignedOutAccount,
+} from '@/props/ui/app-sidebar.props';
 
 interface DropdownItem {
   label: string;
@@ -53,6 +58,8 @@ interface UserDropdownProps {
   /** Opens Connectors. Leave out where Connectors has a button of its own. */
   onOpenConnectors?: () => void;
   settingsScope?: 'all' | 'user';
+  /** Nobody is signed in: the menu holds the ways into an account. */
+  signedOut?: SignedOutAccount;
   /** Shows the name beside the avatar, for a full-width sidebar. */
   showName?: boolean;
   side?: 'top' | 'bottom' | 'right';
@@ -64,6 +71,7 @@ export default function UserDropdown({
   isOnboarding = false,
   onOpenConnectors,
   settingsScope = 'all',
+  signedOut,
   showName = false,
   side = 'top',
   userName,
@@ -72,7 +80,11 @@ export default function UserDropdown({
   const translate = useTranslations('common.appRail');
   const translateStart = useTranslations('common.signedOutStart');
   const isDesktopClient = useIsDesktopClient();
-  const offersMacApp = useIsMacBrowser() && !isDesktopClient && !isOnboarding;
+  const isMacBrowser = useIsMacBrowser();
+  // Signed out it shows on every device: a visitor may still be looking around
+  // on a phone.
+  const offersMacApp =
+    !isDesktopClient && !isOnboarding && (isMacBrowser || Boolean(signedOut));
   // Cross-scope switcher for the scope-specific Settings sidebar: each entry
   // enters a settings scope, whose sidebar then shows only that scope's pages
   // (see buildSettingsMenuItems). Help is part of the personal scope. See #1231.
@@ -94,7 +106,8 @@ export default function UserDropdown({
       label: 'Help',
     },
   ];
-  const dropdownItems = isOnboarding
+  const hasAccountPages = !isOnboarding && !signedOut;
+  const dropdownItems = !hasAccountPages
     ? []
     : settingsScope === 'user'
       ? allDropdownItems.filter((item) =>
@@ -120,7 +133,17 @@ export default function UserDropdown({
             showName ? `${userName}, Open account menu` : 'Open account menu'
           }
         >
-          <Avatar alt={userName} name={userName} size="md" src={imageUrl} />
+          <Avatar
+            alt={userName}
+            fallback={
+              signedOut ? (
+                <User aria-hidden="true" className="size-4" />
+              ) : undefined
+            }
+            name={userName}
+            size="md"
+            src={imageUrl}
+          />
           {showName ? (
             <>
               <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground/90">
@@ -140,7 +163,23 @@ export default function UserDropdown({
         side={side}
         sideOffset={side === 'right' ? 12 : 4}
       >
-        {isOnboarding ? null : <AccountCredits />}
+        {hasAccountPages ? <AccountCredits /> : null}
+        {signedOut ? (
+          <DropdownMenuItem asChild>
+            <Link className="cursor-pointer" href={signedOut.signInHref}>
+              <LogIn className="size-4" />
+              {translateStart('signIn')}
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
+        {signedOut?.signUpHref ? (
+          <DropdownMenuItem asChild>
+            <Link className="cursor-pointer" href={signedOut.signUpHref}>
+              <UserPlus className="size-4" />
+              {translateStart('createAccount')}
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         {dropdownItems.map((item) => (
           <DropdownMenuItem key={item.href} asChild>
             <Link href={item.href} className="cursor-pointer">
@@ -181,12 +220,14 @@ export default function UserDropdown({
           </DropdownMenuItem>
         ) : null}
         {dropdownItems.length > 0 ? <DropdownMenuSeparator /> : null}
-        <DropdownMenuItem asChild>
-          <Link href={APP_ROUTES.LOGOUT} className="cursor-pointer">
-            <LogOut className="size-4" />
-            Sign out
-          </Link>
-        </DropdownMenuItem>
+        {signedOut ? null : (
+          <DropdownMenuItem asChild>
+            <Link href={APP_ROUTES.LOGOUT} className="cursor-pointer">
+              <LogOut className="size-4" />
+              Sign out
+            </Link>
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

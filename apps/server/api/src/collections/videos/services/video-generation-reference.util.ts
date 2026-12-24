@@ -103,6 +103,8 @@ export interface StoredVideoReferenceOptions {
   limits?: ProviderVideoInputLimits;
   /** Longest reference the provider accepts; defaults to 10 seconds. */
   maxSeconds?: number;
+  /** Shortest reference the provider accepts; defaults to 3 seconds. */
+  minSeconds?: number;
   /** The provider reads the container from the URL path, so it needs an `.mp4` name. */
   namedSource?: boolean;
 }
@@ -146,6 +148,7 @@ export async function resolveStoredVideoReference(
     config.isAuthorizedMediaDeliveryEnabled,
     role,
     options.limits?.referenceVideoSeconds.max ?? options.maxSeconds,
+    options.minSeconds,
   );
   const violation = options.limits
     ? describeReferenceVideoViolation(options.limits, {

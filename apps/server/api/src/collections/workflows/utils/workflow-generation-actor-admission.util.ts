@@ -126,7 +126,9 @@ export async function assertWorkflowGenerationActorAdmission(
       nodes.flatMap((node) => {
         if (node.type !== 'genfeedAction') return [];
         const action = unwrapExecutableActionNode(node).type;
-        return action === 'videoGen' || action === 'motionControl'
+        return action === 'videoGen' ||
+          action === 'motionControl' ||
+          action === 'orbitBlockout'
           ? [ApiKeyScope.VIDEOS_CREATE]
           : action === 'imageGen'
             ? [ApiKeyScope.IMAGES_CREATE]

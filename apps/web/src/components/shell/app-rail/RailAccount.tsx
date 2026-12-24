@@ -18,7 +18,10 @@ import UserDropdown from '@/components/menus/user-dropdown/UserDropdown';
 import { useSidebarClose } from '@/components/shell/app-sidebar/sidebar-close.context';
 import { useConnectorsModal } from '@/features/connectors/modal/use-connectors-modal';
 import { useSettingsModal } from '@/features/settings/modal/use-settings-modal';
-import type { AccountAdminLink } from '@/props/ui/app-sidebar.props';
+import type {
+  AccountAdminLink,
+  SignedOutAccount,
+} from '@/props/ui/app-sidebar.props';
 
 function resolveDisplayName(
   fullName: string | null | undefined,
@@ -47,6 +50,8 @@ interface RailAccountProps {
   isOnboarding?: boolean;
   /** `row`: side by side, for the foot of a full-width sidebar. */
   orientation?: 'column' | 'row';
+  /** Nobody is signed in: the row leads to an account instead. */
+  signedOut?: SignedOutAccount;
 }
 
 interface RailAccountAvatarProps {
@@ -167,6 +172,7 @@ export default function RailAccount({
   admin,
   isOnboarding = false,
   orientation = 'column',
+  signedOut,
 }: RailAccountProps = {}) {
   const isRow = orientation === 'row';
   const side = isRow ? 'top' : 'right';
@@ -191,7 +197,16 @@ export default function RailAccount({
       )}
       data-testid="app-rail-account"
     >
-      {isRow ? (
+      {signedOut ? (
+        <div className="flex h-8 min-w-0 flex-1 items-center">
+          <UserDropdown
+            showName
+            side={side}
+            signedOut={signedOut}
+            userName={translate('account')}
+          />
+        </div>
+      ) : isRow ? (
         <RailAccountAvatar
           admin={admin}
           isOnboarding={isOnboarding}
@@ -216,6 +231,10 @@ export default function RailAccount({
         isActive={settings.pageId !== null}
         label={translate('settings')}
         onClick={() => {
+          if (signedOut) {
+            signedOut.onSignIn();
+            return;
+          }
           settings.open(orgSlug ? 'organization/general' : 'personal/personal');
           closeSidebar?.();
         }}

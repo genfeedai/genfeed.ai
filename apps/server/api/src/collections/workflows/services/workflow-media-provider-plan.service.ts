@@ -29,6 +29,10 @@ import {
   type WorkflowReferenceScope,
   workflowImageReferenceFields,
 } from '@api/collections/workflows/utils/workflow-media-plan-values.util';
+import {
+  pendingGuideEvidence,
+  standInForPendingGuide,
+} from '@api/collections/workflows/utils/workflow-pending-guide.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import {
@@ -115,6 +119,20 @@ function readIdentityReferences(value: unknown): ClipChainIdentityReference[] {
   });
 }
 
+/** The source video and identity stills an output is recorded as made from. */
+function lineageReferences(
+  params: Record<string, unknown>,
+  identityLock: VideoGenerationIdentityLock | undefined,
+): string[] | undefined {
+  const ids = [
+    ...(typeof params.parentIngredientId === 'string'
+      ? [params.parentIngredientId]
+      : []),
+    ...(identityLock?.references.map((reference) => reference.assetId) ?? []),
+  ];
+  return ids.length > 0 ? ids : undefined;
+}
+
 @Traced()
 @Injectable()
 export class WorkflowMediaProviderPlanService {
@@ -140,7 +158,11 @@ export class WorkflowMediaProviderPlanService {
     context: ExecutionContext,
     {
       isImagePending,
-    }: Pick<WorkflowMediaProviderPlanInput, 'isImagePending'> = {},
+      pendingGuideSeconds,
+    }: Pick<
+      WorkflowMediaProviderPlanInput,
+      'isImagePending' | 'pendingGuideSeconds'
+    > = {},
   ): Promise<WorkflowMediaProviderPlan> {
     const executable = unwrapExecutableActionNode(node);
     if (executable.type === 'imageGen') {
@@ -149,7 +171,15 @@ export class WorkflowMediaProviderPlanService {
     }
     if (executable.type === 'videoGen') {
       const request = buildVideoGenerationResolverRequest(executable, inputs);
-      return this.prepareVideo({ ...request, context, node: executable });
+      // The guide replaces a clip set on the step, so never price that clip.
+      if (pendingGuideSeconds !== undefined)
+        request.params.videoReferences = undefined;
+      return this.prepareVideo({
+        ...request,
+        context,
+        node: executable,
+        pendingGuideSeconds,
+      });
     }
     if (executable.type === 'motionControl') {
       const request = buildMotionControlResolverRequest(executable, inputs);
@@ -484,6 +514,7 @@ export class WorkflowMediaProviderPlanService {
     params,
     context,
     node,
+    pendingGuideSeconds,
   }: WorkflowMediaProviderPlanInput): Promise<WorkflowVideoProviderPlan> {
     const { brandId, identityReferences, availableAvatarIds, personaId } =
       await this.admitVideoSource({ model, params, context, node });
@@ -496,6 +527,12 @@ export class WorkflowMediaProviderPlanService {
       brandId,
       organizationId: context.organizationId,
       availableAvatarIds,
+    });
+    const guideSeconds = standInForPendingGuide({
+      model,
+      referenceReplacements,
+      seconds: pendingGuideSeconds,
+      videoReferenceAssetIds,
     });
     await this.resolveExtensionAssetUrls(
       params,
@@ -566,14 +603,6 @@ export class WorkflowMediaProviderPlanService {
           referenceReplacements,
         ) as Record<string, unknown>)
       : { prompt };
-    const lineageReferences = [
-      ...(typeof params.parentIngredientId === 'string'
-        ? [params.parentIngredientId]
-        : []),
-      ...(identityPlan?.identityLock.references.map(
-        (reference) => reference.assetId,
-      ) ?? []),
-    ];
     const providerPlan = isFalDestination(model)
       ? await this.prepareFalVideoInput({
           model,
@@ -588,6 +617,8 @@ export class WorkflowMediaProviderPlanService {
           videoReferenceAssetIds,
           referenceReplacements,
           endFrameId,
+          nodeId: node.id,
+          pendingGuideSeconds: guideSeconds,
         })
       : {
           provider: 'replicate' as const,
@@ -619,8 +650,7 @@ export class WorkflowMediaProviderPlanService {
         providerData: toRedactedVideoGenerationBriefProviderData(
           compiled.evidence,
         ),
-        references:
-          lineageReferences.length > 0 ? lineageReferences : undefined,
+        references: lineageReferences(params, identityPlan?.identityLock),
         userId: context.userId,
       },
     };
@@ -654,6 +684,8 @@ export class WorkflowMediaProviderPlanService {
     videoReferenceAssetIds: string[];
     referenceReplacements: ReadonlyMap<string, string>;
     endFrameId?: string;
+    nodeId: string;
+    pendingGuideSeconds?: number;
   }) {
     const prisma = this.prisma;
     if (!prisma)
@@ -677,13 +709,24 @@ export class WorkflowMediaProviderPlanService {
     const isMuseContract =
       reviewed.contract.endpoint === MUSE_VIDEO_2_TEXT_ENDPOINT;
     const { measuredReferences, referenceQuoteEvidence } =
-      await measureFalWorkflowVideoReferences({
-        assetIds: args.videoReferenceAssetIds,
-        endpoint: reviewed.contract.endpoint,
-        getFiles: () => this.requireReferenceFiles(),
-        organizationId: args.context.organizationId,
-        prisma,
-      });
+      args.pendingGuideSeconds === undefined
+        ? await measureFalWorkflowVideoReferences({
+            assetIds: args.videoReferenceAssetIds,
+            endpoint: reviewed.contract.endpoint,
+            getFiles: () => this.requireReferenceFiles(),
+            organizationId: args.context.organizationId,
+            prisma,
+          })
+        : {
+            measuredReferences: undefined,
+            referenceQuoteEvidence: pendingGuideEvidence({
+              endpoint: reviewed.contract.endpoint,
+              executionId: args.context.executionId,
+              nodeId: args.nodeId,
+              organizationId: args.context.organizationId,
+              seconds: args.pendingGuideSeconds,
+            }),
+          };
     const videos = measuredReferences
       ? measuredReferences.map((reference) => reference.url)
       : args.videoReferenceAssetIds.map(resolve);
@@ -697,7 +740,7 @@ export class WorkflowMediaProviderPlanService {
       'seed',
       'draft',
     ]) {
-      if (Object.hasOwn(args.params, key)) promptParams[key] = args.params[key];
+      if (args.params[key] !== undefined) promptParams[key] = args.params[key];
     }
     if (images.length) {
       promptParams.image_url = images[0];

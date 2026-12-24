@@ -24,6 +24,7 @@ export const WORKFLOW_PICTURE_SIZES: Readonly<
   'assemble-dialogue-scenes': [941, 1672],
   'avatar-ugc-heygen': [941, 1672],
   'avatar-ugc-x-landscape-heygen': [1200, 675],
+  'blockout-character-orbit': [720, 1280],
   'camera-motion-test': [1200, 675],
   'carousel-brand-titles': [1122, 1402],
   'compose-video-scenes': [1200, 675],

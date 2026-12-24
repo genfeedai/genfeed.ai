@@ -426,6 +426,34 @@ export const CURATED_MEDIA_MODELS = [
     providerCostUsd: 0.197,
   },
   /**
+   * fal price (2026-12-23): $0.007 per 1,000 tokens at 480p and 720p, so
+   * $0.1512/s at 720p 16:9. With a reference clip, input and output both bill
+   * at $0.0042. Credits are ceil(usd / 0.003); `minCost` is a 4 s clip.
+   */
+  {
+    category: ModelCategory.VIDEO,
+    cost: 252,
+    costPerUnit: 51,
+    costTier: CostTier.MEDIUM,
+    qualityTier: QualityTier.STANDARD,
+    speedTier: SpeedTier.FAST,
+    description:
+      'ByteDance Seedance 2.0 Mini via fal — 4–15 second video up to 720p with native audio, guided by up to nine reference images and three reference clips.',
+    endpoint: 'bytedance/seedance-2.0/mini/reference-to-video',
+    isDefault: false,
+    isHighlighted: false,
+    key: MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_0_MINI,
+    label: 'Seedance 2.0 Mini Reference to Video',
+    minCost: 202,
+    pricingType: PricingType.PER_SECOND,
+    provider: ModelProvider.FAL,
+    providerConfig: {
+      name: 'seedance-2.0/mini/reference-to-video',
+      owner: 'bytedance',
+    },
+    providerCostUsd: 0.1512,
+  },
+  /**
    * fal price (2026-12-18): $0.0226 per 1,000 tokens at 720p, where tokens are
    * width x height x seconds x 24 / 1024, so $0.48816/s at 16:9. The resolution
    * quote raises 1080p and 4K. Text, image and reference endpoints match.

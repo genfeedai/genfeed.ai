@@ -1294,6 +1294,48 @@ describe('compileRemainingVideoGenerationBrief', () => {
     );
   });
 
+  it('compiles Seedance 2.0 Mini images and clips as references only', () => {
+    const compileWith = (
+      references: Array<{
+        assetId: string;
+        role: 'first_frame' | 'last_frame' | 'reference_video' | 'style';
+      }>,
+    ) =>
+      compileRemainingVideoGenerationBrief({
+        brief: videoGenerationBriefSchema.parse({
+          constraints: [],
+          fidelityMode: 'strict',
+          intent: { objective: 'follow the camera of @Video1' },
+          mediaKind: 'video',
+          output: { aspectRatio: '9:16', durationSeconds: 10 },
+          references,
+          version: 1,
+        }),
+        family: familyFor(MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_0_MINI),
+        modelKey: MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_0_MINI,
+      });
+
+    expect(
+      compileWith([
+        { assetId: 'cast', role: 'first_frame' },
+        { assetId: 'guide', role: 'reference_video' },
+      ]).dispatch,
+    ).toEqual({
+      aspect_ratio: '9:16',
+      duration: 10,
+      image_urls: ['cast'],
+      prompt: 'follow the camera of @Video1',
+      resolution: '720p',
+      video_urls: ['guide'],
+    });
+    expect(() => compileWith([])).toThrow(
+      'requires at least one reference image or video',
+    );
+    expect(() =>
+      compileWith([{ assetId: 'end', role: 'last_frame' }]),
+    ).toThrow();
+  });
+
   it('compiles Genjutsu motion transfer without aspect ratio or duration', () => {
     const family = familyFor(MODEL_KEYS.HIGGSFIELD_GENJUTSU);
     const profile = family.profiles.find(
