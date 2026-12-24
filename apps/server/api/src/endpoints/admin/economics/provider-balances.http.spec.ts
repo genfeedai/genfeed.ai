@@ -1,10 +1,10 @@
-import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
-import { EconomicsController } from './economics.controller';
+import { AdminEconomicsModule } from './economics.module';
 import { EconomicsService } from './economics.service';
 import { ProviderBalancesService } from './provider-balances.service';
 
@@ -13,20 +13,20 @@ describe('GET /admin/economics/provider-balances', () => {
   const path = '/admin/economics/provider-balances';
   beforeAll(async () => {
     const module = await Test.createTestingModule({
-      controllers: [EconomicsController],
-      providers: [
-        SuperAdminGuard,
-        { provide: EconomicsService, useValue: {} },
-        {
-          provide: ProviderBalancesService,
-          useValue: {
-            getBalances: async (refresh: boolean) => ({
-              providers: [{ name: 'Replicate', balance: null, refresh }],
-            }),
-          },
-        },
-      ],
+      imports: [AdminEconomicsModule],
     })
+      .overrideProvider(PrismaService)
+      .useValue({})
+      .overrideProvider(EconomicsService)
+      .useValue({})
+      .overrideProvider(ProviderBalancesService)
+      .useValue({
+        getBalances: async (refresh: boolean) => ({
+          providers: [{ name: 'Replicate', balance: null, refresh }],
+        }),
+      })
+      .overrideProvider(IpWhitelistGuard)
+      .useValue({ canActivate: () => true })
       .overrideGuard(IpWhitelistGuard)
       .useValue({ canActivate: () => true })
       .compile();

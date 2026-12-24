@@ -179,10 +179,25 @@ test('shows platform balances below KPIs and refreshes both reports together', a
           ...common,
           name: 'Replicate',
           provider: 'replicate',
-          status: 'unavailable',
-          reason: 'Balance not available from Replicate',
+          status: refreshed ? 'unavailable' : 'out-of-credit',
+          lastSuccessAt: refreshed
+            ? common.lastSuccessAt
+            : '2026-10-31T12:06:00.000Z',
+          reason: refreshed
+            ? 'Balance not available from Replicate'
+            : 'Balance not available from Replicate. Credit refusal with no later successful job.',
           estimatedSpendUsd: 21.75,
           lastRefusalAt: '2026-11-01T04:12:00.000Z',
+        },
+        {
+          ...common,
+          name: 'X',
+          provider: 'twitter',
+          balance: 3.75,
+          unit: 'USD',
+          status: 'low',
+          reason: 'At or below 5 USD',
+          lastSuccessAt: null,
         },
         {
           ...common,
@@ -270,6 +285,10 @@ test('shows platform balances below KPIs and refreshes both reports together', a
   });
   const table = page.getByRole('table', { name: 'Platform provider balances' });
   await expect(table).toContainText('$2.40');
+  await expect(
+    table.getByRole('link', { name: 'Open X billing' }),
+  ).toHaveAttribute('href', 'https://console.x.com');
+  await expect(table).toContainText('$3.75');
   await expect(table).toContainText('12,600 characters');
   await expect(table).toContainText('0 credits');
   const kpis = page.getByTestId('metric-card-grid');
@@ -286,27 +305,21 @@ test('shows platform balances below KPIs and refreshes both reports together', a
     'text-transform',
     'none',
   );
-  await expect(table.getByRole('row')).toHaveCount(11);
-  await expect(table.getByRole('row').nth(1)).toContainText('HeyGen');
-  await expect(table.getByRole('row').nth(4)).toContainText('OpenRouter');
+  await expect(table.getByRole('row')).toHaveCount(13);
+  await expect(table.getByRole('row').nth(1)).toContainText('Replicate');
+  await expect(table.getByRole('row').nth(2)).toContainText('HeyGen');
+  await expect(table.getByRole('row').nth(6)).toContainText('OpenRouter');
   await expect(table).not.toContainText('Balance above threshold');
-  await expect(table).not.toContainText('Replicate');
+  await expect(table.getByRole('row').nth(1)).toContainText('Out of credit');
   await expect(
     table.getByRole('link', { name: 'Open fal.ai billing' }),
   ).toHaveAttribute('href', 'https://fal.ai/dashboard/billing');
-  const more = page.getByRole('button', { name: 'Balance not available (13)' });
-  await more.click();
-  const unavailable = page.getByRole('table', {
-    name: 'Balance not available (13)',
-  });
-  await expect(unavailable.getByRole('row')).toHaveCount(14);
-  await unavailable.getByRole('button', { name: 'Replicate details' }).click();
+  await table.getByRole('button', { name: 'Replicate details' }).click();
   const details = page.getByRole('dialog');
   await expect(details).toContainText('Balance not available from Replicate');
   await expect(details).toContainText('$21.75');
   await expect(details).toContainText('Nov 1');
   await page.keyboard.press('Escape');
-  await more.click();
   await page.setViewportSize({ width: 375, height: 812 });
   await expect
     .poll(() =>
@@ -321,4 +334,12 @@ test('shows platform balances below KPIs and refreshes both reports together', a
   await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(table).toContainText('$52.40');
   await expect(kpis).toContainText('$192.50');
+  await expect(table).not.toContainText('Replicate');
+  const more = page.getByRole('button', { name: 'Balance not available (13)' });
+  await more.click();
+  const unavailable = page.getByRole('table', {
+    name: 'Balance not available (13)',
+  });
+  await expect(unavailable.getByRole('row')).toHaveCount(14);
+  await expect(unavailable).toContainText('Replicate');
 });

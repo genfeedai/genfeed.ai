@@ -30,6 +30,7 @@ import { formatCount, formatUsd } from '../economics-report.util';
 
 const billingPages: Record<IProviderBalance['provider'], string> = {
   fal: 'https://fal.ai/dashboard/billing',
+  twitter: 'https://console.x.com',
   replicate: 'https://replicate.com/account/billing',
   heygen: 'https://platform.heygen.com/billing',
   elevenlabs: 'https://elevenlabs.io/app/subscription',

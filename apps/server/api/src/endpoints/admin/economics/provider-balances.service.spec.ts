@@ -1,4 +1,5 @@
 import type { CacheService } from '@api/services/cache/cache.service';
+import { PLATFORM_BALANCE_PROVIDERS } from '@genfeedai/contracts/interfaces/billing';
 import type { Prisma } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -8,6 +9,7 @@ import type { RedisService } from '@libs/redis/redis.service';
 import type { HttpService } from '@nestjs/axios';
 import { ForbiddenException } from '@nestjs/common';
 import { NEVER, of, throwError } from 'rxjs';
+import { PLATFORM_PROVIDERS } from './provider-balance-readers';
 import { ProviderBalancesService } from './provider-balances.service';
 
 const secret = 'test-value-must-never-be-echoed';
@@ -18,10 +20,17 @@ function setup(keys: string[]) {
   const redis = {
     status: 'ready',
     del: async (key: string) => signals.delete(key),
-    set: async (key: string, value: string, mode: string) => {
+    set: async (
+      key: string,
+      value: string,
+      mode: string,
+      _ttl?: number,
+      get?: string,
+    ) => {
+      const previous = signals.get(key) ?? null;
       if (mode === 'NX' && signals.has(key)) return null;
       signals.set(key, value);
-      return 'OK';
+      return get === 'GET' ? previous : 'OK';
     },
   };
   const query = vi.fn().mockResolvedValue([]);
@@ -35,17 +44,277 @@ function setup(keys: string[]) {
             : undefined,
     }),
     { get } as unknown as HttpService,
+    { getPublisher: () => redis } as unknown as RedisService,
+    logger,
     asPrismaService({ $queryRaw: query }),
     {
       get: async (key: string) => signals.get(key) ?? null,
     } as unknown as CacheService,
-    { getPublisher: () => redis } as unknown as RedisService,
-    logger,
   );
   return { service, get, signals, query, logger };
 }
 
 describe('Platform provider balances', () => {
+  it('returns every provider in the platform contract exactly once even when all reads fail', async () => {
+    const { service, get, logger } = setup(
+      PLATFORM_PROVIDERS.map((row) => row.key),
+    );
+    get.mockReturnValue(throwError(() => new Error(secret)));
+    const { providers } = await service.getBalances();
+    expect(providers.map((row) => row.provider).sort()).toEqual(
+      [...PLATFORM_BALANCE_PROVIDERS].sort(),
+    );
+    expect(
+      providers.every(
+        (row) =>
+          row.balance === null &&
+          (row.status === 'unavailable' || row.status === 'error'),
+      ),
+    ).toBe(true);
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(JSON.stringify(providers)).not.toContain(secret);
+  });
+
+  it('uses the X payer balance and never adds grants or leaks account data', async () => {
+    const { service, get } = setup(['TWITTER_BEARER_TOKEN']);
+    get.mockImplementation((url, options) => {
+      if (
+        url !== 'https://api.x.com/2/usage/credits' ||
+        options.headers.Authorization !== `Bearer ${secret}`
+      )
+        throw new Error('wrong X request');
+      return of({
+        data: {
+          data: {
+            total_balance: 1.25,
+            prepaid_balance: -1,
+            free_balance: 2.25,
+            free_grants: [{ amount: 2.25 }],
+            payer: secret,
+          },
+        },
+      });
+    });
+    const report = await service.getBalances();
+    expect(report.providers).toMatchObject([
+      {
+        name: 'X',
+        provider: 'twitter',
+        balance: 1.25,
+        unit: 'USD',
+        status: 'low',
+      },
+    ]);
+    expect(JSON.stringify(report)).not.toContain(secret);
+  });
+
+  it('never sends publishing credentials when an X app has no bearer token', async () => {
+    const { service, get, logger } = setup(['TWITTER_CLIENT_ID']);
+    expect((await service.getBalances()).providers).toMatchObject([
+      {
+        provider: 'twitter',
+        balance: null,
+        status: 'error',
+        reason: expect.stringContaining('bearer token'),
+      },
+    ]);
+    expect(get).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes X spend-cap refusals from access failures without inventing a number', async () => {
+    const { service, get, logger } = setup(['TWITTER_BEARER_TOKEN']);
+    get
+      .mockReturnValueOnce(
+        throwError(() => ({
+          response: {
+            status: 403,
+            data: { type: 'https://api.x.com/2/problems/spend-cap-reached' },
+          },
+        })),
+      )
+      .mockReturnValueOnce(
+        throwError(() => ({
+          response: { status: 403, data: { detail: secret } },
+        })),
+      );
+    expect((await service.getBalances()).providers).toMatchObject([
+      {
+        status: 'out-of-credit',
+        balance: null,
+        reason: expect.stringContaining('spend cap'),
+      },
+    ]);
+    expect((await service.getBalances(true)).providers).toMatchObject([
+      {
+        status: 'error',
+        balance: null,
+        reason: expect.stringContaining('Key rejected'),
+      },
+    ]);
+    expect(logger.error.mock.calls.map(([, e]) => e)).toMatchObject([
+      {
+        providerBalance: {
+          provider: 'twitter',
+          failure: 'insufficient-credit',
+        },
+      },
+    ]);
+  });
+
+  it('shares alert episodes between scheduled and manual readings without querying spend in the worker', async () => {
+    const { service, get, logger, query } = setup([
+      'FAL_API_KEY',
+      'REPLICATE_KEY',
+      'TWITTER_BEARER_TOKEN',
+    ]);
+    let fal = 4;
+    let x: number | null = 0;
+    get.mockImplementation((url: string) => {
+      if (url.includes('fal.ai'))
+        return of({ data: { credits: { current_balance: fal } } });
+      if (url.includes('api.x.com'))
+        return x === null
+          ? throwError(() => new Error(secret))
+          : of({ data: { data: { total_balance: x } } });
+      throw new Error('unexpected provider request');
+    });
+    await service.readConfigured();
+    expect(query).not.toHaveBeenCalled();
+    await service.getBalances(true);
+    x = null;
+    fal = 42;
+    await service.readConfigured();
+    await service.readConfigured();
+    x = 1;
+    fal = 2;
+    await service.readConfigured();
+    const alerts = logger.error.mock.calls.map(([, error]) => error);
+    expect(alerts).toHaveLength(3);
+    expect(alerts.slice(0, 2)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          providerBalance: { provider: 'fal', failure: 'low-balance' },
+        }),
+        expect.objectContaining({
+          providerBalance: {
+            provider: 'twitter',
+            failure: 'insufficient-credit',
+          },
+        }),
+      ]),
+    );
+    expect(alerts[2]).toMatchObject({
+      providerBalance: { provider: 'fal', failure: 'low-balance' },
+    });
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain(secret);
+  });
+
+  it('promotes Replicate until a later platform success and shares one alert per episode', async () => {
+    const { service, get, signals, query, logger } = setup(['REPLICATE_KEY']);
+    const now = Date.now();
+    const at = (seconds: number) => new Date(now - seconds * 1000);
+    const marker = 'platform:provider:replicate:last-credit-refusal';
+    signals.set(marker, at(20).toISOString());
+    const success = (seconds: number) =>
+      query.mockResolvedValue([
+        {
+          provider: 'replicate',
+          lastSuccessAt: at(seconds),
+          costMicros: 3000000n,
+        },
+      ]);
+    success(30);
+    expect(await service.readConfigured()).toMatchObject([
+      {
+        provider: 'replicate',
+        status: 'out-of-credit',
+        balance: null,
+        unit: null,
+      },
+    ]);
+    const sweep: Prisma.Sql = query.mock.calls[0][0];
+    expect(sweep.sql).toContain('m.provider IN');
+    expect(sweep.sql).toContain('l.provider IN');
+    expect(sweep.values).toContain('replicate');
+    expect((await service.getBalances(true)).providers).toMatchObject([
+      {
+        status: 'out-of-credit',
+        lastRefusalAt: at(20).toISOString(),
+        lastSuccessAt: at(30).toISOString(),
+        estimatedSpendUsd: 3,
+        reason: expect.stringContaining('Balance not available from Replicate'),
+      },
+    ]);
+    signals.set(marker, at(15).toISOString());
+    await service.readConfigured();
+    success(10);
+    expect(await service.readConfigured()).toMatchObject([
+      { status: 'unavailable' },
+    ]);
+    expect((await service.getBalances(true)).providers).toMatchObject([
+      {
+        status: 'unavailable',
+        reason: 'Balance not available from Replicate',
+      },
+    ]);
+    signals.set(marker, at(5).toISOString());
+    await service.getBalances(true);
+    await service.readConfigured();
+    // A successful job and a second refusal can both happen between sweeps.
+    success(3);
+    signals.set(marker, at(1).toISOString());
+    await Promise.all([service.getBalances(true), service.readConfigured()]);
+    expect(logger.error.mock.calls.map(([, error]) => error)).toEqual(
+      [1, 2, 3].map(() =>
+        expect.objectContaining({
+          providerBalance: {
+            provider: 'replicate',
+            failure: 'insufficient-credit',
+          },
+        }),
+      ),
+    );
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes no successful job from unavailable or expired evidence', async () => {
+    const { service, signals, query, logger } = setup(['REPLICATE_KEY']);
+    const marker = 'platform:provider:replicate:last-credit-refusal';
+    signals.set(marker, new Date(Date.now() - 31 * 86400000).toISOString());
+    expect(await service.readConfigured()).toMatchObject([
+      { status: 'unavailable' },
+    ]);
+    const timestamp = new Date();
+    signals.set(marker, timestamp.toISOString());
+    query.mockRejectedValueOnce(new Error(secret));
+    expect(await service.readConfigured()).toMatchObject([
+      { status: 'unavailable' },
+    ]);
+    query.mockResolvedValueOnce([
+      { provider: 'replicate', lastSuccessAt: timestamp, costMicros: null },
+    ]);
+    expect(await service.readConfigured()).toMatchObject([
+      { status: 'unavailable' },
+    ]);
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(await service.readConfigured()).toMatchObject([
+      {
+        status: 'out-of-credit',
+        lastSuccessAt: null,
+        balance: null,
+      },
+    ]);
+    expect(logger.error.mock.calls.map(([, error]) => error)).toMatchObject([
+      {
+        providerBalance: {
+          provider: 'replicate',
+          failure: 'insufficient-credit',
+        },
+      },
+    ]);
+  });
+
   it('keeps Replicate unavailable without a request and reports only recorded platform activity', async () => {
     const { service, get, signals, query } = setup(['REPLICATE_KEY']);
     const lastSuccessAt = new Date();

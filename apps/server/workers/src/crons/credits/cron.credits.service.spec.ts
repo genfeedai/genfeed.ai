@@ -15,13 +15,26 @@ const NOW = new Date('2026-10-10T12:00:00.000Z');
  * A lock store with owners and TTLs, plus referral settlements,
  * lifetime-deal sweeps and weekly usage sweeps recorded.
  */
-function buildService() {
+function buildService(read = async () => 'sensitive result') {
   const locks = new Map<string, { owner: string; ttlSeconds: number }>();
   const referralSettlements: Date[] = [];
   const lifetimeSweeps: { asOf: Date; size: number }[] = [];
   const weekSweeps: { asOf: Date; size: number }[] = [];
 
   const cache = {
+    withLock: async (
+      key: string,
+      run: () => Promise<unknown>,
+      ttlSeconds: number,
+    ) => {
+      if (locks.has(key)) return null;
+      locks.set(key, { owner: 'this-worker', ttlSeconds });
+      try {
+        return await run();
+      } finally {
+        locks.delete(key);
+      }
+    },
     acquireLock: async (key: string, ttlSeconds: number) => {
       if (locks.has(key)) return false;
       locks.set(key, { owner: 'this-worker', ttlSeconds });
@@ -54,11 +67,29 @@ function buildService() {
         return { failed: 0, resets: 1, subscriptions: 4 };
       },
     } as unknown as ConstructorParameters<typeof CronCreditsService>[5],
+    { readConfigured: read } as unknown as ConstructorParameters<
+      typeof CronCreditsService
+    >[6],
   );
   return { lifetimeSweeps, locks, referralSettlements, service, weekSweeps };
 }
 
 describe('CronCreditsService', () => {
+  it('skips overlapping balance checks and leaves no account data in the job result', async () => {
+    const observed: string[] = [];
+    const { service, locks } = buildService(async () => {
+      observed.push('read');
+      return 'sensitive result';
+    });
+    const first = service.checkProviderBalances();
+    expect(locks.size).toBe(1);
+    const second = service.checkProviderBalances();
+    await expect(second).resolves.toBeNull();
+    await expect(first).resolves.toBeUndefined();
+    expect(observed).toEqual(['read']);
+    expect(locks.size).toBe(0);
+  });
+
   it('settles referral rewards once per call', async () => {
     const { referralSettlements, service } = buildService();
 
