@@ -1,9 +1,19 @@
-import type { SchedulerPostTarget } from '@api/collections/post-groups/services/post-group.types';
-import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
+import type {
+  SchedulerPostTarget,
+  SchedulerTx,
+} from '@api/collections/post-groups/services/post-group.types';
+import { assertPublishRetry } from '@api/collections/posts/services/assert-publish-retry';
+import { scopedWhere } from '@api/tenancy/scoped-where';
+import {
+  PostProviderPublishReceiptStatus,
+  ReleaseStatus,
+  TargetExecutionState,
+} from '@genfeedai/contracts';
 import type {
   UpdateChannelTargetInput,
   UpdateReleaseGroupInput,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { traced } from '@libs/tracing/traced';
 import { ConflictException } from '@nestjs/common';
 
 const PUBLISHED_SCHEDULE_LOCKED_MESSAGE =
@@ -66,4 +76,78 @@ export function assertTargetAttachmentsEditable(
       'The replies of a post that is publishing, published or cancelled cannot be changed.',
     );
   }
+}
+
+// A changed schedule creates a new occurrence. Its worker cannot see a receipt
+// keyed to the old date, so check the entire post before giving it a new one.
+const REFUSED_PUBLISH_CODES = new Set([
+  'provider_refused',
+  'provider_unavailable',
+  'rate_limited',
+]);
+
+export const assertFailedRescheduleSafe = traced(
+  'assertFailedRescheduleSafe',
+  async (
+    tx: Pick<SchedulerTx, 'postProviderPublishReceipt'>,
+    organizationId: string,
+    target: SchedulerPostTarget,
+  ): Promise<void> => {
+    assertPublishRetry(target.targetError);
+    const error = target.targetError;
+    const code =
+      error && typeof error === 'object' && !Array.isArray(error)
+        ? error.code
+        : undefined;
+    // An exhausted budget alone says nothing about delivery on older posts.
+    const refused =
+      typeof code === 'string' &&
+      (REFUSED_PUBLISH_CODES.has(code) ||
+        (code === 'publish_retries_exhausted' &&
+          (await tx.postProviderPublishReceipt.findFirst({
+            where: scopedWhere(organizationId, {
+              postId: target.id,
+              status: PostProviderPublishReceiptStatus.RELEASED,
+            }),
+            select: { id: true },
+          }))));
+    if (
+      !refused ||
+      target.externalId ||
+      target.externalShortcode ||
+      target.url ||
+      target.publishedAt ||
+      target.publicationDate ||
+      (await tx.postProviderPublishReceipt.findFirst({
+        where: scopedWhere(organizationId, {
+          postId: target.id,
+          OR: [
+            { status: { not: PostProviderPublishReceiptStatus.RELEASED } },
+            { externalId: { not: null } },
+            { persistedAt: { not: null } },
+          ],
+        }),
+        select: { id: true },
+      }))
+    ) {
+      throw new ConflictException(
+        'Delivery could not be ruled out. Check the channel before trying again.',
+      );
+    }
+  },
+);
+
+export function isFailedReschedule(
+  target: SchedulerPostTarget,
+  input: UpdateReleaseGroupInput | UpdateChannelTargetInput,
+): input is typeof input & { scheduledDate: string } {
+  return (
+    target.targetExecutionState === TargetExecutionState.FAILED &&
+    input.scheduledDate !== undefined &&
+    target.scheduledDate?.getTime() !== Date.parse(input.scheduledDate) &&
+    Object.entries(input).every(
+      ([key, value]) =>
+        value === undefined || key === 'scheduledDate' || key === 'timezone',
+    )
+  );
 }

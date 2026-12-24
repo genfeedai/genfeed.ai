@@ -5,7 +5,6 @@ import { getActionableRelease } from '@api/collections/post-groups/services/post
 import {
   approveScheduledReleaseTargets,
   invalidateReleaseApprovals,
-  scheduleFailedTargets,
 } from '@api/collections/post-groups/services/post-group-approvals.util';
 import { assertReleaseLinksNotRepeated } from '@api/collections/post-groups/services/post-group-attachment-links.util';
 import {
@@ -33,9 +32,14 @@ import {
   trackStatus,
 } from '@api/collections/post-groups/services/post-group-release-transition.util';
 import {
+  assertFailedRescheduleSafe,
+  isFailedReschedule,
+} from '@api/collections/post-groups/services/post-group-schedule-lock.util';
+import {
   applyReleaseTargetUpdates,
   GROUP_ACTION_STATES,
   type PostGroupTargetOperationDependencies,
+  rescheduleFailedTarget,
   resolvePublishNowReleaseId,
   schedulePostGroupTarget,
   updatePostGroupTarget,
@@ -423,7 +427,7 @@ export class PostGroupsService {
       const edit = classifyReleaseEdit(input, currentStatus, currentTargets);
       isPublishedCaptionEdit = edit.isPublishedCaptionEdit;
       assertApiKeyPublishingScope(apiKeyContext ?? {}, edit.capability);
-      const updated = (await tx.postGroup.update({
+      const group = (await tx.postGroup.update({
         data: {
           ...(input.attachments !== undefined && {
             attachments: this.contractService.toJson(input.attachments),
@@ -461,6 +465,12 @@ export class PostGroupsService {
         });
       }
 
+      const ops = this.targetOperationDependencies();
+      for (const target of currentTargets) {
+        if (isFailedReschedule(target, input)) {
+          await rescheduleFailedTarget(tx, ops, group, target, userId, input);
+        }
+      }
       await applyReleaseTargetUpdates(
         tx,
         {
@@ -471,7 +481,7 @@ export class PostGroupsService {
           organizationId,
           userId,
         },
-        this.targetOperationDependencies(),
+        ops,
       );
 
       const targets = await this.persistenceService.getTargets(
@@ -486,7 +496,7 @@ export class PostGroupsService {
           targets,
         );
       return this.contractService.toReleaseGroup(
-        updated,
+        group,
         targets,
         analyticsByTarget,
       );
@@ -529,6 +539,11 @@ export class PostGroupsService {
     );
 
     if (this.contractService.hasPublishedTarget(existing.targets)) {
+      for (const target of existing.targets) {
+        if (target.targetExecutionState === TargetExecutionState.FAILED) {
+          await assertFailedRescheduleSafe(this.prisma, organizationId, target);
+        }
+      }
       const idempotencyKey = `calendar-republish:${groupId}:${scheduledDate}`;
       return this.create(
         organizationId,
@@ -547,22 +562,12 @@ export class PostGroupsService {
       );
     }
 
-    const updated = await this.update(
+    return this.update(
       organizationId,
       userId,
       groupId,
       { scheduledDate },
       apiKeyContext,
-    );
-    return scheduleFailedTargets(updated, (targetId) =>
-      this.scheduleTarget(
-        organizationId,
-        userId,
-        groupId,
-        targetId,
-        scheduledDate,
-        { source: 'calendar-republish' },
-      ),
     );
   }
 
