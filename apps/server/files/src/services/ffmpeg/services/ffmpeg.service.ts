@@ -241,8 +241,14 @@ export class FFmpegService {
     inputPath: string,
     outputPath: string,
     duration: number,
+    startTime?: number,
   ): Promise<void> {
-    return this.transform.trimVideoToDuration(inputPath, outputPath, duration);
+    return this.transform.trimVideoToDuration(
+      inputPath,
+      outputPath,
+      duration,
+      startTime,
+    );
   }
 
   async trimVideo(

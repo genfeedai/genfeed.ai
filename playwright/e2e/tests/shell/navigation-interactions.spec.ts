@@ -577,16 +577,24 @@ test.describe('Shell — navigation interactions', () => {
         )
         .toBe(true);
 
-      // Real menu interactions must work even when the label is cut short.
-      for (const name of [LONG_ORGANIZATION_NAME, LONG_BRAND_NAME]) {
-        await switcher.click();
-        const option = authenticatedPage
-          .getByRole('option')
-          .filter({ hasText: name });
-        await expect(option).toBeVisible();
-        await option.click();
-        await expect(option).toBeHidden();
-      }
+      // Real menu interactions must work even when the label is cut short. The
+      // organization opens and closes its brands; a brand closes the menu.
+      await switcher.click();
+      const organization = authenticatedPage
+        .getByRole('option')
+        .filter({ hasText: LONG_ORGANIZATION_NAME });
+      const brand = authenticatedPage
+        .getByRole('group', { name: LONG_ORGANIZATION_NAME })
+        .getByRole('option')
+        .filter({ hasText: LONG_BRAND_NAME });
+      await expect(brand).toBeVisible();
+      await organization.click();
+      await expect(brand).toBeHidden();
+      await organization.click();
+      await expect(brand).toBeVisible();
+      await brand.click();
+      await expect(brand).toBeHidden();
+      await expect(organization).toBeHidden();
 
       if (isPhone) {
         await row.getByRole('button', { name: 'Open navigation menu' }).click();

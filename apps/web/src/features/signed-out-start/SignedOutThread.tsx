@@ -1,8 +1,11 @@
 'use client';
 
-import { AgentChatEmptyState } from '@genfeedai/agent/components/AgentChatEmptyState';
 import { AgentChatInput } from '@genfeedai/agent/components/AgentChatInput';
-import { AgentChatMessage } from '@genfeedai/agent/components/AgentChatMessage';
+import { AgentChatMessageView } from '@genfeedai/agent/components/AgentChatMessageView';
+import {
+  AgentChatComposerFrame,
+  AgentChatStartLayout,
+} from '@genfeedai/agent/components/AgentChatStartLayout';
 import {
   AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS,
   AGENT_CONVERSATION_SCROLL_CLASS,
@@ -88,24 +91,20 @@ export default function SignedOutThread({
 
   if (messages.length === 0) {
     return (
-      <AgentChatEmptyState
-        {...composerProps}
-        chatAttachments={[]}
-        emptyStateTitle={translateStart('title')}
-        isAttachmentUploading={false}
-        isBusy={false}
-        isComposerVisible
-        isReadOnly={false}
-        isRunActive={false}
-        isWideLayout
-        startScreen={
-          <AgentStartScreenView
-            onSend={onSend}
-            quickCreateHref={signInHref}
-            techniques={techniques}
-          />
+      <AgentChatStartLayout
+        composer={
+          <AgentChatComposerFrame isWide>
+            <AgentChatInput {...composerProps} />
+          </AgentChatComposerFrame>
         }
-      />
+        title={translateStart('title')}
+      >
+        <AgentStartScreenView
+          onSend={onSend}
+          quickCreateHref={signInHref}
+          techniques={techniques}
+        />
+      </AgentChatStartLayout>
     );
   }
 
@@ -120,11 +119,11 @@ export default function SignedOutThread({
         >
           <div className="ph-no-capture ph-mask">
             {messages.map((message, index) => (
-              <AgentChatMessage
+              <AgentChatMessageView
                 key={message.id}
+                content={message.content}
                 message={{ ...message, role: 'user', threadId: 'signed-out' }}
                 messageIndex={index}
-                showFooter={false}
               />
             ))}
           </div>

@@ -50,6 +50,13 @@ async function chooseFilter(
   await user.click(await screen.findByRole('menuitemradio', { name: option }));
 }
 
+/** The empty state inside the conversation list, not the page's own. */
+async function findSidebarEmpty() {
+  return within(
+    await screen.findByRole('navigation', { name: 'Social conversations' }),
+  ).findByTestId('empty-state');
+}
+
 const mocks = vi.hoisted(() => ({
   agentDock: null as null | { isAvailable: boolean; open: () => void },
   agentThread: {
@@ -153,6 +160,7 @@ vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
 }));
 
 vi.mock('@/components/shell/use-messages-unread-count', () => ({
+  useMessagesUnreadCount: () => 0,
   useRefreshInboxIndicators: () => mocks.refreshInboxIndicators,
 }));
 
@@ -1403,7 +1411,7 @@ describe('SocialMessagesPage', () => {
 
     render(<SocialMessagesPage />);
 
-    const sidebarEmpty = await screen.findByTestId('messages-sidebar-empty');
+    const sidebarEmpty = await findSidebarEmpty();
     expect(
       within(sidebarEmpty).getByText('No conversations yet'),
     ).toBeInTheDocument();
@@ -1521,7 +1529,7 @@ describe('SocialMessagesPage', () => {
 
     render(<SocialMessagesPage />);
 
-    const sidebarEmpty = await screen.findByTestId('messages-sidebar-empty');
+    const sidebarEmpty = await findSidebarEmpty();
     expect(
       within(sidebarEmpty).getByText('Connect your social accounts'),
     ).toBeInTheDocument();
@@ -1603,7 +1611,8 @@ describe('SocialMessagesPage', () => {
       drawer.getByRole('textbox', { name: 'Search social conversations' }),
       { target: { value: 'Tay' } },
     );
-    fireEvent.click(drawer.getByRole('button', { name: 'Unread' }));
+    fireEvent.click(drawer.getByRole('radio', { name: 'Unread' }));
+    expect(drawer.getByRole('radio', { name: 'Unread' })).toBeChecked();
     expect(onClose).not.toHaveBeenCalled();
 
     fireEvent.click(
@@ -1666,7 +1675,7 @@ describe('SocialMessagesPage', () => {
     );
 
     // DMs are polled, so an unsynced DM surface says so instead of reading as an error.
-    const sidebarEmpty = await screen.findByTestId('messages-sidebar-empty');
+    const sidebarEmpty = await findSidebarEmpty();
     expect(
       within(sidebarEmpty).getByText('No direct messages yet'),
     ).toBeInTheDocument();

@@ -130,7 +130,7 @@ export class OrganizationsOperationsService {
     const logoUrls =
       await this.organizationLogoService.resolveLogoUrls(organizationIds);
 
-    return Promise.all(
+    const options = await Promise.all(
       organizations
         .filter(
           (organization): organization is NonNullable<typeof organization> =>
@@ -172,6 +172,20 @@ export class OrganizationsOperationsService {
           };
         }),
     );
+    const brandLogoUrls =
+      await this.organizationLogoService.resolveBrandLogoUrls(
+        new Map(
+          options.map(({ brands, id }) => [id, brands.map(({ id }) => id)]),
+        ),
+      );
+
+    return options.map((option) => ({
+      ...option,
+      brands: option.brands.map((brand) => ({
+        ...brand,
+        logoUrl: brandLogoUrls.get(brand.id) ?? null,
+      })),
+    }));
   }
 
   async createOrganization(

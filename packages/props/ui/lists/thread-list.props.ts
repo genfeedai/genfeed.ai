@@ -39,12 +39,15 @@ export interface ThreadListSectionProps {
   'data-testid'?: string;
 }
 
-export interface ThreadListRowProps {
+interface ThreadListRowBaseProps {
   /** Accessible name of the row's ⋯ menu trigger. */
   actionsLabel?: string;
   /** Everything the ⋯ menu offers; the menu is left out when empty. */
   actions?: CollectionOverflowAction[];
-  href: string;
+  /** Spoken name of the row, in place of everything written in it. */
+  ariaLabel?: string;
+  /** With `lg`: a count at the end of the subtitle's line, e.g. unread. */
+  badge?: ReactNode;
   /** The thread open on the page now. */
   isCurrent?: boolean;
   /**
@@ -53,16 +56,20 @@ export interface ThreadListRowProps {
    * to a named one under it.
    */
   leading?: ReactNode;
+  /** With `lg`: a mark in front of the title, e.g. an unread dot. */
+  marker?: ReactNode;
+  /** With `lg`: small facts on a line of their own, under the subtitle. */
+  meta?: ReactNode;
   /**
-   * `lg` leads with the picture: 56px, and the status and the subtitle each get
+   * Hover or keyboard focus rests on the row (`true`) or left it (`false`), so
+   * the page can load the thread before it opens.
+   */
+  onIntentChange?: (hasIntent: boolean) => void;
+  /**
+   * `lg` leads with the picture, up to 56px, and the status and the subtitle each get
    * a line of their own.
    */
   pictureSize?: 'md' | 'lg';
-  /**
-   * Opens the thread in place (a side pane) instead of following `href`. A
-   * modified click (new tab, new window) still follows the link.
-   */
-  onSelect?: () => void;
   /**
    * Makes the row selectable: a checkbox takes the picture's or the status
    * icon's place on hover or focus. Touch shows it only while something is
@@ -90,6 +97,27 @@ export interface ThreadListRowProps {
   title: string;
   'data-testid'?: string;
 }
+
+interface ThreadListRowLinkProps extends ThreadListRowBaseProps {
+  href: string;
+  isDisabled?: undefined;
+  /**
+   * Opens the thread in place (a side pane) instead of following `href`. A
+   * modified click (new tab, new window) still follows the link.
+   */
+  onSelect?: () => void;
+}
+
+/** A thread that only opens in place: the row is a button, not a link. */
+interface ThreadListRowButtonProps extends ThreadListRowBaseProps {
+  href?: undefined;
+  isDisabled?: boolean;
+  onSelect: () => void;
+}
+
+export type ThreadListRowProps =
+  | ThreadListRowLinkProps
+  | ThreadListRowButtonProps;
 
 export interface ThreadListRecencySectionsProps<TItem> {
   getDate: (item: TItem) => string | Date | null | undefined;

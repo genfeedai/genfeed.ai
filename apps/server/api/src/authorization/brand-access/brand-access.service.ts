@@ -244,7 +244,7 @@ export class BrandAccessService {
    */
   async listAccessible(
     actor: BrandAccessActor,
-  ): Promise<Array<{ id: string; label: string }>> {
+  ): Promise<Array<{ id: string; label: string; slug: string }>> {
     let where: Prisma.BrandWhereInput;
     try {
       where = await this.predicate(actor);
@@ -255,7 +255,7 @@ export class BrandAccessService {
     // sql-risk-audit: ignore unbounded-read -- One organization's brands, only those this actor may open; a cap would hide a brand they can pick.
     return this.prisma.brand.findMany({
       orderBy: { createdAt: 'asc' },
-      select: { id: true, label: true },
+      select: { id: true, label: true, slug: true },
       where: {
         AND: [where],
         isDeleted: false,

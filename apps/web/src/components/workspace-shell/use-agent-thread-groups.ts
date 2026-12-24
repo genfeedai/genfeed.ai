@@ -1,7 +1,8 @@
 'use client';
 
-import { type AgentThread, useAgentChatStore } from '@genfeedai/agent';
 import { groupChildThreads } from '@genfeedai/agent/components/agent-thread-list.helpers';
+import type { AgentThread } from '@genfeedai/agent/models/agent-chat.model';
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { hasPendingGeneration } from '@genfeedai/agent/utils/thread-activity.util';
 import { useMemo } from 'react';
 

@@ -2,7 +2,6 @@ import { AgentChatInputAttachmentTray } from '@genfeedai/agent/components/AgentC
 import { AgentChatInputStyles } from '@genfeedai/agent/components/AgentChatInputStyles';
 import { AgentChatInputToolbar } from '@genfeedai/agent/components/AgentChatInputToolbar';
 import type { PendingInputComposerAction } from '@genfeedai/agent/components/agent-input-request-overlay.types';
-import { ContentLibraryPicker } from '@genfeedai/agent/components/ContentLibraryPicker';
 import {
   type AgentChatInputPrefill,
   useAgentChatInput,
@@ -29,8 +28,9 @@ import { cn } from '@helpers/formatting/cn/cn.util';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import PromptBarComposer from '@ui/prompt-bars/components/shell/PromptBarComposer';
-import PromptEditor from '@ui/prompt-editor/PromptEditor';
+import PromptEditorField from '@ui/prompt-editor/PromptEditorField';
 import { BookOpen } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import {
   type ReactElement,
@@ -39,6 +39,20 @@ import {
   useMemo,
   useState,
 } from 'react';
+
+// The prompt bar is on the page first; it takes text while this loads.
+const AgentChatEditor = dynamic(
+  () => import('@genfeedai/agent/components/AgentChatEditor'),
+  { ssr: false },
+);
+
+const ContentLibraryPicker = dynamic(
+  () =>
+    import('@genfeedai/agent/components/ContentLibraryPicker').then(
+      (module) => module.ContentLibraryPicker,
+    ),
+  { ssr: false },
+);
 
 // Stable default so memoized children do not see a new [] every render.
 const EMPTY_CHAT_ATTACHMENTS: AttachmentItem[] = [];
@@ -154,11 +168,14 @@ export function AgentChatInput({
     canSendMessage,
     contentLibraryItems,
     editor,
+    editorProps,
     handlePasteImages,
     handleRemoveAttachment,
     handleRemoveReference,
     handleInsertReference,
     handleSelectContentReference,
+    handleEarlyText,
+    handleEditorFilled,
     handleSend,
     handleShellPointerDown,
     hasAttachments,
@@ -166,11 +183,14 @@ export function AgentChatInput({
     isContentPickerOpen,
     isDragActive,
     isEmptyComposer,
+    isSendWaiting,
     isListening,
     isTranscribing,
+    composerPlaceholder,
     promptText,
     references,
     selectedContentIds,
+    setEditor,
     setIsContentPickerOpen,
     canUseVoiceInput,
     startListening,
@@ -214,6 +234,11 @@ export function AgentChatInput({
       ),
     [attachments],
   );
+  // Its code loads with the first opening; it then stays to animate closing.
+  const [hasOpenedPicker, setHasOpenedPicker] = useState(false);
+  if (isContentPickerOpen && !hasOpenedPicker) {
+    setHasOpenedPicker(true);
+  }
   const handleToolbarSend = useCallback(() => {
     void handleSend();
   }, [handleSend]);
@@ -273,10 +298,19 @@ export function AgentChatInput({
         density={isCompact ? 'compact' : 'default'}
         onPointerDown={handleShellPointerDown}
       >
-        <PromptEditor
+        <PromptEditorField
           ariaLabel="Conversation prompt"
           className={cn('flex-1', onAccountNeeded && 'ph-no-capture ph-mask')}
-          editor={editor}
+          isDisabled={disabled}
+          isSendWaiting={isSendWaiting}
+          onEarlySend={handleToolbarSend}
+          onEarlyText={handleEarlyText}
+          onEditor={setEditor}
+          onEditorFilled={handleEditorFilled}
+          placeholder={composerPlaceholder}
+          renderEditor={(field) => (
+            <AgentChatEditor {...editorProps} {...field} />
+          )}
         />
 
         <AgentChatInputToolbar
@@ -287,6 +321,7 @@ export function AgentChatInput({
           isAgentControlsHidden={isAgentControlsHidden}
           isEmptyComposer={isEmptyComposer}
           isListening={isListening}
+          isSendWaiting={isSendWaiting}
           isTranscribing={isTranscribing}
           isUploading={isUploading}
           modelChoices={modelChoices}
@@ -306,15 +341,17 @@ export function AgentChatInput({
         />
       </PromptBarComposer>
 
-      <ContentLibraryPicker
-        isLoading={isContentLibraryLoading}
-        isOpen={isContentPickerOpen}
-        items={contentLibraryItems}
-        knowledgeSection={knowledgeSection}
-        onOpenChange={setIsContentPickerOpen}
-        onSelect={handleSelectContentReference}
-        selectedIds={selectedContentIds}
-      />
+      {hasOpenedPicker ? (
+        <ContentLibraryPicker
+          isLoading={isContentLibraryLoading}
+          isOpen={isContentPickerOpen}
+          items={contentLibraryItems}
+          knowledgeSection={knowledgeSection}
+          onOpenChange={setIsContentPickerOpen}
+          onSelect={handleSelectContentReference}
+          selectedIds={selectedContentIds}
+        />
+      ) : null}
     </div>
   );
 }

@@ -176,6 +176,53 @@ describe('NotificationsService', () => {
     });
   });
 
+  describe('the report of a delivery that got no answer', () => {
+    const pushRequest = {
+      messages: [{ body: 'Body', title: 'Title', to: 'ExponentPushToken[a]' }],
+    };
+    const channelRequest = {
+      destination: null,
+      idempotencyKey: 'post/1/discord',
+      message: {
+        action: 'post_published',
+        payload: { balance: 5, organizationId: 'org-1' },
+        type: 'discord' as const,
+      },
+    };
+    const refused = Object.assign(
+      new Error('connect ECONNREFUSED 10.0.0.5:3011'),
+      { code: 'ECONNREFUSED' },
+    );
+    const timedOut = new DOMException('secret detail', 'TimeoutError');
+
+    it.each([
+      ['a timeout', timedOut, { causeName: 'TimeoutError' }],
+      [
+        'a refused connection',
+        refused,
+        { causeCode: 'ECONNREFUSED', causeName: 'Error' },
+      ],
+    ])('names %s and keeps its message out', async (_name, failure, cause) => {
+      mockSafeFetch.mockRejectedValue(failure);
+
+      await expect(
+        service.deliverChannelMessage(channelRequest),
+      ).rejects.toBeInstanceOf(ChannelDeliveryError);
+      await expect(service.deliverPush(pushRequest)).rejects.toThrow(
+        'Push delivery failed',
+      );
+
+      const contexts = loggerService.error.mock.calls.map((call) => call[2]);
+      expect(contexts).toEqual([
+        { action: 'post_published', channel: 'discord', ...cause },
+        { messageCount: 1, ...cause },
+      ]);
+      expect(JSON.stringify(loggerService.error.mock.calls)).not.toContain(
+        failure.message,
+      );
+    });
+  });
+
   it('posts the ordered email batch and rejects incomplete acknowledgements as retryable', async () => {
     const messages = ['a@example.test', 'b@example.test'].map((to) => ({
       to,
@@ -266,7 +313,7 @@ describe('NotificationsService', () => {
       expect(loggerService.error).toHaveBeenCalledWith(
         'NotificationsService synchronous email delivery failed',
         expect.objectContaining({ message: expect.any(String) }),
-        { statusCode: 502 },
+        { causeName: 'Error', statusCode: 502 },
       );
     });
 
@@ -343,7 +390,7 @@ describe('NotificationsService', () => {
         expect.objectContaining({
           message: 'Synchronous email provider request failed',
         }),
-        undefined,
+        { causeName: 'Error' },
       );
     });
   });

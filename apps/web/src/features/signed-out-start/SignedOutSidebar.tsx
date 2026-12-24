@@ -1,17 +1,20 @@
 'use client';
 
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { AgentThreadOwnerFilter } from '@genfeedai/contracts/enums';
 import type { AppRailItemConfig } from '@genfeedai/contracts/interfaces/ui/app-rail.interface';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import SidebarSearchTrigger from '@/components/menus/sidebar-search-trigger/SidebarSearchTrigger';
+import UserDropdown from '@/components/menus/user-dropdown/UserDropdown';
 import {
   APP_RAIL_REGISTRY,
   isAppRailItemEnabled,
 } from '@/components/shell/app-rail/app-rail.registry';
-import RailAccount from '@/components/shell/app-rail/RailAccount';
+import RailAccountFrame from '@/components/shell/app-rail/RailAccountFrame';
 import AppSidebarFrame from '@/components/shell/app-sidebar/AppSidebarFrame';
 import AppSidebarMore from '@/components/shell/app-sidebar/AppSidebarMore';
-import AgentThreadsPanel from '@/components/workspace-shell/AgentThreadsPanel';
+import AgentThreadsPanelView from '@/components/workspace-shell/AgentThreadsPanelView';
 import type { SignedOutSidebarProps } from './props/signed-out-start.props';
 import { useSignedOutAccount } from './signed-out-account.context';
 
@@ -43,6 +46,7 @@ export default function SignedOutSidebar({
   const translateRail = useTranslations('common.appRail');
   const translateSidebar = useTranslations('common.sidebar');
   const { onSignIn, signInHref, signUpHref } = useSignedOutAccount();
+  const [ownerFilter, setOwnerFilter] = useState(AgentThreadOwnerFilter.ALL);
 
   const toPage = (app: AppRailItemConfig) => ({
     href: signInHref,
@@ -57,9 +61,19 @@ export default function SignedOutSidebar({
   return (
     <AppSidebarFrame
       footer={
-        <RailAccount
+        <RailAccountFrame
+          onOpenSettings={onSignIn}
           orientation="row"
-          signedOut={{ onSignIn, signInHref, signUpHref }}
+          start={
+            <div className="flex h-8 min-w-0 flex-1 items-center">
+              <UserDropdown
+                showName
+                side="top"
+                signedOut={{ signInHref, signUpHref }}
+                userName={translateRail('account')}
+              />
+            </div>
+          }
         />
       }
       label={translate('navigation')}
@@ -84,7 +98,7 @@ export default function SignedOutSidebar({
         ) : undefined
       }
     >
-      <AgentThreadsPanel
+      <AgentThreadsPanelView
         assistantHref={signInHref}
         getThreadHref={() => signInHref}
         isNewThreadOpen={isNewThreadOpen}
@@ -93,6 +107,8 @@ export default function SignedOutSidebar({
           onNewThread();
           onClose?.();
         }}
+        onOwnerFilterChange={setOwnerFilter}
+        ownerFilter={ownerFilter}
         threads={[]}
       />
     </AppSidebarFrame>

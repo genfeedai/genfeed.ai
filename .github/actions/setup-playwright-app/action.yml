@@ -16,6 +16,9 @@ inputs:
   genfeed-cloud:
     description: TEST-ONLY. Sets NEXT_PUBLIC_GENFEED_E2E_DEPLOYMENT because these production builds run on localhost against the hosted API. 'false' builds the Community default; 'true' builds the Cloud cohort that exercises org billing. Ignored on any *.genfeed.ai host.
     default: 'false'
+  node-version:
+    description: Node.js version that runs the tests and the app
+    default: '26.x'
   install-command:
     description: Dependency installation command
     default: bun install --frozen-lockfile
@@ -25,6 +28,7 @@ runs:
     - name: Setup Bun environment
       uses: ./.github/actions/setup-bun-env
       with:
+        node-version: ${{ inputs.node-version }}
         install-command: ${{ inputs.install-command }}
         cache-playwright: 'true'
     - name: Build app

@@ -69,7 +69,10 @@ describe('OrganizationsOperationsService', () => {
     ensureForOrganization: vi.fn().mockResolvedValue({ id: 'ba_new' }),
   };
   const userAccessCacheService = { invalidateAll: vi.fn() };
-  const organizationLogoService = { resolveLogoUrls: vi.fn() };
+  const organizationLogoService = {
+    resolveBrandLogoUrls: vi.fn(),
+    resolveLogoUrls: vi.fn(),
+  };
   const eventEmitter = { emit: vi.fn() };
   // In-memory claim store with the real set-if-absent / owner-only-release
   // semantics; `cacheOutage` makes it report `unavailable` like a down cache.
@@ -160,16 +163,29 @@ describe('OrganizationsOperationsService', () => {
         label: 'Brand A',
       });
       brandsService.brandAccessService.listAccessible.mockResolvedValue([
-        { id: 'brand_a', label: 'Brand A' },
-        { id: 'brand_b', label: 'Brand B' },
+        { id: 'brand_a', label: 'Brand A', slug: 'brand-a' },
+        { id: 'brand_b', label: 'Brand B', slug: 'brand-b' },
       ]);
+      organizationLogoService.resolveBrandLogoUrls.mockResolvedValue(
+        new Map([['brand_b', 'https://cdn.test/logos/brand_b']]),
+      );
 
       await expect(service.findMine(user)).resolves.toEqual([
         {
           brand: { id: 'brand_a', label: 'Brand A' },
           brands: [
-            { id: 'brand_a', label: 'Brand A' },
-            { id: 'brand_b', label: 'Brand B' },
+            {
+              id: 'brand_a',
+              label: 'Brand A',
+              logoUrl: null,
+              slug: 'brand-a',
+            },
+            {
+              id: 'brand_b',
+              label: 'Brand B',
+              logoUrl: 'https://cdn.test/logos/brand_b',
+              slug: 'brand-b',
+            },
           ],
           id: 'org_a',
           isActive: false,
@@ -182,6 +198,9 @@ describe('OrganizationsOperationsService', () => {
       expect(organizationLogoService.resolveLogoUrls).toHaveBeenCalledWith([
         'org_a',
       ]);
+      expect(organizationLogoService.resolveBrandLogoUrls).toHaveBeenCalledWith(
+        new Map([['org_a', ['brand_a', 'brand_b']]]),
+      );
       expect(organizationsService.findOne).toHaveBeenCalledOnce();
       expect(organizationsService.findOne).toHaveBeenCalledWith({
         id: 'org_a',

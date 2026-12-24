@@ -25,3 +25,15 @@ export interface CreateOrganizationDialogsProps {
   isRefused: boolean;
   onOpenChange: (isOpen: boolean) => void;
 }
+
+/** A brand row of the menu, from the loaded brands or the organization list. */
+export interface ScopeSwitcherBrand {
+  brandSlug?: string;
+  /** Organization the brand's links open in. */
+  homeOrgSlug?: string;
+  id: string;
+  label: string;
+  logoUrl?: string | null;
+  /** Added after the name in the list only. */
+  suffix?: string;
+}

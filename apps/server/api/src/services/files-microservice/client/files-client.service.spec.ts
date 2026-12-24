@@ -152,6 +152,11 @@ describe('FilesClientService', () => {
           s.textOverlay({ text: 'Kling', videoUrl: 'https://cdn.test/a.mp4' }),
       ],
       [
+        'trim',
+        (s) =>
+          s.trimVideo({ startTime: 5, videoUrl: 'https://cdn.test/a.mp4' }),
+      ],
+      [
         'label-composite',
         (s) =>
           s.labelComposite({

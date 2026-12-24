@@ -1660,7 +1660,12 @@
       "review": "Prüfen",
       "openExternal": "Öffnen",
       "readSynced": "Lesestatus synchronisiert",
-      "replyingToPost": "Antwort auf Beitrag"
+      "replyingToPost": "Antwort auf Beitrag",
+      "avatarAlt": "Profilbild von {name}",
+      "comment": "Kommentar",
+      "noPreview": "Keine Nachrichtenvorschau verfügbar",
+      "openAria": "Social-Unterhaltung mit {name} öffnen",
+      "unknownSender": "Unbekannter Absender"
     },
     "dmReconnect": {
       "action": "X erneut verbinden",
@@ -1726,7 +1731,50 @@
       "syncIssuesAria": "Synchronisierungsfehler anzeigen",
       "syncIssuesTooltip": "Synchronisierungsfehler",
       "syncStatusAria": "Synchronisierungsstatus anzeigen",
-      "syncStatusTooltip": "Synchronisierungsstatus"
+      "syncStatusTooltip": "Synchronisierungsstatus",
+      "automationStates": {
+        "all": "Alle Automatisierungen",
+        "automated": "Automatisiert",
+        "drafted": "Entwurf erstellt",
+        "failed": "Fehlgeschlagen",
+        "manual": "Manuell",
+        "pending_approval": "Genehmigung ausstehend"
+      },
+      "empty": {
+        "brandCommentsBody": "Noch keine Kommentare für diese Marke. Synchronisieren Sie oder wechseln Sie die Marke.",
+        "commentsBody": "Synchronisieren Sie Ihre verbundenen Konten, um Kommentare in diesen Posteingang zu holen.",
+        "commentsTitle": "Noch keine Kommentare",
+        "connectBody": "Bringen Sie Kommentare und Direktnachrichten aus allen verbundenen Kanälen an einen Ort.",
+        "connectTitle": "Verbinden Sie Ihre Social-Konten",
+        "dmsBody": "Direktnachrichten werden per Synchronisierung abgerufen. Synchronisieren Sie jetzt, um diese Liste zu füllen.",
+        "dmsTitle": "Noch keine Direktnachrichten",
+        "inboxBody": "Ihre Konten sind verbunden. Synchronisieren Sie jetzt, um die neuesten Kommentare und Direktnachrichten abzurufen.",
+        "inboxTitle": "Noch keine Unterhaltungen",
+        "unsupportedBody": "Ihre verbundenen Konten unterstützen die Synchronisierung dieses Unterhaltungstyps nicht. Unterhaltungen erscheinen hier, sobald sie verfügbar sind.",
+        "views": {
+          "archived": {
+            "body": "Archivierte Unterhaltungen erscheinen hier.",
+            "title": "Keine archivierten Unterhaltungen"
+          },
+          "resolved": {
+            "body": "Erledigte Unterhaltungen erscheinen hier.",
+            "title": "Keine erledigten Unterhaltungen"
+          },
+          "review": {
+            "body": "Unterhaltungen, die Sie prüfen müssen, erscheinen hier.",
+            "title": "Nichts zu prüfen"
+          },
+          "unread": {
+            "body": "Neue Nachrichten erscheinen hier, bis Sie sie lesen.",
+            "title": "Keine ungelesenen Unterhaltungen"
+          }
+        }
+      },
+      "sync": {
+        "comments": "Kommentare synchronisieren",
+        "dms": "Direktnachrichten synchronisieren",
+        "inbox": "Posteingang synchronisieren"
+      }
     },
     "title": "Nachrichten",
     "unreadBadge": "{count, plural, one {# ungelesene Unterhaltung} other {# ungelesene Unterhaltungen}}",

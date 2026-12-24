@@ -60,8 +60,6 @@ export interface SignedOutAccount {
   signInHref: string;
   /** Leave out in the desktop app, where accounts start in the browser. */
   signUpHref?: string;
-  /** Settings needs an account, so it leads to sign-in. */
-  onSignIn: () => void;
 }
 
 /** Admin, as an entry of the account menu. Its click can be stopped, to open it

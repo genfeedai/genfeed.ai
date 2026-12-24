@@ -4,10 +4,7 @@ import type {
   IOrganizationSetting,
 } from '@genfeedai/contracts/interfaces';
 import type { Brand } from '@genfeedai/models/organization/brand.model';
-import type { LayoutProps } from '@genfeedai/props/layout/layout.props';
-import type { ProtectedBootstrapData } from '@genfeedai/props/layout/protected-bootstrap.props';
-import { createContext, type PropsWithChildren, use, useMemo } from 'react';
-import { useBrandProviderState } from './useBrandProviderState';
+import { createContext, use } from 'react';
 
 export interface BrandContextType {
   brands: Brand[];
@@ -68,7 +65,7 @@ const DEFAULT_BRAND_CONTEXT: BrandContextType = {
   settingsLoading: false,
 };
 
-interface BrandIdentityContextType {
+export interface BrandIdentityContextType {
   brandId: string;
   organizationId: string;
   selectedBrand: Brand | undefined;
@@ -84,88 +81,15 @@ const DEFAULT_BRAND_IDENTITY_CONTEXT: BrandIdentityContextType = {
   selectedBrand: undefined,
 };
 
-const BrandIdentityContext = createContext<
+/** Filled by `BrandProvider`; read it through the hooks below. */
+export const BrandIdentityContext = createContext<
   BrandIdentityContextType | undefined
 >(undefined);
 
-const BrandContext = createContext<BrandContextType | undefined>(undefined);
-
-interface BrandProviderProps extends PropsWithChildren<LayoutProps> {
-  initialBootstrap?: ProtectedBootstrapData | null;
-}
-
-export function BrandProvider({
-  children,
-  initialBootstrap = null,
-}: BrandProviderProps) {
-  const state = useBrandProviderState({ initialBootstrap });
-
-  const identityValue = useMemo<BrandIdentityContextType>(
-    () => ({
-      brandId: state.brandId,
-      isBrandScopeResolved: state.isBrandScopeResolved,
-      isReady: state.isReady,
-      organizationId: state.organizationId,
-      selectedBrand: state.selectedBrand,
-    }),
-    [
-      state.brandId,
-      state.isBrandScopeResolved,
-      state.isReady,
-      state.organizationId,
-      state.selectedBrand,
-    ],
-  );
-
-  const contextValue = useMemo<BrandContextType>(
-    () => ({
-      brandId: state.brandId,
-      brands: state.brands,
-      credentials: state.credentials,
-      credentialsError: state.credentialsError,
-      credentialsLoading: state.credentialsLoading,
-      fleetCapabilities: state.fleetCapabilities,
-      fleetCapabilitiesLoading: state.fleetCapabilitiesLoading,
-      isBrandScopeResolved: state.isBrandScopeResolved,
-      isReady: state.isReady,
-      organizationId: state.organizationId,
-      refreshBrands: state.refreshBrands,
-      refreshSettings: state.refreshSettings,
-      selectedBrand: state.selectedBrand,
-      setBrandId: state.setBrandId,
-      setOrganizationId: state.setOrganizationId,
-      settings: state.settings,
-      settingsLoading: state.settingsLoading,
-    }),
-    [
-      state.brandId,
-      state.brands,
-      state.credentials,
-      state.credentialsError,
-      state.credentialsLoading,
-      state.fleetCapabilities,
-      state.fleetCapabilitiesLoading,
-      state.isBrandScopeResolved,
-      state.isReady,
-      state.organizationId,
-      state.refreshBrands,
-      state.refreshSettings,
-      state.selectedBrand,
-      state.setBrandId,
-      state.setOrganizationId,
-      state.settings,
-      state.settingsLoading,
-    ],
-  );
-
-  return (
-    <BrandIdentityContext.Provider value={identityValue}>
-      <BrandContext.Provider value={contextValue}>
-        {children}
-      </BrandContext.Provider>
-    </BrandIdentityContext.Provider>
-  );
-}
+/** Filled by `BrandProvider`; read it through the hooks below. */
+export const BrandContext = createContext<BrandContextType | undefined>(
+  undefined,
+);
 
 export function useBrand(): BrandContextType {
   return use(BrandContext) ?? DEFAULT_BRAND_CONTEXT;

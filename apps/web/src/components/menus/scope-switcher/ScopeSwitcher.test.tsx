@@ -12,6 +12,7 @@ import { failingImageUrls } from '../../../../tests/image-loading.stub';
 
 const ALPHA = {
   brand: null,
+  brands: [] as object[],
   id: 'org_alpha',
   isActive: true,
   isOwner: true,
@@ -21,6 +22,7 @@ const ALPHA = {
 };
 const BRAVO = {
   ...ALPHA,
+  brands: [{ id: 'brand_9', label: 'Comet', logoUrl: null, slug: 'comet' }],
   id: 'org_bravo',
   isActive: false,
   label: 'Bravo',
@@ -148,6 +150,8 @@ const trigger = () => screen.getByTestId('scope-switcher-trigger');
 const clearBrand = () => screen.queryByTestId('clear-brand-selection');
 const openMenu = () => fireEvent.click(trigger());
 const group = (name: string) => within(screen.getByRole('group', { name }));
+const openOrganization = (name: RegExp) =>
+  fireEvent.click(screen.getByRole('option', { name }));
 const optionNames = (name: string) =>
   group(name)
     .getAllByRole('option')
@@ -247,17 +251,17 @@ describe('ScopeSwitcher', () => {
   });
 
   describe('the menu', () => {
-    it('lists organizations and brands, with the ones in use checked', () => {
+    it('nests the brands under their organization, open on the one in use', () => {
       render(switcher());
       openMenu();
 
-      expect(optionNames('Organization')).toEqual([
+      expect(optionNames('Organizations')).toEqual([
         expect.stringMatching(/Alpha$/),
-        expect.stringMatching(/Bravo$/),
-      ]);
-      expect(optionNames('Brands')).toEqual([
+        'All brands',
         expect.stringMatching(/Moonrise$/),
         expect.stringMatching(/Sunset$/),
+        'New brand',
+        expect.stringMatching(/Bravo$/),
       ]);
       expect(
         screen
@@ -268,6 +272,46 @@ describe('ScopeSwitcher', () => {
         expect.stringMatching(/Alpha$/),
         expect.stringMatching(/Moonrise$/),
       ]);
+    });
+
+    it('opens one organization at a time', () => {
+      render(switcher());
+      openMenu();
+      openOrganization(/Bravo$/);
+
+      expect(optionNames('Bravo')).toEqual([
+        'All brands',
+        expect.stringMatching(/Comet$/),
+      ]);
+      expect(screen.queryByRole('group', { name: 'Alpha' })).toBeNull();
+      expect(state.organization.switchOrganization).not.toHaveBeenCalled();
+    });
+
+    it('finds a brand of any organization by name', () => {
+      render(switcher());
+      openMenu();
+      fireEvent.change(
+        screen.getByPlaceholderText('Search brands and organizations'),
+        { target: { value: 'com' } },
+      );
+
+      expect(optionNames('Organizations')).toEqual([
+        expect.stringMatching(/Bravo$/),
+        expect.stringMatching(/Comet$/),
+      ]);
+    });
+
+    it('lists the brands alone where there are no organizations', () => {
+      Object.assign(state.organization, {
+        confirmedOrganizationId: null,
+        organizations: [],
+      });
+      render(switcher());
+      openMenu();
+
+      expect(optionNames('Brands')).toHaveLength(2);
+      fireEvent.click(screen.getByRole('option', { name: /Sunset$/ }));
+      expect(state.push).toHaveBeenCalledWith('/alpha/sunset/library/assets');
     });
 
     it('links each row to its settings, connectors and public profile', () => {
@@ -295,7 +339,7 @@ describe('ScopeSwitcher', () => {
       });
     });
 
-    it('adds and manages brands from the icons beside the title', () => {
+    it('adds and manages brands from under their organization', () => {
       const onClose = vi.fn();
       render(
         <SidebarCloseContext.Provider value={onClose}>
@@ -303,7 +347,7 @@ describe('ScopeSwitcher', () => {
         </SidebarCloseContext.Provider>,
       );
       openMenu();
-      fireEvent.click(screen.getByRole('button', { name: 'New brand' }));
+      fireEvent.click(screen.getByRole('option', { name: 'New brand' }));
       expect(state.openBrandCreateModal).toHaveBeenCalledOnce();
 
       openMenu();
@@ -316,15 +360,17 @@ describe('ScopeSwitcher', () => {
     });
 
     it.each(['/alpha/~/apps', '/alpha/~/settings/general'])(
-      'has no brands to choose on %s',
+      'opens the Overview of a brand picked on %s, which has no brand',
       (pathname) => {
         state.pathname = pathname;
         render(switcher(ON_ORGANIZATION));
         expect(trigger()).toHaveTextContent(/Alpha$/);
         openMenu();
+        fireEvent.click(screen.getByRole('option', { name: /Sunset$/ }));
 
-        expect(optionNames('Organization')).toHaveLength(2);
-        expect(screen.queryByRole('group', { name: 'Brands' })).toBeNull();
+        expect(state.push).toHaveBeenCalledWith(
+          '/alpha/sunset/workspace/overview',
+        );
       },
     );
   });
@@ -393,12 +439,22 @@ describe('ScopeSwitcher', () => {
       expect(state.push).toHaveBeenCalledWith(href);
       expect(screen.queryByRole('listbox')).toBeNull();
     });
+
+    it('also happens by picking all brands of the organization in use', () => {
+      render(switcher());
+      openMenu();
+      fireEvent.click(screen.getByRole('option', { name: 'All brands' }));
+
+      expect(state.push).toHaveBeenCalledWith('/alpha/~/library/assets');
+      expect(state.organization.switchOrganization).not.toHaveBeenCalled();
+    });
   });
 
   describe('switching organization', () => {
     const pickBravo = () => {
       openMenu();
-      fireEvent.click(screen.getByRole('option', { name: /Bravo$/ }));
+      openOrganization(/Bravo$/);
+      fireEvent.click(screen.getByRole('option', { name: 'All brands' }));
     };
 
     it('opens the same page in the other organization', async () => {
@@ -450,12 +506,22 @@ describe('ScopeSwitcher', () => {
       expect(clearBrand()).toBeNull();
     });
 
-    it('does nothing when the organization in use is picked', () => {
+    it('opens a brand of another organization in one step', async () => {
+      state.pathname = '/alpha/moonrise/agent/cm00000000000000000000001';
       render(switcher());
       openMenu();
-      fireEvent.click(screen.getByRole('option', { name: /Alpha$/ }));
+      openOrganization(/Bravo$/);
+      fireEvent.click(screen.getByRole('option', { name: /Comet$/ }));
 
-      expect(state.organization.switchOrganization).not.toHaveBeenCalled();
+      expect(state.prefetch).toHaveBeenCalledWith('/bravo/comet/agent/new');
+      await waitFor(() =>
+        expect(state.push).toHaveBeenCalledExactlyOnceWith(
+          '/bravo/comet/agent/new',
+        ),
+      );
+      expect(
+        state.organization.switchOrganization,
+      ).toHaveBeenCalledExactlyOnceWith('org_bravo', expect.any(Function));
     });
 
     it('tells the member once when the switch was refused', () => {

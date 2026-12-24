@@ -21,6 +21,7 @@ import type {
   IQueryParams,
   ISubscription,
   IWebhookDeliveryStatus,
+  OrganizationOptionListedBrand,
   UpdateMemberData,
 } from '@genfeedai/contracts/interfaces';
 import type { IHttpRequestOptions } from '@genfeedai/contracts/interfaces/utils/http-request-options.interface';
@@ -72,6 +73,7 @@ type MyOrganizationSummary = {
   isOwner: boolean;
   logoUrl?: string | null;
   brand: { id: string; label: string } | null;
+  brands?: OrganizationOptionListedBrand[];
 };
 
 type MyOrganizationsReadOptions = {

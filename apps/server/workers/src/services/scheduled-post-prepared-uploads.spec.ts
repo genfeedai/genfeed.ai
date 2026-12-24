@@ -83,11 +83,22 @@ describe('ScheduledPostPreparedUploads', () => {
   it('does not send a file again after the provider rejected it', async () => {
     const rejection = new PublishError(
       PublishErrorKind.CONTENT_REJECTED,
-      'Graph said no (code -1, subcode 2207085)',
+      'Graph said no (code 100)',
     );
     publisher.publishPrepared.mockRejectedValue(rejection);
 
     await expect(publish()).rejects.toBe(rejection);
+    expect(publisher.publish).not.toHaveBeenCalled();
+  });
+
+  it('does not send a file again after a refusal without a reason', async () => {
+    const refusal = new PublishError(
+      PublishErrorKind.PROVIDER_REFUSED,
+      'Graph said no (code -1, subcode 2207085)',
+    );
+    publisher.publishPrepared.mockRejectedValue(refusal);
+
+    await expect(publish()).rejects.toBe(refusal);
     expect(publisher.publish).not.toHaveBeenCalled();
   });
 

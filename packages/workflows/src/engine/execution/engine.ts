@@ -20,7 +20,10 @@ import type {
   RetryConfig,
 } from '../types';
 import { DEFAULT_RETRY_CONFIG } from '../types';
-import { buildActionExecutionInput } from '../utils/action-input';
+import {
+  buildActionExecutionInput,
+  wrapSingleListInputs,
+} from '../utils/action-input';
 import {
   getExecutableNodeOperationId,
   isEngineNativeNodeType,
@@ -123,11 +126,13 @@ export class WorkflowEngine {
     if (!action) {
       throw new Error(`Cannot register unknown Genfeed action: ${nodeType}`);
     }
+    const inputSchema = action.inputSchema as ActionContractJsonSchema;
     const contract = compileActionContract(nodeType, {
-      inputSchema: action.inputSchema as ActionContractJsonSchema,
+      inputSchema,
       outputSchema: action.outputSchema as ActionContractJsonSchema,
     });
-    registry.set(nodeType, async (node, inputs, context) => {
+    registry.set(nodeType, async (node, edgeInputs, context) => {
+      const inputs = wrapSingleListInputs(edgeInputs, inputSchema);
       const provenance = {
         nodeId: node.id,
         runId: context.runId,

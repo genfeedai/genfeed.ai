@@ -70,6 +70,13 @@ export type OrbitBlockoutRequest = {
   width: number;
 };
 
+export type TrimVideoRequest = {
+  endTime?: number;
+  outputKey?: string;
+  startTime: number;
+  videoUrl: string;
+};
+
 export type VideoComposeResponse = {
   duration: number;
   publicUrl: string;
@@ -88,7 +95,7 @@ const isWholeNumberIn = (value: unknown, min: number, max: number): boolean =>
   (value as number) <= max;
 
 /**
- * Stacks two videos into one frame, sets a text label on one video, paints
+ * Stacks two videos into one frame, cuts one video to a time range, sets a text label on one video, paints
  * product label artwork over the marker on a product in one video, or draws a
  * blockout of characters with the camera travelling around them.
  */
@@ -182,6 +189,45 @@ export class VideoComposeService {
     );
   }
 
+  async trimVideo(body: TrimVideoRequest): Promise<VideoComposeResponse> {
+    const { endTime, startTime, videoUrl } = body;
+    if (
+      !videoUrl ||
+      !Number.isFinite(startTime) ||
+      startTime < 0 ||
+      (endTime !== undefined &&
+        !(Number.isFinite(endTime) && endTime > startTime))
+    ) {
+      throw new HttpException(
+        'A trim needs a videoUrl, a startTime of 0 or more and an endTime after it',
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    return this.run(
+      'trim',
+      [video(videoUrl)],
+      body.outputKey,
+      async ([input], output) => {
+        const length = Number(
+          (await this.ffmpegService.probe(input as string)).format.duration,
+        );
+        const end = Math.min(endTime ?? length, length);
+        if (!(end > startTime)) {
+          throw new HttpException(
+            `The video is ${length} seconds long, so nothing is left after ${startTime} seconds`,
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+        await this.ffmpegService.trimVideoToDuration(
+          input as string,
+          output,
+          end - startTime,
+          startTime,
+        );
+      },
+    );
+  }
+
   async labelComposite(
     body: LabelCompositeRequest,
   ): Promise<VideoComposeResponse> {
@@ -247,7 +293,8 @@ export class VideoComposeService {
       | 'label-composite'
       | 'orbit-blockout'
       | 'split-screen'
-      | 'text-overlay',
+      | 'text-overlay'
+      | 'trim',
     sources: readonly ComposeSource[],
     outputKey: string | undefined,
     render: (inputs: string[], output: string) => Promise<void>,

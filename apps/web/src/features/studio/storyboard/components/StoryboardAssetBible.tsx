@@ -294,6 +294,20 @@ export default function StoryboardAssetBible({
                       variant={ButtonVariant.SECONDARY}
                     />
                   ) : null}
+                  {entry.kind === 'prop' ? (
+                    <Button
+                      isDisabled={
+                        isBusy ||
+                        !(entry.chosenAssetId || entry.sourceAssetIds.length)
+                      }
+                      label={translate('productSheet')}
+                      onClick={() =>
+                        onGenerate({ entryId: entry.id, action: 'sheet' })
+                      }
+                      size={ButtonSize.SM}
+                      variant={ButtonVariant.SECONDARY}
+                    />
+                  ) : null}
                 </div>
                 <div className="flex items-center gap-2">
                   <Input

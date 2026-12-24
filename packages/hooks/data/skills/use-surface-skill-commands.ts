@@ -5,7 +5,7 @@ import type { PromptCommand } from '@genfeedai/props/prompt-bars/prompt-command.
 import { getJsonApiErrorMessage } from '@genfeedai/services/core/json-api-error-message';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
-import { type Skill, SkillsService } from '@services/content/skills.service';
+import type { Skill } from '@services/content/skills.service';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const EMPTY_COMMANDS: PromptCommand[] = [];
@@ -83,6 +83,9 @@ export function useSurfaceSkillCommands({
           return;
         }
 
+        const { SkillsService } = await import(
+          '@services/content/skills.service'
+        );
         const results = await SkillsService.getInstance(token).listSkills({
           surface,
         });

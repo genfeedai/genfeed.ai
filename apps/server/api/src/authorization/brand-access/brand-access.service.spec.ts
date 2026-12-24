@@ -57,9 +57,14 @@ function fixture() {
 describe('listing the brands an actor can work in', () => {
   function listFixture(member: unknown) {
     const brands = [
-      { id: 'brand-a', label: 'Alpha', organizationId: 'org-a' },
-      { id: 'brand-b', label: 'Beta', organizationId: 'org-a' },
-      { id: 'brand-c', label: 'Other org', organizationId: 'org-b' },
+      { id: 'brand-a', label: 'Alpha', organizationId: 'org-a', slug: 'alpha' },
+      { id: 'brand-b', label: 'Beta', organizationId: 'org-a', slug: 'beta' },
+      {
+        id: 'brand-c',
+        label: 'Other org',
+        organizationId: 'org-b',
+        slug: 'other',
+      },
     ];
     return new BrandAccessService(
       asPrismaService({
@@ -74,7 +79,7 @@ describe('listing the brands an actor can work in', () => {
                   brand.organizationId === where?.organizationId &&
                   (!Array.isArray(allowed) || allowed.includes(brand.id)),
               )
-              .map(({ id, label }) => ({ id, label }));
+              .map(({ id, label, slug }) => ({ id, label, slug }));
           },
         },
         member: { findFirst: async () => member },
@@ -92,7 +97,7 @@ describe('listing the brands an actor can work in', () => {
       role: { key: MemberRole.USER },
     });
     expect(await service.listAccessible(actor)).toEqual([
-      { id: 'brand-b', label: 'Beta' },
+      { id: 'brand-b', label: 'Beta', slug: 'beta' },
     ]);
   });
 
@@ -102,8 +107,8 @@ describe('listing the brands an actor can work in', () => {
       role: { key: MemberRole.OWNER },
     });
     expect(await service.listAccessible(actor)).toEqual([
-      { id: 'brand-a', label: 'Alpha' },
-      { id: 'brand-b', label: 'Beta' },
+      { id: 'brand-a', label: 'Alpha', slug: 'alpha' },
+      { id: 'brand-b', label: 'Beta', slug: 'beta' },
     ]);
   });
 

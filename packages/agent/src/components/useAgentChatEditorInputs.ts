@@ -78,7 +78,7 @@ export function useAgentChatEditorInputs({
 
   // use-effect-audit: ignore drives the editor from the seeded content
   useEffect(() => {
-    if (!editor || !composerSeed) {
+    if (!editor || editor.isDestroyed || !composerSeed) {
       return;
     }
 
@@ -108,6 +108,7 @@ export function useAgentChatEditorInputs({
   useEffect(() => {
     if (
       !editor ||
+      editor.isDestroyed ||
       !prefill ||
       appliedPrefillNonceRef.current === prefill.nonce
     ) {
@@ -122,7 +123,7 @@ export function useAgentChatEditorInputs({
   // Sync disabled state
   // use-effect-audit: ignore drives a DOM element or browser API
   useEffect(() => {
-    if (editor) {
+    if (editor && !editor.isDestroyed) {
       editor.setEditable(!disabled);
       editor.view.dom.setAttribute('aria-disabled', String(Boolean(disabled)));
     }

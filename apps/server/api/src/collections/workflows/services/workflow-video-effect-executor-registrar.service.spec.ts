@@ -67,6 +67,7 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
       metadata: metadataTableWorld(),
       required: [] as unknown[][],
       overlays: [] as unknown[],
+      trims: [] as unknown[],
       splits: [] as unknown[],
     };
     const helper = {
@@ -136,6 +137,10 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
       },
       textOverlay: async (params: unknown) => {
         state.overlays.push(params);
+        return done;
+      },
+      trimVideo: async (params: unknown) => {
+        state.trims.push(params);
         return done;
       },
     };
@@ -267,6 +272,42 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
       },
     ]);
   });
+
+  it('cuts the opening off a video, with the start time from an input', async () => {
+    const { engine, state } = registerEffects();
+
+    const output = await run(
+      engine,
+      'process-trim',
+      { startTime: 1 },
+      new Map([
+        ['startTime', '5'],
+        ['video', 'clip-a'],
+      ]),
+    );
+
+    expect(state.trims).toEqual([
+      {
+        outputKey: 'out-1.mp4',
+        startTime: 5,
+        videoUrl: 'https://cdn/key-clip-a.mp4',
+      },
+    ]);
+    expect(output).toMatchObject({ videoUrl: 'https://api/videos/out-1' });
+  });
+
+  it.each([{ startTime: -1 }, { endTime: 3, startTime: 5 }])(
+    'refuses the empty or impossible range %j before it renders',
+    async (config) => {
+      const { engine, state } = registerEffects();
+
+      await expect(
+        run(engine, 'process-trim', config, new Map([['video', 'clip-a']])),
+      ).rejects.toThrow('process-trim needs a start time');
+      expect(state.created).toEqual([]);
+      expect(state.trims).toEqual([]);
+    },
+  );
 
   it('refuses a label without text or a position outside the frame', async () => {
     const { engine, state } = registerEffects();

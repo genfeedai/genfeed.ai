@@ -2,15 +2,15 @@
   "files": [
     {
       "path": "ad-screen-demo/prompt.json",
-      "sha256": "671e5e49df0e79e44153028983c2bb2f538ee612c2c37b86ff04d8523efbe08a"
+      "sha256": "13f5f121ddb12c6b0e813de4ce9f8f49b1588fc4b10193d62843e2291ccab209"
     },
     {
       "path": "ad-talking-head/prompt.json",
-      "sha256": "d6c2864fc0232207aa859aff7fa0cb3b1acad70a721c11d00fa5b05296f98e2f"
+      "sha256": "a09780bf2de294e0689a512cf0ee8df75c3e2bc01a17ee5667029e16493f5139"
     },
     {
       "path": "ad-ugc-selfie/prompt.json",
-      "sha256": "251ceaa164474b38a2b8ccb0996614638a29f8b1f97b5e2e8d24615a9c229bd5"
+      "sha256": "5fdbb2b4dc464b7827181c3e9a81351582baf4f0eada14ced7a407770bce2a09"
     },
     {
       "path": "story-credits-song/prompt.json",
@@ -82,7 +82,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "5a58d599297c88f95e99bdc43ca45b9718dc8d94",
-  "sourceCommittedAt": "2026-12-24T00:04:45.000Z",
+  "sourceCommit": "e58f36d57de65ee3959578bb6a5eb54e18f525f3",
+  "sourceCommittedAt": "2026-12-24T09:14:20.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

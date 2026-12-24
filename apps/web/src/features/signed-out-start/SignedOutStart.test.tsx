@@ -79,8 +79,15 @@ function renderStart({ isWide = true } = {}) {
   );
 }
 
+/** The editor, once it has taken the place of the field shown before it. */
 const getComposer = () =>
-  screen.findByRole('textbox', { name: 'Conversation prompt' });
+  waitFor(() => {
+    const composer = screen.getByRole('textbox', {
+      name: 'Conversation prompt',
+    });
+    expect(composer).toHaveAttribute('contenteditable', 'true');
+    return composer;
+  });
 const getSidebar = () => within(screen.getByTestId('app-sidebar'));
 const getTopbar = () =>
   within(screen.getByTestId('app-protected-topbar-trailing'));

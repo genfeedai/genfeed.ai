@@ -89,6 +89,8 @@ const postHardCutExecutorIds = [
   'imageGridSplit',
   'motionControl',
   'orbitBlockout',
+  // Listed as an action before the hard cut, but it had no executor until later.
+  'process-trim',
 ] as const;
 
 const legacyStepCategories = [

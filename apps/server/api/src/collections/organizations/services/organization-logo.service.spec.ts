@@ -3,7 +3,13 @@ import type { MediaUrlService } from '@api/services/media-urls/media-url.service
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
-type LogoAsset = { cloudObjectKey: string; id: string; parentOrgId: string };
+type LogoAsset = {
+  cloudObjectKey: string;
+  id: string;
+  kitSlot?: string | null;
+  parentBrandId?: string;
+  parentOrgId: string;
+};
 
 // What reaches Sentry and the logs: the observable side of a signing failure.
 const reported = vi.hoisted(() => ({
@@ -131,6 +137,36 @@ describe('OrganizationLogoService', () => {
       },
     ]);
     expect(reported.warnings).toHaveLength(1);
+  });
+
+  it('signs brand logos, leaving out one that cannot be signed', async () => {
+    const { service } = createService([
+      {
+        cloudObjectKey: 'logos/moon.png',
+        id: 'm',
+        kitSlot: null,
+        parentBrandId: 'brand_1',
+        parentOrgId: 'org_1',
+      },
+      {
+        cloudObjectKey: UNSIGNABLE_KEY,
+        id: 'bad',
+        kitSlot: null,
+        parentBrandId: 'brand_2',
+        parentOrgId: 'org_2',
+      },
+    ]);
+
+    const result = await service.resolveBrandLogoUrls(
+      new Map([
+        ['org_1', ['brand_1', 'brand_3']],
+        ['org_2', ['brand_2']],
+      ]),
+    );
+
+    expect([...result.entries()]).toEqual([
+      ['brand_1', 'https://cdn.test/logos/moon.png?Signature=sig'],
+    ]);
   });
 
   it('falls through to an older logo when the newest cannot be signed', async () => {

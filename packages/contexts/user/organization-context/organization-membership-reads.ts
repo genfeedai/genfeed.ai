@@ -1,7 +1,10 @@
+import type { OrganizationOptionListedBrand } from '@genfeedai/contracts/interfaces';
 import { isCancelledMembershipRead } from './organization-error-status';
 
 export interface RoutedOrganizationSummary {
   brand: { id: string; label: string } | null;
+  /** Every brand of the organization the member can open. */
+  brands?: OrganizationOptionListedBrand[];
   id: string;
   isActive: boolean;
   isOwner?: boolean;

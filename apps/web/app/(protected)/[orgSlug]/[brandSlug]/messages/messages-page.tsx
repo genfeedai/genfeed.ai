@@ -26,7 +26,6 @@ import {
 import type {
   SocialConversationStatus,
   SocialInboxSyncRealtimeEvent,
-  SocialPlatform,
 } from '@genfeedai/contracts/interfaces';
 import type { SocialMessageModel } from '@genfeedai/models/social/social-message.model';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -59,7 +58,10 @@ import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useRefreshInboxIndicators } from '@/components/shell/use-messages-unread-count';
+import {
+  useMessagesUnreadCount,
+  useRefreshInboxIndicators,
+} from '@/components/shell/use-messages-unread-count';
 import { useWorkspaceNavPanel } from '@/components/workspace-shell/WorkspaceNavPanelContext';
 import DirectMessageReconnectNotice from '@/features/messages/components/DirectMessageReconnectNotice';
 import { usePlatformOAuthConnect } from '@/hooks/auth/use-platform-oauth-connect/use-platform-oauth-connect';
@@ -76,6 +78,7 @@ import MessagesMessageBubble from './messages-message-bubble';
 import {
   ALL_BRANDS_FILTER,
   getDirectMessageReconnectAccounts,
+  isMessagesStatusTab,
   MESSAGE_CREDENTIAL_PLATFORMS,
   parseMessagesInboxView,
   parseMessagesSurface,
@@ -255,20 +258,6 @@ export default function MessagesPage() {
     [filteredAccounts, filters.credentialId],
   );
   const hasConnectedAccounts = connectedAccounts.length > 0;
-  const connectedPlatforms = useMemo(() => {
-    const seen = new Set<SocialPlatform>();
-    const list: SocialPlatform[] = [];
-    for (const credential of connectedAccounts) {
-      const normalized = String(
-        credential.platform,
-      ).toLowerCase() as SocialPlatform;
-      if (normalized !== Platform.UNIPILE && !seen.has(normalized)) {
-        seen.add(normalized);
-        list.push(normalized);
-      }
-    }
-    return list;
-  }, [connectedAccounts]);
   const markAllReadFilter = useMemo(
     () => ({
       ...(filters.brandFilter === ALL_BRANDS_FILTER
@@ -324,6 +313,10 @@ export default function MessagesPage() {
     searchParams.get(MESSAGES_CONVERSATION_QUERY_PARAM) ?? null;
 
   const refreshInboxIndicators = useRefreshInboxIndicators();
+  const unreadCount = useMessagesUnreadCount(
+    filters.brandFilter === ALL_BRANDS_FILTER ? undefined : filters.brandFilter,
+    filters.query !== null,
+  );
 
   const syncResultHandlerRef = useRef<
     ((event: SocialInboxSyncRealtimeEvent) => void) | null
@@ -385,9 +378,11 @@ export default function MessagesPage() {
     selectConversation(null);
     replaceSearchParams((params) => {
       params.delete(MESSAGES_TYPE_QUERY_PARAM);
-      params.delete(MESSAGES_STATUS_QUERY_PARAM);
+      if (!isMessagesStatusTab(filters.inboxView)) {
+        params.delete(MESSAGES_STATUS_QUERY_PARAM);
+      }
     });
-  }, [filters.clearFilters, selectConversation]);
+  }, [filters.clearFilters, filters.inboxView, selectConversation]);
 
   // Social references ride the dock conversation: an existing thread must be
   // bound to the conversation's brand; a new one binds to the selected brand.
@@ -565,7 +560,6 @@ export default function MessagesPage() {
       brandFilter={filters.brandFilter}
       brandOptions={brandOptions}
       busyAction={busyAction}
-      connectedPlatforms={connectedPlatforms}
       conversations={conversations}
       conversationType={filters.conversationType}
       credentialId={filters.credentialId}
@@ -596,6 +590,7 @@ export default function MessagesPage() {
       platform={filters.platform}
       search={filters.search}
       selectedId={selectedId}
+      unreadCount={unreadCount}
       view={filters.inboxView}
       writeBlockedReason={writeBlockedReason}
     />
@@ -718,7 +713,10 @@ export default function MessagesPage() {
                     </div>
                     <div className="flex flex-wrap items-baseline gap-2">
                       <h2 className="truncate text-base font-semibold text-foreground">
-                        {getParticipantLabel(selectedConversation)}
+                        {getParticipantLabel(
+                          selectedConversation,
+                          translate('conversation.unknownSender'),
+                        )}
                       </h2>
                       <MetaLine
                         items={[
