@@ -304,7 +304,7 @@ const channelCapabilities = [
   {
     caption: { maxLength: 5_000, required: false },
     description:
-      'Long-form or Shorts video publishing with explicit visibility settings.',
+      'Long-form videos, Shorts, and Community image/carousel posts.',
     helpers: [
       {
         key: 'youtube.credential',
@@ -326,7 +326,8 @@ const channelCapabilities = [
           'Animated images are not accepted; upload the animation as a video.',
         supported: false,
       },
-      kinds: ['video', 'short_video'],
+      images: { maxItems: 10, minItems: 1 },
+      kinds: ['video', 'short_video', 'image', 'carousel'],
       maxItems: 1,
       minItems: 1,
     },

@@ -385,7 +385,7 @@ describe('AgentPublishToolHandler per-channel review', () => {
     );
   });
 
-  it('marks a YouTube image proposal with a target-specific capability blocker', async () => {
+  it('marks a Beehiiv image proposal with a target-specific capability blocker', async () => {
     const { credentialsService, handler, ingredientsService } = createHandler();
     ingredientsService.findOne.mockResolvedValue({
       brandId: 'brand-1',
@@ -393,25 +393,25 @@ describe('AgentPublishToolHandler per-channel review', () => {
       id: 'ingredient-1',
     });
     credentialsService.find.mockResolvedValue([
-      { id: 'cred-youtube', platform: CredentialPlatform.YOUTUBE },
+      { id: 'cred-beehiiv', platform: CredentialPlatform.BEEHIIV },
     ]);
 
     const result = await handler.buildPublishCardResult(
       {
         caption: 'Launch clip',
         contentId: 'ingredient-1',
-        platforms: ['youtube'],
+        platforms: ['beehiiv'],
         visibility: PostVisibility.PUBLIC,
       },
       scopedContext('brand-1'),
     );
 
-    const youtube = requireUiAction(
+    const beehiiv = requireUiAction(
       result.nextActions,
       'publish_post_card',
-    ).targets?.find((target) => target.platform === CredentialPlatform.YOUTUBE);
-    expect(youtube?.blockers.map((blocker) => blocker.message)).toEqual(
-      expect.arrayContaining(['YouTube does not support image media.']),
+    ).targets?.find((target) => target.platform === CredentialPlatform.BEEHIIV);
+    expect(beehiiv?.blockers.map((blocker) => blocker.message)).toEqual(
+      expect.arrayContaining(['Beehiiv does not support image media.']),
     );
   });
 
@@ -572,7 +572,7 @@ describe('AgentPublishToolHandler per-channel review', () => {
       id: 'ingredient-1',
     });
     credentialsService.find.mockResolvedValue([
-      { id: 'cred-youtube', platform: CredentialPlatform.YOUTUBE },
+      { id: 'cred-beehiiv', platform: CredentialPlatform.BEEHIIV },
     ]);
 
     const result = await handler.createPost(
@@ -582,9 +582,9 @@ describe('AgentPublishToolHandler per-channel review', () => {
         sourceActionId: 'publish-card-1',
         targets: [
           {
-            credentialId: 'cred-youtube',
-            platform: 'youtube',
-            settings: { madeForKids: false, privacyStatus: 'private' },
+            credentialId: 'cred-beehiiv',
+            platform: 'beehiiv',
+            settings: {},
           },
         ],
       },
@@ -592,7 +592,7 @@ describe('AgentPublishToolHandler per-channel review', () => {
     );
 
     expect(result.success).toBe(false);
-    expect(result.error).toContain('YouTube does not support image media.');
+    expect(result.error).toContain('Beehiiv does not support image media.');
     expect(postGroupsService.create).not.toHaveBeenCalled();
   });
 
@@ -1302,7 +1302,6 @@ describe('AgentPublishToolHandler server-owned confirmation (#4306)', () => {
 
 describe('a ready post for a finished asset', () => {
   const LINKEDIN = { id: 'cred-linkedin', platform: 'LINKEDIN' };
-  const YOUTUBE = { id: 'cred-youtube', platform: 'YOUTUBE' };
 
   function createReadyHandler(
     credentials: Array<{ id: string; platform: string }> = [LINKEDIN],
@@ -1329,7 +1328,8 @@ describe('a ready post for a finished asset', () => {
   }
 
   it('recommends only the channels the asset can go to', async () => {
-    const { handler } = createReadyHandler([LINKEDIN, YOUTUBE]);
+    const beehiiv = { id: 'cred-beehiiv', platform: 'BEEHIIV' };
+    const { handler } = createReadyHandler([LINKEDIN, beehiiv]);
 
     const card = readCard(
       await handler.preparePost(
@@ -1346,29 +1346,30 @@ describe('a ready post for a finished asset', () => {
       ]),
     ).toEqual([
       ['cred-linkedin', true],
-      ['cred-youtube', false],
+      ['cred-beehiiv', false],
     ]);
   });
 
   it('keeps a channel the person named selected, with what blocks it', async () => {
-    const { handler } = createReadyHandler([LINKEDIN, YOUTUBE]);
+    const beehiiv = { id: 'cred-beehiiv', platform: 'BEEHIIV' };
+    const { handler } = createReadyHandler([LINKEDIN, beehiiv]);
 
     const card = readCard(
       await handler.preparePost(
         {
           caption: 'Launch day',
           contentId: 'ingredient-1',
-          platforms: ['youtube'],
+          platforms: ['beehiiv'],
         },
         scopedContext('brand-1'),
       ),
     );
 
-    const youtube = card.targets?.find(
-      (target) => target.credentialId === 'cred-youtube',
+    const target = card.targets?.find(
+      (entry) => entry.credentialId === 'cred-beehiiv',
     );
-    expect(youtube?.isSelected).toBe(true);
-    expect(youtube?.blockers.length).toBeGreaterThan(0);
+    expect(target?.isSelected).toBe(true);
+    expect(target?.blockers.length).toBeGreaterThan(0);
   });
 
   it('puts the copy written for each channel on that channel', async () => {

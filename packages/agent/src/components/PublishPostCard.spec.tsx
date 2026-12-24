@@ -335,28 +335,16 @@ describe('PublishPostCard', () => {
     const action: AgentUiAction = {
       contentId: 'ingredient-1',
       id: 'publish-card-blocked',
-      platforms: ['youtube'],
+      platforms: ['beehiiv'],
       targets: [
         makeTarget({
-          credentialId: 'cred-youtube',
-          id: 'publish-target-cred-youtube',
-          label: 'YouTube',
+          credentialId: 'cred-beehiiv',
+          id: 'publish-target-cred-beehiiv',
+          label: 'Beehiiv',
           media: [{ id: 'ingredient-1', kind: 'image' }],
-          platform: 'youtube',
-          settingFields: [
-            {
-              defaultValue: 'private',
-              key: 'privacyStatus',
-              label: 'Privacy',
-              options: [
-                { label: 'Public', value: 'public' },
-                { label: 'Private', value: 'private' },
-              ],
-              required: true,
-              type: 'select',
-            },
-          ],
-          settings: { madeForKids: false, privacyStatus: 'private' },
+          platform: 'beehiiv',
+          settingFields: [],
+          settings: {},
         }),
       ],
       textContent: 'Launch clip',
@@ -367,7 +355,7 @@ describe('PublishPostCard', () => {
     render(<PublishPostCard action={action} />);
 
     expect(
-      screen.getByText('YouTube does not support image media.'),
+      screen.getByText('Beehiiv does not support image media.'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publish now' })).toBeDisabled();
   });
@@ -536,11 +524,12 @@ describe('PublishPostCard', () => {
           action={makeReadyAction({
             targets: [
               makeTarget({
-                id: 'target-youtube',
-                label: 'YouTube',
-                platform: 'youtube',
+                id: 'target-beehiiv',
+                label: 'Beehiiv',
+                media: [{ id: 'ingredient-1', kind: 'image' }],
+                platform: 'beehiiv',
                 settingFields: [],
-                settings: { madeForKids: false, privacyStatus: 'private' },
+                settings: {},
               }),
             ],
           })}
@@ -550,7 +539,7 @@ describe('PublishPostCard', () => {
 
       expect(screen.queryByText('Cannot confirm this channel')).toBeNull();
       expect(
-        screen.getByText('YouTube does not support image media.'),
+        screen.getByText('Beehiiv does not support image media.'),
       ).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Schedule' })).toBeDisabled();
     });

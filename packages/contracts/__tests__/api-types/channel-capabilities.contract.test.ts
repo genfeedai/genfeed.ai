@@ -184,6 +184,61 @@ describe('validateChannelTargetSettings', () => {
     expect(result.errors).toEqual([]);
   });
 
+  test('accepts a YouTube image carousel of 1-10 images and rejects 11 images or multiple videos', () => {
+    const accepted = validateChannelTargetSettings({
+      caption: 'Carousel update',
+      media: Array.from({ length: 10 }, (_, index) => ({
+        id: `asset_${index + 1}`,
+        kind: 'image' as const,
+      })),
+      platform: CredentialPlatform.YOUTUBE,
+      publishMode: 'scheduled',
+      settings: { privacyStatus: 'public' },
+    });
+    expect(accepted.valid).toBe(true);
+    expect(accepted.errors).toEqual([]);
+
+    const tooManyImages = validateChannelTargetSettings({
+      caption: 'Too many slides',
+      media: Array.from({ length: 11 }, (_, index) => ({
+        id: `asset_${index + 1}`,
+        kind: 'image' as const,
+      })),
+      platform: CredentialPlatform.YOUTUBE,
+      publishMode: 'scheduled',
+      settings: { privacyStatus: 'public' },
+    });
+    expect(tooManyImages.valid).toBe(false);
+    expect(tooManyImages.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'channel_target.too_many_media_items',
+          field: 'media',
+        }),
+      ]),
+    );
+
+    const tooManyVideos = validateChannelTargetSettings({
+      caption: 'Two videos',
+      media: [
+        { id: 'vid_1', kind: 'video' },
+        { id: 'vid_2', kind: 'video' },
+      ],
+      platform: CredentialPlatform.YOUTUBE,
+      publishMode: 'scheduled',
+      settings: { privacyStatus: 'public' },
+    });
+    expect(tooManyVideos.valid).toBe(false);
+    expect(tooManyVideos.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'channel_target.too_many_media_items',
+          field: 'media',
+        }),
+      ]),
+    );
+  });
+
   test('accepts a Discord message and rejects one over the 2000 character limit', () => {
     const accepted = validateChannelTargetSettings({
       caption: 'x'.repeat(2000),
