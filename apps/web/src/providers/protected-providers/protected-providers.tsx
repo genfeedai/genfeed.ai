@@ -5,7 +5,7 @@ import LocaleSuggestion from '@app-i18n/LocaleSuggestion';
 import { isBetterAuthEnabled } from '@genfeedai/auth-client';
 import { AssetSelectionProvider } from '@genfeedai/contexts/ui/asset-selection-context';
 import { BackgroundTaskProvider } from '@genfeedai/contexts/ui/background-task-context';
-import { BrandProvider } from '@genfeedai/contexts/user/brand-context/brand-context';
+import { BrandProvider } from '@genfeedai/contexts/user/brand-context/brand-provider';
 import { UserProvider } from '@genfeedai/contexts/user/user-context/user-context';
 import {
   getPlaywrightAuthState,

@@ -11,20 +11,13 @@ import {
 } from '@genfeedai/agent/components/agent-chat-input.helpers';
 import {
   areAgentChatMentionReferencesEqual,
-  buildMentionSuggestion,
   extractMentions,
   mapMentionsToReferences,
-  SendOnEnter,
 } from '@genfeedai/agent/components/agent-chat-input.mentions';
 import type { PendingInputComposerAction } from '@genfeedai/agent/components/agent-input-request-overlay.types';
 import { useConversationComposerShell } from '@genfeedai/agent/components/ConversationComposerShellContext';
-import { CredentialMentionList } from '@genfeedai/agent/components/CredentialMentionList';
-import { TeamMentionList } from '@genfeedai/agent/components/TeamMentionList';
 import { AGENT_SLASH_COMMANDS } from '@genfeedai/agent/constants/agent-slash-commands.constant';
 import { parseConversationComposerCommand } from '@genfeedai/agent/constants/conversation-composer-actions.constant';
-import { CharacterMention } from '@genfeedai/agent/extensions/character-mention.extension';
-import { CredentialMention } from '@genfeedai/agent/extensions/credential-mention.extension';
-import { TeamMention } from '@genfeedai/agent/extensions/team-mention.extension';
 import { useCharacterMentions } from '@genfeedai/agent/hooks/use-character-mentions';
 import { useContentMentions } from '@genfeedai/agent/hooks/use-content-mentions';
 import { useCredentialMentions } from '@genfeedai/agent/hooks/use-credential-mentions';
@@ -74,16 +67,6 @@ import type {
 import { extractRequestedSkillSlugs } from '@helpers/content/prompt-command.helper';
 import { useSurfaceSkillCommands } from '@hooks/data/skills/use-surface-skill-commands';
 import type { Editor } from '@tiptap/core';
-import Placeholder from '@tiptap/extension-placeholder';
-import { useEditor } from '@tiptap/react';
-import StarterKit from '@tiptap/starter-kit';
-import { applyPromptEditorPasteText } from '@ui/prompt-editor/apply-prompt-editor-paste';
-import { normalizePromptEditorPasteText } from '@ui/prompt-editor/normalize-prompt-editor-paste';
-import {
-  filterPromptCommands,
-  insertPromptCommandText,
-  PromptCommands,
-} from '@ui/prompt-editor/prompt-commands.extension';
 import { useTranslations } from 'next-intl';
 import {
   type ClipboardEvent,
@@ -241,17 +224,6 @@ export function useAgentChatInput({
   promptCommandsRef.current = promptCommands;
   const skillSlugsRef = useRef(skillSlugs);
   skillSlugsRef.current = skillSlugs;
-  const promptCommandsExtension = useMemo(
-    () =>
-      PromptCommands.configure({
-        getItems: (query) =>
-          filterPromptCommands(promptCommandsRef.current, query),
-        // A picked skill stays visible as a `/slug` token in the prompt, so
-        // deleting the text un-picks it. `handleSend` parses it back out.
-        onSelect: insertPromptCommandText,
-      }),
-    [],
-  );
 
   const initialContentReferences = restoredDraft.contentReferences;
 
@@ -273,7 +245,7 @@ export function useAgentChatInput({
       : [],
   );
   const editorRef = useRef<Editor | null>(null);
-  // Stable bridge so the module-scope SendOnEnter keymap can invoke the live,
+  // Stable bridge so the editor's Enter key can invoke the live,
   // component-scoped handleSend without recreating the editor.
   const handleSendRef = useRef<() => void>(() => {});
   const onPromptTextChangeRef = useRef(onPromptTextChange);
@@ -313,174 +285,17 @@ export function useAgentChatInput({
     return stripRedundantContextMentionNodes(restoredDraft.document);
   }, [restoredDraft.document]);
 
-  const editor = useEditor({
+  // The editor's own code arrives after the prompt bar, which hands it over.
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const editorProps = {
+    characterMentions,
     content: initialEditorContent,
-    editorProps: {
-      attributes: {
-        'aria-label': 'Conversation prompt',
-        'aria-multiline': 'true',
-        class:
-          'prose prose-sm prose-invert max-w-none flex-1 bg-transparent py-1.5 text-sm text-foreground focus:outline-none',
-        role: 'textbox',
-      },
-      // Prefer plain text and collapse soft line wraps. HTML paste from chat
-      // bubbles / browsers often injects a hard break per visual line.
-      handlePaste: (view, event) => {
-        const clipboard = event.clipboardData;
-        if (!clipboard) {
-          return false;
-        }
-
-        const hasFiles = Array.from(clipboard.files ?? []).some(
-          (file) =>
-            file.type.startsWith('image/') ||
-            file.type.startsWith('video/') ||
-            file.type.startsWith('audio/'),
-        );
-        if (hasFiles) {
-          // File paste is handled by the outer shell; suppress ProseMirror's
-          // default path so fallback text/HTML does not also insert.
-          event.preventDefault();
-          return true;
-        }
-
-        const plain = clipboard.getData('text/plain');
-        if (!plain) {
-          return false;
-        }
-
-        const normalized = normalizePromptEditorPasteText(plain);
-        event.preventDefault();
-        if (!normalized) {
-          return true;
-        }
-
-        const { state, dispatch } = view;
-        dispatch(applyPromptEditorPasteText(state, normalized));
-        return true;
-      },
-    },
-    extensions: [
-      StarterKit.configure({
-        blockquote: false,
-        bulletList: false,
-        codeBlock: false,
-        heading: false,
-        horizontalRule: false,
-        listItem: false,
-        orderedList: false,
-      }),
-      Placeholder.configure({
-        placeholder: () => placeholderRef.current,
-      }),
-      SendOnEnter.configure({
-        onEnter: () => {
-          handleSendRef.current();
-          return true;
-        },
-      }),
-      CharacterMention.configure({
-        HTMLAttributes: { class: 'mention mention-character' },
-        renderText({ node }) {
-          return node.attrs.label ?? node.attrs.handle;
-        },
-      }),
-      TeamMention.configure({
-        HTMLAttributes: { class: 'mention mention-team' },
-        renderText({ node }) {
-          return `@${node.attrs.label ?? node.attrs.displayName}`;
-        },
-        suggestion: {
-          char: '@',
-          ...buildMentionSuggestion({
-            component: TeamMentionList,
-            getItems: (query) => {
-              const needle = query.toLowerCase();
-              const characters = characterMentions.filter(
-                (item) =>
-                  item.handle.toLowerCase().includes(needle) ||
-                  item.label.toLowerCase().includes(needle),
-              );
-              const team = teamMentions.filter((item) =>
-                item.displayName.toLowerCase().includes(needle),
-              );
-              return [
-                ...characters.map((item) => ({
-                  avatar: undefined,
-                  displayName: `${item.label} (@${item.handle})`,
-                  handle: item.handle,
-                  id: item.id,
-                  isAgent: false,
-                  label: item.label,
-                  role: 'Character',
-                })),
-                ...team,
-              ];
-            },
-          }),
-          command: ({ editor, props, range }) => {
-            const mention = props as {
-              displayName?: string;
-              handle?: string;
-              id: string;
-              isAgent?: boolean;
-              label?: string;
-              role?: string;
-            };
-            if (mention.role === 'Character') {
-              editor
-                .chain()
-                .focus()
-                .insertContentAt(range, {
-                  attrs: {
-                    handle: mention.handle,
-                    id: mention.id,
-                    label: mention.label,
-                  },
-                  type: 'characterMention',
-                })
-                .run();
-              return;
-            }
-            editor
-              .chain()
-              .focus()
-              .insertContentAt(range, {
-                attrs: {
-                  displayName: mention.displayName,
-                  isAgent: mention.isAgent,
-                  role: mention.role,
-                  userId: mention.id,
-                },
-                type: 'teamMention',
-              })
-              .run();
-          },
-        },
-      }),
-      CredentialMention.configure({
-        HTMLAttributes: { class: 'mention mention-credential' },
-        renderText({ node }) {
-          return `!${node.attrs.label ?? node.attrs.handle}`;
-        },
-        suggestion: {
-          char: '!',
-          ...buildMentionSuggestion({
-            component: CredentialMentionList,
-            getItems: (query) =>
-              credentialMentions.filter(
-                (item) =>
-                  item.handle.toLowerCase().includes(query.toLowerCase()) ||
-                  item.name.toLowerCase().includes(query.toLowerCase()),
-              ),
-          }),
-        },
-      }),
-      promptCommandsExtension,
-    ],
-    immediatelyRender: false,
-    shouldRerenderOnTransaction: false,
-  });
+    credentialMentions,
+    getPlaceholder: () => placeholderRef.current,
+    getPromptCommands: () => promptCommandsRef.current,
+    onEnter: () => handleSendRef.current(),
+    teamMentions,
+  };
 
   // Track editor state and keep the tab-scoped reload draft current.
   // use-effect-audit: ignore subscribes to editor and browser events
@@ -1016,8 +831,10 @@ export function useAgentChatInput({
     actionFeedback,
     canSendMessage,
     canUseVoiceInput,
+    composerPlaceholder: placeholder,
     contentLibraryItems,
     editor,
+    editorProps,
     handlePasteImages,
     handleRemoveAttachment,
     handleRemoveReference,
@@ -1037,6 +854,7 @@ export function useAgentChatInput({
     promptText,
     references: displayedReferences,
     selectedContentIds,
+    setEditor,
     setIsContentPickerOpen,
     startListening,
     stopListening,

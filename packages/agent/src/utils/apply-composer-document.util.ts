@@ -1,5 +1,4 @@
 import type { Editor, JSONContent } from '@tiptap/core';
-import { TextSelection } from '@tiptap/pm/state';
 
 function isEmptyComposerDocument(document: JSONContent): boolean {
   const content = document.content;
@@ -30,18 +29,8 @@ export function areComposerDocumentsEqual(
 }
 
 export function collapseComposerSelectionToEnd(editor: Editor): void {
-  const selection = TextSelection.atEnd(editor.state.doc);
-  if (
-    editor.state.selection.from === selection.from &&
-    editor.state.selection.to === selection.to
-  ) {
-    return;
-  }
-
-  editor.commands.setTextSelection({
-    from: selection.from,
-    to: selection.to,
-  });
+  // Tiptap moves a position past the last text back to the end of it.
+  editor.commands.setTextSelection(editor.state.doc.content.size);
 }
 
 /**

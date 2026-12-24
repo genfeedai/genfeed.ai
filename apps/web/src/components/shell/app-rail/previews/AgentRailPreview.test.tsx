@@ -13,10 +13,12 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ brandId: state.brandId }),
 }));
 
-vi.mock('@genfeedai/agent', () => ({
+const storeMock = vi.hoisted(() => ({
   useAgentChatStore: (selector: (store: { threads: unknown[] }) => unknown) =>
     selector(state),
 }));
+vi.mock('@genfeedai/agent', () => storeMock);
+vi.mock('@genfeedai/agent/stores/agent-chat.store', () => storeMock);
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({

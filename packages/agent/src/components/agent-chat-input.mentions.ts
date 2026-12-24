@@ -1,11 +1,6 @@
 import type { ExtractedMention } from '@genfeedai/agent/components/AgentChatInput';
 import type { AgentChatReferenceItem } from '@genfeedai/agent/components/AgentChatInputAttachmentTray';
 import type { JSONContent } from '@tiptap/core';
-import { SendOnEnter } from '@ui/prompt-editor/send-on-enter.extension';
-import { createSuggestionPopupRenderer } from '@ui/prompt-editor/suggestion-popup.util';
-import type { ComponentType } from 'react';
-
-export { SendOnEnter };
 
 export function extractMentions(json: JSONContent): ExtractedMention[] {
   const result: ExtractedMention[] = [];
@@ -117,17 +112,4 @@ export function areAgentChatMentionReferencesEqual(
   }
 
   return true;
-}
-
-export function buildMentionSuggestion<T>({
-  component,
-  getItems,
-}: {
-  component: ComponentType<{ items: T[]; command: (item: T) => void }>;
-  getItems: (query: string) => T[];
-}) {
-  return {
-    items: ({ query }: { query: string }) => getItems(query),
-    render: () => createSuggestionPopupRenderer(component),
-  };
 }

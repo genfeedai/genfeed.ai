@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 'use client';
 
-import {
-  BrandProvider,
-  useBrand,
-} from '@genfeedai/contexts/user/brand-context/brand-context';
+import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
+import { BrandProvider } from '@genfeedai/contexts/user/brand-context/brand-provider';
 import { testId } from '@genfeedai/helpers/testing/test-id.helper';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';

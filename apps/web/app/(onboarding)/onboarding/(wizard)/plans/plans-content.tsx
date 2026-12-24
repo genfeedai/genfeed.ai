@@ -2,10 +2,8 @@
 
 import { resolveOnboardingExitHref } from '@app/(onboarding)/onboarding/(wizard)/_expert/use-complete-onboarding.hook';
 import RoutedOrganizationBoundary from '@app/(protected)/routed-organization-boundary';
-import {
-  BrandProvider,
-  useBrand,
-} from '@contexts/user/brand-context/brand-context';
+import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { BrandProvider } from '@contexts/user/brand-context/brand-provider';
 import {
   RoutedOrganizationProvider,
   useRoutedOrganization,

@@ -30,7 +30,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import AccountCredits from '@/components/topbars/credits-bar/AccountCredits';
+import type { ReactNode } from 'react';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import { useIsMacBrowser } from '@/hooks/ui/use-is-mac-browser/use-is-mac-browser';
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
@@ -48,6 +48,8 @@ interface DropdownItem {
 interface UserDropdownProps {
   /** Shown to the people who have Admin. */
   admin?: AccountAdminLink;
+  /** The wallet, on top of the menu. Left out where nobody has one. */
+  credits?: ReactNode;
   userName: string;
   imageUrl?: string | null;
   /**
@@ -67,6 +69,7 @@ interface UserDropdownProps {
 
 export default function UserDropdown({
   admin,
+  credits,
   imageUrl,
   isOnboarding = false,
   onOpenConnectors,
@@ -163,7 +166,7 @@ export default function UserDropdown({
         side={side}
         sideOffset={side === 'right' ? 12 : 4}
       >
-        {hasAccountPages ? <AccountCredits /> : null}
+        {hasAccountPages ? credits : null}
         {signedOut ? (
           <DropdownMenuItem asChild>
             <Link className="cursor-pointer" href={signedOut.signInHref}>

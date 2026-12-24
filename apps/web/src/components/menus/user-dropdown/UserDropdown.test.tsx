@@ -42,9 +42,7 @@ vi.mock('@/hooks/ui/use-is-mac-browser/use-is-mac-browser', () => ({
   useIsMacBrowser: () => platform.isMac,
 }));
 
-vi.mock('@/components/topbars/credits-bar/AccountCredits', () => ({
-  default: () => <div data-testid="account-credits-mock" />,
-}));
+const credits = <div data-testid="account-credits-mock" />;
 
 describe('UserDropdown', () => {
   beforeEach(() => {
@@ -87,7 +85,7 @@ describe('UserDropdown', () => {
   });
 
   it('shows the credit wallet in the account menu', () => {
-    render(<UserDropdown userName="Test User" />);
+    render(<UserDropdown credits={credits} userName="Test User" />);
 
     expect(screen.queryByTestId('account-credits-mock')).toBeNull();
 
@@ -99,7 +97,9 @@ describe('UserDropdown', () => {
   });
 
   it('offers only Sign out during onboarding, where there is no wallet or workspace yet', () => {
-    render(<UserDropdown isOnboarding userName="Test User" />);
+    render(
+      <UserDropdown credits={credits} isOnboarding userName="Test User" />,
+    );
 
     fireEvent.pointerDown(
       screen.getByRole('button', { name: 'Open account menu' }),

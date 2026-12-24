@@ -2,6 +2,7 @@
 
 import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { useIsPageLoaded } from '@genfeedai/hooks/ui/use-is-page-loaded/use-is-page-loaded';
 import type { PromptBarSuggestionItem } from '@genfeedai/props/prompt-bars/prompt-bar-suggestion-item.props';
 import { Button } from '@ui/primitives/button';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
@@ -83,6 +84,8 @@ const PromptBarSuggestions = memo(function PromptBarSuggestions({
   const [failedThumbnailIds, setFailedThumbnailIds] = useState<
     ReadonlySet<string>
   >(new Set());
+  // A gallery is megabytes of pictures: the page's own code goes first.
+  const isPageLoaded = useIsPageLoaded();
   const isPictures = variant === 'pictures';
   const visibleSuggestions = isPictures
     ? suggestions.filter(
@@ -165,25 +168,27 @@ const PromptBarSuggestions = memo(function PromptBarSuggestions({
                       isPictures && 'lg:aspect-[4/5]',
                     )}
                   >
-                    <Image
-                      alt=""
-                      className="object-cover"
-                      fill
-                      loading="lazy"
-                      onError={() => {
-                        setFailedThumbnailIds((current) =>
-                          new Set(current).add(suggestion.id),
-                        );
-                      }}
-                      sizes={
-                        isPictures
-                          ? '(min-width: 1024px) 18rem, 50vw'
-                          : '(min-width: 640px) 14rem, 100vw'
-                      }
-                      src={thumbnailUrl}
-                      // Trend pictures come from any social network's own host.
-                      unoptimized={isPictures}
-                    />
+                    {isPageLoaded || !isPictures ? (
+                      <Image
+                        alt=""
+                        className="object-cover"
+                        fill
+                        loading="lazy"
+                        onError={() => {
+                          setFailedThumbnailIds((current) =>
+                            new Set(current).add(suggestion.id),
+                          );
+                        }}
+                        sizes={
+                          isPictures
+                            ? '(min-width: 1024px) 18rem, 50vw'
+                            : '(min-width: 640px) 14rem, 100vw'
+                        }
+                        src={thumbnailUrl}
+                        // Trend pictures come from any social network's own host.
+                        unoptimized={isPictures}
+                      />
+                    ) : null}
                   </span>
                 ) : suggestion.icon ? (
                   <span className="flex shrink-0" aria-hidden="true">

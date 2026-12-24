@@ -2,7 +2,6 @@ import {
   describeRecordedAudio,
   pickAudioRecordingFormat,
 } from '@genfeedai/helpers/media/audio-recording/audio-recording-format.helper';
-import { whenRequestOrganizationSettled } from '@services/core/interceptor.service';
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 
 interface UseMicrophoneInputOptions {
@@ -96,6 +95,9 @@ export function useMicrophoneInput({
             `recording.${recordedAudio.extension}`,
           );
 
+          const { whenRequestOrganizationSettled } = await import(
+            '@services/core/interceptor.service'
+          );
           const response = await fetch(
             `${apiBaseUrl}/speech/transcribe/audio`,
             {

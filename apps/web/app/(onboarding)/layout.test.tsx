@@ -50,7 +50,7 @@ const protectedAuthGateMock = vi.fn(
     ),
 );
 
-vi.mock('@contexts/user/brand-context/brand-context', () => ({
+vi.mock('@contexts/user/brand-context/brand-provider', () => ({
   BrandProvider: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="brand-provider">{children}</div>
   ),

@@ -30,8 +30,6 @@ import DesktopSidebar from './DesktopSidebar';
 import PageHeader from './PageHeader';
 import { useAppLayout } from './useAppLayout';
 
-const EMPTY_ARRAY: never[] = [];
-
 export default function AppLayout({
   children,
   bannerComponent,
@@ -40,7 +38,7 @@ export default function AppLayout({
   hasShellChrome = Boolean(railComponent),
   topbarComponent,
   providers,
-  menuItems = EMPTY_ARRAY,
+  menuItems,
   breadcrumb,
   currentApp,
   orgSlug,
