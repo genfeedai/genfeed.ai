@@ -1,3 +1,5 @@
+import { CacheService } from '@api/services/cache/cache.service';
+import { recordCreditRefusal } from '@api/services/integrations/_shared/provider-balance.util';
 import {
   FalOutOfCreditError,
   isFalExhaustedBalance,
@@ -15,7 +17,7 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { isAxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
 import { z } from 'zod';
@@ -130,6 +132,7 @@ export class FalService {
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
     private readonly pollUntilService: PollUntilService,
+    @Optional() private readonly cache?: CacheService,
   ) {
     const apiKey = this.configService.get('FAL_API_KEY') as string | undefined;
     if (apiKey) {
@@ -622,6 +625,7 @@ export class FalService {
     if (!isFalExhaustedBalance(error)) throw error;
     const refusal = new FalOutOfCreditError({ isCustomerKey });
     if (!isCustomerKey) {
+      recordCreditRefusal(this.cache, refusal.providerBalance);
       this.loggerService.error(
         `${this.logContext} platform account is out of credit`,
         refusal,

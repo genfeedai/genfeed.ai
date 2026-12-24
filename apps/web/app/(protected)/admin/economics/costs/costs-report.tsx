@@ -26,6 +26,8 @@ import {
 import EconomicsReportError from '../economics-report-error';
 import { useEconomicsReport } from '../use-economics-report';
 
+import ProviderBalances from './provider-balances';
+
 const LLM_COLOR = 'var(--accent-violet)';
 const MEDIA_COLOR = 'var(--accent-orange)';
 
@@ -232,6 +234,7 @@ export default function EconomicsCostsReport() {
         <EconomicsPeriodFilter value={periodDays} onChange={setPeriodDays} />
       }
     >
+      <ProviderBalances />
       {error ? (
         <EconomicsReportError error={error} />
       ) : (

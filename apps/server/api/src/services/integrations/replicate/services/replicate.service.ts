@@ -1,5 +1,7 @@
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
+import { CacheService } from '@api/services/cache/cache.service';
+import { recordCreditRefusal } from '@api/services/integrations/_shared/provider-balance.util';
 import { buildReplicateStructuredPrompt } from '@api/services/integrations/llm/replicate-structured-prompt.util';
 import { runStructuredCompletion } from '@api/services/integrations/llm/structured-output.util';
 import type {
@@ -8,7 +10,10 @@ import type {
 } from '@api/services/integrations/openrouter/dto/openrouter.dto';
 import { isOpenRouterTextModel } from '@api/services/integrations/openrouter/openrouter-model.util';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
-import { toReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import {
+  ReplicateProviderError,
+  toReplicateProviderError,
+} from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { toAudioDataUri } from '@api/services/integrations/replicate/helpers/audio-data-uri.util';
 import { resolvePredictionTarget } from '@api/services/integrations/replicate/helpers/replicate-prediction-target.util';
 import { ReplicateQuotaCircuitBreaker } from '@api/services/integrations/replicate/helpers/replicate-quota-circuit-breaker';
@@ -195,6 +200,7 @@ export class ReplicateService {
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
     @Optional() private readonly openRouterService?: OpenRouterService,
+    @Optional() private readonly cache?: CacheService,
   ) {
     // Eager initialization - create client in constructor to avoid race conditions
     this.client = new Replicate({
@@ -287,8 +293,15 @@ export class ReplicateService {
       if (!apiKeyOverride) this.quotaCircuitBreaker.recordSuccess();
       return res.id;
     } catch (error: unknown) {
+      const failure = toReplicateProviderError(error);
+      if (
+        !apiKeyOverride &&
+        failure instanceof ReplicateProviderError &&
+        !failure.circuitBroken
+      )
+        recordCreditRefusal(this.cache, failure.providerBalance);
       throw this.quotaCircuitBreaker.handleError(
-        toReplicateProviderError(error),
+        failure,
         !apiKeyOverride,
         this.loggerService,
         url,
@@ -296,10 +309,6 @@ export class ReplicateService {
     }
   }
 
-  /**
-   * Create a training job on Replicate using the Trainings API.
-   * Falls back to configured trainer version if not provided.
-   */
   public async runTraining(
     destination: `${string}/${string}`,
     input: {

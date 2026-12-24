@@ -65,6 +65,31 @@
     "ledgerEmpty": "The revenue ledger has no payments at all yet.",
     "nonUsd": "{count} payments in another currency are left out of these totals."
   },
+  "balances": {
+    "title": "Platform provider balances",
+    "description": "Current balances. Activity and estimated spend cover the last 30 days. Times are UTC.",
+    "provider": "Provider",
+    "remaining": "Remaining",
+    "status": "Status",
+    "checked": "Checked",
+    "success": "Last success",
+    "refusal": "Last credit refusal",
+    "spend": "Est. spend",
+    "billing": "Open {provider} billing",
+    "refresh": "Refresh provider balances",
+    "characters": "{amount} characters",
+    "credits": "{amount} credits",
+    "tokens": "{amount} tokens",
+    "states": {
+      "ok": "OK",
+      "low": "Low",
+      "out-of-credit": "Out of credit",
+      "unavailable": "Not available",
+      "error": "Could not read"
+    },
+    "error": "Could not load provider balances",
+    "empty": "No platform providers configured"
+  },
   "costs": {
     "title": "Costs",
     "chart": "Provider cost by day",

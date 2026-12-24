@@ -1,3 +1,4 @@
+import type { CacheService } from '@api/services/cache/cache.service';
 import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import type { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { asConfigService } from '@libs/config/config.mock';
@@ -28,6 +29,10 @@ function createHarness(apiKey: string | null = 'env-key') {
     get: vi.fn((key: string) => (key === 'FAL_API_KEY' ? apiKey : undefined)),
   });
   const loggerService = createMockLogger();
+  const signals = new Map<string, string>();
+  const cache = {
+    set: async (key: string, value: string) => signals.set(key, value),
+  } as unknown as CacheService;
   const get = vi.fn();
   const post = vi.fn();
   const put = vi.fn();
@@ -40,6 +45,7 @@ function createHarness(apiKey: string | null = 'env-key') {
   const pollUntilService = { poll } as unknown as PollUntilService;
 
   return {
+    signals,
     get,
     loggerService,
     poll,
@@ -50,6 +56,7 @@ function createHarness(apiKey: string | null = 'env-key') {
       loggerService,
       httpService,
       pollUntilService,
+      cache,
     ),
   };
 }
@@ -922,7 +929,7 @@ describe('FalService without account credit', () => {
   it.each(['image', 'video', 'run', 'queue'] as const)(
     'names the refusal and flags our own account (%s)',
     async (kind) => {
-      const { service, post, loggerService } = createHarness();
+      const { service, post, loggerService, signals } = createHarness();
       falSubscribe.mockRejectedValue(clientRefusal());
       post.mockReturnValue(throwError(() => restRefusal()));
 
@@ -935,6 +942,9 @@ describe('FalService without account credit', () => {
         }[kind](),
       );
 
+      expect(signals.get('platform:provider:fal:last-credit-refusal')).toMatch(
+        /^\d{4}-/,
+      );
       expect(error).toBeInstanceOf(FalOutOfCreditError);
       expect(error).toMatchObject({
         providerBalance: { failure: 'insufficient-credit', provider: 'fal' },
@@ -953,7 +963,7 @@ describe('FalService without account credit', () => {
   it.each(['image', 'queue'])(
     "blames a customer's own key without flagging our account (%s)",
     async (kind) => {
-      const { service, post } = createHarness();
+      const { service, post, signals } = createHarness();
       post.mockReturnValue(throwError(() => restRefusal()));
 
       const error = await caught(
@@ -965,6 +975,7 @@ describe('FalService without account credit', () => {
       expect(error).toBeInstanceOf(FalOutOfCreditError);
       expect(error).toMatchObject({ providerBalance: undefined, status: 400 });
       expect((error as Error).message).toContain('Your fal account');
+      expect(signals.size).toBe(0);
     },
   );
 

@@ -10,6 +10,7 @@ export * from '@serializers/server/billing/economics-coverage-report.serializer'
 export * from '@serializers/server/billing/economics-overview-report.serializer';
 export * from '@serializers/server/billing/economics-revenue-report.serializer';
 export * from '@serializers/server/billing/last-purchase-baseline.serializer';
+export * from '@serializers/server/billing/provider-balance-report.serializer';
 export * from '@serializers/server/billing/referral-admin-reward.serializer';
 export * from '@serializers/server/billing/referral-program.serializer';
 export * from '@serializers/server/billing/referral-reward.serializer';

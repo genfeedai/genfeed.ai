@@ -154,7 +154,9 @@ describe('buildLoggedErrorReport', () => {
   });
 
   describe('provider balance failures', () => {
-    const balanceError = (failure: 'insufficient-credit' | 'throttled') =>
+    const balanceError = (
+      failure: 'insufficient-credit' | 'throttled' | 'low-balance',
+    ) =>
       Object.assign(new Error('Replicate refused the request'), {
         providerBalance: { failure, provider: 'replicate' },
       });
@@ -162,6 +164,7 @@ describe('buildLoggedErrorReport', () => {
     it.each([
       ['insufficient-credit', 'ReplicateService runModel failed'],
       ['throttled', 'ReplicateService runVideo failed'],
+      ['low-balance', 'Platform provider balance is low'],
     ] as const)(
       'groups a %s refusal into one issue per provider, whichever call site logged it',
       (failure, message) => {
