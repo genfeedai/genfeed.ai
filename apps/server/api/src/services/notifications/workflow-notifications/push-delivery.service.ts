@@ -67,13 +67,13 @@ function buildPrivacySafeCopy(topic: string): { title: string; body: string } {
 }
 
 /**
- * Delivers mobile push notifications through Expo Push (#6313).
+ * Delivers mobile push notifications to a member's phones (#6313).
  * Payloads intentionally carry only a static title/body, topic and opaque
  * source id — never private content or secrets.
  */
 @Traced()
 @Injectable()
-export class ExpoPushDeliveryService {
+export class PushDeliveryService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pushDevicesService: PushDevicesService,
@@ -157,6 +157,10 @@ export class ExpoPushDeliveryService {
       })),
     });
 
+    if (!result.isConfigured) {
+      return { reason: 'push_not_configured', status: 'skipped' };
+    }
+
     if (result.invalidTokens.length > 0) {
       await this.pushDevicesService.softDeleteTokens(
         recipient.organizationId,
@@ -176,7 +180,7 @@ export class ExpoPushDeliveryService {
     }
 
     return {
-      providerMessageId: result.ticketIds[0] ?? 'expo-delivered',
+      providerMessageId: result.messageIds[0] ?? 'apns-delivered',
       status: 'delivered',
     };
   }

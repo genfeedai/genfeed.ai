@@ -378,6 +378,7 @@ export const ENV_TARGETS: EnvTarget[] = [
     directKeys: [
       'API_BASE_URL',
       'API_SECRET_KEY',
+      'APNS_CREDENTIALS',
       'DISCORD_BOT_TOKEN',
       'DISCORD_CLIENT_ID',
       'GENFEED_LOCAL_TERMINAL',
@@ -805,6 +806,7 @@ export const ROOT_ENV_SECTIONS: EnvSection[] = [
       'WHATSAPP_TWILIO_AUTH_TOKEN',
       'WHATSAPP_TWILIO_PHONE_NUMBER',
       'RESEND_API_KEY',
+      'APNS_CREDENTIALS',
       'GENFEED_LOCAL_TERMINAL',
       'GENFEED_TERMINAL_CWD',
     ],

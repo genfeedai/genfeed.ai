@@ -257,7 +257,7 @@ export default function Notifications() {
       }
       style={styles.container}
     >
-      <PermissionSection />
+      {notificationsService.isSupported ? <PermissionSection /> : null}
       <CategorySection />
       <RecentSection inbox={inbox} />
     </ScrollView>

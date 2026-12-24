@@ -1,17 +1,22 @@
-import { IsIn, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import {
+  Equals,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
-const PUSH_DEVICE_PLATFORMS = ['ios', 'android'] as const;
-const EXPO_PUSH_TOKEN_PATTERN = /^(?:Exponent|Expo)PushToken\[[^\s\]]+\]$/;
+const APPLE_DEVICE_TOKEN_PATTERN = /^(?:[0-9a-f]{2}){32,}$/i;
 
 export class RegisterPushDeviceDto {
-  @IsIn(PUSH_DEVICE_PLATFORMS)
-  platform!: (typeof PUSH_DEVICE_PLATFORMS)[number];
+  /** Only Apple delivery exists, so an Android phone has nothing to register. */
+  @Equals('ios')
+  platform!: 'ios';
 
   @IsString()
-  @MinLength(1)
   @MaxLength(255)
-  @Matches(EXPO_PUSH_TOKEN_PATTERN, {
-    message: 'token must be a valid Expo push token',
+  @Matches(APPLE_DEVICE_TOKEN_PATTERN, {
+    message: 'token must be an Apple device token',
   })
   token!: string;
 }

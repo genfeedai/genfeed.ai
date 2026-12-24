@@ -178,7 +178,7 @@ describe('NotificationsService', () => {
 
   describe('the report of a delivery that got no answer', () => {
     const pushRequest = {
-      messages: [{ body: 'Body', title: 'Title', to: 'ExponentPushToken[a]' }],
+      messages: [{ body: 'Body', title: 'Title', to: 'aa01' }],
     };
     const channelRequest = {
       destination: null,

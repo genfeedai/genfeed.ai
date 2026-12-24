@@ -1,7 +1,7 @@
 import { NotificationInboxService } from '@api/services/notifications/inbox/notification-inbox.service';
 import { NotificationsService } from '@api/services/notifications/notifications.service';
 import { PushDevicesService } from '@api/services/notifications/push-devices/push-devices.service';
-import { ExpoPushDeliveryService } from '@api/services/notifications/workflow-notifications/expo-push-delivery.service';
+import { PushDeliveryService } from '@api/services/notifications/workflow-notifications/push-delivery.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ANALYTICS_DAILY_BRIEF_NOTIFICATION_TOPIC,
@@ -11,8 +11,8 @@ import {
 } from '@genfeedai/contracts/interfaces';
 import { Test, type TestingModule } from '@nestjs/testing';
 
-describe('ExpoPushDeliveryService', () => {
-  let service: ExpoPushDeliveryService;
+describe('PushDeliveryService', () => {
+  let service: PushDeliveryService;
   let storedPreference: { isEnabled: boolean } | null;
   let activeDevices: Array<{ id: string; platform: string; token: string }>;
   let sentRequests: IPushDeliveryRequest[];
@@ -20,7 +20,8 @@ describe('ExpoPushDeliveryService', () => {
   let providerResponse: {
     deliveredCount: number;
     invalidTokens: string[];
-    ticketIds: string[];
+    isConfigured: boolean;
+    messageIds: string[];
   };
 
   const baseRecipient = {
@@ -38,17 +39,18 @@ describe('ExpoPushDeliveryService', () => {
     sentRequests = [];
     softDeletedTokens = [];
     activeDevices = [
-      { id: 'dev_1', platform: 'ios', token: 'ExponentPushToken[valid-1]' },
+      { id: 'dev_1', platform: 'ios', token: 'aa01' },
       {
         id: 'dev_2',
-        platform: 'android',
-        token: 'ExponentPushToken[stale-2]',
+        platform: 'ios',
+        token: 'aa02',
       },
     ];
     providerResponse = {
       deliveredCount: 1,
-      invalidTokens: ['ExponentPushToken[stale-2]'],
-      ticketIds: ['expo-ticket-1'],
+      invalidTokens: ['aa02'],
+      isConfigured: true,
+      messageIds: ['apns-message-1'],
     };
 
     const prisma = {
@@ -87,7 +89,7 @@ describe('ExpoPushDeliveryService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        ExpoPushDeliveryService,
+        PushDeliveryService,
         { provide: PrismaService, useValue: prisma },
         { provide: PushDevicesService, useValue: pushDevicesService },
         { provide: NotificationsService, useValue: notificationsService },
@@ -104,14 +106,14 @@ describe('ExpoPushDeliveryService', () => {
       ],
     }).compile();
 
-    service = module.get(ExpoPushDeliveryService);
+    service = module.get(PushDeliveryService);
   });
 
-  it('delivers privacy-safe payloads for drafts-ready and soft-deletes invalid Expo tokens', async () => {
+  it('delivers privacy-safe payloads for drafts-ready and soft-deletes invalid tokens', async () => {
     const outcome = await service.deliver(baseRecipient);
 
     expect(outcome).toEqual({
-      providerMessageId: 'expo-ticket-1',
+      providerMessageId: 'apns-message-1',
       status: 'delivered',
     });
     expect(sentRequests).toEqual([
@@ -128,7 +130,7 @@ describe('ExpoPushDeliveryService', () => {
             },
             sound: 'notification.wav',
             title: 'Drafts ready for review',
-            to: 'ExponentPushToken[valid-1]',
+            to: 'aa01',
           },
           {
             badge: 7,
@@ -140,22 +142,21 @@ describe('ExpoPushDeliveryService', () => {
             },
             sound: 'notification.wav',
             title: 'Drafts ready for review',
-            to: 'ExponentPushToken[stale-2]',
+            to: 'aa02',
           },
         ],
       },
     ]);
-    expect(softDeletedTokens).toEqual(['ExponentPushToken[stale-2]']);
+    expect(softDeletedTokens).toEqual(['aa02']);
   });
 
   it('supports discovery.news and analytics.daily_brief topics with privacy-safe copy', async () => {
-    activeDevices = [
-      { id: 'dev_1', platform: 'ios', token: 'ExponentPushToken[valid-1]' },
-    ];
+    activeDevices = [{ id: 'dev_1', platform: 'ios', token: 'aa01' }];
     providerResponse = {
       deliveredCount: 1,
       invalidTokens: [],
-      ticketIds: ['expo-ticket-2'],
+      isConfigured: true,
+      messageIds: ['apns-message-2'],
     };
 
     await service.deliver({
@@ -210,10 +211,29 @@ describe('ExpoPushDeliveryService', () => {
     });
   });
 
-  it('does not blame the devices when Expo rejects the message itself', async () => {
-    providerResponse = { deliveredCount: 0, invalidTokens: [], ticketIds: [] };
+  it('does not blame the devices when Apple rejects the message itself', async () => {
+    providerResponse = {
+      deliveredCount: 0,
+      invalidTokens: [],
+      isConfigured: true,
+      messageIds: [],
+    };
     await expect(service.deliver(baseRecipient)).resolves.toEqual({
       reason: 'provider_rejected',
+      status: 'skipped',
+    });
+    expect(softDeletedTokens).toEqual([]);
+  });
+
+  it('skips push without blaming the phone when the server has no Apple key', async () => {
+    providerResponse = {
+      deliveredCount: 0,
+      invalidTokens: [],
+      isConfigured: false,
+      messageIds: [],
+    };
+    await expect(service.deliver(baseRecipient)).resolves.toEqual({
+      reason: 'push_not_configured',
       status: 'skipped',
     });
     expect(softDeletedTokens).toEqual([]);
@@ -222,20 +242,15 @@ describe('ExpoPushDeliveryService', () => {
   it('skips delivery when all devices are rejected as invalid after soft-deleting them', async () => {
     providerResponse = {
       deliveredCount: 0,
-      invalidTokens: [
-        'ExponentPushToken[valid-1]',
-        'ExponentPushToken[stale-2]',
-      ],
-      ticketIds: [],
+      invalidTokens: ['aa01', 'aa02'],
+      isConfigured: true,
+      messageIds: [],
     };
 
     await expect(service.deliver(baseRecipient)).resolves.toEqual({
       reason: 'all_devices_invalid',
       status: 'skipped',
     });
-    expect(softDeletedTokens).toEqual([
-      'ExponentPushToken[valid-1]',
-      'ExponentPushToken[stale-2]',
-    ]);
+    expect(softDeletedTokens).toEqual(['aa01', 'aa02']);
   });
 });
