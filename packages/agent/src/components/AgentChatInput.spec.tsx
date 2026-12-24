@@ -196,7 +196,7 @@ describe('AgentChatInput', () => {
     await deliverEditorCode();
     await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
     expect(
-      screen.getByRole('textbox', { name: 'Conversation prompt' }),
+      await screen.findByRole('textbox', { name: 'Conversation prompt' }),
     ).toHaveTextContent('Make a reel');
   });
 
