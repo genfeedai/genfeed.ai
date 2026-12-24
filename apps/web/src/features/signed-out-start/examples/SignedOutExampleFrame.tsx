@@ -24,7 +24,7 @@ export default function SignedOutExampleFrame({
   right,
   section,
 }: SignedOutExampleFrameProps) {
-  const t = useTranslations(`common.signedOutStart.examples.${section}`);
+  const t = useTranslations('common.signedOutStart.examples');
   const translate = useTranslations('common');
   const router = useRouter();
   const { onSend } = useSignedOutThread();
@@ -40,8 +40,10 @@ export default function SignedOutExampleFrame({
       <div className="max-w-6xl space-y-6">
         <div className="space-y-4">
           <div>
-            <h2 className="text-lg font-semibold">{t('title')}</h2>
-            <p className="text-sm text-muted-foreground">{t('description')}</p>
+            <h2 className="text-lg font-semibold">{t(`${section}.title`)}</h2>
+            <p className="text-sm text-muted-foreground">
+              {t(`${section}.description`)}
+            </p>
           </div>
           <PromptBarSuggestions
             className="justify-start"
@@ -50,7 +52,7 @@ export default function SignedOutExampleFrame({
               router.push(APP_ROUTES.LOGIN_START);
             }}
             suggestions={IDEA_KEYS.map((key) => {
-              const idea = t(`ideas.${key}`);
+              const idea = t(`${section}.ideas.${key}`);
               return { id: key, label: idea, prompt: idea };
             })}
           />
