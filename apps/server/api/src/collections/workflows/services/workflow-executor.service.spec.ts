@@ -1205,7 +1205,7 @@ describe('WorkflowExecutorService', () => {
         ],
         organizationId: 'org-1',
         userId: 'user-1',
-      } as ExecutableWorkflow;
+      };
       executionsService.findOne.mockResolvedValue({
         id: 'exec-1',
         metadata: { pendingApproval: { nodeId: 'gate-1' } },
