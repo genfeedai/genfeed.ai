@@ -1,14 +1,13 @@
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
-import {
-  IN_APP_CALLERS,
-  OUTSIDE_CALLERS,
-} from '@api/action-origin/youtube-app-only.testing';
+import { OUTSIDE_CALLERS } from '@api/action-origin/youtube-app-only.testing';
 import {
   type BotDocument,
   type BotTarget,
 } from '@api/collections/bots/schemas/bot.schema';
 import { BotsLivestreamDeliveryService } from '@api/collections/bots/services/bots-livestream-delivery.service';
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
+import { YoutubeMemberApprovalRequiredException } from '@api/publish-approvals/youtube-member-approval';
+import { ActionOrigin } from '@genfeedai/contracts';
 import { asConfigService } from '@libs/config/config.mock';
 import axios from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -66,6 +65,13 @@ describe('BotsLivestreamDeliveryService', () => {
     organizationId: 'org-123',
   } as BotDocument;
 
+  const youtubeTarget = {
+    channelId: 'youtube-channel-id',
+    credentialId: 'credential-id',
+    liveChatId: 'configured-live-chat-id',
+    platform: 'youtube',
+  } as BotTarget;
+
   const credential = {
     accessToken: 'access-token',
     externalId: 'credential-external-id',
@@ -74,6 +80,15 @@ describe('BotsLivestreamDeliveryService', () => {
 
   let prismaService: { credential: { findFirst: ReturnType<typeof vi.fn> } };
   let service: BotsLivestreamDeliveryService;
+
+  /** A message a member sent from the livestream page. */
+  function deliverAsMember(
+    ...args: Parameters<BotsLivestreamDeliveryService['deliverMessage']>
+  ) {
+    return runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+      service.deliverMessage(...args),
+    );
+  }
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -119,7 +134,7 @@ describe('BotsLivestreamDeliveryService', () => {
       platform: 'youtube',
     } as BotTarget;
 
-    const result = await service.deliverMessage(bot, target, 'Ship it live');
+    const result = await deliverAsMember(bot, target, 'Ship it live');
 
     expect(prismaService.credential.findFirst).toHaveBeenCalledWith({
       where: {
@@ -158,11 +173,7 @@ describe('BotsLivestreamDeliveryService', () => {
       platform: 'youtube',
     } as BotTarget;
 
-    const result = await service.deliverMessage(
-      bot,
-      target,
-      'Ask the audience',
-    );
+    const result = await deliverAsMember(bot, target, 'Ask the audience');
 
     expect(oauth2ConstructorMock).toHaveBeenCalledWith(
       'google-oauth-client-id',
@@ -208,7 +219,7 @@ describe('BotsLivestreamDeliveryService', () => {
     } as BotTarget;
 
     await expect(
-      service.deliverMessage(bot, target, 'No chat target'),
+      deliverAsMember(bot, target, 'No chat target'),
     ).rejects.toThrow('No active YouTube live chat could be resolved');
 
     expect(axiosPostMock).not.toHaveBeenCalled();
@@ -222,7 +233,7 @@ describe('BotsLivestreamDeliveryService', () => {
       senderId: 'sender-id',
     } as BotTarget;
 
-    const result = await service.deliverMessage(bot, target, 'Drop the link');
+    const result = await deliverAsMember(bot, target, 'Drop the link');
 
     expect(axiosPostMock).toHaveBeenCalledWith(
       'https://api.twitch.tv/helix/chat/messages?broadcaster_id=broadcaster-id&sender_id=sender-id',
@@ -247,7 +258,7 @@ describe('BotsLivestreamDeliveryService', () => {
       platform: 'twitch',
     } as BotTarget;
 
-    const result = await service.deliverMessage(bot, target, 'Fallback IDs');
+    const result = await deliverAsMember(bot, target, 'Fallback IDs');
 
     expect(axiosPostMock).toHaveBeenCalledWith(
       'https://api.twitch.tv/helix/chat/messages?broadcaster_id=credential-external-id&sender_id=credential-external-id',
@@ -272,7 +283,7 @@ describe('BotsLivestreamDeliveryService', () => {
     const target = { credentialId: 'sibling', platform: 'twitch' } as BotTarget;
 
     await expect(
-      service.deliverMessage(
+      deliverAsMember(
         { ...bot, brandId: 'brand-1' } as BotDocument,
         target,
         'Hello',
@@ -302,9 +313,9 @@ describe('BotsLivestreamDeliveryService', () => {
         platform,
       } as BotTarget;
 
-      await expect(
-        service.deliverMessage(bot, target, 'Hello'),
-      ).rejects.toThrow('Credential credential-id not found');
+      await expect(deliverAsMember(bot, target, 'Hello')).rejects.toThrow(
+        'Credential credential-id not found',
+      );
       expect(axiosPostMock).not.toHaveBeenCalled();
     },
   );
@@ -319,7 +330,7 @@ describe('BotsLivestreamDeliveryService', () => {
     } as BotTarget;
 
     await expect(
-      service.deliverMessage(bot, target, 'Missing credential'),
+      deliverAsMember(bot, target, 'Missing credential'),
     ).rejects.toThrow(
       'Credential missing-credential-id not found for livestream target',
     );
@@ -340,9 +351,9 @@ describe('BotsLivestreamDeliveryService', () => {
       platform: 'twitch',
     } as BotTarget;
 
-    await expect(
-      service.deliverMessage(bot, target, 'No client ID'),
-    ).rejects.toThrow('TWITCH_CLIENT_ID is not configured');
+    await expect(deliverAsMember(bot, target, 'No client ID')).rejects.toThrow(
+      'TWITCH_CLIENT_ID is not configured',
+    );
   });
 
   it.each(OUTSIDE_CALLERS)(
@@ -363,19 +374,29 @@ describe('BotsLivestreamDeliveryService', () => {
     },
   );
 
-  it.each(IN_APP_CALLERS)(
-    'posts to a YouTube live chat for %s',
-    async (_name, caller) => {
-      const target = {
-        channelId: 'youtube-channel-id',
-        credentialId: 'credential-id',
-        liveChatId: 'configured-live-chat-id',
-        platform: 'youtube',
-      } as BotTarget;
-      await runWithActionOrigin(caller, () =>
-        service.deliverMessage(bot, target, 'Ship it live'),
-      );
-      expect(axiosPostMock).toHaveBeenCalled();
-    },
-  );
+  it.each([
+    ['a member in the app', { origin: ActionOrigin.UI }],
+    [
+      'an agent after the member pressed the card in the thread',
+      { isMemberConfirmedInThread: true, origin: ActionOrigin.AGENT },
+    ],
+  ])('posts to a YouTube live chat for %s', async (_name, caller) => {
+    await runWithActionOrigin(caller, () =>
+      service.deliverMessage(bot, youtubeTarget, 'Ship it live'),
+    );
+    expect(axiosPostMock).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['a scheduled workflow', ActionOrigin.WORKFLOW],
+    ['an agent on its own', ActionOrigin.AGENT],
+    ['a job with no known caller', ActionOrigin.UNKNOWN],
+  ])('sends nothing to a YouTube live chat for %s', async (_name, origin) => {
+    await expect(
+      runWithActionOrigin({ origin }, () =>
+        service.deliverMessage(bot, youtubeTarget, 'Ship it live'),
+      ),
+    ).rejects.toBeInstanceOf(YoutubeMemberApprovalRequiredException);
+    expect(axiosPostMock).not.toHaveBeenCalled();
+  });
 });

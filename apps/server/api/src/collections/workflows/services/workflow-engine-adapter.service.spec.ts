@@ -623,7 +623,6 @@ describe('WorkflowEngineAdapterService', () => {
         },
         'conversation-1',
         expect.objectContaining({
-          hasMemberConsent: false,
           idempotencyKey: 'workflow:execution-1:reply-node',
           isAutoSendEnabled: true,
           text: 'Thanks for watching',

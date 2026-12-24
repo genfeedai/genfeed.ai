@@ -152,6 +152,54 @@ describe('BotsLivestreamService', () => {
     expect(result.baseInput).toMatchObject({ sessionId: 'session-1' });
   });
 
+  it('posts automatically to Twitch and never to YouTube', async () => {
+    runtimeService.getDeliveryEligibility.mockReturnValue({ allowed: true });
+    const youtube = {
+      channelId: 'youtube-1',
+      credentialId: 'credential-1',
+      isEnabled: true,
+      platform: BotPlatform.YOUTUBE,
+    };
+    const twitch = {
+      channelId: 'twitch-1',
+      credentialId: 'credential-2',
+      isEnabled: true,
+      platform: BotPlatform.TWITCH,
+    };
+    prisma.bot.findFirst.mockResolvedValue(
+      botRow('bot-1', { targets: [youtube, twitch] }),
+    );
+    const session = sessionRow('session-1', {
+      botId: 'bot-1',
+      organizationId: 'org-1',
+      status: 'active',
+    });
+    prisma.livestreamBotSession.findFirst.mockResolvedValue(session);
+    prisma.livestreamBotSession.update.mockResolvedValue(session);
+    deliveryService.deliverMessage.mockResolvedValue({});
+
+    const discovered = await service.discoverActiveSessionTargets('org-1', {
+      sessionId: 'session-1',
+      status: 'loaded',
+    });
+    expect(discovered.items).toEqual([twitch]);
+
+    // The delivery step can run without the discovery before it.
+    await expect(
+      service.deliverActiveSessionTarget('org-1', {
+        item: youtube,
+        sessionId: 'session-1',
+      }),
+    ).resolves.toMatchObject({ status: 'skipped' });
+    expect(deliveryService.deliverMessage).not.toHaveBeenCalled();
+    await expect(
+      service.deliverActiveSessionTarget('org-1', {
+        item: twitch,
+        sessionId: 'session-1',
+      }),
+    ).resolves.toMatchObject({ status: 'processed' });
+  });
+
   it('returns no work when the organization has no active sessions', async () => {
     prisma.livestreamBotSession.findMany.mockResolvedValue([
       sessionRow('session-1', {

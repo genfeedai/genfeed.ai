@@ -300,7 +300,7 @@ describe('WorkflowSocialExecutorRegistrarService workflow comment replies', () =
     );
   }
 
-  function createReplyHarness(createdOrigin: string | null) {
+  function createReplyHarness() {
     const socialInboxService = {
       findCommentConversationId: vi.fn().mockResolvedValue('conversation-1'),
       postWorkflowReply: vi.fn().mockResolvedValue({
@@ -312,76 +312,35 @@ describe('WorkflowSocialExecutorRegistrarService workflow comment replies', () =
         status: 'sent',
       }),
     };
-    const prisma = {
-      workflowVersion: {
-        findFirst: vi
-          .fn()
-          .mockResolvedValue(createdOrigin === null ? null : { createdOrigin }),
-      },
-    };
-    const engine = register({ prisma, socialInboxService });
-    return { engine, prisma, socialInboxService };
+    const engine = register({ socialInboxService });
+    return { engine, socialInboxService };
   }
 
-  it.each([
-    ['ui', true],
-    ['mcp', false],
-    ['agent', false],
-    [null, false],
-  ])(
-    'treats a YouTube reply from a version saved via %s as member consent: %s',
-    async (createdOrigin, hasMemberConsent) => {
-      const { engine, prisma, socialInboxService } =
-        createReplyHarness(createdOrigin);
-
-      await executeReply(engine, {
-        brandId: 'brand-1',
-        conversationId: 'conversation-1',
-        platform: 'youtube',
-        postId: 'comment-1',
-        text: 'Guide: https://genfeed.ai/gtm',
-      });
-
-      expect(prisma.workflowVersion.findFirst).toHaveBeenCalledWith({
-        select: { createdOrigin: true },
-        where: {
-          id: 'version-1',
-          organizationId: 'org-1',
-          workflowId: 'wf-digest',
-        },
-      });
-      expect(socialInboxService.postWorkflowReply).toHaveBeenCalledWith(
-        expect.objectContaining({ organizationId: 'org-1' }),
-        'conversation-1',
-        expect.objectContaining({
-          hasMemberConsent,
-          isAutoSendEnabled: true,
-        }),
-      );
-    },
-  );
-
-  it('does not look up consent outside YouTube', async () => {
-    const { engine, prisma, socialInboxService } = createReplyHarness('mcp');
+  it('hands the inbox no consent for a YouTube reply, whoever saved the workflow', async () => {
+    const { engine, socialInboxService } = createReplyHarness();
 
     await executeReply(engine, {
       brandId: 'brand-1',
       conversationId: 'conversation-1',
-      platform: 'instagram',
+      platform: 'youtube',
       postId: 'comment-1',
       text: 'Guide',
     });
 
-    expect(prisma.workflowVersion.findFirst).not.toHaveBeenCalled();
     expect(socialInboxService.postWorkflowReply).toHaveBeenCalledWith(
-      expect.anything(),
+      { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' },
       'conversation-1',
-      expect.objectContaining({ hasMemberConsent: false }),
+      {
+        idempotencyKey: 'workflow:execution-1:reply-node',
+        isAutoSendEnabled: true,
+        text: 'Guide',
+        workflowRunId: expect.any(String),
+      },
     );
   });
 
   it('passes Auto-send off through to the inbox', async () => {
-    const { engine, socialInboxService } = createReplyHarness('ui');
+    const { engine, socialInboxService } = createReplyHarness();
 
     await executeReply(engine, {
       brandId: 'brand-1',
@@ -400,7 +359,7 @@ describe('WorkflowSocialExecutorRegistrarService workflow comment replies', () =
   });
 
   it('answers a polled YouTube comment through the inbox conversation it was filed in', async () => {
-    const { engine, socialInboxService } = createReplyHarness('ui');
+    const { engine, socialInboxService } = createReplyHarness();
 
     const result = await executeReply(engine, {
       brandId: 'brand-1',
@@ -423,7 +382,7 @@ describe('WorkflowSocialExecutorRegistrarService workflow comment replies', () =
   });
 
   it('skips a polled YouTube comment the inbox has not filed yet', async () => {
-    const { engine, socialInboxService } = createReplyHarness('ui');
+    const { engine, socialInboxService } = createReplyHarness();
     socialInboxService.findCommentConversationId.mockResolvedValueOnce(null);
 
     const result = await executeReply(engine, {

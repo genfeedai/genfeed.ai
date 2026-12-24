@@ -327,7 +327,7 @@ function inputFieldSchema(field: InputField): ActionJsonSchema {
         ...BOOLEAN_SCHEMA,
         default: true,
         description:
-          'Post the reply as soon as a comment matches. Turn off to queue it as an Inbox draft for review.',
+          'Post the reply as soon as a comment matches. Turn off to queue it as an Inbox draft for review. YouTube replies always wait in the Inbox for approval.',
         title: 'Auto-send',
       };
     case 'isEndCardEnabled':

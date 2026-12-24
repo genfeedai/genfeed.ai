@@ -96,8 +96,6 @@ describe('TwitterSocialAdapter', () => {
         brandId: 'brand1',
         userId: 'user1',
         workflowRunId: 'workflow-run-1',
-        workflowId: 'workflow-1',
-        workflowVersionId: 'workflow-version-1',
         isAutoSendEnabled: true,
       });
 
@@ -129,8 +127,6 @@ describe('TwitterSocialAdapter', () => {
         brandId: 'brand1',
         userId: 'user1',
         workflowRunId: 'workflow-run-1',
-        workflowId: 'workflow-1',
-        workflowVersionId: 'workflow-version-1',
         isAutoSendEnabled: true,
       });
 
@@ -158,8 +154,6 @@ describe('TwitterSocialAdapter', () => {
         brandId: 'brand1',
         userId: 'user1',
         workflowRunId: 'workflow-run-1',
-        workflowId: 'workflow-1',
-        workflowVersionId: 'workflow-version-1',
         isAutoSendEnabled: true,
       });
 
@@ -187,8 +181,6 @@ describe('TwitterSocialAdapter', () => {
         text: 'Nice tweet!',
         userId: 'user1',
         workflowRunId: 'workflow-run-1',
-        workflowId: 'workflow-1',
-        workflowVersionId: 'workflow-version-1',
         isAutoSendEnabled: true,
       });
 
@@ -630,8 +622,6 @@ describe('TwitterSocialAdapter', () => {
             isAutoSendEnabled: true,
             mediaUrl,
             postId: 'tweet_original',
-            workflowId: 'workflow-1',
-            workflowVersionId: 'workflow-version-1',
           }),
         ).rejects.toThrow('brandId is required for Twitter reply publishing');
         expect(mockTwitterService.postTweet).not.toHaveBeenCalled();

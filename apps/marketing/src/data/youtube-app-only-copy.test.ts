@@ -209,6 +209,8 @@ describe.runIf(IS_YOUTUBE_APP_ONLY)('YouTube stays in the Genfeed app', () => {
       expect(step.description).toMatch(/in the Genfeed app/i);
     }
     expect(chatAgent?.description).toMatch(APP_ONLY);
+    // It never posts to a live chat on its own.
+    expect(chatAgent?.description).toMatch(/when you press send/);
     expect(landingLink?.description).toMatch(/in the Genfeed app/);
   });
 

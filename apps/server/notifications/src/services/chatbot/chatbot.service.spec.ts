@@ -89,46 +89,22 @@ describe('ChatBotService', () => {
     },
   );
 
-  it('posts to the YouTube live chat API', async () => {
-    await service.sendToYouTubeChat('tok', 'live-1', 'gm');
-
-    expect(network.requests).toEqual([
-      {
-        body: {
-          snippet: {
-            liveChatId: 'live-1',
-            textMessageDetails: { messageText: 'gm' },
-            type: 'textMessageEvent',
-          },
-        },
-        headers: { Authorization: 'Bearer tok' },
-        url: 'https://www.googleapis.com/youtube/v3/liveChat/messages?part=snippet',
-      },
-    ]);
-  });
-
-  it.each([
-    ['Twitch', () => service.sendToTwitchChat('tok', 'b-1', 'gm')],
-    ['YouTube', () => service.sendToYouTubeChat('tok', 'live-1', 'gm')],
-  ])('rethrows %s API failures', async (_platform, send) => {
+  it('rethrows Twitch API failures', async () => {
     network.failure = new Error('rate limited');
 
-    await expect(send()).rejects.toThrow('rate limited');
+    await expect(service.sendToTwitchChat('tok', 'b-1', 'gm')).rejects.toThrow(
+      'rate limited',
+    );
   });
 
-  it.each([
-    [
-      'twitch' as const,
-      'https://api.twitch.tv/helix/chat/messages?broadcaster_id=chan-1&sender_id=chan-1',
-    ],
-    [
-      'youtube' as const,
-      'https://www.googleapis.com/youtube/v3/liveChat/messages?part=snippet',
-    ],
-  ])('answers a %s chat on that platform', async (platform, url) => {
-    await service.handleChat(platform, 'tok', 'chan-1', 'hello');
+  it('answers a Twitch chat', async () => {
+    await service.handleChat('tok', 'chan-1', 'hello');
 
-    expect(network.requests).toEqual([expect.objectContaining({ url })]);
+    expect(network.requests).toEqual([
+      expect.objectContaining({
+        url: 'https://api.twitch.tv/helix/chat/messages?broadcaster_id=chan-1&sender_id=chan-1',
+      }),
+    ]);
     expect(JSON.stringify(network.requests[0]?.body)).toContain(
       'reply to hello',
     );

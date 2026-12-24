@@ -19,14 +19,14 @@ import { ConflictException } from '@nestjs/common';
  * Developer Policies (III.E.3.d, III.I.2, III.I.15) do not let an MCP server, API
  * or agent act on YouTube for a user without that user's prior, express consent
  * to each action, so the approval has to be a member's own in the Genfeed app.
- * A comment reply workflow counts as that consent once a member saves it in
- * the app with Auto-send on: they set what triggers it and what it says, so
- * each reply it sends is the one they asked for. A version an agent, MCP or
- * the API saved, or Auto-send off, leaves the reply as an Inbox draft.
+ * Setting up an automation is not that consent: a comment reply workflow leaves
+ * an Inbox draft to approve, and a livestream bot posts to YouTube live chat
+ * only when a member sends the message.
  */
-export type YoutubeMemberAction = 'edit' | 'reply' | 'upload';
+export type YoutubeMemberAction = 'chat' | 'edit' | 'reply' | 'upload';
 
 const ACTION_LABELS: Record<YoutubeMemberAction, string> = {
+  chat: 'live chat message',
   edit: 'edit',
   reply: 'reply',
   upload: 'upload',
@@ -58,7 +58,7 @@ export interface YoutubeApprovalSource extends YoutubeAccessSource {
 }
 
 /**
- * Lets a YouTube upload, edit or reply through only when a member answered for
+ * Lets a YouTube upload, edit, reply or live chat message through only when a member answered for
  * it: a request they made in the Genfeed app, an Approve they pressed on
  * the approval card of their own MCP client (the adapter proves that, a model
  * cannot), or on a card in the Genfeed thread (the server sets that). Anything else that came through MCP, an API key, an agent, a

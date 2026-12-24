@@ -1,10 +1,10 @@
-import { assertYoutubeAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type {
   BotDocument,
   BotTarget,
 } from '@api/collections/bots/schemas/bot.schema';
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import { brandScope, scopedWhere } from '@api/index';
+import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
 import { createYoutubeClient } from '@api/services/integrations/youtube/utils/youtube-client.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
@@ -43,7 +43,7 @@ export class BotsLivestreamDeliveryService {
     const credential = await this.resolveCredential(bot, target);
 
     if (target.platform === Platform.YOUTUBE) {
-      assertYoutubeAvailable();
+      assertYoutubeMemberApproval('chat');
       const liveChatId = await this.resolveYoutubeLiveChatId(
         target,
         credential,

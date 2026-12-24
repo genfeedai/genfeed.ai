@@ -17,8 +17,8 @@ export function readWorkflowDraftReason(
   input: SocialWorkflowReplyInput,
 ): SocialWorkflowReplyReason | undefined {
   if (!input.isAutoSendEnabled) return 'auto_send_off';
-  if (conversation.platform === Platform.YOUTUBE && !input.hasMemberConsent)
-    return 'youtube_needs_member_version';
+  if (conversation.platform === Platform.YOUTUBE)
+    return 'youtube_needs_approval';
   return undefined;
 }
 

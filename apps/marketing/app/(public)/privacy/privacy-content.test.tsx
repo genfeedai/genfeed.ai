@@ -116,6 +116,16 @@ describe('PrivacyContent Google user data disclosure', () => {
     ).toBeInTheDocument();
   });
 
+  it('says replies and live chat messages are the ones a person sends or approves', () => {
+    render(<PrivacyContent />);
+
+    expect(
+      screen.getByText(
+        /post the comment replies and live chat messages you send or approve\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('links the Google and YouTube policies and the revocation page', () => {
     render(<PrivacyContent />);
 
