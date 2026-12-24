@@ -10,9 +10,6 @@ const SCRIPT_HOST_PATTERN =
   /\b(?:sentry-cdn\.com|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)\b/i;
 const REMOTE_SCRIPT_PATTERN =
   /<script\b[^>]*\ssrc\s*=\s*(?:\\?["']\s*)?(?:https?:)?\/\//i;
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const NIL_UUID_PATTERN = /^0{8}-0{4}-0{4}-0{4}-0{12}$/;
 
 function validateVersion(version, ref, prefix) {
   if (!STRICT_SEMVER_PATTERN.test(version ?? '')) {
@@ -91,36 +88,10 @@ export function auditBrowserStoreBundle(root) {
   }
 }
 
-export function prepareMobileConfig({
-  config,
-  version,
-  ref,
-  build,
-  token,
-  projectId,
-}) {
-  validateVersion(version, ref, 'mobile-v');
+export function validateMobileRelease({ config, version }) {
+  validateVersion(version);
   if (config.expo?.version !== version)
     throw new Error('Expo app version must match the mobile package version.');
-  if (!build) return structuredClone(config);
-  if (!token?.trim())
-    throw new Error('EXPO_TOKEN is required for a remote EAS build.');
-  if (!UUID_PATTERN.test(projectId ?? '') || NIL_UUID_PATTERN.test(projectId)) {
-    throw new Error(
-      'EXPO_PROJECT_ID must identify the linked Expo project (UUID).',
-    );
-  }
-  if (!config.expo.ios?.bundleIdentifier || !config.expo.android?.package) {
-    throw new Error(
-      'Expo app config must define iOS bundleIdentifier and Android package.',
-    );
-  }
-  const result = structuredClone(config);
-  result.expo.extra = {
-    ...result.expo.extra,
-    eas: { ...result.expo.extra?.eas, projectId },
-  };
-  return result;
 }
 
 if (
@@ -151,20 +122,10 @@ if (
       const { default: config } = await import(
         '../../apps/mobile/app.config.js'
       );
-      const build = process.env.REMOTE_BUILD === 'true';
-      prepareMobileConfig({
+      validateMobileRelease({
         config,
         version: readJson('apps/mobile/package.json').version,
-        ref: process.env.GITHUB_REF,
-        build,
-        token: process.env.EXPO_TOKEN,
-        projectId: process.env.EXPO_PROJECT_ID,
       });
-      if (
-        build &&
-        config.expo.extra?.eas?.projectId !== process.env.EXPO_PROJECT_ID
-      )
-        throw new Error('Expo app config must use EXPO_PROJECT_ID.');
     } else throw new Error('Select browser or mobile delivery validation.');
   } catch (error) {
     console.error(error.message);

@@ -34,12 +34,6 @@ EXPO_PUBLIC_SEGMENT_WRITE_KEY=your-segment-write-key
 ```
 Segment write key for analytics. Get from Segment workspace.
 
-### Expo Project ID
-```bash
-EXPO_PROJECT_ID=your-expo-project-id
-```
-Expo project ID for push notifications. Get from Expo dashboard or run `eas init`.
-
 ## Optional Variables
 
 ### Feature Flags
@@ -68,12 +62,10 @@ const apiUrl = Constants.expoConfig?.extra?.apiUrl;
 ## Production
 
 For production builds, set environment variables in:
-- EAS Secrets (recommended): `eas secret:create`
-- Build profiles in `eas.json`
-- CI/CD environment variables
+- The TestFlight workflow's build steps
 
 ## Security
 
 - Never commit `.env` file to git
-- Use EAS Secrets for sensitive values
+- Everything built into the app is readable by anyone who has it
 - Use `EXPO_PUBLIC_` prefix only for non-sensitive values
