@@ -31,7 +31,7 @@
   },
   "platformTargets": {
     "youtubeLive": "YouTube Live",
-    "primaryDeliveryTargetForThe": "Primary delivery target for the show.",
+    "youtubeSendNowOnly": "Messages go to YouTube only when you press Send Now. Scheduled messages post to Twitch only.",
     "youtubeChannelId": "YouTube Channel ID",
     "youtubeCredentialId": "YouTube Credential ID",
     "resolvedLiveChatId": "Resolved Live Chat ID",

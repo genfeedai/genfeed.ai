@@ -31,7 +31,7 @@
   },
   "platformTargets": {
     "youtubeLive": "YouTube Live",
-    "primaryDeliveryTargetForThe": "Destino principal de entrega del programa.",
+    "youtubeSendNowOnly": "Los mensajes solo se envían a YouTube cuando pulsas Enviar ahora. Los mensajes programados solo se publican en Twitch.",
     "youtubeChannelId": "ID del canal de YouTube",
     "youtubeCredentialId": "ID de credencial de YouTube",
     "resolvedLiveChatId": "ID del chat en directo resuelto",

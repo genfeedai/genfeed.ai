@@ -18,7 +18,6 @@ import type {
   OutboundMessageType,
   OutboundPublishResult,
   OutboundReservation,
-  OutboundWorkflowOptions,
   SocialActionInput,
   SocialConversationPatch,
   SocialInboxScope,
@@ -316,8 +315,8 @@ export class SocialInboxActionService implements OnModuleInit {
   /**
    * Answer a comment from a workflow's Post Reply step. A commenter gets one
    * automated reply per post: their later comments on it are skipped. With
-   * Auto-send off, or on YouTube from a workflow version no member saved in
-   * the app, the reply waits in the Inbox as a draft.
+   * Auto-send off, and always on YouTube, the reply waits in the Inbox as a
+   * draft for a member to approve.
    */
   async postWorkflowReply(
     scope: SocialInboxScope,
@@ -377,7 +376,6 @@ export class SocialInboxActionService implements OnModuleInit {
         scope,
         conversationId,
         actionInput,
-        { hasYoutubeMemberConsent: true },
       );
       return { message: sent, status: 'sent' };
     } finally {
@@ -458,7 +456,6 @@ export class SocialInboxActionService implements OnModuleInit {
     scope: SocialInboxScope,
     conversationId: string,
     input: SocialActionInput,
-    options: OutboundWorkflowOptions = {},
   ): Promise<SocialMessageDocument> {
     await assertOutboundSendAllowed(this.prisma, {
       conversation: await this.queryService.getConversation(
@@ -466,7 +463,6 @@ export class SocialInboxActionService implements OnModuleInit {
         conversationId,
       ),
       messageType,
-      options,
       scope,
     });
     const definition = buildSocialInboxOutboundWorkflowDefinition(messageType);

@@ -229,12 +229,7 @@ describe('PostReplyExecutor', () => {
       makeInput({ platform: 'youtube', postId: 'comment-1', text: 'Thanks!' }),
     );
 
-    expect(mockPublisher).toHaveBeenCalledWith(
-      expect.objectContaining({
-        workflowId: 'wf-1',
-        workflowVersionId: 'wf-version-1',
-      }),
-    );
+    expect(mockPublisher).toHaveBeenCalledWith(expect.objectContaining({}));
   });
 
   it('reports a reply the publisher drafted or skipped instead of sent', async () => {

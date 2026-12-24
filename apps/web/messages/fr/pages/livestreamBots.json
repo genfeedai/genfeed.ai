@@ -31,7 +31,7 @@
   },
   "platformTargets": {
     "youtubeLive": "YouTube Live",
-    "primaryDeliveryTargetForThe": "Destination principale de diffusion pour l’émission.",
+    "youtubeSendNowOnly": "Les messages ne partent sur YouTube que lorsque vous cliquez sur Envoyer maintenant. Les messages programmés sont publiés uniquement sur Twitch.",
     "youtubeChannelId": "ID de la chaîne YouTube",
     "youtubeCredentialId": "ID d’identifiant YouTube",
     "resolvedLiveChatId": "ID du chat en direct résolu",

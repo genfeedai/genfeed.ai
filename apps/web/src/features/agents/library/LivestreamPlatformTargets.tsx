@@ -44,7 +44,7 @@ export default function LivestreamPlatformTargets({
       <Card padding={CardPadding.XL}>
         <h2 className="text-lg font-semibold">{translate('youtubeLive')}</h2>
         <p className="mb-4 text-sm text-muted-foreground">
-          {translate('primaryDeliveryTargetForThe')}
+          {translate('youtubeSendNowOnly')}
         </p>
         <div className="grid gap-4">
           <Input
