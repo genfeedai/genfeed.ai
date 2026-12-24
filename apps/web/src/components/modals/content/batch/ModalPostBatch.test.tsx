@@ -10,6 +10,7 @@ import {
   fireEvent,
   render as renderView,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, useState } from 'react';
@@ -76,6 +77,19 @@ vi.mock(
 vi.mock('@genfeedai/services/organization/organizations.service', () => ({
   OrganizationsService: {
     getInstance: () => ({ getSettings: mockGetSettings }),
+  },
+}));
+
+const { refreshedCredentialIds } = vi.hoisted(() => ({
+  refreshedCredentialIds: [] as string[],
+}));
+vi.mock('@genfeedai/services/organization/credentials.service', () => ({
+  CredentialsService: {
+    getInstance: () => ({
+      refreshCredential: async (id: string) => {
+        refreshedCredentialIds.push(id);
+      },
+    }),
   },
 }));
 
@@ -157,6 +171,7 @@ function PublishHost({ onClosed }: { onClosed: () => void }) {
 describe('ModalPostBatch', () => {
   afterEach(() => {
     vi.useRealTimers();
+    refreshedCredentialIds.length = 0;
   });
 
   const defaultProps = {
@@ -285,6 +300,42 @@ describe('ModalPostBatch', () => {
       expect(screen.getByRole('button', { name: /^Schedule/ })).toBeDisabled();
     },
   );
+
+  it('refreshes only expired accounts on channels the dialog can publish to', async () => {
+    const expired = '2000-01-01T00:00:00Z';
+    render(
+      <ModalPostBatch
+        {...defaultProps}
+        ingredient={createIngredientFixture({
+          category: IngredientCategory.VIDEO,
+          id: 'refresh-video',
+        })}
+        credentials={(
+          [
+            // Channels with no token to refresh carry no expiry.
+            [CredentialPlatform.GENFEED, null],
+            [CredentialPlatform.DISCORD, null],
+            [CredentialPlatform.WORDPRESS, null],
+            [CredentialPlatform.LINKEDIN, expired],
+            [CredentialPlatform.TIKTOK, expired],
+          ] as const
+        ).map(
+          ([platform, accessTokenExpiry]) =>
+            ({
+              accessTokenExpiry,
+              id: platform,
+              isConnected: true,
+              platform,
+            }) as ICredential,
+        )}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(refreshedCredentialIds).toContain(CredentialPlatform.TIKTOK),
+    );
+    expect(refreshedCredentialIds).toEqual([CredentialPlatform.TIKTOK]);
+  });
 
   it('shows the asset, its details and its channels on one screen', async () => {
     const ingredient = {
