@@ -8,7 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ComponentProps, Suspense, use, useState } from 'react';
+import { type ComponentProps, useState, useSyncExternalStore } from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const storeState = {
@@ -84,9 +84,10 @@ vi.mock('@genfeedai/agent/stores/agent-chat.store', () => ({
     selector(storeState),
 }));
 
-/** Set by a test that needs the time before the editor's code arrives. */
+/** Holds the editor back, for the time before its code arrives. */
 const editorCode = vi.hoisted(() => ({
-  arrival: null as Promise<void> | null,
+  isHeld: false,
+  onArrival: new Set<() => void>(),
 }));
 
 vi.mock(
@@ -96,26 +97,28 @@ vi.mock(
       await importOriginal<
         typeof import('@genfeedai/agent/components/AgentChatEditor')
       >();
-    function LateEditor(props: ComponentProps<typeof AgentChatEditor>) {
-      if (editorCode.arrival) {
-        use(editorCode.arrival);
-      }
-      return <AgentChatEditor {...props} />;
-    }
     return {
-      default: (props: ComponentProps<typeof AgentChatEditor>) => (
-        <Suspense>
-          <LateEditor {...props} />
-        </Suspense>
-      ),
+      default: (props: ComponentProps<typeof AgentChatEditor>) => {
+        const isHeld = useSyncExternalStore(
+          (onArrival) => {
+            editorCode.onArrival.add(onArrival);
+            return () => editorCode.onArrival.delete(onArrival);
+          },
+          () => editorCode.isHeld,
+        );
+        return isHeld ? null : <AgentChatEditor {...props} />;
+      },
     };
   },
 );
 
-function holdEditorCode(): () => Promise<void> {
-  const { promise, resolve } = Promise.withResolvers<void>();
-  editorCode.arrival = promise;
-  return () => act(async () => resolve());
+function deliverEditorCode() {
+  act(() => {
+    editorCode.isHeld = false;
+    for (const onArrival of editorCode.onArrival) {
+      onArrival();
+    }
+  });
 }
 
 import { AgentChatInput } from '@genfeedai/agent/components/AgentChatInput';
@@ -151,7 +154,7 @@ describe('AgentChatInput', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
-    editorCode.arrival = null;
+    editorCode.isHeld = false;
     storeState.activeThreadId = null;
     storeState.composerSeed = null;
     storeState.threads = [];
@@ -164,7 +167,7 @@ describe('AgentChatInput', () => {
   });
 
   it('keeps a send from before the editor and sends the text once', async () => {
-    const deliverEditorCode = holdEditorCode();
+    editorCode.isHeld = true;
     const onSend = vi.fn(() => true);
     render(<AgentChatInput onSend={onSend} />);
     const field = screen.getByRole('textbox', { name: 'Conversation prompt' });
@@ -181,7 +184,7 @@ describe('AgentChatInput', () => {
     expect(field).toHaveValue('Make a reel');
     expect(onSend).not.toHaveBeenCalled();
 
-    await deliverEditorCode();
+    deliverEditorCode();
     await waitFor(() => expect(onSend).toHaveBeenCalled());
     await waitFor(() =>
       expect(
@@ -199,14 +202,14 @@ describe('AgentChatInput', () => {
   });
 
   it('keeps the text of an early send the host turns down', async () => {
-    const deliverEditorCode = holdEditorCode();
+    editorCode.isHeld = true;
     const onSend = vi.fn(() => false);
     render(<AgentChatInput onSend={onSend} />);
     const field = screen.getByRole('textbox', { name: 'Conversation prompt' });
     fireEvent.change(field, { target: { value: 'Make a reel' } });
     fireEvent.keyDown(field, { key: 'Enter' });
 
-    await deliverEditorCode();
+    deliverEditorCode();
     await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
     expect(
       await screen.findByRole('textbox', { name: 'Conversation prompt' }),
