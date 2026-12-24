@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 /** The sidebar apps a visitor can open, by their id in the app registry. */
 export type SignedOutExampleSection = 'analytics' | 'library' | 'publishing';
 
-export interface SignedOutExampleMedia {
+interface SignedOutExampleMedia {
   height?: number;
   isVideo: boolean;
   url: string;

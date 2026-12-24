@@ -3,6 +3,7 @@
 import { CardGap, CardPadding } from '@genfeedai/contracts';
 import { formatCompactNumber } from '@genfeedai/helpers/formatting/format/format.helper';
 import Card from '@ui/card/Card';
+import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Badge } from '@ui/primitives/badge';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Eye, Heart, MessageSquare, Play } from 'lucide-react';
@@ -49,21 +50,26 @@ export default function SignedOutPostTile({
       >
         <div className="relative bg-muted" style={{ aspectRatio }}>
           {media.isVideo ? (
-            <video
-              aria-hidden="true"
-              className="size-full object-cover"
-              muted
-              onLoadedMetadata={({ currentTarget }) => {
-                const { videoHeight, videoWidth } = currentTarget;
-                if (videoHeight > 0 && videoWidth > 0) {
-                  setMeasuredRatio(videoWidth / videoHeight);
-                }
+            <VideoPlayer
+              config={{
+                controls: false,
+                muted: true,
+                playsInline: true,
+                preload: 'metadata',
               }}
-              playsInline
-              preload="metadata"
+              mediaClassName="object-cover"
+              mediaProps={{
+                'aria-hidden': true,
+                onLoadedMetadata: ({ currentTarget }) => {
+                  const { videoHeight, videoWidth } = currentTarget;
+                  if (videoHeight > 0 && videoWidth > 0) {
+                    setMeasuredRatio(videoWidth / videoHeight);
+                  }
+                },
+                tabIndex: -1,
+              }}
               // The first frame is often black.
               src={`${media.url}#t=0.1`}
-              tabIndex={-1}
             />
           ) : (
             <Image

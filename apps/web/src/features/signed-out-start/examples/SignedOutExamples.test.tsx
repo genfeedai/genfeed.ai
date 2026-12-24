@@ -82,7 +82,9 @@ describe('SignedOutLibrary', () => {
       'https://genfeed.ai/@genfeedai/posts/reel',
     );
     expect(link).toHaveTextContent('Dec 23');
-    const frame = container.querySelector('video')?.parentElement;
+    const frame = container.querySelector<HTMLElement>(
+      '[style*="aspect-ratio"]',
+    );
     expect(Number.parseFloat(frame?.style.aspectRatio ?? '')).toBeCloseTo(
       9 / 16,
     );
