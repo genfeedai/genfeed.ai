@@ -389,6 +389,7 @@ describe('PostGroupContractService', () => {
       snapshot: {
         comments: 8,
         engagementRate: 0.14,
+        impressions: 4200,
         likes: 55,
         saves: 3,
         shares: 5,
@@ -967,6 +968,7 @@ function makeAnalytics(
     date: new Date('2026-07-21T00:00:00.000Z'),
     engagementRate: 0.14,
     id: 'analytics-1',
+    impressions: 4200,
     organizationId: 'org-1',
     platform: CredentialPlatform.TWITTER,
     postId: 'target-1',
