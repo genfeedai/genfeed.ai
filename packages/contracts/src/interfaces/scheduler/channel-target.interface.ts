@@ -27,6 +27,8 @@ export type ChannelTargetSettings = Record<string, unknown>;
 export interface IChannelTargetAnalyticsSnapshot {
   comments: number;
   engagementRate: number;
+  /** What X shows as "views". Null when the platform did not report it. */
+  impressions: number | null;
   likes: number;
   saves: number;
   shares: number;

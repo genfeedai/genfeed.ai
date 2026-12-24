@@ -714,6 +714,63 @@ describe('active scoped daily analytics reads', () => {
   });
 });
 
+describe('post analytics summary', () => {
+  async function summarize(rows: Record<string, unknown>[]) {
+    const dependencies = await persistenceDependencies();
+    return new PostAnalyticsService(
+      asPrismaService({
+        postAnalytics: { findMany: vi.fn().mockResolvedValue(rows) },
+      }),
+      {} as LoggerService,
+      {} as PostsService,
+      {} as OutliersService,
+      dependencies.checkpoints,
+      dependencies.workflowQueue,
+    ).getPostAnalyticsSummary('post', 'org');
+  }
+  const day = {
+    platform: 'TWITTER',
+    totalComments: 0,
+    totalLikes: 3,
+    totalSaves: 0,
+    totalShares: 0,
+    totalViews: 0,
+  };
+
+  it('reports impressions and the latest engagement rate for an X text post', async () => {
+    const summary = await summarize([
+      { ...day, engagementRate: 20, impressions: 15 },
+      { ...day, engagementRate: 60, impressions: 5 },
+    ]);
+    expect(summary).toMatchObject({
+      avgEngagementRate: 20,
+      totalImpressions: 15,
+      totalViews: 0,
+    });
+    expect(summary.platforms.TWITTER).toMatchObject({
+      engagementRate: 20,
+      totalImpressions: 15,
+    });
+  });
+
+  it('keeps earlier impressions when the latest snapshot has none', async () => {
+    const summary = await summarize([
+      { ...day, engagementRate: 20, impressions: null },
+      { ...day, engagementRate: 20, impressions: 15 },
+    ]);
+    expect(summary.totalImpressions).toBe(15);
+  });
+
+  it('tells unreported impressions apart from a measured zero', async () => {
+    const [unreported, zero] = await Promise.all([
+      summarize([{ ...day, engagementRate: 0, impressions: null }]),
+      summarize([{ ...day, engagementRate: 0, impressions: 0 }]),
+    ]);
+    expect(unreported.totalImpressions).toBeNull();
+    expect(zero.totalImpressions).toBe(0);
+  });
+});
+
 describe('YouTube is available only in the Genfeed app (post analytics)', () => {
   const rows = [
     { platform: 'YOUTUBE', totalViews: 900, totalLikes: 0 },

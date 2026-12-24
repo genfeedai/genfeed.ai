@@ -191,6 +191,7 @@ export class AgentProactiveToolHandler {
         engagement:
           row.totalLikes + row.totalComments + row.totalShares + row.totalSaves,
         id: row.postId,
+        impressions: row.impressions ?? null,
         platform: String(row.platform).toLowerCase(),
         views: row.totalViews,
       }))
