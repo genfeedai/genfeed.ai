@@ -76,6 +76,8 @@ describe('the open-world hint of separate tools', () => {
   it('counts a step nobody has classified as open world', () => {
     expect(isOpenWorldWorkflowStep('brand-new-step')).toBe(true);
     expect(isOpenWorldWorkflowStep('llm')).toBe(false);
+    // With keywords it can search public posts on X.
+    expect(isOpenWorldWorkflowStep('trendTrigger')).toBe(true);
   });
 
   it('marks a workflow by its steps and by a web address it takes', () => {

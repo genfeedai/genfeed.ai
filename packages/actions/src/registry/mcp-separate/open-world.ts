@@ -93,7 +93,6 @@ const CLOSED_WORLD_STEPS: ReadonlySet<string> = new Set([
   'story.generate-song',
   'textToSpeech',
   'trendDigest',
-  'trendTrigger',
   'workflow.collect-output',
 ]);
 
