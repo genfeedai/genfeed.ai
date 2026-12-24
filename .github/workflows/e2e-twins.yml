@@ -62,9 +62,17 @@ jobs:
         with:
           persist-credentials: false
 
+      # Every provider call here goes through a CONNECT proxy. Node 26.15 fails
+      # healthy tunnelled requests with ECONNRESET (nodejs/node#68144), so this
+      # job runs the Node version the production images run, not the newest 26.x.
+      - name: Read the pinned Node version
+        id: node
+        uses: ./.github/actions/node-version
+
       - name: Build web app with real Better Auth
         uses: ./.github/actions/setup-playwright-app
         with:
+          node-version: ${{ steps.node.outputs.version }}
           test-mode: 'false'
           api-endpoint: http://localhost:3010/v1
           better-auth-secret: ${{ env.BETTER_AUTH_SECRET }}
