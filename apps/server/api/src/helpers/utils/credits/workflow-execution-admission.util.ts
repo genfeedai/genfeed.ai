@@ -14,6 +14,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { WorkflowExecutionGenerationBilling } from '@genfeedai/contracts/interfaces/billing';
 import { Prisma } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 
 /** Admission, proof and closure serialize on the same tenant-scoped execution row. */
 export async function lockWorkflowExecutionFunding(
@@ -103,33 +104,36 @@ export async function assertWorkflowExecutionAdmission(
  * to be saved. Refuses funding that is closed or whose hold is gone. Null for a
  * legacy run, which has no funding and so no deadline.
  */
-export async function renewWorkflowExecutionDeadline(
-  tx: Prisma.TransactionClient,
-  executionId: string,
-  organizationId: string,
-  now: Date,
-): Promise<WorkflowExecutionGenerationBilling | null> {
-  const plan = await lockWorkflowExecutionFunding(
-    tx,
-    executionId,
-    organizationId,
-  );
-  if (!plan) return null;
-  const deadline = Math.max(
-    Date.parse(plan.expiresAt),
-    now.getTime() + MEDIA_GENERATION_HOLD_TTL_MS,
-  );
-  const renewed = { ...plan, expiresAt: new Date(deadline).toISOString() };
-  assertWorkflowDispatchOpen(renewed, now);
-  if (new Prisma.Decimal(plan.holdAmount).greaterThan(0)) {
-    const hold = plan.reservationId
-      ? await tx.creditReservation.findFirst({
-          where: { id: plan.reservationId, organizationId, isDeleted: false },
-          select: { status: true },
-        })
-      : null;
-    if (hold?.status !== CreditReservationStatus.RESERVED)
-      throw new WorkflowFundingAdmissionClosedException();
-  }
-  return renewed;
-}
+export const renewWorkflowExecutionDeadline = traced(
+  'renewWorkflowExecutionDeadline',
+  async (
+    tx: Prisma.TransactionClient,
+    executionId: string,
+    organizationId: string,
+    now: Date,
+  ): Promise<WorkflowExecutionGenerationBilling | null> => {
+    const plan = await lockWorkflowExecutionFunding(
+      tx,
+      executionId,
+      organizationId,
+    );
+    if (!plan) return null;
+    const deadline = Math.max(
+      Date.parse(plan.expiresAt),
+      now.getTime() + MEDIA_GENERATION_HOLD_TTL_MS,
+    );
+    const renewed = { ...plan, expiresAt: new Date(deadline).toISOString() };
+    assertWorkflowDispatchOpen(renewed, now);
+    if (new Prisma.Decimal(plan.holdAmount).greaterThan(0)) {
+      const hold = plan.reservationId
+        ? await tx.creditReservation.findFirst({
+            where: { id: plan.reservationId, organizationId, isDeleted: false },
+            select: { status: true },
+          })
+        : null;
+      if (hold?.status !== CreditReservationStatus.RESERVED)
+        throw new WorkflowFundingAdmissionClosedException();
+    }
+    return renewed;
+  },
+);
