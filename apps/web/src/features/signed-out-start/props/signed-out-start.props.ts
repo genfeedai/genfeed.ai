@@ -1,45 +1,38 @@
-export type SignedOutSampleSection = 'library' | 'calendar' | 'analytics';
+import type { ConversationComposerSendOptions } from '@genfeedai/agent/models/conversation-composer.model';
+import type { AgentStartTechnique } from '@/features/agents/props/agent-start-screen.props';
 
-type SignedOutSection = 'new' | SignedOutSampleSection;
-
-export interface SignedOutShellProps {
-  section: SignedOutSection;
+export interface SignedOutStartProps {
+  /** From the public workflow catalog, picked on the server. */
+  techniques: readonly AgentStartTechnique[];
 }
 
-interface SignedOutAccessProps {
-  /** Inside the desktop app: no Mac download, and accounts start in the browser. */
-  isDesktop: boolean;
+export interface SignedOutAccountContextValue {
+  /** Opens sign-in with everything typed so far. */
+  onSignIn: () => void;
   /** Carries the id of the message this visitor sent, if any. */
   signInHref: string;
+  /** Left out in the desktop app, where accounts start in the browser. */
+  signUpHref?: string;
 }
 
-export interface SignedOutAccountLinksProps extends SignedOutAccessProps {
-  signUpHref: string;
+/** A message sent before sign-in. It lives in this browser only. */
+export interface SignedOutMessage {
+  content: string;
+  createdAt: string;
+  id: string;
 }
 
-export interface SignedOutNavigationProps extends SignedOutAccountLinksProps {
-  section: SignedOutSection;
+export interface SignedOutSidebarProps {
+  /** Read by AppLayout: the width this column folds to. */
+  collapsedSidebarWidth?: number;
+  isNewThreadOpen: boolean;
+  /** Set by AppLayout in the phone drawer only. */
+  onClose?: () => void;
+  onNewThread: () => void;
 }
 
-export interface SignedOutSidebarProps extends SignedOutNavigationProps {
-  /** Closes the phone menu once a page is picked. */
-  onNavigate?: () => void;
-}
-
-export interface SignedOutThreadProps extends SignedOutAccessProps {
-  draft: string;
-  messages: readonly string[];
+export interface SignedOutThreadProps extends SignedOutStartProps {
+  messages: readonly SignedOutMessage[];
   onDraftChange: (draft: string) => void;
-  onSend: (message: string) => void;
-}
-
-export interface SignedOutComposerProps {
-  onChange: (value: string) => void;
-  onSend: () => void;
-  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
-  value: string;
-}
-
-export interface SignedOutSampleProps {
-  section: SignedOutSampleSection;
+  onSend: (message: string, options?: ConversationComposerSendOptions) => void;
 }

@@ -252,6 +252,8 @@ export const H3_MAX_VIDEO_COMPILER_ID = 'h3-max-video-compiler';
 export const MINIMAX_H3_VARIANT_VIDEO_COMPILER_ID =
   'minimax-h3-variant-video-compiler';
 export const MUSE_VIDEO_COMPILER_ID = 'muse-video-compiler';
+export const SEEDANCE_2_0_MINI_VIDEO_COMPILER_ID =
+  'seedance-2-0-mini-video-compiler';
 export const SEEDANCE_2_6_VIDEO_COMPILER_ID = 'seedance-2-6-video-compiler';
 export const HEYGEN_VIDEO_COMPILER_ID = 'heygen-video-compiler';
 export const HIGGSFIELD_GENJUTSU_VIDEO_COMPILER_ID =

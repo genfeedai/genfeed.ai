@@ -96,6 +96,7 @@ async function runTemplate(key: string) {
     'effect-label-composite',
     'effect-split-screen',
     'effect-text-overlay',
+    'orbitBlockout',
   ]) {
     engine.registerExecutor(actionId, effect);
   }

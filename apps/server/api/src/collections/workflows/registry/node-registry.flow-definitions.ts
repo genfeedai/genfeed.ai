@@ -1,4 +1,9 @@
 import type { NodeDefinition } from '@api/collections/workflows/registry/node-registry';
+import {
+  ORBIT_BLOCKOUT_MAX_CHARACTERS,
+  ORBIT_BLOCKOUT_MOVES,
+  ORBIT_BLOCKOUT_SECONDS,
+} from '@genfeedai/contracts/constants';
 
 export const FLOW_NODE_DEFINITIONS: Record<string, NodeDefinition> = {
   'control-branch': {
@@ -400,6 +405,43 @@ export const FLOW_NODE_DEFINITIONS: Record<string, NodeDefinition> = {
     label: 'Composite Product Label',
     outputs: {
       videoUrl: { label: 'Video with Label', type: 'video' },
+    },
+  },
+
+  orbitBlockout: {
+    category: 'effects',
+    configSchema: {
+      characters: {
+        default: 1,
+        label: 'Main Characters',
+        max: ORBIT_BLOCKOUT_MAX_CHARACTERS,
+        min: 1,
+        type: 'number',
+      },
+      duration: {
+        default: 8,
+        label: 'Duration (seconds)',
+        max: ORBIT_BLOCKOUT_SECONDS.max,
+        min: ORBIT_BLOCKOUT_SECONDS.min,
+        type: 'number',
+      },
+      move: {
+        default: 'snap',
+        label: 'Camera Move',
+        options: [...ORBIT_BLOCKOUT_MOVES],
+        type: 'select',
+      },
+    },
+    description:
+      'Draw a gray-box guide video in which the camera makes one full turn around the main characters',
+    icon: 'RotateCcw',
+    inputs: {
+      characters: { label: 'Main Characters', required: false, type: 'text' },
+      move: { label: 'Camera Move', required: false, type: 'text' },
+    },
+    label: 'Character Orbit Blockout',
+    outputs: {
+      videoUrl: { label: 'Blockout Video', type: 'video' },
     },
   },
 

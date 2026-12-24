@@ -482,6 +482,23 @@
       "taken": "This chat account is connected to another Genfeed account or workspace. Send /unlink in the chat first.",
       "takenX": "This X account is connected to another Genfeed account or workspace. Disconnect it there first.",
       "confirmError": "The account was not connected. Try again."
+    },
+    "computers": {
+      "title": "Computers",
+      "description": "Computers where you ran Claude Code or another local agent with Genfeed Desktop. Only you see them.",
+      "online": "Online",
+      "lastSeen": "Last seen {date}",
+      "added": "added {date}",
+      "messagesOn": "Messages from other devices are on.",
+      "messagesOff": "Messages from other devices are off.",
+      "turnOff": "Turn off messages",
+      "remove": "Remove",
+      "removeLabel": "Remove {name}",
+      "turnOffLabel": "Turn off messages to {name}",
+      "confirmTitle": "Remove {name}?",
+      "confirmDescription": "What it runs now stops, and it can run nothing more until you sign in to Genfeed Desktop on it again. Your conversations stay.",
+      "cancel": "Cancel",
+      "error": "That did not work. Try again."
     }
   },
   "skills": {

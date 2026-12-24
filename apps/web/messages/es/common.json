@@ -2182,50 +2182,13 @@
   },
   "signedOutStart": {
     "pageTitle": "Inicio",
-    "pageDescription": "Descubre Genfeed antes de iniciar sesión: empieza un hilo, explora contenido de ejemplo y obtén la app para Mac.",
-    "navLabel": "Genfeed",
-    "library": "Biblioteca",
-    "calendar": "Calendario",
-    "analytics": "Analíticas",
-    "menu": "Menú",
-    "threadsEmpty": "Tus hilos aparecerán aquí.",
+    "pageDescription": "Descubre Genfeed antes de iniciar sesión: empieza un hilo, elige un ejemplo y obtén la app para Mac.",
     "locked": "{page}: inicia sesión para abrir",
     "signIn": "Iniciar sesión",
     "createAccount": "Crear cuenta",
     "getMacApp": "Obtener la app para Mac",
-    "title": "¿Qué quieres crear?",
-    "suggestions": {
-      "reel": "Crear un reel para mi próximo lanzamiento",
-      "clips": "Cortar mi pódcast en shorts",
-      "trends": "¿Qué es tendencia en mi nicho?",
-      "weekly": "Cada lunes, convertir mi pódcast en clips"
-    },
-    "macTitle": "Genfeed es mejor en tu Mac",
-    "macDescription": "Trabaja con los archivos que ya tienes en tu ordenador.",
-    "download": "Descargar",
-    "messageLabel": "Mensaje",
-    "messagePlaceholder": "Describe lo que quieres crear",
-    "send": "Enviar",
     "notSignedIn": "Todavía no puedo hacerlo: no has iniciado sesión y no tienes créditos.",
     "signInAndBuy": "Iniciar sesión y comprar créditos",
-    "messageKept": "Tu mensaje se ha guardado.",
-    "sample": "Contenido de ejemplo. Inicia sesión para ver el tuyo.",
-    "librarySamples": {
-      "reel": "Reel de ejemplo",
-      "portrait": "Retrato de ejemplo",
-      "clip": "Clip de ejemplo",
-      "cover": "Portada de ejemplo",
-      "voice": "Voz en off de ejemplo",
-      "post": "Publicación de ejemplo"
-    },
-    "days": {
-      "mon": "Lun",
-      "tue": "Mar",
-      "wed": "Mié",
-      "thu": "Jue",
-      "fri": "Vie"
-    },
-    "free": "Libre",
-    "analyticsTitle": "Visualizaciones por publicación"
+    "messageKept": "Tu mensaje se ha guardado."
   }
 }

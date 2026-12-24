@@ -125,6 +125,23 @@
       "taken": "Esta cuenta de chat está conectada a otra cuenta o espacio de trabajo de Genfeed. Envía primero /unlink en el chat.",
       "takenX": "Esta cuenta de X está conectada a otra cuenta o espacio de trabajo de Genfeed. Desconéctala allí primero.",
       "confirmError": "La cuenta no se conectó. Inténtalo de nuevo."
+    },
+    "computers": {
+      "title": "Ordenadores",
+      "description": "Ordenadores en los que ejecutaste Claude Code u otro agente local con Genfeed Desktop. Solo los ves tú.",
+      "online": "En línea",
+      "lastSeen": "Visto por última vez el {date}",
+      "added": "añadido el {date}",
+      "messagesOn": "Los mensajes desde otros dispositivos están activados.",
+      "messagesOff": "Los mensajes desde otros dispositivos están desactivados.",
+      "turnOff": "Desactivar mensajes",
+      "remove": "Quitar",
+      "removeLabel": "Quitar {name}",
+      "turnOffLabel": "Desactivar los mensajes a {name}",
+      "confirmTitle": "¿Quitar {name}?",
+      "confirmDescription": "Lo que ejecuta ahora se detiene y no podrá ejecutar nada más hasta que vuelvas a iniciar sesión en Genfeed Desktop en él. Tus conversaciones se conservan.",
+      "cancel": "Cancelar",
+      "error": "No funcionó. Inténtalo de nuevo."
     }
   },
   "members": {

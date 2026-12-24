@@ -209,6 +209,24 @@ describe('PRICING constants', () => {
     expect(quote('4K') * 0.003).toBeGreaterThanOrEqual(58.32);
   });
 
+  it('quotes Seedance 2.0 Mini on fal by pixels', () => {
+    const quote = (resolution?: string) =>
+      quoteVideoGenerationCredits({
+        cost: 252,
+        costPerUnit: 51,
+        duration: 10,
+        modelKey: 'fal/bytedance/seedance-2.0/mini/reference-to-video',
+        pricingType: 'per-second',
+        resolution,
+      });
+
+    expect(quote()).toBe(quote('720p'));
+    // fal: width x height x 10 x 24 / 1024 tokens at $0.007 per 1,000.
+    expect(quote('720p') * 0.003).toBeCloseTo(1.53, 2);
+    expect(quote('480p') * 0.003).toBeGreaterThanOrEqual(0.703);
+    expect(quote('480p')).toBeLessThan(quote('720p') / 2);
+  });
+
   it('quotes MiniMax H3 Max 1080P above its published 768P band', () => {
     const quote = (resolution: string) =>
       quoteVideoGenerationCredits({

@@ -57,6 +57,9 @@ export function parseDesktopThreadLink(rawUrl: string): string | null {
 }
 
 export const DESKTOP_IPC_CHANNELS = {
+  agentRemoteControlChanged: 'desktop:agentRemoteControl:changed',
+  agentRemoteControlGetState: 'desktop:agentRemoteControl:getState',
+  agentRemoteControlSetOn: 'desktop:agentRemoteControl:setOn',
   agentRuntimeCancelTurn: 'desktop:agentRuntime:cancelTurn',
   agentRuntimeChooseWorkspaceFolder:
     'desktop:agentRuntime:chooseWorkspaceFolder',
@@ -177,6 +180,11 @@ export interface IDesktopNotificationOptions {
 export type IDesktopSignInProgress =
   | { status: 'signing-in' }
   | { status: 'failed'; message: string };
+
+/** Whether the member's other clients may send messages to this computer. */
+export interface IDesktopRemoteControlState {
+  isOn: boolean;
+}
 
 export interface IDesktopLoginItemSettings {
   openAtLogin: boolean;
@@ -1052,6 +1060,15 @@ export interface IDesktopEditingToolsReadiness {
 }
 
 export interface IGenfeedDesktopBridge {
+  /** Missing in Desktop builds that cannot be sent to from other clients. */
+  agentRemoteControl?: {
+    getState: () => Promise<IDesktopRemoteControlState>;
+    onStateChanged: (
+      callback: (state: IDesktopRemoteControlState) => void,
+    ) => () => void;
+    /** Turning it on asks at this computer first. */
+    setOn: (isOn: boolean) => Promise<IDesktopRemoteControlState>;
+  };
   agentRuntime: {
     cancelTurn: (turnId: string) => Promise<void>;
     /**

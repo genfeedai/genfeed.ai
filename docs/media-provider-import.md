@@ -93,8 +93,7 @@ native video tokens as `width × height × frames / 1024`, without rounding
 fractional token quantities to language-model tokens. Frames are `seconds × 24`,
 plus one from Seedance 2.6 on. Resolution and 1.5 Pro's
 audio toggle select separate tariffs. Reference video bills both input and output
-duration; Mini discounts only the input component, while the other reference
-tiers discount both components. A changed base observation quarantines the new
+duration, and a reference clip discounts both components. A changed base observation quarantines the new
 candidate instead of silently refreshing stale conditional terms.
 
 Prepared dispatch supplies the pricing dimensions. Automatic shapes/durations,

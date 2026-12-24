@@ -135,7 +135,7 @@ describe('authenticated Seedance native token tariffs', () => {
   );
   it.each([
     ['bytedance/seedance-2.0/reference-to-video', 2.7216],
-    ['bytedance/seedance-2.0/mini/reference-to-video', 1.6632],
+    ['bytedance/seedance-2.0/mini/reference-to-video', 1.3608],
     ['bytedance/seedance-2.5/reference-to-video', 4.16016],
   ] as const)(
     'prices both input and output seconds with the actual %s discount',

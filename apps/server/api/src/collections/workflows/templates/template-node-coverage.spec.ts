@@ -18,7 +18,6 @@ import { WorkflowTrendPublishExecutorRegistrarService } from '@api/collections/w
 import { WorkflowVideoEffectExecutorRegistrarService } from '@api/collections/workflows/services/workflow-video-effect-executor-registrar.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { ENGINE_VERIFIED_TEMPLATE_IDS } from '@api/collections/workflows/templates/__fixtures__/engine-verified-template-ids';
-import { SHOWCASE_WORKFLOW_TEMPLATE_IDS } from '@api/collections/workflows/templates/showcase-workflow-template-ids';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { isWorkflowInputNodeType } from '@api/collections/workflows/workflow-node-predicates';
 import { isKnowledgeWorkflowAction } from '@api/services/agent-orchestrator/tools/knowledge-workflow-execution.util';
@@ -29,6 +28,7 @@ import {
   getToolByName,
   getToolsForSurface,
 } from '@genfeedai/actions';
+import { SHOWCASE_WORKFLOW_TEMPLATE_IDS } from '@genfeedai/contracts/constants/showcase-workflow-template-ids.constant';
 import { WorkflowEngine } from '@genfeedai/workflows/engine';
 import type { ModuleRef } from '@nestjs/core';
 import { describe, expect, it } from 'vitest';
@@ -330,6 +330,7 @@ describe('workflow template wiring guard (#5533)', () => {
         'effect-split-screen',
         'effect-text-overlay',
         'imageGen',
+        'orbitBlockout',
         'publish',
         'reframe',
         'search_knowledge',

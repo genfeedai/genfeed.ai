@@ -46,7 +46,6 @@
   "apps/web/src/features/studio/storyboard/components/StoryboardShotCard.tsx": 1,
   "apps/web/src/features/studio/storyboard/components/StoryboardSlideshowBoard.tsx": 1,
   "apps/web/src/features/workflows/components/editor/CloudActionNodeInspector.tsx": 1,
-  "packages/agent/src/components/AgentAcpPermissionCard.tsx": 1,
   "packages/agent/src/components/AgentContextCoveragePanel.tsx": 1,
   "packages/agent/src/components/AgentOutputsPanel.tsx": 1,
   "packages/agent/src/components/AgentRemoteCompanionButton.tsx": 2,

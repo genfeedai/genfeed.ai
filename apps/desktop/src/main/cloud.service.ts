@@ -26,6 +26,12 @@ import type {
   IDesktopWorkflowRunResult,
 } from '@genfeedai/contracts/desktop';
 import type {
+  IAgentDeviceCheckIn,
+  IAgentPermissionRequestInput,
+  IAgentRemoteControlSession,
+  IAgentRemoteControlSessionInput,
+} from '@genfeedai/contracts/interfaces/ai/agent-device.interface';
+import type {
   IAgentExternalTurnInput,
   IAgentLocalTurnHold,
   IAgentLocalTurnLiveBatch,
@@ -230,7 +236,7 @@ export class DesktopCloudService implements IDesktopDataService {
       );
     }
 
-    return (await response.json()) as T;
+    return (response.status === 204 ? undefined : await response.json()) as T;
   }
 
   async getAgentThread(threadId: string): Promise<IDesktopCloudAgentThread> {
@@ -402,6 +408,58 @@ export class DesktopCloudService implements IDesktopDataService {
     await this.fetchJson(
       `/agent/threads/${encodeURIComponent(threadId)}/local-turns/${encodeURIComponent(turnId)}/releases`,
       { body: JSON.stringify({ fence }), method: 'POST' },
+    );
+  }
+
+  /** Gets a credential to collect messages from the member's other clients. */
+  async openRemoteControl(
+    input: IAgentRemoteControlSessionInput,
+  ): Promise<IAgentRemoteControlSession> {
+    return this.fetchJson<IAgentRemoteControlSession>(
+      '/agent/devices/remote-control-sessions',
+      { body: JSON.stringify(input), method: 'POST' },
+    );
+  }
+
+  async checkInDevice(credential: string): Promise<IAgentDeviceCheckIn> {
+    return this.fetchJson<IAgentDeviceCheckIn>('/agent/devices/check-ins', {
+      body: JSON.stringify({ credential }),
+      method: 'POST',
+    });
+  }
+
+  async openPermissionRequest(
+    credential: string,
+    input: IAgentPermissionRequestInput,
+  ): Promise<void> {
+    await this.fetchJson<void>('/agent/devices/permission-requests', {
+      body: JSON.stringify({ ...input, credential }),
+      method: 'POST',
+    });
+  }
+
+  async closePermissionRequest(
+    credential: string,
+    requestId: string,
+  ): Promise<void> {
+    await this.fetchJson<void>(
+      `/agent/devices/permission-requests/${encodeURIComponent(requestId)}/closures`,
+      { body: JSON.stringify({ credential }), method: 'POST' },
+    );
+  }
+
+  async turnOffRemoteControl(deviceId: string): Promise<void> {
+    await this.fetchJson<void>(
+      `/agent/devices/${encodeURIComponent(deviceId)}/remote-control`,
+      { method: 'DELETE' },
+    );
+  }
+
+  /** Gives a message back to the member when its turn could not start here. */
+  async refuseRemoteMessage(threadId: string, turnId: string): Promise<void> {
+    await this.fetchJson<void>(
+      `/agent/threads/${encodeURIComponent(threadId)}/remote-messages/${encodeURIComponent(turnId)}/refusals`,
+      { method: 'POST' },
     );
   }
 

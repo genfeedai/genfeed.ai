@@ -88,6 +88,7 @@ const postHardCutExecutorIds = [
   'effect-text-overlay',
   'imageGridSplit',
   'motionControl',
+  'orbitBlockout',
 ] as const;
 
 const legacyStepCategories = [

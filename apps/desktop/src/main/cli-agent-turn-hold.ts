@@ -1,4 +1,5 @@
 import {
+  AGENT_DEVICE_REMOVED_CODE,
   AGENT_THREAD_ON_OTHER_COMPUTER_CODE,
   AGENT_TURN_CLAIM_RENEW_MS,
 } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
@@ -112,6 +113,8 @@ export async function holdCliAgentThread(
     confirmContinueHere?: () => Promise<boolean>;
     getDevice: () => Promise<DesktopDevice>;
     holdRenewMs?: number;
+    /** The member took this computer off their list. */
+    onDeviceRemoved?: () => Promise<void>;
   },
   threadId: string,
   turnId: string,
@@ -134,6 +137,12 @@ export async function holdCliAgentThread(
       hold && new CliAgentTurnHold(cloud, threadId, turnId, hold, holdRenewMs)
     );
   } catch (error) {
+    if (hasCode(error, AGENT_DEVICE_REMOVED_CODE)) {
+      await options.onDeviceRemoved?.();
+      throw new DesktopCliAgentRequestError(
+        'This computer was removed from Genfeed. Sign out and sign in again to use it.',
+      );
+    }
     if (isOnOtherComputer(error)) {
       throw new DesktopCliAgentRequestError(
         'This conversation stays on the other computer. Continue it there, or send your message again to move it here.',
@@ -149,8 +158,9 @@ export async function holdCliAgentThread(
 }
 
 function isOnOtherComputer(error: unknown): boolean {
-  return (
-    error instanceof DesktopCloudResponseError &&
-    error.code === AGENT_THREAD_ON_OTHER_COMPUTER_CODE
-  );
+  return hasCode(error, AGENT_THREAD_ON_OTHER_COMPUTER_CODE);
+}
+
+function hasCode(error: unknown, code: string): boolean {
+  return error instanceof DesktopCloudResponseError && error.code === code;
 }

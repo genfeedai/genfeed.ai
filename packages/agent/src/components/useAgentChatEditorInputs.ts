@@ -90,7 +90,16 @@ export function useAgentChatEditorInputs({
       return;
     }
 
-    editor.commands.setContent(composerSeed.content);
+    if (composerSeed.isGivenBack) {
+      editor.commands.insertContentAt(0, [
+        ...composerSeed.content.split('\n').map((line) => ({
+          type: 'paragraph',
+          ...(line ? { content: [{ text: line, type: 'text' }] } : {}),
+        })),
+      ]);
+    } else {
+      editor.commands.setContent(composerSeed.content);
+    }
     editor.commands.focus('end');
     clearComposerSeed();
   }, [activeThreadId, clearComposerSeed, composerSeed, editor]);

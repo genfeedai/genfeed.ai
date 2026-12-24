@@ -578,7 +578,22 @@
     "openInDesktop": "Ouvrir dans Desktop",
     "switchToHosted": "Continuer dans le cloud",
     "title": "Cette conversation s’exécute sur {runtime}",
-    "webBlocked": "Cette conversation s’exécute sur {runtime}, qui ne fonctionne que dans Genfeed Desktop. Votre brouillon est conservé. Continuez dans le cloud (utilise des crédits Genfeed) ou reprenez-la dans Genfeed Desktop."
+    "webBlocked": "Cette conversation s’exécute sur {runtime}, qui ne fonctionne que dans Genfeed Desktop. Votre brouillon est conservé. Continuez dans le cloud (utilise des crédits Genfeed) ou reprenez-la dans Genfeed Desktop.",
+    "remote": {
+      "title": "Les messages vont à {runtime} sur votre ordinateur",
+      "notice": "Genfeed Desktop les exécute sur « {computer} » avec votre abonnement {runtime}.",
+      "offlineTitle": "Votre ordinateur est hors ligne",
+      "offlineNotice": "« {computer} » est injoignable, donc rien ne peut être envoyé à {runtime}. Votre brouillon est conservé. Revenez quand il sera allumé ou continuez dans le cloud.",
+      "turnOnHint": "Pour envoyer d’ici, activez « Messages depuis d’autres appareils » dans Genfeed Desktop, sous Paramètres → Desktop.",
+      "problems": {
+        "attachments": "Les pièces jointes ne peuvent pas être envoyées à votre ordinateur. Votre message est de retour dans la zone de saisie.",
+        "busy": "Un tour est déjà en cours dans cette conversation. Votre message est de retour dans la zone de saisie.",
+        "failed": "Le tour n’a pas démarré sur « {computer} ». Votre message est de retour dans la zone de saisie.",
+        "off": "Les messages depuis d’autres appareils sont désactivés sur « {computer} ». Votre message est de retour dans la zone de saisie.",
+        "offline": "« {computer} » n’a pas répondu. Votre message est de retour dans la zone de saisie.",
+        "stopped": "Arrêté."
+      }
+    }
   },
   "runFailureCard": {
     "getCredits": "Obtenir plus d’utilisation",
@@ -785,6 +800,11 @@
     "declined": "Refusé : {title}",
     "expired": "N’est plus en attente : {title}",
     "notAllowed": "Non autorisé : {title}",
+    "remote": {
+      "note": "Demandé sur « {computer} ». Votre réponse ne vaut que pour cette demande.",
+      "onlyAtComputer": "Une partie ne peut pas être affichée ici ; l’autorisation ne peut donc être donnée que sur « {computer} ». Vous pouvez refuser ici.",
+      "submitFailed": "Votre réponse n’est pas parvenue à « {computer} ». Réessayez."
+    },
     "submitFailed": "Votre réponse n’a pas pu être confirmée auprès de l’agent local. Réessayez.",
     "title": "Autoriser la commande locale ?"
   },

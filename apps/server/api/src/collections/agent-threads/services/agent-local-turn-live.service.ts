@@ -59,6 +59,7 @@ export class AgentLocalTurnLiveService {
         ),
       );
       await this.publishStart(turn, start);
+      await this.claims.settleCommand(claim, 'started');
     }
 
     const { added, ...state } = await this.claims.recordLive(claim, {

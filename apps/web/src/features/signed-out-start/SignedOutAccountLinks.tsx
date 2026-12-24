@@ -4,19 +4,16 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { SignedOutAccountLinksProps } from './props/signed-out-start.props';
+import { useSignedOutAccount } from './signed-out-account.context';
 
 /** Sign in, and in a browser also Create account. */
-export default function SignedOutAccountLinks({
-  isDesktop,
-  signInHref,
-  signUpHref,
-}: SignedOutAccountLinksProps) {
+export default function SignedOutAccountLinks() {
+  const { signInHref, signUpHref } = useSignedOutAccount();
   const t = useTranslations('common.signedOutStart');
 
   return (
     <>
-      {isDesktop ? null : (
+      {signUpHref ? (
         <Button
           asChild
           size={ButtonSize.SM}
@@ -25,7 +22,7 @@ export default function SignedOutAccountLinks({
         >
           <Link href={signUpHref}>{t('createAccount')}</Link>
         </Button>
-      )}
+      ) : null}
       <Button
         asChild
         size={ButtonSize.SM}

@@ -62,6 +62,7 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
       completed: [] as unknown[][],
       created: [] as unknown[],
       failed: [] as unknown[][],
+      blockouts: [] as unknown[],
       labels: [] as unknown[],
       metadata: metadataTableWorld(),
       required: [] as unknown[][],
@@ -90,6 +91,11 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
         return typeof value === 'string' && value ? value : undefined;
       },
       patchMetadata: state.metadata.patch,
+      getRequiredBrandId: (node: { config: Record<string, unknown> }) => {
+        if (typeof node.config.brandId !== 'string')
+          throw new Error('Workflow media nodes require a brandId');
+        return node.config.brandId;
+      },
       readConfigString: (source: Record<string, unknown>, key: string) =>
         typeof source[key] === 'string' ? source[key] : undefined,
       requireMediaAsset: async (
@@ -114,6 +120,11 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
     };
     const files = {
       getPresignedDownloadUrl: async (id: string) => `https://cdn/${id}.mp4`,
+      orbitBlockout: async (params: unknown) => {
+        state.blockouts.push(params);
+        if (overrides.isFilesBroken) throw new Error('encoder failed');
+        return done;
+      },
       labelComposite: async (params: unknown) => {
         state.labels.push(params);
         return done;
@@ -368,5 +379,69 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
     ).rejects.toThrow('Every source must belong to the brand');
     expect(state.labels).toEqual([]);
     expect(state.created).toEqual([]);
+  });
+
+  it('draws a blockout for the brand from the chosen cast size and move', async () => {
+    const { engine, state } = registerEffects();
+
+    const result = await run(
+      engine,
+      'orbitBlockout',
+      { brandId: 'brand-1', duration: 8, height: 1280, width: 720 },
+      new Map<string, unknown>([
+        ['characters', '2'],
+        ['move', 'cuts'],
+      ]),
+    );
+
+    expect(state.blockouts).toEqual([
+      {
+        characters: 2,
+        durationSeconds: 8,
+        height: 1280,
+        move: 'cuts',
+        outputKey: 'out-1.mp4',
+        width: 720,
+      },
+    ]);
+    expect(state.created).toEqual([
+      expect.objectContaining({ brandId: 'brand-1', category: 'VIDEO' }),
+    ]);
+    expect(result).toEqual({
+      id: 'out-1',
+      status: 'GENERATED',
+      videoUrl: 'https://api/videos/out-1',
+    });
+  });
+
+  it('refuses a blockout with a bad cast size, a bad move or no brand', async () => {
+    const { engine, state } = registerEffects();
+    const blockout = (
+      config: Record<string, unknown>,
+      inputs: [string, unknown][],
+    ) => run(engine, 'orbitBlockout', config, new Map(inputs));
+
+    await expect(
+      blockout({ brandId: 'brand-1' }, [['characters', '4']]),
+    ).rejects.toThrow('1 to 3 main characters');
+    await expect(
+      blockout({ brandId: 'brand-1' }, [['characters', 'many']]),
+    ).rejects.toThrow('1 to 3 main characters');
+    await expect(
+      blockout({ brandId: 'brand-1' }, [['move', 'spin']]),
+    ).rejects.toThrow('Action contract input validation');
+    await expect(blockout({}, [])).rejects.toThrow('require a brandId');
+    expect(state.blockouts).toEqual([]);
+    expect(state.created).toEqual([]);
+  });
+
+  it('marks the blockout failed when it cannot be drawn', async () => {
+    const { engine, state } = registerEffects({ isFilesBroken: true });
+
+    await expect(
+      run(engine, 'orbitBlockout', { brandId: 'brand-1' }, new Map()),
+    ).rejects.toThrow('encoder failed');
+    expect(state.failed).toEqual([['out-1', 'org-1']]);
+    expect(state.completed).toEqual([]);
   });
 });

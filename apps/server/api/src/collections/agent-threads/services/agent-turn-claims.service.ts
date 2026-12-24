@@ -7,6 +7,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import {
+  AGENT_DEVICE_REMOVED_CODE,
   AGENT_THREAD_ON_OTHER_COMPUTER_CODE,
   AGENT_TURN_CLAIM_RENEW_MS,
   AGENT_TURN_CLAIM_TTL_MS,
@@ -90,8 +91,35 @@ export class AgentTurnClaimsService {
             'This conversation runs on another computer. Continue it there, or choose to continue here.',
         });
       }
+      await this.startCommand(tx, claim);
       return { ...claim, deviceId };
     });
+  }
+
+  /**
+   * Ties the turn to the message it answers, when the member sent that from
+   * another client. One they stopped meanwhile must not start. The row is
+   * written before it is read, so Stop either comes first or waits and finds
+   * the turn running.
+   */
+  private async startCommand(
+    tx: Pick<Prisma.TransactionClient, 'agentDeviceCommand'>,
+    { organizationId, threadId, turnId }: AgentTurnClaimHandle,
+  ): Promise<void> {
+    // sql-risk-audit: ignore bulk-write-tenant-review -- One row, named by its unique thread and turn with its organization.
+    await tx.agentDeviceCommand.updateMany({
+      data: { expiresAt: this.expiry(), message: '', status: 'held' },
+      where: { organizationId, status: 'taken', threadId, turnId },
+    });
+    const command = await tx.agentDeviceCommand.findFirst({
+      select: { status: true },
+      where: { organizationId, threadId, turnId },
+    });
+    if (command && command.status === 'refused') {
+      throw new ConflictException(
+        'This message was stopped before it started.',
+      );
+    }
   }
 
   /** The member's own row for this installation. A removed one stays removed. */
@@ -107,9 +135,27 @@ export class AgentTurnClaimsService {
       where: scopedWhere(organizationId, { installKey, userId }),
     });
     if (!device) {
-      throw new ForbiddenException('This computer was removed from Genfeed.');
+      throw new ForbiddenException({
+        code: AGENT_DEVICE_REMOVED_CODE,
+        message: 'This computer was removed from Genfeed.',
+      });
     }
     return device.id;
+  }
+
+  /**
+   * Settles the message a turn answers: it is on its way, or it ended before
+   * it did anything and goes back to the member.
+   */
+  async settleCommand(
+    { organizationId, threadId, turnId }: AgentTurnClaimHandle,
+    status: 'refused' | 'started',
+  ): Promise<void> {
+    // sql-risk-audit: ignore bulk-write-tenant-review -- One row, named by its unique thread and turn with its organization.
+    await this.prisma.agentDeviceCommand.updateMany({
+      data: status === 'refused' ? { refusal: 'failed', status } : { status },
+      where: { organizationId, status: 'held', threadId, turnId },
+    });
   }
 
   async assertOwner(
@@ -192,6 +238,17 @@ export class AgentTurnClaimsService {
     turnId: string;
   }): Promise<'asked' | 'ended' | 'idle'> {
     const { organizationId, threadId, turnId } = turn;
+    // A message that has not started a turn yet never will.
+    // sql-risk-audit: ignore bulk-write-tenant-review -- One row, named by its unique thread and turn with its organization.
+    await this.prisma.agentDeviceCommand.updateMany({
+      data: { message: '', refusal: 'stopped', status: 'refused' },
+      where: {
+        organizationId,
+        status: { in: ['waiting', 'taken'] },
+        threadId,
+        turnId,
+      },
+    });
     // sql-risk-audit: ignore bulk-write-tenant-review -- One row, named by its primary key with its organization.
     const asked = await this.prisma.agentTurnClaim.updateMany({
       data: { stopRequestedAt: new Date() },
@@ -232,9 +289,11 @@ export class AgentTurnClaimsService {
       select: { liveSequence: true },
       where: { ...claim, organizationId: claim.organizationId },
     });
+    const isReleased = await this.release(claim);
+    if (isReleased) await this.settleCommand(claim, 'refused');
     return {
       hadLiveView: Boolean(row && row.liveSequence > 0),
-      isReleased: await this.release(claim),
+      isReleased,
     };
   }
 
@@ -250,6 +309,7 @@ export class AgentTurnClaimsService {
     claim: AgentTurnClaimHandle,
     data: Prisma.AgentThreadUncheckedUpdateManyInput,
   ): Promise<boolean> {
+    await this.settleCommand(claim, 'started');
     return this.prisma.$transaction(async (tx) => {
       if (!(await this.end(tx, claim))) return false;
       await tx.agentThread.updateMany({

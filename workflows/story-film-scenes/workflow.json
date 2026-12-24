@@ -7,7 +7,7 @@
   "inputVariables": [
     {
       "key": "scenes",
-      "label": "Ordered scenes with narration and imagePrompt, plus motionPrompt on key scenes",
+      "label": "Ordered scenes with narration, imagePrompt and motionPrompt",
       "type": "json",
       "required": true
     },
@@ -34,7 +34,7 @@
         "y": 0
       },
       "data": {
-        "label": "Ordered scenes with narration and imagePrompt, plus motionPrompt on key scenes",
+        "label": "Ordered scenes with narration, imagePrompt and motionPrompt",
         "config": {
           "inputName": "scenes",
           "inputType": "json",

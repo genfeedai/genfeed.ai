@@ -5,6 +5,9 @@ import { DesktopDeviceService } from './desktop-device.service';
 const createStore = () => {
   const values = new Map<string, string>();
   return {
+    deleteValue: async (key: string) => {
+      values.delete(key);
+    },
     getValue: async (key: string) => values.get(key) ?? null,
     setValue: async (key: string, value: string) => {
       values.set(key, value);
@@ -27,6 +30,18 @@ describe('DesktopDeviceService', () => {
 
     expect(second).toEqual(first);
     expect(restarted).toEqual(first);
+  });
+
+  it('comes back as a new computer only after it was removed', async () => {
+    const service = new DesktopDeviceService(createStore() as never, 'darwin');
+    const first = await service.getDevice();
+    await service.handleSignedOut();
+    expect(await service.getDevice()).toEqual(first);
+
+    await service.markRemoved();
+    expect(await service.getDevice()).toEqual(first);
+    await service.handleSignedOut();
+    expect((await service.getDevice()).installKey).not.toBe(first.installKey);
   });
 
   it('names the kind of computer and never the host', async () => {

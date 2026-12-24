@@ -12,6 +12,7 @@ import { AgentDesktopRuntimeBar } from '@genfeedai/agent/components/AgentDesktop
 import { AgentGenerationReviewDockContext } from '@genfeedai/agent/components/AgentGenerationReviewDockContext';
 import { AgentInlineVariationStrip } from '@genfeedai/agent/components/AgentInlineVariationStrip';
 import { AgentModelChoices } from '@genfeedai/agent/components/AgentModelChoices';
+import { AgentRemotePermissionStack } from '@genfeedai/agent/components/AgentRemotePermissionStack';
 import { AgentThreadUpdateNotice } from '@genfeedai/agent/components/AgentThreadUpdateNotice';
 import { AgentWebLocalCliNotice } from '@genfeedai/agent/components/AgentWebLocalCliNotice';
 import type { AgentChatContainerProps } from '@genfeedai/agent/components/agent-chat-container.types';
@@ -20,6 +21,7 @@ import { AGENT_CONVERSATION_TRACK_CLASS } from '@genfeedai/agent/constants/conve
 import { useAgentChatContainer } from '@genfeedai/agent/hooks/use-agent-chat-container';
 import { useAgentModelChoices } from '@genfeedai/agent/hooks/use-agent-model-choices';
 import { useAgentRuntimeSelection } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
+import { useAgentThreadComputer } from '@genfeedai/agent/hooks/use-agent-thread-computer';
 import { useOverlayElementHeight } from '@genfeedai/agent/hooks/use-overlay-element-height';
 import { useStableSocketConnectionState } from '@genfeedai/agent/hooks/use-stable-socket-connection-state';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
@@ -105,6 +107,10 @@ export function AgentChatContainer({
       />
     );
   const activeThreadId = useAgentChatStore((state) => state.activeThreadId);
+  const threadComputer = useAgentThreadComputer(
+    apiService,
+    !isReadOnly && runtimeSelection.webBlockedRuntime ? activeThreadId : null,
+  );
   // Desktop's runtime controls sit in the prompt bar's toolbar, before `+`.
   const composerControls =
     isReadOnly ||
@@ -136,6 +142,7 @@ export function AgentChatContainer({
       <AgentWebLocalCliNotice
         onSwitchToHosted={runtimeSelection.switchToHosted}
         runtime={runtimeSelection.webBlockedRuntime}
+        threadComputer={threadComputer}
         threadId={activeThreadId}
       />
     ) : runtimeSelection.runtimeNotice ? (
@@ -167,6 +174,7 @@ export function AgentChatContainer({
     onRegenerate,
     onCreateFollowUpTasks,
     onSelectIngredient,
+    threadComputer,
     workspacePlanningTaskId,
   });
   // Debounce non-connected chrome so nest-fast-dev / Next HMR restarts do not
@@ -411,6 +419,18 @@ export function AgentChatContainer({
       />
     )
   ) : null;
+  // Right above the message box: what the agent waits for comes first.
+  const footer = (
+    <>
+      <AgentAcpPermissionStack />
+      <AgentRemotePermissionStack
+        apiService={apiService}
+        threadComputer={threadComputer}
+        threadId={activeThreadId}
+      />
+      {dockedComposer}
+    </>
+  );
 
   return (
     <AgentGenerationReviewDockContext.Provider value={reviewDock}>
@@ -539,13 +559,12 @@ export function AgentChatContainer({
                 container.latestProposedPlan?.status === 'approved'
               }
               timeline={container.timeline}
-              columnFooter={placeComposerInColumn ? dockedComposer : undefined}
+              columnFooter={placeComposerInColumn ? footer : undefined}
             />
           )}
 
           <AgentInlineVariationStrip />
-          <AgentAcpPermissionStack />
-          {placeComposerInColumn ? null : dockedComposer}
+          {placeComposerInColumn ? null : footer}
         </div>
       </div>
     </AgentGenerationReviewDockContext.Provider>
