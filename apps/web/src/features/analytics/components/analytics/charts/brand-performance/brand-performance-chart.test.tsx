@@ -171,7 +171,7 @@ describe('BrandPerformanceChart', () => {
       const { container } = render(
         <BrandPerformanceChart data={mockData} isLoading />,
       );
-      expect(container.querySelector('.animate-pulse')).toBeInTheDocument();
+      expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
     });
 
     it('disables metric buttons when loading', () => {

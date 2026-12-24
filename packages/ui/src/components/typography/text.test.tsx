@@ -156,17 +156,17 @@ describe('Text', () => {
       expect(text).toHaveClass('text-base', 'text-foreground', 'font-normal');
     });
 
-    it('eyebrow renders the uppercase label role without the defaults', () => {
+    it('eyebrow renders the muted label role without uppercase or default body classes', () => {
       render(<Text variant="eyebrow">Eyebrow</Text>);
       const text = screen.getByText('Eyebrow');
       expect(text.tagName).toBe('SPAN');
       expect(text).toHaveClass(
-        'text-2xs',
+        'text-xs',
         'font-medium',
-        'uppercase',
-        'tracking-label',
         'text-muted-foreground',
       );
+      expect(text).not.toHaveClass('uppercase');
+      expect(text).not.toHaveClass('tracking-label');
       expect(text).not.toHaveClass('text-base');
       expect(text).not.toHaveClass('text-foreground');
       expect(text).not.toHaveClass('font-normal');
@@ -185,8 +185,9 @@ describe('Text', () => {
         </Text>,
       );
       const text = screen.getByText('Toned');
-      expect(text).toHaveClass(className, 'uppercase', 'text-2xs');
+      expect(text).toHaveClass(className, 'text-xs', 'font-medium');
       expect(text).not.toHaveClass('text-muted-foreground');
+      expect(text).not.toHaveClass('uppercase');
     });
 
     it('lede renders a paragraph with the reading scale', () => {
@@ -214,19 +215,17 @@ describe('Text', () => {
 
     it('explicit color, size and weight override the role', () => {
       render(
-        <Text color="muted" size="xs" variant="eyebrow" weight="semibold">
+        <Text color="muted" size="sm" variant="eyebrow" weight="semibold">
           Override
         </Text>,
       );
       const text = screen.getByText('Override');
       expect(text).toHaveClass(
         'text-muted-foreground',
-        'text-xs',
+        'text-sm',
         'font-semibold',
-        'uppercase',
-        'tracking-label',
       );
-      expect(text).not.toHaveClass('text-2xs');
+      expect(text).not.toHaveClass('text-xs');
       expect(text).not.toHaveClass('font-medium');
     });
 

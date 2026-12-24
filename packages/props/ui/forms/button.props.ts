@@ -21,7 +21,6 @@ export interface BaseButtonProps
   ariaLabel?: string;
   isLoading?: boolean;
   isDisabled?: boolean;
-  isPingEnabled?: boolean;
   textTransform?: 'uppercase' | 'lowercase' | 'capitalize' | 'none';
   withWrapper?: boolean;
   variant?: ButtonVariant;

@@ -77,7 +77,7 @@ export function getMappedButtonSize(size?: ButtonSize | null) {
 
 export function getSizeOverrideClassName(size?: ButtonSize | null) {
   if (size === ButtonSize.PUBLIC) {
-    return 'h-10 px-5 text-sm uppercase tracking-label';
+    return 'h-10 px-5 text-sm';
   }
 
   return '';

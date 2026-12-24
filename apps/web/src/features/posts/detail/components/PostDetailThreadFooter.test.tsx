@@ -83,7 +83,7 @@ describe('PostDetailThreadFooter reply composer', () => {
       'Add another post to the thread…',
     );
     expect(addButton()).toBeDisabled();
-    expect(addButton()).toHaveClass('capitalize');
+    expect(addButton()).toHaveClass('normal-case');
   });
 
   it('adds the typed reply, not placeholder text, and clears the box', async () => {

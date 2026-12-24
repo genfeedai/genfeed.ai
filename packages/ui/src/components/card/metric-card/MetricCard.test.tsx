@@ -1,8 +1,7 @@
-import * as animatedCounter from '@genfeedai/hooks/ui/use-animated-counter/use-animated-counter';
 import { render, screen } from '@testing-library/react';
 import { Users } from 'lucide-react';
 import { NextIntlClientProvider } from 'next-intl';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import pages from '../../../../../../apps/web/messages/en/pages';
 import MetricCard, { MetricSummary } from './MetricCard';
 
@@ -36,14 +35,13 @@ describe('MetricCard', () => {
     expect(screen.getByText('2').closest('p')).not.toHaveClass('text-accent');
   });
 
-  it('paints a legible accent icon chip using accent-foreground', () => {
+  it('omits decorative icon tiles even when an icon prop is passed', () => {
     const { container } = render(
       <MetricCard icon={Users} label="Engagement" tone="accent" value="4.2%" />,
     );
-    const chip = container.querySelector('[aria-hidden="true"]');
 
-    expect(chip).toHaveClass('bg-accent', 'text-accent-foreground');
-    expect(chip).not.toHaveClass('text-accent');
+    expect(container.querySelector('svg')).toBeNull();
+    expect(screen.getByText('4.2%')).toBeInTheDocument();
   });
 
   it('renders the inset appearance as a recessed tile', () => {
@@ -132,16 +130,13 @@ describe('MetricCard', () => {
     expect(screen.getByTestId('metric-card')).not.toHaveAttribute('aria-busy');
   });
 
-  it('starts the counter only after the real value arrives', () => {
-    const counter = vi.spyOn(animatedCounter, 'useAnimatedCounter');
+  it('renders the real value immediately once loading finishes', () => {
     const { rerender } = render(
       <MetricCard isLoading label="Models" value="0" />,
     );
-    expect(counter).not.toHaveBeenCalled();
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
     rerender(<MetricCard label="Models" value="42" />);
     expect(screen.getByText('42')).toBeInTheDocument();
-    expect(counter).toHaveBeenCalledWith(expect.objectContaining({ end: 42 }));
-    counter.mockRestore();
   });
 
   it('renders inline appearance without a framed tile and announces loading state', () => {
@@ -166,7 +161,7 @@ describe('MetricCard', () => {
 });
 
 describe('MetricSummary', () => {
-  it('joins metrics with separators', () => {
+  it('spaces metrics with flex gap and no separator punctuation', () => {
     render(
       <MetricSummary
         items={[
@@ -176,11 +171,11 @@ describe('MetricSummary', () => {
       />,
     );
 
-    // Spacing between value/label/separator comes from flex gaps, so the
-    // text content itself carries no spaces.
-    expect(screen.getByTestId('metric-summary')).toHaveTextContent(
-      /4\s*accounts\s*·\s*2\s*healthy/,
-    );
+    const summary = screen.getByTestId('metric-summary');
+    expect(summary).toHaveClass('inline-flex', 'gap-x-3');
+    expect(summary.textContent).not.toContain('·');
+    expect(screen.getByText('accounts')).toBeInTheDocument();
+    expect(screen.getByText('healthy')).toBeInTheDocument();
   });
 
   it('renders nothing when there are no items', () => {

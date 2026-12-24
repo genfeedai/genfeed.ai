@@ -2847,7 +2847,7 @@ describe('versions review', () => {
     );
     expect(picker().map((button) => button.textContent)).toEqual([
       'Version 1',
-      'Version 2 · Generating',
+      'Version 2 Generating',
     ]);
     expect(
       picker().map((button) => button.getAttribute('aria-pressed')),

@@ -63,7 +63,7 @@ export default function PromptBarVoiceControl({
         <Mic className="size-3.5" />
         <span
           aria-hidden="true"
-          className="absolute right-0.5 top-0.5 size-2 animate-pulse rounded-full bg-destructive motion-reduce:animate-none"
+          className="absolute right-0.5 top-0.5 size-2 rounded-full bg-destructive"
         />
       </Button>
     );

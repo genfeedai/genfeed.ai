@@ -253,7 +253,7 @@ function DropdownMenuLabel({
     <DropdownMenuPrimitive.Label
       ref={ref}
       className={cn(
-        'mx-1 px-3 py-1.5 text-2xs font-semibold uppercase tracking-label text-muted-foreground',
+        'mx-1 px-3 py-1.5 text-xs font-medium text-muted-foreground',
         inset && 'pl-8',
         className,
       )}
@@ -284,10 +284,7 @@ const DropdownMenuShortcut = ({
 }: HTMLAttributes<HTMLSpanElement>) => {
   return (
     <span
-      className={cn(
-        'ml-auto text-2xs uppercase tracking-label text-muted-foreground',
-        className,
-      )}
+      className={cn('ml-auto text-2xs text-muted-foreground', className)}
       {...props}
     />
   );

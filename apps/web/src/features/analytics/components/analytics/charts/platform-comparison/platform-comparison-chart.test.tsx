@@ -146,7 +146,7 @@ describe('PlatformComparisonChart', () => {
       const { container } = render(
         <PlatformComparisonChart data={mockData} isLoading />,
       );
-      expect(container.querySelector('.animate-pulse')).toBeInTheDocument();
+      expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument();
     });
 
     it('disables metric buttons when loading', () => {

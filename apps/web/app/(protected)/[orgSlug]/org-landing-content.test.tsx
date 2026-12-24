@@ -381,7 +381,7 @@ describe('OrgLandingContent', () => {
       'hover:shadow-border-strong',
     );
     expect(surface.className).not.toMatch(/hover:bg-/);
-    expect(moonrise).toHaveTextContent('@moonrise · 2 platforms');
+    expect(moonrise).toHaveTextContent('@moonrise 2 platforms');
     expect(moonrise.querySelector('time')).toHaveAttribute(
       'datetime',
       '2026-01-02T00:00:00.000Z',

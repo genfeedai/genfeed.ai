@@ -2,7 +2,6 @@ import {
   ButtonVariant,
   CardGap,
   CardPadding,
-  CardTone,
   CardVariant,
 } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
@@ -21,12 +20,6 @@ const INTERACTIVE_VARIANT_CLASSES: Record<CardVariant, string> = {
   [CardVariant.DEFAULT]: 'hover:shadow-border-strong',
   [CardVariant.BORDERED]: 'hover:border-border-strong',
   [CardVariant.INSET]: 'hover:bg-muted',
-};
-
-const TONE_CLASSES: Record<CardTone, string> = {
-  [CardTone.SUCCESS]: 'border-l-2 border-l-success/40',
-  [CardTone.WARNING]: 'border-l-2 border-l-warning/40',
-  [CardTone.DESTRUCTIVE]: 'border-l-2 border-l-destructive/40',
 };
 
 const PADDING_CLASSES: Record<CardPadding, string> = {
@@ -54,7 +47,7 @@ const Card = memo(function Card({
   padding = CardPadding.MD,
   gap = CardGap.MD,
   as: surfaceTag = 'div',
-  tone,
+  tone: _tone,
   isCentered = false,
   isSelected = false,
   isInteractive = false,
@@ -112,7 +105,6 @@ const Card = memo(function Card({
     isDisabled && 'cursor-not-allowed opacity-60',
     (onClick || isInteractive) && INTERACTIVE_VARIANT_CLASSES[variant],
     isSelected && 'ring-1 ring-inset ring-primary/50',
-    tone && TONE_CLASSES[tone],
     // A wrapped card gives its layout classes to the wrapper.
     !hasOuterHeader && className,
     hasOuterHeader && 'grow',
