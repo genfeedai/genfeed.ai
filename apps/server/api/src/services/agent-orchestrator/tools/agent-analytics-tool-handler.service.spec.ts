@@ -191,11 +191,11 @@ describe('brand analytics without a conversation thread', () => {
     ],
   ])('labels how often a %s was seen', async (postId, expected) => {
     const result = await handler.getAnalytics({ postId }, actor);
-    const metrics = result.nextActions?.[0]?.metrics as
-      | { items: { label: string; value: number }[] }
+    const card = result.nextActions?.[0] as
+      | { metrics: { items: { label: string; value: number }[] } }
       | undefined;
     expect(
-      metrics?.items
+      card?.metrics.items
         .filter(({ label }) => ['Views', 'Impressions'].includes(label))
         .map(({ label, value }) => [label, value]),
     ).toEqual(expected);
