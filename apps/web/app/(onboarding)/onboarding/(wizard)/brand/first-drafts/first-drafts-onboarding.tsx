@@ -9,6 +9,7 @@ import {
 } from '@app/(onboarding)/onboarding/(wizard)/plans/plan-choice';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { AgentChatMessage } from '@genfeedai/agent/components/AgentChatMessage';
+import { AgentChatStartLayout } from '@genfeedai/agent/components/AgentChatStartLayout';
 import {
   AGENT_CONVERSATION_INLINE_ROW_CLASS,
   AGENT_CONVERSATION_SCROLL_CLASS,
@@ -63,6 +64,7 @@ import OnboardingChannelsTurn from './onboarding-channels-turn';
 import OnboardingComposer from './onboarding-composer';
 import OnboardingDraftsTurn from './onboarding-drafts-turn';
 import OnboardingInterviewTurn from './onboarding-interview-turn';
+import OnboardingStartExamples from './onboarding-start-examples';
 import OnboardingTopbar from './onboarding-topbar';
 import OnboardingTrialTurn from './onboarding-trial-turn';
 import { useFirstDrafts } from './use-first-drafts';
@@ -474,6 +476,49 @@ export default function FirstDraftsOnboarding() {
   const showChannelsTurn = phase === 'channels' || phase === 'desktop';
   const showDesktopTurn = phase === 'desktop' && Boolean(result);
 
+  // Nothing has been answered yet, so there is no conversation to show.
+  const isStart =
+    phase === 'url' &&
+    !showUrlDiscoveryTurn &&
+    !showInterviewTurn &&
+    threadNotices.length === 0;
+
+  const errorMessage = state.error ? (
+    <InlineMessage tone="error">{t(`errors.${state.error}`)}</InlineMessage>
+  ) : null;
+
+  const composer = (
+    <OnboardingComposer
+      allowEmptySubmit={phase === 'url' && Boolean(result)}
+      ariaLabel={composerAriaLabel}
+      inputRequest={composerInputRequest}
+      isBusy={
+        state.isContinuing || state.isGenerating || state.isPaymentPending
+      }
+      isSubmitDisabled={
+        phase === 'channels' ||
+        phase === 'desktop' ||
+        phase === 'working' ||
+        (phase === 'review' && (state.isPaymentPending || !result))
+      }
+      leadingAction={
+        phase === 'url' && brandId ? (
+          <ConnectLink
+            brandId={brandId}
+            returnTo={APP_ROUTES.ONBOARDING.BRAND}
+          />
+        ) : undefined
+      }
+      onChange={onComposerChange}
+      onOptionSubmit={handleOptionSubmit}
+      onSubmit={(value) => void handleComposerSubmit(value)}
+      placeholder={composerPlaceholder}
+      submitLabel={composerSubmitLabel}
+      submitTestId={phase === 'url' ? 'onboarding-brand-submit' : undefined}
+      value={composerValue}
+    />
+  );
+
   return (
     <div className="flex h-full flex-col overflow-hidden bg-gray-100">
       <OnboardingTopbar
@@ -504,6 +549,23 @@ export default function FirstDraftsOnboarding() {
                 tone="current"
               />
             </div>
+          ) : isStart ? (
+            <main className="flex min-h-0 flex-1 flex-col">
+              <AgentChatStartLayout
+                composer={
+                  <div className="mx-auto flex max-w-3xl flex-col gap-4">
+                    <p className="text-center text-sm text-muted-foreground">
+                      {t('conversation.welcome')}
+                    </p>
+                    {errorMessage}
+                    {composer}
+                  </div>
+                }
+                title={t('conversation.startTitle')}
+              >
+                <OnboardingStartExamples />
+              </AgentChatStartLayout>
+            </main>
           ) : (
             <>
               <main
@@ -885,11 +947,7 @@ export default function FirstDraftsOnboarding() {
                     </div>
                   ) : null}
 
-                  {state.error ? (
-                    <InlineMessage tone="error">
-                      {t(`errors.${state.error}`)}
-                    </InlineMessage>
-                  ) : null}
+                  {errorMessage}
 
                   {checkoutFailed && phase === 'trial' ? (
                     <InlineMessage tone="error">
@@ -900,41 +958,7 @@ export default function FirstDraftsOnboarding() {
               </main>
 
               {/* Docked Bottom Agent Prompt Bar (interview turn hosts its own composer) */}
-              {!isInterviewActive ? (
-                <OnboardingComposer
-                  allowEmptySubmit={phase === 'url' && Boolean(result)}
-                  ariaLabel={composerAriaLabel}
-                  inputRequest={composerInputRequest}
-                  isBusy={
-                    state.isContinuing ||
-                    state.isGenerating ||
-                    state.isPaymentPending
-                  }
-                  isSubmitDisabled={
-                    phase === 'channels' ||
-                    phase === 'desktop' ||
-                    phase === 'working' ||
-                    (phase === 'review' && (state.isPaymentPending || !result))
-                  }
-                  leadingAction={
-                    phase === 'url' && brandId ? (
-                      <ConnectLink
-                        brandId={brandId}
-                        returnTo={APP_ROUTES.ONBOARDING.BRAND}
-                      />
-                    ) : undefined
-                  }
-                  onChange={onComposerChange}
-                  onOptionSubmit={handleOptionSubmit}
-                  onSubmit={(value) => void handleComposerSubmit(value)}
-                  placeholder={composerPlaceholder}
-                  submitLabel={composerSubmitLabel}
-                  submitTestId={
-                    phase === 'url' ? 'onboarding-brand-submit' : undefined
-                  }
-                  value={composerValue}
-                />
-              ) : null}
+              {!isInterviewActive ? composer : null}
             </>
           )}
         </div>
