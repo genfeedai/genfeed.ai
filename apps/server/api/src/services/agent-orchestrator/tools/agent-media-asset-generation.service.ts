@@ -486,10 +486,11 @@ export class AgentMediaAssetGenerationService {
     ctx = resolvedContext.context;
 
     const requestedModel = readRequestedMediaModel(ctx, params);
-    const dimensions = resolveAgentGenerationDimensions(
+    const aspectRatio =
       ctx.generationSettings?.aspectRatio ||
-        (params.aspectRatio as string) ||
-        DEFAULT_AGENT_VIDEO_ASPECT_RATIO,
+      readOptionalString(params.aspectRatio);
+    const dimensions = resolveAgentGenerationDimensions(
+      aspectRatio || DEFAULT_AGENT_VIDEO_ASPECT_RATIO,
     );
     const imageUrl =
       (params.imageUrl as string | undefined) || ctx.attachmentUrls?.[0];
@@ -520,6 +521,7 @@ export class AgentMediaAssetGenerationService {
       typeof params.endFrame === 'string' ? params.endFrame : undefined;
     const sourceVideoId = readOptionalString(params.sourceVideoId);
     const body = this.buildVideoBody({
+      aspectRatio,
       audioUrl,
       ctx,
       dimensions,
@@ -793,6 +795,7 @@ export class AgentMediaAssetGenerationService {
   }
 
   private buildVideoBody(params: {
+    aspectRatio?: string;
     audioUrl?: string;
     ctx: ToolExecutionContext;
     dimensions: { height: number; width: number };
@@ -811,6 +814,7 @@ export class AgentMediaAssetGenerationService {
     videoReferences?: string[];
   }): Record<string, unknown> {
     const body: Record<string, unknown> = {
+      ...(params.aspectRatio ? { aspectRatio: params.aspectRatio } : {}),
       duration: params.duration,
       height: params.dimensions.height,
       prompt: params.prompt,

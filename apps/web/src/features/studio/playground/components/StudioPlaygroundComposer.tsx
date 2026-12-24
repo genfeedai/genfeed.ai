@@ -228,6 +228,7 @@ export default function StudioPlaygroundComposer({
     editSourceLimit: validation.editSourceLimit,
     inputMediaKind: inputControls?.mediaKind,
     isAutoMode,
+    hasEndFrame: selectedModel?.hasEndFrame,
     isCrunStartEnd:
       inputControls?.mediaKind === 'video' &&
       inputControls.videoRules?.referenceMode === 'start-end',

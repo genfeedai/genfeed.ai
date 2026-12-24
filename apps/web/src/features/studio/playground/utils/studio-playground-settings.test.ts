@@ -1,6 +1,7 @@
 import {
   ContentTemplateKey,
   IngredientFormat,
+  ModelProvider,
   RouterPriority,
 } from '@genfeedai/contracts';
 import { describe, expect, it } from 'vitest';
@@ -246,6 +247,36 @@ describe('buildStudioPromptData', () => {
     expect(promptData.width).toBe(2048);
     expect(promptData.height).toBe(1152);
     expect(promptData.format).toBe(IngredientFormat.LANDSCAPE);
+  });
+
+  it('submits native sound on a registry video without a mute switch', () => {
+    const key = 'kwaivgi/kling-v4.5-preview';
+    expect(
+      buildStudioPromptData({
+        brandId: 'brand',
+        promptText: 'A boat',
+        type: 'video',
+        settings: {
+          ...getDefaultStudioPlaygroundSettings('video'),
+          modelKey: key,
+          speech: 'Come aboard.',
+        },
+        models: [
+          {
+            key,
+            provider: ModelProvider.REPLICATE,
+            hasSpeech: true,
+            hasAudioToggle: false,
+            defaultResolution: '1080p',
+            resolutions: ['480p', '1080p'],
+          },
+        ],
+      }),
+    ).toMatchObject({
+      isAudioEnabled: true,
+      speech: 'Come aboard.',
+      resolution: '1080p',
+    });
   });
 
   it('drops resolution for auto-routed video and normalizes a stale explicit value', () => {

@@ -119,5 +119,10 @@ export class UpdateModelDto extends PartialType(CreateModelDto) {
   @IsBoolean()
   @IsOptional()
   @ApiProperty({ required: false })
+  readonly hasSpeech?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({ required: false })
   readonly isReferencesMandatory?: boolean;
 }

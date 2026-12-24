@@ -22,6 +22,8 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import { assertRedactedVideoGenerationBriefEvidence } from '@api/services/generation-brief/redact-generation-brief-evidence';
+import inputSchema from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
+import { buildGenericVideoPrompt } from '@api/services/prompt-builder/builders/replicate/replicate-generic-video.util';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import {
@@ -467,6 +469,77 @@ describe('VideoGenerationService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe('registry video with native sound and no audio switch', () => {
+    const model = 'kwaivgi/kling-v4.5-preview';
+    function approvedVideo() {
+      const fixture = createService();
+      const row = {
+        endpoint: model,
+        provider: ModelProvider.REPLICATE,
+        category: ModelCategory.VIDEO,
+        hasSpeech: true,
+        hasAudioToggle: false,
+        providerInputSchema: inputSchema,
+      };
+      fixture.modelRegistrationService.validateModelForOrg.mockResolvedValue(
+        row,
+      );
+      fixture.promptBuilderService.buildPrompt.mockImplementation(
+        async (_, params) => ({
+          input: buildGenericVideoPrompt(params, params.prompt),
+        }),
+      );
+      return fixture;
+    }
+
+    it.each([
+      { isAudioEnabled: false },
+      { duration: 46 },
+      { resolution: '720p' },
+      { aspectRatio: '4:3' },
+      { endFrame: 'end' },
+    ])('refuses %j before holding credits', async (settings) => {
+      const { service, creditsService, replicateService } = approvedVideo();
+      const admission = vi.spyOn(creditsService, 'ensureDeferredCredits');
+      await expect(
+        service.generateVideo(
+          buildUser(),
+          baseDto({ model, ...settings }),
+          buildRequest(),
+        ),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(admission).not.toHaveBeenCalled();
+      expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
+    });
+
+    it('sends the selected frames and native sound direction with the harness off', async () => {
+      const { service, replicateService } = approvedVideo();
+      await service.generateVideo(
+        buildUser(),
+        baseDto({
+          model,
+          harness: false,
+          references: ['start'],
+          endFrame: 'end',
+          duration: 10,
+          resolution: '1080p',
+          aspectRatio: '21:9',
+          sounds: ['waves'],
+          speech: 'Come aboard.',
+        }),
+        buildRequest(),
+      );
+      expect(replicateService.generateTextToVideo.mock.calls[0]?.[1]).toEqual({
+        start_image: `${REFERENCE_INGREDIENTS_ENDPOINT}/images/start`,
+        end_image: `${REFERENCE_INGREDIENTS_ENDPOINT}/images/end`,
+        duration: 10,
+        resolution: '1080p',
+        aspect_ratio: '21:9',
+        prompt: 'a sunset over the ocean\nSound: waves\nDialogue: Come aboard.',
+      });
+    });
   });
 
   it('compiles an ad preset before admission and sends exact dialogue with attached audio', async () => {

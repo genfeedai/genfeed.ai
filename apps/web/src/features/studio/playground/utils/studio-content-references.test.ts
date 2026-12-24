@@ -17,6 +17,14 @@ function ingredient(overrides: Partial<IIngredient>): IIngredient {
 }
 
 describe('resolveSupportsInterpolation', () => {
+  it('allows both frames when the registry marks a new video as interpolating', () => {
+    expect(
+      resolveSupportsInterpolation('kwaivgi/kling-v4.5-preview', {
+        hasInterpolation: true,
+      }),
+    ).toBe(true);
+  });
+
   it('lets Auto accept a start and an end frame together', () => {
     expect(resolveSupportsInterpolation('auto', undefined)).toBe(true);
   });

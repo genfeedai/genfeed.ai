@@ -103,13 +103,13 @@ type RegistryReviewPatch = Omit<Partial<UpdateModelDto>, 'providerCostUsd'> & {
   pendingProviderContractVersion?: null;
   providerInputSchema?: Prisma.InputJsonValue;
   providerSchemaFamily?: string;
+  providerPricingSyncedAt?: Date;
   providerSyncStatus?: string;
   pricingType?: string;
   providerCostUsd?: number | null;
   aspectRatios?: string[];
   defaultAspectRatio?: string;
   maxOutputs?: number;
-  maxReferences?: number;
   isBatchSupported?: boolean;
   hasResolutionOptions?: boolean;
 };
@@ -812,29 +812,29 @@ export class ModelsService extends BaseService<
                 pendingContract.openapi,
               )
             : pendingContract.inputSchema) as Prisma.InputJsonValue);
-      if (!crunContract)
-        // The prompt-bar controls the provider schema implies, for every
-        // column the row and the operator's edit leave empty.
+      if (!crunContract) {
+        const pricing = parseContractReviewedPricing(existing, pendingContract);
+        // Keep the actual observation date when a pending rate is approved.
+        if (pricing && existing.provider === ModelProvider.REPLICATE)
+          patch.providerPricingSyncedAt = pendingContract.lastSeenAt;
+        // The schema fills only controls the row and the operator leave unset.
         Object.assign(
           patch,
           deriveUnsetCapabilityColumns(
             { ...existing, ...updateDto },
             pendingContract.inputSchema,
             isRecord(pendingContract.openapi) ? pendingContract.openapi : {},
-            pricedResolutionValues(
-              parseContractReviewedPricing(existing, pendingContract)?.rates,
-            ),
+            pricedResolutionValues(pricing?.rates),
           ),
         );
+      }
       patch.providerSchemaFamily = pendingContract.schemaFamily as string;
       patch.providerSyncStatus = 'fresh';
       patch.pricingType = pendingContract.pricingType as string;
       patch.reviewedProviderContractVersion = pendingContract.version;
     }
 
-    if (!existing.lastSyncedAt) {
-      patch.lastSyncedAt = now;
-    }
+    if (!existing.lastSyncedAt) patch.lastSyncedAt = now;
 
     if (!pendingContract) {
       return this.patch(modelId, patch);

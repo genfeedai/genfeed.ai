@@ -166,7 +166,7 @@ export function useStudioComposerPricing({
             : [],
         ),
       height: quoteData.height,
-      isAudioEnabled: quoteSettings.isAudioEnabled,
+      isAudioEnabled: quoteData.isAudioEnabled,
       modelKey: draftOverride?.modelKey ?? pinnedModelKey ?? quoteModelKey,
       outputs: quoteData.outputs,
       resolution: quoteData.resolution,

@@ -6,6 +6,7 @@ import {
   CRUN_VIDEO_MANIFEST,
   getCrunPricingSnapshot,
 } from '@api/services/integrations/crun/contracts/crun-manifest';
+import inputSchema from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
 
 vi.mock('@genfeedai/prisma', async () => {
   const { canonicalPrismaMock } = await import(
@@ -21,7 +22,12 @@ import {
   ModelProvider,
   PricingType,
 } from '@genfeedai/contracts';
-import { TRAINED_MODEL_IMAGE_RATE } from '@genfeedai/pricing';
+import {
+  DEFAULT_GENERATION_MARGIN_MULTIPLIER,
+  mapReplicateBillingTiers,
+  quoteReviewedProviderPricing,
+  TRAINED_MODEL_IMAGE_RATE,
+} from '@genfeedai/pricing';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -1048,6 +1054,99 @@ describe('ModelsService', () => {
     await service.approveRegistryModel('model-1', {}, 'operator-1');
     const data = modelDelegate.update.mock.calls.at(-1)?.[0]?.data;
     expect(data.resolutions).toEqual(['720p']);
+  });
+
+  it('promotes both reviewed Replicate video rates with the observation date and frame controls', async () => {
+    const key = 'kwaivgi/kling-v4.5-preview';
+    const sourceUrl = `https://replicate.com/${key}`;
+    const lastSeenAt = new Date('2026-12-24T23:30:00Z');
+    const mapping = mapReplicateBillingTiers(
+      ['480p', '1080p'].map((resolution, index) => ({
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'no-video-input',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: resolution,
+          },
+        ],
+        prices: [
+          {
+            type: 'per-unit',
+            metric: 'video_output_duration_seconds',
+            price: index ? '$0.197' : '$0.049',
+          },
+        ],
+      })),
+      inputSchema.properties,
+      key,
+    );
+    if (mapping.status !== 'ok') throw new Error(mapping.reason);
+    const pricing = {
+      currency: 'USD' as const,
+      source: 'replicate-billing-config',
+      sourceUrl,
+      verifiedAt: lastSeenAt.toISOString(),
+      rates: mapping.rates,
+    };
+    const row = makeModel({
+      key,
+      endpoint: key,
+      category: ModelCategory.VIDEO,
+      pendingProviderContractVersion: 'next',
+    });
+    modelDelegate.findFirst.mockResolvedValue(row);
+    providerContractDelegate.findUnique.mockResolvedValue({
+      id: 'contract',
+      provider: ModelProvider.REPLICATE,
+      endpoint: key,
+      version: 'next',
+      lastSeenAt,
+      mappingStatus: 'supported',
+      reviewStatus: 'pending',
+      pricingType: 'conditional',
+      unitPriceMicros: null,
+      schemaFamily: 'replicate-video-v1',
+      inputSchema,
+      pricing,
+    });
+    modelDelegate.update.mockResolvedValue(row);
+    await service.approveRegistryModel(
+      'model-1',
+      { hasSpeech: true, maxReferences: 1, isPublic: true },
+      'operator',
+    );
+    const data = modelDelegate.update.mock.calls.at(-1)?.[0]?.data;
+    expect(data).toMatchObject({
+      providerPricingSyncedAt: lastSeenAt,
+      providerCostUsd: null,
+      hasAudioToggle: false,
+      hasSpeech: true,
+      hasEndFrame: true,
+      hasInterpolation: true,
+      maxReferences: 1,
+      defaultResolution: '1080p',
+      resolutions: ['480p', '1080p'],
+      durations: Array.from({ length: 43 }, (_, i) => i + 3),
+    });
+    expect(
+      quoteReviewedProviderPricing(
+        {
+          ...pricing,
+          version: 'next',
+          reviewStatus: 'approved',
+          isFree: false,
+        },
+        { duration: 10, outputs: 1, selectors: { resolution: '1080p' } },
+        DEFAULT_GENERATION_MARGIN_MULTIPLIER,
+      ),
+    ).toMatchObject({ status: 'priced', providerCostUsd: 1.97, credits: 296 });
   });
 
   it('stores a Replicate schema with enums inlined from its OpenAPI document on approval', async () => {
