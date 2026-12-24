@@ -1,4 +1,5 @@
 import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
+import PromptEarlySendScript from '@ui/prompt-editor/PromptEarlySendScript';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { pickCatalogTechniques } from '@/features/agents/start-screen/pick-techniques.util';
@@ -20,5 +21,10 @@ export async function generateMetadata(): Promise<Metadata> {
 const TECHNIQUES = pickCatalogTechniques(WORKFLOW_CATALOG_DATA);
 
 export default function SignedOutStartPage() {
-  return <SignedOutStart techniques={TECHNIQUES} />;
+  return (
+    <>
+      <PromptEarlySendScript />
+      <SignedOutStart techniques={TECHNIQUES} />
+    </>
+  );
 }

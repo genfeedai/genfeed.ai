@@ -416,8 +416,29 @@ export function useAgentChatInput({
     editor.view.dispatch(editor.state.tr);
   }, [editor, placeholder]);
 
+  // A send before the editor is there. A second one changes nothing: one
+  // message goes out when the editor holds the text.
+  const [isSendWaiting, setIsSendWaiting] = useState(false);
+  const isSendWaitingRef = useRef(false);
+  const handleEarlyText = (text: string) => {
+    setIsEmpty(!text.trim() && !restoredDraft.plainText.trim());
+    onPromptTextChange?.(text);
+  };
+  const handleEditorFilled = () => {
+    if (isSendWaitingRef.current) {
+      isSendWaitingRef.current = false;
+      setIsSendWaiting(false);
+      handleSendRef.current();
+    }
+  };
+
   const handleSend = useCallback(async () => {
-    if (!editor || disabled) {
+    if (disabled) {
+      return;
+    }
+    if (!editor) {
+      isSendWaitingRef.current = true;
+      setIsSendWaiting(true);
       return;
     }
     // Mic is exclusive with send: while listening, Enter must not post text
@@ -842,6 +863,8 @@ export function useAgentChatInput({
     handleInsertReference,
     handleSelectAction,
     handleSelectContentReference,
+    handleEarlyText,
+    handleEditorFilled,
     handleSend,
     handleShellPointerDown,
     hasAttachments,
@@ -849,6 +872,7 @@ export function useAgentChatInput({
     isContentPickerOpen,
     isDragActive,
     isEmptyComposer,
+    isSendWaiting,
     isListening,
     isTranscribing,
     promptText,

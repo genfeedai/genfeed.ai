@@ -31,6 +31,37 @@ async function openSignedIn(
 }
 
 test.describe('Signed-out message', () => {
+  test.describe('before the code of the page arrives', () => {
+    // The page starts in UTC and moves to the visitor's zone, which can make
+    // React draw it again.
+    test.use({ timezoneId: 'America/New_York' });
+
+    test('keeps the words and sends a double tap once', async ({
+      unauthenticatedPage: page,
+    }) => {
+      const { promise: codeArrives, resolve: deliverCode } =
+        Promise.withResolvers<void>();
+      await page.route('**/_next/static/chunks/**/*.js*', async (route) => {
+        await codeArrives;
+        await route.continue();
+      });
+      await page.goto(APP_ROUTES.LOGIN_START, { waitUntil: 'commit' });
+
+      const send = page.getByRole('button', { name: 'Send message' });
+      await expect(send).toBeDisabled();
+      await page.getByRole('textbox').pressSequentially('Make a reel');
+      await send.dblclick();
+      await expect(send).toHaveAttribute('aria-busy', 'true');
+      await expect(page.getByRole('textbox')).toHaveValue('Make a reel');
+
+      deliverCode();
+      const sent = page.locator('[data-message-role=user]');
+      await expect(sent).toContainText('Make a reel');
+      await expect(page.locator('[contenteditable=true]')).toHaveText('');
+      await expect(sent).toHaveCount(1);
+    });
+  });
+
   for (const { linkName, route } of FLOWS) {
     test(`waits for its own link when another tab opens ${route}`, async ({
       context,
@@ -39,15 +70,12 @@ test.describe('Signed-out message', () => {
       await page.goto(APP_ROUTES.LOGIN_START, {
         waitUntil: 'domcontentloaded',
       });
-      const messageBox = page.getByRole('textbox');
-      // The box ignores Enter until the page has hydrated.
-      await expect(async () => {
-        await messageBox.fill('Make a reel');
-        await messageBox.press('Enter');
-        await expect(
-          page.locator('[data-message-role=user]', { hasText: 'Make a reel' }),
-        ).toBeVisible({ timeout: 1_000 });
-      }).toPass();
+      // Enter counts from the first paint, so it is pressed once.
+      await page.getByRole('textbox').pressSequentially('Make a reel');
+      await page.keyboard.press('Enter');
+      await expect(page.locator('[data-message-role=user]')).toContainText(
+        'Make a reel',
+      );
       await page
         .getByTestId('app-protected-topbar-trailing')
         .getByRole('link', { name: linkName })
