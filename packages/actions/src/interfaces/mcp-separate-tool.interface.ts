@@ -7,6 +7,8 @@ export interface McpSplitOperation {
   /** The fields of the original tool this operation uses. */
   fields: readonly string[];
   required?: readonly string[];
+  /** Fields of which a call gives exactly one. */
+  requiredOneOf?: readonly string[];
   /** Wording for a field whose original text covers several operations. */
   notes?: Readonly<Record<string, string>>;
   /** The parts of an object field this operation takes, when not all of them. */

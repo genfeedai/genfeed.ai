@@ -104,6 +104,12 @@ describe('separate tools', () => {
     }
   });
 
+  it('asks an avatar video for a prompt or saved narration, not both', () => {
+    expect(byName.get('generate_avatar_video')?.inputSchema).toMatchObject({
+      oneOf: [{ required: ['prompt'] }, { required: ['audioIngredientId'] }],
+    });
+  });
+
   it('keeps the definitions every schema points at', () => {
     for (const { inputSchema, name } of tools) {
       const text = JSON.stringify(inputSchema);

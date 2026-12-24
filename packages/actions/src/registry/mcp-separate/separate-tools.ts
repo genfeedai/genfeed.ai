@@ -115,6 +115,13 @@ function operationSchema(
         : {}),
     },
     required: [...new Set([...sourceRequired, ...(operation.required ?? [])])],
+    ...(operation.requiredOneOf
+      ? {
+          oneOf: operation.requiredOneOf.map((field) => ({
+            required: [field],
+          })),
+        }
+      : {}),
   } as ToolParameterSchema;
 }
 

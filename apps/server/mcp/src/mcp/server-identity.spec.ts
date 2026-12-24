@@ -59,6 +59,10 @@ describe('MCP server instructions', () => {
     expect(instructions).not.toContain('find_tools');
     expect(instructions).toContain('get_brand_context');
     expect(instructions).toContain('needs credits');
+    expect(instructions).toContain(
+      'a plan (create_storyboard_video, then start_storyboard_video_stage)',
+    );
+    expect(instructions).not.toMatch(/\b(?:plan|start)_video\b/);
     expect(instructions.length).toBeLessThan(4096);
   });
 

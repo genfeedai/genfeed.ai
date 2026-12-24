@@ -6,6 +6,15 @@ export const WORKFLOW_STATUS_TOOL_NAMES: ReadonlySet<string> = new Set<string>([
   'get_workflow_templates',
 ]);
 
+/** A template without the fields only `/mcp/chatgpt` builds its hints from. */
+export function toTemplateAnswer({
+  effect: _effect,
+  isOpenWorld: _isOpenWorld,
+  ...template
+}: WorkflowTemplate): Omit<WorkflowTemplate, 'effect' | 'isOpenWorld'> {
+  return template;
+}
+
 function describeTemplate(template: WorkflowTemplate): string {
   const inputs = template.inputs
     .map(
@@ -60,13 +69,7 @@ export async function handleWorkflowStatusTool(
       const templates = await client.listWorkflowTemplates(query);
 
       return {
-        // What `/mcp/chatgpt` builds its hints from is not part of this answer.
-        structuredContent: {
-          data: templates.map(
-            ({ effect: _effect, isOpenWorld: _isOpenWorld, ...template }) =>
-              template,
-          ),
-        },
+        structuredContent: { data: templates.map(toTemplateAnswer) },
         content: [
           {
             text:

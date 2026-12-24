@@ -1,6 +1,7 @@
 import { isCatalogKey } from '@mcp/services/client/workflow.client';
 import type { ClientService } from '@mcp/services/client.service';
 import { executionFailureResult } from '@mcp/tools/execution-failure-result';
+import { toTemplateAnswer } from '@mcp/tools/workflow-status.tool';
 import { toolDataText } from '@mcp/ui/card-text';
 
 type WorkflowControlToolResult = Promise<{
@@ -94,7 +95,11 @@ export function handleWorkflowControlTool(
           .inspectWorkflowTemplate(workflowId)
           .catch(() => undefined);
         if (template)
-          return textDataResult('Workflow template', template, name);
+          return textDataResult(
+            'Workflow template',
+            toTemplateAnswer(template),
+            name,
+          );
       }
       const workflow = await client.inspectWorkflow(workflowId);
       return textDataResult('Workflow', workflow, name);

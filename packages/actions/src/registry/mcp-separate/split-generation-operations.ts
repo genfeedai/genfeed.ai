@@ -131,6 +131,7 @@ export const GENERATION_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
           'voiceId',
           'isVerbatim',
         ],
+        requiredOneOf: ['prompt', 'audioIngredientId'],
       },
     ],
   },
