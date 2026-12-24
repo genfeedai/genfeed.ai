@@ -91,6 +91,16 @@ describe('PrivacyContent Google user data disclosure', () => {
     ).toBeInTheDocument();
   });
 
+  it('says YouTube is excluded from the MCP server, external API and agent connectors', () => {
+    render(<PrivacyContent />);
+
+    expect(
+      screen.getByText(
+        /YouTube works only inside the Genfeed app\. It is excluded from our MCP server, external API and AI agent connectors/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('names the AI model providers that can receive YouTube data', () => {
     render(<PrivacyContent />);
 

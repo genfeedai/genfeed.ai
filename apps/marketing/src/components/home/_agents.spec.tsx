@@ -27,6 +27,23 @@ describe('HomeAgents', () => {
   });
 
   it.each([
+    [
+      'en',
+      /excluded from our MCP server, external API and AI agent connectors/,
+    ],
+    ['de', /von unserem MCP-Server, der externen API und den Konnektoren/],
+    ['es', /excluido de nuestro servidor MCP, de la API externa/],
+    ['fr', /exclu de notre serveur MCP, de l’API externe/],
+  ] as const)(
+    'says in %s that YouTube is not available to agents',
+    (locale, note) => {
+      render(<HomeAgents locale={locale} />);
+
+      expect(screen.getByText(note)).toBeInTheDocument();
+    },
+  );
+
+  it.each([
     ['Claude', '/claude'],
     ['OpenAI', '/chatgpt'],
     ['Cursor', '/cursor'],

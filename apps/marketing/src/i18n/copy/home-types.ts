@@ -82,7 +82,7 @@ export interface HomeOpeningCopy {
  */
 export interface HomeCopy {
   agentFamilies: Readonly<Record<string, string>>;
-  agents: { title: string; body: string };
+  agents: { title: string; body: string; youtubeNote: string };
   asks: {
     body: string;
     cta: string;
