@@ -432,6 +432,48 @@ describe('BrandDetailSocialMediaCard', () => {
     expect(screen.getByRole('img', { name: 'Connected' })).toBeInTheDocument();
   });
 
+  it('clears the old permission warning when the same account reconnects', async () => {
+    const limited = {
+      ...warmingAccountHealth,
+      reconnect: {
+        credentialId: 'credential-1',
+        isAvailable: true,
+        reason: 'partial_scopes' as const,
+      },
+    };
+    listBrandAccountHealth.mockResolvedValueOnce([limited]);
+    const page = (accessTokenExpiry: string) => (
+      <BrandDetailSocialMediaCard
+        brandId="brand-1"
+        connections={[
+          {
+            accessTokenExpiry,
+            credentialId: 'credential-1',
+            externalId: 'ext-1',
+            isConnected: true,
+            platform: CredentialPlatform.TWITTER,
+          },
+        ]}
+        connectedPlatformsCount={1}
+        variant="page"
+      />
+    );
+
+    const { rerender } = render(page('2098-01-01T00:00:00.000Z'));
+    expect(
+      await screen.findByRole('img', { name: 'Needs reconnect' }),
+    ).toBeInTheDocument();
+
+    rerender(page('2099-01-01T00:00:00.000Z'));
+    expect(
+      await screen.findByRole('img', { name: 'Connected' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Warming' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('img', { name: 'Needs reconnect' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('still fetches account health when the only connection is connected but needs reconnecting', async () => {
     // Regression: the health fetch used to gate on `connectedPlatformsCount
     // === 0`, and that count is status-derived — so a connected credential
