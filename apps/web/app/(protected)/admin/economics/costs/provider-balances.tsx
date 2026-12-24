@@ -1,7 +1,7 @@
 'use client';
 
 import ButtonRefresh from '@components/buttons/refresh/button-refresh/ButtonRefresh';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant } from '@genfeedai/contracts';
 import type { IProviderBalance } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import type { TableColumn } from '@props/ui/display/table.props';
@@ -91,7 +91,7 @@ export default function ProviderBalances() {
       render: (row) => (
         <Button
           asChild
-          size={ButtonSize.INLINE}
+          className="inline-flex items-center gap-1.5 hover:underline"
           variant={ButtonVariant.UNSTYLED}
         >
           <NextLink
