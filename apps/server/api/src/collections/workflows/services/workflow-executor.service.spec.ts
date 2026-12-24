@@ -1216,6 +1216,11 @@ describe('WorkflowExecutorService', () => {
         workflowId: 'workflow-1',
         workflowVersionId: WORKFLOW_VERSION_ID,
       });
+      executionsService.getRuntimeState.mockResolvedValue({
+        metadata: {},
+        progress: 40,
+        startedAt: new Date(),
+      });
       executionsService.completeExecution.mockResolvedValue({
         id: 'exec-1',
         metadata: {},
