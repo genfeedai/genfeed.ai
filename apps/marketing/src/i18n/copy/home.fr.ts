@@ -16,7 +16,7 @@ export const HOME_COPY_FR: HomeCopy = {
     body: 'Ajoutez Genfeed via MCP et travaillez là où vous travaillez déjà. Le tableau de bord sert à relire les brouillons, publier et voir ce qui a marché.',
     title: 'Commencez dans votre agent',
     appOnlyNote:
-      'YouTube fonctionne uniquement dans l’application Genfeed. Il est exclu de notre serveur MCP, de l’API externe et des connecteurs pour agents IA.',
+      'Les chaînes YouTube connectées fonctionnent uniquement dans l’application Genfeed. Leurs données et actions sont exclues de notre serveur MCP, de l’API externe et des connecteurs pour agents IA.',
   },
   asks: {
     body: 'Partez d’un brief ou d’une référence. Genfeed crée des brouillons avec le contexte de votre marque. Relisez-les, puis publiez sur vos canaux connectés.',

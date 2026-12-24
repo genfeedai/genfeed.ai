@@ -29,13 +29,22 @@ describe('HomeAgents', () => {
   it.each([
     [
       'en',
-      /excluded from our MCP server, external API and AI agent connectors/,
+      /^Connected YouTube channels work only in the Genfeed app\. .*excluded from our MCP server, external API and AI agent connectors\.$/,
     ],
-    ['de', /von unserem MCP-Server, der externen API und den Konnektoren/],
-    ['es', /excluido de nuestro servidor MCP, de la API externa/],
-    ['fr', /exclu de notre serveur MCP, de l’API externe/],
+    [
+      'de',
+      /^Verbundene YouTube-Kanäle funktionieren nur in der Genfeed-App\. .*von unserem MCP-Server, der externen API und den Konnektoren für KI-Agenten ausgeschlossen\.$/,
+    ],
+    [
+      'es',
+      /^Los canales de YouTube conectados funcionan solo en la aplicación de Genfeed\. .*excluidos de nuestro servidor MCP, de la API externa y de los conectores para agentes de IA\.$/,
+    ],
+    [
+      'fr',
+      /^Les chaînes YouTube connectées fonctionnent uniquement dans l’application Genfeed\. .*exclues de notre serveur MCP, de l’API externe et des connecteurs pour agents IA\.$/,
+    ],
   ] as const)(
-    'says in %s that YouTube is not available to agents',
+    'says in %s that connected YouTube channels are app-only and closed to agents',
     (locale, note) => {
       render(<HomeAgents locale={locale} />);
 

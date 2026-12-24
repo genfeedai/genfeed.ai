@@ -16,7 +16,7 @@ export const HOME_COPY_EN: HomeCopy = {
     body: 'Add Genfeed over MCP and work where you already work. The dashboard is where you review drafts, publish and see what worked.',
     title: 'Start in your agent',
     appOnlyNote:
-      'YouTube works only in the Genfeed app. It is excluded from our MCP server, external API and AI agent connectors.',
+      'Connected YouTube channels work only in the Genfeed app. Their data and actions are excluded from our MCP server, external API and AI agent connectors.',
   },
   asks: {
     body: 'Start with a brief or a reference. Genfeed creates drafts using your brand context. Review them, then publish to your connected channels.',
