@@ -25,7 +25,7 @@ Run **Actions → Mobile - iOS TestFlight → Run workflow** on `master`. It che
 - **`publish` off:** builds and signs without uploading. Use it to check signing.
 - **`publish` on:** also uploads. Xcode takes the next free build number from App Store Connect.
 
-Every build is marked for internal testing, so Apple refuses it for external testers and the App Store. Re-running an old job does nothing; start a new run instead. While the guest trial is enabled, verify DeviceCheck in production first: the API check cannot tell whether the Apple key works or the trial bit is available.
+Every build is marked for internal testing, so Apple refuses it for external testers and the App Store. Re-running an old job does nothing; start a new run instead. While the guest trial is enabled, verify DeviceCheck in production first: the API check cannot tell whether the Apple key works or the trial bit is available. One exception: an unverified build may go to the owner as the only internal tester, to run that check on a real iPhone. The trial must be verified before any other tester or the App Store.
 
 ## Push notifications
 

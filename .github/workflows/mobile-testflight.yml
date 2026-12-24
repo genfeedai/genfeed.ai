@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: 'Upload to TestFlight for internal testers. Off: build and sign only. Confirm any enabled guest trial was verified.'
+        description: 'Upload to TestFlight for internal testers. Off: build and sign only. If the guest trial is on, verify it first, unless the owner is the only internal tester.'
         type: boolean
         required: true
         default: false
@@ -103,6 +103,7 @@ jobs:
 
           if [ "$PUBLISH" = 'true' ]; then
             node scripts/ci/mobile-production.mjs
+            echo '::warning::If the guest trial is on, it must be verified before this build goes to anyone but the owner, or to the App Store. Its status is in issue 7390.'
             plutil -replace destination -string upload "$options"
             export_archive "$RUNNER_TEMP/uploaded"
           fi
