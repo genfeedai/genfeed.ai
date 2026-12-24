@@ -38,7 +38,7 @@ describe('models3d constants', () => {
       expect(prompt).toContain('3x3 grid');
       expect(prompt).toContain('exact same object');
       expect(prompt).toContain('orthographic projection');
-      expect(prompt).toContain('neutral A-pose with empty hands');
+      expect(prompt).toContain('same pose, proportions');
       expect(prompt).not.toContain('The subject is');
     });
 
