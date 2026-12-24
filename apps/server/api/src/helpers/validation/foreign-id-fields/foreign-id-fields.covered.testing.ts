@@ -12,6 +12,13 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // The thread must be the member's own, in their organization, and run on
+      // the computer that asks: one of another organization is refused and no
+      // request is stored.
+      fields: ['OpenAgentPermissionRequestDto.threadId'],
+      spec: 'collections/agent-threads/services/agent-remote-messages.postgres.spec.ts',
+    },
+    {
       // The session key must be an MCP session of the named member, and the
       // approval is looked up for that member and checked against the
       // organizations the session may act in: another member's key or an

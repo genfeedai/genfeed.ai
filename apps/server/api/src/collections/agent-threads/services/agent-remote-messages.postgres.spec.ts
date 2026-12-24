@@ -443,6 +443,36 @@ describe.skipIf(!connectionString)(
         expect(await shown()).toHaveLength(1);
       });
 
+      it('refuses to ask in a thread of another organization', async () => {
+        const other = await createMember();
+        const session = await devices.openRemoteControl(other, {
+          deviceName: 'Mac',
+          installKey: randomUUID(),
+          isTurningOn: true,
+        });
+        if (!session.isOn) throw new Error('Remote control is off');
+
+        await expect(
+          permissions.open(
+            { ...other, credential: session.credential },
+            {
+              command: null,
+              isAllowableRemotely: true,
+              kind: 'execute',
+              requestId: 'theirs',
+              threadId,
+              title: 'Theirs',
+              turnId: 'running',
+            },
+          ),
+        ).rejects.toThrow('not found');
+        expect(
+          await database().agentPermissionRequest.count({
+            where: { threadId },
+          }),
+        ).toBe(0);
+      });
+
       it('belongs to the turn that runs', async () => {
         await expect(ask('p1', { turnId: 'other' })).rejects.toThrow(
           'not found',
