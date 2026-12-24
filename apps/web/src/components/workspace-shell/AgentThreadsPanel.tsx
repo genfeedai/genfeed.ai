@@ -3,7 +3,8 @@
 import { NotificationsService } from '@services/core/notifications.service';
 import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { NO_THREAD_SELECTION } from '@/components/workspace-shell/agent-thread-selection.constant';
 import { isThreadSharedWithViewer } from '@/components/workspace-shell/is-thread-shared-with-viewer.util';
 import type {
   AgentThreadDialogRequest,
@@ -24,7 +25,7 @@ const LazyAgentThreadShareActionDialog = dynamic(
   { ssr: false },
 );
 
-/** The thread list of the signed-in account, with its members and dialogs. */
+/** The signed-in account's thread list: its members, dialogs and selection. */
 export default function AgentThreadsPanel({
   apiService,
   ...panel
@@ -32,6 +33,21 @@ export default function AgentThreadsPanel({
   const translate = useTranslations('common.agentThreads');
   const { ownerFilter, setOwnerFilter } = useAgentThreadOwnerFilter();
   const [dialog, setDialog] = useState<AgentThreadDialogRequest | null>(null);
+  const [selection, setSelection] = useState(NO_THREAD_SELECTION);
+  const isSelecting = selection.ids.size > 0;
+  // use-effect-audit: ignore subscribes to document keydown while selecting
+  useEffect(() => {
+    if (!isSelecting) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSelection(NO_THREAD_SELECTION);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isSelecting]);
   const allThreads = [...panel.threads, ...(panel.resolvedThreads ?? [])];
   const {
     isFailed: isMembersFailed,
@@ -53,7 +69,9 @@ export default function AgentThreadsPanel({
         membersById={membersById}
         onOpenDialog={setDialog}
         onOwnerFilterChange={setOwnerFilter}
+        onSelectionChange={setSelection}
         ownerFilter={ownerFilter}
+        selection={selection}
       />
       {dialogThread && dialog?.kind === 'share' ? (
         <LazyAgentThreadShareActionDialog

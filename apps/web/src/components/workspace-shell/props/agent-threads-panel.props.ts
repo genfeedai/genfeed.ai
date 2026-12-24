@@ -6,6 +6,7 @@ import type {
 import type { AgentThreadOwnerFilter } from '@genfeedai/contracts/enums';
 import type { IAgentThreadGeneratedAsset } from '@genfeedai/contracts/interfaces';
 import type { ThreadListStatus } from '@genfeedai/props/ui/lists/thread-list.props';
+import type { Dispatch, SetStateAction } from 'react';
 import type { AgentThreadListPaging } from '@/components/workspace-shell/props/agent-thread-directory.props';
 
 /** The part of the agent API the Threads panel reads and writes. */
@@ -118,6 +119,13 @@ export interface AgentThreadDialogRequest {
 }
 
 /** What the list shows, with the account's data handed in. */
+/** The threads picked for one action on all of them. */
+export interface AgentThreadSelection {
+  /** Where a range pick starts: the thread picked last. */
+  anchorId: string | null;
+  ids: ReadonlySet<string>;
+}
+
 export interface AgentThreadsPanelViewProps
   extends Omit<AgentThreadsPanelProps, 'apiService'> {
   /** Names the owner of a thread that is shared with the viewer. */
@@ -125,7 +133,9 @@ export interface AgentThreadsPanelViewProps
   /** Opens a thread's share or hand-off dialog. */
   onOpenDialog?: (request: AgentThreadDialogRequest) => void;
   onOwnerFilterChange: (filter: AgentThreadOwnerFilter) => void;
+  onSelectionChange?: Dispatch<SetStateAction<AgentThreadSelection>>;
   ownerFilter: AgentThreadOwnerFilter;
+  selection?: AgentThreadSelection;
 }
 
 export interface AgentThreadShareActionDialogProps {

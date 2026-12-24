@@ -29,8 +29,9 @@ import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Search } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { NO_THREAD_SELECTION } from '@/components/workspace-shell/agent-thread-selection.constant';
 import { isThreadSharedWithViewer } from '@/components/workspace-shell/is-thread-shared-with-viewer.util';
 import type { AgentThreadsPanelViewProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
 import { useAgentThreadGroups } from '@/components/workspace-shell/use-agent-thread-groups';
@@ -102,11 +103,13 @@ export default function AgentThreadsPanelView({
   onReopenThread,
   onRetryLoad,
   onResolveThread,
+  onSelectionChange,
   openThreadId = null,
   ownerFilter,
   paging,
   pendingThreadIds,
   resolvedThreads,
+  selection: { anchorId, ids: selectedIds } = NO_THREAD_SELECTION,
   threads,
 }: AgentThreadsPanelViewProps) {
   const translate = useTranslations('common.agentThreads');
@@ -118,12 +121,6 @@ export default function AgentThreadsPanelView({
     flushSync(() => setIsSearchOpen(true));
     searchInputRef.current?.focus();
   };
-  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
-  const [selectionAnchorId, setSelectionAnchorId] = useState<string | null>(
-    null,
-  );
   const [isBulkPending, setIsBulkPending] = useState(false);
 
   // One list: the store's threads, plus resolved ones it never loaded. A thread
@@ -169,24 +166,6 @@ export default function AgentThreadsPanelView({
   const setThreadSnoozed = useAgentChatStore((state) => state.setThreadSnoozed);
 
   const isSelecting = selectedIds.size > 0;
-  const clearSelection = () => {
-    setSelectedIds(new Set());
-    setSelectionAnchorId(null);
-  };
-  // use-effect-audit: ignore subscribes to document keydown while selecting
-  useEffect(() => {
-    if (!isSelecting) {
-      return;
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setSelectedIds(new Set());
-        setSelectionAnchorId(null);
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [isSelecting]);
 
   const visibleCount = countThreads(groups);
   const orderedIds = listedThreadIds(groups);
@@ -212,9 +191,7 @@ export default function AgentThreadsPanelView({
     );
   const toggleThread = (threadId: string, isRange: boolean) => {
     const next = new Set(selectedIds);
-    const anchorIndex = selectionAnchorId
-      ? orderedIds.indexOf(selectionAnchorId)
-      : -1;
+    const anchorIndex = anchorId ? orderedIds.indexOf(anchorId) : -1;
     const targetIndex = orderedIds.indexOf(threadId);
     if (isRange && anchorIndex !== -1 && targetIndex !== -1) {
       const [from, to] =
@@ -229,8 +206,7 @@ export default function AgentThreadsPanelView({
     } else {
       next.add(threadId);
     }
-    setSelectedIds(next);
-    setSelectionAnchorId(threadId);
+    onSelectionChange?.({ anchorId: threadId, ids: next });
   };
   const toggleGroup = (threads: readonly AgentThread[]) => {
     const next = new Set(selectedIds);
@@ -242,7 +218,7 @@ export default function AgentThreadsPanelView({
         next.add(thread.id);
       }
     }
-    setSelectedIds(next);
+    onSelectionChange?.({ anchorId, ids: next });
   };
   const groupSelection = (label: string, threads: readonly AgentThread[]) => {
     const selectedCount = threads.filter((thread) =>
@@ -278,12 +254,12 @@ export default function AgentThreadsPanelView({
         .map((thread) => thread.id),
     );
     const failedCount = targets.length - done.size;
-    setSelectedIds((current) => {
-      const next = new Set(current);
+    onSelectionChange?.((current) => {
+      const next = new Set(current.ids);
       for (const id of done) {
         next.delete(id);
       }
-      return next;
+      return { ...current, ids: next };
     });
     if (failedCount > 0) {
       NotificationsService.getInstance().error(
@@ -522,7 +498,7 @@ export default function AgentThreadsPanelView({
             ) : null}
             <Button
               isDisabled={isBulkPending}
-              onClick={clearSelection}
+              onClick={() => onSelectionChange?.(NO_THREAD_SELECTION)}
               size={ButtonSize.SM}
               variant={ButtonVariant.GHOST}
               withWrapper={false}
