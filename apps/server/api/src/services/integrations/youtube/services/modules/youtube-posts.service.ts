@@ -9,10 +9,9 @@ import { firstValueFrom } from 'rxjs';
 
 /** YouTube Data API v3 `posts.imageUpload` endpoint (1-10 images per post). */
 const YOUTUBE_POST_IMAGE_UPLOAD_URL =
-  'https://youtube.googleapis.com/upload/youtube/v3/posts/image';
+  'https://www.googleapis.com/upload/youtube/v3/posts/image';
 /** YouTube Data API v3 `posts.insert` endpoint. */
-const YOUTUBE_POSTS_INSERT_URL =
-  'https://youtube.googleapis.com/youtube/v3/posts';
+const YOUTUBE_POSTS_INSERT_URL = 'https://www.googleapis.com/youtube/v3/posts';
 const YOUTUBE_MAX_CAROUSEL_IMAGES = 10;
 /** Documented 16 MiB limit per image on `posts.imageUpload`. */
 const YOUTUBE_MAX_POST_IMAGE_BYTES = 16 * 1024 * 1024;

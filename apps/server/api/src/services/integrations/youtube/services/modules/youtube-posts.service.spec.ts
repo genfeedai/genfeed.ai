@@ -5,29 +5,63 @@ import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
 import { of } from 'rxjs';
 
+interface RecordedPostRequest {
+  body: unknown;
+  headers: Record<string, string> | undefined;
+  url: string;
+}
+
 describe('YoutubePostsService', () => {
   let service: YoutubePostsService;
-  let httpService: {
-    get: ReturnType<typeof vi.fn>;
-    post: ReturnType<typeof vi.fn>;
-  };
-  let authService: { refreshToken: ReturnType<typeof vi.fn> };
+  let downloadedResponses: Array<{
+    data: Buffer;
+    headers: Record<string, string>;
+  }>;
+  let postResponses: Array<{ data: Record<string, unknown> }>;
+  let recordedPosts: RecordedPostRequest[];
+  let authCalls: Array<{
+    brandId: string;
+    credentialId?: string;
+    organizationId: string;
+  }>;
 
   const orgId = 'org-1';
   const brandId = 'brand-1';
   const channelId = 'UC_test_channel_123';
 
   beforeEach(async () => {
-    vi.clearAllMocks();
-    httpService = {
-      get: vi.fn(),
-      post: vi.fn(),
+    downloadedResponses = [];
+    postResponses = [];
+    recordedPosts = [];
+    authCalls = [];
+
+    const httpService = {
+      get: () => of(downloadedResponses.shift()),
+      post: (
+        url: string,
+        body: unknown,
+        config?: { headers?: Record<string, string> },
+      ) => {
+        recordedPosts.push({ body, headers: config?.headers, url });
+        return of(postResponses.shift());
+      },
     };
-    authService = {
-      refreshToken: vi.fn().mockResolvedValue({
-        credentials: { access_token: 'test-token' },
-        getAccessToken: vi.fn().mockResolvedValue({ token: 'test-token' }),
-      }),
+    const authService = {
+      refreshToken: async (
+        organizationId: string,
+        targetBrandId: string,
+        credentialId?: string,
+      ) => {
+        authCalls.push({
+          brandId: targetBrandId,
+          credentialId,
+          organizationId,
+        });
+        return {
+          credentials: { access_token: 'test-token' },
+          getAccessToken: async () => ({ token: 'test-token' }),
+        };
+      },
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -37,7 +71,7 @@ describe('YoutubePostsService', () => {
         { provide: YoutubeAuthService, useValue: authService },
         {
           provide: LoggerService,
-          useValue: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
+          useValue: { error: () => {}, log: () => {}, warn: () => {} },
         },
       ],
     }).compile();
@@ -46,23 +80,21 @@ describe('YoutubePostsService', () => {
   });
 
   it('uploads each slide via posts.imageUpload and creates a carousel via posts.insert', async () => {
-    httpService.get
-      .mockReturnValueOnce(
-        of({
-          data: Buffer.from('slide-1-png'),
-          headers: { 'content-type': 'image/png; charset=binary' },
-        }),
-      )
-      .mockReturnValueOnce(
-        of({
-          data: Buffer.from('slide-2-webp'),
-          headers: { 'content-type': 'image/webp' },
-        }),
-      );
-    httpService.post
-      .mockReturnValueOnce(of({ data: { imageUploadToken: 'tok-1' } }))
-      .mockReturnValueOnce(of({ data: { imageUploadToken: 'tok-2' } }))
-      .mockReturnValueOnce(of({ data: { id: 'UgkxCarousel789' } }));
+    downloadedResponses.push(
+      {
+        data: Buffer.from('slide-1-png'),
+        headers: { 'content-type': 'image/png; charset=binary' },
+      },
+      {
+        data: Buffer.from('slide-2-webp'),
+        headers: { 'content-type': 'image/webp' },
+      },
+    );
+    postResponses.push(
+      { data: { imageUploadToken: 'tok-1' } },
+      { data: { imageUploadToken: 'tok-2' } },
+      { data: { id: 'UgkxCarousel789' } },
+    );
 
     const postId = await service.publishImagePost(
       orgId,
@@ -74,67 +106,57 @@ describe('YoutubePostsService', () => {
     );
 
     expect(postId).toBe('UgkxCarousel789');
-    expect(authService.refreshToken).toHaveBeenCalledWith(
-      orgId,
-      brandId,
-      'cred-1',
-    );
-    expect(httpService.post).toHaveBeenNthCalledWith(
-      1,
-      `https://youtube.googleapis.com/upload/youtube/v3/posts/image?channelId=${encodeURIComponent(channelId)}`,
-      Buffer.from('slide-1-png'),
-      expect.objectContaining({
+    expect(authCalls).toEqual([
+      { brandId, credentialId: 'cred-1', organizationId: orgId },
+    ]);
+    expect(recordedPosts).toEqual([
+      {
+        body: Buffer.from('slide-1-png'),
         headers: {
           Authorization: 'Bearer test-token',
           'Content-Type': 'image/png',
         },
-      }),
-    );
-    expect(httpService.post).toHaveBeenNthCalledWith(
-      2,
-      `https://youtube.googleapis.com/upload/youtube/v3/posts/image?channelId=${encodeURIComponent(channelId)}`,
-      Buffer.from('slide-2-webp'),
-      expect.objectContaining({
+        url: `https://www.googleapis.com/upload/youtube/v3/posts/image?channelId=${encodeURIComponent(channelId)}`,
+      },
+      {
+        body: Buffer.from('slide-2-webp'),
         headers: {
           Authorization: 'Bearer test-token',
           'Content-Type': 'image/webp',
         },
-      }),
-    );
-    expect(httpService.post).toHaveBeenNthCalledWith(
-      3,
-      'https://youtube.googleapis.com/youtube/v3/posts?part=id,snippet,attachments',
-      {
-        attachments: {
-          imageAttachments: [
-            { uploadToken: 'tok-1' },
-            { uploadToken: 'tok-2' },
-          ],
-        },
-        snippet: {
-          channelId,
-          textDisplay: 'Carousel caption',
-        },
+        url: `https://www.googleapis.com/upload/youtube/v3/posts/image?channelId=${encodeURIComponent(channelId)}`,
       },
-      expect.objectContaining({
+      {
+        body: {
+          attachments: {
+            imageAttachments: [
+              { uploadToken: 'tok-1' },
+              { uploadToken: 'tok-2' },
+            ],
+          },
+          snippet: {
+            channelId,
+            textDisplay: 'Carousel caption',
+          },
+        },
         headers: {
           Authorization: 'Bearer test-token',
           'Content-Type': 'application/json',
         },
-      }),
-    );
+        url: 'https://www.googleapis.com/youtube/v3/posts?part=id,snippet,attachments',
+      },
+    ]);
   });
 
   it('omits snippet.textDisplay when the caption is empty', async () => {
-    httpService.get.mockReturnValueOnce(
-      of({
-        data: Buffer.from('img-bytes'),
-        headers: { 'content-type': 'image/jpeg' },
-      }),
+    downloadedResponses.push({
+      data: Buffer.from('img-bytes'),
+      headers: { 'content-type': 'image/jpeg' },
+    });
+    postResponses.push(
+      { data: { imageUploadToken: 'tok-1' } },
+      { data: { id: 'UgkxNoCaption' } },
     );
-    httpService.post
-      .mockReturnValueOnce(of({ data: { imageUploadToken: 'tok-1' } }))
-      .mockReturnValueOnce(of({ data: { id: 'UgkxNoCaption' } }));
 
     const postId = await service.publishImagePost(
       orgId,
@@ -145,17 +167,12 @@ describe('YoutubePostsService', () => {
     );
 
     expect(postId).toBe('UgkxNoCaption');
-    expect(httpService.post).toHaveBeenNthCalledWith(
-      2,
-      'https://youtube.googleapis.com/youtube/v3/posts?part=id,snippet,attachments',
-      {
-        attachments: {
-          imageAttachments: [{ uploadToken: 'tok-1' }],
-        },
-        snippet: { channelId },
+    expect(recordedPosts[1]?.body).toEqual({
+      attachments: {
+        imageAttachments: [{ uploadToken: 'tok-1' }],
       },
-      expect.any(Object),
-    );
+      snippet: { channelId },
+    });
   });
 
   it('rejects empty or >10 image arrays before any API call', async () => {
@@ -170,16 +187,14 @@ describe('YoutubePostsService', () => {
     await expect(
       service.publishImagePost(orgId, brandId, channelId, eleven, 'Too many'),
     ).rejects.toThrow('between 1 and 10 images');
-    expect(authService.refreshToken).not.toHaveBeenCalled();
+    expect(authCalls).toEqual([]);
   });
 
   it('rejects images larger than 16 MiB before calling posts.imageUpload', async () => {
-    httpService.get.mockReturnValueOnce(
-      of({
-        data: Buffer.alloc(16 * 1024 * 1024 + 1),
-        headers: { 'content-type': 'image/jpeg' },
-      }),
-    );
+    downloadedResponses.push({
+      data: Buffer.alloc(16 * 1024 * 1024 + 1),
+      headers: { 'content-type': 'image/jpeg' },
+    });
 
     await expect(
       service.publishImagePost(
@@ -190,6 +205,6 @@ describe('YoutubePostsService', () => {
         'Huge',
       ),
     ).rejects.toThrow('16 MiB');
-    expect(httpService.post).not.toHaveBeenCalled();
+    expect(recordedPosts).toEqual([]);
   });
 });

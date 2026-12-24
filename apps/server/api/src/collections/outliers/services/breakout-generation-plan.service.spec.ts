@@ -499,7 +499,7 @@ describe('actual pricing and native-admitted breakout planning', () => {
     });
 
     it.each([
-      ['image', Platform.YOUTUBE, 'format_unsupported_for_platform'],
+      ['carousel', Platform.FACEBOOK, 'format_unsupported_for_platform'],
       ['image', Platform.TIKTOK, 'format_unsupported_for_platform'],
       ['short', Platform.LINKEDIN, 'format_unsupported_for_platform'],
       ['video', Platform.PINTEREST, 'platform_publishing_unavailable'],

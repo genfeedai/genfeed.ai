@@ -303,8 +303,7 @@ export type ProductizedSchedulerPlatform =
 const channelCapabilities = [
   {
     caption: { maxLength: 5_000, required: false },
-    description:
-      'Long-form videos, Shorts, and Community image/carousel posts.',
+    description: 'Videos, Shorts, and Community image/carousel posts.',
     helpers: [
       {
         key: 'youtube.credential',
