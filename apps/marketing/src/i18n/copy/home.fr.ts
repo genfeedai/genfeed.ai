@@ -15,7 +15,7 @@ export const HOME_COPY_FR: HomeCopy = {
   agents: {
     body: 'Ajoutez Genfeed via MCP et travaillez là où vous travaillez déjà. Le tableau de bord sert à relire les brouillons, publier et voir ce qui a marché.',
     title: 'Commencez dans votre agent',
-    youtubeNote:
+    appOnlyNote:
       'YouTube fonctionne uniquement dans l’application Genfeed. Il est exclu de notre serveur MCP, de l’API externe et des connecteurs pour agents IA.',
   },
   asks: {

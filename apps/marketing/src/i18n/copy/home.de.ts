@@ -15,7 +15,7 @@ export const HOME_COPY_DE: HomeCopy = {
   agents: {
     body: 'Fügen Sie Genfeed über MCP hinzu und arbeiten Sie dort, wo Sie ohnehin arbeiten. Im Dashboard prüfen Sie Entwürfe, veröffentlichen und sehen, was funktioniert hat.',
     title: 'Starten Sie in Ihrem Agenten',
-    youtubeNote:
+    appOnlyNote:
       'YouTube funktioniert nur in der Genfeed-App. Es ist von unserem MCP-Server, der externen API und den Konnektoren für KI-Agenten ausgeschlossen.',
   },
   asks: {
