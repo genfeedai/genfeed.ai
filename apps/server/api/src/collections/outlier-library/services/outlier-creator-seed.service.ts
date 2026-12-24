@@ -115,6 +115,7 @@ export class OutlierCreatorSeedService {
         handle: seed.handle,
         nicheTags: [seed.niche],
         platform: seed.platform,
+        postedBy: seed.postedBy,
       });
       tracked += 1;
     }

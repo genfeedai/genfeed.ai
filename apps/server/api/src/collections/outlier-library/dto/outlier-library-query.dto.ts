@@ -5,10 +5,12 @@ import {
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
   OUTLIER_NICHES,
   OUTLIER_POST_TYPES,
+  OUTLIER_POSTED_BY,
   type OutlierAccountSize,
   type OutlierLibraryListedPlatform,
   type OutlierLibraryTier,
   type OutlierNiche,
+  type OutlierPostedBy,
   type OutlierPostType,
 } from '@genfeedai/contracts/interfaces';
 import { ApiProperty } from '@nestjs/swagger';
@@ -94,6 +96,16 @@ export class OutlierLibraryQueryDto extends OutlierPaginationDto {
   @ArrayMaxSize(OUTLIER_ACCOUNT_SIZES.length)
   @IsIn(OUTLIER_ACCOUNT_SIZES, { each: true })
   accountSize?: OutlierAccountSize[];
+
+  @ApiProperty({
+    description:
+      'Only accounts known to be a creator, or only accounts known to be a brand.',
+    enum: OUTLIER_POSTED_BY,
+    required: false,
+  })
+  @IsOptional()
+  @IsIn(OUTLIER_POSTED_BY)
+  postedBy?: OutlierPostedBy;
 }
 
 /** Creator handles to look up, as `handles=a,b,c`. */

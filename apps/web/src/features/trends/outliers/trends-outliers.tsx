@@ -5,6 +5,7 @@ import {
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
   OUTLIER_NICHES,
   OUTLIER_POST_TYPES,
+  OUTLIER_POSTED_BY,
   type OutlierLibraryPostResponse,
   type OutlierLibraryTier,
 } from '@genfeedai/contracts/interfaces';
@@ -106,6 +107,9 @@ export default function TrendsOutliers({
     key: 'size',
     maxLength: 400,
   });
+  const [postedByParam, setPostedByParam] = useResearchSearchParamState<string>(
+    { defaultValue: '', key: 'postedBy', maxLength: 400 },
+  );
   const brandNiche = useBrandOutlierNiche();
   const [group, setGroup] = useResearchSearchParamState<OutlierGroup>({
     allowedValues: GROUP_VALUES,
@@ -131,6 +135,8 @@ export default function TrendsOutliers({
           : [];
   const types = readList(typeParam, OUTLIER_POST_TYPES);
   const sizes = readList(sizeParam, OUTLIER_ACCOUNT_SIZES);
+  const postedByValues = readList(postedByParam, OUTLIER_POSTED_BY);
+  const postedBy = onlyOne(postedByValues, OUTLIER_POSTED_BY);
   const query = search.trim();
   const filterKey = [
     platform ?? '',
@@ -138,6 +144,7 @@ export default function TrendsOutliers({
     niches.join(','),
     types.join(','),
     sizes.join(','),
+    postedBy ?? '',
     query,
   ].join('|');
   const page = pageState.filterKey === filterKey ? pageState.page : 1;
@@ -155,6 +162,7 @@ export default function TrendsOutliers({
             ...(niches.length > 0 ? { niche: niches } : {}),
             ...(types.length > 0 ? { type: types } : {}),
             ...(sizes.length > 0 ? { accountSize: sizes } : {}),
+            ...(postedBy ? { postedBy } : {}),
           },
           signal,
         );
@@ -170,6 +178,7 @@ export default function TrendsOutliers({
       niches.join(','),
       types.join(','),
       sizes.join(','),
+      postedBy ?? null,
       query,
       page,
     ],
@@ -254,6 +263,17 @@ export default function TrendsOutliers({
       })),
       selection: 'multiple',
       values: sizes,
+    },
+    {
+      key: 'postedBy',
+      label: translate('filters.postedBy'),
+      onChange: (values) => setPostedByParam(values.join(',')),
+      options: OUTLIER_POSTED_BY.map((value) => ({
+        label: translate(`postedBy.${value}`),
+        value,
+      })),
+      selection: 'multiple',
+      values: postedByValues,
     },
     {
       key: 'tier',
@@ -413,6 +433,7 @@ export default function TrendsOutliers({
               setNicheParam(brandNiche ? NICHE_CLEARED : '');
               setTypeParam('');
               setSizeParam('');
+              setPostedByParam('');
               setGroup('none');
               onSourceChange('outliers');
             }}

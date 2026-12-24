@@ -25,6 +25,7 @@ describe('outlier library list query', () => {
   it.each([
     { platform: 'myspace' },
     { tier: 'winner' },
+    { postedBy: 'agency' },
     { page: 0 },
     { limit: 101 },
   ])('rejects %j', async (input) =>

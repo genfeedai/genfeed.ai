@@ -230,6 +230,7 @@
       "group": "Agrupar por",
       "niche": "Nicho",
       "platform": "Plataforma",
+      "postedBy": "Publicado por",
       "size": "Tamaño de la cuenta",
       "tier": "Tamaño del éxito",
       "type": "Tipo"
@@ -294,6 +295,10 @@
       "post": "Publicación",
       "reel": "Reel",
       "video": "Vídeo"
+    },
+    "postedBy": {
+      "brand": "Marca",
+      "creator": "Creador"
     },
     "sizes": {
       "macro": "1 M de seguidores o más",

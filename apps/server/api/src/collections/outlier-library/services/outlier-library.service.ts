@@ -16,8 +16,10 @@ import {
   type OutlierLibraryPostRecord,
   type OutlierLibraryReadResult,
   type OutlierLibraryTier,
+  type OutlierPostedBy,
 } from '@genfeedai/contracts/interfaces';
 import { computeOutlierBaseline } from '@genfeedai/helpers';
+import { extractHashtags } from '@genfeedai/utils/data/extract.util';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -29,6 +31,9 @@ const MAX_CAPTION_EXCERPT = 140;
 const MAX_HASHTAGS = 30;
 const DEFAULT_LIST_LIMIT = 50;
 const LEADING_AT = /^@/;
+/** The last word of an excerpt that was cut, with its ellipsis. */
+const CUT_WORD = /\S*…$/;
+const NICHE_POSTS_PER_CREATOR = 20;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /**
@@ -108,7 +113,7 @@ function listedWhere(query: OutlierLibraryListQuery, now: Date) {
  * What the listed creator must be: one with a real audience, judged by the
  * creator's current typical post, not the one stored on a post (a post kept
  * for one missed read still carries the median it was listed under), then the
- * niche and account size a person asked for.
+ * niche, account size and kind of account a person asked for.
  */
 function creatorWhere(query: OutlierLibraryListQuery) {
   const niches = query.niche?.length ? [...query.niche] : null;
@@ -119,6 +124,7 @@ function creatorWhere(query: OutlierLibraryListQuery) {
     creator: {
       medianViews: { gte: OUTLIER_LISTED_MIN_MEDIAN_VIEWS },
       ...(niches ? { nicheTags: { hasSome: niches } } : {}),
+      ...(query.postedBy ? { postedBy: query.postedBy } : {}),
       ...(sizes
         ? {
             OR: sizes.map(({ max, min }) => ({
@@ -235,6 +241,7 @@ export class OutlierLibraryService {
           nicheSource: nicheTags.length > 0 ? 'seed' : null,
           nicheTags,
           platform: input.platform,
+          postedBy: input.postedBy ?? null,
         },
       ],
       skipDuplicates: true,
@@ -255,6 +262,7 @@ export class OutlierLibraryService {
         displayName: input.displayName ?? undefined,
         followersCount: input.followersCount ?? undefined,
         handle,
+        postedBy: input.postedBy,
         ...(missingTags.length > 0
           ? {
               // A hand-listed niche is the first word and is kept over any
@@ -324,6 +332,7 @@ export class OutlierLibraryService {
       nicheCheckedAt: null,
       nicheSource: null,
       nicheTags: [],
+      postedBy: null,
       readClaimId: null,
       readClaimedUntil: null,
       sampleSize: 0,
@@ -698,6 +707,7 @@ export class OutlierLibraryService {
             handle: true,
             id: true,
             nicheTags: true,
+            postedBy: true,
           },
         },
       },
@@ -712,7 +722,10 @@ export class OutlierLibraryService {
       comments: row.comments,
       countsReadAt: row.countsReadAt,
       coverUrl: row.coverUrl,
-      creator: row.creator,
+      creator: {
+        ...row.creator,
+        postedBy: row.creator.postedBy as OutlierPostedBy | null,
+      },
       externalId: row.externalId,
       format: row.format,
       hashtags: row.hashtags,
@@ -752,6 +765,60 @@ export class OutlierLibraryService {
       this.prisma.outlierCreator.count({ where }),
     ]);
     return { withNiche, withoutNiche: total - withNiche };
+  }
+
+  /**
+   * Listed creators nobody has given a niche or asked the model about, with
+   * their listed posts, best post first. One whose last call failed comes
+   * after the ones never tried.
+   */
+  async listCreatorsToNiche(
+    limit: number,
+    now: Date = new Date(),
+  ): Promise<{ id: string; posts: OutlierLibraryPostInput[] }[]> {
+    const { creator, ...listedPost } = listedWhere({}, now);
+    const rows = await this.prisma.outlierCreator.findMany({
+      orderBy: [
+        { nicheCheckedAt: { nulls: 'first', sort: 'asc' } },
+        { id: 'asc' },
+      ],
+      select: {
+        id: true,
+        posts: {
+          orderBy: { rankRatio: 'desc' },
+          select: {
+            captionExcerpt: true,
+            externalId: true,
+            hashtags: true,
+            publishedAt: true,
+            url: true,
+            views: true,
+          },
+          take: NICHE_POSTS_PER_CREATOR,
+          where: listedPost,
+        },
+      },
+      take: limit,
+      where: {
+        ...creator,
+        isDeleted: false,
+        nicheSource: null,
+        nicheTags: { isEmpty: true },
+        posts: { some: listedPost },
+        status: 'active',
+      },
+    });
+    return rows.map(({ id, posts }) => ({
+      id,
+      posts: posts.map(({ captionExcerpt, hashtags, ...post }) => ({
+        ...post,
+        caption: captionExcerpt,
+        hashtags: hashtags.length
+          ? hashtags
+          : // The excerpt may end in the middle of a tag.
+            extractHashtags((captionExcerpt ?? '').replace(CUT_WORD, '')),
+      })),
+    }));
   }
 
   /** One page of the list with the total behind it, for a screen or a tool. */

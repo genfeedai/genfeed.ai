@@ -74,6 +74,15 @@ export const OUTLIER_ACCOUNT_SIZES = ['nano', 'micro', 'mid', 'macro'] as const;
 
 export type OutlierAccountSize = (typeof OUTLIER_ACCOUNT_SIZES)[number];
 
+/**
+ * Who posts from an account: a person, or a company, shop or product. No
+ * platform says so reliably, so the answer comes from the hand list or from
+ * the one model call a creator gets (#12356).
+ */
+export const OUTLIER_POSTED_BY = ['creator', 'brand'] as const;
+
+export type OutlierPostedBy = (typeof OUTLIER_POSTED_BY)[number];
+
 /** What a source calls a post: a TikTok or X video, an Instagram reel, an Instagram or X post. */
 export const OUTLIER_POST_TYPES = ['video', 'reel', 'post'] as const;
 
@@ -87,6 +96,7 @@ export interface OutlierLibraryCreatorInput {
   displayName?: string | null;
   followersCount?: number | null;
   nicheTags?: readonly string[];
+  postedBy?: OutlierPostedBy;
 }
 
 /** One post read from a creator, before its multiple is known. */
@@ -136,6 +146,8 @@ export interface OutlierLibraryListQuery {
   type?: readonly OutlierPostType[];
   /** A post matches when its creator is in any of these bands. */
   accountSize?: readonly OutlierAccountSize[];
+  /** Unknown accounts match neither. */
+  postedBy?: OutlierPostedBy;
   limit?: number;
   offset?: number;
 }
@@ -171,6 +183,8 @@ export interface OutlierLibraryPostRecord {
     followersCount: number | null;
     /** The creator's niche, or empty while none could be told. */
     nicheTags: string[];
+    /** Creator or brand, or null while it is not known. */
+    postedBy: OutlierPostedBy | null;
   };
 }
 
@@ -190,6 +204,7 @@ export interface OutlierLibraryListParams {
   niche?: readonly OutlierNiche[];
   type?: readonly OutlierPostType[];
   accountSize?: readonly OutlierAccountSize[];
+  postedBy?: OutlierPostedBy;
 }
 
 /** Most creators one baseline lookup may name. */
