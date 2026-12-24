@@ -209,7 +209,13 @@ test('an open shell popover closes on route change and stays closed on return', 
   const menu = page.getByRole('listbox');
   await expect(menu.first()).toBeVisible();
 
-  // A link the open menu does not cover.
+  // With its brands closed, the open menu does not cover the Assistant link.
+  const organization = 'Test Organization';
+  const brands = page.getByRole('group', { name: organization });
+  await expect(brands).toBeVisible();
+  await page.getByRole('option', { name: organization }).click();
+  await expect(brands).toBeHidden();
+  await expect(menu.first()).toBeVisible();
   const assistant = page
     .getByTestId('agent-threads-panel-assistant')
     .getByRole('link');
