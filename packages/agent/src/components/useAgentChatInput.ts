@@ -120,6 +120,8 @@ interface UseAgentChatInputParams {
     attachments?: ChatAttachment[],
     options?: ConversationComposerSendOptions,
   ) => boolean | undefined | Promise<boolean | undefined>;
+  /** Signed out: an action needs an account, so it calls this instead. */
+  onAccountNeeded?: () => void;
   onPromoteQueuedFollowUp?: () => void;
   onPromptTextChange?: (text: string) => void;
   hasQueuedFollowUps?: boolean;
@@ -141,6 +143,7 @@ interface UseAgentChatInputParams {
 }
 
 export function useAgentChatInput({
+  onAccountNeeded,
   generationMode = AgentGenerationMode.AUTO,
   generationSettings,
   knowledgeSelection,
@@ -652,6 +655,10 @@ export function useAgentChatInput({
       return;
     }
     if (parsedCommand.kind === 'action') {
+      if (onAccountNeeded) {
+        onAccountNeeded();
+        return;
+      }
       if (!composerShell?.dispatchAction) {
         setActionFeedback(
           'This action is unavailable here. Your draft has been preserved.',
@@ -777,6 +784,7 @@ export function useAgentChatInput({
     isListening,
     isTranscribing,
     isUploading,
+    onAccountNeeded,
     onPromoteQueuedFollowUp,
     onSend,
     pendingInputAction,

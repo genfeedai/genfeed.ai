@@ -578,7 +578,22 @@
     "openInDesktop": "Abrir en Desktop",
     "switchToHosted": "Continuar en la nube",
     "title": "Esta conversación se ejecuta en {runtime}",
-    "webBlocked": "Esta conversación se ejecuta en {runtime}, que solo funciona en Genfeed Desktop. Tu borrador se conserva. Continúa en la nube (usa créditos de Genfeed) o retómala en Genfeed Desktop."
+    "webBlocked": "Esta conversación se ejecuta en {runtime}, que solo funciona en Genfeed Desktop. Tu borrador se conserva. Continúa en la nube (usa créditos de Genfeed) o retómala en Genfeed Desktop.",
+    "remote": {
+      "title": "Los mensajes van a {runtime} en tu ordenador",
+      "notice": "Genfeed Desktop los ejecuta en «{computer}» con tu suscripción a {runtime}.",
+      "offlineTitle": "Tu ordenador está desconectado",
+      "offlineNotice": "No se puede acceder a «{computer}», así que no se puede enviar nada a {runtime}. Tu borrador se conserva. Vuelve cuando esté encendido o continúa en la nube.",
+      "turnOnHint": "Para enviar desde aquí, activa «Mensajes desde otros dispositivos» en Genfeed Desktop, en Ajustes → Desktop.",
+      "problems": {
+        "attachments": "No se pueden enviar archivos adjuntos a tu ordenador. Tu mensaje vuelve a estar en el cuadro.",
+        "busy": "Esta conversación ya está ejecutando un turno. Tu mensaje vuelve a estar en el cuadro.",
+        "failed": "El turno no empezó en «{computer}». Tu mensaje vuelve a estar en el cuadro.",
+        "off": "Los mensajes desde otros dispositivos están desactivados en «{computer}». Tu mensaje vuelve a estar en el cuadro.",
+        "offline": "«{computer}» no respondió. Tu mensaje vuelve a estar en el cuadro.",
+        "stopped": "Detenido."
+      }
+    }
   },
   "runFailureCard": {
     "getCredits": "Obtener más uso",
@@ -785,6 +800,11 @@
     "declined": "Rechazado: {title}",
     "expired": "Ya no está en espera: {title}",
     "notAllowed": "No permitido: {title}",
+    "remote": {
+      "note": "Solicitado en «{computer}». Tu respuesta vale solo para esta solicitud.",
+      "onlyAtComputer": "Una parte no se puede mostrar aquí, así que solo se puede permitir en «{computer}». Aquí puedes rechazarlo.",
+      "submitFailed": "Tu respuesta no llegó a «{computer}». Inténtalo de nuevo."
+    },
     "submitFailed": "No se pudo confirmar tu respuesta con el agente local. Inténtalo de nuevo.",
     "title": "¿Permitir comando local?"
   },

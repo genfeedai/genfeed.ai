@@ -1,132 +1,100 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import { Button } from '@ui/primitives/button';
-import {
-  CalendarDays,
-  ChartPie,
-  Download,
-  LibraryBig,
-  type LucideIcon,
-} from 'lucide-react';
+import type { AppRailItemConfig } from '@genfeedai/contracts/interfaces/ui/app-rail.interface';
 import { useTranslations } from 'next-intl';
+import SidebarSearchTrigger from '@/components/menus/sidebar-search-trigger/SidebarSearchTrigger';
 import {
   APP_RAIL_REGISTRY,
   isAppRailItemEnabled,
 } from '@/components/shell/app-rail/app-rail.registry';
+import RailAccount from '@/components/shell/app-rail/RailAccount';
 import AppSidebarFrame from '@/components/shell/app-sidebar/AppSidebarFrame';
 import AppSidebarMore from '@/components/shell/app-sidebar/AppSidebarMore';
-import NewThreadButton from '@/components/workspace-shell/NewThreadButton';
-import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
-import type {
-  SignedOutSampleSection,
-  SignedOutSidebarProps,
-} from './props/signed-out-start.props';
-import SignedOutAccountLinks from './SignedOutAccountLinks';
+import AgentThreadsPanel from '@/components/workspace-shell/AgentThreadsPanel';
+import type { SignedOutSidebarProps } from './props/signed-out-start.props';
+import { useSignedOutAccount } from './signed-out-account.context';
 
-const SAMPLE_PAGES = [
-  { icon: LibraryBig, id: 'library' },
-  { icon: CalendarDays, id: 'calendar' },
-  { icon: ChartPie, id: 'analytics' },
-] as const satisfies readonly {
-  icon: LucideIcon;
-  id: SignedOutSampleSection;
-}[];
+const AGENT_APP_ID = 'agent';
+const CALENDAR_APP_ID = 'publishing';
+/** The pages a new account starts with, in the signed-in order. */
+const SHOWN_APP_IDS = ['library', CALENDAR_APP_ID, 'analytics'];
 
-/** Apps with a row of their own; Calendar is the publishing app. */
-const SHOWN_APP_IDS: readonly string[] = [
-  'agent',
-  'analytics',
-  'library',
-  'publishing',
-];
-
-/** The rest of the app, with the platform's default switches. */
-const LOCKED_APPS = APP_RAIL_REGISTRY.filter(
-  (app) => !SHOWN_APP_IDS.includes(app.id) && isAppRailItemEnabled(app, {}),
+const SHOWN_APPS = SHOWN_APP_IDS.flatMap((id) =>
+  APP_RAIL_REGISTRY.filter((app) => app.id === id),
 );
 
-/** The app's own sidebar, with sample pages and the ways into an account. */
+/** The rest of the app, with the platform's default switches. */
+const MORE_APPS = APP_RAIL_REGISTRY.filter(
+  (app) =>
+    app.id !== AGENT_APP_ID &&
+    !SHOWN_APP_IDS.includes(app.id) &&
+    isAppRailItemEnabled(app, {}),
+);
+
+/** The app's own sidebar with no threads in it. Its pages lead to sign-in. */
 export default function SignedOutSidebar({
-  isDesktop,
-  onNavigate,
-  section,
-  signInHref,
-  signUpHref,
+  isNewThreadOpen,
+  onClose,
+  onNewThread,
 }: SignedOutSidebarProps) {
   const t = useTranslations('common.signedOutStart');
+  const translate = useTranslations('common.appSidebar');
   const translateRail = useTranslations('common.appRail');
-  const translateThreads = useTranslations('common.agentThreads');
+  const translateSidebar = useTranslations('common.sidebar');
+  const { onSignIn, signInHref, signUpHref } = useSignedOutAccount();
+
+  const toPage = (app: AppRailItemConfig) => ({
+    href: signInHref,
+    icon: app.icon,
+    id: app.id,
+    label:
+      app.id === CALENDAR_APP_ID
+        ? translate('calendar')
+        : translateRail(app.label),
+  });
 
   return (
     <AppSidebarFrame
       footer={
-        <div className="flex flex-col gap-2">
-          {isDesktop ? null : (
-            <Button
-              asChild
-              className="hidden md:inline-flex"
-              size={ButtonSize.SM}
-              variant={ButtonVariant.GHOST}
-              withWrapper={false}
-            >
-              <a
-                href={DESKTOP_DOWNLOAD_URL}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                <Download aria-hidden="true" className="size-4" />
-                {t('getMacApp')}
-              </a>
-            </Button>
-          )}
-          <SignedOutAccountLinks
-            isDesktop={isDesktop}
-            signInHref={signInHref}
-            signUpHref={signUpHref}
-          />
-        </div>
+        <RailAccount
+          orientation="row"
+          signedOut={{ onSignIn, signInHref, signUpHref }}
+        />
       }
-      label={t('navLabel')}
+      label={translate('navigation')}
       more={
         <AppSidebarMore
-          pages={LOCKED_APPS.map((app) => {
-            const label = translateRail(app.label);
+          pages={MORE_APPS.map((app) => {
+            const page = toPage(app);
             return {
+              ...page,
               description: translateRail(app.description),
               group: app.group,
-              href: signInHref,
-              icon: app.icon,
-              id: app.id,
               isKept: false,
-              label,
-              lockedLabel: t('locked', { page: label }),
-              onOpen: onNavigate,
+              lockedLabel: t('locked', { page: page.label }),
             };
           })}
         />
       }
-      pages={SAMPLE_PAGES.map(({ icon, id }) => ({
-        href: `${APP_ROUTES.LOGIN_START}?section=${id}`,
-        icon,
-        id,
-        isActive: section === id,
-        label: t(id),
-        onOpen: onNavigate,
-      }))}
+      pages={SHOWN_APPS.map(toPage)}
+      search={
+        onClose ? (
+          <SidebarSearchTrigger label={translateSidebar('search')} />
+        ) : undefined
+      }
     >
-      <div className="flex h-10 shrink-0 items-center px-2">
-        <h2 className="min-w-0 flex-1 truncate px-2 text-xs font-medium text-muted-foreground">
-          {translateThreads('title')}
-        </h2>
-        <NewThreadButton
-          href={APP_ROUTES.LOGIN_START}
-          isActive={section === 'new'}
-          onOpen={onNavigate}
-        />
-      </div>
-      <p className="px-4 text-sm text-muted-foreground">{t('threadsEmpty')}</p>
+      <AgentThreadsPanel
+        assistantHref={signInHref}
+        getThreadHref={() => signInHref}
+        isNewThreadOpen={isNewThreadOpen}
+        newThreadHref={APP_ROUTES.LOGIN_START}
+        onNewThread={() => {
+          onNewThread();
+          onClose?.();
+        }}
+        threads={[]}
+      />
     </AppSidebarFrame>
   );
 }

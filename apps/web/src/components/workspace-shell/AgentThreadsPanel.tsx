@@ -721,7 +721,7 @@ export default function AgentThreadsPanel({
           {FOOT_GROUPS.map((key) => renderFoldedGroup(key, true))}
         </div>
       ) : null}
-      {dialogThread && dialog?.kind === 'share' ? (
+      {apiService && dialogThread && dialog?.kind === 'share' ? (
         <LazyAgentThreadShareActionDialog
           apiService={apiService}
           isMembersFailed={isMembersFailed}
@@ -733,7 +733,7 @@ export default function AgentThreadsPanel({
           thread={dialogThread}
         />
       ) : null}
-      {dialogThread && dialog?.kind === 'handoff' ? (
+      {apiService && dialogThread && dialog?.kind === 'handoff' ? (
         <LazyAgentThreadHandoffDialog
           apiService={apiService}
           isOpen

@@ -171,6 +171,8 @@ export const MODEL_KEYS = {
     'fal-ai/kling-video/v3/standard/image-to-video',
   FAL_PIXVERSE_V6: 'fal-ai/pixverse/v6',
   FAL_SEEDANCE_2_0: 'fal-ai/seedance-2.0',
+  FAL_BYTEDANCE_SEEDANCE_2_0_MINI:
+    'fal/bytedance/seedance-2.0/mini/reference-to-video',
   FAL_BYTEDANCE_SEEDANCE_2_6: 'fal/bytedance/seedance-2.6/text-to-video',
   FAL_GOOGLE_GEMINI_OMNI_FLASH: 'fal/google/gemini-omni-flash',
   FAL_HEYGEN_VIDEO: 'fal/heygen/heygen-video/text-to-video',

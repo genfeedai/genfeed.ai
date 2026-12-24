@@ -1,5 +1,6 @@
 import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import type { LabelLockService } from '@files/services/label-lock/label-lock.service';
+import type { OrbitBlockoutService } from '@files/services/orbit-blockout/orbit-blockout.service';
 import type { UploadService } from '@files/services/upload/upload.service';
 import { VideoComposeService } from '@files/services/video-compose/video-compose.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -62,12 +63,19 @@ function buildService(options: { isEncoderBroken?: boolean } = {}) {
       disk.files.set(request.outputPath as string, Buffer.from('labelled'));
     },
   };
+  const orbitBlockout = {
+    render: async (scene: unknown, outputPath: string) => {
+      calls.push({ args: [scene], name: 'orbitBlockout' });
+      disk.files.set(outputPath, Buffer.from('blockout'));
+    },
+  };
   const silent = () => undefined;
   const service = new VideoComposeService(
     ffmpeg as unknown as FFmpegService,
     createMockLogger({ error: silent, log: silent, warn: silent }),
     upload as unknown as UploadService,
     labelLock as unknown as LabelLockService,
+    orbitBlockout as unknown as OrbitBlockoutService,
     undefined,
   );
   return { calls, service, uploads };
@@ -236,5 +244,48 @@ describe('VideoComposeService', () => {
       }),
     ).rejects.toMatchObject({ message: 'encoder failed' });
     expect(disk.files.size).toBe(0);
+  });
+
+  const blockout = {
+    characters: 2,
+    durationSeconds: 8,
+    height: 1280,
+    move: 'snap' as const,
+    outputKey: 'out-1.mp4',
+    width: 720,
+  };
+
+  it('draws a blockout without downloading anything and uploads it', async () => {
+    const { calls, service, uploads } = buildService();
+
+    await expect(service.orbitBlockout(blockout)).resolves.toMatchObject({
+      duration: 8,
+      s3Key: 'out-1.mp4',
+    });
+    const { outputKey: _outputKey, ...scene } = blockout;
+    expect(calls).toEqual([{ args: [scene], name: 'orbitBlockout' }]);
+    expect(uploads).toEqual([
+      { key: 'out-1.mp4', source: Buffer.from('blockout') },
+    ]);
+    expect(disk.downloads).toEqual([]);
+    expect(disk.files.size).toBe(0);
+  });
+
+  it.each([
+    { characters: 0 },
+    { characters: 4 },
+    { characters: 1.5 },
+    { durationSeconds: 3 },
+    { durationSeconds: 16 },
+    { move: 'spin' as never },
+    { width: 721 },
+    { height: 8000 },
+  ])('refuses a blockout with %o', async (change) => {
+    const { calls, service } = buildService();
+
+    await expect(
+      service.orbitBlockout({ ...blockout, ...change }),
+    ).rejects.toThrow(HttpException);
+    expect(calls).toEqual([]);
   });
 });

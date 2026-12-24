@@ -78,6 +78,7 @@ import {
 } from './cli-agent-workspace-folder.util';
 import type { DesktopCloudThreadMessage } from './cloud.service';
 import type { DesktopDevice } from './desktop-device.service';
+import type { DesktopRemotePermissions } from './desktop-remote-permissions';
 
 export { classifyDesktopCliAgentFailure, parseDesktopCliAgentTurnRequest };
 
@@ -131,6 +132,12 @@ type DesktopCliAgentLocalControlPlane = Pick<
   | 'recordRunStart'
 >;
 
+/** What a turn may ask at this computer before it starts. */
+export type DesktopCliAgentTurnQuestions = Pick<
+  DesktopCliAgentRuntimeServiceOptions,
+  'confirmContinueHere' | 'confirmWorkspaceFolder'
+>;
+
 export interface DesktopCliAgentRuntimeServiceOptions
   extends CliAgentWorkspaceFolderOptions {
   cloud: DesktopCliAgentCloudClient;
@@ -144,6 +151,7 @@ export interface DesktopCliAgentRuntimeServiceOptions
   /** Asks the member to move a thread here from another computer. */
   confirmContinueHere?: () => Promise<boolean>;
   getDevice: () => Promise<DesktopDevice>;
+  onDeviceRemoved?: () => Promise<void>;
   /** How often a running turn renews its hold on the thread (tests). */
   holdRenewMs?: number;
   getMcpEndpoint: () => string;
@@ -154,6 +162,7 @@ export interface DesktopCliAgentRuntimeServiceOptions
   log?: (level: 'error' | 'info', message: string) => void;
   maxConcurrentTurns?: number;
   now?: () => Date;
+  permissionObserver?: Pick<DesktopRemotePermissions, 'opened' | 'settled'>;
   resolveAdapter?: (
     runtime: DesktopCliAgentRuntimeDefinition,
   ) => Promise<LocalAgentProviderAdapter>;
@@ -198,7 +207,11 @@ interface ActiveCliTurn {
  * each finished turn is appended to the Genfeed thread (no credit billing).
  */
 export class DesktopCliAgentRuntimeService {
-  private readonly permissionBroker = new AcpPermissionBroker();
+  private readonly permissionBroker = new AcpPermissionBroker({
+    onOpened: (prompt) => this.options.permissionObserver?.opened(prompt),
+    onSettled: (requestId) =>
+      this.options.permissionObserver?.settled(requestId),
+  });
   private readonly sessionManager = new AcpSessionManager();
   private readonly acpAdapter = new AcpProviderAdapter(
     this.sessionManager,
@@ -253,6 +266,7 @@ export class DesktopCliAgentRuntimeService {
   async startTurn(
     rawRequest: unknown,
     emit: (event: IDesktopCliAgentTurnEvent) => void,
+    questions: DesktopCliAgentTurnQuestions = this.options,
   ): Promise<IDesktopCliAgentTurnHandle> {
     const request = parseDesktopCliAgentTurnRequest(rawRequest);
     const generation = this.sessionGeneration;
@@ -291,7 +305,7 @@ export class DesktopCliAgentRuntimeService {
         ? await confirmCliAgentWorkspaceFolder(
             request.workspaceFolder,
             runtime,
-            this.options,
+            { ...this.options, ...questions },
           )
         : null;
 
@@ -315,7 +329,7 @@ export class DesktopCliAgentRuntimeService {
         throw new DesktopCliAgentRequestError('Session changed.');
       if (!pending.isCancelled) {
         hold = await holdCliAgentThread(
-          this.options,
+          { ...this.options, ...questions },
           thread.id,
           request.turnId,
         );

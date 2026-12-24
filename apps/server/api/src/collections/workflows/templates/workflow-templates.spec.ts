@@ -1,7 +1,7 @@
 import { listSystemWorkflowCatalog } from '@api/collections/workflows/system-workflow-catalog';
 import { ENGINE_VERIFIED_TEMPLATE_IDS } from '@api/collections/workflows/templates/__fixtures__/engine-verified-template-ids';
-import { SHOWCASE_WORKFLOW_TEMPLATE_IDS } from '@api/collections/workflows/templates/showcase-workflow-template-ids';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
+import { SHOWCASE_WORKFLOW_TEMPLATE_IDS } from '@genfeedai/contracts/constants/showcase-workflow-template-ids.constant';
 import { describe, expect, it } from 'vitest';
 
 const UNRESOLVED_TEMPLATE_PLACEHOLDER = /\$\{[^}]+\}/;

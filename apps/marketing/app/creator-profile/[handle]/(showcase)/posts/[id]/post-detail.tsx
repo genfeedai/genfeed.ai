@@ -2,6 +2,7 @@ import ArticleContent from '@creator/(showcase)/articles/[slug]/article-content'
 import { ArticleAbout } from '@creator/(showcase)/articles/[slug]/article-detail';
 import ArticleOutline from '@creator/(showcase)/articles/[slug]/article-outline';
 import { buildArticleSections } from '@creator/(showcase)/articles/[slug]/article-sections';
+import { brandAvatarSrc } from '@data/brand-avatar';
 import { stringifyJsonLd } from '@data/json-ld';
 import { postMediaRenditionPath } from '@data/post-media-rendition';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
@@ -180,7 +181,7 @@ export default function PostDetail({
                   alt={`${name} logo`}
                   name={name}
                   size="md"
-                  src={brand.logoUrl}
+                  src={brandAvatarSrc(brand)}
                 />
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-semibold text-foreground">

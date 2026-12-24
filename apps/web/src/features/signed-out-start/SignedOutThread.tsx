@@ -1,174 +1,184 @@
 'use client';
 
+import { AgentChatEmptyState } from '@genfeedai/agent/components/AgentChatEmptyState';
+import { AgentChatInput } from '@genfeedai/agent/components/AgentChatInput';
+import { AgentChatMessage } from '@genfeedai/agent/components/AgentChatMessage';
 import {
-  ButtonSize,
-  ButtonVariant,
-  CardGap,
-  CardPadding,
-  CardVariant,
-} from '@genfeedai/contracts';
-import Card from '@ui/card/Card';
+  AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS,
+  AGENT_CONVERSATION_SCROLL_CLASS,
+  AGENT_CONVERSATION_TRACK_CLASS,
+} from '@genfeedai/agent/constants/conversation-layout.constant';
+import type { ConversationComposerSendOptions } from '@genfeedai/agent/models/conversation-composer.model';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import type {
+  ChatAttachment,
+  DragHandlers,
+} from '@genfeedai/props/ui/attachments.props';
+import { cn } from '@helpers/formatting/cn/cn.util';
+import PromptBarContainer from '@ui/layout/prompt-bar-container/PromptBarContainer';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { Download } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useRef } from 'react';
+import type { DragEvent } from 'react';
+import { AgentStartScreenView } from '@/features/agents/start-screen/AgentStartScreenView';
+import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
 import type { SignedOutThreadProps } from './props/signed-out-start.props';
-import SignedOutComposer from './SignedOutComposer';
+import { useSignedOutAccount } from './signed-out-account.context';
 
-const SUGGESTION_KEYS = [
-  'suggestions.reel',
-  'suggestions.clips',
-  'suggestions.trends',
-  'suggestions.weekly',
-] as const;
+const NO_DRAG = { isActive: false };
+
+function doNothing() {}
+
+function getNoAttachments(): ChatAttachment[] {
+  return [];
+}
 
 function scrollReplyIntoView(reply: HTMLDivElement | null) {
   reply?.scrollIntoView({ block: 'nearest' });
 }
 
+/** The agent's new thread and its first messages, up to the sign-in step. */
 export default function SignedOutThread({
-  draft,
-  isDesktop,
   messages,
   onDraftChange,
   onSend,
-  signInHref,
+  techniques,
 }: SignedOutThreadProps) {
   const t = useTranslations('common.signedOutStart');
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const translateStart = useTranslations('common.agentWorkspace.start');
+  const translateChat = useTranslations('agent.fullPage');
+  const isDesktop = useIsDesktopClient();
+  const { onSignIn, signInHref } = useSignedOutAccount();
 
-  function sendDraft() {
-    const message = draft.trim();
-    if (message) {
-      onSend(message);
-      onDraftChange('');
-    }
-  }
-
-  function fillDraft(suggestion: string) {
-    onDraftChange(suggestion);
-    textareaRef.current?.focus();
-  }
-
-  const composer = (
-    <SignedOutComposer
-      onChange={onDraftChange}
-      onSend={sendDraft}
-      textareaRef={textareaRef}
-      value={draft}
-    />
-  );
+  // A dropped or pasted file needs an account, like the attach button.
+  const ignoreDrag = (event: DragEvent<HTMLDivElement>) =>
+    event.preventDefault();
+  const dragHandlers: DragHandlers = {
+    onDragEnter: ignoreDrag,
+    onDragLeave: ignoreDrag,
+    onDragOver: ignoreDrag,
+    onDrop: (event) => {
+      event.preventDefault();
+      onSignIn();
+    },
+  };
+  const composerProps = {
+    addFiles: onSignIn,
+    clearAllAttachments: doNothing,
+    dragHandlers,
+    dragState: NO_DRAG,
+    getCompletedAttachments: getNoAttachments,
+    onAccountNeeded: onSignIn,
+    onPromptTextChange: onDraftChange,
+    onSend: (
+      content: string,
+      _mentions?: unknown,
+      _attachments?: unknown,
+      options?: ConversationComposerSendOptions,
+    ) => {
+      onSend(content, options);
+      return true;
+    },
+    onStop: doNothing,
+    placeholder: translateChat('placeholder'),
+    removeAttachment: doNothing,
+  };
 
   if (messages.length === 0) {
     return (
-      <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col justify-center gap-5 px-4 py-8">
-        <h1 className="text-center text-2xl font-semibold">{t('title')}</h1>
-        {composer}
-        <div className="grid gap-2 sm:grid-cols-2">
-          {SUGGESTION_KEYS.map((key) => (
-            <Button
-              key={key}
-              className="h-auto min-h-9 justify-start whitespace-normal text-left"
-              onClick={() => fillDraft(t(key))}
-              variant={ButtonVariant.SECONDARY}
-              withWrapper={false}
-            >
-              {t(key)}
-            </Button>
-          ))}
-        </div>
-        {isDesktop ? null : (
-          <Card
-            as="section"
-            bodyClassName="flex-row flex-wrap items-center justify-between"
-            gap={CardGap.MD}
-          >
-            <div className="text-sm">
-              <h2 className="font-medium">{t('macTitle')}</h2>
-              <p className="text-muted-foreground">{t('macDescription')}</p>
-            </div>
-            <Button
-              asChild
-              size={ButtonSize.SM}
-              variant={ButtonVariant.SECONDARY}
-              withWrapper={false}
-            >
-              <a
-                href={DESKTOP_DOWNLOAD_URL}
-                rel="noopener noreferrer"
-                target="_blank"
-              >
-                <Download aria-hidden="true" className="size-4" />
-                {t('download')}
-              </a>
-            </Button>
-          </Card>
-        )}
-      </div>
+      <AgentChatEmptyState
+        {...composerProps}
+        chatAttachments={[]}
+        emptyStateTitle={translateStart('title')}
+        isAttachmentUploading={false}
+        isBusy={false}
+        isComposerVisible
+        isReadOnly={false}
+        isRunActive={false}
+        isWideLayout
+        startScreen={
+          <AgentStartScreenView
+            onSend={onSend}
+            quickCreateHref={signInHref}
+            techniques={techniques}
+          />
+        }
+      />
     );
   }
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-2xl flex-col gap-4 px-4 py-4">
-      <div className="scroll-fade-bottom flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-        <ol className="flex flex-col gap-3">
-          {messages.map((message, index) => (
-            <Card
-              // biome-ignore lint/suspicious/noArrayIndexKey: messages are only ever appended, and two can be equal
-              key={index}
-              as="li"
-              className="w-fit max-w-[85%] self-end"
-              gap={CardGap.NONE}
-              padding={CardPadding.SM}
-              variant={CardVariant.INSET}
-            >
-              <p className="ph-no-capture ph-mask whitespace-pre-wrap break-words text-sm leading-6">
-                {message}
-              </p>
-            </Card>
-          ))}
-        </ol>
+    <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <div className={AGENT_CONVERSATION_SCROLL_CLASS}>
         <div
-          key={messages.length}
-          ref={scrollReplyIntoView}
-          className="flex flex-col gap-3"
+          className={cn(
+            AGENT_CONVERSATION_TRACK_CLASS,
+            'grow space-y-1 pt-4 pb-8',
+          )}
         >
-          <InlineMessage>{t('notSignedIn')}</InlineMessage>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              asChild
-              size={ButtonSize.SM}
-              variant={ButtonVariant.DEFAULT}
-              withWrapper={false}
-            >
-              <Link href={signInHref}>{t('signInAndBuy')}</Link>
-            </Button>
-            {isDesktop ? null : (
+          <div className="ph-no-capture ph-mask">
+            {messages.map((message, index) => (
+              <AgentChatMessage
+                key={message.id}
+                message={{ ...message, role: 'user', threadId: 'signed-out' }}
+                messageIndex={index}
+                showFooter={false}
+              />
+            ))}
+          </div>
+          <div
+            key={messages.length}
+            ref={scrollReplyIntoView}
+            className="flex flex-col gap-3"
+          >
+            <InlineMessage>{t('notSignedIn')}</InlineMessage>
+            <div className="flex flex-wrap gap-2">
               <Button
                 asChild
                 size={ButtonSize.SM}
-                variant={ButtonVariant.SECONDARY}
+                variant={ButtonVariant.DEFAULT}
                 withWrapper={false}
               >
-                <a
-                  href={DESKTOP_DOWNLOAD_URL}
-                  rel="noopener noreferrer"
-                  target="_blank"
-                >
-                  {t('getMacApp')}
-                </a>
+                <Link href={signInHref}>{t('signInAndBuy')}</Link>
               </Button>
-            )}
+              {isDesktop ? null : (
+                <Button
+                  asChild
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.SECONDARY}
+                  withWrapper={false}
+                >
+                  <a
+                    href={DESKTOP_DOWNLOAD_URL}
+                    rel="noopener noreferrer"
+                    target="_blank"
+                  >
+                    {t('getMacApp')}
+                  </a>
+                </Button>
+              )}
+            </div>
+            <InlineMessage role="none" size="xs" tone="muted">
+              {t('messageKept')}
+            </InlineMessage>
           </div>
-          <InlineMessage role="none" size="xs" tone="muted">
-            {t('messageKept')}
-          </InlineMessage>
         </div>
       </div>
-      {composer}
+      <div className="relative z-20 shrink-0 bg-background">
+        <PromptBarContainer
+          className={cn(
+            'w-full min-w-0 max-w-full',
+            AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS,
+          )}
+          layoutMode="surface-fixed"
+          maxWidth="full"
+          zIndex={40}
+        >
+          <AgentChatInput {...composerProps} />
+        </PromptBarContainer>
+      </div>
     </div>
   );
 }

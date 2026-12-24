@@ -125,6 +125,23 @@
       "taken": "Ce compte de chat est connecté à un autre compte ou espace de travail Genfeed. Envoyez d’abord /unlink dans le chat.",
       "takenX": "Ce compte X est connecté à un autre compte ou espace de travail Genfeed. Déconnectez-le d’abord de là.",
       "confirmError": "Le compte n’a pas été connecté. Réessayez."
+    },
+    "computers": {
+      "title": "Ordinateurs",
+      "description": "Ordinateurs sur lesquels vous avez lancé Claude Code ou un autre agent local avec Genfeed Desktop. Vous seul les voyez.",
+      "online": "En ligne",
+      "lastSeen": "Vu pour la dernière fois le {date}",
+      "added": "ajouté le {date}",
+      "messagesOn": "Les messages depuis d’autres appareils sont activés.",
+      "messagesOff": "Les messages depuis d’autres appareils sont désactivés.",
+      "turnOff": "Désactiver les messages",
+      "remove": "Retirer",
+      "removeLabel": "Retirer {name}",
+      "turnOffLabel": "Désactiver les messages vers {name}",
+      "confirmTitle": "Retirer {name} ?",
+      "confirmDescription": "Ce qu’il exécute s’arrête, et il ne pourra plus rien exécuter tant que vous ne vous y reconnectez pas à Genfeed Desktop. Vos conversations restent.",
+      "cancel": "Annuler",
+      "error": "Cela n’a pas fonctionné. Réessayez."
     }
   },
   "members": {

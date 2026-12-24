@@ -5751,6 +5751,84 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-12-14T00:00:00.000Z',
   },
   {
+    endpoint: 'bytedance/seedance-2.0/mini/reference-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'video-token',
+        unitPriceUsd: 7e-6,
+        when: { framesPerSecond: 24, resolution: '480p', hasVideoInput: false },
+        isPerOutput: true,
+      },
+      {
+        component: 'reference-video',
+        unit: 'input-video-token',
+        unitPriceUsd: 7e-6,
+        when: { framesPerSecond: 24, resolution: '480p', hasVideoInput: false },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'video-token',
+        unitPriceUsd: 4.2e-6,
+        when: { framesPerSecond: 24, resolution: '480p', hasVideoInput: true },
+        isPerOutput: true,
+      },
+      {
+        component: 'reference-video',
+        unit: 'input-video-token',
+        unitPriceUsd: 4.2e-6,
+        when: { framesPerSecond: 24, resolution: '480p', hasVideoInput: true },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'video-token',
+        unitPriceUsd: 7e-6,
+        when: { framesPerSecond: 24, resolution: '720p', hasVideoInput: false },
+        isPerOutput: true,
+      },
+      {
+        component: 'reference-video',
+        unit: 'input-video-token',
+        unitPriceUsd: 7e-6,
+        when: { framesPerSecond: 24, resolution: '720p', hasVideoInput: false },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'video-token',
+        unitPriceUsd: 4.2e-6,
+        when: { framesPerSecond: 24, resolution: '720p', hasVideoInput: true },
+        isPerOutput: true,
+      },
+      {
+        component: 'reference-video',
+        unit: 'input-video-token',
+        unitPriceUsd: 4.2e-6,
+        when: { framesPerSecond: 24, resolution: '720p', hasVideoInput: true },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl:
+      'https://fal.ai/models/bytedance/seedance-2.0/mini/reference-to-video',
+    variantRules: [
+      {
+        criterionTitle: 'Video references',
+        selectorKey: 'hasVideoInput',
+        derive: {
+          kind: 'presence',
+          field: 'video_urls',
+          fieldType: 'array',
+          whenPresent: true,
+          whenAbsent: false,
+        },
+      },
+    ],
+    verifiedAt: '2026-12-23T00:00:00.000Z',
+  },
+  {
     endpoint: 'bytedance/seedance-2.6/image-to-video',
     provider: 'fal',
     rates: [

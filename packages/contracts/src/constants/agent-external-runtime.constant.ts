@@ -89,5 +89,8 @@ export const AGENT_LOCAL_TURN_LIVE_MAX_TEXT = 20_000;
 export const AGENT_THREAD_ON_OTHER_COMPUTER_CODE =
   'agent_thread_on_other_computer';
 
+/** Error code for a computer its member removed. Signing in again adds it back. */
+export const AGENT_DEVICE_REMOVED_CODE = 'agent_device_removed';
+
 /** Tells the computer that runs a turn to stop it, over the thread's socket. */
 export const AGENT_LOCAL_TURN_STOP_EVENT_TYPE = 'agent:local_turn_stop';

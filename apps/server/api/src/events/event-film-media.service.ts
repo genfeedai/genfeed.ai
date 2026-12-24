@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { ProviderGenerationFailedError } from '@api/collections/ingredients/errors/provider-generation-failed.error';
 import {
   fitScore,
   radioMix,
@@ -36,6 +37,7 @@ import {
   calculateAgentProviderCostUsd,
   filmSceneCount,
   getAgentChatModel,
+  LOWEST_COST_VIDEO_MODEL_KEY,
   MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
 import type { EventFilmItem, EventOrder } from '@genfeedai/prisma';
@@ -54,8 +56,16 @@ import { downloadBounded } from '@libs/security/bounded-download';
 
 import { z } from 'zod';
 
-/** Failed runs of a paid film before a widescreen picture is given up; two runs are left to render. */
-const WIDE_RUNS = 4;
+/** What a shot costs us, in cents per second. */
+const SHOT_CENTS = 9.4;
+const TEST_SHOT_CENTS = 0.5;
+
+/**
+ * An order paid with a full discount is one of our own tests: only we issue
+ * those codes. It runs every step, on the cheapest models that can do the work.
+ */
+const isTestOrder = (order: FilmOrder) =>
+  Boolean(order.paidAt) && order.amountCents === 0;
 
 type Submitted = (id: string) => Promise<void>;
 export interface FilmResult {
@@ -192,11 +202,15 @@ export class EventFilmMediaService {
   /**
    * What a picture is drawn from. The poster starts from the buyer's photos. A
    * scene copies the characters of that poster, so the film shows the people the
-   * buyer paid for, and a widescreen frame redraws its own approved scene.
+   * buyer paid for. A widescreen frame redraws its own approved scene, with the
+   * poster for whoever the wider view brings into the picture.
    */
   private async sources(order: FilmOrder, kind: string, position: number) {
     if (kind === 'wide')
-      return [await this.sign(this.approvedScene(order, position))];
+      return [
+        await this.sign(this.approvedScene(order, position)),
+        await this.sign(this.stored(order, 'cover')),
+      ];
     const photos = await this.reference(order);
     return [
       ...(kind === 'still'
@@ -216,7 +230,9 @@ export class EventFilmMediaService {
         const scene =
           film.phase === 'scenes' ? this.scene(order, position) : null;
         const kind = isWide ? 'wide' : scene ? 'still' : 'cover';
-        const model = z.string().parse(input.model);
+        const model = isTestOrder(order)
+          ? MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3
+          : z.string().parse(input.model);
         const paint: Parameters<typeof checkpoint>[1] = async (
           item,
           onSubmitted,
@@ -253,7 +269,7 @@ export class EventFilmMediaService {
           return {
             ...scene,
             ...(await this.cast.keep(
-              sourceUrls[0],
+              await this.sign(this.stored(order, 'cover')),
               await this.sign(picture.storageKey),
               picture,
               (correction) => draw(`${prompt} ${correction}`, null),
@@ -268,14 +284,14 @@ export class EventFilmMediaService {
               classifyEventFailure(
                 error instanceof Error ? error.message : String(error),
               ) === 'photo';
-            // The paid film never waits for its TV pictures: this scene then
-            // keeps its approved one, which the TV film shows as it is.
-            if (!isWide || !(isRefused || film.attempts >= WIDE_RUNS))
-              throw error;
-            return {
-              costCents: 0,
-              storageKey: this.approvedScene(order, position),
-            };
+            // The buyer cannot change a widescreen frame, and the scene it
+            // redraws was accepted before, so a refusal is tried again.
+            if (isWide && isRefused)
+              throw new ProviderGenerationFailedError(
+                item.predictionId ?? '',
+                'Widescreen frame was not drawn',
+              );
+            throw error;
           }
         });
         return {
@@ -326,16 +342,21 @@ export class EventFilmMediaService {
       case 'story.poster-overlay':
         return this.illustrate(order, step);
       case 'videoGen': {
-        const still = film.items
-          .filter((i) => i.kind === 'still' && i.motionPrompt)
-          .sort((a, b) => a.position - b.position)[position];
+        // The storyboard picture that opens the shot, in the format of the film.
+        const isWide = step.workflowKey === 'story-film-widescreen';
+        const frame = film.items.find(
+          (i) =>
+            i.kind === (isWide ? 'wide' : 'still') && i.position === position,
+        );
         if (
-          !still?.storageKey ||
+          !frame?.storageKey ||
           input.model !== MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH
         )
           throw new Error('Invalid motion scene');
+        const isTest = isTestOrder(order);
+        const model = isTest ? LOWEST_COST_VIDEO_MODEL_KEY : input.model;
         const clip = await checkpoint(
-          'clip',
+          isWide ? 'wideClip' : 'clip',
           async (item, onSubmitted) => {
             const seconds = z
               .number()
@@ -350,24 +371,27 @@ export class EventFilmMediaService {
                   film.answers,
                   z.string().min(1).parse(input.prompt),
                 ),
-                start_image: await this.url(still),
+                ...(isTest
+                  ? { draft: true, image: await this.url(frame) }
+                  : { start_image: await this.url(frame) }),
               },
-              model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+              model,
               onSubmitted,
               requestId: order.id,
               resumeExternalId: item.predictionId,
             });
             return {
               durationMs: seconds * 1000,
-              costCents: Math.round(seconds * 9.4),
+              costCents: Math.ceil(
+                seconds * (isTest ? TEST_SHOT_CENTS : SHOT_CENTS),
+              ),
               storageKey: await this.store(data, 'videos', 'video/mp4', 'mp4'),
             };
           },
-          still.position,
         );
         return {
           id: clip.id,
-          model: input.model,
+          model,
           provider: 'replicate',
           status: 'completed',
           videoUrl: await this.url(clip),
@@ -521,9 +545,9 @@ export class EventFilmMediaService {
   private scene(order: FilmOrder, position: number) {
     const item = order.film.items.find((row) => row.kind === 'script');
     const count = filmSceneCount(order.film.tier);
-    const scene = storySchema(count).parse(JSON.parse(item?.narration ?? ''))
-      .scenes[position];
-    return { ...scene, motionPrompt: scene.motionPrompt || null };
+    return storySchema(count).parse(JSON.parse(item?.narration ?? '')).scenes[
+      position
+    ];
   }
   private approvedScene(order: FilmOrder, position: number) {
     const key = order.film.items.find(
@@ -561,7 +585,11 @@ export class EventFilmMediaService {
       this.queue,
       this.config.ingredientsEndpoint,
       { organizationId: '', userId: '' },
-      { ...order.film, musicCredit: filmScoreCredit(order.film) },
+      {
+        ...order.film,
+        musicCredit: filmScoreCredit(order.film),
+        sceneCount: filmSceneCount(order.film.tier),
+      },
       item,
       onSubmitted,
       title,

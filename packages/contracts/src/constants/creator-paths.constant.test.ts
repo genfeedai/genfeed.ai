@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   articleHandle,
   creatorAnalyticsPath,
+  creatorArticleMediaPath,
   creatorArticlePath,
   creatorArticlePreviewPath,
   creatorArticlesPath,
+  creatorAvatarPath,
   creatorPostPath,
   creatorPostsPath,
   creatorProfilePath,
@@ -19,12 +21,21 @@ describe('creator-paths.constant', () => {
     );
   });
 
+  it('names the logo in the avatar address', () => {
+    expect(creatorAvatarPath('genfeedai', 'logo-1')).toBe(
+      '/@genfeedai/avatar/logo-1.webp',
+    );
+  });
+
   it('nests articles and their previews under the handle', () => {
     expect(creatorArticlePath('genfeedai', 'launch-week')).toBe(
       '/@genfeedai/articles/launch-week',
     );
     expect(creatorArticlePreviewPath('genfeedai', 'launch-week')).toBe(
       '/@genfeedai/articles/launch-week/preview',
+    );
+    expect(creatorArticleMediaPath('genfeedai', 'launch-week', 'ing-1')).toBe(
+      '/@genfeedai/articles/launch-week/media/ing-1',
     );
   });
 

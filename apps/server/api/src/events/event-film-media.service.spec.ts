@@ -1,3 +1,4 @@
+import { ProviderGenerationFailedError } from '@api/collections/ingredients/errors/provider-generation-failed.error';
 import { EventFilmCastService } from '@api/events/event-film-cast.service';
 import type { EventFilmCheckpointService } from '@api/events/event-film-checkpoint.service';
 import {
@@ -11,6 +12,7 @@ const POSTER = 'ingredients/images/poster.jpg';
 const PHOTO = 'ingredients/images/photo.jpg';
 const scenes = Array.from({ length: filmSceneCount('classic') }, (_, i) => ({
   imagePrompt: `Scene ${i}`,
+  motionPrompt: `Shot ${i}`,
   narration: `Line ${i}`,
 }));
 const stills = scenes.map((_, position) => ({
@@ -150,14 +152,17 @@ describe('the pictures of a story film', () => {
     ]);
   });
 
-  it('redraws an approved scene wide from that same scene', async () => {
+  it('redraws an approved scene wide from that same scene and the cast of the poster', async () => {
     const { input, kinds } = await draw('render', 'story-film-widescreen', 2, [
       PHOTO,
     ]);
     expect(kinds).toEqual(['wide']);
     expect(input).toMatchObject({
       aspect_ratio: '16:9',
-      image_input: ['https://signed.test/ingredients/images/still-2.jpg'],
+      image_input: [
+        'https://signed.test/ingredients/images/still-2.jpg',
+        `https://signed.test/${POSTER}`,
+      ],
     });
   });
 
@@ -169,20 +174,21 @@ describe('the pictures of a story film', () => {
     ).rejects.toThrow('Missing approved scene');
   });
 
-  it('keeps the approved scene when its wide picture is refused or an outage lasts', async () => {
-    const wide = (failure: string, attempts: number) =>
-      draw('render', 'story-film-widescreen', 2, [], { attempts, failure });
-    const approved = {
-      imageUrl: 'https://signed.test/ingredients/images/still-2.jpg',
-    };
-    expect((await wide('flagged as sensitive', 0)).output).toMatchObject(
-      approved,
-    );
-    expect((await wide('provider is down', 4)).output).toMatchObject(approved);
-    // A short outage is waited out, so the TV film still gets its picture.
-    await expect(wide('provider is down', 3)).rejects.toThrow(
-      'provider is down',
-    );
+  it('never puts the upright scene in the TV film, however long an outage lasts', async () => {
+    for (const attempts of [0, 5])
+      await expect(
+        draw('render', 'story-film-widescreen', 2, [], {
+          attempts,
+          failure: 'insufficient credit',
+        }),
+      ).rejects.toThrow('insufficient credit');
+    // A refusal must not read as one: that would end the paid film for good.
+    const refused = draw('render', 'story-film-widescreen', 2, [], {
+      failure: 'flagged as sensitive',
+    });
+    // Nor may the refused job be resumed: the next try has to be a new one.
+    await expect(refused).rejects.toThrow(ProviderGenerationFailedError);
+    await expect(refused).rejects.toThrow('Widescreen frame was not drawn');
   });
 
   it('never replaces a scene of the film itself after a refusal', async () => {
@@ -232,15 +238,12 @@ describe('the pictures of a story film', () => {
       expect(twice).toBe(2 * once - 1);
     });
 
-    it('compares a wide picture with its approved scene, which a buyer may have chosen', async () => {
+    it('compares a wide picture with the poster, also when its scene shows only hands', async () => {
       const wide = await draw('render', 'story-film-widescreen', 2, [], {
         judge: stranger,
       });
       expect(wide.compared).toEqual([
-        pictures(
-          'ingredients/images/still-2.jpg',
-          'ingredients/images/new-1.jpg',
-        ),
+        pictures(POSTER, 'ingredients/images/new-1.jpg'),
       ]);
       expect(wide.stored).toMatchObject({
         storageKey: 'ingredients/images/new-2.jpg',
@@ -269,6 +272,98 @@ describe('the pictures of a story film', () => {
       });
       expect(poster.compared).toEqual([]);
       expect(poster.prompts).toHaveLength(1);
+    });
+  });
+});
+
+describe('the shots of a story film', () => {
+  async function shoot(workflowKey: string, amountCents: number) {
+    const generateVideo = vi.fn(async (_job: object) => Buffer.from('shot'));
+    const kinds: string[] = [];
+    const service = new EventFilmMediaService(
+      {
+        run: async (
+          _order: unknown,
+          _step: unknown,
+          kind: string,
+          produce: (item: object, submitted: () => void) => Promise<object>,
+        ) => {
+          kinds.push(kind);
+          return { id: kind, ...(await produce({}, () => undefined)) };
+        },
+      } as unknown as EventFilmCheckpointService,
+      { generateVideo } as never,
+      {
+        getPresignedDownloadUrlForObjectKey: async (key: string) =>
+          `https://signed.test/${key}`,
+        uploadToS3: async () => ({ s3Key: 'ingredients/videos/shot.mp4' }),
+      } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    await service.execute(
+      {
+        id: 'order',
+        amountCents,
+        paidAt: new Date(),
+        film: {
+          answers: {},
+          phase: 'render',
+          tier: 'classic',
+          items: [
+            ...stills,
+            {
+              kind: 'wide',
+              position: 2,
+              storageKey: 'ingredients/images/w.jpg',
+            },
+          ],
+        },
+      } as unknown as FilmOrder,
+      {
+        action: 'videoGen',
+        input: {
+          duration: 7,
+          model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+          prompt: 'Film it',
+        },
+        nodeId: 'animate',
+        position: 2,
+        runId: 'order/run',
+        values: {},
+        workflowKey,
+      },
+    );
+    return { job: generateVideo.mock.calls[0][0], kinds };
+  }
+
+  it('films each format from its own storyboard picture', async () => {
+    const phone = await shoot('story-film-motion', 100);
+    expect(phone.kinds).toEqual(['clip']);
+    expect(phone.job).toMatchObject({
+      input: {
+        duration: 7,
+        start_image: 'https://signed.test/ingredients/images/still-2.jpg',
+      },
+      model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+    });
+    const tv = await shoot('story-film-widescreen', 100);
+    expect(tv.kinds).toEqual(['wideClip']);
+    expect(tv.job).toMatchObject({
+      input: { start_image: 'https://signed.test/ingredients/images/w.jpg' },
+    });
+  });
+
+  it('films a free test order on the cheapest model, in draft', async () => {
+    const { job } = await shoot('story-film-motion', 0);
+    expect(job).toMatchObject({
+      input: {
+        draft: true,
+        image: 'https://signed.test/ingredients/images/still-2.jpg',
+      },
+      model: MODEL_KEYS.REPLICATE_PRUNAAI_P_VIDEO,
     });
   });
 });

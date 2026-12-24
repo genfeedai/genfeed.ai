@@ -3,6 +3,7 @@
 import {
   postMediaRenditionPath,
   postMediaSrcSet,
+  postMediaVideoPath,
 } from '@data/post-media-rendition';
 import type { CreatorPostMediaProps } from '@props/content/creator.props';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
@@ -14,6 +15,9 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from '@ui/primitives/carousel';
+
+/** The box a video holds until its own size is known: a phone video. */
+const FALLBACK_VIDEO_RATIO = '9 / 16';
 
 /**
  * A post's media on its own page: one item full width, several as a
@@ -36,8 +40,17 @@ export default function CreatorPostMedia({
       {item.kind === 'video' ? (
         <VideoPlayer
           ariaLabel={`${alt} (video ${index + 1})`}
-          src={item.url}
-          mediaProps={{ preload: 'metadata' }}
+          src={
+            rendition
+              ? postMediaVideoPath(rendition.handle, rendition.postId, item.id)
+              : item.url
+          }
+          mediaProps={{
+            preload: 'metadata',
+            style: {
+              aspectRatio: `auto ${item.width && item.height ? `${item.width} / ${item.height}` : FALLBACK_VIDEO_RATIO}`,
+            },
+          }}
           className="h-auto"
           mediaClassName="h-auto max-h-[80vh]"
         />

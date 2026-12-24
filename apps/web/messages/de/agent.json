@@ -578,7 +578,22 @@
     "openInDesktop": "In Desktop öffnen",
     "switchToHosted": "In der Cloud fortsetzen",
     "title": "Diese Unterhaltung läuft auf {runtime}",
-    "webBlocked": "Diese Unterhaltung läuft auf {runtime}, das nur in Genfeed Desktop funktioniert. Ihr Entwurf bleibt erhalten. Setzen Sie sie in der Cloud fort (verbraucht Genfeed-Credits) oder später in Genfeed Desktop."
+    "webBlocked": "Diese Unterhaltung läuft auf {runtime}, das nur in Genfeed Desktop funktioniert. Ihr Entwurf bleibt erhalten. Setzen Sie sie in der Cloud fort (verbraucht Genfeed-Credits) oder später in Genfeed Desktop.",
+    "remote": {
+      "title": "Nachrichten gehen an {runtime} auf Ihrem Computer",
+      "notice": "Genfeed Desktop führt sie auf „{computer}“ mit Ihrem {runtime}-Abonnement aus.",
+      "offlineTitle": "Ihr Computer ist offline",
+      "offlineNotice": "„{computer}“ ist nicht erreichbar, deshalb kann nichts an {runtime} gesendet werden. Ihr Entwurf bleibt erhalten. Kommen Sie zurück, wenn er eingeschaltet ist, oder machen Sie in der Cloud weiter.",
+      "turnOnHint": "Um von hier zu senden, schalten Sie „Nachrichten von anderen Geräten“ in Genfeed Desktop unter Einstellungen → Desktop ein.",
+      "problems": {
+        "attachments": "Anhänge können nicht an Ihren Computer gesendet werden. Ihre Nachricht steht wieder im Feld.",
+        "busy": "In dieser Unterhaltung läuft bereits ein Durchgang. Ihre Nachricht steht wieder im Feld.",
+        "failed": "Der Durchgang wurde auf „{computer}“ nicht gestartet. Ihre Nachricht steht wieder im Feld.",
+        "off": "Nachrichten von anderen Geräten sind auf „{computer}“ ausgeschaltet. Ihre Nachricht steht wieder im Feld.",
+        "offline": "„{computer}“ hat nicht geantwortet. Ihre Nachricht steht wieder im Feld.",
+        "stopped": "Gestoppt."
+      }
+    }
   },
   "runFailureCard": {
     "getCredits": "Mehr Nutzung holen",
@@ -785,6 +800,11 @@
     "declined": "Abgelehnt: {title}",
     "expired": "Wartet nicht mehr: {title}",
     "notAllowed": "Nicht erlaubt: {title}",
+    "remote": {
+      "note": "Angefragt auf „{computer}“. Ihre Antwort gilt nur für diese eine Anfrage.",
+      "onlyAtComputer": "Ein Teil davon kann hier nicht angezeigt werden und lässt sich daher nur auf „{computer}“ erlauben. Ablehnen können Sie hier.",
+      "submitFailed": "Ihre Antwort hat „{computer}“ nicht erreicht. Versuchen Sie es erneut."
+    },
     "submitFailed": "Ihre Antwort konnte vom lokalen Agenten nicht bestätigt werden. Versuchen Sie es erneut.",
     "title": "Lokalen Befehl erlauben?"
   },

@@ -125,6 +125,23 @@
       "taken": "Dieses Chat-Konto ist mit einem anderen Genfeed-Konto oder Arbeitsbereich verbunden. Sende zuerst /unlink im Chat.",
       "takenX": "Dieses X-Konto ist mit einem anderen Genfeed-Konto oder Arbeitsbereich verbunden. Trenne es zuerst dort.",
       "confirmError": "Das Konto wurde nicht verbunden. Versuche es erneut."
+    },
+    "computers": {
+      "title": "Computer",
+      "description": "Computer, auf denen Sie Claude Code oder einen anderen lokalen Agenten mit Genfeed Desktop ausgeführt haben. Nur Sie sehen sie.",
+      "online": "Online",
+      "lastSeen": "Zuletzt gesehen am {date}",
+      "added": "hinzugefügt am {date}",
+      "messagesOn": "Nachrichten von anderen Geräten sind eingeschaltet.",
+      "messagesOff": "Nachrichten von anderen Geräten sind ausgeschaltet.",
+      "turnOff": "Nachrichten ausschalten",
+      "remove": "Entfernen",
+      "removeLabel": "{name} entfernen",
+      "turnOffLabel": "Nachrichten an {name} ausschalten",
+      "confirmTitle": "{name} entfernen?",
+      "confirmDescription": "Was er gerade ausführt, wird gestoppt, und er kann nichts mehr ausführen, bis Sie sich dort wieder bei Genfeed Desktop anmelden. Ihre Unterhaltungen bleiben erhalten.",
+      "cancel": "Abbrechen",
+      "error": "Das hat nicht funktioniert. Versuchen Sie es erneut."
     }
   },
   "members": {

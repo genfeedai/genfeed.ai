@@ -583,6 +583,30 @@ export class FFmpegService {
     );
   }
 
+  /** Encodes numbered still frames as a silent H.264 video. */
+  async encodeFrames(
+    framePattern: string,
+    fps: number,
+    outputPath: string,
+  ): Promise<void> {
+    return this.core.executeFFmpeg([
+      '-y',
+      '-framerate',
+      String(fps),
+      '-i',
+      framePattern,
+      '-c:v',
+      'libx264',
+      '-crf',
+      '18',
+      '-pix_fmt',
+      'yuv420p',
+      '-movflags',
+      '+faststart',
+      outputPath,
+    ]);
+  }
+
   async stackVideos(
     firstInputPath: string,
     secondInputPath: string,

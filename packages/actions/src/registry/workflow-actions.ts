@@ -185,6 +185,14 @@ export const WORKFLOW_ACTIONS = [
     false,
   ],
   [
+    'orbitBlockout',
+    'Character Orbit Blockout',
+    'Draws a gray-box guide video with the camera turning around the main characters.',
+    'composition',
+    'RotateCcw',
+    false,
+  ],
+  [
     'effect-portrait-blur',
     'Apply Portrait Blur',
     'Creates a portrait-blur composition.',

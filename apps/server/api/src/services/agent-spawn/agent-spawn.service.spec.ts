@@ -3,7 +3,7 @@ import type { CreditsUtilsService } from '@api/collections/credits/services/cred
 import type { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import type { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { AgentSpawnService } from '@api/services/agent-spawn/agent-spawn.service';
-import type { HelperRunBudget } from '@api/services/agent-spawn/helper-credit-budget.util';
+import type { HelperRunLimits } from '@api/services/agent-spawn/helper-credit-budget.util';
 import {
   AgentAutonomyMode,
   AgentThreadMode,
@@ -25,7 +25,7 @@ vi.mock('@api/services/agent-orchestrator/agent-orchestrator.service', () => ({
 
 interface ChatTurn {
   context: Record<string, unknown>;
-  helperBudget?: HelperRunBudget;
+  helperLimits?: HelperRunLimits;
   request: Record<string, unknown>;
 }
 
@@ -79,7 +79,7 @@ describe('AgentSpawnService', () => {
       chat: async (
         request: Record<string, unknown>,
         context: Record<string, unknown>,
-        helperBudget?: HelperRunBudget,
+        helperLimits?: HelperRunLimits,
       ) => {
         // The real turn queue refuses a request without one.
         if (!request.clientRequestId) {
@@ -95,7 +95,7 @@ describe('AgentSpawnService', () => {
         turns.push({
           context,
           request,
-          ...(helperBudget ? { helperBudget } : {}),
+          ...(helperLimits ? { helperLimits } : {}),
         });
         return {
           clientRequestId: 'client-request-1',
@@ -188,6 +188,7 @@ describe('AgentSpawnService', () => {
     expect(turns).toEqual([
       {
         context: parentContext,
+        helperLimits: { autonomyMode: AgentAutonomyMode.SUPERVISED },
         request: expect.objectContaining({
           agentType: AgentType.X_CONTENT,
           content: 'Draft an X thread',
@@ -262,6 +263,21 @@ describe('AgentSpawnService', () => {
         await spawn({ parentLimits: { agentMode: parent } });
 
         expect(turns[0]?.request.agentMode).toBe(expected);
+      },
+    );
+
+    it.each([
+      [AgentAutonomyMode.SUPERVISED, AgentAutonomyMode.SUPERVISED],
+      [AgentAutonomyMode.AUTO_PUBLISH, AgentAutonomyMode.AUTO_PUBLISH],
+      [undefined, AgentAutonomyMode.SUPERVISED],
+    ])(
+      'is handed the %s autonomy mode of a parent without a budget as %s',
+      async (autonomyMode, expected) => {
+        await spawn({
+          parentLimits: { autonomyMode, strategyId: 'strategy-1' },
+        });
+
+        expect(turns[0]?.helperLimits).toEqual({ autonomyMode: expected });
       },
     );
 
@@ -399,11 +415,13 @@ describe('AgentSpawnService', () => {
           data: { creditBudget: given },
           success: true,
         });
-        expect(turns[0]?.helperBudget).toEqual({
+        expect(turns[0]?.helperLimits).toEqual({
           autonomyMode: AgentAutonomyMode.SUPERVISED,
-          creditBudget: given,
-          parentRunId: 'run-1',
-          strategyId: 'strategy-1',
+          budget: {
+            creditBudget: given,
+            parentRunId: 'run-1',
+            strategyId: 'strategy-1',
+          },
         });
       },
     );
@@ -444,7 +462,7 @@ describe('AgentSpawnService', () => {
         data: { creditBudget: 30, executionId: 'execution-123' },
         success: true,
       });
-      expect(turns[0]?.helperBudget?.creditBudget).toBe(30);
+      expect(turns[0]?.helperLimits?.budget?.creditBudget).toBe(30);
     });
 
     it.each([
@@ -483,7 +501,7 @@ describe('AgentSpawnService', () => {
       const result = await spawn({ requestedCredits: 10 });
 
       expect(result).not.toHaveProperty('allocatedCredits');
-      expect(turns[0]).not.toHaveProperty('helperBudget');
+      expect(turns[0]?.helperLimits).not.toHaveProperty('budget');
     });
   });
 });

@@ -59,7 +59,8 @@ export interface NewThreadButtonProps {
 }
 
 export interface AgentThreadsPanelProps {
-  apiService: AgentThreadsPanelApi;
+  /** Leave out signed out, where there is no thread to share or hand off. */
+  apiService?: AgentThreadsPanelApi;
   /**
    * The assistant's own page; its row is pinned above the threads. Leave out
    * where there is no assistant.

@@ -1,4 +1,5 @@
 import { getArticleResource } from '@data/article-resources.data';
+import { brandAvatarSrc } from '@data/brand-avatar';
 import { ArticleCategory, CardPadding } from '@genfeedai/contracts';
 import {
   creatorArticlePath,
@@ -158,7 +159,7 @@ export function ArticleAbout({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
         <ArticlePublisherAvatar
           isGenfeed={isGenfeed}
-          logoUrl={brand?.logoUrl}
+          logoUrl={brandAvatarSrc(brand)}
           name={label}
           size="xl"
         />
@@ -304,7 +305,7 @@ export default function ArticleDetail({
               >
                 <ArticlePublisherAvatar
                   isGenfeed={handle === GENFEED_BRAND_HANDLE}
-                  logoUrl={brand?.logoUrl}
+                  logoUrl={brandAvatarSrc(brand)}
                   name={brandLabel}
                   size="md"
                 />
@@ -409,7 +410,7 @@ export default function ArticleDetail({
                   <SupportCreatorButton
                     articleId={article.id}
                     handle={handle}
-                    logoUrl={brand.logoUrl}
+                    logoUrl={brandAvatarSrc(brand)}
                   />
                 ) : null}
               </>

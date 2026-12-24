@@ -162,6 +162,17 @@ describe('FilesClientService', () => {
           }),
       ],
       [
+        'orbit-blockout',
+        (s) =>
+          s.orbitBlockout({
+            characters: 1,
+            durationSeconds: 8,
+            height: 1280,
+            move: 'snap',
+            width: 720,
+          }),
+      ],
+      [
         'video-qa',
         (s) =>
           s.inspectVideoQa({

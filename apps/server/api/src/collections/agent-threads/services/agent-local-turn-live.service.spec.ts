@@ -31,6 +31,7 @@ describe('AgentLocalTurnLiveService', () => {
     releaseLocal: vi.fn(),
     renew: vi.fn(),
     requestStop: vi.fn(),
+    settleCommand: vi.fn(),
   };
   const addMessage = vi.fn();
   /** Every publisher call, in order. */

@@ -2182,50 +2182,13 @@
   },
   "signedOutStart": {
     "pageTitle": "Start",
-    "pageDescription": "Sehen Sie sich Genfeed vor der Anmeldung an: Starten Sie einen Thread, entdecken Sie Beispielinhalte und laden Sie die Mac-App.",
-    "navLabel": "Genfeed",
-    "library": "Bibliothek",
-    "calendar": "Kalender",
-    "analytics": "Analysen",
-    "menu": "Menü",
-    "threadsEmpty": "Ihre Threads erscheinen hier.",
+    "pageDescription": "Sehen Sie sich Genfeed vor der Anmeldung an: Starten Sie einen Thread, wählen Sie ein Beispiel und laden Sie die Mac-App.",
     "locked": "{page}: Zum Öffnen anmelden",
     "signIn": "Anmelden",
     "createAccount": "Konto erstellen",
     "getMacApp": "Mac-App laden",
-    "title": "Was möchten Sie erstellen?",
-    "suggestions": {
-      "reel": "Ein Reel für meinen nächsten Launch erstellen",
-      "clips": "Meinen Podcast in Shorts schneiden",
-      "trends": "Was liegt in meiner Nische im Trend?",
-      "weekly": "Jeden Montag aus meinem Podcast Clips machen"
-    },
-    "macTitle": "Genfeed ist auf Ihrem Mac noch besser",
-    "macDescription": "Arbeiten Sie mit den Dateien, die schon auf Ihrem Computer liegen.",
-    "download": "Herunterladen",
-    "messageLabel": "Nachricht",
-    "messagePlaceholder": "Beschreiben Sie, was Sie erstellen möchten",
-    "send": "Senden",
     "notSignedIn": "Das geht noch nicht: Sie sind nicht angemeldet und haben keine Credits.",
     "signInAndBuy": "Anmelden und Credits kaufen",
-    "messageKept": "Ihre Nachricht bleibt erhalten.",
-    "sample": "Beispielinhalte. Melden Sie sich an, um Ihre eigenen zu sehen.",
-    "librarySamples": {
-      "reel": "Beispiel-Reel",
-      "portrait": "Beispielporträt",
-      "clip": "Beispielclip",
-      "cover": "Beispielcover",
-      "voice": "Beispiel-Voiceover",
-      "post": "Beispielbeitrag"
-    },
-    "days": {
-      "mon": "Mo",
-      "tue": "Di",
-      "wed": "Mi",
-      "thu": "Do",
-      "fri": "Fr"
-    },
-    "free": "Frei",
-    "analyticsTitle": "Aufrufe pro Beitrag"
+    "messageKept": "Ihre Nachricht bleibt erhalten."
   }
 }

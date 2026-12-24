@@ -7,7 +7,6 @@ import {
 } from '@api/collections/workflows/utils/story-audio';
 import { pictureBook } from '@api/collections/workflows/utils/story-book';
 import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
-import { filmSceneCount } from '@genfeedai/contracts/constants';
 import { EDITOR_RENDERER_VERSION } from '@genfeedai/contracts/interfaces';
 import { WorkflowEngine } from '@genfeedai/workflows/engine';
 import sharp from 'sharp';
@@ -145,17 +144,18 @@ describe('reusable story actions', () => {
     expect(result.status).toBe('failed');
     expect(read).not.toHaveBeenCalled();
   });
-  it('fills the TV film with the widescreen pictures and keeps the phone film vertical', async () => {
+  it('joins the shots of each format into its own film and takes no picture', async () => {
     const engine = new WorkflowEngine();
     const films: Record<string, string[]> = {};
     registerStoryActions(engine, {
       helper: {
         requireMediaAsset: async (url: string) => ({
           brandId: 'brand',
-          objectKey: `ingredients/images/${url}`,
+          objectKey: `ingredients/videos/${url}`,
         }),
       } as never,
       files: {
+        extractMetadataFromUrl: async () => ({ duration: 7.04 }),
         getPresignedDownloadUrlForObjectKey: async (key: string) =>
           `https://signed.test/${key}`,
       } as never,
@@ -190,7 +190,7 @@ describe('reusable story actions', () => {
       } as never,
     });
     const each = <T>(make: (index: number) => T) =>
-      Array.from({ length: filmSceneCount('classic') }, (_, i) => make(i));
+      Array.from({ length: 2 }, (_, i) => make(i));
     const result = await engine.execute(
       {
         id: 'workflow',
@@ -214,14 +214,9 @@ describe('reusable story actions', () => {
                 narration: each((i) => ({
                   result: { audioUrl: `voice-${i}`, duration: 4 },
                 })),
-                scenes: each((i) => ({
-                  imageUrl: `still-${i}`,
-                  narration: `Line ${i}`,
-                })),
+                clips: each((i) => ({ result: { videoUrl: `shot-${i}` } })),
                 title: 'Our story',
-                wideScenes: each((i) => ({
-                  result: { imageUrl: `wide-${i}` },
-                })),
+                wideClips: each((i) => ({ result: { videoUrl: `wide-${i}` } })),
               },
             },
           },
@@ -232,7 +227,7 @@ describe('reusable story actions', () => {
     expect(result.error).toBeUndefined();
     expect(films).toEqual({
       landscape: each((i) => `wide-${i}`),
-      portrait: each((i) => `still-${i}`),
+      portrait: each((i) => `shot-${i}`),
     });
   });
 });

@@ -12,7 +12,7 @@ import {
 describe('model.enum', () => {
   describe('ModelKey', () => {
     it('should have 182 members', () => {
-      expect(Object.values(MODEL_KEYS)).toHaveLength(182);
+      expect(Object.values(MODEL_KEYS)).toHaveLength(183);
     });
 
     it('should have correct values', () => {

@@ -1,5 +1,6 @@
 import {
   type LabelCompositeRequest,
+  type OrbitBlockoutRequest,
   type SplitScreenRequest,
   type TextOverlayRequest,
   VideoComposeService,
@@ -18,6 +19,11 @@ export class FilesVideoComposeController {
   @Post('processing/label-composite')
   async labelComposite(@Body() body: LabelCompositeRequest) {
     return this.videoComposeService.labelComposite(body);
+  }
+
+  @Post('processing/orbit-blockout')
+  async orbitBlockout(@Body() body: OrbitBlockoutRequest) {
+    return this.videoComposeService.orbitBlockout(body);
   }
 
   @Post('processing/text-overlay')

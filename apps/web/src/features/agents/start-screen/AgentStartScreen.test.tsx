@@ -2,6 +2,8 @@
 
 import '@testing-library/jest-dom/vitest';
 import { MediaType } from '@genfeedai/contracts';
+import { SHOWCASE_WORKFLOW_TEMPLATE_IDS } from '@genfeedai/contracts/constants/showcase-workflow-template-ids.constant';
+import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { TooltipProvider } from '@ui/primitives/tooltip';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +13,7 @@ import type {
   AgentStartTrend,
 } from '@/features/agents/props/agent-start-screen.props';
 import type { WorkflowTemplate } from '@/features/workflows/services/workflow-api';
-import { pickTechniques } from './use-agent-start-techniques';
+import { pickCatalogTechniques, pickTechniques } from './pick-techniques.util';
 
 const mocks = vi.hoisted(() => ({
   media: {
@@ -215,5 +217,24 @@ describe('pickTechniques', () => {
         template('poster', video('https://cdn.test/poster.webp')),
       ]).map(({ pictureUrl, template: { id } }) => [id, pictureUrl]),
     ).toEqual([['poster', 'https://cdn.test/poster.webp']]);
+  });
+});
+
+describe('pickCatalogTechniques', () => {
+  it('puts the catalog’s showcase workflows first, each with a picture', () => {
+    const picked = pickCatalogTechniques(WORKFLOW_CATALOG_DATA);
+    const catalogKeys = new Set(WORKFLOW_CATALOG_DATA.map(({ key }) => key));
+    const showcase = SHOWCASE_WORKFLOW_TEMPLATE_IDS.filter((id) =>
+      catalogKeys.has(id),
+    );
+
+    expect(picked).toHaveLength(8);
+    expect(
+      picked.slice(0, showcase.length).map(({ template: { id } }) => id),
+    ).toEqual(showcase);
+    for (const { pictureUrl, template: shown } of picked) {
+      expect(pictureUrl).toMatch(/^https:/);
+      expect(shown.name).toBeTruthy();
+    }
   });
 });

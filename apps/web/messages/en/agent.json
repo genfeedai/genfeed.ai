@@ -578,7 +578,22 @@
     "openInDesktop": "Open in Desktop",
     "switchToHosted": "Continue in the cloud",
     "title": "This conversation runs on {runtime}",
-    "webBlocked": "This conversation runs on {runtime}, which only runs in Genfeed Desktop. Your draft is kept. Continue in the cloud (uses Genfeed credits), or come back to it in Genfeed Desktop."
+    "webBlocked": "This conversation runs on {runtime}, which only runs in Genfeed Desktop. Your draft is kept. Continue in the cloud (uses Genfeed credits), or come back to it in Genfeed Desktop.",
+    "remote": {
+      "title": "Messages go to {runtime} on your computer",
+      "notice": "Genfeed Desktop runs them on “{computer}” with your {runtime} subscription.",
+      "offlineTitle": "Your computer is offline",
+      "offlineNotice": "“{computer}” is not reachable, so nothing can be sent to {runtime}. Your draft is kept. Come back when it is on, or continue in the cloud.",
+      "turnOnHint": "To send from here, turn on “Messages from other devices” in Genfeed Desktop, under Settings → Desktop.",
+      "problems": {
+        "attachments": "Attachments cannot be sent to your computer. Your message is back in the box.",
+        "busy": "This conversation is already running a turn. Your message is back in the box.",
+        "failed": "The turn did not start on “{computer}”. Your message is back in the box.",
+        "off": "Messages from other devices are turned off on “{computer}”. Your message is back in the box.",
+        "offline": "“{computer}” did not answer. Your message is back in the box.",
+        "stopped": "Stopped."
+      }
+    }
   },
   "runFailureCard": {
     "getCredits": "Get more usage",
@@ -785,6 +800,11 @@
     "declined": "Declined: {title}",
     "expired": "No longer waiting: {title}",
     "notAllowed": "Not allowed: {title}",
+    "remote": {
+      "note": "Asked on “{computer}”. Your answer covers this one request.",
+      "onlyAtComputer": "Part of this cannot be shown here, so it can only be allowed on “{computer}”. You can decline it here.",
+      "submitFailed": "Your answer did not reach “{computer}”. Try again."
+    },
     "submitFailed": "Your answer could not be confirmed with the local agent. Try again.",
     "title": "Allow local command?"
   },
