@@ -17,7 +17,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useConsentSlotStore } from '@/components/consent/consent-slot.store';
 import { pickCatalogTechniques } from '@/features/agents/start-screen/pick-techniques.util';
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
-import SignedOutStart from './SignedOutStart';
+import SignedOutShell from './SignedOutShell';
+import SignedOutThread from './SignedOutThread';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -25,6 +26,7 @@ vi.mock('next-intl', async () => {
 });
 
 const navigationMock = vi.hoisted(() => ({
+  pathname: '/login/start',
   router: {
     back: vi.fn(),
     forward: vi.fn(),
@@ -37,7 +39,7 @@ const navigationMock = vi.hoisted(() => ({
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   useParams: () => ({}),
-  usePathname: () => '/login/start',
+  usePathname: () => navigationMock.pathname,
   useRouter: () => navigationMock.router,
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -73,7 +75,9 @@ function renderStart({ isWide = true } = {}) {
   );
   return render(
     <TooltipProvider>
-      <SignedOutStart techniques={TECHNIQUES} />
+      <SignedOutShell>
+        <SignedOutThread techniques={TECHNIQUES} />
+      </SignedOutShell>
     </TooltipProvider>,
     { wrapper: queryClientWrapper() },
   );
@@ -112,12 +116,13 @@ function openAccountMenu() {
   return within(screen.getByRole('menu'));
 }
 
-describe('SignedOutStart', () => {
+describe('SignedOutShell', () => {
   const fetchSpy = vi.fn();
 
   beforeEach(() => {
     localStorage.clear();
     desktopClientMock.current = false;
+    navigationMock.pathname = '/login/start';
     navigationMock.router.push.mockReset();
     fetchSpy.mockReset();
     vi.stubGlobal('fetch', fetchSpy);
@@ -196,7 +201,6 @@ describe('SignedOutStart', () => {
       screen.getByRole('link', { name: 'Sign in and buy credits' }),
       getTopbar().getByRole('link', { name: 'Sign in' }),
       getTopbar().getByRole('link', { name: 'Create account' }),
-      getSidebar().getByRole('link', { name: 'Library' }),
     ];
     for (const link of links) {
       const href = link.getAttribute('href');
@@ -241,9 +245,6 @@ describe('SignedOutStart', () => {
     ['Search', () => screen.getByRole('button', { name: 'Search' })],
     ['Settings', () => screen.getByRole('button', { name: 'Settings' })],
     ['Quick create', () => screen.getByRole('link', { name: 'Quick create' })],
-    ['Library', () => getSidebar().getByRole('link', { name: 'Library' })],
-    ['Calendar', () => getSidebar().getByRole('link', { name: 'Calendar' })],
-    ['Analytics', () => getSidebar().getByRole('link', { name: 'Analytics' })],
     ['Sign in', () => getTopbar().getByRole('link', { name: 'Sign in' })],
   ])('%s leads to sign-in and keeps an unsent draft', async (_name, find) => {
     renderStart();
@@ -257,6 +258,39 @@ describe('SignedOutStart', () => {
     expect(href).toMatch(/^\/login\?/);
     expect(decodeURIComponent(href)).toContain('/agent/new?kept=');
     expect(href).not.toContain('thought');
+    expect(readSignedOutMessage()).toBe('Half a thought');
+  });
+
+  it.each([
+    ['Library', '/login/start/examples/library'],
+    ['Calendar', '/login/start/examples/calendar'],
+    ['Analytics', '/login/start/examples/analytics'],
+  ])('%s opens its examples and is marked as the open page', (name, href) => {
+    navigationMock.pathname = href;
+    renderStart();
+
+    const link = getSidebar().getByRole('link', { name });
+    expect(link).toHaveAttribute('href', href);
+    expect(link).toHaveAttribute('aria-current', 'page');
+    expect(
+      getSidebar().getByRole('link', { name: 'New thread' }),
+    ).not.toHaveAttribute('aria-current', 'page');
+  });
+
+  it('keeps an unsent draft when an example page takes the place of the thread', async () => {
+    const { rerender } = renderStart();
+    await type('Half a thought');
+    navigationMock.pathname = '/login/start/examples/library';
+    rerender(
+      <TooltipProvider>
+        <SignedOutShell>
+          <p>Examples</p>
+        </SignedOutShell>
+      </TooltipProvider>,
+    );
+    await userEvent.click(getTopbar().getByRole('link', { name: 'Sign in' }));
+
+    expect(getOpenedHref()).toMatch(/^\/login\?/);
     expect(readSignedOutMessage()).toBe('Half a thought');
   });
 
@@ -374,7 +408,7 @@ describe('SignedOutStart', () => {
     );
     expect(drawer.getByRole('link', { name: 'Library' })).toHaveAttribute(
       'href',
-      '/login',
+      '/login/start/examples/library',
     );
     await userEvent.click(drawer.getByRole('link', { name: 'New thread' }));
 

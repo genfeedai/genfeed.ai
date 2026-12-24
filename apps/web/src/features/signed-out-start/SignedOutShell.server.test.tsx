@@ -5,7 +5,8 @@ import { type ComponentType, lazy, type ReactNode, Suspense } from 'react';
 import { prerender } from 'react-dom/static';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { pickCatalogTechniques } from '@/features/agents/start-screen/pick-techniques.util';
-import SignedOutStart from './SignedOutStart';
+import SignedOutShell from './SignedOutShell';
+import SignedOutThread from './SignedOutThread';
 
 // The shared test setup needs jsdom; the page's own modules load as on a server.
 const leaveBrowser = vi.hoisted(() => {
@@ -89,9 +90,11 @@ it('is in the HTML before any code runs, without the account code', async () => 
   const { prelude } = await prerender(
     <Wrapper>
       <TooltipProvider>
-        <SignedOutStart
-          techniques={pickCatalogTechniques(WORKFLOW_CATALOG_DATA)}
-        />
+        <SignedOutShell>
+          <SignedOutThread
+            techniques={pickCatalogTechniques(WORKFLOW_CATALOG_DATA)}
+          />
+        </SignedOutShell>
       </TooltipProvider>
     </Wrapper>,
   );

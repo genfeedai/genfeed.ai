@@ -3,7 +3,7 @@ import PromptEarlySendScript from '@ui/prompt-editor/PromptEarlySendScript';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { pickCatalogTechniques } from '@/features/agents/start-screen/pick-techniques.util';
-import SignedOutStart from '@/features/signed-out-start/SignedOutStart';
+import SignedOutThread from '@/features/signed-out-start/SignedOutThread';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('common.signedOutStart');
@@ -24,7 +24,7 @@ export default function SignedOutStartPage() {
   return (
     <>
       <PromptEarlySendScript />
-      <SignedOutStart techniques={TECHNIQUES} />
+      <SignedOutThread techniques={TECHNIQUES} />
     </>
   );
 }

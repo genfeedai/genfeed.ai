@@ -2237,6 +2237,46 @@
     "getMacApp": "Get the Mac app",
     "notSignedIn": "I can't run this yet: you're not signed in and have no credits.",
     "signInAndBuy": "Sign in and buy credits",
-    "messageKept": "Your message is kept."
+    "messageKept": "Your message is kept.",
+    "examples": {
+      "video": "Video",
+      "image": "Image",
+      "views": "Views",
+      "engagements": "Engagements",
+      "followers": "Followers",
+      "posts": "Posts",
+      "likes": "Likes",
+      "comments": "Comments",
+      "topPosts": "Top posts",
+      "emptyTitle": "No examples to show right now",
+      "emptyDescription": "We couldn't load Genfeed's public posts. Try again in a minute, or sign in to start your own.",
+      "library": {
+        "title": "From Genfeed's own library",
+        "description": "Made and published with Genfeed. Sign in to see your own library.",
+        "ideas": {
+          "first": "Make a product video ad",
+          "second": "Turn one idea into a carousel",
+          "third": "Animate a still photo"
+        }
+      },
+      "publishing": {
+        "title": "Genfeed's own calendar",
+        "description": "What Genfeed published on its own channels. Sign in to plan yours.",
+        "ideas": {
+          "first": "Plan a week of posts",
+          "second": "Schedule a launch",
+          "third": "Write three posts for X"
+        }
+      },
+      "analytics": {
+        "title": "Genfeed's own results",
+        "description": "Real numbers from the posts Genfeed published. Sign in to see yours.",
+        "ideas": {
+          "first": "Which of my posts worked best?",
+          "second": "Write more posts like my best one",
+          "third": "When should I post?"
+        }
+      }
+    }
   }
 }

@@ -2237,6 +2237,46 @@
     "getMacApp": "Obtenir l’app Mac",
     "notSignedIn": "Je ne peux pas encore lancer ceci : vous n’êtes pas connecté et n’avez pas de crédits.",
     "signInAndBuy": "Se connecter et acheter des crédits",
-    "messageKept": "Votre message est conservé."
+    "messageKept": "Votre message est conservé.",
+    "examples": {
+      "video": "Vidéo",
+      "image": "Image",
+      "views": "Vues",
+      "engagements": "Interactions",
+      "followers": "Abonnés",
+      "posts": "Publications",
+      "likes": "J’aime",
+      "comments": "Commentaires",
+      "topPosts": "Meilleures publications",
+      "emptyTitle": "Aucun exemple à afficher pour le moment",
+      "emptyDescription": "Impossible de charger les publications publiques de Genfeed. Réessayez dans une minute, ou connectez-vous pour créer les vôtres.",
+      "library": {
+        "title": "Dans la bibliothèque de Genfeed",
+        "description": "Créé et publié avec Genfeed. Connectez-vous pour voir votre bibliothèque.",
+        "ideas": {
+          "first": "Créer une publicité vidéo pour un produit",
+          "second": "Transformer une idée en carrousel",
+          "third": "Animer une photo"
+        }
+      },
+      "publishing": {
+        "title": "Le calendrier de Genfeed",
+        "description": "Ce que Genfeed a publié sur ses propres comptes. Connectez-vous pour planifier vos publications.",
+        "ideas": {
+          "first": "Planifier une semaine de publications",
+          "second": "Programmer un lancement",
+          "third": "Écrire trois publications pour X"
+        }
+      },
+      "analytics": {
+        "title": "Les résultats de Genfeed",
+        "description": "Les vrais chiffres des publications de Genfeed. Connectez-vous pour voir les vôtres.",
+        "ideas": {
+          "first": "Quelles publications ont le mieux marché ?",
+          "second": "Écrire d’autres publications comme ma meilleure",
+          "third": "Quand dois-je publier ?"
+        }
+      }
+    }
   }
 }

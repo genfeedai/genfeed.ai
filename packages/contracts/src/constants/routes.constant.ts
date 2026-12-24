@@ -15,6 +15,12 @@ export const APP_ROUTES = {
   LOGIN_PASSWORD: '/login/password',
   /** What a signed-out visitor sees first on Genfeed Cloud. */
   LOGIN_START: '/login/start',
+  /** Genfeed's own public work, in the pages a visitor cannot open yet. */
+  LOGIN_START_EXAMPLES: {
+    ANALYTICS: '/login/start/examples/analytics',
+    CALENDAR: '/login/start/examples/calendar',
+    LIBRARY: '/login/start/examples/library',
+  },
   LOGOUT: '/logout',
   MANAGED_CREDITS_SUCCESS: '/managed-credits/success',
   OAUTH: '/oauth',
