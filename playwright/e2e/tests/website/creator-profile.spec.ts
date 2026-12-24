@@ -475,11 +475,22 @@ test.describe('Creator profile: posts', () => {
     );
     expect(new Set(hrefs).size).toBe(hrefs.length);
 
-    const [first, second] = await Promise.all([
-      cards.nth(0).boundingBox(),
-      cards.nth(1).boundingBox(),
-    ]);
-    expect(Math.abs((first?.y ?? 0) - (second?.y ?? 1))).toBeLessThan(2);
+    // A landscape video takes both columns and waits for them to line up, so the
+    // newest two posts need not share a row: the other cards fill both halves.
+    const half = 390 / 2;
+    await expect
+      .poll(async () => {
+        const boxes = await cards.evaluateAll((links) =>
+          links.map((link) => {
+            const { width, x } = link.getBoundingClientRect();
+            return { width, x };
+          }),
+        );
+        const singles = boxes.filter(({ width }) => width < half);
+        return new Set(singles.map(({ x }) => (x < half ? 'left' : 'right')))
+          .size;
+      })
+      .toBe(2);
   });
 
   test('lists every article at /articles', async ({ page }) => {
