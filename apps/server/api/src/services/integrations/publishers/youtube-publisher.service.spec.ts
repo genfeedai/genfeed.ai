@@ -192,6 +192,7 @@ describe('YouTubePublisherService', () => {
           useValue: {
             listPublishVerificationPage: vi.fn(),
             postComment: vi.fn(),
+            publishImagePost: vi.fn(),
             uploadVideo: vi.fn(),
           },
         },
@@ -224,16 +225,16 @@ describe('YouTubePublisherService', () => {
       expect(service.supportsTextOnly).toBe(false);
     });
 
-    it('should NOT support images', () => {
-      expect(service.supportsImages).toBe(false);
+    it('should support images', () => {
+      expect(service.supportsImages).toBe(true);
     });
 
     it('should support videos', () => {
       expect(service.supportsVideos).toBe(true);
     });
 
-    it('should NOT support carousel', () => {
-      expect(service.supportsCarousel).toBe(false);
+    it('should support carousel', () => {
+      expect(service.supportsCarousel).toBe(true);
     });
 
     it('should support threads', () => {
@@ -242,8 +243,11 @@ describe('YouTubePublisherService', () => {
   });
 
   describe('validatePost', () => {
-    it('should fail validation for image posts', () => {
-      const context = createPublishContext(mockImagePost);
+    it('should pass validation for single image posts without requiring scheduledDate', () => {
+      const context = createPublishContext({
+        ...mockImagePost,
+        scheduledDate: undefined,
+      } as unknown as PostEntity);
       const mediaInfo: MediaInfo = {
         hasIngredients: true,
         ingredientIds: [mockIngredientId.toString()],
@@ -254,8 +258,48 @@ describe('YouTubePublisherService', () => {
 
       const result = service.validatePost(context, mediaInfo);
 
+      expect(result.valid).toBe(true);
+    });
+
+    it.each([2, 5, 10])(
+      'should pass validation for a %i-image carousel',
+      (count) => {
+        const ids = Array.from({ length: count }, (_, i) => `img-${i + 1}`);
+        const context = createPublishContext(mockImagePost);
+        const mediaInfo: MediaInfo = {
+          hasIngredients: true,
+          ingredientIds: ids,
+          isCarousel: true,
+          isImagePost: true,
+          mediaUrls: ids.map(
+            (id) => `https://api.test.com/ingredients/images/${id}`,
+          ),
+        };
+
+        const result = service.validatePost(context, mediaInfo);
+
+        expect(result.valid).toBe(true);
+      },
+    );
+
+    it('should fail validation for an image carousel exceeding 10 images', () => {
+      const ids = Array.from({ length: 11 }, (_, i) => `img-${i + 1}`);
+      const context = createPublishContext(mockImagePost);
+      const mediaInfo: MediaInfo = {
+        hasIngredients: true,
+        ingredientIds: ids,
+        isCarousel: true,
+        isImagePost: true,
+        mediaUrls: ids.map(
+          (id) => `https://api.test.com/ingredients/images/${id}`,
+        ),
+      };
+
+      const result = service.validatePost(context, mediaInfo);
+
       expect(result.valid).toBe(false);
-      expect(result.error).toBe('YouTube does not support image posts');
+      expect(result.errorCode).toBe('carousel_image_count');
+      expect(result.error).toBe('YouTube carousels take 2-10 images');
     });
 
     it('should fail validation for multiple videos (carousel)', () => {
@@ -354,15 +398,103 @@ describe('YouTubePublisherService', () => {
       });
     });
 
-    describe('image posts (not supported)', () => {
-      it('should return failed result for image posts', async () => {
+    describe('image and carousel posts', () => {
+      it('should publish a single image post and return its Community post URL', async () => {
         const context = createPublishContext(mockImagePost);
+        youtubeService.publishImagePost.mockResolvedValue('UgkxPost123');
+
+        const result = await service.publish(context);
+
+        expect(result.success).toBe(true);
+        expect(result.externalId).toBe('UgkxPost123');
+        expect(result.platform).toBe(CredentialPlatform.YOUTUBE);
+        expect(result.executionState).toBe(TargetExecutionState.PUBLISHED);
+        expect(result.url).toBe('https://www.youtube.com/post/UgkxPost123');
+        expect(youtubeService.publishImagePost).toHaveBeenCalledWith(
+          mockOrganizationId.toString(),
+          mockBrandId.toString(),
+          'youtube-channel-123',
+          [
+            'https://authorized.test/ingredients/images/random-storage-key?signature=fixture',
+          ],
+          mockImagePost.description,
+          mockCredential.id,
+        );
+        expect(youtubeService.uploadVideo).not.toHaveBeenCalled();
+      });
+
+      it('should publish a multi-image carousel in slide order', async () => {
+        const slideIds = [
+          testId('ingredient', 10),
+          testId('ingredient', 11),
+          testId('ingredient', 12),
+        ];
+        const carouselPost = {
+          ...mockImagePost,
+          ingredients: slideIds.map((id) => ({
+            id,
+            mediaUrl: `https://authorized.test/ingredients/images/${id}?signature=fixture`,
+          })),
+        } as unknown as PostEntity;
+        const context = createPublishContext(carouselPost);
+        youtubeService.publishImagePost.mockResolvedValue('UgkxCarousel456');
+
+        const result = await service.publish(context);
+
+        expect(result.success).toBe(true);
+        expect(result.externalId).toBe('UgkxCarousel456');
+        expect(result.url).toBe('https://www.youtube.com/post/UgkxCarousel456');
+        expect(youtubeService.publishImagePost).toHaveBeenCalledWith(
+          mockOrganizationId.toString(),
+          mockBrandId.toString(),
+          'youtube-channel-123',
+          slideIds.map(
+            (id) =>
+              `https://authorized.test/ingredients/images/${id}?signature=fixture`,
+          ),
+          carouselPost.description,
+          mockCredential.id,
+        );
+      });
+
+      it('should reject an 11-image carousel before calling YouTube', async () => {
+        const slideIds = Array.from({ length: 11 }, (_, idx) =>
+          testId('ingredient', 20 + idx),
+        );
+        const oversizedCarousel = {
+          ...mockImagePost,
+          ingredients: slideIds.map((id) => ({
+            id,
+            mediaUrl: `https://authorized.test/ingredients/images/${id}?signature=fixture`,
+          })),
+        } as unknown as PostEntity;
+
+        const result = await service.publish(
+          createPublishContext(oversizedCarousel),
+        );
+
+        expect(result.success).toBe(false);
+        expect(result.errorCode).toBe('carousel_image_count');
+        expect(result.error).toBe('YouTube carousels take 2-10 images');
+        expect(youtubeService.publishImagePost).not.toHaveBeenCalled();
+      });
+
+      it('should fail when channel externalId is missing for an image post', async () => {
+        const context = {
+          ...createPublishContext(mockImagePost),
+          credential: {
+            ...mockCredential,
+            externalId: '',
+          } as unknown as CredentialDocument,
+        };
 
         const result = await service.publish(context);
 
         expect(result.success).toBe(false);
-        expect(result.error).toBe('YouTube does not support image posts');
-        expect(result.executionState).toBe(TargetExecutionState.FAILED);
+        expect(result.error).toBe(
+          'YouTube channel ID is required to publish image posts',
+        );
+        expect(youtubeService.publishImagePost).not.toHaveBeenCalled();
       });
     });
 

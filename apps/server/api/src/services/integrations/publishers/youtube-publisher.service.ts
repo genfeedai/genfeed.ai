@@ -35,9 +35,9 @@ const VERIFIED_UPLOAD_STATUSES: ReadonlySet<string> = new Set([
 export class YouTubePublisherService extends BasePublisherService {
   readonly platform = CredentialPlatform.YOUTUBE;
   readonly supportsTextOnly = false;
-  readonly supportsImages = false;
+  readonly supportsImages = true;
   readonly supportsVideos = true;
-  readonly supportsCarousel = false;
+  readonly supportsCarousel = true; // 2-10 images via YouTube Data API v3 posts
   readonly supportsThreads = true; // Supports TEXT children as first comments
 
   constructor(
@@ -56,12 +56,17 @@ export class YouTubePublisherService extends BasePublisherService {
     context: PublishContext,
     mediaInfo: MediaInfo,
   ): PostValidationResult {
-    // YouTube only supports single video
+    const base = super.validatePost(context, mediaInfo);
+    if (!base.valid) {
+      return base;
+    }
+
     if (mediaInfo.isImagePost) {
-      return {
-        error: 'YouTube does not support image posts',
-        valid: false,
-      };
+      const carouselError = this.validateCarouselImageCount(mediaInfo);
+      if (carouselError) {
+        return carouselError;
+      }
+      return { valid: true };
     }
 
     if (mediaInfo.isCarousel) {
@@ -71,7 +76,7 @@ export class YouTubePublisherService extends BasePublisherService {
       };
     }
 
-    // YouTube requires scheduled date
+    // YouTube video uploads require scheduled date
     if (!context.post.scheduledDate) {
       return {
         error: 'YouTube requires a scheduled date',
@@ -79,11 +84,7 @@ export class YouTubePublisherService extends BasePublisherService {
       };
     }
 
-    // The catalog caption limit applies to the video description that
-    // `uploadVideo` sends (the title comes from `post.label` and has no
-    // catalog entry). This override skips super.validatePost, so the
-    // length backstop must run explicitly.
-    return this.validateCaptionLength(context);
+    return { valid: true };
   }
 
   /**
@@ -157,6 +158,45 @@ export class YouTubePublisherService extends BasePublisherService {
     }
 
     try {
+      if (mediaInfo.isImagePost) {
+        const channelId = credential.externalId?.trim();
+        if (!channelId) {
+          return this.createFailedResult(
+            this.platform,
+            'YouTube channel ID is required to publish image posts',
+          );
+        }
+
+        const externalId = await this.youtubeService.publishImagePost(
+          organizationId,
+          brandId,
+          channelId,
+          mediaInfo.mediaUrls,
+          post.description,
+          credential.id,
+        );
+
+        if (!externalId) {
+          return {
+            ...this.createFailedResult(
+              this.platform,
+              'Failed to get external ID',
+            ),
+            errorKind: PublishErrorKind.OUTCOME_UNKNOWN,
+          };
+        }
+
+        this.logger.log(
+          `${url} YouTube image post published with ID: ${externalId}`,
+        );
+
+        return this.createSuccessResult(
+          externalId,
+          this.platform,
+          this.buildCommunityPostUrl(externalId),
+        );
+      }
+
       const externalId = await this.youtubeService.uploadVideo(
         organizationId,
         brandId,
@@ -206,6 +246,13 @@ export class YouTubePublisherService extends BasePublisherService {
     _externalShortcode?: string,
   ): string {
     return `https://www.youtube.com/watch?v=${externalId}`;
+  }
+
+  /**
+   * Build YouTube Community post URL for image / carousel posts
+   */
+  buildCommunityPostUrl(externalId: string): string {
+    return `https://www.youtube.com/post/${externalId}`;
   }
 
   /**

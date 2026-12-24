@@ -405,7 +405,7 @@ describe('visual breakout output quality gate', () => {
   });
 
   it('refuses a platform that no longer publishes the format', async () => {
-    const h = fixture('image', Platform.YOUTUBE);
+    const h = fixture('carousel', Platform.FACEBOOK);
     await expect(h.service.evaluate(h.request)).rejects.toThrow(
       'breakout_quality_format_unavailable',
     );

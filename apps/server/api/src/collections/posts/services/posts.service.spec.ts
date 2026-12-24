@@ -630,7 +630,7 @@ describe('PostsService batchSchedule', () => {
       expect(post.create).not.toHaveBeenCalled();
     });
 
-    it('rejects an image on a video-only platform, not just missing media', async () => {
+    it('rejects an image on a link-only platform, not just missing media', async () => {
       const { post, service } = makeService();
 
       const error = await captureChannelTargetError(
@@ -639,11 +639,11 @@ describe('PostsService batchSchedule', () => {
             brandId: 'brand-1',
             category: PostCategory.IMAGE,
             credentialId: 'credential-1',
-            description: 'An image, not a video',
+            description: 'An image, not a link',
             ingredients: ['ingredient-1'],
-            label: 'Image on YouTube',
+            label: 'Image on Beehiiv',
             organizationId: 'org-1',
-            platform: CredentialPlatform.YOUTUBE,
+            platform: CredentialPlatform.BEEHIIV,
             targetExecutionState: TargetExecutionState.SCHEDULED,
             userId: 'user-1',
           },
@@ -968,11 +968,11 @@ describe('PostsService batchSchedule', () => {
         visibility: PostVisibility.PUBLIC,
       });
       credential.findFirst.mockResolvedValue({
-        platform: CredentialPlatform.YOUTUBE,
+        platform: CredentialPlatform.BEEHIIV,
       });
 
       const error = await captureChannelTargetError(
-        service.patch('post-1', { credentialId: 'credential-youtube' }, []),
+        service.patch('post-1', { credentialId: 'credential-beehiiv' }, []),
       );
 
       expect(error.validation.errors[0]?.code).toBe(
