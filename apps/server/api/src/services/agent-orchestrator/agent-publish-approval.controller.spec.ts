@@ -58,7 +58,11 @@ describe('AgentPublishApprovalController', () => {
 
   it('asks for a run that publishes and not for one that does not', async () => {
     const run = (isPublishing: boolean) => ({
-      run: { effect: isPublishing ? 'external' : 'internal', isPublishing },
+      run: {
+        effect: isPublishing ? 'external' : 'internal',
+        isOpenWorld: true,
+        isPublishing,
+      },
       workflowFingerprint: 'graph-1',
     });
     publishApproval.resolve
@@ -72,11 +76,13 @@ describe('AgentPublishApprovalController', () => {
       );
 
     await expect(read()).resolves.toEqual({
+      isRunOpenWorld: true,
       requiresApproval: true,
       runEffect: 'external',
       workflowFingerprint: 'graph-1',
     });
     await expect(read()).resolves.toEqual({
+      isRunOpenWorld: true,
       requiresApproval: false,
       runEffect: 'internal',
       workflowFingerprint: 'graph-1',

@@ -5,6 +5,7 @@ import {
   toMcpTool,
 } from '../../adapters/to-mcp-tool';
 import type {
+  McpDeclaredRun,
   McpSplitOperation,
   McpSplitToolSpec,
   McpStandardCall,
@@ -20,10 +21,10 @@ import {
 import { MCP_ORGANIZATION_ARGUMENT } from '../mcp-organization';
 import { McpToolInputError } from '../mcp-tool-input-error';
 import { getToolByName } from '../tool-registry';
+import { isOpenWorldSeparateTool } from './open-world';
 import {
   SEPARATE_EXCLUDED_OPERATIONS,
   SEPARATE_EXCLUDED_WORKFLOWS,
-  SEPARATE_OPEN_WORLD_OPERATIONS,
   SEPARATE_TOOL_NAMES,
 } from './operation-names';
 import { rewriteSeparateToolReferences } from './separate-references';
@@ -34,6 +35,8 @@ export const SEPARATE_WORKFLOW_TOOL_PREFIX = 'run_';
 const WORKFLOW_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SENTENCE_END_PATTERN = /[.!?]$/;
 const VALUE_LIST_PATTERN = /^\w+:/;
+/** The sentence `describeAction` adds for the shared open-world hint. */
+const OPEN_WORLD_SENTENCE = ' Reaches services outside Genfeed.';
 const CREDIT_VALUE_PATTERN = / ?1 credit is \$0\.01\.?/g;
 
 interface SeparateBinding {
@@ -161,6 +164,7 @@ function withoutPickerLabel(schema: unknown, spec: McpSplitToolSpec): unknown {
 
 function annotationsOf(
   source: McpToolOutput,
+  name: string,
   operation?: McpSplitOperation,
 ): McpToolOutput['annotations'] {
   const startsPublishing = canStartPublishing(source.name);
@@ -175,8 +179,7 @@ function annotationsOf(
     idempotentHint: isReadOnly || source.annotations.idempotentHint === true,
     openWorldHint:
       startsPublishing ||
-      SEPARATE_OPEN_WORLD_OPERATIONS.has(source.name) ||
-      (operation?.isOpenWorld ?? source.annotations.openWorldHint === true),
+      isOpenWorldSeparateTool(name, source.annotations.openWorldHint === true),
     readOnlyHint: isReadOnly === true,
   };
 }
@@ -188,10 +191,15 @@ function separateTool(
   spec?: McpSplitToolSpec,
   operation?: McpSplitOperation,
 ): McpToolOutput {
+  const annotations = annotationsOf(source, name, operation);
   return {
     ...source,
-    annotations: annotationsOf(source, operation),
-    description: text(description),
+    annotations,
+    description: text(
+      annotations.openWorldHint
+        ? description
+        : description.replace(OPEN_WORLD_SENTENCE, ''),
+    ),
     inputSchema: rewriteSchemaDescriptions(
       operationSchema(source, spec, operation),
       text,
@@ -295,6 +303,19 @@ function workflowInputs(workflow: McpWorkflowToolSource): ToolParameterSchema {
   };
 }
 
+/** What the tool of a workflow says a run of it does. */
+export function declaredWorkflowRun(
+  workflow: McpWorkflowToolSource,
+): McpDeclaredRun {
+  return {
+    effect: workflow.effect,
+    isOpenWorld:
+      workflow.isOpenWorld ||
+      workflow.effect !== 'internal' ||
+      workflow.inputs.some(({ accepts }) => accepts !== undefined),
+  };
+}
+
 function workflowTool(
   workflow: McpWorkflowToolSource,
   source: McpToolOutput,
@@ -316,7 +337,7 @@ function workflowTool(
     annotations: {
       destructiveHint: isExternal,
       idempotentHint: false,
-      openWorldHint: isExternal,
+      openWorldHint: declaredWorkflowRun(workflow).isOpenWorld,
       readOnlyHint: false,
     },
     description: [

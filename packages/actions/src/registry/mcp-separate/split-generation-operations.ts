@@ -217,7 +217,6 @@ export const GENERATION_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
         ],
         required: ['videoId'],
         isReadOnly: true,
-        isOpenWorld: false,
       },
       {
         value: 'merge',

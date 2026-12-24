@@ -66,12 +66,3 @@ export const SEPARATE_TOOL_NAMES: Readonly<Record<string, string>> = {
   update_scheduled_release: 'update_scheduled_post',
   validate_scheduler_target: 'check_post_before_scheduling',
 };
-
-/**
- * Operations that reach outside the workspace although their shared hints do
- * not say so. `/mcp` keeps its hints; here every hint has to be exact.
- */
-export const SEPARATE_OPEN_WORLD_OPERATIONS: ReadonlySet<string> = new Set([
-  'delete_post',
-  'publish_article',
-]);

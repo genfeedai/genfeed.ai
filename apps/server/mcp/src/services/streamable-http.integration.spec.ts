@@ -318,6 +318,7 @@ describe('StreamableHttpService (real SDK integration)', () => {
           estimate: { credits: 1, status: 'quoted', unpricedNodeIds: [] },
           id: 'image-series',
           inputs: [],
+          isOpenWorld: true,
           name: 'Image series',
           outputs: [],
           variations: 1,

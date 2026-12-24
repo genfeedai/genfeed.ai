@@ -10,7 +10,7 @@ import {
   workflowEffectOf,
 } from '@api/collections/workflows/utils/workflow-publishing.util';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
-import type { McpWorkflowEffect } from '@genfeedai/actions';
+import type { McpDeclaredRun, McpWorkflowEffect } from '@genfeedai/actions';
 import {
   NANO_BANANA_DEFAULT_RESOLUTION,
   normalizeNanoBananaResolution,
@@ -29,6 +29,8 @@ import { Injectable } from '@nestjs/common';
 export interface WorkflowTemplateWithEstimate extends WorkflowTemplateSummary {
   effect: McpWorkflowEffect;
   estimate: WorkflowTemplateEstimate;
+  /** A step reaches past the workspace, by OpenAI's open-world rule. */
+  isOpenWorld: boolean;
 }
 
 /** Template read model for agents: inputs, outputs and the price of one run. */
@@ -100,7 +102,7 @@ export class WorkflowTemplateSummaryService {
     );
     return {
       ...summary,
-      effect: await this.readEffect(template.id),
+      ...(await this.readReach(template.id)),
       estimate: estimateWorkflowTemplateCredits(
         summary,
         (node) => prices.get(node.nodeId) ?? null,
@@ -108,14 +110,17 @@ export class WorkflowTemplateSummaryService {
     };
   }
 
-  private async readEffect(key: string): Promise<McpWorkflowEffect> {
+  private async readReach(key: string): Promise<McpDeclaredRun> {
     const graph = this.readGraph(key);
-    if (!graph) return 'unknown';
-    return workflowEffectOf(
-      await assessWorkflowPublishing(graph, async (workflowId) =>
-        this.readGraph(workflowId),
-      ),
+    if (!graph) return { effect: 'unknown', isOpenWorld: true };
+    const assessment = await assessWorkflowPublishing(
+      graph,
+      async (workflowId) => this.readGraph(workflowId),
     );
+    return {
+      effect: workflowEffectOf(assessment),
+      isOpenWorld: assessment.isOpenWorld,
+    };
   }
 
   /** The graph a run of this key uses, a system workflow first. */

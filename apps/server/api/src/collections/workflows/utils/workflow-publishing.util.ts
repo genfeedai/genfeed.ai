@@ -5,6 +5,7 @@ import {
 import {
   GENFEED_ACTION_NODE_TYPE,
   getActionDefinition,
+  isOpenWorldWorkflowStep,
   type McpWorkflowEffect,
 } from '@genfeedai/actions';
 import { readRecord, readString } from '@genfeedai/utils/data/extract.util';
@@ -57,6 +58,8 @@ export interface WorkflowPublishingAssessment {
    * the safe answer and not a finding.
    */
   isUndetermined: boolean;
+  /** A step reaches past the workspace, or what it does cannot be read. */
+  isOpenWorld: boolean;
 }
 
 /** What a run does outside the workspace; `unknown` when a step or child cannot be read. */
@@ -207,10 +210,12 @@ export const assessWorkflowPublishing = traced(
     let areDestinationsKnown = true;
     let isPublishing = false;
     let isUndetermined = false;
+    let isOpenWorld = false;
 
     /** A step that sends somewhere the graph does not say. */
     const markUnknownSend = (): void => {
       isPublishing = true;
+      isOpenWorld = true;
       areDestinationsKnown = false;
     };
 
@@ -266,6 +271,7 @@ export const assessWorkflowPublishing = traced(
           continue;
         }
         if (!CHILD_RUNNING_ACTION_IDS.has(actionId)) {
+          if (isOpenWorldWorkflowStep(actionId)) isOpenWorld = true;
           const isOutbound = getActionDefinition(actionId)?.isOutbound;
           if (isOutbound === false) continue;
           if (isOutbound === undefined) isUndetermined = true;
@@ -314,6 +320,7 @@ export const assessWorkflowPublishing = traced(
       areDestinationsKnown,
       destinations: [...destinations.values()],
       fingerprint: sha256Hex(stableStringify(graphs)),
+      isOpenWorld,
       isPublishing,
       isUndetermined,
     };

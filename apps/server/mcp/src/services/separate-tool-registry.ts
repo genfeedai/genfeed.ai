@@ -1,5 +1,6 @@
 import {
   canRunCatalogWorkflows,
+  declaredWorkflowRun,
   McpToolInputError,
   type McpToolOutput,
   type McpWorkflowToolSource,
@@ -94,7 +95,7 @@ export class SeparateToolRegistry {
     }
     return {
       ...toStandardWorkflowCall(workflow.id, args),
-      declaredRunEffect: workflow.effect,
+      declaredRun: declaredWorkflowRun(workflow),
     };
   }
 

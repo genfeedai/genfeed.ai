@@ -14,7 +14,6 @@ export interface McpSplitOperation {
   /** Set only where the operation differs from the original tool's hints. */
   isReadOnly?: true;
   isDestructive?: boolean;
-  isOpenWorld?: boolean;
 }
 
 /** A tool whose picker becomes one listed tool per value. */
@@ -48,8 +47,16 @@ export interface McpWorkflowToolSource {
     required: boolean;
     type: string;
   }>;
+  /** A step reaches past the workspace, by the rule operations follow too. */
+  isOpenWorld: boolean;
   name: string;
   variations: number;
+}
+
+/** What the tool that starts a workflow run says about that run. */
+export interface McpDeclaredRun {
+  effect: McpWorkflowEffect;
+  isOpenWorld: boolean;
 }
 
 /** A call as the standard `/mcp` endpoint takes it. */

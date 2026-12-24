@@ -3,7 +3,7 @@ import {
   getToolByName,
   isMcpAgentConfirmedTool,
   isMcpApprovalSkippable,
-  type McpWorkflowEffect,
+  type McpDeclaredRun,
   requiresMcpApproval,
 } from '@genfeedai/actions';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
@@ -13,6 +13,8 @@ import {
   type McpToolErrorResult,
   mcpToolErrorResult,
 } from '@mcp/tools/mcp-tool-error';
+
+type RunReach = Pick<McpPublishApproval, 'isRunOpenWorld' | 'runEffect'>;
 
 /** The argument the API reads an approved workflow fingerprint from. */
 const WORKFLOW_FINGERPRINT_ARGUMENT = 'workflowFingerprint';
@@ -111,20 +113,17 @@ export async function readMcpPublishApproval(
   client: Pick<ClientService, 'readPublishApproval'>,
   name: string,
   args: Record<string, unknown>,
-): Promise<{
-  args: Record<string, unknown>;
-  isRequired: boolean;
-  runEffect?: McpPublishApproval['runEffect'];
-}> {
+): Promise<RunReach & { args: Record<string, unknown>; isRequired: boolean }> {
   if (!canStartPublishing(name)) return { args, isRequired: false };
   const { [WORKFLOW_FINGERPRINT_ARGUMENT]: _sent, ...sent } = args;
-  const { requiresApproval, runEffect, workflowFingerprint } =
+  const { isRunOpenWorld, requiresApproval, runEffect, workflowFingerprint } =
     await client.readPublishApproval(name, sent);
   return {
     args: workflowFingerprint
       ? { ...sent, [WORKFLOW_FINGERPRINT_ARGUMENT]: workflowFingerprint }
       : sent,
     isRequired: requiresApproval,
+    isRunOpenWorld,
     runEffect,
   };
 }
@@ -134,12 +133,19 @@ export async function readMcpPublishApproval(
  * edit its copy of a catalog workflow, so the copy is judged, not the catalog.
  */
 export function undeclaredRunRefusal(
-  declared: McpWorkflowEffect | undefined,
-  runEffect: McpPublishApproval['runEffect'],
+  declared: McpDeclaredRun | undefined,
+  { isRunOpenWorld, runEffect }: RunReach,
 ): McpToolErrorResult | null {
   if (declared === undefined || runEffect === null) return null;
-  if (runEffect === 'internal') return null;
-  if (runEffect === 'external' && declared === 'external') return null;
+  if (runEffect === 'internal') {
+    if (declared.isOpenWorld || isRunOpenWorld === false) return null;
+    return mcpToolErrorResult({
+      code: 'unavailable_in_connector',
+      message:
+        "This brand's copy of the workflow was edited and may now use public web content, which this tool does not say, so it cannot run from here. Nothing was started. Run it in the Genfeed app.",
+    });
+  }
+  if (runEffect === 'external' && declared.effect === 'external') return null;
   return mcpToolErrorResult({
     code: 'unavailable_in_connector',
     message:

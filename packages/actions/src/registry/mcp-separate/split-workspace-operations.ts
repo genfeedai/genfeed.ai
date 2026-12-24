@@ -216,7 +216,6 @@ export const WORKSPACE_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
           'List the planned follow-ups of a brand or of one post, such as a quote, repost or reshare.',
         fields: ['brandId', 'sourcePostId'],
         isReadOnly: true,
-        isOpenWorld: false,
       },
       {
         value: 'plan',
@@ -291,14 +290,12 @@ export const WORKSPACE_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
           'toneAdjustment',
         ],
         required: ['brandId'],
-        isOpenWorld: false,
       },
       {
         value: 'complete',
         name: 'finish_account_setup',
         description: 'Mark the account setup as finished.',
         fields: ['brandId'],
-        isOpenWorld: false,
       },
     ],
   },

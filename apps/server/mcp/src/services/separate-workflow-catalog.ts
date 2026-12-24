@@ -27,11 +27,20 @@ export class SeparateWorkflowCatalog {
     try {
       this.last = await this.lookup.get(CATALOG_KEY, async () =>
         (await load()).map(
-          ({ description, effect, id, inputs, name, variations }) => ({
+          ({
             description,
             effect,
             id,
             inputs,
+            isOpenWorld,
+            name,
+            variations,
+          }) => ({
+            description,
+            effect,
+            id,
+            inputs,
+            isOpenWorld,
             name,
             variations,
           }),

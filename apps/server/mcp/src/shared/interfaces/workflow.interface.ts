@@ -158,6 +158,8 @@ export interface WorkflowTemplate {
   effect: McpWorkflowEffect;
   estimate: WorkflowTemplateEstimate;
   inputs: WorkflowTemplateInputSummary[];
+  /** A step reaches past the workspace. */
+  isOpenWorld: boolean;
   outputs: string[];
   variations: number;
 }

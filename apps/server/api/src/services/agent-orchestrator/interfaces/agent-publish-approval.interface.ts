@@ -8,6 +8,8 @@ export interface AgentRunPublishing {
   destinations: PublishingDestination[];
   /** `unknown` when a step or child workflow cannot be read. */
   effect: McpWorkflowEffect;
+  /** A step reaches past the workspace; never a reason to ask for approval. */
+  isOpenWorld: boolean;
   isPublishing: boolean;
   workflowName: string;
 }

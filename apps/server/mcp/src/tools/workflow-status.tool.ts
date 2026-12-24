@@ -60,7 +60,13 @@ export async function handleWorkflowStatusTool(
       const templates = await client.listWorkflowTemplates(query);
 
       return {
-        structuredContent: { data: templates },
+        // What `/mcp/chatgpt` builds its hints from is not part of this answer.
+        structuredContent: {
+          data: templates.map(
+            ({ effect: _effect, isOpenWorld: _isOpenWorld, ...template }) =>
+              template,
+          ),
+        },
         content: [
           {
             text:

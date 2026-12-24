@@ -7,6 +7,31 @@ import type { ModelCreditQuoteService } from '@api/collections/models/services/m
 import { WorkflowTemplateSummaryService } from '@api/collections/workflows/services/workflow-template-summary.service';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { dailyPublishingAccountDefinition } from '@api/collections/workflows/templates/daily-publishing-workflow.template';
+import { assessWorkflowPublishing } from '@api/collections/workflows/utils/workflow-publishing.util';
+import {
+  getToolsForSurface,
+  toMcpTools,
+  toSeparateMcpTools,
+  toSeparateWorkflowTools,
+} from '@genfeedai/actions';
+
+/** The listed `/mcp/chatgpt` operation that does what a workflow step does. */
+const SAME_WORK = [
+  ['imageGen', 'generate_image'],
+  ['videoGen', 'generate_video'],
+  ['aiAvatarVideo', 'generate_avatar_video'],
+  ['textToSpeech', 'generate_voiceover'],
+  ['story.generate-song', 'generate_music'],
+  ['reframe', 'reframe_image'],
+  ['videoStitch', 'merge_videos'],
+  ['llm', 'write_content'],
+  ['postGen', 'write_content'],
+  ['search_knowledge', 'search_knowledge'],
+  ['read_knowledge_source', 'read_knowledge_source'],
+  ['capture_knowledge', 'save_knowledge_source'],
+  ['publish', 'publish_post_now'],
+  ['sendEmail', 'send_newsletter'],
+] as const;
 
 describe('WorkflowTemplateSummaryService', () => {
   const quoteByKey = vi.fn();
@@ -48,6 +73,48 @@ describe('WorkflowTemplateSummaryService', () => {
     // The steps of the article workflows it starts declare no outbound class.
     expect(keysOf('unknown')).toEqual(['weekly-article-batch']);
   });
+
+  it('gives a catalog workflow the open-world mark of the action that does the same', async () => {
+    quoteByKey.mockResolvedValue(1);
+    const actions = toSeparateMcpTools(toMcpTools(getToolsForSurface('mcp')));
+    const workflows = toSeparateWorkflowTools(
+      (await service.list('org-1')).map((summary) => ({
+        ...summary,
+        id: summary.key,
+      })),
+    );
+    const markOf = (name: string) =>
+      [...actions, ...workflows].find((tool) => tool.name === name)?.annotations
+        .openWorldHint;
+
+    expect(markOf('generate_image')).toBe(true);
+    expect(markOf('run_single_image')).toBe(markOf('generate_image'));
+    expect(markOf('run_image_to_video')).toBe(markOf('generate_video'));
+    expect(markOf('write_content')).toBe(false);
+    expect(markOf('run_founder_x_post')).toBe(markOf('write_content'));
+  });
+
+  it.each(SAME_WORK)(
+    'marks the step %s and the action %s alike',
+    async (actionId, name) => {
+      const { isOpenWorld } = await assessWorkflowPublishing(
+        {
+          nodes: [
+            {
+              data: { config: { actionId } },
+              id: 'step',
+              type: 'genfeedAction',
+            },
+          ],
+        },
+        async () => undefined,
+      );
+      const action = toSeparateMcpTools(
+        toMcpTools(getToolsForSurface('mcp')),
+      ).find((tool) => tool.name === name);
+      expect(action?.annotations.openWorldHint).toBe(isOpenWorld);
+    },
+  );
 
   it('does not guess when a workflow it starts cannot be read', async () => {
     getWorkflow.mockImplementation(() => undefined);

@@ -9,13 +9,18 @@ import { SeparateWorkflowCatalog } from '@mcp/services/separate-workflow-catalog
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
 import type { WorkflowTemplate } from '@mcp/shared/interfaces/workflow.interface';
 
-const template = (id: string, effect: McpWorkflowEffect): WorkflowTemplate => ({
+const template = (
+  id: string,
+  effect: McpWorkflowEffect,
+  isOpenWorld = effect !== 'internal',
+): WorkflowTemplate => ({
   category: 'general',
   description: 'Makes one',
   effect,
   estimate: { credits: 1, status: 'quoted', unpricedNodeIds: [] },
   id,
   inputs: [{ key: 'topic', label: 'Topic', required: false, type: 'text' }],
+  isOpenWorld,
   name: id,
   outputs: [],
   variations: 1,
@@ -24,9 +29,11 @@ const template = (id: string, effect: McpWorkflowEffect): WorkflowTemplate => ({
 function build({
   permissions,
   requiresApproval = false,
+  isRunOpenWorld = requiresApproval,
   runEffect = requiresApproval ? 'external' : 'internal',
   role = 'user',
 }: {
+  isRunOpenWorld?: boolean;
   permissions?: McpPermissions;
   requiresApproval?: boolean;
   runEffect?: McpWorkflowEffect | null;
@@ -53,11 +60,13 @@ function build({
       .fn()
       .mockResolvedValue([
         template('content-loop', 'external'),
-        template('image-series', 'internal'),
+        template('image-series', 'internal', true),
+        template('founder-x-post', 'internal'),
         template('brand-new-workflow', 'internal'),
         template('mystery', 'unknown'),
       ]),
     readPublishApproval: vi.fn().mockResolvedValue({
+      isRunOpenWorld,
       requiresApproval,
       runEffect,
       workflowFingerprint: 'graph-1',
@@ -177,6 +186,23 @@ describe('SeparateToolRegistry', () => {
       expect(client.executeAgentTool).not.toHaveBeenCalled();
     },
   );
+
+  it('refuses a copy that now uses the public web when its tool does not say so', async () => {
+    const { client, separate } = build({ isRunOpenWorld: true });
+    const run = (name: string) =>
+      separate.handleToolCall({ arguments: { brandId: 'brand-1' }, name });
+
+    const refused = await run('run_founder_x_post');
+    expect(refused.isError).toBe(true);
+    expect(JSON.stringify(refused)).toContain('may now use public web content');
+    expect(client.createApproval).not.toHaveBeenCalled();
+    expect(client.executeAgentTool).not.toHaveBeenCalled();
+
+    // A tool that says so starts, and still asks for no approval.
+    await run('run_image_series');
+    expect(client.createApproval).not.toHaveBeenCalled();
+    expect(client.executeAgentTool).toHaveBeenCalledTimes(1);
+  });
 
   it('refuses a run when the API does not say what it does', async () => {
     const { client, separate } = build();

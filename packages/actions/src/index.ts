@@ -35,6 +35,7 @@ export type {
   ResolvedMcpCatalogCall,
 } from './interfaces/mcp-catalog-call.interface';
 export type {
+  McpDeclaredRun,
   McpStandardCall,
   McpWorkflowEffect,
   McpWorkflowToolSource,
@@ -142,9 +143,11 @@ export {
   getMcpToolResultFamily,
   MCP_RESULT_SCHEMAS,
 } from './registry/mcp-output-schema';
+export { isOpenWorldWorkflowStep } from './registry/mcp-separate/open-world';
 export { rewriteSeparateToolReferences } from './registry/mcp-separate/separate-references';
 export {
   canRunCatalogWorkflows,
+  declaredWorkflowRun,
   separateToolExecutes,
   separateWorkflowToolName,
   toSeparateMcpTools,

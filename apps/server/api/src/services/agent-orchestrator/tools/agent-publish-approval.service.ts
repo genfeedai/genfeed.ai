@@ -220,6 +220,7 @@ export class AgentPublishApprovalService {
           assessment.areDestinationsKnown && parameters.items === undefined,
         destinations: assessment.destinations,
         effect: workflowEffectOf(assessment),
+        isOpenWorld: assessment.isOpenWorld,
         isPublishing: assessment.isPublishing,
         workflowName: source.name,
       },
