@@ -110,7 +110,10 @@ export class EventFulfilmentService implements OnModuleInit, OnModuleDestroy {
       });
       return;
     }
-    if (session.payment_status !== 'paid') {
+    const isFree =
+      session.payment_status === 'no_payment_required' &&
+      session.amount_total === 0;
+    if (session.payment_status !== 'paid' && !isFree) {
       this.loggerService.warn('Event checkout completed without payment', {
         sessionId: session.id,
         status: session.payment_status,
@@ -123,7 +126,11 @@ export class EventFulfilmentService implements OnModuleInit, OnModuleDestroy {
     if (!paid.checkout.filmTier) this.advanceInBackground(orderId);
     void this.captureFirstPayment(orderId);
     if (!paid.firstPayment) return;
-    if (readMetaConsent(paid.checkout.metaConsent)) {
+    // A free order is no purchase for an ad to learn from.
+    if (
+      session.amount_total !== 0 &&
+      readMetaConsent(paid.checkout.metaConsent)
+    ) {
       try {
         await this.purchases.enqueue({
           orderId,
@@ -317,7 +324,9 @@ export class EventFulfilmentService implements OnModuleInit, OnModuleDestroy {
           typeof session.payment_intent === 'string'
             ? session.payment_intent
             : session.payment_intent?.id;
-        if (!intent) throw new Error('Missing film payment intent');
+        // Stripe makes no payment intent when a discount covers the whole price.
+        if (!intent && paidCents > 0)
+          throw new Error('Missing film payment intent');
         await tx.eventOrderCheckout.update({
           where: { id: checkout.id },
           data: { amountCents: paidCents, paymentIntentId: intent },

@@ -330,7 +330,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "6a4a1865bdcf8ff37c0f3d167a3ce397e1595932",
-  "sourceCommittedAt": "2026-12-15T20:23:36.000Z",
+  "sourceCommit": "5a58d599297c88f95e99bdc43ca45b9718dc8d94",
+  "sourceCommittedAt": "2026-12-24T00:04:45.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

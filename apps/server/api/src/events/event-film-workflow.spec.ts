@@ -85,7 +85,7 @@ describe('pinned story workflows', () => {
       const scenes = Array.from({ length: base.sceneCount }, (_, i) => ({
         imagePrompt: `snow ${i}`,
         narration: `line ${i}`,
-        motionPrompt: i % 3 === 0 ? 'falling snow' : null,
+        motionPrompt: `falling snow ${i}`,
         imageUrl: `still-${i}`,
       }));
       const scriptJson = JSON.stringify({ scenes });
@@ -130,13 +130,19 @@ describe('pinned story workflows', () => {
             expect(input.imageUrl).toBe('still-0');
             return { posterUrl: 'poster' };
           case 'videoGen':
-            expect(input.prompt).toBe('falling snow');
+            expect(input.prompt).toContain(`falling snow ${position}`);
+            expect(input.duration).toBe(7);
+            expect([input.image, input.aspectRatio]).toEqual(
+              workflowKey === 'story-film-widescreen'
+                ? [`wide-${position}`, '16:9']
+                : [`still-${position}`, '9:16'],
+            );
             return {
               id: 'movie',
               provider: 'replicate',
               model: input.model,
               status: 'completed',
-              videoUrl: `clip-${position}`,
+              videoUrl: `${input.image}-shot`,
             };
           case 'musicSource':
             return { sourceType: 'upload', musicUrl: input.uploadUrl };
@@ -150,8 +156,18 @@ describe('pinned story workflows', () => {
               duration: 5,
             };
           case 'story.compose-film':
-            expect(input.clips).toHaveLength(4);
-            expect(input.wideScenes).toHaveLength(12);
+            for (const [shots, frame] of [
+              [input.clips, 'still'],
+              [input.wideClips, 'wide'],
+            ])
+              expect(shots).toEqual(
+                scenes.map((_, i) =>
+                  expect.objectContaining({
+                    result: { videoUrl: `${frame}-${i}-shot` },
+                  }),
+                ),
+              );
+            expect(input).not.toHaveProperty('scenes');
             expect(input.narration).toHaveLength(13);
             expect(input.musicUrl).toBe('music');
             return { videoUrl: 'movie', tvVideoUrl: 'tv' };
@@ -175,7 +191,6 @@ describe('pinned story workflows', () => {
             ...base,
             scriptJson,
             scenes,
-            motionScenes: scenes.filter((s) => s.motionPrompt),
             lines: [...scenes.map((s) => s.narration), 'Dear Mia'],
             musicUrl: 'music',
             songUrl: 'song',
