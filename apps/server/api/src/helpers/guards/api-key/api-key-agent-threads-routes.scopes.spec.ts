@@ -1,5 +1,6 @@
 import { AgentDevicesController } from '@api/collections/agent-threads/controllers/agent-devices.controller';
 import { AgentLocalTurnsController } from '@api/collections/agent-threads/controllers/agent-local-turns.controller';
+import { AgentPermissionRequestsController } from '@api/collections/agent-threads/controllers/agent-permission-requests.controller';
 import { AgentRemoteMessagesController } from '@api/collections/agent-threads/controllers/agent-remote-messages.controller';
 import { AgentThreadSharesController } from '@api/collections/agent-threads/controllers/agent-thread-shares.controller';
 import { AgentThreadTurnsController } from '@api/collections/agent-threads/controllers/agent-thread-turns.controller';
@@ -70,6 +71,21 @@ const GEN_ROUTES: readonly ScopedRoute[] = [
     'POST /agent/devices/check-ins',
     AgentDevicesController,
     AgentDevicesController.prototype.checkIn,
+  ],
+  [
+    'POST /agent/devices/permission-requests',
+    AgentPermissionRequestsController,
+    AgentPermissionRequestsController.prototype.open,
+  ],
+  [
+    'POST /agent/devices/permission-requests/:requestId/closures',
+    AgentPermissionRequestsController,
+    AgentPermissionRequestsController.prototype.close,
+  ],
+  [
+    'POST /agent/threads/:threadId/permission-requests/:requestId/answers',
+    AgentPermissionRequestsController,
+    AgentPermissionRequestsController.prototype.answer,
   ],
   [
     'DELETE /agent/devices/:deviceId/remote-control',

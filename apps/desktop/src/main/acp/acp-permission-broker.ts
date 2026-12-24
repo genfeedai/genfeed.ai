@@ -322,7 +322,25 @@ function extractWorkspaceAllowKey(
   return `${canonicalRoot}::${normalizedKind}::${binaryName}`;
 }
 
+/** A request waiting for an answer, with its text as the agent gave it. */
+export interface AcpPermissionPrompt {
+  /** False when the agent offers no way to allow just this one call. */
+  canAllowOnce: boolean;
+  command: string | null;
+  kind: string;
+  redactSecrets: (value: string) => string;
+  requestId: string;
+  threadId: string;
+  title: string;
+  turnId: string;
+  workspaceRoot: string | null;
+}
+
 export interface AcpPermissionBrokerOptions {
+  /** Called before the request is shown at this computer. */
+  onOpened?: (prompt: AcpPermissionPrompt) => void;
+  /** Called once for each opened request: answered, timed out or cancelled. */
+  onSettled?: (requestId: string) => void;
   permissionTimeoutMs?: number;
 }
 
@@ -339,7 +357,7 @@ export class AcpPermissionBroker {
   private readonly workspaceAllowlist = new Set<string>();
   private readonly permissionTimeoutMs: number;
 
-  constructor(options: AcpPermissionBrokerOptions = {}) {
+  constructor(private readonly options: AcpPermissionBrokerOptions = {}) {
     this.permissionTimeoutMs =
       options.permissionTimeoutMs ?? DEFAULT_PERMISSION_TIMEOUT_MS;
   }
@@ -348,6 +366,7 @@ export class AcpPermissionBroker {
     emitRequest: (event: IDesktopCliAgentPermissionRequestEvent) => void;
     permissionParams: AcpRequestPermissionParams;
     redactSecrets: (value: string) => string;
+    threadId: string;
     turnId: string;
     workspaceRoot: string | null;
   }): Promise<AcpRequestPermissionResult> {
@@ -355,6 +374,7 @@ export class AcpPermissionBroker {
       emitRequest,
       permissionParams,
       redactSecrets,
+      threadId,
       turnId,
       workspaceRoot,
     } = params;
@@ -404,6 +424,7 @@ export class AcpPermissionBroker {
         this.permissionTimeoutMs > 0
           ? setTimeout(() => {
               this.pending.delete(requestId);
+              this.options.onSettled?.(requestId);
               resolve(selectReject(options));
             }, this.permissionTimeoutMs)
           : null;
@@ -417,6 +438,19 @@ export class AcpPermissionBroker {
         workspaceAllowKey,
       });
 
+      const title = toolCall?.title?.trim() || 'Local tool permission';
+      this.options.onOpened?.({
+        canAllowOnce: selectAllow(options).outcome.outcome === 'selected',
+        command: extractRawCommandText(toolCall) ?? null,
+        kind: normalizedKind || 'other',
+        redactSecrets,
+        requestId,
+        threadId,
+        title,
+        turnId,
+        workspaceRoot,
+      });
+
       emitRequest({
         ...(commandPreview
           ? { commandPreview: redactSecrets(commandPreview) }
@@ -424,9 +458,7 @@ export class AcpPermissionBroker {
         kind: normalizedKind || 'other',
         options: uiOptions,
         requestId,
-        title: redactSecrets(
-          toolCall?.title?.trim() || 'Local tool permission',
-        ),
+        title: redactSecrets(title),
         type: 'permission-request',
       });
     });
@@ -444,6 +476,7 @@ export class AcpPermissionBroker {
     if (entry.timer) {
       clearTimeout(entry.timer);
     }
+    this.options.onSettled?.(response.requestId);
 
     if (response.decision === 'deny') {
       entry.resolve(selectReject(entry.options, response.optionId));
@@ -477,6 +510,7 @@ export class AcpPermissionBroker {
       if (entry.timer) {
         clearTimeout(entry.timer);
       }
+      this.options.onSettled?.(requestId);
       entry.resolve({ outcome: { outcome: 'cancelled' } });
     }
   }
@@ -487,6 +521,7 @@ export class AcpPermissionBroker {
       if (entry.timer) {
         clearTimeout(entry.timer);
       }
+      this.options.onSettled?.(requestId);
       entry.resolve({ outcome: { outcome: 'cancelled' } });
     }
     this.workspaceAllowlist.clear();

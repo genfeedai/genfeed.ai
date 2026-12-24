@@ -460,11 +460,12 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     const scenes = Array.from({ length: count }, (_, i) => ({
       narration: 'Snow falls.',
       imagePrompt: `snow ${i}`,
-      motionPrompt: null,
+      motionPrompt: 'Snowing',
     }));
     await prisma.eventOrder.update({
       where: { id },
       data: {
+        amountCents: 3999,
         paidAt: new Date(),
         status: 'generating',
         film: {
@@ -625,7 +626,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         scenes: Array.from({ length: count }, (_, i) => ({
           narration: 'Snow falls.',
           imagePrompt: 'snow',
-          motionPrompt: i % 3 === 0 ? 'Snowing' : null,
+          motionPrompt: `Snowing ${i}`,
         })),
       });
       const storage = {
@@ -708,6 +709,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       await prisma.eventOrder.update({
         where: { id },
         data: {
+          amountCents: 3999,
           paidAt: new Date(
             Date.parse(CHRISTMAS_FILM.cutoff) + (kids ? 1000 : -13 * 3600_000),
           ),
@@ -756,7 +758,9 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         where: { orderId: id },
       });
       const clips = rows.filter((row) => row.kind === 'clip');
-      expect(clips).toHaveLength(Math.ceil(count / 3));
+      expect(clips).toHaveLength(count);
+      const wideClips = rows.filter((row) => row.kind === 'wideClip');
+      expect(wideClips).toHaveLength(count);
       // Scenes copy the poster's characters; TV frames redraw the approved scene.
       const keyOf = (kind: string, position = 0) =>
         rows.find((row) => row.kind === kind && row.position === position)
@@ -785,7 +789,8 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       ).toEqual(
         Array.from(
           { length: count },
-          (_, i) => `https://test.invalid/${keyOf('still', i)}`,
+          (_, i) =>
+            `https://test.invalid/${keyOf('still', i)},https://test.invalid/${keyOf('cover')}`,
         ).sort(),
       );
       // Every still and clip came from the shared service; stills one at a time.
@@ -793,7 +798,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         replicate.state.submissions.filter(
           ({ model }) => model === MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
         ),
-      ).toHaveLength(clips.length);
+      ).toHaveLength(clips.length + wideClips.length);
       expect(
         replicate.state.peakInFlight[
           MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO
@@ -1153,6 +1158,60 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       ).toMatchObject({ amountCents: 100, status: 'paid' });
     },
   );
+
+  it('makes the film of an order whose discount covers the whole price', async () => {
+    const { token } = await preview(`free${email}`);
+    const order = await prisma.eventOrder.findFirstOrThrow({
+      where: { tokenHash: links.hashToken(token) },
+    });
+    const id = randomUUID();
+    const row = await prisma.eventOrderCheckout.create({
+      data: {
+        amountCents: 3990,
+        filmTier: 'classic',
+        metaConsent: { granted: true },
+        orderId: order.id,
+        stripeSessionId: id,
+      },
+    });
+    const log = { log: vi.fn(), error: vi.fn(), warn: vi.fn() } as never;
+    const enqueue = vi.fn();
+    const worker = new EventFulfilmentService(
+      db,
+      files as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { capture: vi.fn() } as never,
+      log,
+      { enqueue } as never,
+    );
+    const session = {
+      id,
+      amount_total: 0,
+      currency: order.currency,
+      metadata: { checkoutId: row.id, orderId: order.id },
+      payment_intent: null,
+      total_details: { amount_discount: 3990 },
+    };
+    // Unpaid is never free.
+    await worker.handleCheckoutCompleted({
+      ...session,
+      payment_status: 'unpaid',
+    } as never);
+    expect((await service.view(token)).paid).toBe(false);
+
+    await worker.handleCheckoutCompleted({
+      ...session,
+      payment_status: 'no_payment_required',
+    } as never);
+    expect(await service.view(token)).toMatchObject({
+      amountCents: 0,
+      paid: true,
+      phase: 'script',
+    });
+    expect(enqueue).not.toHaveBeenCalled();
+  });
 
   it('fulfils only the Stripe-confirmed SKU once and disables the film page after a refund', async () => {
     const { token } = await preview(`payment${email}`);

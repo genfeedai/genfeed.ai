@@ -27,6 +27,7 @@ import type {
 } from '@genfeedai/contracts/desktop';
 import type {
   IAgentDeviceCheckIn,
+  IAgentPermissionRequestInput,
   IAgentRemoteControlSession,
   IAgentRemoteControlSessionInput,
 } from '@genfeedai/contracts/interfaces/ai/agent-device.interface';
@@ -425,6 +426,26 @@ export class DesktopCloudService implements IDesktopDataService {
       body: JSON.stringify({ credential }),
       method: 'POST',
     });
+  }
+
+  async openPermissionRequest(
+    credential: string,
+    input: IAgentPermissionRequestInput,
+  ): Promise<void> {
+    await this.fetchJson<void>('/agent/devices/permission-requests', {
+      body: JSON.stringify({ ...input, credential }),
+      method: 'POST',
+    });
+  }
+
+  async closePermissionRequest(
+    credential: string,
+    requestId: string,
+  ): Promise<void> {
+    await this.fetchJson<void>(
+      `/agent/devices/permission-requests/${encodeURIComponent(requestId)}/closures`,
+      { body: JSON.stringify({ credential }), method: 'POST' },
+    );
   }
 
   async turnOffRemoteControl(deviceId: string): Promise<void> {

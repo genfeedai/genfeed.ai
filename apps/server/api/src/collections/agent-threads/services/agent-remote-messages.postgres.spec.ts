@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AgentDevicesService } from '@api/collections/agent-threads/services/agent-devices.service';
+import { AgentPermissionRequestsService } from '@api/collections/agent-threads/services/agent-permission-requests.service';
 import { AgentRemoteMessagesService } from '@api/collections/agent-threads/services/agent-remote-messages.service';
 import { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
 import { PrismaClient } from '@genfeedai/prisma';
@@ -29,7 +30,8 @@ describe.skipIf(!connectionString)(
     const service = asPrismaService((prisma ?? {}) as never);
     const claims = new AgentTurnClaimsService(service);
     const devices = new AgentDevicesService(service);
-    const messages = new AgentRemoteMessagesService(service);
+    const permissions = new AgentPermissionRequestsService(service, devices);
+    const messages = new AgentRemoteMessagesService(service, permissions);
     type Member = { organizationId: string; userId: string };
     let member: Member;
     let threadId: string;
@@ -297,13 +299,14 @@ describe.skipIf(!connectionString)(
       expect(await devices.checkIn(member, credential)).toEqual({
         isAccepted: true,
         messages: [],
+        permissionAnswers: [],
       });
     });
 
-    it('refuses a runtime that may ask at the computer', async () => {
+    it('refuses a thread that runs in the cloud', async () => {
       await open();
       await database().agentThread.update({
-        data: { runtimeKey: 'local/opencode-cli' },
+        data: { runtimeKey: null },
         where: { id: threadId },
       });
       expect(await send('m1')).toEqual({
@@ -312,7 +315,7 @@ describe.skipIf(!connectionString)(
       });
       expect(await messages.getComputer(member, threadId)).toMatchObject({
         computer: { id: deviceId, isRemoteControlOn: true },
-        isRemoteRuntime: false,
+        permissionRequests: [],
       });
     });
 
@@ -331,6 +334,185 @@ describe.skipIf(!connectionString)(
       expect(await devices.list(member)).toEqual([]);
       await expect(open()).rejects.toThrow('was removed');
       await expect(start('next')).rejects.toThrow('was removed');
+    });
+
+    describe('permission requests', () => {
+      let credential: string;
+      const ask = (requestId: string, over = {}) =>
+        permissions.open(
+          { ...member, credential },
+          {
+            command: 'bun test',
+            isAllowableRemotely: true,
+            kind: 'execute',
+            requestId,
+            threadId,
+            title: 'Run the tests',
+            turnId: 'running',
+            ...over,
+          },
+        );
+      const answer = (
+        requestId: string,
+        decision: 'allow-once' | 'deny' = 'allow-once',
+        by: Member = member,
+      ) => permissions.answer(by, threadId, requestId, decision);
+      const shown = async () =>
+        (await messages.getComputer(member, threadId)).permissionRequests;
+      const answers = async () =>
+        (await devices.checkIn(member, credential)).permissionAnswers;
+      const read = (requestId: string) =>
+        database().agentPermissionRequest.findUniqueOrThrow({
+          where: { deviceId_requestId: { deviceId, requestId } },
+        });
+
+      beforeEach(async () => {
+        ({ credential } = await open());
+        await start('running');
+      });
+
+      it('carries one answer back until the computer closes it', async () => {
+        await ask('p1');
+        await ask('p1');
+        expect(await shown()).toEqual([
+          {
+            command: 'bun test',
+            decision: null,
+            isAllowableRemotely: true,
+            kind: 'execute',
+            requestId: 'p1',
+            title: 'Run the tests',
+          },
+        ]);
+        expect(await answers()).toEqual([]);
+
+        const results = await Promise.all([
+          answer('p1'),
+          answer('p1', 'deny'),
+          answer('p1'),
+        ]);
+        expect(results.filter(({ isAccepted }) => isAccepted)).toHaveLength(1);
+        const { decision } = await read('p1');
+        const expected = [{ decision, requestId: 'p1', turnId: 'running' }];
+        expect(await answers()).toEqual(expected);
+        expect(await answers()).toEqual(expected);
+
+        await permissions.close({ ...member, credential }, 'p1');
+        expect(await answers()).toEqual([]);
+        expect(await shown()).toEqual([]);
+        expect(await read('p1')).toMatchObject({ command: null, title: '' });
+        expect(await answer('p1')).toEqual({ isAccepted: false });
+      });
+
+      it('never allows from here what cannot be shown whole', async () => {
+        await ask('p1', { isAllowableRemotely: false });
+
+        await expect(answer('p1')).rejects.toThrow('only be allowed at the');
+        expect(await answers()).toEqual([]);
+        expect(await answer('p1', 'deny')).toEqual({ isAccepted: true });
+      });
+
+      it('asks for and is answered by the owner only', async () => {
+        await ask('p1');
+        const colleague = {
+          organizationId: member.organizationId,
+          userId: (await createUser()).id,
+        };
+        for (const other of [colleague, await createMember()]) {
+          await expect(answer('p1', 'allow-once', other)).rejects.toThrow(
+            'not found',
+          );
+          await expect(
+            permissions.open(
+              { ...other, credential },
+              {
+                command: null,
+                isAllowableRemotely: true,
+                kind: 'execute',
+                requestId: 'theirs',
+                threadId,
+                title: 'Theirs',
+                turnId: 'running',
+              },
+            ),
+          ).rejects.toThrow('Remote control is off');
+          await expect(
+            permissions.close({ ...other, credential }, 'p1'),
+          ).rejects.toThrow('Remote control is off');
+        }
+        expect(await shown()).toHaveLength(1);
+      });
+
+      it('refuses to ask in a thread of another organization', async () => {
+        const other = await createMember();
+        const session = await devices.openRemoteControl(other, {
+          deviceName: 'Mac',
+          installKey: randomUUID(),
+          isTurningOn: true,
+        });
+        if (!session.isOn) throw new Error('Remote control is off');
+
+        await expect(
+          permissions.open(
+            { ...other, credential: session.credential },
+            {
+              command: null,
+              isAllowableRemotely: true,
+              kind: 'execute',
+              requestId: 'theirs',
+              threadId,
+              title: 'Theirs',
+              turnId: 'running',
+            },
+          ),
+        ).rejects.toThrow('not found');
+        expect(
+          await database().agentPermissionRequest.count({
+            where: { threadId },
+          }),
+        ).toBe(0);
+      });
+
+      it('belongs to the turn that runs', async () => {
+        await expect(ask('p1', { turnId: 'other' })).rejects.toThrow(
+          'not found',
+        );
+        await ask('p2');
+        await claims.moveToCloud(threadId, member.organizationId);
+
+        expect(await answer('p2')).toEqual({ isAccepted: false });
+        await expect(ask('p3')).rejects.toThrow('not found');
+      });
+
+      it('takes no answer after it ran out', async () => {
+        await ask('p1');
+        await database().agentPermissionRequest.updateMany({
+          data: { expiresAt: new Date(0) },
+          where: { deviceId },
+        });
+
+        expect(await shown()).toEqual([]);
+        expect(await answer('p1')).toEqual({ isAccepted: false });
+        await open(false);
+        expect(await read('p1')).toMatchObject({
+          command: null,
+          status: 'closed',
+        });
+      });
+
+      it('ends with remote control', async () => {
+        await ask('p1');
+        await answer('p1');
+        await devices.turnOffRemoteControl(member, deviceId);
+
+        expect(await shown()).toEqual([]);
+        expect(await read('p1')).toMatchObject({
+          command: null,
+          decision: null,
+          status: 'closed',
+        });
+        await expect(ask('p2')).rejects.toThrow('Remote control is off');
+      });
     });
   },
 );

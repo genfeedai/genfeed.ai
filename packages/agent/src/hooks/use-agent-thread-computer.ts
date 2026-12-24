@@ -57,8 +57,6 @@ export function canSendToComputer(
   thread: IAgentThreadComputer | null | undefined,
 ): boolean {
   return Boolean(
-    thread?.isRemoteRuntime &&
-      thread.computer?.isRemoteControlOn &&
-      thread.computer.isOnline,
+    thread?.computer?.isRemoteControlOn && thread.computer.isOnline,
   );
 }

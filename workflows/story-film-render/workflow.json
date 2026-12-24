@@ -2,18 +2,12 @@
   "key": "story-film-render",
   "label": "Story Film Render",
   "category": "generation",
-  "description": "Animate only approved key scenes and redraw every scene in widescreen for TV. Time the remaining camera moves to narration, then add a letter if supplied, name credits, an optional song and the Genfeed slate. Export portrait and TV films.",
+  "description": "Film every approved storyboard picture as its own shot, once upright for phones and once in widescreen for TV, and never show a still. Lay the narration over the shots, then add a letter if supplied, name credits, an optional song and the Genfeed slate. Export portrait and TV films.",
   "icon": "film",
   "inputVariables": [
     {
       "key": "scenes",
-      "label": "Ordered approved scenes including imageUrl, imagePrompt and narration",
-      "type": "json",
-      "required": true
-    },
-    {
-      "key": "motionScenes",
-      "label": "Ordered key scenes with sceneIndex, imageUrl and motionPrompt",
+      "label": "Ordered approved scenes with imageUrl, imagePrompt and motionPrompt",
       "type": "json",
       "required": true
     },
@@ -78,25 +72,9 @@
         "y": -170
       },
       "data": {
-        "label": "Ordered approved scenes including imageUrl, imagePrompt and narration",
+        "label": "Ordered approved scenes with imageUrl, imagePrompt and motionPrompt",
         "config": {
           "inputName": "scenes",
-          "inputType": "json",
-          "required": true
-        }
-      }
-    },
-    {
-      "id": "motionScenes",
-      "type": "workflowInput",
-      "position": {
-        "x": 0,
-        "y": 0
-      },
-      "data": {
-        "label": "Ordered key scenes with sceneIndex, imageUrl and motionPrompt",
-        "config": {
-          "inputName": "motionScenes",
           "inputType": "json",
           "required": true
         }
@@ -142,7 +120,7 @@
         "y": -170
       },
       "data": {
-        "label": "Redraw every scene in widescreen for TV",
+        "label": "Film every scene in widescreen for TV",
         "config": {
           "actionId": "workflow.for-each",
           "parameters": {
@@ -163,7 +141,7 @@
         "y": 0
       },
       "data": {
-        "label": "Animate selected scenes",
+        "label": "Film every scene upright for phones",
         "config": {
           "actionId": "workflow.for-each",
           "parameters": {
@@ -253,7 +231,7 @@
         "y": 235
       },
       "data": {
-        "label": "Time and mix both editions",
+        "label": "Join the shots and mix both films",
         "config": {
           "actionId": "story.compose-film",
           "parameters": {
@@ -266,13 +244,10 @@
               "width": 1920,
               "height": 1080
             },
-            "stillMotion": "pan-and-zoom",
             "endSlate": "Genfeed"
           }
         },
         "inputVariableKeys": [
-          "scenes",
-          "motionScenes",
           "title",
           "names",
           "locale",
@@ -298,8 +273,8 @@
   ],
   "edges": [
     {
-      "id": "motionScenes-animate-items",
-      "source": "motionScenes",
+      "id": "scenes-animate-items",
+      "source": "scenes",
       "target": "animate",
       "targetHandle": "items"
     },
@@ -381,11 +356,11 @@
       "targetHandle": "baseInput"
     },
     {
-      "id": "widen-results-compose-wideScenes",
+      "id": "widen-results-compose-wideClips",
       "source": "widen",
       "sourceHandle": "results",
       "target": "compose",
-      "targetHandle": "wideScenes"
+      "targetHandle": "wideClips"
     }
   ]
 }

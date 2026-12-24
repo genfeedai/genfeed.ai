@@ -18,7 +18,6 @@ import {
   FileInputType,
   IngredientCategory,
 } from '@genfeedai/contracts';
-import { FILM_TIERS, filmSceneCount } from '@genfeedai/contracts/constants';
 import {
   buildActionExecutionInput,
   type WorkflowEngine,
@@ -29,6 +28,10 @@ const scenesSchema = z
   .array(
     z.object({ imageUrl: z.string(), narration: z.string().min(1).max(140) }),
   )
+  .min(1)
+  .max(24);
+const shotsSchema = z
+  .array(z.object({ result: z.object({ videoUrl: z.string() }) }))
   .min(1)
   .max(24);
 const titleSchema = z.string().min(1).max(320);
@@ -149,11 +152,10 @@ export function registerStoryActions(
           return { audioUrl: await save(mp3, 'musics', 'audio/mpeg', 'mp3') };
         }
         default: {
-          const scenes = scenesSchema.parse(input.scenes);
-          const tier = FILM_TIERS.find(
-            (t) => filmSceneCount(t) === scenes.length,
-          );
-          if (!tier) throw new Error('Unsupported scene count');
+          const clips = shotsSchema.parse(input.clips);
+          const wideClips = shotsSchema
+            .length(clips.length)
+            .parse(input.wideClips);
           const voices = z
             .array(
               z.object({
@@ -163,15 +165,15 @@ export function registerStoryActions(
                 }),
               }),
             )
-            .min(scenes.length)
-            .max(scenes.length + 1)
+            .min(clips.length)
+            .max(clips.length + 1)
             .parse(input.narration);
           const story: RenderStory = {
-            tier,
+            sceneCount: clips.length,
             items: [],
             orderId: context.runId,
             names: [z.string().max(320).parse(input.names)],
-            addons: voices.length > scenes.length ? ['letter'] : [],
+            addons: voices.length > clips.length ? ['letter'] : [],
             letter: null,
           };
           const add = async (
@@ -192,8 +194,19 @@ export function registerStoryActions(
               durationMs,
             });
           };
-          for (const [i, scene] of scenes.entries())
-            await add('still', i, scene.imageUrl, image);
+          // The model decides the exact length of a shot, so it is measured.
+          const shotLength = async (url: string) => {
+            const { objectKey, storageKey, storageType } = await resolve(url, [
+              IngredientCategory.VIDEO,
+            ]);
+            const { duration } = await files.extractMetadataFromUrl(
+              await files.getPresignedDownloadUrlForObjectKey(
+                objectKey ?? `ingredients/${storageType}/${storageKey}`,
+                3600,
+              ),
+            );
+            return Math.round((duration ?? 0) * 1000);
+          };
           for (const [i, { result }] of voices.entries())
             await add(
               'speech',
@@ -202,38 +215,18 @@ export function registerStoryActions(
               audio,
               Math.ceil(result.duration * 1000),
             );
-          const motion = z
-            .array(
-              z.object({
-                sceneIndex: z
-                  .number()
-                  .int()
-                  .min(0)
-                  .max(scenes.length - 1),
-              }),
-            )
-            .max(scenes.length)
-            .parse(input.motionScenes ?? []);
-          const clips = z
-            .array(z.object({ result: z.object({ videoUrl: z.string() }) }))
-            .length(motion.length)
-            .parse(input.clips ?? []);
-          for (const [i, { result }] of clips.entries())
-            await add(
-              'clip',
-              motion[i].sceneIndex,
-              result.videoUrl,
-              [IngredientCategory.VIDEO],
-              7000,
-            );
-          // A workflow installed before the widescreen step has no such pictures.
-          const wideScenes = z
-            .array(z.object({ result: z.object({ imageUrl: z.string() }) }))
-            .length(scenes.length)
-            .optional()
-            .parse(input.wideScenes);
-          for (const [i, { result }] of (wideScenes ?? []).entries())
-            await add('wide', i, result.imageUrl, image);
+          for (const [kind, shots] of [
+            ['clip', clips],
+            ['wideClip', wideClips],
+          ] as const)
+            for (const [i, { result }] of shots.entries())
+              await add(
+                kind,
+                i,
+                result.videoUrl,
+                [IngredientCategory.VIDEO],
+                await shotLength(result.videoUrl),
+              );
           await add('music', 0, input.musicUrl, audio);
           if (input.songUrl) await add('song', 0, input.songUrl, audio, 30000);
           const render = async (kind: string) => {

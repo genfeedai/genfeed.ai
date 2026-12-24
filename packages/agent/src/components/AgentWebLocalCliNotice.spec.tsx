@@ -25,7 +25,7 @@ const HINT = /To send from here, turn on/;
 
 describe('AgentWebLocalCliNotice', () => {
   it('says where messages go when the computer takes them', () => {
-    renderNotice({ computer, isRemoteRuntime: true });
+    renderNotice({ computer, permissionRequests: [] });
 
     screen.getByText('Messages go to Claude Code on your computer');
     screen.getByText(/runs them on “Mac”/);
@@ -35,7 +35,7 @@ describe('AgentWebLocalCliNotice', () => {
   it('says that the computer is offline', () => {
     renderNotice({
       computer: { ...computer, isOnline: false },
-      isRemoteRuntime: true,
+      permissionRequests: [],
     });
 
     screen.getByText('Your computer is offline');
@@ -45,17 +45,14 @@ describe('AgentWebLocalCliNotice', () => {
   it('says where to turn messages on while they are off', () => {
     renderNotice({
       computer: { ...computer, isRemoteControlOn: false },
-      isRemoteRuntime: true,
+      permissionRequests: [],
     });
 
     screen.getByText(HINT);
   });
 
-  it.each([
-    ['an unknown computer', null],
-    ['a runtime that may ask something', { computer, isRemoteRuntime: false }],
-  ])('promises nothing for %s', (_case, threadComputer) => {
-    renderNotice(threadComputer);
+  it('promises nothing for an unknown computer', () => {
+    renderNotice(null);
 
     expect(screen.queryByText(/Messages go to/)).toBeNull();
     expect(screen.queryByText(HINT)).toBeNull();

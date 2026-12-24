@@ -606,6 +606,7 @@ export class AcpProviderAdapter implements LocalAgentProviderAdapter {
             emitRequest: (event) => context.emit(event),
             permissionParams,
             redactSecrets: context.redactSecrets,
+            threadId: context.threadId,
             turnId: request.turnId,
             workspaceRoot: context.activeWorkspaceRoot,
           }),

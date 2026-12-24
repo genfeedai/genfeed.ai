@@ -1,5 +1,6 @@
 import type { AgentMember } from '@api/collections/agent-threads/interfaces/agent-device.interface';
 import { toAgentDevice } from '@api/collections/agent-threads/services/agent-devices.service';
+import { AgentPermissionRequestsService } from '@api/collections/agent-threads/services/agent-permission-requests.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -8,7 +9,7 @@ import {
   AGENT_REMOTE_MESSAGE_REFUSALS,
   AGENT_REMOTE_MESSAGE_TTL_MS,
   type AgentRemoteMessageRefusal,
-  isAgentRemoteRuntimeKey,
+  isAgentExternalRuntimeKey,
 } from '@genfeedai/contracts/constants';
 import type {
   IAgentRemoteMessageState,
@@ -31,16 +32,21 @@ const refused = (
 @Traced()
 @Injectable()
 export class AgentRemoteMessagesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly permissionRequests: AgentPermissionRequestsService,
+  ) {}
 
   async getComputer(
     member: AgentMember,
     threadId: string,
   ): Promise<IAgentThreadComputer> {
-    const { device, runtimeKey } = await this.findThread(member, threadId);
+    const { device } = await this.findThread(member, threadId);
     return {
       computer: device && toAgentDevice(device),
-      isRemoteRuntime: isAgentRemoteRuntimeKey(runtimeKey),
+      permissionRequests: device?.remoteControlAt
+        ? await this.permissionRequests.list(member, threadId, device.id)
+        : [],
     };
   }
 
@@ -60,7 +66,7 @@ export class AgentRemoteMessagesService {
     const sent = await this.read(organizationId, threadId, turnId);
     if (sent) return sent;
 
-    if (!device || isArchived || !isAgentRemoteRuntimeKey(runtimeKey)) {
+    if (!device || isArchived || !isAgentExternalRuntimeKey(runtimeKey)) {
       return refused('failed');
     }
     const { isOnline, isRemoteControlOn } = toAgentDevice(device);

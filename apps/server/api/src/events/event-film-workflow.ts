@@ -9,6 +9,7 @@ import {
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import {
   buildActionExecutionInput,
+  DEFAULT_VIDEO_GENERATION_GATE_CONFIG,
   type ExecutableWorkflow,
   PromptConstructorExecutor,
   WorkflowEngine,
@@ -80,7 +81,17 @@ export const runFilmWorkflow = traced(
         inputs: [],
       })),
     };
-    const engine = new WorkflowEngine({ creditCosts: {}, maxConcurrency: 2 });
+    const engine = new WorkflowEngine({
+      creditCosts: {},
+      maxConcurrency: 2,
+      // Outside a tenant run the engine answers a long clip with a four-second
+      // pilot and waits for its approval. Nobody approves one here, so the pilot
+      // would end up in the film.
+      videoGenerationGate: {
+        ...DEFAULT_VIDEO_GENERATION_GATE_CONFIG,
+        isEnabled: false,
+      },
+    });
     const outputs: Values = {};
     const promptBuilder = new PromptConstructorExecutor();
     engine.registerExecutor('workflowInput', async (node) => {

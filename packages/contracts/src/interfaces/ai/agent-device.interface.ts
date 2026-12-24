@@ -1,4 +1,7 @@
-import type { AgentRemoteMessageRefusal } from '../../constants/agent-device.constant';
+import type {
+  AgentPermissionDecision,
+  AgentRemoteMessageRefusal,
+} from '../../constants/agent-device.constant';
 import type { AgentExternalRuntimeKey } from '../../constants/agent-external-runtime.constant';
 
 /** A computer the member runs local agents on. */
@@ -14,10 +17,46 @@ export interface IAgentDevice {
 
 /** The computer a thread runs on, as its owner sees it from another client. */
 export interface IAgentThreadComputer {
-  /** False for a runtime that may ask something only the computer can answer. */
-  isRemoteRuntime: boolean;
   /** Null when the thread has not run on a computer that is still registered. */
   computer: IAgentDevice | null;
+  /** What the agent running there asks right now. Empty while control is off. */
+  permissionRequests: IAgentPermissionRequest[];
+}
+
+interface IAgentPermissionQuestion {
+  /** Null when there is nothing to show but the title. */
+  command: string | null;
+  /**
+   * False when the text shown here is not all of it: cut, or with a secret
+   * taken out. It can then only be allowed at the computer.
+   */
+  isAllowableRemotely: boolean;
+  kind: string;
+  requestId: string;
+  title: string;
+}
+
+/** A local agent asks before it runs something on the member's computer. */
+export interface IAgentPermissionRequest extends IAgentPermissionQuestion {
+  /** The member's answer, on its way to the computer. */
+  decision: AgentPermissionDecision | null;
+}
+
+/** What Desktop sends about a request. Folder and home names are taken out. */
+export interface IAgentPermissionRequestInput extends IAgentPermissionQuestion {
+  threadId: string;
+  turnId: string;
+}
+
+export interface IAgentPermissionAnswer {
+  decision: AgentPermissionDecision;
+  requestId: string;
+  turnId: string;
+}
+
+/** Whether an answer reached a request that was still waiting for one. */
+export interface IAgentPermissionAnswerResult {
+  isAccepted: boolean;
 }
 
 /** Desktop asks for a credential to collect messages with. */
@@ -46,6 +85,8 @@ export interface IAgentDeviceCheckIn {
   /** False when the credential ran out or remote control was turned off. */
   isAccepted: boolean;
   messages: IAgentRemoteMessage[];
+  /** Repeated until the computer closes the request. Older servers omit it. */
+  permissionAnswers?: IAgentPermissionAnswer[];
 }
 
 /** What became of a message sent to a computer. */

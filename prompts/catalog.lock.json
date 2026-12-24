@@ -21,12 +21,16 @@
       "sha256": "282e57fc80b5a446f4e9c8f868a7912899967f0f0621274ac9dc6515584e95f0"
     },
     {
+      "path": "story-film-motion/prompt.json",
+      "sha256": "99d0b1d0db658c9b817b78ccba883a8c2fa3b2066d0976ace170403739ba984a"
+    },
+    {
       "path": "story-film-script/prompt.json",
-      "sha256": "e1e0dd6443b2d545bc515a6c60263a27304b69672b939d2b7032d343364a528c"
+      "sha256": "e0ea57219140c95adf1631519c0830320484eebe63d8d93ca446a3fca4c5cbd3"
     },
     {
       "path": "story-film-widescreen/prompt.json",
-      "sha256": "2d6bfcd34aaefa4ba22f6e6251774bf438f400d758aaa23382511cd05d85fcd0"
+      "sha256": "5a6de9e9a19c57f8a93ea3de789af51827314d4a98b5e0db303209a49b361239"
     },
     {
       "path": "story-radio-play/prompt.json",
@@ -78,7 +82,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "e48338a3dda96a5b6ea05e85e74f6f477d7f4671",
-  "sourceCommittedAt": "2026-12-22T08:35:13.000Z",
+  "sourceCommit": "5a58d599297c88f95e99bdc43ca45b9718dc8d94",
+  "sourceCommittedAt": "2026-12-24T00:04:45.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

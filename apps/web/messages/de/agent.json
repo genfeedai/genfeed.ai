@@ -800,6 +800,11 @@
     "declined": "Abgelehnt: {title}",
     "expired": "Wartet nicht mehr: {title}",
     "notAllowed": "Nicht erlaubt: {title}",
+    "remote": {
+      "note": "Angefragt auf „{computer}“. Ihre Antwort gilt nur für diese eine Anfrage.",
+      "onlyAtComputer": "Ein Teil davon kann hier nicht angezeigt werden und lässt sich daher nur auf „{computer}“ erlauben. Ablehnen können Sie hier.",
+      "submitFailed": "Ihre Antwort hat „{computer}“ nicht erreicht. Versuchen Sie es erneut."
+    },
     "submitFailed": "Ihre Antwort konnte vom lokalen Agenten nicht bestätigt werden. Versuchen Sie es erneut.",
     "title": "Lokalen Befehl erlauben?"
   },

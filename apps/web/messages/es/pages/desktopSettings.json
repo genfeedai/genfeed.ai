@@ -54,7 +54,7 @@
   "remoteControl": {
     "title": "Mensajes desde otros dispositivos",
     "label": "Permitir mensajes a este ordenador",
-    "description": "Cuando hayas iniciado sesión en Genfeed en otro lugar, envía mensajes a Claude Code y Codex en este ordenador. Solo puedes hacerlo tú, y funciona mientras Genfeed Desktop está abierto.",
+    "description": "Cuando hayas iniciado sesión en Genfeed en otro lugar, envía mensajes a los agentes de programación de este ordenador y responde a lo que piden hacer. Solo puedes hacerlo tú, y funciona mientras Genfeed Desktop está abierto.",
     "saveError": "No se pudo cambiar este ajuste. Inténtalo de nuevo."
   }
 }

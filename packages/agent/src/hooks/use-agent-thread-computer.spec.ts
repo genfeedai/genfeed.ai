@@ -2,7 +2,7 @@ import { useAgentThreadComputer } from '@genfeedai/agent/hooks/use-agent-thread-
 import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-const KNOWN = { computer: null, isRemoteRuntime: true };
+const KNOWN = { computer: null, permissionRequests: [] };
 
 describe('useAgentThreadComputer', () => {
   it('never shows the computer of the thread that was open before', async () => {

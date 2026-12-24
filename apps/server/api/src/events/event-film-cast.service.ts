@@ -34,8 +34,7 @@ export class EventFilmCastService {
   ) {}
 
   /**
-   * Draws a picture once more when it shows someone else than the one it was
-   * drawn from: a buyer may miss a wrong face in the review, and never sees the
+   * Draws a picture once more when it shows someone else than the poster: a buyer may miss a wrong face in the review, and never sees the
    * TV pictures before delivery. A redraw that fails keeps the first picture.
    */
   async keep(
@@ -53,7 +52,7 @@ export class EventFilmCastService {
     this.logger.warn('Film picture shows a different person', { problem });
     try {
       const redrawn = await redraw(
-        `An earlier drawing got the characters wrong: ${problem} Draw every character as exactly the person in the first reference picture, with the same skin tone, hair colour, hair texture, age and build, also when seen from behind or partly outside the frame.`,
+        `An earlier drawing got the characters wrong: ${problem} Draw every character as exactly the person in the reference pictures, with the same skin tone, hair colour, hair texture, age and build, also when seen from behind or partly outside the frame.`,
       );
       return {
         ...redrawn,

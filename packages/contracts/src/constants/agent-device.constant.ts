@@ -1,8 +1,3 @@
-import {
-  AGENT_EXTERNAL_RUNTIME_KEYS,
-  type AgentExternalRuntimeKey,
-} from './agent-external-runtime.constant';
-
 /** How often a computer with remote control on asks for messages (#14336). */
 export const AGENT_DEVICE_CHECK_IN_MS = 3_000;
 
@@ -29,17 +24,21 @@ export const AGENT_REMOTE_MESSAGE_REFUSALS = [
 export type AgentRemoteMessageRefusal =
   (typeof AGENT_REMOTE_MESSAGE_REFUSALS)[number];
 
-/**
- * The runtimes another client can send to. They run under a fixed tool policy
- * and never ask mid-turn, so nobody has to be at the computer to answer.
- */
-const REMOTE_RUNTIME_KEYS: readonly AgentExternalRuntimeKey[] = [
-  AGENT_EXTERNAL_RUNTIME_KEYS.CLAUDE_CLI,
-  AGENT_EXTERNAL_RUNTIME_KEYS.CODEX_CLI,
-];
+/** How long a local agent waits for an answer before it goes on without. */
+export const AGENT_PERMISSION_REQUEST_TTL_MS = 5 * 60_000;
 
-export function isAgentRemoteRuntimeKey(
-  value: unknown,
-): value is AgentExternalRuntimeKey {
-  return (REMOTE_RUNTIME_KEYS as readonly unknown[]).includes(value);
-}
+/** A longer command can only be allowed at the computer, where it is whole. */
+export const AGENT_PERMISSION_COMMAND_MAX_LENGTH = 2_000;
+
+export const AGENT_PERMISSION_TITLE_MAX_LENGTH = 300;
+
+export const AGENT_PERMISSION_KIND_MAX_LENGTH = 40;
+
+/**
+ * What another client may answer. "Always in workspace" is missing on purpose:
+ * a lasting permission is only given at the computer.
+ */
+export const AGENT_PERMISSION_DECISIONS = ['allow-once', 'deny'] as const;
+
+export type AgentPermissionDecision =
+  (typeof AGENT_PERMISSION_DECISIONS)[number];

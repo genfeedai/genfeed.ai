@@ -72,6 +72,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-1',
       workspaceRoot: workspaceDir,
     });
@@ -91,6 +92,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-1',
       workspaceRoot: workspaceDir,
     });
@@ -111,6 +113,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-1',
       workspaceRoot: workspaceDir,
     });
@@ -140,6 +143,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-2',
       workspaceRoot: workspaceDir,
     });
@@ -175,6 +179,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-3',
       workspaceRoot: workspaceDir,
     });
@@ -199,6 +204,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-cancel',
       workspaceRoot: workspaceDir,
     });
@@ -223,6 +229,7 @@ describe('AcpPermissionBroker', () => {
           toolCall: { kind: 'execute', rawInput: { command }, title: command },
         },
         redactSecrets: (v) => v,
+        threadId: 'thread-1',
         turnId,
         workspaceRoot: workspaceDir,
       });
@@ -280,6 +287,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-late',
       workspaceRoot: workspaceDir,
     });
@@ -320,6 +328,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-sec-1',
       workspaceRoot: workspaceDir,
     });
@@ -345,6 +354,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-sec-2',
       workspaceRoot: workspaceDir,
     });
@@ -374,6 +384,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-spoof',
       workspaceRoot: workspaceDir,
     });
@@ -399,6 +410,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-shell-1',
       workspaceRoot: workspaceDir,
     });
@@ -422,6 +434,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-shell-2',
       workspaceRoot: workspaceDir,
     });
@@ -447,6 +460,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-ff-1',
       workspaceRoot: workspaceDir,
     });
@@ -468,6 +482,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-ff-2',
       workspaceRoot: workspaceDir,
     });
@@ -515,6 +530,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-no-once',
       workspaceRoot: workspaceDir,
     });
@@ -539,6 +555,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-no-once-2',
       workspaceRoot: workspaceDir,
     });
@@ -562,6 +579,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-long-1',
       workspaceRoot: workspaceDir,
     });
@@ -585,6 +603,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-long-2',
       workspaceRoot: workspaceDir,
     });
@@ -608,6 +627,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-out-1',
       workspaceRoot: workspaceDir,
     });
@@ -629,6 +649,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-out-2',
       workspaceRoot: workspaceDir,
     });
@@ -656,6 +677,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-auto-1',
       workspaceRoot: workspaceDir,
     });
@@ -672,6 +694,7 @@ describe('AcpPermissionBroker', () => {
         },
       },
       redactSecrets: (v) => v,
+      threadId: 'thread-1',
       turnId: 'turn-auto-2',
       workspaceRoot: workspaceDir,
     });
@@ -703,6 +726,7 @@ describe('AcpPermissionBroker', () => {
         emitRequest: (e) => emitted.push(e),
         permissionParams: { options: STD_OPTIONS, toolCall },
         redactSecrets: (v) => v,
+        threadId: 'thread-1',
         turnId: `turn-title-spoof-${index}`,
         workspaceRoot: workspaceDir,
       });
@@ -731,6 +755,7 @@ describe('AcpPermissionBroker', () => {
           toolCall: { kind, title: 'Clean up files' },
         },
         redactSecrets: (v) => v,
+        threadId: 'thread-1',
         turnId,
         workspaceRoot: workspaceDir,
       });
@@ -753,6 +778,7 @@ describe('AcpPermissionBroker', () => {
           toolCall: { kind, title: 'Clean up files' },
         },
         redactSecrets: (v) => v,
+        threadId: 'thread-1',
         turnId,
         workspaceRoot: workspaceDir,
       });
