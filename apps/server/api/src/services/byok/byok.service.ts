@@ -463,36 +463,42 @@ export class ByokService {
 
       const byokKeys = settings ? this.getByokKeys(settings) : {};
 
-      return Object.values(ByokProvider).map((provider) => {
-        const entry = byokKeys[provider];
-        const config = BYOK_PROVIDER_LABELS[provider];
+      return Object.values(ByokProvider)
+        .map((provider) => {
+          const entry = byokKeys[provider];
+          const config = BYOK_PROVIDER_LABELS[provider];
 
-        let maskedKey: string | null = null;
-        if (entry?.apiKey) {
-          const decrypted = EncryptionUtil.decrypt(entry.apiKey);
-          maskedKey = this.maskKey(decrypted);
-        }
+          let maskedKey: string | null = null;
+          if (entry?.apiKey) {
+            const decrypted = EncryptionUtil.decrypt(entry.apiKey);
+            maskedKey = this.maskKey(decrypted);
+          }
 
-        return {
-          authMode: entry?.authMode,
-          description: config.description,
-          docsUrl: config.docsUrl,
-          hasKey: !!maskedKey,
-          isEnabled: entry?.isEnabled ?? false,
-          label: config.label,
-          lastUsedAt: entry?.lastUsedAt
-            ? new Date(entry.lastUsedAt).toISOString()
-            : null,
-          lastValidatedAt: entry?.lastValidatedAt
-            ? new Date(entry.lastValidatedAt).toISOString()
-            : undefined,
-          maskedKey,
-          provider,
-          requiresSecret: config.requiresSecret,
-          supportsOAuth: config.supportsOAuth,
-          totalRequests: entry?.totalRequests ?? 0,
-        };
-      });
+          return {
+            authMode: entry?.authMode,
+            description: config.description,
+            docsUrl: config.docsUrl,
+            hasKey: !!maskedKey,
+            isEnabled: entry?.isEnabled ?? false,
+            label: config.label,
+            lastUsedAt: entry?.lastUsedAt
+              ? new Date(entry.lastUsedAt).toISOString()
+              : null,
+            lastValidatedAt: entry?.lastValidatedAt
+              ? new Date(entry.lastValidatedAt).toISOString()
+              : undefined,
+            maskedKey,
+            provider,
+            requiresSecret: config.requiresSecret,
+            supportsOAuth: config.supportsOAuth,
+            totalRequests: entry?.totalRequests ?? 0,
+          };
+        })
+        .sort((left, right) =>
+          left.label.localeCompare(right.label, undefined, {
+            sensitivity: 'base',
+          }),
+        );
     } catch (error: unknown) {
       this.logger.error('Failed to get BYOK status', { error, orgId });
       throw error;

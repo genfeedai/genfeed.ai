@@ -181,19 +181,23 @@ export default function SettingsIntegrationsPage() {
         : [],
     [allProvidersQuery.data, isAllOrganizations],
   );
-  const providerRows = useMemo(
-    () =>
-      isAllOrganizations
-        ? multiOrgSummaries.map((summary) => ({
-            isMixed: summary.isMixed,
-            status: summary.status,
-          }))
-        : (providersQuery.data ?? EMPTY_PROVIDER_STATUSES).map((status) => ({
-            isMixed: false,
-            status,
-          })),
-    [isAllOrganizations, multiOrgSummaries, providersQuery.data],
-  );
+  const providerRows = useMemo(() => {
+    const rows = isAllOrganizations
+      ? multiOrgSummaries.map((summary) => ({
+          isMixed: summary.isMixed,
+          status: summary.status,
+        }))
+      : (providersQuery.data ?? EMPTY_PROVIDER_STATUSES).map((status) => ({
+          isMixed: false,
+          status,
+        }));
+
+    return [...rows].sort((left, right) =>
+      left.status.label.localeCompare(right.status.label, undefined, {
+        sensitivity: 'base',
+      }),
+    );
+  }, [isAllOrganizations, multiOrgSummaries, providersQuery.data]);
   const editingStatus =
     providerRows.find((row) => row.status.provider === expandedProvider)
       ?.status ?? null;
