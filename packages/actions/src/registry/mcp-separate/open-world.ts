@@ -84,6 +84,7 @@ const CLOSED_WORLD_STEPS: ReadonlySet<string> = new Set([
   'daily-publishing.resolve',
   'llm',
   'newsletterGen',
+  'orbitBlockout',
   'postGen',
   'promptConstructor',
   'read_knowledge_source',

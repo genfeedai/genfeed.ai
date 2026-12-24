@@ -80,5 +80,7 @@ describe('the read-only and destructive hints of separate tools', () => {
     expect(tool?.description).toContain('It can change saved content.');
     expect(isDestructiveWorkflowStep('brand-new-step')).toBe(true);
     expect(isDestructiveWorkflowStep('imageGen')).toBe(false);
+    // It marks the trends it replaces as old.
+    expect(isDestructiveWorkflowStep('daily-publishing.refresh')).toBe(true);
   });
 });
