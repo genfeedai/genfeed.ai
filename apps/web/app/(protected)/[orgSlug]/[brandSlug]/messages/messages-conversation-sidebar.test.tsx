@@ -122,6 +122,48 @@ describe('MessagesConversationSidebar', () => {
     expect(screen.getByRole('button', { name: /with lena/ })).toBeVisible();
   });
 
+  it('shows who wrote, what is unread and what the row is about', () => {
+    renderSidebar({
+      brandOptions: [{ id: 'brand-1', label: 'Demo Brand' }],
+      conversations: [
+        conversation('c1', {
+          brandId: 'brand-1',
+          latestMessageText: 'Do you ship to Canada?',
+          needsReview: true,
+          participantName: 'maya',
+          unreadCount: 3,
+        }),
+        conversation('c2', { participantName: 'lena', platform: 'tiktok' }),
+      ],
+      hasConnectedAccounts: true,
+      selectedId: 'c1',
+    });
+
+    const maya = screen.getByRole('button', {
+      name: 'Open social conversation with maya',
+    });
+    expect(maya).toHaveAttribute('aria-pressed', 'true');
+    for (const text of [
+      'maya',
+      'Do you ship to Canada?',
+      '3',
+      'Comment',
+      'Demo Brand',
+      'Needs review',
+    ]) {
+      expect(within(maya).getByText(text)).toBeVisible();
+    }
+
+    const lena = screen.getByRole('button', {
+      name: 'Open social conversation with lena',
+    });
+    expect(lena).toHaveAttribute('aria-pressed', 'false');
+    expect(within(lena).getByText('Read only')).toBeVisible();
+    expect(
+      within(lena).getByText('No message preview available'),
+    ).toBeVisible();
+  });
+
   it('keeps names and previews as their author typed them', () => {
     renderSidebar({
       conversations: [

@@ -1612,6 +1612,7 @@ describe('SocialMessagesPage', () => {
       { target: { value: 'Tay' } },
     );
     fireEvent.click(drawer.getByRole('radio', { name: 'Unread' }));
+    expect(drawer.getByRole('radio', { name: 'Unread' })).toBeChecked();
     expect(onClose).not.toHaveBeenCalled();
 
     fireEvent.click(

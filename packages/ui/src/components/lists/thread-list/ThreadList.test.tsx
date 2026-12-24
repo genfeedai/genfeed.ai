@@ -349,6 +349,104 @@ describe('ThreadListRow', () => {
   });
 });
 
+describe('ThreadListRow without a link', () => {
+  it('opens in place from the pointer, Enter and Space', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(
+      <ul>
+        <ThreadListRow
+          ariaLabel="Open conversation with maya"
+          isCurrent
+          onSelect={onSelect}
+          title="maya"
+        />
+      </ul>,
+    );
+
+    expect(screen.queryByRole('link')).toBeNull();
+    const row = screen.getByRole('button', {
+      name: 'Open conversation with maya',
+    });
+    expect(row).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(row);
+    await user.keyboard('{Enter}');
+    await user.keyboard(' ');
+    expect(onSelect).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not open or take focus while disabled', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    render(
+      <ul>
+        <ThreadListRow isDisabled onSelect={onSelect} title="maya" />
+      </ul>,
+    );
+
+    const row = screen.getByRole('button', { name: /maya/ });
+    expect(row).toBeDisabled();
+    await user.click(row);
+    await user.tab();
+    expect(row).not.toHaveFocus();
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('shows the marker, the badge and the facts beside a large picture', () => {
+    render(
+      <ul>
+        <ThreadListRow
+          badge={<span>3</span>}
+          leading={<span>Picture</span>}
+          marker={<span>Dot</span>}
+          meta={<span>Comment</span>}
+          onSelect={vi.fn()}
+          pictureSize="lg"
+          status={null}
+          subtitle="Do you ship to Canada?"
+          title="maya"
+        />
+      </ul>,
+    );
+
+    expect(screen.getByRole('button')).toHaveTextContent(
+      'PictureDotmayaDo you ship to Canada?3Comment',
+    );
+  });
+});
+
+describe('ThreadListRow intent', () => {
+  it.each([
+    { kind: 'link', target: { href: '/t/1' } },
+    { kind: 'button', target: { onSelect: () => undefined } },
+  ])(
+    'tells the page when hover or focus reaches and leaves a $kind',
+    async ({ target }) => {
+      const user = userEvent.setup();
+      const intents: boolean[] = [];
+      render(
+        <ul>
+          <ThreadListRow
+            {...target}
+            onIntentChange={(hasIntent) => intents.push(hasIntent)}
+            title="Plan"
+          />
+        </ul>,
+      );
+      const row = screen.getByText('Plan');
+
+      await user.hover(row);
+      await user.unhover(row);
+      expect(intents).toEqual([true, false]);
+
+      await user.tab();
+      await user.tab();
+      expect(intents).toEqual([true, false, true, false]);
+    },
+  );
+});
+
 describe('ThreadListSubtitle', () => {
   it('joins only the parts that render, with no stray separators', () => {
     const { container } = render(

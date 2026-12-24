@@ -7,11 +7,13 @@ import {
 } from '@genfeedai/contracts';
 import { formatElapsedTime } from '@genfeedai/helpers/formatting/date/date.helper';
 import type { SocialConversationModel } from '@genfeedai/models/social/social-conversation.model';
-import { conversationSidebarRowClassName } from '@genfeedai/ui';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import SearchField from '@ui/content/search-field/SearchField';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
-import { ThreadListSection } from '@ui/lists/thread-list/ThreadList';
+import {
+  ThreadListRow,
+  ThreadListSection,
+} from '@ui/lists/thread-list/ThreadList';
 import LazyLoadingFallback from '@ui/loading/fallback/LazyLoadingFallback';
 import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Avatar } from '@ui/primitives/avatar';
@@ -112,67 +114,42 @@ const ConversationRow = memo(function ConversationRow({
   const isReadOnly = conversation.platform === Platform.TIKTOK;
 
   return (
-    <Button
-      aria-pressed={isSelected}
+    <ThreadListRow
       ariaLabel={translate('conversation.openAria', {
         name: participantLabel,
       })}
+      badge={
+        conversation.unreadCount > 0 ? (
+          <Badge className="tabular-nums" variant="info">
+            {conversation.unreadCount}
+          </Badge>
+        ) : null
+      }
+      isCurrent={isSelected}
       isDisabled={isDisabled}
-      // The row quotes what other people wrote; buttons title-case by default.
-      textTransform="none"
-      variant={ButtonVariant.UNSTYLED}
-      withWrapper={false}
-      className={cn(
-        conversationSidebarRowClassName({ isSelected }),
-        'flex min-h-[4.5rem] items-start gap-2.5 px-2.5 py-2 text-left',
-      )}
-      onBlur={() => onPrefetch(null)}
-      onClick={() => onSelect(conversation.id)}
-      onFocus={() => onPrefetch(conversation.id)}
-      onPointerEnter={() => onPrefetch(conversation.id)}
-      onPointerLeave={() => onPrefetch(null)}
-    >
-      <Avatar
-        alt={translate('conversation.avatarAlt', { name: participantLabel })}
-        badge={
-          <PlatformBadge
-            platform={conversation.platform}
-            showLabel={false}
-            variant="solid"
-          />
-        }
-        className="mt-0.5"
-        name={participantLabel}
-        size="md"
-        src={conversation.participantAvatarUrl}
-      />
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1.5">
-          {needsReview || conversation.unreadCount > 0 ? (
-            <StatusDot size="xs" tone={needsReview ? 'warning' : 'info'} />
-          ) : null}
-          <Text className="min-w-0 flex-1 truncate" size="sm" weight="medium">
-            {participantLabel}
-          </Text>
-          {relativeTime ? (
-            <Text className="shrink-0 tabular-nums" color="muted" size="2xs">
-              {relativeTime}
-            </Text>
-          ) : null}
-        </span>
-        <span className="mt-0.5 flex min-w-0 items-center gap-2">
-          <Text className="min-w-0 flex-1 truncate" color="muted" size="2xs">
-            {conversation.latestMessageText ||
-              translate('conversation.noPreview')}
-          </Text>
-          {conversation.unreadCount > 0 ? (
-            <Badge className="shrink-0 tabular-nums" variant="info">
-              {conversation.unreadCount}
-            </Badge>
-          ) : null}
-        </span>
+      leading={
+        <Avatar
+          alt={translate('conversation.avatarAlt', { name: participantLabel })}
+          badge={
+            <PlatformBadge
+              platform={conversation.platform}
+              showLabel={false}
+              variant="solid"
+            />
+          }
+          name={participantLabel}
+          size="md"
+          src={conversation.participantAvatarUrl}
+        />
+      }
+      marker={
+        needsReview || conversation.unreadCount > 0 ? (
+          <StatusDot size="xs" tone={needsReview ? 'warning' : 'info'} />
+        ) : null
+      }
+      meta={
         <MetaLine
-          className="mt-1 flex min-w-0 items-center gap-1.5 font-medium"
+          className="flex min-w-0 items-center gap-1.5 font-medium"
           items={[
             <Text
               key="type"
@@ -215,8 +192,19 @@ const ConversationRow = memo(function ConversationRow({
           ]}
           size="2xs"
         />
-      </span>
-    </Button>
+      }
+      onIntentChange={(hasIntent) =>
+        onPrefetch(hasIntent ? conversation.id : null)
+      }
+      onSelect={() => onSelect(conversation.id)}
+      pictureSize="lg"
+      status={null}
+      subtitle={
+        conversation.latestMessageText || translate('conversation.noPreview')
+      }
+      time={relativeTime}
+      title={participantLabel}
+    />
   );
 });
 
@@ -285,20 +273,17 @@ export function MessagesConversationSidebar({
     onClose?.();
   };
   const renderRow = (conversation: SocialConversationModel) => (
-    <li key={conversation.id}>
-      <ConversationRow
-        brandLabel={
-          conversation.brandId
-            ? brandLabels.get(conversation.brandId)
-            : undefined
-        }
-        conversation={conversation}
-        isDisabled={isBusy}
-        isSelected={conversation.id === selectedId}
-        onPrefetch={onPrefetch}
-        onSelect={handleSelect}
-      />
-    </li>
+    <ConversationRow
+      key={conversation.id}
+      brandLabel={
+        conversation.brandId ? brandLabels.get(conversation.brandId) : undefined
+      }
+      conversation={conversation}
+      isDisabled={isBusy}
+      isSelected={conversation.id === selectedId}
+      onPrefetch={onPrefetch}
+      onSelect={handleSelect}
+    />
   );
   // A reload keeps the rows on screen; the skeleton is only for a list that
   // has nothing to show yet.
