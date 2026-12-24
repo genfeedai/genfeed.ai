@@ -3,7 +3,6 @@ import * as fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { FFmpegTransformService } from '@files/services/ffmpeg/services/ffmpeg-transform.service';
-import { createMockLogger } from '@libs/logger/logger.mock';
 
 /** The real encoder, skipped where neither ffmpeg nor ffprobe is on the PATH. */
 function isOnPath(binary: string): boolean {
@@ -99,10 +98,9 @@ describeRealFFmpeg('FFmpegTransformService trim with real FFmpeg', () => {
       '-y',
       source,
     ]);
-    transform = new FFmpegTransformService(
-      { executeFFmpeg: async (args: string[]) => encode(args) } as never,
-      createMockLogger(),
-    );
+    transform = new FFmpegTransformService({
+      executeFFmpeg: async (args: string[]) => encode(args),
+    } as never);
   });
 
   afterAll(async () => {
