@@ -12,6 +12,7 @@ import {
   carryModalParams,
   createOrganizationAppRoute,
 } from '@genfeedai/contracts/constants';
+import type { IBrand } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { UsersService } from '@genfeedai/services/organization/users.service';
@@ -27,11 +28,12 @@ import {
 } from '@/lib/navigation/operator-shell';
 import type { ScopeSwitcherProps } from '@/props/ui/scope-switcher.props';
 
+const NO_BRANDS: IBrand[] = [];
 const LOGO_REFRESH_MIN_INTERVAL_MS = 60_000;
 
 /**
  * The organization's brands, the one in scope, and the ways to another or to
- * none. `brands` is empty where the page has no brand to choose.
+ * none. `isBrandless` is set where the page belongs to no brand.
  */
 export function useBrandSwitch({
   brandSlug,
@@ -168,13 +170,15 @@ export function useBrandSwitch({
     void refreshBrands();
   }, [refreshBrands]);
 
-  const shownBrands = isBrandless ? [] : brands;
   const activeBrandId = pendingBrandId ?? visibleBrandId;
 
   return {
-    activeBrand: shownBrands.find((brand) => brand.id === activeBrandId),
-    brands: shownBrands,
+    activeBrand: isBrandless
+      ? undefined
+      : brands.find((brand) => brand.id === activeBrandId),
+    brands: organizationStatus === 'switching' ? NO_BRANDS : brands,
     clearBrand,
+    isBrandless,
     refreshLogos,
     selectBrand,
   };

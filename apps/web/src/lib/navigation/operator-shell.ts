@@ -245,6 +245,21 @@ export function resolveOrganizationScopePath(brandScopedPath: string): string {
   return isBrandOnlySettingsPath(path) ? APP_ROUTES.SETTINGS.BRANDS : path;
 }
 
+/** Organization pages that no brand has: choosing a brand there opens its Overview. */
+const ORGANIZATION_ONLY_PAGES = new Set([
+  'apps',
+  'connect',
+  'settings',
+  'support',
+]);
+
+function isOrganizationOnlyPath(pathname: string): boolean {
+  const [, scope, page] = pathname.split('/').filter(Boolean);
+  return (
+    scope === '~' && page !== undefined && ORGANIZATION_ONLY_PAGES.has(page)
+  );
+}
+
 export function getBrandSwitchHref({
   nextBrandSlug,
   nextOrgSlug,
@@ -254,9 +269,10 @@ export function getBrandSwitchHref({
   nextOrgSlug: string;
   pathname: string;
 }): string {
-  return `/${nextOrgSlug}/${nextBrandSlug}${resolveBrandSwitchSurfacePath(
-    getCurrentBrandScopedPath(pathname),
-  )}`;
+  const surfacePath = isOrganizationOnlyPath(pathname)
+    ? APP_ROUTES.WORKSPACE.OVERVIEW
+    : resolveBrandSwitchSurfacePath(getCurrentBrandScopedPath(pathname));
+  return `/${nextOrgSlug}/${nextBrandSlug}${surfacePath}`;
 }
 
 export function pickOperatorTaskContextSearchParams(

@@ -41,6 +41,8 @@ export interface AvatarProps
   ) => void;
 }
 
+const FALLBACK_CLASS_NAME = 'flex size-full items-center justify-center';
+
 function Avatar({
   alt = '',
   badge,
@@ -57,6 +59,7 @@ function Avatar({
   src,
   ...props
 }: AvatarProps) {
+  const fallbackContent = fallback ?? getInitials(name);
   const avatar = (
     <AvatarPrimitive.Root
       ref={ref}
@@ -70,20 +73,26 @@ function Avatar({
       {...props}
     >
       {src ? (
-        <AvatarPrimitive.Image
-          alt={alt}
-          className={cn(
-            'aspect-square size-full object-cover',
-            !isFramed && 'outline-media',
-          )}
-          onLoadingStatusChange={onLoadingStatusChange}
-          referrerPolicy={referrerPolicy}
-          src={src}
-        />
-      ) : null}
-      <AvatarPrimitive.Fallback className="flex size-full items-center justify-center">
-        {fallback ?? getInitials(name)}
-      </AvatarPrimitive.Fallback>
+        <>
+          <AvatarPrimitive.Image
+            alt={alt}
+            className={cn(
+              'aspect-square size-full object-cover',
+              !isFramed && 'outline-media',
+            )}
+            onLoadingStatusChange={onLoadingStatusChange}
+            referrerPolicy={referrerPolicy}
+            src={src}
+          />
+          <AvatarPrimitive.Fallback className={FALLBACK_CLASS_NAME}>
+            {fallbackContent}
+          </AvatarPrimitive.Fallback>
+        </>
+      ) : (
+        // Not the primitive: it remembers a picture that loaded before and
+        // would stay hidden after that picture is gone.
+        <span className={FALLBACK_CLASS_NAME}>{fallbackContent}</span>
+      )}
       {children}
     </AvatarPrimitive.Root>
   );

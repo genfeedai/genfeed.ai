@@ -61,7 +61,7 @@ describe('SwitcherDropdown', () => {
     renderDropdown({ onSelect });
     fireEvent.click(screen.getByText('Open'));
     fireEvent.click(screen.getByText('Beta'));
-    expect(onSelect).toHaveBeenCalledWith('2', undefined);
+    expect(onSelect).toHaveBeenCalledWith('2', undefined, undefined);
   });
 
   it('does not call onSelect for active item', () => {
@@ -113,7 +113,7 @@ describe('SwitcherDropdown', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
 
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect).toHaveBeenCalledWith('2', undefined);
+    expect(onSelect).toHaveBeenCalledWith('2', undefined, undefined);
   });
 
   it('does not re-fire onSelect when confirming the already-active item', () => {
@@ -174,12 +174,114 @@ describe('SwitcherDropdown', () => {
     });
     expect(screen.queryByRole('group', { name: 'Organization' })).toBeNull();
     fireEvent.click(screen.getByText('Zebra'));
-    expect(onSelect).toHaveBeenCalledExactlyOnceWith('b1', 'brands');
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('b1', 'brands', undefined);
 
     fireEvent.click(screen.getByText('Open'));
     fireEvent.click(screen.getByRole('button', { name: 'New brand' }));
     expect(onAction).toHaveBeenCalledOnce();
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  describe('nested rows', () => {
+    const row = (name: string) =>
+      screen.queryByRole('option', { name: new RegExp(`${name}$`) });
+    const openNested = (onSelect = vi.fn()) => {
+      renderDropdown({
+        hasSearch: true,
+        items: undefined,
+        onSelect,
+        sections: [
+          {
+            id: 'organizations',
+            items: [
+              {
+                childActions: [
+                  { ariaLabel: 'New brand', icon: Settings, onAction: vi.fn() },
+                ],
+                children: [
+                  {
+                    id: 'o1:all',
+                    isActive: false,
+                    isPinned: true,
+                    label: 'All brands',
+                  },
+                  { id: 'b1', isActive: true, label: 'Moonrise' },
+                ],
+                id: 'o1',
+                isActive: true,
+                label: 'Acme',
+              },
+              {
+                children: [{ id: 'b2', isActive: false, label: 'Zebra' }],
+                id: 'o2',
+                isActive: false,
+                label: 'Bravo',
+              },
+            ],
+            label: 'Organizations',
+          },
+        ],
+      });
+      fireEvent.click(screen.getByText('Open'));
+      return onSelect;
+    };
+    const search = (value: string) =>
+      fireEvent.change(screen.getByPlaceholderText('Search…'), {
+        target: { value },
+      });
+
+    it('opens on the row in use, and closes it when another opens', () => {
+      const onSelect = openNested();
+      expect(row('Moonrise')).toHaveAttribute('aria-current', 'true');
+      expect(row('Zebra')).toBeNull();
+
+      fireEvent.click(row('Bravo') as HTMLElement);
+      expect(row('Moonrise')).toBeNull();
+      expect(row('New brand')).toBeNull();
+      expect(row('Bravo')).toHaveAttribute('aria-expanded', 'true');
+      expect(onSelect).not.toHaveBeenCalled();
+
+      fireEvent.click(row('Zebra') as HTMLElement);
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(
+        'b2',
+        'organizations',
+        'o2',
+      );
+    });
+
+    it('closes the open row when it is clicked again', () => {
+      openNested();
+      fireEvent.click(row('Acme') as HTMLElement);
+      expect(row('Moonrise')).toBeNull();
+    });
+
+    it('finds nested rows of closed ones, and Enter picks the match', () => {
+      const onSelect = openNested();
+      search('zeb');
+
+      expect(row('Acme')).toBeNull();
+      expect(row('Bravo')).toHaveAttribute('aria-disabled', 'true');
+      expect(row('Zebra')).toBeInTheDocument();
+      fireEvent.keyDown(screen.getByPlaceholderText('Search…'), {
+        key: 'Enter',
+      });
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(
+        'b2',
+        'organizations',
+        'o2',
+      );
+    });
+
+    it('shows everything under a row whose own name matches', () => {
+      openNested();
+      search('acme');
+      expect(row('All brands')).toBeInTheDocument();
+      expect(row('Moonrise')).toBeInTheDocument();
+      expect(row('Bravo')).toBeNull();
+
+      search('all brands');
+      expect(screen.queryAllByRole('option')).toHaveLength(0);
+    });
   });
 
   it('lets Enter press an icon instead of choosing the highlighted row', () => {

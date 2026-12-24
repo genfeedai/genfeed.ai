@@ -10,6 +10,18 @@ import { NotificationsService } from '@genfeedai/services/core/notifications.ser
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useRef } from 'react';
+import { getBrandSwitchHref } from '@/lib/navigation/operator-shell';
+
+/** The page the member is on, in another organization or one of its brands. */
+function getSwitchHref(
+  nextOrgSlug: string,
+  pathname: string,
+  nextBrandSlug?: string,
+): string {
+  return nextBrandSlug
+    ? getBrandSwitchHref({ nextBrandSlug, nextOrgSlug, pathname })
+    : getOrgSwitchHref(nextOrgSlug, pathname);
+}
 
 /** The member's organizations, the one in use, and the way to another. */
 export function useOrganizationSwitch() {
@@ -35,7 +47,7 @@ export function useOrganizationSwitch() {
   const activeOrganizationId = pendingOrganizationId ?? confirmedOrganizationId;
 
   const selectOrganization = useCallback(
-    async (organizationId: string) => {
+    async (organizationId: string, brandSlug?: string) => {
       if (isSwitching || organizationId === activeOrganizationId) {
         return;
       }
@@ -47,7 +59,10 @@ export function useOrganizationSwitch() {
       // can change the moment the switch is confirmed instead of waiting on a
       // server render.
       prefetch(
-        carryModalParams(getOrgSwitchHref(target.slug, pathname), searchString),
+        carryModalParams(
+          getSwitchHref(target.slug, pathname, brandSlug),
+          searchString,
+        ),
       );
       const confirmedSlug = await switchOrganization(organizationId, () =>
         NotificationsService.getInstance().error(translate('switchFailed')),
@@ -57,7 +72,7 @@ export function useOrganizationSwitch() {
         const current = locationRef.current;
         push(
           carryModalParams(
-            getOrgSwitchHref(confirmedSlug, current.pathname),
+            getSwitchHref(confirmedSlug, current.pathname, brandSlug),
             current.searchString,
           ),
         );

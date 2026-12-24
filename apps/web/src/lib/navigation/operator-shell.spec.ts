@@ -241,6 +241,19 @@ describe('operator-shell helpers', () => {
     ).toBe('/acme/sunrise/storyboard');
   });
 
+  it.each(['/acme/~/apps', '/acme/~/settings/general', '/acme/~/support'])(
+    'opens the brand Overview from %s, which no brand has',
+    (pathname) => {
+      expect(
+        getBrandSwitchHref({
+          nextBrandSlug: 'sunrise',
+          nextOrgSlug: 'acme',
+          pathname,
+        }),
+      ).toBe('/acme/sunrise/workspace/overview');
+    },
+  );
+
   it('picks and appends only task context params', () => {
     const params = pickOperatorTaskContextSearchParams(
       new URLSearchParams([
