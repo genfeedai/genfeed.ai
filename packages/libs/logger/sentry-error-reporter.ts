@@ -31,7 +31,7 @@ export interface LoggedErrorReportInput {
  * call site's generic "failed" issue, so a low balance can be alerted on.
  */
 export interface ProviderBalanceFailure {
-  failure: 'insufficient-credit' | 'throttled';
+  failure: 'insufficient-credit' | 'throttled' | 'low-balance';
   provider: string;
 }
 
@@ -166,7 +166,9 @@ function readProviderBalanceFailure(
   if (!balance || typeof balance !== 'object') return null;
   const { failure, provider } = balance as Record<string, unknown>;
   const kind =
-    failure === 'insufficient-credit' || failure === 'throttled'
+    failure === 'insufficient-credit' ||
+    failure === 'throttled' ||
+    failure === 'low-balance'
       ? failure
       : null;
   return kind && typeof provider === 'string' && provider.length > 0

@@ -112,3 +112,106 @@ test.describe('Admin economics costs', () => {
     await expect(page.getByRole('button', { name: /^Filters/ })).toHaveCount(0);
   });
 });
+
+test('shows platform credits in their own units and refreshes independently of spend', async ({
+  adminPage: page,
+}) => {
+  const checkedAt = '2026-11-02T10:42:00.000Z';
+  await page.route(
+    createPlaywrightMockApiRoutePattern(
+      'admin/economics/provider-balances(?:\\?.*)?$',
+    ),
+    async (route) => {
+      const refreshed =
+        new URL(route.request().url()).searchParams.get('refresh') === 'true';
+      const common = {
+        checkedAt,
+        lastSuccessAt: '2026-11-02T10:24:00.000Z',
+        lastRefusalAt: null,
+        estimatedSpendUsd: null,
+        balance: null,
+        unit: null,
+      };
+      const providers = [
+        {
+          ...common,
+          name: 'fal.ai',
+          provider: 'fal',
+          billingUrl: 'https://fal.ai/dashboard/billing',
+          balance: refreshed ? 52.4 : 2.4,
+          unit: 'USD',
+          status: refreshed ? 'ok' : 'low',
+          reason: refreshed ? 'Balance above threshold' : 'At or below 10 USD',
+          estimatedSpendUsd: 125.8,
+        },
+        {
+          ...common,
+          name: 'Replicate',
+          provider: 'replicate',
+          billingUrl: 'https://replicate.com/account/billing',
+          status: 'unavailable',
+          reason: 'Balance not available from Replicate',
+          estimatedSpendUsd: 21.75,
+          lastRefusalAt: '2026-11-01T04:12:00.000Z',
+        },
+        {
+          ...common,
+          name: 'HeyGen',
+          provider: 'heygen',
+          billingUrl: 'https://platform.heygen.com/billing',
+          balance: 0,
+          unit: 'credits',
+          status: 'out-of-credit',
+          reason: 'No remaining balance',
+          estimatedSpendUsd: 35.5,
+        },
+        {
+          ...common,
+          name: 'ElevenLabs',
+          provider: 'elevenlabs',
+          billingUrl: 'https://elevenlabs.io/app/subscription',
+          balance: 12600,
+          unit: 'characters',
+          status: 'ok',
+          reason: 'Balance above threshold',
+          estimatedSpendUsd: 4.7,
+        },
+        {
+          ...common,
+          name: 'OpenRouter',
+          provider: 'openrouter',
+          billingUrl: 'https://openrouter.ai/settings/credits',
+          status: 'error',
+          reason:
+            'Key rejected. Check account credits access (may require a management key).',
+          lastSuccessAt: null,
+        },
+      ];
+      await route.fulfill({
+        json: {
+          data: {
+            id: 'platform',
+            type: 'provider-balance-report',
+            attributes: { providers },
+          },
+        },
+      });
+    },
+  );
+  await page.goto(APP_ROUTES.ADMIN.ECONOMICS.COSTS, {
+    waitUntil: 'domcontentloaded',
+  });
+  const table = page.getByRole('table', { name: 'Platform provider balances' });
+  await expect(table).toContainText('$2.40');
+  await expect(table).toContainText('12,600 characters');
+  await expect(table).toContainText('0 credits');
+  await expect(table).toContainText('Balance not available from Replicate');
+  await expect(table.getByRole('row', { name: /Replicate/ })).toContainText(
+    '$21.75',
+  );
+  await expect(
+    table.getByRole('link', { name: 'Open fal.ai billing' }),
+  ).toHaveAttribute('href', 'https://fal.ai/dashboard/billing');
+  await page.getByRole('button', { name: 'Refresh provider balances' }).click();
+  await expect(table).toContainText('$52.40');
+});

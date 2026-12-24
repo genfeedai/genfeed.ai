@@ -1,4 +1,5 @@
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
+import type { CacheService } from '@api/services/cache/cache.service';
 import type { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
@@ -62,8 +63,13 @@ function createHarness(
     get: vi.fn((key: string) => values[key]),
   });
   const loggerService = createMockLogger();
+  const signals = new Map<string, string>();
+  const cache = {
+    set: async (key: string, value: string) => signals.set(key, value),
+  } as unknown as CacheService;
 
   return {
+    signals,
     configService,
     loggerService,
     service: new ReplicateService(
@@ -71,6 +77,7 @@ function createHarness(
       configService,
       loggerService,
       openRouterService as OpenRouterService | undefined,
+      cache,
     ),
   };
 }
@@ -1299,6 +1306,23 @@ describe('ReplicateService', () => {
   });
 
   describe('quota circuit breaker', () => {
+    it('records only a confirmed platform refusal, excluding BYOK and short-circuited attempts', async () => {
+      const { signals, service } = createHarness();
+      const run = (key?: string) =>
+        service.runModel('black-forest-labs/flux-schnell', {}, key);
+      predictionsCreate.mockRejectedValue({ response: { status: 402 } });
+      await expect(run('customer-key')).rejects.toMatchObject({
+        statusCode: 402,
+      });
+      expect(signals.size).toBe(0);
+      await expect(run()).rejects.toMatchObject({ statusCode: 402 });
+      expect(
+        signals.get('platform:provider:replicate:last-credit-refusal'),
+      ).toMatch(/^\d{4}-/);
+      signals.clear();
+      await expect(run()).rejects.toMatchObject({ circuitBroken: true });
+      expect(signals.size).toBe(0);
+    });
     it('trips on platform 402 insufficient credit, short-circuits subsequent platform calls, and still allows BYOK calls', async () => {
       const { loggerService, service } = createHarness();
       predictionsCreate.mockReset();

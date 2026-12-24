@@ -22,6 +22,7 @@ const GUARDED = [
   'collections/trends/services/modules/trend-fetch.service.ts',
   'collections/trends/services/modules/trend-playback.service.ts',
   'collections/trends/services/modules/trend-source-preview.service.ts',
+  'endpoints/admin/economics/provider-balances.service.ts',
   'services/agent-orchestrator/agent-chat-model-registry.service.ts',
   'services/cache/cache.service.ts',
   // Its signing cache is made by the guarded factory below.

@@ -10,6 +10,7 @@ export * from '@serializers/attributes/billing/economics-coverage-report.attribu
 export * from '@serializers/attributes/billing/economics-overview-report.attributes';
 export * from '@serializers/attributes/billing/economics-revenue-report.attributes';
 export * from '@serializers/attributes/billing/last-purchase-baseline.attributes';
+export * from '@serializers/attributes/billing/provider-balance-report.attributes';
 export * from '@serializers/attributes/billing/referral-admin-reward.attributes';
 export * from '@serializers/attributes/billing/referral-program.attributes';
 export * from '@serializers/attributes/billing/referral-reward.attributes';
