@@ -340,7 +340,7 @@ test('CI retains affected selection and connected fixtures and uploads after fai
     readFileSync(path.join(ROOT, 'package.json'), 'utf8'),
   );
   assert.ok(
-    manifest.scripts['test:executable-contracts:static'].includes(
+    manifest.scripts['test:executable-contracts:static:tooling'].includes(
       'scripts/ci/api-test-timings.test.mjs',
     ),
   );

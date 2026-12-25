@@ -662,9 +662,16 @@ jobs:
         run: bun run --cwd packages/contracts build
       - name: Build mcp-kit for executable imports
         run: bun run --cwd packages/mcp-kit build
-      # The repository contracts run in the Source Contracts job.
+      # PRs move the script suites and filesystem readers onto two legs of
+      # the existing contract matrix. Keep migration safety on the full diff.
       - name: Run executable contracts
+        if: github.event_name != 'pull_request'
         run: bun run test:executable-contracts:static
+      - name: Run static tooling contracts
+        if: github.event_name == 'pull_request'
+        run: |
+          bun run test:executable-contracts:static:tooling
+          node scripts/ci/check-migration-safety.mjs
       # A fix PR's changed unit tests must fail with each changed source file
       # put back on its own, or no test covers that part of the fix. Replays
       # the weak regression tests the instruction ablation found
@@ -695,7 +702,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(github.event_name == 'pull_request' && '["cycles","architecture","remaining"]' || '["all"]') }}
+        group: ${{ fromJSON(github.event_name == 'pull_request' && '["cycles","architecture","remaining","scripts","readers"]' || '["all"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -740,6 +747,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Preserve the Static Checks checkout and merge base for moved suites.
+          fetch-depth: ${{ (matrix.group == 'scripts' || matrix.group == 'readers') && '0' || '1' }}
+      - name: Resolve static contract diff base
+        if: matrix.group == 'scripts' || matrix.group == 'readers'
+        run: |
+          base="$(git rev-parse HEAD^1)"
+          echo "CI_BASE_SHA=${base}" >> "${GITHUB_ENV}"
       - name: Setup Bun environment
         uses: ./.github/actions/setup-bun-env
         with:
@@ -761,6 +775,12 @@ jobs:
       - name: Run repository contracts (remaining)
         if: matrix.group == 'remaining'
         run: bun run test:repository-contracts -t 'remaining / '
+      - name: Run repository contracts (scripts)
+        if: matrix.group == 'scripts'
+        run: bun run test:executable-contracts:static:scripts
+      - name: Run repository contracts (readers)
+        if: matrix.group == 'readers'
+        run: bun run test:executable-contracts:static:readers
 
   # Typechecks spec/test files against each workspace's compiler options; the
   # pass condition is zero errors. The Plan job decides the scope (see "Select
