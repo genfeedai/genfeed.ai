@@ -38,7 +38,13 @@ import {
   spawn,
   spawnSync,
 } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { ensurePinnedNode } from './preflight-node';
 import {
@@ -48,6 +54,7 @@ import {
   type PreflightStep,
   planPreflight,
   type SpecWorkspaceInventory,
+  schedulePreflight,
   touchesMigrationFiles,
 } from './preflight-plan';
 import {
@@ -330,7 +337,7 @@ function runStep(
 
 /** Steps whose success is a precondition for another step. */
 const PREREQUISITES: Readonly<Record<string, string>> = {
-  'executable-contracts': 'contracts-build',
+  'workflows-pin': 'mcp-kit-build',
 };
 
 function prerequisiteFor(step: PreflightStep): string | null {
@@ -343,11 +350,15 @@ async function runSteps(
   options: PreflightOptions,
   isCaptured: boolean,
   results: StepResult[],
+  failed: Set<string>,
 ): Promise<void> {
-  const failed = new Set<string>();
   for (const step of steps) {
     const needs = prerequisiteFor(step);
-    if (needs && failed.has(needs)) {
+    const buildFailed =
+      step.stage === 'contracts' &&
+      !step.id.endsWith('-build') &&
+      (failed.has('contracts-build') || failed.has('mcp-kit-build'));
+    if (buildFailed || (needs && failed.has(needs))) {
       failed.add(step.id);
       results.push({
         durationMs: 0,
@@ -380,6 +391,12 @@ async function runSteps(
         status: 'skipped',
       });
       continue;
+    }
+    if (isCaptured && status === 0 && step.id.startsWith('repository-')) {
+      for (const line of output.split('\n')) {
+        if (line.startsWith('[ExecutableContractDiagnostic]'))
+          console.log(line);
+      }
     }
     if (isCaptured && status !== 0) {
       logger.log(`▶ ${step.label}`);
@@ -497,7 +514,7 @@ export async function main(argv: readonly string[]): Promise<number> {
         (pattern) => `--test-skip-pattern=${pattern}`,
       ).join(' ');
       for (const step of plan) {
-        if (step.id === 'executable-contracts') {
+        if (step.id === 'contracts-static') {
           Object.assign(step, {
             env: {
               ...step.env,
@@ -520,26 +537,57 @@ export async function main(argv: readonly string[]): Promise<number> {
   }
 
   const results: StepResult[] = [];
-  const byStage = (stage: PreflightStage) =>
-    plan.filter((step) => step.stage === stage);
+  // The graph scanner already hashes the full input tree via Turbo. Its
+  // existing cache key requires both actual runtimes, including pinned Node.
+  if (stages.includes('contracts')) {
+    const node = spawnSync('node', ['--version'], {
+      encoding: 'utf8',
+      env: { ...process.env, ...nodeEnv },
+    });
+    const bun = process.versions.bun;
+    const runtime =
+      node.status === 0 && node.stdout.trim() && bun
+        ? [process.platform, process.arch, bun, node.stdout.trim()].join('/')
+        : '';
+    for (const step of plan) {
+      if (step.id.startsWith('repository-')) {
+        step.env = { ...step.env, CI_CHECK_RUNTIME: runtime };
+      }
+    }
+  }
 
-  await runSteps(byStage('static'), options, false, results);
-
-  // Two lanes so the slow contracts overlap the compiler work without the
-  // memory of three heavy stages at once (that got a container OOM-killed).
-  const compilerLane = [...byStage('typecheck'), ...byStage('spec-typecheck')];
-  const contractsLane = byStage('contracts');
-  if (options.isParallel) {
-    await Promise.all([
-      runSteps(compilerLane, options, true, results),
-      runSteps(contractsLane, options, true, results),
-    ]);
-  } else {
-    await runSteps(compilerLane, options, false, results);
-    await runSteps(contractsLane, options, false, results);
+  const hint = path.join(rootDir, '.turbo', 'preflight-last-failure');
+  let previous: string | null = null;
+  try {
+    previous = readFileSync(hint, 'utf8').trim();
+  } catch {
+    // A missing hint only affects order.
+  }
+  const failed = new Set<string>();
+  for (const batch of schedulePreflight(plan, previous)) {
+    if (
+      options.isParallel &&
+      (batch.length > 1 || batch[0]?.[0]?.stage === 'contracts')
+    ) {
+      await Promise.all(
+        batch.map((lane) => runSteps(lane, options, true, results, failed)),
+      );
+    } else {
+      await runSteps(batch.flat(), options, false, results, failed);
+    }
   }
 
   const failures = results.filter((result) => result.status === 'failed');
+  try {
+    if (failures[0]) {
+      mkdirSync(path.dirname(hint), { recursive: true });
+      writeFileSync(hint, failures[0].id);
+    } else if (results.some((result) => result.id === previous)) {
+      rmSync(hint, { force: true });
+    }
+  } catch {
+    logger.log('Could not update the local rerun order.');
+  }
   const skipped = results.filter((result) => result.status === 'skipped');
   console.log('');
   for (const result of results) {

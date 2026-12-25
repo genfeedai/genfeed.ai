@@ -399,12 +399,79 @@ export function planPreflight(input: PreflightPlanInput): PreflightStep[] {
       stage: 'contracts',
     },
     {
-      command: ['bun', 'run', 'test:executable-contracts'],
-      id: 'executable-contracts',
-      label: 'Executable contracts',
+      command: ['bun', 'run', 'test:executable-contracts:static'],
+      id: 'contracts-static',
+      label: 'Static executable contracts',
       stage: 'contracts',
     },
+    ...repositorySteps(),
   );
 
   return steps;
+}
+
+// Both filters run the same suite as CI. A new or renamed test automatically
+// joins the complement. Match on the suffix so CI may prefix a group name.
+const HEAVY_GUARDS =
+  '(?:import cycles|dead-code ratchet) holds on this repository$';
+
+function repositorySteps(): PreflightStep[] {
+  return [
+    { id: 'repository-main', label: 'Graph scans', pattern: HEAVY_GUARDS },
+    {
+      id: 'repository-rest',
+      label: 'Other repository guards',
+      pattern: `^(?![\\s\\S]*${HEAVY_GUARDS})`,
+    },
+  ].map(({ id, label, pattern }) => ({
+    command: [
+      'bun',
+      'run',
+      'test:repository-contracts',
+      '--silent=false',
+      '--reporter=verbose',
+      '-t',
+      pattern,
+    ],
+    id,
+    label,
+    stage: 'contracts',
+  }));
+}
+
+/** Sequential batches of at most two independent lanes. A previous failure
+ * only affects order. It never authorizes skipping any part of the plan. */
+export function schedulePreflight(
+  plan: readonly PreflightStep[],
+  lastFailure: string | null,
+): PreflightStep[][][] {
+  const batches: PreflightStep[][][] = [];
+  const remaining = new Set(plan);
+  function batch(...lanes: PreflightStep[][]) {
+    const active = lanes
+      .map((lane) => lane.filter((step) => remaining.delete(step)))
+      .filter((lane) => lane.length);
+    if (active.length) batches.push(active);
+  }
+  const byId = (id: string) => plan.filter((step) => step.id === id);
+  const byStage = (stage: PreflightStage) =>
+    plan.filter((step) => step.stage === stage);
+  // The workflow pin imports mcp-kit even on a freshly installed checkout.
+  batch(byId('contracts-build'), byId('mcp-kit-build'));
+  if (lastFailure) {
+    if (lastFailure.startsWith('spec-typecheck:') && byId(lastFailure).length) {
+      batch(byId('spec-build'));
+    }
+    batch(byId(lastFailure));
+  }
+  batch(byStage('static'));
+  batch(
+    [...byStage('typecheck'), ...byStage('spec-typecheck')],
+    byId('contracts-static'),
+  );
+  // Static fixtures briefly write source files under packages/. Only start
+  // repository-wide scans after those fixtures have been removed.
+  batch(byId('repository-main'), byId('repository-rest'));
+  batch([...remaining]);
+  return batches;
 }

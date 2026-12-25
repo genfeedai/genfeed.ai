@@ -1,8 +1,11 @@
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   classifySpecTypecheckScope,
   planPreflight,
   type SpecWorkspaceInventory,
+  schedulePreflight,
   selectBiomeFiles,
   selectSecretlintFiles,
   touchesMigrationFiles,
@@ -157,7 +160,9 @@ describe('planPreflight', () => {
       'spec-typecheck:api',
       'contracts-build',
       'mcp-kit-build',
-      'executable-contracts',
+      'contracts-static',
+      'repository-main',
+      'repository-rest',
     ]);
   });
 
@@ -181,7 +186,9 @@ describe('planPreflight', () => {
       'env-check',
       'contracts-build',
       'mcp-kit-build',
-      'executable-contracts',
+      'contracts-static',
+      'repository-main',
+      'repository-rest',
     ]);
   });
 
@@ -247,5 +254,88 @@ describe('planPreflight', () => {
     expect(
       steps.find((step) => step.id === 'npm-versions')?.command.slice(-2),
     ).toEqual(['--base', 'abc123']);
+  });
+});
+
+describe('local contract scheduling', () => {
+  const plan = planPreflight({
+    base: 'base',
+    changedFiles: ['apps/server/api/src/service.ts'],
+    hasGitleaks: false,
+    specBuildFilters: [],
+    specWorkspaces: ['api'],
+    touchesMigrations: false,
+    typecheckFilters: ['--filter=@genfeedai/api'],
+  });
+
+  it('partitions every live Vitest guard once, including grouped names and new checks', () => {
+    const output = execFileSync(
+      'bunx',
+      [
+        'vitest',
+        'list',
+        // Static collection only sees the single it.each template.
+        '--no-static-parse',
+        '--config',
+        'scripts/ci/vitest.config.ts',
+        'executable-contracts.test.ts',
+        '--json',
+      ],
+      { cwd: path.resolve(import.meta.dirname, '../..'), encoding: 'utf8' },
+    );
+    const listed: { name: string }[] = JSON.parse(output);
+    const filters = plan
+      .filter((step) => step.command.includes('test:repository-contracts'))
+      .map((step) => new RegExp(step.command.at(-1) ?? ''));
+    expect(filters).toHaveLength(2);
+    expect(listed.length).toBeGreaterThan(0);
+    for (const filter of filters) {
+      expect(listed.some(({ name }) => filter.test(name))).toBe(true);
+    }
+    for (const name of [
+      ...listed.map((test) => test.name),
+      'cycles / import cycles holds on this repository',
+      'remaining / a new check',
+      'unrelated renamed check',
+    ]) {
+      expect(
+        filters.filter((filter) => filter.test(name)),
+        name,
+      ).toHaveLength(1);
+    }
+  }, 30_000);
+
+  it.each([
+    'biome',
+    'typecheck',
+    'spec-typecheck:api',
+    'contracts-static',
+    'repository-rest',
+    'renamed-step',
+  ])(
+    'orders %s first after prerequisites without losing or repeating steps',
+    (failure) => {
+      const schedule = schedulePreflight(plan, failure);
+      expect(schedule.every((batch) => batch.length <= 2)).toBe(true);
+      const ids = schedule.flat(2).map((step) => step.id);
+      expect([...ids].sort()).toEqual(plan.map((step) => step.id).sort());
+      const afterBuilds = ids.filter((id) => !id.endsWith('-build'));
+      if (failure !== 'renamed-step') expect(afterBuilds[0]).toBe(failure);
+      expect(ids.indexOf('spec-build')).toBeLessThan(
+        ids.indexOf('spec-typecheck:api'),
+      );
+      expect(ids.indexOf('mcp-kit-build')).toBeLessThan(
+        ids.indexOf('workflows-pin'),
+      );
+    },
+  );
+
+  it('keeps the guard scans away from temporary source fixtures in the static suite', () => {
+    const batches = schedulePreflight(plan, null);
+    const stage = (id: string) =>
+      batches.findIndex((batch) => batch.flat().some((step) => step.id === id));
+    expect(stage('typecheck')).toBe(stage('contracts-static'));
+    expect(stage('repository-main')).toBe(stage('repository-rest'));
+    expect(stage('repository-main')).toBeGreaterThan(stage('contracts-static'));
   });
 });
