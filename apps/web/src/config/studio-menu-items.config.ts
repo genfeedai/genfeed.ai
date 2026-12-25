@@ -6,7 +6,7 @@ import type {
 import { GalleryHorizontalStart } from '@ui/primitives/animated-icons/custom-lucide';
 import {
   Clapperboard,
-  Palette,
+  FlaskConical,
   Rocket,
   Scissors,
   SquarePlay,
@@ -38,8 +38,8 @@ export const STUDIO_APP_MENU_ITEMS: Readonly<
       label: APP_DISPLAY_LABELS.playground,
       organizationModule: 'playground',
       matchPaths: [APP_ROUTES.STUDIO.PLAYGROUND],
-      outline: Palette,
-      solid: Palette,
+      outline: FlaskConical,
+      solid: FlaskConical,
     },
   ],
   storyboard: [
