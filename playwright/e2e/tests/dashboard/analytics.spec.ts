@@ -28,7 +28,7 @@ async function expectSeededAttention(
   // Workspace opens the decision page; it has no one-click approval.
   await expect(
     dashboardPage.attentionSection.getByRole('link', {
-      name: 'Ready to review',
+      name: 'Review',
       exact: true,
     }),
   ).toHaveAttribute(
