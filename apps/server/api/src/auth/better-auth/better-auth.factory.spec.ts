@@ -984,7 +984,10 @@ describe('web session identity', () => {
     const plugin = auth.options.plugins?.find(
       (candidate) => candidate.id === 'jwt',
     );
-    const config = plugin?.options as {
+    if (!plugin || !('options' in plugin)) {
+      throw new Error('Missing JWT plugin configuration');
+    }
+    const config = plugin.options as unknown as {
       jwt: { definePayload(input: unknown): Promise<unknown> };
     };
     const payload = await config.jwt.definePayload({
