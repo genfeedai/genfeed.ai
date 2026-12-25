@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { gunzipSync } from 'node:zlib';
 
 const workflow = (name: string): Promise<string> =>
   Bun.file(`../../../.github/workflows/${name}`).text();
@@ -399,78 +400,84 @@ describe('hosted SaaS on-demand seed contract', () => {
     },
   );
 
-  test('report seeds run fixed queries in a read-only transaction', async () => {
-    const seed = await workflow('seed-hosted-saas.yml');
-    const start = seed.indexOf('READ_ONLY_REPORT_SCRIPT: |');
-    const reader = seed.slice(start, seed.indexOf('        run: |', start));
+  const reportNames = [
+    'backfill-report',
+    'linkedin-credential-report',
+    'model-usage-report',
+  ];
+  const reportBranch = `            ${reportNames.join(' | ')})`;
 
-    expect(seed).toContain('          - backfill-report');
-    expect(seed).toContain('          - webhook-id-report');
-    expect(seed).toContain('          - instagram-reconnect-report');
-    expect(seed).toContain('          - storyboard-unbilled-report');
-    expect(seed).toContain('          - linkedin-credential-report');
-    expect(seed).toContain('          - release-health-report');
-    expect(seed).toContain('          - media-key-report');
-    expect(seed).toContain(
-      '            backfill-report | webhook-id-report | instagram-reconnect-report | storyboard-unbilled-report | linkedin-credential-report | release-health-report | media-key-report)',
-    );
-    expect(seed).toContain('migrate_task_definition_arn');
-    expect(reader).toContain("await client.query('BEGIN READ ONLY');");
-    expect(reader).toContain('FROM data_backfills');
-    expect(reader).toContain("NOT LIKE 'wh\\\\_%'");
-    expect(reader).toContain(
-      `c."platform" = 'INSTAGRAM' AND c."isConnected" = true AND c."isDeleted" = false`,
-    );
-    expect(reader).toContain("op ->> 'state' = 'ready'");
-    expect(reader).toContain("op ->> 'billing' = 'released'");
-    expect(reader).toContain(
-      `"isDeleted" = false AND (category::text IN ('IMAGE'`,
-    );
-    expect(reader).toContain(`c."platform" = 'LINKEDIN'`);
-    expect(reader).toContain(`"canonicalId" = 'scheduled-post.publish'`);
-    expect(reader).toContain(`"purgeAt" <= (now() AT TIME ZONE 'UTC')`);
-    expect(reader).not.toMatch(
-      /\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|COMMIT)\b/,
-    );
-  });
-
-  test('the report reader fits the 8192 character ECS container override', async () => {
-    const seed = await workflow('seed-hosted-saas.yml');
+  function packageReport(seed: string, name: string) {
     const start =
       seed.indexOf('READ_ONLY_REPORT_SCRIPT: |\n') +
       'READ_ONLY_REPORT_SCRIPT: |\n'.length;
-    const script = seed
+    const source = seed
       .slice(start, seed.indexOf('        run: |', start))
       .split('\n')
       .map((line) => line.slice(12))
       .join('\n');
+    return Bun.spawnSync(['node', '-e', source, name]);
+  }
 
-    // The script rides in the run-task override as JSON; leave room for the
-    // other arguments in the same override.
-    expect(JSON.stringify(script).length).toBeLessThan(7800);
-  });
-
-  test('every row-listing report query is bounded by a LIMIT', async () => {
+  test('only fixed reports can be packaged for the migrate task', async () => {
     const seed = await workflow('seed-hosted-saas.yml');
-    const start = seed.indexOf('const REPORTS = {');
-    const reports = seed
-      .slice(start, seed.indexOf('const name = process.argv[1];', start))
-      .split('\n')
-      .filter((line) =>
-        /^\s+'(storyboard-unbilled|linkedin-credential|release-health|media-key|backfill)-report': /.test(
-          line,
-        ),
-      );
-
-    expect(reports).toHaveLength(5);
-    for (const line of reports) expect(line).toMatch(/LIMIT \d+[`'],?$/);
+    expect(seed).toContain(reportBranch);
+    expect(seed).toContain(
+      'READ_ONLY_REPORT_SCRIPT=$(node -e "${READ_ONLY_REPORT_SCRIPT}" "${SEED}")',
+    );
+    expect(packageReport(seed, 'unknown').exitCode).not.toBe(0);
+    expect(packageReport(seed, 'constructor').exitCode).not.toBe(0);
   });
+
+  test.each(reportNames)(
+    '%s ships bounded, read-only SQL in an ECS override',
+    async (name) => {
+      const seed = await workflow('seed-hosted-saas.yml');
+      expect(seed).toContain(`          - ${name}`);
+      const result = packageReport(seed, name);
+      expect(result.exitCode).toBe(0);
+      const script = result.stdout.toString();
+      const command = ['node', '-e', script, name];
+      const override = JSON.stringify({
+        containerOverrides: [{ command, name: 'migrate' }],
+      });
+      expect(override.length).toBeLessThanOrEqual(8192);
+      expect(script).toMatch(
+        /BEGIN READ ONLY[\s\S]+client\.query\(sql\)[\s\S]+ROLLBACK/,
+      );
+      const packed = script.match(
+        /process\.argv\[1\],'([A-Za-z0-9+/=]+)'/,
+      )?.[1];
+      if (!packed) throw new Error('Missing fixed SQL');
+      const sql = gunzipSync(Buffer.from(packed, 'base64')).toString();
+      expect(sql).not.toMatch(
+        /\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|COMMIT)\b/i,
+      );
+      if (name === 'model-usage-report') {
+        expect(script).toContain("SET LOCAL statement_timeout = '12s'");
+        expect(script).toContain("SET LOCAL lock_timeout = '1s'");
+        expect(script).not.toContain('error.message');
+        expect(sql).toContain('v.id=w."currentVersionId"');
+        expect(sql).toContain('v."organizationId"=w."organizationId"');
+        expect(sql).toContain('k.key=p.value');
+        expect(sql).toContain("coalesce(k.key,'other')");
+        expect(sql).toContain('HAVING count(*)>50000');
+        expect(sql).not.toMatch(
+          /workflow_executions|receipts|ingredients|agent_messages/,
+        );
+        expect(sql).not.toMatch(/nano-banana-(2|3|pro)/);
+        expect(seed).toContain("grep -E ' model-usage-report");
+      } else {
+        expect(sql).toMatch(/LIMIT \d+$/);
+        if (name === 'linkedin-credential-report')
+          expect(sql).toContain(`c."platform" = 'LINKEDIN'`);
+      }
+    },
+  );
 
   test('report seeds select the migrate task and override its command with the reader', async () => {
     const seed = await workflow('seed-hosted-saas.yml');
-    const start = seed.indexOf(
-      '            backfill-report | webhook-id-report | instagram-reconnect-report | storyboard-unbilled-report | linkedin-credential-report | release-health-report | media-key-report)\n',
-    );
+    const start = seed.indexOf(reportBranch);
     const branch = seed.slice(start, seed.indexOf('              ;;', start));
 
     expect(start).toBeGreaterThan(-1);
