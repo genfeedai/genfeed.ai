@@ -20,15 +20,31 @@ export function isAvatarClaimAbort(run: WorkflowExecutionDocument): boolean {
 }
 
 /**
- * A failed run can be resumed from the step that stopped it, or, when only the
- * claim bookkeeping failed, by checking the results it already saved.
+ * Whether the run's funding was settled when it ended. A run has one hold for
+ * its whole life, so closed funding refuses every step it would still start.
+ * Runs without funding are never fenced.
+ */
+export function isWorkflowFundingClosed(
+  run: Pick<WorkflowExecutionDocument, 'generationBilling'>,
+): boolean {
+  return (
+    isRecord(run.generationBilling) &&
+    run.generationBilling.dispatchClosed === true
+  );
+}
+
+/**
+ * A failed run can be resumed from the step that stopped it while its funding
+ * is open, or, when only the claim bookkeeping failed, by checking the results
+ * it already saved, which starts no step.
  */
 export function isWorkflowExecutionResumable(
   run: WorkflowExecutionDocument,
 ): boolean {
   return (
     run.status === WorkflowExecutionStatus.FAILED &&
-    (Boolean(run.failedNodeId) || isAvatarClaimAbort(run))
+    ((Boolean(run.failedNodeId) && !isWorkflowFundingClosed(run)) ||
+      isAvatarClaimAbort(run))
   );
 }
 
