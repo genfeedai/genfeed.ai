@@ -4,7 +4,6 @@ import {
   type ServerCredentialStore,
 } from '@api/server.dependencies';
 import { downloadPublisherAttachment } from '@api/services/integrations/_shared/publisher-media-download.util';
-import { isMastodonStatusMissingError } from '@api/services/integrations/mastodon/utils/mastodon-error.util';
 import type { ProviderVerificationPage } from '@api/services/integrations/publishers/interfaces/publish-verification.interface';
 import type { PublishContext } from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import { PROVIDER_VERIFICATION_REQUEST_TIMEOUT_MS } from '@api/services/integrations/publishers/publisher-verification.util';
@@ -640,12 +639,7 @@ export class MastodonService {
       });
 
       if (!credential?.accessToken || !credential?.description) {
-        this.loggerService.warn(`${url} Mastodon credential not found`, {
-          brandId,
-          externalId,
-          organizationId,
-        });
-        return { boosts: 0, comments: 0, likes: 0, views: 0 };
+        throw new Error('Mastodon credential not found');
       }
 
       const decryptedAccessToken = EncryptionUtil.decrypt(
@@ -677,12 +671,9 @@ export class MastodonService {
         views: 0, // Mastodon does not expose view counts
       };
     } catch (error: unknown) {
-      // The status does not exist: the caller decides what that means.
-      if (isMastodonStatusMissingError(error)) {
-        throw error;
-      }
+      // Zero counts would read as proof that the status is still there.
       this.loggerService.error(`${url} failed`, error);
-      return { boosts: 0, comments: 0, likes: 0, views: 0 };
+      throw error;
     } finally {
       httpsAgent?.destroy();
     }
