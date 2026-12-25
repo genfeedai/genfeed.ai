@@ -9,7 +9,7 @@ import type {
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { Clapperboard, Film, Sparkles } from 'lucide-react';
+import { Clapperboard, Film } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { StoryboardShotRendersProps } from '@/features/studio/props/storyboard.props';
 
@@ -134,7 +134,7 @@ export default function StoryboardShotRenders({
         <Button
           icon={
             canPromote ? (
-              <Sparkles className="size-4" />
+              <Clapperboard className="size-4" />
             ) : (
               <Film className="size-4" />
             )

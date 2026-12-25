@@ -20,7 +20,7 @@ import { EditableText } from '@ui/primitives/editable-text';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
-import { Sparkles, Upload } from 'lucide-react';
+import { ImagePlus, Upload } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -269,7 +269,7 @@ function OrganizationIdentityEditor({
               />
               <Button
                 ariaLabel={translate('generateLogo')}
-                icon={<Sparkles className="size-3.5" />}
+                icon={<ImagePlus className="size-3.5" />}
                 isDisabled={!canEdit}
                 isLoading={isGeneratingLogo}
                 onClick={onGenerateLogo}

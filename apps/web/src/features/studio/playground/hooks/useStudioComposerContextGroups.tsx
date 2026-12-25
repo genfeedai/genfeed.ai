@@ -1,7 +1,7 @@
 'use client';
 
 import type { StudioPlaygroundJob } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
-import { ImageIcon, ImagePlus, Sparkles, Video } from 'lucide-react';
+import { ImageIcon, ImagePlus, Repeat2, Video } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import type { useStudioAssetActions } from '@/features/studio/playground/hooks/useStudioAssetActions';
@@ -66,7 +66,7 @@ export function useStudioComposerContextGroups({
         const ingredient = selectedJob.ingredient;
         selection.push(
           {
-            icon: <Sparkles className="size-3.5" />,
+            icon: <Repeat2 className="size-3.5" />,
             id: 'variation',
             label: translateInspectorActions('createVariation'),
             onSelect: () => handleRemixJob(selectedJob),

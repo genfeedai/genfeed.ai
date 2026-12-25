@@ -24,7 +24,7 @@ import {
 import FormControl from '@ui/primitives/field';
 import { SelectField } from '@ui/primitives/select';
 import { Slider } from '@ui/primitives/slider';
-import { Film, Sparkles } from 'lucide-react';
+import { Film, Repeat2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ChangeEvent } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -280,7 +280,7 @@ export default function HookRemixModal({
             onClick={handleSubmit}
             isLoading={isSubmitting}
             isDisabled={!isFormValid || isSubmitting}
-            icon={<Sparkles className="size-3.5" />}
+            icon={<Repeat2 className="size-3.5" />}
           />
         </ModalActions>
       </div>

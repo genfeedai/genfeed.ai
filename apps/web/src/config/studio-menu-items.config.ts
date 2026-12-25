@@ -6,9 +6,9 @@ import type {
 import { GalleryHorizontalStart } from '@ui/primitives/animated-icons/custom-lucide';
 import {
   Clapperboard,
+  Palette,
   Rocket,
   Scissors,
-  Sparkles,
   SquarePlay,
 } from 'lucide-react';
 
@@ -38,8 +38,8 @@ export const STUDIO_APP_MENU_ITEMS: Readonly<
       label: APP_DISPLAY_LABELS.playground,
       organizationModule: 'playground',
       matchPaths: [APP_ROUTES.STUDIO.PLAYGROUND],
-      outline: Sparkles,
-      solid: Sparkles,
+      outline: Palette,
+      solid: Palette,
     },
   ],
   storyboard: [

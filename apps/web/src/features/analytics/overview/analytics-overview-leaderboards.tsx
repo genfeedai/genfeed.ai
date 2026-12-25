@@ -22,7 +22,7 @@ import TableRowSummary from '@ui/display/table/TableRowSummary';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { BLOCK_GAP_CLASS } from '@ui/styles/block-spacing';
-import { Newspaper, Sparkles, Users } from 'lucide-react';
+import { Newspaper, TrendingUp, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
@@ -268,7 +268,7 @@ export default function AnalyticsOverviewLeaderboards({
           <EmptyState
             surface="card"
             size={CardEmptySize.SM}
-            icon={Sparkles}
+            icon={TrendingUp}
             title={translate('brandRankingsWillUnlockAfter')}
             description={translate('thisSectionComparesBrandsOnce')}
             actions={

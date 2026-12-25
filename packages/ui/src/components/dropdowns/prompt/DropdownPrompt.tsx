@@ -69,7 +69,7 @@ export default function DropdownPrompt({
         onPointerDown={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-border px-3 py-2">
-          <div className="text-2xs font-medium uppercase tracking-label text-muted-foreground">
+          <div className="text-2xs font-medium text-muted-foreground">
             Prompt
           </div>
           <div className="flex items-center gap-1">

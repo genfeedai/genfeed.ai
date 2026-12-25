@@ -6,7 +6,6 @@ import type {
   AppRailNavigationVia,
 } from '@genfeedai/contracts/interfaces/ui/app-rail.interface';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import { useHoverAnimatedIcon } from '@ui/primitives/animated-icons/use-hover-animated-icon';
 import { Badge } from '@ui/primitives/badge';
 import { Kbd } from '@ui/primitives/kbd';
 import { Separator } from '@ui/primitives/separator';
@@ -79,9 +78,6 @@ function AppRailItem({
 }: AppRailItemProps) {
   const t = useTranslations('common.appRail');
   const Icon = app.icon;
-  const { hoverProps, icon: hoverIcon } = useHoverAnimatedIcon(
-    <Icon aria-hidden="true" className="size-4" />,
-  );
   const shortcutLabel = formatRailShortcut(shortcut);
   const hasBadge = !isLocked && badge !== undefined && badge.count > 0;
   const accessibleLabel = isLocked
@@ -102,7 +98,7 @@ function AppRailItem({
     <>
       <SidebarRowHighlight isActive={isActive} />
       <span className="relative flex items-center justify-center">
-        {hoverIcon}
+        <Icon aria-hidden="true" className="size-4" />
       </span>
       {isLocked ? (
         <Badge
@@ -153,19 +149,7 @@ function AppRailItem({
       aria-label={accessibleLabel}
       data-app-rail-app={app.id}
       data-testid={`app-rail-item-${app.id}`}
-      onBlur={(event) => {
-        hoverProps.onBlur(event);
-      }}
       onClick={onNavigateStart}
-      onFocus={(event) => {
-        hoverProps.onFocus(event);
-      }}
-      onMouseEnter={(event) => {
-        hoverProps.onMouseEnter(event);
-      }}
-      onMouseLeave={(event) => {
-        hoverProps.onMouseLeave(event);
-      }}
       className={itemClassName}
     >
       {itemBody}

@@ -22,9 +22,6 @@ const MOTION_IMPORT =
 const HOOK_MODULE = 'use-hover-animated-icon';
 
 const PAGE_MENU_HOOK_FILES = [
-  'apps/web/src/components/menus/item/MenuItem.tsx',
-  'apps/web/src/components/menus/sidebar-action-trigger/SidebarActionTrigger.tsx',
-  'apps/web/src/components/shell/app-rail/AppRail.tsx',
   'packages/ui/src/primitives/animated-icons/use-hover-animated-icon.test.tsx',
 ];
 
@@ -66,7 +63,7 @@ describe('motion/react page-menu contract', () => {
     expect(leaks).toEqual([]);
   });
 
-  it('drives hover animation only from page-menu components', () => {
+  it('never drives hover icon animation from side-menu or app-rail components', () => {
     const hosts = SOURCE_FILES.filter((file) =>
       readFileSync(file, 'utf8').includes(HOOK_MODULE),
     )

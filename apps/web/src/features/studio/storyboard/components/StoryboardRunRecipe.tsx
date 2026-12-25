@@ -13,7 +13,7 @@ import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
 import { Textarea } from '@ui/primitives/textarea';
-import { ImagePlus, Sparkles, X } from 'lucide-react';
+import { ImagePlus, Play, X } from 'lucide-react';
 import NextImage from 'next/image';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
@@ -241,7 +241,7 @@ export default function StoryboardRunRecipe({
 
       <div className="flex justify-end">
         <Button
-          icon={<Sparkles className="size-3.5" />}
+          icon={<Play className="size-3.5" />}
           isDisabled={isDisabled || recipe.objective.trim().length === 0}
           isLoading={isWorking}
           label={translate('generate')}

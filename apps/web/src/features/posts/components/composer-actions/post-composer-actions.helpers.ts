@@ -5,8 +5,8 @@ import {
   Languages,
   ListPlus,
   Minimize2,
+  Pencil,
   Rocket,
-  Sparkles,
 } from 'lucide-react';
 import type {
   PostComposerPresetKey,
@@ -49,7 +49,7 @@ export const REWRITE_PRESETS: PostComposerPreset[] = [
       `Add relevant ${platformLabel} hashtags at the end, each naming something in the post; ${platform ? describeChannelHashtagRule(platform) : 'use 3 to 5'}. Keep the rest of the text unchanged.`,
   },
   {
-    icon: Sparkles,
+    icon: Pencil,
     key: 'caption',
     prompt: (platformLabel) =>
       `Optimize this caption for ${platformLabel}: a strong first line, clear value and one call to action.`,

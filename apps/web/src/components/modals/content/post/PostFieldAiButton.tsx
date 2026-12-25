@@ -1,6 +1,6 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
-import { Sparkles } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 export default function PostFieldAiButton({
@@ -27,7 +27,7 @@ export default function PostFieldAiButton({
       type="button"
       ariaLabel={label}
       tooltip={label}
-      icon={<Sparkles aria-hidden="true" className="size-3.5" />}
+      icon={<Pencil aria-hidden="true" className="size-3.5" />}
       isDisabled={isDisabled || isLoading}
       isLoading={isLoading}
       onClick={onClick}

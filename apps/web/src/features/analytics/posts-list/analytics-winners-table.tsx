@@ -10,7 +10,7 @@ import Table from '@ui/display/table/Table';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
 import { MetaLine } from '@ui/typography/meta-line';
-import { Sparkles } from 'lucide-react';
+import { Repeat2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import type { AnalyticsWinnersTableProps } from '@/features/analytics/props/analytics-winners-table.props';
@@ -118,7 +118,7 @@ export default function AnalyticsWinnersTable({
   const actions = useMemo<TableAction<IWinnerPost>[]>(
     () => [
       {
-        icon: <Sparkles aria-hidden="true" />,
+        icon: <Repeat2 aria-hidden="true" />,
         isVisible: () => Boolean(remix),
         onClick: (winner) =>
           void remix?.openRemix({ kind: 'owned_post', postId: winner.postId }),

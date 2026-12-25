@@ -2,7 +2,6 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import { useHoverAnimatedIcon } from '@ui/primitives/animated-icons/use-hover-animated-icon';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
@@ -64,9 +63,6 @@ export default function MenuItem({
     return null;
   })();
 
-  // The whole row drives the icon, so pointing anywhere on it animates it.
-  const { hoverProps, icon: hoverIcon } = useHoverAnimatedIcon(renderedIcon);
-
   const iconWrapperClass = cn(
     'relative flex items-center justify-center transition-[color,background-color,border-color] duration-200',
     isIconVariant
@@ -88,7 +84,7 @@ export default function MenuItem({
   );
 
   const iconNode = renderedIcon ? (
-    <span className={iconWrapperClass}>{hoverIcon}</span>
+    <span className={iconWrapperClass}>{renderedIcon}</span>
   ) : null;
 
   const baseClasses = isIconVariant
@@ -209,14 +205,6 @@ export default function MenuItem({
       data-testid={testId}
       href={href}
       onClick={onClick}
-      onBlur={hoverProps.onBlur}
-      onFocus={(event) => {
-        hoverProps.onFocus(event);
-      }}
-      onMouseEnter={(event) => {
-        hoverProps.onMouseEnter(event);
-      }}
-      onMouseLeave={hoverProps.onMouseLeave}
       className={contentClasses}
       aria-current={isActive ? 'page' : undefined}
       aria-label={accessibleLabel}
@@ -230,7 +218,6 @@ export default function MenuItem({
       variant={ButtonVariant.UNSTYLED}
       withWrapper={false}
       onClick={onClick}
-      {...hoverProps}
       className={cn(contentClasses, 'cursor-pointer')}
       ariaLabel={accessibleLabel}
       aria-current={isActive ? 'page' : undefined}

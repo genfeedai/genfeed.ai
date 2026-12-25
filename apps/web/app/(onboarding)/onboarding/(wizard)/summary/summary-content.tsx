@@ -25,7 +25,7 @@ import { UsersService } from '@services/organization/users.service';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { ArrowLeft, ArrowUpRight, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Play } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -406,7 +406,7 @@ export default function SummaryContent() {
 
           <Badge
             className="shrink-0"
-            icon={<Sparkles />}
+            icon={<Play />}
             shape="pill"
             size="xl"
             variant="outline"

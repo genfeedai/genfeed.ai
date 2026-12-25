@@ -23,7 +23,7 @@ import Modal from '@ui/modals/modal/Modal';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { ArrowRight, Check, Coins, Minus, Sparkles } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Coins, Minus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { getAccountUsage } from '@/components/topbars/credits-bar/account-usage';
@@ -313,7 +313,10 @@ function PlanUpgradePrompt({
           >
             <div>
               {isRecommended ? (
-                <Badge icon={<Sparkles aria-hidden="true" />} variant="default">
+                <Badge
+                  icon={<ArrowUpRight aria-hidden="true" />}
+                  variant="default"
+                >
                   {translate('recommended')}
                 </Badge>
               ) : (

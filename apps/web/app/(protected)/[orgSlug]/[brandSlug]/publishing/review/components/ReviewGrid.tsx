@@ -7,7 +7,7 @@ import {
 } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
-import { Check, Sparkles, X } from 'lucide-react';
+import { Check, Pencil, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { ReviewGridProps } from '@/features/posts/props/review-grid.props';
 
@@ -63,7 +63,7 @@ export default function ReviewGrid({
               variant={ButtonVariant.SECONDARY}
               withWrapper={false}
             >
-              <Sparkles className="size-3.5" />
+              <Pencil className="size-3.5" />
               {translate('turboRewrite.action')}
             </Button>
             <Button

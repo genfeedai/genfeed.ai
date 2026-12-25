@@ -27,7 +27,7 @@ import { Button } from '@ui/primitives/button';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { SelectField } from '@ui/primitives/select';
 import DateText from '@ui/time/DateText';
-import { Download, Plus, Sparkles } from 'lucide-react';
+import { Captions, Download, Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useMemo, useState } from 'react';
@@ -273,7 +273,7 @@ export default function IngredientTabsCaptions({
 
               <Button
                 label={translateText('generateVideo')}
-                icon={<Sparkles className="text-xl" />}
+                icon={<Captions className="text-xl" />}
                 onClick={handleGenerateVideoWithCaption}
                 isLoading={isGeneratingVideo}
                 variant={ButtonVariant.DEFAULT}

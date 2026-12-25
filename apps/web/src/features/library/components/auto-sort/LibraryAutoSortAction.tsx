@@ -23,7 +23,7 @@ import { EmptyState } from '@ui/primitives/empty-state';
 import { Input } from '@ui/primitives/input';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { MetaLine } from '@ui/typography/meta-line';
-import { Check, Image as ImageIcon, Sparkles } from 'lucide-react';
+import { Check, FolderKanban, Image as ImageIcon } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -320,7 +320,7 @@ export default function LibraryAutoSortAction() {
         isLoading={isSuggesting}
         label={
           <>
-            <Sparkles /> {translate('action')}
+            <FolderKanban /> {translate('action')}
           </>
         }
         onClick={() => {

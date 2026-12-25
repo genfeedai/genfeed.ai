@@ -28,7 +28,7 @@ import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import Table from '@ui/display/table/Table';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
-import { Repeat2, ScanSearch, Sparkles } from 'lucide-react';
+import { Repeat2, ScanSearch } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { analyticsPostLabel } from '@/features/analytics/components/analytics-post-label';
@@ -222,7 +222,7 @@ export default function AnalyticsOutliers({
         tooltip: translate('analyzeHook'),
       },
       {
-        icon: <Sparkles aria-hidden="true" />,
+        icon: <Repeat2 aria-hidden="true" />,
         isVisible: (post) =>
           Boolean(remix && (post.postId || post.sourcePostId)),
         onClick: (post) => {

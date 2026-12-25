@@ -7,7 +7,7 @@ import PromptBarCompactSelect from '@ui/prompt-bars/components/toolbar/PromptBar
 import PromptBarSendButton from '@ui/prompt-bars/components/toolbar/PromptBarSendButton';
 import PromptBarToolbar from '@ui/prompt-bars/components/toolbar/PromptBarToolbar';
 import PromptEditor from '@ui/prompt-editor/PromptEditor';
-import { Sparkles } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { RepliesReplyComposerProps } from '@/features/messages/props/replies-reply-composer.props';
 import type { ReplyIntent } from '@/props/messages/replies-page.props';
@@ -70,7 +70,7 @@ export default function RepliesReplyComposer({
               value={intent}
             />
             <Button
-              icon={<Sparkles className="size-4" />}
+              icon={<Pencil className="size-4" />}
               isDisabled={isBusy}
               onClick={onDraft}
               size={ButtonSize.SM}

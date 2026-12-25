@@ -3,7 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
-import { Clipboard, Clock, Download, ImageIcon, Sparkles } from 'lucide-react';
+import { Clipboard, Clock, Download, ImageIcon, ImagePlus } from 'lucide-react';
 import Image from 'next/image';
 import type { XArticleAssetsBarProps } from '@/features/studio/props/x-article.props';
 
@@ -47,7 +47,7 @@ export default function XArticleAssetsBar({
               label="Create X Post"
               variant={ButtonVariant.SECONDARY}
               size={ButtonSize.SM}
-              icon={<Sparkles className="size-4" />}
+              icon={<ImagePlus className="size-4" />}
               isLoading={isGeneratingTeaser}
               isDisabled={isGeneratingTeaser}
               onClick={onGenerateTeaserPost}
@@ -59,7 +59,7 @@ export default function XArticleAssetsBar({
               label="Create X Thread"
               variant={ButtonVariant.SECONDARY}
               size={ButtonSize.SM}
-              icon={<Sparkles className="size-4" />}
+              icon={<ImagePlus className="size-4" />}
               isLoading={isGeneratingTeaser}
               isDisabled={isGeneratingTeaser}
               onClick={onGenerateTeaserThread}

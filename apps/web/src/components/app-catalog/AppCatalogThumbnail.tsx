@@ -11,10 +11,10 @@ import type {
 import { APP_CATALOG } from './app-catalog';
 
 const TONE_SURFACE_CLASSES: Record<PluginThumbnailTone, string> = {
-  info: 'from-info/20 via-info/5 to-transparent',
-  primary: 'from-primary/20 via-primary/5 to-transparent',
-  success: 'from-success/20 via-success/5 to-transparent',
-  warning: 'from-warning/20 via-warning/5 to-transparent',
+  info: 'bg-muted',
+  primary: 'bg-muted',
+  success: 'bg-muted',
+  warning: 'bg-muted',
 };
 
 const TONE_FILL_CLASSES: Record<PluginThumbnailTone, string> = {
@@ -262,7 +262,7 @@ export default function AppCatalogThumbnail({
     <div
       aria-hidden="true"
       className={cn(
-        'relative flex shrink-0 items-center overflow-hidden bg-gradient-to-br',
+        'relative flex shrink-0 items-center overflow-hidden',
         'justify-between gap-4 border-b border-border px-6',
         TONE_SURFACE_CLASSES[entry.tone],
         SIZE_CLASSES[size],

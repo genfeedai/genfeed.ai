@@ -3,7 +3,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { Copy, Plus, Sparkles } from 'lucide-react';
+import { Copy, Plus, Workflow } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { EmptyWorkflowStateProps } from '@/features/workflows/props/add-workflow-dialog.props';
@@ -18,7 +18,7 @@ export default function EmptyWorkflowState({
   return (
     <EmptyState
       surface="card"
-      icon={Sparkles}
+      icon={Workflow}
       title={translate('emptyTitle')}
       actions={
         <div className="flex flex-wrap items-center justify-center gap-3">

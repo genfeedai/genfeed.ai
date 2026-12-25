@@ -44,7 +44,7 @@ function GhostRows({ columns }: { columns: string[] }): ReactElement {
       <div className={cn(ROW_CLASS, 'h-10 border-b border-border')}>
         {columns.map((label, column) => (
           <span className={cn(CELL_CLASS, cellGrow(column))} key={label}>
-            <span className="truncate text-2xs font-medium uppercase tracking-label text-muted-foreground/60">
+            <span className="truncate text-2xs font-medium text-muted-foreground/60">
               {label}
             </span>
           </span>

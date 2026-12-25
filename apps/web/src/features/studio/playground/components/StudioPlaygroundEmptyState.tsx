@@ -10,7 +10,7 @@ import {
   type LucideIcon,
   Mic,
   Music,
-  Sparkles,
+  Plus,
   UserRound,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -99,7 +99,7 @@ export default function StudioPlaygroundEmptyState({
       (proposal, index): EmptyStateCard => ({
         item: {
           description: proposal.why,
-          icon: createElement(Sparkles, { className: ICON_CLASS }),
+          icon: createElement(Plus, { className: ICON_CLASS }),
           id: `proposal:${index}`,
           label: proposal.title,
           prompt: proposal.prompt,

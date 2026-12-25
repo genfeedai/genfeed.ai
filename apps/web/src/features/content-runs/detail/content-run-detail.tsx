@@ -38,9 +38,9 @@ import {
   CirclePlay,
   Clock,
   FileText,
+  Play,
   RefreshCw,
   Send,
-  Sparkles,
   TriangleAlert,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -530,7 +530,7 @@ function NavigationPanel({
             withWrapper={false}
           >
             <span className="flex items-center gap-2">
-              <Sparkles className="size-4" />
+              <Play className="size-4" />
 
               {translate('createRemixPack')}
             </span>
@@ -681,7 +681,7 @@ export default function ContentRunDetailPage({
 
             <Section
               title={translate('remixVariants')}
-              icon={<Sparkles className="size-4" />}
+              icon={<Play className="size-4" />}
             >
               <VariantsSection variants={run.variants} />
             </Section>

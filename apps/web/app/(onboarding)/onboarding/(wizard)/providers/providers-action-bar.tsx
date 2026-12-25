@@ -11,7 +11,7 @@ import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { ArrowLeft, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import type { ProvidersActionBarProps } from '@/features/onboarding/props/providers-action-bar.props';
 
@@ -128,7 +128,7 @@ export default function ProvidersActionBar({
 
         <Badge
           className="shrink-0"
-          icon={<Sparkles />}
+          icon={<ArrowRight />}
           shape="pill"
           size="xl"
           variant="outline"

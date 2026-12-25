@@ -26,7 +26,7 @@ import { Button } from '@ui/primitives/button';
 import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
 import { Text } from '@ui/typography/text';
-import { Bookmark, ExternalLink, Rocket, Sparkles, Wrench } from 'lucide-react';
+import { Bookmark, ExternalLink, Repeat2, Rocket, Wrench } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
@@ -475,7 +475,7 @@ export function DetailSidebar({
               size={ButtonSize.SM}
               disabled={detail.usagePolicy === 'disclosure_only'}
               onClick={onOpenRemix}
-              icon={<Sparkles className="size-4" />}
+              icon={<Repeat2 className="size-4" />}
             >
               {translateText('remixForMyBrand')}
             </Button>

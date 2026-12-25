@@ -18,11 +18,11 @@ import {
   AudioLines,
   Banknote,
   Box,
+  Cpu,
   CreditCard,
   FileText,
   Image,
   Music,
-  Sparkles,
   Video,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -308,7 +308,7 @@ export default function BusinessDashboard() {
             value: formatCompactNumberIntl(data?.credits.sold ?? 0),
           },
           {
-            icon: Sparkles,
+            icon: Cpu,
             label: translate('creditsConsumed'),
             value: formatCompactNumberIntl(data?.credits.consumed ?? 0),
           },

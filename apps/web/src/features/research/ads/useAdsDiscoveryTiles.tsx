@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
-import { ExternalLink, EyeIcon, Sparkles } from 'lucide-react';
+import { ExternalLink, EyeIcon, Repeat2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
@@ -121,7 +121,7 @@ export function useAdsDiscoveryTiles({
         primaryAction={
           <Button
             className="w-full"
-            icon={<Sparkles className="size-3.5" />}
+            icon={<Repeat2 className="size-3.5" />}
             isDisabled={!isRemixable}
             label={translate('remix')}
             onClick={() => {

@@ -3,7 +3,7 @@ import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.prop
 import SearchField from '@ui/content/search-field/SearchField';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Button } from '@ui/primitives/button';
-import { Sparkles } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
@@ -134,7 +134,7 @@ export default function SkillAgentAction({ agentHref }: SkillAgentActionProps) {
       withWrapper={false}
     >
       <Link href={agentHref}>
-        <Sparkles className="size-4" />
+        <BookOpen className="size-4" />
         {translate('actions.openAgent')}
       </Link>
     </Button>
