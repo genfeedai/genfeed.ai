@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, mergeConfig } from 'vitest/config';
-import baseConfig from '../vitest.config.mts';
+import { appConfig } from '../vitest.config.mts';
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -12,7 +12,7 @@ const isShardRun = process.argv.some(
 );
 
 export default mergeConfig(
-  baseConfig,
+  appConfig(__dirname),
   defineConfig({
     resolve: {
       alias: [
