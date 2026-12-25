@@ -71,6 +71,7 @@ import {
   LEADING_AT_SIGN_PATTERN,
   SummaryCard,
 } from '@mcp/ui/card-summary';
+import { cardToolCall, SEPARATE_TOOLS_META_KEY } from '@mcp/ui/card-tool-calls';
 import {
   isPlatformCover,
   mediaUrl,
@@ -1579,7 +1580,22 @@ export function mount(origins: readonly string[]) {
           reject(error);
         }, options?.timeoutMs ?? 10000);
         pending.set(id, { resolve, reject, timer });
-        send({ id, method, params });
+        send({
+          id,
+          method,
+          params:
+            method === 'tools/call'
+              ? cardToolCall(
+                  {
+                    ...params,
+                    arguments: record(params.arguments),
+                    name: String(params.name),
+                  },
+                  record(record(latest)._meta)[SEPARATE_TOOLS_META_KEY] ===
+                    true,
+                )
+              : params,
+        });
       });
     },
     notify(message) {

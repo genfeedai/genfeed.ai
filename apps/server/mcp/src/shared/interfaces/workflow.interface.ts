@@ -1,3 +1,4 @@
+import type { McpWorkflowEffect } from '@genfeedai/actions';
 import type {
   WorkflowTemplateEstimate,
   WorkflowTemplateInputSummary,
@@ -153,8 +154,14 @@ export interface WorkflowTemplate {
   name: string;
   description: string;
   category: string;
+  /** What a run does outside the workspace, as the API reads its steps. */
+  effect: McpWorkflowEffect;
   estimate: WorkflowTemplateEstimate;
   inputs: WorkflowTemplateInputSummary[];
+  /** A step can change what exists. */
+  isDestructive: boolean;
+  /** A step reaches past the workspace. */
+  isOpenWorld: boolean;
   outputs: string[];
   variations: number;
 }

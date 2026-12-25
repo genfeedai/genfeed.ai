@@ -12,14 +12,14 @@ import {
   splitConnectSetupText,
 } from '@genfeedai/helpers/integrations/connect-genfeed-setup-guide.helper';
 import {
-  deriveMcpResourceIdentifierForMode,
+  deriveMcpResourceIdentifierForEndpoint,
   getMcpSupportedScopes,
   OAUTH_PROTECTED_RESOURCE_WELL_KNOWN_PATH,
   resolveMcpResourceIdentifier,
 } from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import { SOCIAL_CARD_VERSION } from '@genfeedai/helpers/media/metadata/metadata.helper';
 import { escapeHtml } from '@genfeedai/helpers/security/escape-html.helper';
-import type { McpAccessMode } from '@genfeedai/mcp-kit';
+import { type McpEndpoint, mcpEndpointAccessMode } from '@genfeedai/mcp-kit';
 import { staticSurfaceFontCss } from '@genfeedai/ui/static/font';
 import {
   staticSurfaceClassNames,
@@ -167,17 +167,17 @@ function getOAuthIssuerUrl(): string {
 }
 
 export function getPublicMcpResourceMetadataUrl(
-  mode: McpAccessMode = 'standard',
+  endpoint: McpEndpoint = 'standard',
 ): string {
   const path =
-    mode === 'standard'
+    endpoint === 'standard'
       ? OAUTH_PROTECTED_RESOURCE_WELL_KNOWN_PATH
-      : `${OAUTH_PROTECTED_RESOURCE_WELL_KNOWN_PATH}${new URL(deriveMcpResourceIdentifierForMode(getPublicMcpUrl(), mode)).pathname}`;
+      : `${OAUTH_PROTECTED_RESOURCE_WELL_KNOWN_PATH}${new URL(deriveMcpResourceIdentifierForEndpoint(getPublicMcpUrl(), endpoint)).pathname}`;
   return new URL(path, getPublicMcpUrl()).toString();
 }
 
 export function getMcpWwwAuthenticateHeader(
-  mode: McpAccessMode = 'standard',
+  endpoint: McpEndpoint = 'standard',
 ): string {
   // A client that follows the MCP authorization spec requests the scopes of
   // this challenge and falls back to `scopes_supported` only when it has none.
@@ -185,17 +185,20 @@ export function getMcpWwwAuthenticateHeader(
   // standard connection would never ask for `brand-kit:write` and the settings
   // scopes. Consent still decides who gets them: a brand choice, and the owner
   // or admin role for the settings scopes.
-  const scopes = getMcpSupportedScopes(mode);
-  return `Bearer resource_metadata="${getPublicMcpResourceMetadataUrl(mode)}", scope="${scopes.join(' ')}"`;
+  const scopes = getMcpSupportedScopes(mcpEndpointAccessMode(endpoint));
+  return `Bearer resource_metadata="${getPublicMcpResourceMetadataUrl(endpoint)}", scope="${scopes.join(' ')}"`;
 }
 
 export function getMcpProtectedResourceMetadata(
-  mode: McpAccessMode = 'standard',
+  endpoint: McpEndpoint = 'standard',
 ) {
   return {
     authorization_servers: [getOAuthIssuerUrl()],
     bearer_methods_supported: ['header'],
-    resource: deriveMcpResourceIdentifierForMode(getPublicMcpUrl(), mode),
+    resource: deriveMcpResourceIdentifierForEndpoint(
+      getPublicMcpUrl(),
+      endpoint,
+    ),
     resource_documentation: `${getPublicDocsUrl()}/api-reference/mcp`,
     resource_name: 'Genfeed',
     resource_policy_uri: `${getPublicWebsiteUrl()}/privacy`,
@@ -203,7 +206,7 @@ export function getMcpProtectedResourceMetadata(
     // Discovery includes optional permissions. The challenge above requests
     // the default scopes so a Brand Kit grant still requires a brand choice
     // and explicit consent.
-    scopes_supported: getMcpSupportedScopes(mode),
+    scopes_supported: getMcpSupportedScopes(mcpEndpointAccessMode(endpoint)),
   };
 }
 

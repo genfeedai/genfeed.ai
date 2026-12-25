@@ -623,7 +623,7 @@ describe('production authentication wiring', () => {
         ),
       );
       expect(registration).toMatch(
-        /\['\/mcp', '\/mcp\/claude', '\/mcp\/admin'\]/,
+        /\['\/mcp', '\/mcp\/claude', '\/mcp\/chatgpt', '\/mcp\/admin'\]/,
       );
       expect(registration).toMatch(
         /mcpAccessModeMiddleware,\s*mcpAuthMiddleware,/,

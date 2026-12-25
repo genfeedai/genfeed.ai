@@ -12,6 +12,7 @@ const TRAILING_SLASHES_PATTERN = /\/+$/;
 
 const BROWSER_REDIRECTS: Readonly<Record<string, string>> = {
   '/mcp': '/mcp',
+  '/mcp/chatgpt': '/mcp',
   '/mcp/claude': '/claude',
 };
 

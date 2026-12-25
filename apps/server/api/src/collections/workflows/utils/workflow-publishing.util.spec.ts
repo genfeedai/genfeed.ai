@@ -73,6 +73,33 @@ describe('assessWorkflowPublishing', () => {
   const fingerprint = async (value: PublishingGraph) =>
     (await assessWorkflowPublishing(value, resolveChild)).fingerprint;
 
+  it('reads the open-world mark of a text step from the model it is set to', async () => {
+    const isOpen = async (model: object, inputVariableKeys: string[] = []) =>
+      (
+        await assessWorkflowPublishing(
+          {
+            nodes: [
+              {
+                data: {
+                  config: { actionId: 'llm', ...model },
+                  inputVariableKeys,
+                },
+                id: 'step',
+                type: 'genfeedAction',
+              },
+            ],
+          },
+          resolveChild,
+          { inputValues: { model: 'openai/gpt-6-luna:online' } },
+        )
+      ).isOpenWorld;
+
+    expect(await isOpen({})).toBe(false);
+    expect(await isOpen({ model: 'openai/gpt-6-luna' })).toBe(false);
+    expect(await isOpen({ model: 'openai/gpt-6-luna:online' })).toBe(true);
+    expect(await isOpen({ model: 'openai/gpt-6-luna' }, ['model'])).toBe(true);
+  });
+
   it('keeps its fingerprint when a step only moves', async () => {
     await expect(
       fingerprint(graph({ prompt: 'a' }, { position: { x: 9, y: 9 } })),
@@ -200,6 +227,42 @@ describe('assessWorkflowPublishing destinations of a run', () => {
         areDestinationsKnown: false,
         isPublishing: true,
       });
+    },
+  );
+
+  it.each([
+    ['a publish step', publish({ platforms: ['twitter'] }), true, false],
+    [
+      'an action nobody classified',
+      {
+        data: { config: { actionId: 'no.such.action' } },
+        id: 'step',
+        type: 'genfeedAction',
+      },
+      true,
+      true,
+    ],
+    [
+      'a child that cannot be read',
+      {
+        data: {
+          config: {
+            actionId: 'workflow.run-child',
+            parameters: { childWorkflowId: 'missing' },
+          },
+        },
+        id: 'step',
+        type: 'genfeedAction',
+      },
+      true,
+      true,
+    ],
+  ])(
+    'tells a finding from a guess for %s',
+    async (_what, node, isPublishing, isUndetermined) => {
+      await expect(
+        assessWorkflowPublishing({ edges: [], nodes: [node] }, resolveChild),
+      ).resolves.toMatchObject({ isPublishing, isUndetermined });
     },
   );
 

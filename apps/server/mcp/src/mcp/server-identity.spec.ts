@@ -1,3 +1,4 @@
+import { rewriteSeparateToolReferences } from '@genfeedai/actions';
 import {
   BRIEF_AGENT_INSTRUCTION,
   GENFEED_CONTENT_AGENT_MISSION,
@@ -6,6 +7,7 @@ import {
 import {
   buildClaudeMcpServerInstructions,
   buildMcpServerInstructions,
+  buildSeparateMcpServerInstructions,
   getMcpServerInfo,
   MCP_SERVER_INSTRUCTIONS,
 } from '@mcp/mcp/server-identity';
@@ -46,6 +48,22 @@ describe('MCP server instructions', () => {
     it('stay under the 4,096 characters Claude Code keeps', () => {
       expect(instructions.length).toBeLessThan(4096);
     });
+  });
+
+  it('names listed tools and no price where every operation is a tool', () => {
+    const instructions = rewriteSeparateToolReferences(
+      buildSeparateMcpServerInstructions(),
+    );
+
+    expect(instructions).not.toMatch(/\$\d|action=/);
+    expect(instructions).not.toContain('find_tools');
+    expect(instructions).toContain('get_brand_context');
+    expect(instructions).toContain('needs credits');
+    expect(instructions).toContain(
+      'a plan (create_storyboard_video, then start_storyboard_video_stage)',
+    );
+    expect(instructions).not.toMatch(/\b(?:plan|start)_video\b/);
+    expect(instructions.length).toBeLessThan(4096);
   });
 
   it('sends the agent to a catalog workflow before one-off generation', () => {

@@ -6,7 +6,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { McpResourceIdentifierResolution } from '@genfeedai/contracts/interfaces';
 
-const MCP_PATH_SUFFIX_PATTERN = /\/mcp(?:\/claude|\/admin)?\/*$/i;
+const MCP_PATH_SUFFIX_PATTERN = /\/mcp(?:\/claude|\/admin|\/chatgpt)?\/*$/i;
 
 /**
  * Environment variables consulted, in order, for the public MCP URL. The
@@ -22,40 +22,48 @@ export const MCP_RESOURCE_URL_ENV_KEYS = [
 /** Path component of the MCP endpoint on every deployment. */
 export const MCP_RESOURCE_PATH = '/mcp';
 
-export function deriveClaudeMcpResourceIdentifier(
+function deriveMcpVariantResource(
   standardResource: string,
+  variant: 'admin' | 'chatgpt' | 'claude',
 ): string {
   const url = new URL(standardResource);
   url.search = '';
   url.hash = '';
   url.pathname = url.pathname.replace(MCP_PATH_SUFFIX_PATTERN, '/mcp');
-  return `${deriveMcpResourceIdentifier(url.toString())}/claude`;
+  return `${deriveMcpResourceIdentifier(url.toString())}/${variant}`;
+}
+
+export function deriveClaudeMcpResourceIdentifier(
+  standardResource: string,
+): string {
+  return deriveMcpVariantResource(standardResource, 'claude');
 }
 
 /** The staff endpoint: admin tools, served only to `@genfeed.ai` owners and admins. */
 export function deriveAdminMcpResourceIdentifier(
   standardResource: string,
 ): string {
-  const url = new URL(standardResource);
-  url.search = '';
-  url.hash = '';
-  url.pathname = url.pathname.replace(MCP_PATH_SUFFIX_PATTERN, '/mcp');
-  return `${deriveMcpResourceIdentifier(url.toString())}/admin`;
+  return deriveMcpVariantResource(standardResource, 'admin');
+}
+
+/**
+ * The endpoint for ChatGPT and Codex: the standard grant and permissions, with
+ * one tool per operation instead of the merged tools.
+ */
+export function deriveChatGptMcpResourceIdentifier(
+  standardResource: string,
+): string {
+  return deriveMcpVariantResource(standardResource, 'chatgpt');
 }
 
 /** The protected-resource identifier an MCP route serves, from the standard one. */
-export function deriveMcpResourceIdentifierForMode(
+export function deriveMcpResourceIdentifierForEndpoint(
   standardResource: string,
-  mode: 'standard' | 'claude' | 'admin',
+  endpoint: 'standard' | 'claude' | 'admin' | 'chatgpt',
 ): string {
-  switch (mode) {
-    case 'claude':
-      return deriveClaudeMcpResourceIdentifier(standardResource);
-    case 'admin':
-      return deriveAdminMcpResourceIdentifier(standardResource);
-    default:
-      return standardResource;
-  }
+  return endpoint === 'standard'
+    ? standardResource
+    : deriveMcpVariantResource(standardResource, endpoint);
 }
 
 export function resolveMcpAccessModeForResource(

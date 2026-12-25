@@ -1106,6 +1106,7 @@ describe('ClientService (MCP)', () => {
     const summary = {
       category: 'generation',
       description: 'Create a video between a starting and an ending image',
+      effect: 'internal',
       estimate: { credits: 48, status: 'quoted', unpricedNodeIds: [] },
       inputs: [
         {
@@ -1137,9 +1138,13 @@ describe('ClientService (MCP)', () => {
         {
           category: 'generation',
           description: 'Create a video between a starting and an ending image',
+          effect: 'internal',
           estimate: { credits: 48, status: 'quoted', unpricedNodeIds: [] },
           id: 'image-to-video',
           inputs: summary.inputs,
+          // An answer without the fields is never understated.
+          isDestructive: true,
+          isOpenWorld: true,
           name: 'Image to Video',
           outputs: ['video'],
           variations: 1,

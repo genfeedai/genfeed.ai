@@ -3,6 +3,7 @@ import {
   getToolByName,
   getToolsForSurface,
   isToolAllowedInMcpAccessMode,
+  type McpDeclaredRun,
   McpToolInputError,
   type McpToolOutput,
   toMcpTools,
@@ -40,6 +41,7 @@ import {
   readMcpPublishApproval,
   requiresMcpAgentConfirmation,
   requiresMcpToolApproval,
+  undeclaredRunRefusal,
 } from '@mcp/services/mcp-approval-gate.util';
 import { McpApprovalRunner } from '@mcp/services/mcp-approval-runner.util';
 import {
@@ -191,6 +193,8 @@ interface ToolCallParams {
   arguments: Record<string, unknown>;
   /** The requester's answer to this call's approval prompt (#9647). */
   approvalAnswer?: McpApprovalAnswer;
+  /** What the tool that starts this workflow run says about it. */
+  declaredRun?: McpDeclaredRun;
 }
 
 interface ResourceReadParams {
@@ -471,6 +475,8 @@ export class ToolRegistryService implements OnModuleInit {
         args,
       );
       args = publishing.args;
+      const undeclared = undeclaredRunRefusal(params.declaredRun, publishing);
+      if (undeclared) return undeclared;
 
       if (
         publishing.isRequired ||

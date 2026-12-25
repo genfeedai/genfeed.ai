@@ -44,7 +44,7 @@ async function withMcpServer(
       organizationId: 'fixture-org',
       hasBrandKitEditAccess: true,
     };
-    req.routeAccessMode = 'standard';
+    req.routeEndpoint = 'standard';
     service.handlePost(req, res).catch(() => res.status(500).end());
   });
   const server = http.createServer(app);

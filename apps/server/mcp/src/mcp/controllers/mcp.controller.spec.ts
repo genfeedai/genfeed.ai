@@ -410,7 +410,6 @@ describe('McpController', () => {
 
       expect(mockStreamableHttpService.createToolRegistry).toHaveBeenCalledWith(
         mockRequest.authContext,
-        undefined,
       );
       expect(handleResourceReadMock).toHaveBeenCalledWith({
         uri: McpResourceUri.VIDEO_ANALYTICS,

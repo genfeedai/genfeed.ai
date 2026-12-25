@@ -61,14 +61,15 @@ export function registerWellKnownRoutes(expressApp: Express): void {
     });
   }
 
-  for (const mode of ['claude', 'admin'] as const) {
-    const modePath = new URL(getPublicMcpResourceMetadataUrl(mode)).pathname;
+  for (const endpoint of ['claude', 'admin', 'chatgpt'] as const) {
+    const modePath = new URL(getPublicMcpResourceMetadataUrl(endpoint))
+      .pathname;
     expressApp.get(modePath, (_req: Request, res: Response) => {
       res
         .set('Access-Control-Allow-Origin', '*')
         .set('Cache-Control', 'public, max-age=300')
         .status(200)
-        .json(getMcpProtectedResourceMetadata(mode));
+        .json(getMcpProtectedResourceMetadata(endpoint));
     });
   }
 

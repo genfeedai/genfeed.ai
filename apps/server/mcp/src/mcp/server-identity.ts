@@ -21,27 +21,60 @@ export const MCP_SERVER_DESCRIPTION =
 const WEEKLY_REVIEW =
   'For weekly planning, read get_insights(action=overview) with metric hooks and period 7d. Use sourcePostIds to cite posts and sample sizes, flag missing data and explain what changes in the next draft.';
 
+const FIRST_PAYMENT =
+  'If profile.needsFirstPayment is true, nothing that generates runs until the user pays $5 (it buys $10 of credits) at the account result link; setup_brand(action=onboard) is free. Once paid, write their first posts from the brand kit: one each for X, Instagram and LinkedIn, each with an image, no video, as drafts.';
+const CATALOG_WORKFLOWS =
+  'For a named deliverable (a video thumbnail, a reel), call find_workflows(action=templates) with a query first and run the match with manage_workflow(action=execute) and its key as workflowId: it installs and runs in one call (variations: 1 for a single version), and check_job(action=workflow_run) lists each variation with its Library asset id. No match: generate_media.';
+const FIND_TOOLS = 'Use find_tools for missing capabilities.';
+
 /** Returned once per session in `initialize`; clients add it to the model context. */
-export const MCP_SERVER_INSTRUCTIONS = [
+const STANDARD_INSTRUCTIONS: readonly string[] = [
   'Genfeed is an AI content OS for brands.',
   "Before you write or save copy, call get_context(action=brand_context) with brandId, contentType and platform and follow the brand's writing rules for that copy, or let generate_text(action=content) write it.",
   GENFEED_CONTENT_AGENT_MISSION,
   'Never add utm_* parameters to video links.',
   'Call get_context(action=account) first: if profile.isOnboardingCompleted is false, the user just signed up, so run setup_brand(action=onboard) with them before generating anything.',
-  'If profile.needsFirstPayment is true, nothing that generates runs until the user pays $5 (it buys $10 of credits) at the account result link; setup_brand(action=onboard) is free. Once paid, write their first posts from the brand kit: one each for X, Instagram and LinkedIn, each with an image, no video, as drafts.',
+  FIRST_PAYMENT,
   'Call get_context(action=brands) and work inside the brand the user means.',
   'If get_context(action=organizations) lists multiple organizations, every other call requires organization (name, slug or id) and its brandId. A single-organization connection stays in it.',
   'Use generate_text(action=content) for post copy. It saves a draft and returns postId and receiptId. Add Library media via save_post(action=post) with its postId, the same brandId and mediaUrls. Read back via get_content(action=posts).',
   WEEKLY_REVIEW,
   WHAT_WORKED_AGENT_INSTRUCTION,
   BRIEF_AGENT_INSTRUCTION,
-  'For a named deliverable (a video thumbnail, a reel), call find_workflows(action=templates) with a query first and run the match with manage_workflow(action=execute) and its key as workflowId: it installs and runs in one call (variations: 1 for a single version), and check_job(action=workflow_run) lists each variation with its Library asset id. No match: generate_media.',
+  CATALOG_WORKFLOWS,
   'Use get_assets to find Library media or generate_media(action=media) for images, video and audio. Generation cards update themselves; poll check_job(action=job) only if you need the file.',
   'Before setting model on generate_media (actions media and transform), call get_generation_catalog(action=options) and pass a returned models key. Omit model to let the router choose. Do not invent model aliases.',
   'Use save_post(action=post) without postId to save a new draft from supplied text or media. Never publish or schedule a post unless the user explicitly asks for it.',
-  'Use find_tools for missing capabilities.',
+  FIND_TOOLS,
   'For stale tools refresh the list or reconnect to the same URL. Never reinstall or broaden permissions.',
-].join(' ');
+];
+
+export const MCP_SERVER_INSTRUCTIONS = STANDARD_INSTRUCTIONS.join(' ');
+
+/** What the instructions say where each operation and workflow is a tool. */
+const SEPARATE_INSTRUCTIONS: Readonly<Record<string, string>> = {
+  [BRIEF_AGENT_INSTRUCTION]: BRIEF_AGENT_INSTRUCTION.replace(
+    'plan_video, then start_video',
+    'create_storyboard_video, then start_storyboard_video_stage',
+  ),
+  [CATALOG_WORKFLOWS]:
+    'For a named deliverable (a video thumbnail, a reel), look for a run_ tool first: each runs one catalog workflow in one call (variations: 1 for a single version), and check_job(action=workflow_run) lists each variation with its Library asset id. No match: use a generate_ tool.',
+  [FIND_TOOLS]: '',
+  [FIRST_PAYMENT]:
+    'If profile.needsFirstPayment is true, the organization needs credits before it can generate anything: say so, and never quote a price or offer a purchase. Setting up the brand is free.',
+};
+
+/**
+ * The instructions of `/mcp/chatgpt`, still naming the merged tools: the caller
+ * rewrites them to the names listed there.
+ */
+export function buildSeparateMcpServerInstructions(): string {
+  return STANDARD_INSTRUCTIONS.map(
+    (line) => SEPARATE_INSTRUCTIONS[line] ?? line,
+  )
+    .filter(Boolean)
+    .join(' ');
+}
 
 export function buildMcpServerInstructions(accessMode: McpAccessMode): string {
   switch (accessMode) {

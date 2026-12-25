@@ -5,6 +5,16 @@
  */
 export type McpAccessMode = 'standard' | 'claude' | 'admin';
 
+/**
+ * The address a request came in on. `chatgpt` is not an access mode: it serves
+ * the standard grant, with one tool per operation instead of merged tools.
+ */
+export type McpEndpoint = McpAccessMode | 'chatgpt';
+
+export function mcpEndpointAccessMode(endpoint: McpEndpoint): McpAccessMode {
+  return endpoint === 'chatgpt' ? 'standard' : endpoint;
+}
+
 /** Anything unrecognised fails closed to the narrowest mode. */
 export function parseMcpAccessMode(value: unknown): McpAccessMode {
   if (value === undefined || value === 'standard') {

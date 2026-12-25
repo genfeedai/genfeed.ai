@@ -5,6 +5,9 @@ import {
 import {
   GENFEED_ACTION_NODE_TYPE,
   getActionDefinition,
+  isDestructiveWorkflowStep,
+  isOpenWorldWorkflowStep,
+  type McpWorkflowEffect,
 } from '@genfeedai/actions';
 import { readRecord, readString } from '@genfeedai/utils/data/extract.util';
 import { isEngineNativeNodeType } from '@genfeedai/workflows/engine';
@@ -51,6 +54,27 @@ export interface WorkflowPublishingAssessment {
    * cannot be determined from its saved graph.
    */
   isPublishing: boolean;
+  /**
+   * What some step does cannot be read from the graph, so `isPublishing` is
+   * the safe answer and not a finding.
+   */
+  isUndetermined: boolean;
+  /** A step can change what exists, or what it does cannot be read. */
+  isDestructive: boolean;
+  /** A step reaches past the workspace, or what it does cannot be read. */
+  isOpenWorld: boolean;
+}
+
+/** What a run does outside the workspace; `unknown` when a step or child cannot be read. */
+export function workflowEffectOf({
+  isPublishing,
+  isUndetermined,
+}: Pick<
+  WorkflowPublishingAssessment,
+  'isPublishing' | 'isUndetermined'
+>): McpWorkflowEffect {
+  if (isUndetermined) return 'unknown';
+  return isPublishing ? 'external' : 'internal';
 }
 
 /** Actions whose own effect is whatever the child workflow they start does. */
@@ -106,6 +130,17 @@ function readStepSettings(
     else if (values[key] !== undefined) settings[key] = values[key];
   }
   return settings;
+}
+
+/** The model a step uses: undefined by default, null when only the run can tell. */
+function readStepModel(
+  node: Record<string, unknown>,
+  values: Record<string, unknown> | undefined,
+): unknown {
+  const inputKeys = readRecord(node.data).inputVariableKeys;
+  if (!values && Array.isArray(inputKeys) && inputKeys.includes('model'))
+    return null;
+  return readStepSettings(node, values).model;
 }
 
 /** The brand a publish step posts as, or null when only the run can tell. */
@@ -188,10 +223,15 @@ export const assessWorkflowPublishing = traced(
     const destinations = new Map<string, PublishingDestination>();
     let areDestinationsKnown = true;
     let isPublishing = false;
+    let isUndetermined = false;
+    let isDestructive = false;
+    let isOpenWorld = false;
 
     /** A step that sends somewhere the graph does not say. */
     const markUnknownSend = (): void => {
       isPublishing = true;
+      isDestructive = true;
+      isOpenWorld = true;
       areDestinationsKnown = false;
     };
 
@@ -242,11 +282,17 @@ export const assessWorkflowPublishing = traced(
               TARGET_KEYS.some((key) => edge.targetHandle === key),
           );
         if (!actionId || isWiredAtRunTime) {
+          isUndetermined = true;
           markUnknownSend();
           continue;
         }
         if (!CHILD_RUNNING_ACTION_IDS.has(actionId)) {
-          if (getActionDefinition(actionId)?.isOutbound === false) continue;
+          if (isDestructiveWorkflowStep(actionId)) isDestructive = true;
+          if (isOpenWorldWorkflowStep(actionId, readStepModel(node, values)))
+            isOpenWorld = true;
+          const isOutbound = getActionDefinition(actionId)?.isOutbound;
+          if (isOutbound === false) continue;
+          if (isOutbound === undefined) isUndetermined = true;
           const named =
             actionId === PUBLISH_ACTION_ID
               ? readPublishDestinations(node, view)
@@ -276,7 +322,10 @@ export const assessWorkflowPublishing = traced(
           ? await resolveChild(childId, versionId)
           : undefined;
         if (child) await visit(child, undefined);
-        else markUnknownSend();
+        else {
+          isUndetermined = true;
+          markUnknownSend();
+        }
       }
     };
 
@@ -289,7 +338,10 @@ export const assessWorkflowPublishing = traced(
       areDestinationsKnown,
       destinations: [...destinations.values()],
       fingerprint: sha256Hex(stableStringify(graphs)),
+      isDestructive,
+      isOpenWorld,
       isPublishing,
+      isUndetermined,
     };
   },
 );
