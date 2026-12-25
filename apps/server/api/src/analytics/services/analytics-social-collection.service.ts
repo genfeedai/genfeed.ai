@@ -32,9 +32,11 @@ import {
   type ServerLogger,
   type ServerPostAnalytics,
   type ServerPosts,
+  type ServerRemovalAwareAnalytics,
   type ServerSocialAnalytics,
 } from '@api/server.dependencies';
 import { isInstagramMediaMissingError } from '@api/services/integrations/instagram/utils/instagram-error.util';
+import { isMastodonStatusMissingError } from '@api/services/integrations/mastodon/utils/mastodon-error.util';
 import { RedditService } from '@api/services/integrations/reddit/services/reddit.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type {
@@ -55,7 +57,7 @@ export class AnalyticsSocialCollectionService {
     @Inject(SERVER_TOKENS.linkedIn)
     private readonly linkedInService: ServerSocialAnalytics,
     @Inject(SERVER_TOKENS.mastodon)
-    private readonly mastodonService: ServerSocialAnalytics,
+    private readonly mastodonService: ServerRemovalAwareAnalytics,
     @Inject(SERVER_TOKENS.tiktok)
     private readonly tiktokService: ServerSocialAnalytics,
     @Inject(SERVER_TOKENS.pinterest)
@@ -104,16 +106,13 @@ export class AnalyticsSocialCollectionService {
       const platform = this.platformLabel(post.platform);
       // Only a post that names its own account: a post without one is read with
       // the brand's current account, which cannot see another account's media.
-      if (
-        post.platform === CredentialPlatform.INSTAGRAM &&
-        !post.isComment &&
-        post.credentialId &&
-        isInstagramMediaMissingError(error)
-      ) {
-        return this.recordMissingInstagramPost(
+      const network = this.networkMissingPost(post, error);
+      if (post.credentialId && network) {
+        return this.recordMissingPost(
           data.attemptKey,
           post,
           post.credentialId,
+          network,
           authorization,
         );
       }
@@ -136,27 +135,45 @@ export class AnalyticsSocialCollectionService {
   }
 
   /**
-   * The post may have been deleted or archived on Instagram. That is an outcome
-   * of the read, not a fault, so the run ends normally.
+   * The network that answered that the post does not exist, or null for every
+   * other error. The networks not listed do not tell a deleted post from lost
+   * access.
    */
-  private async recordMissingInstagramPost(
+  private networkMissingPost(
+    post: AnalyticsCollectionPost,
+    error: unknown,
+  ): ServerRemovalAwareAnalytics | null {
+    if (post.platform === CredentialPlatform.INSTAGRAM) {
+      return !post.isComment && isInstagramMediaMissingError(error)
+        ? this.instagramService
+        : null;
+    }
+    if (post.platform === CredentialPlatform.MASTODON) {
+      return isMastodonStatusMissingError(error) ? this.mastodonService : null;
+    }
+    return null;
+  }
+
+  /**
+   * The post may have been deleted or archived on its network. That is an
+   * outcome of the read, not a fault, so the run ends normally.
+   */
+  private async recordMissingPost(
     attemptKey: string | undefined,
     post: AnalyticsCollectionPost,
     credentialId: string,
+    network: ServerRemovalAwareAnalytics,
     authorization?: AnalyticsCollectionAuthorization,
   ): Promise<AnalyticsPersistenceContext> {
     const { brandId, organizationId } = post;
-    this.logger.warn(`Instagram could not find the media of post ${post.id}`);
+    const platform = this.platformLabel(post.platform);
+    this.logger.warn(`${platform} could not find post ${post.id}`);
     await this.analyticsCollectionState.markMissing(
       this.target(attemptKey, post),
-      missingPostCollectionFailure(this.platformLabel(post.platform)),
+      missingPostCollectionFailure(platform),
       async () => {
         await admitAnalyticsCollection(authorization);
-        return this.instagramService.isAccountReadable(
-          organizationId,
-          brandId,
-          credentialId,
-        );
+        return network.isAccountReadable(organizationId, brandId, credentialId);
       },
     );
     return { brandId, credentialId, organizationId };

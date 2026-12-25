@@ -248,11 +248,13 @@ export class YoutubeService {
     organizationId: string,
     brandId: string,
     authOrSkipRefresh?: unknown,
+    credentialId?: string,
   ) {
     return this.analyticsService.getChannelDetails(
       organizationId,
       brandId,
       authOrSkipRefresh,
+      credentialId,
     );
   }
 

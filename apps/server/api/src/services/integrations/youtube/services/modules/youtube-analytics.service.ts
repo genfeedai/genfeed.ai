@@ -1,3 +1,4 @@
+import { AnalyticsBatch } from '@api/analytics/analytics-batch';
 import {
   asYoutubeRequestAuth,
   type YoutubeRequestAuth,
@@ -173,15 +174,12 @@ export class YoutubeAnalyticsService {
     videoIds: string[],
     credentialId: string,
   ): Promise<
-    Map<string, IYouTubeVideoStats & { learningMetrics?: LearningMetrics }>
+    AnalyticsBatch<IYouTubeVideoStats & { learningMetrics?: LearningMetrics }>
   > {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     if (videoIds.length === 0) {
-      return new Map<
-        string,
-        IYouTubeVideoStats & { learningMetrics?: LearningMetrics }
-      >();
+      return new AnalyticsBatch();
     }
 
     if (videoIds.length > 50) {
@@ -203,10 +201,15 @@ export class YoutubeAnalyticsService {
         part: ['id', 'statistics', 'contentDetails', 'snippet'],
       });
 
-      const results = new Map<
-        string,
+      const results = new AnalyticsBatch<
         IYouTubeVideoStats & { learningMetrics?: LearningMetrics }
       >();
+      // YouTube leaves a video out of the list when it does not exist or this
+      // login may not see it.
+      const listedIds = new Set(videoData.data.items?.map((item) => item.id));
+      for (const id of videoIds) {
+        if (!listedIds.has(id)) results.missingIds.add(id);
+      }
 
       for (const item of videoData.data.items || []) {
         if (!item?.id || !item?.statistics) {

@@ -430,6 +430,45 @@ describe('MastodonService', () => {
     });
   });
 
+  describe('a status that is gone', () => {
+    const credential = {
+      accessToken: 'enc',
+      description: instanceUrl,
+      externalId: 'account-1',
+    };
+
+    beforeEach(() => {
+      resolveBrandAccount.mockResolvedValue(credential as never);
+      vi.mocked(EncryptionUtil.decrypt).mockReturnValue('token');
+    });
+
+    it('passes the 404 on instead of reporting zero counts', async () => {
+      const missing = Object.assign(new Error('Request failed'), {
+        response: { status: 404 },
+      });
+      httpService.get.mockReturnValue(throwError(() => missing) as never);
+
+      await expect(
+        service.getMediaAnalytics('org', 'brand', 'gone', 'cred'),
+      ).rejects.toBe(missing);
+    });
+
+    it.each([
+      ['the connected account', of({ data: { id: 'account-1' } }), true],
+      ['another account', of({ data: { id: 'account-2' } }), false],
+      ['an error', throwError(() => new Error('revoked')), false],
+    ])(
+      'trusts a login that opens %s: %#',
+      async (_name, answer, isReadable) => {
+        httpService.get.mockReturnValue(answer as never);
+
+        await expect(
+          service.isAccountReadable('org', 'brand', 'cred'),
+        ).resolves.toBe(isReadable);
+      },
+    );
+  });
+
   describe('outbound destination policy', () => {
     const operations = [
       'register',

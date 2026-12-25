@@ -153,20 +153,22 @@ describe('YoutubeService — extended coverage', () => {
         'org-2',
         'brand-2',
         undefined,
+        undefined,
       );
       expect(result).toBe(expected);
     });
 
-    it('passes authOrSkipRefresh through to analyticsService', async () => {
+    it('passes the auth and the account through to analyticsService', async () => {
       analyticsService.getChannelDetails.mockResolvedValue({} as never);
       const fakeAuth = { token: 'some-auth' };
 
-      await service.getChannelDetails('org-3', 'brand-3', fakeAuth);
+      await service.getChannelDetails('org-3', 'brand-3', fakeAuth, 'cred-3');
 
       expect(analyticsService.getChannelDetails).toHaveBeenCalledWith(
         'org-3',
         'brand-3',
         fakeAuth,
+        'cred-3',
       );
     });
 

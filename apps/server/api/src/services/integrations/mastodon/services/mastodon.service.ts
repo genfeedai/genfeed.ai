@@ -4,6 +4,7 @@ import {
   type ServerCredentialStore,
 } from '@api/server.dependencies';
 import { downloadPublisherAttachment } from '@api/services/integrations/_shared/publisher-media-download.util';
+import { isMastodonStatusMissingError } from '@api/services/integrations/mastodon/utils/mastodon-error.util';
 import type { ProviderVerificationPage } from '@api/services/integrations/publishers/interfaces/publish-verification.interface';
 import type { PublishContext } from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import { PROVIDER_VERIFICATION_REQUEST_TIMEOUT_MS } from '@api/services/integrations/publishers/publisher-verification.util';
@@ -581,6 +582,38 @@ export class MastodonService {
     }
   }
 
+  /** Whether the login still opens the account it was connected to. */
+  public async isAccountReadable(
+    organizationId: string,
+    brandId: string,
+    credentialId: string,
+  ): Promise<boolean> {
+    try {
+      const credential = await this.credentialsService.resolveBrandAccount({
+        brandId,
+        credentialId,
+        organizationId,
+        platform: CredentialPlatform.MASTODON,
+      });
+      if (
+        !credential?.accessToken ||
+        !credential.description ||
+        !credential.externalId
+      ) {
+        return false;
+      }
+      const account = await this.verifyCredentials(
+        credential.description,
+        EncryptionUtil.decrypt(credential.accessToken),
+      );
+      return account.id === credential.externalId;
+    } catch {
+      // verifyCredentials logged the reason. An account that cannot be read
+      // proves nothing about its posts.
+      return false;
+    }
+  }
+
   /**
    * Get media analytics for a Mastodon status
    */
@@ -644,6 +677,10 @@ export class MastodonService {
         views: 0, // Mastodon does not expose view counts
       };
     } catch (error: unknown) {
+      // The status does not exist: the caller decides what that means.
+      if (isMastodonStatusMissingError(error)) {
+        throw error;
+      }
       this.loggerService.error(`${url} failed`, error);
       return { boosts: 0, comments: 0, likes: 0, views: 0 };
     } finally {

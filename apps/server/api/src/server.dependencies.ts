@@ -8,6 +8,7 @@ import type { AnalyticsAccountCheck } from '@genfeedai/contracts/interfaces/anal
 import type { LearningMetrics } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import type { LearningPublicationSourceV1 } from '@genfeedai/contracts/interfaces/analytics/outlier-persistence.interface';
 import type { Credential, Prisma, PrismaClient } from '@genfeedai/prisma';
+import type { AnalyticsBatchRead } from './analytics/analytics-batch';
 
 export type {
   ConditionalCredentialWriter,
@@ -100,7 +101,7 @@ export interface ServerTwitterAnalytics {
   getMediaAnalyticsBatch(
     tweetIds: string[],
     accessToken: string,
-  ): Promise<Map<string, unknown>>;
+  ): Promise<AnalyticsBatchRead>;
 }
 
 export interface ServerYouTubeAnalytics {
@@ -108,13 +109,14 @@ export interface ServerYouTubeAnalytics {
     organizationId: string,
     brandId: string,
     authOrSkipRefresh?: unknown,
-  ): Promise<{ subscriberCount?: number }>;
+    credentialId?: string,
+  ): Promise<{ id?: string; subscriberCount?: number }>;
   getMediaAnalyticsBatch(
     organizationId: string,
     brandId: string,
     videoIds: string[],
     credentialId: string,
-  ): Promise<Map<string, unknown>>;
+  ): Promise<AnalyticsBatchRead>;
 }
 
 export interface ServerSocialAnalytics {
@@ -139,11 +141,15 @@ export interface ServerSocialAnalytics {
   }>;
 }
 
-export interface ServerInstagramAnalytics extends ServerSocialAnalytics {
+/** A network whose answer for a missing post and whose login can be checked. */
+export interface ServerRemovalAwareAnalytics extends ServerSocialAnalytics {
+  /** Whether the login can still read its own account. */
+  isAccountReadable: AnalyticsAccountCheck;
+}
+
+export interface ServerInstagramAnalytics extends ServerRemovalAwareAnalytics {
   /** Comments expose fewer metrics than media and reject media fields. */
   getCommentAnalytics: ServerSocialAnalytics['getMediaAnalytics'];
-  /** Whether the login can still read its own account and media. */
-  isAccountReadable: AnalyticsAccountCheck;
 }
 
 export interface ServerPostAnalytics {

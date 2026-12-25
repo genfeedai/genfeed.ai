@@ -312,6 +312,22 @@ describe('YoutubeAnalyticsService', () => {
     ).rejects.toThrow('Statistics not found');
   });
 
+  it('reports the videos YouTube left out, but not one without statistics', async () => {
+    mockVideosList.mockResolvedValueOnce({
+      data: { items: [{ id: 'processing' }] },
+    });
+
+    const result = await service.getMediaAnalyticsBatch(
+      'org-1',
+      'brand-1',
+      ['processing', 'gone'],
+      'credential-1',
+    );
+
+    expect(result.size).toBe(0);
+    expect([...result.missingIds]).toEqual(['gone']);
+  });
+
   it('should return empty map for empty videoIds array', async () => {
     const result = await service.getMediaAnalyticsBatch(
       'org-1',
