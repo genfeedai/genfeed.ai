@@ -4,6 +4,11 @@ import {
   runningComputerTurn,
 } from '@api/collections/agent-threads/services/agent-computer-access.service';
 import { AgentDevicesService } from '@api/collections/agent-threads/services/agent-devices.service';
+import {
+  approvalHash,
+  needsRecentSignIn,
+  operationFields,
+} from '@api/collections/agent-threads/utils/agent-permission-policy';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -25,8 +30,15 @@ import {
   Injectable,
 } from '@nestjs/common';
 
+const RECENT_SIGN_IN_MS = 10 * 60_000;
+
 /** What a closed request keeps: that it was asked, not what. */
-const CLOSED = { command: null, status: 'closed', title: '' };
+const CLOSED = {
+  approvedRequestHash: null,
+  command: null,
+  status: 'closed',
+  title: '',
+};
 
 /** The computer that asks, by its short-lived credential. */
 type AskingComputer = AgentMember & { credential: string };
@@ -63,24 +75,48 @@ export class AgentPermissionRequestsService {
     );
     if (runningTurnId !== turnId) throw new NotFoundException('Turn', turnId);
 
-    await this.prisma.agentPermissionRequest.createMany({
+    const { command, kind, title, isAllowableRemotely, requestId } = input;
+    const operation = {
+      command,
+      kind,
+      title,
+      isAllowableRemotely,
+      threadId,
+      turnId,
+    };
+    const created = await this.prisma.agentPermissionRequest.createMany({
       data: [
         {
-          command: input.command,
+          ...operation,
           deviceId,
-          expiresAt: new Date(Date.now() + AGENT_PERMISSION_REQUEST_TTL_MS),
-          isAllowableRemotely: input.isAllowableRemotely,
-          kind: input.kind,
           organizationId,
-          requestId: input.requestId,
-          threadId,
-          title: input.title,
-          turnId,
+          requestId,
+          expiresAt: new Date(Date.now() + AGENT_PERMISSION_REQUEST_TTL_MS),
           userId,
         },
       ],
       skipDuplicates: true,
     });
+    if (!created.count) {
+      // A retry is idempotent only for the same operation. Retire a reused
+      // request id so its earlier decision cannot authorize a different call.
+      const identity = { deviceId, organizationId, userId, requestId };
+      const previous = await this.prisma.agentPermissionRequest.findFirst({
+        select: { ...operationFields, id: true, threadId: true, turnId: true },
+        where: identity,
+      });
+      if (
+        previous &&
+        approvalHash({ ...identity, ...previous }) !==
+          approvalHash({ ...identity, ...operation, id: previous.id })
+      ) {
+        // sql-risk-audit: ignore bulk-write-tenant-review -- One scoped device request.
+        await this.prisma.agentPermissionRequest.updateMany({
+          data: CLOSED,
+          where: { ...identity, id: previous.id },
+        });
+      }
+    }
   }
 
   /** The computer no longer waits: answered, timed out, or the turn ended. */
@@ -95,10 +131,11 @@ export class AgentPermissionRequestsService {
 
   /** What the turn running on this computer asks right now. */
   async list(
-    { organizationId, userId }: AgentMember,
+    member: AgentMember,
     threadId: string,
     deviceId: string,
   ): Promise<IAgentPermissionRequest[]> {
+    const { organizationId, userId } = member;
     const turnId = await this.findRunningTurn(
       { organizationId, userId },
       threadId,
@@ -108,12 +145,9 @@ export class AgentPermissionRequestsService {
     const requests = await this.prisma.agentPermissionRequest.findMany({
       orderBy: { createdAt: 'asc' },
       select: {
-        command: true,
+        ...operationFields,
         decision: true,
-        isAllowableRemotely: true,
-        kind: true,
         requestId: true,
-        title: true,
       },
       take: 20,
       where: {
@@ -126,8 +160,11 @@ export class AgentPermissionRequestsService {
         userId,
       },
     });
+    const recent =
+      requests.some(needsRecentSignIn) && (await this.signedInRecently(member));
     return requests.map((request) => ({
       ...request,
+      requiresSignIn: !recent && needsRecentSignIn(request),
       decision:
         AGENT_PERMISSION_DECISIONS.find((key) => key === request.decision) ??
         null,
@@ -136,11 +173,12 @@ export class AgentPermissionRequestsService {
 
   /** The member's first answer counts; the computer collects it. */
   async answer(
-    { organizationId, userId }: AgentMember,
+    member: AgentMember,
     threadId: string,
     requestId: string,
     decision: AgentPermissionDecision,
   ): Promise<IAgentPermissionAnswerResult> {
+    const { organizationId, userId } = member;
     const thread = await this.prisma.agentThread.findFirst({
       select: { executionDeviceId: true },
       where: scopedWhere(organizationId, { id: threadId, userId }),
@@ -156,13 +194,16 @@ export class AgentPermissionRequestsService {
     if (!turnId) return { isAccepted: false };
 
     const request = await this.prisma.agentPermissionRequest.findFirst({
-      select: { id: true, isAllowableRemotely: true },
+      select: { id: true, ...operationFields },
       where: {
         deviceId,
         organizationId,
+        userId,
         requestId,
         threadId,
         turnId,
+        status: 'open',
+        expiresAt: { gt: new Date() },
       },
     });
     if (!request) return { isAccepted: false };
@@ -171,18 +212,63 @@ export class AgentPermissionRequestsService {
         'This can only be allowed at the computer.',
       );
     }
+    const allowing = decision === 'allow-once';
+    if (
+      allowing &&
+      needsRecentSignIn(request) &&
+      !(await this.signedInRecently(member))
+    ) {
+      return { isAccepted: false, requiresSignIn: true };
+    }
+    const identity = {
+      deviceId,
+      organizationId,
+      userId,
+      requestId,
+      threadId,
+      turnId,
+    };
+    const approvedRequestHash = allowing
+      ? approvalHash({ ...identity, ...request })
+      : null;
     // sql-risk-audit: ignore bulk-write-tenant-review -- One request of one thread, scoped by its organization.
     const { count } = await this.prisma.agentPermissionRequest.updateMany({
-      data: { decision, status: 'answered' },
+      data: { decision, approvedRequestHash, status: 'answered' },
       where: {
-        expiresAt: { gt: new Date() },
-        id: request.id,
+        ...request,
+        deviceId,
         organizationId,
-        status: 'open',
         userId,
+        requestId,
+        threadId,
+        turnId,
+        expiresAt: { gt: new Date() },
+        status: 'open',
       },
     });
     return { isAccepted: count > 0 };
+  }
+
+  // The server-issued session creation time survives cookie and JWT refresh.
+  private async signedInRecently({
+    userId,
+    sessionId,
+  }: AgentMember): Promise<boolean> {
+    if (!sessionId) return false;
+    const now = new Date();
+    const session = await this.prisma.session.findFirst({
+      where: {
+        id: sessionId,
+        userId,
+        expiresAt: { gt: now },
+        impersonatedBy: null,
+        desktopApiKeyId: null,
+      },
+      select: { createdAt: true },
+    });
+    if (!session) return false;
+    const age = now.getTime() - session.createdAt.getTime();
+    return age >= 0 && age < RECENT_SIGN_IN_MS;
   }
 
   private async requireDevice(computer: AskingComputer): Promise<string> {

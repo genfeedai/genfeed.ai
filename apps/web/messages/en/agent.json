@@ -802,6 +802,8 @@
     "notAllowed": "Not allowed: {title}",
     "remote": {
       "note": "Asked on “{computer}”. Your answer covers this one request.",
+      "signInAgain": "Sign in again",
+      "signInNote": "Sign in again to allow this on “{computer}”. You’ll review the request again before it runs.",
       "onlyAtComputer": "Part of this cannot be shown here, so it can only be allowed on “{computer}”. You can decline it here.",
       "submitFailed": "Your answer did not reach “{computer}”. Try again."
     },

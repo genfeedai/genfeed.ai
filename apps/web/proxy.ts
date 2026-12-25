@@ -5,10 +5,12 @@ import {
   isDesktopClient,
 } from '@genfeedai/config/deployment';
 import {
+  AGENT_LOCAL_TURN_ID_PATTERN,
   APP_ROUTES,
   createBrandAppRoute,
   hasCompletedBrandOnboardingStep,
   isBrandOnlySettingsPath,
+  isConversationPathname,
   isExpertAccountType,
   isPersonalSettingsPath,
   ONBOARDING_STEPS,
@@ -899,6 +901,20 @@ function getSafeSignedInCallbackPath(req: NextRequest): string | null {
     : null;
 }
 
+// A signed-in member can deliberately open the standard sign-in chooser or
+// one of its methods. The callback only selects a prompt, never a decision.
+function isPermissionSignIn(req: NextRequest): boolean {
+  const callback = getSafeSignedInCallbackPath(req);
+  if (!callback) return false;
+  const url = new URL(callback, req.url);
+  return (
+    isConversationPathname(url.pathname) &&
+    AGENT_LOCAL_TURN_ID_PATTERN.test(
+      url.searchParams.get('permissionRequest') ?? '',
+    )
+  );
+}
+
 function getContinuationWorkspaceSlugs(
   continuation: string,
 ): WorkspaceSlugs | null {
@@ -1087,7 +1103,11 @@ async function routeBetterAuthRequest(
   }
 
   if (isBetterAuthPublicRoute(pathname)) {
-    if (hasSession && pathname.startsWith(APP_ROUTES.LOGIN)) {
+    if (
+      hasSession &&
+      pathname.startsWith(APP_ROUTES.LOGIN) &&
+      !isPermissionSignIn(req)
+    ) {
       const token =
         options.preferredBearerToken ??
         (await getBetterAuthBearerToken(req)).token;

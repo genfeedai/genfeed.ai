@@ -430,6 +430,22 @@ describe('proxy', () => {
     },
   );
 
+  it.each(['/login', '/login/password', '/login/magic-link'])(
+    'keeps %s open for an explicit pending permission callback',
+    async (path) => {
+      const { default: proxy } = await import('./proxy');
+      const callbackUrl =
+        '/acme/studio/agent/thread-1?permissionRequest=perm_1';
+      const response = await proxy(
+        makeSignedInRequest(path, {
+          search: `?${new URLSearchParams({ callbackUrl })}`,
+        }),
+      );
+      expect(response.headers.get('location')).toBeNull();
+      expect(response.status).toBe(200);
+    },
+  );
+
   it('redirects a signed-in user on /login without callbackUrl to the brand address, which opens their home app', async () => {
     const { default: proxy } = await import('./proxy');
 

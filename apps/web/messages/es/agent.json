@@ -802,6 +802,8 @@
     "notAllowed": "No permitido: {title}",
     "remote": {
       "note": "Solicitado en «{computer}». Tu respuesta vale solo para esta solicitud.",
+      "signInAgain": "Volver a iniciar sesión",
+      "signInNote": "Vuelve a iniciar sesión para permitirlo en «{computer}». Revisarás la solicitud antes de que se ejecute.",
       "onlyAtComputer": "Una parte no se puede mostrar aquí, así que solo se puede permitir en «{computer}». Aquí puedes rechazarlo.",
       "submitFailed": "Tu respuesta no llegó a «{computer}». Inténtalo de nuevo."
     },

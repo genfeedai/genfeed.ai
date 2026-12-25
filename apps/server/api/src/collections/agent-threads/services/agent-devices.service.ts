@@ -4,6 +4,10 @@ import {
   AgentComputerAccessService,
   runningComputerTurn,
 } from '@api/collections/agent-threads/services/agent-computer-access.service';
+import {
+  approvalHash,
+  operationFields,
+} from '@api/collections/agent-threads/utils/agent-permission-policy';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -262,6 +266,13 @@ export class AgentDevicesService {
   ): Promise<IAgentPermissionAnswer[]> {
     const answered = await this.prisma.agentPermissionRequest.findMany({
       select: {
+        ...operationFields,
+        approvedRequestHash: true,
+        id: true,
+        organizationId: true,
+        userId: true,
+        threadId: true,
+        deviceId: true,
         decision: true,
         requestId: true,
         turnId: true,
@@ -285,15 +296,17 @@ export class AgentDevicesService {
         userId,
       },
     });
-    return answered.flatMap(
-      ({ decision: stored, requestId, turnId, thread }) => {
-        if (thread.turnClaim?.turnId !== turnId) return [];
-        const decision = AGENT_PERMISSION_DECISIONS.find(
-          (key) => key === stored,
-        );
-        return decision ? [{ decision, requestId, turnId }] : [];
-      },
-    );
+    return answered.flatMap((request) => {
+      const { decision: stored, requestId, turnId, thread } = request;
+      if (
+        stored === 'allow-once' &&
+        request.approvedRequestHash !== approvalHash(request)
+      )
+        return [];
+      if (thread.turnClaim?.turnId !== turnId) return [];
+      const decision = AGENT_PERMISSION_DECISIONS.find((key) => key === stored);
+      return decision ? [{ decision, requestId, turnId }] : [];
+    });
   }
 
   private async disconnect(
