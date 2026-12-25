@@ -3,6 +3,7 @@ import {
   CreatorSubscriptionsService,
 } from '@api/collections/creator-payments/services/creator-subscriptions.service';
 import { ReferralsService } from '@api/collections/referrals/services/referrals.service';
+import { ProviderBalancesService } from '@api/endpoints/admin/economics/provider-balances.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import {
   LifetimeDealService,
@@ -45,7 +46,19 @@ export class CronCreditsService {
     private readonly creatorSubscriptionsService: CreatorSubscriptionsService,
     private readonly lifetimeDealService: LifetimeDealService,
     private readonly usageWeekService: UsageWeekService,
+    private readonly balances: ProviderBalancesService,
   ) {}
+
+  checkProviderBalances() {
+    return this.cacheService.withLock(
+      'provider-balances:sweep',
+      async () => {
+        // Never serialize provider balances into a completed BullMQ job.
+        await this.balances.readConfigured();
+      },
+      60,
+    );
+  }
 
   settleReferralRewards(): Promise<void> {
     return this.referralsService.settleDueRewards();

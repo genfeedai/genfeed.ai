@@ -116,6 +116,24 @@ export const PLATFORM_PROVIDERS: readonly PlatformProvider[] = [
     key: 'REPLICATE_KEY',
   },
   {
+    provider: 'twitter',
+    name: 'X',
+    key: 'TWITTER_BEARER_TOKEN',
+    permission: 'the X app bearer token and credit access',
+    async read(http, key) {
+      // The payer total already includes free grants and any prepaid overdraft.
+      const { data } = await readBilling(
+        http,
+        'https://api.x.com/2/usage/credits',
+        bearer(key),
+        z.object({
+          data: z.object({ total_balance: z.number().nonnegative() }),
+        }),
+      );
+      return usd(data.total_balance);
+    },
+  },
+  {
     provider: 'heygen',
     name: 'HeyGen',
     key: 'HEYGEN_KEY',

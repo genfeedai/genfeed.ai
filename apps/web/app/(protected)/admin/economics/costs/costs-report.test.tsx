@@ -110,6 +110,15 @@ function providers(refresh: boolean): IProviderBalance[] {
     },
     {
       ...base,
+      provider: 'twitter',
+      name: 'X',
+      status: 'low',
+      reason: 'At or below 5 USD',
+      balance: 3.75,
+      unit: 'USD',
+    },
+    {
+      ...base,
       provider: 'openrouter',
       name: 'OpenRouter',
       status: 'error',
@@ -189,7 +198,10 @@ describe('EconomicsCostsReport', () => {
       within(table)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['HeyGen', 'fal.ai', 'OpenRouter', 'Hedra']);
+    ).toEqual(['HeyGen', 'X', 'fal.ai', 'OpenRouter', 'Hedra']);
+    expect(
+      within(table).getByRole('link', { name: 'Open X billing' }),
+    ).toHaveAttribute('href', 'https://console.x.com');
     expect(screen.getAllByRole('button', { name: /^Refresh/ })).toHaveLength(1);
     expect(
       screen.queryByRole('link', { name: 'Open Replicate billing' }),

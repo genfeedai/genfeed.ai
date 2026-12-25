@@ -61,6 +61,7 @@ describe('PlatformSchedulesProcessor', () => {
   const editorRenderBacklog = { publishBacklog: handler() };
   const queueMetrics = { publishQueueMetrics: handler() };
   const credits = {
+    checkProviderBalances: handler(),
     grantLifetimeDealCredits: handler(),
     renewCreatorSubscriptions: handler(),
     resetWeeklyUsage: handler(),
@@ -189,6 +190,10 @@ describe('PlatformSchedulesProcessor', () => {
       [
         PLATFORM_SCHEDULED_TASKS.LIFETIME_DEAL_CREDIT_GRANT,
         credits.grantLifetimeDealCredits,
+      ],
+      [
+        PLATFORM_SCHEDULED_TASKS.PROVIDER_BALANCE_CHECK,
+        credits.checkProviderBalances,
       ],
       [PLATFORM_SCHEDULED_TASKS.USAGE_WEEK_RESET, credits.resetWeeklyUsage],
       [

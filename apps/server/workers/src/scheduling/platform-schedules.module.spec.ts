@@ -9,6 +9,9 @@ vi.hoisted(() => {
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { WorkflowDelayRecoveryService } from '@api/collections/workflows/services/workflow-delay-recovery.service';
 import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
+import { AdminEconomicsModule } from '@api/endpoints/admin/economics/economics.module';
+import { ProviderBalancesModule } from '@api/endpoints/admin/economics/provider-balances.module';
+import { ProviderBalancesService } from '@api/endpoints/admin/economics/provider-balances.service';
 import { WebhooksMediaModule } from '@api/endpoints/webhooks/webhooks-media.module';
 import { AgentEventWaitService } from '@api/services/agent-event-run/agent-event-wait.service';
 import { ByokModule } from '@api/services/byok/byok.module';
@@ -29,6 +32,7 @@ import {
   SELF_DECLARED_DEPS_METADATA,
 } from '@nestjs/common/constants';
 import { Test } from '@nestjs/testing';
+import { CronCreditsModule } from '@workers/crons/credits/cron.credits.module';
 import { PlatformMediaSchedulesService } from '@workers/scheduling/platform-media-schedules.service';
 import { PlatformSchedulesModule } from '@workers/scheduling/platform-schedules.module';
 import { CrunReconcileService } from '@workers/services/crun-reconcile.service';
@@ -43,6 +47,24 @@ function providerToken(provider: Provider): unknown {
 }
 
 describe('PlatformSchedulesModule', () => {
+  it('shares the balance service without registering admin routes in workers', () => {
+    const imports = (owner: object): unknown[] =>
+      Reflect.getMetadata(MODULE_METADATA.IMPORTS, owner) ?? [];
+    expect(imports(PlatformSchedulesModule)).toContain(CronCreditsModule);
+    expect(imports(CronCreditsModule)).toContain(ProviderBalancesModule);
+    expect(imports(CronCreditsModule)).not.toContain(AdminEconomicsModule);
+    expect(imports(AdminEconomicsModule)).toContain(ProviderBalancesModule);
+    expect(
+      Reflect.getMetadata(MODULE_METADATA.EXPORTS, ProviderBalancesModule),
+    ).toContain(ProviderBalancesService);
+    expect(
+      Reflect.getMetadata(
+        MODULE_METADATA.CONTROLLERS,
+        ProviderBalancesModule,
+      ) ?? [],
+    ).toEqual([]);
+  });
+
   it('resolves reconciliation through the real Crun module export boundary', async () => {
     const module = await Test.createTestingModule({
       imports: [CrunModule],
