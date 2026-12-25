@@ -394,40 +394,60 @@ describe('MastodonService', () => {
       });
     });
 
-    it('should return zero counts when credential is missing', async () => {
+    it('fails when the credential is missing', async () => {
       resolveBrandAccount.mockResolvedValue(null);
 
-      const result = await service.getMediaAnalytics(orgId, brandId, 's1');
-
-      expect(result).toEqual({
-        boosts: 0,
-        comments: 0,
-        likes: 0,
-        views: 0,
-      });
-      expect(loggerService.warn).toHaveBeenCalled();
+      await expect(
+        service.getMediaAnalytics(orgId, brandId, 's1'),
+      ).rejects.toThrow('Mastodon credential not found');
     });
 
-    it('should return zero counts on API error', async () => {
-      resolveBrandAccount.mockResolvedValue({
-        accessToken: 'enc',
-        description: instanceUrl,
-      } as never);
+    it.each([404, 429, 500, undefined])(
+      'passes on a failed read (status %s) instead of reporting zero counts',
+      async (status) => {
+        const failure = Object.assign(new Error('Request failed'), {
+          response: status ? { status } : undefined,
+        });
+        resolveBrandAccount.mockResolvedValue({
+          accessToken: 'enc',
+          description: instanceUrl,
+        } as never);
+        vi.mocked(EncryptionUtil.decrypt).mockReturnValue('token');
+        httpService.get.mockReturnValue(throwError(() => failure) as never);
+
+        await expect(
+          service.getMediaAnalytics(orgId, brandId, 'status-id'),
+        ).rejects.toBe(failure);
+      },
+    );
+  });
+
+  describe('isAccountReadable', () => {
+    const credential = {
+      accessToken: 'enc',
+      description: instanceUrl,
+      externalId: 'account-1',
+    };
+
+    beforeEach(() => {
+      resolveBrandAccount.mockResolvedValue(credential as never);
       vi.mocked(EncryptionUtil.decrypt).mockReturnValue('token');
-      httpService.get.mockReturnValue(
-        throwError(() => new Error('Not found')) as never,
-      );
-
-      const result = await service.getMediaAnalytics(orgId, brandId, 'bad-id');
-
-      expect(result).toEqual({
-        boosts: 0,
-        comments: 0,
-        likes: 0,
-        views: 0,
-      });
-      expect(loggerService.error).toHaveBeenCalled();
     });
+
+    it.each([
+      ['the connected account', of({ data: { id: 'account-1' } }), true],
+      ['another account', of({ data: { id: 'account-2' } }), false],
+      ['an error', throwError(() => new Error('revoked')), false],
+    ])(
+      'trusts a login that opens %s: %#',
+      async (_name, answer, isReadable) => {
+        httpService.get.mockReturnValue(answer as never);
+
+        await expect(
+          service.isAccountReadable('org', 'brand', 'cred'),
+        ).resolves.toBe(isReadable);
+      },
+    );
   });
 
   describe('outbound destination policy', () => {
@@ -509,11 +529,9 @@ describe('MastodonService', () => {
         httpService.get.mockReturnValue(
           throwError(() => new Error('provider failed')) as never,
         );
-        if (operation === 'analytics') await runOperation(operation);
-        else
-          await expect(runOperation(operation)).rejects.toThrow(
-            'provider failed',
-          );
+        await expect(runOperation(operation)).rejects.toThrow(
+          'provider failed',
+        );
         expect(destroy).toHaveBeenCalledTimes(1);
       },
     );

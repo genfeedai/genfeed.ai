@@ -581,6 +581,38 @@ export class MastodonService {
     }
   }
 
+  /** Whether the login still opens the account it was connected to. */
+  public async isAccountReadable(
+    organizationId: string,
+    brandId: string,
+    credentialId: string,
+  ): Promise<boolean> {
+    try {
+      const credential = await this.credentialsService.resolveBrandAccount({
+        brandId,
+        credentialId,
+        organizationId,
+        platform: CredentialPlatform.MASTODON,
+      });
+      if (
+        !credential?.accessToken ||
+        !credential.description ||
+        !credential.externalId
+      ) {
+        return false;
+      }
+      const account = await this.verifyCredentials(
+        credential.description,
+        EncryptionUtil.decrypt(credential.accessToken),
+      );
+      return account.id === credential.externalId;
+    } catch {
+      // verifyCredentials logged the reason. An account that cannot be read
+      // proves nothing about its posts.
+      return false;
+    }
+  }
+
   /**
    * Get media analytics for a Mastodon status
    */
@@ -607,12 +639,7 @@ export class MastodonService {
       });
 
       if (!credential?.accessToken || !credential?.description) {
-        this.loggerService.warn(`${url} Mastodon credential not found`, {
-          brandId,
-          externalId,
-          organizationId,
-        });
-        return { boosts: 0, comments: 0, likes: 0, views: 0 };
+        throw new Error('Mastodon credential not found');
       }
 
       const decryptedAccessToken = EncryptionUtil.decrypt(
@@ -644,8 +671,9 @@ export class MastodonService {
         views: 0, // Mastodon does not expose view counts
       };
     } catch (error: unknown) {
+      // Zero counts would read as proof that the status is still there.
       this.loggerService.error(`${url} failed`, error);
-      return { boosts: 0, comments: 0, likes: 0, views: 0 };
+      throw error;
     } finally {
       httpsAgent?.destroy();
     }

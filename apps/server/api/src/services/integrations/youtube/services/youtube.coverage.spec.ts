@@ -79,6 +79,7 @@ describe('YoutubeService — extended coverage', () => {
       getChannelDetails: vi.fn(),
       getMediaAnalytics: vi.fn(),
       getMediaAnalyticsBatch: vi.fn(),
+      isAccountReadable: vi.fn(),
     } as unknown as vi.Mocked<YoutubeAnalyticsService>;
 
     commentsService = {
@@ -178,6 +179,20 @@ describe('YoutubeService — extended coverage', () => {
         'channel fetch failed',
       );
     });
+  });
+
+  it('checks the login of the given account', async () => {
+    analyticsService.isAccountReadable.mockImplementation(
+      async (_organizationId, _brandId, credentialId) =>
+        credentialId === 'cred-1',
+    );
+
+    await expect(
+      service.isAccountReadable('org', 'brand', 'cred-1'),
+    ).resolves.toBe(true);
+    await expect(
+      service.isAccountReadable('org', 'brand', 'cred-2'),
+    ).resolves.toBe(false);
   });
 
   describe('getMediaAnalyticsBatch', () => {

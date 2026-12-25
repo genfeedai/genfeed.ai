@@ -271,6 +271,69 @@ describe('AnalyticsSocialCollectionService', () => {
     });
   });
 
+  describe('a status Mastodon cannot find', () => {
+    const answer = (status: number) =>
+      Object.assign(new Error('Request failed'), { response: { status } });
+
+    it('records the sighting and proves the login with the same account', async () => {
+      const h = createHarness();
+      h.socialAnalytics.getMediaAnalytics.mockRejectedValue(answer(404));
+      h.findOne.mockResolvedValue({
+        brandId: 'brand-1',
+        id: 'cred-1',
+        organizationId: 'org-1',
+        platform: 'MASTODON',
+      });
+
+      await h.service.collect(
+        input(CredentialPlatform.MASTODON),
+        analyticsCollectionAuthorizationFixture,
+      );
+
+      const [target, failure, isAccountReadable] =
+        h.collectionState.markMissing.mock.calls[0] ?? [];
+      expect(target).toMatchObject({ id: 'post-1' });
+      expect(failure).toMatchObject({
+        message: 'Mastodon could not find this post.',
+      });
+      await isAccountReadable();
+      expect(h.socialAnalytics.isAccountReadable).toHaveBeenCalledWith(
+        'org-1',
+        'brand-1',
+        'cred-1',
+      );
+    });
+  });
+
+  it.each([
+    CredentialPlatform.TIKTOK,
+    CredentialPlatform.PINTEREST,
+    CredentialPlatform.LINKEDIN,
+  ])(
+    'never marks a %s post missing: its answer does not prove it',
+    async (platform) => {
+      const h = createHarness();
+      const failure = Object.assign(new Error('Request failed'), {
+        response: { status: 404 },
+      });
+      h.socialAnalytics.getMediaAnalytics.mockRejectedValue(failure);
+      h.findOne.mockResolvedValue({
+        brandId: 'brand-1',
+        id: 'cred-1',
+        organizationId: 'org-1',
+        platform: platform.toUpperCase(),
+      });
+
+      await expect(
+        h.service.collect(
+          input(platform),
+          analyticsCollectionAuthorizationFixture,
+        ),
+      ).rejects.toBe(failure);
+      expect(h.collectionState.markMissing).not.toHaveBeenCalled();
+    },
+  );
+
   it('collects and finalizes exactly one action item', async () => {
     const harness = createHarness();
 

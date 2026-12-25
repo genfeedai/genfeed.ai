@@ -15,6 +15,7 @@ import { CredentialPlatform, Platform } from '@genfeedai/contracts';
 import type { ServerAnalyticsCollectionState } from '@genfeedai/contracts/interfaces';
 import type { LearningPublicationSourceV1 } from '@genfeedai/contracts/interfaces/analytics/outlier-persistence.interface';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
+import { AnalyticsBatch } from '../analytics-batch';
 import { AnalyticsTwitterCollectionService } from './analytics-twitter-collection.service';
 
 function createHarness(analytics = new Map<string, unknown>()) {
@@ -310,6 +311,44 @@ describe('AnalyticsTwitterCollectionService', () => {
       }),
     );
     expect(harness.accountSnapshots.upsertDailySnapshot).not.toHaveBeenCalled();
+  });
+
+  it('records the sighting when X says the post does not exist, without another read', async () => {
+    const batch = new AnalyticsBatch<unknown>();
+    batch.missingIds.add('tweet-1');
+    const h = createHarness(batch);
+
+    await h.service.collect(input(), analyticsCollectionAuthorizationFixture);
+
+    const [target, failure, isAccountReadable] =
+      h.collectionState.markMissing.mock.calls[0] ?? [];
+    expect(target).toMatchObject({ attemptKey: 'attempt-1', id: 'post-1' });
+    expect(failure).toMatchObject({ code: 'analytics.post_missing' });
+    await expect(isAccountReadable()).resolves.toBe(true);
+    expect(h.twitter.getMediaAnalyticsBatch).toHaveBeenCalledOnce();
+    expect(h.collectionState.markFailedBatch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no credits left', { code: 402, data: { title: 'CreditsDepleted' } }],
+    [
+      'a reached spend cap',
+      {
+        code: 403,
+        data: { type: 'https://api.x.com/2/problems/spend-cap-reached' },
+      },
+    ],
+    ['a rate limit', { code: 429, rateLimit: { remaining: '0' } }],
+  ])('never takes %s for a missing post', async (_name, failure) => {
+    const h = createHarness();
+    h.twitter.getMediaAnalyticsBatch.mockRejectedValue(failure);
+
+    await expect(
+      h.service.collect(input(), analyticsCollectionAuthorizationFixture),
+    ).rejects.toBe(failure);
+
+    expect(h.collectionState.markMissing).not.toHaveBeenCalled();
+    expect(h.collectionState.markFailedBatch).toHaveBeenCalledOnce();
   });
 
   it('still fails and records a retryable outcome when the provider request fails transiently', async () => {

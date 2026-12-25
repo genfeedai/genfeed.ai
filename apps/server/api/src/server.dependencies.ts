@@ -104,6 +104,8 @@ export interface ServerTwitterAnalytics {
 }
 
 export interface ServerYouTubeAnalytics {
+  /** Whether the login still opens the channel it was connected to. */
+  isAccountReadable: AnalyticsAccountCheck;
   getChannelDetails?(
     organizationId: string,
     brandId: string,
@@ -139,11 +141,15 @@ export interface ServerSocialAnalytics {
   }>;
 }
 
-export interface ServerInstagramAnalytics extends ServerSocialAnalytics {
+/** A network whose answer for a missing post and whose login can be checked. */
+export interface ServerRemovalAwareAnalytics extends ServerSocialAnalytics {
+  /** Whether the login can still read its own account. */
+  isAccountReadable: AnalyticsAccountCheck;
+}
+
+export interface ServerInstagramAnalytics extends ServerRemovalAwareAnalytics {
   /** Comments expose fewer metrics than media and reject media fields. */
   getCommentAnalytics: ServerSocialAnalytics['getMediaAnalytics'];
-  /** Whether the login can still read its own account and media. */
-  isAccountReadable: AnalyticsAccountCheck;
 }
 
 export interface ServerPostAnalytics {

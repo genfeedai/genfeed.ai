@@ -395,6 +395,26 @@ export function isTwitterPostNotFound(lookup: unknown): boolean {
   );
 }
 
+/**
+ * The posts a batch lookup reported as not existing. X answers 200 and names
+ * each one in `errors`. A post it withholds (a protected author, private
+ * metrics) carries another problem type and is not in here.
+ */
+export function readMissingTweetIds(errors: unknown): string[] {
+  if (!Array.isArray(errors)) {
+    return [];
+  }
+  return errors.flatMap((problem) =>
+    isObjectLike(problem) &&
+    typeof problem.type === 'string' &&
+    problem.type.endsWith('/resource-not-found') &&
+    problem.resource_type === 'tweet' &&
+    typeof problem.resource_id === 'string'
+      ? [problem.resource_id]
+      : [],
+  );
+}
+
 export const X_CREDITS_DEPLETED_ERROR =
   'X API credits depleted or monthly spend cap reached. Add credits or raise the spend cap in the X developer account, then retry.';
 

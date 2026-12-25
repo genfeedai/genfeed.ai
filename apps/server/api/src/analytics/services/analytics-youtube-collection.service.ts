@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isReportedMissing } from '@api/analytics/analytics-batch';
 import type {
   AnalyticsCollectionAuthorization,
   YouTubeAnalyticsCollectionInput,
@@ -45,6 +46,7 @@ import {
   AnalyticsMetricsDelayedError,
   classifyAnalyticsCollectionError,
   delayedAnalyticsCollectionFailure,
+  missingPostCollectionFailure,
 } from '../analytics-collection-state';
 
 type YouTubeBatchOutcome = {
@@ -306,6 +308,28 @@ export class AnalyticsYouTubeCollectionService {
         platform: CredentialPlatform.YOUTUBE,
       };
 
+      if (
+        !analytics &&
+        data.credentialId &&
+        isReportedMissing(analyticsMap, post.externalId)
+      ) {
+        this.logger.warn(`YouTube could not find post ${post.id}`);
+        await this.analyticsCollectionState.markMissing(
+          target,
+          missingPostCollectionFailure('YouTube'),
+          async () => {
+            await admitAnalyticsCollection(authorization);
+            return this.youtubeService.isAccountReadable(
+              post.organizationId,
+              post.brandId,
+              credentialId,
+            );
+          },
+        );
+        settledPostIds.add(post.id);
+        continue;
+      }
+
       if (!analytics) {
         this.logger.warn(
           `No analytics found for video ${post.externalId} (post ${post.id})`,
@@ -364,6 +388,7 @@ export class AnalyticsYouTubeCollectionService {
       firstProcessingError,
     };
   }
+
   private async resolveCollectionCredential(
     data: YouTubeAnalyticsCollectionInput,
     authorization?: AnalyticsCollectionAuthorization,

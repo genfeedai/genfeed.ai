@@ -161,7 +161,10 @@ function harness(
     }
     if (platform === Platform.YOUTUBE) {
       const service = new AnalyticsYouTubeCollectionService(
-        { getMediaAnalyticsBatch: batchFetch },
+        {
+          getMediaAnalyticsBatch: batchFetch,
+          isAccountReadable: vi.fn().mockResolvedValue(true),
+        },
         analytics,
         state,
         credentials,

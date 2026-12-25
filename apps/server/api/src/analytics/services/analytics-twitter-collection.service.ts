@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isReportedMissing } from '@api/analytics/analytics-batch';
 import type {
   AnalyticsCollectionAuthorization,
   TwitterAnalyticsCollectionInput,
@@ -38,6 +39,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   classifyAnalyticsCollectionError,
   delayedAnalyticsCollectionFailure,
+  missingPostCollectionFailure,
 } from '../analytics-collection-state';
 
 type TwitterBatchOutcome = {
@@ -323,6 +325,19 @@ export class AnalyticsTwitterCollectionService {
         organizationId: post.organizationId,
         platform: CredentialPlatform.TWITTER,
       };
+
+      if (!analytics && isReportedMissing(analyticsMap, post.externalId)) {
+        this.logger.warn(`X could not find post ${post.id}`);
+        // The read that reported it also confirmed the login, so proving it
+        // costs no further paid request.
+        await this.analyticsCollectionState.markMissing(
+          target,
+          missingPostCollectionFailure('X'),
+          async () => true,
+        );
+        settledPostIds.add(post.id);
+        continue;
+      }
 
       if (!analytics) {
         this.logger.warn(

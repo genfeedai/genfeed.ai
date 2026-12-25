@@ -256,6 +256,12 @@ export class YoutubeService {
     );
   }
 
+  isAccountReadable(
+    ...account: Parameters<YoutubeAnalyticsService['isAccountReadable']>
+  ): Promise<boolean> {
+    return this.analyticsService.isAccountReadable(...account);
+  }
+
   getMediaAnalytics(
     organizationId: string,
     brandId: string,

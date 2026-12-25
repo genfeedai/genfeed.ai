@@ -39,6 +39,21 @@ export class YoutubeAuthService {
    * @param credentialId - which connected YouTube channel this runs as. A brand
    *   may hold several; without an id this falls back to its oldest one.
    */
+  /** The channel a login was connected to. */
+  async getConnectedChannelId(
+    organizationId: string,
+    brandId: string,
+    credentialId: string,
+  ): Promise<string | undefined> {
+    const credential = await this.credentialsService.resolveBrandAccount({
+      brandId,
+      credentialId,
+      organizationId,
+      platform: CredentialPlatform.YOUTUBE,
+    });
+    return credential?.externalId ?? undefined;
+  }
+
   async refreshToken(
     organizationId: string,
     brandId: string,

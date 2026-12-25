@@ -1,3 +1,4 @@
+import { AnalyticsBatch } from '@api/analytics/analytics-batch';
 import {
   asYoutubeRequestAuth,
   type YoutubeRequestAuth,
@@ -14,6 +15,7 @@ import {
   captureLearningMetrics,
   type LearningMetrics,
 } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
+import { readRecordOrNull } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -146,6 +148,40 @@ export class YoutubeAnalyticsService {
     }
   }
 
+  /**
+   * Whether the login still opens the channel it was connected to. An owner can
+   * list their own private videos, so a video missing for them is gone.
+   */
+  async isAccountReadable(
+    organizationId: string,
+    brandId: string,
+    credentialId: string,
+  ): Promise<boolean> {
+    try {
+      const [connectedId, channel] = await Promise.all([
+        this.authService.getConnectedChannelId(
+          organizationId,
+          brandId,
+          credentialId,
+        ),
+        this.getChannelDetails(
+          organizationId,
+          brandId,
+          undefined,
+          credentialId,
+        ),
+      ]);
+      return (
+        connectedId !== undefined &&
+        readRecordOrNull(channel)?.id === connectedId
+      );
+    } catch {
+      // getChannelDetails logged the reason. A channel that cannot be read
+      // proves nothing about its videos.
+      return false;
+    }
+  }
+
   async getMediaAnalytics(
     organizationId: string,
     brandId: string,
@@ -173,15 +209,12 @@ export class YoutubeAnalyticsService {
     videoIds: string[],
     credentialId: string,
   ): Promise<
-    Map<string, IYouTubeVideoStats & { learningMetrics?: LearningMetrics }>
+    AnalyticsBatch<IYouTubeVideoStats & { learningMetrics?: LearningMetrics }>
   > {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     if (videoIds.length === 0) {
-      return new Map<
-        string,
-        IYouTubeVideoStats & { learningMetrics?: LearningMetrics }
-      >();
+      return new AnalyticsBatch();
     }
 
     if (videoIds.length > 50) {
@@ -203,10 +236,15 @@ export class YoutubeAnalyticsService {
         part: ['id', 'statistics', 'contentDetails', 'snippet'],
       });
 
-      const results = new Map<
-        string,
+      const results = new AnalyticsBatch<
         IYouTubeVideoStats & { learningMetrics?: LearningMetrics }
       >();
+      // YouTube leaves a video out of the list when it does not exist or this
+      // login may not see it.
+      const listedIds = new Set(videoData.data.items?.map((item) => item.id));
+      for (const id of videoIds) {
+        if (!listedIds.has(id)) results.missingIds.add(id);
+      }
 
       for (const item of videoData.data.items || []) {
         if (!item?.id || !item?.statistics) {

@@ -119,6 +119,8 @@ interface TwitterAnalyticsTweet {
 
 export interface TwitterAnalyticsResponse {
   data?: TwitterAnalyticsTweet[];
+  /** Per-post problems X reports next to the posts it did return. */
+  errors?: unknown[];
   /** Authenticated account follower count from `users/me`, when available. */
   followersCount?: number;
   includes?: {
@@ -129,6 +131,8 @@ export interface TwitterAnalyticsResponse {
    * not run or failed; `null` means the account has no pinned post.
    */
   pinnedTweetId?: string | null;
+  /** Posts X said do not exist, set only when it also confirmed the login. */
+  missingTweetIds?: string[];
 }
 
 export interface TwitterAnalyticsResult {

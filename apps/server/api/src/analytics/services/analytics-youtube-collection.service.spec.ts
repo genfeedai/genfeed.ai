@@ -14,6 +14,7 @@ import type {
 import { CredentialPlatform, Platform } from '@genfeedai/contracts';
 import type { ServerAnalyticsCollectionState } from '@genfeedai/contracts/interfaces';
 import type { LearningPublicationSourceV1 } from '@genfeedai/contracts/interfaces/analytics/outlier-persistence.interface';
+import { AnalyticsBatch } from '../analytics-batch';
 import { AnalyticsYouTubeCollectionService } from './analytics-youtube-collection.service';
 
 interface PersistedAnalytics {
@@ -29,8 +30,10 @@ interface PersistedAnalytics {
 }
 
 interface HarnessLog {
+  channelReads: unknown[][];
   errors: unknown[][];
   failed: unknown[];
+  missing: Array<{ id: string; isAccountReadable: () => Promise<boolean> }>;
   persisted: PersistedAnalytics[];
   prepared: unknown[];
   providerCalls: unknown[][];
@@ -44,6 +47,7 @@ interface HarnessBehaviour {
   onPersist?: () => void;
   onPrepare?: () => void;
   onProvider?: () => void;
+  isAccountReadable?: boolean;
   credential?: Record<string, unknown> | null;
   preparation?: LearningPublicationSourceV1 | null | Error;
 }
@@ -55,8 +59,10 @@ function createHarness(
   behaviour: HarnessBehaviour = {},
 ) {
   const log: HarnessLog = {
+    channelReads: [],
     errors: [],
     failed: [],
+    missing: [],
     persisted: [],
     prepared: [],
     providerCalls: [],
@@ -71,7 +77,9 @@ function createHarness(
       log.failed.push(items);
     },
     markFailedTargets: noop,
-    markMissing: noop,
+    markMissing: async (target, _failure, isAccountReadable) => {
+      log.missing.push({ id: target.id, isAccountReadable });
+    },
     markReady: noop,
     markReadyBatch: async (items: unknown) => {
       log.ready.push(items);
@@ -106,6 +114,10 @@ function createHarness(
     },
   } as unknown as ServerPostAnalytics;
   const youtube = {
+    isAccountReadable: async (...args: unknown[]) => {
+      log.channelReads.push(args);
+      return behaviour.isAccountReadable ?? true;
+    },
     getMediaAnalyticsBatch: async (...args: unknown[]) => {
       log.trace.push('provider');
       log.providerCalls.push(args);
@@ -170,6 +182,47 @@ function input(): YouTubeAnalyticsCollectionInput {
 }
 
 describe('AnalyticsYouTubeCollectionService', () => {
+  describe('a video YouTube does not list', () => {
+    const missingVideo = () => {
+      const batch = new AnalyticsBatch<unknown>();
+      batch.missingIds.add('video-1');
+      return batch;
+    };
+
+    it.each([true, false])(
+      "records the sighting and asks the post's own login for proof: %s",
+      async (isAccountReadable) => {
+        const { log, service } = createHarness(missingVideo(), {
+          isAccountReadable,
+        });
+
+        await service.collect(input(), analyticsCollectionAuthorizationFixture);
+
+        expect(log.missing.map(({ id }) => id)).toEqual(['post-1']);
+        expect(log.failed).toEqual([]);
+        expect(log.channelReads).toEqual([]);
+        await expect(log.missing[0]?.isAccountReadable()).resolves.toBe(
+          isAccountReadable,
+        );
+        expect(log.channelReads).toEqual([['org-1', 'brand-1', 'cred-1']]);
+      },
+    );
+
+    it('keeps waiting for a post that does not name its account', async () => {
+      const { log, service } = createHarness(missingVideo());
+
+      await expect(
+        service.collect(
+          { ...input(), credentialId: undefined },
+          analyticsCollectionAuthorizationFixture,
+        ),
+      ).rejects.toThrow('YouTube analytics are not available');
+
+      expect(log.missing).toEqual([]);
+      expect(log.failed).toHaveLength(1);
+    });
+  });
+
   it('propagates native revocation during the provider await without writing collected data or failure state', async () => {
     const denied = new Error('membership_revoked');
     let isRevoked = false;
