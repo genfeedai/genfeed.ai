@@ -5,9 +5,11 @@ import type { ExecutableNode } from '@genfeedai/workflows/engine';
 import { traced } from '@libs/tracing/traced';
 
 function readNodeModelKey(node: ExecutableNode): string | null {
-  const config = node.config as Record<string, unknown>;
+  const config = node.config;
   const parameters = config.parameters;
+  // Match unwrapExecutableActionNode: runtime fields override saved parameters.
   const source =
+    !Object.hasOwn(config, 'model') &&
     typeof parameters === 'object' &&
     parameters !== null &&
     !Array.isArray(parameters)
