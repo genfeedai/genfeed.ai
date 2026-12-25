@@ -53,6 +53,83 @@ function profileFor(
 
 describe('reviewed rate sheet', () => {
   it.each([
+    [
+      'fal-ai/nano-banana',
+      MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+      'fal',
+      undefined,
+      0.0398,
+      0.039,
+    ],
+    [
+      'fal-ai/nano-banana/edit',
+      MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+      'fal',
+      undefined,
+      0.0398,
+      0.039,
+    ],
+    [
+      'google/gemini-omni-1.2-flash',
+      MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH,
+      'replicate',
+      '360p',
+      0.035,
+      0.0273,
+    ],
+    [
+      'google/gemini-omni-1.2-flash',
+      MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH,
+      'replicate',
+      '720p',
+      0.105,
+      0.0819,
+    ],
+    [
+      'google/gemini-omni-1.2-flash',
+      MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH,
+      'replicate',
+      '1080p',
+      0.155,
+      0.1229,
+    ],
+    [
+      'google/gemini-omni-1.2-flash',
+      MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH,
+      'replicate',
+      '4k',
+      0.31,
+      0.2457,
+    ],
+  ] as const)(
+    'preserves the original tariff with only %s eligible, case %#',
+    (endpoint, key, provider, resolution, expense, retail) => {
+      const row = findReviewedRateSheetEntry(provider, endpoint);
+      if (!row) throw new Error('missing alternate tariff');
+      const duration = resolution ? 10 : 1;
+      const quote = quoteModelBillablePricing(
+        { ...profileFor(row), key },
+        {
+          modelKey: key,
+          provider,
+          ...(resolution ? { duration, selectors: { resolution } } : {}),
+        },
+        10,
+        '2026-12-31T00:00:00Z',
+      );
+      if (quote.status !== 'priced') throw new Error(quote.reason);
+      expect(quote.snapshot.providerCostUsd).toBeCloseTo(duration * expense);
+      const credits = Math.round(retail * duration * 1000);
+      expect(quote.snapshot.credits).toBe(credits);
+      expect(
+        quoteModelBillableCompletion(quote.snapshot, {
+          completedOutputs: 1,
+          successfulRequests: 1,
+        }),
+      ).toMatchObject({ status: 'priced', credits });
+    },
+  );
+  it.each([
     ['480p', 0.66, 74],
     ['1080p', 2.46, 296],
   ] as const)(
