@@ -221,8 +221,14 @@ export const HEYGEN_SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
               prompt_enhancement: { const: 'disabled', type: 'string' },
               image: { type: 'string', format: 'uri' },
               duration: { type: 'integer', minimum: 5, maximum: 15 },
-              resolution: { type: 'string', enum: ['480p', '768p', '1080p', '2k'] },
-              aspect_ratio: { type: 'string', enum: ['21:9','16:9','4:3','1:1','3:4','9:16'] },
+              resolution: {
+                type: 'string',
+                enum: ['480p', '768p', '1080p', '2k'],
+              },
+              aspect_ratio: {
+                type: 'string',
+                enum: ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
+              },
               seed: { type: 'integer', minimum: 0, maximum: 4294967295 },
             },
           },

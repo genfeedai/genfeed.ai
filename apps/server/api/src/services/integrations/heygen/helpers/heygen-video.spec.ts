@@ -6,12 +6,28 @@ import {
 } from './heygen-video';
 
 describe('buildHeyGenVideoCreateBody', () => {
-  it.each(['1080p', '2k'])('keeps a routed high resolution start frame at %s', resolution => {
-    const prompt = 'She says "Bonjour".';
-    expect(buildHeyGenVideoCreateBody({ prompt, imageUrls:['https://example.org/a.jpg'], videoUrls:[], resolution, duration:10 })).toMatchObject({
-      mode:'image_to_video', image:{type:'url', url:'https://example.org/a.jpg'}, resolution, duration:10, prompt, prompt_enhancement:'disabled',
-    });
-  });
+  it.each(['1080p', '2k'])(
+    'keeps a routed high resolution start frame at %s',
+    (resolution) => {
+      const prompt = 'She says "Bonjour".';
+      expect(
+        buildHeyGenVideoCreateBody({
+          prompt,
+          imageUrls: ['https://example.org/a.jpg'],
+          videoUrls: [],
+          resolution,
+          duration: 10,
+        }),
+      ).toMatchObject({
+        mode: 'image_to_video',
+        image: { type: 'url', url: 'https://example.org/a.jpg' },
+        resolution,
+        duration: 10,
+        prompt,
+        prompt_enhancement: 'disabled',
+      });
+    },
+  );
   it('uses text-to-video and a default aspect ratio when there are no assets', () => {
     expect(
       buildHeyGenVideoCreateBody({

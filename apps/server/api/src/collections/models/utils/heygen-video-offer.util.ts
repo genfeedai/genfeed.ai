@@ -25,7 +25,9 @@ export function mapHeyGenVideoOffer(input: unknown) {
   if (!aspect_ratio) return null;
   if (
     (values.resolution === '1080p' || values.resolution === '2k') &&
-    aspect_ratio !== '16:9' && aspect_ratio !== '9:16'
-  ) return null;
+    aspect_ratio !== '16:9' &&
+    aspect_ratio !== '9:16'
+  )
+    return null;
   return { ...values, aspect_ratio };
 }

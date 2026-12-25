@@ -642,9 +642,12 @@ export class AgentGenerationEstimateService {
         resolution: input.resolution,
       });
       const endpoint = getFalEndpointFromModelKey(model.endpoint ?? modelKey);
+      const prepareNative =
+        modelKey === MODEL_KEYS.FAL_KLING_V4_5_PREVIEW ||
+        modelKey === MODEL_KEYS.FAL_HEYGEN_VIDEO;
       if (
         provider === 'fal' &&
-        (modelKey === MODEL_KEYS.FAL_KLING_V4_5_PREVIEW ||
+        (prepareNative ||
           (SEEDANCE_MODEL_PATTERN.test(endpoint) &&
             model.providerSchemaFamily &&
             isRecord(model.providerInputSchema)))
@@ -662,14 +665,17 @@ export class AgentGenerationEstimateService {
             modelProvider: provider,
             modelSchemaFamily: model.providerSchemaFamily ?? undefined,
             prompt: input.prompt ?? 'Price estimate',
-            promptParams:
-              modelKey === MODEL_KEYS.FAL_KLING_V4_5_PREVIEW
-                ? {
-                    resolution: input.resolution,
-                    aspect_ratio: input.aspectRatio,
-                    ...providerInput,
-                  }
-                : (providerInput ?? {}),
+            promptParams: prepareNative
+              ? {
+                  resolution: input.resolution,
+                  ...(modelKey === MODEL_KEYS.FAL_HEYGEN_VIDEO &&
+                  (input.referenceUrls?.length ?? 0) > 1
+                    ? { reference_images: input.referenceUrls }
+                    : {}),
+                  aspect_ratio: input.aspectRatio,
+                  ...providerInput,
+                }
+              : (providerInput ?? {}),
           }).input;
         } catch {
           throw new ServiceUnavailableException({

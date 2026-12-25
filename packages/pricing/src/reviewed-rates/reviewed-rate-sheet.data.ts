@@ -2575,7 +2575,8 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
         isPerOutput: true,
       },
     ],
-    sourceUrl: 'https://help.heygen.com/en/articles/10060327-heygen-api-pricing-credits-explained',
+    sourceUrl:
+      'https://help.heygen.com/en/articles/10060327-heygen-api-pricing-credits-explained',
     verifiedAt: '2026-12-25T00:00:00.000Z',
   },
   {

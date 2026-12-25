@@ -3,8 +3,12 @@ import { adaptFalHappyWanRequest } from '@api/collections/models/utils/fal-happy
 import { adaptFalKlingV3Request } from '@api/collections/models/utils/fal-kling-v3-offer.util';
 import { adaptFliqSeedanceRequest } from '@api/collections/models/utils/fliq-seedance-offer.util';
 import { adaptFliqSeedreamRequest } from '@api/collections/models/utils/fliq-seedream-offer.util';
+import { mapHeyGenVideoOffer } from '@api/collections/models/utils/heygen-video-offer.util';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
-import { KLING_45_OFFER } from '@genfeedai/contracts/constants';
+import {
+  HEYGEN_VIDEO_OFFER,
+  KLING_45_OFFER,
+} from '@genfeedai/contracts/constants';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { z } from 'zod';
 
@@ -90,6 +94,12 @@ export function mapProviderOfferInput(
     request = { ...request, providerInput: mapped };
   }
   if (!isRecord(schema) || !isRecord(schema.properties)) return null;
+  if (offer?.provider === 'heygen') {
+    if (offer.endpoint !== HEYGEN_VIDEO_OFFER.endpoint) return null;
+    const mapped = mapHeyGenVideoOffer(request.providerInput);
+    if (!mapped) return null;
+    request = { ...request, providerInput: mapped };
+  }
   if (offer?.provider === 'beatapi') {
     const adapted = adaptBeatApiVideoRequest(offer.endpoint, request);
     if (!adapted) return null;

@@ -149,6 +149,36 @@ const FAL_GPT_IMAGE_2_6_INPUT_SCHEMA = {
 
 /** Input schemas the pre-sheet seeds shipped, for rows that have none yet. */
 const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
+  'heygen/heygen-video/text-to-video': {
+    schemaFamily: 'video-text-v1',
+    openapi: {
+      openapi: '3.1.0',
+      components: {
+        schemas: {
+          Input: {
+            type: 'object',
+            required: ['prompt'],
+            properties: {
+              prompt: { type: 'string', minLength: 1, maxLength: 32000 },
+              image_url: { type: 'string', format: 'uri' },
+              prompt_enhancement: { type: 'string', const: 'disabled' },
+              duration: { type: 'integer', minimum: 5, maximum: 30 },
+              resolution: {
+                type: 'string',
+                enum: ['480p', '768p', '1080p', '2k'],
+              },
+              seed: { type: 'integer', minimum: 0, maximum: 4294967295 },
+              aspect_ratio: {
+                type: 'string',
+                enum: ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
+              },
+            },
+          },
+          Output: { ...FAL_VIDEO_OUTPUT, required: ['video'] },
+        },
+      },
+    },
+  },
   // The fal adapter picks the image endpoint for either frame. Ship both
   // shapes so a fresh database can quote the fallback before discovery runs.
   'kling/v4.5-preview/text-to-video': {

@@ -73,16 +73,22 @@ const QUANTITY_BACKED_SELECTORS = {
 // A provider list-price refresh does not authorize changing an existing
 // customer tariff. Apply the previous conversion basis only to the exact
 // published unit prices, never to unrelated models or bespoke rates.
-function customerPricing(model: ModelBillablePricingProfile, pricing: NonNullable<ModelBillablePricingProfile['reviewedPricing']>) {
+function customerPricing(
+  model: ModelBillablePricingProfile,
+  pricing: NonNullable<ModelBillablePricingProfile['reviewedPricing']>,
+) {
   if (model.key !== MODEL_KEYS.FAL_HEYGEN_VIDEO) return pricing;
   return {
     ...pricing,
-    rates: pricing.rates.map(rate => {
+    rates: pricing.rates.map((rate) => {
       if (rate.unit !== 'second' || rate.component !== 'output') return rate;
       const resolution = rate.when.resolution;
       if (resolution === '768p' && rate.unitPriceUsd === 0.035)
         return { ...rate, unitPriceUsd: 0.02 };
-      if ((resolution === '1080p' || resolution === '2k') && rate.unitPriceUsd === 0.075)
+      if (
+        (resolution === '1080p' || resolution === '2k') &&
+        rate.unitPriceUsd === 0.075
+      )
         return { ...rate, unitPriceUsd: 0.06 };
       return rate;
     }),
@@ -224,8 +230,10 @@ export function quoteModelBillablePricing(
     if (quote.status === 'unresolved') return quote;
     providerCostUsd = quote.providerCostUsd;
     const tariff = customerPricing(model, pricing);
-    const customer = tariff === pricing ? quote :
-      quoteReviewedProviderPricing(tariff, quantities, marginMultiplier);
+    const customer =
+      tariff === pricing
+        ? quote
+        : quoteReviewedProviderPricing(tariff, quantities, marginMultiplier);
     if (customer.status === 'unresolved') return customer;
     credits = customer.credits;
     costSource = 'reviewed-provider';

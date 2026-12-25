@@ -1,13 +1,16 @@
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
   FLUX_3_PROVIDER_COSTS,
-  MODEL_PROVIDER_ASSOCIATIONS,
   MODEL_KEYS,
+  MODEL_PROVIDER_ASSOCIATIONS,
   UNIFIED_MODEL_CATALOG,
 } from '@genfeedai/contracts/constants';
 import type { ModelBillablePricingProfile } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it } from 'vitest';
-import { quoteModelBillablePricing, quoteModelBillableCompletion } from '../model-billable-quote';
+import {
+  quoteModelBillableCompletion,
+  quoteModelBillablePricing,
+} from '../model-billable-quote';
 import { classifyModelPricingAttention } from '../model-pricing-attention';
 import { hashReviewedProviderRates } from '../reviewed-rate-hash';
 import {
@@ -50,24 +53,39 @@ function profileFor(
 
 describe('reviewed rate sheet', () => {
   it.each([
-    ['480p',0.2,30], ['768p',0.35,30], ['1080p',0.75,90], ['2k',0.75,90],
-  ] as const)('keeps HeyGen Video 1 customer credits on either offer at %s', (resolution, expense, credits) => {
-    expect(UNPRICED_MODELS[MODEL_KEYS.HEYGEN_VIDEO]).toBeUndefined();
-    for (const [provider, endpoint] of [['heygen', MODEL_KEYS.HEYGEN_VIDEO],['fal','heygen/heygen-video/text-to-video']]) {
-      const row = findReviewedRateSheetEntry(provider, endpoint);
-      if (!row) throw new Error('Missing published HeyGen rates');
-      const key = MODEL_KEYS.FAL_HEYGEN_VIDEO;
-      const quote = quoteModelBillablePricing(
-        { ...profileFor(row), key },
-        { modelKey:key, provider, duration:10, selectors:{resolution} },
-        1.5, '2026-12-31T00:00:00Z',
-      );
-      if (quote.status !== 'priced') throw new Error(quote.reason);
-      expect(quote.snapshot.providerCostUsd).toBeCloseTo(expense);
-      expect(quote.snapshot.credits).toBe(credits);
-      expect(quoteModelBillableCompletion(quote.snapshot, {completedOutputs:1,successfulRequests:1})).toMatchObject({status:'priced',credits});
-    }
-  });
+    ['480p', 0.2, 30],
+    ['768p', 0.35, 30],
+    ['1080p', 0.75, 90],
+    ['2k', 0.75, 90],
+  ] as const)(
+    'keeps HeyGen Video 1 customer credits on either offer at %s',
+    (resolution, expense, credits) => {
+      expect(UNPRICED_MODELS[MODEL_KEYS.HEYGEN_VIDEO]).toBeUndefined();
+      for (const [provider, endpoint] of [
+        ['heygen', MODEL_KEYS.HEYGEN_VIDEO],
+        ['fal', 'heygen/heygen-video/text-to-video'],
+      ]) {
+        const row = findReviewedRateSheetEntry(provider, endpoint);
+        if (!row) throw new Error('Missing published HeyGen rates');
+        const key = MODEL_KEYS.FAL_HEYGEN_VIDEO;
+        const quote = quoteModelBillablePricing(
+          { ...profileFor(row), key },
+          { modelKey: key, provider, duration: 10, selectors: { resolution } },
+          1.5,
+          '2026-12-31T00:00:00Z',
+        );
+        if (quote.status !== 'priced') throw new Error(quote.reason);
+        expect(quote.snapshot.providerCostUsd).toBeCloseTo(expense);
+        expect(quote.snapshot.credits).toBe(credits);
+        expect(
+          quoteModelBillableCompletion(quote.snapshot, {
+            completedOutputs: 1,
+            successfulRequests: 1,
+          }),
+        ).toMatchObject({ status: 'priced', credits });
+      }
+    },
+  );
 
   it('covers every provider offer association with reviewed provider pricing', () => {
     for (const offer of MODEL_PROVIDER_ASSOCIATIONS)
