@@ -90,6 +90,22 @@ describe('provider-discriminated workflow billing preparation', () => {
     allocation.dispatch.target = JSON.stringify(output.target);
     expect(schema.safeParse(allocation).success).toBe(false);
   });
+  it.each([
+    ['heygen/heygen-video/text-to-video', 'heygen/heygen-video/image-to-video'],
+    ['minimax/h3-max/text-to-video', 'minimax/h3-max/image-to-video'],
+    ['meta/muse-video-2/text-to-video', 'meta/muse-video-2/image-to-video'],
+  ])('accepts %s sent to its own first-frame endpoint', (reviewed, target) => {
+    const allocation = falAllocation();
+    const output = allocation.dispatch.preparationContract.reviewedOutput;
+    if (output.provider !== 'fal') throw new Error('Expected Fal fixture');
+    output.endpoint = reviewed;
+    output.target.endpoint = target;
+    allocation.dispatch.target = JSON.stringify(output.target);
+    expect(schema.safeParse(allocation).success).toBe(true);
+    output.target.endpoint = 'bytedance/seedance-2.6/image-to-video';
+    allocation.dispatch.target = JSON.stringify(output.target);
+    expect(schema.safeParse(allocation).success).toBe(false);
+  });
   it('refuses Fal video evidence for an image operation', () => {
     const allocation = falAllocation();
     allocation.actionId = 'imageGen';
