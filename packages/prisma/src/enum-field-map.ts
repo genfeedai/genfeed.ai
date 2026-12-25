@@ -372,6 +372,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'name',
       'organization',
       'organizationId',
+      'remoteApiKeyId',
       'remoteControlAt',
       'updatedAt',
       'user',
@@ -955,6 +956,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
   },
   AgentTurnClaim: {
     allFields: [
+      'apiKeyId',
       'createdAt',
       'deviceId',
       'expiresAt',
@@ -8291,6 +8293,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     allFields: [
       'activeOrganizationId',
       'createdAt',
+      'desktopApiKeyId',
       'expiresAt',
       'id',
       'impersonatedBy',

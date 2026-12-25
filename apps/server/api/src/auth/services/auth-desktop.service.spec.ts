@@ -130,6 +130,7 @@ function buildService(options: BuildServiceOptions = {}) {
       issuedSessionTokens.add(token);
       return {
         cookie: desktopCookie,
+        sessionId: `session-${sessionSequence}`,
         token,
       };
     }),
@@ -157,6 +158,7 @@ function buildService(options: BuildServiceOptions = {}) {
   };
   const prisma = asPrismaService({
     $transaction: vi.fn(runTransaction),
+    session: { update: vi.fn().mockResolvedValue({}) },
     desktopAuthCode: {
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
         const record = {
@@ -237,6 +239,11 @@ describe('AuthDesktopService', () => {
     mockGetIsSuperAdmin.mockReturnValue(false);
   });
 
+  it('refuses sign-out without an authenticated API key', async () => {
+    const { service } = buildService();
+    await expect(service.signOut(makeUser())).rejects.toThrow('Desktop');
+  });
+
   it('stores the browser auth code without creating credentials early', async () => {
     const { apiKeysService, betterAuthService, service } = buildService();
 
@@ -248,7 +255,8 @@ describe('AuthDesktopService', () => {
   });
 
   it('returns the API token and signed Better Auth session after a valid exchange', async () => {
-    const { apiKeysService, betterAuthService, service } = buildService();
+    const { apiKeysService, betterAuthService, prisma, service } =
+      buildService();
     const authorization = await createAuthorization(service);
 
     const result = await service.exchangeCode({
@@ -257,6 +265,10 @@ describe('AuthDesktopService', () => {
       state,
     });
 
+    expect(prisma.session.update).toHaveBeenCalledWith({
+      where: { id: 'session-1', userId },
+      data: { desktopApiKeyId: 'desktop-key-1' },
+    });
     expect(result.token).toBe('gf_desktop_key');
     expect(result.session).toEqual(desktopCookie);
     expect(betterAuthService.createDesktopSessionCookie).toHaveBeenCalledWith(
@@ -266,7 +278,9 @@ describe('AuthDesktopService', () => {
       expect.objectContaining({
         expiresAt: expect.any(String),
         // Brand access recognises the Desktop sign-in by this kind.
-        metadata: { kind: DESKTOP_SESSION_API_KEY_KIND },
+        metadata: {
+          kind: DESKTOP_SESSION_API_KEY_KIND,
+        },
         organizationId,
         scopes: expect.arrayContaining(['IMAGES_DELETE']),
         userId,

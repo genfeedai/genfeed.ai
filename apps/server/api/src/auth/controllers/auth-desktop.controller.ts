@@ -16,6 +16,7 @@ import { Public } from '@libs/decorators/public.decorator';
 import {
   Body,
   Controller,
+  HttpCode,
   HttpStatus,
   Post,
   Req,
@@ -34,6 +35,16 @@ import type { Request } from 'express';
 @Controller('auth/desktop')
 export class AuthDesktopController {
   constructor(private readonly authDesktopService: AuthDesktopService) {}
+
+  @Post('sign-out')
+  @RequiredScopes(ApiKeyScope.BRANDS_READ, ApiKeyScope.ADMIN)
+  @ApiBearerAuth()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })
+  @ApiOperation({ summary: 'Revoke the current Desktop key' })
+  signOut(@CurrentUser() user: User) {
+    return this.authDesktopService.signOut(user);
+  }
 
   @Post('authorize')
   @RequiredScopes(ApiKeyScope.ADMIN)

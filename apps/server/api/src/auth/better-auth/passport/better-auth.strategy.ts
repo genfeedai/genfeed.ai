@@ -61,6 +61,7 @@ export class BetterAuthStrategy extends PassportStrategy(
         : [],
       firstName: claims.name ?? null,
       id: claims.sub,
+      sessionId: claims.sid,
       isSuperAdmin: identity.isSuperAdmin,
       lastName: null,
       organizationId: identity.organizationId,

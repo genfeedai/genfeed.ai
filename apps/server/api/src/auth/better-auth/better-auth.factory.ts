@@ -902,7 +902,7 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
           // sub defaults to user.id (= genfeed User.id). Embed the active org
           // because DB-less websocket consumers cannot verify membership at
           // connection time.
-          definePayload: async ({ user }) => {
+          definePayload: async ({ user, session }) => {
             const typed = user as unknown as IBetterAuthJwtUserPayloadSource;
             const userId = getString(typed.id);
             const access: { isSuperAdmin: boolean; organizationId?: string } =
@@ -910,6 +910,7 @@ export function createBetterAuthInstance(options: ICreateBetterAuthOptions) {
                 ? await resolveBetterAuthJwtAccess(prisma, userId)
                 : { isSuperAdmin: false };
             return {
+              sid: session.id,
               email: typed.email ?? undefined,
               name: typed.name ?? undefined,
               organizationId: access.organizationId,

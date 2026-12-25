@@ -9,6 +9,23 @@ import {
 } from './redact-sensitive-value.helper';
 
 describe('redactSensitiveValue', () => {
+  it('removes Desktop install keys and remote control credentials from log context', () => {
+    expect(
+      redactSensitiveValue({
+        installKey: 'installation',
+        credential: 'opaque',
+        credentialHash: 'digest',
+      }),
+    ).toEqual({
+      installKey: REDACTED_VALUE,
+      credential: REDACTED_VALUE,
+      credentialHash: REDACTED_VALUE,
+    });
+    expect(
+      redactSensitiveString('credential=opaque installKey=installation'),
+    ).not.toMatch(/opaque|installation/);
+  });
+
   it('redacts sensitive keys and credentials embedded in strings', () => {
     expect(
       redactSensitiveValue({

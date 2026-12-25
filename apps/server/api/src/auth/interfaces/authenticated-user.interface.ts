@@ -17,6 +17,7 @@ export interface AuthenticatedUser {
   brandId: string;
   isSuperAdmin?: boolean;
   apiKeyId?: string;
+  sessionId?: string;
   /**
    * Set only for an API key limited to some brands (#9130): the live brands
    * it may reach. Written by the key guard from the key row, never a header.
