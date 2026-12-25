@@ -688,6 +688,17 @@ describe('direct-provider (HeyGen, ElevenLabs) rate sheet entries', () => {
     return { create, prisma, profile };
   }
 
+  it('registers the priced HeyGen Video 1 contract for first frames and dialogue', async () => {
+    const fal = await seededProfile('heygen/heygen-video/text-to-video');
+    expect(fal.create.inputSchema.properties.image_url.format).toBe('uri');
+    const { create, profile } = await seededProfile('heygen/heygen-video-1');
+    expect(create.schemaFamily).toBe('heygen-video-v3');
+    expect(create.inputSchema.properties.image.format).toBe('uri');
+    expect(
+      profile.reviewedPricing?.rates.map((rate) => rate.unitPriceUsd),
+    ).toEqual([0.02, 0.035, 0.075, 0.075]);
+  });
+
   it('seeds HeyGen from the shipped schema fixtures without an observed contract', async () => {
     const { create, prisma } = await seededProfile('heygen/heygen-voice-1');
 
@@ -1195,4 +1206,56 @@ it('associates both Kling offers on a fresh install and reuses an existing appro
     ['replicate', 'fal'],
   ]);
   expect(await seedProviderOfferAssociations(prisma as never)).toBe(0);
+});
+
+it('activates only a pristine reviewed HeyGen placeholder when first associating it', async () => {
+  const logical = {
+    id: 'public',
+    key: 'fal/heygen/heygen-video/text-to-video',
+  };
+  const direct = {
+    id: 'hidden',
+    key: 'heygen/heygen-video-1',
+    isActive: false,
+    isProviderVariant: false,
+    reviewedProviderContractVersion: 'reviewed',
+  };
+  const prisma = {
+    model: {
+      findFirst: async ({ where }: { where: { key: string } }) =>
+        [logical, direct].find((row) => row.key === where.key),
+      update: async ({ data }: { data: { isProviderVariant: boolean } }) =>
+        Object.assign(direct, data),
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: Record<string, unknown>;
+        data: { isActive: boolean };
+      }) => {
+        expect(where).toMatchObject({
+          id: direct.id,
+          isActive: false,
+          isProviderVariant: false,
+          isPublic: false,
+          isDeleted: false,
+          organizationId: null,
+          reviewedBy: null,
+          reviewedAt: null,
+          lifecycle: 'AVAILABLE',
+          operatorOverriddenFields: { isEmpty: true },
+          reviewedProviderContractVersion: 'reviewed',
+        });
+        Object.assign(direct, data);
+      },
+    },
+    modelProviderOffer: { findUnique: async () => ({}) },
+    $executeRaw: vi.fn(),
+    $transaction: async (run: (tx: unknown) => Promise<number>) => run(prisma),
+  };
+  await seedProviderOfferAssociations(prisma as never);
+  expect(direct).toMatchObject({ isActive: true, isProviderVariant: true });
+  direct.isActive = false;
+  await seedProviderOfferAssociations(prisma as never);
+  expect(direct.isActive).toBe(false);
 });

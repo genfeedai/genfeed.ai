@@ -1,3 +1,4 @@
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type {
   ModelBillableCompletionInput,
   ModelBillableCompletionQuote,
@@ -68,6 +69,31 @@ const QUANTITY_BACKED_SELECTORS = {
   height: 'height',
   framesPerSecond: 'framesPerSecond',
 } as const;
+
+// A provider list-price refresh does not authorize changing an existing
+// customer tariff. Apply the previous conversion basis only to the exact
+// published unit prices, never to unrelated models or bespoke rates.
+function customerPricing(
+  model: ModelBillablePricingProfile,
+  pricing: NonNullable<ModelBillablePricingProfile['reviewedPricing']>,
+) {
+  if (model.key !== MODEL_KEYS.FAL_HEYGEN_VIDEO) return pricing;
+  return {
+    ...pricing,
+    rates: pricing.rates.map((rate) => {
+      if (rate.unit !== 'second' || rate.component !== 'output') return rate;
+      const resolution = rate.when.resolution;
+      if (resolution === '768p' && rate.unitPriceUsd === 0.035)
+        return { ...rate, unitPriceUsd: 0.02 };
+      if (
+        (resolution === '1080p' || resolution === '2k') &&
+        rate.unitPriceUsd === 0.075
+      )
+        return { ...rate, unitPriceUsd: 0.06 };
+      return rate;
+    }),
+  };
+}
 
 /** One immutable bill-time result for admission, display, and settlement. */
 export function quoteModelBillablePricing(
@@ -203,7 +229,13 @@ export function quoteModelBillablePricing(
     );
     if (quote.status === 'unresolved') return quote;
     providerCostUsd = quote.providerCostUsd;
-    credits = quote.credits;
+    const tariff = customerPricing(model, pricing);
+    const customer =
+      tariff === pricing
+        ? quote
+        : quoteReviewedProviderPricing(tariff, quantities, marginMultiplier);
+    if (customer.status === 'unresolved') return customer;
+    credits = customer.credits;
     costSource = 'reviewed-provider';
     const selectedRates = pricing.rates.filter((rate) =>
       Object.entries(rate.when).every(([key, value]) =>

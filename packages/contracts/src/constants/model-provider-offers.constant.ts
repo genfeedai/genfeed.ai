@@ -7,9 +7,17 @@ export const KLING_45_OFFER = {
   endpoint: 'kwaivgi/kling-v4.5-preview',
 } as const;
 
+export const HEYGEN_VIDEO_OFFER = {
+  modelKey: MODEL_KEYS.FAL_HEYGEN_VIDEO,
+  executionModelKey: MODEL_KEYS.HEYGEN_VIDEO,
+  provider: 'heygen',
+  endpoint: MODEL_KEYS.HEYGEN_VIDEO,
+} as const;
+
 /** Reviewed equivalence, never inferred from display labels. */
 export const MODEL_PROVIDER_ASSOCIATIONS = [
   KLING_45_OFFER,
+  HEYGEN_VIDEO_OFFER,
   {
     modelKey: 'bytedance/seedance-2.0',
     executionModelKey: 'beatapi/seedance-2',

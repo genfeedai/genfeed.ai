@@ -3,10 +3,12 @@ import { BEATAPI_VIDEO_INPUTS } from '@api/seeds/fixtures/beatapi-rate-schemas';
 import kling45Input from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  HEYGEN_VIDEO_OFFER,
   KLING_45_OFFER,
   MODEL_PROVIDER_ASSOCIATIONS,
 } from '@genfeedai/contracts/constants';
 import { toPrismaJson } from '@genfeedai/prisma';
+import { platformTenantProof } from '@libs/prisma/platform-scope';
 
 const mediaUrl = { type: 'string', format: 'uri', pattern: '^https://' };
 
@@ -521,6 +523,36 @@ export async function seedProviderOfferAssociations(
         }
       }
       if (!source.isProviderVariant) {
+        // The uncurated direct HeyGen catalog placeholder starts private and
+        // inactive. Promote it once, only after the shipped contract is ready.
+        // Never undo a retired, rejected, operator-reviewed or disabled offer.
+        if (
+          source.key === HEYGEN_VIDEO_OFFER.executionModelKey &&
+          source.reviewedProviderContractVersion
+        ) {
+          await tx.model.updateMany({
+            where: {
+              AND: platformTenantProof(),
+              id: source.id,
+              operatorOverriddenFields: { isEmpty: true },
+              organizationId: null,
+              isDeleted: false,
+              isProviderVariant: false,
+              isPublic: false,
+              isActive: false,
+              isDiscovered: false,
+              isLegacy: false,
+              lifecycle: 'AVAILABLE',
+              reviewStatus: 'approved',
+              reviewedBy: null,
+              reviewedAt: null,
+              cost: 0,
+              reviewedProviderContractVersion:
+                source.reviewedProviderContractVersion,
+            },
+            data: { isActive: true },
+          });
+        }
         await associateProviderVariant(tx, model, source);
         changed++;
       }

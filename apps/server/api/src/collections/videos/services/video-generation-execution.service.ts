@@ -48,6 +48,7 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
 import { toRedactedVideoGenerationBriefProviderData } from '@api/services/generation-brief';
 import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { bindFliqVideoCredential } from '@api/services/integrations/fliq/fliq-video-credential';
+import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import { isCinemaStudioModel } from '@api/services/integrations/higgsfield/helpers/higgsfield.catalog';
 import { isReplicateQuotaError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import {
@@ -68,7 +69,10 @@ import {
   IngredientStatus,
   MetadataExtension,
 } from '@genfeedai/contracts';
-import { MODEL_OUTPUT_CAPABILITIES } from '@genfeedai/contracts/constants';
+import {
+  HEYGEN_VIDEO_OFFER,
+  MODEL_OUTPUT_CAPABILITIES,
+} from '@genfeedai/contracts/constants';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -600,10 +604,15 @@ export class VideoGenerationExecutionService {
         // The reviewed fal registration covers both tasks. Use the same
         // frame-specific endpoint as the native preparation, also on failover.
         const endpoint =
-          target.endpoint === KLING_45_FAL_TEXT &&
-          (input.start_image_url || input.end_image_url)
-            ? KLING_45_FAL_IMAGE
-            : target.endpoint;
+          target.provider === 'fal' &&
+          context.model === HEYGEN_VIDEO_OFFER.modelKey &&
+          target.executionModelKey === context.model &&
+          context.preparedFalDispatch
+            ? context.preparedFalDispatch.endpoint
+            : target.endpoint === KLING_45_FAL_TEXT &&
+                (input.start_image_url || input.end_image_url)
+              ? KLING_45_FAL_IMAGE
+              : target.endpoint;
         if (target.provider === 'higgsfield' || target.provider === 'beatapi') {
           await this.metadataService.patch(
             metadataId,
@@ -641,14 +650,7 @@ export class VideoGenerationExecutionService {
           attempt.error = error;
           // A timeout, a missing job id, or a terminal failure after acceptance
           // is never evidence that another POST would be safe.
-          const refused =
-            target.provider === 'replicate'
-              ? isReplicateQuotaError(error) &&
-                (error.statusCode === 402 || error.statusCode === 429)
-              : target.provider === 'fal' &&
-                ((error instanceof FalOutOfCreditError &&
-                  !!error.providerBalance) ||
-                  (isAxiosError(error) && error.response?.status === 429));
+          const refused = isOfferRefusal(target.provider, error);
           if (
             !refused ||
             context.abortSignal?.aborted ||
@@ -971,4 +973,19 @@ export class VideoGenerationExecutionService {
       userId: params.userId,
     });
   }
+}
+
+function isOfferRefusal(provider: string, error: unknown): boolean {
+  if (provider === 'replicate')
+    return (
+      isReplicateQuotaError(error) &&
+      (error.statusCode === 402 || error.statusCode === 429)
+    );
+  if (provider === 'heygen')
+    return error instanceof HeyGenSubmissionRejectedError;
+  return (
+    provider === 'fal' &&
+    ((error instanceof FalOutOfCreditError && !!error.providerBalance) ||
+      (isAxiosError(error) && error.response?.status === 429))
+  );
 }

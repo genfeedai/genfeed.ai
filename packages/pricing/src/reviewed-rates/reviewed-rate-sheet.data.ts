@@ -2542,10 +2542,44 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-10-06T21:45:00.000Z',
   },
   {
-    // fal model page (read 2026-11-24), regular price: $0.02 per second at 480p
-    // and 768p, $0.06 at 1080p and 2K. The page still carries a 50% promotion
-    // that ended 2026-10-31. Text, image and reference endpoints bill alike;
-    // the dispatch adapter picks the endpoint from the media given.
+    // HeyGen Video 1 text and first-frame requests only.
+    endpoint: 'heygen/heygen-video-1',
+    provider: 'heygen',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.02,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.035,
+        when: { resolution: '768p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.075,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.075,
+        when: { resolution: '2k' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl:
+      'https://help.heygen.com/en/articles/10060327-heygen-api-pricing-credits-explained',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
     endpoint: 'heygen/heygen-video/text-to-video',
     provider: 'fal',
     rates: [
@@ -2559,27 +2593,27 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.02,
+        unitPriceUsd: 0.035,
         when: { resolution: '768p' },
         isPerOutput: true,
       },
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.06,
+        unitPriceUsd: 0.075,
         when: { resolution: '1080p' },
         isPerOutput: true,
       },
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.06,
+        unitPriceUsd: 0.075,
         when: { resolution: '2k' },
         isPerOutput: true,
       },
     ],
     sourceUrl: 'https://fal.ai/models/heygen/heygen-video/text-to-video',
-    verifiedAt: '2026-11-24T11:30:00.000Z',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
   },
   {
     endpoint: 'minimax/h3-max/text-to-video',

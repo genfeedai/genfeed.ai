@@ -55,7 +55,7 @@ export class HeyGenVideoGenerationProviderAdapter
     ];
     const videoUrls = httpsUrls(params.promptParams.reference_video_urls);
     const duration =
-      params.duration ?? optionalInteger(params.promptParams.duration);
+      optionalInteger(params.promptParams.duration) ?? params.duration;
     const seed = optionalInteger(params.promptParams.seed);
     const externalId = await this.heyGenService.submitModelVideo({
       apiKeyOverride: params.apiKeyOverride,
@@ -63,7 +63,7 @@ export class HeyGenVideoGenerationProviderAdapter
       ...(duration === undefined ? {} : { duration }),
       imageUrls,
       onProviderSubmissionStarted: params.onProviderSubmissionStarted,
-      prompt: params.prompt,
+      prompt: optionalString(params.promptParams.prompt) ?? params.prompt,
       resolution: optionalString(params.promptParams.resolution),
       ...(seed === undefined ? {} : { seed }),
       videoUrls,

@@ -6,6 +6,7 @@ import { VideoGenerationExecutionService } from '@api/collections/videos/service
 import type { StoredMediaFinalizationObserver } from '@api/endpoints/webhooks/webhooks.service';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
+import { HEYGEN_SCHEMA_FIXTURES } from '@api/seeds/fixtures/heygen-rate-schemas';
 import {
   BeatApiConfirmedFailureError,
   BeatApiSubmissionUncertainError,
@@ -238,6 +239,91 @@ describe('VideoGenerationExecutionService', () => {
         'ingredient-1',
         'org-1',
       );
+    },
+  );
+  it.each(['heygen', 'fal'])(
+    'preserves the first frame and spoken prompt on a %s refusal for HeyGen Video 1',
+    async (primary) => {
+      const state = createHarness();
+      const key = 'fal/heygen/heygen-video/text-to-video';
+      const direct = 'heygen/heygen-video-1';
+      const fal = {
+        offerId: 'fal',
+        provider: 'fal',
+        endpoint: key.slice(4),
+        executionModelKey: key,
+        rateVersion: 'v1',
+      };
+      const heygen = {
+        offerId: 'heygen',
+        provider: 'heygen',
+        endpoint: direct,
+        executionModelKey: direct,
+        rateVersion: 'v1',
+      };
+      const [first, second] = primary === 'fal' ? [fal, heygen] : [heygen, fal];
+      state.metadataService.prisma.modelProviderOffer.findFirst.mockImplementation(
+        async ({ where }) => ({
+          model: { pinnedProvider: null },
+          executionModel: {
+            provider: where.id,
+            endpoint: where.id === 'fal' ? fal.endpoint : direct,
+            reviewedProviderContractVersion: 'v1',
+            providerInputSchema:
+              HEYGEN_SCHEMA_FIXTURES[direct].openapi.components.schemas.Input,
+          },
+        }),
+      );
+      const common = {
+        prompt: 'She says "Hello".',
+        duration: 10,
+        resolution: '1080p',
+        prompt_enhancement: 'disabled',
+      };
+      const frame = 'https://example.org/still.jpg';
+      const preparedFalDispatch = {
+        endpoint: 'heygen/heygen-video/image-to-video',
+        input: { ...common, image_url: frame },
+      };
+      const modelQuote = {
+        credits: 90,
+        quantities: { duration: 10 },
+        rateVersion: 'v1',
+        routedDispatch: { ...first, fallback: second },
+      };
+      const context = buildContext({
+        model: key,
+        preparedFalDispatch,
+        request: { creditsConfig: { modelQuote } } as never,
+      });
+      const requests: Record<string, unknown>[] = [];
+      state.providerDispatchService.dispatch.mockImplementation(
+        async (params) => {
+          await params.onProviderSubmissionStarted();
+          requests.push(params);
+          if (params.modelProvider === primary)
+            throw primary === 'heygen'
+              ? new HeyGenSubmissionRejectedError()
+              : new FalOutOfCreditError({ isCustomerKey: false });
+          return {
+            completion: 'polling',
+            externalId: 'accepted',
+            provider: second.provider,
+          };
+        },
+      );
+      await state.service.execute(context);
+      expect(requests.map((r) => r.modelProvider)).toEqual([
+        primary,
+        second.provider,
+      ]);
+      expect(
+        requests.find((r) => r.modelProvider === 'fal')?.preparedFalDispatch,
+      ).toEqual(preparedFalDispatch);
+      expect(
+        requests.find((r) => r.modelProvider === 'heygen')?.promptParams,
+      ).toEqual({ ...common, image: frame });
+      expect(context.modelProvider).toBe(second.provider);
     },
   );
   it.each(['replicate', 'fal'])(
