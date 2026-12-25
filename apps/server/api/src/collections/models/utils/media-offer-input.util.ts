@@ -4,22 +4,6 @@ import { z } from 'zod';
 
 const url = z.url({ protocol: /^https$/ });
 const ratio = z.enum(['16:9', '9:16', '1:1', '21:9']);
-const banana = {
-  prompt: z.string().min(3).max(50000),
-  aspect_ratio: z.enum([
-    '21:9',
-    '16:9',
-    '3:2',
-    '4:3',
-    '5:4',
-    '1:1',
-    '4:5',
-    '3:4',
-    '2:3',
-    '9:16',
-  ]),
-  output_format: z.enum(['jpeg', 'png']),
-};
 const kling = {
   prompt: z.string().min(1).max(26000),
   duration: z.int().min(3).max(30),
@@ -39,11 +23,6 @@ const h3 = {
 // Closed, reviewed intersections. Persist the same limits used at quote time,
 // even when discovery later replaces a provider's full input schema.
 export const MEDIA_OFFER_INPUTS = {
-  [MEDIA_OFFERS.NANO_BANANA.endpoint]: z.strictObject(banana),
-  [MEDIA_OFFERS.NANO_BANANA_EDIT.endpoint]: z.strictObject({
-    ...banana,
-    image_urls: z.array(url).min(1).max(3),
-  }),
   [MEDIA_OFFERS.KLING_V4_TEXT.endpoint]: z.strictObject({
     ...kling,
     aspect_ratio: ratio,
@@ -92,23 +71,9 @@ export function mapMediaOfferInput(
     return null;
   const schema =
     MEDIA_OFFER_INPUTS[endpoint as keyof typeof MEDIA_OFFER_INPUTS];
+  if (!schema) return null;
   let mapped: Record<string, unknown>;
-  if (
-    endpoint === MEDIA_OFFERS.NANO_BANANA.endpoint ||
-    endpoint === MEDIA_OFFERS.NANO_BANANA_EDIT.endpoint
-  ) {
-    if (
-      (request.outputs ?? 1) !== 1 ||
-      (request.references && !input.image_input)
-    )
-      return null;
-    const { image_input, output_format, ...fields } = input;
-    mapped = {
-      ...fields,
-      output_format: output_format === 'jpg' ? 'jpeg' : output_format,
-      ...(image_input !== undefined ? { image_urls: image_input } : {}),
-    };
-  } else if (endpoint.startsWith('kling/')) {
+  if (endpoint.startsWith('kling/')) {
     const { start_image, end_image, aspect_ratio, resolution, ...fields } =
       input;
     if (request.references && !start_image) return null;

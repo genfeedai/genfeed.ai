@@ -17,6 +17,16 @@ async function referencesErrorsFor(referenceCount: number) {
 }
 
 describe('CreateImageDto', () => {
+  it('documents the active cloud default for image requests', () => {
+    expect(
+      Reflect.getMetadata(
+        'swagger/apiModelProperties',
+        CreateImageDto.prototype,
+        'model',
+      ),
+    ).toMatchObject({ default: 'google/nano-banana-2.1' });
+  });
+
   it('should be defined', () => {
     expect(CreateImageDto).toBeDefined();
   });

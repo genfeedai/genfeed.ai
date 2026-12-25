@@ -1178,3 +1178,17 @@ it('ranks H3 by expense while preserving the previous customer rate and native c
     }),
   ).toMatchObject({ provider: 'replicate' });
 });
+
+it.each([
+  'openai/gpt-image-1.5',
+  'fal-ai/gpt-image-2',
+  'google/nano-banana',
+  'fal-ai/nano-banana/edit',
+])('cannot quote the retired route %s', async (key) => {
+  const prisma = asPrismaService({
+    model: { findFirst: vi.fn().mockResolvedValue(null) },
+  });
+  await expect(
+    findModelProviderOfferQuote(prisma, key, 'org', {}),
+  ).rejects.toThrow('was retired. Pick a new model');
+});

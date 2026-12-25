@@ -50,8 +50,8 @@ export interface SystemModelPin {
   usedBy: string;
 }
 
-// The extension sends an unqualified key to the reply image endpoint.
-export const EXTENSION_REPLY_IMAGE_MODEL = 'gpt-image-1';
+export const EXTENSION_REPLY_IMAGE_MODEL =
+  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_LITE;
 
 export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
   {
@@ -320,16 +320,17 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
   },
   {
     area: 'Image',
-    checkedAgainst: 'OpenAI models page',
+    checkedAgainst:
+      'Replicate Nano Banana 2 Lite and the image registry, 2026-12-25',
     id: 'extension',
     modelKey: EXTENSION_REPLY_IMAGE_MODEL,
-    modelLabel: 'GPT Image 1',
-    note: 'OpenAI now lists GPT-Image-2.5 and 2.6, and our catalog already has GPT Image 2.5 Flare and Sunburst. Hard-coded in the extension, so an old extension keeps asking for it.',
+    modelLabel: 'Nano Banana 2 Lite',
+    note: 'One square reply image. Older extensions send an unregistered model key.',
     operation: 'Extension reply image',
     pinnedIn: 'apps/extension/src/background.ts',
-    provider: ModelProvider.GENFEED_AI,
+    provider: ModelProvider.REPLICATE,
     route: 'Genfeed API',
-    status: SystemModelPinStatus.UPGRADE,
+    status: SystemModelPinStatus.CURRENT,
     usedBy: 'Chrome extension reply with image',
   },
   {

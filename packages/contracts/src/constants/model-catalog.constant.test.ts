@@ -259,26 +259,29 @@ describe('UNIFIED_MODEL_CATALOG', () => {
     ).toBe(ModelLifecycle.LEGACY);
   });
 
-  it('keeps GPT Image 1.5 selectable as legacy and GPT Image 2 in the main list', () => {
-    const image15 = UNIFIED_MODEL_CATALOG.find(
-      (entry) => entry.key === MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_1_5,
-    );
-    const image2 = UNIFIED_MODEL_CATALOG.find(
-      (entry) => entry.key === MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_2,
-    );
-
-    expect(image15).toMatchObject({
-      isActive: true,
-      isPublic: true,
-      label: 'GPT Image 1.5',
-      lifecycle: ModelLifecycle.LEGACY,
-    });
-    expect(image2).toMatchObject({
-      isActive: true,
-      isPublic: true,
-      label: 'GPT Image 2',
-      lifecycle: ModelLifecycle.AVAILABLE,
-    });
+  it.each([
+    MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+    MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_1_5,
+    MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_2,
+    MODEL_KEYS.FAL_GPT_IMAGE_2,
+  ])('keeps %s only for historical records', (key) => {
+    for (const production of [true, false]) {
+      expect(
+        getModelCatalogForDeployment(production).find((row) => row.key === key),
+      ).toMatchObject({
+        isActive: false,
+        isDefault: false,
+        isHighlighted: false,
+        isPublic: false,
+        lifecycle: ModelLifecycle.RETIRED,
+      });
+    }
+    expect(
+      MODEL_PROVIDER_ASSOCIATIONS.flatMap((route) => [
+        route.modelKey,
+        route.executionModelKey,
+      ]),
+    ).not.toContain(key);
   });
 
   it('activates GPT Image 2.5 Flare and Sunburst as curated Replicate image rows', () => {
@@ -975,7 +978,6 @@ describe('model version lifecycle', () => {
     for (const key of [
       MODEL_KEYS.FAL_SEEDANCE_2_0,
       MODEL_KEYS.FAL_ELEVEN_LABS_TTS,
-      MODEL_KEYS.FAL_GPT_IMAGE_2,
       MODEL_KEYS.FAL_RECRAFT_V4_PRO,
       MODEL_KEYS.FAL_KLING_VIDEO_V3_PRO,
       MODEL_KEYS.FAL_PIXVERSE_V6,

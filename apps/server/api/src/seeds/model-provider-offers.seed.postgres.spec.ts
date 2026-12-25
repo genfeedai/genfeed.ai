@@ -1,14 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { findModelProviderOfferQuote } from '@api/collections/models/utils/model-provider-offer-quote.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { UNIFIED_MODEL_CATALOG } from '@genfeedai/contracts/constants';
 import {
   REVIEWED_RATE_SHEET_ENTRIES,
   setRuntimeMarginMultiplier,
 } from '@genfeedai/pricing';
 import { type Prisma, PrismaClient } from '@genfeedai/prisma';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { ModelCatalogSeedService } from './model-catalog-seed.service';
 import {
   FLIQ_SEEDANCE_INPUT_SCHEMA,
   seedProviderOfferAssociations,
@@ -91,6 +95,256 @@ describe.skipIf(!connectionString)(
       ]);
     }
 
+    it('installs a missing replacement without displacing an inactive default or duplicating a registered endpoint', async () => {
+      await inRolledBackDatabase(async (db, seed) => {
+        const service = new ModelCatalogSeedService(
+          seed,
+          createMockLogger(),
+          asConfigService({ get: () => 'production' }),
+        );
+        const active = 'google/nano-banana-2.1';
+        const alias = 'fal/openai/gpt-image-2';
+        await db.model.create({
+          data: {
+            category: 'image',
+            label: 'Image',
+            isActive: false,
+            isDefault: true,
+            key: alias,
+            endpoint: 'openai/gpt-image-2',
+            provider: 'fal',
+          },
+        });
+        await service.reconcileCatalog(
+          UNIFIED_MODEL_CATALOG.filter((entry) =>
+            [active, 'fal-ai/gpt-image-2'].includes(entry.key),
+          ),
+        );
+        expect(
+          await db.model.findUnique({ where: { key: alias } }),
+        ).toMatchObject({ isDefault: true });
+        expect(
+          await db.model.findUnique({ where: { key: active } }),
+        ).toMatchObject({ isDefault: false });
+        expect(await service.retireImageRegistrations()).toBe(2);
+        expect(
+          await db.model.findUnique({ where: { key: alias } }),
+        ).toMatchObject({ isDefault: false, lifecycle: 'RETIRED' });
+        expect(
+          await db.model.findUnique({ where: { key: active } }),
+        ).toMatchObject({ isDefault: true });
+      });
+    });
+
+    it('retires inactive public models with approved contracts, including the original Gemini image alias', async () => {
+      await inRolledBackDatabase(async (db, seed) => {
+        const service = new ModelCatalogSeedService(
+          seed,
+          createMockLogger(),
+          asConfigService({ get: () => 'production' }),
+        );
+        const keys = [
+          'google/gemini-2.5-flash-image',
+          'google/nano-banana',
+          'openai/gpt-image-1.5',
+          'openai/gpt-image-2',
+        ];
+        for (const key of keys) {
+          await db.model.create({
+            data: {
+              key,
+              endpoint: key,
+              provider: 'replicate',
+              category: 'image',
+              label: key,
+              isActive: false,
+              isPublic: true,
+              lifecycle:
+                key === 'openai/gpt-image-1.5' ? 'RETIRED' : 'AVAILABLE',
+              reviewStatus: 'approved',
+              reviewedProviderContractVersion: 'receipt-v1',
+            },
+          });
+        }
+        expect(await service.retireImageRegistrations()).toBe(keys.length);
+        for (const key of keys) {
+          expect(await db.model.findUnique({ where: { key } })).toMatchObject({
+            isPublic: false,
+            isActive: false,
+            lifecycle: 'RETIRED',
+            reviewStatus: 'approved',
+            reviewedProviderContractVersion: 'receipt-v1',
+          });
+        }
+      });
+    });
+
+    it('retires inactive public aliases without clearing a live pin or unrelated hidden models', async () => {
+      await inRolledBackDatabase(async (db, seed) => {
+        const service = new ModelCatalogSeedService(
+          seed,
+          createMockLogger(),
+          asConfigService({ get: () => 'production' }),
+        );
+        const active = 'google/nano-banana-3';
+        const base = {
+          category: 'image',
+          label: 'Image',
+          isActive: true,
+          isPublic: true,
+          provider: 'replicate',
+        };
+        await db.model.create({
+          data: { ...base, key: active, endpoint: active, isDefault: true },
+        });
+        await db.model.create({
+          data: {
+            ...base,
+            key: 'fal/openai/gpt-image-2/edit',
+            endpoint: 'openai/gpt-image-2/edit',
+            provider: 'fal',
+            isActive: false,
+          },
+        });
+        await db.model.create({
+          data: {
+            ...base,
+            key: 'hidden',
+            endpoint: 'hidden',
+            cost: 0,
+            isPublic: false,
+          },
+        });
+        expect(await service.retireImageRegistrations()).toBe(1);
+        expect(
+          await db.model.findUnique({ where: { key: active } }),
+        ).toMatchObject({ isDefault: true, isActive: true });
+        expect(
+          await db.model.findUnique({
+            where: { key: 'fal/openai/gpt-image-2/edit' },
+          }),
+        ).toMatchObject({
+          lifecycle: 'RETIRED',
+          isPublic: false,
+          isActive: false,
+        });
+        expect(
+          await db.model.findUnique({ where: { key: 'hidden' } }),
+        ).toMatchObject({
+          lifecycle: 'AVAILABLE',
+          isPublic: false,
+          isActive: true,
+        });
+      });
+    });
+
+    it.each([
+      'openai/gpt-image-1.5',
+      'openai/gpt-image-2',
+      'google/nano-banana',
+    ])(
+      'moves only the platform default from %s and preserves receipts and unrelated registrations',
+      async (key) => {
+        await inRolledBackDatabase(async (db, seed) => {
+          const service = new ModelCatalogSeedService(
+            seed,
+            createMockLogger(),
+            asConfigService({ get: () => 'production' }),
+          );
+          const active = 'google/nano-banana-2.1';
+          const base = {
+            category: 'image',
+            isActive: true,
+            isPublic: true,
+            isHighlighted: true,
+            label: 'Image',
+          };
+          const original = await db.model.create({
+            data: {
+              ...base,
+              provider: 'replicate',
+              key,
+              endpoint: key,
+              isDefault: true,
+              cost: 18,
+              reviewedProviderContractVersion: 'receipt-v1',
+            },
+          });
+          const other = await db.model.create({
+            data: {
+              ...base,
+              isPublic: false,
+              operatorOverriddenFields: ['isActive'],
+              key: 'fal-ai/nano-banana/edit',
+              endpoint: 'fal-ai/nano-banana/edit',
+              provider: 'fal',
+              isProviderVariant: true,
+            },
+          });
+          await db.modelProviderOffer.create({
+            data: { modelId: original.id, executionModelId: other.id },
+          });
+          await db.model.create({
+            data: {
+              ...base,
+              key: active,
+              provider: 'replicate',
+              endpoint: active,
+              lifecycle: 'RECOMMENDED',
+            },
+          });
+          await db.model.create({
+            data: {
+              ...base,
+              key: 'fal/openai/gpt-image-2.6/flare/text-to-image',
+              provider: 'fal',
+              endpoint: 'openai/gpt-image-2.6/flare/text-to-image',
+            },
+          });
+          const catalog = UNIFIED_MODEL_CATALOG.filter((entry) =>
+            [key, active].includes(entry.key),
+          );
+          await service.reconcileCatalog(catalog);
+          expect(await db.model.findUnique({ where: { key } })).toMatchObject({
+            isDefault: true,
+            isActive: true,
+          });
+          expect(await service.retireImageRegistrations()).toBe(4);
+          await service.reconcileCatalog(catalog);
+          expect(await service.retireImageRegistrations()).toBe(0);
+          const retired = {
+            isDefault: false,
+            isActive: false,
+            isPublic: false,
+            isHighlighted: false,
+            lifecycle: 'RETIRED',
+          };
+          expect(await db.model.findUnique({ where: { key } })).toMatchObject({
+            ...retired,
+            id: original.id,
+            cost: 18,
+            reviewedProviderContractVersion: 'receipt-v1',
+          });
+          expect(
+            await db.model.findUnique({ where: { id: other.id } }),
+          ).toMatchObject(retired);
+          expect(
+            await db.modelProviderOffer.findFirst({
+              where: { modelId: original.id },
+            }),
+          ).toMatchObject({ isActive: false });
+          expect(
+            await db.model.findUnique({ where: { key: active } }),
+          ).toMatchObject({ isActive: true, isDefault: true });
+          expect(
+            await db.model.findUnique({
+              where: { key: 'fal/openai/gpt-image-2.6/flare/text-to-image' },
+            }),
+          ).toMatchObject({ isActive: true, isDefault: false });
+        });
+      },
+    );
+
     it('registers the provider models once, with Replicate Kling hidden and Fliq off', async () => {
       const result = await inRolledBackDatabase(async (db, seed) => ({
         first: await seedProviderOfferRegistrations(seed),
@@ -110,9 +364,9 @@ describe.skipIf(!connectionString)(
         }),
       }));
 
-      // Two switches, five BeatAPI models, five Fliq, fifteen fal and two Replicate.
+      // Two switches, five BeatAPI models, five Fliq, thirteen fal and two Replicate.
       expect(result).toEqual({
-        first: 29,
+        first: 27,
         kling: {
           isActive: true,
           isPublic: false,
@@ -535,10 +789,10 @@ describe.skipIf(!connectionString)(
         };
       });
 
-      // The BeatAPI switch and models, four Fliq, fifteen fal and two Replicate are new. The
+      // The BeatAPI switch and models, four Fliq, thirteen fal and two Replicate are new. The
       // operator's Fliq switch and Seedance 2.0 model state survive.
       expect(result).toEqual({
-        written: 27,
+        written: 25,
         state: [
           { isActive: true },
           {

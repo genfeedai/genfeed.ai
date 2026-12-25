@@ -2,14 +2,18 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
 import { ModelLifecycle } from '@genfeedai/contracts';
 import {
+  CLOUD_QUALITY_IMAGE_MODEL_KEY,
   getModelCatalogForDeployment,
   isRetiredAgentChatModel,
+  isRetiredImageModel,
   type ModelCatalogSeedEntry,
+  RETIRED_IMAGE_ENDPOINTS,
   shouldUseLowestCostModelDefaults,
 } from '@genfeedai/contracts/constants';
 import type { Prisma } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
+import { platformTenantProof } from '@libs/prisma/platform-scope';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -202,10 +206,102 @@ export class ModelCatalogSeedService {
   }
 
   /**
-   * Switch off the registry rows the catalog no longer offers. The sync never
-   * touches `isActive`, `isPublic` or `isHighlighted` on an existing row, so a
-   * row seeded live before the catalog retired it stays live. Two kinds are
-   * reconciled:
+   * Run after the replacement catalog, prices and shipped presets are ready.
+   * Keep the original rows and contracts for history. Only a platform pin
+   * moves. A failure to install its replacement rolls back the retirement.
+   */
+  async retireImageRegistrations(): Promise<number> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        // tenant-scope-ignore: platform registry only, including hidden provider variants
+        // sql-risk-audit: ignore unbounded-read -- filtered by the retired image endpoint families
+        const rows = await tx.model.findMany({
+          where: {
+            AND: platformTenantProof(),
+            organizationId: null,
+            isDeleted: false,
+            OR: RETIRED_IMAGE_ENDPOINTS.flatMap((endpoint) => [
+              ...[endpoint, `fal/${endpoint}`].flatMap((key) => [
+                { key },
+                { key: { startsWith: `${key}/` } },
+                { key: { startsWith: `${key}:` } },
+              ]),
+              { endpoint },
+              { endpoint: { startsWith: `${endpoint}/` } },
+              { endpoint: { startsWith: `${endpoint}:` } },
+            ]),
+          },
+          select: { id: true, category: true, isDefault: true },
+        });
+        if (!rows.length) return 0;
+        const ids = rows.map((row) => row.id);
+        const offers = await tx.modelProviderOffer.updateMany({
+          where: {
+            isActive: true,
+            OR: [{ modelId: { in: ids } }, { executionModelId: { in: ids } }],
+          },
+          data: { isActive: false },
+        });
+        // tenant-scope-ignore: never rewrite tenant choices or remove historical rows
+        const retired = await tx.model.updateMany({
+          where: {
+            AND: platformTenantProof(),
+            id: { in: ids },
+            organizationId: null,
+            isDeleted: false,
+            OR: [
+              { lifecycle: { not: ModelLifecycle.RETIRED } },
+              { isActive: true },
+              { isDefault: true },
+              { isPublic: true },
+              { isHighlighted: true },
+            ],
+          },
+          data: {
+            isActive: false,
+            isDefault: false,
+            isPublic: false,
+            isHighlighted: false,
+            lifecycle: ModelLifecycle.RETIRED,
+          },
+        });
+        let written = offers.count + retired.count;
+        for (const row of rows.filter((entry) => entry.isDefault)) {
+          const replacement =
+            row.category === 'image'
+              ? CLOUD_QUALITY_IMAGE_MODEL_KEY
+              : this.resolveSeedCatalog().find(
+                  (entry) => entry.category === row.category && entry.isDefault,
+                )?.key;
+          if (!replacement)
+            throw new Error(`No replacement default for ${row.category}`);
+          // tenant-scope-ignore: the replacement is a platform category default
+          await tx.model.update({
+            where: {
+              AND: platformTenantProof(),
+              key: replacement,
+              category: row.category,
+              organizationId: null,
+              isDeleted: false,
+              isActive: true,
+              isPublic: true,
+              isProviderVariant: false,
+              isLegacy: false,
+              lifecycle: ModelLifecycle.RECOMMENDED,
+            },
+            data: { isDefault: true },
+          });
+          written++;
+        }
+        return written;
+      },
+      { isolationLevel: 'Serializable' },
+    );
+  }
+
+  /**
+   * Manual cleanup, separate from terminal image retirement during deploy.
+   * Two kinds of registry rows are reconciled:
    * - a catalog RETIRED row, always;
    * - any other catalog row seeded inactive, only while the stored row is
    *   unpriced (cost 0), so a model an operator priced and switched on by hand
@@ -376,10 +472,6 @@ export class ModelCatalogSeedService {
   /**
    * Whether an *existing* row should have `isDefault` written on this sync.
    *
-   * `undefined` means "leave it alone" — the catalog doesn't name this key as
-   * the category default, so touching the field here could demote an admin's
-   * own pin of this exact row (Settings → Models, PATCH `/models/:id`).
-   *
    * When the catalog does name this key as the default, the seed still only
    * self-heals: it reclaims the pin when the category has no usable
    * (active, non-deleted, non-legacy) default at all, and otherwise leaves
@@ -389,11 +481,7 @@ export class ModelCatalogSeedService {
    */
   private async resolveUpdateIsDefault(
     entry: ModelCatalogSeedEntry,
-  ): Promise<boolean | undefined> {
-    if (!entry.isDefault) {
-      return undefined;
-    }
-
+  ): Promise<boolean> {
     // tenant-scope-ignore: platform registry has no organizationId
     const activeDefault = await this.prisma.model.findFirst({
       select: { key: true },
@@ -464,6 +552,41 @@ export class ModelCatalogSeedService {
     // Retirement is terminal, even for a catalog default or a zero-cost
     // draft that first curation would otherwise switch back on.
     if (existingRow?.lifecycle === ModelLifecycle.RETIRED) return 'unchanged';
+    // The deploy finalizer retires all registrations and their defaults together.
+    if (isRetiredImageModel(entry.key)) {
+      if (existingRow) return 'unchanged';
+      // A discovered alias can already own this unique provider endpoint.
+      // Keep that row's identity and let the finalizer retire it in place.
+      // tenant-scope-ignore: platform provider registration
+      const alias = await this.prisma.model.findFirst({
+        where: {
+          AND: platformTenantProof(),
+          organizationId: null,
+          provider: entry.provider,
+          endpoint: createData.endpoint,
+        },
+        select: { id: true },
+      });
+      if (alias) return 'unchanged';
+    }
+    // Even an inactive pin occupies the unique default slot. Install a missing
+    // replacement without claiming the slot before the transaction.
+    if (entry.category === 'image' && entry.isDefault) {
+      // tenant-scope-ignore: platform category default only
+      const pin = await this.prisma.model.findFirst({
+        where: {
+          AND: platformTenantProof(),
+          organizationId: null,
+          category: entry.category,
+          isDeleted: false,
+          isDefault: true,
+        },
+        select: { key: true, endpoint: true },
+      });
+      if (isRetiredImageModel(pin?.key) || isRetiredImageModel(pin?.endpoint)) {
+        createData.isDefault = false;
+      }
+    }
 
     // Fields an operator edited on this row stay theirs: the sync stops
     // writing them, so an approval or correction survives the next deploy.
@@ -486,11 +609,13 @@ export class ModelCatalogSeedService {
     };
 
     if (!existingRow) {
-      if (entry.isDefault) {
+      if (createData.isDefault) {
         await this.demoteOtherCategoryDefaults(entry);
       }
     } else {
-      const targetIsDefault = await this.resolveUpdateIsDefault(entry);
+      const targetIsDefault = createData.isDefault
+        ? await this.resolveUpdateIsDefault(entry)
+        : undefined;
       const isDiscoveredDraft = existingRow.isDiscovered === true;
       // A superadmin rejection leaves `isDiscovered` true. Curating it would flip
       // it to routable (the router gates on `!isDiscovered`), undoing the review.
