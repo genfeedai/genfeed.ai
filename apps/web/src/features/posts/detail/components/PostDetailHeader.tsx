@@ -187,7 +187,7 @@ export default function PostDetailHeader({
   const overflow = useMemo(() => {
     const actions: CollectionOverflowAction[] = [];
 
-    if (post.platformUrl) {
+    if (post.platformUrl && !post.removedFromPlatformAt) {
       actions.push({
         href: post.platformUrl,
         icon: <ExternalLink className="size-4" />,

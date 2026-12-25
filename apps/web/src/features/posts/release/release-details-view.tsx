@@ -221,7 +221,9 @@ export default function ReleaseDetailsView({
               accountHealth,
               target.credentialId,
             );
-            const hasPermalink = Boolean(target.url);
+            const hasPermalink = Boolean(
+              target.url && !target.removedFromPlatformAt,
+            );
 
             return (
               <article
@@ -236,6 +238,9 @@ export default function ReleaseDetailsView({
                     executionState={target.executionState}
                     isConvertingVideo={target.isConvertingVideo}
                     isProviderDraft={target.isProviderDraft}
+                    isRemovedFromPlatform={Boolean(
+                      target.removedFromPlatformAt,
+                    )}
                     platform={target.platform}
                   />
                   {target.executionState !== TargetExecutionState.FAILED && (

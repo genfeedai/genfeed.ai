@@ -1115,6 +1115,11 @@
     "askAgent": "Demander à l’agent"
   },
   "postDetailInspector": {
+    "removed": {
+      "title": "Supprimé sur {platform}",
+      "titleGeneric": "Supprimé sur tous les canaux",
+      "description": "{platform} n’avait plus cette publication le {date}. Elle n’apparaît plus sur vos pages publiques Genfeed et ses vues comptent toujours dans vos totaux. Si la publication revient sur {platform}, elle reviendra ici aussi."
+    },
     "tabsLabel": "Sections de la publication",
     "tabs": {
       "publish": "Publier",

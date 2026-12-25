@@ -90,6 +90,18 @@ describe('buildPostsTableColumns status', () => {
     expect(screen.getByText(label)).toBeInTheDocument();
   });
 
+  it('says a published post is gone from its network', () => {
+    renderStatus({
+      platform: Platform.INSTAGRAM,
+      removedFromPlatformAt: '2026-12-24T12:00:00.000Z',
+      status: PostStatus.PUBLIC,
+      targetExecutionState: TargetExecutionState.PUBLISHED,
+    });
+
+    expect(screen.getByText('Removed on Instagram')).toBeInTheDocument();
+    expect(screen.queryByText(/published/i)).not.toBeInTheDocument();
+  });
+
   it('says a scheduled post is still converting its video', () => {
     renderStatus({
       isConvertingVideo: true,

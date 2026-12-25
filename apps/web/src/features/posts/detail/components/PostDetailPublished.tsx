@@ -1,7 +1,10 @@
 'use client';
 
-import { useTranslations } from 'next-intl';
+import { formatPlatformLabel } from '@genfeedai/contracts';
+import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
+import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { useRemovedFromPlatformLabel } from '@/features/posts/shared/use-removed-from-platform-label';
 import PublishedPostPerformance from './PublishedPostPerformance';
 
 export interface PostDetailPublishedProps {
@@ -11,6 +14,9 @@ export interface PostDetailPublishedProps {
   /** The post's comments, nested under it. */
   comments?: ReactNode;
   isProviderDraftDelivered?: boolean;
+  platform?: string | null;
+  /** When its network was found to no longer have the post. */
+  removedAt?: string | null;
 }
 
 /**
@@ -24,11 +30,31 @@ export default function PostDetailPublished({
   post,
   comments,
   isProviderDraftDelivered = false,
+  platform,
+  removedAt,
 }: PostDetailPublishedProps) {
   const translate = useTranslations('pages.posts.detail');
+  const locale = useLocale();
+  const removedLabel = useRemovedFromPlatformLabel();
+  const translateInspector = useTranslations('ui.postDetailInspector');
+  const platformLabel =
+    formatPlatformLabel(platform) ?? translateInspector('unknownPlatform');
 
   return (
     <div className="space-y-6" data-testid="post-detail-published">
+      {removedAt ? (
+        <Alert variant="warning">
+          <AlertTitle>{removedLabel(platform)}</AlertTitle>
+          <AlertDescription>
+            {translateInspector('removed.description', {
+              date: new Intl.DateTimeFormat(locale, {
+                dateStyle: 'long',
+              }).format(new Date(removedAt)),
+              platform: platformLabel,
+            })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {!isProviderDraftDelivered ? (
         <PublishedPostPerformance postId={postId} />
       ) : null}

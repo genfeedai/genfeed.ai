@@ -108,6 +108,22 @@ describe('TargetPreview', () => {
     expect(screen.queryByText('Published')).not.toBeInTheDocument();
   });
 
+  it('shows a post its network lost as removed, not as published', () => {
+    render(
+      <TargetPreview
+        credential={makeCredential({ platform: CredentialPlatform.INSTAGRAM })}
+        release={makeRelease()}
+        target={makeTarget({
+          executionState: TargetExecutionState.PUBLISHED,
+          platform: CredentialPlatform.INSTAGRAM,
+          removedFromPlatformAt: '2026-12-24T12:00:00.000Z',
+        })}
+      />,
+    );
+    expect(screen.getByText('Removed on Instagram')).toBeInTheDocument();
+    expect(screen.queryByText('Published')).not.toBeInTheDocument();
+  });
+
   it('falls back to a neutral card for a platform with no dedicated renderer', () => {
     render(
       <TargetPreview

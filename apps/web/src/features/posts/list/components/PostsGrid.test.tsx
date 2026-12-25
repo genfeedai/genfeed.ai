@@ -244,6 +244,29 @@ describe('PostsGrid', () => {
     expect(screen.queryByText(/^posted$/i)).not.toBeInTheDocument();
   });
 
+  it('reads as removed, not Posted, once the network lost the post', () => {
+    render(
+      <PostsGrid
+        posts={[
+          {
+            ...basePost,
+            platform: Platform.INSTAGRAM,
+            removedFromPlatformAt: '2026-12-24T12:00:00.000Z',
+            status: PostStatus.PUBLIC,
+            targetExecutionState: TargetExecutionState.PUBLISHED,
+          } as IPost,
+        ]}
+        onPostEvaluated={vi.fn()}
+        primaryAction={primaryAction}
+        secondaryActions={[]}
+      />,
+    );
+
+    // The stubbed translator in this file renders the message key.
+    expect(screen.getByText('removed.title')).toBeInTheDocument();
+    expect(screen.queryByText(/^posted$/i)).not.toBeInTheDocument();
+  });
+
   it('renders compact rows without thumbnails and promotes retry for a failed post', () => {
     const retry = {
       key: 'retry',

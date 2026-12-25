@@ -17,7 +17,9 @@ export interface PublishingContentThumbnailProps {
 export interface PublishingContentStatusProps {
   /** The provider holds it as a draft: the badge says so instead of the status. */
   isProviderDraft?: boolean;
-  /** Where the provider draft is; left out when its channels differ. */
+  /** Its networks no longer have it: the badge says so instead of the status. */
+  isRemovedFromPlatform?: boolean;
+  /** The platform the badge names; left out when its channels differ. */
   platform?: string;
   status: string;
   publishedAt?: string | null;

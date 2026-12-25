@@ -9,14 +9,10 @@ vi.mock('./PublishedPostPerformance', () => ({
   ),
 }));
 
-vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) =>
-    ({
-      performance: 'Performance',
-      publishedThread: 'Published thread',
-      deliveredDraftThread: 'Delivered draft',
-    })[key] ?? key,
-}));
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
+});
 
 describe('PostDetailPublished', () => {
   it('shows the performance numbers above the published post', () => {
@@ -50,6 +46,37 @@ describe('PostDetailPublished', () => {
     expect(
       screen.queryByRole('region', { name: 'Performance' }),
     ).toBeInTheDocument();
+  });
+
+  it('says when the network no longer had the post, and still shows its numbers', () => {
+    render(
+      <PostDetailPublished
+        platform="instagram"
+        post="clip"
+        postId="post-1"
+        removedAt="2026-12-24T12:00:00.000Z"
+      />,
+    );
+
+    const notice = screen.getByRole('alert');
+    expect(notice).toHaveTextContent('Removed on Instagram');
+    expect(notice).toHaveTextContent('December 24, 2026');
+    expect(
+      screen.getByRole('region', { name: 'Performance' }),
+    ).toHaveTextContent('Measured post-1');
+  });
+
+  it('shows no notice for a post that is still on its network', () => {
+    render(
+      <PostDetailPublished
+        platform="instagram"
+        post="clip"
+        postId="post-1"
+        removedAt={null}
+      />,
+    );
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('labels a provider draft as a draft, not a published thread', () => {

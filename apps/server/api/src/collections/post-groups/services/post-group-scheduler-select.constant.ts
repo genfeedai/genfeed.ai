@@ -65,6 +65,7 @@ export const SCHEDULER_POST_TARGET_SELECT = {
   publicationDate: true,
   publishApprovalId: true,
   publishedAt: true,
+  removedFromPlatformAt: true,
   retryCount: true,
   scheduledDate: true,
   status: true,

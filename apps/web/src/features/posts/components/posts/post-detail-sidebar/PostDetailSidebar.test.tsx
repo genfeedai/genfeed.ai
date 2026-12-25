@@ -851,6 +851,34 @@ describe('PostDetailSidebar', () => {
       ).not.toBeInTheDocument();
     });
 
+    it('does not offer the public profile switch once the network lost the post', () => {
+      render(
+        <PostDetailSidebar
+          {...baseProps}
+          post={
+            {
+              category: PostCategory.IMAGE,
+              externalId: 'ig-1',
+              id: 'post-4',
+              ingredients: [],
+              platform: CredentialPlatform.INSTAGRAM,
+              removedFromPlatformAt: '2026-12-24T12:00:00.000Z',
+              status: PostStatus.PUBLIC,
+              targetExecutionState: TargetExecutionState.PUBLISHED,
+            } as never
+          }
+          publishedPage={publishedPage}
+        />,
+      );
+
+      expect(screen.getByTestId('post-published-details')).toBeVisible();
+      expect(
+        screen.queryByRole('switch', {
+          name: 'Show on my public Genfeed profile',
+        }),
+      ).not.toBeInTheDocument();
+    });
+
     it('keeps the section tabs for a post that is not published yet', () => {
       render(
         <PostDetailSidebar

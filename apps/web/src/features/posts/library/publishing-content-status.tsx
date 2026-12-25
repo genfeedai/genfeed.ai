@@ -6,6 +6,7 @@ import { usePublishingContentTime } from '@/features/posts/hooks/use-publishing-
 import { formatPublishingContentStatus } from '@/features/posts/library/publishing-content-library.helpers';
 import type { PublishingContentStatusProps } from '@/features/posts/props/publishing-content-entry.props';
 import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draft-label';
+import { useRemovedFromPlatformLabel } from '@/features/posts/shared/use-removed-from-platform-label';
 
 /**
  * One status cell for a post row: the badge says where the post is, and
@@ -14,12 +15,14 @@ import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draf
  */
 export default function PublishingContentStatus({
   isProviderDraft = false,
+  isRemovedFromPlatform = false,
   platform,
   status,
   publishedAt,
   scheduledAt,
 }: PublishingContentStatusProps) {
   const providerDraftLabel = useProviderDraftLabel();
+  const removedLabel = useRemovedFromPlatformLabel();
   const time = usePublishingContentTime(publishedAt, scheduledAt, 'full');
 
   return (
@@ -27,6 +30,8 @@ export default function PublishingContentStatus({
       <span className="inline-flex">
         {isProviderDraft ? (
           <Badge variant="info">{providerDraftLabel(platform)}</Badge>
+        ) : isRemovedFromPlatform ? (
+          <Badge variant="warning">{removedLabel(platform)}</Badge>
         ) : (
           <Badge status={status}>{formatPublishingContentStatus(status)}</Badge>
         )}

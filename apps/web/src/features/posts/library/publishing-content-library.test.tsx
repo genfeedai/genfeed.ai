@@ -243,6 +243,24 @@ describe('PublishingContentLibrary', () => {
     expect(lane.getAllByRole('time')[0]).toBeVisible();
   });
 
+  it('labels a published card its network no longer has', () => {
+    mocks.search = '';
+    mocks.queryData = {
+      ...collections,
+      posts: ['gone', 'live'].map((id) => ({
+        ...collections.posts[0],
+        description: `Post ${id}`,
+        id,
+        removedFromPlatformAt:
+          id === 'gone' ? '2026-12-24T12:00:00.000Z' : null,
+      })),
+    };
+    render(<PublishingContentLibrary />);
+    const badges = screen.getAllByText('removed.title');
+    expect(badges).toHaveLength(1);
+    expect(badges[0]?.closest('article')).toHaveTextContent('Post gone');
+  });
+
   it('keeps the selected row on page two when its inspector opens', () => {
     mocks.search = 'view=list&page=2';
     mocks.queryData = {

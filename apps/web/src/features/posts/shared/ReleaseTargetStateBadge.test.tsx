@@ -54,6 +54,19 @@ describe('ReleaseTargetStateBadge', () => {
     expect(screen.queryByText(/^scheduled$/i)).not.toBeInTheDocument();
   });
 
+  it('reads as removed, not published, for a post its network lost', () => {
+    render(
+      <ReleaseTargetStateBadge
+        executionState={TargetExecutionState.PUBLISHED}
+        isRemovedFromPlatform
+        platform={CredentialPlatform.INSTAGRAM}
+      />,
+    );
+
+    expect(screen.getByText('Removed on Instagram')).toBeInTheDocument();
+    expect(screen.queryByText(/published/i)).not.toBeInTheDocument();
+  });
+
   it('keeps the execution-state label for a post that is live', () => {
     render(
       <ReleaseTargetStateBadge

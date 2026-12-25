@@ -218,6 +218,23 @@ describe('PostGroupContractService', () => {
     ]);
   });
 
+  it('says when a target was found gone from its network', () => {
+    const release = service.toReleaseGroup(makeGroup(), [
+      makeTarget({
+        id: 'gone',
+        removedFromPlatformAt: new Date('2026-12-24T12:00:00.000Z'),
+      }),
+      makeTarget({ id: 'live', removedFromPlatformAt: null }),
+    ]);
+
+    expect(
+      (release.targets ?? []).map((t) => [t.id, t.removedFromPlatformAt]),
+    ).toEqual([
+      ['gone', '2026-12-24T12:00:00.000Z'],
+      ['live', null],
+    ]);
+  });
+
   it('flags a published TikTok Inbox receipt on its target and rolls the release up as a draft', () => {
     const inboxReceipt = makeTarget({
       externalId: 'v_inbox_url~receipt',

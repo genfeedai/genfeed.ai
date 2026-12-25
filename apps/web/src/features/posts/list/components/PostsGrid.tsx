@@ -333,7 +333,7 @@ const PostsGrid = memo(
                           post={post}
                           onEvaluated={onPostEvaluated}
                         />
-                        {post.platformUrl && (
+                        {post.platformUrl && !post.removedFromPlatformAt && (
                           <DropdownMenuItem asChild>
                             <a
                               href={post.platformUrl}
@@ -440,6 +440,12 @@ const PostsGrid = memo(
                       isProviderDraft
                       platform={post.platform}
                     />
+                  ) : post.removedFromPlatformAt ? (
+                    <ReleaseTargetStateBadge
+                      executionState={post.targetExecutionState}
+                      isRemovedFromPlatform
+                      platform={post.platform}
+                    />
                   ) : post.isConvertingVideo ? (
                     <ReleaseTargetStateBadge
                       executionState={post.targetExecutionState}
@@ -509,6 +515,8 @@ const PostsGrid = memo(
             previousPost.id !== nextPost.id ||
             previousPost.status !== nextPost.status ||
             previousPost.isProviderDraft !== nextPost.isProviderDraft ||
+            previousPost.removedFromPlatformAt !==
+              nextPost.removedFromPlatformAt ||
             previousPost.evalScore !== nextPost.evalScore ||
             previousPost.description !== nextPost.description ||
             previousPost.ingredients !== nextPost.ingredients ||

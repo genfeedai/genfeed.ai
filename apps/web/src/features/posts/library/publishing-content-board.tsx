@@ -9,15 +9,18 @@ import {
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import Card from '@ui/card/Card';
+import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draft-label';
+import { useRemovedFromPlatformLabel } from '@/features/posts/shared/use-removed-from-platform-label';
 import { usePublishingContentTime } from '../hooks/use-publishing-content-time/use-publishing-content-time';
 import {
   formatPublishingContentStatus,
   type PublishingContentLibraryItem,
+  sharedPlatform,
   sortPublishingContentLibraryItems,
 } from './publishing-content-library.helpers';
 import PublishingPostHoverPreview from './publishing-post-hover-preview';
@@ -70,6 +73,7 @@ export default function PublishingContentBoard({
   const board = useTranslations('pages.posts.board');
   const translate = useTranslations('pages.posts.list.collection');
   const providerDraftLabel = useProviderDraftLabel();
+  const removedLabel = useRemovedFromPlatformLabel();
   const titles = new Map([
     ['attention', translate('needsYou')],
     ['provider_draft', providerDraftLabel()],
@@ -127,6 +131,11 @@ export default function PublishingContentBoard({
                 >
                   {renderIdentity(item)}
                 </PublishingPostHoverPreview>
+                {item.isRemovedFromPlatform ? (
+                  <Badge className="self-start" variant="warning">
+                    {removedLabel(sharedPlatform(item))}
+                  </Badge>
+                ) : null}
                 <div className="flex items-center justify-between gap-1">
                   {key === 'attention' ? (
                     <InlineMessage as="span" tone="error" size="xs">

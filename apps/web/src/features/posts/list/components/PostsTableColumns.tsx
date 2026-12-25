@@ -171,6 +171,17 @@ export function buildPostsTableColumns({
           );
         }
 
+        // There is no status left to change on a post its network lost.
+        if (post.removedFromPlatformAt) {
+          return (
+            <ReleaseTargetStateBadge
+              executionState={post.targetExecutionState}
+              isRemovedFromPlatform
+              platform={post.platform}
+            />
+          );
+        }
+
         const editableStatuses = [
           PostStatus.DRAFT,
           PostStatus.SCHEDULED,

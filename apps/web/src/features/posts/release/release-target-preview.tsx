@@ -25,7 +25,11 @@ function replyStatus(
   post: Partial<
     Pick<
       IPost,
-      'isProviderDraft' | 'platform' | 'targetError' | 'targetExecutionState'
+      | 'isProviderDraft'
+      | 'platform'
+      | 'removedFromPlatformAt'
+      | 'targetError'
+      | 'targetExecutionState'
     >
   >,
 ) {
@@ -48,6 +52,7 @@ function replyStatus(
       <ReleaseTargetStateBadge
         executionState={post.targetExecutionState}
         isProviderDraft={post.isProviderDraft}
+        isRemovedFromPlatform={Boolean(post.removedFromPlatformAt)}
         platform={post.platform}
       />
     </>
@@ -103,6 +108,7 @@ export default function ReleaseTargetPreview({
         status: replyStatus({
           isProviderDraft: target.isProviderDraft,
           platform: target.platform,
+          removedFromPlatformAt: target.removedFromPlatformAt,
           targetError: target.error,
           targetExecutionState: target.executionState,
         }),
