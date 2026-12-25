@@ -955,6 +955,32 @@ describe('ApifyBaseService', () => {
       expect(httpService.post).toHaveBeenCalledTimes(4);
     });
 
+    it('stops the run but keeps the actor usable when Apify stopped answering', async () => {
+      const outage = {
+        isAxiosError: true,
+        message: 'Request failed with status code 502',
+        response: { data: '<html></html>', status: 502 },
+      };
+      httpService.get.mockImplementationOnce(() => {
+        now += 130_000;
+        return throwError(() => outage);
+      });
+
+      expect(await runToTimeout()).toBe(outage);
+      expect(httpService.post.mock.calls.map(([url]) => url)).toContain(
+        'https://api.apify.com/v2/actor-runs/run-1/abort',
+      );
+
+      httpService.get
+        .mockReturnValueOnce(
+          of({ data: { data: { id: 'run-1', status: 'SUCCEEDED' } } }),
+        )
+        .mockReturnValueOnce(of({ data: [{ id: 'video-1' }] }));
+      expect(await service.runActor('test/actor', {})).toEqual([
+        { id: 'video-1' },
+      ]);
+    });
+
     it('still reports the timeout when the abort call fails', async () => {
       httpService.post.mockImplementation((url: string) =>
         url.endsWith('/abort')

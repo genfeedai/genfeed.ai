@@ -725,6 +725,7 @@ export class ApifyBaseService {
   ): Promise<ApifyActorRun> {
     const startTime = Date.now();
     const pollIntervalMs = 5000;
+    let lastReadError: unknown;
 
     while (Date.now() - startTime < maxWaitMs) {
       const statusUrl = `${this.apiUrl}/actor-runs/${runId}`;
@@ -735,6 +736,7 @@ export class ApifyBaseService {
           }),
         );
 
+        lastReadError = undefined;
         const status = response.data.data.status;
 
         if (['SUCCEEDED', 'FAILED', 'ABORTED', 'TIMED-OUT'].includes(status)) {
@@ -742,6 +744,7 @@ export class ApifyBaseService {
         }
       } catch (error: unknown) {
         if (!isTransientApifyReadError(error)) throw error;
+        lastReadError = error;
         this.loggerService.warn(
           `${this.constructorName} could not read Apify run ${runId}; checking again`,
           { error: describeApifyError(error) },
@@ -750,6 +753,13 @@ export class ApifyBaseService {
 
       // Wait before polling again
       await sleep(pollIntervalMs);
+    }
+
+    if (lastReadError) {
+      // Apify stopped answering, which does not show that the actor is slow.
+      // Stop the run it may still bill, but do not hold the actor off.
+      await this.abortRun(runId, token);
+      throw lastReadError;
     }
 
     throw new ApifyActorRunTimeoutException(runId, maxWaitMs);
