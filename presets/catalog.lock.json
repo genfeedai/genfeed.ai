@@ -18,11 +18,11 @@
     },
     {
       "path": "b2b/b2b-case-study-slide/preset.json",
-      "sha256": "85c8c27337521e0c7a386b8a04f9d01ad9ef4eeee7dc519deb9dd2aa7295388c"
+      "sha256": "559e651f30080694e13033bcef35d52f45559d05db044b0e25bc3a34129498e8"
     },
     {
       "path": "b2b/b2b-customer-quote-card/preset.json",
-      "sha256": "48f8530ec4206399f5e51c2c4597a3b0af04dece6be72827c8e77809894be183"
+      "sha256": "91974446ffe440fb5b54703594630212cf5fe526dc81070ca192036bd41593fd"
     },
     {
       "path": "b2b/b2b-founder-talking-clip/preset.json",
@@ -34,7 +34,7 @@
     },
     {
       "path": "b2b/b2b-stat-insight-card/preset.json",
-      "sha256": "714fbd8aa600a8a6b2c7f4eb591054eb0d68558b29c0dd0bc5f99dd15801ec9c"
+      "sha256": "612b4c1c4208828f6719d9f3c1a7e1111f54d5b573d5ffaa9b57e224a4eab3aa"
     },
     {
       "path": "catalog.json",
@@ -330,7 +330,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "e58f36d57de65ee3959578bb6a5eb54e18f525f3",
-  "sourceCommittedAt": "2026-12-24T09:14:20.000Z",
+  "sourceCommit": "ccc8961785477efe0034e86f3176648f528f1fb2",
+  "sourceCommittedAt": "2026-12-25T22:30:36.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

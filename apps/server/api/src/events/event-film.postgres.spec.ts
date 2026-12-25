@@ -84,7 +84,7 @@ const openAtFullPrice = (
 
 /** A check that finds the right people in every picture. */
 const sameCast = {
-  keep: async (_reference: string, _picture: string, drawn: object) => drawn,
+  keep: async (_reference: string, drawn: object) => drawn,
 } as never;
 
 describe.skipIf(!connectionString)('anonymous film orders', () => {

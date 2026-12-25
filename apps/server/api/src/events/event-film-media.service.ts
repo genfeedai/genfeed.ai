@@ -9,7 +9,12 @@ import { exportStory } from '@api/collections/workflows/utils/story-export';
 import { eventEmailLocale } from '@api/events/event-email.copy';
 import { classifyEventFailure } from '@api/events/event-failure-kind.util';
 import { EventFilmCastService } from '@api/events/event-film-cast.service';
-import { filmScore, filmScoreCredit } from '@api/events/event-film-catalog';
+import {
+  filmScore,
+  filmScoreCredit,
+  isTestOrder,
+  orderSceneCount,
+} from '@api/events/event-film-catalog';
 import { filmMotionPrompt } from '@api/events/event-film-pets';
 import { type FilmWithItems, filmEdition } from '@api/events/event-film-render';
 import {
@@ -35,7 +40,6 @@ import { MediaGenerationService } from '@api/services/media-generation/media-gen
 import { FileInputType } from '@genfeedai/contracts';
 import {
   calculateAgentProviderCostUsd,
-  filmSceneCount,
   getAgentChatModel,
   LOWEST_COST_VIDEO_MODEL_KEY,
   MODEL_KEYS,
@@ -60,12 +64,8 @@ import { z } from 'zod';
 const SHOT_CENTS = 9.4;
 const TEST_SHOT_CENTS = 0.5;
 
-/**
- * An order paid with a full discount is one of our own tests: only we issue
- * those codes. It runs every step, on the cheapest models that can do the work.
- */
-const isTestOrder = (order: FilmOrder) =>
-  Boolean(order.paidAt) && order.amountCents === 0;
+/** The title takes the first seconds of the opening shot, so it runs longer. */
+const OPENING_SECONDS = 10;
 
 type Submitted = (id: string) => Promise<void>;
 export interface FilmResult {
@@ -131,7 +131,6 @@ export class EventFilmMediaService {
   }
 
   private async writeStory(order: FilmOrder, step: FilmStep) {
-    const { film } = order;
     const { input } = step;
     const checkpoint = this.checkpoints.run.bind(this.checkpoints, order, step);
     const script = step.workflowKey === 'story-film-script';
@@ -165,7 +164,7 @@ export class EventFilmMediaService {
           return response.choices[0]?.message.content ?? '';
         };
         const messages = [{ role: 'user' as const, content: prompt }];
-        const schema = storySchema(filmSceneCount(film.tier));
+        const schema = storySchema(orderSceneCount(order));
         const schemaName = 'film_story';
         const narration = script
           ? JSON.stringify(
@@ -270,8 +269,8 @@ export class EventFilmMediaService {
             ...scene,
             ...(await this.cast.keep(
               await this.sign(this.stored(order, 'cover')),
-              await this.sign(picture.storageKey),
               picture,
+              (key) => this.sign(key),
               (correction) => draw(`${prompt} ${correction}`, null),
             )),
           };
@@ -358,12 +357,10 @@ export class EventFilmMediaService {
         const clip = await checkpoint(
           isWide ? 'wideClip' : 'clip',
           async (item, onSubmitted) => {
-            const seconds = z
-              .number()
-              .int()
-              .min(1)
-              .max(10)
-              .parse(input.duration);
+            const seconds =
+              position === 0
+                ? OPENING_SECONDS
+                : z.number().int().min(1).max(10).parse(input.duration);
             const data = await this.media.generateVideo({
               input: {
                 duration: seconds,
@@ -445,7 +442,7 @@ export class EventFilmMediaService {
             // The licence credit rides with the recording, so a resumed render credits what was recorded.
             narration: score.credit,
             storageKey: await this.store(
-              await fitScore(data, filmSceneCount(film.tier) * 16 + 55),
+              await fitScore(data, orderSceneCount(order) * 16 + 55),
               'musics',
               'audio/mpeg',
               'mp3',
@@ -544,10 +541,9 @@ export class EventFilmMediaService {
   }
   private scene(order: FilmOrder, position: number) {
     const item = order.film.items.find((row) => row.kind === 'script');
-    const count = filmSceneCount(order.film.tier);
-    return storySchema(count).parse(JSON.parse(item?.narration ?? '')).scenes[
-      position
-    ];
+    return storySchema(orderSceneCount(order)).parse(
+      JSON.parse(item?.narration ?? ''),
+    ).scenes[position];
   }
   private approvedScene(order: FilmOrder, position: number) {
     const key = order.film.items.find(
@@ -588,7 +584,7 @@ export class EventFilmMediaService {
       {
         ...order.film,
         musicCredit: filmScoreCredit(order.film),
-        sceneCount: filmSceneCount(order.film.tier),
+        sceneCount: orderSceneCount(order),
       },
       item,
       onSubmitted,

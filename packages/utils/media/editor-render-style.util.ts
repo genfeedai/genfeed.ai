@@ -146,6 +146,9 @@ export function editorStillScale(
 }
 
 const TEXT_SHADOW = '2px 2px 4px rgba(0,0,0,0.5)';
+/** A large title without a box has to stay readable over a bright shot. */
+const TITLE_SHADOW =
+  '0 2px 5px rgba(0,0,0,0.85), 0 0 28px rgba(0,0,0,0.8), 0 0 70px rgba(0,0,0,0.6)';
 
 /** The box a text overlay is drawn in. */
 export function buildEditorTextOverlayStyle(
@@ -153,6 +156,10 @@ export function buildEditorTextOverlayStyle(
 ): IEditorTextOverlayStyle {
   const isCaption = overlay.layout === 'caption';
   const padding = overlay.padding ?? 8;
+  const bareShadow =
+    overlay.layout === 'card' && !overlay.backgroundColor
+      ? TITLE_SHADOW
+      : TEXT_SHADOW;
 
   return {
     backgroundColor: overlay.backgroundColor,
@@ -166,7 +173,7 @@ export function buildEditorTextOverlayStyle(
     padding: isCaption ? `${padding}px ${padding * 2}px` : padding,
     position: 'absolute',
     // Dark text on a pill smears under a shadow; bare text needs one.
-    textShadow: isCaption && overlay.backgroundColor ? undefined : TEXT_SHADOW,
+    textShadow: isCaption && overlay.backgroundColor ? undefined : bareShadow,
     top: `${overlay.position.y}%`,
     transform: 'translate(-50%, -50%)',
     whiteSpace: 'pre-wrap',
