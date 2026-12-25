@@ -65,6 +65,26 @@ describe('active daily analytics SQL', () => {
       expect(query.values).toContain('org');
     },
   );
+  it('divides engagement rates by the X-aware exposure, not by views', () => {
+    const platforms = analyticsPeriodPlatformComparisonSql({
+      ...dates,
+      brandFilter: Prisma.empty,
+      orgFilter: Prisma.empty,
+    });
+    const topPosts = analyticsAccountTopPostsSql({
+      ...dates,
+      credentialId: 'credential',
+      limit: 20,
+      organizationId: 'org',
+    });
+    for (const { sql } of [platforms, topPosts]) {
+      expect(sql).toContain(
+        `WHEN lower("platform"::text) = 'twitter' AND "impressions" > 0`,
+      );
+    }
+    expect(platforms.sql).toContain('::float / rate_exposures) * 100');
+    expect(topPosts.sql).toContain('::float / pa."rateExposures") * 100');
+  });
   it('excludes deleted observations from credential history', () => {
     const query = analyticsAccountPeriodSeriesSql({
       ...dates,

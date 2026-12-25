@@ -291,8 +291,11 @@ describe.skipIf(!connectionString)('period measurements on PostgreSQL', () => {
       undefined,
       'org',
     );
+    const topPosts = top as { engagementRate: number; postId: string }[];
     expect(
-      Object.fromEntries(top.map((row) => [row.postId, row.engagementRate])),
+      Object.fromEntries(
+        topPosts.map((row) => [row.postId, row.engagementRate]),
+      ),
     ).toEqual(expected);
     expect(
       rates(await run(analyticsPeriodPlatformComparisonSql(scope)), 'platform'),
