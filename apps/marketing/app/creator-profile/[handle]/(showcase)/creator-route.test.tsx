@@ -46,6 +46,7 @@ vi.mock('@services/external/public.service', () => ({
       findPublicImagesPage,
       findPublicPostsPage,
       findPublicProfileBySlug,
+      findPublicReach: async () => null,
       findPublicReferralCode,
       findPublicVideosPage,
     }),
