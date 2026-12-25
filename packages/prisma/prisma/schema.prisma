@@ -1812,6 +1812,8 @@ model Role {
 // ═══════════════════════════════════════════════════════════════
 
 model Session {
+  // Set by Desktop exchange only. Never infer the pairing from key metadata.
+  desktopApiKeyId      String?
   id                   String   @id @default(cuid())
   expiresAt            DateTime
   token                String   @unique
@@ -5720,6 +5722,8 @@ model AgentDevice {
   lastSeenAt     DateTime     @default(now())
   /// When the member turned remote control on at the computer; null while off.
   remoteControlAt DateTime?
+  /// Desktop login that enabled remote control. Never a bearer secret.
+  remoteApiKeyId String?
   /// SHA-256 of the short-lived credential the computer collects messages with.
   credentialHash      String?
   credentialExpiresAt DateTime?
@@ -5747,6 +5751,8 @@ model AgentTurnClaim {
   deviceId       String?
   fence          Int         @default(0)
   expiresAt      DateTime
+  /// The Desktop login that started this local turn. Null for cloud turns.
+  apiKeyId String?
   /// Set when the member pressed Stop; the computer reads it when it reports in.
   stopRequestedAt DateTime?
   /// The last batch of live events taken from the computer.

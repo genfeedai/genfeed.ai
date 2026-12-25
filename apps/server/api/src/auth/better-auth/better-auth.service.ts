@@ -218,6 +218,7 @@ export class BetterAuthService {
 
     return {
       cookie: parseDesktopSessionCookie(result.headers, result.response),
+      sessionId: result.response.sessionId,
       token: result.response.token,
     };
   }

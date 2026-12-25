@@ -17,6 +17,7 @@ const TEST_USER_ID = 'desktop-session-contract-user';
 const TEST_USER_NAME = 'Desktop Session Contract';
 
 interface DesktopSessionBody {
+  sessionId: string;
   expiresAt: Date | string;
   token: string;
 }
@@ -112,6 +113,7 @@ describe('Better Auth desktop session lifecycle contract', () => {
     ).get(descriptor.cookieName);
 
     expect(persistedSession).toBeDefined();
+    expect(created.sessionId).toBe(persistedSession?.id);
     expect(descriptor.cookieName).toBe('__Secure-better-auth.session_token');
     expect(descriptor.cookieValue).not.toBe(created.token);
     expect(descriptor.cookieValue.startsWith(`${created.token}.`)).toBe(true);

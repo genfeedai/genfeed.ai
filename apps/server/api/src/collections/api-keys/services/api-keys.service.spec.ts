@@ -553,6 +553,25 @@ describe('ApiKeysService', () => {
   });
 
   describe('findByKey revocation', () => {
+    it('does not authenticate a cached Desktop credential after revocation', async () => {
+      const { service } = createHarness();
+      const revoked = {
+        id: 'desktop',
+        organizationId: 'org',
+        userId: 'owner',
+        metadata: { kind: 'desktop-session' },
+      };
+      Object.defineProperty(service, 'redisService', {
+        value: {
+          getPublisher: () => ({ get: async () => JSON.stringify(revoked) }),
+        },
+      });
+      Object.defineProperty(service, 'delegate', {
+        value: { findMany: async () => [] },
+      });
+      await expect(service.findByKey('gf_test_plain')).resolves.toBeNull();
+    });
+
     it('only looks up keys that are not revoked', async () => {
       const service = Object.create(
         ApiKeysService.prototype,

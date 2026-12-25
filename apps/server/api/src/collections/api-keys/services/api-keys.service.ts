@@ -1,5 +1,6 @@
 import * as crypto from 'node:crypto';
 import { isTrustedMcpOriginProof } from '@api/action-origin/mcp-origin-proof.util';
+import { isDesktopSessionKey } from '@api/authorization/brand-access/mcp-session-brand-view.util';
 import { CreateApiKeyDto } from '@api/collections/api-keys/dto/create-api-key.dto';
 import { UpdateApiKeyDto } from '@api/collections/api-keys/dto/update-api-key.dto';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
@@ -545,6 +546,10 @@ export class ApiKeysService extends BaseService<
       now,
     );
     if (cached) {
+      // A stale verification entry must not undo Desktop sign-out, even if
+      // eviction failed or raced an in-flight verification.
+      if (isDesktopSessionKey(cached.metadata))
+        return this.findActiveById(cached.id);
       return cached;
     }
 
