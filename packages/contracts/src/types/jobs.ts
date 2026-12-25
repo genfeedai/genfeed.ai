@@ -4,6 +4,7 @@
 
 import type { KlingQuality, ReframeNodeType, UpscaleNodeType } from './enums';
 import type { ModelInputSchema, NodeOutput, SchemaParams } from './execution';
+import type { ImageModel, VideoModel } from './nodes/ai-nodes';
 
 export interface BaseJobData {
   executionId: string;
@@ -35,7 +36,7 @@ export interface SelectedModelInfo {
 export interface ImageJobData extends NodeJobData {
   nodeType: 'imageGen';
   nodeData: {
-    model: 'nano-banana' | 'nano-banana-pro';
+    model: ImageModel;
     prompt?: string;
     inputPrompt?: string;
     inputImages?: string[];
@@ -50,7 +51,7 @@ export interface ImageJobData extends NodeJobData {
 export interface VideoJobData extends NodeJobData {
   nodeType: 'videoGen';
   nodeData: {
-    model: 'veo-3.1-fast' | 'veo-3.1';
+    model: VideoModel;
     prompt?: string;
     inputPrompt?: string;
     image?: string;

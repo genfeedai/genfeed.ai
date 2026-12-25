@@ -1,4 +1,7 @@
-import { MODEL_KEYS } from '../../constants/model-keys.constant';
+import {
+  MODEL_KEYS,
+  workflowModelShortKey,
+} from '../../constants/model-keys.constant';
 import type { NodeCategory, NodeType } from './base';
 import type { HandleDefinition, VisualHandleDefinition } from './handles';
 import type { WorkflowNodeData } from './union';
@@ -131,7 +134,7 @@ export const NODE_DEFINITIONS: Record<NodeType, NodeDefinition> = {
       inputPrompt: null,
       jobId: null,
       label: 'Image Generator',
-      model: 'nano-banana-pro',
+      model: workflowModelShortKey(MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO),
       outputFormat: 'jpg',
       outputImage: null,
       outputImages: [],
@@ -202,7 +205,7 @@ export const NODE_DEFINITIONS: Record<NodeType, NodeDefinition> = {
       inputVideo: null,
       jobId: null,
       label: 'Lip Sync',
-      model: 'sync/lipsync-2',
+      model: MODEL_KEYS.REPLICATE_SYNC_LIPSYNC_2,
       outputVideo: null,
       status: 'idle',
       syncMode: 'loop',
@@ -227,7 +230,9 @@ export const NODE_DEFINITIONS: Record<NodeType, NodeDefinition> = {
       jobId: null,
       label: 'LLM',
       maxTokens: 1024,
-      model: 'meta-llama-3.1-405b-instruct',
+      model: workflowModelShortKey(
+        MODEL_KEYS.REPLICATE_META_LLAMA_3_1_405B_INSTRUCT,
+      ),
       outputText: null,
       status: 'idle',
       systemPrompt:
@@ -570,7 +575,7 @@ export const NODE_DEFINITIONS: Record<NodeType, NodeDefinition> = {
       jobId: null,
       label: 'Video Generator',
       lastFrame: null,
-      model: 'veo-3.1-fast',
+      model: workflowModelShortKey(MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_1_FAST),
       negativePrompt: '',
       outputVideo: null,
       referenceImages: [],

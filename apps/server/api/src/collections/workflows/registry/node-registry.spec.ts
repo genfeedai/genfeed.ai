@@ -64,6 +64,16 @@ describe('workflow presentation node registry', () => {
     ]);
   });
 
+  it.each(['ai-generate-image', 'ai-generate-video'])(
+    'accepts catalog keys on %s without a fixed list or default',
+    (type) => {
+      const field = getNodeDefinition(type)?.configSchema.model;
+      expect(field).toMatchObject({ required: true, type: 'string' });
+      expect(field?.options).toBeUndefined();
+      expect(field?.default).toBeUndefined();
+    },
+  );
+
   it('keeps representative definitions and source-corpus limits available', () => {
     expect(getNodeDefinition('ai-generate-image')).toMatchObject({
       category: 'ai',

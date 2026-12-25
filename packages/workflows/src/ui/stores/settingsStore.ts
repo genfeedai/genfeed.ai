@@ -1,3 +1,7 @@
+import {
+  MODEL_KEYS,
+  workflowModelShortKey,
+} from '@genfeedai/contracts/constants/model-keys.constant';
 import type { EdgeStyle, ProviderType } from '@genfeedai/contracts/types';
 import { ProviderTypeEnum } from '@genfeedai/contracts/types';
 import { create } from 'zustand';
@@ -98,9 +102,11 @@ const DEFAULT_SETTINGS = {
   autoSaveEnabled: true,
   debugMode: false,
   defaults: {
-    imageModel: 'nano-banana-pro',
+    imageModel: workflowModelShortKey(
+      MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
+    ),
     imageProvider: 'replicate' as ProviderType,
-    videoModel: 'veo-3.1',
+    videoModel: workflowModelShortKey(MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_1),
     videoProvider: 'replicate' as ProviderType,
   },
   edgeStyle: 'default' as EdgeStyle,
