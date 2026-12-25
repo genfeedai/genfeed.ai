@@ -46,6 +46,9 @@ export interface SystemModelPin {
   usedBy: string;
 }
 
+// The extension sends an unqualified key to the reply image endpoint.
+export const EXTENSION_REPLY_IMAGE_MODEL = 'gpt-image-1';
+
 export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
   {
     area: 'Text',
@@ -315,7 +318,7 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     area: 'Image',
     checkedAgainst: 'OpenAI models page',
     id: 'extension',
-    modelKey: 'gpt-image-1',
+    modelKey: EXTENSION_REPLY_IMAGE_MODEL,
     modelLabel: 'GPT Image 1',
     note: 'OpenAI now lists GPT-Image-2.5 and 2.6, and our catalog already has GPT Image 2.5 Flare and Sunburst. Hard-coded in the extension, so an old extension keeps asking for it.',
     operation: 'Extension reply image',

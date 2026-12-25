@@ -1,4 +1,5 @@
 import { CostTier, QualityTier, SpeedTier } from '@genfeedai/contracts';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { PublicModelCatalogItem } from '@public/models/models-loader';
 
 const ASPECT_RATIO_PATTERN = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/;
@@ -122,18 +123,18 @@ export const MODEL_EXAMPLES: Record<
   string,
   { src: string; source: string; alt: string }
 > = {
-  'google/nano-banana-2-lite': {
+  [MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_LITE]: {
     src: 'https://replicate.delivery/xezq/uTjeeWCfjuSJOJGTnewlGqXjFKVoR8nr4ep8oL7I3kff4YOaLA/tmpmlo3k05y.jpeg',
     source:
       'https://replicate.com/google/nano-banana-2-lite?prediction=erw1rfhng1rmy0cz383txf94rm',
     alt: 'Nano Banana 2 Lite provider example: a monkey portrait with model name lettering',
   },
-  'black-forest-labs/flux-1.1-pro': {
+  [MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_1_1_PRO]: {
     src: 'https://replicate.delivery/czjl/XetPfMnnBtnyLUNiNcnl2Hneyeo8AsfsOl2AG5Znql5f3VK9E/tmpuv7lgrx7.jpg',
     source: 'https://replicate.com/black-forest-labs/flux-1.1-pro',
     alt: 'FLUX 1.1 Pro provider example: a black forest cake with lettering',
   },
-  'black-forest-labs/flux-2-pro': {
+  [MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_PRO]: {
     src: 'https://replicate.delivery/xezq/EXuyWm6qQuK9J19lUCtc9sbO4k2RyHwoOP6GoYMCpeyM4a2KA/tmpzd16m4x2.webp',
     source:
       'https://replicate.com/black-forest-labs/flux-2-pro?prediction=rwn48vjygdrma0ctqcgbrd06t4',

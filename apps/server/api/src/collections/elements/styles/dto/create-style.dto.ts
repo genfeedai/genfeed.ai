@@ -8,7 +8,7 @@ export class CreateElementStyleDto extends PlatformElementDto {
     description: 'Array of model keys this style applies to',
     enum: Object.values(MODEL_KEYS),
     enumName: 'ModelKey',
-    example: ['google/imagen-3', 'leonardoai'],
+    example: [MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3, MODEL_KEYS.LEONARDOAI],
     isArray: true,
     required: false,
   })

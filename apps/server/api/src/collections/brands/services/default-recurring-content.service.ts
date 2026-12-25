@@ -17,6 +17,7 @@ import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { GENFEED_ACTION_NODE_TYPE } from '@genfeedai/actions';
 import { WorkflowStatus } from '@genfeedai/contracts';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { sleep } from '@genfeedai/helpers/async/sleep';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -627,7 +628,7 @@ export class DefaultRecurringContentService {
       case 'image':
         return {
           ...sharedConfig,
-          model: 'black-forest-labs/flux-2-pro',
+          model: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_PRO,
           prompt: `Create a branded social image concept for ${params.brandLabel}.`,
           style: 'brand-campaign',
         };

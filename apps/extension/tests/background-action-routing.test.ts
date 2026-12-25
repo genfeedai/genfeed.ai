@@ -1074,6 +1074,9 @@ describe('Library references in agent turns', () => {
         expect(backgroundListener(mediaRequest, {}, respond)).toBe(true);
 
         await vi.waitFor(() => expect(respond).toHaveBeenCalled());
+        expect(JSON.parse(mocks.fetch.mock.calls[0][1].body)).toMatchObject({
+          model: 'gpt-image-1',
+        });
         expect(respond).toHaveBeenCalledWith({
           mediaDataUrl: expect.stringMatching(/^data:image\/png;base64,/),
           mediaType: 'image/png',

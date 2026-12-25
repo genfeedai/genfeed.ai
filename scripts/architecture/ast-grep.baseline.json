@@ -1,10 +1,5 @@
 {
   "ts-no-hardcoded-model-id": {
-    "apps/extension/src/background.ts": 1,
-    "apps/marketing/scripts/generate-home-video.ts": 1,
-    "apps/marketing/src/data/ai-model-selector.ts": 3,
-    "apps/server/api/src/collections/brands/services/default-recurring-content.service.ts": 1,
-    "apps/server/api/src/collections/elements/styles/dto/create-style.dto.ts": 1,
     "apps/server/api/src/collections/models/services/crun-model-contract.util.ts": 1,
     "apps/server/api/src/collections/models/utils/fal-kling-v3-offer.util.ts": 4,
     "apps/server/api/src/collections/outliers/services/breakout-acceptance.execution.fixture.ts": 1,
