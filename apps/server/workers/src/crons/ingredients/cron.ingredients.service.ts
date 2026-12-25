@@ -1,5 +1,6 @@
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
 import {
+  DIRECT_UPLOAD_WINDOW_SECONDS,
   INGREDIENT_IMAGE_PROCESSING_TIMEOUT_MS,
   INGREDIENT_PROCESSING_TIMEOUT_ERROR,
   INGREDIENT_PROCESSING_TIMEOUT_MS,
@@ -17,6 +18,7 @@ import {
   ActivityKey,
   categoryToPlural,
   IngredientCategory,
+  IngredientOrigin,
   IngredientStatus,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
@@ -312,6 +314,14 @@ export class CronIngredientsService {
       NOT: [
         { ...CINEMA_STUDIO_REQUEST_FILTER, createdAt },
         { ...ACCEPTED_VIDEO_REQUEST_FILTER, createdAt },
+        // The caller of a direct upload was given this long to send the file
+        // and confirm it; failing the row sooner makes the confirm a 404.
+        {
+          createdAt: {
+            gte: new Date(Date.now() - DIRECT_UPLOAD_WINDOW_SECONDS * 1000),
+          },
+          origin: IngredientOrigin.UPLOADED,
+        },
       ],
       OR: [
         // An image comes back in seconds to a couple of minutes, so one
@@ -594,7 +604,7 @@ export class CronIngredientsService {
     for (const ingredient of docs) {
       const provider = providerOf(ingredient);
       const model = ingredient.modelUsed ?? ingredient.metadata?.model;
-      const key = `${provider}\u0000${model ?? UNKNOWN_CAUSE_TAG}\u0000${ingredient.category ?? UNKNOWN_CAUSE_TAG}`;
+      const key = `${provider}\u0000${model ?? UNKNOWN_CAUSE_TAG}\u0000${ingredient.category ?? UNKNOWN_CAUSE_TAG}\u0000${ingredient.origin ?? UNKNOWN_CAUSE_TAG}`;
       const group = groups.get(key);
       if (group) {
         group.push(ingredient);
@@ -637,6 +647,8 @@ export class CronIngredientsService {
           category: first.category ?? UNKNOWN_CAUSE_TAG,
           cron: 'ingredient-processing-timeout',
           model: first.modelUsed ?? first.metadata?.model ?? UNKNOWN_CAUSE_TAG,
+          // Tells an upload nobody finished from a generation that stalled.
+          origin: first.origin ?? UNKNOWN_CAUSE_TAG,
           provider: providerOf(first),
         },
       });
