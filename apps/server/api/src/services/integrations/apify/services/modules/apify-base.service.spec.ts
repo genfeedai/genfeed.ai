@@ -12,6 +12,9 @@ import { HttpService } from '@nestjs/axios';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { of, throwError } from 'rxjs';
 
+// The unit setup replaces axios, so isAxiosError would never recognise an error.
+vi.unmock('axios');
+
 const ACCOUNT_LIMIT_ERROR = {
   isAxiosError: true,
   message: 'Request failed with status code 403',
@@ -835,6 +838,56 @@ describe('ApifyBaseService', () => {
     });
   });
 
+  describe('a status check that fails while the run is going', () => {
+    const failWith = (status?: number) =>
+      throwError(() => ({
+        isAxiosError: true,
+        message: `Request failed with status code ${status}`,
+        ...(status ? { response: { data: '<html></html>', status } } : {}),
+      }));
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+      httpService.post.mockReturnValue(
+        of({
+          data: {
+            data: { defaultDatasetId: 'ds-1', id: 'run-1', status: 'RUNNING' },
+          },
+        }),
+      );
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    it.each([502, 429, 408, undefined])(
+      'still returns the results of the run after a %s',
+      async (status) => {
+        httpService.get
+          .mockReturnValueOnce(failWith(status))
+          .mockReturnValueOnce(
+            of({ data: { data: { id: 'run-1', status: 'SUCCEEDED' } } }),
+          )
+          .mockReturnValueOnce(of({ data: [{ id: 'video-1' }] }));
+
+        const settled = service
+          .runActor('test/actor', {})
+          .catch((error: unknown) => error);
+        await vi.advanceTimersByTimeAsync(5000);
+
+        expect(await settled).toEqual([{ id: 'video-1' }]);
+        expect(loggerService.error).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([401, 404])('ends the wait at once on a %s', async (status) => {
+      httpService.get.mockReturnValueOnce(failWith(status));
+
+      await expect(service.runActor('test/actor', {})).rejects.toMatchObject({
+        response: { status },
+      });
+    });
+  });
+
   describe('actor run overruns the wait budget', () => {
     const STARTED = of({
       data: {
@@ -900,6 +953,32 @@ describe('ApifyBaseService', () => {
       const retried = await runToTimeout();
       expect(retried).toBeInstanceOf(ApifyActorRunTimeoutException);
       expect(httpService.post).toHaveBeenCalledTimes(4);
+    });
+
+    it('stops the run but keeps the actor usable when Apify stopped answering', async () => {
+      const outage = {
+        isAxiosError: true,
+        message: 'Request failed with status code 502',
+        response: { data: '<html></html>', status: 502 },
+      };
+      httpService.get.mockImplementationOnce(() => {
+        now += 130_000;
+        return throwError(() => outage);
+      });
+
+      expect(await runToTimeout()).toBe(outage);
+      expect(httpService.post.mock.calls.map(([url]) => url)).toContain(
+        'https://api.apify.com/v2/actor-runs/run-1/abort',
+      );
+
+      httpService.get
+        .mockReturnValueOnce(
+          of({ data: { data: { id: 'run-1', status: 'SUCCEEDED' } } }),
+        )
+        .mockReturnValueOnce(of({ data: [{ id: 'video-1' }] }));
+      expect(await service.runActor('test/actor', {})).toEqual([
+        { id: 'video-1' },
+      ]);
     });
 
     it('still reports the timeout when the abort call fails', async () => {

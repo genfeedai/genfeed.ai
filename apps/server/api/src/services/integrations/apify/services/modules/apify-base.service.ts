@@ -24,6 +24,7 @@ import {
   ApifyAccountSuspendedException,
   describeApifyError,
   isApifyAccountLimitError,
+  isTransientApifyReadError,
 } from '@api/services/integrations/apify/utils/apify-error.util';
 import { ViralScoringUtil } from '@api/services/integrations/apify/utils/viral-scoring.util';
 import { ByokProvider } from '@genfeedai/contracts';
@@ -724,23 +725,41 @@ export class ApifyBaseService {
   ): Promise<ApifyActorRun> {
     const startTime = Date.now();
     const pollIntervalMs = 5000;
+    let lastReadError: unknown;
 
     while (Date.now() - startTime < maxWaitMs) {
       const statusUrl = `${this.apiUrl}/actor-runs/${runId}`;
-      const response = await firstValueFrom(
-        this.httpService.get<ApifyActorRunResponse>(statusUrl, {
-          headers: this.buildAuthHeaders(token),
-        }),
-      );
+      try {
+        const response = await firstValueFrom(
+          this.httpService.get<ApifyActorRunResponse>(statusUrl, {
+            headers: this.buildAuthHeaders(token),
+          }),
+        );
 
-      const status = response.data.data.status;
+        lastReadError = undefined;
+        const status = response.data.data.status;
 
-      if (['SUCCEEDED', 'FAILED', 'ABORTED', 'TIMED-OUT'].includes(status)) {
-        return response.data.data;
+        if (['SUCCEEDED', 'FAILED', 'ABORTED', 'TIMED-OUT'].includes(status)) {
+          return response.data.data;
+        }
+      } catch (error: unknown) {
+        if (!isTransientApifyReadError(error)) throw error;
+        lastReadError = error;
+        this.loggerService.warn(
+          `${this.constructorName} could not read Apify run ${runId}; checking again`,
+          { error: describeApifyError(error) },
+        );
       }
 
       // Wait before polling again
       await sleep(pollIntervalMs);
+    }
+
+    if (lastReadError) {
+      // Apify stopped answering, which does not show that the actor is slow.
+      // Stop the run it may still bill, but do not hold the actor off.
+      await this.abortRun(runId, token);
+      throw lastReadError;
     }
 
     throw new ApifyActorRunTimeoutException(runId, maxWaitMs);
