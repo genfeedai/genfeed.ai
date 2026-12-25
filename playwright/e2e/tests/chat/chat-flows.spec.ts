@@ -660,7 +660,7 @@ test.describe('Agent Chat', () => {
       .getByTestId('agent-studio-project-card');
     await expect(card).toBeVisible();
     await expect(card.getByText('Launch cut')).toBeVisible();
-    await expect(card.getByText('2 clips · 0:08')).toBeVisible();
+    await expect(card.getByText('2 clips 0:08', { exact: true })).toBeVisible();
     await expect(
       card.getByRole('link', { name: 'Open in Editor' }),
     ).toHaveAttribute('href', /\/agent\/[^?]+\?tool=editor%3Aproject-e2e$/);
