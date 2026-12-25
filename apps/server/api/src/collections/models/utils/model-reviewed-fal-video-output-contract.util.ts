@@ -1,7 +1,12 @@
+import { parseContractReviewedPricing } from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import { getFalEndpointFromModelKey } from '@api/collections/models/utils/model-key.util';
 import type { ReviewedFalVideoOutputContractResult } from '@api/collections/models/utils/model-provider-output-contract.interface';
 import { FalSchemaFamily } from '@api/services/integrations/fal/services/fal-contract';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import {
+  hashReviewedRateSheetEntry,
+  REVIEWED_RATE_HASH_PREFIX,
+} from '@genfeedai/pricing';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { platformOrTenantScope } from '@libs/prisma/platform-scope';
 import { hashProviderContract } from '@libs/utils/provider-contract.util';
@@ -57,6 +62,46 @@ function singleVideo(schema: unknown): boolean {
   );
 }
 
+type VersionedContract = NonNullable<
+  Parameters<typeof parseContractReviewedPricing>[1]
+> & {
+  inputSchema: unknown;
+  openapi: unknown;
+  outputSchema: unknown;
+  schemaFamily: string | null;
+};
+
+/**
+ * A contract is versioned by whoever approved it: the reviewed rate sheet hashes
+ * the rates, discovery hashes the whole snapshot. Recompute the one it names.
+ */
+function hasVerifiedVersion(
+  model: Parameters<typeof parseContractReviewedPricing>[0],
+  snapshot: VersionedContract,
+): boolean {
+  if (snapshot.version.startsWith(REVIEWED_RATE_HASH_PREFIX)) {
+    const reviewed = parseContractReviewedPricing(model, snapshot);
+    return (
+      reviewed !== null &&
+      hashReviewedRateSheetEntry(reviewed) === snapshot.version
+    );
+  }
+  // Discovery excludes the observation timestamp from its token-pricing preimage.
+  const pricing = isRecord(snapshot.pricing)
+    ? { ...snapshot.pricing, verifiedAt: undefined }
+    : snapshot.pricing;
+  return (
+    hashProviderContract({
+      endpoint: snapshot.endpoint,
+      inputSchema: snapshot.inputSchema,
+      outputSchema: snapshot.outputSchema,
+      openapi: snapshot.openapi,
+      pricing,
+      schemaFamily: snapshot.schemaFamily,
+    }) === snapshot.version
+  );
+}
+
 /** Reads an approved exact video shape; it neither activates a model nor approves a tariff. */
 export async function findReviewedFalVideoOutputContract(
   prisma: PrismaService,
@@ -77,6 +122,7 @@ export async function findReviewedFalVideoOutputContract(
       endpoint: true,
       isActive: true,
       isDeleted: true,
+      isFree: true,
       reviewedProviderContractVersion: true,
       providerContracts: {
         select: {
@@ -90,6 +136,9 @@ export async function findReviewedFalVideoOutputContract(
           outputSchema: true,
           openapi: true,
           pricing: true,
+          conditionalDimensions: true,
+          discoveredAt: true,
+          lastSeenAt: true,
           schemaFamily: true,
         },
       },
@@ -128,20 +177,7 @@ export async function findReviewedFalVideoOutputContract(
       status: 'unresolved',
       reason: 'reviewed_output_contract_unavailable',
     };
-  // Discovery excludes the observation timestamp from its token-pricing preimage.
-  const pricing = isRecord(snapshot.pricing)
-    ? { ...snapshot.pricing, verifiedAt: undefined }
-    : snapshot.pricing;
-  if (
-    hashProviderContract({
-      endpoint,
-      inputSchema: snapshot.inputSchema,
-      outputSchema: snapshot.outputSchema,
-      openapi: snapshot.openapi,
-      pricing,
-      schemaFamily: snapshot.schemaFamily,
-    }) !== snapshot.version
-  )
+  if (!hasVerifiedVersion(model, snapshot))
     return { status: 'unresolved', reason: 'provider_snapshot_unverified' };
   if (
     !snapshot.schemaFamily ||

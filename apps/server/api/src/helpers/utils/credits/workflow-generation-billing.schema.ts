@@ -1,3 +1,4 @@
+import { isReviewedFalVideoTarget } from '@api/collections/videos/services/providers/fal-video-mode-endpoint.util';
 import { modelBillableQuoteSnapshotSchema } from '@api/helpers/utils/credits/model-billable-quote.schema';
 import { z } from 'zod';
 
@@ -149,7 +150,7 @@ export const workflowGenerationDispatchSchema = z
     if (
       output.provider === 'fal' &&
       (prepared.actionId !== 'videoGen' ||
-        output.target.endpoint !== output.endpoint)
+        !isReviewedFalVideoTarget(output.endpoint, output.target.endpoint))
     )
       context.addIssue({
         code: 'custom',

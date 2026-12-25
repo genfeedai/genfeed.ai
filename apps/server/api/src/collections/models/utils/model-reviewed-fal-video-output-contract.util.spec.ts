@@ -1,4 +1,8 @@
 import { findReviewedFalVideoOutputContract as readContract } from '@api/collections/models/utils/model-reviewed-fal-video-output-contract.util';
+import {
+  findReviewedRateSheetEntry,
+  hashReviewedRateSheetEntry,
+} from '@genfeedai/pricing';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { hashProviderContract } from '@libs/utils/provider-contract.util';
 import { describe, expect, it, vi } from 'vitest';
@@ -125,6 +129,59 @@ describe('reviewed Fal video workflow output contract', () => {
     expect(await readContract(f.prisma, f.model.key)).toMatchObject({
       status: 'reviewed',
       contract: { endpoint, target: { endpoint } },
+    });
+  });
+
+  describe('a contract approved from the reviewed rate sheet', () => {
+    function rateSheetFixture() {
+      const f = fixture();
+      const endpoint = 'heygen/heygen-video/text-to-video';
+      const entry = findReviewedRateSheetEntry('fal', endpoint);
+      if (!entry) throw new Error('Missing reviewed HeyGen Video rates');
+      const version = hashReviewedRateSheetEntry(entry);
+      const pricing = {
+        currency: 'USD',
+        rates: structuredClone(entry.rates),
+        source: 'provider-model-page',
+        sourceUrl: entry.sourceUrl,
+        verifiedAt: entry.verifiedAt,
+      };
+      const snapshot = { ...f.snapshot, endpoint, pricing, version };
+      f.findFirst.mockResolvedValue({
+        ...f.model,
+        key: `fal/${endpoint}`,
+        endpoint,
+        isFree: false,
+        reviewedProviderContractVersion: version,
+        providerContracts: [snapshot],
+      });
+      return { ...f, endpoint, pricing, version };
+    }
+
+    it('is reviewed under the version the sheet gave it', async () => {
+      const f = rateSheetFixture();
+      expect(await readContract(f.prisma, `fal/${f.endpoint}`)).toMatchObject({
+        status: 'reviewed',
+        contract: { endpoint: f.endpoint, version: f.version },
+      });
+    });
+
+    it('is refused once its rates differ from the ones approved', async () => {
+      const f = rateSheetFixture();
+      f.pricing.rates[0].unitPriceUsd += 0.01;
+      expect(await readContract(f.prisma, `fal/${f.endpoint}`)).toEqual({
+        status: 'unresolved',
+        reason: 'provider_snapshot_unverified',
+      });
+    });
+
+    it('is refused when its rates cannot be read', async () => {
+      const f = rateSheetFixture();
+      f.pricing.sourceUrl = '';
+      expect(await readContract(f.prisma, `fal/${f.endpoint}`)).toEqual({
+        status: 'unresolved',
+        reason: 'provider_snapshot_unverified',
+      });
     });
   });
 
