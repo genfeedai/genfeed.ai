@@ -364,11 +364,12 @@ describe('Card looks', () => {
     );
   });
 
-  it('outlines a selected card and rules a toned card', () => {
+  it('outlines a selected card and never paints a colored left accent border', () => {
     const { container, rerender } = render(<Card isSelected>Body text</Card>);
     expect(container.firstChild).toHaveClass('ring-primary/50');
     rerender(<Card tone={CardTone.WARNING}>Body text</Card>);
-    expect(container.firstChild).toHaveClass('border-l-warning/40');
+    expect(container.firstChild).not.toHaveClass('border-l-2');
+    expect(container.firstChild).not.toHaveClass('border-l-warning/40');
   });
 
   it('gives a linked card hover feedback without making it a button', () => {

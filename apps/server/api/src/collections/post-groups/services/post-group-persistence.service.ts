@@ -839,6 +839,7 @@ export class PostGroupPersistenceService {
           "date",
           "engagementRate",
           "id",
+          "impressions",
           "organizationId",
           "platform"::text AS "platform",
           "postId",

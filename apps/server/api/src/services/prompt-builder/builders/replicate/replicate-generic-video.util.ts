@@ -1,3 +1,4 @@
+import { omitMentionedText } from '@api/services/generation-brief/omit-mentioned-text.util';
 import {
   readDurations,
   readMaxItems,
@@ -7,6 +8,7 @@ import type { GenericVideoInput } from '@api/services/prompt-builder/interfaces/
 import type { ReplicateModelSchema } from '@api/services/prompt-builder/interfaces/replicate-schema.interface';
 import { resolveModelSchema } from '@api/services/prompt-builder/utils/replicate-schema.util';
 import { calculateAspectRatio } from '@genfeedai/helpers';
+import { BadRequestException } from '@nestjs/common';
 
 /** Single-image first-frame fields, in order of preference. */
 const FIRST_FRAME_FIELDS = [
@@ -54,44 +56,60 @@ function enumValues(property: SchemaProperty | undefined): string[] {
     : [];
 }
 
-/** The requested duration snapped to what the schema accepts. */
 function resolveDuration(
   property: SchemaProperty | undefined,
   requested: number | undefined,
 ): number | undefined {
   if (!property) return undefined;
   const allowed = readDurations(property as unknown as Record<string, unknown>);
-  const fallback =
-    typeof property.default === 'number' && property.default > 0
+  if (requested === undefined) {
+    return typeof property.default === 'number' && property.default > 0
       ? property.default
       : allowed[0];
-  if (requested === undefined || allowed.length === 0) {
-    return requested ?? fallback;
   }
-  return allowed.reduce((closest, value) =>
-    Math.abs(value - requested) < Math.abs(closest - requested)
-      ? value
-      : closest,
-  );
+  if (
+    (allowed.length && !allowed.includes(requested)) ||
+    (property.type === 'integer' && !Number.isInteger(requested)) ||
+    (property.minimum !== undefined && requested < property.minimum) ||
+    (property.maximum !== undefined && requested > property.maximum)
+  )
+    throw new BadRequestException('Unsupported video duration.');
+  return requested;
 }
 
 /** A requested value kept only when the schema's enum offers it. */
 function resolveChoice(
+  name: string,
   property: SchemaProperty | undefined,
   requested: string | undefined,
 ): string | undefined {
   if (!property) return undefined;
   const choices = enumValues(property);
-  if (requested && (choices.length === 0 || choices.includes(requested))) {
-    return requested;
-  }
-  if (requested) {
+  if (requested !== undefined) {
+    if (!choices.length) return requested;
     const match = choices.find(
       (choice) => choice.toLowerCase() === requested.toLowerCase(),
     );
     if (match) return match;
+    throw new BadRequestException(
+      `Unsupported video ${name}. Choose ${choices.join(', ')}.`,
+    );
   }
   return typeof property.default === 'string' ? property.default : undefined;
+}
+
+// Native sound models take direction in the prompt, with no audio field.
+export function withNativeSoundDirection(
+  prompt: string,
+  params: Pick<PromptBuilderParams, 'sounds' | 'speech'>,
+): string {
+  const sounds = omitMentionedText(prompt, params.sounds ?? []);
+  const [speech] = omitMentionedText(prompt, [params.speech]);
+  return [
+    prompt,
+    ...(sounds.length ? [`Sound: ${sounds.join(', ')}`] : []),
+    ...(speech ? [`Dialogue: ${speech}`] : []),
+  ].join('\n');
 }
 
 /**
@@ -129,10 +147,18 @@ export function buildGenericVideoPrompt(
   const duration = resolveDuration(properties.duration, params.duration);
   if (duration !== undefined) input.duration = duration;
 
-  const aspectRatio = resolveChoice(properties.aspect_ratio, requestedRatio);
+  const aspectRatio = resolveChoice(
+    'aspect ratio',
+    properties.aspect_ratio,
+    requestedRatio,
+  );
   if (aspectRatio) input.aspect_ratio = aspectRatio;
 
-  const resolution = resolveChoice(properties.resolution, params.resolution);
+  const resolution = resolveChoice(
+    'resolution',
+    properties.resolution,
+    params.resolution,
+  );
   if (resolution) input.resolution = resolution;
 
   const negativePrompt = params.negativePrompt ?? params.blacklist?.join(', ');
@@ -149,6 +175,8 @@ export function buildGenericVideoPrompt(
       (field) => properties[field]?.type === 'boolean',
     );
     if (audioField) input[audioField] = params.isAudioEnabled;
+    else if (params.isAudioEnabled)
+      input.prompt = withNativeSoundDirection(promptText, params);
   }
 
   mapImageInputs(input, schema, params);
@@ -178,13 +206,31 @@ function mapImageInputs(
     const limit = readMaxItems(
       schema.properties[referenceField] as unknown as Record<string, unknown>,
     );
-    input[referenceField] = limit ? references.slice(0, limit) : references;
+    if (limit && references.length > limit)
+      throw new BadRequestException(
+        `Choose at most ${limit} reference images.`,
+      );
+    input[referenceField] = references;
     return;
   }
+  if (firstFrameField && references.length > 1)
+    throw new BadRequestException(
+      'Choose one start frame and set the end frame separately.',
+    );
   if (firstFrameField && references.length > 0) {
     input[firstFrameField] = references[0];
   }
   if (lastFrameField && params.endFrame) {
+    if (
+      firstFrameField &&
+      !references.length &&
+      schema.properties[lastFrameField]?.description
+        ?.toLowerCase()
+        .includes(`requires ${firstFrameField}`)
+    )
+      throw new BadRequestException(
+        'Choose a start frame before the end frame.',
+      );
     input[lastFrameField] = params.endFrame;
   }
 }

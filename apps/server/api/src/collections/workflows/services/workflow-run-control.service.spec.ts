@@ -281,6 +281,35 @@ describe('WorkflowRunControlService.resumeFromFailed', () => {
   });
 });
 
+describe('WorkflowRunControlService.resumeFromFailed on settled funding', () => {
+  it('refuses with the way forward and leaves the run failed', async () => {
+    const run = {
+      failedNodeId: 'node-1',
+      generationBilling: { dispatchClosed: true },
+      id: 'run-1',
+      status: 'FAILED',
+      workflowId: 'wf-1',
+    };
+    const service = new WorkflowRunControlService(
+      { findOne: async () => ({ id: 'wf-1' }) } as never,
+      {
+        continueExistingExecution: async () => {
+          run.status = 'RUNNING';
+          return { status: run.status };
+        },
+      } as never,
+      { findOne: async () => run } as never,
+      {} as never,
+      {} as never,
+    );
+
+    await expect(
+      service.resumeFromFailed('wf-1', 'run-1', 'user-1', 'org-1'),
+    ).rejects.toThrow('Start a new run instead.');
+    expect(run.status).toBe('FAILED');
+  });
+});
+
 describe('WorkflowRunControlService.getExecutionLogs', () => {
   const service = new WorkflowRunControlService(
     {} as never,

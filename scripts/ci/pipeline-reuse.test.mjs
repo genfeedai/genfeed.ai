@@ -272,26 +272,6 @@ test('future delivery workflows default to validation and fail on missing artifa
     /run: bunx turbo run build --force --filter=@genfeedai\/extension/,
   );
   assert.match(browser, /if-no-files-found: error/);
-  const mobile = read('.github/workflows/mobile-build.yml');
-  assert.match(mobile, /build:[\s\S]*?type: boolean\n {8}default: false/);
-  assert.match(mobile, /if: github.event_name == 'push' \|\| inputs.build/);
-  assert.match(mobile, /uses: \.\/\.github\/actions\/setup-bun-env/);
-  assert.match(mobile, /EXPO_PROJECT_ID: \$\{\{ vars.EXPO_PROJECT_ID \}\}/);
-  assert.match(mobile, /--profile "\$BUILD_PROFILE"/);
-  assert.match(
-    mobile,
-    /BUILD_PROFILE: \$\{\{ github.event.inputs.profile \|\| 'production' \}\}/,
-  );
-  const eas = JSON.parse(read('apps/mobile/eas.json'));
-  assert.equal(eas._status, undefined);
-  assert.deepEqual(eas.submit, {
-    production: { ios: { ascAppId: '6848722952' } },
-  });
-  assert.equal(eas.cli.appVersionSource, 'remote');
-  assert.equal(eas.build.production.ios.autoIncrement, true);
-  assert.doesNotMatch(mobile, /--auto-submit|eas (?:build:)?submit/);
-  assert.equal(eas.build.production.android.applicationId, undefined);
-  assert.equal(eas.build.production.ios.bundleIdentifier, undefined);
 });
 
 test('builder normalizes one configured image identity before every registry use', (t) => {
@@ -679,9 +659,6 @@ test('mobile delivery validates the real Expo config without rewriting it', () =
       env: {
         ...process.env,
         GITHUB_REF: 'refs/heads/master',
-        REMOTE_BUILD: 'true',
-        EXPO_TOKEN: 'fixture',
-        EXPO_PROJECT_ID: '12345678-1234-4123-8123-123456789abc',
       },
     },
   );
@@ -689,21 +666,44 @@ test('mobile delivery validates the real Expo config without rewriting it', () =
   assert.equal(read('apps/mobile/app.config.js'), before);
 });
 
-test('TestFlight is an explicit master dispatch with a separate production environment', () => {
+test('TestFlight uploads only on an explicit master dispatch, after every check', () => {
   const workflow = parseYaml(read('.github/workflows/mobile-testflight.yml'));
   assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
   assert.equal(workflow.on.workflow_dispatch.inputs.publish.default, false);
+  assert.equal(workflow.concurrency['cancel-in-progress'], false);
   assert.deepEqual(Object.keys(workflow.jobs), ['release']);
   const job = workflow.jobs.release;
   assert.equal(
     job.if,
-    "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.run_attempt == '1' && inputs.publish",
+    "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.run_attempt == '1'",
   );
   assert.equal(job.environment, 'mobile-production');
-  const commands = job.steps.map((step) => step.run).join('\n');
-  assert.match(
-    commands,
-    /mobile-production\.mjs[\s\S]+eas build --platform ios --profile production[\s\S]+mobile-production\.mjs[\s\S]+eas submit --platform ios --profile production --id "\$build_id"/,
+
+  const commands = job.steps.map((step) => step.run ?? '').join('\n');
+  const order = [
+    'mobile-production.mjs',
+    'apps/mobile test',
+    'xcodebuild archive',
+    'verify-ios-app.sh',
+    `if [ "$PUBLISH" = 'true' ]`,
+    '-string upload',
+  ].map((command) => commands.indexOf(command));
+  assert.ok(!order.includes(-1), 'every safeguard is present');
+  assert.deepEqual(
+    order,
+    order.toSorted((a, b) => a - b),
+    'nothing is uploaded before the checks, the tests and the signed app pass',
   );
-  assert.doesNotMatch(commands, /--latest|--auto-submit/);
+  assert.match(
+    job.steps.at(-1).run,
+    /rm -f .*AuthKey/,
+    'the Apple key is removed',
+  );
+  assert.equal(job.steps.at(-1).if, 'always()');
+});
+
+test('TestFlight builds can never reach external testers or the App Store', () => {
+  const options = read('apps/mobile/testflight-export.plist');
+  assert.match(options, /<key>testFlightInternalTestingOnly<\/key>\s*<true\/>/);
+  assert.match(options, /<key>destination<\/key>\s*<string>export<\/string>/);
 });

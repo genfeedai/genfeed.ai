@@ -33,10 +33,10 @@ import {
   RectangleHorizontal,
   RectangleVertical,
   RefreshCw,
+  Repeat2,
   Scaling,
   Scissors,
   Share2,
-  Sparkles,
   Square,
   Star,
   Terminal,
@@ -44,7 +44,6 @@ import {
   Trash2,
   Upload,
   Video,
-  WandSparkles,
   X,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -620,7 +619,7 @@ export function buildGeneratedQuickActions({
         ingredient,
         handlers.onUseAsVideoReference,
         {
-          icon: renderIcon(Sparkles),
+          icon: renderIcon(Clapperboard),
           id: 'use-as-video-reference',
           label: 'Add to Storyboard',
         },
@@ -704,7 +703,7 @@ export function buildGeneratedQuickActions({
       : null,
     isVideo && copy?.repostVariant
       ? createStandardAction(ingredient, handlers.onRepostVariant, {
-          icon: renderIcon(WandSparkles),
+          icon: renderIcon(Repeat2),
           id: 'repost-variant',
           label: copy.repostVariant.label,
           tooltip: copy.repostVariant.tooltip,

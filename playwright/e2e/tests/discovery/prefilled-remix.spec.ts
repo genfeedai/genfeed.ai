@@ -573,7 +573,7 @@ test.describe('Discovery prefilled remix handoff', () => {
       },
     });
     await expect(
-      authenticatedPage.getByText(/Paid\s*·\s*Meta\s*·\s*Image\s*·\s*1:1/),
+      authenticatedPage.getByText('Paid Meta Image 1:1', { exact: true }),
     ).toBeVisible();
   });
 

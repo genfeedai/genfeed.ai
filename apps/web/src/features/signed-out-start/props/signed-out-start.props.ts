@@ -1,7 +1,12 @@
 import type { ConversationComposerSendOptions } from '@genfeedai/agent/models/conversation-composer.model';
+import type { ReactNode } from 'react';
 import type { AgentStartTechnique } from '@/features/agents/props/agent-start-screen.props';
 
-export interface SignedOutStartProps {
+export interface SignedOutShellProps {
+  children: ReactNode;
+}
+
+export interface SignedOutThreadProps {
   /** From the public workflow catalog, picked on the server. */
   techniques: readonly AgentStartTechnique[];
 }
@@ -31,7 +36,7 @@ export interface SignedOutSidebarProps {
   onNewThread: () => void;
 }
 
-export interface SignedOutThreadProps extends SignedOutStartProps {
+export interface SignedOutThreadContextValue {
   messages: readonly SignedOutMessage[];
   onDraftChange: (draft: string) => void;
   onSend: (message: string, options?: ConversationComposerSendOptions) => void;

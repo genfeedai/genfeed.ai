@@ -42,6 +42,9 @@ export default function HomeAgents({
           <Text className="max-w-2xl" variant="lede">
             {copy.agents.body}
           </Text>
+          <Text className="max-w-2xl" color="muted" size="sm">
+            {copy.agents.appOnlyNote}
+          </Text>
         </div>
 
         <GridFrame className="mt-10">

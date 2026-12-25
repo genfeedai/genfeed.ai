@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   OUTLIER_DAILY_READ_SHARE,
+  OUTLIER_NICHE_MODEL_DAILY_CAP,
   OUTLIER_READ_CLAIM_LEASE_MS,
   OUTLIER_WEEKLY_READ_CAPS,
 } from '@api/collections/outlier-library/outlier-library-weekly-read.constants';
@@ -113,6 +114,7 @@ export class OutlierWeeklyReadService {
       }
       totals.push(total);
     }
+    await this.nicheListedCreators(clock);
     await this.logNicheCoverage();
     return totals;
   }
@@ -164,6 +166,27 @@ export class OutlierWeeklyReadService {
     } catch (error: unknown) {
       this.logger.warn('Outlier creator niche failed', {
         creatorId,
+        error: error instanceof Error ? error.message : 'unknown',
+      });
+    }
+  }
+
+  /**
+   * Gives a niche to creators who are on the list without one, from the posts
+   * already stored: their next read may come after those posts have left the
+   * list. It runs after the reads, on what is left of the day's model calls.
+   */
+  private async nicheListedCreators(clock: () => Date): Promise<void> {
+    try {
+      const creators = await this.library.listCreatorsToNiche(
+        OUTLIER_NICHE_MODEL_DAILY_CAP,
+        clock(),
+      );
+      for (const creator of creators) {
+        await this.assignNiche(creator.id, creator.posts, clock());
+      }
+    } catch (error: unknown) {
+      this.logger.warn('Outlier listed creators niche failed', {
         error: error instanceof Error ? error.message : 'unknown',
       });
     }

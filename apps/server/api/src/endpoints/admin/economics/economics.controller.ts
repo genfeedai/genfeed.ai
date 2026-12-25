@@ -1,6 +1,8 @@
 import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
+import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { EconomicsQueryDto } from '@api/endpoints/admin/economics/dto/economics-query.dto';
 import { EconomicsService } from '@api/endpoints/admin/economics/economics.service';
+import { ProviderBalancesService } from '@api/endpoints/admin/economics/provider-balances.service';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
@@ -9,8 +11,17 @@ import {
   EconomicsCoverageReportSerializer,
   EconomicsOverviewReportSerializer,
   EconomicsRevenueReportSerializer,
+  ProviderBalanceReportSerializer,
 } from '@genfeedai/serializers';
-import { Controller, Get, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  ForbiddenException,
+  Get,
+  Header,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
@@ -18,7 +29,10 @@ import type { Request } from 'express';
 @Controller('admin/economics')
 @UseGuards(IpWhitelistGuard, SuperAdminGuard)
 export class EconomicsController {
-  constructor(private readonly economicsService: EconomicsService) {}
+  constructor(
+    private readonly economicsService: EconomicsService,
+    private readonly balances: ProviderBalancesService,
+  ) {}
 
   @Get('overview')
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
@@ -53,6 +67,25 @@ export class EconomicsController {
   async getCosts(@Req() request: Request, @Query() query: EconomicsQueryDto) {
     const report = await this.economicsService.getCosts(query);
     return serializeSingle(request, EconomicsCostReportSerializer, report);
+  }
+
+  @Get('provider-balances')
+  @Header('Cache-Control', 'private, no-store')
+  @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })
+  @ApiOperation({
+    summary: 'Current platform provider balances and recent credit activity',
+  })
+  async getProviderBalances(
+    @Req() request: RequestWithContext,
+    @Query('refresh') refresh?: string,
+  ) {
+    if (request.user?.isApiKey)
+      throw new ForbiddenException('Super admin session required');
+    const report = await this.balances.getBalances(refresh === 'true');
+    return serializeSingle(request, ProviderBalanceReportSerializer, {
+      id: 'platform',
+      ...report,
+    });
   }
 
   @Get('coverage')

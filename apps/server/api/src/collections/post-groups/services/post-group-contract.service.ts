@@ -811,6 +811,7 @@ export class PostGroupContractService {
       snapshot: {
         comments: exactAnalytics.totalComments,
         engagementRate: exactAnalytics.engagementRate,
+        impressions: exactAnalytics.impressions,
         likes: exactAnalytics.totalLikes,
         saves: exactAnalytics.totalSaves,
         shares: exactAnalytics.totalShares,

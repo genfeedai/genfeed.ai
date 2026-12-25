@@ -109,6 +109,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       const input = await this.authorizeInput(
         prepared.input,
         context,
+        model,
         prepared.output.brandId,
       );
       const pendingOutput = await this.dispatchFundedMedia(funded, () =>
@@ -184,6 +185,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
         const input = await this.authorizeInput(
           prepared.input,
           context,
+          prepared.model,
           prepared.output.brandId,
         );
         const pending = await this.dispatchFundedMedia(funded, () =>
@@ -251,6 +253,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       const input = await this.authorizeInput(
         prepared.input,
         context,
+        model,
         prepared.output.brandId,
       );
       const pendingOutput = await this.dispatchFundedMedia(funded, () =>
@@ -324,6 +327,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       const input = await this.authorizeInput(
         prepared.input,
         context,
+        model,
         prepared.output.brandId,
       );
       const pendingOutput = await this.dispatchFundedMedia(funded, () =>
@@ -727,7 +731,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       ) === params.mediaUrl;
     const unsignedInput = params.buildInput(isVideo, inputKey);
     const input = isStableLibraryUrl
-      ? await this.authorizeInput(unsignedInput, params.context, brandId)
+      ? await this.authorizeInput(unsignedInput, params.context, model, brandId)
       : unsignedInput;
     const funding = await stepCharge.fundReframe({
       brandId,
@@ -776,7 +780,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
   }
 
   /**
-   * Provider input with its internal media URLs replaced by fresh grants (see
+   * Provider input with media URLs the provider can fetch (see
    * `authorizeProviderInput`). Call it before `createAndLinkProcessingOutput`:
    * that records the submission intent, and a lookup that fails after it looks
    * like a possible provider submission, so its credit hold is never returned.
@@ -784,13 +788,18 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
   private authorizeInput(
     input: Record<string, unknown>,
     context: ExecutionContext,
+    model: string,
     brandId?: string,
   ): Promise<Record<string, unknown>> {
-    return this.providerPlan.authorizeProviderInput(input, {
-      brandId,
-      organizationId: context.organizationId,
-      userId: context.userId,
-    });
+    return this.providerPlan.authorizeProviderInput(
+      input,
+      {
+        brandId,
+        organizationId: context.organizationId,
+        userId: context.userId,
+      },
+      model,
+    );
   }
 
   private authorizeMediaDispatch(

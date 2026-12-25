@@ -35,9 +35,8 @@ export interface ButtonProps
   icon?: ReactNode;
   isDisabled?: boolean;
   isLoading?: boolean;
-  /** Draws attention to a live state (recording, needs input) without a second element. */
+  /** Retained for caller compatibility; buttons do not pulse. */
   isPulsing?: boolean;
-  isPingEnabled?: boolean;
   label?: ReactNode;
   onClick?: (e: MouseEvent<HTMLButtonElement>) => void;
   onMouseDown?: (e: MouseEvent<HTMLButtonElement>) => void;
@@ -48,8 +47,6 @@ export interface ButtonProps
   withWrapper?: boolean;
   wrapperClassName?: string;
 }
-
-const PULSING_CLASS = 'animate-pulse motion-reduce:animate-none';
 
 function Spinner({
   'aria-hidden': ariaHidden,
@@ -80,8 +77,7 @@ function Button({
   icon,
   isDisabled = false,
   isLoading = false,
-  isPingEnabled = false,
-  isPulsing = false,
+  isPulsing: _isPulsing = false,
   label,
   onClick,
   onMouseDown,
@@ -104,13 +100,10 @@ function Button({
     : onClick;
   const isButtonDisabled = disabled || isDisabled || isLoading;
   const resolvedVariant = resolveButtonVariant(variant);
-  // Product buttons use title case (first letter of each word). PUBLIC
-  // (marketing) size stays uppercase for website CTAs. Explicit textTransform
-  // always wins when set.
-  const effectiveTextTransform =
-    textTransform ?? (size === ButtonSize.PUBLIC ? 'uppercase' : 'capitalize');
+  // Preserve authored label casing by default; explicit textTransform still wins.
+  const effectiveTextTransform = textTransform ?? 'none';
   const transformClass =
-    TEXT_TRANSFORM_CLASSES[effectiveTextTransform] ?? 'capitalize';
+    TEXT_TRANSFORM_CLASSES[effectiveTextTransform] ?? 'normal-case';
 
   const content = asChild ? (
     children
@@ -130,7 +123,6 @@ function Button({
         data-action={action}
         className={cn(
           isButtonDisabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer',
-          isPulsing && PULSING_CLASS,
           transformClass,
           className,
         )}
@@ -151,7 +143,6 @@ function Button({
           // Lucide defaults to 24px; buttons use 16px unless the icon sets size.
           '[&_svg:not([class*="size-"])]:size-4',
           buttonVariants({ size, variant: resolvedVariant }),
-          isPulsing && PULSING_CLASS,
           transformClass,
           className,
         )}
@@ -168,9 +159,6 @@ function Button({
 
   const wrappedButton = withWrapper ? (
     <div className={cn('relative inline-flex', wrapperClassName)}>
-      {isPingEnabled ? (
-        <span className="absolute -top-1 -right-1 size-3 animate-ping rounded-full bg-destructive motion-reduce:animate-none" />
-      ) : null}
       {buttonElement}
     </div>
   ) : (

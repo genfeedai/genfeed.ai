@@ -10,6 +10,7 @@ export * from '@serializers/configs/billing/economics-coverage-report.config';
 export * from '@serializers/configs/billing/economics-overview-report.config';
 export * from '@serializers/configs/billing/economics-revenue-report.config';
 export * from '@serializers/configs/billing/last-purchase-baseline.config';
+export * from '@serializers/configs/billing/provider-balance-report.config';
 export * from '@serializers/configs/billing/referral-admin-reward.config';
 export * from '@serializers/configs/billing/referral-program.config';
 export * from '@serializers/configs/billing/referral-reward.config';

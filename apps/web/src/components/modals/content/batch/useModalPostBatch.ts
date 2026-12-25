@@ -613,8 +613,17 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
       return;
     }
 
+    // Only channels offered here: every one of them has a token to refresh,
+    // unlike the Genfeed profile or an account connected with a key.
+    const offeredPlatforms = getAvailablePlatforms(
+      ingredient.category,
+      isCarousel,
+    );
     const expiredCredentials = credentials.filter(
-      (cred) => cred.isConnected && !isCredentialValid(cred),
+      (cred) =>
+        cred.isConnected &&
+        offeredPlatforms.includes(cred.platform) &&
+        !isCredentialValid(cred),
     );
 
     if (expiredCredentials.length === 0) {
@@ -657,6 +666,7 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
   }, [
     credentials,
     ingredient,
+    isCarousel,
     isCredentialValid,
     isRefreshingTokens,
     getCredentialsService,

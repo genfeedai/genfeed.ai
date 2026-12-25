@@ -938,13 +938,21 @@ describe('ByokService explicit direct-provider credentials', () => {
       ).toMatchObject({
         label,
         docsUrl,
-        description: '',
+        description: expect.stringMatching(/\S/),
         hasKey: true,
         isEnabled: true,
         supportsOAuth: undefined,
         requiresSecret: undefined,
         maskedKey: expect.stringContaining('*'),
       });
+      expect(
+        statuses.every((status) => status.description.trim().length > 0),
+      ).toBe(true);
+      const labels = statuses.map((status) => status.label);
+      const sortedLabels = [...labels].sort((left, right) =>
+        left.localeCompare(right, undefined, { sensitivity: 'base' }),
+      );
+      expect(labels).toEqual(sortedLabels);
       expect(
         statuses.find((status) => status.provider === ByokProvider.OPENAI),
       ).toMatchObject({ supportsOAuth: true, authMode: 'oauth' });

@@ -320,6 +320,11 @@ export class CreateVideoDto extends CreateMediaGenerationDto {
   })
   readonly resolution?: string;
 
+  @IsOptional()
+  @IsString()
+  @ApiProperty({ required: false })
+  readonly aspectRatio?: string;
+
   @IsBoolean()
   @IsOptional()
   @ApiProperty({

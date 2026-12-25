@@ -58,6 +58,7 @@ export const PLATFORM_SCHEDULED_TASKS = {
   FAL_MODEL_DISCOVERY: PROVIDER_PRICE_SYNC_TASKS.fal,
   HIGGSFIELD_MODEL_DISCOVERY: PROVIDER_PRICE_SYNC_TASKS.higgsfield,
   LIFETIME_DEAL_CREDIT_GRANT: 'lifetime-deal-credit-grant',
+  PROVIDER_BALANCE_CHECK: 'provider-balance-check',
   USAGE_WEEK_RESET: 'usage-week-reset',
   GLOBAL_TRENDS_REFRESH: 'global-trends-refresh',
   INGREDIENT_METADATA_REFRESH: 'ingredient-metadata-refresh',
@@ -249,6 +250,10 @@ export const PLATFORM_SCHEDULE_CATALOG = {
   // within the hour.
   [PLATFORM_SCHEDULED_TASKS.LIFETIME_DEAL_CREDIT_GRANT]: {
     pattern: LIFETIME_DEAL_CREDIT_GRANT_SCHEDULE,
+    timezone: 'UTC',
+  },
+  [PLATFORM_SCHEDULED_TASKS.PROVIDER_BALANCE_CHECK]: {
+    pattern: '47 * * * *',
     timezone: 'UTC',
   },
   // Every 5 minutes: customers see the time their weekly usage resets.

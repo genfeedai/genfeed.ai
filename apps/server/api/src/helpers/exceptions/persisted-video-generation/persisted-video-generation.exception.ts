@@ -4,7 +4,12 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 export class PersistedVideoGenerationException extends HttpException {
   public readonly persistedVideoIngredientIds: readonly string[];
 
-  private constructor(error: unknown, ids: readonly string[]) {
+  private constructor(
+    error: unknown,
+    ids: readonly string[],
+    /** The provider can no longer finish any of these jobs. */
+    public readonly isFailureConfirmed: boolean,
+  ) {
     super(
       error instanceof HttpException
         ? error.getResponse()
@@ -26,7 +31,11 @@ export class PersistedVideoGenerationException extends HttpException {
     this.persistedVideoIngredientIds = Object.freeze([...ids]);
   }
 
-  static from(error: unknown, ids: readonly string[]): unknown {
+  static from(
+    error: unknown,
+    ids: readonly string[],
+    isFailureConfirmed = false,
+  ): unknown {
     if (error instanceof PersistedVideoGenerationException) return error;
     if (
       !Array.isArray(ids) ||
@@ -46,7 +55,11 @@ export class PersistedVideoGenerationException extends HttpException {
       )
     )
       return error;
-    return new PersistedVideoGenerationException(error, ids);
+    return new PersistedVideoGenerationException(
+      error,
+      ids,
+      isFailureConfirmed,
+    );
   }
 }
 

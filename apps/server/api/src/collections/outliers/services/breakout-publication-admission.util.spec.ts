@@ -623,7 +623,7 @@ describe('fresh business evidence before native breakout publication', () => {
     });
 
     it.each([
-      ['image', Platform.YOUTUBE, 'format_unsupported_for_platform'],
+      ['carousel', Platform.FACEBOOK, 'format_unsupported_for_platform'],
       ['video', Platform.PINTEREST, 'platform_publishing_unavailable'],
       ['short', Platform.LINKEDIN, 'format_unsupported_for_platform'],
     ] as const)(

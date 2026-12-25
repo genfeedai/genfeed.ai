@@ -92,7 +92,11 @@ locals {
     name      = "REDIS_PASSWORD"
     valueFrom = aws_ssm_parameter.redis_password.arn
   }]
-  service_task_secrets = concat(local.task_secrets, local.redis_task_secrets)
+  # Only notifications sends to Apple, and it reads its own allowlist below.
+  service_task_secrets = concat(
+    [for secret in local.task_secrets : secret if secret.name != "APNS_CREDENTIALS"],
+    local.redis_task_secrets,
+  )
 
   # Env var name = last path segment, e.g. <path>/HARNESS_SEED_GENFEED_BRAND.
   harness_seed_task_secrets = var.harness_seed_ssm_path == "" ? [] : [
@@ -134,6 +138,7 @@ locals {
     # Do not add it here: ECS forbids the same name in environment and secrets.
     notifications = toset([
       "API_SECRET_KEY",
+      "APNS_CREDENTIALS",
       "CHROME_EXTENSION_ID",
       "DISCORD_BOT_TOKEN",
       "DISCORD_CLIENT_ID",

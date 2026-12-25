@@ -115,7 +115,7 @@ describe('DropdownStatus', () => {
     }
   });
 
-  it('paints the trigger as the shared uppercase status badge', () => {
+  it('paints the trigger as the shared status badge with authored casing', () => {
     render(<DropdownStatus {...baseProps} />);
 
     const trigger = screen.getByRole('combobox', { name: /Change Status/ });
@@ -123,7 +123,7 @@ describe('DropdownStatus', () => {
 
     expect(trigger).toHaveClass('bg-success/10');
     expect(trigger).toHaveClass('text-success');
-    expect(trigger.className).toMatch(/\buppercase\b/);
+    expect(trigger.className).not.toMatch(/\buppercase\b/);
     expect(trigger.className).not.toMatch(/bg-primary\/15/);
   });
 

@@ -4698,7 +4698,6 @@ describe('SocialInboxService', () => {
       const answer = (conversationId: string, run: string) =>
         runWithActionOrigin({ origin: ActionOrigin.WORKFLOW }, () =>
           context.service.postWorkflowReply(scope, conversationId, {
-            hasMemberConsent: true,
             idempotencyKey: `workflow:${run}:reply`,
             isAutoSendEnabled: true,
             text: 'Here is the guide',
@@ -4739,7 +4738,6 @@ describe('SocialInboxService', () => {
             { ...scope, brandId: `brand-${index + 1}` },
             inbound.conversationId,
             {
-              hasMemberConsent: true,
               idempotencyKey: `workflow:run-${index}:reply`,
               isAutoSendEnabled: true,
               text: 'Here is the guide',
@@ -4782,14 +4780,13 @@ describe('SocialInboxService', () => {
         externalParentId: commentId,
         organizationId: 'org-1',
         participantExternalId: overrides.participantExternalId ?? 'fan-1',
-        platform: overrides.platform ?? Platform.YOUTUBE,
+        platform: overrides.platform ?? Platform.INSTAGRAM,
         sourceContentId: overrides.sourceContentId ?? 'video-1',
-        sourceContentUrl: 'https://youtube.com/watch?v=video-1',
+        sourceContentUrl: 'https://instagram.com/p/video-1',
       });
     }
 
     const reply = (overrides: Partial<SocialWorkflowReplyInput> = {}) => ({
-      hasMemberConsent: true,
       idempotencyKey: 'workflow:run-1:reply',
       isAutoSendEnabled: true,
       text: 'Here is the guide: https://genfeed.ai/gtm',
@@ -4807,8 +4804,42 @@ describe('SocialInboxService', () => {
       );
     }
 
-    it('sends a YouTube reply from a member-saved workflow version without an approval card', async () => {
+    it('leaves a YouTube reply as a draft with Auto-send on, and sends it once a member approves it', async () => {
       const { service, youtubeService } = createContext();
+      const inbound = await ingestComment(service, {
+        platform: Platform.YOUTUBE,
+      });
+
+      const result = await replyAsWorkflow(
+        service,
+        inbound.conversationId,
+        reply(),
+      );
+
+      expect(result).toMatchObject({
+        message: { status: 'draft', workflowRunId: 'run-1' },
+        reason: 'youtube_needs_approval',
+        status: 'drafted',
+      });
+      expect(youtubeService.postCommentReply).not.toHaveBeenCalled();
+
+      const draftId = result.message?.id ?? '';
+      await expect(
+        runWithActionOrigin({ origin: ActionOrigin.WORKFLOW }, () =>
+          service.approveDraft(scope, inbound.conversationId, draftId),
+        ),
+      ).rejects.toBeInstanceOf(YoutubeMemberApprovalRequiredException);
+      expect(youtubeService.postCommentReply).not.toHaveBeenCalled();
+
+      const sent = await runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+        service.approveDraft(scope, inbound.conversationId, draftId),
+      );
+      expect(sent.status).toBe('sent');
+      expect(youtubeService.postCommentReply).toHaveBeenCalledOnce();
+    });
+
+    it('sends an Instagram reply right away with Auto-send on', async () => {
+      const { instagramService, service } = createContext();
       const inbound = await ingestComment(service);
 
       const result = await replyAsWorkflow(
@@ -4823,7 +4854,7 @@ describe('SocialInboxService', () => {
         status: 'sent',
         workflowRunId: 'run-1',
       });
-      expect(youtubeService.postCommentReply).toHaveBeenCalledOnce();
+      expect(instagramService.replyToComment).toHaveBeenCalledOnce();
     });
 
     describe('hosted', () => {
@@ -4856,7 +4887,7 @@ describe('SocialInboxService', () => {
         );
 
         expect(result.status).toBe('sent');
-        expect(context.youtubeService.postCommentReply).toHaveBeenCalledOnce();
+        expect(context.instagramService.replyToComment).toHaveBeenCalledOnce();
       });
 
       it('sends nothing for a run whose person is not assigned the brand', async () => {
@@ -4867,33 +4898,13 @@ describe('SocialInboxService', () => {
         await expect(
           replyAsWorkflow(context.service, inbound.conversationId, reply()),
         ).rejects.toThrow(ForbiddenException);
-        expect(context.youtubeService.postCommentReply).not.toHaveBeenCalled();
+        expect(context.instagramService.replyToComment).not.toHaveBeenCalled();
       });
-    });
-
-    it('drafts a YouTube reply when no member saved the workflow version', async () => {
-      const { service, youtubeService } = createContext();
-      const inbound = await ingestComment(service);
-
-      const result = await replyAsWorkflow(
-        service,
-        inbound.conversationId,
-        reply({ hasMemberConsent: false }),
-      );
-
-      expect(result).toMatchObject({
-        message: { status: 'draft' },
-        reason: 'youtube_needs_member_version',
-        status: 'drafted',
-      });
-      expect(youtubeService.postCommentReply).not.toHaveBeenCalled();
     });
 
     it('drafts the reply when Auto-send is off', async () => {
       const { instagramService, service } = createContext();
-      const inbound = await ingestComment(service, {
-        platform: Platform.INSTAGRAM,
-      });
+      const inbound = await ingestComment(service);
 
       const result = await replyAsWorkflow(
         service,
@@ -4909,7 +4920,7 @@ describe('SocialInboxService', () => {
     });
 
     it('answers a commenter once per post, across their comments', async () => {
-      const { service, youtubeService } = createContext();
+      const { service, instagramService } = createContext();
       const first = await ingestComment(service, { commentId: 'comment-1' });
       const second = await ingestComment(service, { commentId: 'comment-2' });
 
@@ -4924,11 +4935,11 @@ describe('SocialInboxService', () => {
       );
 
       expect(repeat).toEqual({ reason: 'already_replied', status: 'skipped' });
-      expect(youtubeService.postCommentReply).toHaveBeenCalledOnce();
+      expect(instagramService.replyToComment).toHaveBeenCalledOnce();
     });
 
     it('checks earlier answers with one bounded query through the conversation relation', async () => {
-      const { prisma, service, youtubeService } = createContext();
+      const { prisma, service, instagramService } = createContext();
       const first = await ingestComment(service, { commentId: 'comment-1' });
       await replyAsWorkflow(service, first.conversationId, reply());
       for (const commentId of ['comment-2', 'comment-3', 'comment-4']) {
@@ -4945,7 +4956,7 @@ describe('SocialInboxService', () => {
       );
 
       expect(repeat).toEqual({ reason: 'already_replied', status: 'skipped' });
-      expect(youtubeService.postCommentReply).toHaveBeenCalledOnce();
+      expect(instagramService.replyToComment).toHaveBeenCalledOnce();
       expect(prisma.socialConversation.findMany).not.toHaveBeenCalled();
       expect(prisma.socialMessage.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -4966,7 +4977,7 @@ describe('SocialInboxService', () => {
     });
 
     it('still answers the same commenter on another post, and another commenter on this one', async () => {
-      const { service, youtubeService } = createContext();
+      const { service, instagramService } = createContext();
       const first = await ingestComment(service, { commentId: 'comment-1' });
       const otherPost = await ingestComment(service, {
         commentId: 'comment-2',
@@ -4992,11 +5003,11 @@ describe('SocialInboxService', () => {
       ];
 
       expect(results.map((result) => result.status)).toEqual(['sent', 'sent']);
-      expect(youtubeService.postCommentReply).toHaveBeenCalledTimes(3);
+      expect(instagramService.replyToComment).toHaveBeenCalledTimes(3);
     });
 
     it('lets a retry of the same step finish instead of skipping it', async () => {
-      const { service, youtubeService } = createContext();
+      const { service, instagramService } = createContext();
       const inbound = await ingestComment(service);
 
       await replyAsWorkflow(service, inbound.conversationId, reply());
@@ -5007,11 +5018,11 @@ describe('SocialInboxService', () => {
       );
 
       expect(retry.status).toBe('sent');
-      expect(youtubeService.postCommentReply).toHaveBeenCalledOnce();
+      expect(instagramService.replyToComment).toHaveBeenCalledOnce();
     });
 
     it('skips a reply while another step holds the commenter claim', async () => {
-      const { cacheService, service, youtubeService } = createContext();
+      const { cacheService, service, instagramService } = createContext();
       const inbound = await ingestComment(service);
       cacheService.acquireOwnedClaim.mockResolvedValueOnce('duplicate');
 
@@ -5025,14 +5036,14 @@ describe('SocialInboxService', () => {
         reason: 'reply_in_progress',
         status: 'skipped',
       });
-      expect(youtubeService.postCommentReply).not.toHaveBeenCalled();
+      expect(instagramService.replyToComment).not.toHaveBeenCalled();
       expect(cacheService.releaseOwnedClaim).not.toHaveBeenCalled();
     });
 
     it('releases the claim it took, even when the send fails', async () => {
-      const { cacheService, service, youtubeService } = createContext();
+      const { cacheService, service, instagramService } = createContext();
       const inbound = await ingestComment(service);
-      youtubeService.postCommentReply.mockRejectedValueOnce(
+      instagramService.replyToComment.mockRejectedValueOnce(
         new Error('quota exceeded'),
       );
 
@@ -5044,7 +5055,10 @@ describe('SocialInboxService', () => {
 
     it('finds the conversation a YouTube comment was filed in, only for its tenant', async () => {
       const { service } = createContext();
-      const inbound = await ingestComment(service, { commentId: 'comment-9' });
+      const inbound = await ingestComment(service, {
+        commentId: 'comment-9',
+        platform: Platform.YOUTUBE,
+      });
 
       await expect(
         service.findCommentConversationId(scope, Platform.YOUTUBE, 'comment-9'),

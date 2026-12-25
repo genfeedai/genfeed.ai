@@ -26,6 +26,8 @@ import {
 import EconomicsReportError from '../economics-report-error';
 import { useEconomicsReport } from '../use-economics-report';
 
+import ProviderBalances, { useProviderBalances } from './provider-balances';
+
 const LLM_COLOR = 'var(--accent-violet)';
 const MEDIA_COLOR = 'var(--accent-orange)';
 
@@ -47,6 +49,7 @@ export default function EconomicsCostsReport() {
     service.getCosts(query, signal),
   );
 
+  const balances = useProviderBalances();
   const chartData = useMemo(
     () =>
       (report?.daily ?? []).map((point) => ({
@@ -76,6 +79,7 @@ export default function EconomicsCostsReport() {
     const totals = report?.totals;
     return [
       {
+        className: 'max-sm:col-span-2',
         label: translate('costs.kpis.providerCost'),
         value: formatUsd(totals?.providerCostUsd ?? 0),
       },
@@ -226,59 +230,67 @@ export default function EconomicsCostsReport() {
     <AdminPageShell
       title={translate('costs.title')}
       icon={Layers}
-      onRefresh={() => refetch()}
-      isRefreshing={isFetching && !isLoading}
+      onRefresh={() => Promise.all([refetch(), balances.reload()])}
+      isRefreshing={
+        (isFetching && !isLoading) ||
+        (balances.isFetching && !balances.isLoading)
+      }
       dateRange={
         <EconomicsPeriodFilter value={periodDays} onChange={setPeriodDays} />
       }
     >
-      {error ? (
-        <EconomicsReportError error={error} />
-      ) : (
-        <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-6">
+        {error ? (
+          <EconomicsReportError error={error} />
+        ) : (
           <KPISection
-            className="mb-0"
-            gridCols={{ desktop: 3, mobile: 1 }}
+            className="mb-0 max-sm:[&_.grid]:grid-cols-2"
+            gridCols={{ desktop: 3, mobile: 2 }}
             isLoading={isLoading}
             items={items}
-            size="md"
+            size="sm"
           />
-          <WorkspaceSurface title={translate('costs.chart')}>
-            <SeriesChart
-              ariaLabel={translate('costs.chartLabel')}
-              data={chartData}
-              emptyLabel={translate('empty')}
-              isLoading={isLoading}
-              series={series}
-              valueFormatter={formatUsdAxis}
-              variant="stackedBar"
-            />
-          </WorkspaceSurface>
-          <WorkspaceSurface framed={false} title={translate('costs.models')}>
-            <AppTable<IEconomicsCostModelRow>
-              ariaLabel={translate('costs.models')}
-              columns={modelColumns}
-              emptyLabel={translate('empty')}
-              getRowKey={modelRowKey}
-              isLoading={isLoading}
-              items={report?.models ?? []}
-            />
-          </WorkspaceSurface>
-          <WorkspaceSurface
-            framed={false}
-            title={translate('costs.categories')}
-          >
-            <AppTable<IEconomicsCostCategoryRow>
-              ariaLabel={translate('costs.categories')}
-              columns={categoryColumns}
-              emptyLabel={translate('empty')}
-              getRowKey={(row) => row.category}
-              isLoading={isLoading}
-              items={report?.mediaCategories ?? []}
-            />
-          </WorkspaceSurface>
-        </div>
-      )}
+        )}
+        <ProviderBalances balances={balances} />
+        {!error && (
+          <>
+            <WorkspaceSurface title={translate('costs.chart')}>
+              <SeriesChart
+                ariaLabel={translate('costs.chartLabel')}
+                data={chartData}
+                emptyLabel={translate('empty')}
+                isLoading={isLoading}
+                series={series}
+                valueFormatter={formatUsdAxis}
+                variant="stackedBar"
+              />
+            </WorkspaceSurface>
+            <WorkspaceSurface framed={false} title={translate('costs.models')}>
+              <AppTable<IEconomicsCostModelRow>
+                ariaLabel={translate('costs.models')}
+                columns={modelColumns}
+                emptyLabel={translate('empty')}
+                getRowKey={modelRowKey}
+                isLoading={isLoading}
+                items={report?.models ?? []}
+              />
+            </WorkspaceSurface>
+            <WorkspaceSurface
+              framed={false}
+              title={translate('costs.categories')}
+            >
+              <AppTable<IEconomicsCostCategoryRow>
+                ariaLabel={translate('costs.categories')}
+                columns={categoryColumns}
+                emptyLabel={translate('empty')}
+                getRowKey={(row) => row.category}
+                isLoading={isLoading}
+                items={report?.mediaCategories ?? []}
+              />
+            </WorkspaceSurface>
+          </>
+        )}
+      </div>
     </AdminPageShell>
   );
 }

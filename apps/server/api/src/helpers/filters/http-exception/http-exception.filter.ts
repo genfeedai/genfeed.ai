@@ -13,7 +13,6 @@ import {
   HttpException,
   HttpStatus,
 } from '@nestjs/common';
-import * as Sentry from '@sentry/nestjs';
 import type { Request as ExpressRequest } from 'express';
 
 interface ValidatorFieldError {
@@ -117,7 +116,7 @@ export class HttpExceptionFilter extends AllExceptionFilter {
     // page Sentry — mirrors AllExceptionFilter's 4xx handling.
     recordWideEventError(exception, { code, message: detail, status });
     if (status >= 500 && this.SENTRY_ENVIRONMENT !== 'development') {
-      Sentry.captureException(exception);
+      this.captureServerError(exception);
     }
 
     if (fieldErrors.length > 0) {

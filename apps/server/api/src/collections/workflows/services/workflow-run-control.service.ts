@@ -30,6 +30,7 @@ import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import {
   isAvatarClaimAbort,
   isWorkflowExecutionResumable,
+  isWorkflowFundingClosed,
 } from './workflow-claim-reconciliation.util';
 
 /**
@@ -148,7 +149,11 @@ export class WorkflowRunControlService {
     }
 
     if (!isWorkflowExecutionResumable(failedRun)) {
-      throw new BadRequestException('No failed node ID recorded');
+      throw new BadRequestException(
+        isWorkflowFundingClosed(failedRun)
+          ? 'This run cannot be resumed because its credits were settled when it failed. Start a new run instead.'
+          : 'No failed node ID recorded',
+      );
     }
 
     const result = await this.workflowExecutorService

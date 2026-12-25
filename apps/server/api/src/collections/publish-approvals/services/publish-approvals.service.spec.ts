@@ -598,6 +598,34 @@ describe('PublishApprovalsService', () => {
     },
   );
 
+  it('names the other run when a claim arrives while its lease is active', async () => {
+    const executing = makeApproval({
+      scopeDigest: scopeDigest(),
+      status: PublishApprovalStatus.EXECUTING,
+      updatedAt: new Date(),
+    });
+    const service = new PublishApprovalsService(
+      {
+        publishApproval: {
+          findFirst: vi.fn().mockResolvedValue(executing),
+        },
+      } as never,
+      {} as AgentArtifactReferenceService,
+    );
+
+    // The worker reads this exact message as a lost claim and leaves the post
+    // to the run that holds it, instead of marking the post failed.
+    await expect(
+      service.claimForExecution({
+        approvalId: 'approval-1',
+        operationId: 'operation-1',
+        organizationId: 'org-1',
+        postId: 'post-1',
+        versionPinId: 'pin-1',
+      }),
+    ).rejects.toThrow('Publish approval is already claimed by another run.');
+  });
+
   it('resets an expired execution lease before claiming a retry', async () => {
     const expiredAt = new Date('2026-07-13T20:00:00.000Z');
     const executing = makeApproval({

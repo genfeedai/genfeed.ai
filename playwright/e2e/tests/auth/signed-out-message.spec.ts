@@ -62,6 +62,47 @@ test.describe('Signed-out message', () => {
     });
   });
 
+  for (const { idea, name, route } of [
+    {
+      idea: 'Animate a still photo',
+      name: 'Library',
+      route: APP_ROUTES.LOGIN_START_EXAMPLES.LIBRARY,
+    },
+    {
+      idea: 'Plan a week of posts',
+      name: 'Calendar',
+      route: APP_ROUTES.LOGIN_START_EXAMPLES.CALENDAR,
+    },
+    {
+      idea: 'When should I post?',
+      name: 'Analytics',
+      route: APP_ROUTES.LOGIN_START_EXAMPLES.ANALYTICS,
+    },
+  ]) {
+    test(`keeps a suggestion picked on the ${name} examples`, async ({
+      unauthenticatedPage: page,
+    }) => {
+      await page.goto(APP_ROUTES.LOGIN_START);
+      await page
+        .getByTestId('app-sidebar')
+        .getByRole('link', { exact: true, name })
+        .click();
+      await expect(page).toHaveURL(new RegExp(`${route}$`));
+      await expect(
+        page.getByRole('heading', { exact: true, name }),
+      ).toBeVisible();
+
+      await page.getByRole('button', { name: idea }).click();
+      await expect(page).toHaveURL(new RegExp(`${APP_ROUTES.LOGIN_START}$`));
+      await expect(page.locator('[data-message-role=user]')).toContainText(
+        idea,
+      );
+      await expect(
+        page.getByRole('link', { name: 'Sign in and buy credits' }),
+      ).toHaveAttribute('href', /kept/);
+    });
+  }
+
   for (const { linkName, route } of FLOWS) {
     test(`waits for its own link when another tab opens ${route}`, async ({
       context,

@@ -219,7 +219,7 @@ function SelectLabel({
     <SelectGroupLabel
       ref={ref}
       className={cn(
-        'px-2 py-1.5 font-semibold text-2xs text-muted-foreground uppercase tracking-label',
+        'px-2 py-1.5 font-medium text-xs text-muted-foreground',
         className,
       )}
       {...props}

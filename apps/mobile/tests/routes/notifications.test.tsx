@@ -18,6 +18,7 @@ const server = vi.hoisted(() => ({
 }));
 const phone = vi.hoisted(() => ({
   badge: null as number | null,
+  isSupported: true,
   permission: 'granted',
   registerDevice: vi.fn(),
 }));
@@ -32,6 +33,9 @@ vi.mock('@/contexts/auth-context', () => {
 vi.mock('@/services/notifications.service', () => ({
   notificationsService: {
     getPermissionSnapshot: () => phone.permission,
+    get isSupported() {
+      return phone.isSupported;
+    },
     subscribeToPermission: () => () => {},
     registerDevice: phone.registerDevice,
     requestPermission: async () => {
@@ -96,13 +100,24 @@ const push = vi.fn();
 beforeEach(() => {
   vi.clearAllMocks();
   Object.assign(server, { failSave: false, items: [item()], saved: {} });
-  Object.assign(phone, { badge: null, permission: 'granted' });
+  Object.assign(phone, {
+    badge: null,
+    isSupported: true,
+    permission: 'granted',
+  });
   const router = { push } as unknown as ReturnType<typeof useRouter>;
   vi.mocked(useRouter).mockReturnValue(router);
 });
 afterEach(cleanup);
 
 describe('Notifications', () => {
+  it('offers no phone notifications where the server cannot send any', async () => {
+    Object.assign(phone, { isSupported: false, permission: 'askable' });
+    render(<Notifications />);
+    expect(await screen.findByText('Posts published')).toBeTruthy();
+    expect(screen.queryByText('Notifications are off')).toBeNull();
+  });
+
   it('turns one category off and keeps it off', async () => {
     render(<Notifications />);
     const toggle = await screen.findByRole('switch', {

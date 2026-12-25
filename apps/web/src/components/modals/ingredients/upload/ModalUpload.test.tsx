@@ -239,7 +239,7 @@ describe('ModalUpload', () => {
     );
 
     const cancel = screen.getByRole('button', { name: 'Cancel' });
-    expect(cancel).toHaveClass('capitalize');
+    expect(cancel).toHaveClass('normal-case');
     fireEvent.click(cancel);
 
     expect(mocks.closeModalUpload).toHaveBeenCalledTimes(1);

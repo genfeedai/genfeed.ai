@@ -76,7 +76,7 @@ export default function SettingsSection({
             {!title ? null : variant === 'subsection' ? (
               <Heading
                 as={titleAs ?? 'h4'}
-                className="text-xs font-semibold uppercase tracking-label text-muted-foreground"
+                className="text-xs font-semibold text-muted-foreground"
                 id={titleId}
                 size="sm"
               >

@@ -386,6 +386,94 @@ describe.skipIf(!connectionString)(
       ]);
     });
 
+    async function lapseAdmission(plan: WorkflowExecutionGenerationBilling) {
+      const lapsed = {
+        ...plan,
+        expiresAt: new Date(Date.now() - 60_000).toISOString(),
+      };
+      await pool.query(
+        `UPDATE "${schema}"."workflow_executions" SET "generationBilling" = $2::jsonb WHERE "id" = $1`,
+        [plan.manifest.executionId, JSON.stringify(lapsed)],
+      );
+      await pool.query(
+        `UPDATE "${schema}"."credit_reservations" SET "expiresAt" = $2, "metadata" = $3::jsonb WHERE "id" = $1`,
+        [
+          plan.reservationId,
+          lapsed.expiresAt,
+          JSON.stringify({ workflowFunding: lapsed }),
+        ],
+      );
+    }
+
+    it('reopens a lapsed admission on the same hold and amount', async () => {
+      const executionId = 'renew-lapsed';
+      const plan = await insertFundedExecution(pool, schema, executionId);
+      await lapseAdmission(plan);
+      const service = billingService();
+      const submit = () =>
+        prisma.$transaction((tx) =>
+          service.recordSubmissionIntent(
+            tx,
+            executionId,
+            'org-a',
+            plan.manifest.allocations[0].operationId,
+            plan.manifest.allocations[0].dispatch.billableFingerprint,
+            'initial-claim',
+          ),
+        );
+      await expect(submit()).rejects.toMatchObject({
+        response: expect.objectContaining({
+          detail: 'Workflow funding admission is closed',
+        }),
+      });
+
+      await Promise.all([
+        service.renewAdmission(executionId, 'org-a'),
+        service.renewAdmission(executionId, 'org-a'),
+      ]);
+      await submit();
+
+      const holds = await prisma.creditReservation.findMany({
+        where: { workloadId: executionId, organizationId: 'org-a' },
+        select: { amount: true, expiresAt: true, id: true, status: true },
+      });
+      expect(holds).toEqual([
+        {
+          amount: 6,
+          expiresAt: expect.any(Date),
+          id: plan.reservationId,
+          status: 'RESERVED',
+        },
+      ]);
+      expect(holds[0].expiresAt.getTime()).toBeGreaterThan(Date.now());
+    });
+
+    it('never reopens funding whose closure wins the race against a renewal', async () => {
+      const executionId = 'closure-beats-renewal';
+      const plan = await insertFundedExecution(pool, schema, executionId);
+      await lapseAdmission(plan);
+      const service = billingService();
+      const closed = transactionGate();
+      const release = transactionGate();
+      const closing = prisma.$transaction(async (tx) => {
+        await service.closeInTransaction(tx, executionId, 'org-a');
+        closed.open();
+        await release.promise;
+      });
+      await closed.promise;
+      const denied = expect(
+        service.renewAdmission(executionId, 'org-a'),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          detail: 'Workflow funding admission is closed',
+        }),
+      });
+      release.open();
+      await closing;
+      await denied;
+      expect((await savedFunding(plan)).dispatchClosed).toBe(true);
+    });
+
     it('fences a claimed provider dispatch when closure owns the execution mutex first', async () => {
       const plan = await insertFundedExecution(pool, schema, 'closure-wins');
       const service = billingService();

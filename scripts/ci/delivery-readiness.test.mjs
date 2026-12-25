@@ -6,8 +6,8 @@ import test from 'node:test';
 import {
   auditBrowserStoreBundle,
   prepareBrowserStoreManifest,
-  prepareMobileConfig,
   validateBrowserRelease,
+  validateMobileRelease,
 } from './delivery-readiness.mjs';
 
 const chromeKeys = JSON.stringify({
@@ -78,77 +78,12 @@ test('browser submission rejects malformed or incomplete credentials without exp
   }
 });
 
-test('mobile validation is independent of Expo; remote builds require token and project linkage', () => {
-  const config = {
-    expo: {
-      version: '1.2.3',
-      ios: { bundleIdentifier: 'ai.genfeed.mobile' },
-      android: { package: 'ai.genfeed.mobile' },
-    },
-  };
-  const args = {
-    config,
-    version: '1.2.3',
-    ref: 'refs/heads/master',
-    build: false,
-  };
-  assert.deepEqual(prepareMobileConfig(args), config);
-  for (const projectId of [
-    '',
-    'your-project-id',
-    '00000000-0000-0000-0000-000000000000',
-  ]) {
-    assert.throws(
-      () =>
-        prepareMobileConfig({
-          ...args,
-          build: true,
-          token: 'fixture-value',
-          projectId,
-        }),
-      /EXPO_PROJECT_ID/,
-    );
-  }
+test('the mobile app and package versions must agree', () => {
+  const config = { expo: { version: '1.2.3' } };
+  validateMobileRelease({ config, version: '1.2.3' });
   assert.throws(
-    () =>
-      prepareMobileConfig({
-        ...args,
-        build: true,
-        projectId: '12345678-1234-4123-8123-123456789abc',
-      }),
-    /EXPO_TOKEN/,
-  );
-  const result = prepareMobileConfig({
-    ...args,
-    build: true,
-    token: 'fixture-value',
-    projectId: '12345678-1234-4123-8123-123456789abc',
-  });
-  assert.equal(
-    result.expo.extra.eas.projectId,
-    '12345678-1234-4123-8123-123456789abc',
-  );
-  assert.equal(config.expo.extra, undefined, 'do not mutate the source config');
-});
-
-test('mobile tags must agree with both app and package versions', () => {
-  const args = {
-    config: { expo: { version: '1.2.3' } },
-    version: '1.2.3',
-    build: false,
-  };
-  assert.throws(
-    () => prepareMobileConfig({ ...args, ref: 'refs/tags/mobile-v1.2.4' }),
-    /version/,
-  );
-  assert.throws(
-    () =>
-      prepareMobileConfig({
-        ...args,
-        version: '1.2.4',
-        ref: 'refs/heads/master',
-      }),
-    /version/,
+    () => validateMobileRelease({ config, version: '1.2.4' }),
+    /must match/,
   );
 });
 
@@ -246,27 +181,4 @@ test('TestFlight rejects unhealthy or incomplete production deployments without 
     verifyProductionApi(api(ready, published), false),
     /videos/,
   );
-});
-
-test('only the single matching finished iOS store build can be submitted', async () => {
-  const { submissionId } = await import('./mobile-production.mjs');
-  const build = {
-    id: '12345678-1234-4123-8123-123456789abc',
-    status: 'FINISHED',
-    platform: 'IOS',
-    distribution: 'STORE',
-    buildProfile: 'production',
-    appIdentifier: 'ai.genfeed.mobile',
-    app: { id: 'project' },
-    gitCommitHash: 'commit',
-  };
-  const select = (builds) => submissionId(builds, 'project', 'commit');
-  assert.equal(select([build]), build.id);
-  for (const invalid of [
-    [],
-    [build, build],
-    [null],
-    ...Object.keys(build).map((key) => [{ ...build, [key]: 'wrong' }]),
-  ])
-    assert.throws(() => select(invalid), /Expected exactly one/);
 });

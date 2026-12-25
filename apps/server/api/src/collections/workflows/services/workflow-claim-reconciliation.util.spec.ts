@@ -23,6 +23,27 @@ describe('isWorkflowExecutionResumable', () => {
   it.each([
     ['a failed step', { failedNodeId: 'portrait' }, true],
     ['a claim abort with no failed step', { error: CLAIM_ABORT }, true],
+    [
+      'a failed step of a run whose funding is still open',
+      {
+        failedNodeId: 'portrait',
+        generationBilling: { dispatchClosed: false },
+      },
+      true,
+    ],
+    [
+      'a failed step of a run whose funding closed when it failed',
+      {
+        failedNodeId: 'portrait',
+        generationBilling: { dispatchClosed: true },
+      },
+      false,
+    ],
+    [
+      'a claim abort whose saved results can be checked without funding',
+      { error: CLAIM_ABORT, generationBilling: { dispatchClosed: true } },
+      true,
+    ],
     ['an unknown failure with no failed step', {}, false],
     [
       'a finished run that once had a failed step',

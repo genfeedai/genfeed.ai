@@ -587,13 +587,21 @@ test.describe('Discovery — deep interactions', () => {
       .poll(() => requestedUrls.length)
       .toBeGreaterThan(readsBeforeRefresh);
 
-    // The niche, type and account size facets sit in the one Filters menu and
+    // The niche, type, account size and posted-by facets sit in the one Filters menu and
     // are sent to the list as comma lists.
     const niche = await openFilterFacet(authenticatedPage, 'Niche');
     await niche.getByRole('menuitemcheckbox', { name: /^Pets/ }).click();
     await expect(authenticatedPage).toHaveURL(/niche=pets/);
     await expect
       .poll(() => requestedUrls.some((url) => url.includes('niche=pets')))
+      .toBe(true);
+    await authenticatedPage.keyboard.press('Escape');
+
+    const postedBy = await openFilterFacet(authenticatedPage, 'Posted by');
+    await postedBy.getByRole('menuitemcheckbox', { name: /^Brand/ }).click();
+    await expect(authenticatedPage).toHaveURL(/postedBy=brand/);
+    await expect
+      .poll(() => requestedUrls.some((url) => url.includes('postedBy=brand')))
       .toBe(true);
     await authenticatedPage.keyboard.press('Escape');
 

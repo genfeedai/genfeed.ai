@@ -118,6 +118,7 @@ export type VideoGenerationSaveDocumentsResult = Awaited<
 >;
 
 export interface ResolvedVideoGenerationRequest {
+  hasNativeSound?: boolean;
   /** Why Auto picked the model; absent when the request or a default named it. */
   autoModel?: GenerationHarnessReceipt['autoModel'];
   sourceVideo?: import('@genfeedai/contracts/api-types/contracts/generation-brief.contract').SourceVideoEdit;
@@ -151,6 +152,8 @@ export interface VideoGenerationContext extends ResolvedVideoGenerationRequest {
   generationSource?: string;
   height: number;
   ingredientData: VideoGenerationSaveDocumentsResult['ingredientData'];
+  /** Every output was refused or failed for certain: none can still finish. */
+  isFailureConfirmed?: boolean;
   metadataData: VideoGenerationSaveDocumentsResult['metadataData'];
   pendingIngredientIds: string[];
   promptData: VideoGenerationResolvedPrompt;

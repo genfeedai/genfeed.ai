@@ -230,6 +230,7 @@
       "group": "Gruppieren nach",
       "niche": "Nische",
       "platform": "Plattform",
+      "postedBy": "Gepostet von",
       "size": "Kontogröße",
       "tier": "Größe des Erfolgs",
       "type": "Typ"
@@ -294,6 +295,10 @@
       "post": "Beitrag",
       "reel": "Reel",
       "video": "Video"
+    },
+    "postedBy": {
+      "brand": "Marke",
+      "creator": "Creator"
     },
     "sizes": {
       "macro": "1 Mio. Follower oder mehr",

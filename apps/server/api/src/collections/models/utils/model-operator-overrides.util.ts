@@ -18,6 +18,7 @@ const OPERATOR_OVERRIDABLE_MODEL_FIELDS: ReadonlySet<string> = new Set([
   'hasEndFrame',
   'hasInterpolation',
   'hasResolutionOptions',
+  'hasSpeech',
   'hasVideoReferences',
   'isBatchSupported',
   'isReferencesMandatory',

@@ -154,7 +154,9 @@ describe('buildLoggedErrorReport', () => {
   });
 
   describe('provider balance failures', () => {
-    const balanceError = (failure: 'insufficient-credit' | 'throttled') =>
+    const balanceError = (
+      failure: 'insufficient-credit' | 'throttled' | 'low-balance',
+    ) =>
       Object.assign(new Error('Replicate refused the request'), {
         providerBalance: { failure, provider: 'replicate' },
       });
@@ -162,6 +164,7 @@ describe('buildLoggedErrorReport', () => {
     it.each([
       ['insufficient-credit', 'ReplicateService runModel failed'],
       ['throttled', 'ReplicateService runVideo failed'],
+      ['low-balance', 'Platform provider balance is low'],
     ] as const)(
       'groups a %s refusal into one issue per provider, whichever call site logged it',
       (failure, message) => {
@@ -198,6 +201,19 @@ describe('buildLoggedErrorReport', () => {
         'ReplicateService runModel failed',
       ]);
       expect(report?.tags).not.toHaveProperty('provider');
+    });
+
+    it('finds the balance failure a client-facing error wraps', () => {
+      const refusal = Object.assign(new Error('no credit'), {
+        providerBalance: { failure: 'insufficient-credit', provider: 'fal' },
+      });
+      const report = buildLoggedErrorReport({
+        message: 'Video failed',
+        trace: new Error('job video-1', {
+          cause: new Error('Provider out of credit', { cause: refusal }),
+        }),
+      });
+      expect(report?.fingerprint).toEqual(['provider-balance', 'fal']);
     });
 
     it('ignores a malformed providerBalance', () => {

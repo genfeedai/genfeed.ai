@@ -37,14 +37,14 @@ describe('PushDevicesService', () => {
       lastSeenAt: new Date(),
       organizationId: 'org_1',
       platform: 'ios',
-      token: 'ExponentPushToken[abc123]',
+      token: 'abc123',
       userId: 'user_1',
     };
     prisma.notificationDevice.upsert.mockResolvedValue(saved);
 
     const result = await service.register('org_1', 'user_1', {
       platform: 'ios',
-      token: '  ExponentPushToken[abc123]  ',
+      token: '  abc123  ',
     });
 
     expect(result).toBe(saved);
@@ -53,7 +53,7 @@ describe('PushDevicesService', () => {
         isDeleted: false,
         organizationId: 'org_1',
         platform: 'ios',
-        token: 'ExponentPushToken[abc123]',
+        token: 'abc123',
         userId: 'user_1',
       }),
       update: expect.objectContaining({
@@ -65,7 +65,7 @@ describe('PushDevicesService', () => {
         organizationId: 'org_1',
         organizationId_userId_token: {
           organizationId: 'org_1',
-          token: 'ExponentPushToken[abc123]',
+          token: 'abc123',
           userId: 'user_1',
         },
       },
@@ -73,7 +73,7 @@ describe('PushDevicesService', () => {
   });
 
   it('stops sending to the previous user of the phone when someone else signs in', async () => {
-    const token = 'ExponentPushToken[shared]';
+    const token = '5a5a';
     const rows = [
       {
         isDeleted: false,
@@ -85,7 +85,7 @@ describe('PushDevicesService', () => {
       {
         isDeleted: false,
         organizationId: 'org_old',
-        token: 'ExponentPushToken[other]',
+        token: '0e0e',
         userId: 'user_old',
       },
     ];
@@ -114,7 +114,7 @@ describe('PushDevicesService', () => {
 
     await expect(
       service.unregister('org_1', 'user_1', {
-        token: 'ExponentPushToken[abc123]',
+        token: 'abc123',
       }),
     ).resolves.toEqual({ unregistered: true });
 
@@ -123,13 +123,13 @@ describe('PushDevicesService', () => {
       where: {
         isDeleted: false,
         organizationId: 'org_1',
-        token: 'ExponentPushToken[abc123]',
+        token: 'abc123',
         userId: 'user_1',
       },
     });
   });
 
-  it('soft-deletes invalid tokens reported by Expo without issuing a query for empty arrays', async () => {
+  it('soft-deletes invalid tokens reported by Apple without issuing a query for empty arrays', async () => {
     await expect(service.softDeleteTokens('org_1', 'user_1', [])).resolves.toBe(
       0,
     );
@@ -138,9 +138,9 @@ describe('PushDevicesService', () => {
     prisma.notificationDevice.updateMany.mockResolvedValue({ count: 2 });
     await expect(
       service.softDeleteTokens('org_1', 'user_1', [
-        'ExponentPushToken[stale-1]',
-        'ExponentPushToken[stale-1]',
-        'ExponentPushToken[stale-2]',
+        'dead01',
+        'dead01',
+        'dead02',
       ]),
     ).resolves.toBe(2);
 
@@ -150,7 +150,7 @@ describe('PushDevicesService', () => {
         isDeleted: false,
         organizationId: 'org_1',
         token: {
-          in: ['ExponentPushToken[stale-1]', 'ExponentPushToken[stale-2]'],
+          in: ['dead01', 'dead02'],
         },
         userId: 'user_1',
       },

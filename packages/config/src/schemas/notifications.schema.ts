@@ -18,6 +18,14 @@ export const telegramBotSchema = {
 };
 
 /**
+ * Apple push key for the mobile app (for notifications service): a JSON object
+ * with `teamId`, `keyId` and the key's PEM text as `privateKey`
+ */
+export const apnsSchema = {
+  APNS_CREDENTIALS: Joi.string().optional().allow(''),
+};
+
+/**
  * Resend email configuration (for notifications service)
  */
 export const resendSchema = {

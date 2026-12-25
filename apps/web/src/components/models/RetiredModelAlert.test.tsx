@@ -15,7 +15,7 @@ describe('RetiredModelAlert', () => {
 
     expect(screen.getByText('Old Video was retired')).toBeInTheDocument();
     const pick = screen.getByRole('button', { name: 'Pick new model' });
-    expect(pick).toHaveClass('capitalize');
+    expect(pick).toHaveClass('normal-case');
     fireEvent.click(pick);
     expect(onPick).toHaveBeenCalledOnce();
   });

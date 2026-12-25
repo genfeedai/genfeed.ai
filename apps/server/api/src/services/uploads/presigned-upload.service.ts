@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { DIRECT_UPLOAD_WINDOW_SECONDS } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { type IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
@@ -178,7 +179,7 @@ export class PresignedUploadService {
     });
 
     return {
-      expiresIn: 3600,
+      expiresIn: DIRECT_UPLOAD_WINDOW_SECONDS,
       id: ingredientData.id.toString(),
       publicUrl: presigned.publicUrl,
       s3Key: presigned.s3Key,

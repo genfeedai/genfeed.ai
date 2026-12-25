@@ -6,6 +6,7 @@ import { WorkflowNodeContinuationService } from '@api/collections/workflows/serv
 import type { WorkflowStepChargeService } from '@api/collections/workflows/services/workflow-step-charge.service';
 import { escapeLikeWildcards } from '@api/helpers/utils/like-pattern/like-pattern.util';
 import { scopedWhere } from '@api/index';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import { isReplicateSubmissionRejected } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { SharedService } from '@api/shared/services/shared/shared.service';
@@ -294,6 +295,7 @@ export class WorkflowEngineExecutorHelperService {
     } catch (error: unknown) {
       if (
         isReplicateSubmissionRejected(error) ||
+        error instanceof FalOutOfCreditError ||
         error instanceof HeyGenSubmissionRejectedError
       ) {
         await this.failProviderContinuationSubmission({
@@ -587,6 +589,18 @@ export class WorkflowEngineExecutorHelperService {
       storageKey: stored?.[2] ?? id,
       storageType,
     };
+  }
+
+  /** The format a Library asset is stored in, or undefined when it is unknown. */
+  async findStoredExtension(
+    ingredientId: string,
+    organizationId: string,
+  ): Promise<string | undefined> {
+    const asset = await this.ingredientsService?.findOne(
+      scopedWhere(organizationId, { id: ingredientId }),
+      [{ path: 'metadata', select: ['extension'] }],
+    );
+    return asset?.metadata?.extension ?? undefined;
   }
 
   resolveMediaOutputCategory(mediaValue: unknown): IngredientCategory {

@@ -3,6 +3,7 @@ import {
   OUTLIER_ACCOUNT_SIZES,
   OUTLIER_NICHES,
   OUTLIER_POST_TYPES,
+  OUTLIER_POSTED_BY,
 } from '@genfeedai/contracts/interfaces';
 import type { SourceTool } from '../../interfaces/source-tool.interface';
 import type { ToolParameterSchema } from '../../interfaces/tool-definition.interface';
@@ -107,7 +108,7 @@ export const OVERLAP_QUERY_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      "Get trending topics and content ideas for the brand's niche (its keywords, hashtags, categories or description), across social media and news. A brand with no niche, or no match, gets an empty list and a note saying what to fill in, never the shared market feed; pass relevance=market for that feed. Also returns the outlier library: public TikTok, Instagram and X posts that beat their creator's typical post, with the multiple, a link and the date the counts were read. Outliers are posts of the last 45 days, ranked by their multiple up to a cap and then by views, and ignore timeframe. They open on the brand's niche when its keywords name one; narrow them with outlierNiche, outlierType, outlierTier and outlierAccountSize, and read on with outlierPage.",
+      "Get trending topics and content ideas for the brand's niche (its keywords, hashtags, categories or description), across social media and news. A brand with no niche, or no match, gets an empty list and a note saying what to fill in, never the shared market feed; pass relevance=market for that feed. Also returns the outlier library: public TikTok, Instagram and X posts that beat their creator's typical post, with the multiple, a link and the date the counts were read. Outliers are posts of the last 45 days, ranked by their multiple up to a cap and then by views, and ignore timeframe. They open on the brand's niche when its keywords name one; narrow them with outlierNiche, outlierType, outlierTier, outlierAccountSize and outlierPostedBy, and read on with outlierPage.",
     name: 'get_trends',
     parameters: {
       properties: {
@@ -134,6 +135,12 @@ export const OVERLAP_QUERY_TOOLS: SourceTool[] = [
             'Page of outliers to read, 10 a page. outlierPaging in the answer carries the total.',
           minimum: 1,
           type: 'integer',
+        },
+        outlierPostedBy: {
+          description:
+            'Only outliers from accounts known to be a creator, or known to be a brand. Accounts not sorted yet match neither.',
+          enum: [...OUTLIER_POSTED_BY],
+          type: 'string',
         },
         outlierTier: {
           description:

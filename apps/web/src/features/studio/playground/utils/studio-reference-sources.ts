@@ -17,6 +17,7 @@ export function buildStudioReferenceSources({
   capabilities,
   editSourceCount,
   editSourceLimit,
+  hasEndFrame: registryEndFrame,
   inputMediaKind,
   isAutoMode,
   isCrunStartEnd,
@@ -65,7 +66,9 @@ export function buildStudioReferenceSources({
     // Auto routes to a model that accepts the end frame when one is attached.
     if (
       isAutoMode ||
-      (inputMediaKind === 'video' ? isCrunStartEnd : hasEndFrame(modelKey))
+      (inputMediaKind === 'video'
+        ? isCrunStartEnd
+        : (registryEndFrame ?? hasEndFrame(modelKey)))
     ) {
       addSource('endFrame', labels.endFrame, 'image/*');
     }

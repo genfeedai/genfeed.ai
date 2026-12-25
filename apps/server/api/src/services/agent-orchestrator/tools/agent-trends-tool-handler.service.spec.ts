@@ -26,7 +26,7 @@ function trendRow(
 const OUTLIER_ROW = {
   captionExcerpt: 'One-take demo',
   countsReadAt: new Date('2026-11-27T06:00:00.000Z'),
-  creator: { handle: 'buildlog', nicheTags: ['business'] },
+  creator: { handle: 'buildlog', nicheTags: ['business'], postedBy: 'creator' },
   id: 'o1',
   medianViews: 9_800,
   outlierRatio: 6.3,
@@ -121,6 +121,7 @@ describe('AgentTrendsToolHandler', () => {
         multiple: 6.3,
         niche: 'business',
         platform: 'tiktok',
+        postedBy: 'creator',
         publishedAt: '2026-11-20T09:00:00.000Z',
         tier: 'outlier',
         typicalViews: 9_800,
@@ -145,13 +146,14 @@ describe('AgentTrendsToolHandler', () => {
     });
   });
 
-  it('passes the niche, type and account size an agent names, and ignores anything else', async () => {
+  it('passes the niche, type, account size and kind of account an agent names, and ignores anything else', async () => {
     const { getTrends, listOutlierPage } = handlerWith({}, [OUTLIER_ROW]);
 
     await getTrends(
       {
         outlierAccountSize: 'micro',
         outlierNiche: 'Pets',
+        outlierPostedBy: 'brand',
         outlierType: 'reel',
         platform: 'instagram',
       },
@@ -163,6 +165,7 @@ describe('AgentTrendsToolHandler', () => {
       niche: ['pets'],
       page: 1,
       platform: 'instagram',
+      postedBy: 'brand',
       type: ['reel'],
     });
 

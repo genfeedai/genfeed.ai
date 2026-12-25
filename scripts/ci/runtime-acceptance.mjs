@@ -3816,6 +3816,9 @@ export async function stopVisualGroups(pids, { term, kill, deadline }) {
       process.kill(-pid, 0);
       return true;
     } catch (error) {
+      // macOS can report EPERM while the last group member exits.
+      // Keep the group pending until ESRCH proves absence or the budget expires.
+      if (error.code === 'EPERM') return true;
       if (error.code === 'ESRCH') return false;
       throw new AcceptanceError('TERMINATION_UNCONFIRMED');
     }

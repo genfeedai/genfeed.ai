@@ -7,24 +7,19 @@ const phone = vi.hoisted(() => ({
   permission: { canAskAgain: true, granted: false, status: 'undetermined' },
 }));
 const apiRequest = vi.hoisted(() => vi.fn());
-const setChannel = vi.hoisted(() => vi.fn());
 const launchTap = vi.hoisted(() => ({ value: null as unknown }));
 
 vi.mock('expo-device', () => ({ isDevice: true }));
-vi.mock('@genfeedai/ui/semantic/mobile', () => ({
-  nativeThemeColors: { dark: { agent: '#fff' } },
-}));
 vi.mock('@/services/sentry.service', () => ({
   sentryService: { captureException: vi.fn() },
 }));
 vi.mock('@/services/api/base-http.service', () => ({ apiRequest }));
 vi.mock('expo-notifications', () => ({
-  AndroidImportance: { MAX: 5 },
   addNotificationResponseReceivedListener: () => ({ remove: vi.fn() }),
   clearLastNotificationResponse: () => {
     launchTap.value = null;
   },
-  getExpoPushTokenAsync: async () => ({ data: 'ExponentPushToken[a]' }),
+  getDevicePushTokenAsync: async () => ({ data: 'a1b2', type: 'ios' }),
   getLastNotificationResponse: () => launchTap.value,
   getPermissionsAsync: async () => phone.permission,
   PermissionStatus: { UNDETERMINED: 'undetermined' },
@@ -33,7 +28,6 @@ vi.mock('expo-notifications', () => ({
     phone.permission = phone.answer;
     return phone.answer;
   },
-  setNotificationChannelAsync: setChannel,
   setNotificationHandler: vi.fn(),
 }));
 
@@ -63,7 +57,7 @@ describe('notificationsService', () => {
     await notificationsService.offerPush('jwt');
     expect(phone.asked).toBe(1);
     expect(apiRequest).toHaveBeenCalledWith('jwt', 'notifications/register', {
-      body: { platform: 'ios', token: 'ExponentPushToken[a]' },
+      body: { platform: 'ios', token: 'a1b2' },
       method: 'POST',
     });
   });
@@ -82,16 +76,16 @@ describe('notificationsService', () => {
     await notificationsService.registerDevice('jwt');
     apiRequest.mockRejectedValue(new Error('offline'));
     await expect(notificationsService.unregisterToken('jwt')).rejects.toThrow();
-    expect(notificationsService.getExpoPushToken()).toBeNull();
+    expect(notificationsService.getDeviceToken()).toBeNull();
   });
 
-  it('plays the bundled sound on Android', async () => {
+  it('offers nothing on Android, which the server cannot reach', async () => {
     Platform.OS = 'android';
-    await notificationsService.requestPermission();
-    expect(setChannel).toHaveBeenCalledWith(
-      'default',
-      expect.objectContaining({ sound: 'notification.wav' }),
-    );
+    await notificationsService.offerPush('jwt');
+    phone.permission = phone.answer;
+    await notificationsService.registerDevice('jwt');
+    expect(phone.asked).toBe(0);
+    expect(notificationsService.getDeviceToken()).toBeNull();
   });
 
   it('reports the tap that started the app once', () => {

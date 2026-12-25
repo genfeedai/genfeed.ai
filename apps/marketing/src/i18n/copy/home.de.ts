@@ -15,6 +15,8 @@ export const HOME_COPY_DE: HomeCopy = {
   agents: {
     body: 'Fügen Sie Genfeed über MCP hinzu und arbeiten Sie dort, wo Sie ohnehin arbeiten. Im Dashboard prüfen Sie Entwürfe, veröffentlichen und sehen, was funktioniert hat.',
     title: 'Starten Sie in Ihrem Agenten',
+    appOnlyNote:
+      'Verbundene YouTube-Kanäle funktionieren nur in der Genfeed-App. Ihre Daten und Aktionen sind von unserem MCP-Server, der externen API und den Konnektoren für KI-Agenten ausgeschlossen.',
   },
   asks: {
     body: 'Beginnen Sie mit einem Briefing oder einer Vorlage. Genfeed erstellt Entwürfe mit dem Kontext Ihrer Marke. Sie prüfen sie und veröffentlichen dann auf Ihren verbundenen Kanälen.',

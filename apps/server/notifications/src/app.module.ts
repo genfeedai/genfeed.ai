@@ -6,10 +6,10 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@notifications/config/config.module';
 import { ConfigService } from '@notifications/config/config.service';
 import { DevModule } from '@notifications/controllers/dev.module';
+import { ApnsModule } from '@notifications/services/apns/apns.module';
 import { ChannelDeliveriesModule } from '@notifications/services/channel-deliveries/channel-deliveries.module';
 import { ChatBotModule } from '@notifications/services/chatbot/chatbot.module';
 import { DiscordModule } from '@notifications/services/discord/discord.module';
-import { ExpoPushModule } from '@notifications/services/expo-push/expo-push.module';
 import { GenFeedModule } from '@notifications/services/genfeed/genfeed.module';
 import { ResendModule } from '@notifications/services/resend/resend.module';
 import { SlackNotificationModule } from '@notifications/services/slack/slack.module';
@@ -36,9 +36,9 @@ import { WebhooksModule } from '@notifications/webhooks/webhooks.module';
     TerminalModule,
 
     // Services
+    ApnsModule,
     ChannelDeliveriesModule,
     DiscordModule,
-    ExpoPushModule,
     ResendModule,
     SlackNotificationModule,
     TelegramModule,

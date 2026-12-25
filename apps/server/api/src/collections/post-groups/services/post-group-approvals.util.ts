@@ -1,6 +1,15 @@
+import type {
+  ManualRetryResolution,
+  ResolveManualRetryParams,
+} from '@api/collections/post-groups/services/post-group.types';
+import type { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
+import { resolvePublishRetry } from '@api/collections/posts/services/assert-publish-retry';
 import type { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import type { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
-import { TargetExecutionState } from '@genfeedai/contracts';
+import {
+  PublishApprovalStatus,
+  TargetExecutionState,
+} from '@genfeedai/contracts';
 import type { IReleaseGroup } from '@genfeedai/contracts/interfaces';
 import { traced } from '@libs/tracing/traced';
 
@@ -96,27 +105,6 @@ const approveEditedTarget = traced(
 );
 
 /**
- * A failed target keeps its failed state when only its date changes, so it
- * would never fire. Scheduling it again on the same record gives it a new
- * attempt and approval without creating a second post.
- */
-export const scheduleFailedTargets = traced(
-  'scheduleFailedTargets',
-  async (
-    release: IReleaseGroup,
-    schedule: (targetId: string) => Promise<IReleaseGroup>,
-  ): Promise<IReleaseGroup> => {
-    let current = release;
-    for (const target of release.targets ?? []) {
-      if (target.executionState === TargetExecutionState.FAILED) {
-        current = await schedule(target.id);
-      }
-    }
-    return current;
-  },
-);
-
-/**
  * The edit of a scheduled target is already committed when its approval is
  * dropped and re-created. A failure in either leaves the target scheduled with
  * no approval, to be refused when due, so it is paused (only from scheduled,
@@ -171,5 +159,82 @@ export const reapproveEditedTarget = traced(
       }
       throw error;
     }
+  },
+);
+
+export const resolveManualRetry = traced(
+  'resolveManualRetry',
+  async (
+    params: ResolveManualRetryParams,
+    dependencies: {
+      contractService: PostGroupContractService;
+      publishApprovalsService: PublishApprovalsService;
+    },
+  ): Promise<ManualRetryResolution> => {
+    const { existing, input } = params;
+    const isManualRetry = resolvePublishRetry(existing, input.executionState);
+    if (isManualRetry) {
+      const approval =
+        await dependencies.publishApprovalsService.createForCurrentPost({
+          actorUserId: params.userId,
+          mode: 'scheduled',
+          organizationId: params.organizationId,
+          postId: params.targetId,
+          provenance: {
+            releaseId: params.groupId,
+            surface: 'post-groups-manual-retry',
+          },
+          transaction: params.tx,
+        });
+      const provenance = {
+        ...approval.provenance,
+        manualRetryCommand: {
+          releaseId: params.groupId,
+          requestedByUserId: params.userId,
+          targetId: params.targetId,
+          version: 1,
+        },
+      };
+      await params.tx.publishApproval.update({
+        data: { provenance: dependencies.contractService.toJson(provenance) },
+        where: { id: approval.id, organizationId: approval.organizationId },
+      });
+      return {
+        isManualRetry,
+        manualRetryApproval: { ...approval, provenance },
+      };
+    }
+
+    const approvalId = existing.publishApprovalId;
+    const canReplay =
+      existing.targetExecutionState === TargetExecutionState.SCHEDULED &&
+      input.executionState === TargetExecutionState.SCHEDULED &&
+      approvalId;
+    if (!canReplay) {
+      return { isManualRetry };
+    }
+
+    const row = await params.tx.publishApproval.findFirst({
+      where: {
+        id: approvalId,
+        organizationId: params.organizationId,
+        postId: params.targetId,
+      },
+    });
+    if (!row) {
+      return { isManualRetry };
+    }
+
+    const approval =
+      dependencies.publishApprovalsService.toPublicInterface(row);
+    const isDurableRetry =
+      (approval.status === PublishApprovalStatus.APPROVED ||
+        approval.status === PublishApprovalStatus.QUEUED ||
+        approval.status === PublishApprovalStatus.FAILED) &&
+      Boolean(approval.provenance.manualRetryCommand);
+
+    return isDurableRetry
+      ? { isManualRetry, manualRetryApproval: approval }
+      : { isManualRetry };
   },
 );

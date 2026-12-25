@@ -103,6 +103,7 @@ describe('OutlierCreatorReaderService', () => {
           id: '1',
           mediaUrls: ['https://cdn.test/1.mp4'],
           metrics: { shares: 0, views: 1_000 },
+          text: '',
           thumbnailUrl: 'https://cdn.test/1.jpeg',
         },
       ],
@@ -119,6 +120,26 @@ describe('OutlierCreatorReaderService', () => {
       saves: null,
       shares: 0,
     });
+  });
+
+  it('takes the hashtags out of the caption, which is all the platform reads return', async () => {
+    const { service } = reader({
+      tiktokPosts: [
+        {
+          contentUrl: 'https://tiktok.test/v/1',
+          createdAt: PUBLISHED,
+          id: '1',
+          text: 'Leg day #gym #WorkoutMotivation',
+        },
+      ],
+    });
+
+    const [post] = await service.read({
+      handle: 'lifter',
+      platform: Platform.TIKTOK,
+    });
+
+    expect(post.hashtags).toEqual(['gym', 'WorkoutMotivation']);
   });
 
   it('reads TikTok as a platform system read, with no organization to gate it', async () => {

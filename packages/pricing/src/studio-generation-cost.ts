@@ -2,6 +2,7 @@ import type { RouterPriority } from '@genfeedai/contracts';
 import {
   type ImageEditSize,
   isFlux3ImageModel,
+  MODEL_OUTPUT_CAPABILITIES,
 } from '@genfeedai/contracts/constants';
 import type { AgentGenerationQuoteRequest } from '@genfeedai/contracts/interfaces/ai/agent-generation-quote.interface';
 import type { StudioPlaygroundType } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
@@ -28,6 +29,9 @@ function resolveSubmittedVideoResolution(
   resolution: string,
 ): string | undefined {
   const options = getVideoResolutionsByModel(modelKey);
+  // Registry-only models validate the selection against the approved schema.
+  if (!options.length && !(modelKey in MODEL_OUTPUT_CAPABILITIES))
+    return resolution || undefined;
   if (options.some((option) => option.value === resolution)) return resolution;
   return getDefaultVideoResolution(modelKey);
 }

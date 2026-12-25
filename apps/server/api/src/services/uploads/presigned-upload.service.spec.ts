@@ -21,6 +21,17 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 const deployment = vi.hoisted(() => ({ isCloud: true }));
+const uploadWindow = vi.hoisted(() => ({ seconds: 60 * 60 }));
+
+vi.mock(
+  '@api/collections/ingredients/constants/processing-timeout.constants',
+  async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    get DIRECT_UPLOAD_WINDOW_SECONDS() {
+      return uploadWindow.seconds;
+    },
+  }),
+);
 
 vi.mock('@genfeedai/config', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -208,6 +219,30 @@ describe('PresignedUploadService', () => {
         50 * 1024 * 1024,
         2048,
       );
+    });
+
+    it('promises the caller the same window the cleanup job waits for', async () => {
+      uploadWindow.seconds = 1200;
+      sharedService.createMediaDocuments.mockResolvedValue({
+        ingredientData: createIngredientEntity({}),
+        metadataData: createMetadataEntity(),
+      });
+      filesClientService.getPresignedUploadUrl.mockResolvedValue({
+        publicUrl: 'https://cdn.example.com/image',
+        s3Key: 'ingredients/images/key',
+        uploadUrl: 'https://storage.example.com/upload?signature=abc',
+      });
+
+      try {
+        const grant = await service.getPresignedUploadUrl(mockUser, {
+          contentType: 'image/jpeg',
+          filename: 'image.jpg',
+        });
+
+        expect(grant.expiresIn).toBe(1200);
+      } finally {
+        uploadWindow.seconds = 60 * 60;
+      }
     });
 
     it.each(['PUT', 'POST_JSON'] as const)(

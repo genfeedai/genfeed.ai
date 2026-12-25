@@ -766,7 +766,12 @@ describe('PostLifecycleService', () => {
 
     it('classifies media by the linked ingredient even when the Post category claims video', async () => {
       const transaction = createSchedulingTransaction(
-        { ...schedulableTarget, category: PostCategory.VIDEO },
+        {
+          ...schedulableTarget,
+          category: PostCategory.VIDEO,
+          platform: CredentialPlatform.TIKTOK,
+          targetSettings: { privacyLevel: 'PUBLIC_TO_EVERYONE' },
+        },
         [{ category: IngredientCategory.IMAGE, id: 'ingredient-1' }],
       );
       const service = new PostLifecycleService(

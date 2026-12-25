@@ -468,7 +468,7 @@ describe('shared saved receipt inspector', () => {
       const view = render(
         <BrandedGenerationReceiptInspector {...input} revision={1} />,
       );
-      await screen.findByText('Recorded A');
+      await screen.findAllByText('Recorded A');
       expect(
         screen.getByRole('region', { name: 'receiptTitle' }),
       ).toBeInTheDocument();
@@ -481,12 +481,12 @@ describe('shared saved receipt inspector', () => {
         expect.any(AbortSignal),
       );
       view.rerender(<BrandedGenerationReceiptInspector {...input} />);
-      await screen.findByText('Current B');
+      await screen.findAllByText('Current B');
       expect(screen.queryByText('Recorded A')).not.toBeInTheDocument();
       view.rerender(
         <BrandedGenerationReceiptInspector {...input} revision={1} />,
       );
-      await screen.findByText('Recorded A');
+      await screen.findAllByText('Recorded A');
       expect(screen.queryByText('Current B')).not.toBeInTheDocument();
       expect(mocks.service.getIdentityPreview).not.toHaveBeenCalled();
       expect(mocks.service.readPrompt).not.toHaveBeenCalled();

@@ -1,8 +1,11 @@
-import { readPersistedVideoIngredientIds } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
+import {
+  PersistedVideoGenerationException,
+  readPersistedVideoIngredientIds,
+} from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import type { AgentOnboardingToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
-import { IngredientCategory } from '@genfeedai/contracts';
+import { IngredientCategory, Status } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   createLibraryAssetRoute,
@@ -19,13 +22,24 @@ import { traced } from '@libs/tracing/traced';
 export function describeVideoGenerationFailure(error: unknown): {
   assetId?: string;
   error: string;
+  status: Status;
 } {
   const message = readHttpExceptionDetail(error) || 'Video generation failed';
   const [assetId] = readPersistedVideoIngredientIds(error);
-  if (!assetId) return { error: message };
+  if (!assetId) return { error: message, status: Status.PROCESSING };
+  if (
+    error instanceof PersistedVideoGenerationException &&
+    error.isFailureConfirmed
+  )
+    return {
+      assetId,
+      error: `${message}${message.endsWith('.') ? '' : '.'} The video job ${assetId} failed and will not finish.`,
+      status: Status.FAILED,
+    };
   return {
     assetId,
     error: `${message}. The video job ${assetId} was created and may still finish. Check it with check_job before retrying: a retry can create and bill a second job.`,
+    status: Status.PROCESSING,
   };
 }
 

@@ -17,6 +17,13 @@ describe('platform schedule spread (#14293)', () => {
       recurringMinutes(pattern).map((minute) => ({ minute, task })),
   );
 
+  it('checks platform balances every hour, independently of dashboard traffic', () => {
+    expect(PLATFORM_SCHEDULE_CATALOG['provider-balance-check']).toEqual({
+      pattern: '47 * * * *',
+      timezone: 'UTC',
+    });
+  });
+
   it('keeps hourly tasks off the hour, when customer schedules fire', () => {
     expect(minutes.length).toBeGreaterThan(0);
     expect(minutes.filter(({ minute }) => minute === 0)).toEqual([]);

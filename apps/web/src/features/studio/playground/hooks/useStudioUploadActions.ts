@@ -72,12 +72,9 @@ export function useStudioUploadActions({
         notificationsService.warning(translate('audioReferenceUnsupported'));
         return;
       }
-      const videoControls = models.find(
-        (model) => model.key === settings.modelKey && model.provider === 'crun',
-      )?.inputControls;
       const supportsInterpolation = resolveSupportsInterpolation(
         settings.modelKey,
-        videoControls,
+        models.find((model) => model.key === settings.modelKey),
       );
       const hasStartFrame =
         contentReferences.some(

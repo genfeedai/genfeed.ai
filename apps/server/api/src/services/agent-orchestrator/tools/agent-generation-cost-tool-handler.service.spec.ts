@@ -4,6 +4,9 @@ import {
 } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { AgentGenerationCostToolHandler } from '@api/services/agent-orchestrator/tools/agent-generation-cost-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import inputSchema from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
+import { buildGenericVideoPrompt } from '@api/services/prompt-builder/builders/replicate/replicate-generic-video.util';
+import type { PromptBuilderParams } from '@api/services/prompt-builder/interfaces/prompt-builder-params.interface';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { ModelCategory } from '@genfeedai/contracts';
@@ -42,6 +45,10 @@ function configuredProviderRow(overrides: Record<string, unknown> = {}) {
 }
 
 function setup(options?: {
+  buildPrompt?: (
+    _model: string,
+    params: PromptBuilderParams,
+  ) => Promise<unknown>;
   balance?: number | Error;
   estimateSpeech?: ReturnType<typeof vi.fn>;
   lengthRefusal?: unknown;
@@ -70,7 +77,7 @@ function setup(options?: {
     { validateModelForOrg } as never,
     logger as never,
     testModelCreditQuote({ findOne: async () => row } as never),
-    { buildPrompt: vi.fn() } as never,
+    { buildPrompt: options?.buildPrompt ?? vi.fn() } as never,
     testMediaTaskModel({}, {}, options?.picked),
   );
   return {
@@ -205,6 +212,30 @@ describe('AgentGenerationCostToolHandler', () => {
         { duration: 5, modelKey, resolution, type: 'video' },
         ctx,
       );
+
+    it.each([
+      [undefined, USD_PER_SECOND['1080p']],
+      ['480p', USD_PER_SECOND['480p']],
+    ] as const)(
+      'quotes a registry video at its provider default or requested resolution %s',
+      async (resolution, rate) => {
+        const modelKey = 'kwaivgi/kling-v4.5-preview';
+        const { handler } = setup({
+          row: { ...videoRow(modelKey), providerInputSchema: inputSchema },
+          buildPrompt: async (_, params) => ({
+            input: buildGenericVideoPrompt(params, params.prompt),
+          }),
+        });
+        const result = await handler.execute(
+          { type: 'video', modelKey, duration: 10, resolution },
+          ctx,
+        );
+        expect(result.data?.estimate).toEqual({
+          status: 'estimated',
+          credits: applyMargin(10 * rate, 1),
+        });
+      },
+    );
 
     it('refuses 720p on Kling 4.5 and lists what it supports', async () => {
       expect((await quote(KLING_4_5, '720p')).data?.estimate).toEqual({

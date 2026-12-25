@@ -8,7 +8,7 @@ The API requires its existing fal credentials and a JSON object with `teamId`, `
 
 The launch limits are five requests per IP per hour and 100 requests per day globally. A nonblocking Redis lock serializes the Apple check, single-image render and redemption across replicas because Apple tokens rotate. Busy or unconfigured servers decline the request. A failed render does not mark the device. A dropped connection after Apple accepts the update can consume the trial without delivering the preview.
 
-Google sign-in uses the hosted login and a PKCE exchange. Better Auth session cookies are stored with Expo Secure Store. The app asks for notification permission after the first review or first drafts, then registers the Expo push token on a physical device. Account → Notifications turns it on later and sets the categories.
+Google sign-in uses the hosted login and a PKCE exchange. Better Auth session cookies are stored with Expo Secure Store. The app asks for notification permission after the first review or first drafts, then registers the Apple device token on a physical iPhone. The server sends through Apple only, so Android has no push yet. Account → Notifications turns it on later and sets the categories.
 
 ## Development
 
@@ -20,8 +20,15 @@ Routes live in [app](app). The [API modules](services/api) load organization and
 
 ## Release iOS to TestFlight
 
-Use **Actions → Mobile production - TestFlight → Run workflow** on `master`. Verify DeviceCheck in production before dispatch while the trial is enabled. The workflow checks API health, signed-in routes and (when enabled) the published guest image route before building and before submitting. These read-only checks cannot establish whether the Apple key works or the trial bit is available.
+Run **Actions → Mobile - iOS TestFlight → Run workflow** on `master`. It checks the production API, runs the mobile tests, builds the app and its widget on a GitHub Mac, and signs them with the App Store Connect key the desktop release uses. No Expo account is involved.
 
-Before the first dispatch, restrict the GitHub `mobile-production` environment to the `master` branch. Set its `EXPO_TOKEN` secret and `EXPO_PROJECT_ID` variable for the linked Expo project. In EAS, configure iOS distribution signing and App Store Connect submission credentials for `ai.genfeed.mobile` (app ID `6848722952`). Configure the same public project ID in the EAS production environment. Initialize the remote iOS build number with `eas build:version:set --platform ios` to at least the highest uploaded or reserved build number before enabling builds.
+- **`publish` off:** builds and signs without uploading. Use it to check signing.
+- **`publish` on:** also uploads. Xcode takes the next free build number from App Store Connect.
 
-Only the finished iOS store build from that run can be submitted. Re-running an old job skips release. Check App Store Connect for an existing upload before dispatching again. The general mobile build workflow never submits to TestFlight. App Store review and tester invitations are separate.
+Every build is marked for internal testing, so Apple refuses it for external testers and the App Store. Re-running an old job does nothing; start a new run instead. While the guest trial is enabled, verify DeviceCheck in production first: the API check cannot tell whether the Apple key works or the trial bit is available. One exception: an unverified build may go to the owner as the only internal tester, to run that check on a real iPhone. The trial must be verified before any other tester or the App Store.
+
+## Push notifications
+
+The server sends through Apple. It needs the `APNS_CREDENTIALS` secret on the notifications service: JSON with `teamId`, `keyId` and the push key's PEM text as `privateKey`. Create the key for both the sandbox and production. Without it, push is off and the rest works.
+
+Android needs a Firebase project, its `google-services.json` in the app, a notification channel, and a sender for Firebase Cloud Messaging on the server.

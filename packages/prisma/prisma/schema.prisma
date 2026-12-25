@@ -10030,7 +10030,10 @@ model OutlierCreator {
   /// A creator with `model` was asked once and is never asked again, even when
   /// the answer was no niche.
   nicheSource    String?
-  /// When the one model call for this creator ran; the daily cap counts these.
+  /// creator | brand (OutlierPostedBy in contracts), null while not known.
+  postedBy       String?
+  /// When the model was last asked about this creator, answered or not; the
+  /// daily cap counts these.
   nicheCheckedAt DateTime?
   /// active | unreadable | removed (OutlierCreatorStatus in contracts).
   status         String        @default("active")

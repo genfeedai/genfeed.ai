@@ -167,8 +167,10 @@ export class VideoGenerationExecutionService {
                 outputErrors?.get(id) ?? error,
               ),
           )
-        )
+        ) {
+          context.isFailureConfirmed = true;
           await this.releaseClaim(context);
+        }
       }
       throw toVideoDispatchException(error, accepted.size);
     }

@@ -270,3 +270,61 @@ export interface IStripeProcessingFee {
   /** Minor units, always positive. */
   feeMinor: number;
 }
+
+/** Accounts covered by the platform balance report when their keys are configured. */
+export const PLATFORM_BALANCE_PROVIDERS = [
+  'fal',
+  'twitter',
+  'replicate',
+  'heygen',
+  'elevenlabs',
+  'openrouter',
+  'beatapi',
+  'crun',
+  'hedra',
+  'leonardoai',
+  'mureka',
+  'twilio',
+  'giphy',
+  'anthropic',
+  'apify',
+  'argil',
+  'fliq',
+  'higgsfield',
+  'klingai',
+  'newsapi',
+  'openai',
+  'opuspro',
+  'typesafe',
+  'unipile',
+] as const;
+
+/** A current platform account reading. Activity covers the last 30 days. */
+export interface IProviderBalance {
+  provider: (typeof PLATFORM_BALANCE_PROVIDERS)[number];
+  name: string;
+  balance: number | null;
+  unit:
+    | 'USD'
+    | 'EUR'
+    | 'GBP'
+    | 'JPY'
+    | 'AUD'
+    | 'CAD'
+    | 'BRL'
+    | 'INR'
+    | 'credits'
+    | 'characters'
+    | 'tokens'
+    | null;
+  status: 'ok' | 'low' | 'out-of-credit' | 'unavailable' | 'error';
+  reason: string;
+  checkedAt: string;
+  estimatedSpendUsd: number | null;
+  lastSuccessAt: string | null;
+  lastRefusalAt: string | null;
+}
+
+export interface IProviderBalanceReport {
+  providers: IProviderBalance[];
+}

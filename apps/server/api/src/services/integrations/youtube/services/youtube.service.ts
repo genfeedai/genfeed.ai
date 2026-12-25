@@ -10,7 +10,7 @@ import type { ChannelTargetSettings } from '@genfeedai/contracts/api-types/contr
 import type { youtube_v3 } from '@googleapis/youtube';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { OAuth2Client } from 'google-auth-library';
 import { YoutubeAnalyticsService } from './modules/youtube-analytics.service';
 import { YoutubeAuthService } from './modules/youtube-auth.service';
@@ -19,6 +19,7 @@ import {
   YoutubeMetadataService,
   type YoutubeVideoMetadata,
 } from './modules/youtube-metadata.service';
+import { YoutubePostsService } from './modules/youtube-posts.service';
 
 export type { YoutubeVideoMetadata } from './modules/youtube-metadata.service';
 
@@ -53,6 +54,8 @@ export class YoutubeService {
     private readonly uploadService: ServerYoutubeUploader,
     private readonly analyticsService: YoutubeAnalyticsService,
     private readonly commentsService: YoutubeCommentsService,
+    @Optional()
+    private readonly postsService?: YoutubePostsService,
   ) {
     // Public data API can use API key for quota efficiency
     const apiKey = this.configService.get<string>('YOUTUBE_API_KEY');
@@ -159,6 +162,30 @@ export class YoutubeService {
       videoId,
       post,
       settings,
+      credentialId,
+    );
+  }
+
+  /**
+   * Publishes a 1-10 image Community post / carousel via YouTube Data API v3.
+   */
+  publishImagePost(
+    organizationId: string,
+    brandId: string,
+    channelId: string,
+    imageUrls: string[],
+    description: string,
+    credentialId?: string,
+  ): Promise<string> {
+    if (!this.postsService) {
+      throw new Error('YouTube posts service is unavailable');
+    }
+    return this.postsService.publishImagePost(
+      organizationId,
+      brandId,
+      channelId,
+      imageUrls,
+      description,
       credentialId,
     );
   }

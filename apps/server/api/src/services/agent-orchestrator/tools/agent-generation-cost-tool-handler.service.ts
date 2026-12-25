@@ -149,11 +149,13 @@ export class AgentGenerationCostToolHandler {
       // FLUX.3 names its tiers in lower case, so the Studio default "1K" is
       // not one of them.
       resolution:
-        resolution.value === undefined &&
-        concreteModelKey &&
-        isFlux3ImageModel(concreteModelKey)
-          ? '1k'
-          : resolvedResolution,
+        type === 'video'
+          ? resolution.value
+          : resolution.value === undefined &&
+              concreteModelKey &&
+              isFlux3ImageModel(concreteModelKey)
+            ? '1k'
+            : resolvedResolution,
       type,
       width: dimensions.width,
     });

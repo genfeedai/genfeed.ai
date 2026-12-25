@@ -3,7 +3,6 @@
 import { CardGap, CardPadding, CardVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { keyListItems } from '@genfeedai/helpers/ui/list/key-list-items';
-import { useAnimatedCounter } from '@genfeedai/hooks/ui/use-animated-counter/use-animated-counter';
 import type {
   MetricCardAppearance,
   MetricCardProps,
@@ -17,10 +16,6 @@ import Card from '@ui/card/Card';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { TrendingDown, TrendingUp } from 'lucide-react';
 import { memo, type ReactElement, type ReactNode } from 'react';
-
-const NUMERIC_PREFIX_PATTERN = /^([\d.]+)(.*)$/;
-const DECIMAL_DIGITS_PATTERN = /\.(\d+)/;
-const ABBREVIATED_NUMBER_PATTERN = /^[\d.]+[KMB]?$/;
 
 const BODY_PADDING: Record<MetricCardSize, CardPadding> = {
   lg: CardPadding.LG,
@@ -60,38 +55,6 @@ const VALUE_TONE: Record<MetricCardTone, string> = {
   warning: 'text-warning',
 };
 
-const ICON_TONE: Record<MetricCardTone, string> = {
-  accent: 'bg-accent text-accent-foreground',
-  default: 'bg-muted text-muted-foreground',
-  destructive: 'bg-destructive/10 text-destructive',
-  info: 'bg-info/10 text-info',
-  muted: 'bg-muted text-muted-foreground',
-  primary: 'bg-primary/10 text-primary',
-  success: 'bg-success/10 text-success',
-  warning: 'bg-warning/10 text-warning',
-};
-
-function AnimatedValue({ value }: { value: string }): ReactElement {
-  const match = value.match(NUMERIC_PREFIX_PATTERN);
-  const numericValue = match ? Number.parseFloat(match[1]) : 0;
-  const suffix = match ? match[2] || '' : '';
-  const decimalMatch = match ? match[1].match(DECIMAL_DIGITS_PATTERN) : null;
-  const decimals = decimalMatch ? decimalMatch[1].length : 0;
-
-  const { ref, value: animatedValue } = useAnimatedCounter({
-    decimals,
-    duration: 800,
-    end: numericValue,
-    suffix,
-  });
-
-  if (!match) {
-    return <>{value}</>;
-  }
-
-  return <span ref={ref}>{animatedValue}</span>;
-}
-
 function resolveValueContent(
   value: ReactNode,
   isLoading: boolean,
@@ -105,10 +68,6 @@ function resolveValueContent(
         className={cn('inline-block rounded-sm', VALUE_SKELETON[size])}
       />
     );
-  }
-
-  if (typeof value === 'string' && ABBREVIATED_NUMBER_PATTERN.test(value)) {
-    return <AnimatedValue value={value} />;
   }
 
   return value;
@@ -136,7 +95,7 @@ const MetricCard = memo(function MetricCard({
   analyticsMetricVariant,
   appearance = 'tile',
   className,
-  icon: Icon,
+  icon: _Icon,
   isLoading = false,
   label,
   size = 'md',
@@ -241,18 +200,6 @@ const MetricCard = memo(function MetricCard({
         )}
       >
         {valueNode}
-        {Icon ? (
-          <span
-            aria-hidden="true"
-            className={cn(
-              'flex size-8 shrink-0 items-center justify-center rounded-md',
-              ICON_TONE[tone],
-              size === 'lg' && 'size-10',
-            )}
-          >
-            <Icon className={size === 'lg' ? 'size-5' : 'size-4'} />
-          </span>
-        ) : null}
       </div>
 
       <p
@@ -269,7 +216,7 @@ const MetricCard = memo(function MetricCard({
 });
 
 /**
- * Dense multi-metric strip: `3 accounts · 1 need attention · 2 healthy`.
+ * Dense multi-metric strip spaced by layout gap rather than punctuation separators.
  * Prefer this over nesting {@link MetricCardGrid} of tiny tiles inside a surface.
  */
 export function MetricSummary({
@@ -283,22 +230,19 @@ export function MetricSummary({
 
   return (
     <p
-      className={cn('text-xs tabular-nums text-muted-foreground', className)}
+      className={cn(
+        'inline-flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground',
+        className,
+      )}
       data-testid={dataTestId}
     >
-      {keyListItems(items, (item) => item.label).map(({ item, key }, index) => (
-        <span key={key}>
-          {index > 0 ? (
-            <span className="mx-1.5 text-foreground/40" aria-hidden="true">
-              ·
-            </span>
-          ) : null}
-          <MetricCard
-            appearance="inline"
-            label={item.label}
-            value={item.value}
-          />
-        </span>
+      {keyListItems(items, (item) => item.label).map(({ item, key }) => (
+        <MetricCard
+          key={key}
+          appearance="inline"
+          label={item.label}
+          value={item.value}
+        />
       ))}
     </p>
   );

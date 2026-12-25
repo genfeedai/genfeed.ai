@@ -60,6 +60,7 @@ export interface StudioReferenceSourcesInput {
   editSourceLimit: number;
   /** `mediaKind` of the selected Crun model's input controls, when it has any. */
   inputMediaKind: CrunInputControls['mediaKind'] | undefined;
+  hasEndFrame?: boolean;
   /** The Crun video contract accepts a start and an end frame. */
   isCrunStartEnd: boolean;
   isAutoMode: boolean;

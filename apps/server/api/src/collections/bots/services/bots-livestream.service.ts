@@ -519,7 +519,7 @@ export class BotsLivestreamService {
   /**
    * Whether the automatic path may post to this platform now: the session is
    * running, and the platform is past its message gap, posting cadence and
-   * hourly cap.
+   * hourly cap. Never YouTube, where a member sends each message themselves.
    */
   private isAutomaticPostDue(
     bot: BotDocument,
@@ -527,7 +527,7 @@ export class BotsLivestreamService {
     platform: LivestreamPlatform,
     now: Date,
   ): boolean {
-    if (session.status !== 'active') {
+    if (session.status !== 'active' || platform === BotPlatform.YOUTUBE) {
       return false;
     }
 

@@ -12,7 +12,6 @@ import { isTwitterCreditsDepletedError } from '@api/services/integrations/twitte
 import { buildTwitterStatusUrl } from '@api/services/integrations/twitter/utils/twitter-post-id.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
-  ActionOrigin,
   ActivityKey,
   ActivitySource,
   CredentialPlatform,
@@ -518,7 +517,6 @@ export class WorkflowSocialExecutorRegistrarService {
       },
       conversationId,
       {
-        hasMemberConsent: await this.isMemberSavedVersion(params),
         idempotencyKey: params.idempotencyKey,
         isAutoSendEnabled: params.isAutoSendEnabled,
         text: params.text,
@@ -533,28 +531,6 @@ export class WorkflowSocialExecutorRegistrarService {
       replyUrl: message?.sourceUrl ?? '',
       status: result.status,
     };
-  }
-
-  /**
-   * A member who saves a workflow in the app has asked it to act for them,
-   * the same yes a reply typed in the Inbox gives. A version saved by an
-   * agent, MCP, the API or the system carries no such request.
-   */
-  private async isMemberSavedVersion(
-    params: Parameters<ReplyPublisher>[0],
-  ): Promise<boolean> {
-    if (params.platform !== Platform.YOUTUBE || !this.prisma) {
-      return false;
-    }
-    const version = await this.prisma.workflowVersion.findFirst({
-      select: { createdOrigin: true },
-      where: {
-        id: params.workflowVersionId,
-        organizationId: params.organizationId,
-        workflowId: params.workflowId,
-      },
-    });
-    return version?.createdOrigin === ActionOrigin.UI;
   }
 
   private async sendSocialInboxDm(

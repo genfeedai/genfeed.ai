@@ -62,6 +62,7 @@ import { createRequestAbortSignal } from '@api/helpers/utils/request/request-abo
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { toRedactedVideoGenerationBriefProviderData } from '@api/services/generation-brief';
 import { MediaPromptEnhancementService } from '@api/services/harness/media-prompt-enhancement.service';
+import { withNativeSoundDirection } from '@api/services/prompt-builder/builders/replicate/replicate-generic-video.util';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { buildVideoGenerationContext } from '@api/services/prompt-enhancement/media-generation-context.util';
 import { alignVocabularyWithSubmission } from '@api/services/prompt-enhancement/production-vocabulary.util';
@@ -83,13 +84,19 @@ import {
   getModelMaxVideoReferences,
   hasVideoReferences,
   MODEL_KEYS,
+  MODEL_OUTPUT_CAPABILITIES,
 } from '@genfeedai/contracts/constants';
 import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
 import { resolveGenerationDimensions } from '@genfeedai/pricing';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+} from '@nestjs/common';
 
 export { assertSeedanceReferenceVideoDuration } from '@api/collections/videos/services/seedance-reference-evidence.util';
 
@@ -175,6 +182,12 @@ export class VideoGenerationPreparationService {
     const registeredModel = validationOrgId
       ? await this.validateVideoModel(model, validationOrgId)
       : undefined;
+    const hasNativeSound =
+      registeredModel?.provider === ModelProvider.REPLICATE &&
+      !(model in MODEL_OUTPUT_CAPABILITIES) &&
+      registeredModel.hasSpeech === true &&
+      registeredModel.hasAudioToggle === false;
+    if (hasNativeSound) createVideoDto = requireNativeSound(createVideoDto);
     const edited = await this.applySourceVideoEdit(createVideoDto, {
       brandId: brand.id,
       model,
@@ -240,6 +253,7 @@ export class VideoGenerationPreparationService {
 
     return {
       autoModel,
+      hasNativeSound,
       sourceVideo: edited.sourceVideo,
       audioReferenceUrls,
       brand,
@@ -271,6 +285,14 @@ export class VideoGenerationPreparationService {
     );
     const { endFrameUrl, referenceImageUrls } =
       await this.resolveReferenceUrls(resolved);
+    if (
+      resolved.modelProvider === ModelProvider.REPLICATE &&
+      (referenceImageUrls.length !== referenceIds.length ||
+        (createVideoDto.endFrame && !endFrameUrl))
+    )
+      throw new BadRequestException(
+        'A selected video frame could not be resolved.',
+      );
     const promptText = await this.resolvePromptText(resolved);
     const positionalReferences = resolveVideoReferenceMentionBindings({
       model,
@@ -328,19 +350,7 @@ export class VideoGenerationPreparationService {
       promptParams.video_urls = nativeVideoReferences.map(
         (reference) => reference.url,
       );
-    if (
-      generationHarness.status === 'applied' &&
-      typeof promptParams.prompt === 'string'
-    ) {
-      generationHarness.enhancedPrompt = promptParams.prompt;
-    }
-    promptParams.prompt = generationHarness.enhancedPrompt;
-    Object.assign(generationHarness, requestedHarnessFields(resolved));
-    alignVocabularyWithSubmission(generationHarness);
-    assertReferenceMentionInvariant({
-      originalText: promptText,
-      preparedText: generationHarness.enhancedPrompt,
-    });
+    finalizeVideoPrompt(resolved, generationHarness, promptParams, promptText);
     const promptInput = promptParams as PromptInput;
     const promptData = await this.createGenerationPrompt(
       resolved,
@@ -686,6 +696,7 @@ export class VideoGenerationPreparationService {
           ? [...resolved.audioReferenceUrls.values()]
           : undefined,
         action: createVideoDto.action,
+        aspectRatio: createVideoDto.aspectRatio,
         audioUrl: createVideoDto.audioUrl,
         blacklist: createVideoDto.blacklist,
         brand: {
@@ -850,6 +861,41 @@ export class VideoGenerationPreparationService {
       )) as string);
     return { createVideoDto, model };
   }
+}
+
+function requireNativeSound(dto: CreateVideoDto): CreateVideoDto {
+  if (dto.isAudioEnabled === false)
+    throw new BadRequestException(
+      'This model always generates sound. Choose a model with an audio switch to mute it.',
+    );
+  return Object.assign(new CreateVideoDto(), dto, { isAudioEnabled: true });
+}
+
+function finalizeVideoPrompt(
+  resolved: ResolvedVideoGenerationRequest,
+  generationHarness: GenerationHarnessReceipt,
+  promptParams: Record<string, unknown>,
+  promptText: string,
+): void {
+  if (
+    generationHarness.status === 'applied' &&
+    typeof promptParams.prompt === 'string'
+  ) {
+    generationHarness.enhancedPrompt = promptParams.prompt;
+  } else if (resolved.hasNativeSound) {
+    // Keep the raw wording when the harness is off, including explicit sound picks.
+    generationHarness.enhancedPrompt = withNativeSoundDirection(
+      generationHarness.enhancedPrompt,
+      resolved.createVideoDto,
+    );
+  }
+  promptParams.prompt = generationHarness.enhancedPrompt;
+  Object.assign(generationHarness, requestedHarnessFields(resolved));
+  alignVocabularyWithSubmission(generationHarness);
+  assertReferenceMentionInvariant({
+    originalText: promptText,
+    preparedText: generationHarness.enhancedPrompt,
+  });
 }
 
 /** Receipt fields that come from the request: why Auto picked the model, dialogue and the requested end frame. */

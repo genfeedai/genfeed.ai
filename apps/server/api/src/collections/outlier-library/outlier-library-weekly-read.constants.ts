@@ -58,9 +58,9 @@ export function startOfReadWeek(now: Date): Date {
 }
 
 /**
- * Creators the niche step may ask a small model about per day (#12356). It
- * only asks when the hashtag rules name no niche, asks once per creator and
- * keeps the answer, so the spend ends once the tracked creators are covered.
+ * Creators a small model may be asked about per day (#12356). It is asked once
+ * for a creator with no niche yet and the answer is kept, so the spend ends
+ * once the tracked creators are covered. A failed call counts too.
  * Raising this is a reviewed commit, never an environment variable.
  */
 export const OUTLIER_NICHE_MODEL_DAILY_CAP = 20;

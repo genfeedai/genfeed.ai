@@ -348,6 +348,39 @@ describe('createPost draft boundary', () => {
       expect(youtubeUploads).toHaveLength(1);
     });
 
+    it('does not queue a video upload for a scheduled YouTube image carousel', async () => {
+      dependencies.ingredientsService = {
+        findByIds: async () => [
+          {
+            brandId: 'brand-1',
+            category: 'IMAGE',
+            id: 'img-1',
+            organizationId: 'org-1',
+          },
+          {
+            brandId: 'brand-1',
+            category: 'IMAGE',
+            id: 'img-2',
+            organizationId: 'org-1',
+          },
+        ],
+      } as unknown as Dependencies['ingredientsService'];
+
+      await runWithActionOrigin({ origin: ActionOrigin.UI }, () =>
+        createPost({
+          createPostDto: {
+            ...scheduled,
+            ingredients: ['img-1', 'img-2'],
+          },
+          dependencies,
+          identity,
+        }),
+      );
+
+      expect(posts).toHaveLength(1);
+      expect(youtubeUploads).toEqual([]);
+    });
+
     it('refuses an MCP call even when its card was approved', async () => {
       await expect(
         runWithActionOrigin(

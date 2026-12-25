@@ -112,6 +112,12 @@ describe('assertYoutubeMemberApproval', () => {
     },
   );
 
+  it('names the live chat message a member has to approve', () => {
+    expect(() =>
+      assertYoutubeMemberApproval('chat', { origin: ActionOrigin.WORKFLOW }),
+    ).toThrow('A member must approve this YouTube live chat message');
+  });
+
   it('answers with the code the MCP adapter queues an approval from', () => {
     const error = new YoutubeMemberApprovalRequiredException('edit');
     expect(error.getResponse()).toMatchObject({

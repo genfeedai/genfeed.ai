@@ -11,7 +11,7 @@ import { cva } from 'class-variance-authority';
  * mono are separate axes, so a caller never restyles a badge with className.
  */
 export const badgeVariants = cva(
-  'inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 h-5 text-2xs font-medium tabular-nums uppercase tracking-label shadow-none transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+  'inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 h-5 text-2xs font-medium tabular-nums shadow-none transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
   {
     compoundVariants: [
       {
@@ -52,7 +52,7 @@ export const badgeVariants = cva(
       },
     ],
     defaultVariants: {
-      casing: 'upper',
+      casing: 'normal',
       isDot: false,
       isMono: false,
       isSolid: false,
@@ -61,10 +61,10 @@ export const badgeVariants = cva(
       variant: 'default',
     },
     variants: {
-      /** `normal` keeps the author's casing: tags, hashtags, counts. */
+      /** `normal` keeps the author's casing (default). */
       casing: {
         normal: 'normal-case tracking-normal',
-        upper: '',
+        upper: 'uppercase tracking-label',
       },
       /** A status dot: no label, painted in the variant's text colour. */
       isDot: {

@@ -66,8 +66,8 @@ describe('MotionComposer', () => {
       name: 'Review export quote',
     });
     const retryQuote = screen.getByRole('button', { name: /retry/i });
-    expect(exportQuote).toHaveClass('capitalize');
-    expect(retryQuote).toHaveClass('capitalize');
+    expect(exportQuote).toHaveClass('normal-case');
+    expect(retryQuote).toHaveClass('normal-case');
 
     fireEvent.click(exportQuote);
     expect(requestQuote).toHaveBeenLastCalledWith('export');

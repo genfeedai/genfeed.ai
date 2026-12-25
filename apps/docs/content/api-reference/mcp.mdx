@@ -769,7 +769,7 @@ out `postId` to keep the original intact.
 1. Read the draft back with `get_content(action=posts)`. Stop here unless the user requested scheduling.
 2. Check [channel readiness](#publishing-readiness) and run `check_channel(action=validate)` for each target. Show the proposed batch through `schedule_release(action=create)` and follow the [confirmation flow](#approvals).
 3. Read back the release with `get_content(action=release)`. Check each target’s delivery status. A scheduled item is still awaiting publication.
-4. For each published target, pass its post ID as `input.postId` to `get_insights(action=overview)` without a metric. When no platform observations exist, the direct snapshot returns `metricsAvailable: false` and `summary: null`. A measured zero keeps its numeric value. Use the same observation window when comparing posts next week.
+4. For each published target, pass its post ID as `input.postId` to `get_insights(action=overview)` without a metric. When no platform observations exist, the direct snapshot returns `metricsAvailable: false` and `summary: null`. A measured zero keeps its numeric value. On X, `totalImpressions` is the number X shows as views, and `totalViews` counts video plays only, so a text post has impressions and zero views. Use the same observation window when comparing posts next week.
 
 ### Several organizations on one connection
 

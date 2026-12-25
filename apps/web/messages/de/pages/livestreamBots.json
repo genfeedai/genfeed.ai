@@ -31,7 +31,7 @@
   },
   "platformTargets": {
     "youtubeLive": "YouTube Live",
-    "primaryDeliveryTargetForThe": "Primäres Zustellziel für die Show.",
+    "youtubeSendNowOnly": "Nachrichten gehen nur an YouTube, wenn du auf „Jetzt senden“ klickst. Geplante Nachrichten werden nur auf Twitch gepostet.",
     "youtubeChannelId": "YouTube-Kanal-ID",
     "youtubeCredentialId": "YouTube-Zugangsdaten-ID",
     "resolvedLiveChatId": "Aufgelöste Live-Chat-ID",

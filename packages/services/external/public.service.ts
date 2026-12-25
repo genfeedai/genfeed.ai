@@ -448,6 +448,26 @@ export class PublicService extends HTTPBaseService {
   }
 
   /**
+   * The generations a published article embeds as blocks, with their output,
+   * model and (unless the author hid it) prompt. Empty when there are none or
+   * the article is not public. A failed request rejects, so a caller never
+   * mistakes an outage for media that does not exist.
+   */
+  public async findArticleGenerations(
+    articleId: string,
+  ): Promise<Ingredient[]> {
+    const res = await this.instance.get<JsonApiResponseDocument>(
+      `articles/${encodeURIComponent(articleId)}/generations`,
+      { validateStatus: isSuccessOrNotFound },
+    );
+    return res.status === 404
+      ? []
+      : deserializeCollection<Partial<Ingredient>>(res.data).map(
+          (generation) => new Ingredient(generation),
+        );
+  }
+
+  /**
    * `previewToken` is the signed grant that unlocks an unpublished article.
    * Without it the API only ever returns published content.
    *
@@ -457,19 +477,6 @@ export class PublicService extends HTTPBaseService {
    * 404 is let through `validateStatus` so it never reaches the response
    * interceptor, whose error shape differs between development and production.
    */
-  /**
-   * The generations a published article embeds as blocks, with their output,
-   * model and (unless the author hid it) prompt. Empty when there are none.
-   */
-  public async findArticleGenerations(
-    articleId: string,
-  ): Promise<Ingredient[]> {
-    return this.fetchMany(
-      `articles/${encodeURIComponent(articleId)}/generations`,
-      Ingredient,
-    );
-  }
-
   public async getPublicArticleBySlug(
     slug: string,
     previewToken?: string,

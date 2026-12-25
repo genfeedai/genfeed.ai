@@ -9,7 +9,7 @@ import {
   PushDeliveryError,
 } from '@api/services/notifications/notifications.service';
 import { readAlertEmailAccount } from '@api/services/notifications/workflow-notifications/alert-email-account.util';
-import { ExpoPushDeliveryService } from '@api/services/notifications/workflow-notifications/expo-push-delivery.service';
+import { PushDeliveryService } from '@api/services/notifications/workflow-notifications/push-delivery.service';
 import { readTopicEmail } from '@api/services/notifications/workflow-notifications/topic-email.util';
 import {
   AGENT_STATUS_NOTIFICATION_TOPIC,
@@ -76,7 +76,7 @@ export class WorkflowNotificationDeliveryService {
     @Optional()
     private readonly agentReportDelivery?: AgentReportDeliveryService,
     @Optional()
-    private readonly expoPushDelivery?: ExpoPushDeliveryService,
+    private readonly pushDelivery?: PushDeliveryService,
     @Optional()
     private readonly emailMedia?: EmailMediaUrlService,
   ) {}
@@ -342,7 +342,7 @@ export class WorkflowNotificationDeliveryService {
     deliveryId: string,
     recipient: RecipientDelivery,
   ): Promise<void> {
-    if (!this.expoPushDelivery) {
+    if (!this.pushDelivery) {
       await this.skip(
         deliveryId,
         recipient.organizationId,
@@ -351,7 +351,7 @@ export class WorkflowNotificationDeliveryService {
       return;
     }
     try {
-      const outcome = await this.expoPushDelivery.deliver(recipient);
+      const outcome = await this.pushDelivery.deliver(recipient);
       if (outcome.status === 'skipped') {
         await this.skip(deliveryId, recipient.organizationId, outcome.reason);
         return;

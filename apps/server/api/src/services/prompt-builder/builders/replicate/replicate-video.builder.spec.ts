@@ -1424,7 +1424,7 @@ describe('ReplicateVideoBuilder', () => {
         'acme/new-video-model',
         {
           aspectRatio: '9:16',
-          duration: 50,
+          duration: 45,
           endFrame: 'https://cdn.example.com/end.png',
           isAudioEnabled: false,
           modelCategory: ModelCategory.VIDEO,

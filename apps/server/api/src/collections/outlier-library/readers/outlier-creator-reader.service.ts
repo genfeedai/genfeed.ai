@@ -15,6 +15,7 @@ import type {
   OutlierLibraryPlatform,
   OutlierLibraryPostInput,
 } from '@genfeedai/contracts/interfaces';
+import { extractHashtags } from '@genfeedai/utils/data/extract.util';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -40,7 +41,8 @@ function toPostInput(
     coverUrl: readPostCoverUrl(post),
     externalId: post.id,
     format: toPostFormat(post),
-    hashtags: post.hashtags,
+    // The TikTok, Instagram and X reads return the caption only.
+    hashtags: post.hashtags ?? extractHashtags(post.text),
     isPinned: post.isPinned ?? null,
     isPromoted: post.isPromoted ?? null,
     likes: post.metrics?.likes ?? null,

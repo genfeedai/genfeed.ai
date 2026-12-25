@@ -2,6 +2,7 @@ import { AgentCreditLimitError } from '@api/collections/agent-strategies/service
 import { WorkflowEngineConverterService } from '@api/collections/workflows/services/workflow-engine-converter.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
+import { WorkflowFundingAdmissionClosedException } from '@api/exceptions/business-logic.exception';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import {
   WorkflowExecutionStatus,
@@ -1180,6 +1181,147 @@ describe('WorkflowExecutorService', () => {
       'workflow',
     );
     expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+  });
+
+  describe('a run whose funding closed while it waited (#14410)', () => {
+    function buildFunded() {
+      const refuseRenewal = async (
+        executionId: string,
+        organizationId: string,
+      ) => {
+        expect([executionId, organizationId]).toEqual(['exec-1', 'org-1']);
+        throw new WorkflowFundingAdmissionClosedException();
+      };
+      const executableWorkflow = {
+        edges: [],
+        id: 'workflow-1',
+        lockedNodeIds: [],
+        nodes: [
+          createExecutableActionNode({
+            actionId: 'publish',
+            id: 'next-node',
+            label: 'Next node',
+          }),
+        ],
+        organizationId: 'org-1',
+        userId: 'user-1',
+      };
+      executionsService.findOne.mockResolvedValue({
+        id: 'exec-1',
+        metadata: { pendingApproval: { nodeId: 'gate-1' } },
+        nodeResults: [],
+        organizationId: 'org-1',
+        status: WorkflowExecutionStatus.RUNNING,
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: WORKFLOW_VERSION_ID,
+      });
+      executionsService.getRuntimeState.mockResolvedValue({
+        metadata: {},
+        progress: 40,
+        startedAt: new Date(),
+      });
+      executionsService.completeExecution.mockResolvedValue({
+        id: 'exec-1',
+        metadata: {},
+      });
+      prisma.workflowVersion.findFirst.mockResolvedValue(
+        pinnedVersion({ id: 'workflow-1', label: 'Funded', nodes: [] }),
+      );
+      engineAdapter.convertToExecutableWorkflow.mockReturnValue(
+        executableWorkflow,
+      );
+      engineAdapter.applyRuntimeInputValues.mockImplementation(
+        (_doc, workflow) => workflow,
+      );
+      return new WorkflowExecutorService(
+        prisma as never,
+        logger as never,
+        engineAdapter as never,
+        {
+          ...executionsService,
+          claimPendingReviewGate: async () => true,
+          releasePendingReviewGateClaim: async () => true,
+        } as never,
+        queueService as never,
+        websocketService as never,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { renewAdmission: refuseRenewal } as never,
+      );
+    }
+
+    it('fails a delayed run before it starts another step', async () => {
+      const result = await buildFunded().resumeAfterDelay({
+        delayNodeId: 'delay-node',
+        executionId: 'exec-1',
+        nodeOutputCache: {},
+        organizationId: 'org-1',
+        remainingNodeIds: ['next-node'],
+        triggerEvent: {
+          data: {},
+          organizationId: 'org-1',
+          platform: 'manual',
+          type: 'manual',
+          userId: 'user-1',
+        },
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+      });
+
+      expect(result).toMatchObject({
+        error: expect.stringContaining('Workflow funding admission is closed'),
+        status: WorkflowExecutionStatus.FAILED,
+      });
+      expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    });
+
+    it('refuses the approval and tells the reviewer what to do', async () => {
+      const funded = buildFunded();
+      const convert = engineAdapter.convertToExecutableWorkflow;
+      convert.mockReturnValue({
+        edges: [
+          {
+            id: 'edge-1',
+            source: 'gate-1',
+            sourceHandle: 'media',
+            target: 'next-node',
+            targetHandle: 'media',
+          },
+        ],
+        id: 'workflow-1',
+        lockedNodeIds: [],
+        nodes: [
+          { config: {}, id: 'gate-1', label: 'Review', type: 'reviewGate' },
+          createExecutableActionNode({
+            actionId: 'publish',
+            id: 'next-node',
+            label: 'Next node',
+          }),
+        ],
+        organizationId: 'org-1',
+        userId: 'user-1',
+      });
+
+      await expect(
+        funded.submitReviewGateApproval(
+          'workflow-1',
+          'exec-1',
+          'user-1',
+          'org-1',
+          'gate-1',
+          true,
+        ),
+      ).rejects.toMatchObject({
+        response: {
+          detail: expect.stringContaining('start the workflow again'),
+        },
+      });
+      expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    });
   });
 
   describe('review gate decision feedback (#7340)', () => {

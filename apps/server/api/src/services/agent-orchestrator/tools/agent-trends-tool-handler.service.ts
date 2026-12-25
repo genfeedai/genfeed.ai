@@ -15,6 +15,7 @@ import {
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
   OUTLIER_NICHES,
   OUTLIER_POST_TYPES,
+  OUTLIER_POSTED_BY,
   type OutlierLibraryTier,
   type OutlierNiche,
 } from '@genfeedai/contracts/interfaces';
@@ -298,6 +299,7 @@ export class AgentTrendsToolHandler {
     const niche = readOutlierNiche(params.outlierNiche, brandTerms);
     const tier = readOneOf(params.outlierTier, OUTLIER_TIERS);
     const type = readOneOf(params.outlierType, OUTLIER_POST_TYPES);
+    const postedBy = readOneOf(params.outlierPostedBy, OUTLIER_POSTED_BY);
     const accountSize = readOneOf(
       params.outlierAccountSize,
       OUTLIER_ACCOUNT_SIZES,
@@ -308,6 +310,7 @@ export class AgentTrendsToolHandler {
       ...(niche ? { niche: [niche] } : {}),
       page: readPage(params.outlierPage),
       platform: readOutlierPlatform(platform),
+      ...(postedBy ? { postedBy } : {}),
       ...(tier ? { tier } : {}),
       ...(type ? { type: [type] } : {}),
     });
@@ -319,6 +322,7 @@ export class AgentTrendsToolHandler {
       multiple: post.outlierRatio,
       niche: post.creator.nicheTags[0] ?? null,
       platform: post.platform,
+      postedBy: post.creator.postedBy,
       publishedAt: post.publishedAt.toISOString(),
       tier: post.outlierTier,
       typicalViews: post.medianViews,
