@@ -238,7 +238,13 @@ export class ModelCatalogSeedService {
         const offers = await tx.modelProviderOffer.updateMany({
           where: {
             isActive: true,
-            OR: [{ modelId: { in: ids } }, { executionModelId: { in: ids } }],
+            OR: [
+              { modelId: { in: ids }, model: { organizationId: null } },
+              {
+                executionModelId: { in: ids },
+                executionModel: { organizationId: null },
+              },
+            ],
           },
           data: { isActive: false },
         });
@@ -514,6 +520,44 @@ export class ModelCatalogSeedService {
     );
   }
 
+  // Keep the original row and price until the deploy finalizer retires
+  // all registrations together. An alias can already own the endpoint.
+  private async hasRetiringRegistration(
+    entry: ModelCatalogSeedEntry,
+    existingRow: ExistingModelRow | null,
+  ): Promise<boolean> {
+    if (!isRetiredImageModel(entry.key)) return false;
+    if (existingRow) return true;
+    // tenant-scope-ignore: platform provider registration
+    const alias = await this.prisma.model.findFirst({
+      where: {
+        AND: platformTenantProof(),
+        organizationId: null,
+        provider: entry.provider,
+        endpoint: entry.endpoint ?? entry.key,
+      },
+      select: { id: true },
+    });
+    return Boolean(alias);
+  }
+
+  // Even an inactive default occupies the unique slot. Install a missing
+  // replacement without claiming the slot before the transaction.
+  private async hasRetiringImageDefault(): Promise<boolean> {
+    // tenant-scope-ignore: platform category default only
+    const pin = await this.prisma.model.findFirst({
+      where: {
+        AND: platformTenantProof(),
+        organizationId: null,
+        category: 'image',
+        isDeleted: false,
+        isDefault: true,
+      },
+      select: { key: true, endpoint: true },
+    });
+    return isRetiredImageModel(pin?.key) || isRetiredImageModel(pin?.endpoint);
+  }
+
   private async upsertEntry(
     entry: ModelCatalogSeedEntry,
   ): Promise<ModelUpsertOutcome> {
@@ -552,40 +596,14 @@ export class ModelCatalogSeedService {
     // Retirement is terminal, even for a catalog default or a zero-cost
     // draft that first curation would otherwise switch back on.
     if (existingRow?.lifecycle === ModelLifecycle.RETIRED) return 'unchanged';
-    // The deploy finalizer retires all registrations and their defaults together.
-    if (isRetiredImageModel(entry.key)) {
-      if (existingRow) return 'unchanged';
-      // A discovered alias can already own this unique provider endpoint.
-      // Keep that row's identity and let the finalizer retire it in place.
-      // tenant-scope-ignore: platform provider registration
-      const alias = await this.prisma.model.findFirst({
-        where: {
-          AND: platformTenantProof(),
-          organizationId: null,
-          provider: entry.provider,
-          endpoint: createData.endpoint,
-        },
-        select: { id: true },
-      });
-      if (alias) return 'unchanged';
-    }
-    // Even an inactive pin occupies the unique default slot. Install a missing
-    // replacement without claiming the slot before the transaction.
-    if (entry.category === 'image' && entry.isDefault) {
-      // tenant-scope-ignore: platform category default only
-      const pin = await this.prisma.model.findFirst({
-        where: {
-          AND: platformTenantProof(),
-          organizationId: null,
-          category: entry.category,
-          isDeleted: false,
-          isDefault: true,
-        },
-        select: { key: true, endpoint: true },
-      });
-      if (isRetiredImageModel(pin?.key) || isRetiredImageModel(pin?.endpoint)) {
-        createData.isDefault = false;
-      }
+    if (await this.hasRetiringRegistration(entry, existingRow))
+      return 'unchanged';
+    if (
+      entry.isDefault &&
+      entry.category === 'image' &&
+      (await this.hasRetiringImageDefault())
+    ) {
+      createData.isDefault = false;
     }
 
     // Fields an operator edited on this row stay theirs: the sync stops
