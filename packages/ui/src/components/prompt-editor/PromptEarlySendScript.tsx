@@ -7,7 +7,7 @@ import type { EarlyPrompt } from '@genfeedai/props/prompt-bars/prompt-editor.pro
  * `data-prompt-early` mark is gone once React has taken over.
  */
 function keepEarlyPrompt() {
-  const early: EarlyPrompt = { isFocused: false, isSendAsked: false, text: '' };
+  const early: EarlyPrompt = { isFocused: false, isSendAsked: false };
   window.__genfeedEarlyPrompt = early;
   const getField = () =>
     document.querySelector<HTMLTextAreaElement>('textarea[data-prompt-early]');
@@ -34,12 +34,25 @@ function keepEarlyPrompt() {
       early.isFocused = false;
     }
   });
+  document.addEventListener('compositionstart', (event) => {
+    const field = getField();
+    if (field && event.target === field) {
+      early.field = field;
+      early.isComposing = true;
+    }
+  });
+  document.addEventListener('compositionend', (event) => {
+    if (event.target === early.field) {
+      early.isComposing = false;
+    }
+  });
   document.addEventListener('input', (event) => {
     const field = getField();
     if (!field || event.target !== field) {
       return;
     }
-    early.text = field.value;
+    // The selection can still move between the last input and hydration.
+    early.field = field;
     const button = getButton();
     if (button) {
       button.disabled = !field.value.trim();
@@ -54,6 +67,7 @@ function keepEarlyPrompt() {
         event.target === field &&
         event.key === 'Enter' &&
         !event.shiftKey &&
+        !early.isComposing &&
         !event.isComposing
       ) {
         event.preventDefault();

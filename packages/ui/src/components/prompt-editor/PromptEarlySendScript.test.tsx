@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import PromptBarSendButton from '@ui/prompt-bars/components/toolbar/PromptBarSendButton';
 import PromptEarlySendScript from '@ui/prompt-editor/PromptEarlySendScript';
@@ -32,7 +32,8 @@ function Prompt() {
   );
 }
 
-const field = () => screen.getByRole('textbox', { name: 'Prompt' });
+const field = () =>
+  screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Prompt' });
 const button = () => screen.getByRole('button', { name: 'Send' });
 const startReact = () =>
   act(() => {
@@ -87,6 +88,16 @@ describe.each([
     expect(field()).toHaveValue('Make a reel');
   });
 
+  it('replaces only the selected words when typing continues', async () => {
+    const prompt = field();
+    await userEvent.type(prompt, 'Make an old reel');
+    prompt.setSelectionRange(5, 11, 'backward');
+    start();
+
+    await userEvent.keyboard('a');
+    expect(field()).toHaveValue('Make a reel');
+  });
+
   it('keeps the words and the focus of an unsent message', async () => {
     await userEvent.type(field(), 'Make a reel');
     start();
@@ -95,6 +106,24 @@ describe.each([
     expect(field()).toHaveFocus();
     expect(onSend).not.toHaveBeenCalled();
   });
+});
+
+it('keeps composition Enter separate from send across hydration', () => {
+  const prompt = field();
+  prompt.focus();
+  fireEvent.compositionStart(prompt);
+  fireEvent.input(prompt, { target: { value: 'に' } });
+  fireEvent.keyDown(prompt, { key: 'Enter' });
+  expect(button()).not.toHaveAttribute('aria-busy');
+  startReact();
+  fireEvent.keyDown(field(), { key: 'Enter' });
+  expect(onSend).not.toHaveBeenCalled();
+
+  fireEvent.input(field(), { target: { value: '日' } });
+  fireEvent.compositionEnd(field(), { data: '日' });
+  fireEvent.keyDown(field(), { key: 'Enter' });
+  expect(field()).toHaveValue('日');
+  expect(onSend).toHaveBeenCalledOnce();
 });
 
 it('sends nothing on its own, and leaves later taps to React', async () => {

@@ -30,9 +30,10 @@ export interface PromptEditorProps {
 
 /** What happened in the prompt bar of the server's HTML, before React. */
 export interface EarlyPrompt {
+  field?: HTMLTextAreaElement;
+  isComposing?: boolean;
   isFocused: boolean;
   isSendAsked: boolean;
-  text: string;
 }
 
 declare global {
