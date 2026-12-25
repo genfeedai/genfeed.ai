@@ -9,8 +9,12 @@ import {
   isProviderDraftDelivered,
   releaseRollupTargetState,
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
-import type { IReleaseTargetSummary } from '@genfeedai/contracts/interfaces';
+import type {
+  IReleaseTargetSummary,
+  IScheduleStatusTransition,
+} from '@genfeedai/contracts/interfaces';
 import { stripHtmlToPlainText } from '@genfeedai/helpers';
+import type { Prisma } from '@genfeedai/prisma';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
@@ -124,4 +128,21 @@ export function assertTargetsAvailable(
   for (const target of targets) {
     assertPlatformAvailable(target.platform);
   }
+}
+
+function isTransition(value: unknown): value is IScheduleStatusTransition {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as Record<string, unknown>).to === 'string' &&
+    typeof (value as Record<string, unknown>).at === 'string'
+  );
+}
+
+/** The stored status history, without entries that are not transitions. */
+export function readReleaseTransitions(
+  value: Prisma.JsonValue,
+): IScheduleStatusTransition[] {
+  const entries: unknown[] = Array.isArray(value) ? value : [];
+  return entries.filter(isTransition);
 }

@@ -50,10 +50,7 @@ export default function RemovedPostBadge({
     <Popover onOpenChange={setIsOpen} open={isOpen}>
       <PopoverTrigger asChild>
         <Button
-          className={cn(
-            'inline-flex w-fit rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-            className,
-          )}
+          className={cn('inline-flex w-fit', className)}
           onBlur={() => setIsOpen(false)}
           onClick={(event) => event.stopPropagation()}
           onFocus={(event) => {

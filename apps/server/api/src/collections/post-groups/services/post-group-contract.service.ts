@@ -13,6 +13,7 @@ import {
   releasePlacement,
 } from '@api/collections/post-groups/services/post-group-release-placement.util';
 import {
+  readReleaseTransitions,
   releasePublishedAt,
   summarizeReleaseTargets,
 } from '@api/collections/post-groups/services/post-group-release-projection.util';
@@ -343,7 +344,7 @@ export class PostGroupContractService {
       ),
       scheduledAt: this.toIso(releasePlacement(targets)),
       status,
-      statusTransitions: this.asTransitions(group.statusTransitions),
+      statusTransitions: readReleaseTransitions(group.statusTransitions),
       targetSummary: summarizeReleaseTargets(targets),
       targets: releaseTargets,
       timezone: group.timezone,
@@ -393,7 +394,7 @@ export class PostGroupContractService {
     reason?: string,
   ): IScheduleStatusTransition[] {
     return [
-      ...this.asTransitions(raw),
+      ...readReleaseTransitions(raw),
       this.buildTransition(from, to, actorId, reason),
     ];
   }
@@ -971,24 +972,6 @@ export class PostGroupContractService {
       value !== null &&
       typeof (value as Record<string, unknown>).body === 'string' &&
       typeof (value as Record<string, unknown>).kind === 'string'
-    );
-  }
-
-  private asTransitions(value: Prisma.JsonValue): IScheduleStatusTransition[] {
-    if (!Array.isArray(value)) {
-      return [];
-    }
-    return value
-      .filter((item) => this.isTransition(item))
-      .map((item) => item as unknown as IScheduleStatusTransition);
-  }
-
-  private isTransition(value: unknown): value is IScheduleStatusTransition {
-    return (
-      typeof value === 'object' &&
-      value !== null &&
-      typeof (value as Record<string, unknown>).to === 'string' &&
-      typeof (value as Record<string, unknown>).at === 'string'
     );
   }
 

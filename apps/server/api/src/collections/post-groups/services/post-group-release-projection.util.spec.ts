@@ -8,6 +8,7 @@ import type { SchedulerPostTarget } from '@api/collections/post-groups/services/
 import {
   assertTargetsAvailable,
   deriveReleaseTitle,
+  readReleaseTransitions,
   toSyntheticReleaseGroup,
 } from '@api/collections/post-groups/services/post-group-release-projection.util';
 
@@ -85,5 +86,16 @@ describe('assertTargetsAvailable', () => {
         assertTargetsAvailable(targetsOn('instagram', 'youtube')),
       ),
     ).not.toThrow();
+  });
+});
+
+describe('readReleaseTransitions', () => {
+  it('keeps the stored transitions and drops anything else', () => {
+    const transition = { at: '2026-07-19T10:00:00.000Z', to: 'scheduled' };
+
+    expect(
+      readReleaseTransitions([transition, null, 'scheduled', { to: 'paused' }]),
+    ).toEqual([transition]);
+    expect(readReleaseTransitions(null)).toEqual([]);
   });
 });
