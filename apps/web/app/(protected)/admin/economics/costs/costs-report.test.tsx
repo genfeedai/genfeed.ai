@@ -1,5 +1,9 @@
-import type { IEconomicsCostReport } from '@genfeedai/contracts/interfaces';
-import { render, screen, within } from '@testing-library/react';
+import type {
+  IEconomicsCostReport,
+  IProviderBalance,
+} from '@genfeedai/contracts/interfaces';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { describe, expect, it, vi } from 'vitest';
 import EconomicsCostsReport from './costs-report';
@@ -76,19 +80,84 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
-vi.mock('./provider-balances', () => ({ default: () => null }));
+const { getCosts } = vi.hoisted(() => ({ getCosts: vi.fn() }));
 
-vi.mock('../use-economics-report', () => ({
-  useEconomicsReport: vi.fn(() => ({
-    data: report,
-    error: null,
-    isFetching: false,
-    isLoading: false,
-    periodDays: '30',
-    refetch: vi.fn(),
-    setPeriodDays: vi.fn(),
-  })),
+function providers(refresh: boolean): IProviderBalance[] {
+  const base = {
+    checkedAt: '2026-11-02T10:42:00.000Z',
+    estimatedSpendUsd: null,
+    lastRefusalAt: null,
+    lastSuccessAt: null,
+    balance: null,
+    unit: null,
+  };
+  return [
+    {
+      ...base,
+      provider: 'replicate',
+      name: 'Replicate',
+      status: 'unavailable',
+      reason: 'Balance not available from Replicate',
+    },
+    {
+      ...base,
+      provider: 'hedra',
+      name: 'Hedra',
+      status: 'ok',
+      reason: 'Balance above threshold',
+      balance: 32,
+      unit: 'USD',
+    },
+    {
+      ...base,
+      provider: 'openrouter',
+      name: 'OpenRouter',
+      status: 'error',
+      reason: 'Key rejected',
+    },
+    {
+      ...base,
+      provider: 'fal',
+      name: 'fal.ai',
+      status: refresh ? 'ok' : 'low',
+      reason: refresh ? 'Balance above threshold' : 'At or below 10 USD',
+      balance: refresh ? 42 : 3,
+      unit: 'USD',
+    },
+    {
+      ...base,
+      provider: 'heygen',
+      name: 'HeyGen',
+      status: 'out-of-credit',
+      reason: 'No remaining balance',
+      balance: 0,
+      unit: 'credits',
+    },
+  ];
+}
+
+vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
+  useAuthedService: () => async () => ({
+    getCosts,
+    getProviderBalances: async (refresh: boolean) => ({
+      providers: providers(refresh),
+    }),
+  }),
 }));
+
+async function renderCosts() {
+  getCosts.mockResolvedValue(report);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <EconomicsCostsReport />
+    </QueryClientProvider>,
+  );
+  await screen.findByText('anthropic/claude-sonnet-5');
+  return screen.findByRole('table', { name: 'Platform provider balances' });
+}
 
 vi.mock('@/components/analytics/charts/series/series-chart', () => ({
   SeriesChart: ({ ariaLabel }: { ariaLabel: string }) => (
@@ -97,8 +166,46 @@ vi.mock('@/components/analytics/charts/series/series-chart', () => ({
 }));
 
 describe('EconomicsCostsReport', () => {
-  it('shows cost per model with tokens, and flags unpriced calls', () => {
-    render(<EconomicsCostsReport />);
+  it('puts KPIs before balances and refreshes both with a single button', async () => {
+    const table = await renderCosts();
+    const kpis = screen.getByTestId('metric-card-grid');
+    expect(
+      kpis.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(kpis).toHaveTextContent('$2.00');
+    expect(table).toHaveTextContent('$3.00');
+    getCosts.mockResolvedValue({
+      ...report,
+      totals: { ...report.totals, providerCostUsd: 9 },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Refresh/ }));
+    expect(await within(kpis).findByText('$9.00')).toBeInTheDocument();
+    expect(await within(table).findByText('$42.00')).toBeInTheDocument();
+  });
+
+  it('orders providers by urgency and keeps unavailable rows collapsed without a second refresh', async () => {
+    const table = await renderCosts();
+    expect(
+      within(table)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['HeyGen', 'fal.ai', 'OpenRouter', 'Hedra']);
+    expect(screen.getAllByRole('button', { name: /^Refresh/ })).toHaveLength(1);
+    expect(
+      screen.queryByRole('link', { name: 'Open Replicate billing' }),
+    ).not.toBeInTheDocument();
+    const group = screen.getByRole('button', {
+      name: 'Balance not available (1)',
+    });
+    expect(group).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(group);
+    expect(
+      await screen.findByRole('link', { name: 'Open Replicate billing' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows cost per model with tokens, and flags unpriced calls', async () => {
+    await renderCosts();
 
     const llmRow = screen
       .getByText('anthropic/claude-sonnet-5')
@@ -115,8 +222,8 @@ describe('EconomicsCostsReport', () => {
     expect(screen.getByText('IMAGE')).toBeInTheDocument();
   });
 
-  it('shows cost per generation as a tile and per media type, with a dash when nothing was priced', () => {
-    render(<EconomicsCostsReport />);
+  it('shows cost per generation as a tile and per media type, with a dash when nothing was priced', async () => {
+    await renderCosts();
 
     const tile = screen
       .getByText('Cost per generation', { selector: 'p' })
@@ -129,8 +236,8 @@ describe('EconomicsCostsReport', () => {
     expect(within(videoRow).getByText('-')).toBeInTheDocument();
   });
 
-  it('shows margin per generation as a tile', () => {
-    render(<EconomicsCostsReport />);
+  it('shows margin per generation as a tile', async () => {
+    await renderCosts();
 
     const tile = screen
       .getByText('Margin per generation', { selector: 'p' })
@@ -138,8 +245,8 @@ describe('EconomicsCostsReport', () => {
     expect(within(tile).getByText('$0.33')).toBeInTheDocument();
   });
 
-  it('shows LLM cost per completion, the top model cost share and the unpriced share as tiles', () => {
-    render(<EconomicsCostsReport />);
+  it('shows LLM cost per completion, the top model cost share and the unpriced share as tiles', async () => {
+    await renderCosts();
 
     const tileValue = (label: string) =>
       within(
@@ -158,8 +265,8 @@ describe('EconomicsCostsReport', () => {
     ).toBeInTheDocument();
   });
 
-  it('counts unpriced calls on a tile that holds only a value and a label', () => {
-    render(<EconomicsCostsReport />);
+  it('counts unpriced calls on a tile that holds only a value and a label', async () => {
+    await renderCosts();
 
     expect(screen.getByText('Unpriced calls')).toBeInTheDocument();
     expect(screen.queryByText(/BYOK calls are free/)).not.toBeInTheDocument();
