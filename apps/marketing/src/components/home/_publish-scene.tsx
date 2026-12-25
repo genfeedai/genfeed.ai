@@ -245,8 +245,11 @@ export default function HomePublishScene({
               phase === 'press' && 'scale-95',
             )}
           >
+            {/* Keyed so each swap mounts a new button. Reusing one inserts the icon
+                before its label, which throws once a browser has translated it. */}
             {isPublished ? (
               <Button
+                key="again"
                 onClick={() => goTo(0)}
                 size={ButtonSize.SM}
                 textTransform="none"
@@ -260,6 +263,7 @@ export default function HomePublishScene({
               <Button
                 icon={<Send aria-hidden="true" className="size-4" />}
                 isDisabled={isScheduled}
+                key="schedule"
                 onClick={() => goTo(isPlaying ? SCHEDULED_STEP : RESTING_STEP)}
                 size={ButtonSize.SM}
                 textTransform="none"
