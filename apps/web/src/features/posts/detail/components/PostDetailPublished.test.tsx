@@ -59,7 +59,7 @@ describe('PostDetailPublished', () => {
     );
 
     const notice = screen.getByRole('alert');
-    expect(notice).toHaveTextContent('Removed on Instagram');
+    expect(notice).toHaveTextContent('Deleted on Instagram');
     expect(notice).toHaveTextContent('December 24, 2026');
     expect(
       screen.getByRole('region', { name: 'Performance' }),

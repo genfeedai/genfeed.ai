@@ -54,7 +54,7 @@ describe('ReleaseTargetStateBadge', () => {
     expect(screen.queryByText(/^scheduled$/i)).not.toBeInTheDocument();
   });
 
-  it('reads as removed, not published, for a post its network lost', () => {
+  it('reads as deleted, not published, for a post its network lost', () => {
     render(
       <ReleaseTargetStateBadge
         executionState={TargetExecutionState.PUBLISHED}
@@ -63,7 +63,7 @@ describe('ReleaseTargetStateBadge', () => {
       />,
     );
 
-    expect(screen.getByText('Removed on Instagram')).toBeInTheDocument();
+    expect(screen.getByText('Deleted')).toBeInTheDocument();
     expect(screen.queryByText(/published/i)).not.toBeInTheDocument();
   });
 

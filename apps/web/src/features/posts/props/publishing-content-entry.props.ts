@@ -19,7 +19,7 @@ export interface PublishingContentStatusProps {
   isProviderDraft?: boolean;
   /** Its networks no longer have it: the badge says so instead of the status. */
   isRemovedFromPlatform?: boolean;
-  /** The platform the badge names; left out when its channels differ. */
+  /** Where the provider draft is; left out when its channels differ. */
   platform?: string;
   status: string;
   publishedAt?: string | null;

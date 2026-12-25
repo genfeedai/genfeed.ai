@@ -8,7 +8,6 @@ import {
   targetStateBadge,
 } from '@/features/posts/shared/release-status.helpers';
 import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draft-label';
-import { useRemovedFromPlatformLabel } from '@/features/posts/shared/use-removed-from-platform-label';
 
 interface ReleaseTargetStateBadgeProps {
   className?: string;
@@ -37,7 +36,7 @@ export default function ReleaseTargetStateBadge({
 }: ReleaseTargetStateBadgeProps) {
   const providerDraftLabel = useProviderDraftLabel();
   const translateVideo = useTranslations('ui.channelVideo');
-  const removedLabel = useRemovedFromPlatformLabel();
+  const translate = useTranslations('ui.postDetailInspector');
 
   if (isProviderDraft) {
     return (
@@ -50,7 +49,7 @@ export default function ReleaseTargetStateBadge({
   if (isRemovedFromPlatform) {
     return (
       <Badge className={className} variant="warning">
-        {removedLabel(platform)}
+        {translate('removed.label')}
       </Badge>
     );
   }

@@ -256,7 +256,7 @@ describe('PublishingContentLibrary', () => {
       })),
     };
     render(<PublishingContentLibrary />);
-    const badges = screen.getAllByText('removed.title');
+    const badges = screen.getAllByText('removed.label');
     expect(badges).toHaveLength(1);
     expect(badges[0]?.closest('article')).toHaveTextContent('Post gone');
   });

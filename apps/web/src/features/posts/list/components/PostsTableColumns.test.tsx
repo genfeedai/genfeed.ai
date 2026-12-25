@@ -98,7 +98,7 @@ describe('buildPostsTableColumns status', () => {
       targetExecutionState: TargetExecutionState.PUBLISHED,
     });
 
-    expect(screen.getByText('Removed on Instagram')).toBeInTheDocument();
+    expect(screen.getByText('Deleted')).toBeInTheDocument();
     expect(screen.queryByText(/published/i)).not.toBeInTheDocument();
   });
 

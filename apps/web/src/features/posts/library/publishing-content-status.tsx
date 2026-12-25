@@ -2,11 +2,11 @@
 
 import { Badge } from '@ui/primitives/badge';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { useTranslations } from 'next-intl';
 import { usePublishingContentTime } from '@/features/posts/hooks/use-publishing-content-time/use-publishing-content-time';
 import { formatPublishingContentStatus } from '@/features/posts/library/publishing-content-library.helpers';
 import type { PublishingContentStatusProps } from '@/features/posts/props/publishing-content-entry.props';
 import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draft-label';
-import { useRemovedFromPlatformLabel } from '@/features/posts/shared/use-removed-from-platform-label';
 
 /**
  * One status cell for a post row: the badge says where the post is, and
@@ -22,7 +22,7 @@ export default function PublishingContentStatus({
   scheduledAt,
 }: PublishingContentStatusProps) {
   const providerDraftLabel = useProviderDraftLabel();
-  const removedLabel = useRemovedFromPlatformLabel();
+  const translate = useTranslations('ui.postDetailInspector');
   const time = usePublishingContentTime(publishedAt, scheduledAt, 'full');
 
   return (
@@ -31,7 +31,7 @@ export default function PublishingContentStatus({
         {isProviderDraft ? (
           <Badge variant="info">{providerDraftLabel(platform)}</Badge>
         ) : isRemovedFromPlatform ? (
-          <Badge variant="warning">{removedLabel(platform)}</Badge>
+          <Badge variant="warning">{translate('removed.label')}</Badge>
         ) : (
           <Badge status={status}>{formatPublishingContentStatus(status)}</Badge>
         )}

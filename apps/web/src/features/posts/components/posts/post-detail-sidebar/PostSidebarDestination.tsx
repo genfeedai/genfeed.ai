@@ -157,7 +157,6 @@ export default function PostSidebarDestination({
               executionState={post.targetExecutionState}
               isConvertingVideo={post.isConvertingVideo}
               isRemovedFromPlatform={Boolean(post.removedFromPlatformAt)}
-              platform={post.platform}
             />
           ) : (
             <Badge status={post.status} className="shrink-0">

@@ -4,7 +4,6 @@ import { formatPlatformLabel } from '@genfeedai/contracts';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { useRemovedFromPlatformLabel } from '@/features/posts/shared/use-removed-from-platform-label';
 import PublishedPostPerformance from './PublishedPostPerformance';
 
 export interface PostDetailPublishedProps {
@@ -35,7 +34,6 @@ export default function PostDetailPublished({
 }: PostDetailPublishedProps) {
   const translate = useTranslations('pages.posts.detail');
   const locale = useLocale();
-  const removedLabel = useRemovedFromPlatformLabel();
   const translateInspector = useTranslations('ui.postDetailInspector');
   const platformLabel =
     formatPlatformLabel(platform) ?? translateInspector('unknownPlatform');
@@ -44,7 +42,9 @@ export default function PostDetailPublished({
     <div className="space-y-6" data-testid="post-detail-published">
       {removedAt ? (
         <Alert variant="warning">
-          <AlertTitle>{removedLabel(platform)}</AlertTitle>
+          <AlertTitle>
+            {translateInspector('removed.title', { platform: platformLabel })}
+          </AlertTitle>
           <AlertDescription>
             {translateInspector('removed.description', {
               date: new Intl.DateTimeFormat(locale, {

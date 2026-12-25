@@ -15,12 +15,10 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draft-label';
-import { useRemovedFromPlatformLabel } from '@/features/posts/shared/use-removed-from-platform-label';
 import { usePublishingContentTime } from '../hooks/use-publishing-content-time/use-publishing-content-time';
 import {
   formatPublishingContentStatus,
   type PublishingContentLibraryItem,
-  sharedPlatform,
   sortPublishingContentLibraryItems,
 } from './publishing-content-library.helpers';
 import PublishingPostHoverPreview from './publishing-post-hover-preview';
@@ -73,7 +71,7 @@ export default function PublishingContentBoard({
   const board = useTranslations('pages.posts.board');
   const translate = useTranslations('pages.posts.list.collection');
   const providerDraftLabel = useProviderDraftLabel();
-  const removedLabel = useRemovedFromPlatformLabel();
+  const translateInspector = useTranslations('ui.postDetailInspector');
   const titles = new Map([
     ['attention', translate('needsYou')],
     ['provider_draft', providerDraftLabel()],
@@ -133,7 +131,7 @@ export default function PublishingContentBoard({
                 </PublishingPostHoverPreview>
                 {item.isRemovedFromPlatform ? (
                   <Badge className="self-start" variant="warning">
-                    {removedLabel(sharedPlatform(item))}
+                    {translateInspector('removed.label')}
                   </Badge>
                 ) : null}
                 <div className="flex items-center justify-between gap-1">

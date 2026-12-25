@@ -444,7 +444,6 @@ const PostsGrid = memo(
                     <ReleaseTargetStateBadge
                       executionState={post.targetExecutionState}
                       isRemovedFromPlatform
-                      platform={post.platform}
                     />
                   ) : post.isConvertingVideo ? (
                     <ReleaseTargetStateBadge

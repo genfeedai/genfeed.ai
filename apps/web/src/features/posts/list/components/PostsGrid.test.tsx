@@ -244,7 +244,7 @@ describe('PostsGrid', () => {
     expect(screen.queryByText(/^posted$/i)).not.toBeInTheDocument();
   });
 
-  it('reads as removed, not Posted, once the network lost the post', () => {
+  it('reads as deleted, not Posted, once the network lost the post', () => {
     render(
       <PostsGrid
         posts={[
@@ -263,7 +263,7 @@ describe('PostsGrid', () => {
     );
 
     // The stubbed translator in this file renders the message key.
-    expect(screen.getByText('removed.title')).toBeInTheDocument();
+    expect(screen.getByText('removed.label')).toBeInTheDocument();
     expect(screen.queryByText(/^posted$/i)).not.toBeInTheDocument();
   });
 

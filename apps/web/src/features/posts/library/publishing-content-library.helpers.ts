@@ -149,14 +149,6 @@ function isRemovedFromEveryPlatform(release: IReleaseGroup): boolean {
   );
 }
 
-/** The one platform every channel of this row is on, if there is one. */
-export function sharedPlatform(
-  item: PublishingContentLibraryItem,
-): string | undefined {
-  const platforms = new Set(item.channels ?? [item.channel]);
-  return platforms.size === 1 ? [...platforms][0] : undefined;
-}
-
 function newestFirst(
   left: PublishingContentLibraryItem,
   right: PublishingContentLibraryItem,

@@ -120,7 +120,6 @@ describe('TargetPreview', () => {
         })}
       />,
     );
-    expect(screen.queryByText('Removed on Instagram')).not.toBeInTheDocument();
     expect(screen.queryByText('Published')).not.toBeInTheDocument();
   });
 

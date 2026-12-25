@@ -34,19 +34,12 @@ describe('PublishingContentStatus', () => {
     },
   );
 
-  it.each([
-    [CredentialPlatform.INSTAGRAM, 'Removed on Instagram'],
-    [undefined, 'Removed on all channels'],
-  ])('shows a post gone from %s as removed', (platform, label) => {
+  it('shows a post its network lost as deleted', () => {
     render(
-      <PublishingContentStatus
-        isRemovedFromPlatform
-        platform={platform}
-        status="published"
-      />,
+      <PublishingContentStatus isRemovedFromPlatform status="published" />,
     );
 
-    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.getByText('Deleted')).toBeInTheDocument();
     expect(screen.queryByText('Published')).not.toBeInTheDocument();
   });
 

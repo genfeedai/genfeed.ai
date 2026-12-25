@@ -87,7 +87,7 @@ describe('PostSidebarDestination status', () => {
     );
 
     expect(
-      within(screen.getByTestId('post-destination')).getByText(/^Removed on /),
+      within(screen.getByTestId('post-destination')).getByText('Deleted'),
     ).toBeInTheDocument();
   });
 
