@@ -52,7 +52,6 @@ import { firstValueFrom } from 'rxjs';
 
 interface ThreadsShortLivedTokenResponse {
   access_token: string;
-  user_id?: string;
 }
 
 interface ThreadsLongLivedTokenResponse {
@@ -231,7 +230,6 @@ export class ThreadsController {
       }
 
       const shortLivedToken = tokenRes.data.access_token;
-      const userId = tokenRes.data.user_id;
       if (!shortLivedToken) {
         return returnBadRequest({
           detail: 'Missing access token from Threads',
@@ -252,10 +250,7 @@ export class ThreadsController {
       }
 
       // Get account details to store username
-      const externalProfile = await this.resolveExternalProfile(
-        access_token,
-        userId,
-      );
+      const externalProfile = await this.resolveExternalProfile(access_token);
 
       let credential = await this.credentialsService.patch(
         existingCredential.id,
@@ -329,10 +324,11 @@ export class ThreadsController {
     );
   }
 
-  private async resolveExternalProfile(
-    accessToken: string,
-    oauthUserId: string | undefined,
-  ): Promise<{
+  /**
+   * The account id comes from the profile, where it is a string. The token
+   * response sends it as a bare number too large for JavaScript to hold exactly.
+   */
+  private async resolveExternalProfile(accessToken: string): Promise<{
     avatarUrl?: string;
     handle?: string;
     id?: string;
@@ -348,7 +344,7 @@ export class ThreadsController {
     return {
       avatarUrl: accountDetails.threads_profile_picture_url,
       handle: accountDetails.username,
-      id: oauthUserId || accountDetails.id,
+      id: accountDetails.id,
       name: accountDetails.username,
     };
   }
