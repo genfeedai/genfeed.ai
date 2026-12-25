@@ -1,4 +1,5 @@
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
+import { MEDIA_OFFERS } from '@genfeedai/contracts/constants';
 import { z } from 'zod';
 
 const url = z.url({ protocol: /^https$/ });
@@ -38,35 +39,38 @@ const h3 = {
 // Closed, reviewed intersections. Persist the same limits used at quote time,
 // even when discovery later replaces a provider's full input schema.
 export const MEDIA_OFFER_INPUTS = {
-  'fal-ai/nano-banana': z.strictObject(banana),
-  'fal-ai/nano-banana/edit': z.strictObject({
+  [MEDIA_OFFERS.NANO_BANANA.endpoint]: z.strictObject(banana),
+  [MEDIA_OFFERS.NANO_BANANA_EDIT.endpoint]: z.strictObject({
     ...banana,
     image_urls: z.array(url).min(1).max(3),
   }),
-  'kling/v4/text-to-video': z.strictObject({ ...kling, aspect_ratio: ratio }),
-  'kling/v4/image-to-video': z.strictObject({
+  [MEDIA_OFFERS.KLING_V4_TEXT.endpoint]: z.strictObject({
+    ...kling,
+    aspect_ratio: ratio,
+  }),
+  [MEDIA_OFFERS.KLING_V4_IMAGE.endpoint]: z.strictObject({
     ...kling,
     start_image_url: url,
     end_image_url: url.optional(),
   }),
-  'kling/v4/flash/text-to-video': z.strictObject({
+  [MEDIA_OFFERS.KLING_V4_FLASH_TEXT.endpoint]: z.strictObject({
     ...flash,
     aspect_ratio: ratio,
   }),
-  'kling/v4/flash/image-to-video': z.strictObject({
+  [MEDIA_OFFERS.KLING_V4_FLASH_IMAGE.endpoint]: z.strictObject({
     ...flash,
     start_image_url: url,
   }),
-  'minimax/h3/text-to-video': z.strictObject({
+  [MEDIA_OFFERS.H3_TEXT.endpoint]: z.strictObject({
     ...h3,
     aspect_ratio: ratio.or(z.enum(['4:3', '3:4'])),
   }),
-  'minimax/h3/image-to-video': z.strictObject({
+  [MEDIA_OFFERS.H3_IMAGE.endpoint]: z.strictObject({
     ...h3,
     image_url: url,
     end_image_url: url.optional(),
   }),
-  'google/gemini-omni-1.2-flash': z.strictObject({
+  [MEDIA_OFFERS.GEMINI_OMNI_FLASH.endpoint]: z.strictObject({
     prompt: z.string().min(1).max(20000),
     duration: z.int().min(3).max(15),
     resolution: z.enum(['360p', '720p', '1080p', '4k']),
@@ -89,7 +93,10 @@ export function mapMediaOfferInput(
   const schema =
     MEDIA_OFFER_INPUTS[endpoint as keyof typeof MEDIA_OFFER_INPUTS];
   let mapped: Record<string, unknown>;
-  if (endpoint.startsWith('fal-ai/nano-banana')) {
+  if (
+    endpoint === MEDIA_OFFERS.NANO_BANANA.endpoint ||
+    endpoint === MEDIA_OFFERS.NANO_BANANA_EDIT.endpoint
+  ) {
     if (
       (request.outputs ?? 1) !== 1 ||
       (request.references && !input.image_input)
