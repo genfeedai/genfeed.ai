@@ -8,7 +8,6 @@ import type { AnalyticsAccountCheck } from '@genfeedai/contracts/interfaces/anal
 import type { LearningMetrics } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import type { LearningPublicationSourceV1 } from '@genfeedai/contracts/interfaces/analytics/outlier-persistence.interface';
 import type { Credential, Prisma, PrismaClient } from '@genfeedai/prisma';
-import type { AnalyticsBatchRead } from './analytics/analytics-batch';
 
 export type {
   ConditionalCredentialWriter,
@@ -101,22 +100,23 @@ export interface ServerTwitterAnalytics {
   getMediaAnalyticsBatch(
     tweetIds: string[],
     accessToken: string,
-  ): Promise<AnalyticsBatchRead>;
+  ): Promise<Map<string, unknown>>;
 }
 
 export interface ServerYouTubeAnalytics {
+  /** Whether the login still opens the channel it was connected to. */
+  isAccountReadable: AnalyticsAccountCheck;
   getChannelDetails?(
     organizationId: string,
     brandId: string,
     authOrSkipRefresh?: unknown,
-    credentialId?: string,
-  ): Promise<{ id?: string; subscriberCount?: number }>;
+  ): Promise<{ subscriberCount?: number }>;
   getMediaAnalyticsBatch(
     organizationId: string,
     brandId: string,
     videoIds: string[],
     credentialId: string,
-  ): Promise<AnalyticsBatchRead>;
+  ): Promise<Map<string, unknown>>;
 }
 
 export interface ServerSocialAnalytics {

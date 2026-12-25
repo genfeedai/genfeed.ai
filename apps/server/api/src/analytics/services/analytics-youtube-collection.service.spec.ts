@@ -47,7 +47,7 @@ interface HarnessBehaviour {
   onPersist?: () => void;
   onPrepare?: () => void;
   onProvider?: () => void;
-  channel?: { id?: string } | Error;
+  isAccountReadable?: boolean;
   credential?: Record<string, unknown> | null;
   preparation?: LearningPublicationSourceV1 | null | Error;
 }
@@ -114,15 +114,10 @@ function createHarness(
     },
   } as unknown as ServerPostAnalytics;
   const youtube = {
-    ...(behaviour.channel
-      ? {
-          getChannelDetails: async (...args: unknown[]) => {
-            log.channelReads.push(args);
-            if (behaviour.channel instanceof Error) throw behaviour.channel;
-            return behaviour.channel;
-          },
-        }
-      : {}),
+    isAccountReadable: async (...args: unknown[]) => {
+      log.channelReads.push(args);
+      return behaviour.isAccountReadable ?? true;
+    },
     getMediaAnalyticsBatch: async (...args: unknown[]) => {
       log.trace.push('provider');
       log.providerCalls.push(args);
@@ -141,10 +136,6 @@ function createHarness(
   } satisfies ServerLogger;
   const credentials = {
     findConnectedAccounts: async () => [{ id: 'cred-1' }],
-    resolveBrandAccount: async () => ({
-      externalId: 'channel-1',
-      id: 'cred-1',
-    }),
     findOne: async () =>
       behaviour.credential === undefined
         ? {
@@ -198,26 +189,22 @@ describe('AnalyticsYouTubeCollectionService', () => {
       return batch;
     };
 
-    it.each([
-      ['its own channel', { id: 'channel-1' }, true],
-      ['another channel', { id: 'channel-2' }, false],
-      ['no channel', {}, false],
-      ['an error', new Error('revoked'), false],
-    ])(
-      'trusts it only when the login opens the right channel: %s',
-      async (_name, channel, isProof) => {
-        const { log, service } = createHarness(missingVideo(), { channel });
+    it.each([true, false])(
+      "records the sighting and asks the post's own login for proof: %s",
+      async (isAccountReadable) => {
+        const { log, service } = createHarness(missingVideo(), {
+          isAccountReadable,
+        });
 
         await service.collect(input(), analyticsCollectionAuthorizationFixture);
 
         expect(log.missing.map(({ id }) => id)).toEqual(['post-1']);
         expect(log.failed).toEqual([]);
+        expect(log.channelReads).toEqual([]);
         await expect(log.missing[0]?.isAccountReadable()).resolves.toBe(
-          isProof,
+          isAccountReadable,
         );
-        expect(log.channelReads).toEqual([
-          ['org-1', 'brand-1', undefined, 'cred-1'],
-        ]);
+        expect(log.channelReads).toEqual([['org-1', 'brand-1', 'cred-1']]);
       },
     );
 

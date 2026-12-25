@@ -15,6 +15,7 @@ import {
   captureLearningMetrics,
   type LearningMetrics,
 } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
+import { readRecordOrNull } from '@genfeedai/utils/data/extract.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -144,6 +145,40 @@ export class YoutubeAnalyticsService {
         ...(providerReason ? { providerReason } : {}),
       });
       throw error;
+    }
+  }
+
+  /**
+   * Whether the login still opens the channel it was connected to. An owner can
+   * list their own private videos, so a video missing for them is gone.
+   */
+  async isAccountReadable(
+    organizationId: string,
+    brandId: string,
+    credentialId: string,
+  ): Promise<boolean> {
+    try {
+      const [connectedId, channel] = await Promise.all([
+        this.authService.getConnectedChannelId(
+          organizationId,
+          brandId,
+          credentialId,
+        ),
+        this.getChannelDetails(
+          organizationId,
+          brandId,
+          undefined,
+          credentialId,
+        ),
+      ]);
+      return (
+        connectedId !== undefined &&
+        readRecordOrNull(channel)?.id === connectedId
+      );
+    } catch {
+      // getChannelDetails logged the reason. A channel that cannot be read
+      // proves nothing about its videos.
+      return false;
     }
   }
 

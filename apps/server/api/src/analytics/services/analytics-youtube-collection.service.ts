@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { isReportedMissing } from '@api/analytics/analytics-batch';
 import type {
   AnalyticsCollectionAuthorization,
   YouTubeAnalyticsCollectionInput,
@@ -310,7 +311,7 @@ export class AnalyticsYouTubeCollectionService {
       if (
         !analytics &&
         data.credentialId &&
-        analyticsMap.missingIds?.has(post.externalId)
+        isReportedMissing(analyticsMap, post.externalId)
       ) {
         this.logger.warn(`YouTube could not find post ${post.id}`);
         await this.analyticsCollectionState.markMissing(
@@ -318,7 +319,11 @@ export class AnalyticsYouTubeCollectionService {
           missingPostCollectionFailure('YouTube'),
           async () => {
             await admitAnalyticsCollection(authorization);
-            return this.isChannelReadable(data, credentialId);
+            return this.youtubeService.isAccountReadable(
+              post.organizationId,
+              post.brandId,
+              credentialId,
+            );
           },
         );
         settledPostIds.add(post.id);
@@ -382,38 +387,6 @@ export class AnalyticsYouTubeCollectionService {
       failedTargets,
       firstProcessingError,
     };
-  }
-
-  /**
-   * Whether the login still opens the channel it was connected to. An owner can
-   * list their own private videos, so a video missing for them is gone.
-   */
-  private async isChannelReadable(
-    data: YouTubeAnalyticsCollectionInput,
-    credentialId: string,
-  ): Promise<boolean> {
-    try {
-      const { brandId, organizationId } = data;
-      const credential = await this.credentialsService.resolveBrandAccount({
-        brandId,
-        credentialId,
-        organizationId,
-        platform: CredentialPlatform.YOUTUBE,
-      });
-      const channel = await this.youtubeService.getChannelDetails?.(
-        organizationId,
-        brandId,
-        undefined,
-        credentialId,
-      );
-      return Boolean(channel?.id) && channel?.id === credential?.externalId;
-    } catch (error: unknown) {
-      this.logger.warn(
-        `YouTube channel could not be read for credential ${credentialId}`,
-        { httpStatus: getYoutubeErrorCode(error) },
-      );
-      return false;
-    }
   }
 
   private async resolveCollectionCredential(

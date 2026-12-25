@@ -248,14 +248,18 @@ export class YoutubeService {
     organizationId: string,
     brandId: string,
     authOrSkipRefresh?: unknown,
-    credentialId?: string,
   ) {
     return this.analyticsService.getChannelDetails(
       organizationId,
       brandId,
       authOrSkipRefresh,
-      credentialId,
     );
+  }
+
+  isAccountReadable(
+    ...account: Parameters<YoutubeAnalyticsService['isAccountReadable']>
+  ): Promise<boolean> {
+    return this.analyticsService.isAccountReadable(...account);
   }
 
   getMediaAnalytics(

@@ -1,4 +1,3 @@
-import type { AnalyticsBatch } from '@api/analytics/analytics-batch';
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
 import {
   type ConditionalCredentialWriter,
@@ -950,7 +949,7 @@ export class TwitterService {
   public async getMediaAnalyticsBatch(
     tweetIds: string[],
     accessToken?: string,
-  ): Promise<AnalyticsBatch<TwitterAnalyticsResult>> {
+  ): Promise<Map<string, TwitterAnalyticsResult>> {
     return this.analyticsService.getMediaAnalyticsBatch(tweetIds, accessToken);
   }
 }

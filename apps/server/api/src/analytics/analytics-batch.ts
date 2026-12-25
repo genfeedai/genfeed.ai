@@ -7,7 +7,10 @@ export class AnalyticsBatch<T> extends Map<string, T> {
   readonly missingIds = new Set<string>();
 }
 
-/** An {@link AnalyticsBatch} as the collectors read it. */
-export type AnalyticsBatchRead = Map<string, unknown> & {
-  readonly missingIds?: ReadonlySet<string>;
-};
+/** Whether the network said this post does not exist. */
+export function isReportedMissing(
+  batch: Map<string, unknown>,
+  externalId: string,
+): boolean {
+  return batch instanceof AnalyticsBatch && batch.missingIds.has(externalId);
+}

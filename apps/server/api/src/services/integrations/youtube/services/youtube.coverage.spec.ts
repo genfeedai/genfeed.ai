@@ -79,6 +79,7 @@ describe('YoutubeService — extended coverage', () => {
       getChannelDetails: vi.fn(),
       getMediaAnalytics: vi.fn(),
       getMediaAnalyticsBatch: vi.fn(),
+      isAccountReadable: vi.fn(),
     } as unknown as vi.Mocked<YoutubeAnalyticsService>;
 
     commentsService = {
@@ -153,22 +154,20 @@ describe('YoutubeService — extended coverage', () => {
         'org-2',
         'brand-2',
         undefined,
-        undefined,
       );
       expect(result).toBe(expected);
     });
 
-    it('passes the auth and the account through to analyticsService', async () => {
+    it('passes authOrSkipRefresh through to analyticsService', async () => {
       analyticsService.getChannelDetails.mockResolvedValue({} as never);
       const fakeAuth = { token: 'some-auth' };
 
-      await service.getChannelDetails('org-3', 'brand-3', fakeAuth, 'cred-3');
+      await service.getChannelDetails('org-3', 'brand-3', fakeAuth);
 
       expect(analyticsService.getChannelDetails).toHaveBeenCalledWith(
         'org-3',
         'brand-3',
         fakeAuth,
-        'cred-3',
       );
     });
 
@@ -180,6 +179,20 @@ describe('YoutubeService — extended coverage', () => {
         'channel fetch failed',
       );
     });
+  });
+
+  it('checks the login of the given account', async () => {
+    analyticsService.isAccountReadable.mockImplementation(
+      async (_organizationId, _brandId, credentialId) =>
+        credentialId === 'cred-1',
+    );
+
+    await expect(
+      service.isAccountReadable('org', 'brand', 'cred-1'),
+    ).resolves.toBe(true);
+    await expect(
+      service.isAccountReadable('org', 'brand', 'cred-2'),
+    ).resolves.toBe(false);
   });
 
   describe('getMediaAnalyticsBatch', () => {

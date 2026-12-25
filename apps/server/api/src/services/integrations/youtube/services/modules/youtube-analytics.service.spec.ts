@@ -18,7 +18,10 @@ vi.mock('@googleapis/youtube', () => ({
 
 describe('YoutubeAnalyticsService', () => {
   let service: YoutubeAnalyticsService;
-  let authService: { refreshToken: ReturnType<typeof vi.fn> };
+  let authService: {
+    getConnectedChannelId: ReturnType<typeof vi.fn>;
+    refreshToken: ReturnType<typeof vi.fn>;
+  };
   let loggerService: {
     error: ReturnType<typeof vi.fn>;
     log: ReturnType<typeof vi.fn>;
@@ -29,6 +32,7 @@ describe('YoutubeAnalyticsService', () => {
 
   beforeEach(async () => {
     authService = {
+      getConnectedChannelId: vi.fn().mockResolvedValue('channel-1'),
       refreshToken: vi.fn().mockResolvedValue(mockAuth),
     };
 
@@ -310,6 +314,34 @@ describe('YoutubeAnalyticsService', () => {
         'credential-1',
       ),
     ).rejects.toThrow('Statistics not found');
+  });
+
+  it.each([
+    ['its own channel', 'channel-1', true],
+    ['another channel', 'channel-2', false],
+  ])('trusts a login that opens %s', async (_name, id, isReadable) => {
+    mockChannelsList.mockResolvedValueOnce({
+      data: {
+        items: [{ brandingSettings: {}, id, snippet: {}, statistics: {} }],
+      },
+    });
+
+    await expect(
+      service.isAccountReadable('org-1', 'brand-1', 'credential-1'),
+    ).resolves.toBe(isReadable);
+    expect(authService.refreshToken).toHaveBeenCalledWith(
+      'org-1',
+      'brand-1',
+      'credential-1',
+    );
+  });
+
+  it('does not trust a login that was refused', async () => {
+    mockChannelsList.mockRejectedValueOnce(new Error('revoked'));
+
+    await expect(
+      service.isAccountReadable('org-1', 'brand-1', 'credential-1'),
+    ).resolves.toBe(false);
   });
 
   it('reports the videos YouTube left out, but not one without statistics', async () => {

@@ -29,6 +29,7 @@ interface CredentialRow {
   accessToken?: string;
   accessTokenExpiry?: Date;
   brandId: string;
+  externalId?: string;
   grantedScopes?: string[];
   grantedScopesCapturedAt?: Date;
   id: string;
@@ -149,6 +150,24 @@ function setup({
   );
   return { credentials, service, warnings };
 }
+
+describe('YoutubeAuthService.getConnectedChannelId', () => {
+  it('names the channel of the given login, only inside its organization', async () => {
+    const { service } = setup({
+      credentials: [
+        credential({ externalId: 'channel-1' }),
+        credential({ externalId: 'channel-2', id: 'credential-2' }),
+      ],
+    });
+
+    await expect(
+      service.getConnectedChannelId(orgId, brandId, 'credential-2'),
+    ).resolves.toBe('channel-2');
+    await expect(
+      service.getConnectedChannelId('org-2', brandId, 'credential-2'),
+    ).resolves.toBeUndefined();
+  });
+});
 
 describe('YoutubeAuthService.refreshToken', () => {
   it('returns a client holding the refreshed token and stores it on the credential', async () => {
