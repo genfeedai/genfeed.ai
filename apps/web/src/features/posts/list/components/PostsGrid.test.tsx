@@ -16,6 +16,7 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
 
   return {
+    useLocale: () => 'en',
     useTranslations: (namespace: string) =>
       namespace === 'pages.posts.list.gridCards' ||
       namespace === 'pages.posts.list.admin.status'

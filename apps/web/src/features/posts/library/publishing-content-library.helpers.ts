@@ -34,8 +34,8 @@ export interface PublishingContentLibraryItem {
   format?: PublishingContentFormat;
   /** Every channel is a draft the provider holds: delivered, not a live post. */
   isProviderDraft?: boolean;
-  /** No network it went out on still has it. */
-  isRemovedFromPlatform?: boolean;
+  /** Set once no network it went out on still has it: when the last one lost it. */
+  removedFromPlatformAt?: string | null;
   /** First media item of a social post; `null` when the post is text only. */
   media?: PublishingContentMedia | null;
   release?: IReleaseGroup;
@@ -140,13 +140,23 @@ function isProviderDraftOnlyRelease(release: IReleaseGroup): boolean {
   );
 }
 
-/** Every channel of the release lost its post, so nothing in it is live. */
-function isRemovedFromEveryPlatform(release: IReleaseGroup): boolean {
+/** When the last channel lost its post; `null` while any still has it. */
+function releaseRemovedAt(release: IReleaseGroup): string | null {
   const targets = Array.isArray(release.targets) ? release.targets : [];
-  return (
-    targets.length > 0 &&
-    targets.every((target) => Boolean(target.removedFromPlatformAt))
-  );
+  const removedAt = targets
+    .flatMap((target) => target.removedFromPlatformAt ?? [])
+    .sort();
+  return removedAt.length === targets.length
+    ? (removedAt.at(-1) ?? null)
+    : null;
+}
+
+/** The one platform every channel of this row is on, if there is one. */
+export function sharedPlatform(
+  item: PublishingContentLibraryItem,
+): string | undefined {
+  const platforms = new Set(item.channels ?? [item.channel]);
+  return platforms.size === 1 ? [...platforms][0] : undefined;
 }
 
 function newestFirst(
@@ -374,7 +384,7 @@ export function createPublishingContentLibraryItems({
       createdAt: release.createdAt,
       id: release.id,
       isProviderDraft: isProviderDraftOnlyRelease(release),
-      isRemovedFromPlatform: isRemovedFromEveryPlatform(release),
+      removedFromPlatformAt: releaseRemovedAt(release),
       media: toReleaseMedia(
         release.media,
         ingredientsByAssetId,
@@ -413,7 +423,7 @@ export function createPublishingContentLibraryItems({
       id: post.id,
       targetError: post.targetError,
       isProviderDraft: post.isProviderDraft === true,
-      isRemovedFromPlatform: Boolean(post.removedFromPlatformAt),
+      removedFromPlatformAt: post.removedFromPlatformAt ?? null,
       media: toPostMedia(firstLiveIngredient(post.ingredients)),
       publishedAt: post.publishedAt
         ? new Date(post.publishedAt).toISOString()

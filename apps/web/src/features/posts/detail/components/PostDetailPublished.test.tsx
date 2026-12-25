@@ -58,15 +58,14 @@ describe('PostDetailPublished', () => {
       />,
     );
 
-    const notice = screen.getByRole('alert');
-    expect(notice).toHaveTextContent('Deleted on Instagram');
-    expect(notice).toHaveTextContent('December 24, 2026');
+    expect(screen.getByText('Deleted')).toBeInTheDocument();
+    expect(screen.getByText(/on December 24, 2026/)).toBeInTheDocument();
     expect(
       screen.getByRole('region', { name: 'Performance' }),
     ).toHaveTextContent('Measured post-1');
   });
 
-  it('shows no notice for a post that is still on its network', () => {
+  it('shows no badge for a post that is still on its network', () => {
     render(
       <PostDetailPublished
         platform="instagram"
@@ -76,7 +75,7 @@ describe('PostDetailPublished', () => {
       />,
     );
 
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('Deleted')).not.toBeInTheDocument();
   });
 
   it('labels a provider draft as a draft, not a published thread', () => {

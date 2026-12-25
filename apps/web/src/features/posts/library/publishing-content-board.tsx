@@ -9,16 +9,17 @@ import {
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import Card from '@ui/card/Card';
-import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
+import RemovedPostBadge from '@/features/posts/shared/RemovedPostBadge';
 import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draft-label';
 import { usePublishingContentTime } from '../hooks/use-publishing-content-time/use-publishing-content-time';
 import {
   formatPublishingContentStatus,
   type PublishingContentLibraryItem,
+  sharedPlatform,
   sortPublishingContentLibraryItems,
 } from './publishing-content-library.helpers';
 import PublishingPostHoverPreview from './publishing-post-hover-preview';
@@ -71,7 +72,6 @@ export default function PublishingContentBoard({
   const board = useTranslations('pages.posts.board');
   const translate = useTranslations('pages.posts.list.collection');
   const providerDraftLabel = useProviderDraftLabel();
-  const translateInspector = useTranslations('ui.postDetailInspector');
   const titles = new Map([
     ['attention', translate('needsYou')],
     ['provider_draft', providerDraftLabel()],
@@ -129,10 +129,12 @@ export default function PublishingContentBoard({
                 >
                   {renderIdentity(item)}
                 </PublishingPostHoverPreview>
-                {item.isRemovedFromPlatform ? (
-                  <Badge className="self-start" variant="warning">
-                    {translateInspector('removed.label')}
-                  </Badge>
+                {item.removedFromPlatformAt ? (
+                  <RemovedPostBadge
+                    className="self-start"
+                    platform={sharedPlatform(item)}
+                    removedAt={item.removedFromPlatformAt}
+                  />
                 ) : null}
                 <div className="flex items-center justify-between gap-1">
                   {key === 'attention' ? (

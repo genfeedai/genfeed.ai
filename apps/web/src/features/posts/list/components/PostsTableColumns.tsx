@@ -176,7 +176,8 @@ export function buildPostsTableColumns({
           return (
             <ReleaseTargetStateBadge
               executionState={post.targetExecutionState}
-              isRemovedFromPlatform
+              platform={post.platform}
+              removedFromPlatformAt={post.removedFromPlatformAt}
             />
           );
         }

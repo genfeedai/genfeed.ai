@@ -239,8 +239,9 @@ describe('publishing content library federation', () => {
     ).toBe(false);
   });
 
-  it('flags a release as removed only once every channel lost its post', () => {
-    const gone = '2026-12-24T12:00:00.000Z';
+  it('dates a release as removed only once every channel lost its post', () => {
+    const gone = '2026-12-23T12:00:00.000Z';
+    const later = '2026-12-24T12:00:00.000Z';
     const flagOf = (...removedAt: Array<string | null>) =>
       createPublishingContentLibraryItems({
         articles: [],
@@ -259,11 +260,11 @@ describe('publishing content library federation', () => {
             title: 'Release',
           } as unknown as IReleaseGroup,
         ],
-      })[0]?.isRemovedFromPlatform;
+      })[0]?.removedFromPlatformAt;
 
-    expect(flagOf(gone, gone)).toBe(true);
-    expect(flagOf(gone, null)).toBe(false);
-    expect(flagOf(null)).toBe(false);
+    expect(flagOf(gone, later)).toBe(later);
+    expect(flagOf(gone, null)).toBeNull();
+    expect(flagOf(null)).toBeNull();
   });
 
   it('applies type, channel, lifecycle, and search filters together', () => {

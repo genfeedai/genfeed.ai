@@ -1,9 +1,8 @@
 'use client';
 
-import { formatPlatformLabel } from '@genfeedai/contracts';
-import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import RemovedPostBadge from '@/features/posts/shared/RemovedPostBadge';
 import PublishedPostPerformance from './PublishedPostPerformance';
 
 export interface PostDetailPublishedProps {
@@ -33,27 +32,16 @@ export default function PostDetailPublished({
   removedAt,
 }: PostDetailPublishedProps) {
   const translate = useTranslations('pages.posts.detail');
-  const locale = useLocale();
-  const translateInspector = useTranslations('ui.postDetailInspector');
-  const platformLabel =
-    formatPlatformLabel(platform) ?? translateInspector('unknownPlatform');
 
   return (
     <div className="space-y-6" data-testid="post-detail-published">
+      {/* The side panel shows it too, but it starts closed below `xl`. */}
       {removedAt ? (
-        <Alert variant="warning">
-          <AlertTitle>
-            {translateInspector('removed.title', { platform: platformLabel })}
-          </AlertTitle>
-          <AlertDescription>
-            {translateInspector('removed.description', {
-              date: new Intl.DateTimeFormat(locale, {
-                dateStyle: 'long',
-              }).format(new Date(removedAt)),
-              platform: platformLabel,
-            })}
-          </AlertDescription>
-        </Alert>
+        <RemovedPostBadge
+          className="xl:hidden"
+          platform={platform}
+          removedAt={removedAt}
+        />
       ) : null}
       {!isProviderDraftDelivered ? (
         <PublishedPostPerformance postId={postId} />

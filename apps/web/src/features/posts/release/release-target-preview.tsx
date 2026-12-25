@@ -52,7 +52,7 @@ function replyStatus(
       <ReleaseTargetStateBadge
         executionState={post.targetExecutionState}
         isProviderDraft={post.isProviderDraft}
-        isRemovedFromPlatform={Boolean(post.removedFromPlatformAt)}
+        removedFromPlatformAt={post.removedFromPlatformAt}
         platform={post.platform}
       />
     </>

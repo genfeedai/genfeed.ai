@@ -100,7 +100,7 @@ function ReleaseGlobalPreview({
                 executionState={target.executionState}
                 isConvertingVideo={target.isConvertingVideo}
                 isProviderDraft={target.isProviderDraft}
-                isRemovedFromPlatform={Boolean(target.removedFromPlatformAt)}
+                removedFromPlatformAt={target.removedFromPlatformAt}
                 platform={target.platform}
               />
             </li>

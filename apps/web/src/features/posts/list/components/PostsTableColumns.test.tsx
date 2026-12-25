@@ -14,7 +14,7 @@ import { buildPostsTableColumns } from './PostsTableColumns';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
 vi.mock('@genfeedai/hooks/media/use-authorized-media-preview', () => ({

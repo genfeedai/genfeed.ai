@@ -443,7 +443,8 @@ const PostsGrid = memo(
                   ) : post.removedFromPlatformAt ? (
                     <ReleaseTargetStateBadge
                       executionState={post.targetExecutionState}
-                      isRemovedFromPlatform
+                      platform={post.platform}
+                      removedFromPlatformAt={post.removedFromPlatformAt}
                     />
                   ) : post.isConvertingVideo ? (
                     <ReleaseTargetStateBadge

@@ -238,9 +238,7 @@ export default function ReleaseDetailsView({
                     executionState={target.executionState}
                     isConvertingVideo={target.isConvertingVideo}
                     isProviderDraft={target.isProviderDraft}
-                    isRemovedFromPlatform={Boolean(
-                      target.removedFromPlatformAt,
-                    )}
+                    removedFromPlatformAt={target.removedFromPlatformAt}
                     platform={target.platform}
                   />
                   {target.executionState !== TargetExecutionState.FAILED && (

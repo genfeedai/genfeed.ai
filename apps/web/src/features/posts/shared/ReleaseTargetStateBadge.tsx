@@ -3,6 +3,7 @@
 import type { TargetExecutionState } from '@genfeedai/contracts';
 import { Badge } from '@ui/primitives/badge';
 import { useTranslations } from 'next-intl';
+import RemovedPostBadge from '@/features/posts/shared/RemovedPostBadge';
 import {
   badgeVariantForTone,
   targetStateBadge,
@@ -16,9 +17,9 @@ interface ReleaseTargetStateBadgeProps {
   isConvertingVideo?: boolean;
   /** The target reads `published` but the provider holds it as a draft. */
   isProviderDraft?: boolean;
-  /** The post went out, but its network no longer has it. */
-  isRemovedFromPlatform?: boolean;
   platform?: string | null;
+  /** When its network was found to no longer have the post. */
+  removedFromPlatformAt?: string | null;
 }
 
 /**
@@ -31,12 +32,11 @@ export default function ReleaseTargetStateBadge({
   executionState,
   isConvertingVideo = false,
   isProviderDraft = false,
-  isRemovedFromPlatform = false,
   platform,
+  removedFromPlatformAt,
 }: ReleaseTargetStateBadgeProps) {
   const providerDraftLabel = useProviderDraftLabel();
   const translateVideo = useTranslations('ui.channelVideo');
-  const translate = useTranslations('ui.postDetailInspector');
 
   if (isProviderDraft) {
     return (
@@ -46,11 +46,13 @@ export default function ReleaseTargetStateBadge({
     );
   }
 
-  if (isRemovedFromPlatform) {
+  if (removedFromPlatformAt) {
     return (
-      <Badge className={className} variant="warning">
-        {translate('removed.label')}
-      </Badge>
+      <RemovedPostBadge
+        className={className}
+        platform={platform}
+        removedAt={removedFromPlatformAt}
+      />
     );
   }
 

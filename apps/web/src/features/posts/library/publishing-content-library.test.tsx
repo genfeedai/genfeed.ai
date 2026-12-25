@@ -130,6 +130,7 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return {
     useFormatter: () => ({ dateTime: (date: Date) => date.toISOString() }),
+    useLocale: () => 'en',
     useTranslations: (namespace: string) =>
       namespace === 'ui.emptyStates.posts' ||
       namespace === 'ui.listTotals' ||
