@@ -161,6 +161,17 @@ describe('DesktopRemotePermissions', () => {
     expect(server.opened.at(-1)?.requestId).not.toBe(server.closed[0]);
   });
 
+  it('closes a stale remote request after the access check reports its prompt expired', async () => {
+    const { permissions, server } = connect({
+      respond: async () => 'expired',
+    });
+    await permissions.answer([
+      { decision: 'deny', requestId: 'stale', turnId: 'turn-1' },
+    ]);
+    await permissions.send();
+    expect(server.closed).toEqual(['stale']);
+  });
+
   it('keeps waiting when a permission check could not reach the server', async () => {
     const { ask, answer, permissions, server, broker } = connect({
       respond: async () => 'expired',
