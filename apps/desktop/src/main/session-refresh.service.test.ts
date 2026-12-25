@@ -25,7 +25,7 @@ const SESSION: IDesktopSession = {
 type Answer = 'rejected' | 'unavailable' | 'valid';
 
 const createHarness = (
-  initial: { answer?: Answer; isUnconfirmed?: boolean } = {},
+  initial: { failure?: Error; answer?: Answer; isUnconfirmed?: boolean } = {},
 ) => {
   const events: string[] = [];
   const powerEvents = new EventEmitter();
@@ -51,6 +51,7 @@ const createHarness = (
       },
       validateStoredSession: async () => {
         events.push('checked');
+        if (initial.failure) throw initial.failure;
         isUnconfirmed = api.answer === 'unavailable';
         if (api.answer === 'rejected') session = null;
         return session;
@@ -72,6 +73,15 @@ describe('DesktopSessionRefreshService', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('keeps session details out of refresh errors', async () => {
+    const { events, service } = createHarness({
+      failure: new Error(SESSION.token),
+    });
+    await service.refresh();
+    service.dispose();
+    expect(events.join(' ')).not.toContain(SESSION.token);
   });
 
   it('keeps renewing the login while the app stays open', async () => {

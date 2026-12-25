@@ -95,7 +95,7 @@ function createFakeCloud(): DesktopCliAgentCloudClient {
     releaseLocalTurn: async () => undefined,
     renewLocalTurn: async () => HELD,
     sendLocalTurnBatch: async () => HELD,
-    startLocalTurn: async () => null,
+    startLocalTurn: async () => ({ deviceId: 'device-1', fence: 1 }),
   };
 }
 

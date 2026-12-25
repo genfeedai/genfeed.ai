@@ -11,11 +11,9 @@ import {
   type AgentExternalRuntimeKey,
   isAgentExternalRuntimeKey,
 } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
-import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   DesktopCliAgentEvent,
   DesktopCliAgentPermissionOutcome,
-  IDesktopCliAgentPermissionResponse,
   IDesktopCliAgentRuntimeCapabilities,
   IDesktopCliAgentTurnEvent,
   IDesktopCliAgentTurnHandle,
@@ -59,6 +57,7 @@ import {
   classifyDesktopCliAgentFailure,
   DesktopCliAgentRequestError,
   killDesktopCliProcessTree,
+  parseDesktopCliAgentPermissionResponse,
   parseDesktopCliAgentTurnRequest,
   toPersistedToolCall,
 } from './cli-agent-runtime-request.util';
@@ -186,11 +185,9 @@ interface ActiveCliTurn {
   emit: (event: DesktopCliAgentEvent) => void;
   /** Structured MCP outputs intercepted inline by the local gateway. */
   gatewayHandle: CliAgentGateway;
-  /** Null when the server predates holds. */
-  hold: CliAgentTurnHold | null;
+  hold: CliAgentTurnHold;
   idleTimer: NodeJS.Timeout | null;
-  /** Shows the turn on other clients. Null when the thread is not held. */
-  liveFeed: CliAgentLiveFeed | null;
+  liveFeed: CliAgentLiveFeed;
   isFinished: boolean;
   request: IDesktopCliAgentTurnRequest;
   runtime: DesktopCliAgentRuntimeDefinition;
@@ -336,7 +333,7 @@ export class DesktopCliAgentRuntimeService {
       }
       if (!isCurrent())
         throw new DesktopCliAgentRequestError('Session changed.');
-      if (pending.isCancelled) {
+      if (pending.isCancelled || !hold) {
         this.options.log?.(
           'info',
           `cli agent turn cancelled before launch runtime=${request.runtimeKey} thread=${thread.id}`,
@@ -349,6 +346,9 @@ export class DesktopCliAgentRuntimeService {
         return { threadId: thread.id, turnId: request.turnId };
       }
 
+      hold.onEnd(() => {
+        pending.isCancelled = true;
+      });
       const switchPlan =
         this.options.localControlPlane.planThreadProviderSwitch({
           targetModel: request.model ?? null,
@@ -362,7 +362,7 @@ export class DesktopCliAgentRuntimeService {
       const { prompt, resumeSessionId, systemPrompt } =
         planCliAgentLaunchContext({
           messages,
-          deviceId: hold?.deviceId ?? null,
+          deviceId: hold.deviceId,
           request,
           runtimeLabel: runtime.label,
           switchPlan,
@@ -431,34 +431,18 @@ export class DesktopCliAgentRuntimeService {
     this.modelCatalog.disposeAll();
   }
 
-  respondPermission(rawResponse: unknown): DesktopCliAgentPermissionOutcome {
-    if (!isRecord(rawResponse)) {
-      throw new Error('Invalid permission response.');
-    }
-
-    const requestId =
-      typeof rawResponse.requestId === 'string' ? rawResponse.requestId : '';
-    const turnId =
-      typeof rawResponse.turnId === 'string' ? rawResponse.turnId : '';
-    const decision = rawResponse.decision;
+  async respondPermission(
+    rawResponse: unknown,
+  ): Promise<DesktopCliAgentPermissionOutcome> {
+    const response = parseDesktopCliAgentPermissionResponse(rawResponse);
+    const turn = this.turns.get(response.turnId);
     if (
-      !requestId ||
-      !turnId ||
-      (decision !== 'allow-once' &&
-        decision !== 'allow-always-workspace' &&
-        decision !== 'deny')
-    ) {
-      throw new Error('Invalid permission response.');
-    }
-
-    const response: IDesktopCliAgentPermissionResponse = {
-      decision,
-      ...(typeof rawResponse.optionId === 'string'
-        ? { optionId: rawResponse.optionId }
-        : {}),
-      requestId,
-      turnId,
-    };
+      !turn ||
+      !(await turn.hold.confirmPermission()) ||
+      !turn.isCurrent() ||
+      turn.isFinished
+    )
+      return 'expired';
     return this.permissionBroker.respond(response);
   }
 
@@ -562,7 +546,7 @@ export class DesktopCliAgentRuntimeService {
   private async launch(params: {
     isCurrent: () => boolean;
     emit: (event: DesktopCliAgentEvent) => void;
-    hold: CliAgentTurnHold | null;
+    hold: CliAgentTurnHold;
     isCancelled: () => boolean;
     /** What the CLI gets: the member's message, with history it lacks. */
     prompt: string;
@@ -604,17 +588,15 @@ export class DesktopCliAgentRuntimeService {
       homeDir: this.options.homeDir,
       redactSecrets,
     });
-    const liveFeed =
-      hold &&
-      new CliAgentLiveFeed({
-        cleanToolText,
-        client: this.options.cloud,
-        fence: hold.fence,
-        onState: (state) => hold.apply(state),
-        redactSecrets,
-        threadId: params.threadId,
-        turnId: request.turnId,
-      });
+    const liveFeed = new CliAgentLiveFeed({
+      cleanToolText,
+      client: this.options.cloud,
+      fence: hold.fence,
+      onState: (state) => hold.apply(state),
+      redactSecrets,
+      threadId: params.threadId,
+      turnId: request.turnId,
+    });
 
     params.emit({ phase: 'launching', type: 'startup-phase' });
     let handle: Awaited<ReturnType<LocalAgentProviderAdapter['executeTurn']>>;
@@ -626,7 +608,7 @@ export class DesktopCliAgentRuntimeService {
           if (!params.isCurrent()) return;
           this.recordOutput(request.turnId, event);
           params.emit(event);
-          liveFeed?.push(event);
+          liveFeed.push(event);
           if (event.type === 'tool-call-finished' && activeTurn) {
             void activeTurn.cards.queueRead();
           }
@@ -741,8 +723,8 @@ export class DesktopCliAgentRuntimeService {
     adapter: LocalAgentProviderAdapter;
     emit: (event: DesktopCliAgentEvent) => void;
     gatewayHandle: CliAgentGateway;
-    hold: CliAgentTurnHold | null;
-    liveFeed: CliAgentLiveFeed | null;
+    hold: CliAgentTurnHold;
+    liveFeed: CliAgentLiveFeed;
     handle: Awaited<ReturnType<LocalAgentProviderAdapter['executeTurn']>>;
     request: IDesktopCliAgentTurnRequest;
     resumeSessionId: string | null;
@@ -777,11 +759,14 @@ export class DesktopCliAgentRuntimeService {
       turnTimer: null,
     };
     this.turns.set(params.request.turnId, turn);
-    if (params.hold) {
-      params.hold.isHandedOver = true;
-      params.hold.onEnd(() => turn.cancel('cancelled'));
-    }
-    params.liveFeed?.open({
+    params.hold.isHandedOver = true;
+    params.hold.onEnd(() => {
+      if (turn.isFinished) return;
+      this.permissionBroker.cancelTurnPermissions(turn.request.turnId);
+      turn.gatewayHandle.revoke();
+      turn.cancel('cancelled');
+    });
+    params.liveFeed.open({
       ...(params.request.model ? { model: params.request.model } : {}),
       runtimeKey: params.request.runtimeKey,
       userMessage: params.request.prompt,
@@ -851,9 +836,9 @@ export class DesktopCliAgentRuntimeService {
     if (turn.turnTimer) clearTimeout(turn.turnTimer);
     if (turn.idleTimer) clearTimeout(turn.idleTimer);
     this.turns.delete(turn.request.turnId);
-    const liveFeedClosed = turn.liveFeed?.close();
+    const liveFeedClosed = turn.liveFeed.close();
     if (!turn.isCurrent()) {
-      turn.hold?.stop();
+      turn.hold.stop();
       return;
     }
 
@@ -876,6 +861,10 @@ export class DesktopCliAgentRuntimeService {
       // Stop answers at once; the save follows.
       turn.emit({ ...outcome.failure, type: 'error' });
       await liveFeedClosed;
+      if (!turn.hold.canSave) {
+        void turn.hold.release();
+        return;
+      }
       await this.saveIncompleteTurn(turn, outcome, completedAt);
       return;
     }
@@ -895,7 +884,16 @@ export class DesktopCliAgentRuntimeService {
     // time before.
     await Promise.all([turn.cards.readFinal(), liveFeedClosed]);
     if (!turn.isCurrent()) {
-      turn.hold?.stop();
+      turn.hold.stop();
+      return;
+    }
+    if (!turn.hold.canSave) {
+      void turn.hold.release();
+      turn.emit({
+        type: 'error',
+        code: 'cancelled',
+        message: 'Access ended before the reply could be saved.',
+      });
       return;
     }
 
@@ -903,7 +901,7 @@ export class DesktopCliAgentRuntimeService {
       await this.options.cloud.appendExternalAgentTurn(turn.threadId, {
         assistantMessage: outcome.text,
         completedAt,
-        ...(turn.hold ? { fence: turn.hold.fence } : {}),
+        fence: turn.hold.fence,
         ...(effectiveModel ? { model: effectiveModel } : {}),
         runtimeKey: turn.request.runtimeKey,
         ...(outcome.sessionId ? { sessionId: outcome.sessionId } : {}),
@@ -915,9 +913,9 @@ export class DesktopCliAgentRuntimeService {
         ...(outcome.usage ? { usage: outcome.usage } : {}),
         userMessage: turn.request.prompt,
       });
-      turn.hold?.stop();
+      turn.hold.stop();
     } catch (persistFailure) {
-      void turn.hold?.release();
+      void turn.hold.release();
       isPersisted = false;
       persistError =
         persistFailure instanceof Error
@@ -961,7 +959,7 @@ export class DesktopCliAgentRuntimeService {
       code !== 'timeout' &&
       code !== 'process-failed'
     ) {
-      await turn.hold?.release();
+      await turn.hold.release();
       return;
     }
 
@@ -970,7 +968,7 @@ export class DesktopCliAgentRuntimeService {
       await this.options.cloud.appendExternalAgentTurn(turn.threadId, {
         assistantMessage: redactSecrets(outcome.text),
         completedAt,
-        ...(turn.hold ? { fence: turn.hold.fence } : {}),
+        fence: turn.hold.fence,
         ...(model ? { model } : {}),
         outcome: code === 'cancelled' ? 'stopped' : 'failed',
         runtimeKey: turn.request.runtimeKey,
@@ -983,9 +981,9 @@ export class DesktopCliAgentRuntimeService {
         ...(outcome.usage ? { usage: outcome.usage } : {}),
         userMessage: turn.request.prompt,
       });
-      turn.hold?.stop();
+      turn.hold.stop();
     } catch (error) {
-      void turn.hold?.release();
+      void turn.hold.release();
       this.options.log?.(
         'error',
         `cli agent stopped turn could not be saved thread=${turn.threadId}: ${

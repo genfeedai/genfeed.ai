@@ -302,7 +302,7 @@ describe('ACP provider adapter integration', () => {
       releaseLocalTurn: async () => undefined,
       renewLocalTurn: async () => HELD,
       sendLocalTurnBatch: async () => HELD,
-      startLocalTurn: async () => null,
+      startLocalTurn: async () => ({ deviceId: 'device-1', fence: 1 }),
     };
   });
 

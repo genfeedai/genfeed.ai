@@ -236,8 +236,11 @@ export class DesktopRemoteControlService {
     const { isAccepted, messages, permissionAnswers } =
       await cloud.checkInDevice(this.session.credential);
     if (generation !== this.generation) return 0;
-    if (!isAccepted) this.session = null;
-    this.permissions.answer(permissionAnswers ?? []);
+    if (!isAccepted) {
+      this.session = null;
+      return checkInMs;
+    }
+    void this.permissions.answer(permissionAnswers ?? []);
     void this.permissions.send();
     for (const message of messages) void this.run(message);
     return checkInMs;

@@ -91,11 +91,8 @@ export class DesktopSessionRefreshService {
       } else if (wasUnconfirmed && !sessionService.hasUnconfirmedSession) {
         await onRecovered(session);
       }
-    } catch (error) {
-      log(
-        'error',
-        `desktop login check failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
+    } catch {
+      log('error', 'desktop login check failed');
     }
   }
 }
