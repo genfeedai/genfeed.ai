@@ -51,7 +51,7 @@ export class PublicBrandReachController {
     }
 
     return {
-      data: await this.brandReachService.findForBrand(
+      data: await this.brandReachService.findPublicForBrand(
         brandId,
         brand.organizationId,
       ),

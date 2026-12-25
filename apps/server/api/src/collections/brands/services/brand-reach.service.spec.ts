@@ -2,28 +2,37 @@ import type { Prisma } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BrandReachService } from './brand-reach.service';
 
-// The totals themselves are checked against PostgreSQL in
+// The sums themselves are checked against PostgreSQL in
 // brand-reach.postgres.spec.ts, which needs a database.
-describe('BrandReachService', () => {
-  it('counts a post in no total once it is removed from its network', async () => {
-    const queries: string[] = [];
-    const service = new BrandReachService(
-      asPrismaService({
-        $queryRaw: async (query: Prisma.Sql) => {
-          queries.push(query.sql);
-          return [];
-        },
-      }),
-    );
+describe('BrandReachService with a post removed from its network', () => {
+  /** 300 views on posts still online, 200 more on the removed one. */
+  const service = new BrandReachService(
+    asPrismaService({
+      $queryRaw: async ({ sql }: Prisma.Sql) => {
+        if (!sql.includes('"post_analytics"')) return [];
+        const views = sql.includes('p."removedFromPlatformAt" IS NULL')
+          ? 300
+          : 500;
+        return [{ engagements: 0, platform: 'INSTAGRAM', posts: 1, views }];
+      },
+    }),
+  );
 
-    await service.findAnalyticsForBrand('brand-1', 'org-1');
+  it('leaves it out of the public totals and the public platform totals', async () => {
+    await expect(
+      service.findPublicForBrand('brand-1', 'org-1'),
+    ).resolves.toMatchObject({ views: 300 });
+    await expect(
+      service.findAnalyticsForBrand('brand-1', 'org-1'),
+    ).resolves.toMatchObject({
+      platforms: [{ views: 300 }],
+      totals: { views: 300 },
+    });
+  });
 
-    const postTotals = queries.filter((sql) =>
-      sql.includes('"post_analytics"'),
-    );
-    expect(postTotals).toHaveLength(2);
-    for (const sql of postTotals) {
-      expect(sql).toContain('p."removedFromPlatformAt" IS NULL');
-    }
+  it("keeps it in the owner's totals", async () => {
+    await expect(
+      service.findForBrand('brand-1', 'org-1'),
+    ).resolves.toMatchObject({ views: 500 });
   });
 });

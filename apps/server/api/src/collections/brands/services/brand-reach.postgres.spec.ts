@@ -206,8 +206,9 @@ describe.skipIf(!connectionString)(
       });
     });
 
-    it('leaves out a post removed from its network', async () => {
+    it('takes a post removed from its network out of the public totals only', async () => {
       const totals = await service.findAnalyticsForBrand('brand-1', 'org-1');
+      const owner = await service.findForBrand('brand-1', 'org-1');
       await snapshot({
         date: '2026-11-03',
         platform: 'INSTAGRAM',
@@ -218,6 +219,17 @@ describe.skipIf(!connectionString)(
 
       expect(await service.findAnalyticsForBrand('brand-1', 'org-1')).toEqual(
         totals,
+      );
+      expect(await service.findPublicForBrand('brand-1', 'org-1')).toEqual(
+        totals.totals,
+      );
+      expect(await service.findForBrand('brand-1', 'org-1')).toEqual({
+        engagements: (owner.engagements ?? 0) + 999,
+        followers: null,
+        views: (owner.views ?? 0) + 9999,
+      });
+      await pool.query(
+        `DELETE FROM "${schema}"."post_analytics" WHERE "postId" = 'p-removed'`,
       );
     });
 
