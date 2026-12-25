@@ -97,27 +97,33 @@ export const getPublicReferralCode = cache(
   },
 );
 
-/** The creator's lifetime totals, or null when there are none to show. */
-export const getPublicReach = cache(
-  async (brandId: string): Promise<IPublicBrandReach | null> => {
-    try {
-      return await PublicService.getInstance().findPublicReach(brandId);
-    } catch {
-      return null;
-    }
-  },
+const readPublicAnalytics = cache(
+  (brandId: string): Promise<IPublicBrandAnalytics | null> =>
+    PublicService.getInstance().findPublicAnalytics(brandId),
 );
 
-/** The creator's reach by platform, or null when the brand has Public analytics off. */
-export const getPublicAnalytics = cache(
-  async (brandId: string): Promise<IPublicBrandAnalytics | null> => {
-    try {
-      return await PublicService.getInstance().findPublicAnalytics(brandId);
-    } catch {
-      return null;
-    }
-  },
-);
+export async function getPublicAnalytics(
+  brandId: string,
+): Promise<IPublicBrandAnalytics | null> {
+  return readPublicAnalytics(brandId).catch(() => null);
+}
+
+async function getProfileReach(brandId: string) {
+  try {
+    const analytics = await readPublicAnalytics(brandId);
+    // A null response means analytics are hidden. Never retry it via reach.
+    return {
+      hasAnalytics: analytics !== null,
+      reach: analytics?.totals ?? null,
+    };
+  } catch {
+    // When analytics is unavailable, the public totals may still be available.
+    const reach = await PublicService.getInstance()
+      .findPublicReach(brandId)
+      .catch(() => null);
+    return { hasAnalytics: false, reach };
+  }
+}
 
 /**
  * The referral code for a handle's sign-up links. Unknown handles, an outage
@@ -327,17 +333,16 @@ export const getCreatorProfileData = cache(
       return null;
     }
 
-    const [counts, reach, analytics, isClaimable] = await Promise.all([
+    const [counts, { hasAnalytics, reach }, isClaimable] = await Promise.all([
       getCreatorCounts(brand.id),
-      getPublicReach(brand.id),
-      getPublicAnalytics(brand.id),
+      getProfileReach(brand.id),
       fetchProfileClaimable(brand.id),
     ]);
 
     return {
       brand,
       counts,
-      hasAnalytics: analytics !== null,
+      hasAnalytics,
       isClaimable,
       reach,
     };
