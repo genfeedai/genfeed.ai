@@ -1,6 +1,10 @@
 import type { ImageGenerationProviderRequest } from '@api/collections/images/services/image-generation.types';
 import { ReplicateImageGenerationProviderAdapter } from '@api/collections/images/services/providers/replicate-image-generation-provider.adapter';
 import { GenerationCancelledError } from '@api/collections/ingredients/errors/generation-cancelled.error';
+import {
+  ReplicateSubmissionRefusedError,
+  toReplicateProviderError,
+} from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -103,27 +107,35 @@ describe('ReplicateImageGenerationProviderAdapter', () => {
     adapter = new ReplicateImageGenerationProviderAdapter(replicate);
   });
 
-  it('marks a routed image accepted even if saving its provider id fails', async () => {
-    let accepted = false;
-    const provider = await adapter.prepare(
-      buildRequest({
-        isRoutedOffer: true,
-        onExternalJobCreated: async () => {
-          throw new Error('failed to persist prediction');
+  it.each([402, 429])(
+    'distinguishes a Replicate %s on creation from a refusal after acceptance',
+    async (status) => {
+      const error = toReplicateProviderError({ response: { status } });
+      const refused = new ReplicateImageGenerationProviderAdapter({
+        generateTextToImage: async () => {
+          throw error;
         },
-      }),
-    );
-    await expect(
-      provider.generate(() => {
-        accepted = true;
-      }),
-    ).rejects.toThrow('failed to persist prediction');
-    expect(accepted).toBe(true);
-    expect(predictions.get('pred-1')).toMatchObject({
-      status: 'starting',
-      polledWith: [],
-    });
-  });
+      } as unknown as ReplicateService);
+      const provider = await refused.prepare(
+        buildRequest({ isRoutedOffer: true }),
+      );
+      await expect(provider.generate()).rejects.toBeInstanceOf(
+        ReplicateSubmissionRefusedError,
+      );
+      await expect(
+        run({
+          isRoutedOffer: true,
+          onExternalJobCreated: async () => {
+            throw error;
+          },
+        }),
+      ).rejects.toBe(error);
+      expect(predictions.get('pred-1')).toMatchObject({
+        status: 'starting',
+        polledWith: [],
+      });
+    },
+  );
 
   it('runs a platform prediction locally and polls it for the outputs', async () => {
     await expect(run()).resolves.toEqual({

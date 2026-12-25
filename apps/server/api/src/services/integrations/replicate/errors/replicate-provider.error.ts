@@ -46,6 +46,15 @@ export class ReplicateProviderError extends Error {
   }
 }
 
+// A status read can also return 402 or 429 after acceptance. Only wrap
+// quota errors observed on the prediction creation call.
+export class ReplicateSubmissionRefusedError extends ReplicateProviderError {
+  constructor(error: ReplicateProviderError) {
+    super(error.reason, error.message, error);
+    this.cause = error;
+  }
+}
+
 /** Replicate's `Retry-After` (seconds) on a 429, from a Response or a plain headers object. */
 function readReplicateRetryAfterMs(error: unknown): number | undefined {
   const headers = (error as { response?: { headers?: unknown } })?.response

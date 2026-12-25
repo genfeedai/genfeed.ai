@@ -10,7 +10,7 @@ import { assertProviderOfferAvailable } from '@api/collections/models/utils/asse
 import { mapProviderOfferInput } from '@api/collections/models/utils/provider-offer-input.util';
 import type { DeferredCreditsRequest } from '@api/helpers/utils/credits/generation-credit-cost.util';
 import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
-import { isReplicateQuotaError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import { ReplicateSubmissionRefusedError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { ConflictException } from '@nestjs/common';
 
@@ -98,16 +98,12 @@ export function installRoutedFallback(
       initialTarget.metadataData.id,
       new MetadataEntity({ externalProvider: routed.provider }),
     );
-    let accepted = false;
     try {
-      return await initialGenerate(() => {
-        accepted = true;
-      });
+      return await initialGenerate();
     } catch (error: unknown) {
       if (
         context.abortSignal?.aborted ||
         isGenerationCancelledError(error) ||
-        accepted ||
         !isSubmissionRefusal(routed.provider, error)
       )
         throw error;
@@ -157,8 +153,6 @@ function isSubmissionRefusal(provider: string, error: unknown): boolean {
   if (provider === 'fal')
     return error instanceof FalOutOfCreditError && !!error.providerBalance;
   return (
-    provider === 'replicate' &&
-    isReplicateQuotaError(error) &&
-    (error.statusCode === 402 || error.statusCode === 429)
+    provider === 'replicate' && error instanceof ReplicateSubmissionRefusedError
   );
 }

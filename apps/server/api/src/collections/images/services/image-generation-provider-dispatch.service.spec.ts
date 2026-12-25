@@ -17,6 +17,7 @@ import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-pro
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import {
   ReplicateProviderError,
+  ReplicateSubmissionRefusedError,
   toReplicateProviderError,
 } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import {
@@ -344,10 +345,13 @@ describe('ImageGenerationProviderDispatchService', () => {
                 response: { status: failure === 'out-of-credit' ? 402 : 429 },
               });
       const retry = failure === 'out-of-credit' || failure === 'throttle';
-      const primary = vi.fn(async (onAccepted?: () => void) => {
-        if (failure === 'accepted-then-throttled') onAccepted?.();
-        throw error;
-      });
+      const primary = vi
+        .fn()
+        .mockRejectedValue(
+          retry && error instanceof ReplicateProviderError
+            ? new ReplicateSubmissionRefusedError(error)
+            : error,
+        );
       const backup = vi
         .fn()
         .mockResolvedValue({ kind: 'external-id', externalId: 'backup-job' });
@@ -1856,7 +1860,9 @@ describe('ImageGenerationProviderDispatchService', () => {
         await output2PrimaryGate;
         return { kind: 'external-id', externalId: 'primary-job-2' };
       }
-      throw toReplicateProviderError({ response: { status: 402 } });
+      const refused = toReplicateProviderError({ response: { status: 402 } });
+      if (!(refused instanceof ReplicateProviderError)) throw refused;
+      throw new ReplicateSubmissionRefusedError(refused);
     });
     const backup = vi.fn().mockImplementation(async () => {
       output3FallbackDone();
