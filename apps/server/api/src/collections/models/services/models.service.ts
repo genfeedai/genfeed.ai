@@ -36,6 +36,7 @@ import {
 import type { TrainingDocument } from '@api/collections/trainings/schemas/training.schema';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
+import { ByokService } from '@api/services/byok/byok.service';
 import { inlineOpenapiInputSchema } from '@api/services/integrations/provider-schema/openapi-property.util';
 import {
   deriveUnsetCapabilityColumns,
@@ -65,7 +66,7 @@ import {
 } from '@libs/prisma/platform-scope';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 
 const NON_ALPHANUMERIC_RUNS_PATTERN = /[^a-z0-9]+/g;
 const REPEATED_HYPHENS_PATTERN = /-{2,}/g;
@@ -129,6 +130,7 @@ export class ModelsService extends BaseService<
   constructor(
     public readonly prisma: PrismaService,
     public readonly logger: LoggerService,
+    @Inject(ByokService) private readonly byok?: ByokService,
   ) {
     super(prisma, 'model', logger);
   }
@@ -402,6 +404,7 @@ export class ModelsService extends BaseService<
         key,
         organizationId,
         input,
+        this.byok,
       );
       if (routed) return routed;
     }
@@ -547,14 +550,11 @@ export class ModelsService extends BaseService<
   }
 
   /**
-   * Prisma treats an *absent* `organizationId` key as "every value", so a bulk
-   * filter that simply omits it widens the write across every tenant plus the
-   * global registry. Require the key to be **present**, not truthy:
-   * `organizationId: null` is the global model registry this service is built to
-   * maintain (see `touchDiscoveredModels`), so a truthiness check would reject
-   * legitimate registry writes. Presence alone is not enough either:
-   * `normalizeWhere` drops `undefined`, so `{ organizationId: undefined }`
-   * passes an `in` check and still widens the write.
+   * Bulk writes require an explicit organization. The platform registry uses
+   * `organizationId: null` (see `touchDiscoveredModels`), so checking truthiness
+   * would reject legitimate registry writes. An absent key widens the write to
+   * every tenant. Reject `undefined` too because `normalizeWhere` drops it even
+   * when the key is present.
    */
   override async patchAll(
     filter: Parameters<BaseService<ModelDocument>['patchAll']>[0],

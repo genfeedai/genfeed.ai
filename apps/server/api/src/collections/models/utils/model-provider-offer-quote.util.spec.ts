@@ -1,3 +1,5 @@
+import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
+import { ModelsService } from '@api/collections/models/services/models.service';
 import { findModelProviderOfferQuote } from '@api/collections/models/utils/model-provider-offer-quote.util';
 import { BEATAPI_VIDEO_INPUTS } from '@api/seeds/fixtures/beatapi-rate-schemas';
 import {
@@ -8,10 +10,14 @@ import {
   FLIQ_SEEDANCE_INPUT_SCHEMA,
   FLIQ_SEEDREAM_INPUT_SCHEMA,
 } from '@api/seeds/model-provider-offers.seed';
+import kling45Input from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
 import {
+  DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   findReviewedRateSheetEntry,
+  quoteModelBillableCompletion,
   setRuntimeMarginMultiplier,
 } from '@genfeedai/pricing';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import falKlingSchemas from './fixtures/fal-kling-v3-input-schemas.json';
@@ -789,5 +795,207 @@ describe('HappyWan routing between Replicate and fal', () => {
       endpoint: FAL_TEXT,
       provider: 'fal',
     });
+  });
+});
+
+describe('Kling 4.5 Preview', () => {
+  const key = 'fal/kling/v4.5-preview/text-to-video';
+  const replicateKey = 'kwaivgi/kling-v4.5-preview';
+  const frame = 'https://example.org/start.jpg';
+  const prepared = {
+    duration: 10,
+    resolution: '1080p',
+    prompt: 'A pier. Sound: waves',
+    enable_safety_checker: true,
+    start_image_url: frame,
+  };
+  function setup() {
+    function row(provider: string, key: string, endpoint: string) {
+      const source = registration(provider, provider, 0);
+      const entry = findReviewedRateSheetEntry(provider, endpoint);
+      if (!entry) throw new Error(`Missing reviewed rate ${endpoint}`);
+      const contract = source.providerContracts[0];
+      return {
+        ...source,
+        key,
+        endpoint,
+        providerInputSchema:
+          provider === 'replicate' ? kling45Input : source.providerInputSchema,
+        providerContracts: [
+          {
+            ...contract,
+            endpoint,
+            pricing: {
+              ...contract.pricing,
+              rates: entry.rates,
+              sourceUrl: entry.sourceUrl,
+            },
+          },
+        ],
+      };
+    }
+    const fal = row('fal', key, key.slice(4));
+    const replicate = {
+      ...row('replicate', replicateKey, replicateKey),
+      isProviderVariant: true,
+    };
+    const offers = [fal, replicate].map((executionModel, priority) => ({
+      id: executionModel.id,
+      executionModel,
+      priority,
+      isActive: true,
+    }));
+    const logical = {
+      ...fal,
+      providerOffers: offers,
+      pinnedProvider: null as string | null,
+    };
+    const prisma = asPrismaService({
+      model: {
+        findFirst: vi.fn(async ({ where }) =>
+          where.key === key ? logical : { ...replicate, providerOffers: [] },
+        ),
+      },
+      providerRoutingSetting: { findMany: vi.fn().mockResolvedValue([]) },
+    });
+    const quote = (providerInput: Record<string, unknown>, model = key) =>
+      findModelProviderOfferQuote(prisma, model, 'org', {
+        duration: 10,
+        providerInput,
+      });
+    return { quote, offers, logical, prisma };
+  }
+  it('charges 296 credits for ten seconds at the default margin and freezes the higher fal expense separately', async () => {
+    setRuntimeMarginMultiplier(DEFAULT_GENERATION_MARGIN_MULTIPLIER);
+    const { prisma, logical } = setup();
+    const service = new ModelCreditQuoteService(
+      new ModelsService(prisma, createMockLogger()),
+    );
+    const quote = await service.quoteSnapshotByKey(key, {
+      organizationId: 'org',
+      duration: 10,
+      providerInput: prepared,
+      selectors: { resolution: '1080p', audio: true },
+    });
+    expect(quote).toMatchObject({
+      modelKey: key,
+      credits: 296,
+      provider: 'replicate',
+      routedDispatch: {
+        executionModelKey: replicateKey,
+        fallback: { provider: 'fal', providerCostUsd: 2.46 },
+      },
+    });
+    expect(quote.providerCostUsd).toBeCloseTo(1.97);
+    expect(
+      quoteModelBillableCompletion(quote, {
+        completedOutputs: 1,
+        successfulRequests: 1,
+      }),
+    ).toMatchObject({ status: 'priced', credits: 296 });
+    logical.pinnedProvider = 'fal';
+    expect(
+      await service.quoteSnapshotByKey(key, {
+        organizationId: 'org',
+        duration: 10,
+        providerInput: prepared,
+      }),
+    ).toMatchObject({
+      provider: 'fal',
+      providerCostUsd: 2.46,
+      credits: 296,
+    });
+  });
+  it('keeps an organization fal key on fal with no cross-provider fallback', async () => {
+    const { prisma } = setup();
+    const byok = {
+      lookupApiKey: vi.fn().mockResolvedValue({ apiKey: 'example' }),
+    };
+    const models = new ModelsService(prisma, createMockLogger(), byok as never);
+    const quote = await models.findBillablePricingProfile(key, 'org', {
+      duration: 10,
+      providerInput: prepared,
+    });
+    expect(quote?.provider).toBe('fal');
+    expect(quote?.routedDispatch?.fallback).toBeUndefined();
+  });
+  it('retains the saved Replicate credential and stops if key lookup fails', async () => {
+    const { prisma } = setup();
+    const input = {
+      duration: 10,
+      providerInput: {
+        duration: 10,
+        resolution: '1080p',
+        prompt: prepared.prompt,
+        start_image: frame,
+      },
+    };
+    const byok = {
+      lookupApiKey: async (_org: string, provider: string) =>
+        provider === 'replicate' ? { apiKey: 'example' } : undefined,
+    };
+    const result = await findModelProviderOfferQuote(
+      prisma,
+      replicateKey,
+      'org',
+      input,
+      byok,
+    );
+    expect(result?.provider).toBe('replicate');
+    expect(result?.routedDispatch?.fallback).toBeUndefined();
+    await expect(
+      findModelProviderOfferQuote(prisma, replicateKey, 'org', input, {
+        lookupApiKey: async () => {
+          throw new Error('Key lookup unavailable');
+        },
+      }),
+    ).rejects.toThrow('Key lookup unavailable');
+  });
+  it('maps both frames and sound, and keeps the legacy key routable', async () => {
+    const { quote } = setup();
+    const native = {
+      duration: 10,
+      resolution: '1080p',
+      prompt: prepared.prompt,
+      start_image: frame,
+      end_image: 'https://example.org/end.jpg',
+    };
+    expect(
+      (await quote({ ...prepared, end_image_url: native.end_image }))
+        ?.preparedProviderInput,
+    ).toEqual(native);
+    expect(await quote(native, replicateKey)).toMatchObject({
+      key: replicateKey,
+      provider: 'replicate',
+      routedDispatch: { fallback: { provider: 'fal' } },
+    });
+  });
+  it('ranks the draft at published cost and honors a disabled offer and an operator pin', async () => {
+    const { quote, offers, logical } = setup();
+    const draft = { ...prepared, resolution: '480p' };
+    expect(
+      (await quote(draft))?.routedDispatch?.fallback?.providerCostUsd,
+    ).toBeCloseTo(0.66);
+    logical.pinnedProvider = 'fal';
+    expect((await quote(draft))?.provider).toBe('fal');
+    logical.pinnedProvider = null;
+    offers[1].isActive = false;
+    expect((await quote(draft))?.provider).toBe('fal');
+  });
+  it.each([
+    { aspect_ratio: '4:3' },
+    { aspect_ratio: '3:4' },
+    { end_image_url: frame },
+    { enable_safety_checker: false },
+  ])('keeps fal-only options off Replicate %j', async (controls) => {
+    const { quote } = setup();
+    const result = await quote({
+      duration: 10,
+      resolution: '1080p',
+      prompt: prepared.prompt,
+      ...controls,
+    });
+    expect(result?.provider).toBe('fal');
+    expect(result?.routedDispatch?.fallback).toBeUndefined();
   });
 });

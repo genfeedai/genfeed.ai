@@ -28,11 +28,13 @@ import alibabaHappyWanOpenapi from '@api/services/prompt-builder/builders/replic
 import flux3Openapi from '@api/services/prompt-builder/builders/replicate/fixtures/flux-3-image.schema.json';
 import googleNanoBanana3Openapi from '@api/services/prompt-builder/builders/replicate/fixtures/google-nano-banana-3.schema.json';
 import ideogramOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/ideogram-4-5.schema.json';
+import kling45Input from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
 import minimaxH3Openapi from '@api/services/prompt-builder/builders/replicate/fixtures/minimax-h3.schema.json';
 import minimaxH3HighspeedOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/minimax-h3-highspeed.schema.json';
 import minimaxH3LiteOpenapi from '@api/services/prompt-builder/builders/replicate/fixtures/minimax-h3-lite.schema.json';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelProvider } from '@genfeedai/contracts';
+import { KLING_45_OFFER } from '@genfeedai/contracts/constants';
 import {
   hashReviewedRateSheetEntry,
   REVIEWED_RATE_SHEET_ENTRIES,
@@ -147,6 +149,56 @@ const FAL_GPT_IMAGE_2_6_INPUT_SCHEMA = {
 
 /** Input schemas the pre-sheet seeds shipped, for rows that have none yet. */
 const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
+  // The fal adapter picks the image endpoint for either frame. Ship both
+  // shapes so a fresh database can quote the fallback before discovery runs.
+  'kling/v4.5-preview/text-to-video': {
+    schemaFamily: 'video-text-v1',
+    openapi: {
+      openapi: '3.1.0',
+      components: {
+        schemas: {
+          Input: {
+            type: 'object',
+            required: ['prompt'],
+            properties: {
+              prompt: { type: 'string', maxLength: 52000 },
+              resolution: {
+                type: 'string',
+                enum: ['480p', '1080p'],
+                default: '1080p',
+              },
+              duration: {
+                type: 'integer',
+                minimum: 3,
+                maximum: 45,
+                default: 10,
+              },
+              aspect_ratio: {
+                type: 'string',
+                enum: ['auto', '16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
+              },
+              enable_safety_checker: { type: 'boolean', default: true },
+              start_image_url: { type: 'string', format: 'uri' },
+              end_image_url: { type: 'string', format: 'uri' },
+            },
+          },
+          Output: { ...FAL_VIDEO_OUTPUT, required: ['video'] },
+        },
+      },
+    },
+  },
+  [KLING_45_OFFER.endpoint]: {
+    schemaFamily: 'replicate-video-v1',
+    openapi: {
+      openapi: '3.1.0',
+      components: {
+        schemas: {
+          Input: kling45Input,
+          Output: { type: 'string', title: 'Output', format: 'uri' },
+        },
+      },
+    },
+  },
   'alibaba/happywan': {
     openapi: alibabaHappyWanOpenapi,
     schemaFamily: 'replicate-video-v1',
@@ -329,6 +381,14 @@ async function seedEntry(
       )
         return false;
     }
+    // An independently approved Kling row can predate the first sheet entry.
+    // Association must not replace its tariff, even when it was approved earlier.
+    if (
+      endpoint === KLING_45_OFFER.endpoint &&
+      reviewed?.reviewedBy &&
+      reviewed.reviewedBy !== RATE_SHEET_REVIEWER
+    )
+      return false;
     // An operator approved something at or after the sheet's date.
     if (
       reviewed?.reviewedBy &&

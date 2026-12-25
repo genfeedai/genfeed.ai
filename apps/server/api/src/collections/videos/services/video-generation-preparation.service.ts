@@ -182,11 +182,7 @@ export class VideoGenerationPreparationService {
     const registeredModel = validationOrgId
       ? await this.validateVideoModel(model, validationOrgId)
       : undefined;
-    const hasNativeSound =
-      registeredModel?.provider === ModelProvider.REPLICATE &&
-      !(model in MODEL_OUTPUT_CAPABILITIES) &&
-      registeredModel.hasSpeech === true &&
-      registeredModel.hasAudioToggle === false;
+    const hasNativeSound = requiresNativeSound(model, registeredModel);
     if (hasNativeSound) createVideoDto = requireNativeSound(createVideoDto);
     const edited = await this.applySourceVideoEdit(createVideoDto, {
       brandId: brand.id,
@@ -286,7 +282,8 @@ export class VideoGenerationPreparationService {
     const { endFrameUrl, referenceImageUrls } =
       await this.resolveReferenceUrls(resolved);
     if (
-      resolved.modelProvider === ModelProvider.REPLICATE &&
+      (resolved.modelProvider === ModelProvider.REPLICATE ||
+        model === MODEL_KEYS.FAL_KLING_V4_5_PREVIEW) &&
       (referenceImageUrls.length !== referenceIds.length ||
         (createVideoDto.endFrame && !endFrameUrl))
     )
@@ -863,6 +860,23 @@ export class VideoGenerationPreparationService {
   }
 }
 
+function requiresNativeSound(
+  model: string,
+  registered?: {
+    provider?: string | null;
+    hasSpeech?: boolean | null;
+    hasAudioToggle?: boolean | null;
+  } | null,
+) {
+  return (
+    model === MODEL_KEYS.FAL_KLING_V4_5_PREVIEW ||
+    (registered?.provider === ModelProvider.REPLICATE &&
+      !(model in MODEL_OUTPUT_CAPABILITIES) &&
+      registered.hasSpeech === true &&
+      registered.hasAudioToggle === false)
+  );
+}
+
 function requireNativeSound(dto: CreateVideoDto): CreateVideoDto {
   if (dto.isAudioEnabled === false)
     throw new BadRequestException(
@@ -882,8 +896,9 @@ function finalizeVideoPrompt(
     typeof promptParams.prompt === 'string'
   ) {
     generationHarness.enhancedPrompt = promptParams.prompt;
-  } else if (resolved.hasNativeSound) {
-    // Keep the raw wording when the harness is off, including explicit sound picks.
+  }
+  if (resolved.hasNativeSound) {
+    // Keep explicit sound picks that the enhanced prompt did not mention.
     generationHarness.enhancedPrompt = withNativeSoundDirection(
       generationHarness.enhancedPrompt,
       resolved.createVideoDto,

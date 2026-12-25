@@ -1,7 +1,11 @@
 import { associateProviderVariant } from '@api/collections/models/utils/associate-provider-variant.util';
 import { BEATAPI_VIDEO_INPUTS } from '@api/seeds/fixtures/beatapi-rate-schemas';
+import kling45Input from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { MODEL_PROVIDER_ASSOCIATIONS } from '@genfeedai/contracts/constants';
+import {
+  KLING_45_OFFER,
+  MODEL_PROVIDER_ASSOCIATIONS,
+} from '@genfeedai/contracts/constants';
 import { toPrismaJson } from '@genfeedai/prisma';
 
 const mediaUrl = { type: 'string', format: 'uri', pattern: '^https://' };
@@ -271,6 +275,15 @@ export const FAL_SYNC_LIPSYNC_V2_INPUT_SCHEMA = {
 const PROVIDER_REGISTRATIONS = [
   {
     category: 'video',
+    provider: KLING_45_OFFER.provider,
+    key: KLING_45_OFFER.executionModelKey,
+    endpoint: KLING_45_OFFER.endpoint,
+    label: 'Kling 4.5 Preview · Replicate',
+    schemaFamily: 'replicate-video-v1',
+    schema: kling45Input,
+  },
+  {
+    category: 'video',
     provider: 'beatapi',
     key: 'beatapi/seedance-2',
     endpoint: 'seedance-2',
@@ -448,6 +461,9 @@ export async function seedProviderOfferRegistrations(
     await prisma.model.create({
       data: {
         key: registration.key,
+        ...(registration.key === KLING_45_OFFER.executionModelKey
+          ? { hasSpeech: true, hasAudioToggle: false, maxReferences: 1 }
+          : {}),
         endpoint: registration.endpoint,
         label: registration.label,
         category: registration.category,

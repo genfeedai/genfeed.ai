@@ -2430,6 +2430,28 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-11-04T07:39:26.000Z',
   },
   {
+    endpoint: 'kwaivgi/kling-v4.5-preview',
+    provider: 'replicate',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.049,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.197,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://replicate.com/kwaivgi/kling-v4.5-preview',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
     endpoint: 'kling/v4.5-preview/text-to-video',
     provider: 'fal',
     rates: [

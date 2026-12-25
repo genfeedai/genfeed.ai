@@ -1,5 +1,9 @@
 import { projectModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import {
+  seedProviderOfferAssociations,
+  seedProviderOfferRegistrations,
+} from '@api/seeds/model-provider-offers.seed';
+import {
   RATE_SHEET_REVIEWER,
   seedReviewedProviderRates,
 } from '@api/seeds/reviewed-provider-rates-seed';
@@ -1091,4 +1095,104 @@ describe('rate sheet entries without a schema-observing scanner', () => {
       }),
     ).toEqual([]);
   });
+});
+
+it('seeds a priced Kling 4.5 execution variant without a prior discovery or a second public model', async () => {
+  const key = 'kwaivgi/kling-v4.5-preview';
+  const entry = REVIEWED_RATE_SHEET_ENTRIES.find(
+    (rate) => rate.endpoint === key,
+  );
+  if (!entry) throw new Error('Replicate Kling 4.5 needs reviewed rates');
+  const existing = harness(
+    modelRow({ key, endpoint: key, reviewedProviderContractVersion: 'manual' }),
+    { reviewedBy: 'admin', reviewedAt: new Date('2026-12-24') },
+  );
+  expect(await seedReviewedProviderRates(existing as never, [entry])).toBe(0);
+  expect(existing.model.updateMany).not.toHaveBeenCalled();
+  const prisma = harness(
+    modelRow({ key, endpoint: key, providerInputSchema: null }),
+    null,
+    [],
+  );
+  expect(await seedReviewedProviderRates(prisma as never, [entry])).toBe(1);
+  expect(
+    prisma.modelProviderContract.upsert.mock.calls[0][0].create,
+  ).toMatchObject({
+    inputSchema: {
+      properties: {
+        start_image: { type: 'string' },
+        end_image: { type: 'string' },
+      },
+    },
+    outputSchema: { type: 'string', format: 'uri' },
+    pricing: {
+      rates: [
+        { unitPriceUsd: 0.049, when: { resolution: '480p' } },
+        { unitPriceUsd: 0.197, when: { resolution: '1080p' } },
+      ],
+    },
+  });
+});
+
+it('associates both Kling offers on a fresh install and reuses an existing approved row without resetting it', async () => {
+  const key = 'kwaivgi/kling-v4.5-preview';
+  const logical = { id: 'fal', key: 'fal/kling/v4.5-preview/text-to-video' };
+  const rows = new Map<string, Record<string, unknown>>([
+    [logical.key, logical],
+  ]);
+  const offers = new Map<string, string>();
+  const prisma = {
+    providerRoutingSetting: { findUnique: async () => ({}) },
+    model: {
+      findUnique: async ({ where }: { where: { key: string } }) =>
+        rows.get(where.key) ?? (where.key === key ? null : {}),
+      create: async ({ data }: { data: { key: string } }) =>
+        rows.set(data.key, { id: 'replicate', ...data }),
+      findFirst: async ({ where }: { where: { key: string } }) =>
+        rows.get(where.key),
+      update: async ({ data }: { data: Record<string, unknown> }) =>
+        rows.set(key, { ...rows.get(key), ...data }),
+    },
+    modelProviderOffer: {
+      findUnique: async ({
+        where,
+      }: {
+        where: { modelId_executionModelId: { executionModelId: string } };
+      }) => offers.get(where.modelId_executionModelId.executionModelId),
+      create: async ({
+        data,
+      }: {
+        data: { executionModelId: string; modelId: string };
+      }) => offers.set(data.executionModelId, data.modelId),
+    },
+    $executeRaw: vi.fn(),
+    $transaction: async (run: (tx: unknown) => Promise<number>) => run(prisma),
+  };
+  await seedProviderOfferRegistrations(prisma as never);
+  expect(rows.get(key)).toMatchObject({
+    isPublic: false,
+    isProviderVariant: true,
+    provider: 'replicate',
+    endpoint: key,
+    hasSpeech: true,
+    hasAudioToggle: false,
+  });
+  rows.set(key, {
+    ...rows.get(key),
+    isProviderVariant: false,
+    reviewedProviderContractVersion: 'operator',
+    isActive: false,
+  });
+  await seedProviderOfferRegistrations(prisma as never);
+  await seedProviderOfferAssociations(prisma as never);
+  expect(rows.get(key)).toMatchObject({
+    isProviderVariant: true,
+    reviewedProviderContractVersion: 'operator',
+    isActive: false,
+  });
+  expect([...offers]).toEqual([
+    ['fal', 'fal'],
+    ['replicate', 'fal'],
+  ]);
+  expect(await seedProviderOfferAssociations(prisma as never)).toBe(0);
 });
