@@ -30,6 +30,7 @@ export interface PromptEditorProps {
 
 /** What happened in the prompt bar of the server's HTML, before React. */
 export interface EarlyPrompt {
+  controller: AbortController;
   field?: HTMLTextAreaElement;
   isComposing?: boolean;
   isFocused: boolean;

@@ -73,9 +73,9 @@ export default function PromptEditorField({
     field.removeAttribute('data-prompt-early');
     const early = window.__genfeedEarlyPrompt;
     window.__genfeedEarlyPrompt = undefined;
+    early?.controller.abort();
     if (early?.field) {
       const previous = early.field;
-      early.field = undefined;
       if (previous === field) {
         setIsComposing(Boolean(early.isComposing));
       } else if (!field.value) {
