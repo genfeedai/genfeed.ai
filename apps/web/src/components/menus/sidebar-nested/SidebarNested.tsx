@@ -78,7 +78,7 @@ export default function SidebarNested({
       </div>
 
       {/* Item list */}
-      <div className="scroll-fade-bottom flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin px-3 pt-2">
+      <div className="scroll-fade-y flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin px-3 pt-2">
         <ul className="flex flex-col gap-0.5">
           {items.map((item, index) => {
             const isFirstDynamic =

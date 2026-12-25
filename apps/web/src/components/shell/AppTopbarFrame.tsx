@@ -35,7 +35,14 @@ export default function AppTopbarFrame({
           isBesideMenu ? 'md:pl-6' : 'md:pl-1',
         )}
       >
-        <div className="flex h-full min-w-0 flex-1 items-center gap-1 md:gap-3">
+        <div
+          className={cn(
+            'flex h-full min-w-0 flex-1 items-center gap-1 md:gap-3',
+            // The panel's header starts right after this row.
+            panel && 'md:pr-3',
+          )}
+          data-testid="app-protected-topbar-page"
+        >
           <div
             className={cn(
               'pointer-events-auto flex min-w-0 items-center gap-1 md:gap-1.5',

@@ -207,7 +207,7 @@ export default function LibrarySidebarNav() {
   return (
     <>
       <div className="flex h-full min-h-0 flex-col">
-        <div className="scroll-fade-bottom min-h-0 flex-1 overflow-y-auto px-3 scrollbar-thin">
+        <div className="scroll-fade-y min-h-0 flex-1 overflow-y-auto px-3 scrollbar-thin">
           <ul className="flex flex-col gap-px">
             {LIBRARY_PLACE_MENU_ITEMS.map(renderMenuItem)}
           </ul>

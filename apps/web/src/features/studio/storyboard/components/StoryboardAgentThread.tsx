@@ -58,7 +58,7 @@ export default function StoryboardAgentThread({
           'relative flex min-h-0 flex-1 flex-col',
           isEmpty
             ? 'overflow-hidden'
-            : 'scroll-fade-bottom gap-4 overflow-y-auto px-4 pt-4',
+            : 'scroll-fade-y gap-4 overflow-y-auto px-4 pt-4',
         )}
         role="log"
       >

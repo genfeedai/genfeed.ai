@@ -242,7 +242,7 @@ export default function MenuShared({
                     className={cn(
                       renderAfterNavigation
                         ? 'shrink-0 px-3 pb-2'
-                        : 'scroll-fade-bottom flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin px-3',
+                        : 'scroll-fade-y flex-1 overflow-y-auto overflow-x-hidden scrollbar-thin px-3',
                     )}
                   >
                     {navigationContent}

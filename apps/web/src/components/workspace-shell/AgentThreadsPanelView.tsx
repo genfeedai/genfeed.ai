@@ -591,7 +591,7 @@ export default function AgentThreadsPanelView({
       </div>
 
       <div
-        className="scroll-fade-bottom min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1.5 pt-1"
+        className="scroll-fade-y min-h-0 flex-1 space-y-0.5 overflow-y-auto px-1.5 pt-1"
         data-testid="agent-threads-panel-list"
         ref={listRef}
       >
@@ -662,7 +662,7 @@ export default function AgentThreadsPanelView({
         <div
           // Folded groups are two short rows that never scroll, so only an open
           // one fades out above the account row.
-          className="max-h-[60%] shrink-0 overflow-y-auto px-1.5 py-1 has-[h3>button[aria-expanded=true]]:scroll-fade-bottom"
+          className="max-h-[60%] shrink-0 overflow-y-auto px-1.5 py-1 has-[h3>button[aria-expanded=true]]:scroll-fade-y"
           data-testid="agent-threads-panel-foot"
           ref={footRef}
         >

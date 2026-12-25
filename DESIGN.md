@@ -754,8 +754,11 @@ border and radius. The fill is opaque, so content never shows through the bar.
 Collapsed Studio keeps its inset fill only in Light. The shell has no shadow or
 blur and never changes size or animates on its own.
 
-A scroll area above a fixed footer or prompt bar carries `scroll-fade-bottom`:
-its last 32px fade out, so no row or line is sliced by the footer's edge. The
+A scroll area between a header and a footer carries `scroll-fade-y`: its first
+and last 32px fade out, so no row or line is sliced by either edge. The top fades
+only once the area is scrolled, and the scrollbar stays opaque. An area with
+sticky headings of its own uses `scroll-fade-bottom`. Under the pinned page header
+`PageHeader` draws the same fade as a strip. Each
 utility also sets the matching bottom padding, so the last item is fully readable
 at the end of the scroll; do not add another bottom padding. The footer sits
 below the scroll area, never over it, and paints no fade of its own.

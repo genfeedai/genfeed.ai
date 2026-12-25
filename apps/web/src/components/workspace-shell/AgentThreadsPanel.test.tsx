@@ -255,13 +255,13 @@ describe('AgentThreadsPanel', () => {
     renderPanel();
 
     expect(screen.getByTestId('agent-threads-panel-list')).toHaveClass(
-      'scroll-fade-bottom',
+      'scroll-fade-y',
     );
     // The foot only scrolls once a group is open.
     const foot = screen.getByTestId('agent-threads-panel-foot');
-    expect(foot).not.toHaveClass('scroll-fade-bottom');
+    expect(foot).not.toHaveClass('scroll-fade-y');
     expect(foot).toHaveClass(
-      'has-[h3>button[aria-expanded=true]]:scroll-fade-bottom',
+      'has-[h3>button[aria-expanded=true]]:scroll-fade-y',
     );
   });
 

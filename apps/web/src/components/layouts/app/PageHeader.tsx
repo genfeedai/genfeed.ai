@@ -77,51 +77,64 @@ export default function PageHeader({
   // inline `display: none`. Only visible content may show the header,
   // otherwise the last route's hidden title leaves an empty band on top.
   return (
-    <div
-      ref={rootRef}
-      className={cn(
-        "@container hidden shrink-0 bg-background px-5 pb-1 pt-5 sm:px-6 has-[[data-testid=page-header-title]:not([style*='display:_none'])]:block",
-        isPinned && 'sticky top-0 z-20',
-      )}
-      data-testid="page-header"
-    >
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2 @max-[640px]:justify-start @max-[640px]:gap-x-2">
-        <div
-          className="min-w-0 flex-1 basis-40 @max-[640px]:min-w-min @max-[640px]:max-w-full @max-[640px]:basis-32"
-          data-testid="page-header-title-slot"
-          ref={onTitleElement}
-        />
-        <div
-          className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 @max-[640px]:contents"
-          data-testid="page-header-actions"
-        >
-          <div
-            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 empty:hidden @max-[640px]:contents"
-            data-testid="page-header-icon-actions"
-            ref={onIconActionsElement}
-          />
-          <div
-            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden @max-[640px]:contents"
-            data-testid="page-header-secondary"
-            ref={onSecondaryElement}
-          />
-          <div
-            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden @max-[640px]:order-3 @max-[640px]:justify-start"
-            data-testid="page-header-controls"
-            ref={onControlsElement}
-          />
-          <div
-            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden @max-[640px]:order-1"
-            data-testid="page-header-primary"
-            ref={onPrimaryElement}
-          />
-        </div>
-      </div>
+    <>
       <div
-        className="flex items-center justify-between gap-x-3 gap-y-2 has-[>*:not(:empty):not([style*='display:_none'])]:mt-3 @max-[640px]:flex-col @max-[640px]:items-stretch"
-        data-testid="page-header-tools"
-        ref={onToolsElement}
-      />
-    </div>
+        ref={rootRef}
+        className={cn(
+          "@container hidden shrink-0 bg-background px-5 pb-1 pt-5 sm:px-6 has-[[data-testid=page-header-title]:not([style*='display:_none'])]:block",
+          isPinned && 'sticky top-0 z-20',
+        )}
+        data-testid="page-header"
+      >
+        <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2 @max-[640px]:justify-start @max-[640px]:gap-x-2">
+          <div
+            className="min-w-0 flex-1 basis-40 @max-[640px]:min-w-min @max-[640px]:max-w-full @max-[640px]:basis-32"
+            data-testid="page-header-title-slot"
+            ref={onTitleElement}
+          />
+          <div
+            className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 @max-[640px]:contents"
+            data-testid="page-header-actions"
+          >
+            <div
+              className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 empty:hidden @max-[640px]:contents"
+              data-testid="page-header-icon-actions"
+              ref={onIconActionsElement}
+            />
+            <div
+              className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden @max-[640px]:contents"
+              data-testid="page-header-secondary"
+              ref={onSecondaryElement}
+            />
+            <div
+              className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden @max-[640px]:order-3 @max-[640px]:justify-start"
+              data-testid="page-header-controls"
+              ref={onControlsElement}
+            />
+            <div
+              className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden @max-[640px]:order-1"
+              data-testid="page-header-primary"
+              ref={onPrimaryElement}
+            />
+          </div>
+        </div>
+        <div
+          className="flex items-center justify-between gap-x-3 gap-y-2 has-[>*:not(:empty):not([style*='display:_none'])]:mt-3 @max-[640px]:flex-col @max-[640px]:items-stretch"
+          data-testid="page-header-tools"
+          ref={onToolsElement}
+        />
+      </div>
+      {/* Fades the page out under the pinned header. It sits below a pinned
+        table header (`z-10` and up), which stays crisp. */}
+      {isPinned ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none sticky top-[var(--pinned-topbar-height,0px)] z-[5] h-0 shrink-0"
+          data-testid="page-header-fade"
+        >
+          <div className="scroll-fade-strip" />
+        </div>
+      ) : null}
+    </>
   );
 }
