@@ -1,4 +1,5 @@
 import { IngredientStatus } from '@genfeedai/contracts';
+import { EXTENSION_REPLY_IMAGE_MODEL } from '@genfeedai/contracts/constants/system-model-pins.constant';
 import {
   REPLY_VARIANT_TONES,
   TEXT_ACTION_MODES,
@@ -980,7 +981,7 @@ async function generateReplyWithMedia(
     const imageResponse = await workspaceFetch(`${API_BASE}/images`, {
       body: JSON.stringify({
         height: 1024,
-        model: 'gpt-image-1',
+        model: EXTENSION_REPLY_IMAGE_MODEL,
         outputs: 1,
         text: imagePrompt,
         width: 1024,

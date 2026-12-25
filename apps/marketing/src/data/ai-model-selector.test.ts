@@ -1,6 +1,7 @@
 import type { PublicModelCatalogItem } from '@public/models/models-loader';
 import { describe, expect, it } from 'vitest';
 import {
+  MODEL_EXAMPLES,
   matchesOrientation,
   modelSelectorJsonLd,
   selectModels,
@@ -28,6 +29,12 @@ function model(
 }
 
 describe('AI model selector', () => {
+  it('keeps each provider example attached to its original model', () => {
+    for (const [key, example] of Object.entries(MODEL_EXAMPLES)) {
+      expect(new URL(example.source).pathname).toBe(`/${key}`);
+    }
+  });
+
   it('requires a recorded matching ratio and excludes other output formats', () => {
     const models = [
       model('portrait', { aspectRatios: ['9:16'] }),
