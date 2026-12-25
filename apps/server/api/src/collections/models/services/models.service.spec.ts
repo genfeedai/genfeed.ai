@@ -1124,6 +1124,7 @@ describe('ModelsService', () => {
     );
     const data = modelDelegate.update.mock.calls.at(-1)?.[0]?.data;
     expect(data).toMatchObject({
+      operatorOverriddenFields: ['hasSpeech', 'maxReferences'],
       providerPricingSyncedAt: lastSeenAt,
       providerCostUsd: null,
       hasAudioToggle: false,
