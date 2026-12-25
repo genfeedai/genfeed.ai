@@ -1,13 +1,8 @@
 import type { BaseNodeData } from './base';
 import type { ProviderType, SelectedModel } from './providers';
 
-export type ImageModel = 'nano-banana' | 'nano-banana-pro' | 'nano-banana-2';
-export type VideoModel =
-  | 'veo-3.1-fast'
-  | 'veo-3.1'
-  | 'seedance-2.0'
-  | 'seedance-2.0-fast'
-  | 'seedance-2.5';
+export type ImageModel = SelectedModel['modelId'];
+export type VideoModel = SelectedModel['modelId'];
 export type AspectRatio =
   | '1:1'
   | '16:9'
@@ -108,7 +103,7 @@ export interface VideoGenNodeData extends BaseNodeData {
   jobId: string | null;
 }
 
-export type TextModel = 'meta-llama-3.1-405b-instruct' | 'claude-4.5-sonnet';
+export type TextModel = SelectedModel['modelId'];
 
 export interface LLMNodeData extends BaseNodeData {
   // Inputs from connections

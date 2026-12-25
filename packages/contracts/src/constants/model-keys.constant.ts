@@ -198,3 +198,8 @@ export const MODEL_KEYS = {
 } as const;
 
 export type ModelKeyValue = (typeof MODEL_KEYS)[keyof typeof MODEL_KEYS];
+
+/** Older workflow editors persist the model name separately from its provider. */
+export function workflowModelShortKey(key: ModelKeyValue): string {
+  return key.slice(key.lastIndexOf('/') + 1);
+}

@@ -32,7 +32,6 @@
     "apps/server/workers/src/services/fal-seedance-pricing.util.ts": 6,
     "packages/contracts/src/api-types/contracts/generation-brief-compiler.contract.ts": 1,
     "packages/contracts/src/api-types/contracts/video-generation-brief-compiler.contract.ts": 1,
-    "packages/contracts/src/types/nodes/ai-nodes.ts": 1,
     "packages/helpers/src/crun-input-contract.helper.ts": 2,
     "packages/pricing/src/provider-pricing.ts": 11,
     "packages/props/trends/trends-page.props.ts": 1

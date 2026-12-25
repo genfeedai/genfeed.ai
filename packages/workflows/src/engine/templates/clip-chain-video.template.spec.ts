@@ -935,6 +935,21 @@ describe('ClipChainVideoTemplate', () => {
   });
 
   describe('buildClipChainVideoTemplate', () => {
+    it.each([undefined, 'veo-3.1', 'google/veo-3.1', 'new-provider/new-model'])(
+      'keeps the existing default or the supplied video key %s on every clip',
+      (model) => {
+        const template = buildClipChainVideoTemplate({
+          videoConfig: { model },
+        });
+        const clips = template.nodes.filter((node) =>
+          isActionNode(node, 'videoGen'),
+        );
+        expect(clips.map((clip) => actionParameters(clip).model)).toEqual(
+          Array(DEFAULT_CLIP_CHAIN_SEGMENT_COUNT).fill(model ?? 'veo-3.1-fast'),
+        );
+      },
+    );
+
     it('rejects fewer than 2 segments', () => {
       expect(() => buildClipChainVideoTemplate({ segmentCount: 1 })).toThrow(
         'at least 2',
