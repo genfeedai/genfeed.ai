@@ -207,6 +207,30 @@ const VIDEO_TRANSLATION_OPENAPI: SchemaFixture['openapi'] = {
 };
 
 export const HEYGEN_SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
+  'heygen/heygen-video-1': {
+    schemaFamily: 'heygen-video-v3',
+    openapi: {
+      openapi: '3.1.0',
+      components: {
+        schemas: {
+          Input: {
+            type: 'object',
+            required: ['prompt', 'resolution', 'duration'],
+            properties: {
+              prompt: { type: 'string', minLength: 1, maxLength: 5000 },
+              prompt_enhancement: { const: 'disabled', type: 'string' },
+              image: { type: 'string', format: 'uri' },
+              duration: { type: 'integer', minimum: 5, maximum: 15 },
+              resolution: { type: 'string', enum: ['480p', '768p', '1080p', '2k'] },
+              aspect_ratio: { type: 'string', enum: ['21:9','16:9','4:3','1:1','3:4','9:16'] },
+              seed: { type: 'integer', minimum: 0, maximum: 4294967295 },
+            },
+          },
+          Output: AVATAR_VIDEO_OUTPUT,
+        },
+      },
+    },
+  },
   'heygen/avatar': {
     openapi: PHOTO_ANIMATION_OPENAPI,
     schemaFamily: 'heygen-image-v3',

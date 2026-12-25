@@ -10,7 +10,7 @@ const HEYGEN_VIDEO_MAX_IMAGES = 9;
 const HEYGEN_VIDEO_MAX_VIDEOS = 3;
 const HEYGEN_VIDEO_MAX_REFERENCES = 12;
 
-const HEYGEN_VIDEO_RESOLUTIONS = ['480p', '768p'] as const;
+const HEYGEN_VIDEO_RESOLUTIONS = ['480p', '768p', '1080p', '2k'] as const;
 const HEYGEN_VIDEO_ASPECT_RATIOS = [
   '21:9',
   '16:9',

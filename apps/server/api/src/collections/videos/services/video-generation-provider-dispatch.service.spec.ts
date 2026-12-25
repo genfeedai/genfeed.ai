@@ -316,6 +316,18 @@ describe('VideoGenerationProviderDispatchService', () => {
     expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
   });
 
+  it('sends the priced first frame, duration and spoken dialogue to direct HeyGen', async () => {
+    heyGenService.submitModelVideo.mockResolvedValue('accepted');
+    const prompt = 'She says "Bonjour" as the train arrives.';
+    await service.dispatch(buildParams({
+      isRoutedOffer: true, model: MODEL_KEYS.HEYGEN_VIDEO, modelProvider: ModelProvider.HEYGEN,
+      promptParams: { prompt, image: 'https://example.org/first.jpg', duration: 10, resolution: '1080p', seed: 0 },
+    }));
+    expect(heyGenService.submitModelVideo).toHaveBeenCalledWith(expect.objectContaining({
+      prompt, imageUrls: ['https://example.org/first.jpg'], duration: 10, resolution: '1080p', seed: 0,
+    }));
+  });
+
   it('routes HeyGen Video through HeyGen and not Replicate', async () => {
     heyGenService.submitModelVideo.mockResolvedValue(
       'https://heygen.example.com/video.mp4',

@@ -688,6 +688,13 @@ describe('direct-provider (HeyGen, ElevenLabs) rate sheet entries', () => {
     return { create, prisma, profile };
   }
 
+  it('registers the priced HeyGen Video 1 contract for first frames and dialogue', async () => {
+    const {create, profile} = await seededProfile('heygen/heygen-video-1');
+    expect(create.schemaFamily).toBe('heygen-video-v3');
+    expect(create.inputSchema.properties.image.format).toBe('uri');
+    expect(profile.reviewedPricing?.rates.map(rate=>rate.unitPriceUsd)).toEqual([0.02,0.035,0.075,0.075]);
+  });
+
   it('seeds HeyGen from the shipped schema fixtures without an observed contract', async () => {
     const { create, prisma } = await seededProfile('heygen/heygen-voice-1');
 
