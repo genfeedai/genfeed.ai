@@ -1120,8 +1120,7 @@ describe('DesktopCliAgentRuntimeService', () => {
       }
     });
 
-    it('cancels the pending permission when its live access check fails', async () => {
-      const service = createService();
+    const askPermission = async (service: DesktopCliAgentRuntimeService) => {
       const broker = Reflect.get(
         service,
         'permissionBroker',
@@ -1141,6 +1140,12 @@ describe('DesktopCliAgentRuntimeService', () => {
         turnId: 'turn-hold1',
         workspaceRoot: null,
       });
+      return { pending, requestId };
+    };
+
+    it('cancels the pending permission when its live access check fails', async () => {
+      const service = createService();
+      const { pending, requestId } = await askPermission(service);
       cloud.renewLocalTurn = async () => {
         throw new DesktopCloudResponseError(403, 'Denied');
       };
@@ -1154,6 +1159,55 @@ describe('DesktopCliAgentRuntimeService', () => {
         ).toBe('expired');
         expect(await pending).toEqual({ outcome: { outcome: 'cancelled' } });
         expect(child.killedWith).toEqual(['tree']);
+      } finally {
+        service.dispose();
+      }
+    });
+
+    it('keeps a permission pending through a transient error until a fresh renewal succeeds', async () => {
+      const service = createService({ holdRenewMs: 50 });
+      const { pending, requestId } = await askPermission(service);
+      let offline = true;
+      cloud.renewLocalTurn = async () => {
+        if (offline) {
+          offline = false;
+          throw new TypeError('Connection interrupted');
+        }
+        return HELD;
+      };
+      try {
+        expect(
+          await service.respondPermission({
+            decision: 'allow-once',
+            requestId,
+            turnId: 'turn-hold1',
+          }),
+        ).toBe('allowed-once');
+        expect(await pending).toEqual({
+          outcome: { outcome: 'selected', optionId: 'allow' },
+        });
+      } finally {
+        service.dispose();
+      }
+    });
+
+    it('ends the renderer turn when access is lost while the final live batch drains', async () => {
+      const batch = Promise.withResolvers<typeof HELD>();
+      let sending = false;
+      cloud.sendLocalTurnBatch = async () => {
+        sending = true;
+        return batch.promise;
+      };
+      const service = createService();
+      try {
+        await startTurn(service);
+        await waitFor(() => sending);
+        reply();
+        await waitFor(() => !service.hasActiveTurns());
+        batch.reject(new DesktopCloudResponseError(403, 'Denied'));
+        await waitForTerminalEvent();
+        expect(turnError()?.code).toBe('cancelled');
+        expect(appended).toEqual([]);
       } finally {
         service.dispose();
       }

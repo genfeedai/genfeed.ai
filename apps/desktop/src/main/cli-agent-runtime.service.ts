@@ -438,7 +438,7 @@ export class DesktopCliAgentRuntimeService {
     const turn = this.turns.get(response.turnId);
     if (
       !turn ||
-      !(await turn.hold.confirmAccess()) ||
+      !(await turn.hold.confirmPermission()) ||
       !turn.isCurrent() ||
       turn.isFinished
     )
@@ -883,8 +883,17 @@ export class DesktopCliAgentRuntimeService {
     // Saving the reply takes the kept cards with it, so read them one last
     // time before.
     await Promise.all([turn.cards.readFinal(), liveFeedClosed]);
-    if (!turn.isCurrent() || !turn.hold.canSave) {
+    if (!turn.isCurrent()) {
       turn.hold.stop();
+      return;
+    }
+    if (!turn.hold.canSave) {
+      void turn.hold.release();
+      turn.emit({
+        type: 'error',
+        code: 'cancelled',
+        message: 'Access ended before the reply could be saved.',
+      });
       return;
     }
 

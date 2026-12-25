@@ -42,6 +42,7 @@ export class CliAgentTurnHold {
   private lostAccess = false;
   private endTurn: (() => void) | null = null;
   private deadline = 0;
+  private readonly waitingForRenewal = new Set<(granted: boolean) => void>();
   private watchdog: NodeJS.Timeout | undefined;
   private timer: NodeJS.Timeout | null;
 
@@ -73,6 +74,8 @@ export class CliAgentTurnHold {
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    for (const resolve of this.waitingForRenewal) resolve(false);
+    this.waitingForRenewal.clear();
     clearTimeout(this.watchdog);
   }
 
@@ -113,9 +116,20 @@ export class CliAgentTurnHold {
     this.watchdog = setTimeout(() => this.end(), deadline - Date.now());
   }
 
-  /** Answers require a successful check of their own, even during the grace period. */
+  /** Keep the dialog submission pending across a transport failure. Only a
+   * renewal begun after the answer can release it, and stopping cancels it. */
+  async confirmPermission(): Promise<boolean> {
+    if (await this.confirmAccess()) return Boolean(this.timer);
+    if (!this.timer) return false;
+    const renewed = await new Promise<boolean>((resolve) => {
+      this.waitingForRenewal.add(resolve);
+    });
+    return renewed && Boolean(this.timer);
+  }
+
   async confirmAccess(): Promise<boolean> {
     if (!this.timer) return false;
+    const waiting = [...this.waitingForRenewal];
     const sentAt = Date.now();
     if (sentAt >= this.deadline) {
       this.end();
@@ -132,6 +146,10 @@ export class CliAgentTurnHold {
       this.apply(state);
       if (this.hasEnded) return false;
       this.extend(sentAt);
+      for (const resolve of waiting) {
+        this.waitingForRenewal.delete(resolve);
+        resolve(true);
+      }
       return true;
     } catch (error) {
       if (this.timer && isAccessDenied(error)) this.end();

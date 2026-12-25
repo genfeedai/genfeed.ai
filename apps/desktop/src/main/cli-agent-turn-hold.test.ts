@@ -56,6 +56,23 @@ describe('CliAgentTurnHold', () => {
     }
   });
 
+  it('drops a waiting permission decision at the offline deadline', async () => {
+    jest.useFakeTimers();
+    const hold = makeHold(async () => {
+      throw new TypeError('offline');
+    });
+    try {
+      const confirmed = hold.confirmPermission();
+      await Promise.resolve();
+      await Promise.resolve();
+      jest.advanceTimersByTime(20_000);
+      expect(await confirmed).toBe(false);
+    } finally {
+      hold.stop();
+      jest.useRealTimers();
+    }
+  });
+
   it('extends the deadline only on fresh success and refuses an offline answer', async () => {
     jest.useFakeTimers();
     let connected = true;
