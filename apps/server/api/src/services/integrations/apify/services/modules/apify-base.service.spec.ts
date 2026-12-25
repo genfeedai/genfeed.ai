@@ -12,6 +12,9 @@ import { HttpService } from '@nestjs/axios';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { of, throwError } from 'rxjs';
 
+// The unit setup replaces axios, so isAxiosError would never recognise an error.
+vi.unmock('axios');
+
 const ACCOUNT_LIMIT_ERROR = {
   isAxiosError: true,
   message: 'Request failed with status code 403',
