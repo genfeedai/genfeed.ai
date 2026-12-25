@@ -216,18 +216,16 @@ export class PostAnalyticsCollectionStateService
     if (!target.attemptKey) {
       return;
     }
-    const where = {
-      ...scopedWhere(target.organizationId, {
-        brandId: target.brandId,
-        id: target.id,
-        parentId: null,
-        platform: target.platform,
-      }),
+    const missedPost = {
       analyticsCollectionAttemptKey: target.attemptKey,
+      brandId: target.brandId,
+      id: target.id,
+      parentId: null,
+      platform: target.platform,
     };
     const post = await this.prisma.post.findFirst({
       select: { missingFromPlatformSince: true, removedFromPlatformAt: true },
-      where,
+      where: scopedWhere(target.organizationId, missedPost),
     });
     if (!post) {
       return;
@@ -257,7 +255,7 @@ export class PostAnalyticsCollectionStateService
         missingFromPlatformSince: missingSince,
         removedFromPlatformAt: removedAt,
       },
-      where,
+      where: scopedWhere(target.organizationId, missedPost),
     });
     if (removedAt && !post.removedFromPlatformAt) {
       await this.dropPublicResponses();
