@@ -84,14 +84,16 @@ export class ProcessSupervisor {
   }
 
   stop(reason) {
-    this.reason ??= reason;
+    if (this.reason !== undefined) return;
+    this.reason = reason;
     for (const record of this.children) {
-      for (const signal of ['SIGTERM', 'SIGKILL']) {
-        try {
-          process.kill(-record.child.pid, signal);
-        } catch (error) {
-          if (error.code !== 'ESRCH') record.killError = error;
-        }
+      if (!record.child.pid) continue; // Failed spawn, reported on close.
+      // Cancellation is immediate for the whole group. A preceding SIGTERM
+      // can leave an exiting group that rejects the second signal with EPERM.
+      try {
+        process.kill(-record.child.pid, 'SIGKILL');
+      } catch (error) {
+        if (error.code !== 'ESRCH') record.killError = error;
       }
     }
   }

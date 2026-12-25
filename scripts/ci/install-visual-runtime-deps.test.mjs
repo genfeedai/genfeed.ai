@@ -450,6 +450,46 @@ for (const signal of ['SIGTERM', 'SIGINT'])
     );
   });
 
+test('cancellation completes when an exiting group rejects further signals', async (t) => {
+  const supervisor = new ProcessSupervisor();
+  const work = supervisor.run(process.execPath, [
+    '-e',
+    'process.stdout.write("ready");setTimeout(()=>process.exit(1),5000)',
+  ]);
+  const [{ child }] = supervisor.children;
+  await once(child.stdout, 'data');
+  const kill = process.kill.bind(process);
+  let exiting = false;
+  t.mock.method(process, 'kill', (group, signal) => {
+    assert.equal(group, -child.pid);
+    // A group that is exiting but has not been reaped can report EPERM.
+    if (exiting)
+      throw Object.assign(new Error('kill EPERM'), { code: 'EPERM' });
+    exiting = kill(group, signal);
+    return exiting;
+  });
+  supervisor.stop(new Error('cancelled'));
+  supervisor.stop(new Error('installer cleanup'));
+  const exit = await work;
+  await supervisor.close();
+  assert.equal(exit.signal, 'SIGKILL');
+  assert.equal(supervisor.reason.message, 'cancelled');
+  assert.equal(supervisor.children.size, 0);
+});
+
+test('a permission failure signalling a live group rejects the operation', async (t) => {
+  const supervisor = new ProcessSupervisor();
+  const work = supervisor.run(process.execPath, ['-e', 'process.exit(0)']);
+  const denied = Object.assign(new Error('kill EPERM'), { code: 'EPERM' });
+  t.mock.method(process, 'kill', () => {
+    throw denied;
+  });
+  supervisor.stop(new Error('cancelled'));
+  await assert.rejects(work, (error) => error === denied);
+  await supervisor.close();
+  assert.equal(supervisor.children.size, 0);
+});
+
 test('one actual failed child terminates active siblings before installer cleanup', async () => {
   const supervisor = new ProcessSupervisor();
   let activeAtCleanup;
