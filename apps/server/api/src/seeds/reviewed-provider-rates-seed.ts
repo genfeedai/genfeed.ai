@@ -149,6 +149,44 @@ const FAL_GPT_IMAGE_2_6_INPUT_SCHEMA = {
 
 /** Input schemas the pre-sheet seeds shipped, for rows that have none yet. */
 const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
+  // The fal adapter picks the image endpoint for either frame. Ship both
+  // shapes so a fresh database can quote the fallback before discovery runs.
+  'kling/v4.5-preview/text-to-video': {
+    schemaFamily: 'video-text-v1',
+    openapi: {
+      openapi: '3.1.0',
+      components: {
+        schemas: {
+          Input: {
+            type: 'object',
+            required: ['prompt'],
+            properties: {
+              prompt: { type: 'string', maxLength: 52000 },
+              resolution: {
+                type: 'string',
+                enum: ['480p', '1080p'],
+                default: '1080p',
+              },
+              duration: {
+                type: 'integer',
+                minimum: 3,
+                maximum: 45,
+                default: 10,
+              },
+              aspect_ratio: {
+                type: 'string',
+                enum: ['auto', '16:9', '9:16', '1:1', '4:3', '3:4', '21:9'],
+              },
+              enable_safety_checker: { type: 'boolean', default: true },
+              start_image_url: { type: 'string', format: 'uri' },
+              end_image_url: { type: 'string', format: 'uri' },
+            },
+          },
+          Output: { ...FAL_VIDEO_OUTPUT, required: ['video'] },
+        },
+      },
+    },
+  },
   [KLING_45_OFFER.endpoint]: {
     schemaFamily: 'replicate-video-v1',
     openapi: {

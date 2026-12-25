@@ -91,16 +91,37 @@ describe.skipIf(!connectionString)(
       ]);
     }
 
-    it('registers the Fliq and fal models once, with Fliq off', async () => {
+    it('registers the provider models once, with Replicate Kling hidden and Fliq off', async () => {
       const result = await inRolledBackDatabase(async (db, seed) => ({
         first: await seedProviderOfferRegistrations(seed),
         second: await seedProviderOfferRegistrations(seed),
         state: await seedanceRegistration(db),
+        kling: await db.model.findUnique({
+          where: { key: 'kwaivgi/kling-v4.5-preview' },
+          select: {
+            isActive: true,
+            isPublic: true,
+            isProviderVariant: true,
+            provider: true,
+            hasSpeech: true,
+            hasAudioToggle: true,
+            maxReferences: true,
+          },
+        }),
       }));
 
-      // Two switches, five BeatAPI models, five Fliq models and seven fal models.
+      // Two switches, five BeatAPI models, five Fliq, seven fal and one Replicate.
       expect(result).toEqual({
-        first: 19,
+        first: 20,
+        kling: {
+          isActive: true,
+          isPublic: false,
+          isProviderVariant: true,
+          provider: 'replicate',
+          hasSpeech: true,
+          hasAudioToggle: false,
+          maxReferences: 1,
+        },
         second: 0,
         state: [
           { isActive: false },
@@ -111,6 +132,89 @@ describe.skipIf(!connectionString)(
             provider: 'fliq',
           },
         ],
+      });
+    });
+
+    it('reuses an approved public Kling 4.5 row and routes both keys after two syncs', async () => {
+      setRuntimeMarginMultiplier(1.5);
+      await inRolledBackDatabase(async (db, seed) => {
+        const endpoint = 'kling/v4.5-preview/text-to-video';
+        const logical = 'fal/kling/v4.5-preview/text-to-video';
+        const key = 'kwaivgi/kling-v4.5-preview';
+        await db.model.create({
+          data: {
+            key: logical,
+            endpoint,
+            label: 'Kling 4.5 Preview',
+            category: 'video',
+            provider: 'fal',
+          },
+        });
+        await seedProviderOfferRegistrations(seed);
+        const rates = REVIEWED_RATE_SHEET_ENTRIES.filter(
+          (row) => row.endpoint === key || row.endpoint === endpoint,
+        );
+        expect(await seedReviewedProviderRates(seed, rates)).toBe(2);
+        const approved = await db.model.update({
+          where: { key },
+          data: {
+            isPublic: true,
+            isProviderVariant: false,
+            reviewedBy: 'operator',
+            reviewStatus: 'approved',
+            isDiscovered: true,
+          },
+        });
+        await db.modelProviderContract.updateMany({
+          where: { modelId: approved.id },
+          data: { reviewedBy: 'operator' },
+        });
+        for (let pass = 0; pass < 2; pass++) {
+          expect(await seedProviderOfferRegistrations(seed)).toBe(0);
+          expect(await seedReviewedProviderRates(seed, rates)).toBe(0);
+          expect(await seedProviderOfferAssociations(seed)).toBe(
+            pass === 0 ? 3 : 0,
+          );
+        }
+        expect(await db.model.findUnique({ where: { key } })).toMatchObject({
+          id: approved.id,
+          reviewedProviderContractVersion:
+            approved.reviewedProviderContractVersion,
+          reviewStatus: 'approved',
+          reviewedBy: 'operator',
+          isPublic: true,
+          isProviderVariant: true,
+        });
+        expect(
+          await db.model.count({
+            where: {
+              key: { in: [key, logical] },
+              isPublic: true,
+              isProviderVariant: false,
+            },
+          }),
+        ).toBe(1);
+        for (const requested of [key, logical]) {
+          const quote = await findModelProviderOfferQuote(
+            seed,
+            requested,
+            undefined,
+            {
+              duration: 10,
+              providerInput: {
+                prompt: 'Ocean waves',
+                duration: 10,
+                resolution: '1080p',
+                [requested === key ? 'start_image' : 'start_image_url']:
+                  'https://example.org/first.jpg',
+              },
+            },
+          );
+          expect(quote?.routedDispatch).toMatchObject({
+            provider: 'replicate',
+            fallback: { provider: 'fal', providerCostUsd: 2.46 },
+          });
+        }
       });
     });
 
@@ -368,10 +472,10 @@ describe.skipIf(!connectionString)(
         };
       });
 
-      // The BeatAPI switch and models, four Fliq models and seven fal models are new; the
+      // The BeatAPI switch and models, four Fliq, seven fal and one Replicate are new. The
       // operator's Fliq switch and Seedance 2.0 model state survive.
       expect(result).toEqual({
-        written: 17,
+        written: 18,
         state: [
           { isActive: true },
           {
