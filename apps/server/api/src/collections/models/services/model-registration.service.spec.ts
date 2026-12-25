@@ -359,3 +359,28 @@ describe('ModelRegistrationService.listCallableGenerationModels', () => {
     expect(findMany).not.toHaveBeenCalled();
   });
 });
+
+it('keeps saved Kling Replicate selections callable only through their enabled logical model', async () => {
+  const { modelsService, orgSettingsService, service } = makeService();
+  const key = 'kwaivgi/kling-v4.5-preview';
+  const variant = makeModel({
+    key,
+    isProviderVariant: true,
+    provider: 'replicate',
+  });
+  const logical = makeModel({
+    key: 'fal/kling/v4.5-preview/text-to-video',
+    id: 'logical',
+  });
+  modelsService.findOne.mockImplementation(async ({ key: requested }) =>
+    requested === key ? variant : requested === logical.key ? logical : null,
+  );
+  orgSettingsService.resolveEnabledModelIds.mockResolvedValue(['logical']);
+  await expect(
+    service.validateModelForOrg(key, organizationId),
+  ).resolves.toEqual(variant);
+  orgSettingsService.resolveEnabledModelIds.mockResolvedValue(['unrelated']);
+  await expect(
+    service.validateModelForOrg(key, organizationId),
+  ).rejects.toThrow(ForbiddenException);
+});

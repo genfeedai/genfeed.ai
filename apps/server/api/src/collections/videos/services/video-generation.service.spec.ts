@@ -471,6 +471,58 @@ describe('VideoGenerationService', () => {
     vi.clearAllMocks();
   });
 
+  it.each([true, false])(
+    'keeps sound and both frames in the logical Kling request with harness %s',
+    async (harness) => {
+      const { service, modelRegistrationService, falService } = createService();
+      const model = 'fal/kling/v4.5-preview/text-to-video';
+      modelRegistrationService.validateModelForOrg.mockResolvedValue({
+        provider: ModelProvider.FAL,
+        category: ModelCategory.VIDEO,
+        endpoint: model.slice(4),
+      });
+      await service.generateVideo(
+        buildUser(),
+        baseDto({
+          model,
+          harness,
+          duration: 10,
+          resolution: '1080p',
+          references: ['start'],
+          endFrame: 'end',
+          sounds: ['waves'],
+          speech: 'Come aboard.',
+        }),
+        buildRequest(),
+      );
+      const [endpoint, input] = falService.submitQueuedMedia.mock.calls[0];
+      expect(endpoint).toBe('kling/v4.5-preview/image-to-video');
+      expect(input).toMatchObject({
+        duration: 10,
+        resolution: '1080p',
+        start_image_url: expect.stringContaining('start'),
+        end_image_url: expect.stringContaining('end'),
+      });
+      expect(input.prompt).toContain('waves');
+      expect(input.prompt).toContain('Come aboard.');
+    },
+  );
+  it('refuses silent Kling 4.5 on the logical model before admission', async () => {
+    const { service, modelRegistrationService } = createService();
+    const model = 'fal/kling/v4.5-preview/text-to-video';
+    modelRegistrationService.validateModelForOrg.mockResolvedValue({
+      category: ModelCategory.VIDEO,
+      provider: ModelProvider.FAL,
+      endpoint: model.slice(4),
+    });
+    await expect(
+      service.generateVideo(
+        buildUser(),
+        baseDto({ model, isAudioEnabled: false }),
+        buildRequest(),
+      ),
+    ).rejects.toThrow('always generates sound');
+  });
   describe('registry video with native sound and no audio switch', () => {
     const model = 'kwaivgi/kling-v4.5-preview';
     function approvedVideo() {

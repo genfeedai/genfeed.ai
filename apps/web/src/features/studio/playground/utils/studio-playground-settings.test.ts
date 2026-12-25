@@ -14,6 +14,7 @@ import {
   getStudioResolutions,
   resolveAspectDimensions,
   resolveIngredientFormat,
+  resolveModelKey,
   STUDIO_ASPECT_RATIOS,
 } from './studio-playground-settings';
 
@@ -249,6 +250,29 @@ describe('buildStudioPromptData', () => {
     expect(promptData.format).toBe(IngredientFormat.LANDSCAPE);
   });
 
+  it('submits sound for the logical Kling model and preserves its hidden saved key', () => {
+    const settings = {
+      ...getDefaultStudioPlaygroundSettings('video'),
+      modelKey: 'fal/kling/v4.5-preview/text-to-video',
+      speech: 'Come aboard.',
+    };
+    expect(
+      buildStudioPromptData({
+        brandId: 'brand',
+        promptText: 'A boat',
+        type: 'video',
+        settings,
+      }),
+    ).toMatchObject({ isAudioEnabled: true, speech: 'Come aboard.' });
+    const saved = { ...settings, modelKey: 'kwaivgi/kling-v4.5-preview' };
+    expect(
+      resolveModelKey(
+        saved,
+        [{ key: 'other' }, { key: settings.modelKey }] as never,
+        true,
+      ),
+    ).toBe(saved.modelKey);
+  });
   it('submits native sound on a registry video without a mute switch', () => {
     const key = 'kwaivgi/kling-v4.5-preview';
     expect(

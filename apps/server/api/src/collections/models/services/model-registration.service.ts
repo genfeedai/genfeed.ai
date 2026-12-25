@@ -1,6 +1,7 @@
 import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
+import { KLING_45_OFFER } from '@genfeedai/contracts/constants';
 import {
   CALLABLE_GENERATION_MODEL_TYPES,
   type CallableGenerationModel,
@@ -83,7 +84,19 @@ export class ModelRegistrationService {
         throw new ForbiddenException('No models enabled for this workspace');
       }
 
-      if (!enabledModelIds.includes(model.id)) {
+      // Saved workflows retain the Replicate key and its native input contract.
+      // Once associated, workspace visibility belongs to the logical row.
+      const selection =
+        model.isProviderVariant &&
+        !model.organizationId &&
+        model.key === KLING_45_OFFER.executionModelKey &&
+        model.provider === KLING_45_OFFER.provider
+          ? await this.modelsService.findOne({
+              key: KLING_45_OFFER.modelKey,
+              organizationId: null,
+            })
+          : model;
+      if (!selection || !enabledModelIds.includes(selection.id)) {
         throw new ForbiddenException('Model not enabled for this organization');
       }
     }

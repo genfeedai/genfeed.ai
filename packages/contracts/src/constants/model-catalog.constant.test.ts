@@ -33,12 +33,29 @@ import {
   UNIFIED_MODEL_CATALOG,
 } from './model-catalog.constant';
 import { MODEL_KEYS } from './model-keys.constant';
+import { MODEL_PROVIDER_ASSOCIATIONS } from './model-provider-offers.constant';
 
 const agentRows = UNIFIED_MODEL_CATALOG.filter((entry) =>
   entry.capabilities?.includes(AGENT_CHAT_CAPABILITY),
 );
 
 describe('UNIFIED_MODEL_CATALOG', () => {
+  it('offers the existing Replicate Kling 4.5 key under the fal catalog entry', () => {
+    const modelKey = MODEL_KEYS.FAL_KLING_V4_5_PREVIEW;
+    const executionModelKey = 'kwaivgi/kling-v4.5-preview';
+    expect(MODEL_PROVIDER_ASSOCIATIONS).toContainEqual({
+      modelKey,
+      executionModelKey,
+      provider: 'replicate',
+      endpoint: executionModelKey,
+    });
+    expect(
+      UNIFIED_MODEL_CATALOG.filter((row) =>
+        [modelKey, executionModelKey].includes(row.key),
+      ).map((row) => row.key),
+    ).toEqual([modelKey]);
+  });
+
   it('includes media and agent chat models with unique keys', () => {
     expect(UNIFIED_MODEL_CATALOG.length).toBeGreaterThan(50);
 

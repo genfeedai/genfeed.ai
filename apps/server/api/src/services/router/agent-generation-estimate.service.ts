@@ -644,9 +644,10 @@ export class AgentGenerationEstimateService {
       const endpoint = getFalEndpointFromModelKey(model.endpoint ?? modelKey);
       if (
         provider === 'fal' &&
-        SEEDANCE_MODEL_PATTERN.test(endpoint) &&
-        model.providerSchemaFamily &&
-        isRecord(model.providerInputSchema)
+        (modelKey === MODEL_KEYS.FAL_KLING_V4_5_PREVIEW ||
+          (SEEDANCE_MODEL_PATTERN.test(endpoint) &&
+            model.providerSchemaFamily &&
+            isRecord(model.providerInputSchema)))
       ) {
         try {
           providerInput = prepareFalVideoDispatch({
@@ -655,11 +656,20 @@ export class AgentGenerationEstimateService {
             imageUrl: input.referenceUrls?.[0],
             model: modelKey,
             modelEndpoint: endpoint,
-            modelInputSchema: model.providerInputSchema,
+            modelInputSchema: isRecord(model.providerInputSchema)
+              ? model.providerInputSchema
+              : undefined,
             modelProvider: provider,
-            modelSchemaFamily: model.providerSchemaFamily,
+            modelSchemaFamily: model.providerSchemaFamily ?? undefined,
             prompt: input.prompt ?? 'Price estimate',
-            promptParams: providerInput ?? {},
+            promptParams:
+              modelKey === MODEL_KEYS.FAL_KLING_V4_5_PREVIEW
+                ? {
+                    resolution: input.resolution,
+                    aspect_ratio: input.aspectRatio,
+                    ...providerInput,
+                  }
+                : (providerInput ?? {}),
           }).input;
         } catch {
           throw new ServiceUnavailableException({

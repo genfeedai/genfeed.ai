@@ -6,7 +6,11 @@ import { transitionIngredientStatus } from '@api/collections/ingredients/utils/i
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { assertProviderOfferAvailable } from '@api/collections/models/utils/assert-provider-offer-available.util';
-import { mapProviderOfferInput } from '@api/collections/models/utils/provider-offer-input.util';
+import {
+  KLING_45_FAL_IMAGE,
+  KLING_45_FAL_TEXT,
+  mapProviderOfferInput,
+} from '@api/collections/models/utils/provider-offer-input.util';
 import type {
   CreateVideoPlaceholderActivityParams,
   DispatchVideoGenerationParams,
@@ -42,9 +46,10 @@ import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { toRedactedVideoGenerationBriefProviderData } from '@api/services/generation-brief';
-import { BeatApiSubmissionUncertainError } from '@api/services/integrations/beatapi/beatapi.service';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import { bindFliqVideoCredential } from '@api/services/integrations/fliq/fliq-video-credential';
 import { isCinemaStudioModel } from '@api/services/integrations/higgsfield/helpers/higgsfield.catalog';
+import { isReplicateQuotaError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import {
   resolveMediaGenerationReceiptBrand,
   resolveMediaGenerationReceiptPrompts,
@@ -69,6 +74,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { isAxiosError } from 'axios';
 
 type StartedVideoGeneration = VideoGenerationProviderResult & {
   externalId: string;
@@ -559,7 +565,8 @@ export class VideoGenerationExecutionService {
     )?.creditsConfig?.modelQuote;
     const routed = quote?.routedDispatch;
     if (routed && quote) {
-      const nativeInput = context.promptParams;
+      const nativeInput =
+        context.preparedFalDispatch?.input ?? context.promptParams;
       const targets = [
         routed,
         ...(routed.fallback && !this.resolveByokApiKeyOverride(context)
@@ -590,6 +597,13 @@ export class VideoGenerationExecutionService {
             'Provider input is incompatible with this quote.',
             HttpStatus.CONFLICT,
           );
+        // The reviewed fal registration covers both tasks. Use the same
+        // frame-specific endpoint as the native preparation, also on failover.
+        const endpoint =
+          target.endpoint === KLING_45_FAL_TEXT &&
+          (input.start_image_url || input.end_image_url)
+            ? KLING_45_FAL_IMAGE
+            : target.endpoint;
         if (target.provider === 'higgsfield' || target.provider === 'beatapi') {
           await this.metadataService.patch(
             metadataId,
@@ -604,7 +618,7 @@ export class VideoGenerationExecutionService {
             idempotencyKey: this.idempotencyKey(ingredientIds),
             isRoutedOffer: true,
             model: target.executionModelKey,
-            modelEndpoint: target.endpoint,
+            modelEndpoint: endpoint,
             modelProvider: target.provider,
             modelInputSchema: isRecord(registration.providerInputSchema)
               ? registration.providerInputSchema
@@ -612,9 +626,7 @@ export class VideoGenerationExecutionService {
             modelSchemaFamily: target.schemaFamily ?? undefined,
             promptParams: input,
             preparedFalDispatch:
-              target.provider === 'fal'
-                ? { endpoint: target.endpoint, input }
-                : undefined,
+              target.provider === 'fal' ? { endpoint, input } : undefined,
             onProviderSubmissionStarted: () =>
               this.beginProviderSubmission(context, ingredientIds, attempt),
             onProviderJobQueued: (externalRef) =>
@@ -627,17 +639,20 @@ export class VideoGenerationExecutionService {
           return { ...result, externalId: result.externalId };
         } catch (error: unknown) {
           attempt.error = error;
+          // A timeout, a missing job id, or a terminal failure after acceptance
+          // is never evidence that another POST would be safe.
+          const refused =
+            target.provider === 'replicate'
+              ? isReplicateQuotaError(error) &&
+                (error.statusCode === 402 || error.statusCode === 429)
+              : target.provider === 'fal' &&
+                ((error instanceof FalOutOfCreditError &&
+                  !!error.providerBalance) ||
+                  (isAxiosError(error) && error.response?.status === 429));
           if (
-            error instanceof BeatApiSubmissionUncertainError ||
-            (target.provider === 'higgsfield' &&
-              this.submissions.hasUncertainCinemaSubmission(
-                context,
-                ingredientIds,
-                error,
-              )) ||
+            !refused ||
             context.abortSignal?.aborted ||
-            index === targets.length - 1 ||
-            (error instanceof HttpException && error.getStatus() < 500)
+            index === targets.length - 1
           )
             throw error;
           this.loggerService.warn(

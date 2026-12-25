@@ -1,5 +1,15 @@
+import { MODEL_KEYS } from './model-keys.constant';
+
+export const KLING_45_OFFER = {
+  modelKey: MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
+  executionModelKey: 'kwaivgi/kling-v4.5-preview',
+  provider: 'replicate',
+  endpoint: 'kwaivgi/kling-v4.5-preview',
+} as const;
+
 /** Reviewed equivalence, never inferred from display labels. */
 export const MODEL_PROVIDER_ASSOCIATIONS = [
+  KLING_45_OFFER,
   {
     modelKey: 'bytedance/seedance-2.0',
     executionModelKey: 'beatapi/seedance-2',

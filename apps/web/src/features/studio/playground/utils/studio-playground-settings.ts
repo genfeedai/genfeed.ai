@@ -10,6 +10,7 @@ import {
   HEYGEN_AVATAR_6_DEFAULT_RESOLUTION,
   HEYGEN_AVATAR_6_RESOLUTIONS,
   isFlux3ImageModel,
+  KLING_45_OFFER,
   MODEL_OUTPUT_CAPABILITIES,
   normalizeMusicSettings,
   resolveMusicSettings,
@@ -243,10 +244,12 @@ export function buildStudioPromptData({
 
   const nativeSound =
     type === 'video' &&
-    model?.provider === 'replicate' &&
-    !(model.key in MODEL_OUTPUT_CAPABILITIES) &&
-    model.hasSpeech &&
-    model.hasAudioToggle === false;
+    (settings.modelKey === KLING_45_OFFER.modelKey ||
+      settings.modelKey === KLING_45_OFFER.executionModelKey ||
+      (model?.provider === 'replicate' &&
+        !(model.key in MODEL_OUTPUT_CAPABILITIES) &&
+        model.hasSpeech &&
+        model.hasAudioToggle === false));
   const text = promptText.trim();
   const speech = optionalText(settings.speech);
   const isAutoSelectModel =
@@ -356,6 +359,13 @@ export function resolveModelKey(
     return '';
   }
 
+  // The execution row is hidden after association. Replay its original key
+  // only when the logical model is available to this workspace.
+  if (
+    settings.modelKey === KLING_45_OFFER.executionModelKey &&
+    models.some((model) => model.key === KLING_45_OFFER.modelKey)
+  )
+    return settings.modelKey;
   if (models.some((model) => model.key === settings.modelKey)) {
     return settings.modelKey;
   }

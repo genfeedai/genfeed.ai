@@ -4,8 +4,63 @@ import { adaptFalKlingV3Request } from '@api/collections/models/utils/fal-kling-
 import { adaptFliqSeedanceRequest } from '@api/collections/models/utils/fliq-seedance-offer.util';
 import { adaptFliqSeedreamRequest } from '@api/collections/models/utils/fliq-seedream-offer.util';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
+import { KLING_45_OFFER } from '@genfeedai/contracts/constants';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { z } from 'zod';
+
+export const KLING_45_FAL_TEXT = 'kling/v4.5-preview/text-to-video';
+export const KLING_45_FAL_IMAGE = 'kling/v4.5-preview/image-to-video';
+
+const kling45ReplicateInput = z.strictObject({
+  prompt: z.string().min(1),
+  duration: z.number().int().min(3).max(45),
+  resolution: z.enum(['480p', '1080p']),
+  aspect_ratio: z.enum(['16:9', '9:16', '1:1', '21:9']).optional(),
+  start_image: z.url().optional(),
+  end_image: z.url().optional(),
+});
+
+/** The two APIs take sound direction in the prompt. Only fal accepts a last frame alone. */
+function mapKling45Input(request: ModelCreditQuoteInput, endpoint: string) {
+  const input = request.providerInput;
+  if (
+    !input ||
+    request.selectors?.audio === false ||
+    request.selectors?.generate_audio === false
+  )
+    return null;
+  if (endpoint === KLING_45_OFFER.endpoint) {
+    // The fal adapter sets its safety checker on by default. An explicit opt-out
+    // has no Replicate equivalent. Never forward provider-specific controls.
+    const { start_image_url, end_image_url, enable_safety_checker, ...rest } =
+      input;
+    if (enable_safety_checker !== undefined && enable_safety_checker !== true)
+      return null;
+    if (end_image_url && !start_image_url) return null;
+    const result = kling45ReplicateInput.safeParse({
+      ...rest,
+      ...(start_image_url !== undefined
+        ? { start_image: start_image_url }
+        : {}),
+      ...(end_image_url !== undefined ? { end_image: end_image_url } : {}),
+    });
+    return result.success ? result.data : null;
+  }
+  const parsed = kling45ReplicateInput.safeParse(input);
+  if (!parsed.success) return null;
+  const { start_image, end_image, aspect_ratio, ...fields } = parsed.data;
+  if (end_image && !start_image) return null;
+  return {
+    ...fields,
+    enable_safety_checker: true,
+    ...(start_image
+      ? {
+          start_image_url: start_image,
+          ...(end_image ? { end_image_url: end_image } : {}),
+        }
+      : { aspect_ratio: aspect_ratio ?? '16:9' }),
+  };
+}
 
 const ALIASES = [
   ['audio', 'generate_audio', 'sound'],
@@ -27,6 +82,13 @@ export function mapProviderOfferInput(
   request: ModelCreditQuoteInput,
   offer?: { endpoint?: string | null; provider?: string },
 ): Record<string, unknown> | null {
+  if (offer?.endpoint === KLING_45_FAL_TEXT)
+    return mapKling45Input(request, offer.endpoint);
+  if (offer?.endpoint === KLING_45_OFFER.endpoint) {
+    const mapped = mapKling45Input(request, offer.endpoint);
+    if (!mapped) return null;
+    request = { ...request, providerInput: mapped };
+  }
   if (!isRecord(schema) || !isRecord(schema.properties)) return null;
   if (offer?.provider === 'beatapi') {
     const adapted = adaptBeatApiVideoRequest(offer.endpoint, request);
@@ -80,7 +142,10 @@ export function mapProviderOfferInput(
   }
   try {
     const result = z.fromJSONSchema(schema).safeParse(input);
-    return result.success && isRecord(result.data) ? result.data : null;
+    if (!result.success || !isRecord(result.data)) return null;
+    if (offer?.endpoint === KLING_45_OFFER.endpoint && result.data.start_image)
+      delete result.data.aspect_ratio;
+    return result.data;
   } catch {
     return null;
   }

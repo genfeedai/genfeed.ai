@@ -46,6 +46,7 @@ export class ModelCreditQuoteService {
       );
     const {
       routedDispatch: routed,
+      routedProviderCostUsd,
       preparedProviderInput,
       ...profile
     } = resolved;
@@ -93,7 +94,11 @@ export class ModelCreditQuoteService {
     );
     if (quote.status === 'unresolved')
       throw createPricingUnavailableException(modelKey, quote.reason);
-    return { ...quote.snapshot, ...(routed ? { routedDispatch: routed } : {}) };
+    return {
+      ...quote.snapshot,
+      providerCostUsd: routedProviderCostUsd ?? quote.snapshot.providerCostUsd,
+      ...(routed ? { routedDispatch: routed } : {}),
+    };
   }
 
   /**

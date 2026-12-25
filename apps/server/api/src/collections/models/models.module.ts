@@ -1,3 +1,4 @@
+import { ByokModule } from '@api/services/byok/byok.module';
 /**
  * Models Module
  * AI model configurations: model selections, parameters, version management,
@@ -26,7 +27,7 @@ import { Module } from '@nestjs/common';
     ModelCreditQuoteService,
     PersonalDefaultModelService,
   ],
-  imports: [OrganizationSettingsModule, CrunCoreModule],
+  imports: [OrganizationSettingsModule, CrunCoreModule, ByokModule],
   providers: [
     DefaultModelFieldsService,
     ModelProviderOffersService,
