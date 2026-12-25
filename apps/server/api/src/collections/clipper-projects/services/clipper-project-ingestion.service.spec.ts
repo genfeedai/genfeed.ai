@@ -6,6 +6,7 @@ import type { ClipperFactoryWorkflowQueueService } from '@api/collections/clippe
 import type { ClipperGenerationRequestService } from '@api/collections/clipper-projects/services/clipper-generation-request.service';
 import type { ClipperIdentityResolutionService } from '@api/collections/clipper-projects/services/clipper-identity-resolution.service';
 import { ClipperProjectIngestionService } from '@api/collections/clipper-projects/services/clipper-project-ingestion.service';
+import type { ClipperYoutubeOwnershipService } from '@api/collections/clipper-projects/services/clipper-youtube-ownership.service';
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import type { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
@@ -39,6 +40,7 @@ describe('ClipperProjectIngestionService', () => {
   };
   let service: ClipperProjectIngestionService;
   const http = { get: vi.fn() };
+  const youtubeOwnership = { assertOwnVideo: vi.fn() };
   let clipperProjectsService: {
     claimDraft: ReturnType<typeof vi.fn>;
     claimSourceRetry: ReturnType<typeof vi.fn>;
@@ -77,6 +79,7 @@ describe('ClipperProjectIngestionService', () => {
   };
 
   beforeEach(() => {
+    youtubeOwnership.assertOwnVideo.mockReset().mockResolvedValue(undefined);
     http.get
       .mockReset()
       .mockReturnValue(throwError(() => new Error('metadata unavailable')));
@@ -146,6 +149,7 @@ describe('ClipperProjectIngestionService', () => {
       presignedUploadService as unknown as PresignedUploadService,
       http as unknown as HttpService,
       asConfigService({ cdnUrl: 'https://cdn.test' }),
+      youtubeOwnership as unknown as ClipperYoutubeOwnershipService,
     );
   });
 
@@ -183,6 +187,74 @@ describe('ClipperProjectIngestionService', () => {
     ).rejects.toThrow('supported public YouTube');
     expect(http.get).not.toHaveBeenCalled();
     expect(clipperProjectsService.create).not.toHaveBeenCalled();
+  });
+
+  describe('a YouTube video that is not on a connected channel', () => {
+    const youtubeUrl = 'https://youtu.be/dQw4w9WgXcQ';
+    const failedProject = {
+      id: 'project-1',
+      organizationId: 'org-1',
+      settings: { flow: 'review' },
+      source: {
+        fingerprint: 'sha256:test',
+        flow: 'review',
+        jobId: 'clipper-analysis-project-1',
+        kind: 'youtube',
+        maxRetries: 3,
+        retryCount: 0,
+        schemaVersion: 1,
+        status: 'failed',
+        updatedAt: '2026-08-26T12:00:00.000Z',
+      },
+      sourceVideoUrl: youtubeUrl,
+    };
+
+    beforeEach(() => {
+      youtubeOwnership.assertOwnVideo.mockRejectedValue(
+        new BadRequestException('not on a connected channel'),
+      );
+    });
+
+    it.each(['createFromYoutube', 'analyzeYoutube'] as const)(
+      'starts nothing from %s',
+      async (start) => {
+        await expect(
+          service[start](currentUser as never, { youtubeUrl }),
+        ).rejects.toThrow('not on a connected channel');
+        expect(youtubeOwnership.assertOwnVideo).toHaveBeenCalledWith(
+          youtubeUrl,
+          'org-1',
+        );
+        expect(clipperProjectsService.create).not.toHaveBeenCalled();
+        expect(clipperAnalysisWorkflowQueue.enqueue).not.toHaveBeenCalled();
+        expect(clipperFactoryWorkflowQueue.enqueue).not.toHaveBeenCalled();
+      },
+    );
+
+    it('refuses a retry that would download the video again', async () => {
+      clipperProjectsService.findOne.mockResolvedValue(failedProject);
+      await expect(
+        service.retrySource(currentUser as never, 'project-1'),
+      ).rejects.toThrow('not on a connected channel');
+      expect(clipperProjectsService.claimSourceRetry).not.toHaveBeenCalled();
+    });
+
+    it('retries a project whose video is already stored', async () => {
+      clipperProjectsService.findOne.mockResolvedValue({
+        ...failedProject,
+        source: {
+          ...failedProject.source,
+          artifact: {
+            contentType: 'video/mp4',
+            mediaUrl: 'https://cdn.test/videos/source',
+            storageKey: 'videos/source',
+          },
+        },
+      });
+      await expect(
+        service.retrySource(currentUser as never, 'project-1'),
+      ).resolves.toMatchObject({ status: 'queued' });
+    });
   });
 
   it('creates and queues an avatar project with custom values', async () => {

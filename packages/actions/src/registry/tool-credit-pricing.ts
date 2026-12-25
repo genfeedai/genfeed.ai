@@ -139,10 +139,7 @@ export function toolCreditPricingFor(
       unit: 'translation',
     };
   }
-  if (
-    name === 'create_clipper_project_from_youtube' ||
-    name === 'run_clipper'
-  ) {
+  if (name === 'run_clipper') {
     return {
       ...avatarClipCreditRange(),
       mode: 'variable',
@@ -244,10 +241,7 @@ export function estimateToolCreditCost(
     return args.mode === 'agent' ? TURBO_RUN_CAPTION_BASE_CREDITS : 0;
   }
   // A clip's hold is priced from its script when it dispatches.
-  if (
-    name === 'create_clipper_project_from_youtube' ||
-    name === 'run_clipper'
-  ) {
+  if (name === 'run_clipper') {
     return null;
   }
   if (resolved.mode === 'fixed') return resolved.amount;

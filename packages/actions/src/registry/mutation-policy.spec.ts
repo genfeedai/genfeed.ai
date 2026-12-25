@@ -18,7 +18,6 @@ const MCP_QUEUED_WRITES = [
   'create_ad_remix_workflow',
   'create_article_draft',
   'publish_article',
-  'create_clipper_project_from_youtube',
   'create_instagram_remix_workflow',
   'create_post',
   'create_scheduled_release',

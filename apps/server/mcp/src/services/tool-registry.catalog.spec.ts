@@ -163,7 +163,7 @@ describe('ToolRegistryService real catalog listing', () => {
       'validate_scheduler_target',
       'request_media_upload',
       'complete_media_upload',
-      'create_clipper_project_from_youtube',
+      'analyze_clipper_project',
     ])
       expect(listed).not.toContain(name);
   });

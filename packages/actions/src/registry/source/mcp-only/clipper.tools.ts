@@ -17,12 +17,21 @@ export const MCP_CLIP_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Analyze a YouTube video for viral highlights: downloads audio, transcribes, and LLM-detects segments. Analysis does not charge credits. Poll with get_clipper_project or get_clipper_highlights.',
+      'Start a clip project from a Library video and find its viral highlights: extracts audio, transcribes, and LLM-detects segments. Upload a video to the Library first if it is not there. Analysis does not charge credits. Poll with get_clipper_project or get_clipper_highlights.',
     mcpDescription:
-      'Find viral highlights in a YouTube video via audio download, transcription and LLM analysis. Free; poll get_clipper_project or get_clipper_highlights.',
+      'Start a clip project from a Library video and find its highlights by transcription and LLM analysis. Upload the video first if needed. Free; poll get_clipper_project or get_clipper_highlights.',
     name: 'analyze_clipper_project',
     parameters: {
       properties: {
+        assetId: {
+          description: 'Library video to analyze, 15 seconds or longer',
+          minLength: 1,
+          type: 'string',
+        },
+        brandId: {
+          description: 'Brand of the project; the video must be in it or shared',
+          type: 'string',
+        },
         language: {
           default: 'en',
           description: 'Language code for transcription',
@@ -46,73 +55,8 @@ export const MCP_CLIP_TOOLS: SourceTool[] = [
           description: 'Optional project name',
           type: 'string',
         },
-        youtubeUrl: {
-          description: 'YouTube video URL to analyze',
-          type: 'string',
-        },
       },
-      required: ['youtubeUrl'],
-      type: 'object',
-    },
-    requiredRole: 'user',
-  },
-  {
-    creditCost: 0,
-    description:
-      'Create a clip project from a YouTube URL and run the AI clip factory async. HeyGen avatar clips are held per clip at the per-second avatar rate and settle to the rendered length. HeyGen/Argil need avatarId+voiceId; GenfeedAI needs a brand character reference. Poll get_clipper_project.',
-    mcpDescription:
-      'Start an async YouTube clip project. HeyGen avatar holds use estimated per-clip seconds and settle to rendered length. HeyGen/Argil require avatarId+voiceId; GenfeedAI requires a brand character reference. Poll get_clipper_project.',
-    name: 'create_clipper_project_from_youtube',
-    parameters: {
-      properties: {
-        avatarId: {
-          description: 'Avatar ID required by HeyGen and Argil',
-          type: 'string',
-        },
-        avatarProvider: {
-          default: 'heygen',
-          description: 'Avatar video provider to use',
-          enum: ['heygen', 'argil', 'genfeedai'],
-          type: 'string',
-        },
-        brandId: {
-          description:
-            'Brand whose saved character reference and identity defaults should be used',
-          type: 'string',
-        },
-        language: {
-          default: 'en',
-          description: 'Language code for transcription',
-          type: 'string',
-        },
-        maxClips: {
-          default: 10,
-          description: `Maximum number of clips to generate (1-${CLIPPER_HIGHLIGHT_COUNT_MAXIMUM})`,
-          maximum: CLIPPER_HIGHLIGHT_COUNT_MAXIMUM,
-          minimum: 1,
-          type: 'number',
-        },
-        minViralityScore: {
-          default: 50,
-          description: 'Minimum virality score threshold (0-100)',
-          maximum: 100,
-          minimum: 0,
-          type: 'number',
-        },
-        name: {
-          description: 'Optional project name',
-          type: 'string',
-        },
-        voiceId: {
-          description: 'Voice ID required by HeyGen and Argil',
-          type: 'string',
-        },
-        youtubeUrl: {
-          description: 'YouTube video URL',
-          type: 'string',
-        },
-      },
-      required: ['youtubeUrl'],
+      required: ['assetId'],
       type: 'object',
     },
     requiredRole: 'user',

@@ -1,18 +1,7 @@
 import type { BaseApiClient } from './base-api-client';
 
 export interface AnalyzeClipperProjectParams {
-  youtubeUrl: string;
-  language?: string;
-  maxClips?: number;
-  minViralityScore?: number;
-  name?: string;
-}
-
-export interface CreateClipperProjectFromYoutubeParams {
-  youtubeUrl: string;
-  avatarId?: string;
-  voiceId?: string;
-  avatarProvider?: string;
+  assetId: string;
   brandId?: string;
   language?: string;
   maxClips?: number;
@@ -38,41 +27,17 @@ export class ClipperClient {
     return this.base.request(
       'analyzing clip project',
       async (http) => {
-        const response = await http.post('/clipper-projects/analyze', {
+        const response = await http.post('/clipper-projects/from-ingredient', {
+          brandId: params.brandId,
+          ingredientId: params.assetId,
           language: params.language,
           maxClips: params.maxClips,
           minViralityScore: params.minViralityScore,
           name: params.name,
-          youtubeUrl: params.youtubeUrl,
         });
         return this.base.unwrapObject(response);
       },
       this.base.failWithDetail('Failed to analyze clip project'),
-    );
-  }
-
-  createClipperProjectFromYoutube(
-    params: CreateClipperProjectFromYoutubeParams,
-  ): Promise<Record<string, unknown>> {
-    this.base.logger.debug('Creating clip project from YouTube', { params });
-
-    return this.base.request(
-      'creating clip project from YouTube',
-      async (http) => {
-        const response = await http.post('/clipper-projects/from-youtube', {
-          avatarId: params.avatarId,
-          avatarProvider: params.avatarProvider,
-          brandId: params.brandId,
-          language: params.language,
-          maxClips: params.maxClips,
-          minViralityScore: params.minViralityScore,
-          name: params.name,
-          voiceId: params.voiceId,
-          youtubeUrl: params.youtubeUrl,
-        });
-        return this.base.unwrapObject(response);
-      },
-      this.base.failWithDetail('Failed to create clip project from YouTube'),
     );
   }
 

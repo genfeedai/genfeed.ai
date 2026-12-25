@@ -41,7 +41,6 @@ const APPROVAL_GATED_NAMES = [
   'post_social_reply',
   'send_social_dm',
   'analyze_clipper_project',
-  'create_clipper_project_from_youtube',
   'run_clipper',
   'create_ad_remix_workflow',
   'create_instagram_remix_workflow',

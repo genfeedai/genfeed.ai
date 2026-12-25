@@ -171,6 +171,14 @@ describe('ClipperInputForm', () => {
     expect(props.onStartQuick).not.toHaveBeenCalled();
   });
 
+  it('says a YouTube link needs a connected channel, and only for a link', () => {
+    const { props, rerender } = renderForm();
+    const hint = /only videos from a youtube channel you connected/i;
+    expect(screen.getByText(hint)).toBeVisible();
+    rerender(<ClipperInputForm {...props} sourceKind="upload" />);
+    expect(screen.queryByText(hint)).toBeNull();
+  });
+
   it('shows the saved-defaults readiness hint', () => {
     renderForm({
       quickStartHint:

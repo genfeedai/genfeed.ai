@@ -520,9 +520,8 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'run_video_project',
     description:
-      'Start and change clip and editor projects. create starts a clip project from a YouTube link; analyze finds highlights for free; run cuts the chosen highlights into clips (avatar clips are held per second and settle to the rendered length); recut moves a finished clip to a new start and end; editor_draft opens clips in the video editor; render exports an editor project. Read projects with get_content.',
+      'Start and change clip and editor projects. analyze starts a clip project from a Library video and finds its highlights for free; run cuts the chosen highlights into clips (avatar clips are held per second and settle to the rendered length); recut moves a finished clip to a new start and end; editor_draft opens clips in the video editor; render exports an editor project. Read projects with get_content.',
     operations: [
-      { action: 'create', executes: 'create_clipper_project_from_youtube' },
       { action: 'analyze', executes: 'analyze_clipper_project' },
       { action: 'run', executes: 'run_clipper' },
       { action: 'recut', executes: 'edit_clip' },

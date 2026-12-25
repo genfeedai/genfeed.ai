@@ -9,9 +9,6 @@ import type { ClientService } from '@mcp/services/client.service';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
 import { describe, expect, it } from 'vitest';
 
-/** Tools that take a public YouTube link, which stay open to outside agents. */
-const PUBLIC_LINK_TOOLS: ReadonlySet<string> = new Set(['run_video_project']);
-
 /** The wordings that tell an outside agent YouTube is not available to it. */
 const APP_ONLY_WORDING =
   /YouTube (?:(?:trends )?(?:is|are) available only in the Genfeed app|in the Genfeed app only)/gi;
@@ -85,9 +82,7 @@ describe('YouTube in everything an outside agent is sent on connecting', () => {
         const tools = registry.getTools();
         expect(tools.length).toBeGreaterThan(0);
         expect(
-          tools
-            .filter(({ name }) => !PUBLIC_LINK_TOOLS.has(name))
-            .flatMap((tool) => youtubeMentions(tool, tool.name)),
+          tools.flatMap((tool) => youtubeMentions(tool, tool.name)),
         ).toEqual([]);
       });
     },

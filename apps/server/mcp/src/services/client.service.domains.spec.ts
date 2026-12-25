@@ -397,53 +397,32 @@ describe('ClientService (MCP) domain clients', () => {
   });
 
   describe('clip projects', () => {
-    it('analyzes a clip project from a YouTube URL', async () => {
+    it('analyzes a clip project from a Library video', async () => {
       (mockAxiosInstance.post as Mock).mockResolvedValue({
         data: { data: { id: 'project-1', status: 'analyzing' } },
       });
 
       const result = await service.analyzeClipperProject({
+        assetId: 'asset-1',
+        brandId: 'brand-1',
         language: 'en',
         maxClips: 5,
         minViralityScore: 70,
         name: 'Launch keynote',
-        youtubeUrl: 'https://youtube.com/watch?v=abc',
       });
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
-        '/clipper-projects/analyze',
+        '/clipper-projects/from-ingredient',
         {
+          brandId: 'brand-1',
+          ingredientId: 'asset-1',
           language: 'en',
           maxClips: 5,
           minViralityScore: 70,
           name: 'Launch keynote',
-          youtubeUrl: 'https://youtube.com/watch?v=abc',
         },
       );
       expect(result).toEqual({ id: 'project-1', status: 'analyzing' });
-    });
-
-    it('creates a full clip project from YouTube with avatar and voice', async () => {
-      (mockAxiosInstance.post as Mock).mockResolvedValue({
-        data: { data: { id: 'project-2' } },
-      });
-
-      await service.createClipperProjectFromYoutube({
-        avatarId: 'avatar-1',
-        avatarProvider: 'heygen',
-        voiceId: 'voice-1',
-        youtubeUrl: 'https://youtube.com/watch?v=abc',
-      });
-
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith(
-        '/clipper-projects/from-youtube',
-        expect.objectContaining({
-          avatarId: 'avatar-1',
-          avatarProvider: 'heygen',
-          voiceId: 'voice-1',
-          youtubeUrl: 'https://youtube.com/watch?v=abc',
-        }),
-      );
     });
 
     it('reads highlights for a project', async () => {

@@ -30,9 +30,9 @@ const routes = [
     method: 'listSocialConversations',
   },
   {
-    name: 'create_clipper_project_from_youtube',
-    args: { youtubeUrl: 'https://youtube.com/watch?v=test', brandId: 'brand' },
-    method: 'createClipperProjectFromYoutube',
+    name: 'analyze_clipper_project',
+    args: { assetId: 'asset', brandId: 'brand' },
+    method: 'analyzeClipperProject',
   },
   {
     name: 'get_ads_discover',
@@ -53,7 +53,7 @@ describe('native MCP untrusted-result integration', () => {
     searchArticles: vi.fn(),
     getSocialConversation: vi.fn(),
     listSocialConversations: vi.fn(),
-    createClipperProjectFromYoutube: vi.fn(),
+    analyzeClipperProject: vi.fn(),
     ads: { discoverAds: vi.fn(), searchAds: vi.fn() },
     isApprovalRequired: vi.fn().mockResolvedValue(true),
     createApproval: vi.fn(),
@@ -96,19 +96,19 @@ describe('native MCP untrusted-result integration', () => {
     client.searchArticles.mockResolvedValue([raw]);
     client.getSocialConversation.mockResolvedValue(raw);
     client.listSocialConversations.mockResolvedValue({ conversations: [raw] });
-    client.createClipperProjectFromYoutube.mockResolvedValue(raw);
+    client.analyzeClipperProject.mockResolvedValue(raw);
     client.ads.discoverAds.mockResolvedValue([raw]);
     client.ads.searchAds.mockResolvedValue([raw]);
     client.createApproval.mockResolvedValue({
       id: 'approval',
-      toolName: 'create_clipper_project_from_youtube',
+      toolName: 'analyze_clipper_project',
       status: 'PENDING',
       arguments: routes[3].args,
     });
     // A reviewer approved it in the inbox; MCP only redeems it.
     client.getApproval.mockResolvedValue({
       id: 'approval',
-      toolName: 'create_clipper_project_from_youtube',
+      toolName: 'analyze_clipper_project',
       status: 'APPROVED',
       arguments: routes[3].args,
     });
@@ -132,7 +132,7 @@ describe('native MCP untrusted-result integration', () => {
     async ({ name, args, method }) => {
       const service = registry();
       const result =
-        name === 'create_clipper_project_from_youtube'
+        name === 'analyze_clipper_project'
           ? await service.handleToolCall({
               name: 'resolve_approval',
               arguments: { approvalId: 'approval', decision: 'approve' },
@@ -220,7 +220,7 @@ describe('native MCP untrusted-result integration', () => {
       approvalStatus: 'PENDING',
       code: 'approval_pending',
     });
-    expect(client.createClipperProjectFromYoutube).not.toHaveBeenCalled();
+    expect(client.analyzeClipperProject).not.toHaveBeenCalled();
     expect(client.evaluateMcpToolResult).not.toHaveBeenCalled();
     const declined = await service.handleToolCall({
       name: 'resolve_approval',
@@ -232,7 +232,7 @@ describe('native MCP untrusted-result integration', () => {
         type: 'text',
       },
     ]);
-    expect(client.createClipperProjectFromYoutube).not.toHaveBeenCalled();
+    expect(client.analyzeClipperProject).not.toHaveBeenCalled();
     expect(client.evaluateMcpToolResult).not.toHaveBeenCalled();
     // Two redemptions race; only one wins the execution claim.
     client.claimApprovalExecution
@@ -261,7 +261,7 @@ describe('native MCP untrusted-result integration', () => {
         { text: expect.stringContaining('has already run or is running') },
       ],
     });
-    expect(client.createClipperProjectFromYoutube).toHaveBeenCalledTimes(1);
+    expect(client.analyzeClipperProject).toHaveBeenCalledTimes(1);
     expect(client.evaluateMcpToolResult).toHaveBeenCalledTimes(1);
   });
 });
