@@ -1,6 +1,6 @@
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
-import { of, throwError } from 'rxjs';
+import { type Observable, of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { InstagramAnalyticsService } from './instagram-analytics.service';
 
@@ -104,7 +104,7 @@ describe('InstagramAnalyticsService v26 contracts', () => {
 
 describe('InstagramAnalyticsService.isAccountReadable', () => {
   function createService(
-    response: ReturnType<typeof of> | ReturnType<typeof throwError>,
+    response: Observable<unknown>,
     externalId: string | undefined = 'account',
   ) {
     const get = vi.fn().mockReturnValue(response);
