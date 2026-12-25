@@ -1,5 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { compareToBaseline, countHits } from './check-ast-grep';
@@ -54,13 +61,18 @@ describe('ast-grep baseline ratchet', () => {
 });
 
 describe('the model id rule', () => {
-  function scanRepoFile(file: string): number {
+  function scanRepoFile(file: string, cwd = ROOT): number {
     const result = spawnSync(
       path.join(ROOT, 'node_modules/.bin/ast-grep'),
-      ['scan', '--json=stream', file],
-      { cwd: ROOT, encoding: 'utf8' },
+      ['scan', '-c', path.join(ROOT, 'sgconfig.yml'), '--json=stream', file],
+      { cwd, encoding: 'utf8' },
     );
-    return result.stdout.split('\n').filter(Boolean).length;
+    return result.stdout
+      .split('\n')
+      .filter(
+        (line) =>
+          line && JSON.parse(line).ruleId === 'ts-no-hardcoded-model-id',
+      ).length;
   }
 
   it('does not flag the catalog that holds the ids', () => {
@@ -72,9 +84,16 @@ describe('the model id rule', () => {
     expect(scanRepoFile(catalog)).toBe(0);
   });
 
-  it('flags ids outside the catalog, which is what the baseline records', () => {
-    const baselined = 'apps/extension/src/background.ts';
+  it('flags a literal model id in application code', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'model-id-'));
+    const file = 'apps/example/model.ts';
 
-    expect(scanRepoFile(baselined)).toBeGreaterThan(0);
+    try {
+      mkdirSync(path.join(root, path.dirname(file)), { recursive: true });
+      writeFileSync(path.join(root, file), "const model = 'google/veo-3';");
+      expect(scanRepoFile(file, root)).toBe(1);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
   });
 });
