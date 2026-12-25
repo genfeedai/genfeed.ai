@@ -15,7 +15,11 @@ import { SdxlImageGenerationProviderAdapter } from '@api/collections/images/serv
 import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
-import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import {
+  ReplicateProviderError,
+  ReplicateSubmissionRefusedError,
+  toReplicateProviderError,
+} from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import {
   AgentFailureReason,
   IngredientStatus,
@@ -276,7 +280,13 @@ describe('ImageGenerationProviderDispatchService', () => {
     vi.clearAllMocks();
   });
 
-  it.each(['provider-failure', 'invalid-input'] as const)(
+  it.each([
+    'out-of-credit',
+    'throttle',
+    'accepted-then-throttled',
+    'disconnected',
+    'invalid-input',
+  ] as const)(
     'routes image fallback once while retaining one admission: %s',
     async (failure) => {
       const quote = quoteModelBillablePricing(
@@ -329,8 +339,19 @@ describe('ImageGenerationProviderDispatchService', () => {
       const error =
         failure === 'invalid-input'
           ? new BadRequestException('invalid input')
-          : new Error('provider failed');
-      const primary = vi.fn().mockRejectedValue(error);
+          : failure === 'disconnected'
+            ? new Error('lost connection')
+            : toReplicateProviderError({
+                response: { status: failure === 'out-of-credit' ? 402 : 429 },
+              });
+      const retry = failure === 'out-of-credit' || failure === 'throttle';
+      const primary = vi
+        .fn()
+        .mockRejectedValue(
+          retry && error instanceof ReplicateProviderError
+            ? new ReplicateSubmissionRefusedError(error)
+            : error,
+        );
       const backup = vi
         .fn()
         .mockResolvedValue({ kind: 'external-id', externalId: 'backup-job' });
@@ -359,19 +380,14 @@ describe('ImageGenerationProviderDispatchService', () => {
       });
       try {
         const plan = await service.dispatch(context);
-        if (failure === 'invalid-input')
-          await expect(plan?.generationPromise).rejects.toThrow(
-            'invalid input',
-          );
+        if (!retry) await expect(plan?.generationPromise).rejects.toBe(error);
         else {
           await plan?.generationPromise;
           expect(context.model).toBe('test/model');
           expect(context.modelProvider).toBe('fal');
         }
         expect(primary).toHaveBeenCalledTimes(1);
-        expect(backup).toHaveBeenCalledTimes(
-          failure === 'invalid-input' ? 0 : 1,
-        );
+        expect(backup).toHaveBeenCalledTimes(retry ? 1 : 0);
         expect(generationBilling.bindOutput).toHaveBeenCalledTimes(1);
       } finally {
         prepare.mockRestore();
@@ -1844,7 +1860,9 @@ describe('ImageGenerationProviderDispatchService', () => {
         await output2PrimaryGate;
         return { kind: 'external-id', externalId: 'primary-job-2' };
       }
-      throw new Error('primary transient 503');
+      const refused = toReplicateProviderError({ response: { status: 402 } });
+      if (!(refused instanceof ReplicateProviderError)) throw refused;
+      throw new ReplicateSubmissionRefusedError(refused);
     });
     const backup = vi.fn().mockImplementation(async () => {
       output3FallbackDone();

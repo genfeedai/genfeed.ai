@@ -4,6 +4,10 @@ import { adaptFalKlingV3Request } from '@api/collections/models/utils/fal-kling-
 import { adaptFliqSeedanceRequest } from '@api/collections/models/utils/fliq-seedance-offer.util';
 import { adaptFliqSeedreamRequest } from '@api/collections/models/utils/fliq-seedream-offer.util';
 import { mapHeyGenVideoOffer } from '@api/collections/models/utils/heygen-video-offer.util';
+import {
+  MEDIA_OFFER_INPUTS,
+  mapMediaOfferInput,
+} from '@api/collections/models/utils/media-offer-input.util';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import {
   HEYGEN_VIDEO_OFFER,
@@ -94,6 +98,11 @@ export function mapProviderOfferInput(
     request = { ...request, providerInput: mapped };
   }
   if (!isRecord(schema) || !isRecord(schema.properties)) return null;
+  if (offer?.endpoint && Object.hasOwn(MEDIA_OFFER_INPUTS, offer.endpoint)) {
+    const mapped = mapMediaOfferInput(offer.endpoint, request);
+    if (!mapped) return null;
+    request = { ...request, providerInput: mapped };
+  }
   if (offer?.provider === 'heygen') {
     if (offer.endpoint !== HEYGEN_VIDEO_OFFER.endpoint) return null;
     const mapped = mapHeyGenVideoOffer(request.providerInput);

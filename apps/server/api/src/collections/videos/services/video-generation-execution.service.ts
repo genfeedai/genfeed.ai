@@ -71,6 +71,7 @@ import {
 } from '@genfeedai/contracts';
 import {
   HEYGEN_VIDEO_OFFER,
+  MODEL_KEYS,
   MODEL_OUTPUT_CAPABILITIES,
 } from '@genfeedai/contracts/constants';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
@@ -605,7 +606,8 @@ export class VideoGenerationExecutionService {
         // frame-specific endpoint as the native preparation, also on failover.
         const endpoint =
           target.provider === 'fal' &&
-          context.model === HEYGEN_VIDEO_OFFER.modelKey &&
+          (context.model === HEYGEN_VIDEO_OFFER.modelKey ||
+            context.model === MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH) &&
           target.executionModelKey === context.model &&
           context.preparedFalDispatch
             ? context.preparedFalDispatch.endpoint

@@ -14,10 +14,70 @@ export const HEYGEN_VIDEO_OFFER = {
   endpoint: MODEL_KEYS.HEYGEN_VIDEO,
 } as const;
 
+export const MEDIA_OFFERS = {
+  NANO_BANANA: {
+    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+    executionModelKey: 'fal-ai/nano-banana',
+    provider: 'fal',
+    endpoint: 'fal-ai/nano-banana',
+  },
+  NANO_BANANA_EDIT: {
+    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+    executionModelKey: 'fal-ai/nano-banana/edit',
+    provider: 'fal',
+    endpoint: 'fal-ai/nano-banana/edit',
+  },
+  KLING_V4_TEXT: {
+    modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+    executionModelKey: 'fal/kling/v4/text-to-video',
+    provider: 'fal',
+    endpoint: 'kling/v4/text-to-video',
+  },
+  KLING_V4_FLASH_TEXT: {
+    modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+    executionModelKey: 'fal/kling/v4/flash/text-to-video',
+    provider: 'fal',
+    endpoint: 'kling/v4/flash/text-to-video',
+  },
+  H3_TEXT: {
+    modelKey: MODEL_KEYS.REPLICATE_MINIMAX_H3,
+    executionModelKey: 'fal/minimax/h3/text-to-video',
+    provider: 'fal',
+    endpoint: 'minimax/h3/text-to-video',
+  },
+  KLING_V4_IMAGE: {
+    modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+    executionModelKey: 'fal/kling/v4/image-to-video',
+    provider: 'fal',
+    endpoint: 'kling/v4/image-to-video',
+  },
+  KLING_V4_FLASH_IMAGE: {
+    modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+    executionModelKey: 'fal/kling/v4/flash/image-to-video',
+    provider: 'fal',
+    endpoint: 'kling/v4/flash/image-to-video',
+  },
+  H3_IMAGE: {
+    modelKey: MODEL_KEYS.REPLICATE_MINIMAX_H3,
+    executionModelKey: 'fal/minimax/h3/image-to-video',
+    provider: 'fal',
+    endpoint: 'minimax/h3/image-to-video',
+  },
+  GEMINI_OMNI_FLASH: {
+    modelKey: MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH,
+    executionModelKey: 'google/gemini-omni-1.2-flash',
+    provider: 'replicate',
+    endpoint: 'google/gemini-omni-1.2-flash',
+  },
+} as const;
+
+export const REVIEWED_MEDIA_OFFERS = Object.values(MEDIA_OFFERS);
+
 /** Reviewed equivalence, never inferred from display labels. */
 export const MODEL_PROVIDER_ASSOCIATIONS = [
   KLING_45_OFFER,
   HEYGEN_VIDEO_OFFER,
+  ...REVIEWED_MEDIA_OFFERS,
   {
     modelKey: 'bytedance/seedance-2.0',
     executionModelKey: 'beatapi/seedance-2',

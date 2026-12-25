@@ -18,6 +18,7 @@ import {
   FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
   FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
   FAL_SYNC_LIPSYNC_V2_INPUT_SCHEMA,
+  MEDIA_OFFER_REGISTRATIONS,
 } from '@api/seeds/model-provider-offers.seed';
 import type { SchemaFixture } from '@api/seeds/reviewed-provider-rates-seed.types';
 import {
@@ -149,6 +150,34 @@ const FAL_GPT_IMAGE_2_6_INPUT_SCHEMA = {
 
 /** Input schemas the pre-sheet seeds shipped, for rows that have none yet. */
 const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
+  ...Object.fromEntries(
+    MEDIA_OFFER_REGISTRATIONS.map(
+      ({ endpoint, provider, schemaFamily, schema }) => {
+        if (provider === 'fal')
+          return [
+            endpoint,
+            (schemaFamily === 'image-text-v1'
+              ? falImageFixture
+              : falVideoFixture)(schemaFamily, schema),
+          ];
+        return [
+          endpoint,
+          {
+            schemaFamily,
+            openapi: {
+              openapi: '3.1.0',
+              components: {
+                schemas: {
+                  Input: schema,
+                  Output: { type: 'string', format: 'uri' },
+                },
+              },
+            },
+          },
+        ];
+      },
+    ),
+  ),
   'heygen/heygen-video/text-to-video': {
     schemaFamily: 'video-text-v1',
     openapi: {

@@ -10,6 +10,7 @@ import {
   FLIQ_SEEDANCE_FAST_INPUT_SCHEMA,
   FLIQ_SEEDANCE_INPUT_SCHEMA,
   FLIQ_SEEDREAM_INPUT_SCHEMA,
+  MEDIA_OFFER_REGISTRATIONS,
 } from '@api/seeds/model-provider-offers.seed';
 import kling45Input from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
 import {
@@ -1113,4 +1114,67 @@ describe('HeyGen Video 1 offers', () => {
       expect(result?.routedDispatch?.fallback).toBeUndefined();
     },
   );
+});
+
+it('ranks H3 by expense while preserving the previous customer rate and native credentials', async () => {
+  setRuntimeMarginMultiplier(1.5);
+  const key = 'minimax/h3';
+  const endpoint = 'minimax/h3/text-to-video';
+  const native = { ...registration('native', 'replicate', 0.08), key };
+  const row = MEDIA_OFFER_REGISTRATIONS.find(
+    (item) => item.endpoint === endpoint,
+  );
+  if (!row) throw new Error('H3 registration missing');
+  const alt = registration('alt', 'fal', 0.06);
+  const offer = {
+    ...alt,
+    key: row.key,
+    endpoint,
+    providerInputSchema: row.schema,
+    providerContracts: alt.providerContracts.map((c) => ({
+      ...c,
+      endpoint,
+      pricing: {
+        ...c.pricing,
+        rates: findReviewedRateSheetEntry('fal', endpoint)?.rates,
+      },
+    })),
+  };
+  const model = {
+    ...native,
+    providerOffers: [native, offer].map((executionModel, priority) => ({
+      id: executionModel.id,
+      priority,
+      executionModel,
+      isActive: true,
+    })),
+  };
+  const prisma = asPrismaService({
+    model: { findFirst: vi.fn().mockResolvedValue(model) },
+    providerRoutingSetting: { findMany: vi.fn().mockResolvedValue([]) },
+  });
+  const input = {
+    duration: 10,
+    organizationId: 'org',
+    providerInput: {
+      prompt: 'Dance',
+      duration: 10,
+      ratio: '16:9',
+      resolution: '768P',
+    },
+  };
+  const service = new ModelCreditQuoteService(
+    new ModelsService(prisma, createMockLogger()),
+  );
+  expect(await service.quoteSnapshotByKey(key, input)).toMatchObject({
+    provider: 'fal',
+    credits: 120,
+    providerCostUsd: 0.6,
+    routedDispatch: { fallback: { provider: 'replicate' } },
+  });
+  expect(
+    await findModelProviderOfferQuote(prisma, key, 'org', input, {
+      lookupApiKey: async () => ({ apiKey: 'example' }),
+    }),
+  ).toMatchObject({ provider: 'replicate' });
 });

@@ -7,6 +7,156 @@ import type { ReviewedRateSheetEntry } from './reviewed-rate-sheet.types';
  * alerts when the provider's page stops matching it.
  */
 export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
+  {
+    endpoint: 'fal-ai/nano-banana',
+    provider: 'fal',
+    rates: [
+      { component: 'output', unit: 'output', unitPriceUsd: 0.0398, when: {} },
+    ],
+    sourceUrl: 'https://fal.ai/models/fal-ai/nano-banana',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
+    endpoint: 'fal-ai/nano-banana/edit',
+    provider: 'fal',
+    rates: [
+      { component: 'output', unit: 'output', unitPriceUsd: 0.0398, when: {} },
+    ],
+    sourceUrl: 'https://fal.ai/models/fal-ai/nano-banana/edit',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
+    endpoint: 'kling/v4/text-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.157,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.235,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/kling/v4/text-to-video',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
+    endpoint: 'kling/v4/flash/text-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.094,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/kling/v4/flash/text-to-video',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
+    endpoint: 'minimax/h3/text-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.06,
+        when: { resolution: '768P' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.13,
+        when: { resolution: '2K' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/minimax/h3/text-to-video',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
+    endpoint: 'kling/v4/image-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.157,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.235,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/kling/v4/image-to-video',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
+    endpoint: 'kling/v4/flash/image-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.094,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/kling/v4/flash/image-to-video',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
+  {
+    endpoint: 'google/gemini-omni-1.2-flash',
+    provider: 'replicate',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.035,
+        when: { resolution: '360p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.105,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.155,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.31,
+        when: { resolution: '4k' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://replicate.com/google/gemini-omni-1.2-flash',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
+  },
   // Seedance entries are full 8-second, 16:9 text-to-video quotes.
   {
     provider: 'beatapi',
@@ -2458,7 +2608,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.049,
+        unitPriceUsd: 0.066,
         when: {
           resolution: '480p',
         },
@@ -2467,7 +2617,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.197,
+        unitPriceUsd: 0.246,
         when: {
           resolution: '1080p',
         },
@@ -2475,7 +2625,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       },
     ],
     sourceUrl: 'https://fal.ai/models/kling/v4.5-preview/text-to-video',
-    verifiedAt: '2026-12-15T00:00:00.000Z',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
   },
   {
     endpoint: 'kling/v4.5-preview/image-to-video',
@@ -2484,7 +2634,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.049,
+        unitPriceUsd: 0.066,
         when: {
           resolution: '480p',
         },
@@ -2493,7 +2643,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       {
         component: 'output',
         unit: 'second',
-        unitPriceUsd: 0.197,
+        unitPriceUsd: 0.246,
         when: {
           resolution: '1080p',
         },
@@ -2501,7 +2651,7 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       },
     ],
     sourceUrl: 'https://fal.ai/models/kling/v4.5-preview/image-to-video',
-    verifiedAt: '2026-12-15T00:00:00.000Z',
+    verifiedAt: '2026-12-25T00:00:00.000Z',
   },
   {
     endpoint: 'minimax/h3-max/director',

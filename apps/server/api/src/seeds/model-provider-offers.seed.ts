@@ -1,4 +1,5 @@
 import { associateProviderVariant } from '@api/collections/models/utils/associate-provider-variant.util';
+import { MEDIA_OFFER_INPUTS } from '@api/collections/models/utils/media-offer-input.util';
 import { BEATAPI_VIDEO_INPUTS } from '@api/seeds/fixtures/beatapi-rate-schemas';
 import kling45Input from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -6,9 +7,11 @@ import {
   HEYGEN_VIDEO_OFFER,
   KLING_45_OFFER,
   MODEL_PROVIDER_ASSOCIATIONS,
+  REVIEWED_MEDIA_OFFERS,
 } from '@genfeedai/contracts/constants';
-import { toPrismaJson } from '@genfeedai/prisma';
+import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { platformTenantProof } from '@libs/prisma/platform-scope';
+import { z } from 'zod';
 
 const mediaUrl = { type: 'string', format: 'uri', pattern: '^https://' };
 
@@ -274,7 +277,28 @@ export const FAL_SYNC_LIPSYNC_V2_INPUT_SCHEMA = {
   required: ['video_url', 'audio_url'],
 };
 
+export const MEDIA_OFFER_REGISTRATIONS = REVIEWED_MEDIA_OFFERS.map((offer) => {
+  const image = offer.endpoint.startsWith('fal-ai/nano-banana');
+  return {
+    key: offer.executionModelKey,
+    endpoint: offer.endpoint,
+    provider: offer.provider,
+    label: offer.executionModelKey,
+    category: image ? 'image' : 'video',
+    schemaFamily:
+      offer.provider === 'replicate'
+        ? 'replicate-video-v1'
+        : image
+          ? 'image-text-v1'
+          : 'video-text-v1',
+    schema: z.toJSONSchema(
+      MEDIA_OFFER_INPUTS[offer.endpoint],
+    ) as Prisma.InputJsonObject,
+  };
+});
+
 const PROVIDER_REGISTRATIONS = [
+  ...MEDIA_OFFER_REGISTRATIONS,
   {
     category: 'video',
     provider: KLING_45_OFFER.provider,

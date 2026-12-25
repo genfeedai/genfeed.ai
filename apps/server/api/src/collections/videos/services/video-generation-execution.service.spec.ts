@@ -241,6 +241,62 @@ describe('VideoGenerationExecutionService', () => {
       );
     },
   );
+
+  it('keeps Gemini Omni frame requests on the prepared fal image endpoint', async () => {
+    const state = createHarness();
+    const key = 'fal/google/gemini-omni-flash';
+    const endpoint = 'google/gemini-omni-flash/v1.2/text-to-video';
+    state.metadataService.prisma.modelProviderOffer.findFirst.mockResolvedValue(
+      {
+        model: { pinnedProvider: null },
+        executionModel: {
+          provider: 'fal',
+          endpoint,
+          reviewedProviderContractVersion: 'v1',
+        },
+      },
+    );
+    const preparedFalDispatch = {
+      endpoint: 'google/gemini-omni-flash/v1.2/image-to-video',
+      input: {
+        image_url: 'https://example.org/still.jpg',
+        prompt: 'Waves',
+        resolution: '720p',
+        duration: 10,
+      },
+    };
+    const modelQuote = {
+      credits: 123,
+      quantities: { duration: 10 },
+      rateVersion: 'v1',
+      routedDispatch: {
+        offerId: 'omni',
+        executionModelKey: key,
+        provider: 'fal',
+        endpoint,
+      },
+    };
+    const context = buildContext({
+      model: key,
+      preparedFalDispatch,
+      request: { creditsConfig: { modelQuote } } as never,
+    });
+    state.providerDispatchService.dispatch.mockImplementation(
+      async (params) => {
+        await params.onProviderSubmissionStarted();
+        return {
+          completion: 'polling',
+          externalId: 'accepted',
+          provider: 'fal',
+        };
+      },
+    );
+    await state.service.execute(context);
+    expect(
+      state.providerDispatchService.dispatch.mock.calls[0][0]
+        .preparedFalDispatch,
+    ).toEqual(preparedFalDispatch);
+  });
   it.each(['heygen', 'fal'])(
     'preserves the first frame and spoken prompt on a %s refusal for HeyGen Video 1',
     async (primary) => {

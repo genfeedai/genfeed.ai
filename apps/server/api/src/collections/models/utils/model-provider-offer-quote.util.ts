@@ -8,6 +8,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   HEYGEN_VIDEO_OFFER,
   KLING_45_OFFER,
+  REVIEWED_MEDIA_OFFERS,
 } from '@genfeedai/contracts/constants';
 import type {
   ModelBillablePricingProfile,
@@ -89,7 +90,9 @@ export async function findModelProviderOfferQuote(
   // offers. A lookup failure must not silently switch a customer to credits.
   const heygen = model.key === HEYGEN_VIDEO_OFFER.modelKey;
   const credential =
-    kling || heygen
+    kling ||
+    heygen ||
+    REVIEWED_MEDIA_OFFERS.some((offer) => offer.modelKey === model.key)
       ? resolveModelByokProvider(key, requested.provider)
       : undefined;
   const ownProvider =

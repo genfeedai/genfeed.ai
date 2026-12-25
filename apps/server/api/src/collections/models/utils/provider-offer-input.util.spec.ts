@@ -7,6 +7,7 @@ import {
   FLIQ_SEEDANCE_INPUT_SCHEMA,
   FLIQ_SEEDANCE_MINI_INPUT_SCHEMA,
   FLIQ_SEEDREAM_INPUT_SCHEMA,
+  MEDIA_OFFER_REGISTRATIONS,
 } from '@api/seeds/model-provider-offers.seed';
 import { buildFliqVideoBody } from '@api/services/integrations/fliq/fliq.service';
 import { describe, expect, it } from 'vitest';
@@ -558,5 +559,127 @@ describe('fal HappyWan offers', () => {
         { endpoint: TEXT },
       ),
     ).toBeNull();
+  });
+});
+
+describe('additional media offers', () => {
+  const frame = 'https://example.org/still.jpg';
+  const text = { prompt: 'Make waves', aspect_ratio: '9:16', duration: 10 };
+  function map(endpoint: string, providerInput: Record<string, unknown>) {
+    const row = MEDIA_OFFER_REGISTRATIONS.find(
+      (item) => item.endpoint === endpoint,
+    );
+    if (!row) throw new Error('registration missing');
+    return mapProviderOfferInput(row.schema, { providerInput }, row);
+  }
+  it('retains the native JPEG request and all edit images, without inventing framing', () => {
+    const request = {
+      prompt: 'Make waves',
+      aspect_ratio: '9:16',
+      output_format: 'jpg',
+    };
+    expect(map('fal-ai/nano-banana', request)).toEqual({
+      ...request,
+      output_format: 'jpeg',
+    });
+    const edit = { ...request, image_input: [frame] };
+    expect(map('fal-ai/nano-banana', edit)).toBeNull();
+    expect(map('fal-ai/nano-banana/edit', edit)).toEqual({
+      ...request,
+      image_urls: [frame],
+      output_format: 'jpeg',
+    });
+    expect(
+      map('fal-ai/nano-banana/edit', {
+        ...edit,
+        aspect_ratio: 'match_input_image',
+      }),
+    ).toBeNull();
+    expect(
+      map('fal-ai/nano-banana', {
+        ...request,
+        safety_filter_level: 'block_only_high',
+      }),
+    ).toBeNull();
+  });
+  it.each([
+    ['kling/v4', '1080p'],
+    ['kling/v4/flash', '720p'],
+  ])(
+    'routes %s to the correct task and rejects video inputs',
+    (path, resolution) => {
+      const image = { ...text, start_image: frame };
+      expect(map(`${path}/text-to-video`, text)).toEqual({
+        ...text,
+        resolution,
+      });
+      expect(map(`${path}/image-to-video`, image)).toEqual({
+        start_image_url: frame,
+        prompt: text.prompt,
+        duration: 10,
+        resolution,
+      });
+      expect(map(`${path}/text-to-video`, image)).toBeNull();
+      expect(map(`${path}/image-to-video`, text)).toBeNull();
+      expect(
+        map(`${path}/text-to-video`, { ...text, reference_videos: [frame] }),
+      ).toBeNull();
+    },
+  );
+  it('rejects Flash end frames and durations above twenty seconds', () => {
+    const input = { ...text, start_image: frame, end_image: frame };
+    expect(map('kling/v4/image-to-video', input)).toMatchObject({
+      start_image_url: frame,
+      end_image_url: frame,
+    });
+    expect(map('kling/v4/flash/image-to-video', input)).toBeNull();
+    expect(
+      map('kling/v4/flash/text-to-video', { ...text, duration: 21 }),
+    ).toBeNull();
+  });
+  it('uses H3 adaptive frame sizing, never replacing reference audio with a soundtrack', () => {
+    const input = {
+      prompt: text.prompt,
+      duration: 10,
+      ratio: '9:16',
+      resolution: '768P',
+      reference_image_urls: [],
+      reference_audio_urls: [],
+      reference_video_urls: [],
+    };
+    expect(map('minimax/h3/text-to-video', input)).toEqual({
+      ...text,
+      resolution: '768P',
+    });
+    expect(
+      map('minimax/h3/image-to-video', {
+        ...input,
+        ratio: 'adaptive',
+        first_frame_image: frame,
+        last_frame_image: frame,
+      }),
+    ).toEqual({
+      prompt: text.prompt,
+      duration: 10,
+      resolution: '768P',
+      image_url: frame,
+      end_image_url: frame,
+    });
+    expect(
+      map('minimax/h3/text-to-video', { ...input, duration: 4 }),
+    ).toBeNull();
+    expect(
+      map('minimax/h3/text-to-video', {
+        ...input,
+        reference_audio_urls: [frame],
+      }),
+    ).toBeNull();
+  });
+  it('only offers Gemini Omni Flash 1.2 with explicit duration and no image controls', () => {
+    const key = 'google/gemini-omni-1.2-flash';
+    const input = { ...text, resolution: '720p' };
+    expect(map(key, input)).toEqual(input);
+    expect(map(key, { ...input, image_url: frame })).toBeNull();
+    expect(map(key, { ...input, duration: undefined })).toBeNull();
   });
 });

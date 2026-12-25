@@ -9,8 +9,10 @@ import type { MetadataService } from '@api/collections/metadata/services/metadat
 import { assertProviderOfferAvailable } from '@api/collections/models/utils/assert-provider-offer-available.util';
 import { mapProviderOfferInput } from '@api/collections/models/utils/provider-offer-input.util';
 import type { DeferredCreditsRequest } from '@api/helpers/utils/credits/generation-credit-cost.util';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
+import { ReplicateSubmissionRefusedError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
-import { ConflictException, HttpException } from '@nestjs/common';
+import { ConflictException } from '@nestjs/common';
 
 type ModelQuote = NonNullable<
   NonNullable<DeferredCreditsRequest['creditsConfig']>['modelQuote']
@@ -76,7 +78,7 @@ export async function applyRoutedDispatch(
   }
 }
 
-/** Wraps `generate` so a failed primary offer retries on the quoted fallback. */
+/** Use the quoted fallback only after a provider refused the submission. */
 export function installRoutedFallback(
   dependencies: RoutedDispatchDependencies,
   context: ImageGenerationContext,
@@ -102,7 +104,7 @@ export function installRoutedFallback(
       if (
         context.abortSignal?.aborted ||
         isGenerationCancelledError(error) ||
-        (error instanceof HttpException && error.getStatus() < 500)
+        !isSubmissionRefusal(routed.provider, error)
       )
         throw error;
       const registration = await assertProviderOfferAvailable(
@@ -143,4 +145,14 @@ export function installRoutedFallback(
       return alternate.generate();
     }
   };
+}
+
+// A failed poll, transport error or missing id is not a refusal.
+// Fal wraps exhausted balance only before its enqueue callback fires.
+function isSubmissionRefusal(provider: string, error: unknown): boolean {
+  if (provider === 'fal')
+    return error instanceof FalOutOfCreditError && !!error.providerBalance;
+  return (
+    provider === 'replicate' && error instanceof ReplicateSubmissionRefusedError
+  );
 }
