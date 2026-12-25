@@ -7,15 +7,32 @@ import { Textarea } from '@ui/primitives/textarea';
 import { type KeyboardEvent, type ReactElement, useRef, useState } from 'react';
 
 /** Adds what was typed before the editor was there to its document. */
-function addTextToEditor(editor: Editor, text: string): void {
+function addTextToEditor(editor: Editor, field: HTMLTextAreaElement): void {
+  const {
+    value: text,
+    selectionStart,
+    selectionEnd,
+    selectionDirection,
+  } = field;
   const end = editor.state.doc.content.size;
+  const start = editor.isEmpty ? 0 : end;
   editor.commands.insertContentAt(
-    editor.isEmpty ? { from: 0, to: end } : end,
+    { from: start, to: end },
     text.split('\n').map((line) => ({
       content: line ? [{ text: line, type: 'text' }] : [],
       type: 'paragraph',
     })),
   );
+
+  // Each paragraph opens one position before its text. A newline becomes
+  // two positions (close and open), one more than in the textarea.
+  const position = (offset: number) =>
+    start + offset + text.slice(0, offset).split('\n').length;
+  const backward = selectionDirection === 'backward';
+  editor.commands.setTextSelection({
+    from: position(backward ? selectionEnd : selectionStart),
+    to: position(backward ? selectionStart : selectionEnd),
+  });
 }
 
 /**
@@ -36,6 +53,8 @@ export default function PromptEditorField({
   renderEditor,
 }: PromptEditorFieldProps): ReactElement {
   const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const didFill = useRef(false);
+  const [isComposing, setIsComposing] = useState(false);
   const [text, setText] = useState('');
   const [isEditorReady, setIsEditorReady] = useState(false);
 
@@ -54,9 +73,22 @@ export default function PromptEditorField({
     field.removeAttribute('data-prompt-early');
     const early = window.__genfeedEarlyPrompt;
     window.__genfeedEarlyPrompt = undefined;
-    const typed = field.value || early?.text;
-    if (typed) {
-      takeText(typed);
+    early?.controller.abort();
+    if (early?.field) {
+      const previous = early.field;
+      if (previous === field) {
+        setIsComposing(Boolean(early.isComposing));
+      } else if (!field.value) {
+        field.value = previous.value;
+        field.setSelectionRange(
+          previous.selectionStart,
+          previous.selectionEnd,
+          previous.selectionDirection,
+        );
+      }
+    }
+    if (field.value) {
+      takeText(field.value);
     }
     if (early?.isFocused && document.activeElement === document.body) {
       field.focus();
@@ -71,6 +103,7 @@ export default function PromptEditorField({
     if (
       event.key !== 'Enter' ||
       event.shiftKey ||
+      isComposing ||
       event.nativeEvent.isComposing
     ) {
       return;
@@ -89,21 +122,24 @@ export default function PromptEditorField({
       return;
     }
     const field = fieldRef.current;
-    const typed = field?.value.trimEnd();
     const isFieldFocused = document.activeElement === field;
     setIsEditorReady(true);
     // By then the owner's effects have run. They load a saved draft, which the
     // typed text goes after.
     queueMicrotask(() => {
-      if (editor.isDestroyed) {
+      // React may attach the editor ref twice before the state update commits.
+      if (editor.isDestroyed || didFill.current) {
         return;
       }
-      if (typed) {
-        addTextToEditor(editor, typed);
+      didFill.current = true;
+      if (field?.value) {
+        addTextToEditor(editor, field);
       }
       if (isFieldFocused) {
         editor.view.focus();
-        editor.commands.setTextSelection(editor.state.doc.content.size);
+        if (!field?.value) {
+          editor.commands.setTextSelection(editor.state.doc.content.size);
+        }
       }
       onEditorFilled?.();
     });
@@ -123,6 +159,8 @@ export default function PromptEditorField({
           isReadOnly={isSendWaiting}
           maxHeight={112}
           onChange={(event) => takeText(event.target.value)}
+          onCompositionStart={() => setIsComposing(true)}
+          onCompositionEnd={() => setIsComposing(false)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           ref={takeOverField}
@@ -131,7 +169,9 @@ export default function PromptEditorField({
           variant="bare"
         />
       )}
-      {renderEditor({ ariaLabel, className, onReady: showEditor })}
+      {/* An IME can only finish its edit in the field where it started. */}
+      {!isComposing &&
+        renderEditor({ ariaLabel, className, onReady: showEditor })}
     </>
   );
 }

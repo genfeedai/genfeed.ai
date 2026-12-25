@@ -7,7 +7,22 @@ import type { EarlyPrompt } from '@genfeedai/props/prompt-bars/prompt-editor.pro
  * `data-prompt-early` mark is gone once React has taken over.
  */
 function keepEarlyPrompt() {
-  const early: EarlyPrompt = { isFocused: false, isSendAsked: false, text: '' };
+  // During hydration React can stop events at its root and redraw the field
+  // before a document bubble listener ever sees the edit.
+  const controller = new AbortController();
+  const capture = <K extends keyof DocumentEventMap>(
+    type: K,
+    listener: (event: DocumentEventMap[K]) => void,
+  ) =>
+    document.addEventListener(type, listener, {
+      capture: true,
+      signal: controller.signal,
+    });
+  const early: EarlyPrompt = {
+    controller,
+    isFocused: false,
+    isSendAsked: false,
+  };
   window.__genfeedEarlyPrompt = early;
   const getField = () =>
     document.querySelector<HTMLTextAreaElement>('textarea[data-prompt-early]');
@@ -26,43 +41,53 @@ function keepEarlyPrompt() {
     }
   };
 
-  document.addEventListener('focusin', (event) => {
+  capture('focusin', (event) => {
     early.isFocused = event.target === getField();
   });
-  document.addEventListener('pointerdown', (event) => {
+  capture('pointerdown', (event) => {
     if (event.target !== getField()) {
       early.isFocused = false;
     }
   });
-  document.addEventListener('input', (event) => {
+  capture('compositionstart', (event) => {
+    const field = getField();
+    if (field && event.target === field) {
+      early.field = field;
+      early.isComposing = true;
+    }
+  });
+  capture('compositionend', (event) => {
+    if (event.target === early.field) {
+      early.isComposing = false;
+    }
+  });
+  capture('input', (event) => {
     const field = getField();
     if (!field || event.target !== field) {
       return;
     }
-    early.text = field.value;
+    // The selection can still move between the last input and hydration.
+    early.field = field;
     const button = getButton();
     if (button) {
       button.disabled = !field.value.trim();
     }
   });
-  document.addEventListener(
-    'keydown',
-    (event) => {
-      const field = getField();
-      if (
-        field &&
-        event.target === field &&
-        event.key === 'Enter' &&
-        !event.shiftKey &&
-        !event.isComposing
-      ) {
-        event.preventDefault();
-        askToSend(field);
-      }
-    },
-    true,
-  );
-  document.addEventListener('click', (event) => {
+  capture('keydown', (event) => {
+    const field = getField();
+    if (
+      field &&
+      event.target === field &&
+      event.key === 'Enter' &&
+      !event.shiftKey &&
+      !early.isComposing &&
+      !event.isComposing
+    ) {
+      event.preventDefault();
+      askToSend(field);
+    }
+  });
+  capture('click', (event) => {
     const field = getField();
     if (
       field &&
