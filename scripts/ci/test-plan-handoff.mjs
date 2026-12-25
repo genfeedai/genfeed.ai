@@ -10,7 +10,7 @@
 //   preflight  every early job, before install: can this job have work at all?
 //   await      every early job, after install: read the plan, pick this job's
 //              slice of it
-//   verify     Validation Verdict: every job the plan called for did its work
+//   verify     Validation Verdict: planned tests ran and PR contracts passed
 //
 // `preflight` only ever answers "no" when the planner is certain to give the
 // job nothing, using the planner's own classification functions, so an idle
@@ -197,9 +197,9 @@ export function resolveLeg({ kind, slot, outputs }) {
 /**
  * Every early job the plan calls for, by the job name the workflow gives it.
  *
- * @returns {{ job: string, step: string }[]}
+ * @returns {{ job: string, step: string, requireSuccess?: boolean }[]}
  */
-export function plannedLegs(outputs) {
+export function plannedLegs(outputs, eventName) {
   const legs = [];
   const add = (kind, slot, job) => {
     if (resolveLeg({ kind, slot, outputs }).run) {
@@ -218,6 +218,17 @@ export function plannedLegs(outputs) {
   add('workspaces', 'server', 'Test Workspaces (server)');
   for (const { job, step, isPlanned } of SINGLE_JOBS) {
     if (isPlanned(outputs)) legs.push({ job, step });
+  }
+  // PR contracts run regardless of the changed files. The matrix result
+  // alone cannot prove that every group started and ran its work step.
+  if (eventName === 'pull_request') {
+    for (const group of ['cycles', 'architecture', 'remaining']) {
+      legs.push({
+        job: `Source Contracts (${group})`,
+        step: `Run repository contracts (${group})`,
+        requireSuccess: true,
+      });
+    }
   }
   return legs;
 }
@@ -483,17 +494,17 @@ export async function downloadArtifactJson({
 // Verifying that the planned jobs did their work
 
 /**
- * A planned job that ended idle: its work step never ran, or did not run to a
- * conclusion. A work step that failed or was cancelled is not reported here;
- * the verdict already fails on that job's own result.
+ * Detect missing work. The aggregate verdict handles failed test jobs.
+ * For split checks, require positive evidence on each job and work step
+ * even if the matrix as a whole reported success.
  *
- * @param {{ name: string, steps?: { name: string, conclusion: string | null }[] }[]} jobs
- * @param {{ job: string, step: string }[]} legs
+ * @param {{ name: string, conclusion?: string | null, steps?: { name: string, conclusion: string | null }[] }[]} jobs
+ * @param {{ job: string, step: string, requireSuccess?: boolean }[]} legs
  * @returns {string[]} one message per planned job that did not do its work
  */
-export function findIdleLegs(jobs, legs) {
+export function findLegProblems(jobs, legs) {
   const problems = [];
-  for (const { job, step } of legs) {
+  for (const { job, step, requireSuccess } of legs) {
     // The job is a Core Validation job whichever workflow called it.
     const matches = jobs.filter(
       (candidate) =>
@@ -506,7 +517,19 @@ export function findIdleLegs(jobs, legs) {
       );
       continue;
     }
-    const worked = matches[0].steps?.find((entry) => entry.name === step);
+    const [match] = matches;
+    const steps = match.steps?.filter((entry) => entry.name === step) ?? [];
+    const [worked] = steps;
+    if (requireSuccess) {
+      if (match.conclusion !== 'success') {
+        problems.push(`${job}: job ${match.conclusion ?? 'did not finish'}`);
+      } else if (steps.length !== 1 || worked.conclusion !== 'success') {
+        problems.push(
+          `${job}: expected one successful "${step}", found ${steps.length} (${worked?.conclusion ?? 'no result'})`,
+        );
+      }
+      continue;
+    }
     if (
       !worked ||
       worked.conclusion === 'skipped' ||
@@ -660,11 +683,11 @@ async function commandVerify() {
     token,
     timeoutMs: 2 * 60_000,
   });
-  const legs = plannedLegs(outputs);
+  const legs = plannedLegs(outputs, requireEnv('GITHUB_EVENT_NAME'));
   const jobs = await listRunJobs({ repository, runId, token });
-  const problems = findIdleLegs(jobs, legs);
+  const problems = findLegProblems(jobs, legs);
   process.stdout.write(
-    `Checked ${legs.length} planned test jobs: ${problems.length} did not do their work\n`,
+    `Checked ${legs.length} validation jobs: ${problems.length} did not do their work\n`,
   );
   if (problems.length > 0) {
     for (const problem of problems)

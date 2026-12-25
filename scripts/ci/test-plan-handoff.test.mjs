@@ -4,7 +4,7 @@ import { createPrTestPlan } from './pr-test-plan.mjs';
 import {
   awaitPlanOutputs,
   buildPlanOutputs,
-  findIdleLegs,
+  findLegProblems,
   mayHaveWork,
   PLAN_OUTPUT_NAMES,
   pickPlanArtifact,
@@ -545,7 +545,7 @@ test('a planned job whose work step never ran fails the verdict', () => {
     },
   ];
 
-  assert.deepEqual(findIdleLegs(jobs, legs), [
+  assert.deepEqual(findLegProblems(jobs, legs), [
     'Test API (shard 1/8): the plan called for it but "Run API tests" skipped',
     'Test API (shard 2/8): expected one job in this run, found 0',
   ]);
@@ -560,9 +560,59 @@ test('a work step that failed is left to the verdict, not reported as idle', () 
   ];
 
   assert.deepEqual(
-    findIdleLegs(jobs, [
+    findLegProblems(jobs, [
       { job: 'Test App (shard 1/4)', step: 'Run app tests' },
     ]),
     [],
   );
 });
+
+const contractLegs = plannedLegs(
+  outputsFor({ changedFiles: ['README.md'] }),
+  'pull_request',
+).filter(({ job }) => job.startsWith('Source Contracts'));
+const contractJobs = ['cycles', 'architecture', 'remaining'].map((group) => ({
+  name: `Core Validation / Source Contracts (${group})`,
+  conclusion: 'success',
+  steps: [
+    { name: `Run repository contracts (${group})`, conclusion: 'success' },
+  ],
+}));
+
+test('even a narrow PR requires all three successful contract groups', () => {
+  assert.deepEqual(
+    contractLegs.map(({ job }) => job),
+    [
+      'Source Contracts (cycles)',
+      'Source Contracts (architecture)',
+      'Source Contracts (remaining)',
+    ],
+  );
+  assert.deepEqual(findLegProblems(contractJobs, contractLegs), []);
+});
+
+for (const job of contractJobs) {
+  const others = contractJobs.filter((other) => other !== job);
+  function rejects(...candidates) {
+    const problems = findLegProblems([...others, ...candidates], contractLegs);
+    assert.equal(problems.length, 1);
+    assert.ok(job.name.endsWith(problems[0].split(':')[0]));
+  }
+
+  for (const conclusion of ['failure', 'cancelled', 'skipped', null]) {
+    test(`${job.name} fails the verdict on a ${conclusion} job or step`, () => {
+      rejects({ ...job, conclusion });
+      rejects({ ...job, steps: [{ ...job.steps[0], conclusion }] });
+    });
+  }
+
+  test(`${job.name} fails the verdict if the job or work step never starts`, () => {
+    rejects();
+    rejects({ ...job, steps: [] });
+  });
+
+  test(`${job.name} fails the verdict on duplicate evidence`, () => {
+    rejects(job, job);
+    rejects({ ...job, steps: [...job.steps, ...job.steps] });
+  });
+}

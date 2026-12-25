@@ -161,9 +161,22 @@ const REPOSITORY_CONTRACTS = [
   },
 ] as const;
 
+// Only scheduling depends on these names. Every new guard has a group.
+function contractGroup(name: string) {
+  if (name === 'import cycles') return 'cycles';
+  if (name === 'architecture guards' || name === 'dead-code ratchet') {
+    return 'architecture';
+  }
+  return 'remaining';
+}
+
 describe('executable repository contracts', () => {
-  it.each(REPOSITORY_CONTRACTS)(
-    '$name holds on this repository',
+  const cases = REPOSITORY_CONTRACTS.map((contract) => ({
+    ...contract,
+    group: contractGroup(contract.name),
+  }));
+  it.each(cases)(
+    '$group / $name holds on this repository',
     { timeout: 300_000 },
     async ({ command, name }) => {
       await runContract(command, repositoryRoot, name);
