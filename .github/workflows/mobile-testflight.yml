@@ -8,6 +8,11 @@ on:
         type: boolean
         required: true
         default: false
+      internal_testers:
+        description: 'How many internal testers this build may reach. The upload is refused if TestFlight has any other number.'
+        type: number
+        required: true
+        default: 1
 
 permissions:
   contents: read
@@ -26,6 +31,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # First, so a refusal costs seconds and no dependency has run before the key.
+      - name: Check who would receive the build
+        if: inputs.publish
+        env:
+          APPLE_API_ISSUER: ${{ vars.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY_ID: ${{ vars.APPLE_API_KEY_ID }}
+          APPLE_API_PRIVATE_KEY_P8_BASE64: ${{ secrets.APPLE_API_PRIVATE_KEY_P8_BASE64 }}
+          EXPECTED_TESTERS: ${{ inputs.internal_testers }}
+        run: node scripts/ci/testflight-audience.mjs
 
       - uses: ./.github/actions/setup-bun-env
 
