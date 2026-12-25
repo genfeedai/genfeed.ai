@@ -23,6 +23,7 @@ import {
   canReceiveProviderWebhooks,
   isCloudDeployment,
 } from '@genfeedai/config';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { SpeechWord } from '@genfeedai/contracts/interfaces';
 import { unwrapFencedJson } from '@genfeedai/helpers';
 import { ConfigService } from '@libs/config/config.service';
@@ -801,7 +802,9 @@ export class ReplicateService {
       typeof model === 'string' && model.startsWith('google/');
 
     if (isGoogleModel) {
-      const isVeo3 = model === 'google/veo-3' || model === 'google/veo-3-fast';
+      const isVeo3 =
+        model === MODEL_KEYS.REPLICATE_GOOGLE_VEO_3 ||
+        model === MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_FAST;
       const elements: Record<string, unknown> = {};
 
       if (isVeo3) {

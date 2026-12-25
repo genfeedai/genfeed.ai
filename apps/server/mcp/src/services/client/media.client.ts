@@ -1,3 +1,4 @@
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type {
   ImageCreationParams,
   ImageResponse,
@@ -28,7 +29,7 @@ export class MediaClient {
             attributes: {
               duration: params.duration,
               height: 1080,
-              model: 'google/veo-2',
+              model: MODEL_KEYS.REPLICATE_GOOGLE_VEO_2,
               prompt: params.description,
               style: params.style,
               text: params.description,
