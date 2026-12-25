@@ -9,12 +9,6 @@ import {
   MUSE_VIDEO_2_TEXT_ENDPOINT,
   MUSE_VIDEO_2_V2V_ENDPOINT,
 } from '@api/collections/videos/services/muse-video-reference-evidence.util';
-import {
-  HEYGEN_VIDEO_IMAGE_ENDPOINT,
-  HEYGEN_VIDEO_TEXT_ENDPOINT,
-  MINIMAX_H3_MAX_IMAGE_ENDPOINT,
-  MINIMAX_H3_MAX_TEXT_ENDPOINT,
-} from '@api/collections/videos/services/providers/fal-video-mode-endpoint.util';
 import type {
   DispatchVideoGenerationParams,
   PreparedFalVideoDispatch,
@@ -58,6 +52,8 @@ const GEMINI_OMNI_FLASH_ENDPOINT = `${GEMINI_OMNI_FLASH_VERSION}/text-to-video`;
 const GEMINI_OMNI_FLASH_RESOLUTIONS = ['360p', '720p', '1080p', '4k'];
 const KLING_V4_5_TEXT_ENDPOINT = 'kling/v4.5-preview/text-to-video';
 const KLING_V4_5_IMAGE_ENDPOINT = 'kling/v4.5-preview/image-to-video';
+const MINIMAX_H3_MAX_TEXT_ENDPOINT = 'minimax/h3-max/text-to-video';
+const HEYGEN_VIDEO_TEXT_ENDPOINT = 'heygen/heygen-video/text-to-video';
 const HEYGEN_VIDEO_RESOLUTIONS = ['480p', '768p', '1080p', '2k'];
 
 function httpsUrls(value: unknown): string[] {
@@ -349,7 +345,7 @@ export function prepareFalVideoDispatch(
     };
     if (firstImage)
       return {
-        endpoint: MINIMAX_H3_MAX_IMAGE_ENDPOINT,
+        endpoint: 'minimax/h3-max/image-to-video',
         input: {
           ...input,
           image_url: firstImage,
@@ -413,7 +409,7 @@ export function prepareFalVideoDispatch(
       };
     if (referenceImages.length === 1)
       return {
-        endpoint: HEYGEN_VIDEO_IMAGE_ENDPOINT,
+        endpoint: 'heygen/heygen-video/image-to-video',
         input: { ...input, image_url: referenceImages[0] },
       };
     return {

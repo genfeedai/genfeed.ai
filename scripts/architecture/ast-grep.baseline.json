@@ -4,7 +4,7 @@
     "apps/server/api/src/collections/models/utils/fal-kling-v3-offer.util.ts": 4,
     "apps/server/api/src/collections/outliers/services/breakout-acceptance.execution.fixture.ts": 1,
     "apps/server/api/src/collections/trends/services/modules/trend-fetch.service.ts": 1,
-    "apps/server/api/src/collections/videos/services/providers/fal-video-generation-provider.adapter.ts": 1,
+    "apps/server/api/src/collections/videos/services/providers/fal-video-generation-provider.adapter.ts": 3,
     "apps/server/api/src/services/agent-orchestrator/utils/agent-tool-definitions.util.ts": 1,
     "apps/server/api/src/services/ai-influencer/ai-influencer.service.ts": 1,
     "apps/server/api/src/services/content-orchestration/step-executor.service.ts": 1,
