@@ -790,6 +790,12 @@ export class InstagramService {
     );
   }
 
+  public isAccountReadable(
+    ...account: Parameters<InstagramAnalyticsService['isAccountReadable']>
+  ): Promise<boolean> {
+    return this.analyticsService.isAccountReadable(...account);
+  }
+
   /** Likes and replies of a comment, which is how thread children are posted. */
   public async getCommentAnalytics(
     organizationId: string,

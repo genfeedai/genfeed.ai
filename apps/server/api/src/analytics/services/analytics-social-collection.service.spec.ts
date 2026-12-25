@@ -21,6 +21,7 @@ function createHarness() {
   const socialAnalytics = {
     getCommentAnalytics: vi.fn().mockResolvedValue({ comments: 1, likes: 4 }),
     getMediaAnalytics: vi.fn().mockResolvedValue({ views: 42 }),
+    isAccountReadable: vi.fn().mockResolvedValue(true),
   } satisfies ServerInstagramAnalytics;
   const postAnalytics = {
     prepareLearningObservation: vi
@@ -42,6 +43,7 @@ function createHarness() {
     markFailed: vi.fn().mockResolvedValue(undefined),
     markFailedBatch: vi.fn().mockResolvedValue(undefined),
     markFailedTargets: vi.fn().mockResolvedValue(undefined),
+    markMissing: vi.fn().mockResolvedValue(undefined),
     markReady: vi.fn().mockResolvedValue(undefined),
     markReadyBatch: vi.fn().mockResolvedValue(undefined),
   } satisfies ServerAnalyticsCollectionState;
@@ -182,6 +184,93 @@ describe('AnalyticsSocialCollectionService', () => {
       expect(h.accountSnapshots.upsertDailySnapshot).not.toHaveBeenCalled();
     },
   );
+  describe('media Instagram cannot find', () => {
+    const missingMedia = Object.assign(new Error('Request failed'), {
+      response: {
+        data: {
+          error: {
+            code: 100,
+            error_subcode: 33,
+            message:
+              "Unsupported get request. Object with ID 'external-1' does not exist, cannot be loaded due to missing permissions, or does not support this operation.",
+            type: 'GraphMethodException',
+          },
+        },
+        status: 400,
+      },
+    });
+
+    it('records the sighting and keeps asking about the post', async () => {
+      const h = createHarness();
+      h.socialAnalytics.getMediaAnalytics.mockRejectedValue(missingMedia);
+
+      await h.service.collect(input(), analyticsCollectionAuthorizationFixture);
+
+      expect(h.collectionState.markMissing).toHaveBeenCalledWith(
+        expect.objectContaining({ attemptKey: 'attempt-1', id: 'post-1' }),
+        {
+          code: 'analytics.post_missing',
+          isRetryable: true,
+          message: 'Instagram could not find this post.',
+        },
+        expect.any(Function),
+      );
+      expect(h.collectionState.markFailed).not.toHaveBeenCalled();
+      expect(h.collectionState.markReady).not.toHaveBeenCalled();
+      expect(h.posts.patch).not.toHaveBeenCalled();
+    });
+
+    it('proves the login with the account the post was published from', async () => {
+      const h = createHarness();
+      h.socialAnalytics.getMediaAnalytics.mockRejectedValue(missingMedia);
+      h.socialAnalytics.isAccountReadable.mockResolvedValue(false);
+
+      await h.service.collect(input(), analyticsCollectionAuthorizationFixture);
+
+      const isAccountReadable =
+        h.collectionState.markMissing.mock.calls[0]?.[2];
+      await expect(isAccountReadable()).resolves.toBe(false);
+      expect(h.socialAnalytics.isAccountReadable).toHaveBeenCalledWith(
+        'org-1',
+        'brand-1',
+        'cred-1',
+      );
+    });
+
+    it('proves nothing for a post that does not name its account', async () => {
+      const h = createHarness();
+      h.socialAnalytics.getMediaAnalytics.mockRejectedValue(missingMedia);
+      const data = input();
+      for (const post of data.posts) {
+        post.credentialId = undefined;
+      }
+
+      await expect(
+        h.service.collect(data, analyticsCollectionAuthorizationFixture),
+      ).rejects.toBe(missingMedia);
+      expect(h.collectionState.markMissing).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an expired login', { code: 190, type: 'OAuthException' }, 400],
+      ['a rate limit', { code: 4, type: 'OAuthException' }, 429],
+      ['an outage', { code: 2, type: 'OAuthException' }, 503],
+      ['an unknown field', { code: 100, type: 'OAuthException' }, 400],
+    ])('does not take %s for a missing post', async (_name, error, status) => {
+      const h = createHarness();
+      const failure = Object.assign(new Error('Request failed'), {
+        response: { data: { error }, status },
+      });
+      h.socialAnalytics.getMediaAnalytics.mockRejectedValue(failure);
+
+      await expect(
+        h.service.collect(input(), analyticsCollectionAuthorizationFixture),
+      ).rejects.toBe(failure);
+      expect(h.collectionState.markMissing).not.toHaveBeenCalled();
+      expect(h.collectionState.markFailed).toHaveBeenCalledOnce();
+    });
+  });
+
   it('collects and finalizes exactly one action item', async () => {
     const harness = createHarness();
 

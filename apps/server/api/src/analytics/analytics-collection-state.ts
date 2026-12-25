@@ -136,6 +136,17 @@ export function classifyAnalyticsCollectionError(
   };
 }
 
+/** The network answered that the post does not exist. */
+export function missingPostCollectionFailure(
+  platform: string,
+): AnalyticsCollectionFailure {
+  return {
+    code: 'analytics.post_missing',
+    isRetryable: true,
+    message: `${platform} could not find this post.`,
+  };
+}
+
 export function delayedAnalyticsCollectionFailure(
   platform: string,
 ): AnalyticsCollectionFailure {

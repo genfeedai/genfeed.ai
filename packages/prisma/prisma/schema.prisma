@@ -3400,6 +3400,13 @@ learningCheckpoints ContentLearningCheckpoint[]
   // Keeps a public post off the creator's public Genfeed profile while it stays
   // live on its network. Independent of visibility, which the network also gets.
   isHiddenFromProfile            Boolean            @default(false)
+  // When the network first answered that this published post does not exist.
+  // One answer proves nothing (a lost permission reads the same), so it only
+  // starts the check that sets removedFromPlatformAt.
+  missingFromPlatformSince       DateTime?
+  // When the post was confirmed gone from its network. It was published, so its
+  // execution state stays; public reads leave it out. Cleared if it comes back.
+  removedFromPlatformAt          DateTime?
   // Whether publishing swaps the post's links for tracked short links. Null
   // follows OrganizationSetting.isLinkTrackingEnabled.
   isLinkTrackingEnabled          Boolean?

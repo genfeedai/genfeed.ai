@@ -167,6 +167,41 @@ export class InstagramAnalyticsService {
     }
   }
 
+  /**
+   * Whether the login can still read its own account and list its media, the
+   * same access a post read needs. Any failure answers false.
+   */
+  async isAccountReadable(
+    organizationId: string,
+    brandId: string,
+    credentialId: string,
+  ): Promise<boolean> {
+    try {
+      const { externalId } = await this.resolveCredential(
+        organizationId,
+        brandId,
+        credentialId,
+      );
+      if (!externalId) {
+        return false;
+      }
+      await this.readObject(
+        organizationId,
+        brandId,
+        externalId,
+        credentialId,
+        'id,media.limit(1){id}',
+      );
+      return true;
+    } catch (error: unknown) {
+      this.loggerService.warn(
+        `InstagramService ${CallerUtil.getCallerName()} could not read the account`,
+        { credentialId, error },
+      );
+      return false;
+    }
+  }
+
   private async readObject(
     organizationId: string,
     brandId: string,

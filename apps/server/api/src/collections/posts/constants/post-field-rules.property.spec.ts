@@ -250,6 +250,13 @@ describe('the lists before the single declaration', () => {
   });
 });
 
+describe('the columns of the post table', () => {
+  it('leave what the network says about a removed post to the collector', () => {
+    expect(WRITABLE).not.toContain('missingFromPlatformSince');
+    expect(WRITABLE).not.toContain('removedFromPlatformAt');
+  });
+});
+
 describe('the learning publication reader', () => {
   it('selects every column the digest reads, so a change to one is seen', () => {
     const selected = new Set(Object.keys(learningPublicationPostScalarSelect));

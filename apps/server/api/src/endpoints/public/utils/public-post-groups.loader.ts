@@ -39,6 +39,7 @@ function publicPublishedWhere(brandId: string): PrismaWhereQuery {
     brandId,
     isDeleted: false,
     isHiddenFromProfile: false,
+    removedFromPlatformAt: null,
     parentId: null,
   };
 }

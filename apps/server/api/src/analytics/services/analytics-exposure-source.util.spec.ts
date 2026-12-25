@@ -97,6 +97,7 @@ function harness(
   );
   const provider = {
     getCommentAnalytics: providerFetch,
+    isAccountReadable: vi.fn(async () => true),
     getMediaAnalytics: providerFetch,
     getPostAnalytics: providerFetch,
     getThreadInsights: providerFetch,
@@ -121,6 +122,7 @@ function harness(
     markFailed: vi.fn(async () => {}),
     markFailedBatch: vi.fn(async () => {}),
     markFailedTargets: vi.fn(async () => {}),
+    markMissing: vi.fn(async () => {}),
   } satisfies ServerAnalyticsCollectionState;
   const snapshots = {
     upsertDailySnapshot: vi.fn(async () => {}),
