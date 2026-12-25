@@ -39,6 +39,7 @@ import {
   mapTikTokPostMetrics,
   mapTwitterPostMetrics,
   mapYouTubePostMetrics,
+  snapshotEngagementRate,
   type TikTokPostMetrics,
   type TwitterPostMetrics,
   type UpdateTodayAnalyticsMetrics,
@@ -355,18 +356,7 @@ export class PostAnalyticsService extends BaseService<
       totalViewsIncrement: metrics.totalViews - (yDoc?.totalViews || 0),
     };
 
-    // Calculate engagement rate against views, falling back to impressions when
-    // video views are unavailable (e.g. text/image X posts).
-    const exposureDenominator =
-      metrics.totalViews > 0 ? metrics.totalViews : (metrics.impressions ?? 0);
-    const engagementRate =
-      exposureDenominator > 0
-        ? ((metrics.totalLikes +
-            metrics.totalComments +
-            (metrics.totalShares || 0)) /
-            exposureDenominator) *
-          100
-        : 0;
+    const engagementRate = snapshotEngagementRate(metrics, platform);
 
     const credentialId = context.credentialId;
     if (

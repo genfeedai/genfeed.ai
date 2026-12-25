@@ -120,6 +120,7 @@ describe('AnalyticsAggregationService', () => {
           total_posts: 18,
           total_saves: 28,
           total_shares: 60,
+          rate_exposures: 20600,
           total_views: 12450,
         },
       ])
@@ -156,7 +157,7 @@ describe('AnalyticsAggregationService', () => {
     );
 
     expect(metrics.totalEngagement).toBe(824);
-    expect(metrics.avgEngagementRate).toBe((824 / 12450) * 100);
+    expect(metrics.avgEngagementRate).toBe((824 / 20600) * 100);
     expect(metrics.engagementGrowth).toBe(((824 - 400) / 400) * 100);
     expect(metrics.totalViews).toBe(12450);
     expect(metrics.viewsGrowth).toBe(((12450 - 10000) / 10000) * 100);

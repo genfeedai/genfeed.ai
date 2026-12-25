@@ -2,6 +2,7 @@ import {
   AnalyticsMetricAvailability,
   type Platform,
 } from '@genfeedai/contracts';
+import { engagementExposure } from '@genfeedai/contracts/analytics';
 import type {
   BreakoutExposureEvidence,
   BreakoutExposureMetric,
@@ -394,6 +395,25 @@ function readCountAvailability(metrics: UpdateTodayAnalyticsMetrics) {
         : 'unavailable',
     ]),
   );
+}
+
+/** The rate saved with a daily snapshot: engagement per exposure, in percent. */
+export function snapshotEngagementRate(
+  metrics: UpdateTodayAnalyticsMetrics,
+  platform: CredentialPlatform,
+): number {
+  const exposure = engagementExposure({
+    impressions: metrics.impressions,
+    platform,
+    views: metrics.totalViews,
+  });
+  return exposure > 0
+    ? ((metrics.totalLikes +
+        metrics.totalComments +
+        (metrics.totalShares || 0)) /
+        exposure) *
+        100
+    : 0;
 }
 
 /** Daily rows exclude the separate immutable learning and breakout evidence payloads. */

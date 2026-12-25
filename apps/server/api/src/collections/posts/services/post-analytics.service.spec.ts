@@ -350,6 +350,48 @@ describe('PostAnalyticsService provider metric mapping', () => {
     );
   });
 
+  it.each([
+    ['TWITTER', 5],
+    ['YOUTUBE', 40],
+  ])(
+    'divides a %s video rate by the right exposure',
+    async (platform, rate) => {
+      const { service, upsert } = await createHarness(
+        {
+          brandId: 'brand_1',
+          id: 'post_1',
+          organizationId: 'org_1',
+          userId: 'user_1',
+        },
+        platform,
+      );
+      const metrics = { comments: 1, impressions: 80, likes: 3, views: 10 };
+      const context = {
+        organizationId: 'org_1',
+        brandId: 'brand_1',
+        credentialId: 'credential_1',
+      };
+      await (platform === 'TWITTER'
+        ? service.processTwitterAnalytics(
+            'post_1',
+            metrics,
+            context,
+            analyticsCollectionAuthorizationFixture,
+          )
+        : service.processYouTubeAnalytics(
+            'post_1',
+            metrics,
+            context,
+            analyticsCollectionAuthorizationFixture,
+          ));
+
+      expect(upsert.mock.calls[0]?.[0]).toMatchObject({
+        create: { engagementRate: rate, totalViews: 10 },
+        update: { engagementRate: rate },
+      });
+    },
+  );
+
   it('preserves X eligibility flags and bookmarks through persistence', async () => {
     const { service, upsert } = await createHarness({
       brandId: 'brand_1',
