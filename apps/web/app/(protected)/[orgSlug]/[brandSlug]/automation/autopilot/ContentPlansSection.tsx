@@ -9,7 +9,7 @@ import AppTable from '@ui/display/table/Table';
 import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagination';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
-import { Sparkles } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import GeneratePlanDialog from './GeneratePlanDialog';
 import { useContentPlansColumns } from './useContentPlansColumns';
@@ -68,7 +68,7 @@ export default function ContentPlansSection() {
               withWrapper={false}
               onClick={() => setIsDialogOpen(true)}
             >
-              <Sparkles className="size-4" /> {translate('generateCta')}
+              <Plus className="size-4" /> {translate('generateCta')}
             </Button>
           )
         }

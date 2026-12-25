@@ -5,7 +5,7 @@ import { NotificationsService } from '@genfeedai/services/core/notifications.ser
 import { CopyButton } from '@ui/buttons/CopyButton';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
-import { Sparkles, Undo2 } from 'lucide-react';
+import { Pencil, Undo2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PresetDescriptionActionsProps } from '@/features/admin/props/presets.props';
@@ -76,7 +76,7 @@ export default function PresetDescriptionActions({
           isEnhancing ? (
             <Spinner size={ComponentSize.XS} />
           ) : (
-            <Sparkles className="size-3.5" />
+            <Pencil className="size-3.5" />
           )
         }
         isDisabled={!description || isEnhancing}

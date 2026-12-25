@@ -11,7 +11,7 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { Textarea } from '@ui/primitives/textarea';
-import { Check, ImagePlus, Plus, Sparkles, X } from 'lucide-react';
+import { Check, ImagePlus, Plus, X } from 'lucide-react';
 import NextImage from 'next/image';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -270,7 +270,7 @@ export default function StoryboardAssetBible({
                     />
                   </div>
                   <Button
-                    icon={<Sparkles className="size-4" />}
+                    icon={<ImagePlus className="size-4" />}
                     isDisabled={isBusy}
                     label={translate('generateVariants')}
                     onClick={() =>

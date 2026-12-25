@@ -20,7 +20,7 @@ import { FormSelectField } from '@ui/primitives/select.form';
 import { Switch } from '@ui/primitives/switch';
 import { Textarea } from '@ui/primitives/textarea';
 import { isCharacterCountOnly } from '@ui-constants/platform-char-limit.constant';
-import { Sparkles } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import BrandRuleProposals from '@/components/brand-rules/BrandRuleProposals';
@@ -187,7 +187,7 @@ export default function ModalPostSimpleFields({
         )}
         <div className="space-y-4">
           <Button
-            icon={<Sparkles className="size-4" />}
+            icon={<Pencil className="size-4" />}
             isDisabled={isSubmitting}
             label={composerTranslate(
               isDraftOpen ? 'hideDraftWithAi' : 'draftWithAi',

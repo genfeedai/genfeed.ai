@@ -33,7 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
-import { Sparkles } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -214,7 +214,7 @@ export default function CampaignCreateDialog({
                 !isBrandResourceReady({ ...scope, brandId })
               }
             >
-              <Sparkles className="size-4" />
+              <Plus className="size-4" />
               {t(isGenerating ? 'setup.generating' : 'setup.generate')}
             </Button>
           </DialogFooter>

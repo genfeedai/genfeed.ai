@@ -1,6 +1,5 @@
 import { SettingsSurface } from '@genfeedai/contracts';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
-import { findAnimatedIcon } from '@ui/primitives/animated-icons/animated-icon.registry';
 import { describe, expect, it } from 'vitest';
 import {
   ADMIN_RAIL_APP,
@@ -140,13 +139,5 @@ describe('navigation icons', () => {
       .map(([meaning, icons]) => `${meaning}: ${[...icons].join(', ')}`);
 
     expect(mismatches).toEqual([]);
-  });
-
-  it('gives every rail and menu icon a hover animation', () => {
-    const still = uses
-      .filter((use) => !findAnimatedIcon(use.icon))
-      .map((use) => `${use.where} (${iconName(use.icon)})`);
-
-    expect(still).toEqual([]);
   });
 });

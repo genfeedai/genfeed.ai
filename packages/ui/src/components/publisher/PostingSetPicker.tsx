@@ -144,7 +144,7 @@ export default function PostingSetPicker({
 
   return (
     <div className="space-y-1.5">
-      <span className="block text-2xs font-medium uppercase tracking-label text-muted-foreground">
+      <span className="block text-2xs font-medium text-muted-foreground">
         {translate('label')}
       </span>
       <InputGroup className="h-9 items-center pr-1 focus-within:border-ring focus-within:ring-1 focus-within:ring-ring [&>*+*]:border-l-0">

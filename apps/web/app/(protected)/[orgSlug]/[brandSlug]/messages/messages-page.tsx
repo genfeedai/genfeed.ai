@@ -44,13 +44,13 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import {
+  BotMessageSquare,
   CircleCheck,
   ExternalLink,
   Flag,
   LockKeyhole,
   MessageSquare,
   RotateCcw,
-  Sparkles,
   Zap,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -734,7 +734,7 @@ export default function MessagesPage() {
                       <Button
                         ariaLabel={translate('agent.askConversation')}
                         data-testid="messages-ask-agent"
-                        icon={<Sparkles className="size-4" />}
+                        icon={<BotMessageSquare className="size-4" />}
                         isDisabled={!canAttachReferences}
                         onClick={handleAskAgentAboutConversation}
                         size={ButtonSize.ICON}

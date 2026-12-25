@@ -15,9 +15,9 @@ import {
   GitBranch,
   ImagePlus,
   MessageSquare,
+  Repeat2,
   Scissors,
   Send,
-  Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -131,7 +131,7 @@ export default function StudioInspectorActions({
     >
       <Button
         className="w-full"
-        icon={<Sparkles className="size-3.5" />}
+        icon={<Repeat2 className="size-3.5" />}
         label={translateAction('generateAgain')}
         onClick={() => onVary(continuationJob)}
         size={ButtonSize.SM}

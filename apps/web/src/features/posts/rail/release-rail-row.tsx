@@ -17,7 +17,7 @@ import {
   buildSourcePostVariationsHref,
   isSourcePostVariationPlatform,
 } from '@utils/url/desktop-loop-url.util';
-import { ExternalLink, Sparkles } from 'lucide-react';
+import { BotMessageSquare, ExternalLink } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -197,7 +197,7 @@ export function ReleaseRailActions({
             key={target.id}
             onClick={(event) => event.stopPropagation()}
           >
-            <Sparkles className="size-4" />
+            <BotMessageSquare className="size-4" />
           </Link>
         ))}
     </div>

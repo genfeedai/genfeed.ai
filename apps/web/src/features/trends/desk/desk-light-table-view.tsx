@@ -41,7 +41,7 @@ import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
 import DateText from '@ui/time/DateText';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
-import { Bookmark, ExternalLink, Sparkles } from 'lucide-react';
+import { Bookmark, ExternalLink, Repeat2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import SocialMediaPlayer from '@/components/analytics/trends/social-media-player';
@@ -182,7 +182,7 @@ function DeskPaidAdCard({
         item.remixSelector ? (
           <Button
             className="w-full"
-            icon={<Sparkles className="size-3.5" />}
+            icon={<Repeat2 className="size-3.5" />}
             label={translateCard('actions.remix')}
             onClick={handleRemix}
             size={ButtonSize.SM}
@@ -199,7 +199,7 @@ function DeskPaidAdCard({
           >
             <Button
               className="w-full"
-              icon={<Sparkles className="size-3.5" />}
+              icon={<Repeat2 className="size-3.5" />}
               isDisabled
               label={translateCard('actions.remix')}
               size={ButtonSize.SM}
@@ -509,7 +509,7 @@ function DeskLightCard({
           item.remixSelector ? (
             <Button
               className="w-full"
-              icon={<Sparkles className="size-3.5" />}
+              icon={<Repeat2 className="size-3.5" />}
               label={translateCard('actions.remix')}
               onClick={handleRemix}
               size={ButtonSize.SM}
@@ -520,7 +520,7 @@ function DeskLightCard({
             <SimpleTooltip label={translateCard('actions.remixUnavailable')}>
               <Button
                 className="w-full"
-                icon={<Sparkles className="size-3.5" />}
+                icon={<Repeat2 className="size-3.5" />}
                 isDisabled
                 label={translateCard('actions.remix')}
                 size={ButtonSize.SM}

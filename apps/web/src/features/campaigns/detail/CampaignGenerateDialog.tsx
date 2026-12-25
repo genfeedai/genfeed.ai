@@ -23,7 +23,7 @@ import {
   DialogTitle,
 } from '@ui/primitives/dialog';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { Sparkles } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
@@ -196,7 +196,7 @@ export default function CampaignGenerateDialog({
             }
             onClick={() => void generate()}
           >
-            <Sparkles className="size-4" />
+            <Plus className="size-4" />
             {t(isGenerating ? 'accounts.generating' : 'generate')}
           </Button>
         </DialogFooter>

@@ -1,7 +1,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import { Textarea } from '@ui/primitives/textarea';
-import { Check, Sparkles, X } from 'lucide-react';
+import { Check, Pencil, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import BrandRuleProposals from '@/components/brand-rules/BrandRuleProposals';
@@ -99,7 +99,7 @@ export default function ReviewDecisionPanel({
             isDisabled={isDecisionDisabled}
             onClick={() => onRequestChanges(item.id, feedback)}
             className="w-full justify-start"
-            icon={<Sparkles className="size-3.5" />}
+            icon={<Pencil className="size-3.5" />}
           >
             {translate('decision.requestChanges')}
           </Button>

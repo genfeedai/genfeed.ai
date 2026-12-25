@@ -11,7 +11,7 @@ import {
   DefinitionRow,
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
-import { Sparkles } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useModalAutoOpen } from '@/hooks/ui/use-modal-auto-open/use-modal-auto-open';
 
@@ -119,7 +119,7 @@ export default function ModalPrompt({
             label={translate('usePrompt')}
             variant={ButtonVariant.DEFAULT}
             onClick={handleUsePrompt}
-            icon={<Sparkles />}
+            icon={<Pencil />}
           />
         )}
       </ModalActions>

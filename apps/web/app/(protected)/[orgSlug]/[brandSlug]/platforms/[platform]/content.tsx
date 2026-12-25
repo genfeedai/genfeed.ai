@@ -21,8 +21,8 @@ import {
   MessageCircleReply,
   MessageSquare,
   Plug,
+  Plus,
   Radio,
-  Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -189,7 +189,7 @@ export default function PlatformHomePage({
       color: 'bg-categorical-violet/10 text-categorical-violet',
       cta: translate('create.cta'),
       href: href(destinations.create),
-      icon: Sparkles,
+      icon: Plus,
       id: 'create',
       label: translate('create.label'),
     },

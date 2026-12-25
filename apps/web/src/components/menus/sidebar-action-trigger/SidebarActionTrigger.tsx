@@ -2,7 +2,6 @@
 
 import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import { useHoverAnimatedIcon } from '@ui/primitives/animated-icons/use-hover-animated-icon';
 import { Button, type ButtonProps } from '@ui/primitives/button';
 import type { ReactElement, ReactNode } from 'react';
 import { SIDEBAR_ROW_CLASS } from '@/components/menus/item/sidebar-row.constant';
@@ -25,14 +24,11 @@ export default function SidebarActionTrigger({
   trailing,
   ...props
 }: SidebarActionTriggerProps): ReactElement {
-  const { hoverProps, icon: hoverIcon } = useHoverAnimatedIcon(icon);
-
   return (
     <Button
       textTransform="none"
       type="button"
       withWrapper={false}
-      {...hoverProps}
       {...props}
       variant={ButtonVariant.UNSTYLED}
       ariaLabel={ariaLabel ?? label}
@@ -47,7 +43,7 @@ export default function SidebarActionTrigger({
       {/* Laid out as the page rows are, so icons and names line up. */}
       <span className="flex w-full items-center gap-3">
         <span className="flex size-5 shrink-0 items-center justify-center text-muted-foreground transition-colors duration-200 group-hover:text-foreground/80">
-          {hoverIcon}
+          {icon}
         </span>
         <span className="min-w-0 flex-1 truncate text-sm font-medium tracking-normal text-foreground/90 transition-colors duration-200">
           {label}

@@ -30,7 +30,7 @@ export default function KnowledgeCitationList({
     >
       {rows.length > 0 ? (
         <>
-          <p className="text-2xs font-semibold uppercase tracking-label text-muted-foreground">
+          <p className="text-2xs font-semibold text-muted-foreground">
             {translate('citationsTitle')}
           </p>
           <ol className="space-y-1.5">
@@ -78,7 +78,7 @@ export default function KnowledgeCitationList({
           data-testid="knowledge-conflicts"
         >
           {/* ui-guard-allow:inline-message-hand-built -- section heading label, not a message */}
-          <p className="text-2xs font-semibold uppercase tracking-label text-warning">
+          <p className="text-2xs font-semibold text-warning">
             {translate('conflictsTitle')}
           </p>
           <ul className="space-y-2">

@@ -77,9 +77,7 @@ function SchemaFields({
 
   return (
     <div>
-      <h5 className="mb-2 text-xs font-medium uppercase tracking-label text-foreground/60">
-        {label}
-      </h5>
+      <h5 className="mb-2 text-xs font-medium text-foreground/60">{label}</h5>
       {coverage && coverage.unmapped.length > 0 && (
         <p
           className="mb-2 text-xs text-warning"

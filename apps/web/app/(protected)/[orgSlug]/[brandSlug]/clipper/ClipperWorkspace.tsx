@@ -21,7 +21,7 @@ import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import Spinner from '@ui/primitives/spinner';
-import { Search, Sparkles } from 'lucide-react';
+import { Scissors, Search } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -482,7 +482,7 @@ function ClipperProjectControls({
                   isSubmitting ? (
                     <Spinner size={ComponentSize.SM} />
                   ) : (
-                    <Sparkles className="size-4" />
+                    <Scissors className="size-4" />
                   )
                 }
                 label={

@@ -3,7 +3,7 @@ import {
   useContextSidebar,
 } from '@contexts/ui/context-sidebar-context';
 import { useAgentChatStore } from '@genfeedai/agent';
-import { ClipboardCheck, Sparkles, SquarePen, X } from 'lucide-react';
+import { ClipboardCheck, Pencil, SquarePen, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { createElement, useCallback, useEffect, useState } from 'react';
@@ -131,7 +131,7 @@ export default function ReviewWorkspaceSurfaceAdapter({
               ]
             : []),
           {
-            icon: createElement(Sparkles, {
+            icon: createElement(Pencil, {
               className: 'size-5 text-foreground/50',
             }),
             label: translate('context.rewrite'),

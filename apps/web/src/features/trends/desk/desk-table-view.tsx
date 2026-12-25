@@ -57,7 +57,6 @@ import {
   MessageSquare,
   MoreHorizontal,
   Repeat2,
-  Sparkles,
   Zap,
 } from 'lucide-react';
 import Image from 'next/image';
@@ -333,7 +332,7 @@ function DeskRowActions({ href, item, onSelectFinding }: DeskRowActionsProps) {
       {item.remixSelector ? (
         <Button
           ariaLabel={translateCard('actions.remix')}
-          icon={<Sparkles className="size-3.5" />}
+          icon={<Repeat2 className="size-3.5" />}
           onClick={handleRemix}
           {...getIntentProps(remixHref)}
           size={ButtonSize.ICON}
@@ -353,7 +352,7 @@ function DeskRowActions({ href, item, onSelectFinding }: DeskRowActionsProps) {
         >
           <Button
             ariaLabel={translateCard('actions.remix')}
-            icon={<Sparkles className="size-3.5" />}
+            icon={<Repeat2 className="size-3.5" />}
             isDisabled
             size={ButtonSize.ICON}
             variant={ButtonVariant.GHOST}

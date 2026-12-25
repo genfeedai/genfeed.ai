@@ -25,7 +25,7 @@ import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagina
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { Archive, Lock, Pencil, Sparkles, X } from 'lucide-react';
+import { Archive, Brain, Lock, Pencil, X } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -246,7 +246,7 @@ export default function SettingsOrganizationMemoryPage() {
             {!entry.promotedSkillId ? (
               <>
                 <Button
-                  icon={<Sparkles className="size-3.5" />}
+                  icon={<Brain className="size-3.5" />}
                   isDisabled={pendingId === entry.id}
                   label={translate('actions.promote')}
                   onClick={() => void runAction(entry, 'promote')}
@@ -307,7 +307,7 @@ export default function SettingsOrganizationMemoryPage() {
                   tooltip: translate('actions.edit'),
                 },
                 {
-                  icon: <Sparkles />,
+                  icon: <Brain />,
                   isDisabled: (entry) =>
                     Boolean(entry.promotedSkillId) || pendingId === entry.id,
                   isVisible: (entry) => !entry.promotedSkillId,

@@ -17,7 +17,7 @@ import { EmptyState } from '@ui/primitives/empty-state';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import Searchbar from '@ui/primitives/searchbar';
 import Spinner from '@ui/primitives/spinner';
-import { Clock, Sparkles } from 'lucide-react';
+import { Clock, Cpu } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { memo, useCallback, useMemo, useState } from 'react';
 import type { ModelBrowserModalProps } from '@/props/workflows/workflow-model-picker.props';
@@ -53,7 +53,7 @@ function ModelTile({
   return (
     <OptionTile
       description={model.description || undefined}
-      icon={<CardIcon icon={Sparkles} />}
+      icon={<CardIcon icon={Cpu} />}
       title={model.label}
       trailing={
         <span className="flex shrink-0 items-center gap-1.5">

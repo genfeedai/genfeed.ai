@@ -7,7 +7,7 @@ import {
   formatOutlierMultiple,
 } from '@helpers/formatting/format/format.helper';
 import { Button } from '@ui/primitives/button';
-import { ExternalLink, Sparkles } from 'lucide-react';
+import { ExternalLink, Repeat2 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import SocialMediaPlayer from '@/components/analytics/trends/social-media-player';
 import type { OutlierPostPlayerProps } from '@/features/trends/props/trends-outliers.props';
@@ -75,7 +75,7 @@ export default function OutlierPostPlayer({
         <div className="flex flex-wrap gap-2">
           {isRemixAvailable ? (
             <Button
-              icon={<Sparkles className="size-4" />}
+              icon={<Repeat2 className="size-4" />}
               label={translate('remix')}
               onClick={() => onRemix(post)}
               size={ButtonSize.SM}

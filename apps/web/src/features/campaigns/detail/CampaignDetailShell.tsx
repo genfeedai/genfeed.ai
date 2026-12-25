@@ -22,15 +22,7 @@ import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
-import {
-  Archive,
-  Check,
-  Flag,
-  Pause,
-  Pencil,
-  Play,
-  Sparkles,
-} from 'lucide-react';
+import { Archive, Check, Flag, Pause, Pencil, Play, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useMemo, useState } from 'react';
 import {
@@ -241,7 +233,7 @@ export default function CampaignDetailShell({
   if (deskActions.canGenerate) {
     primary = (
       <Button
-        icon={<Sparkles className="size-4" />}
+        icon={<Plus className="size-4" />}
         isDisabled={isMutating}
         label={translate('generate')}
         onClick={handleGenerate}

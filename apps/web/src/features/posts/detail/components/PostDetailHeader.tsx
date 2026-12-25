@@ -26,6 +26,7 @@ import {
   buildPostAnalyticsHref,
 } from '@utils/url/desktop-loop-url.util';
 import {
+  BotMessageSquare,
   CalendarClock,
   ChartColumn,
   Copy,
@@ -36,7 +37,6 @@ import {
   Pencil,
   Repeat2,
   Send,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -246,7 +246,7 @@ export default function PostDetailHeader({
         label: translate('performance'),
       });
       const askAgent = {
-        icon: <Sparkles className="size-4" />,
+        icon: <BotMessageSquare className="size-4" />,
         id: 'ask-agent',
         label: translate('askAgent'),
       };

@@ -5,7 +5,7 @@ import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { Button } from '@ui/primitives/button';
 import { Kbd } from '@ui/primitives/kbd';
-import { Sparkles, X } from 'lucide-react';
+import { Repeat2, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
@@ -71,7 +71,7 @@ export default function DeskSelectionBar({
         </span>
 
         <Button
-          icon={<Sparkles className="size-3.5" />}
+          icon={<Repeat2 className="size-3.5" />}
           isDisabled={isRemixing}
           label={translateDesk('selectionBar.remix', { count: items.length })}
           onClick={() => {

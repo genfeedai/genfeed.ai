@@ -6,7 +6,7 @@ import type { BrandDetailBannerProps } from '@props/pages/brand-detail.props';
 import { BrandBanner } from '@ui/primitives/brand-banner';
 import { Button } from '@ui/primitives/button';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
-import { Sparkles, Upload } from 'lucide-react';
+import { ImagePlus, Upload } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
@@ -30,7 +30,7 @@ export default function BrandDetailBanner({
   return (
     <BrandBanner
       alt={t('bannerAlt', { name: brand.label })}
-      className={cn(!hasBanner && 'bg-linear-to-br from-tertiary to-muted')}
+      className={cn(!hasBanner && 'bg-muted')}
       isPriority
       onImageError={() => setFailedUrl(brand.bannerUrl ?? null)}
       shape="rounded"
@@ -60,7 +60,7 @@ export default function BrandDetailBanner({
             onClick={onUploadBanner}
           />
           <Button
-            icon={<Sparkles className="size-3.5" />}
+            icon={<ImagePlus className="size-3.5" />}
             ariaLabel={t('generateBanner')}
             variant={ButtonVariant.SECONDARY}
             size={ButtonSize.ICON}

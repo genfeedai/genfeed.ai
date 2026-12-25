@@ -11,7 +11,7 @@ import {
 import Field from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
-import { Sparkles } from 'lucide-react';
+import { Lightbulb } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type { TurboIdeasEditorProps } from './turbo-project.types';
@@ -35,7 +35,7 @@ export default function TurboIdeasEditor({
     <div className="flex max-w-2xl flex-col gap-4">
       <Button
         size={ButtonSize.LG}
-        icon={<Sparkles aria-hidden="true" />}
+        icon={<Lightbulb aria-hidden="true" />}
         className="w-full"
         isDisabled={disabled || !canGenerate || !settings.formats.length}
         onClick={onGenerate}

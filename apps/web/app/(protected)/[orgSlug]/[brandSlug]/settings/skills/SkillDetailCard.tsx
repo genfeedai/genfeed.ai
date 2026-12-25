@@ -11,7 +11,7 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
-import { Sparkles } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { SkillDetailCardProps } from '@/features/settings/props/skills.props';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
@@ -100,7 +100,7 @@ export default function SkillDetailCard({
           {selectedSkill.canFork === true ? (
             <Button
               disabled={isPending || isForkBlocked}
-              icon={<Sparkles className="size-4" />}
+              icon={<BookOpen className="size-4" />}
               label={
                 customizing
                   ? translate('actions.forking')

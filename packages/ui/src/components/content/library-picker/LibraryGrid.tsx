@@ -117,7 +117,7 @@ function LibraryTile({
         <span className="truncate text-xs font-medium text-foreground/90">
           {item.title}
         </span>
-        <span className="truncate text-2xs uppercase tracking-label text-muted-foreground">
+        <span className="truncate text-2xs text-muted-foreground">
           {item.kind}
         </span>
       </div>

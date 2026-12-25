@@ -30,7 +30,7 @@ import AutoPagination from '@ui/navigation/pagination/auto-pagination/AutoPagina
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { CirclePlay, Sparkles } from 'lucide-react';
+import { CirclePlay, Play } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -218,7 +218,7 @@ export default function ContentRunListPage() {
           ) : (
             <EmptyState
               surface="card"
-              icon={Sparkles}
+              icon={Play}
               preview="rows"
               title={
                 search

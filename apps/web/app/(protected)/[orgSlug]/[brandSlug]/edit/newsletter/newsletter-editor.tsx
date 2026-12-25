@@ -4,7 +4,7 @@ import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import { Label } from '@ui/primitives/label';
 import { Textarea } from '@ui/primitives/textarea';
-import { Archive, CircleCheck, Sparkles } from 'lucide-react';
+import { Archive, CircleCheck, Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { NewsletterEditorProps } from '@/props/content/artifact-editor.props';
 
@@ -65,7 +65,7 @@ export function NewsletterEditorActions({
       <Button
         label="Publish"
         variant={ButtonVariant.SECONDARY}
-        icon={<Sparkles />}
+        icon={<Pencil />}
         isLoading={loadingAction === 'publishing'}
         isDisabled={isPublished || isActionInFlight}
         action="newsletter.publish"

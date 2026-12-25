@@ -37,7 +37,7 @@ import {
   Copy,
   ExternalLink,
   Film,
-  Sparkles,
+  Repeat2,
   Zap,
 } from 'lucide-react';
 import Image from 'next/image';
@@ -281,7 +281,7 @@ export default function TrendContentCard({
 
   const primaryAction = opensPrefilledRemix ? (
     <Button
-      icon={<Sparkles className="size-3.5" />}
+      icon={<Repeat2 className="size-3.5" />}
       label={translate('actions.remix')}
       onClick={() => {
         if (!item.sourceReferenceId) {
@@ -304,13 +304,13 @@ export default function TrendContentCard({
       withWrapper={false}
     >
       <Link aria-label={translate('actions.remix')} href={remixHref}>
-        <Sparkles className="size-3.5" />
+        <Repeat2 className="size-3.5" />
         {translate('actions.remix')}
       </Link>
     </Button>
   ) : isRemixUnavailable ? (
     <Button
-      icon={<Sparkles className="size-3.5" />}
+      icon={<Repeat2 className="size-3.5" />}
       isDisabled
       label={translate('actions.remixUnavailable')}
       size={ButtonSize.SM}

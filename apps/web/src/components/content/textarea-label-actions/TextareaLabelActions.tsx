@@ -1,7 +1,7 @@
 import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
-import { Copy, Sparkles, Undo2 } from 'lucide-react';
+import { Copy, Pencil, Undo2 } from 'lucide-react';
 import type { TextareaLabelActionsProps } from '@/props/ui/forms/textarea-label-actions.props';
 
 export default function TextareaLabelActions({
@@ -41,7 +41,7 @@ export default function TextareaLabelActions({
             isEnhancing ? (
               <Spinner size={ComponentSize.XS} />
             ) : (
-              <Sparkles className="size-3.5" />
+              <Pencil className="size-3.5" />
             )
           }
           variant={ButtonVariant.GHOST}

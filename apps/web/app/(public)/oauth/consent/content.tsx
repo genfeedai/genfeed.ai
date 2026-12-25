@@ -18,7 +18,7 @@ import CardIcon from '@ui/card/icon/CardIcon';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { SelectField } from '@ui/primitives/select';
-import { ArrowUpRight, Building2, Lock, Sparkles } from 'lucide-react';
+import { ArrowUpRight, Building2, Lock, ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -653,7 +653,7 @@ export default function OAuthConsentContent() {
                       as="span"
                       tone="primary"
                       size="sm"
-                      icon={Sparkles}
+                      icon={ShieldCheck}
                     />
                     <span className="min-w-0 flex-1">
                       {translate('request.mediaInvite')}

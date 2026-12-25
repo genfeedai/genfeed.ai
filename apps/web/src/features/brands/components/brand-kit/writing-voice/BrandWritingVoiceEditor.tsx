@@ -21,7 +21,7 @@ import {
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { MetaLine } from '@ui/typography/meta-line';
-import { Sparkles } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import TextModelSelectItems from '@/features/models/components/models/TextModelSelectItems';
@@ -105,7 +105,7 @@ export default function BrandWritingVoiceEditor({
                 onClick={handleGenerate}
                 isLoading={isGenerating}
                 isDisabled={isGenerating}
-                icon={<Sparkles className="size-3.5" />}
+                icon={<Pencil className="size-3.5" />}
               >
                 {translateText('generate')}
               </Button>
