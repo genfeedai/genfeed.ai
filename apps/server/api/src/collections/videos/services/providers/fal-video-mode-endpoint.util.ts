@@ -6,12 +6,10 @@ import {
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 
 /** Text models that move to their image endpoint when given a first frame. */
-const FIRST_FRAME_ENDPOINTS: ReadonlyMap<string, string> = new Map(
-  [MODEL_KEYS.FAL_HEYGEN_VIDEO, MODEL_KEYS.FAL_MINIMAX_H3_MAX].map((key) => {
-    const endpoint = getFalEndpointFromModelKey(key);
-    return [endpoint, endpoint.replace('/text-to-video', '/image-to-video')];
-  }),
-);
+const FIRST_FRAME_TEXT_ENDPOINTS: readonly string[] = [
+  getFalEndpointFromModelKey(MODEL_KEYS.FAL_HEYGEN_VIDEO),
+  getFalEndpointFromModelKey(MODEL_KEYS.FAL_MINIMAX_H3_MAX),
+];
 
 /**
  * Whether a reviewed fal video contract covers the endpoint a request is sent
@@ -24,7 +22,9 @@ export function isReviewedFalVideoTarget(
 ): boolean {
   return (
     targetEndpoint === reviewedEndpoint ||
-    FIRST_FRAME_ENDPOINTS.get(reviewedEndpoint) === targetEndpoint ||
+    (FIRST_FRAME_TEXT_ENDPOINTS.includes(reviewedEndpoint) &&
+      targetEndpoint ===
+        reviewedEndpoint.replace('/text-to-video', '/image-to-video')) ||
     (reviewedEndpoint === MUSE_VIDEO_2_TEXT_ENDPOINT &&
       isMuseVideo2SubEndpoint(targetEndpoint))
   );
