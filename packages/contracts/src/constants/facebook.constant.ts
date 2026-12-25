@@ -33,5 +33,12 @@ export const FACEBOOK_MESSENGER_REPLY_WINDOW_MS = 24 * 60 * 60 * 1000;
 /** The permission Meta requires to create and end a live video on a Page. */
 export const FACEBOOK_LIVE_VIDEO_SCOPE = 'publish_video';
 
+/**
+ * Whether Genfeed offers Facebook Live. One switch for the permission asked for
+ * at sign-in and the "Go live" action. Off until Meta approves the permission:
+ * without that approval it only works for people with a role on the Meta app.
+ */
+export const IS_FACEBOOK_LIVE_OFFERED: boolean = false;
+
 /** Where a Facebook live video stands on its post. */
 export const FACEBOOK_LIVE_STATES = ['live', 'ended'] as const;

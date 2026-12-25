@@ -1,5 +1,6 @@
 'use client';
 import { CredentialPlatform } from '@genfeedai/contracts';
+import { IS_FACEBOOK_LIVE_OFFERED } from '@genfeedai/contracts/constants';
 import type { AccountHealthSummary } from '@genfeedai/contracts/interfaces';
 import type { BrandDetailSocialConnection } from '@genfeedai/props/pages/brand-detail.props';
 import type { AccountsTableProps } from '@props/pages/brand-integrations.props';
@@ -165,6 +166,7 @@ export default function AccountsTable({
         // connection requests. The dialog explains a refused grant.
         icon: <Radio aria-hidden="true" />,
         isVisible: (connection) =>
+          IS_FACEBOOK_LIVE_OFFERED &&
           connection.platform === CredentialPlatform.FACEBOOK &&
           getAccountConnectionStatus(connection) !== 'needsReconnect',
         onClick: onGoLive,

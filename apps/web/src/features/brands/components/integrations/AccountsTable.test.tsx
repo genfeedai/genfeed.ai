@@ -6,12 +6,25 @@ import { CredentialPlatform } from '@genfeedai/contracts';
 import type { AccountHealthSummary } from '@genfeedai/contracts/interfaces';
 import type { BrandDetailSocialConnection } from '@genfeedai/props/pages/brand-detail.props';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import AccountsTable from '@/features/brands/components/integrations/AccountsTable';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
+});
+
+const facebookLive = vi.hoisted(() => ({ isOffered: false }));
+
+vi.mock('@genfeedai/contracts/constants', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@genfeedai/contracts/constants')>()),
+  get IS_FACEBOOK_LIVE_OFFERED() {
+    return facebookLive.isOffered;
+  },
+}));
+
+afterEach(() => {
+  facebookLive.isOffered = false;
 });
 
 function buildConnection(
@@ -262,7 +275,33 @@ describe('AccountsTable', () => {
     expect(onReconnect).toHaveBeenCalledWith(connection);
   });
 
-  it('offers Go live on a connected Facebook Page only', () => {
+  it('hides Go live while Facebook Live is not offered', () => {
+    render(
+      <AccountsTable
+        accountHealth={[]}
+        connections={[
+          buildConnection({
+            credentialId: 'fb',
+            name: 'Page',
+            platform: CredentialPlatform.FACEBOOK,
+          }),
+        ]}
+        onConnectAccount={noop}
+        onDisconnect={noop}
+        onGoLive={noop}
+        onOpenSettings={noop}
+        onReconnect={noop}
+        reconnectingCredentialId={null}
+        unavailablePlatforms={new Set()}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Go live' })).toBeNull();
+  });
+
+  it('offers Go live on a connected Facebook Page only, once it is offered', () => {
+    facebookLive.isOffered = true;
     const onGoLive = vi.fn();
     const facebook = buildConnection({
       credentialId: 'fb',

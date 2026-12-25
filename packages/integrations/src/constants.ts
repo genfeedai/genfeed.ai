@@ -1,4 +1,8 @@
 import type { IntegrationPlatform } from '@genfeedai/contracts';
+import {
+  FACEBOOK_LIVE_VIDEO_SCOPE,
+  IS_FACEBOOK_LIVE_OFFERED,
+} from '@genfeedai/contracts/constants';
 
 /**
  * Redis event constants for integration hot-reload
@@ -78,7 +82,7 @@ export const FACEBOOK_OAUTH_SCOPES = [
   'pages_messaging',
   'pages_read_user_content',
   'read_insights',
-  'publish_video',
+  ...(IS_FACEBOOK_LIVE_OFFERED ? [FACEBOOK_LIVE_VIDEO_SCOPE] : []),
 ] as const;
 
 /**
