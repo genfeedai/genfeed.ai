@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { parseStoryboardInput } from '@api/collections/content-runs/services/parse-storyboard-input';
 import {
   ASSET_ABANDONED_MS,
   type AssetOperation,
@@ -59,7 +60,6 @@ import {
   Injectable,
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
-import type { ZodType } from 'zod';
 
 /** Set when the dispatch threw before any provider call was made. */
 const NEVER_SUBMITTED_ERROR = 'Asset was never submitted to the image provider';
@@ -81,17 +81,6 @@ interface RoutedModel {
 /** The identity the image pipeline keys an asset's credit hold by. */
 function assetSourceActionId(runId: string, operation: AssetOperation) {
   return `${STORYBOARD_ASSET_SOURCE_ACTION_PREFIX}${runId}-${operation.operationId}`;
-}
-
-function parseInput<T>(schema: ZodType<T>, value: unknown): T {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success)
-    throw new BadRequestException(
-      parsed.error.issues
-        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-        .join('; '),
-    );
-  return parsed.data;
 }
 
 /**
@@ -123,7 +112,7 @@ export class StoryboardAssetBibleService {
     runId: string,
     body: unknown,
   ): Promise<StoryboardAssetQuote> {
-    const input = parseInput(quoteStoryboardAssetsSchema, body);
+    const input = parseStoryboardInput(quoteStoryboardAssetsSchema, body);
     const { config } = await this.store.read(
       organizationId,
       brandId,
@@ -146,7 +135,7 @@ export class StoryboardAssetBibleService {
     userId: string,
     body: unknown,
   ): Promise<StoryboardRun> {
-    const { inputHash, ...input } = parseInput(
+    const { inputHash, ...input } = parseStoryboardInput(
       startStoryboardAssetsSchema,
       body,
     );

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { parseStoryboardInput } from '@api/collections/content-runs/services/parse-storyboard-input';
 import { storyboardConfigHash } from '@api/collections/content-runs/services/storyboard-config-hash';
 import {
   type StoryboardStoredRunConfig,
@@ -65,7 +66,6 @@ import {
   Injectable,
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
-import type { ZodType } from 'zod';
 
 /** Set when the dispatch threw before any provider call was made. */
 const NEVER_SUBMITTED_ERROR =
@@ -80,17 +80,6 @@ type RenderOutcome = Pick<
 /** The identity the video pipeline keys a render's credit hold by. */
 function renderSourceActionId(runId: string, operation: ShotRenderOperation) {
   return `${STORYBOARD_SHOT_RENDER_SOURCE_ACTION_PREFIX}${runId}-${operation.operationId}`;
-}
-
-function parseInput<T>(schema: ZodType<T>, value: unknown): T {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success)
-    throw new BadRequestException(
-      parsed.error.issues
-        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-        .join('; '),
-    );
-  return parsed.data;
 }
 
 /**
@@ -123,7 +112,7 @@ export class StoryboardShotRendersService {
     runId: string,
     body: unknown,
   ): Promise<StoryboardShotRenderQuote> {
-    const input = parseInput(quoteStoryboardShotRendersSchema, body);
+    const input = parseStoryboardInput(quoteStoryboardShotRendersSchema, body);
     const { config } = await this.store.read(
       organizationId,
       brandId,
@@ -148,7 +137,7 @@ export class StoryboardShotRendersService {
     userId: string,
     body: unknown,
   ): Promise<StoryboardRun> {
-    const input = parseInput(startStoryboardShotRendersSchema, body);
+    const input = parseStoryboardInput(startStoryboardShotRendersSchema, body);
     const { config } = await this.store.read(
       organizationId,
       brandId,

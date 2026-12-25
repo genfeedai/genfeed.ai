@@ -68,6 +68,19 @@ function setup() {
   return { service, prisma, planning, source, create, findFirst };
 }
 describe('Durable storyboard creation', () => {
+  it('identifies the invalid request field in the bad request message', async () => {
+    const { service } = setup();
+    await expect(
+      service.create('org-1', 'brand-1', 'user-1', {
+        ...input,
+        clientRequestId: 'invalid',
+      }),
+    ).rejects.toMatchObject({
+      message: expect.stringMatching(/^clientRequestId: .+/),
+      status: 400,
+    });
+  });
+
   it('saves a seeded image shell without paid work or invented action/duration', async () => {
     const { service, prisma } = setup();
     const run = await service.create('org-1', 'brand-1', 'user-1', input);

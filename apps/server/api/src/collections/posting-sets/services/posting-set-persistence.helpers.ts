@@ -1,3 +1,4 @@
+import { parseContractInput } from '@api/shared/utils/parse-contract-input.util';
 import {
   CredentialPlatform,
   fromPrismaCredentialPlatform,
@@ -22,8 +23,6 @@ import {
   updatePostingSetInputSchema,
   updatePostingSignatureInputSchema,
 } from '@genfeedai/contracts/api-types/contracts/posting-sets.contract';
-import { BadRequestException } from '@nestjs/common';
-import type { ZodError, ZodType } from 'zod';
 
 export type StoredPostingSetRow = {
   brandId: string | null;
@@ -64,30 +63,6 @@ export type StoredCredentialRefRow = {
 const CREDENTIAL_PLATFORM_VALUES = new Set<string>(
   Object.values(CredentialPlatform),
 );
-
-function badRequestFromZod(
-  error: ZodError,
-  title: string,
-): BadRequestException {
-  return new BadRequestException({
-    detail: error.issues
-      .map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`)
-      .join('; '),
-    title,
-  });
-}
-
-function parseContractInput<T>(
-  schema: ZodType<T>,
-  value: unknown,
-  title: string,
-): T {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success) {
-    throw badRequestFromZod(parsed.error, title);
-  }
-  return parsed.data;
-}
 
 export function parseCreatePostingSetInput(
   value: unknown,

@@ -75,10 +75,6 @@ export const AUTHORITY_FIELD_OPTIONAL_BASELINE: readonly AuthorityFieldOptionalB
       property: 'organizationId',
     },
     {
-      file: 'apps/server/api/src/collections/prompts/dto/enhance-prompt.dto.ts',
-      property: 'organizationId',
-    },
-    {
       file: 'apps/server/api/src/collections/reply-bot-configs/dto/reply-bot-configs-query.dto.ts',
       property: 'organizationId',
     },
