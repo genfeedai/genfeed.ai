@@ -222,7 +222,18 @@ export function plannedLegs(outputs, eventName) {
   // PR contracts run regardless of the changed files. The matrix result
   // alone cannot prove that every group started and ran its work step.
   if (eventName === 'pull_request') {
-    for (const group of ['cycles', 'architecture', 'remaining']) {
+    legs.push({
+      job: 'Static Checks',
+      step: 'Run static tooling contracts',
+      requireSuccess: true,
+    });
+    for (const group of [
+      'cycles',
+      'architecture',
+      'remaining',
+      'scripts',
+      'readers',
+    ]) {
       legs.push({
         job: `Source Contracts (${group})`,
         step: `Run repository contracts (${group})`,

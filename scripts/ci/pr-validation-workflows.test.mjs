@@ -190,7 +190,10 @@ test('enforces executable contracts through the aggregate suite', () => {
   const packageJson = JSON.parse(
     readFileSync(path.join(REPOSITORY_ROOT, 'package.json'), 'utf8'),
   );
-  const script = packageJson.scripts['test:executable-contracts:static'];
+  const script =
+    packageJson.scripts['test:executable-contracts:static:scripts'];
+  const tooling =
+    packageJson.scripts['test:executable-contracts:static:tooling'];
   const contracts = readFileSync(
     path.join(REPOSITORY_ROOT, 'scripts/ci/executable-contracts.test.ts'),
     'utf8',
@@ -226,7 +229,7 @@ test('enforces executable contracts through the aggregate suite', () => {
     'scripts/ci/pr-validation-workflows.test.mjs',
   ]) {
     assert.match(
-      script,
+      tooling,
       new RegExp(contractTest.replaceAll('/', '\\/')),
       `test:executable-contracts must keep ${contractTest} instead of a new named CI guard`,
     );
@@ -390,7 +393,7 @@ test('the repository contracts run in their own job, beside static checks', () =
   assert.equal(sourceContracts.strategy['fail-fast'], false);
   assert.equal(
     sourceContracts.strategy.matrix.group,
-    `\${{ fromJSON(github.event_name == 'pull_request' && '["cycles","architecture","remaining"]' || '["all"]') }}`,
+    `\${{ fromJSON(github.event_name == 'pull_request' && '["cycles","architecture","remaining","scripts","readers"]' || '["all"]') }}`,
   );
   assert.equal(sourceContracts.needs, undefined, 'it must not wait for plan');
   assert.equal(sourceContracts.if, plan.if, 'drafts are skipped as plan does');
@@ -410,7 +413,14 @@ test('the repository contracts run in their own job, beside static checks', () =
       names.findIndex((name) => name?.startsWith('actions/checkout')),
     'untrusted pull requests must fail before anything is checked out',
   );
-  for (const group of ['cycles', 'architecture', 'remaining', 'all']) {
+  for (const group of [
+    'cycles',
+    'architecture',
+    'remaining',
+    'all',
+    'scripts',
+    'readers',
+  ]) {
     const suffix = group === 'all' ? '' : ` (${group})`;
     const work = step(sourceContracts, `Run repository contracts${suffix}`);
     assert.equal(work.if, `matrix.group == '${group}'`);
@@ -429,8 +439,12 @@ test('the repository contracts run in their own job, beside static checks', () =
     assert.equal(result.status, 17);
     assert.deepEqual(result.stdout.split('\n').slice(0, -1), [
       'run',
-      'test:repository-contracts',
-      ...(group === 'all' ? [] : ['-t', `${group} / `]),
+      ...(group === 'scripts' || group === 'readers'
+        ? [`test:executable-contracts:static:${group}`]
+        : [
+            'test:repository-contracts',
+            ...(group === 'all' ? [] : ['-t', `${group} / `]),
+          ]),
     ]);
   }
 
@@ -440,7 +454,7 @@ test('the repository contracts run in their own job, beside static checks', () =
     'the local aggregate must run both halves',
   );
   assert.match(
-    scripts['test:executable-contracts:static'],
+    scripts['test:executable-contracts:static:scripts'],
     /^bunx vitest run --config scripts\/ci\/vitest\.config\.ts --exclude executable-contracts\.test\.ts && /,
     'the static half must leave the repository contracts to their own job',
   );
@@ -448,6 +462,67 @@ test('the repository contracts run in their own job, beside static checks', () =
     scripts['test:repository-contracts'],
     'bunx vitest run --config scripts/ci/vitest.config.ts executable-contracts.test.ts',
   );
+});
+
+test('PR groups run the same static commands as the local and full-suite aggregate', () => {
+  const jobs = parseYaml(readWorkflow('_ci-validation.yml')).jobs;
+  const checks = jobs['static-checks'];
+  const contracts = jobs['source-contracts'];
+  const scripts = JSON.parse(
+    readFileSync(path.join(REPOSITORY_ROOT, 'package.json'), 'utf8'),
+  ).scripts;
+  const step = (job, name) => job.steps.find((entry) => entry.name === name);
+  const aggregate = step(checks, 'Run executable contracts');
+  assert.equal(aggregate.if, "github.event_name != 'pull_request'");
+  assert.equal(aggregate.run, 'bun run test:executable-contracts:static');
+  const tooling = step(checks, 'Run static tooling contracts');
+  assert.equal(tooling.if, "github.event_name == 'pull_request'");
+  assert.equal(tooling['continue-on-error'], undefined);
+  const [suite, migration] = tooling.run.trim().split('\n');
+  assert.equal(suite, 'bun run test:executable-contracts:static:tooling');
+  assert.equal(migration, 'node scripts/ci/check-migration-safety.mjs');
+  const commands = [
+    step(contracts, 'Run repository contracts (scripts)').run,
+    suite,
+    step(contracts, 'Run repository contracts (readers)').run,
+    migration,
+  ];
+  assert.equal(
+    scripts['test:executable-contracts:static'],
+    commands.join(' && '),
+  );
+  assert.equal(
+    scripts['test:executable-contracts:static:readers'],
+    'node scripts/ci/source-contracts.mjs',
+  );
+  for (const command of commands.slice(0, 3)) {
+    assert.ok(scripts[command.slice('bun run '.length)]?.trim());
+  }
+  for (const failing of ['bun', 'node']) {
+    const script = `bun() { return ${failing === 'bun' ? 13 : 0}; }\nnode() { return ${failing === 'node' ? 13 : 0}; }\n${tooling.run}`;
+    assert.equal(spawnSync('bash', ['-e', '-c', script]).status, 13);
+  }
+  const checkout = contracts.steps.find((entry) =>
+    entry.uses?.startsWith('actions/checkout'),
+  );
+  const base = step(contracts, 'Resolve static contract diff base');
+  assert.match(base.run, /git rev-parse HEAD\^1/);
+  assert.match(base.run, /CI_BASE_SHA=/);
+  for (const group of [
+    'scripts',
+    'readers',
+    'cycles',
+    'architecture',
+    'remaining',
+    'all',
+  ]) {
+    const moved = group === 'scripts' || group === 'readers';
+    assert.equal(runInNewContext(base.if, { matrix: { group } }), moved);
+    assert.equal(
+      evaluateCandidate(checkout.with['fetch-depth'], { matrix: { group } }),
+      moved ? '0' : '1',
+    );
+  }
 });
 
 test('static checks start with the plan, repeating its trust gate and diff base exactly', () => {

@@ -570,22 +570,36 @@ test('a work step that failed is left to the verdict, not reported as idle', () 
 const contractLegs = plannedLegs(
   outputsFor({ changedFiles: ['README.md'] }),
   'pull_request',
-).filter(({ job }) => job.startsWith('Source Contracts'));
-const contractJobs = ['cycles', 'architecture', 'remaining'].map((group) => ({
-  name: `Core Validation / Source Contracts (${group})`,
-  conclusion: 'success',
-  steps: [
-    { name: `Run repository contracts (${group})`, conclusion: 'success' },
-  ],
-}));
+).filter(
+  ({ job }) => job === 'Static Checks' || job.startsWith('Source Contracts'),
+);
+const contractJobs = [
+  {
+    name: 'Core Validation / Static Checks',
+    conclusion: 'success',
+    steps: [{ name: 'Run static tooling contracts', conclusion: 'success' }],
+  },
+  ...['cycles', 'architecture', 'remaining', 'scripts', 'readers'].map(
+    (group) => ({
+      name: `Core Validation / Source Contracts (${group})`,
+      conclusion: 'success',
+      steps: [
+        { name: `Run repository contracts (${group})`, conclusion: 'success' },
+      ],
+    }),
+  ),
+];
 
-test('even a narrow PR requires all three successful contract groups', () => {
+test('even a narrow PR requires successful static and repository contract groups', () => {
   assert.deepEqual(
     contractLegs.map(({ job }) => job),
     [
+      'Static Checks',
       'Source Contracts (cycles)',
       'Source Contracts (architecture)',
       'Source Contracts (remaining)',
+      'Source Contracts (scripts)',
+      'Source Contracts (readers)',
     ],
   );
   assert.deepEqual(findLegProblems(contractJobs, contractLegs), []);
