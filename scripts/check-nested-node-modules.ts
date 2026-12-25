@@ -5,6 +5,34 @@ import { globSync } from 'glob';
 
 const logger = new Logger('CheckNestedNodeModules');
 
+// Vitest stores one results directory per project name under Vite's cache.
+// Check the entire shape so a real package under either directory still fails.
+const VITEST_PROJECT = /^[a-f0-9]{40}$/u;
+
+function isVitestCache(dir: string): boolean {
+  const entries = readdirSync(dir, { withFileTypes: true });
+  const [vitest] = entries;
+  if (
+    entries.length !== 1 ||
+    vitest?.name !== 'vitest' ||
+    !vitest.isDirectory()
+  ) {
+    return false;
+  }
+  const root = path.join(dir, vitest.name);
+  return readdirSync(root, { withFileTypes: true }).every((entry) => {
+    if (entry.isFile()) return entry.name === 'CACHEDIR.TAG';
+    if (!entry.isDirectory() || !VITEST_PROJECT.test(entry.name)) return false;
+    return readdirSync(path.join(root, entry.name), {
+      withFileTypes: true,
+    }).every(
+      (file) =>
+        file.isFile() &&
+        (file.name === 'results.json' || file.name === 'dependencies.json'),
+    );
+  });
+}
+
 /**
  * Check for nested node_modules that are NOT bun workspace symlinks.
  * Bun creates nested node_modules with symlinks for workspace resolution — those are expected.
@@ -30,23 +58,15 @@ function hasRealPackages(dir: string): boolean {
     }
 
     const entryPath = path.join(dir, entry);
-    try {
-      const stat = lstatSync(entryPath);
+    const stat = lstatSync(entryPath, { throwIfNoEntry: false });
+    if (!stat || stat.isSymbolicLink()) return false;
+    if (stat.isDirectory()) {
+      if (entry === '.vite-temp') return readdirSync(entryPath).length !== 0;
+      if (entry === '.vite') return !isVitestCache(entryPath);
 
-      if (stat.isSymbolicLink()) {
-        return false;
-      }
-
-      // For scoped package dirs (e.g. @genfeedai/), check their contents recursively
-      if (stat.isDirectory() && entry.startsWith('@')) {
-        return hasRealPackages(entryPath);
-      }
-
-      // Real non-symlink, non-scope directory = problematic
-      return true;
-    } catch {
-      return false;
+      if (entry.startsWith('@')) return hasRealPackages(entryPath);
     }
+    return true;
   });
 }
 
