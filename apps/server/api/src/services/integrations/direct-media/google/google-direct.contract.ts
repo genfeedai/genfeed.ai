@@ -11,13 +11,13 @@ const IMAGE_DATA_URL_PATTERN =
 
 export const GOOGLE_DIRECT_ORIGIN = 'https://generativelanguage.googleapis.com';
 const VERSION = 'google-direct-2026-10-02';
-const NANO = 'gemini-3.1-flash-image';
+export const GOOGLE_DIRECT_IMAGE_MODEL = 'gemini-3.1-flash-image';
 const OMNI = 'gemini-omni-1.1-flash';
 export const GOOGLE_DIRECT_VEO_MODEL = 'veo-3.1-generate-preview';
 const MODELS: readonly DirectMediaModelContract[] = [
   {
     provider: 'google',
-    model: NANO,
+    model: GOOGLE_DIRECT_IMAGE_MODEL,
     modes: ['text-to-image', 'image-edit'],
     maxReferences: 14,
     cancellation: 'unsupported',
@@ -159,7 +159,7 @@ export function compileGoogleDirectRequest(
   )
     invalid();
   const refs = input.references.map(checkedReference);
-  const isImage = input.model === NANO;
+  const isImage = input.model === GOOGLE_DIRECT_IMAGE_MODEL;
   const ratios = isImage
     ? [
         '1:1',
@@ -353,7 +353,10 @@ export function validateGoogleDirectRequest(
     }
     const format = record(body.response_format);
     ratio = format.aspect_ratio;
-    resolution = request.model === NANO ? format.image_size : format.resolution;
+    resolution =
+      request.model === GOOGLE_DIRECT_IMAGE_MODEL
+        ? format.image_size
+        : format.resolution;
   }
   if (
     typeof prompt !== 'string' ||

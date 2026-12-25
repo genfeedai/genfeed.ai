@@ -8,37 +8,25 @@ import {
   CRUN_VIDEO_MODEL_KEYS,
 } from '@genfeedai/contracts/interfaces/billing';
 
-export const CRUN_PRICING_SNAPSHOT = {
-  ...pricing,
-  rates: pricing.rates.filter((rate) =>
-    ['google/nano-banana-pro', 'bytedance/seedream-4-5'].includes(
-      rate.endpoint,
-    ),
-  ),
-};
-export const CRUN_VIDEO_PRICING_SNAPSHOT = {
-  ...pricing,
-  rates: pricing.rates.filter((rate) =>
-    ['kling/v2-5-turbo-pro', 'google/veo3-1-fast-t2v'].includes(rate.endpoint),
-  ),
-};
-export const CRUN_IMAGE_MANIFEST = [
-  {
-    mediaKind: 'image',
-    schemaFamily: 'crun-image-v1',
-    endpoint: 'google/nano-banana-pro',
-    key: CRUN_IMAGE_MODEL_KEYS[0],
-    label: 'Nano Banana Pro (Crun)',
-    schemaUrl: 'https://docs.crun.ai/models/google/nano-banana-pro.json',
-    capturedAt: '2026-10-01T00:00:00.000Z',
-    sha256: 'f3995d1b1645a61051b6f07c5420ca38141ed4ed7513fb62217221f58fe314fb',
-    openapi: nano,
-    overrides: {
-      isAutoAspectReferenceRequired: true,
-      serverOverrides: {},
-      omitFields: [],
-    },
+export const CRUN_NANO_BANANA_PRO = {
+  mediaKind: 'image',
+  schemaFamily: 'crun-image-v1',
+  endpoint: 'google/nano-banana-pro',
+  key: CRUN_IMAGE_MODEL_KEYS[0],
+  label: 'Nano Banana Pro (Crun)',
+  schemaUrl: 'https://docs.crun.ai/models/google/nano-banana-pro.json',
+  capturedAt: '2026-10-01T00:00:00.000Z',
+  sha256: 'f3995d1b1645a61051b6f07c5420ca38141ed4ed7513fb62217221f58fe314fb',
+  openapi: nano,
+  overrides: {
+    isAutoAspectReferenceRequired: true,
+    serverOverrides: {},
+    omitFields: [],
   },
+} as const;
+
+export const CRUN_IMAGE_MANIFEST = [
+  CRUN_NANO_BANANA_PRO,
   {
     mediaKind: 'image',
     schemaFamily: 'crun-image-v1',
@@ -102,6 +90,19 @@ export const CRUN_VIDEO_MANIFEST = [
     },
   },
 ] as const;
+
+export const CRUN_PRICING_SNAPSHOT = {
+  ...pricing,
+  rates: pricing.rates.filter((rate) =>
+    CRUN_IMAGE_MANIFEST.some((entry) => entry.endpoint === rate.endpoint),
+  ),
+};
+export const CRUN_VIDEO_PRICING_SNAPSHOT = {
+  ...pricing,
+  rates: pricing.rates.filter((rate) =>
+    CRUN_VIDEO_MANIFEST.some((entry) => entry.endpoint === rate.endpoint),
+  ),
+};
 
 export const CRUN_MODEL_MANIFEST = [
   ...CRUN_IMAGE_MANIFEST,

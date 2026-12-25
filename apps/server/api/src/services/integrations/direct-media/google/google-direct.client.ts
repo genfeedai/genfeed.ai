@@ -13,6 +13,7 @@ import {
 } from '@api/services/integrations/direct-media/direct-media.types';
 import { requestDirectMediaJson } from '@api/services/integrations/direct-media/direct-media-transport';
 import {
+  GOOGLE_DIRECT_IMAGE_MODEL,
   GOOGLE_DIRECT_ORIGIN,
   GOOGLE_DIRECT_VEO_MODEL,
   validateGoogleDirectRequest,
@@ -135,12 +136,13 @@ export class GoogleDirectClient implements DirectMediaClient {
       requireKey(context);
       const response = record(
         await this.request(
-          `${GOOGLE_DIRECT_ORIGIN}/v1beta/models/gemini-3.1-flash-image`,
+          `${GOOGLE_DIRECT_ORIGIN}/v1beta/models/${GOOGLE_DIRECT_IMAGE_MODEL}`,
           'GET',
           context,
         ),
       );
-      if (response.name !== 'models/gemini-3.1-flash-image') responseInvalid();
+      if (response.name !== `models/${GOOGLE_DIRECT_IMAGE_MODEL}`)
+        responseInvalid();
       return { isValid: true };
     } catch (error) {
       return {
@@ -193,7 +195,8 @@ export class GoogleDirectClient implements DirectMediaClient {
       !Array.isArray(response.steps)
     )
       responseInvalid(true);
-    const expectedType = model === 'gemini-3.1-flash-image' ? 'image' : 'video';
+    const expectedType =
+      model === GOOGLE_DIRECT_IMAGE_MODEL ? 'image' : 'video';
     const outputs: DirectMediaOutput[] = [];
     for (const stepValue of response.steps) {
       const step = record(stepValue, true);

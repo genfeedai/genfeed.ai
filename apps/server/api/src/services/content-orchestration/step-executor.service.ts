@@ -49,7 +49,7 @@ const MUSIC_BYOK_PROVIDERS: Partial<
   replicate: ByokProvider.REPLICATE,
 };
 
-const IMAGE_STEP_MODEL = 'fal-ai/flux/dev';
+const IMAGE_STEP_MODEL = MODEL_KEYS.FAL_FLUX_DEV;
 const VIDEO_STEP_MODEL = 'fal-ai/minimax/video-01-live';
 const DEFAULT_MUSIC_STEP_DURATION_SECONDS = 10;
 
