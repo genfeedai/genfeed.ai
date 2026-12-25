@@ -9,6 +9,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BrandDetailSocialMediaCard from '@/features/brands/components/sidebar/BrandDetailSocialMediaCard';
@@ -1092,6 +1093,86 @@ describe('BrandDetailSocialMediaCard', () => {
     );
   });
 
+  it('asks before disconnecting from the account header menu', async () => {
+    const user = userEvent.setup();
+    render(
+      <BrandDetailSocialMediaCard
+        brandId="brand-1"
+        connections={[
+          {
+            credentialId: 'credential-1',
+            externalId: 'external-1',
+            isConnected: true,
+            name: 'Genfeed',
+            platform: CredentialPlatform.FACEBOOK,
+          },
+        ]}
+        connectedPlatformsCount={1}
+        variant="page"
+      />,
+      { wrapper: queryClientWrapper() },
+    );
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+
+    // A healthy account shows neither action until the menu opens.
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Disconnect' })).toBeNull();
+
+    screen.getByRole('button', { name: 'More actions' }).focus();
+    await user.keyboard('{Enter}');
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Disconnect' }),
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /stops publishing for this brand/,
+    );
+    expect(deleteCredential).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    for (const name of ['Reconnect', 'Disconnect']) {
+      expect(await screen.findByRole('menuitem', { name })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    }
+    await user.keyboard('{Escape}');
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(deleteCredential).not.toHaveBeenCalled();
+  });
+
+  it('shows Reconnect in the header when the account needs reconnecting', async () => {
+    const user = userEvent.setup();
+    render(
+      <BrandDetailSocialMediaCard
+        brandId="brand-1"
+        connections={[
+          {
+            credentialId: 'credential-1',
+            externalId: 'external-1',
+            isConnected: false,
+            name: 'Genfeed',
+            platform: CredentialPlatform.FACEBOOK,
+          },
+        ]}
+        connectedPlatformsCount={0}
+        variant="page"
+      />,
+      { wrapper: queryClientWrapper() },
+    );
+    await user.click(screen.getByRole('button', { name: 'Settings' }));
+
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Disconnect' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Reconnect' })).toBeNull();
+  });
+
   it.each([
     ['owner', true],
     ['admin', true],
@@ -1099,7 +1180,8 @@ describe('BrandDetailSocialMediaCard', () => {
     ['creator', false],
     ['analytics', false],
     ['user', false],
-  ])('offers disconnect to %s: %s', (role, isOffered) => {
+  ])('offers disconnect to %s: %s', async (role, isOffered) => {
+    const user = userEvent.setup();
     viewer.role = role;
     const connections = [
       {
@@ -1126,9 +1208,13 @@ describe('BrandDetailSocialMediaCard', () => {
       isOffered,
     );
     fireEvent.click(row.getByRole('button', { name: 'Settings' }));
-    expect(screen.queryByRole('button', { name: 'Disconnect' }) !== null).toBe(
-      isOffered,
-    );
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Reconnect' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Disconnect' }) !== null,
+    ).toBe(isOffered);
     page.unmount();
 
     render(
