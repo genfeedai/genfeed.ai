@@ -1,3 +1,5 @@
+import { AGENT_CHAT_MODEL_KEYS } from '@genfeedai/contracts/constants';
+
 /**
  * The open-world hint of `/mcp/chatgpt`, for operations and workflows alike.
  *
@@ -19,6 +21,7 @@ const OPEN_WORLD_TOOLS: ReadonlySet<string> = new Set([
   'draft_brand_voice_profile',
   'find_clip_highlights',
   'get_news',
+  'get_trends',
   'publish_article',
   'retry_knowledge_ingestion',
   'track_post_link',
@@ -92,9 +95,13 @@ const CLOSED_WORLD_STEPS: ReadonlySet<string> = new Set([
   'sourceCorpus',
   'story.generate-song',
   'textToSpeech',
-  'trendDigest',
   'workflow.collect-output',
 ]);
+
+/** Text models that answer without reading the web. */
+const OFFLINE_TEXT_MODELS: ReadonlySet<unknown> = new Set(
+  Object.values(AGENT_CHAT_MODEL_KEYS),
+);
 
 export const SEPARATE_OPEN_WORLD_OVERRIDES: readonly string[] = [
   ...OPEN_WORLD_TOOLS,
@@ -110,7 +117,16 @@ export function isOpenWorldSeparateTool(
   return sharedHint && !CLOSED_WORLD_TOOLS.has(name);
 }
 
-/** Whether a workflow step reaches past the workspace. */
-export function isOpenWorldWorkflowStep(actionId: string): boolean {
-  return !CLOSED_WORLD_STEPS.has(actionId);
+/**
+ * Whether a workflow step reaches past the workspace. An `llm` step takes any
+ * model, and some read the web, so one that is not ours counts as open.
+ */
+export function isOpenWorldWorkflowStep(
+  actionId: string,
+  model?: unknown,
+): boolean {
+  if (!CLOSED_WORLD_STEPS.has(actionId)) return true;
+  return (
+    actionId === 'llm' && model !== undefined && !OFFLINE_TEXT_MODELS.has(model)
+  );
 }

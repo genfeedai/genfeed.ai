@@ -132,6 +132,17 @@ function readStepSettings(
   return settings;
 }
 
+/** The model a step uses: undefined by default, null when only the run can tell. */
+function readStepModel(
+  node: Record<string, unknown>,
+  values: Record<string, unknown> | undefined,
+): unknown {
+  const inputKeys = readRecord(node.data).inputVariableKeys;
+  if (!values && Array.isArray(inputKeys) && inputKeys.includes('model'))
+    return null;
+  return readStepSettings(node, values).model;
+}
+
 /** The brand a publish step posts as, or null when only the run can tell. */
 function readPublishBrandId(
   node: Record<string, unknown>,
@@ -277,7 +288,8 @@ export const assessWorkflowPublishing = traced(
         }
         if (!CHILD_RUNNING_ACTION_IDS.has(actionId)) {
           if (isDestructiveWorkflowStep(actionId)) isDestructive = true;
-          if (isOpenWorldWorkflowStep(actionId)) isOpenWorld = true;
+          if (isOpenWorldWorkflowStep(actionId, readStepModel(node, values)))
+            isOpenWorld = true;
           const isOutbound = getActionDefinition(actionId)?.isOutbound;
           if (isOutbound === false) continue;
           if (isOutbound === undefined) isUndetermined = true;

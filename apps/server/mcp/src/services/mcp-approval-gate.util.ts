@@ -149,7 +149,7 @@ export function undeclaredRunRefusal(
     return mcpToolErrorResult({
       code: 'unavailable_in_connector',
       message:
-        "This brand's copy of the workflow was edited and may now use public web content or change saved content, which this tool does not say, so it cannot run from here. Nothing was started. Run it in the Genfeed app.",
+        "This brand's copy of the workflow was edited and may now use public web content, change saved content or bill a connected provider account, which this tool does not say, so it cannot run from here. Nothing was started. Run it in the Genfeed app.",
     });
   }
   if (runEffect === 'external' && declared.effect === 'external') return null;

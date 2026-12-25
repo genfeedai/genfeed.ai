@@ -3,6 +3,7 @@ import { toMcpTools } from '../../adapters/to-mcp-tool';
 import type { McpWorkflowToolSource } from '../../interfaces/mcp-separate-tool.interface';
 import { getToolByName, getToolsForSurface } from '../tool-registry';
 import {
+  isOpenWorldSeparateTool,
   isOpenWorldWorkflowStep,
   SEPARATE_OPEN_WORLD_OVERRIDES,
 } from './open-world';
@@ -78,6 +79,22 @@ describe('the open-world hint of separate tools', () => {
     expect(isOpenWorldWorkflowStep('llm')).toBe(false);
     // With keywords it can search public posts on X.
     expect(isOpenWorldWorkflowStep('trendTrigger')).toBe(true);
+  });
+
+  it('marks what can start a live TikTok search as open world', () => {
+    expect(isOpenWorldWorkflowStep('trendDigest')).toBe(true);
+    expect(isOpenWorldSeparateTool('get_trends', false)).toBe(true);
+  });
+
+  it('counts a text step as open world when its model may read the web', () => {
+    expect(isOpenWorldWorkflowStep('llm', 'openai/gpt-6-luna')).toBe(false);
+    expect(isOpenWorldWorkflowStep('llm', 'openai/gpt-6-luna:online')).toBe(
+      true,
+    );
+    expect(isOpenWorldWorkflowStep('llm', null)).toBe(true);
+    expect(isOpenWorldWorkflowStep('textToSpeech', 'any-voice-model')).toBe(
+      false,
+    );
   });
 
   it('marks a workflow by its steps and by a web address it takes', () => {

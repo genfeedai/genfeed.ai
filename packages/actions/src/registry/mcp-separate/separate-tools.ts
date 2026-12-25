@@ -371,7 +371,11 @@ function workflowTool(
       isExternal
         ? 'It has a step that can publish or send outside Genfeed, so it waits for the person to approve it first.'
         : 'It publishes and sends nothing.',
-      ...(isDestructive && !isExternal ? ['It can change saved content.'] : []),
+      ...(isDestructive && !isExternal
+        ? [
+            'It can change saved content or bill a provider account the organization connected.',
+          ]
+        : []),
       'Follow the run with get_workflow_run.',
     ].join(' '),
     inputSchema: rewriteSchemaDescriptions(

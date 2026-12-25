@@ -78,7 +78,7 @@ export const GENERATION_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
             'Defaults to true and speaks the prompt word for word. Pass false to polish the cadence.',
         },
         description:
-          'Turn text into spoken audio with a saved or catalog voice. Uses credits.',
+          "Turn text into spoken audio with a saved or catalog voice. Uses credits; an ElevenLabs voice runs on the organization's own ElevenLabs account, which bills it.",
         fields: [
           'brandId',
           'prompt',
@@ -119,7 +119,7 @@ export const GENERATION_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
             'True speaks the prompt as written. False or omitted writes a script from the topic.',
         },
         description:
-          'Generate a video of an avatar or digital twin speaking a script, a topic or saved narration. Uses credits.',
+          "Generate a video of an avatar or digital twin speaking a script, a topic or saved narration. Uses credits; a connected HeyGen account and an ElevenLabs voice are billed by the provider to the organization's own account.",
         fields: [
           'brandId',
           'prompt',

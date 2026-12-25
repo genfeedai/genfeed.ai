@@ -28,7 +28,6 @@ const ADDITIVE_TOOLS: ReadonlySet<string> = new Set([
   'create_ad_remix_workflow',
   'create_article_draft',
   'create_brand_from_website',
-  'create_clip_project_from_youtube',
   'create_instagram_remix_workflow',
   'create_skill',
   'create_social_reply_draft',
@@ -57,6 +56,8 @@ const DESTRUCTIVE_TOOLS: ReadonlySet<string> = new Set([
   'create_digital_twin',
   'create_post',
   'dub_video',
+  'generate_avatar_video',
+  'generate_voiceover',
   'move_assets_to_folder',
   'restore_assets',
   'save_character',
@@ -65,10 +66,10 @@ const DESTRUCTIVE_TOOLS: ReadonlySet<string> = new Set([
 
 /**
  * Workflow steps that only read or add. Any other step counts as destructive,
- * so a new one is never understated.
+ * so a new one is never understated. Speech, avatar and song steps are left out:
+ * they can bill the organization's own provider account.
  */
 const ADDITIVE_STEPS: ReadonlySet<string> = new Set([
-  'aiAvatarVideo',
   'analyticsFeedback',
   'brandContext',
   'brandCover',
@@ -81,7 +82,6 @@ const ADDITIVE_STEPS: ReadonlySet<string> = new Set([
   'imageGridSplit',
   'lipSync',
   'llm',
-  'localizeSpeech',
   'motionControl',
   'musicSource',
   'newsletterGen',
@@ -96,11 +96,9 @@ const ADDITIVE_STEPS: ReadonlySet<string> = new Set([
   'soundOverlay',
   'sourceCorpus',
   'story.compose-film',
-  'story.generate-song',
   'story.picture-book',
   'story.poster-overlay',
   'story.radio-mix',
-  'textToSpeech',
   'trendDigest',
   'trendTrigger',
   'videoFrameExtract',

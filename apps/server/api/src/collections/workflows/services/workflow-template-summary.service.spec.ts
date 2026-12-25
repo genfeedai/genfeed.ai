@@ -21,7 +21,6 @@ const SAME_WORK = [
   ['videoGen', 'generate_video'],
   ['aiAvatarVideo', 'generate_avatar_video'],
   ['textToSpeech', 'generate_voiceover'],
-  ['story.generate-song', 'generate_music'],
   ['reframe', 'reframe_image'],
   ['videoStitch', 'merge_videos'],
   ['llm', 'write_content'],
@@ -95,13 +94,25 @@ describe('WorkflowTemplateSummaryService', () => {
     expect(markOf('run_founder_x_post')).toBe(markOf('write_content'));
   });
 
-  it('calls a workflow destructive when it can change what exists, and only then', async () => {
+  it('calls a workflow destructive when it can change what exists or bill an outside account, and only then', async () => {
     quoteByKey.mockResolvedValue(1);
     const internal = (await service.list('org-1')).filter(
       ({ effect, isDestructive }) => effect === 'internal' && isDestructive,
     );
     expect(internal.map(({ key }) => key).sort()).toEqual([
+      // These can bill the organization's own provider account.
+      'avatar-ugc-heygen',
+      'avatar-ugc-x-landscape-heygen',
+      'generate-speaking-scenes',
+      'localize-existing-ad',
+      // It refreshes a saved source.
       'source-maintenance',
+      'story-credits-song',
+      'story-film-render',
+      'story-film-speech',
+      'story-radio-play',
+      'ugc-creator-swap',
+      // It changes a draft.
       'weekly-brand-ai-content-loop',
     ]);
   });
