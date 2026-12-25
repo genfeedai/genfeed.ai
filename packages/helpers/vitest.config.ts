@@ -63,7 +63,7 @@ export default defineConfig({
     },
     environment: 'node',
     globals: true,
-    include: ['src/**/*.spec.ts', 'src/**/*.test.ts'],
+    include: ['src/**/*.spec.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
     testTimeout: 10000,
   },
 });

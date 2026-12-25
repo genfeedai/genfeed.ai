@@ -999,6 +999,8 @@
         "twitter-text": "3.1.0",
       },
       "devDependencies": {
+        "@testing-library/jest-dom": "8.0.0",
+        "@testing-library/react": "16.3.3",
         "@types/file-saver": "2.0.7",
         "@types/react": "19.3.3",
         "@types/react-dom": "19.3.0",
@@ -1006,6 +1008,7 @@
         "@types/twitter-text": "3.1.10",
         "@typescript/native": "npm:typescript@7.0.2",
         "file-saver": "2.0.5",
+        "jsdom": "29.1.1",
         "next": "16.4.6",
         "react": "19.3.1",
         "react-dom": "19.3.1",
