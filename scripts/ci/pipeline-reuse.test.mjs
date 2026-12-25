@@ -678,9 +678,19 @@ test('TestFlight uploads only on an explicit master dispatch, after every check'
     "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.run_attempt == '1'",
   );
   assert.equal(job.environment, 'mobile-production');
+  assert.equal(
+    workflow.on.workflow_dispatch.inputs.internal_testers.default,
+    1,
+  );
+  const audience = job.steps.find((step) =>
+    step.run?.includes('testflight-audience.mjs'),
+  );
+  assert.equal(audience.if, 'inputs.publish');
+  assert.equal(audience['continue-on-error'], undefined);
 
   const commands = job.steps.map((step) => step.run ?? '').join('\n');
   const order = [
+    'testflight-audience.mjs',
     'mobile-production.mjs',
     'apps/mobile test',
     'xcodebuild archive',
