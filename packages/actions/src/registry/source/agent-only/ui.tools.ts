@@ -236,7 +236,8 @@ export const AGENT_UI_TOOLS: SourceTool[] = [
           type: 'string',
         },
         youtubeUrl: {
-          description: 'The YouTube watch, share or shorts link to analyze. The video must be on a connected channel; for any other video, ask the person to upload the file in Clipper.',
+          description:
+            'The YouTube watch, share or shorts link to analyze. The video must be on a connected channel; for any other video, ask the person to upload the file in Clipper.',
           type: 'string',
         },
       },

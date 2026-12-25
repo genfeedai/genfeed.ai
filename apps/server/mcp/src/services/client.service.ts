@@ -32,7 +32,6 @@ import type {
 import {
   type AnalyzeClipperProjectParams,
   ClipperClient,
-  type
 } from '@mcp/services/client/clipper.client';
 import { ContentClient } from '@mcp/services/client/content.client';
 import { LinkedInClient } from '@mcp/services/client/linkedin.client';

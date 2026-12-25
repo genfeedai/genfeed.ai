@@ -29,7 +29,8 @@ export const MCP_CLIP_TOOLS: SourceTool[] = [
           type: 'string',
         },
         brandId: {
-          description: 'Brand of the project; the video must be in it or shared',
+          description:
+            'Brand of the project; the video must be in it or shared',
           type: 'string',
         },
         language: {
