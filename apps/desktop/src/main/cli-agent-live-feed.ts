@@ -11,6 +11,7 @@ import type {
   IAgentLocalTurnState,
 } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
 import { toPersistedToolCall } from './cli-agent-runtime-request.util';
+import { isAccessDenied } from './cli-agent-turn-hold';
 import { DesktopCloudResponseError } from './cloud.service';
 
 /** The end of the text that may be the start of a secret still being written. */
@@ -160,6 +161,8 @@ export class CliAgentLiveFeed {
         error.status < 500 &&
         error.status !== 429;
       if (isRefused) this.isClosed = true;
+      if (isAccessDenied(error))
+        onState({ isHeld: false, isStopRequested: false });
     }
   }
 }

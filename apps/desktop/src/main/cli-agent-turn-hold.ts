@@ -1,3 +1,4 @@
+import { AGENT_DEVICE_ONLINE_MS } from '@genfeedai/contracts/constants/agent-device.constant';
 import {
   AGENT_DEVICE_REMOVED_CODE,
   AGENT_THREAD_ON_OTHER_COMPUTER_CODE,
@@ -13,11 +14,10 @@ import { DesktopCloudResponseError } from './cloud.service';
 import type { DesktopDevice } from './desktop-device.service';
 
 export interface CliAgentTurnStartClient {
-  /** Null when the server predates holds. */
   startLocalTurn(
     threadId: string,
     input: IAgentLocalTurnStartInput,
-  ): Promise<IAgentLocalTurnHold | null>;
+  ): Promise<IAgentLocalTurnHold>;
 }
 
 export interface CliAgentTurnHoldClient {
@@ -33,17 +33,16 @@ export interface CliAgentTurnHoldClient {
   ): Promise<IAgentLocalTurnState>;
 }
 
-/**
- * This computer's hold on a thread while a turn runs. It renews on a timer. A
- * failed request is made up by the next one. The turn ends when an answer says
- * that the hold is gone (the member moved the thread) or that the member
- * pressed Stop on another client.
- */
+/** Two renewal periods, matching the server's definition of an offline computer.
+ * The watchdog runs independently of fetch, whose timeout is longer. */
 export class CliAgentTurnHold {
   /** The running turn ends the hold from here on, not the launch. */
   isHandedOver = false;
   private hasEnded = false;
+  private lostAccess = false;
   private endTurn: (() => void) | null = null;
+  private deadline = 0;
+  private watchdog: NodeJS.Timeout | undefined;
   private timer: NodeJS.Timeout | null;
 
   constructor(
@@ -52,8 +51,14 @@ export class CliAgentTurnHold {
     private readonly turnId: string,
     private readonly hold: IAgentLocalTurnHold,
     renewMs = AGENT_TURN_CLAIM_RENEW_MS,
+    sentAt = Date.now(),
   ) {
-    this.timer = setInterval(() => void this.renew(), renewMs);
+    this.timer = setInterval(() => void this.confirmAccess(), renewMs);
+    this.extend(sentAt);
+  }
+
+  get canSave(): boolean {
+    return !this.lostAccess;
   }
 
   get deviceId(): string {
@@ -68,6 +73,7 @@ export class CliAgentTurnHold {
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    clearTimeout(this.watchdog);
   }
 
   /** Gives the thread back when nothing was saved. Otherwise it runs out. */
@@ -84,27 +90,59 @@ export class CliAgentTurnHold {
     if (this.hasEnded) endTurn();
   }
 
-  /** Acts on what the server said about this turn. */
   apply(state: IAgentLocalTurnState): void {
-    // Saving a stopped turn still needs its hold, so only a lost one stops here.
-    if (!state.isHeld) this.stop();
-    if ((state.isHeld && !state.isStopRequested) || this.hasEnded) return;
+    if (!this.timer || this.hasEnded) return;
+    if (state.isHeld === true && state.isStopRequested === false) return;
+    this.end(state.isHeld === true && state.isStopRequested === true);
+  }
+
+  private end(isRequestedStop = false): void {
+    if (this.hasEnded) return;
+    this.lostAccess = !isRequestedStop;
     this.hasEnded = true;
+    this.stop();
     this.endTurn?.();
   }
 
-  private async renew(): Promise<void> {
-    const state = await this.client
-      .renewLocalTurn(this.threadId, this.turnId, this.hold.fence)
-      .catch(() => null);
-    if (state && this.timer) this.apply(state);
+  private extend(sentAt: number): void {
+    // A slow or out-of-order reply cannot grant time after its request's deadline.
+    const deadline = sentAt + AGENT_DEVICE_ONLINE_MS;
+    if (deadline <= this.deadline) return;
+    this.deadline = deadline;
+    clearTimeout(this.watchdog);
+    this.watchdog = setTimeout(() => this.end(), deadline - Date.now());
+  }
+
+  /** Answers require a successful check of their own, even during the grace period. */
+  async confirmAccess(): Promise<boolean> {
+    if (!this.timer) return false;
+    const sentAt = Date.now();
+    if (sentAt >= this.deadline) {
+      this.end();
+      return false;
+    }
+    try {
+      const state = await this.client.renewLocalTurn(
+        this.threadId,
+        this.turnId,
+        this.hold.fence,
+      );
+      if (!this.timer) return false;
+      if (Date.now() >= this.deadline) this.end();
+      this.apply(state);
+      if (this.hasEnded) return false;
+      this.extend(sentAt);
+      return true;
+    } catch (error) {
+      if (this.timer && isAccessDenied(error)) this.end();
+      return false;
+    }
   }
 }
 
 /**
  * Makes this computer the one place the thread runs, for this turn. When
  * another computer owns the thread, the member decides whether it moves here.
- * Null when the server predates holds.
  */
 export async function holdCliAgentThread(
   options: {
@@ -118,23 +156,40 @@ export async function holdCliAgentThread(
   },
   threadId: string,
   turnId: string,
-): Promise<CliAgentTurnHold | null> {
+): Promise<CliAgentTurnHold> {
   const { cloud, confirmContinueHere, holdRenewMs } = options;
   const input = { ...(await options.getDevice()), turnId };
   try {
+    let sentAt = Date.now();
     const hold = await cloud
       .startLocalTurn(threadId, input)
       .catch(async (error: unknown) => {
         if (!isOnOtherComputer(error) || !(await confirmContinueHere?.())) {
           throw error;
         }
+        sentAt = Date.now();
         return cloud.startLocalTurn(threadId, {
           ...input,
           isContinuedHere: true,
         });
       });
-    return (
-      hold && new CliAgentTurnHold(cloud, threadId, turnId, hold, holdRenewMs)
+    if (
+      Date.now() - sentAt >= AGENT_DEVICE_ONLINE_MS ||
+      !hold?.deviceId ||
+      !Number.isSafeInteger(hold.fence) ||
+      hold.fence < 1
+    ) {
+      throw new DesktopCliAgentRequestError(
+        'The server did not grant this turn.',
+      );
+    }
+    return new CliAgentTurnHold(
+      cloud,
+      threadId,
+      turnId,
+      hold,
+      holdRenewMs,
+      sentAt,
     );
   } catch (error) {
     if (hasCode(error, AGENT_DEVICE_REMOVED_CODE)) {
@@ -163,4 +218,11 @@ function isOnOtherComputer(error: unknown): boolean {
 
 function hasCode(error: unknown, code: string): boolean {
   return error instanceof DesktopCloudResponseError && error.code === code;
+}
+
+export function isAccessDenied(error: unknown): boolean {
+  return (
+    error instanceof DesktopCloudResponseError &&
+    [401, 403, 404].includes(error.status)
+  );
 }

@@ -865,7 +865,7 @@ const captureVisualQa = async (): Promise<void> => {
     throw new Error('GENFEED_DESKTOP_VISUAL_QA_DIR is required.');
   }
 
-  await sessionService.clearSession('visual QA');
+  await sessionService.clearSession('visual QA', { revoke: false });
   await loadVisualQaRoute(APP_ROUTES.LOGIN);
   await captureVisualQaScreenshot(
     outputDirectory,
@@ -895,7 +895,7 @@ const captureVisualQa = async (): Promise<void> => {
     `location.pathname !== '/login' && document.body?.classList.contains('gf-desktop-shell') === true`,
   );
 
-  await sessionService.clearSession('visual QA');
+  await sessionService.clearSession('visual QA', { revoke: false });
   await emitSession();
   await loadVisualQaRoute(APP_ROUTES.LOGIN);
   await captureVisualQaScreenshot(
@@ -1156,7 +1156,10 @@ const registerIpcHandlers = (): void => {
     },
   );
   registerPrivilegedIpcHandler(DESKTOP_IPC_CHANNELS.authLogout, async () => {
-    await remoteControlService?.turnOff();
+    cliAgentRuntimeService?.dispose();
+    await remoteControlService
+      ?.turnOff()
+      .catch(() => writeLog('error', 'Remote control shutdown unconfirmed.'));
     await sessionService.clearSession('the user signed out');
     await showSignedOut();
   });

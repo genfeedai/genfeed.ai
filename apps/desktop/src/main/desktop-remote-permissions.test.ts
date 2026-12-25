@@ -140,9 +140,9 @@ describe('DesktopRemotePermissions', () => {
       await permissions.send();
       expect(server.opened.map(({ requestId }) => requestId)).toEqual([id()]);
 
-      answer(decision, 'another-turn');
-      answer(decision);
-      answer(decision === 'deny' ? 'allow-once' : 'deny');
+      await answer(decision, 'another-turn');
+      await answer(decision);
+      await answer(decision === 'deny' ? 'allow-once' : 'deny');
       expect(await waiting).toEqual(selected(optionId));
       await permissions.send();
       expect(server.closed).toContain(id());
@@ -152,13 +152,26 @@ describe('DesktopRemotePermissions', () => {
   it('allows the one call and no later one', async () => {
     const { answer, ask, permissions, server } = connect();
     const first = ask();
-    answer('allow-once');
+    await answer('allow-once');
     await first;
     void ask();
     await permissions.send();
 
     expect(server.opened.length).toBeGreaterThan(0);
     expect(server.opened.at(-1)?.requestId).not.toBe(server.closed[0]);
+  });
+
+  it('keeps waiting when a permission check could not reach the server', async () => {
+    const { ask, answer, permissions, server, broker } = connect({
+      respond: async () => 'expired',
+    });
+    const pending = ask();
+    await permissions.send();
+    await answer('allow-once');
+    await permissions.send();
+    expect(server.closed).toEqual([]);
+    broker.cancelTurnPermissions('turn-1');
+    await pending;
   });
 
   it('closes a request that ended at the computer', async () => {
@@ -212,7 +225,7 @@ describe('DesktopRemotePermissions', () => {
     expect(questions[0].command).toBe('deploy [redacted]');
     expect(questions[0].signal.aborted).toBe(false);
 
-    answer('deny');
+    await answer('deny');
     await asked;
     expect(questions[0].signal.aborted).toBe(true);
     expect(await waiting).toEqual(selected('deny'));

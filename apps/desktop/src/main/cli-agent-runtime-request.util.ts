@@ -4,6 +4,7 @@ import { isModelChoices } from '@genfeedai/contracts/constants/generation-choice
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   DesktopCliAgentErrorCode,
+  IDesktopCliAgentPermissionResponse,
   IDesktopCliAgentToolCall,
   IDesktopCliAgentTurnRequest,
 } from '@genfeedai/contracts/desktop';
@@ -48,6 +49,38 @@ function readOptionalEntityId(value: unknown, field: string): string | null {
   }
 
   return value;
+}
+
+export function parseDesktopCliAgentPermissionResponse(
+  rawResponse: unknown,
+): IDesktopCliAgentPermissionResponse {
+  if (!isRecord(rawResponse)) {
+    throw new Error('Invalid permission response.');
+  }
+
+  const requestId =
+    typeof rawResponse.requestId === 'string' ? rawResponse.requestId : '';
+  const turnId =
+    typeof rawResponse.turnId === 'string' ? rawResponse.turnId : '';
+  const decision = rawResponse.decision;
+  if (
+    !requestId ||
+    !turnId ||
+    (decision !== 'allow-once' &&
+      decision !== 'allow-always-workspace' &&
+      decision !== 'deny')
+  ) {
+    throw new Error('Invalid permission response.');
+  }
+
+  return {
+    decision,
+    ...(typeof rawResponse.optionId === 'string'
+      ? { optionId: rawResponse.optionId }
+      : {}),
+    requestId,
+    turnId,
+  };
 }
 
 /** Validates renderer input; the renderer is never trusted with CLI args. */

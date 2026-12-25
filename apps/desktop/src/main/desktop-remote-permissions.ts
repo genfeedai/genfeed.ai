@@ -45,7 +45,9 @@ export interface DesktopRemotePermissionsOptions {
   log: (level: 'error' | 'info', message: string) => void;
   respond: (
     response: IDesktopCliAgentPermissionResponse,
-  ) => DesktopCliAgentPermissionOutcome;
+  ) =>
+    | DesktopCliAgentPermissionOutcome
+    | Promise<DesktopCliAgentPermissionOutcome>;
 }
 
 interface OpenPrompt {
@@ -129,17 +131,22 @@ export class DesktopRemotePermissions {
         open.settled.signal,
       )
       .catch(() => null);
-    if (decision) this.options.respond({ decision, requestId, turnId });
+    if (decision) await this.options.respond({ decision, requestId, turnId });
   }
 
-  answer(answers: readonly IAgentPermissionAnswer[]): void {
+  async answer(answers: readonly IAgentPermissionAnswer[]): Promise<void> {
     for (const { decision, requestId, turnId } of answers) {
-      const outcome = this.options.respond({ decision, requestId, turnId });
+      const outcome = await this.options.respond({
+        decision,
+        requestId,
+        turnId,
+      });
       this.options.log(
         'info',
         `permission answered from another client outcome=${outcome} turn=${turnId}`,
       );
-      if (outcome === 'expired') this.closing.add(requestId);
+      if (outcome === 'expired' && !this.prompts.has(requestId))
+        this.closing.add(requestId);
     }
   }
 
