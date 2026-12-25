@@ -331,7 +331,7 @@ describe('FacebookService', () => {
       expect(url).toContain('public_profile');
       expect(url).toContain('email');
       expect(url).toContain('pages_read_engagement');
-      expect(url).toContain('publish_video');
+      expect(url).not.toContain('publish_video');
       expect(url).toContain('ads_management');
       expect(url).toContain('ads_read');
     });
