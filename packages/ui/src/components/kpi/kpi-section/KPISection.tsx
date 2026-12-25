@@ -60,6 +60,7 @@ export default function KPISection({
           tone={item.tone}
           trend={item.trend}
           trendLabel={item.trendLabel}
+          unavailableLabel={item.unavailableLabel}
           value={item.value}
         />
       ))}

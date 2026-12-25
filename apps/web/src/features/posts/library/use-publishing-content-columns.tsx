@@ -5,15 +5,10 @@ import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import PublishingContentStatus from '@/features/posts/library/publishing-content-status';
 import PublishingPostHoverPreview from '@/features/posts/library/publishing-post-hover-preview';
-import type { PublishingContentLibraryItem } from './publishing-content-library.helpers';
-
-/** The one platform every channel of this row is on, if there is one. */
-function sharedPlatform(
-  item: PublishingContentLibraryItem,
-): string | undefined {
-  const platforms = new Set(item.channels ?? [item.channel]);
-  return platforms.size === 1 ? [...platforms][0] : undefined;
-}
+import {
+  type PublishingContentLibraryItem,
+  sharedPlatform,
+} from './publishing-content-library.helpers';
 
 export function usePublishingContentColumns(
   postsById: ReadonlyMap<string, IPost>,
@@ -35,6 +30,7 @@ export function usePublishingContentColumns(
           <div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
             <PublishingContentStatus
               isProviderDraft={item.isProviderDraft}
+              isRemovedFromPlatform={Boolean(item.removedFromPlatformAt)}
               platform={sharedPlatform(item)}
               publishedAt={item.publishedAt}
               scheduledAt={item.scheduledAt}
@@ -55,6 +51,7 @@ export function usePublishingContentColumns(
       render: (item) => (
         <PublishingContentStatus
           isProviderDraft={item.isProviderDraft}
+          isRemovedFromPlatform={Boolean(item.removedFromPlatformAt)}
           platform={sharedPlatform(item)}
           publishedAt={item.publishedAt}
           scheduledAt={item.scheduledAt}

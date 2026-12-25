@@ -108,6 +108,21 @@ describe('TargetPreview', () => {
     expect(screen.queryByText('Published')).not.toBeInTheDocument();
   });
 
+  it('leaves the status off a post its network lost', () => {
+    render(
+      <TargetPreview
+        credential={makeCredential({ platform: CredentialPlatform.INSTAGRAM })}
+        release={makeRelease()}
+        target={makeTarget({
+          executionState: TargetExecutionState.PUBLISHED,
+          platform: CredentialPlatform.INSTAGRAM,
+          removedFromPlatformAt: '2026-12-24T12:00:00.000Z',
+        })}
+      />,
+    );
+    expect(screen.queryByText('Published')).not.toBeInTheDocument();
+  });
+
   it('falls back to a neutral card for a platform with no dedicated renderer', () => {
     render(
       <TargetPreview

@@ -16,6 +16,7 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
 
   return {
+    useLocale: () => 'en',
     useTranslations: (namespace: string) =>
       namespace === 'pages.posts.list.gridCards' ||
       namespace === 'pages.posts.list.admin.status'
@@ -241,6 +242,29 @@ describe('PostsGrid', () => {
 
     // The stubbed translator in this file renders the message key.
     expect(screen.getByText('providerDraft')).toBeInTheDocument();
+    expect(screen.queryByText(/^posted$/i)).not.toBeInTheDocument();
+  });
+
+  it('reads as deleted, not Posted, once the network lost the post', () => {
+    render(
+      <PostsGrid
+        posts={[
+          {
+            ...basePost,
+            platform: Platform.INSTAGRAM,
+            removedFromPlatformAt: '2026-12-24T12:00:00.000Z',
+            status: PostStatus.PUBLIC,
+            targetExecutionState: TargetExecutionState.PUBLISHED,
+          } as IPost,
+        ]}
+        onPostEvaluated={vi.fn()}
+        primaryAction={primaryAction}
+        secondaryActions={[]}
+      />,
+    );
+
+    // The stubbed translator in this file renders the message key.
+    expect(screen.getByText('removed.label')).toBeInTheDocument();
     expect(screen.queryByText(/^posted$/i)).not.toBeInTheDocument();
   });
 

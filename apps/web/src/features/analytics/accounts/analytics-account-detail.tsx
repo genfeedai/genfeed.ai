@@ -20,6 +20,7 @@ import { useSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected
 import type { TableColumn } from '@props/ui/display/table.props';
 import { AnalyticsMetricLabel } from '@ui/analytics/metric-definition/AnalyticsMetricInfo';
 import Card from '@ui/card/Card';
+import MetricCard from '@ui/card/metric-card/MetricCard';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import Table from '@ui/display/table/Table';
 import { ErrorFallback } from '@ui/error/ErrorFallback';
@@ -160,18 +161,18 @@ export default function AnalyticsAccountDetail() {
       </p>
       <div className="grid gap-4 md:grid-cols-3">
         {(detail?.metrics ?? []).map((metric) => (
-          <Card key={metric.metric}>
-            <p className="text-sm text-muted-foreground">
-              <AnalyticsMetricLabel metric={metric.metric}>
-                {metric.metric}
-              </AnalyticsMetricLabel>
-            </p>
-            <p className="text-2xl">
-              {metric.availability === 'observed' && metric.change !== null
-                ? formatCompactNumberIntl(metric.change)
-                : reporting('unavailable')}
-            </p>
-          </Card>
+          <MetricCard
+            key={metric.metric}
+            analyticsMetric={metric.metric}
+            label={metric.metric}
+            size="sm"
+            unavailableLabel={
+              metric.availability === 'observed' && metric.change !== null
+                ? undefined
+                : reporting('unavailable')
+            }
+            value={formatCompactNumberIntl(metric.change)}
+          />
         ))}
       </div>
       {detail?.evaluation ? (

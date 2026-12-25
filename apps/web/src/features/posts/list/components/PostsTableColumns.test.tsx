@@ -14,7 +14,7 @@ import { buildPostsTableColumns } from './PostsTableColumns';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
 vi.mock('@genfeedai/hooks/media/use-authorized-media-preview', () => ({
@@ -88,6 +88,18 @@ describe('buildPostsTableColumns status', () => {
     });
 
     expect(screen.getByText(label)).toBeInTheDocument();
+  });
+
+  it('says a published post is gone from its network', () => {
+    renderStatus({
+      platform: Platform.INSTAGRAM,
+      removedFromPlatformAt: '2026-12-24T12:00:00.000Z',
+      status: PostStatus.PUBLIC,
+      targetExecutionState: TargetExecutionState.PUBLISHED,
+    });
+
+    expect(screen.getByText('Deleted')).toBeInTheDocument();
+    expect(screen.queryByText(/published/i)).not.toBeInTheDocument();
   });
 
   it('says a scheduled post is still converting its video', () => {

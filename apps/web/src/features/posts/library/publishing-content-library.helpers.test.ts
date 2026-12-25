@@ -239,6 +239,34 @@ describe('publishing content library federation', () => {
     ).toBe(false);
   });
 
+  it('dates a release as removed only once every channel lost its post', () => {
+    const gone = '2026-12-23T12:00:00.000Z';
+    const later = '2026-12-24T12:00:00.000Z';
+    const flagOf = (...removedAt: Array<string | null>) =>
+      createPublishingContentLibraryItems({
+        articles: [],
+        newsletters: [],
+        posts: [],
+        releases: [
+          {
+            createdAt: '2026-12-01T10:00:00Z',
+            id: 'group-removed',
+            status: 'published',
+            targets: removedAt.map((removedFromPlatformAt, index) => ({
+              id: `t${index}`,
+              platform: Platform.INSTAGRAM,
+              removedFromPlatformAt,
+            })),
+            title: 'Release',
+          } as unknown as IReleaseGroup,
+        ],
+      })[0]?.removedFromPlatformAt;
+
+    expect(flagOf(gone, later)).toBe(later);
+    expect(flagOf(gone, null)).toBeNull();
+    expect(flagOf(null)).toBeNull();
+  });
+
   it('applies type, channel, lifecycle, and search filters together', () => {
     const items = createPublishingContentLibraryItems(collections);
 

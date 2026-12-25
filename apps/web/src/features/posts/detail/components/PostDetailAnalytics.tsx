@@ -45,7 +45,9 @@ export default function PostDetailAnalytics({
           <div key={stat.label} className="flex items-center gap-2 text-sm">
             <stat.icon className={cn('w-4 h-4', stat.accent)} />
             <span className="text-foreground/70">{stat.label}:</span>
-            <span className="font-semibold">{stat.value}</span>
+            <span className="font-semibold">
+              {stat.unavailableLabel ?? stat.value}
+            </span>
           </div>
         ))}
       </div>
@@ -66,6 +68,7 @@ export default function PostDetailAnalytics({
               key={stat.label}
               icon={stat.icon}
               label={stat.label}
+              unavailableLabel={stat.unavailableLabel}
               value={stat.value}
             />
           ))}
@@ -81,6 +84,7 @@ export default function PostDetailAnalytics({
           key={stat.label}
           icon={stat.icon}
           label={stat.label}
+          unavailableLabel={stat.unavailableLabel}
           value={stat.value}
         />
       ))}

@@ -336,6 +336,7 @@ export default function PostDetailSidebar({
         <PostSidebarPublishedDetails
           category={post.category}
           isProviderDraft={isProviderDraftDelivered(post)}
+          isRemovedFromPlatform={Boolean(post.removedFromPlatformAt)}
           platform={post.platform}
           published={publishedPage}
           sourceName={reviewSummary?.sourceWorkflowName}

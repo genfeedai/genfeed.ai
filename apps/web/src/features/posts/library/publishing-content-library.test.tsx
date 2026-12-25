@@ -130,6 +130,7 @@ vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return {
     useFormatter: () => ({ dateTime: (date: Date) => date.toISOString() }),
+    useLocale: () => 'en',
     useTranslations: (namespace: string) =>
       namespace === 'ui.emptyStates.posts' ||
       namespace === 'ui.listTotals' ||
@@ -241,6 +242,24 @@ describe('PublishingContentLibrary', () => {
     expect(lane.getAllByRole('link')).toHaveLength(18);
     expect(lane.getAllByRole('link')[0]).toHaveTextContent('Queue 17');
     expect(lane.getAllByRole('time')[0]).toBeVisible();
+  });
+
+  it('labels a published card its network no longer has', () => {
+    mocks.search = '';
+    mocks.queryData = {
+      ...collections,
+      posts: ['gone', 'live'].map((id) => ({
+        ...collections.posts[0],
+        description: `Post ${id}`,
+        id,
+        removedFromPlatformAt:
+          id === 'gone' ? '2026-12-24T12:00:00.000Z' : null,
+      })),
+    };
+    render(<PublishingContentLibrary />);
+    const badges = screen.getAllByText('removed.label');
+    expect(badges).toHaveLength(1);
+    expect(badges[0]?.closest('article')).toHaveTextContent('Post gone');
   });
 
   it('keeps the selected row on page two when its inspector opens', () => {

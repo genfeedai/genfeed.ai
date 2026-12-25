@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import RemovedPostBadge from '@/features/posts/shared/RemovedPostBadge';
 import PublishedPostPerformance from './PublishedPostPerformance';
 
 export interface PostDetailPublishedProps {
@@ -11,6 +12,9 @@ export interface PostDetailPublishedProps {
   /** The post's comments, nested under it. */
   comments?: ReactNode;
   isProviderDraftDelivered?: boolean;
+  platform?: string | null;
+  /** When its network was found to no longer have the post. */
+  removedAt?: string | null;
 }
 
 /**
@@ -24,11 +28,21 @@ export default function PostDetailPublished({
   post,
   comments,
   isProviderDraftDelivered = false,
+  platform,
+  removedAt,
 }: PostDetailPublishedProps) {
   const translate = useTranslations('pages.posts.detail');
 
   return (
     <div className="space-y-6" data-testid="post-detail-published">
+      {/* The side panel shows it too, but it starts closed below `xl`. */}
+      {removedAt ? (
+        <RemovedPostBadge
+          className="xl:hidden"
+          platform={platform}
+          removedAt={removedAt}
+        />
+      ) : null}
       {!isProviderDraftDelivered ? (
         <PublishedPostPerformance postId={postId} />
       ) : null}

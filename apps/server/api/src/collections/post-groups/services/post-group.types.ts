@@ -95,6 +95,7 @@ export type SchedulerPostTarget = {
   publicationDate: Date | null;
   publishedAt: Date | null;
   publishApprovalId: string | null;
+  removedFromPlatformAt: Date | null;
   retryCount: number;
   scheduledDate: Date | null;
   status: string;

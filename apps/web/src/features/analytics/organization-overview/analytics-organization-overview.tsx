@@ -75,6 +75,7 @@ interface OrganizationMetricCard {
   analyticsMetric?: 'posts' | 'views';
   label: string;
   trend?: number;
+  unavailableLabel?: string;
   value: string;
 }
 
@@ -106,11 +107,12 @@ function OrganizationMetricStrip({
       analyticsMetric: 'views',
       label: isFiltered ? reporting('measuredViews') : translate('totalViews'),
       trend: analytics?.viewsGrowth ?? undefined,
-      value:
+      value: formatCompactNumberIntl(analytics?.totalViews),
+      unavailableLabel:
         analytics?.viewDestinations === 0 &&
         (analytics?.eligibleDestinations ?? 0) > 0
           ? reporting('unavailable')
-          : formatCompactNumberIntl(analytics?.totalViews),
+          : undefined,
     },
     {
       label: translate('totalMembers'),
@@ -157,6 +159,7 @@ function OrganizationMetricStrip({
               isLoading={isLoading}
               label={metric.label}
               trend={metric.trend}
+              unavailableLabel={metric.unavailableLabel}
               value={metric.value}
             />
           ))}

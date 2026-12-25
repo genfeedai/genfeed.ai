@@ -225,11 +225,12 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
             ? analytics.viewsGrowth
             : undefined,
         trendLabel: 'vs prev',
-        value:
+        value: analytics?.totalViews || 0,
+        unavailableLabel:
           analytics?.viewDestinations === 0 &&
           (analytics?.eligibleDestinations ?? 0) > 0
             ? reporting('unavailable')
-            : analytics?.totalViews || 0,
+            : undefined,
       },
       {
         analyticsMetric: 'engagement' as const,
@@ -244,10 +245,11 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
       {
         analyticsMetric: 'engagementRate' as const,
         label: reporting('engagementRatio'),
-        value:
+        value: `${(analytics?.avgEngagementRate || 0).toFixed(2)}%`,
+        unavailableLabel:
           analytics?.viewDestinations === analytics?.eligibleDestinations &&
           (analytics?.totalViews ?? 0) > 0
-            ? `${(analytics?.avgEngagementRate || 0).toFixed(2)}%`
+            ? undefined
             : reporting('unavailable'),
       },
       {

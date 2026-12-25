@@ -78,6 +78,10 @@ export function targetTone(target: IChannelTarget): ReleaseRailTargetTone {
     return 'info';
   }
 
+  if (target.removedFromPlatformAt) {
+    return 'warning';
+  }
+
   switch (target.executionState) {
     case TargetExecutionState.PUBLISHED:
       return 'success';

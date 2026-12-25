@@ -1115,6 +1115,10 @@
     "askAgent": "Ask agent"
   },
   "postDetailInspector": {
+    "removed": {
+      "label": "Deleted",
+      "description": "This post was gone from {platform} on {date}. It is off your public Genfeed pages, and its views still count in your totals. If the post returns on {platform}, it returns here too."
+    },
     "tabsLabel": "Post sections",
     "tabs": {
       "publish": "Publish",

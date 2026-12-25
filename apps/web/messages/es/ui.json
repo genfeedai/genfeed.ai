@@ -1115,6 +1115,10 @@
     "askAgent": "Preguntar al agente"
   },
   "postDetailInspector": {
+    "removed": {
+      "label": "Eliminada",
+      "description": "Esta publicación ya no estaba en {platform} el {date}. Ya no aparece en tus páginas públicas de Genfeed y sus visualizaciones siguen contando en tus totales. Si la publicación vuelve a {platform}, también volverá aquí."
+    },
     "tabsLabel": "Secciones de la publicación",
     "tabs": {
       "publish": "Publicar",

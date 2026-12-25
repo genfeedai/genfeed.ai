@@ -275,6 +275,17 @@ describe('PostDetailHeader', () => {
     ).toHaveAttribute('href', 'https://x.com/post/1');
   });
 
+  it('offers no live post link once the network lost the post', () => {
+    renderHeader({
+      platformUrl: 'https://x.com/post/1',
+      removedFromPlatformAt: '2026-12-24T12:00:00.000Z',
+    });
+
+    expect(
+      screen.queryByRole('link', { name: 'View live post' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('offers remix, performance and agent links for public posts', () => {
     renderHeader({ status: PostStatus.PUBLIC }, { isPublished: true });
 

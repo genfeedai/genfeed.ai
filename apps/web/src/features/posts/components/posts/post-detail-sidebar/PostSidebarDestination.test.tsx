@@ -12,7 +12,7 @@ import PostSidebarDestination from '@/features/posts/components/posts/post-detai
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
 
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -70,6 +70,27 @@ describe('PostSidebarDestination account links', () => {
 });
 
 describe('PostSidebarDestination status', () => {
+  it('says a published post is gone from its network', () => {
+    render(
+      <PostSidebarDestination
+        credential={credential}
+        isPublished
+        post={
+          {
+            ...post,
+            removedFromPlatformAt: '2026-12-24T12:00:00.000Z',
+            status: PostStatus.PUBLIC,
+            targetExecutionState: TargetExecutionState.PUBLISHED,
+          } as IPost
+        }
+      />,
+    );
+
+    expect(
+      within(screen.getByTestId('post-destination')).getByText('Deleted'),
+    ).toBeInTheDocument();
+  });
+
   it('says a scheduled post is still converting its video', () => {
     render(
       <PostSidebarDestination

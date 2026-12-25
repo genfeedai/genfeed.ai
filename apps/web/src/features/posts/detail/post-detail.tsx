@@ -564,7 +564,9 @@ export default function PostDetail({
             onHiddenFromProfileChange: (isHidden) =>
               void handleHiddenFromProfileChange(isHidden),
             platformEdit:
-              platformEditCapability && post.externalId
+              platformEditCapability &&
+              post.externalId &&
+              !post.removedFromPlatformAt
                 ? {
                     description: post.description ?? '',
                     hasTitle: platformEditCapability.title,
@@ -890,7 +892,9 @@ export default function PostDetail({
                       ) : null
                     }
                     isProviderDraftDelivered={isProviderDraftDelivered(post)}
+                    platform={post.platform}
                     post={threadPreview}
+                    removedAt={post.removedFromPlatformAt}
                   />
                 ) : (
                   <PostDetailContent

@@ -1115,6 +1115,10 @@
     "askAgent": "Agent fragen"
   },
   "postDetailInspector": {
+    "removed": {
+      "label": "Gelöscht",
+      "description": "Dieser Beitrag war am {date} nicht mehr auf {platform}. Er erscheint nicht mehr auf Ihren öffentlichen Genfeed-Seiten, seine Aufrufe zählen aber weiter in Ihren Summen. Kehrt der Beitrag auf {platform} zurück, erscheint er auch hier wieder."
+    },
     "tabsLabel": "Abschnitte des Beitrags",
     "tabs": {
       "publish": "Veröffentlichen",
