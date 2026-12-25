@@ -4,6 +4,7 @@ import type {
   BreakoutPublicationSourceInput,
   BreakoutPublicationSourceV1,
 } from '@genfeedai/contracts/interfaces';
+import type { AnalyticsAccountCheck } from '@genfeedai/contracts/interfaces/analytics/analytics-collection-state.interface';
 import type { LearningMetrics } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import type { LearningPublicationSourceV1 } from '@genfeedai/contracts/interfaces/analytics/outlier-persistence.interface';
 import type { Credential, Prisma, PrismaClient } from '@genfeedai/prisma';
@@ -142,11 +143,7 @@ export interface ServerInstagramAnalytics extends ServerSocialAnalytics {
   /** Comments expose fewer metrics than media and reject media fields. */
   getCommentAnalytics: ServerSocialAnalytics['getMediaAnalytics'];
   /** Whether the login can still read its own account and media. */
-  isAccountReadable(
-    organizationId: string,
-    brandId: string,
-    credentialId: string,
-  ): Promise<boolean>;
+  isAccountReadable: AnalyticsAccountCheck;
 }
 
 export interface ServerPostAnalytics {

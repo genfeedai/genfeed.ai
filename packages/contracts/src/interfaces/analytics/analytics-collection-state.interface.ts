@@ -53,3 +53,10 @@ export interface ServerAnalyticsCollectionState {
     collectedAt?: Date,
   ): Promise<void>;
 }
+
+/** Whether a login can still read its own account and media. */
+export type AnalyticsAccountCheck = (
+  organizationId: string,
+  brandId: string,
+  credentialId: string,
+) => Promise<boolean>;
