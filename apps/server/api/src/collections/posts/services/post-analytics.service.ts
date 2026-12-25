@@ -39,6 +39,7 @@ import {
   mapTikTokPostMetrics,
   mapTwitterPostMetrics,
   mapYouTubePostMetrics,
+  snapshotEngagementRate,
   type TikTokPostMetrics,
   type TwitterPostMetrics,
   type UpdateTodayAnalyticsMetrics,
@@ -51,7 +52,6 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
-import { engagementExposure } from '@genfeedai/contracts/analytics';
 import type {
   AnalyticsPersistenceContext,
   BreakoutPublicationSourceInput,
@@ -356,19 +356,7 @@ export class PostAnalyticsService extends BaseService<
       totalViewsIncrement: metrics.totalViews - (yDoc?.totalViews || 0),
     };
 
-    const exposureDenominator = engagementExposure({
-      impressions: metrics.impressions,
-      platform,
-      views: metrics.totalViews,
-    });
-    const engagementRate =
-      exposureDenominator > 0
-        ? ((metrics.totalLikes +
-            metrics.totalComments +
-            (metrics.totalShares || 0)) /
-            exposureDenominator) *
-          100
-        : 0;
+    const engagementRate = snapshotEngagementRate(metrics, platform);
 
     const credentialId = context.credentialId;
     if (
