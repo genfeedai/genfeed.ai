@@ -49,19 +49,9 @@ const POOL_TARGET_SECONDS = 1000;
 const MAX_POOLS = 3;
 const UI_SHARD_POOLS = 4;
 
-export function allPackageTestTasks(root) {
-  return readdirSync(path.join(root, 'packages'), { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .flatMap((entry) => {
-      const manifest = JSON.parse(
-        readFileSync(
-          path.join(root, 'packages', entry.name, 'package.json'),
-          'utf8',
-        ),
-      );
-      return manifest.scripts?.test ? [`${manifest.name}#test`] : [];
-    });
-}
+// Median seconds of the UI step in each slot across 17 four-pool plans.
+// Reserve that time before assigning ordinary packages to the same runner.
+const UI_SHARD_SECONDS = [75, 89, 91, 94];
 
 // Pool count is part of the preflight contract. Once four UI legs have
 // been selected, schedule the heaviest tasks by measured uncached seconds
@@ -87,14 +77,26 @@ const UI_POOL_SECONDS = {
   '@genfeedai/models': 6,
 };
 
-function balance(items, count) {
-  const withUi = count === UI_SHARD_POOLS;
+export function allPackageTestTasks(root) {
+  return readdirSync(path.join(root, 'packages'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) => {
+      const manifest = JSON.parse(
+        readFileSync(
+          path.join(root, 'packages', entry.name, 'package.json'),
+          'utf8',
+        ),
+      );
+      return manifest.scripts?.test ? [`${manifest.name}#test`] : [];
+    });
+}
+
+function balance(items, count, hasUi) {
   const weight = (item) =>
-    withUi ? (UI_POOL_SECONDS[item.key] ?? item.weight / 4) : item.weight;
+    hasUi ? (UI_POOL_SECONDS[item.key] ?? item.weight / 4) : item.weight;
   const pools = Array.from({ length: count }, (_, index) => ({
     items: [],
-    // Reserve room for the UI shard that will run on each pool.
-    weight: withUi ? [75, 89, 91, 94][index] : 0,
+    weight: hasUi ? (UI_SHARD_SECONDS[index] ?? 0) : 0,
   }));
   const ordered = [...items].sort(
     (a, b) => weight(b) - weight(a) || a.key.localeCompare(b.key, 'en'),
@@ -202,7 +204,7 @@ export function buildWorkspaceTestMatrix({
       });
     }
   }
-  const legs = balance(items, count).map((pool, index) => ({
+  const legs = balance(items, count, hasUi).map((pool, index) => ({
     group: 'workspaces',
     name: `workspaces-${index + 1}/${count}`,
     filters: pool.items

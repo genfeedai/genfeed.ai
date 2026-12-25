@@ -246,3 +246,28 @@ test('keeps the two slowest uncached suites apart from the extension on a broad 
   assert.notEqual(slow[0], slow[1]);
   assert.equal(legs.filter((leg) => leg.extension === 'true').length, 1);
 });
+
+test('reserves time for the UI shard even when the ordinary packages are small', () => {
+  const legs = buildWorkspaceTestMatrix({
+    packageTasks: [
+      '@genfeedai/ui#test',
+      '@genfeedai/actions#test',
+      '@genfeedai/models#test',
+      '@genfeedai/cli#test',
+    ],
+  });
+  assert.deepEqual(filtersOf(legs), [
+    '--filter=@genfeedai/actions',
+    '--filter=@genfeedai/cli',
+    '--filter=@genfeedai/models',
+  ]);
+  assert.deepEqual(
+    legs.map((leg) => leg.ui_shard),
+    ['1/4', '2/4', '3/4', '4/4'],
+  );
+  // The lightest UI shard can absorb two small packages. Splitting one
+  // onto the heavier third shard would push it past the fourth shard.
+  assert.equal(legs[0].filters.split(' ').length, 2);
+  assert.equal(legs[2].filters, '');
+  assert.equal(legs[3].filters, '');
+});
