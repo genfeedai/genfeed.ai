@@ -231,10 +231,26 @@ describe('PublicService', () => {
     const generations = await service.findArticleGenerations('article_1');
 
     expect(http.get).toHaveBeenCalledWith('articles/article_1/generations', {
-      params: undefined,
+      validateStatus: expect.any(Function),
     });
     expect(generations).toHaveLength(1);
     expect(generations[0]).toBeInstanceOf(Ingredient);
+  });
+
+  it('findArticleGenerations rejects when the request fails', async () => {
+    http.get.mockRejectedValue(new Error('API unavailable'));
+
+    await expect(service.findArticleGenerations('article_1')).rejects.toThrow(
+      'API unavailable',
+    );
+  });
+
+  it('findArticleGenerations is empty for an article that is not public', async () => {
+    http.get.mockResolvedValue({ ...axiosResponse({}), status: 404 });
+
+    await expect(service.findArticleGenerations('article_1')).resolves.toEqual(
+      [],
+    );
   });
 
   describe('public collections', () => {
