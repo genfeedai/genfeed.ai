@@ -129,6 +129,7 @@ describe('AgentWorkflowToolCreateService', () => {
         config: {
           actionId: 'imageGen',
           parameters: expect.objectContaining({
+            model: 'black-forest-labs/flux-2-pro',
             prompt: expect.stringContaining('sunrise city skyline'),
           }),
         },

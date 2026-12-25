@@ -530,7 +530,7 @@ export class AgentWorkflowToolCreateService {
             model:
               typeof params.model === 'string'
                 ? params.model
-                : 'black-forest-labs/flux-2-pro',
+                : MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_PRO,
             prompt: this.buildImageVariationPrompt(
               parsed.prompt,
               idx + 1,

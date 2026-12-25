@@ -25,7 +25,7 @@ import { calculateAspectRatio } from '@genfeedai/helpers';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
-const FAL_IMAGE_MODEL = 'fal-ai/flux/dev';
+const FAL_IMAGE_MODEL = MODEL_KEYS.FAL_FLUX_DEV;
 
 const REPLICATE_IMAGE_TIMEOUT_MS = 180_000;
 
@@ -199,7 +199,7 @@ export class ImageGenerationHandler implements SkillHandler {
   ): Promise<string> {
     const modelId =
       model === ImageTaskModel.IMAGEN4
-        ? 'google/imagen-4'
+        ? MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4
         : 'stability-ai/sdxl:latest';
     await this.modelRegistrationService.assertNotRetired(
       modelId,

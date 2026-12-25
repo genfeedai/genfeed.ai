@@ -14,6 +14,7 @@ import {
   RateLimitPresets,
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { AgentGenerationQuote } from '@genfeedai/contracts/interfaces';
 import { AUTO_MODEL_REASONS } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -110,7 +111,7 @@ export class RouterController {
         },
         selectedModel: {
           description: 'The recommended model key',
-          example: 'google/imagen-4',
+          example: MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4,
           type: 'string',
         },
       },

@@ -56,6 +56,7 @@ import {
   DEFAULT_AGENT_IMAGE_ASPECT_RATIO,
   DEFAULT_AGENT_VIDEO_ASPECT_RATIO,
   DEFAULT_AGENT_VIDEO_DURATION_SECONDS,
+  MODEL_KEYS,
   resolveAgentGenerationDimensions,
   voiceSpeechModelKeysFor,
 } from '@genfeedai/contracts/constants';
@@ -848,7 +849,7 @@ export class AgentMediaAssetGenerationService {
       );
     if (params.audioUrl && params.imageUrl) {
       // Avatar mode is selected only for the paired image + audio payload.
-      body.model = 'kwaivgi/kling-avatar-v2';
+      body.model = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_AVATAR_V2;
       body.audioUrl = params.audioUrl;
       body.references = [params.imageUrl];
     } else if (params.model) {

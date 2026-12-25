@@ -155,7 +155,10 @@ describe('ClientService (MCP)', () => {
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
         '/videos',
         expect.objectContaining({
-          data: expect.objectContaining({ type: 'videos' }),
+          data: expect.objectContaining({
+            attributes: expect.objectContaining({ model: 'google/veo-2' }),
+            type: 'videos',
+          }),
         }),
       );
       expect(result.id).toBe('video-123');

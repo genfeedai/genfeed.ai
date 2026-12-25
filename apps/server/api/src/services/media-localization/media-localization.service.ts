@@ -23,6 +23,7 @@ import {
   IngredientStatus,
   MetadataExtension,
 } from '@genfeedai/contracts';
+import { TRANSCRIPTION_MODEL_KEY } from '@genfeedai/contracts/constants/system-model-pins.constant';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -253,7 +254,7 @@ export class MediaLocalizationService {
     const id = String(ingredientData.id);
     const temporaryStorageKeys = new Set<string>();
     const usage: LocalizationUsage = {
-      transcription: { modelId: 'openai/whisper', calls: 0 },
+      transcription: { modelId: TRANSCRIPTION_MODEL_KEY, calls: 0 },
       translation: { modelId: DEFAULT_TEXT_MODEL, calls: 0 },
       synthesis: {
         modelId: await this.elevenlabs.getSpeechModelId(),

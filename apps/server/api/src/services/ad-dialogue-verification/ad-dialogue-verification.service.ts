@@ -8,6 +8,7 @@ import {
   diffAdDialogue,
   srtToText,
 } from '@genfeedai/contracts/constants/ad-dialogue-diff';
+import { TRANSCRIPTION_MODEL_KEY } from '@genfeedai/contracts/constants/system-model-pins.constant';
 import type { GenerationAdDialogueReceipt } from '@genfeedai/contracts/interfaces/content/generation-harness.interface';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -138,7 +139,7 @@ export class AdDialogueVerificationService {
         costEvidence: 'unknown',
         ingredientId: row.id,
         isByok: false,
-        model: 'openai/whisper',
+        model: TRANSCRIPTION_MODEL_KEY,
         organizationId,
         pricingType: 'per-second',
         provider: 'replicate',
