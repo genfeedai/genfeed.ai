@@ -5,6 +5,7 @@ import {
   OpenAgentPermissionRequestDto,
 } from '@api/collections/agent-threads/dto/agent-device.dto';
 import type { AgentMember } from '@api/collections/agent-threads/interfaces/agent-device.interface';
+import { AgentComputerAccessService } from '@api/collections/agent-threads/services/agent-computer-access.service';
 import { AgentPermissionRequestsService } from '@api/collections/agent-threads/services/agent-permission-requests.service';
 import {
   resolveAgentThreadDatabaseUserId,
@@ -56,6 +57,7 @@ export class AgentPermissionRequestsController {
     private readonly permissionRequests: AgentPermissionRequestsService,
     private readonly usersService: UsersService,
     private readonly loggerService: LoggerService,
+    private readonly access: AgentComputerAccessService,
   ) {}
 
   @Post('devices/permission-requests')
@@ -125,6 +127,7 @@ export class AgentPermissionRequestsController {
           'Sign in to Genfeed to answer for your computer.',
         );
       }
+      await this.access.requireSession(user);
       return await this.permissionRequests.answer(
         await this.member(user),
         threadId,
@@ -142,6 +145,7 @@ export class AgentPermissionRequestsController {
 
   private async member(user: User): Promise<AgentMember> {
     return {
+      apiKeyId: user.isApiKey ? user.apiKeyId : undefined,
       organizationId: resolveAgentThreadOrganizationId(user),
       userId: await resolveAgentThreadDatabaseUserId(user, this.usersService),
     };

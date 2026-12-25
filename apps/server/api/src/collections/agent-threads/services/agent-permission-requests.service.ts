@@ -1,9 +1,14 @@
 import type { AgentMember } from '@api/collections/agent-threads/interfaces/agent-device.interface';
+import {
+  AgentComputerAccessService,
+  runningComputerTurn,
+} from '@api/collections/agent-threads/services/agent-computer-access.service';
 import { AgentDevicesService } from '@api/collections/agent-threads/services/agent-devices.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
+  AGENT_DEVICE_ONLINE_MS,
   AGENT_PERMISSION_DECISIONS,
   AGENT_PERMISSION_REQUEST_TTL_MS,
   type AgentPermissionDecision,
@@ -40,6 +45,7 @@ export class AgentPermissionRequestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly devices: AgentDevicesService,
+    private readonly access: AgentComputerAccessService,
   ) {}
 
   /** The computer asks. It must be running the turn it asks for. */
@@ -50,17 +56,11 @@ export class AgentPermissionRequestsService {
     const { organizationId, userId } = computer;
     const deviceId = await this.requireDevice(computer);
     const { threadId, turnId } = input;
-    const thread = await this.prisma.agentThread.findFirst({
-      select: { id: true },
-      where: scopedWhere(organizationId, {
-        executionDeviceId: deviceId,
-        id: threadId,
-        userId,
-      }),
-    });
-    const runningTurnId =
-      thread &&
-      (await this.findRunningTurn(organizationId, threadId, deviceId));
+    const runningTurnId = await this.findRunningTurn(
+      computer,
+      threadId,
+      deviceId,
+    );
     if (runningTurnId !== turnId) throw new NotFoundException('Turn', turnId);
 
     await this.prisma.agentPermissionRequest.createMany({
@@ -100,7 +100,7 @@ export class AgentPermissionRequestsService {
     deviceId: string,
   ): Promise<IAgentPermissionRequest[]> {
     const turnId = await this.findRunningTurn(
-      organizationId,
+      { organizationId, userId },
       threadId,
       deviceId,
     );
@@ -142,30 +142,23 @@ export class AgentPermissionRequestsService {
     decision: AgentPermissionDecision,
   ): Promise<IAgentPermissionAnswerResult> {
     const thread = await this.prisma.agentThread.findFirst({
-      select: { executionDevice: true },
+      select: { executionDeviceId: true },
       where: scopedWhere(organizationId, { id: threadId, userId }),
     });
     if (!thread) throw new NotFoundException('Thread', threadId);
-    const device = thread.executionDevice;
-    if (
-      !device ||
-      device.userId !== userId ||
-      device.isDeleted ||
-      !device.remoteControlAt
-    ) {
-      return { isAccepted: false };
-    }
+    const deviceId = thread.executionDeviceId;
+    if (!deviceId) return { isAccepted: false };
     const turnId = await this.findRunningTurn(
-      organizationId,
+      { organizationId, userId },
       threadId,
-      device.id,
+      deviceId,
     );
     if (!turnId) return { isAccepted: false };
 
     const request = await this.prisma.agentPermissionRequest.findFirst({
       select: { id: true, isAllowableRemotely: true },
       where: {
-        deviceId: device.id,
+        deviceId,
         organizationId,
         requestId,
         threadId,
@@ -202,17 +195,32 @@ export class AgentPermissionRequestsService {
   }
 
   private async findRunningTurn(
-    organizationId: string,
+    member: AgentMember,
     threadId: string,
     deviceId: string,
   ): Promise<string | null> {
+    const { organizationId, userId } = member;
+    const device = await this.prisma.agentDevice.findFirst({
+      select: { remoteApiKeyId: true },
+      where: scopedWhere(organizationId, {
+        id: deviceId,
+        userId,
+        remoteControlAt: { not: null },
+        credentialExpiresAt: { gt: new Date() },
+        lastSeenAt: { gt: new Date(Date.now() - AGENT_DEVICE_ONLINE_MS) },
+      }),
+    });
+    const keyId = device?.remoteApiKeyId;
+    if (!keyId || (member.apiKeyId && member.apiKeyId !== keyId)) return null;
+    const scope = await this.access.threads(member, keyId);
+    if (!scope) return null;
     const claim = await this.prisma.agentTurnClaim.findFirst({
       select: { turnId: true },
       where: {
-        deviceId,
-        expiresAt: { gt: new Date() },
+        ...runningComputerTurn(organizationId, deviceId, keyId),
         organizationId,
         threadId,
+        thread: { is: { AND: [scope], executionDeviceId: deviceId } },
       },
     });
     return claim?.turnId ?? null;

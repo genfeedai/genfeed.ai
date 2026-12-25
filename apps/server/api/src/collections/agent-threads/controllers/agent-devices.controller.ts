@@ -156,6 +156,7 @@ export class AgentDevicesController {
   /** Reads pass their request: a superadmin may name another organization. */
   private async member(user: User, read?: Request): Promise<AgentMember> {
     return {
+      apiKeyId: user.isApiKey ? user.apiKeyId : undefined,
       organizationId: read
         ? resolveAgentThreadReadOrganizationId(read, user)
         : resolveAgentThreadOrganizationId(user),

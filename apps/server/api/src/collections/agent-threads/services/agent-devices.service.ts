@@ -1,5 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { AgentMember } from '@api/collections/agent-threads/interfaces/agent-device.interface';
+import {
+  AgentComputerAccessService,
+  runningComputerTurn,
+} from '@api/collections/agent-threads/services/agent-computer-access.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -57,7 +61,10 @@ export function toAgentDevice(
 @Traced()
 @Injectable()
 export class AgentDevicesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: AgentComputerAccessService,
+  ) {}
 
   async list({ organizationId, userId }: AgentMember): Promise<IAgentDevice[]> {
     const devices = await this.prisma.agentDevice.findMany({
@@ -70,9 +77,12 @@ export class AgentDevicesService {
 
   /** Turns remote control on, or renews the credential while it still is. */
   async openRemoteControl(
-    { organizationId, userId }: AgentMember,
+    member: AgentMember,
     { deviceName, installKey, isTurningOn }: IAgentRemoteControlSessionInput,
   ): Promise<IAgentRemoteControlSession> {
+    const { apiKeyId, organizationId, userId } = member;
+    if (!apiKeyId || !(await this.access.threads(member, apiKeyId)))
+      throw new ForbiddenException('Desktop sign-in required.');
     const now = new Date();
     if (isTurningOn) {
       await this.prisma.agentDevice.createMany({
@@ -87,6 +97,7 @@ export class AgentDevicesService {
     const [device] = await this.prisma.agentDevice.updateManyAndReturn({
       data: {
         credentialExpiresAt,
+        remoteApiKeyId: apiKeyId,
         credentialHash: hash(credential),
         lastSeenAt: now,
         ...(isTurningOn ? { remoteControlAt: now } : {}),
@@ -152,14 +163,16 @@ export class AgentDevicesService {
 
   /** The computer holding this credential, while its switch is on. */
   async findConnected(
-    { organizationId, userId }: AgentMember,
+    { apiKeyId, organizationId, userId }: AgentMember,
     credential: string,
   ): Promise<Pick<AgentDevice, 'id' | 'lastSeenAt'> | null> {
+    if (!apiKeyId) return null;
     return this.prisma.agentDevice.findFirst({
       select: { id: true, lastSeenAt: true },
       where: scopedWhere(organizationId, {
         credentialExpiresAt: { gt: new Date() },
         credentialHash: hash(credential),
+        remoteApiKeyId: apiKeyId,
         remoteControlAt: { not: null },
         userId,
       }),
@@ -177,7 +190,9 @@ export class AgentDevicesService {
     const { organizationId, userId } = member;
     const now = new Date();
     const device = await this.findConnected(member, credential);
-    if (!device) return { isAccepted: false, messages: [] };
+    if (!device || !member.apiKeyId) return { isAccepted: false, messages: [] };
+    const scope = await this.access.threads(member, member.apiKeyId);
+    if (!scope) return { isAccepted: false, messages: [] };
     if (now.getTime() - device.lastSeenAt.getTime() > SEEN_WRITE_MS) {
       await this.prisma.agentDevice.updateMany({
         data: { lastSeenAt: now },
@@ -185,7 +200,12 @@ export class AgentDevicesService {
       });
     }
 
-    const permissionAnswers = await this.readAnswers(member, device.id);
+    const permissionAnswers = await this.readAnswers(
+      member,
+      device.id,
+      member.apiKeyId,
+      scope,
+    );
     const taken = await this.prisma.agentDeviceCommand.updateManyAndReturn({
       data: {
         expiresAt: new Date(now.getTime() + AGENT_REMOTE_MESSAGE_TTL_MS),
@@ -208,6 +228,7 @@ export class AgentDevicesService {
     const threads = await this.prisma.agentThread.findMany({
       select: { id: true, requestedModel: true, runtimeKey: true },
       where: scopedWhere(organizationId, {
+        AND: [scope],
         executionDeviceId: device.id,
         id: { in: taken.map(({ threadId }) => threadId) },
         status: { not: AgentThreadStatus.ARCHIVED },
@@ -236,22 +257,43 @@ export class AgentDevicesService {
   private async readAnswers(
     { organizationId, userId }: AgentMember,
     deviceId: string,
+    apiKeyId: string,
+    scope: Prisma.AgentThreadWhereInput,
   ): Promise<IAgentPermissionAnswer[]> {
     const answered = await this.prisma.agentPermissionRequest.findMany({
-      select: { decision: true, requestId: true, turnId: true },
+      select: {
+        decision: true,
+        requestId: true,
+        turnId: true,
+        thread: { select: { turnClaim: { select: { turnId: true } } } },
+      },
       take: 50,
       where: {
         deviceId,
         expiresAt: { gt: new Date() },
         organizationId,
         status: 'answered',
+        thread: {
+          is: {
+            AND: [scope],
+            executionDeviceId: deviceId,
+            turnClaim: {
+              is: runningComputerTurn(organizationId, deviceId, apiKeyId),
+            },
+          },
+        },
         userId,
       },
     });
-    return answered.flatMap(({ decision: stored, requestId, turnId }) => {
-      const decision = AGENT_PERMISSION_DECISIONS.find((key) => key === stored);
-      return decision ? [{ decision, requestId, turnId }] : [];
-    });
+    return answered.flatMap(
+      ({ decision: stored, requestId, turnId, thread }) => {
+        if (thread.turnClaim?.turnId !== turnId) return [];
+        const decision = AGENT_PERMISSION_DECISIONS.find(
+          (key) => key === stored,
+        );
+        return decision ? [{ decision, requestId, turnId }] : [];
+      },
+    );
   }
 
   private async disconnect(
@@ -266,6 +308,7 @@ export class AgentDevicesService {
         credentialExpiresAt: null,
         credentialHash: null,
         remoteControlAt: null,
+        remoteApiKeyId: null,
       },
       where: scopedWhere(organizationId, { id: deviceId, userId }),
     });

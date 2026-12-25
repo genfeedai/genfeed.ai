@@ -191,6 +191,13 @@ function scenarioOf(finish: Finish, runners: Runner[]): () => Scenario {
           ? null
           : 'the thread could not run again after every turn ended',
       invariant: () => {
+        if (
+          world.claim?.deviceId &&
+          world.claim.apiKeyId !== world.claim.deviceId
+        )
+          return 'the running turn lost its login';
+        if (world.claim && !world.claim.deviceId && world.claim.apiKeyId)
+          return 'a finished or cloud turn kept a Desktop login';
         const late = world.writes.find(
           ({ current, fence }) => current !== fence,
         );
@@ -223,6 +230,7 @@ function scenarioOf(finish: Finish, runners: Runner[]): () => Scenario {
         const computer = (deviceId: string) => async () => {
           const claim = await service
             .startLocal({
+              apiKeyId: deviceId,
               deviceName: 'Mac',
               installKey: deviceId,
               organizationId: ORGANIZATION,

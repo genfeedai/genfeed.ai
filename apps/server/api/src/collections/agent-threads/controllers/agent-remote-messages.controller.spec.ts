@@ -12,6 +12,7 @@ describe('AgentRemoteMessagesController', () => {
       remoteMessages as never,
       {} as never,
       createMockLogger(),
+      {} as never,
     );
 
     await expect(
@@ -30,6 +31,7 @@ describe('AgentRemoteMessagesController', () => {
       permissionRequests as never,
       {} as never,
       createMockLogger(),
+      {} as never,
     );
 
     await expect(
@@ -60,6 +62,7 @@ describe('AgentRemoteMessagesController', () => {
       { getComputer: reader, getState: reader } as never,
       {} as never,
       createMockLogger(),
+      {} as never,
     );
 
     for (const read of [

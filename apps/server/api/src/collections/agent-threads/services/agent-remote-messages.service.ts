@@ -1,4 +1,5 @@
 import type { AgentMember } from '@api/collections/agent-threads/interfaces/agent-device.interface';
+import { AgentComputerAccessService } from '@api/collections/agent-threads/services/agent-computer-access.service';
 import { toAgentDevice } from '@api/collections/agent-threads/services/agent-devices.service';
 import { AgentPermissionRequestsService } from '@api/collections/agent-threads/services/agent-permission-requests.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -35,6 +36,7 @@ export class AgentRemoteMessagesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly permissionRequests: AgentPermissionRequestsService,
+    private readonly access: AgentComputerAccessService,
   ) {}
 
   async getComputer(
@@ -72,6 +74,20 @@ export class AgentRemoteMessagesService {
     const { isOnline, isRemoteControlOn } = toAgentDevice(device);
     if (!isRemoteControlOn) return refused('off');
     if (!isOnline) return refused('offline');
+    const scope = await this.access.threads(member, device.remoteApiKeyId);
+    if (
+      !scope ||
+      !(await this.prisma.agentThread.findFirst({
+        where: scopedWhere(organizationId, {
+          AND: [scope],
+          executionDeviceId: device.id,
+          id: threadId,
+          userId,
+        }),
+        select: { id: true },
+      }))
+    )
+      return refused('off');
     if (await this.isBusy(organizationId, threadId)) return refused('busy');
 
     await this.prisma.agentDeviceCommand.createMany({
