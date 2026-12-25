@@ -14,3 +14,9 @@ export const INGREDIENT_PROCESSING_TIMEOUT_MS = 30 * 60 * 1000;
 
 /** An image comes back in seconds to a couple of minutes, so the cron fails one sooner. */
 export const INGREDIENT_IMAGE_PROCESSING_TIMEOUT_MS = 10 * 60 * 1000;
+
+/**
+ * How long a direct upload may still be sent and confirmed. The presigned grant
+ * promises the caller this much, so the cron must not fail its row sooner.
+ */
+export const DIRECT_UPLOAD_WINDOW_SECONDS = 60 * 60;

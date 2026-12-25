@@ -11,7 +11,11 @@ import { VoyagerPollQueueService } from '@api/queues/voyager-poll/voyager-poll-q
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
+import {
+  IngredientCategory,
+  IngredientOrigin,
+  IngredientStatus,
+} from '@genfeedai/contracts';
 import { REPLICATE_POLL_MAX_ATTEMPTS } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
 import { PrismaService } from '@libs/prisma/prisma.service';
@@ -502,6 +506,7 @@ describe('CronIngredientsService', () => {
             category: IngredientCategory.VIDEO,
             cron: 'ingredient-processing-timeout',
             model: 'bytedance/seedance-2.5',
+            origin: 'unknown',
             provider: 'replicate',
           },
         },
@@ -518,10 +523,71 @@ describe('CronIngredientsService', () => {
             category: IngredientCategory.IMAGE,
             cron: 'ingredient-processing-timeout',
             model: 'unknown',
+            origin: 'unknown',
             provider: 'unknown',
           },
         }),
       );
+    });
+
+    it('leaves a direct upload alone for the hour its caller was given', async () => {
+      ingredientsService.findAll.mockResolvedValue({
+        docs: [],
+      } as unknown as AggregatePaginateResult<IngredientEntity>);
+
+      await service.checkStuckProcessingIngredients();
+
+      const [{ where }] = ingredientsService.findAll.mock
+        .calls[0] as unknown as [
+        {
+          where: {
+            NOT: Array<{ createdAt: { gte: Date }; origin?: IngredientOrigin }>;
+          };
+        },
+      ];
+      const kept = where.NOT.filter(
+        (clause) => clause.origin === IngredientOrigin.UPLOADED,
+      ).map((clause) =>
+        Math.round((Date.now() - clause.createdAt.gte.getTime()) / 60_000),
+      );
+      expect(kept).toEqual([60]);
+    });
+
+    it('reports an unfinished upload apart from a stalled generation', async () => {
+      const image = (id: string, origin: IngredientOrigin) => ({
+        category: IngredientCategory.IMAGE,
+        id,
+        metadata: null,
+        organizationId: 'org-test',
+        origin,
+        status: IngredientStatus.PROCESSING,
+      });
+      ingredientsService.findAll.mockResolvedValue({
+        docs: [
+          image('upload-1', IngredientOrigin.UPLOADED),
+          image('generation-1', IngredientOrigin.GENERATED),
+        ],
+      } as unknown as AggregatePaginateResult<IngredientEntity>);
+      ingredientsService.patchAll.mockResolvedValue({
+        modifiedCount: 2,
+        modifiedIds: ['upload-1', 'generation-1'],
+      });
+
+      await service.checkStuckProcessingIngredients();
+
+      const reports = vi
+        .mocked(Sentry.captureMessage)
+        .mock.calls.map(([, context]) => {
+          const { extra, tags } = context as {
+            extra: { ingredientIds: string[] };
+            tags: { origin: string };
+          };
+          return [tags.origin, extra.ingredientIds];
+        });
+      expect(reports).toEqual([
+        [IngredientOrigin.UPLOADED, ['upload-1']],
+        [IngredientOrigin.GENERATED, ['generation-1']],
+      ]);
     });
 
     describe('how far a timed-out generation got', () => {
