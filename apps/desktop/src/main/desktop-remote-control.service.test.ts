@@ -32,6 +32,7 @@ function createStore(): DesktopKeyValueStore {
 function createServer() {
   return {
     credentials: 0,
+    accepted: true,
     isOn: false,
     answers: [] as IAgentPermissionAnswer[],
     messages: [] as IAgentRemoteMessage[],
@@ -61,7 +62,7 @@ function createComputer(overrides: Partial<DesktopRemoteControlOptions> = {}) {
           return { isAccepted: false, messages: [] };
         }
         return {
-          isAccepted: true,
+          isAccepted: server.accepted,
           messages: server.messages.splice(0),
           permissionAnswers: server.answers.splice(0),
         };
@@ -143,6 +144,21 @@ describe('DesktopRemoteControlService', () => {
       turnId: 'turn-1',
       workspaceFolder: '/work/menu',
     });
+  });
+
+  it('discards messages and answers from a rejected check-in', async () => {
+    const { answered, server, service, turns } = createComputer();
+    server.accepted = false;
+    server.messages.push(MESSAGE);
+    server.answers.push({
+      decision: 'allow-once',
+      requestId: 'perm_1',
+      turnId: 'turn-1',
+    });
+    await service.setOn(true);
+    await until(() => server.credentials > 1);
+    expect(answered).toEqual([]);
+    expect(turns).toEqual([]);
   });
 
   it('brings an answer from elsewhere to the waiting call', async () => {

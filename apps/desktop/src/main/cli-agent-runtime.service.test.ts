@@ -11,6 +11,7 @@ import type {
 } from '@genfeedai/contracts/desktop';
 import type { IAgentExternalTurnInput } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
 import { LocalControlPlaneServer } from '@genfeedai/local-server';
+import type { AcpPermissionBroker } from './acp/acp-permission-broker';
 import type { LocalAgentProviderAdapter } from './acp/local-agent-provider.adapter';
 import { DESKTOP_CLI_AGENT_RUNTIMES } from './cli-agent-runtime.constants';
 import {
@@ -162,7 +163,7 @@ describe('DesktopCliAgentRuntimeService', () => {
       releaseLocalTurn: async () => undefined,
       renewLocalTurn: async () => HELD,
       sendLocalTurnBatch: async () => HELD,
-      startLocalTurn: async () => null,
+      startLocalTurn: async () => ({ deviceId: 'device-1', fence: 1 }),
     };
   });
 
@@ -1085,6 +1086,133 @@ describe('DesktopCliAgentRuntimeService', () => {
       expect(spawnCalls).toEqual([]);
     });
 
+    it('never spawns when access ends during launch preparation', async () => {
+      cloud.renewLocalTurn = async () => {
+        throw new DesktopCloudResponseError(403, 'Denied');
+      };
+      cloud.getAgentThreadMessages = async () => {
+        await Bun.sleep(40);
+        return [];
+      };
+      const service = createService({ holdRenewMs: 5 });
+      try {
+        await startTurn(service);
+        expect(spawnCalls).toEqual([]);
+        expect(turnError()?.code).toBe('cancelled');
+      } finally {
+        service.dispose();
+      }
+    });
+
+    it('stops a running child on a denied live batch', async () => {
+      cloud.sendLocalTurnBatch = async () => {
+        throw new DesktopCloudResponseError(403, 'Denied');
+      };
+      const service = createService();
+      try {
+        await startTurn(service);
+        await waitForTerminalEvent();
+        expect(child.killedWith).toEqual(['tree']);
+        await Bun.sleep(20);
+        expect(appended).toEqual([]);
+      } finally {
+        service.dispose();
+      }
+    });
+
+    const askPermission = async (service: DesktopCliAgentRuntimeService) => {
+      const broker = Reflect.get(
+        service,
+        'permissionBroker',
+      ) as AcpPermissionBroker;
+      await startTurn(service);
+      let requestId = '';
+      const pending = broker.requestPermission({
+        emitRequest: (event) => {
+          requestId = event.requestId;
+        },
+        permissionParams: {
+          options: [{ kind: 'allow_once', name: 'Allow', optionId: 'allow' }],
+          toolCall: { kind: 'execute', title: 'Run tests', toolCallId: 'tool' },
+        },
+        redactSecrets: (text) => text,
+        threadId: 'thread-1',
+        turnId: 'turn-hold1',
+        workspaceRoot: null,
+      });
+      return { pending, requestId };
+    };
+
+    it('cancels the pending permission when its live access check fails', async () => {
+      const service = createService();
+      const { pending, requestId } = await askPermission(service);
+      cloud.renewLocalTurn = async () => {
+        throw new DesktopCloudResponseError(403, 'Denied');
+      };
+      try {
+        expect(
+          await service.respondPermission({
+            decision: 'allow-once',
+            requestId,
+            turnId: 'turn-hold1',
+          }),
+        ).toBe('expired');
+        expect(await pending).toEqual({ outcome: { outcome: 'cancelled' } });
+        expect(child.killedWith).toEqual(['tree']);
+      } finally {
+        service.dispose();
+      }
+    });
+
+    it('keeps a permission pending through a transient error until a fresh renewal succeeds', async () => {
+      const service = createService({ holdRenewMs: 50 });
+      const { pending, requestId } = await askPermission(service);
+      let offline = true;
+      cloud.renewLocalTurn = async () => {
+        if (offline) {
+          offline = false;
+          throw new TypeError('Connection interrupted');
+        }
+        return HELD;
+      };
+      try {
+        expect(
+          await service.respondPermission({
+            decision: 'allow-once',
+            requestId,
+            turnId: 'turn-hold1',
+          }),
+        ).toBe('allowed-once');
+        expect(await pending).toEqual({
+          outcome: { outcome: 'selected', optionId: 'allow' },
+        });
+      } finally {
+        service.dispose();
+      }
+    });
+
+    it('ends the renderer turn when access is lost while the final live batch drains', async () => {
+      const batch = Promise.withResolvers<typeof HELD>();
+      let sending = false;
+      cloud.sendLocalTurnBatch = async () => {
+        sending = true;
+        return batch.promise;
+      };
+      const service = createService();
+      try {
+        await startTurn(service);
+        await waitFor(() => sending);
+        reply();
+        await waitFor(() => !service.hasActiveTurns());
+        batch.reject(new DesktopCloudResponseError(403, 'Denied'));
+        await waitForTerminalEvent();
+        expect(turnError()?.code).toBe('cancelled');
+        expect(appended).toEqual([]);
+      } finally {
+        service.dispose();
+      }
+    });
+
     it('saves the reply under its hold', async () => {
       await startTurn(createService());
       reply();
@@ -1391,11 +1519,11 @@ describe('DesktopCliAgentRuntimeService', () => {
     expect(JSON.stringify(completed)).not.toContain(TOKEN);
   });
 
-  it('tells the caller when a permission answer was not applied', () => {
+  it('tells the caller when a permission answer was not applied', async () => {
     const service = createService();
 
     expect(
-      service.respondPermission({
+      await service.respondPermission({
         decision: 'allow-once',
         requestId: 'perm_gone',
         turnId: 'turn-gone',
@@ -1406,7 +1534,7 @@ describe('DesktopCliAgentRuntimeService', () => {
       { decision: 'allow-once', requestId: 'perm_gone' },
       { decision: 'yes', requestId: 'perm_gone', turnId: 'turn-gone' },
     ]) {
-      expect(() => service.respondPermission(malformed)).toThrow(
+      await expect(service.respondPermission(malformed)).rejects.toThrow(
         'Invalid permission response.',
       );
     }
@@ -1903,7 +2031,7 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
           releaseLocalTurn: async () => undefined,
           renewLocalTurn: async () => HELD,
           sendLocalTurnBatch: async () => HELD,
-          startLocalTurn: async () => null,
+          startLocalTurn: async () => ({ deviceId: 'device-1', fence: 1 }),
         },
         getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
         getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
@@ -2066,7 +2194,7 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
           releaseLocalTurn: async () => undefined,
           renewLocalTurn: async () => HELD,
           sendLocalTurnBatch: async () => HELD,
-          startLocalTurn: async () => null,
+          startLocalTurn: async () => ({ deviceId: 'device-1', fence: 1 }),
         },
         getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
         getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
@@ -2180,7 +2308,7 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
           releaseLocalTurn: async () => undefined,
           renewLocalTurn: async () => HELD,
           sendLocalTurnBatch: async () => HELD,
-          startLocalTurn: async () => null,
+          startLocalTurn: async () => ({ deviceId: 'device-1', fence: 1 }),
         },
         getDevice: async () => ({ deviceName: 'Mac', installKey: 'install-1' }),
         getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',

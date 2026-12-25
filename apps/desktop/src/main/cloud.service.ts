@@ -356,25 +356,14 @@ export class DesktopCloudService implements IDesktopDataService {
     return mapAgentThread(response);
   }
 
-  /**
-   * Asks to run a turn on this computer. Null when the server predates this
-   * (a self-hosted server on an older release): the turn then runs as before.
-   */
-  async startLocalTurn(
+  startLocalTurn(
     threadId: string,
     input: IAgentLocalTurnStartInput,
-  ): Promise<IAgentLocalTurnHold | null> {
-    try {
-      return await this.fetchJson<IAgentLocalTurnHold>(
-        `/agent/threads/${encodeURIComponent(threadId)}/local-turns`,
-        { body: JSON.stringify(input), method: 'POST' },
-      );
-    } catch (error) {
-      if (error instanceof DesktopCloudResponseError && error.status === 404) {
-        return null;
-      }
-      throw error;
-    }
+  ): Promise<IAgentLocalTurnHold> {
+    return this.fetchJson<IAgentLocalTurnHold>(
+      `/agent/threads/${encodeURIComponent(threadId)}/local-turns`,
+      { body: JSON.stringify(input), method: 'POST' },
+    );
   }
 
   async renewLocalTurn(

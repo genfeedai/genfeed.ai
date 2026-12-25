@@ -152,6 +152,16 @@ describe('desktop release QA', () => {
     expect(mainProcess).toContain("'pkce-callback.png'");
     expect(mainProcess).toContain("'authenticated-route.png'");
     expect(mainProcess).toContain("'logout.png'");
+    // QA replays the same login for the restart capture. Its local resets
+    // must not revoke that login or change the real sign-out handler.
+    expect(
+      mainProcess.match(/clearSession\('visual QA', \{ revoke: false \}\)/g),
+    ).toHaveLength(2);
+    const logout = mainProcess
+      .split('DESKTOP_IPC_CHANNELS.authLogout,')[1]
+      ?.split('await showSignedOut()')[0];
+    expect(logout).toContain('cliAgentRuntimeService?.dispose()');
+    expect(logout).toContain("clearSession('the user signed out')");
     expect(mainProcess).toContain("'restart-persistence.png'");
     expect(mainProcess).toContain("'expired-credential-recovery.png'");
     expect(captureStep).toContain(

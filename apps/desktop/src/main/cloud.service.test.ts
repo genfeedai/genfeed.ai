@@ -63,6 +63,21 @@ describe('DesktopCloudService', () => {
     ]);
   });
 
+  it('never falls back to running without a hold on a hidden thread', async () => {
+    globalThis.fetch = (async () =>
+      Response.json({}, { status: 404 })) as unknown as typeof fetch;
+    await expect(
+      new DesktopCloudService(environment, () => session).startLocalTurn(
+        'thread',
+        {
+          deviceName: 'Mac',
+          installKey: 'install',
+          turnId: 'turn',
+        },
+      ),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
   it('keeps the reason the API gave for a refusal', async () => {
     globalThis.fetch = (async () =>
       Response.json(
