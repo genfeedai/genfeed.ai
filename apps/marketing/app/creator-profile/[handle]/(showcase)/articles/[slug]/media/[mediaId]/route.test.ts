@@ -51,6 +51,21 @@ describe('article media route', () => {
     expect((await request('ing-1')).status).toBe(404);
   });
 
+  it.each([
+    ['the article', getCreatorArticleCached],
+    ['its generations', findArticleGenerations],
+  ])(
+    'answers a retryable error no cache keeps when %s cannot be read',
+    async (_what, lookup) => {
+      lookup.mockRejectedValue(new Error('API unavailable'));
+
+      const response = await request('ing-1');
+
+      expect(response.status).toBe(503);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+    },
+  );
+
   it('never redirects to a host outside the media delivery', async () => {
     findArticleGenerations.mockResolvedValue([
       { id: 'ing-1', ingredientUrl: 'https://evil.example.com/a.mp4' },
