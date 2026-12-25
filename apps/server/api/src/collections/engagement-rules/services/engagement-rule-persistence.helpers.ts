@@ -1,3 +1,4 @@
+import { parseContractInput } from '@api/shared/utils/parse-contract-input.util';
 import {
   EngagementMetric,
   EngagementRuleAction,
@@ -15,8 +16,6 @@ import {
   updateEngagementRuleInputSchema,
 } from '@genfeedai/contracts/api-types/contracts/engagement-rules.contract';
 import type { IEngagementMetricSnapshot } from '@genfeedai/contracts/interfaces';
-import { BadRequestException } from '@nestjs/common';
-import type { ZodError, ZodType } from 'zod';
 
 export type StoredEngagementRuleRow = {
   actionPayload: unknown;
@@ -88,30 +87,6 @@ export function parseStoredEngagementRuleState(
     default:
       return EngagementRuleState.ARMED;
   }
-}
-
-function badRequestFromZod(
-  error: ZodError,
-  title: string,
-): BadRequestException {
-  return new BadRequestException({
-    detail: error.issues
-      .map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`)
-      .join('; '),
-    title,
-  });
-}
-
-function parseContractInput<T>(
-  schema: ZodType<T>,
-  value: unknown,
-  title: string,
-): T {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success) {
-    throw badRequestFromZod(parsed.error, title);
-  }
-  return parsed.data;
 }
 
 export function parseCreateEngagementRuleInput(

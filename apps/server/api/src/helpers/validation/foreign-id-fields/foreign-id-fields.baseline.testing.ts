@@ -250,7 +250,6 @@ export const UNCOVERED_FOREIGN_ID_FIELDS: readonly string[] = [
   'EditImageDto.maskId',
   'EditImageDto.references',
   'EnhancePromptDto.brandId',
-  'EnhancePromptDto.organizationId',
   'EnsureAuthorResponderDto.brandId',
   'EnsureAuthorResponderDto.credentialId',
   'EvaluationFiltersDto.brand',

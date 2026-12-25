@@ -1,7 +1,7 @@
 import { logger } from '@genfeedai/services/core/logger.service';
 import type { DependencyList } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isAbortError } from '@/hooks/utils/use-abort-controller/use-abort-controller';
+import { isAbortError } from './is-abort-error';
 
 /**
  * Debounces a value with a specified delay

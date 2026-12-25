@@ -1,4 +1,4 @@
-import { ViralScoringUtil } from '@api/services/shared/viral-scoring.util';
+import { ViralScoringUtil } from '@api/services/integrations/apify/utils/viral-scoring.util';
 
 describe('ViralScoringUtil', () => {
   describe('calculateViralityScore', () => {

@@ -14,7 +14,6 @@ import {
   isPlatform,
   Platform,
   parseActivityKey,
-  parseCreditActivityValue,
   parsePostTransition,
 } from '@genfeedai/contracts';
 import {
@@ -262,21 +261,6 @@ export type ActivityMediaSource = {
   value?: string | null;
 };
 
-export function getActivityAssetId(
-  activity: ActivityMediaSource,
-  parsed: Record<string, unknown> | null = parseActivityValue(
-    activity.value ?? '',
-  ),
-): string | undefined {
-  if (typeof parsed?.resultId === 'string' && parsed.resultId) {
-    return parsed.resultId;
-  }
-  if (typeof parsed?.ingredientId === 'string' && parsed.ingredientId) {
-    return parsed.ingredientId;
-  }
-  return activity.entityId || undefined;
-}
-
 /**
  * Preview URL for an activity thumbnail: the populated ingredient's signed URL
  * or an explicit media URL. Nothing is derived from an id.
@@ -434,12 +418,6 @@ export function getGenerationCreditAmount(
   return typeof credits === 'number' && Number.isFinite(credits) && credits > 0
     ? credits
     : null;
-}
-
-export function getActivityCreditAmount(
-  activity: Pick<IActivity, 'value'>,
-): number | null {
-  return parseCreditActivityValue(activity.value).amount;
 }
 
 /**
