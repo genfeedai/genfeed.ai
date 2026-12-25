@@ -7,6 +7,7 @@ import type { ResolvedByokCredential } from '@api/services/byok/byok-credential-
 import { BYOK_PROVIDER_LABELS } from '@api/services/byok/byok-provider-labels.constant';
 import { assertTierIncludesByok } from '@api/services/byok/byok-tier-entitlement.util';
 import { CacheService } from '@api/services/cache/cache.service';
+import { CRUN_NANO_BANANA_PRO } from '@api/services/integrations/crun/contracts/crun-manifest';
 import { parseCrunEstimate } from '@api/services/integrations/crun/crun-response.schema';
 import { BflDirectClient } from '@api/services/integrations/direct-media/bfl/bfl-direct.client';
 import { GoogleDirectClient } from '@api/services/integrations/direct-media/google/google-direct.client';
@@ -797,7 +798,7 @@ export class ByokService {
         this.httpService.post<unknown>(
           'https://api.crun.ai/api/v1/client/job/estimate-credits',
           {
-            model: 'google/nano-banana-pro',
+            model: CRUN_NANO_BANANA_PRO.endpoint,
             input: {
               prompt: 'Credential verification',
               resolution: '1K',
