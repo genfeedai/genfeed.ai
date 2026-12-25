@@ -4,6 +4,8 @@ import type { IconType } from '../ui/icon.interface';
 export interface AnalyticsStat {
   label: string;
   value: string;
+  /** Set when there is no number to show; read out instead of the value. */
+  unavailableLabel?: string;
   icon: IconType;
   accent: string;
 }

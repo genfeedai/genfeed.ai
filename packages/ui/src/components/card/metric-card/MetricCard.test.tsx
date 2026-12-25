@@ -13,6 +13,16 @@ describe('MetricCard', () => {
     expect(screen.getByText('3')).toBeInTheDocument();
   });
 
+  it('draws a dash and reads out why when there is no number', () => {
+    render(
+      <MetricCard label="Views" unavailableLabel="Unavailable" value="0" />,
+    );
+
+    expect(screen.getByText('-')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.getByText('Unavailable')).toHaveClass('sr-only');
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
+  });
+
   it('renders the value first and the label under it', () => {
     render(<MetricCard label="Not posted" value="13" />);
 

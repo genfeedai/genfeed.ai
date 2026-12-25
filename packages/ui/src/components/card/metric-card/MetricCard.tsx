@@ -59,6 +59,7 @@ function resolveValueContent(
   value: ReactNode,
   isLoading: boolean,
   size: MetricCardSize,
+  unavailableLabel: string | undefined,
 ): ReactNode {
   if (isLoading) {
     return (
@@ -67,6 +68,15 @@ function resolveValueContent(
         aria-hidden="true"
         className={cn('inline-block rounded-sm', VALUE_SKELETON[size])}
       />
+    );
+  }
+
+  if (unavailableLabel) {
+    return (
+      <>
+        <span aria-hidden="true">-</span>
+        <span className="sr-only">{unavailableLabel}</span>
+      </>
     );
   }
 
@@ -86,6 +96,8 @@ function resolveValueContent(
  * - `align` — start (default) or center
  * - `tone` — state colour of the value and icon chip
  * - `trend` — optional; omit to hide
+ * - `unavailableLabel` — no number to show: "-" on screen, the label for
+ *   screen readers
  *
  * Surface frame is always {@link Card}.
  */
@@ -102,6 +114,7 @@ const MetricCard = memo(function MetricCard({
   tone = 'default',
   trend,
   trendLabel,
+  unavailableLabel,
   value,
 }: MetricCardProps): ReactElement {
   const hasTrend = typeof trend === 'number' && Number.isFinite(trend);
@@ -135,7 +148,7 @@ const MetricCard = memo(function MetricCard({
     >
       {/* ui-guard-allow:inline-message-hand-built -- tinted metric value, not a message */}
       <p className={cn(VALUE_CLASS, VALUE_SIZE[size], VALUE_TONE[tone])}>
-        {resolveValueContent(value, isLoading, size)}
+        {resolveValueContent(value, isLoading, size, unavailableLabel)}
       </p>
 
       {hasTrend && !isLoading ? (
@@ -173,7 +186,7 @@ const MetricCard = memo(function MetricCard({
       >
         {/* ui-guard-allow:inline-message-hand-built -- tinted metric value, not a message */}
         <span className={cn('font-medium tabular-nums', VALUE_TONE[tone])}>
-          {resolveValueContent(value, isLoading, 'sm')}
+          {resolveValueContent(value, isLoading, 'sm', unavailableLabel)}
         </span>
         <span className="text-muted-foreground">{labelNode}</span>
       </span>
