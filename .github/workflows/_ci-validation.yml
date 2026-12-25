@@ -685,10 +685,17 @@ jobs:
   # The repository contracts (architecture guards, ratchets, UI and design
   # checks, import cycles) are CPU bound and were the longest step of Static
   # Checks. They read the checked-out tree and nothing from Plan, so they run
-  # beside it on their own runner. The gate reads this job directly, so a red
-  # contract still fails the verdict.
+  # beside it. The verdict checks the matrix result and verifies that each
+  # required PR group completed its repository contracts step.
   source-contracts:
-    name: Source Contracts
+    # Keep full-suite recovery's existing job name and one unfiltered suite.
+    # PRs run independent scans on different machines. Each scan still runs
+    # serially within its group and a failure never cancels another group.
+    name: ${{ matrix.group == 'all' && 'Source Contracts' || format('Source Contracts ({0})', matrix.group) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        group: ${{ fromJSON(github.event_name == 'pull_request' && '["cycles","architecture","remaining"]' || '["all"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
@@ -743,7 +750,17 @@ jobs:
       - name: Build mcp-kit for executable imports
         run: bun run --cwd packages/mcp-kit build
       - name: Run repository contracts
+        if: matrix.group == 'all'
         run: bun run test:repository-contracts
+      - name: Run repository contracts (cycles)
+        if: matrix.group == 'cycles'
+        run: bun run test:repository-contracts -t 'cycles / '
+      - name: Run repository contracts (architecture)
+        if: matrix.group == 'architecture'
+        run: bun run test:repository-contracts -t 'architecture / '
+      - name: Run repository contracts (remaining)
+        if: matrix.group == 'remaining'
+        run: bun run test:repository-contracts -t 'remaining / '
 
   # Typechecks spec/test files against each workspace's compiler options; the
   # pass condition is zero errors. The Plan job decides the scope (see "Select

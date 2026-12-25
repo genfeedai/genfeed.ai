@@ -383,7 +383,15 @@ test('the repository contracts run in their own job, beside static checks', () =
   );
   const scripts = packageJson.scripts;
 
-  assert.equal(sourceContracts.name, 'Source Contracts');
+  assert.equal(
+    sourceContracts.name,
+    `\${{ matrix.group == 'all' && 'Source Contracts' || format('Source Contracts ({0})', matrix.group) }}`,
+  );
+  assert.equal(sourceContracts.strategy['fail-fast'], false);
+  assert.equal(
+    sourceContracts.strategy.matrix.group,
+    `\${{ fromJSON(github.event_name == 'pull_request' && '["cycles","architecture","remaining"]' || '["all"]') }}`,
+  );
   assert.equal(sourceContracts.needs, undefined, 'it must not wait for plan');
   assert.equal(sourceContracts.if, plan.if, 'drafts are skipped as plan does');
   assert.doesNotMatch(
@@ -402,15 +410,29 @@ test('the repository contracts run in their own job, beside static checks', () =
       names.findIndex((name) => name?.startsWith('actions/checkout')),
     'untrusted pull requests must fail before anything is checked out',
   );
-  assert.equal(
-    step(sourceContracts, 'Run repository contracts').run,
-    'bun run test:repository-contracts',
-  );
-  assert.ok(
-    names.indexOf('Build contracts for executable imports') <
-      names.indexOf('Run repository contracts'),
-    'contracts build must precede the repository contracts',
-  );
+  for (const group of ['cycles', 'architecture', 'remaining', 'all']) {
+    const suffix = group === 'all' ? '' : ` (${group})`;
+    const work = step(sourceContracts, `Run repository contracts${suffix}`);
+    assert.equal(work.if, `matrix.group == '${group}'`);
+    assert.equal(work['continue-on-error'], undefined);
+    assert.ok(
+      names.indexOf('Build contracts for executable imports') <
+        names.indexOf(work.name),
+      'contracts build must precede the repository contracts',
+    );
+    // A failing guard must fail the step for every selector and recovery.
+    const result = spawnSync(
+      'bash',
+      ['-e', '-c', `bun() { printf '%s\\n' "$@"; return 17; }\n${work.run}`],
+      { encoding: 'utf8' },
+    );
+    assert.equal(result.status, 17);
+    assert.deepEqual(result.stdout.split('\n').slice(0, -1), [
+      'run',
+      'test:repository-contracts',
+      ...(group === 'all' ? [] : ['-t', `${group} / `]),
+    ]);
+  }
 
   assert.equal(
     scripts['test:executable-contracts'],
