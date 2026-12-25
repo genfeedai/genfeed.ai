@@ -1124,6 +1124,27 @@ function imageScopeCondition(expression, context) {
   return runInNewContext(effective, context);
 }
 
+test('release server image builds read and update the registry cache', () => {
+  const workflow = parseYaml(readWorkflow('build-server-image.yml'));
+  const image = workflow.jobs.build.steps.find((step) => step.id === 'image');
+  assert.equal(image.uses, './.github/actions/build-unified-image');
+  const composite = parseYaml(
+    readFileSync(
+      path.join(
+        REPOSITORY_ROOT,
+        '.github/actions/build-unified-image/action.yml',
+      ),
+      'utf8',
+    ),
+  );
+  const build = composite.runs.steps.find((step) => step.id === 'build');
+  assert.match(build.uses, /^docker\/build-push-action@/);
+  assert.equal(build.with.push, true);
+  const cache = `type=registry,ref=\${{ steps.image.outputs.repository }}:buildcache`;
+  assert.equal(build.with['cache-from'], cache);
+  assert.equal(build.with['cache-to'], `${cache},mode=max`);
+});
+
 test('server image keeps exact build inputs and fail-closed scope with bounded phases', () => {
   const root = parseYaml(readWorkflow('ci.yml'));
   const image = root.jobs['server-image'];
@@ -1192,8 +1213,6 @@ test('server image keeps exact build inputs and fail-closed scope with bounded p
         'build-args': 'NODE_VERSION=${{ steps.node.outputs.version }}',
         push: false,
         'cache-from': 'type=gha,scope=server-image-pr',
-        'cache-to':
-          'type=gha,mode=min,scope=server-image-pr,timeout=3m,ignore-error=true',
       },
     },
   ]);
