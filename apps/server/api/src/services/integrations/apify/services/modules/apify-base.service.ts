@@ -24,6 +24,7 @@ import {
   ApifyAccountSuspendedException,
   describeApifyError,
   isApifyAccountLimitError,
+  isTransientApifyReadError,
 } from '@api/services/integrations/apify/utils/apify-error.util';
 import { ViralScoringUtil } from '@api/services/integrations/apify/utils/viral-scoring.util';
 import { ByokProvider } from '@genfeedai/contracts';
@@ -727,16 +728,24 @@ export class ApifyBaseService {
 
     while (Date.now() - startTime < maxWaitMs) {
       const statusUrl = `${this.apiUrl}/actor-runs/${runId}`;
-      const response = await firstValueFrom(
-        this.httpService.get<ApifyActorRunResponse>(statusUrl, {
-          headers: this.buildAuthHeaders(token),
-        }),
-      );
+      try {
+        const response = await firstValueFrom(
+          this.httpService.get<ApifyActorRunResponse>(statusUrl, {
+            headers: this.buildAuthHeaders(token),
+          }),
+        );
 
-      const status = response.data.data.status;
+        const status = response.data.data.status;
 
-      if (['SUCCEEDED', 'FAILED', 'ABORTED', 'TIMED-OUT'].includes(status)) {
-        return response.data.data;
+        if (['SUCCEEDED', 'FAILED', 'ABORTED', 'TIMED-OUT'].includes(status)) {
+          return response.data.data;
+        }
+      } catch (error: unknown) {
+        if (!isTransientApifyReadError(error)) throw error;
+        this.loggerService.warn(
+          `${this.constructorName} could not read Apify run ${runId}; checking again`,
+          { error: describeApifyError(error) },
+        );
       }
 
       // Wait before polling again

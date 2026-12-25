@@ -835,6 +835,56 @@ describe('ApifyBaseService', () => {
     });
   });
 
+  describe('a status check that fails while the run is going', () => {
+    const failWith = (status?: number) =>
+      throwError(() => ({
+        isAxiosError: true,
+        message: `Request failed with status code ${status}`,
+        ...(status ? { response: { data: '<html></html>', status } } : {}),
+      }));
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+      httpService.post.mockReturnValue(
+        of({
+          data: {
+            data: { defaultDatasetId: 'ds-1', id: 'run-1', status: 'RUNNING' },
+          },
+        }),
+      );
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    it.each([502, 429, 408, undefined])(
+      'still returns the results of the run after a %s',
+      async (status) => {
+        httpService.get
+          .mockReturnValueOnce(failWith(status))
+          .mockReturnValueOnce(
+            of({ data: { data: { id: 'run-1', status: 'SUCCEEDED' } } }),
+          )
+          .mockReturnValueOnce(of({ data: [{ id: 'video-1' }] }));
+
+        const settled = service
+          .runActor('test/actor', {})
+          .catch((error: unknown) => error);
+        await vi.advanceTimersByTimeAsync(5000);
+
+        expect(await settled).toEqual([{ id: 'video-1' }]);
+        expect(loggerService.error).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([401, 404])('ends the wait at once on a %s', async (status) => {
+      httpService.get.mockReturnValueOnce(failWith(status));
+
+      await expect(service.runActor('test/actor', {})).rejects.toMatchObject({
+        response: { status },
+      });
+    });
+  });
+
   describe('actor run overruns the wait budget', () => {
     const STARTED = of({
       data: {

@@ -940,6 +940,44 @@ describe('ResearchCollectionRunner', () => {
     },
   );
 
+  it('reads the run again after a status check fails with a 502', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    jobs.claim.mockResolvedValue({ ...job, isRecovered: true });
+    baseService.resolveCollectionToken.mockResolvedValue({
+      source: 'hosted',
+      token: 'token',
+    });
+    http.get
+      .mockReturnValueOnce(
+        throwError(() => ({
+          isAxiosError: true,
+          message: 'Request failed with status code 502',
+          response: { data: '<html></html>', status: 502 },
+        })),
+      )
+      .mockReturnValueOnce(
+        of({
+          data: {
+            data: {
+              defaultDatasetId: 'dataset-1',
+              id: 'run-1',
+              status: 'SUCCEEDED',
+              usageTotalUsd: 0.02,
+            },
+          },
+        }),
+      )
+      .mockReturnValueOnce(of({ data: [{ id: 'ad-1' }] }));
+
+    const settled = runner
+      .run('org-1', job.actorId, { query: 'acme' })
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(5000);
+    vi.useRealTimers();
+
+    expect(await settled).toEqual([{ id: 'ad-1' }]);
+  });
+
   it('a recorded polling timeout keeps the identity recoverable', async () => {
     vi.useFakeTimers();
     try {
