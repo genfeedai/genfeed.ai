@@ -63,20 +63,48 @@ export function allPackageTestTasks(root) {
     });
 }
 
+// Pool count is part of the preflight contract. Once four UI legs have
+// been selected, schedule the heaviest tasks by measured uncached seconds
+// instead. The old estimates put marketing, extension and UI 4 together.
+// Medians from PR logs, 2026-12-23 to 2026-12-25, rounded to whole seconds.
+const UI_POOL_SECONDS = {
+  'web:--filter=@genfeedai/marketing': 231,
+  'web:--filter=@genfeedai/mobile': 17,
+  'web:--filter=@genfeedai/docs': 2,
+  '@genfeedai/agent': 193,
+  '@genfeedai/workflows': 103,
+  'browser-extension': 71,
+  '@genfeedai/services': 39,
+  '@genfeedai/serializers': 34,
+  '@genfeedai/hooks': 25,
+  '@genfeedai/contracts': 24,
+  '@genfeedai/create': 21,
+  '@genfeedai/libs': 20,
+  '@genfeedai/contexts': 19,
+  '@genfeedai/helpers': 16,
+  '@genfeedai/actions': 13,
+  '@genfeedai/cli': 11,
+  '@genfeedai/models': 6,
+};
+
 function balance(items, count) {
-  const pools = Array.from({ length: count }, () => ({
+  const withUi = count === UI_SHARD_POOLS;
+  const weight = (item) =>
+    withUi ? (UI_POOL_SECONDS[item.key] ?? item.weight / 4) : item.weight;
+  const pools = Array.from({ length: count }, (_, index) => ({
     items: [],
-    weight: 0,
+    // Reserve room for the UI shard that will run on each pool.
+    weight: withUi ? [75, 89, 91, 94][index] : 0,
   }));
   const ordered = [...items].sort(
-    (a, b) => b.weight - a.weight || a.key.localeCompare(b.key, 'en'),
+    (a, b) => weight(b) - weight(a) || a.key.localeCompare(b.key, 'en'),
   );
   for (const item of ordered) {
     const pool = pools.reduce((best, candidate) =>
       candidate.weight < best.weight ? candidate : best,
     );
     pool.items.push(item);
-    pool.weight += item.weight;
+    pool.weight += weight(item);
   }
   return pools;
 }

@@ -222,3 +222,27 @@ test('Test Workspaces lets every leg of the widest matrix start at once', () => 
   assert.equal(widest.length, 5);
   assert.ok(maxParallel >= widest.length);
 });
+
+test('keeps the two slowest uncached suites apart from the extension on a broad UI change', () => {
+  const legs = buildWorkspaceTestMatrix({
+    packageTasks: [
+      ...tasks,
+      '@genfeedai/services#test',
+      '@genfeedai/serializers#test',
+      '@genfeedai/prisma#test',
+      '@genfeedai/contexts#test',
+      '@genfeedai/helpers#test',
+      '@genfeedai/libs#test',
+    ],
+    webFilters: WEB,
+    browserExtension: true,
+  });
+  const slow = ['marketing', 'agent'].map((name) =>
+    legs.find((leg) =>
+      leg.filters.split(' ').includes(`--filter=@genfeedai/${name}`),
+    ),
+  );
+  assert.ok(slow.every((leg) => leg && !leg.extension));
+  assert.notEqual(slow[0], slow[1]);
+  assert.equal(legs.filter((leg) => leg.extension === 'true').length, 1);
+});
