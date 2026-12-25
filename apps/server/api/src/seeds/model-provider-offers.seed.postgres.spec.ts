@@ -218,6 +218,69 @@ describe.skipIf(!connectionString)(
       });
     });
 
+    it('promotes the uncurated direct HeyGen row once, then respects provider deactivation', async () => {
+      await inRolledBackDatabase(async (db, seed) => {
+        const endpoint = 'heygen/heygen-video/text-to-video';
+        const key = 'fal/heygen/heygen-video/text-to-video';
+        const direct = 'heygen/heygen-video-1';
+        await db.model.createMany({
+          data: [
+            {
+              key,
+              endpoint,
+              provider: 'fal',
+              category: 'video',
+              label: 'HeyGen Video 1',
+            },
+            {
+              key: direct,
+              endpoint: direct,
+              provider: 'heygen',
+              category: 'video',
+              label: 'HeyGen Video',
+              isPublic: false,
+              isActive: false,
+              cost: 0,
+            },
+          ],
+        });
+        const rates = REVIEWED_RATE_SHEET_ENTRIES.filter(
+          (row) => row.endpoint === endpoint || row.endpoint === direct,
+        );
+        expect(await seedReviewedProviderRates(seed, rates)).toBe(2);
+        await seedProviderOfferAssociations(seed);
+        const row = await db.model.findUniqueOrThrow({
+          where: { key: direct },
+        });
+        expect(row).toMatchObject({
+          isActive: true,
+          isProviderVariant: true,
+          isPublic: false,
+        });
+        const quote = await findModelProviderOfferQuote(seed, key, undefined, {
+          duration: 10,
+          providerInput: {
+            prompt: 'Dance',
+            duration: 10,
+            resolution: '1080p',
+            prompt_enhancement: 'disabled',
+            image_url: 'https://example.org/dance.jpg',
+          },
+        });
+        expect(
+          new Set([quote?.provider, quote?.routedDispatch?.fallback?.provider]),
+        ).toEqual(new Set(['fal', 'heygen']));
+        await db.model.update({
+          where: { key: direct },
+          data: { isActive: false },
+        });
+        await seedProviderOfferAssociations(seed);
+        expect(
+          await db.model.findUnique({ where: { key: direct } }),
+        ).toMatchObject({ isActive: false });
+      });
+    });
+
     it('promotes all five BeatAPI contracts on a fresh database with the provider switched off', async () => {
       await inRolledBackDatabase(async (db, seed) => {
         await seedProviderOfferRegistrations(seed);

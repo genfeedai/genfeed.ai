@@ -5,7 +5,10 @@ import { normalizeModelProviderQuoteRequest } from '@api/helpers/utils/credits/m
 import type { ByokService } from '@api/services/byok/byok.service';
 import { resolveModelByokProvider } from '@api/services/byok/byok-provider-map.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { KLING_45_OFFER } from '@genfeedai/contracts/constants';
+import {
+  HEYGEN_VIDEO_OFFER,
+  KLING_45_OFFER,
+} from '@genfeedai/contracts/constants';
 import type {
   ModelBillablePricingProfile,
   ModelBillableQuoteSnapshot,
@@ -84,9 +87,11 @@ export async function findModelProviderOfferQuote(
   const kling = model.key === KLING_45_OFFER.modelKey;
   // Check the saved selection's original credential before comparing platform
   // offers. A lookup failure must not silently switch a customer to credits.
-  const credential = kling
-    ? resolveModelByokProvider(key, requested.provider)
-    : undefined;
+  const heygen = model.key === HEYGEN_VIDEO_OFFER.modelKey;
+  const credential =
+    kling || heygen
+      ? resolveModelByokProvider(key, requested.provider)
+      : undefined;
   const ownProvider =
     credential &&
     organizationId &&
@@ -105,6 +110,9 @@ export async function findModelProviderOfferQuote(
     if (
       ![
         ...(model.category === 'video' ? ['beatapi'] : []),
+        ...(heygen && source.key === HEYGEN_VIDEO_OFFER.executionModelKey
+          ? ['heygen']
+          : []),
         'replicate',
         'fal',
         ...(model.category === 'video' || model.category === 'image'

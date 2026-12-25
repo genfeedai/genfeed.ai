@@ -2,6 +2,7 @@ import { ModelCreditQuoteService } from '@api/collections/models/services/model-
 import { ModelsService } from '@api/collections/models/services/models.service';
 import { findModelProviderOfferQuote } from '@api/collections/models/utils/model-provider-offer-quote.util';
 import { BEATAPI_VIDEO_INPUTS } from '@api/seeds/fixtures/beatapi-rate-schemas';
+import { HEYGEN_SCHEMA_FIXTURES } from '@api/seeds/fixtures/heygen-rate-schemas';
 import {
   FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
   FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
@@ -998,4 +999,118 @@ describe('Kling 4.5 Preview', () => {
     expect(result?.provider).toBe('fal');
     expect(result?.routedDispatch?.fallback).toBeUndefined();
   });
+});
+
+describe('HeyGen Video 1 offers', () => {
+  const key = 'fal/heygen/heygen-video/text-to-video';
+  const direct = 'heygen/heygen-video-1';
+  const input = {
+    prompt: 'She says "Bonjour" as it rains.',
+    prompt_enhancement: 'disabled',
+    duration: 10,
+    resolution: '1080p',
+    seed: 0,
+  };
+  function setup() {
+    function row(provider: string, key: string, endpoint: string) {
+      const source = registration(provider, provider, 0);
+      const entry = findReviewedRateSheetEntry(provider, endpoint);
+      if (!entry) throw new Error('Missing reviewed HeyGen Video tariff');
+      const contract = source.providerContracts[0];
+      return {
+        ...source,
+        key,
+        endpoint,
+        providerInputSchema:
+          provider === 'heygen'
+            ? HEYGEN_SCHEMA_FIXTURES[direct].openapi.components.schemas.Input
+            : source.providerInputSchema,
+        providerContracts: [
+          {
+            ...contract,
+            endpoint,
+            pricing: {
+              ...contract.pricing,
+              rates: entry.rates,
+              sourceUrl: entry.sourceUrl,
+            },
+          },
+        ],
+      };
+    }
+    const fal = row('fal', key, key.slice(4));
+    const heygen = row('heygen', direct, direct);
+    const offers = [fal, heygen].map((executionModel, priority) => ({
+      id: executionModel.id,
+      executionModel,
+      priority,
+      isActive: true,
+    }));
+    const model = {
+      ...fal,
+      providerOffers: offers,
+      pinnedProvider: null as string | null,
+    };
+    const prisma = asPrismaService({
+      model: { findFirst: vi.fn().mockResolvedValue(model) },
+      providerRoutingSetting: { findMany: vi.fn().mockResolvedValue([]) },
+    });
+    const quote = (providerInput: Record<string, unknown>, own = false) =>
+      findModelProviderOfferQuote(
+        prisma,
+        key,
+        'org',
+        { duration: 10, providerInput },
+        own ? { lookupApiKey: async () => ({ apiKey: 'example' }) } : undefined,
+      );
+    return { quote, model, offers };
+  }
+
+  it('chooses by price then priority, keeps the prepared frame and pins workspace keys', async () => {
+    const { quote, model, offers } = setup();
+    const image_url = 'https://example.org/still.jpg';
+    const native = { ...input, image_url };
+    expect((await quote(native))?.routedDispatch).toMatchObject({
+      provider: 'fal',
+      fallback: { provider: 'heygen', providerCostUsd: 0.75 },
+    });
+    expect(
+      (await quote(native, true))?.routedDispatch?.fallback,
+    ).toBeUndefined();
+    model.pinnedProvider = 'heygen';
+    expect(await quote(native)).toMatchObject({
+      provider: 'heygen',
+      preparedProviderInput: { ...input, image: image_url },
+    });
+    model.pinnedProvider = null;
+    offers[0].isActive = false;
+    expect((await quote({ ...input, aspect_ratio: '9:16' }))?.provider).toBe(
+      'heygen',
+    );
+    await expect(quote({ ...input, aspect_ratio: '1:1' })).rejects.toThrow(
+      'No active provider offer',
+    );
+  });
+  it.each([
+    { aspect_ratio: '4:3' },
+    { aspect_ratio: '9:16', duration: 16 },
+    { image_url: 'http://example.org/still.jpg' },
+    { reference_video_urls: ['https://example.org/clip.mp4'] },
+    {
+      reference_image_urls: [
+        'https://example.org/one.jpg',
+        'https://example.org/two.jpg',
+      ],
+    },
+    { aspect_ratio: '9:16', prompt: 'x'.repeat(5001) },
+    { aspect_ratio: '9:16', audio_url: 'https://example.org/dialogue.wav' },
+  ])(
+    'declines controls the direct route cannot reproduce, case %#',
+    async (controls) => {
+      const { quote } = setup();
+      const result = await quote({ ...input, ...controls });
+      expect(result?.provider).toBe('fal');
+      expect(result?.routedDispatch?.fallback).toBeUndefined();
+    },
+  );
 });
