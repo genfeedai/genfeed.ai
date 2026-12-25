@@ -591,6 +591,7 @@ describe('PublicPostsController', () => {
         brand: { is: { isDeleted: false, scope: 'PUBLIC' } },
         isDeleted: false,
         isHiddenFromProfile: false,
+        removedFromPlatformAt: null,
         parentId: null,
       });
       expect(callArgs.where.scope).toBeUndefined();
@@ -886,6 +887,7 @@ describe('PublicPostsController', () => {
           brand: { is: { isDeleted: false, scope: 'PUBLIC' } },
           id: postId,
           isHiddenFromProfile: false,
+          removedFromPlatformAt: null,
           parentId: null,
         },
         [{ path: 'ingredients', where: { isDeleted: false } }, 'brand'],
@@ -987,6 +989,7 @@ describe('PublicPostsController', () => {
           brand: { is: { isDeleted: false, scope: 'PUBLIC' } },
           id: postId,
           isHiddenFromProfile: false,
+          removedFromPlatformAt: null,
           parentId: null,
         },
         [{ path: 'ingredients', where: { isDeleted: false } }, 'brand'],

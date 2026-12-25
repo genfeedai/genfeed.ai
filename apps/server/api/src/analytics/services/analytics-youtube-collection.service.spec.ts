@@ -71,6 +71,7 @@ function createHarness(
       log.failed.push(items);
     },
     markFailedTargets: noop,
+    markMissing: noop,
     markReady: noop,
     markReadyBatch: async (items: unknown) => {
       log.ready.push(items);

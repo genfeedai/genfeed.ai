@@ -127,6 +127,19 @@ describe('InstagramService', () => {
     ).resolves.toMatchObject({ comments: 2, likes: 4 });
   });
 
+  it('checks that a login still reads its own account', async () => {
+    vi.spyOn(service, 'getValidCredential').mockResolvedValue({
+      accessToken: 'tok',
+      externalId: 'acc',
+      id: 'credential-id',
+    });
+    (httpServiceMock.get as Mock).mockReturnValue(of({ data: { id: 'acc' } }));
+
+    await expect(
+      service.isAccountReadable('org', 'brand', 'credential-id'),
+    ).resolves.toBe(true);
+  });
+
   describe('listMediaComments', () => {
     it('flattens replies under the top-level comment id and clamps the limit', async () => {
       vi.spyOn(service, 'getValidCredential').mockResolvedValue({

@@ -1,4 +1,5 @@
 import type { ServerPrisma } from '@api/server.dependencies';
+import type { CacheService } from '@api/services/cache/cache.service';
 import {
   CredentialPlatform,
   TargetAnalyticsCollectionState,
@@ -157,7 +158,7 @@ describe('PostAnalyticsCollectionStateService', () => {
       await service.markReadyBatch([makeTarget()], collectedAt);
 
       expect(findMany).toHaveBeenCalledWith({
-        select: { id: true, publishedAt: true },
+        select: { id: true, publishedAt: true, removedFromPlatformAt: true },
         where: {
           id: { in: ['post-1'] },
           isDeleted: false,
@@ -171,6 +172,8 @@ describe('PostAnalyticsCollectionStateService', () => {
           analyticsCollectionError: Prisma.DbNull,
           analyticsCollectionState: TargetAnalyticsCollectionState.READY,
           analyticsNextCollectAt: new Date('2026-08-02T01:00:00.000Z'),
+          missingFromPlatformSince: null,
+          removedFromPlatformAt: null,
         },
         where: expect.objectContaining({
           analyticsCollectionAttemptKey: 'attempt-1',
@@ -258,6 +261,160 @@ describe('PostAnalyticsCollectionStateService', () => {
           }),
         }),
       );
+    });
+  });
+
+  describe('a post its network cannot find', () => {
+    const MISSING: AnalyticsCollectionFailure = {
+      code: 'analytics.post_missing',
+      isRetryable: true,
+      message: 'Instagram could not find this post.',
+    };
+    const FIRST_SEEN = new Date('2026-08-01T12:00:00.000Z');
+    const minutesLater = (minutes: number) =>
+      new Date(FIRST_SEEN.getTime() + minutes * 60_000);
+
+    /** One stored post, updated only by the attempt that owns it. */
+    function createStoredPost() {
+      const row = {
+        analyticsNextCollectAt: null as Date | null,
+        attemptKey: 'attempt-1',
+        id: 'post-1',
+        missingFromPlatformSince: null as Date | null,
+        publishedAt: new Date('2026-07-30T12:00:00.000Z'),
+        removedFromPlatformAt: null as Date | null,
+      };
+      const isOwner = (where: { analyticsCollectionAttemptKey?: string }) =>
+        where.analyticsCollectionAttemptKey === row.attemptKey;
+      const invalidateByTags = vi.fn().mockResolvedValue(undefined);
+      const stored = new PostAnalyticsCollectionStateService(
+        {
+          post: {
+            findFirst: vi.fn(async ({ where }) =>
+              isOwner(where) ? { ...row } : null,
+            ),
+            findMany: vi.fn(async () => [{ ...row }]),
+            updateMany: vi.fn(async ({ data, where }) => {
+              if (!isOwner(where)) return { count: 0 };
+              row.analyticsNextCollectAt = data.analyticsNextCollectAt;
+              if ('missingFromPlatformSince' in data) {
+                row.missingFromPlatformSince = data.missingFromPlatformSince;
+                row.removedFromPlatformAt = data.removedFromPlatformAt;
+              }
+              return { count: 1 };
+            }),
+          },
+        } as unknown as Pick<ServerPrisma, 'post'>,
+        { invalidateByTags } as unknown as CacheService,
+      );
+      const missAt = (
+        at: Date,
+        isAccountReadable = async () => true,
+        target = makeTarget(),
+      ) => {
+        vi.setSystemTime(at);
+        return stored.markMissing(target, MISSING, isAccountReadable);
+      };
+      return { invalidateByTags, missAt, row, stored };
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('is not removed on the first sighting, and is asked again in 30 minutes', async () => {
+      const { invalidateByTags, missAt, row } = createStoredPost();
+
+      await missAt(FIRST_SEEN);
+
+      expect(row.missingFromPlatformSince).toEqual(FIRST_SEEN);
+      expect(row.removedFromPlatformAt).toBeNull();
+      expect(row.analyticsNextCollectAt).toEqual(minutesLater(30));
+      expect(invalidateByTags).not.toHaveBeenCalled();
+    });
+
+    it('is not removed by a second sighting that follows too soon', async () => {
+      const { missAt, row } = createStoredPost();
+
+      await missAt(FIRST_SEEN);
+      await missAt(minutesLater(29));
+
+      expect(row.removedFromPlatformAt).toBeNull();
+    });
+
+    it('is removed once a later sighting comes from a login that works', async () => {
+      const { invalidateByTags, missAt, row } = createStoredPost();
+
+      await missAt(FIRST_SEEN);
+      await missAt(minutesLater(30));
+
+      expect(row.missingFromPlatformSince).toEqual(FIRST_SEEN);
+      expect(row.removedFromPlatformAt).toEqual(minutesLater(30));
+      // Still checked, weekly, in case it comes back.
+      expect(row.analyticsNextCollectAt).toEqual(
+        minutesLater(30 + 7 * 24 * 60),
+      );
+      expect(invalidateByTags).toHaveBeenCalledWith(['public-brand-content']);
+    });
+
+    it('is not removed while the login cannot read its own account', async () => {
+      const { missAt, row } = createStoredPost();
+
+      await missAt(FIRST_SEEN);
+      await missAt(minutesLater(90), async () => false);
+
+      expect(row.removedFromPlatformAt).toBeNull();
+      expect(row.analyticsNextCollectAt).toEqual(minutesLater(120));
+    });
+
+    it('keeps the first removal date on later checks', async () => {
+      const { invalidateByTags, missAt, row } = createStoredPost();
+
+      await missAt(FIRST_SEEN);
+      await missAt(minutesLater(30));
+      await missAt(minutesLater(20_000), async () => false);
+
+      expect(row.removedFromPlatformAt).toEqual(minutesLater(30));
+      expect(invalidateByTags).toHaveBeenCalledOnce();
+    });
+
+    it('is shown again when its network answers for it', async () => {
+      const { invalidateByTags, missAt, row, stored } = createStoredPost();
+      await missAt(FIRST_SEEN);
+      await missAt(minutesLater(30));
+      invalidateByTags.mockClear();
+
+      await stored.markReady(makeTarget(), minutesLater(20_000));
+
+      expect(row.missingFromPlatformSince).toBeNull();
+      expect(row.removedFromPlatformAt).toBeNull();
+      expect(invalidateByTags).toHaveBeenCalledWith(['public-brand-content']);
+    });
+
+    it('needs two new sightings after a read that worked', async () => {
+      const { missAt, row, stored } = createStoredPost();
+      await missAt(FIRST_SEEN);
+      await stored.markReady(makeTarget(), minutesLater(30));
+
+      await missAt(minutesLater(60));
+
+      expect(row.removedFromPlatformAt).toBeNull();
+    });
+
+    it('ignores a collection that no longer owns the post', async () => {
+      const { missAt, row } = createStoredPost();
+
+      await missAt(
+        FIRST_SEEN,
+        async () => true,
+        makeTarget({ attemptKey: 'attempt-0' }),
+      );
+
+      expect(row.missingFromPlatformSince).toBeNull();
     });
   });
 

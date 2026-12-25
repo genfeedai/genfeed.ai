@@ -13,7 +13,10 @@ import {
   isAnalyticsAccountFailure,
   resolveAnalyticsCollectionCredential,
 } from '@api/analytics/analytics-collection-credential';
-import { classifyAnalyticsCollectionError } from '@api/analytics/analytics-collection-state';
+import {
+  classifyAnalyticsCollectionError,
+  missingPostCollectionFailure,
+} from '@api/analytics/analytics-collection-state';
 import {
   exposureCollectionContext,
   prepareExposureCollectionSource,
@@ -31,6 +34,7 @@ import {
   type ServerPosts,
   type ServerSocialAnalytics,
 } from '@api/server.dependencies';
+import { isInstagramMediaMissingError } from '@api/services/integrations/instagram/utils/instagram-error.util';
 import { RedditService } from '@api/services/integrations/reddit/services/reddit.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type {
@@ -98,6 +102,21 @@ export class AnalyticsSocialCollectionService {
       if (isAnalyticsCollectionAuthorizationFailure(error)) throw error;
       await admitAnalyticsCollection(authorization);
       const platform = this.platformLabel(post.platform);
+      // Only a post that names its own account: a post without one is read with
+      // the brand's current account, which cannot see another account's media.
+      if (
+        post.platform === CredentialPlatform.INSTAGRAM &&
+        !post.isComment &&
+        post.credentialId &&
+        isInstagramMediaMissingError(error)
+      ) {
+        return this.recordMissingInstagramPost(
+          data.attemptKey,
+          post,
+          post.credentialId,
+          authorization,
+        );
+      }
       const failure = classifyAnalyticsCollectionError(error, platform);
       this.logger.error(
         `Failed to collect ${platform} analytics for post ${post.id}`,
@@ -114,6 +133,33 @@ export class AnalyticsSocialCollectionService {
       }
       throw error;
     }
+  }
+
+  /**
+   * The post may have been deleted or archived on Instagram. That is an outcome
+   * of the read, not a fault, so the run ends normally.
+   */
+  private async recordMissingInstagramPost(
+    attemptKey: string | undefined,
+    post: AnalyticsCollectionPost,
+    credentialId: string,
+    authorization?: AnalyticsCollectionAuthorization,
+  ): Promise<AnalyticsPersistenceContext> {
+    const { brandId, organizationId } = post;
+    this.logger.warn(`Instagram could not find the media of post ${post.id}`);
+    await this.analyticsCollectionState.markMissing(
+      this.target(attemptKey, post),
+      missingPostCollectionFailure(this.platformLabel(post.platform)),
+      async () => {
+        await admitAnalyticsCollection(authorization);
+        return this.instagramService.isAccountReadable(
+          organizationId,
+          brandId,
+          credentialId,
+        );
+      },
+    );
+    return { brandId, credentialId, organizationId };
   }
 
   private async collectPost(

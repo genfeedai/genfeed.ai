@@ -79,6 +79,8 @@ export class PostEntity extends BaseEntity {
   declare readonly isShareToFeedSelected: boolean;
   declare readonly isAnalyticsEnabled: boolean;
   declare readonly isHiddenFromProfile: boolean;
+  declare readonly missingFromPlatformSince?: Date | null;
+  declare readonly removedFromPlatformAt?: Date | null;
   declare readonly isLinkTrackingEnabled: boolean | null;
   declare readonly analyticsNextCollectAt?: Date;
   declare readonly retryCount?: number;

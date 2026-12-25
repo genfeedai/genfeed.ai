@@ -790,6 +790,19 @@ export class InstagramService {
     );
   }
 
+  /** Whether the login can still read its own account and media. */
+  public async isAccountReadable(
+    organizationId: string,
+    brandId: string,
+    credentialId: string,
+  ): Promise<boolean> {
+    return this.analyticsService.isAccountReadable(
+      organizationId,
+      brandId,
+      credentialId,
+    );
+  }
+
   /** Likes and replies of a comment, which is how thread children are posted. */
   public async getCommentAnalytics(
     organizationId: string,

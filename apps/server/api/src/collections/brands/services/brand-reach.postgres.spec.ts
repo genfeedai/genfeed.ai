@@ -108,7 +108,7 @@ describe.skipIf(!connectionString)(
       pool = new Pool({ connectionString });
       await pool.query(`CREATE SCHEMA "${schema}"`);
       await pool.query(
-        `CREATE TABLE "${schema}"."posts" ("id" text PRIMARY KEY, "isDeleted" boolean NOT NULL DEFAULT false)`,
+        `CREATE TABLE "${schema}"."posts" ("id" text PRIMARY KEY, "isDeleted" boolean NOT NULL DEFAULT false, "removedFromPlatformAt" timestamp(3))`,
       );
       await pool.query(
         `CREATE TABLE "${schema}"."post_analytics" ("id" text PRIMARY KEY, "postId" text NOT NULL, "organizationId" text NOT NULL, "brandId" text NOT NULL, "platform" text NOT NULL, "date" timestamp(3) NOT NULL, "totalViews" integer NOT NULL DEFAULT 0, "totalLikes" integer NOT NULL DEFAULT 0, "totalComments" integer NOT NULL DEFAULT 0, "totalShares" integer NOT NULL DEFAULT 0, "totalSaves" integer NOT NULL DEFAULT 0, "impressions" integer, "isDeleted" boolean NOT NULL DEFAULT false)`,
@@ -124,6 +124,9 @@ describe.skipIf(!connectionString)(
       );
       await pool.query(
         `INSERT INTO "${schema}"."posts" ("id","isDeleted") VALUES ('p1',false),('p2',false),('p-gone',true)`,
+      );
+      await pool.query(
+        `INSERT INTO "${schema}"."posts" ("id","removedFromPlatformAt") VALUES ('p-removed','2026-11-04')`,
       );
       url.searchParams.set('options', `-c search_path=${schema}`);
       prisma = new PrismaClient({
@@ -201,6 +204,21 @@ describe.skipIf(!connectionString)(
         // 1000 + 700 + 200.
         views: 1900,
       });
+    });
+
+    it('leaves out a post removed from its network', async () => {
+      const totals = await service.findAnalyticsForBrand('brand-1', 'org-1');
+      await snapshot({
+        date: '2026-11-03',
+        platform: 'INSTAGRAM',
+        postId: 'p-removed',
+        views: 9999,
+        likes: 999,
+      });
+
+      expect(await service.findAnalyticsForBrand('brand-1', 'org-1')).toEqual(
+        totals,
+      );
     });
 
     it('leaves out deleted posts, deleted snapshots and other brands or organizations', async () => {

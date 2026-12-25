@@ -141,6 +141,12 @@ export interface ServerSocialAnalytics {
 export interface ServerInstagramAnalytics extends ServerSocialAnalytics {
   /** Comments expose fewer metrics than media and reject media fields. */
   getCommentAnalytics: ServerSocialAnalytics['getMediaAnalytics'];
+  /** Whether the login can still read its own account and media. */
+  isAccountReadable(
+    organizationId: string,
+    brandId: string,
+    credentialId: string,
+  ): Promise<boolean>;
 }
 
 export interface ServerPostAnalytics {

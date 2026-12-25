@@ -23,6 +23,7 @@ function createHarness(analytics = new Map<string, unknown>()) {
     markFailed: vi.fn().mockResolvedValue(undefined),
     markFailedBatch: vi.fn().mockResolvedValue(undefined),
     markFailedTargets: vi.fn().mockResolvedValue(undefined),
+    markMissing: vi.fn().mockResolvedValue(undefined),
     markReady: vi.fn().mockResolvedValue(undefined),
     markReadyBatch: vi.fn().mockResolvedValue(undefined),
   } satisfies ServerAnalyticsCollectionState;

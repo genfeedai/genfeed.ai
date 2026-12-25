@@ -33,7 +33,7 @@ interface PublicBrandPlatformFollowersRow {
  * Each post and platform keeps one cumulative snapshot per day, so the
  * lifetime total is the latest snapshot of every post and platform, summed.
  * Summing every row would count a post once per day. Soft-deleted posts and
- * snapshots are left out. A network reports views, impressions or both for a
+ * snapshots are left out, and so is a post removed from its network. A network reports views, impressions or both for a
  * post, and the two are the same reach counted differently, so a post's views
  * are the larger of the two: none is left out and none is counted twice.
  */
@@ -54,6 +54,7 @@ function publicBrandReachSql(options: {
         pa."totalShares", pa."totalSaves", pa."impressions"
       FROM "post_analytics" pa
       JOIN "posts" p ON p."id" = pa."postId" AND p."isDeleted" = false
+        AND p."removedFromPlatformAt" IS NULL
       WHERE pa."brandId" = ${options.brandId}
         AND pa."organizationId" = ${options.organizationId}
         AND pa."isDeleted" = false
@@ -134,6 +135,7 @@ function publicBrandPlatformsSql(options: {
         pa."totalShares", pa."totalSaves", pa."impressions"
       FROM "post_analytics" pa
       JOIN "posts" p ON p."id" = pa."postId" AND p."isDeleted" = false
+        AND p."removedFromPlatformAt" IS NULL
       WHERE pa."brandId" = ${options.brandId}
         AND pa."organizationId" = ${options.organizationId}
         AND pa."isDeleted" = false
