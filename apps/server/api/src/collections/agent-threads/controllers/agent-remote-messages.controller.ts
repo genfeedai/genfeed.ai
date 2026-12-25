@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { SendAgentRemoteMessageDto } from '@api/collections/agent-threads/dto/agent-device.dto';
 import type { AgentMember } from '@api/collections/agent-threads/interfaces/agent-device.interface';
+import { AgentComputerAccessService } from '@api/collections/agent-threads/services/agent-computer-access.service';
 import { AgentRemoteMessagesService } from '@api/collections/agent-threads/services/agent-remote-messages.service';
 import { resolveAgentThreadReadOrganizationId } from '@api/collections/agent-threads/utils/agent-thread-actor.util';
 import {
@@ -59,6 +60,7 @@ export class AgentRemoteMessagesController {
     private readonly remoteMessages: AgentRemoteMessagesService,
     private readonly usersService: UsersService,
     private readonly loggerService: LoggerService,
+    private readonly access: AgentComputerAccessService,
   ) {}
 
   @Get('computer')
@@ -97,6 +99,7 @@ export class AgentRemoteMessagesController {
           'Sign in to Genfeed to send a message to your computer.',
         );
       }
+      await this.access.requireSession(user);
       return await this.remoteMessages.send(
         await this.member(user),
         threadId,

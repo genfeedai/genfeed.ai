@@ -1,3 +1,4 @@
+import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 import { AgentMessagesModule } from '@api/collections/agent-messages/agent-messages.module';
 import { AgentThreadsModule } from '@api/collections/agent-threads/agent-threads.module';
 import { AgentDevicesController } from '@api/collections/agent-threads/controllers/agent-devices.controller';
@@ -5,6 +6,7 @@ import { AgentLocalTurnsController } from '@api/collections/agent-threads/contro
 import { AgentPermissionRequestsController } from '@api/collections/agent-threads/controllers/agent-permission-requests.controller';
 import { AgentRemoteMessagesController } from '@api/collections/agent-threads/controllers/agent-remote-messages.controller';
 import { AgentThreadTurnsController } from '@api/collections/agent-threads/controllers/agent-thread-turns.controller';
+import { AgentComputerAccessService } from '@api/collections/agent-threads/services/agent-computer-access.service';
 import { AgentDevicesService } from '@api/collections/agent-threads/services/agent-devices.service';
 import { AgentLocalTurnLiveService } from '@api/collections/agent-threads/services/agent-local-turn-live.service';
 import { AgentPermissionRequestsService } from '@api/collections/agent-threads/services/agent-permission-requests.service';
@@ -28,6 +30,7 @@ import { Module } from '@nestjs/common';
     AgentRemoteMessagesController,
   ],
   imports: [
+    BrandAccessModule,
     AgentThreadsModule,
     AgentMessagesModule,
     MembersModule,
@@ -36,6 +39,7 @@ import { Module } from '@nestjs/common';
     AgentStreamPublisherModule,
   ],
   providers: [
+    AgentComputerAccessService,
     AgentLocalTurnLiveService,
     AgentDevicesService,
     AgentPermissionRequestsService,

@@ -25,7 +25,12 @@ const NEVER = new Date(0);
 /** As long as a saved reply may be. Text past it waits for the saved reply. */
 const MAX_LIVE_TEXT = 200_000;
 /** What a turn leaves on the row for the one after it: nothing. */
-const NO_LIVE_VIEW = { liveSequence: 0, liveText: '', stopRequestedAt: null };
+const NO_LIVE_VIEW = {
+  apiKeyId: null,
+  liveSequence: 0,
+  liveText: '',
+  stopRequestedAt: null,
+};
 const HOSTED_POLL_MS = 1_000;
 /** Longer than any local turn may run, so a cloud turn outwaits one. */
 const HOSTED_WAIT_MS = 20 * 60_000;
@@ -57,6 +62,7 @@ export class AgentTurnClaimsService {
     const deviceId = await this.registerDevice(input);
     return this.prisma.$transaction(async (tx) => {
       const claim = await this.take(tx, {
+        apiKeyId: input.apiKeyId,
         deviceId,
         organizationId,
         threadId,
@@ -410,6 +416,7 @@ export class AgentTurnClaimsService {
   private async take(
     db: Pick<Prisma.TransactionClient, 'agentTurnClaim'>,
     input: {
+      apiKeyId?: string;
       deviceId: string | null;
       organizationId: string;
       threadId: string;
@@ -425,6 +432,7 @@ export class AgentTurnClaimsService {
     const [taken] = await db.agentTurnClaim.updateManyAndReturn({
       data: {
         ...NO_LIVE_VIEW,
+        apiKeyId: input.apiKeyId ?? null,
         deviceId,
         expiresAt: this.expiry(),
         fence: { increment: 1 },

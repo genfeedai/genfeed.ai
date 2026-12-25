@@ -1,13 +1,25 @@
 import { randomUUID } from 'node:crypto';
+import { AuthDesktopService } from '@api/auth/services/auth-desktop.service';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { AgentLocalTurnsController } from '@api/collections/agent-threads/controllers/agent-local-turns.controller';
+import { AgentPermissionRequestsController } from '@api/collections/agent-threads/controllers/agent-permission-requests.controller';
+import { AgentRemoteMessagesController } from '@api/collections/agent-threads/controllers/agent-remote-messages.controller';
+import { AgentComputerAccessService } from '@api/collections/agent-threads/services/agent-computer-access.service';
 import { AgentDevicesService } from '@api/collections/agent-threads/services/agent-devices.service';
 import { AgentPermissionRequestsService } from '@api/collections/agent-threads/services/agent-permission-requests.service';
 import { AgentRemoteMessagesService } from '@api/collections/agent-threads/services/agent-remote-messages.service';
 import { AgentTurnClaimsService } from '@api/collections/agent-threads/services/agent-turn-claims.service';
+import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => true,
+}));
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
 
@@ -29,11 +41,63 @@ describe.skipIf(!connectionString)(
     };
     const service = asPrismaService((prisma ?? {}) as never);
     const claims = new AgentTurnClaimsService(service);
-    const devices = new AgentDevicesService(service);
-    const permissions = new AgentPermissionRequestsService(service, devices);
-    const messages = new AgentRemoteMessagesService(service, permissions);
+    const access = new AgentComputerAccessService(
+      service,
+      new BrandAccessService(service),
+    );
+    const devices = new AgentDevicesService(service, access);
+    const permissions = new AgentPermissionRequestsService(
+      service,
+      devices,
+      access,
+    );
+    const messages = new AgentRemoteMessagesService(
+      service,
+      permissions,
+      access,
+    );
     type Member = { organizationId: string; userId: string };
+    const turns = new AgentLocalTurnsController(
+      claims,
+      {} as never,
+      {} as never,
+      createMockLogger(),
+      access,
+    );
     let member: Member;
+    let computer: Member & {
+      apiKeyId: string;
+      isApiKey: true;
+      id: string;
+      brandId: string;
+      scopes: string[];
+    };
+    let membershipId: string;
+    let sessionId: string;
+    const signIn = async (owner: Member = member) => {
+      const session = await database().session.create({
+        data: {
+          userId: owner.userId,
+          token: randomUUID(),
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+      const key = await database().apiKey.create({
+        data: {
+          ...owner,
+          key: randomUUID(),
+          label: 'Desktop',
+          expiresAt: new Date(Date.now() + 60_000),
+          metadata: { kind: 'desktop-session' },
+          scopes: [ApiKeyScope.IMAGES_CREATE, ApiKeyScope.BRANDS_READ],
+        },
+      });
+      await database().session.update({
+        where: { id: session.id },
+        data: { desktopApiKeyId: key.id },
+      });
+      return { key, session };
+    };
     let threadId: string;
     let installKey: string;
     let deviceId: string;
@@ -53,7 +117,7 @@ describe.skipIf(!connectionString)(
       return { organizationId: organization.id, userId: user.id };
     };
     const open = async (isTurningOn = true, key = installKey) => {
-      const session = await devices.openRemoteControl(member, {
+      const session = await devices.openRemoteControl(computer, {
         deviceName: 'Mac',
         installKey: key,
         isTurningOn,
@@ -66,6 +130,7 @@ describe.skipIf(!connectionString)(
     const start = (turnId: string) =>
       claims.startLocal({
         ...member,
+        apiKeyId: computer.apiKeyId,
         deviceName: 'Mac',
         installKey,
         threadId,
@@ -76,12 +141,52 @@ describe.skipIf(!connectionString)(
         where: { threadId_turnId: { threadId, turnId } },
       });
 
+    const setUpComputer = async (owner: Member) => {
+      const slug = randomUUID();
+      const brand = await database().brand.create({
+        data: { ...owner, slug, label: slug },
+      });
+      const role = await database().role.upsert({
+        where: { key: MemberRole.CREATOR },
+        update: {},
+        create: { key: MemberRole.CREATOR, label: MemberRole.CREATOR },
+      });
+      const membershipId = (
+        await database().member.create({
+          data: {
+            ...owner,
+            roleId: role.id,
+            roleKey: role.key,
+            currentBrandId: brand.id,
+            brands: { connect: [{ id: brand.id }] },
+          },
+        })
+      ).id;
+      const { key, session } = await signIn(owner);
+      return {
+        membershipId,
+        sessionId: session.id,
+        computer: {
+          ...owner,
+          apiKeyId: key.id,
+          brandId: brand.id,
+          id: owner.userId,
+          isApiKey: true as const,
+          scopes: key.scopes,
+        },
+      };
+    };
     beforeEach(async () => {
       member = await createMember();
+      ({ computer, sessionId, membershipId } = await setUpComputer(member));
       installKey = randomUUID();
       threadId = (
         await database().agentThread.create({
-          data: { ...member, runtimeKey: 'local/claude-cli' },
+          data: {
+            ...member,
+            brandId: computer.brandId,
+            runtimeKey: 'local/claude-cli',
+          },
         })
       ).id;
       const turn = await start('first');
@@ -93,10 +198,47 @@ describe.skipIf(!connectionString)(
       await prisma?.$disconnect();
     });
 
+    it('retires only the authenticated Desktop key on sign-out', async () => {
+      const other = await signIn();
+      const auth = new AuthDesktopService(
+        { invalidateRotationCaches: async () => {} } as never,
+        {} as never,
+        createMockLogger(),
+        service,
+      );
+      // Ordinary key metadata must never choose which login to sign out.
+      await database().apiKey.update({
+        where: { id: computer.apiKeyId },
+        data: {
+          metadata: { kind: 'desktop-session', sessionId: other.session.id },
+        },
+      });
+      await auth.signOut(computer);
+      const readKey = (id: string) =>
+        database().apiKey.findUniqueOrThrow({ where: { id } });
+      expect((await readKey(computer.apiKeyId)).isRevoked).toBe(true);
+      expect((await readKey(other.key.id)).isRevoked).toBe(false);
+      expect(
+        await database().session.findUnique({ where: { id: sessionId } }),
+      ).toBeNull();
+      expect(
+        await database().session.findUnique({
+          where: { id: other.session.id },
+        }),
+      ).not.toBeNull();
+      const ordinary = await database().apiKey.create({
+        data: { ...member, key: randomUUID(), label: 'ordinary' },
+      });
+      await expect(
+        auth.signOut({ ...computer, apiKeyId: ordinary.id }),
+      ).rejects.toThrow();
+      expect((await readKey(ordinary.id)).isRevoked).toBe(false);
+    });
+
     it('is off until the computer turns it on', async () => {
       expect(await send('m1')).toEqual({ refusal: 'off', status: 'refused' });
       expect(
-        await devices.openRemoteControl(member, {
+        await devices.openRemoteControl(computer, {
           deviceName: 'Mac',
           installKey,
           isTurningOn: false,
@@ -113,7 +255,7 @@ describe.skipIf(!connectionString)(
       expect(await send('m1')).toEqual({ status: 'waiting' });
 
       const checkIns = await Promise.all(
-        Array.from({ length: 5 }, () => devices.checkIn(member, credential)),
+        Array.from({ length: 5 }, () => devices.checkIn(computer, credential)),
       );
       expect(checkIns.flatMap((checkIn) => checkIn.messages)).toEqual([
         {
@@ -142,7 +284,7 @@ describe.skipIf(!connectionString)(
       const second = await open(false);
       await send('m1');
 
-      expect(await devices.checkIn(member, first.credential)).toEqual({
+      expect(await devices.checkIn(computer, first.credential)).toEqual({
         isAccepted: false,
         messages: [],
       });
@@ -151,7 +293,7 @@ describe.skipIf(!connectionString)(
         where: { id: deviceId },
       });
       expect(
-        (await devices.checkIn(member, second.credential)).isAccepted,
+        (await devices.checkIn(computer, second.credential)).isAccepted,
       ).toBe(false);
       const stored = await database().agentDevice.findUniqueOrThrow({
         where: { id: deviceId },
@@ -194,7 +336,7 @@ describe.skipIf(!connectionString)(
         refusal: 'off',
         status: 'refused',
       });
-      expect((await devices.checkIn(member, credential)).isAccepted).toBe(
+      expect((await devices.checkIn(computer, credential)).isAccepted).toBe(
         false,
       );
       expect((await readCommand('m1')).message).toBe('');
@@ -232,7 +374,7 @@ describe.skipIf(!connectionString)(
     it('gives a message back when its turn ends before it does anything', async () => {
       const { credential } = await open();
       await send('m1');
-      await devices.checkIn(member, credential);
+      await devices.checkIn(computer, credential);
       await claims.releaseLocal(await start('m1'));
       expect(await messages.getState(member, threadId, 'm1')).toEqual({
         refusal: 'failed',
@@ -240,7 +382,7 @@ describe.skipIf(!connectionString)(
       });
 
       await send('m2');
-      await devices.checkIn(member, credential);
+      await devices.checkIn(computer, credential);
       await messages.refuse(member, threadId, 'm2');
       expect(await messages.getState(member, threadId, 'm2')).toEqual({
         refusal: 'failed',
@@ -251,7 +393,7 @@ describe.skipIf(!connectionString)(
     it('never starts a message that was stopped first', async () => {
       const { credential } = await open();
       await send('m1');
-      await devices.checkIn(member, credential);
+      await devices.checkIn(computer, credential);
       expect(
         await claims.requestStop({
           organizationId: member.organizationId,
@@ -270,7 +412,7 @@ describe.skipIf(!connectionString)(
       for (let round = 0; round < 10; round += 1) {
         const turnId = `race-${round}`;
         await send(turnId);
-        await devices.checkIn(member, credential);
+        await devices.checkIn(computer, credential);
         const [started] = await Promise.allSettled([
           start(turnId),
           claims.requestStop({
@@ -296,7 +438,7 @@ describe.skipIf(!connectionString)(
       await send('m1');
       await claims.moveToCloud(threadId, member.organizationId);
 
-      expect(await devices.checkIn(member, credential)).toEqual({
+      expect(await devices.checkIn(computer, credential)).toEqual({
         isAccepted: true,
         messages: [],
         permissionAnswers: [],
@@ -340,7 +482,7 @@ describe.skipIf(!connectionString)(
       let credential: string;
       const ask = (requestId: string, over = {}) =>
         permissions.open(
-          { ...member, credential },
+          { ...computer, credential },
           {
             command: 'bun test',
             isAllowableRemotely: true,
@@ -360,7 +502,7 @@ describe.skipIf(!connectionString)(
       const shown = async () =>
         (await messages.getComputer(member, threadId)).permissionRequests;
       const answers = async () =>
-        (await devices.checkIn(member, credential)).permissionAnswers;
+        (await devices.checkIn(computer, credential)).permissionAnswers;
       const read = (requestId: string) =>
         database().agentPermissionRequest.findUniqueOrThrow({
           where: { deviceId_requestId: { deviceId, requestId } },
@@ -369,6 +511,190 @@ describe.skipIf(!connectionString)(
       beforeEach(async () => {
         ({ credential } = await open());
         await start('running');
+      });
+
+      it('does not accept an answer or message from a revoked web session', async () => {
+        const web = await signIn();
+        const actor = {
+          ...member,
+          id: member.userId,
+          brandId: computer.brandId,
+          sessionId: web.session.id,
+        };
+        const answersApi = new AgentPermissionRequestsController(
+          permissions,
+          {} as never,
+          createMockLogger(),
+          access,
+        );
+        const messagesApi = new AgentRemoteMessagesController(
+          messages,
+          {} as never,
+          createMockLogger(),
+          access,
+        );
+        await ask('before');
+        await ask('after');
+        expect(
+          await answersApi.answer(
+            threadId,
+            'before',
+            { decision: 'deny' },
+            actor,
+          ),
+        ).toEqual({ isAccepted: true });
+        await database().session.delete({ where: { id: web.session.id } });
+        await expect(
+          answersApi.answer(
+            threadId,
+            'after',
+            { decision: 'allow-once' },
+            actor,
+          ),
+        ).rejects.toThrow();
+        await expect(
+          messagesApi.send(
+            threadId,
+            { message: 'Test', turnId: 'after' },
+            actor,
+          ),
+        ).rejects.toThrow();
+      });
+
+      it('does not revive a local turn after the offline deadline', async () => {
+        const claim = await database().agentTurnClaim.update({
+          where: { threadId },
+          data: { updatedAt: new Date(0) },
+        });
+        await expect(
+          turns.renew(threadId, 'running', { fence: claim.fence }, computer),
+        ).resolves.toMatchObject({ isHeld: false });
+      });
+
+      it('does not open a turn from an unbound Desktop key', async () => {
+        await database().session.update({
+          where: { id: sessionId },
+          data: { desktopApiKeyId: null },
+        });
+        await expect(
+          turns.start(
+            threadId,
+            { deviceName: 'Mac', installKey, turnId: 'next' },
+            computer,
+          ),
+        ).rejects.toThrow('Desktop turn access denied');
+      });
+      const losses = {
+        membership: () =>
+          database().member.update({
+            where: { id: membershipId },
+            data: { isActive: false },
+          }),
+        brand: () =>
+          database().member.update({
+            where: { id: membershipId },
+            data: { brands: { set: [] } },
+          }),
+        session: () => database().session.delete({ where: { id: sessionId } }),
+        key: () =>
+          database().apiKey.update({
+            where: { id: computer.apiKeyId },
+            data: { isRevoked: true },
+          }),
+        unlink: () => devices.remove(member, deviceId),
+      };
+      for (const [loss, revoke] of Object.entries(losses)) {
+        it(`rejects renewals and starts after losing ${loss}`, async () => {
+          const claim = await database().agentTurnClaim.findUniqueOrThrow({
+            where: { threadId },
+          });
+          expect(
+            await turns.renew(
+              threadId,
+              'running',
+              { fence: claim.fence },
+              computer,
+            ),
+          ).toMatchObject({ isHeld: true });
+          await revoke();
+          await expect(
+            turns.renew(threadId, 'running', { fence: claim.fence }, computer),
+          ).resolves.toMatchObject({ isHeld: false });
+          await claims.release({
+            threadId,
+            turnId: 'running',
+            organizationId: member.organizationId,
+            fence: claim.fence,
+          });
+          await expect(
+            turns.start(
+              threadId,
+              { deviceName: 'Mac', installKey, turnId: 'next' },
+              computer,
+            ),
+          ).rejects.toThrow();
+        });
+        it(`blocks permission acceptance and delivery after losing ${loss}`, async () => {
+          await ask('waiting');
+          await ask('answered');
+          expect(await answer('answered')).toEqual({ isAccepted: true });
+          await revoke();
+          expect(await answer('waiting')).toEqual({ isAccepted: false });
+          expect((await answers()) ?? []).toEqual([]);
+          expect(await shown()).toEqual([]);
+        });
+      }
+      it('drops queued messages and rejects new ones after brand access ends', async () => {
+        await claims.release({
+          organizationId: member.organizationId,
+          threadId,
+          turnId: 'running',
+          fence: (
+            await database().agentTurnClaim.findUniqueOrThrow({
+              where: { threadId },
+            })
+          ).fence,
+        });
+        expect(await send('before')).toEqual({ status: 'waiting' });
+        await losses.brand();
+        expect((await devices.checkIn(computer, credential)).messages).toEqual(
+          [],
+        );
+        expect((await send('after')).status).toBe('refused');
+      });
+      it('rejects a claim renewal from a different login of the same owner', async () => {
+        const { key } = await signIn();
+        const claim = await database().agentTurnClaim.findUniqueOrThrow({
+          where: { threadId },
+        });
+        await expect(
+          turns.renew(
+            threadId,
+            'running',
+            { fence: claim.fence },
+            { ...computer, apiKeyId: key.id },
+          ),
+        ).resolves.toMatchObject({ isHeld: false });
+      });
+      it('does not answer or deliver after a stop request', async () => {
+        await ask('waiting');
+        await ask('answered');
+        await answer('answered');
+        await claims.requestStop({
+          organizationId: member.organizationId,
+          threadId,
+          turnId: 'running',
+        });
+        expect(await answer('waiting')).toEqual({ isAccepted: false });
+        expect(await answers()).toEqual([]);
+      });
+      it('does not answer an offline computer while the longer claim still exists', async () => {
+        await ask('waiting');
+        await database().agentDevice.update({
+          where: { id: deviceId },
+          data: { lastSeenAt: new Date(0) },
+        });
+        expect(await answer('waiting')).toEqual({ isAccepted: false });
       });
 
       it('carries one answer back until the computer closes it', async () => {
@@ -397,7 +723,7 @@ describe.skipIf(!connectionString)(
         expect(await answers()).toEqual(expected);
         expect(await answers()).toEqual(expected);
 
-        await permissions.close({ ...member, credential }, 'p1');
+        await permissions.close({ ...computer, credential }, 'p1');
         expect(await answers()).toEqual([]);
         expect(await shown()).toEqual([]);
         expect(await read('p1')).toMatchObject({ command: null, title: '' });
@@ -444,14 +770,13 @@ describe.skipIf(!connectionString)(
       });
 
       it('refuses to ask in a thread of another organization', async () => {
-        const other = await createMember();
+        const { computer: other } = await setUpComputer(await createMember());
         const session = await devices.openRemoteControl(other, {
           deviceName: 'Mac',
           installKey: randomUUID(),
           isTurningOn: true,
         });
         if (!session.isOn) throw new Error('Remote control is off');
-
         await expect(
           permissions.open(
             { ...other, credential: session.credential },
