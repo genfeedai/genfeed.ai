@@ -110,25 +110,25 @@ describe.each([
 
 // During hydration React can stop these events at the root before it
 // replaces the server-rendered textarea.
-it.each(['Make ', 'Make a'])(
-  'keeps "%s" when hydration intercepts the edit',
-  async (prefix) => {
-    const intercept = (event: Event) => event.stopPropagation();
-    for (const type of ['focusin', 'input']) {
-      container.addEventListener(type, intercept, true);
-    }
-    await userEvent.type(field(), prefix);
-    container.removeEventListener('focusin', intercept, true);
-    container.removeEventListener('input', intercept, true);
-    redrawPage();
+it.each([
+  ['Make ', 'a reel'],
+  ['Make a', ' reel'],
+])('keeps "%s" when hydration intercepts the edit', async (prefix, rest) => {
+  const intercept = (event: Event) => event.stopPropagation();
+  for (const type of ['focusin', 'input']) {
+    container.addEventListener(type, intercept, true);
+  }
+  await userEvent.type(field(), prefix);
+  container.removeEventListener('focusin', intercept, true);
+  container.removeEventListener('input', intercept, true);
+  redrawPage();
 
-    expect(field()).toHaveFocus();
-    expect(field()).toHaveValue(prefix);
-    await userEvent.keyboard('Make a reel'.slice(prefix.length) + '{Enter}');
-    expect(field()).toHaveValue('Make a reel');
-    expect(onSend).toHaveBeenCalledOnce();
-  },
-);
+  expect(field()).toHaveFocus();
+  expect(field()).toHaveValue(prefix);
+  await userEvent.keyboard(`${rest}{Enter}`);
+  expect(field()).toHaveValue('Make a reel');
+  expect(onSend).toHaveBeenCalledOnce();
+});
 
 it('keeps composition Enter separate from send across hydration', () => {
   const prompt = field();
