@@ -23,6 +23,27 @@ function runHook(hook: string, command: string, cwd: string, qa = '') {
   });
 }
 
+describe('pinned Biome launcher', () => {
+  it.each([
+    'bunx biome check --write src/a.ts',
+    'git diff --stat && bunx --bun biome lint src/a.ts',
+    'git status\nbunx biome format src/a.ts',
+  ])('redirects an unpinned invocation: %s', (command) => {
+    const result = runHook('pre-bash-guard.py', command, ROOT);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('bun run biome');
+  });
+
+  it.each([
+    'bun run biome check --write src/a.ts',
+    'bunx vitest run src/a.test.ts',
+    'echo "use bun run biome instead of bunx biome"',
+    'bunx biome-plugin check',
+  ])('allows %s', (command) => {
+    expect(runHook('pre-bash-guard.py', command, ROOT).status).toBe(0);
+  });
+});
+
 describe('clean-install hook exception', () => {
   it.each(guardedCommands)(
     '%s keeps its guard when the session leaves the checkout',

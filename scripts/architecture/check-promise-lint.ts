@@ -125,7 +125,7 @@ export function compareToBaseline(
       if (count > allowed) {
         violations.push({
           kind: 'grown',
-          message: `${file}: ${count - allowed} new ${ruleId} hit(s) (${count} found, ${allowed} baselined). Await it, return it, or give it a rejection handler; \`void\` is for a call that cannot reject. Run \`bunx biome lint --only=nursery/${ruleId} ${file}\` for the lines.`,
+          message: `${file}: ${count - allowed} new ${ruleId} hit(s) (${count} found, ${allowed} baselined). Await it, return it, or give it a rejection handler; \`void\` is for a call that cannot reject. Run \`bun run biome lint --only=nursery/${ruleId} ${file}\` for the lines.`,
         });
       }
     }

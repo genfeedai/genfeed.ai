@@ -346,7 +346,7 @@ to accept the new version before your next contribution. Commits do not need a
 Use package names from each workspace's `package.json`:
 
 ```bash
-bunx biome check --write <changed-paths>
+bun run biome check --write <changed-paths>
 bunx turbo run lint --filter=@genfeedai/<workspace>
 bunx turbo run type-check --filter=@genfeedai/<workspace>
 bunx turbo run test --filter=@genfeedai/<workspace>
