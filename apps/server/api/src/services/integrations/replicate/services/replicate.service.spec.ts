@@ -2,9 +2,11 @@ import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-pro
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import inputSchema from '@api/services/prompt-builder/builders/replicate/fixtures/kling-v4.5-preview.input.json';
+import { ReplicatePromptBuilder } from '@api/services/prompt-builder/builders/replicate-prompt.builder';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { isCloudDeployment } from '@genfeedai/config';
-import { AgentFailureReason } from '@genfeedai/contracts';
+import { AgentFailureReason, ModelCategory } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -387,6 +389,77 @@ describe('ReplicateService', () => {
         AgentFailureReason.INSUFFICIENT_CREDITS,
       );
       expect(loggerService.error).toHaveBeenCalled();
+    });
+  });
+
+  describe('approved video model from https://replicate.com/kwaivgi/kling-v4.5-preview/api/schema', () => {
+    const model = 'kwaivgi/kling-v4.5-preview';
+    const start = 'https://cdn.test/start.jpg';
+    const end = 'https://cdn.test/end.png';
+
+    it.each([
+      [3, '480p'],
+      [10, '1080p'],
+      [45, '1080p'],
+    ] as const)(
+      'submits the selected frames and native sound direction at %is %s',
+      async (duration, resolution) => {
+        const { service, configService } = createHarness();
+        const input = new ReplicatePromptBuilder(configService).buildPrompt(
+          model,
+          {
+            modelCategory: ModelCategory.VIDEO,
+            modelInputSchema: inputSchema,
+            width: 1080,
+            height: 1920,
+            duration,
+            resolution,
+            isAudioEnabled: true,
+            sounds: ['waves'],
+            speech: 'Come aboard.',
+            references: [start],
+            endFrame: end,
+            prompt: 'A boat',
+          },
+          'A boat',
+        );
+        await service.generateTextToVideo(model, input);
+        expect(predictionsCreate).toHaveBeenCalledWith({
+          model,
+          input: {
+            start_image: start,
+            end_image: end,
+            duration,
+            resolution,
+            aspect_ratio: '9:16',
+            prompt: 'A boat\nSound: waves\nDialogue: Come aboard.',
+          },
+        });
+      },
+    );
+
+    it.each([
+      { duration: 2 },
+      { duration: 46 },
+      { duration: 4.5 },
+      { resolution: '720p' },
+      { aspectRatio: '4:3' },
+      { endFrame: end },
+      { references: [start, end] },
+    ])('refuses unsupported controls before dispatch %j', (params) => {
+      const { configService } = createHarness();
+      expect(() =>
+        new ReplicatePromptBuilder(configService).buildPrompt(
+          model,
+          {
+            modelCategory: ModelCategory.VIDEO,
+            modelInputSchema: inputSchema,
+            prompt: 'A boat',
+            ...params,
+          },
+          'A boat',
+        ),
+      ).toThrow();
     });
   });
 

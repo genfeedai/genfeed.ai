@@ -2205,6 +2205,7 @@ describe('AgentMediaGenerationToolHandler generateVideo', () => {
       {
         type: 'video',
         endFrame: 'end-frame-1',
+        aspectRatio: '21:9',
         model: 'minimax/h3',
         prompt: 'Continue the movement',
         references: ['image-reference-1'],
@@ -2217,6 +2218,7 @@ describe('AgentMediaGenerationToolHandler generateVideo', () => {
     expect(gateway.generateVideo).toHaveBeenCalledWith({
       body: expect.objectContaining({
         endFrame: 'end-frame-1',
+        aspectRatio: '21:9',
         model: 'minimax/h3',
         references: ['image-reference-1'],
         resolution: '2K',

@@ -1986,6 +1986,66 @@ describe('StudioPlaygroundComposer', () => {
     ).toBeInTheDocument();
   });
 
+  describe('a video approved from the Replicate registry', () => {
+    const model = {
+      category: ModelCategory.VIDEO,
+      key: 'kwaivgi/kling-v4.5-preview',
+      label: 'Kling 4.5 Preview',
+      provider: ModelProvider.REPLICATE,
+      lifecycle: ModelLifecycle.AVAILABLE,
+      isActive: true,
+      hasEndFrame: true,
+      hasSpeech: true,
+      hasAudioToggle: false,
+      resolutions: ['480p', '1080p'],
+      defaultResolution: '1080p',
+    };
+    function renderVideo() {
+      render(
+        <StudioPlaygroundComposer
+          {...baseProps}
+          models={[model] as IModel[]}
+          prompt="A boat crosses the bay"
+          settings={{
+            ...settings,
+            modelKey: model.key,
+            duration: 10,
+            resolution: '480p',
+          }}
+          type="video"
+        />,
+      );
+    }
+
+    it('offers the end frame alongside the start frame in Add context', async () => {
+      renderVideo();
+      fireEvent.pointerDown(
+        screen.getByRole('button', { name: 'Add context' }),
+      );
+      expect(
+        await screen.findByRole('menuitem', { name: 'Start frame' }),
+      ).toBeVisible();
+      expect(screen.getByRole('menuitem', { name: 'End frame' })).toBeVisible();
+    });
+
+    it('quotes the submitted resolution with native sound even when the saved toggle is off', () => {
+      estimateMocks.resolve.withImplementation(
+        () => ({ credits: 74, status: 'estimated' }),
+        renderVideo,
+      );
+      expect(estimateMocks.resolve.mock.lastCall?.[0]).toMatchObject({
+        category: 'video',
+        modelKey: model.key,
+        duration: 10,
+        resolution: '480p',
+        isAudioEnabled: true,
+      });
+      expect(
+        screen.getByText('Uses about 62% of your remaining usage'),
+      ).toBeVisible();
+    });
+  });
+
   it('offers start and end frames in Auto video', async () => {
     advancedModeMocks.isAdvancedMode = false;
     render(
