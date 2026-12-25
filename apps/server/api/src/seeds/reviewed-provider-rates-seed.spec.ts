@@ -1,5 +1,6 @@
 import { projectModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import {
+  MEDIA_OFFER_REGISTRATIONS,
   seedProviderOfferAssociations,
   seedProviderOfferRegistrations,
 } from '@api/seeds/model-provider-offers.seed';
@@ -687,6 +688,16 @@ describe('direct-provider (HeyGen, ElevenLabs) rate sheet entries', () => {
     );
     return { create, prisma, profile };
   }
+
+  it.each(MEDIA_OFFER_REGISTRATIONS)(
+    'ships a reviewed contract for $endpoint',
+    async ({ endpoint, schema, provider }) => {
+      const { create, profile } = await seededProfile(endpoint);
+      expect(create.provider).toBe(provider);
+      expect(create.inputSchema.properties).toEqual(schema.properties);
+      expect(profile.reviewedPricing?.rates.length).toBeGreaterThan(0);
+    },
+  );
 
   it('registers the priced HeyGen Video 1 contract for first frames and dialogue', async () => {
     const fal = await seededProfile('heygen/heygen-video/text-to-video');

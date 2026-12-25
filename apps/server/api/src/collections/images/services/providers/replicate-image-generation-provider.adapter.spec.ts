@@ -103,6 +103,28 @@ describe('ReplicateImageGenerationProviderAdapter', () => {
     adapter = new ReplicateImageGenerationProviderAdapter(replicate);
   });
 
+  it('marks a routed image accepted even if saving its provider id fails', async () => {
+    let accepted = false;
+    const provider = await adapter.prepare(
+      buildRequest({
+        isRoutedOffer: true,
+        onExternalJobCreated: async () => {
+          throw new Error('failed to persist prediction');
+        },
+      }),
+    );
+    await expect(
+      provider.generate(() => {
+        accepted = true;
+      }),
+    ).rejects.toThrow('failed to persist prediction');
+    expect(accepted).toBe(true);
+    expect(predictions.get('pred-1')).toMatchObject({
+      status: 'starting',
+      polledWith: [],
+    });
+  });
+
   it('runs a platform prediction locally and polls it for the outputs', async () => {
     await expect(run()).resolves.toEqual({
       externalId: 'pred-1',

@@ -91,6 +91,41 @@ describe('AgentGenerationEstimateService parity with charging', () => {
       prompt_enhancement: 'disabled',
     });
   });
+  it('prepares Gemini Omni Flash first frame before comparing offers', async () => {
+    const modelKey = 'fal/google/gemini-omni-flash';
+    validateModelForOrg.mockResolvedValue({
+      key: modelKey,
+      category: 'video',
+      provider: 'fal',
+      endpoint: 'google/gemini-omni-flash/v1.2/text-to-video',
+      isActive: true,
+    });
+    const quoteSnapshotByKey = vi.fn().mockResolvedValue({ credits: 74 });
+    const estimator = new AgentGenerationEstimateService(
+      { selectModel } as never,
+      { validateModelForOrg } as never,
+      { warn: vi.fn(), error: vi.fn() } as never,
+      { quoteSnapshotByKey } as never,
+      { buildPrompt } as never,
+      testMediaTaskModel(),
+    );
+    const frame = 'https://example.org/a.png';
+    await estimator.estimate({
+      category: 'video',
+      modelKey,
+      organizationId: 'org-1',
+      prompt: 'He says "Hello".',
+      duration: 10,
+      resolution: '1080p',
+      referenceUrls: [frame],
+    });
+    expect(quoteSnapshotByKey.mock.calls[0]?.[1].providerInput).toEqual({
+      duration: 10,
+      resolution: '1080p',
+      prompt: 'He says "Hello".',
+      image_url: frame,
+    });
+  });
   it('prepares Kling 4.5 frames and draft resolution before comparing offers', async () => {
     const modelKey = 'fal/kling/v4.5-preview/text-to-video';
     validateModelForOrg.mockResolvedValue({

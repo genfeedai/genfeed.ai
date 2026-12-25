@@ -644,7 +644,8 @@ export class AgentGenerationEstimateService {
       const endpoint = getFalEndpointFromModelKey(model.endpoint ?? modelKey);
       const prepareNative =
         modelKey === MODEL_KEYS.FAL_KLING_V4_5_PREVIEW ||
-        modelKey === MODEL_KEYS.FAL_HEYGEN_VIDEO;
+        modelKey === MODEL_KEYS.FAL_HEYGEN_VIDEO ||
+        modelKey === MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH;
       if (
         provider === 'fal' &&
         (prepareNative ||
@@ -668,9 +669,14 @@ export class AgentGenerationEstimateService {
             promptParams: prepareNative
               ? {
                   resolution: input.resolution,
-                  ...(modelKey === MODEL_KEYS.FAL_HEYGEN_VIDEO &&
+                  ...((modelKey === MODEL_KEYS.FAL_HEYGEN_VIDEO ||
+                    modelKey === MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH) &&
                   (input.referenceUrls?.length ?? 0) > 1
-                    ? { reference_images: input.referenceUrls }
+                    ? {
+                        [modelKey === MODEL_KEYS.FAL_HEYGEN_VIDEO
+                          ? 'reference_images'
+                          : 'image_urls']: input.referenceUrls,
+                      }
                     : {}),
                   aspect_ratio: input.aspectRatio,
                   ...providerInput,

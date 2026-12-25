@@ -210,7 +210,8 @@ export interface PreparedImageGenerationProvider {
   additionalPlaceholderFailureLabel: string;
   completionKind: ImageGenerationCompletionKind;
   failureLabel: string;
-  generate(): Promise<ImageGenerationProviderResult>;
+  /** Mark acceptance before persisting a prediction id or polling it. */
+  generate(onAccepted?: () => void): Promise<ImageGenerationProviderResult>;
   outputStrategy: ImageGenerationOutputStrategy;
   trackAdditionalOutputsInResponse: boolean;
 }

@@ -1,4 +1,4 @@
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { KLING_45_OFFER, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type {
   ModelBillableCompletionInput,
   ModelBillableCompletionQuote,
@@ -73,24 +73,75 @@ const QUANTITY_BACKED_SELECTORS = {
 // A provider list-price refresh does not authorize changing an existing
 // customer tariff. Apply the previous conversion basis only to the exact
 // published unit prices, never to unrelated models or bespoke rates.
+const CUSTOMER_UNIT_PRICES = [
+  {
+    keys: [
+      MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
+      KLING_45_OFFER.executionModelKey,
+      'kling/v4.5-preview/text-to-video',
+      'kling/v4.5-preview/image-to-video',
+    ],
+    providers: ['fal'],
+    unit: 'second',
+    tiers: [
+      ['480p', 0.066, 0.049],
+      ['1080p', 0.246, 0.197],
+    ],
+  },
+  {
+    keys: [MODEL_KEYS.FAL_HEYGEN_VIDEO],
+    providers: ['fal', 'heygen'],
+    unit: 'second',
+    tiers: [
+      ['768p', 0.035, 0.02],
+      ['1080p', 0.075, 0.06],
+      ['2k', 0.075, 0.06],
+    ],
+  },
+  {
+    keys: [MODEL_KEYS.REPLICATE_MINIMAX_H3],
+    providers: ['fal'],
+    unit: 'second',
+    tiers: [['768P', 0.06, 0.08]],
+  },
+  {
+    keys: [MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA],
+    providers: ['fal'],
+    unit: 'output',
+    tiers: [[undefined, 0.0398, 0.039]],
+  },
+  {
+    keys: [MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH],
+    providers: ['replicate'],
+    unit: 'second',
+    tiers: [
+      ['360p', 0.035, 0.0273],
+      ['720p', 0.105, 0.0819],
+      ['1080p', 0.155, 0.1229],
+      ['4k', 0.31, 0.2457],
+    ],
+  },
+] as const;
+
 function customerPricing(
   model: ModelBillablePricingProfile,
   pricing: NonNullable<ModelBillablePricingProfile['reviewedPricing']>,
 ) {
-  if (model.key !== MODEL_KEYS.FAL_HEYGEN_VIDEO) return pricing;
+  const basis = CUSTOMER_UNIT_PRICES.find(
+    (row) =>
+      row.keys.some((key) => key === model.key) &&
+      row.providers.some((provider) => provider === model.provider),
+  );
+  if (!basis) return pricing;
   return {
     ...pricing,
     rates: pricing.rates.map((rate) => {
-      if (rate.unit !== 'second' || rate.component !== 'output') return rate;
-      const resolution = rate.when.resolution;
-      if (resolution === '768p' && rate.unitPriceUsd === 0.035)
-        return { ...rate, unitPriceUsd: 0.02 };
-      if (
-        (resolution === '1080p' || resolution === '2k') &&
-        rate.unitPriceUsd === 0.075
-      )
-        return { ...rate, unitPriceUsd: 0.06 };
-      return rate;
+      if (rate.component !== 'output' || rate.unit !== basis.unit) return rate;
+      const tier = basis.tiers.find(
+        ([resolution, expense]) =>
+          resolution === rate.when.resolution && expense === rate.unitPriceUsd,
+      );
+      return tier ? { ...rate, unitPriceUsd: tier[2] } : rate;
     }),
   };
 }

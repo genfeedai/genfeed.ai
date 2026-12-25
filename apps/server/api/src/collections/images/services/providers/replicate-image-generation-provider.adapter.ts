@@ -68,7 +68,7 @@ export class ReplicateImageGenerationProviderAdapter
       additionalPlaceholderFailureLabel: 'Replicate',
       completionKind: 'poll-multiple',
       failureLabel: 'ReplicateService generateImage',
-      generate: async () => {
+      generate: async (onAccepted) => {
         const generationId =
           request.isRoutedOffer || request.isCompletionAwaitedByCaller
             ? await this.replicateService.generateTextToImage(
@@ -91,6 +91,7 @@ export class ReplicateImageGenerationProviderAdapter
         if (!generationId) {
           throw new Error('No generation ID returned from Replicate');
         }
+        onAccepted?.();
         await request.onExternalJobCreated?.(generationId);
         // Cloud + public webhook URL: leave completion to the Replicate
         // webhook (finishGeneration polls the DB). Local SaaS

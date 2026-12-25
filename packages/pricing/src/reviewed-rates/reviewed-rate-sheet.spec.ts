@@ -53,6 +53,48 @@ function profileFor(
 
 describe('reviewed rate sheet', () => {
   it.each([
+    ['480p', 0.66, 74],
+    ['1080p', 2.46, 296],
+  ] as const)(
+    'records current Kling 4.5 fal expense at %s without changing settlement',
+    (resolution, expense, credits) => {
+      for (const endpoint of [
+        'kling/v4.5-preview/text-to-video',
+        'kling/v4.5-preview/image-to-video',
+      ]) {
+        const row = findReviewedRateSheetEntry('fal', endpoint);
+        if (!row) throw new Error('missing fal tariff');
+        for (const key of [
+          MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
+          'kwaivgi/kling-v4.5-preview',
+          endpoint,
+        ]) {
+          const quote = quoteModelBillablePricing(
+            { ...profileFor(row), key },
+            {
+              modelKey: key,
+              provider: 'fal',
+              duration: 10,
+              selectors: { resolution },
+            },
+            1.5,
+            '2026-12-31T00:00:00Z',
+          );
+          if (quote.status !== 'priced') throw new Error(quote.reason);
+          expect(quote.snapshot.providerCostUsd).toBeCloseTo(expense);
+          expect(quote.snapshot.credits).toBe(credits);
+          expect(
+            quoteModelBillableCompletion(quote.snapshot, {
+              completedOutputs: 1,
+              successfulRequests: 1,
+            }),
+          ).toMatchObject({ status: 'priced', credits });
+        }
+      }
+    },
+  );
+
+  it.each([
     ['480p', 0.2, 30],
     ['768p', 0.35, 30],
     ['1080p', 0.75, 90],
