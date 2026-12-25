@@ -3,6 +3,7 @@ import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import {
   analyticsAccountPeriodSeriesSql,
   analyticsAccountTopPostsSql,
+  analyticsEntityCurrentSql,
   analyticsPeriodEngagementSql,
   analyticsPeriodGrowthSeriesSql,
   analyticsPeriodPlatformComparisonSql,
@@ -255,6 +256,59 @@ describe.skipIf(!connectionString)('period measurements on PostgreSQL', () => {
     expect(analysis.topPlatforms).toMatchObject([
       { postCount: 2, totalViews: 60 },
     ]);
+  });
+
+  it('rates X posts by impressions everywhere and YouTube by views', async () => {
+    for (const id of ['x-video', 'x-text', 'youtube']) {
+      await post(id, '2026-01-02');
+    }
+    await snapshot('x-video', 2, 12, 80);
+    await snapshot('x-text', 2, null, 20);
+    await snapshot('youtube', 2, 100, 900);
+    await client.query(`UPDATE posts SET platform = 'youtube' WHERE id = 'youtube';
+      UPDATE post_analytics SET platform = 'YOUTUBE' WHERE "postId" = 'youtube';
+      UPDATE post_analytics SET "totalLikes" = CASE "postId"
+        WHEN 'x-video' THEN 4 WHEN 'x-text' THEN 4 ELSE 10 END`);
+    const service = analyticsService();
+    const rates = (rows: Record<string, unknown>[], key: string) =>
+      Object.fromEntries(
+        rows.map((row) => [
+          row[key],
+          Number(row.engagement_rate ?? row.avg_engagement_rate),
+        ]),
+      );
+    const expected = { 'x-text': 20, 'x-video': 5, youtube: 10 };
+
+    expect(
+      rates(await run(analyticsAccountTopPostsSql(account)), 'post_id'),
+    ).toEqual(expected);
+    const top = await service.getTopContent(
+      '2026-01-02',
+      '2026-01-04',
+      20,
+      AnalyticsMetric.VIEWS,
+      'brand',
+      undefined,
+      'org',
+    );
+    expect(
+      Object.fromEntries(top.map((row) => [row.postId, row.engagementRate])),
+    ).toEqual(expected);
+    expect(
+      rates(await run(analyticsPeriodPlatformComparisonSql(scope)), 'platform'),
+    ).toEqual({ TWITTER: 8, YOUTUBE: 10 });
+    const [brand] = await run(
+      analyticsEntityCurrentSql({
+        ...dates,
+        column: Prisma.sql`"brandId"`,
+        entityIds: ['brand'],
+        includePlatforms: false,
+      }),
+    );
+    expect(Number(brand.avg_engagement_rate)).toBe(9);
+    const [totals] = await run(analyticsPeriodTotalsSql(scope));
+    expect(Number(totals.rate_exposures)).toBe(200);
+    expect(Number(totals.total_views)).toBe(112);
   });
 
   it('executes the real ranked-post endpoint query with the same account and date scope', async () => {

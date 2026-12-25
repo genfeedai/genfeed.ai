@@ -51,6 +51,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
+import { engagementExposure } from '@genfeedai/contracts/analytics';
 import type {
   AnalyticsPersistenceContext,
   BreakoutPublicationSourceInput,
@@ -355,10 +356,11 @@ export class PostAnalyticsService extends BaseService<
       totalViewsIncrement: metrics.totalViews - (yDoc?.totalViews || 0),
     };
 
-    // Calculate engagement rate against views, falling back to impressions when
-    // video views are unavailable (e.g. text/image X posts).
-    const exposureDenominator =
-      metrics.totalViews > 0 ? metrics.totalViews : (metrics.impressions ?? 0);
+    const exposureDenominator = engagementExposure({
+      impressions: metrics.impressions,
+      platform,
+      views: metrics.totalViews,
+    });
     const engagementRate =
       exposureDenominator > 0
         ? ((metrics.totalLikes +

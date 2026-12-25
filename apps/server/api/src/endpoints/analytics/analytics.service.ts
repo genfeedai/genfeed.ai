@@ -274,12 +274,13 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     const totalSaves = Number(row?.total_saves ?? 0);
     const totalShares = Number(row?.total_shares ?? 0);
     const totalViews = Number(row?.total_views ?? 0);
+    const rateExposures = Number(row?.rate_exposures ?? 0);
     const totalEngagement =
       totalLikes + totalComments + totalShares + totalSaves;
 
     return {
       avg_engagement_rate:
-        totalViews > 0 ? (totalEngagement / totalViews) * 100 : 0,
+        rateExposures > 0 ? (totalEngagement / rateExposures) * 100 : 0,
       ...row,
       total_comments: totalComments,
       total_engagement: totalEngagement,
@@ -478,7 +479,7 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       ${analyticsPostPeriodSql({ startDate, endDate, brandFilter, orgFilter, platformFilter })},
       latest_snapshots AS (
         SELECT g.*, g."postId" AS id, g."totalViews" AS effective_views,
-          p."organizationId", p."brandId", 0 AS "engagementRate"
+          p."organizationId", p."brandId"
         FROM post_gains g INNER JOIN posts p ON p.id = g."postId" AND p."isDeleted" = false
       ),
       collected AS (SELECT
@@ -493,9 +494,8 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         pa."totalSaves" AS total_saves,
         pa."totalShares" AS total_shares,
         CASE
-          WHEN pa."engagementRate" > 0 THEN pa."engagementRate"
-          WHEN pa.effective_views > 0
-            THEN ((pa."totalLikes" + pa."totalComments" + pa."totalShares")::float / pa.effective_views) * 100
+          WHEN pa."rateExposures" > 0
+            THEN ((pa."totalLikes" + pa."totalComments" + pa."totalShares")::float / pa."rateExposures") * 100
           ELSE 0
         END AS engagement_rate,
         (pa."totalLikes" + pa."totalComments" + pa."totalShares" + pa."totalSaves") AS total_engagement,
