@@ -1118,7 +1118,7 @@
     "removed": {
       "title": "Auf {platform} entfernt",
       "titleGeneric": "Auf allen Kanälen entfernt",
-      "description": "{platform} hatte diesen Beitrag am {date} nicht mehr. Er erscheint nicht mehr auf Ihren öffentlichen Genfeed-Seiten, seine Aufrufe zählen aber weiter in Ihren Summen. Kehrt der Beitrag auf {platform} zurück, erscheint er auch hier wieder."
+      "description": "Dieser Beitrag war am {date} nicht mehr auf {platform}. Er erscheint nicht mehr auf Ihren öffentlichen Genfeed-Seiten, seine Aufrufe zählen aber weiter in Ihren Summen. Kehrt der Beitrag auf {platform} zurück, erscheint er auch hier wieder."
     },
     "tabsLabel": "Abschnitte des Beitrags",
     "tabs": {

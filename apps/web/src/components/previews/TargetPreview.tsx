@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 import { isTargetLive } from '@/features/posts/shared/release-status.helpers';
 import { useAccountLinks } from '@/features/posts/shared/use-account-links';
 import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draft-label';
-import { useRemovedFromPlatformLabel } from '@/features/posts/shared/use-removed-from-platform-label';
 import type { TargetPreviewProps } from '@/props/ui/previews.props';
 import { buildTargetPreview } from './preview.helpers';
 
@@ -17,7 +16,6 @@ export default function TargetPreview({
 }: TargetPreviewProps) {
   const translate = useTranslations('ui.platformPreview');
   const providerDraftLabel = useProviderDraftLabel();
-  const removedLabel = useRemovedFromPlatformLabel();
   const accountLinks = useAccountLinks(
     hasAccountLinks && props.credential.externalHandle?.trim()
       ? props.credential
@@ -25,14 +23,13 @@ export default function TargetPreview({
   );
   const isPublished = isTargetLive(props.target);
   const isDelivered = props.target.isProviderDraft === true;
+  // Whatever surrounds the card says that its network lost the post.
   const isRemoved = Boolean(props.target.removedFromPlatformAt);
   const statusLabel = isDelivered
     ? providerDraftLabel(props.target.platform)
-    : isRemoved
-      ? removedLabel(props.target.platform)
-      : isPublished
-        ? translate('published')
-        : undefined;
+    : isPublished && !isRemoved
+      ? translate('published')
+      : undefined;
   return (
     <PlatformPreview
       accountLinks={hasAccountLinks ? accountLinks : undefined}
@@ -41,7 +38,7 @@ export default function TargetPreview({
       presentation={presentation}
       showValidation={!isPublished && !isDelivered}
       statusLabel={statusLabel}
-      statusTone={isDelivered ? 'info' : isRemoved ? 'warning' : undefined}
+      statusTone={isDelivered ? 'info' : undefined}
       target={buildTargetPreview(props)}
     />
   );

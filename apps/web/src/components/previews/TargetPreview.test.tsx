@@ -108,7 +108,7 @@ describe('TargetPreview', () => {
     expect(screen.queryByText('Published')).not.toBeInTheDocument();
   });
 
-  it('shows a post its network lost as removed, not as published', () => {
+  it('leaves the status off a post its network lost', () => {
     render(
       <TargetPreview
         credential={makeCredential({ platform: CredentialPlatform.INSTAGRAM })}
@@ -120,7 +120,7 @@ describe('TargetPreview', () => {
         })}
       />,
     );
-    expect(screen.getByText('Removed on Instagram')).toBeInTheDocument();
+    expect(screen.queryByText('Removed on Instagram')).not.toBeInTheDocument();
     expect(screen.queryByText('Published')).not.toBeInTheDocument();
   });
 
