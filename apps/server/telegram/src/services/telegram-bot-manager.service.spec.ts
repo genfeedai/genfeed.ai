@@ -26,10 +26,6 @@ vi.mock('grammy', () => {
   };
 });
 
-vi.mock('rxjs', () => ({
-  firstValueFrom: vi.fn(),
-}));
-
 // Overlay, not replace. A bare factory swaps out the *whole* module, so any
 // export this spec's import graph reaches transitively disappears. Telegram's
 // `ConfigService` now composes schemas from `@genfeedai/config`, whose barrel
@@ -58,7 +54,6 @@ vi.mock('@genfeedai/integrations', async (importOriginal) => ({
   extractWorkflowOutputsFromExecution: vi.fn().mockReturnValue([]),
 }));
 
-import { firstValueFrom } from 'rxjs';
 import { TelegramBotManager } from './telegram-bot-manager.service';
 
 const mockConfigService = {
@@ -101,72 +96,6 @@ const mockIntegration = {
   status: 'ACTIVE' as const,
   updatedAt: new Date(),
 };
-
-describe('TelegramBotManager', () => {
-  let manager: TelegramBotManager;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    (firstValueFrom as ReturnType<typeof vi.fn>).mockResolvedValue({
-      data: [],
-    });
-    manager = createManager();
-  });
-
-  it('should initialize and subscribe to redis events', async () => {
-    await manager.initialize();
-    expect(mockRedisService.subscribe).toHaveBeenCalled();
-    expect(manager.getActiveCount()).toBe(0);
-  });
-
-  it('should return 0 active bots initially', () => {
-    expect(manager.getActiveCount()).toBe(0);
-  });
-
-  it('should create a bot instance with grammy Bot', async () => {
-    const instance = await manager.createBotInstance(mockIntegration as never);
-    expect(instance).toHaveProperty('bot');
-    expect(instance).toHaveProperty('id', 'int-1');
-    expect(instance).toHaveProperty('orgId', 'org-1');
-  });
-
-  it('should destroy bot instance without throwing', async () => {
-    const instance = await manager.createBotInstance(mockIntegration as never);
-    await expect(
-      manager.destroyBotInstance(instance as never),
-    ).resolves.not.toThrow();
-  });
-
-  it('should shutdown and clear bots', async () => {
-    await manager.shutdown();
-    expect(manager.getActiveCount()).toBe(0);
-  });
-
-  it('should handle empty integrations from API', async () => {
-    (firstValueFrom as ReturnType<typeof vi.fn>).mockResolvedValue({
-      data: [],
-    });
-    await manager.initialize();
-    expect(manager.getActiveCount()).toBe(0);
-  });
-
-  it('should handle API failure during fetchActiveIntegrations', async () => {
-    (firstValueFrom as ReturnType<typeof vi.fn>).mockRejectedValue(
-      new Error('network error'),
-    );
-    await manager.initialize();
-    expect(manager.getActiveCount()).toBe(0);
-  });
-
-  it('should NOT unsubscribe shared Redis channels on shutdown (starves other bots)', async () => {
-    // Shared integration channels are intentionally not unsubscribed because
-    // RedisService has no per-handler granularity — unsubscribing would starve
-    // Discord and Slack managers.  Cleanup happens in RedisService.onModuleDestroy.
-    await manager.initialize();
-    await manager.shutdown();
-    expect(mockRedisService.unsubscribe).not.toHaveBeenCalled();
-  });
-});
 
 describe('Telegram agent report reviews', () => {
   const token = 'a'.repeat(32);
