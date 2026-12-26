@@ -10,7 +10,6 @@ import type { PrismaFindAllInput } from '@api/shared/services/base/base.service'
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { Prisma } from '@genfeedai/prisma';
-import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
 import { traced } from '@libs/tracing/traced';
 
@@ -326,24 +325,6 @@ export function buildReadableExecutionWhere(
   id: string,
 ): Prisma.WorkflowExecutionWhereInput {
   return buildCancellableExecutionWhere(organizationId, userId, id);
-}
-
-/**
- * Keeps other people's internal runs from a caller limited to some brands: a
- * tool call's run has no brand of its own but stores the tool's answer. Empty
- * for a caller without a brand limit.
- */
-export function buildLimitedCallerRunWhere(
-  organizationId: string,
-  userId: string,
-): Prisma.WorkflowExecutionWhereInput {
-  return getBrandLimit()
-    ? {
-        AND: [
-          { OR: [buildCustomerExecutionWhere(organizationId), { userId }] },
-        ],
-      }
-    : {};
 }
 
 /**

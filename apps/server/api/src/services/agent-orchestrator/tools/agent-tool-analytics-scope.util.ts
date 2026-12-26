@@ -50,11 +50,10 @@ const BRAND_SETUP_TOOLS: ReadonlySet<CuratedActionName> = new Set([
  * Runs a tool for the brands of the person it acts for, the same limit
  * `@AssignedBrandsOnly()` puts on an HTTP route: every query is filtered, named
  * brand or not, and caches other people read are left alone. People who see
- * every brand run unchanged. Somebody with no brand is refused analytics and
- * finds only what belongs to no brand elsewhere.
+ * every brand run unchanged. Somebody with no brand is refused analytics only.
  */
-export const runWithinMemberBrands = traced(
-  'runWithinMemberBrands',
+export const runWithinAnalyticsBrands = traced(
+  'runWithinAnalyticsBrands',
   async (
     brandAccess: BrandAccessService,
     toolName: CuratedActionName,
@@ -77,6 +76,7 @@ export const runWithinMemberBrands = traced(
     if (brandIds.length === 0 && ANALYTICS_TOOLS.has(toolName)) {
       throw new ForbiddenException('No brand is assigned to you');
     }
+    if (allowed.length === 0) return work();
     return runWithBrandLimit(brandIds, work);
   },
 );

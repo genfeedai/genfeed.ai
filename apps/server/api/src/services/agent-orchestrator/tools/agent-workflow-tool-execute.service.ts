@@ -1,4 +1,4 @@
-import { buildLimitedCallerRunWhere } from '@api/collections/workflow-executions/services/workflow-execution-query.util';
+import { buildLimitedCallerRunWhere } from '@api/collections/workflow-executions/services/limited-caller-runs.util';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import type { WorkflowInputVariable } from '@api/collections/workflows/schemas/workflow.schema';
 import { BatchWorkflowExecutionService } from '@api/collections/workflows/services/batch-workflow-execution.service';

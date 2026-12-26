@@ -1,5 +1,5 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
-import { runWithinMemberBrands } from '@api/services/agent-orchestrator/tools/agent-tool-member-brands.util';
+import { runWithinAnalyticsBrands } from '@api/services/agent-orchestrator/tools/agent-tool-analytics-scope.util';
 import type { CuratedActionName } from '@genfeedai/actions';
 import { MemberRole } from '@genfeedai/contracts';
 import {
@@ -35,7 +35,7 @@ async function seenBy(
   brandAccess: BrandAccessService,
   toolName: CuratedActionName,
 ) {
-  const result = await runWithinMemberBrands(
+  const result = await runWithinAnalyticsBrands(
     brandAccess,
     toolName,
     context,
@@ -52,7 +52,7 @@ async function seenBy(
   return result.data;
 }
 
-describe('runWithinMemberBrands', () => {
+describe('runWithinAnalyticsBrands', () => {
   beforeEach(() => {
     runtime.cloud = true;
   });
@@ -111,10 +111,24 @@ describe('runWithinMemberBrands', () => {
     ).resolves.toEqual({ limit: ['brand-a'], sharesCache: false });
   });
 
-  it('shows a member with no assigned brand no brand at all', async () => {
+  it('refuses a member with no assigned brand analytics only', async () => {
     await expect(
       seenBy(brandAccessFor(MemberRole.CREATOR, []), 'get_review_queue'),
-    ).resolves.toEqual({ limit: [], sharesCache: false });
+    ).resolves.toEqual({ limit: undefined, sharesCache: true });
+  });
+
+  it('shows no brand when the request and the member share none', async () => {
+    const seenByKey = (toolName: CuratedActionName) =>
+      runWithBrandLimit(['brand-b'], () =>
+        seenBy(brandAccessFor(MemberRole.CREATOR, ['brand-a']), toolName),
+      );
+
+    await expect(seenByKey('get_review_queue')).resolves.toMatchObject({
+      limit: [],
+    });
+    await expect(seenByKey('get_analytics')).rejects.toThrow(
+      'No brand is assigned to you',
+    );
   });
 
   it.each<CuratedActionName>([
