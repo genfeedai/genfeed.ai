@@ -239,8 +239,8 @@ jobs:
           retention-days: 7
 
   # API E2E full tier — discovery-based coverage for every compatible API E2E
-  # and integration spec. It runs on manual/nightly workflows, never inside the
-  # production workflow_call path, so release deploys remain gated by core.
+  # and integration spec. Pull requests that touch the server run the same tier
+  # from _ci-validation.yml, through the same action.
   e2e-api-full:
     name: API E2E Full
     outputs:
@@ -269,44 +269,11 @@ jobs:
       - name: Setup Bun environment and build packages
         uses: ./.github/actions/build-e2e-packages
 
-      - name: Apply Prisma migrations to test DB
-        run: bun x prisma migrate deploy
-        working-directory: packages/prisma
-
-      # The skill package import concurrency spec migrates its own empty
-      # database and refuses the shared test database.
-      - name: Create disposable skill package import database
-        env:
-          PGPASSWORD: genfeed_local
-        run: psql -h localhost -U genfeed -d test -v ON_ERROR_STOP=1 -c 'CREATE DATABASE genfeed_skill_package_import_test'
-
-      - name: Run API E2E full tier
-        env:
-          SKILL_PACKAGE_IMPORT_TEST_DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/genfeed_skill_package_import_test
-        run: |
-          set -euo pipefail
-          excluded=(
-            --exclude test/integration/proactive-agent-production-turn.integration.spec.ts
-            --exclude test/integration/branded-generation/branded-generation-receipts.integration.spec.ts
-            --exclude test/integration/content-learning/content-learning-runtime.integration.spec.ts
-            --exclude test/integration/content-learning/content-learning-publication-races.integration.spec.ts
-          )
-          env -u PROACTIVE_AGENT_PRODUCTION_TURN_EXCLUSIVE_DB -u BRANDED_GENERATION_TEST_DATABASE_URL bun run --cwd apps/server/api test:e2e:full "${excluded[@]}"
-
-      - name: Check exact shared full partition
+      # The tier itself lives in the action: Core Validation runs the same one on
+      # pull requests that touch the server.
+      - name: Run API E2E full tier and check its partition
         id: partition
-        run: |
-          node --input-type=module -e 'import { verifySharedApiFullPartition } from "./scripts/ci/runtime-acceptance.mjs"; await verifySharedApiFullPartition(process.cwd(), process.env.RUNTIME_ACCEPTANCE_PARTITION_MODE);'
-          echo 'partition=passed' >> "$GITHUB_OUTPUT"
-          echo "mode=$RUNTIME_ACCEPTANCE_PARTITION_MODE" >> "$GITHUB_OUTPUT"
-
-      - name: Upload API E2E full report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: api-e2e-full-report
-          path: apps/server/api/test-results/api-e2e/
-          retention-days: 7
+        uses: ./.github/actions/run-api-e2e-full
 
   # Isolated-DB publish lane — mint, enqueue, fake publish, fail-closed.
   # Nightly + workflow_dispatch only. Never attached to mocked Playwright core
@@ -623,7 +590,7 @@ jobs:
     permissions:
       contents: read
     outputs:
-      result: ${{ steps.complete.outputs.result }}
+      result: ${{ steps.acceptance.outputs.result }}
     services:
       postgres: *e2e-postgres
       redis: *e2e-redis
@@ -664,45 +631,19 @@ jobs:
           test "$remaining_minutes" -ge 1
           echo "minutes=$remaining_minutes" >> "$GITHUB_OUTPUT"
       - name: Setup Bun environment
+        id: setup
         timeout-minutes: ${{ fromJSON(steps.agent-setup-budget.outputs.minutes) }}
         uses: ./.github/actions/setup-bun-env
-      - name: Generate Prisma and build within dedicated setup budget
-        shell: bash
-        run: |
-          set -euo pipefail
-          remaining=$(((300000 + RUNTIME_ACCEPTANCE_JOB_STARTED_MS - $(date +%s%3N)) / 1000))
-          test "$remaining" -gt 0
-          timeout "${remaining}s" bash <<'BUILD'
-            set -euo pipefail
-            export DATABASE_URL="$(node --input-type=module -e 'import { databaseUrl, readPostgresCredentials } from "./scripts/ci/runtime-acceptance.mjs"; process.stdout.write(databaseUrl("test", readPostgresCredentials(process.env)))')"
-            bun run --cwd packages/prisma db:generate
-            bunx turbo run build --filter="./packages/*"
-          BUILD
-          test "$((300000 + RUNTIME_ACCEPTANCE_JOB_STARTED_MS - $(date +%s%3N)))" -gt 0
-      - name: Run serial runtime acceptance
-        env:
-          RUNTIME_ACCEPTANCE_POSTGRES_ID: ${{ job.services.postgres.id }}
-          RUNTIME_ACCEPTANCE_REDIS_ID: ${{ job.services.redis.id }}
-        run: node scripts/ci/runtime-acceptance.mjs agent-production --repo "$ACCEPTANCE_REPO" --state "$ACCEPTANCE_STATE" --candidate-sha "$CANDIDATE_SHA" --control-sha "$CONTROL_SHA"
-      - name: Seal available runtime evidence
-        id: seal
+      # The acceptance itself lives in the action: Core Validation runs the same
+      # one on pull requests that touch the server.
+      - name: Run proactive production turn acceptance
+        id: acceptance
         if: always() && steps.preflight.outputs.prepared == 'true'
-        run: node scripts/ci/runtime-acceptance.mjs seal --repo "$ACCEPTANCE_REPO" --state "$ACCEPTANCE_STATE" --candidate-sha "$CANDIDATE_SHA" --control-sha "$CONTROL_SHA"
-      - name: Retain runtime evidence
-        id: upload
-        if: always() && steps.preflight.outputs.prepared == 'true' && steps.seal.outcome != 'skipped'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: ./.github/actions/run-agent-production-acceptance
         with:
-          name: agent-production-${{ github.sha }}
-          path: |
-            ${{ runner.temp }}/agent-production/public/receipt.json
-            ${{ runner.temp }}/agent-production/public/evidence.json
-          retention-days: 7
-          if-no-files-found: error
-      - name: Confirm checked receipt and evidence upload
-        id: complete
-        if: steps.seal.outputs.result == 'passed' && steps.upload.outcome == 'success'
-        run: echo 'result=passed' >> "$GITHUB_OUTPUT"
+          is-setup-done: ${{ steps.setup.outcome == 'success' }}
+          postgres-id: ${{ job.services.postgres.id }}
+          redis-id: ${{ job.services.redis.id }}
 
   brand-acceptance:
     name: BRAND Receipt and Relocation Acceptance

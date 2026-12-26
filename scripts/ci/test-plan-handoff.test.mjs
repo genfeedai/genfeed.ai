@@ -92,6 +92,36 @@ test('workspace jobs take the plan pools by number and the server leg by name', 
   assert.equal(secondPool.run, false);
 });
 
+test('a planned server suite that ended idle fails the verdict', () => {
+  const suites = [
+    ['API E2E Full', 'Run API E2E full tier and check its partition'],
+    [
+      'Proactive Production Turn Acceptance',
+      'Run proactive production turn acceptance',
+    ],
+  ];
+  const serverLegs = (changedFiles) =>
+    plannedLegs(outputsFor({ changedFiles })).filter(({ job }) =>
+      suites.some(([name]) => name === job),
+    );
+  const legs = serverLegs(['apps/server/api/src/a.ts']);
+  assert.deepEqual(
+    legs.map(({ job, step }) => [job, step]),
+    suites,
+  );
+  assert.deepEqual(serverLegs(['apps/web/src/a.ts']), []);
+
+  const jobs = (conclusion) =>
+    suites.map(([name, step]) => ({
+      name: `Core Validation / ${name}`,
+      conclusion: 'success',
+      steps: [{ name: step, conclusion }],
+    }));
+  assert.deepEqual(findLegProblems(jobs('success'), legs), []);
+  assert.equal(findLegProblems(jobs('skipped'), legs).length, 2);
+  assert.equal(findLegProblems([], legs).length, 2);
+});
+
 test('the full tier plans exactly the jobs the release evidence names', () => {
   // scripts/ci/release-changelog.test.mjs lists these names for the Full Suite.
   const outputs = outputsFor({
@@ -316,6 +346,17 @@ test('preflight rules out nothing the planner would give a job', () => {
         : [],
     });
     const planned = new Set(plannedLegs(outputs).map((leg) => leg.job));
+    assert.equal(
+      mayHaveWork({
+        kind: 'server-suites',
+        slot: '',
+        changedFiles,
+        isChangeRun: true,
+        isHeavy: false,
+      }),
+      planned.has('API E2E Full'),
+      `${changedFiles} server suites`,
+    );
     for (let shard = 1; shard <= 4; shard += 1) {
       if (planned.has(`Test App (shard ${shard}/4)`)) {
         assert.equal(

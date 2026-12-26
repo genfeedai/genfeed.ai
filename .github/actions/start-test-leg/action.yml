@@ -7,7 +7,7 @@ description: >-
 
 inputs:
   kind:
-    description: app, api, workspaces, cloud-tenant-guard, mcp-auth-runtime, spec-typecheck or build
+    description: app, api, workspaces, cloud-tenant-guard, mcp-auth-runtime, server-suites, spec-typecheck or build
     required: true
   slot:
     description: Shard number, workspace pool number or `server`; empty for jobs without legs

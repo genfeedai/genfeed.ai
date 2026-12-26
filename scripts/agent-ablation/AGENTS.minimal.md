@@ -11,7 +11,8 @@ are the rules.
 - Format and lint: `bun run biome check --write <files>`. Never `bunx biome`.
 - Build one package: `bunx turbo run build --filter=@genfeedai/[name]`. Never `bun run build` at
   the root.
-- Before pushing: `bun run preflight` (static checks, affected typecheck, executable contracts).
+- Before pushing: run Biome on the changed files and the focused tests for what you changed.
+  GitHub runs the full checks, and required CI decides the merge.
 
 ## Rules no check owns
 
