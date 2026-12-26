@@ -9,9 +9,7 @@ import {
 import { MCP_SPLIT_TOOLS } from './split-operations';
 
 const WORDS_PATTERN = /\w+/g;
-/** "the generate tool" once its name stands for several tools. */
-const OWN_CALL = /\bits own the (\w+_) tools call(?!\w)/g;
-const DOUBLED_ARTICLE = /\bthe (the [\w ]+? tools)(?: tools?| calls)?(?!\w)/g;
+const TOOLS_ENDING = / tools$/;
 
 const SPLIT_BY_NAME = new Map(
   MCP_SPLIT_TOOLS.map((spec) => [spec.executes, spec]),
@@ -73,9 +71,12 @@ const SPLIT_VALUES = alternatives(
   ),
 );
 
-/** `tool(action=name)`, with the operation of a split tool after it, or `tool`. */
+/**
+ * `tool(action=name)`, with the operation of a split tool after it, or `tool`.
+ * The words around it are part of the match, so only they are ever reworded.
+ */
 const REFERENCE = new RegExp(
-  `(?<!\\w)(?:(${alternatives(MCP_CATALOG_TOOL_NAMES)})\\((?:action=)?([\\w ,]+)\\)(?: (${SPLIT_VALUES})(?!\\w))?|(${NAMED_TOOLS})(?!\\w))`,
+  `(?<!\\w)([Tt]he |its own )?(?:(${alternatives(MCP_CATALOG_TOOL_NAMES)})\\((?:action=)?([\\w ,]+)\\)(?: (${SPLIT_VALUES})(?!\\w))?|(${NAMED_TOOLS})(?!\\w))( tools?| calls?)?(?!\\w)`,
   'g',
 );
 
@@ -103,6 +104,16 @@ function callReference(
   return next === undefined ? reference : `${reference} ${next}`;
 }
 
+/** Fits a reference that stands for several tools between the words around it. */
+function inSentence(lead: string, reference: string, tail: string): string {
+  if (lead === '' || !reference.startsWith('the '))
+    return `${lead}${reference}${tail}`;
+  const several = reference.slice('the '.length);
+  return lead === 'its own '
+    ? `${lead}${several.replace(TOOLS_ENDING, ' tool')}${tail === ' call' ? tail : ''}`
+    : `${lead}${several}`;
+}
+
 function toolReference(name: string): string {
   if (!MCP_CATALOG_TOOL_NAMES.includes(name))
     return separateToolReference(name);
@@ -121,20 +132,22 @@ export function rewriteSeparateToolReferences(
   text: string,
   { onlyCalls = false }: { onlyCalls?: boolean } = {},
 ): string {
-  return text
-    .replace(
-      REFERENCE,
-      (
-        match,
-        merged?: string,
-        selection?: string,
-        next?: string,
-        named?: string,
-      ) => {
-        if (merged && selection) return callReference(merged, selection, next);
-        return named && !onlyCalls ? toolReference(named) : match;
-      },
-    )
-    .replace(OWN_CALL, 'its own $1 tool call')
-    .replace(DOUBLED_ARTICLE, '$1');
+  return text.replace(
+    REFERENCE,
+    (
+      match,
+      lead = '',
+      merged?: string,
+      selection?: string,
+      next?: string,
+      named?: string,
+      tail = '',
+    ) => {
+      if (merged && selection)
+        return inSentence(lead, callReference(merged, selection, next), tail);
+      return named && !onlyCalls
+        ? inSentence(lead, toolReference(named), tail)
+        : match;
+    },
+  );
 }

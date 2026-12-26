@@ -436,4 +436,17 @@ describe('AgentBriefToolHandler.proposeBrief without a card', () => {
       expect(result.data?.note).toContain('not visible');
     },
   );
+
+  it('does not take a yes to the brief as approval of the shots', async () => {
+    const { handler } = build();
+    const result = await handler.proposeBrief(
+      { hook: 'Hook', scenes: [scene('Open'), scene('Show')] },
+      ctx,
+    );
+
+    expect(result.data?.note).toContain(
+      'A plain yes agrees to the brief, not to the shots.',
+    );
+    expect(result.data?.note).toContain('once the person approves that plan');
+  });
 });

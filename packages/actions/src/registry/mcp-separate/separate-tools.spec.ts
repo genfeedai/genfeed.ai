@@ -117,6 +117,12 @@ describe('separate tools', () => {
     }
   });
 
+  it('does not take a yes to a brief as approval of the shots', () => {
+    expect(byName.get('show_creative_brief')?.description).toContain(
+      'A yes to the brief does not approve shots: a video of more than one clip needs a shot plan first, with create_storyboard_video',
+    );
+  });
+
   it('keeps the effect and the price after a plain description', () => {
     const executed = new Map(
       tools.map((tool) => [separateToolExecutes(tool.name), tool]),
@@ -326,6 +332,10 @@ describe('rewriteSeparateToolReferences', () => {
       'Make each one with its own generate_media(action=media) call.',
       'Make each one with its own generate_ tool call.',
     ],
+    [
+      'Plan it with generate_media(action=plan_video) first.',
+      'Plan it with create_storyboard_video first.',
+    ],
     ['Retry control_scheduled_release.', 'Retry the scheduled post tools.'],
   ])('%s', (text, expected) => {
     expect(rewriteSeparateToolReferences(text)).toBe(expected);
@@ -338,5 +348,20 @@ describe('rewriteSeparateToolReferences', () => {
         { onlyCalls: true },
       ),
     ).toBe('My post is about get_content. Next: get_brands');
+  });
+
+  it('leaves the words of a saved text alone', () => {
+    const saved =
+      'We make the the best tools calls, its own the odd_ tools call';
+    expect(rewriteSeparateToolReferences(saved, { onlyCalls: true })).toBe(
+      saved,
+    );
+  });
+
+  it('reads a long text in one pass', () => {
+    const long = 'the the '.repeat(50_000);
+    const start = performance.now();
+    expect(rewriteSeparateToolReferences(long)).toBe(long);
+    expect(performance.now() - start).toBeLessThan(2_000);
   });
 });
