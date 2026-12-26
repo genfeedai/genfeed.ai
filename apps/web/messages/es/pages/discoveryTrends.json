@@ -8,34 +8,18 @@
       "remix": "Remezclar",
       "remixUnavailable": "Remezcla no disponible",
       "saveAd": "Guardar anuncio",
-      "saveBrief": "Guardar brief",
-      "savingBrief": "Guardando el brief…",
-      "selectedAsContext": "Seleccionado como contexto",
       "sendToAgent": "Preguntar al agente",
       "unsaveAd": "Quitar anuncio guardado",
       "useAsContext": "Usar como contexto"
     },
-    "notifications": {
-      "briefSaved": "Brief guardado en Ejecuciones de contenido",
-      "copyPromptFailed": "No se pudo copiar el prompt",
-      "promptCopied": "Prompt copiado",
-      "saveBriefFailed": "No se pudo guardar el brief",
-      "selectBrand": "Selecciona una marca antes de guardar un brief"
-    },
     "select": "Seleccionar {title}",
-    "sourceStatus": {
-      "fallback": "Alternativa guardada",
-      "live": "Fuente en directo"
-    },
     "untitled": "Sin título",
     "metrics": {
       "comments": "comentarios",
       "likes": "me gusta",
-      "mentions": "{count} menciones",
       "shares": "veces compartido",
       "views": "visualizaciones"
     },
-    "rank": "Puesto n.º {rank}",
     "velocityPerHour": "{value}/h",
     "paidBadge": "De pago",
     "provenBadge": "Probado",

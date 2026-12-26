@@ -8,34 +8,18 @@
       "remix": "Remixen",
       "remixUnavailable": "Remix nicht verfügbar",
       "saveAd": "Anzeige speichern",
-      "saveBrief": "Briefing speichern",
-      "savingBrief": "Briefing wird gespeichert…",
-      "selectedAsContext": "Als Kontext ausgewählt",
       "sendToAgent": "Agent fragen",
       "unsaveAd": "Gespeicherte Anzeige entfernen",
       "useAsContext": "Als Kontext verwenden"
     },
-    "notifications": {
-      "briefSaved": "Briefing in Content-Läufen gespeichert",
-      "copyPromptFailed": "Der Prompt konnte nicht kopiert werden",
-      "promptCopied": "Prompt kopiert",
-      "saveBriefFailed": "Das Briefing konnte nicht gespeichert werden",
-      "selectBrand": "Wählen Sie eine Marke, bevor Sie ein Briefing speichern"
-    },
     "select": "{title} auswählen",
-    "sourceStatus": {
-      "fallback": "Gespeicherter Fallback",
-      "live": "Live-Quelle"
-    },
     "untitled": "Ohne Titel",
     "metrics": {
       "comments": "Kommentare",
       "likes": "Gefällt-mir-Angaben",
-      "mentions": "{count} Erwähnungen",
       "shares": "geteilte Inhalte",
       "views": "Aufrufe"
     },
-    "rank": "Rang {rank}",
     "velocityPerHour": "{value}/Std.",
     "paidBadge": "Bezahlt",
     "provenBadge": "Bewährt",

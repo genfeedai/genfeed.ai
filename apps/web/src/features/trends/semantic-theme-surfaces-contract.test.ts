@@ -55,14 +55,4 @@ describe('trends semantic theme surfaces', () => {
     expect(source).toContain('<OptionTileGroup');
     expect(source).not.toContain('!border-white');
   });
-
-  it.each(['shared/trend-content-card.tsx'])(
-    'uses the shared Card for semantic card surfaces in %s',
-    (path) => {
-      const source = readTrends(path);
-
-      expect(source).toContain("import Card from '@ui/card/Card'");
-      expect(source).toContain('<Card');
-    },
-  );
 });
