@@ -38,8 +38,10 @@ export default function AppTopbarFrame({
         <div
           className={cn(
             'flex h-full min-w-0 flex-1 items-center gap-1 md:gap-3',
-            // The panel's header starts right after this row.
-            panel && 'md:pr-3',
+            // The open panel's header starts right after this row. While it is
+            // shut the panel toggles just continue the row.
+            panel &&
+              'md:pr-[min(0.75rem,max(var(--workspace-inspector-width,0px),var(--shell-page-panel-width,0px)))]',
           )}
           data-testid="app-protected-topbar-page"
         >

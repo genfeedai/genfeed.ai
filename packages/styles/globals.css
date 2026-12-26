@@ -218,7 +218,9 @@ body.gf-studio-app {
    same geometry at roughly a tenth of the opacity, because on white a
    dark-mode shadow is a bruise.
    ────────────────────────────────────────────────────────────────────────── */
-/* Animated by the scroll position, so it must be a real length. */
+/* Animated by the scroll position, so it must be a real length. The utilities
+   below set each animation property on its own: Lightning CSS folds a timeline
+   into the `animation` shorthand, which browsers reject. */
 @property --scroll-fade-top {
   syntax: "<length>";
   inherits: false;
@@ -260,7 +262,9 @@ body.gf-studio-app {
     100% 100%,
     0.5rem 100%;
   @supports (animation-timeline: scroll()) {
-    animation: scroll-fade-top linear both;
+    animation-name: scroll-fade-top;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
     animation-timeline: scroll(self);
     animation-range: 0 2rem;
   }
@@ -275,7 +279,9 @@ body.gf-studio-app {
   pointer-events: none;
   background: linear-gradient(to bottom, hsl(var(--background)), transparent);
   @supports (animation-timeline: scroll()) {
-    animation: scroll-fade-reveal linear both;
+    animation-name: scroll-fade-reveal;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
     animation-timeline: scroll(nearest);
     animation-range: 0 2rem;
   }
