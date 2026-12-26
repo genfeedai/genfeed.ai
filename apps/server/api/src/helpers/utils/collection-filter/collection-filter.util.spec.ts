@@ -391,28 +391,16 @@ describe('CollectionFilterUtil', () => {
     const userId = '550e8400-e29b-41d4-a716-446655440001';
     const organizationId = '550e8400-e29b-41d4-a716-446655440002';
 
-    it('builds OR filter when user and organization exist', () => {
-      const result = CollectionFilterUtil.buildOwnershipFilter({
-        organizationId,
-        userId,
-      });
-
-      expect(result).toHaveProperty('OR');
-      expect(result.OR).toHaveLength(2);
-      expect(result).toHaveProperty(['OR', 0, 'userId'], userId);
-      expect(result).toHaveProperty(
-        ['OR', 1, 'organizationId'],
-        organizationId,
-      );
+    it('covers the whole organization when there is one', () => {
+      expect(
+        CollectionFilterUtil.buildOwnershipFilter({ organizationId, userId }),
+      ).toEqual({ organizationId });
     });
 
-    it('returns single condition when only user provided', () => {
-      const result = CollectionFilterUtil.buildOwnershipFilter(
-        { userId },
-        { includeOrganization: false },
-      );
-      expect(result).toHaveProperty('userId');
-      expect((result as Record<string, string>).userId).toBe(userId);
+    it('covers only the user without an organization', () => {
+      expect(CollectionFilterUtil.buildOwnershipFilter({ userId })).toEqual({
+        userId,
+      });
     });
 
     it('returns empty filter when metadata empty', () => {

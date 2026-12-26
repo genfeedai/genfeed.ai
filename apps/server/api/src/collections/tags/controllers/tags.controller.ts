@@ -327,35 +327,19 @@ export class TagsController extends BaseCRUDController<
    * Override the base pipeline to load organization tags or defaults
    */
   public buildFindAllQuery(user: User, query: TagsQueryDto) {
-    // Build OR conditions: global items OR user's org items OR user's items.
-    // Prefer explicit `organization` query (collection style) over session org,
-    // but only when authorized for that tenant.
-    const orConditions: MatchConditions[] = [
-      { organizationId: null, userId: null },
-    ];
-
-    const scope = CollectionFilterUtil.resolveAuthorizedTenantQuery(
-      query,
-      user,
-      getIsSuperAdmin(user),
-    );
-    const organizationId = scope.organizationId;
-
-    if (organizationId) {
-      orConditions.push({
-        organizationId,
-      });
-    }
-
-    if (user.userId ?? user.id) {
-      orConditions.push({ userId: user.userId ?? user.id });
-    }
+    const scope = CollectionFilterUtil.resolveListOrganizationId(query, user);
 
     const matchConditions: MatchConditions = {
       isDeleted: query.isDeleted ?? false,
       ...(query.category && { category: query.category }),
       ...(scope.brandId ? { brandId: scope.brandId } : {}),
-      OR: orConditions,
+      // The shared default tags and the organization's own tags.
+      OR: [
+        { organizationId: null, userId: null },
+        ...(scope.organizationId
+          ? [{ organizationId: scope.organizationId }]
+          : []),
+      ],
     };
 
     // Add search condition (searches across label, key, description)
