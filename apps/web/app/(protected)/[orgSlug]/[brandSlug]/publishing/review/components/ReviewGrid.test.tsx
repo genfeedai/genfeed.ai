@@ -78,6 +78,25 @@ describe('ReviewGrid', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('shows the performance label for a public linked post', () => {
+    const item = {
+      ...mockItems[0],
+      postStatus: 'public',
+      postTotalViews: 1400,
+    };
+    render(
+      <ReviewGrid
+        activeItem={item}
+        isActioning={false}
+        items={[item]}
+        selectedIds={new Set()}
+        {...baseHandlers}
+      />,
+    );
+
+    expect(screen.getByText('Winning')).toBeInTheDocument();
+  });
+
   it('selects the item from the row and links the title to the post page', () => {
     render(
       <ReviewGrid

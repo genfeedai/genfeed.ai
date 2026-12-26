@@ -1,4 +1,7 @@
-import { normalizePostDocument } from '@api/collections/posts/services/post-document-projection.util';
+import {
+  normalizePostDocument,
+  projectPostState,
+} from '@api/collections/posts/services/post-document-projection.util';
 import {
   PostStatus,
   PostVisibility,
@@ -14,6 +17,19 @@ const capturedPost = {
 };
 
 describe('normalizePostDocument', () => {
+  it('uses the same status on narrow reads and full captures with unknown visibility', () => {
+    const fields = {
+      externalId: 'published-post',
+      publicationDate: new Date(),
+      publishedAt: null,
+      targetExecutionState: TargetExecutionState.PUBLISHED,
+      visibility: null,
+    };
+    const full = normalizePostDocument({ ...capturedPost, ...fields });
+    expect(full.visibility).toBeNull();
+    expect(projectPostState(fields).status).toBe(full.status);
+  });
+
   it.each([
     {
       visibility: 'public',
