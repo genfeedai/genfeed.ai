@@ -1,9 +1,9 @@
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import {
   CredentialsService,
-  extractReconnectCredentialIdFromWarmupSignals,
   type PendingOAuthCredential,
 } from '@api/collections/credentials/services/credentials.service';
+import { extractReconnectCredentialIdFromWarmupSignals } from '@api/collections/credentials/utils/oauth-connect-intent.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import { FacebookInboxService } from '@api/services/integrations/facebook/services/facebook-inbox.service';

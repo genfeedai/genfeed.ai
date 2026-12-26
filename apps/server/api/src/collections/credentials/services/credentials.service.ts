@@ -30,12 +30,14 @@ import {
 } from '@api/collections/credentials/utils/connected-handle-match.util';
 import { patchCredentialIfUnchanged } from '@api/collections/credentials/utils/credential-conditional-patch.util';
 import {
+  accountlessConnectionData,
   hashOAuthRequestToken,
   REAPED_PENDING_CREDENTIAL_DATA,
   requireCredentialRelationId,
 } from '@api/collections/credentials/utils/credential-persistence.util';
 import { emitCredentialConnectionSettled } from '@api/collections/credentials/utils/credential-profile-event.util';
 import { createAndAttachCredentialTag } from '@api/collections/credentials/utils/credential-tag.util';
+import { OAUTH_CONNECT_INTENT_STORAGE_KEY } from '@api/collections/credentials/utils/oauth-connect-intent.util';
 import {
   buildPendingOAuthFilter,
   claimedPendingOAuthFilter,
@@ -76,29 +78,6 @@ import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 
 export type { ResolveBrandAccountOptions } from '@api/collections/credentials/credential.types';
-
-/** Reconnect intent lives on warmupSignals, never in the OAuth state nonce. */
-const OAUTH_CONNECT_INTENT_STORAGE_KEY = 'oauthConnectIntent';
-
-function readPlainRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-/** Recover the reconnect-intent credential id stored on a pending credential, if any. */
-export function extractReconnectCredentialIdFromWarmupSignals(
-  warmupSignals: unknown,
-): string | undefined {
-  const intent = readPlainRecord(
-    readPlainRecord(warmupSignals)[OAUTH_CONNECT_INTENT_STORAGE_KEY],
-  );
-  const candidate = intent.reconnectCredentialId;
-
-  return typeof candidate === 'string' && candidate.trim().length > 0
-    ? candidate
-    : undefined;
-}
 
 /** Postgres reports a partial-unique collision as Prisma error P2002. */
 function isUniqueConstraintViolation(error: unknown): boolean {
@@ -870,11 +849,7 @@ export class CredentialsService
     return this.prepareConnectedAccount(credentialId, organizationId, profile);
   }
 
-  /**
-   * Persist a login the provider bound to no account: it reads ads as the
-   * person and has no channel, so `externalId` stays empty. A row that already
-   * holds another account is refused, because clearing it would lose a channel.
-   */
+  /** Persist a login the provider bound to no account, such as ads only. */
   async connectWithoutAccount(
     credentialId: string,
     organizationId: string,
@@ -886,18 +861,11 @@ export class CredentialsService
     if (!credential) {
       throw new Error(`Credential ${credentialId} not found`);
     }
-    if (credential.externalId && credential.externalId !== person.id) {
-      throw new ValidationException(
-        'This connection already holds an account. Connect again to add another login.',
-      );
-    }
 
-    return this.patch(credential.id, {
-      ...connection,
-      externalId: null,
-      externalName: person.name || person.id,
-      isConnected: true,
-    });
+    return this.patch(
+      credential.id,
+      accountlessConnectionData(credential, person, connection),
+    );
   }
 
   private async prepareConnectedAccount(

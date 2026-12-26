@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
+import { ValidationException } from '@api/exceptions/validation.exception';
 
 /**
  * Columns that describe *this connection* rather than *this account*. When a
@@ -70,4 +71,27 @@ export function pickCarriedConnectionColumns(
     },
     {},
   );
+}
+
+/**
+ * What a login bound to no account writes: it reads ads as the person and has
+ * no channel, so `externalId` stays empty. A row that already holds another
+ * account is refused, because clearing it would lose a channel.
+ */
+export function accountlessConnectionData(
+  credential: { externalId?: string | null },
+  person: { id: string; name: string },
+  connection: Record<string, unknown>,
+): Record<string, unknown> {
+  if (credential.externalId && credential.externalId !== person.id) {
+    throw new ValidationException(
+      'This connection already holds an account. Connect again to add another login.',
+    );
+  }
+  return {
+    ...connection,
+    externalId: null,
+    externalName: person.name || person.id,
+    isConnected: true,
+  };
 }

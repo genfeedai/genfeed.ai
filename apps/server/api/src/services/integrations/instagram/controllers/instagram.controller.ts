@@ -4,11 +4,9 @@ import {
   ConnectCredentialDto,
   CreateCredentialVerifyDto,
 } from '@api/collections/credentials/dto/create-credential.dto';
-import {
-  CredentialsService,
-  extractReconnectCredentialIdFromWarmupSignals,
-} from '@api/collections/credentials/services/credentials.service';
+import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { throwIfOAuthCallbackError } from '@api/collections/credentials/utils/oauth-callback-error.util';
+import { extractReconnectCredentialIdFromWarmupSignals } from '@api/collections/credentials/utils/oauth-connect-intent.util';
 import {
   claimOAuthVerifyCredential,
   verifiedOAuthState,
