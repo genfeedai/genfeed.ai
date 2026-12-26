@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CompleteOnboardingOptions } from '@/features/onboarding/props/complete-onboarding.props';
 import { useCompleteOnboarding } from './use-complete-onboarding.hook';
 
 const mocks = vi.hoisted(() => ({
@@ -62,6 +63,18 @@ vi.mock('@services/organization/users.service', () => ({
 }));
 
 describe('useCompleteOnboarding', () => {
+  /** Finishes onboarding and returns the pages the user was sent to. */
+  async function finish(options?: CompleteOnboardingOptions) {
+    const visited: string[] = [];
+    vi.stubGlobal('location', {
+      ...window.location,
+      assign: (href: string) => visited.push(href),
+    });
+    const { result } = renderHook(() => useCompleteOnboarding());
+    await result.current(options);
+    return visited;
+  }
+
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.patch.mockReset();
@@ -74,6 +87,8 @@ describe('useCompleteOnboarding', () => {
     mocks.billing = false;
     localStorage.setItem('gf_onboarding_brand_domain', 'acme.co');
   });
+  afterEach(() => vi.unstubAllGlobals());
+
   it('keeps onboarding open when the authenticated completion write fails', async () => {
     mocks.patch.mockRejectedValue(new Error('network'));
     const { result } = renderHook(() => useCompleteOnboarding());
@@ -90,108 +105,74 @@ describe('useCompleteOnboarding', () => {
   });
   it('writes nothing when a finished user replays onboarding', async () => {
     mocks.isCompleted = true;
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
-    const { result } = renderHook(() => useCompleteOnboarding());
-    await result.current();
+    expect(await finish()).toEqual([APP_ROUTES.AGENT.ROOT]);
     expect(mocks.patch).not.toHaveBeenCalled();
     expect(mocks.reload).not.toHaveBeenCalled();
-    expect(assign).toHaveBeenCalledTimes(1);
-    vi.unstubAllGlobals();
   });
-  it('lands on the Agent homepage by default', async () => {
-    mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
-    const { result } = renderHook(() => useCompleteOnboarding());
-    await result.current();
-    expect(assign).toHaveBeenCalledWith('/acme/main/agent');
-    vi.unstubAllGlobals();
-  });
-  it('lands on Agent for a cloud organization with nothing released', async () => {
-    mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
-    mocks.settings = {
-      hasOrganizationBilling: true,
-      isReleasePreviewEnabled: false,
-      releasedItemIds: [],
-    };
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
-    const { result } = renderHook(() => useCompleteOnboarding());
-    await result.current();
-    expect(assign).toHaveBeenCalledWith('/acme/main/agent');
-    vi.unstubAllGlobals();
-  });
-  it('falls back to Workspace when the platform agent flag is off', async () => {
-    mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
-    mocks.flags = { agent: false };
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
-    const { result } = renderHook(() => useCompleteOnboarding());
-    await result.current();
-    expect(assign).toHaveBeenCalledWith('/acme/main/workspace/overview');
-    vi.unstubAllGlobals();
-  });
-  it('lands on the draft posts when asked to', async () => {
-    mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
-    const { result } = renderHook(() => useCompleteOnboarding());
-    await result.current({ isLandingOnDrafts: true });
-    expect(assign).toHaveBeenCalledWith(
-      '/acme/main/publishing/posts?status=draft',
-    );
-    vi.unstubAllGlobals();
+  it('marks the user as onboarded and clears the saved answers', async () => {
+    await finish();
+    expect(mocks.patch).toHaveBeenCalledWith({ isOnboardingCompleted: true });
+    expect(localStorage.getItem('gf_onboarding_brand_domain')).toBeNull();
   });
   it('falls back to the Agent homepage when the brand slugs are not known yet', async () => {
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
-    const { result } = renderHook(() => useCompleteOnboarding());
-    await result.current({ isLandingOnDrafts: true });
-    expect(assign).toHaveBeenCalledWith(APP_ROUTES.AGENT.ROOT);
-    vi.unstubAllGlobals();
+    expect(await finish({ isLandingOnDrafts: true })).toEqual([
+      APP_ROUTES.AGENT.ROOT,
+    ]);
   });
-  it('sends a Cloud organization that never paid to the plan choice', async () => {
-    mocks.billing = true;
-    mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
-    mocks.getBootstrap.mockResolvedValue({
-      access: { isSuperAdmin: false, isNeverPaid: true },
+
+  describe('with a known brand', () => {
+    const drafts = '/acme/main/publishing/posts?status=draft';
+
+    beforeEach(() => {
+      mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
     });
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
-    const { result } = renderHook(() => useCompleteOnboarding());
-    await result.current({ isLandingOnDrafts: true });
-    expect(assign).toHaveBeenCalledWith(APP_ROUTES.ONBOARDING.PLANS);
-    vi.unstubAllGlobals();
-  });
-  it('lands an unpaid organization in its drafts once the onboarding offered the payment', async () => {
-    mocks.billing = true;
-    mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
-    mocks.getBootstrap.mockResolvedValue({
-      access: { isSuperAdmin: false, isNeverPaid: true },
+
+    it('lands on the Agent homepage by default', async () => {
+      expect(await finish()).toEqual(['/acme/main/agent']);
     });
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
-    const { result } = renderHook(() => useCompleteOnboarding());
-    await result.current({ isLandingOnDrafts: true, isPlanChoiceSeen: true });
-    expect(assign).toHaveBeenCalledWith(
-      expect.stringMatching(/^\/acme\/main\/publishing\/posts/),
-    );
-    vi.unstubAllGlobals();
-  });
-  it('sends a paying Cloud organization straight to its drafts', async () => {
-    mocks.billing = true;
-    mocks.brand = { organization: { slug: 'acme' }, slug: 'main' };
-    mocks.getBootstrap.mockResolvedValue({
-      access: { isSuperAdmin: false, isNeverPaid: false },
+    it('lands on Agent for a cloud organization with nothing released', async () => {
+      mocks.settings = {
+        hasOrganizationBilling: true,
+        isReleasePreviewEnabled: false,
+        releasedItemIds: [],
+      };
+      expect(await finish()).toEqual(['/acme/main/agent']);
     });
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
-    const { result } = renderHook(() => useCompleteOnboarding());
-    await result.current({ isLandingOnDrafts: true });
-    expect(assign).toHaveBeenCalledWith(
-      expect.stringMatching(/^\/acme\/main\/publishing\/posts/),
-    );
-    vi.unstubAllGlobals();
+    it('falls back to Workspace when the platform agent flag is off', async () => {
+      mocks.flags = { agent: false };
+      expect(await finish()).toEqual(['/acme/main/workspace/overview']);
+    });
+    it('lands on the draft posts when asked to', async () => {
+      expect(await finish({ isLandingOnDrafts: true })).toEqual([drafts]);
+    });
+
+    it.each([
+      {
+        name: 'sends a Cloud organization that never paid to the plan choice',
+        isNeverPaid: true,
+        isPlanChoiceSeen: false,
+        page: APP_ROUTES.ONBOARDING.PLANS,
+      },
+      {
+        name: 'lands an unpaid organization in its drafts once the onboarding offered the payment',
+        isNeverPaid: true,
+        isPlanChoiceSeen: true,
+        page: drafts,
+      },
+      {
+        name: 'sends a paying Cloud organization straight to its drafts',
+        isNeverPaid: false,
+        isPlanChoiceSeen: false,
+        page: drafts,
+      },
+    ])('$name', async ({ isNeverPaid, isPlanChoiceSeen, page }) => {
+      mocks.billing = true;
+      mocks.getBootstrap.mockResolvedValue({
+        access: { isSuperAdmin: false, isNeverPaid },
+      });
+      expect(
+        await finish({ isLandingOnDrafts: true, isPlanChoiceSeen }),
+      ).toEqual([page]);
+    });
   });
 });

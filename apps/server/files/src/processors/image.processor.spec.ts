@@ -37,176 +37,155 @@ const createJob = (
 
 describe('ImageProcessor', () => {
   let processor: ImageProcessor;
-  let webSocketService: {
-    emitError: ReturnType<typeof vi.fn>;
-    emitSuccess: ReturnType<typeof vi.fn>;
-  };
-  let filesImageToVideoService: {
-    createVideoFromImages: ReturnType<typeof vi.fn>;
-  };
-  let filesKenBurnsEffectService: {
-    applyKenBurnsEffect: ReturnType<typeof vi.fn>;
-  };
-  let filesSplitScreenService: {
-    createSplitScreenVideo: ReturnType<typeof vi.fn>;
-  };
-  let filesPortraitBlurService: {
-    applyPortraitBlur: ReturnType<typeof vi.fn>;
-  };
-  let logger: MockLogger;
+  /** What the browser is told over the websocket, in order. */
+  let events: unknown[][];
+  let run: ReturnType<typeof createRunners>;
+
+  function createRunners() {
+    return {
+      'image-to-video': vi.fn().mockResolvedValue('/tmp/image-video.mp4'),
+      'ken-burns-effect': vi.fn().mockResolvedValue('/tmp/ken-burns.mp4'),
+      'portrait-blur': vi.fn().mockResolvedValue('/tmp/portrait.mp4'),
+      'split-screen': vi.fn().mockResolvedValue('/tmp/split.mp4'),
+    };
+  }
 
   beforeEach(() => {
-    webSocketService = {
-      emitError: vi.fn().mockResolvedValue(undefined),
-      emitSuccess: vi.fn().mockResolvedValue(undefined),
-    };
-    filesImageToVideoService = {
-      createVideoFromImages: vi.fn().mockResolvedValue('/tmp/image-video.mp4'),
-    };
-    filesKenBurnsEffectService = {
-      applyKenBurnsEffect: vi.fn().mockResolvedValue('/tmp/ken-burns.mp4'),
-    };
-    filesSplitScreenService = {
-      createSplitScreenVideo: vi.fn().mockResolvedValue('/tmp/split.mp4'),
-    };
-    filesPortraitBlurService = {
-      applyPortraitBlur: vi.fn().mockResolvedValue('/tmp/portrait.mp4'),
-    };
-    logger = createMockLogger();
-
+    events = [];
+    run = createRunners();
     processor = new ImageProcessor(
-      webSocketService as unknown as WebSocketService,
-      filesImageToVideoService as unknown as FilesImageToVideoService,
-      filesKenBurnsEffectService as unknown as FilesKenBurnsEffectService,
-      filesSplitScreenService as unknown as FilesSplitScreenService,
-      filesPortraitBlurService as unknown as FilesPortraitBlurService,
-      logger,
+      {
+        emitError: async (...args: unknown[]) => {
+          events.push(['error', ...args]);
+        },
+        emitSuccess: async (...args: unknown[]) => {
+          events.push(['success', ...args]);
+        },
+      } as unknown as WebSocketService,
+      {
+        createVideoFromImages: run['image-to-video'],
+      } as unknown as FilesImageToVideoService,
+      {
+        applyKenBurnsEffect: run['ken-burns-effect'],
+      } as unknown as FilesKenBurnsEffectService,
+      {
+        createSplitScreenVideo: run['split-screen'],
+      } as unknown as FilesSplitScreenService,
+      {
+        applyPortraitBlur: run['portrait-blur'],
+      } as unknown as FilesPortraitBlurService,
+      createMockLogger(),
     );
   });
 
-  it('routes image-to-video jobs to the files image-to-video service', async () => {
-    const job = createJob('image-to-video', {
+  const runJob = (name: string, params?: ImageJobData['params']) =>
+    processor.process(
+      createJob(name, params && { params }) as unknown as Job<ImageJobData>,
+    );
+
+  const cases = [
+    {
+      name: 'image-to-video',
+      outputPath: '/tmp/image-video.mp4',
       params: {
-        dimensions: { height: 1920, width: 1080 },
+        dimensions: { height: 1080, width: 1080 },
         images: ['frame-0.jpg'],
         isWatermarkEnabled: true,
         slideText: [{ duration: 3, voiceText: 'Hello' }],
       },
-    });
-
-    const result = await processor.handleImageToVideo(
-      job as unknown as Job<ImageJobData>,
-    );
-
-    expect(filesImageToVideoService.createVideoFromImages).toHaveBeenCalledWith(
-      ['frame-0.jpg'],
-      expect.objectContaining({
-        dimensions: { height: 1920, width: 1080 },
-        isWatermarkEnabled: true,
-        slideText: [{ duration: 3, voiceText: 'Hello' }],
-      }),
-      'ingredient-1',
-    );
-    expect(webSocketService.emitSuccess).toHaveBeenCalledWith(
-      '/ws/images',
-      expect.objectContaining({ outputPath: '/tmp/image-video.mp4' }),
-      'user-1',
-      undefined,
-    );
-    expect(result).toEqual({
-      outputPath: '/tmp/image-video.mp4',
-      success: true,
-    });
-  });
-
-  it('routes Ken Burns jobs to the files Ken Burns service', async () => {
-    const job = createJob('ken-burns-effect', {
+      received: [
+        ['frame-0.jpg'],
+        expect.objectContaining({
+          dimensions: { height: 1080, width: 1080 },
+          isWatermarkEnabled: true,
+          slideText: [{ duration: 3, voiceText: 'Hello' }],
+        }),
+        'ingredient-1',
+      ],
+    },
+    {
+      name: 'ken-burns-effect',
+      outputPath: '/tmp/ken-burns.mp4',
       params: {
         duration: 4,
         fontFamily: 'inter',
         inputPath: '/tmp/input.jpg',
         isClipSelected: true,
       },
-    });
-
-    const result = await processor.handleKenBurnsEffect(
-      job as unknown as Job<ImageJobData>,
-    );
-
-    expect(filesKenBurnsEffectService.applyKenBurnsEffect).toHaveBeenCalledWith(
-      '/tmp/input.jpg',
-      4,
-      'ingredient-1',
-      expect.objectContaining({
-        fontFamily: 'inter',
-        isClipSelected: true,
-      }),
-    );
-    expect(result).toEqual({
-      outputPath: '/tmp/ken-burns.mp4',
-      success: true,
-    });
-  });
-
-  it('routes split-screen jobs to the files split-screen service', async () => {
-    const job = createJob('split-screen', {
-      params: {
-        videos: ['top.mp4', 'bottom.mp4'],
-      },
-    });
-
-    const result = await processor.handleSplitScreen(
-      job as unknown as Job<ImageJobData>,
-    );
-
-    expect(filesSplitScreenService.createSplitScreenVideo).toHaveBeenCalledWith(
-      ['top.mp4', 'bottom.mp4'],
-      'ingredient-1',
-      expect.objectContaining({
-        bottomClip: 'bottom.mp4',
-        topClip: 'top.mp4',
-      }),
-    );
-    expect(result).toEqual({
+      received: [
+        '/tmp/input.jpg',
+        4,
+        'ingredient-1',
+        expect.objectContaining({ fontFamily: 'inter', isClipSelected: true }),
+      ],
+    },
+    {
+      name: 'split-screen',
       outputPath: '/tmp/split.mp4',
-      success: true,
-    });
-  });
-
-  it('routes portrait blur jobs to the files portrait blur service', async () => {
-    const job = createJob('portrait-blur', {
+      params: { videos: ['top.mp4', 'bottom.mp4'] },
+      received: [
+        ['top.mp4', 'bottom.mp4'],
+        'ingredient-1',
+        expect.objectContaining({
+          bottomClip: 'bottom.mp4',
+          topClip: 'top.mp4',
+        }),
+      ],
+    },
+    {
+      name: 'portrait-blur',
+      outputPath: '/tmp/portrait.mp4',
       params: {
         inputPath: '/tmp/landscape.mp4',
         inputType: 'clips',
         videoFile: 'clip-0.mp4',
       },
-    });
+      received: [
+        '/tmp/landscape.mp4',
+        'ingredient-1',
+        expect.objectContaining({
+          inputType: 'clips',
+          videoFile: 'clip-0.mp4',
+        }),
+      ],
+    },
+  ] as const;
 
-    const result = await processor.handlePortraitBlur(
-      job as unknown as Job<ImageJobData>,
-    );
+  it.each(cases)(
+    'runs a $name job and announces its file',
+    async ({ name, outputPath, params, received }) => {
+      const result = await runJob(
+        name,
+        params as unknown as ImageJobData['params'],
+      );
 
-    expect(filesPortraitBlurService.applyPortraitBlur).toHaveBeenCalledWith(
-      '/tmp/landscape.mp4',
-      'ingredient-1',
-      expect.objectContaining({
-        inputType: 'clips',
-        videoFile: 'clip-0.mp4',
-      }),
-    );
-    expect(result).toEqual({
-      outputPath: '/tmp/portrait.mp4',
-      success: true,
-    });
-  });
+      expect(run[name].mock.calls).toEqual([received]);
+      expect(result).toEqual({ outputPath, success: true });
+      expect(events).toEqual([
+        ['success', '/ws/images', result, 'user-1', undefined],
+      ]);
+    },
+  );
+
+  it.each(cases)(
+    'reports a failed $name job and lets the queue see the failure',
+    async ({ name }) => {
+      run[name].mockRejectedValue(new Error('ffmpeg failed'));
+
+      await expect(runJob(name)).rejects.toThrow('ffmpeg failed');
+      expect(events).toEqual([
+        ['error', '/ws/images', 'ffmpeg failed', 'user-1', undefined],
+      ]);
+    },
+  );
 
   it.each(['resize-image', 'unknown-job'])(
     'fails a queued %s job without running it',
     async (name) => {
-      await expect(
-        processor.process(createJob(name) as unknown as Job<ImageJobData>),
-      ).rejects.toThrow(`Unknown image job type: ${name}`);
-      expect(webSocketService.emitSuccess).not.toHaveBeenCalled();
+      await expect(runJob(name)).rejects.toThrow(
+        `Unknown image job type: ${name}`,
+      );
+      expect(events).toEqual([]);
     },
   );
 });

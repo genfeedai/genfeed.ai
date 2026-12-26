@@ -3,7 +3,6 @@
  * Entries may only shrink; see check-mock-interaction-specs.ts.
  */
 export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
-  'apps/web/app/(onboarding)/onboarding/(wizard)/_expert/use-complete-onboarding.hook.test.tsx',
   'apps/web/app/(onboarding)/onboarding/(wizard)/brand/brand-content.behavior.test.tsx',
   // keep: Navigation is the behaviour: each router.replace or push is the redirect the route performs.
   'apps/web/app/(onboarding)/onboarding/(wizard)/page.test.tsx',
@@ -12,7 +11,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/voices/library-voices-page.test.tsx',
   // keep: The hook returns no data: it subscribes to the scoped inbox event and calls back with a debounced refresh and the sync result.
   'apps/web/app/(protected)/[orgSlug]/[brandSlug]/messages/use-messages-realtime.test.ts',
-  'apps/web/app/(protected)/[orgSlug]/[brandSlug]/workspace/use-workspace-task-href.test.ts',
   'apps/web/app/(protected)/[orgSlug]/[brandSlug]/workspace/workspace-task-composer.test.tsx',
   // keep: Navigation is the behaviour: each router.replace or push is the redirect the route performs.
   'apps/web/app/(protected)/[orgSlug]/~/agent/AgentWorkspaceLayoutClient.spec.tsx',
@@ -110,7 +108,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/listening-topics/services/listening-topics.service.spec.ts',
   'apps/server/api/src/collections/long-form-deliveries/services/long-form-deliveries.service.spec.ts',
   // convert: The member lookup scoped to the caller's organization that excludes soft-deleted rows is tenancy, so it needs a real-database test; target: members.controller.postgres.spec.ts.
-  'apps/server/api/src/collections/members/controllers/members.controller.spec.ts',
   'apps/server/api/src/collections/musics/services/music-generation.service.spec.ts',
   'apps/server/api/src/collections/optimizers/services/optimizers-cadence-budget.spec.ts',
   'apps/server/api/src/collections/organizations/controllers/organizations-members.controller.authorization.spec.ts',
@@ -207,8 +204,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/shared/services/shared/shared.service.spec.ts',
   'apps/server/discord/src/services/__tests__/discord-bot-manager.service.spec.ts',
   'apps/server/discord/src/services/discord-bot-manager.commands.spec.ts',
-  'apps/server/discord/src/services/discord-bot-manager.service.spec.ts',
-  'apps/server/files/src/processors/image.processor.spec.ts',
   'apps/server/files/src/processors/video.processor.spec.ts',
   'apps/server/files/src/queues/video-queue.service.spec.ts',
   // keep: A facade whose only behaviour is routing each method to the right sub-service.
