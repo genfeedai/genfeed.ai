@@ -38,6 +38,7 @@ function createPorts(nowDate = new Date('2026-10-01T10:05:00Z')) {
           userId: 'user-1',
         }),
         findFirst: vi.fn().mockResolvedValue(null),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     },
     queueCommentTrigger: vi.fn().mockResolvedValue(undefined),
@@ -66,6 +67,7 @@ describe('ingestInboundSocialMessage', () => {
       where: {
         externalConversationId: 'thread-1',
         isDeleted: false,
+        isInboxVisible: true,
         organizationId: 'org-1',
         platform: 'youtube',
       },
@@ -102,6 +104,39 @@ describe('ingestInboundSocialMessage', () => {
     expect(ports.realtime.emit).not.toHaveBeenCalled();
   });
 
+  it("returns the brand's own reply untouched when a sync reads it back", async () => {
+    const ports = createPorts();
+    const own = { direction: 'outbound', id: 'own-reply' };
+    ports.prisma.socialMessage.findFirst.mockResolvedValue(own);
+    expect(await ingestInboundSocialMessage(input, ports)).toBe(own);
+    expect(ports.prisma.socialConversation.create).not.toHaveBeenCalled();
+    expect(ports.prisma.socialConversation.updateMany).not.toHaveBeenCalled();
+    expect(ports.queueCommentTrigger).not.toHaveBeenCalled();
+    expect(ports.realtime.emit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { claimed: 1, notifications: 1 },
+    { claimed: 0, notifications: 0 },
+  ])(
+    'counts an observed comment as new only for the sync that claims it ($claimed)',
+    async ({ claimed, notifications }) => {
+      const ports = createPorts();
+      const received = { direction: 'inbound', id: 'observed-1' };
+      ports.prisma.socialMessage.create.mockRejectedValue({ code: 'P2002' });
+      ports.prisma.socialMessage.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(received);
+      ports.prisma.socialMessage.updateMany.mockResolvedValue({
+        count: claimed,
+      });
+      expect(await ingestInboundSocialMessage(input, ports)).toBe(received);
+      expect(ports.queueCommentTrigger).toHaveBeenCalledOnce();
+      expect(ports.realtime.emit).toHaveBeenCalledTimes(notifications);
+    },
+  );
+
   it('recovers a concurrent message create without counting the losing write', async () => {
     const ports = createPorts();
     const winner = { id: 'winning-message' };
@@ -111,9 +146,14 @@ describe('ingestInboundSocialMessage', () => {
       .mockResolvedValueOnce(winner);
     expect(await ingestInboundSocialMessage(input, ports)).toBe(winner);
     expect(ports.prisma.socialMessage.findFirst).toHaveBeenLastCalledWith({
+      orderBy: { direction: 'desc' },
       where: {
         externalMessageId: input.externalMessageId,
         isDeleted: false,
+        OR: [
+          { direction: 'inbound' },
+          { brandId: null, direction: 'outbound' },
+        ],
         organizationId: input.organizationId,
         platform: 'youtube',
       },
@@ -153,6 +193,7 @@ describe('ingestInboundSocialMessage', () => {
       where: {
         externalConversationId: input.externalConversationId,
         isDeleted: false,
+        isInboxVisible: true,
         organizationId: input.organizationId,
         platform: 'youtube',
       },

@@ -701,7 +701,8 @@ async function seedMessages(
         unreadCount: brandIndex === 0 ? 2 : 0,
       },
       where: {
-        organizationId_platform_externalConversationId: {
+        organizationId_brandId_platform_externalConversationId: {
+          brandId: brand.id,
           externalConversationId: conversationKey,
           organizationId,
           platform,

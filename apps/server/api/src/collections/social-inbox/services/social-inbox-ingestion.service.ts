@@ -40,6 +40,10 @@ import type {
   YoutubeCommentIngestResult,
 } from '@api/collections/social-inbox/services/social-inbox.types';
 import { SocialInboxProviderError } from '@api/collections/social-inbox/services/social-inbox.types';
+import {
+  type ReceivingAccount,
+  receivedOrOwnReply,
+} from '@api/collections/social-inbox/services/social-inbox-brand-scope.util';
 import { SocialInboxReadStateService } from '@api/collections/social-inbox/services/social-inbox-read-state.service';
 import { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
 import { ingestOwnedYoutubeComments } from '@api/collections/social-inbox/services/youtube-comment-ingestion';
@@ -58,6 +62,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   Platform,
   SocialConversationType,
+  SocialMessageDirection,
   SocialMessageType,
 } from '@genfeedai/contracts';
 import { resolveDirectMessageCapability } from '@genfeedai/helpers';
@@ -119,9 +124,15 @@ export class SocialInboxIngestionService {
           PrismaCredentialPlatform.YOUTUBE,
           credentialId,
         ),
-      findExistingExternalIds: (organizationId, threadIds, commentIds) =>
+      findExistingExternalIds: (
+        organizationId,
+        account,
+        threadIds,
+        commentIds,
+      ) =>
         this.findExistingExternalIds(
           organizationId,
+          account,
           Platform.YOUTUBE,
           threadIds,
           commentIds,
@@ -224,6 +235,7 @@ export class SocialInboxIngestionService {
 
         const existing = await this.findExistingExternalIds(
           scope.organizationId,
+          { brandId: post.brandId, externalId: credential.externalId },
           Platform.INSTAGRAM,
           comments.map((comment) => comment.threadId),
           comments.map((comment) => comment.commentId),
@@ -323,6 +335,7 @@ export class SocialInboxIngestionService {
 
       const existing = await this.findExistingExternalIds(
         scope.organizationId,
+        credential,
         Platform.INSTAGRAM,
         threads.map((thread) => thread.conversationId),
         threads.flatMap((thread) =>
@@ -737,10 +750,12 @@ export class SocialInboxIngestionService {
    * the external ids, replacing the per-item findFirst pair. Org scoping
    * ({ organizationId, isDeleted: false }) is preserved. Returns the rows that
    * already exist keyed by external id so the caller can both count net-new
-   * ingests and skip the per-item lookups for known items entirely.
+   * ingests and skip the per-item lookups for known items entirely. Comments
+   * the brand only observed, and threads outside the inbox, count as new.
    */
   async findExistingExternalIds(
     organizationId: string,
+    account: ReceivingAccount,
     platform: string,
     threadIds: string[],
     commentIds: string[],
@@ -758,13 +773,17 @@ export class SocialInboxIngestionService {
         ? this.prisma.socialConversation.findMany({
             where: scopedWhere(organizationId, {
               externalConversationId: { in: uniqueThreadIds },
+              isInboxVisible: true,
               platform,
             }),
           })
         : Promise.resolve([]),
       uniqueCommentIds.length
         ? this.prisma.socialMessage.findMany({
+            // The last row wins below: the brand's own reply, "outbound".
+            orderBy: { direction: 'asc' },
             where: scopedWhere(organizationId, {
+              ...receivedOrOwnReply(account),
               externalMessageId: { in: uniqueCommentIds },
               platform,
             }),
@@ -805,6 +824,9 @@ export class SocialInboxIngestionService {
     knownMessage: SocialMessageDocument | undefined,
     knownConversation: SocialConversationDocument | undefined,
   ): Promise<string> {
+    if (knownMessage?.direction === SocialMessageDirection.OUTBOUND) {
+      return knownMessage.conversationId;
+    }
     if (knownMessage && knownConversation) {
       await this.queueCommentTrigger(input, knownMessage, knownConversation);
       return knownConversation.id;
@@ -824,8 +846,11 @@ export class SocialInboxIngestionService {
       return;
     }
 
+    // One batch is one account's items.
+    const { accountExternalId, brandId } = items[0].input;
     const existing = await this.findExistingExternalIds(
       organizationId,
+      { brandId, externalId: accountExternalId },
       platform,
       items.map((item) => item.threadId),
       items.map((item) => item.messageId),
@@ -895,6 +920,8 @@ export class SocialInboxIngestionService {
       select: { externalMessageId: true },
       where: scopedWhere(query.organizationId, {
         ...sameAccountWhere(query.credential),
+        // A reply the brand wrote says nothing about how far the sync got.
+        direction: SocialMessageDirection.INBOUND,
         messageType: query.messageType,
         platform: query.platform,
         ...(query.postId === undefined ? {} : { postId: query.postId }),
