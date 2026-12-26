@@ -189,6 +189,7 @@ export function GenerationActionCardStatusPanel({
         </Button>
         <UsageCostNote
           credits={hdOffer.estimatedCredits}
+          maximumCredits={hdOffer.maximumCredits}
           remaining={creditsRemaining}
         />
       </div>

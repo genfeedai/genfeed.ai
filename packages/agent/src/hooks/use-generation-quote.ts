@@ -58,6 +58,8 @@ export function useGenerationQuote(
   const isCurrent = isEnabled && quote?.version === version;
   return {
     estimatedCredits: isCurrent ? quote.credits : null,
+    maximumCredits:
+      isCurrent && quote.isAvailable ? quote.maximumCredits : undefined,
     isEstimateAvailable: isCurrent && quote.isAvailable,
     isEstimatePending: isEnabled && Boolean(input.prompt) && !isCurrent,
     resolvedModelKey: isCurrent && quote.isAvailable ? quote.modelKey : null,

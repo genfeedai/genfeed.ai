@@ -409,6 +409,8 @@ export interface StudioSubmitOptions {
 }
 
 export interface StudioGenerationCostEstimate {
+  estimatedCredits?: number;
+  maximumCredits?: number;
   /** Avatar and voice quotes: a BYOK render holds no platform credits. */
   billingMode?: 'byok' | 'platform';
   credits: number | null;

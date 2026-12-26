@@ -21,6 +21,7 @@ import {
   sweepAbortedCrunDispatches,
 } from '@api/helpers/utils/credits/persist-unsubmitted-crun-abort.util';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
+import { settleReportedUsage } from '@api/helpers/utils/credits/usage-settlement.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isTransientDatabaseFailure } from '@api/shared/utils/transient-database-failure.util';
 import {
@@ -31,7 +32,6 @@ import {
 } from '@genfeedai/contracts';
 import { MEDIA_GENERATION_GROUP_WORKLOAD_TYPE } from '@genfeedai/contracts/constants';
 import type { ModelBillableCompletionInput } from '@genfeedai/contracts/interfaces';
-import { quoteModelBillableCompletion } from '@genfeedai/pricing';
 import { Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -548,10 +548,17 @@ export class GenerationQuoteGroupService {
       )
     )
       return;
-    const completion = quoteModelBillableCompletion(
+    const completion = settleReportedUsage(
       metadata.modelQuote,
       completionInput,
+      metadata.completedArtifacts.map((artifact) => artifact.reportedUnits),
     );
+    if (completion.absorbedCredits)
+      this.logger.warn('Reported generation cost exceeded the hold', {
+        reservationId,
+        organizationId,
+        absorbedCredits: completion.absorbedCredits,
+      });
     if (completion.status === 'unresolved') {
       this.logger.warn(
         'Generation completion quantity is unresolved; retain funding',
@@ -583,6 +590,9 @@ export class GenerationQuoteGroupService {
         metadata: {
           ...metadata,
           ...(completedIds.size === 1 ? { assetId: [...completedIds][0] } : {}),
+          ...(completion.absorbedCredits
+            ? { absorbedCredits: completion.absorbedCredits }
+            : {}),
           completedOutputs: completedCount,
           billableProviderCostUsd: completion.billableProviderCostUsd,
         },

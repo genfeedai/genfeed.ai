@@ -1,7 +1,7 @@
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
+import { settleReportedUsage } from '@api/helpers/utils/credits/usage-settlement.util';
 import { assertWorkflowFundingIdentity } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import type { WorkflowExecutionGenerationBilling } from '@genfeedai/contracts/interfaces/billing';
-import { quoteModelBillableCompletion } from '@genfeedai/pricing';
 import { Prisma } from '@genfeedai/prisma';
 
 interface WorkflowGenerationSettlementOperation {
@@ -11,6 +11,7 @@ interface WorkflowGenerationSettlementOperation {
   billingMode: 'credits' | 'byok';
   phase: 'completed' | 'failed' | 'unsubmitted';
   credits: number;
+  absorbedCredits?: number;
   billableProviderCostUsd: number | null;
   /** The delivered output; null when nothing was delivered. */
   ingredientId: string | null;
@@ -63,6 +64,7 @@ export function calculateWorkflowGenerationSettlement(
     )
       return null;
     let credits = 0;
+    let absorbedCredits: number | undefined;
     let billableProviderCostUsd: number | null =
       evidence.phase === 'completed' && allocation.billingMode === 'byok'
         ? null
@@ -75,10 +77,11 @@ export function calculateWorkflowGenerationSettlement(
         throw new BusinessLogicException(
           'Workflow completed allocation has no frozen quote',
         );
-      const completion = quoteModelBillableCompletion(
-        allocation.quote,
-        evidence.completion,
-      );
+      const { reportedUnits, ...quantities } = evidence.completion;
+      const completion = settleReportedUsage(allocation.quote, quantities, [
+        reportedUnits,
+      ]);
+      absorbedCredits = completion.absorbedCredits;
       if (completion.status === 'unresolved') return null;
       credits = completion.credits;
       billableProviderCostUsd = completion.billableProviderCostUsd;
@@ -91,6 +94,7 @@ export function calculateWorkflowGenerationSettlement(
       billingMode: allocation.billingMode,
       phase: evidence.phase,
       credits,
+      ...(absorbedCredits ? { absorbedCredits } : {}),
       billableProviderCostUsd,
       ingredientId:
         evidence.phase === 'completed'

@@ -100,7 +100,8 @@ export interface McpToolError {
   nextStepUrl?: string;
   errors?: McpToolFieldError[];
   estimatedCredits?: number;
-  /** The price range, when a pending approval's cost has no estimate. */
+  maximumCredits?: number;
+  /** Server wording for a usage ceiling or a variable price. */
   pricingSummary?: string;
   approvalId?: string;
   toolName?: string;
@@ -132,6 +133,7 @@ export type McpPolicyPreview =
 
 export interface McpApprovalCostEstimate {
   estimatedCredits: number | null;
+  maximumCredits?: number;
   pricingSummary?: string;
 }
 
@@ -247,6 +249,9 @@ function compactToolError(error: McpToolError): McpToolError {
     ...(error.estimatedCredits !== undefined
       ? { estimatedCredits: error.estimatedCredits }
       : {}),
+    ...(error.maximumCredits !== undefined
+      ? { maximumCredits: error.maximumCredits }
+      : {}),
     ...(error.pricingSummary ? { pricingSummary: error.pricingSummary } : {}),
   };
 }
@@ -301,6 +306,8 @@ export function mcpJsonRpcError(
 
 function approvalCostNote(estimate?: McpApprovalCostEstimate): string {
   if (!estimate) return '';
+  if (estimate.maximumCredits !== undefined && estimate.pricingSummary)
+    return ` ${estimate.pricingSummary}`;
   if (estimate.estimatedCredits !== null) {
     return ` Estimated cost: ${estimate.estimatedCredits} credits.${estimate.pricingSummary ? ` ${estimate.pricingSummary}` : ''}`;
   }
@@ -325,6 +332,16 @@ export function generateApprovalCostEstimate(
     return {
       estimatedCredits,
       pricingSummary: quote?.pricingSummary ?? describeAvatarVideoPricing(),
+    };
+  if (
+    estimatedCredits !== null &&
+    quote?.maximumCredits !== undefined &&
+    quote.pricingSummary
+  )
+    return {
+      estimatedCredits,
+      maximumCredits: quote.maximumCredits,
+      pricingSummary: quote.pricingSummary,
     };
   return {
     estimatedCredits,
@@ -480,6 +497,9 @@ export function approvalPendingToolResult(
     ...(estimate?.estimatedCredits !== null &&
     estimate?.estimatedCredits !== undefined
       ? { estimatedCredits: estimate.estimatedCredits }
+      : {}),
+    ...(estimate?.maximumCredits !== undefined
+      ? { maximumCredits: estimate.maximumCredits }
       : {}),
     ...(estimate?.pricingSummary
       ? { pricingSummary: estimate.pricingSummary }

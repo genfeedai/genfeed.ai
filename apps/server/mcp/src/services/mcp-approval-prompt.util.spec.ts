@@ -278,6 +278,31 @@ describe('approvalPromptMessage', () => {
 describe('promptForApproval', () => {
   const ctx = context({ envelope: modernEnvelope({ elicitation: {} }) });
 
+  it('shows the server maximum once in the client confirmation', async () => {
+    const codec = createApprovalPromptCodec(SERVICE_KEY, 'caller-token');
+    if (!codec) throw new Error('codec expected');
+    const pricingSummary = 'Up to 174 credits. Unused credits are returned.';
+    const prompt = await promptForApproval(
+      codec,
+      ctx,
+      { args: { type: 'video' }, toolName: 'generate' },
+      {
+        ...pendingResult,
+        structuredContent: {
+          ...pendingResult.structuredContent,
+          estimatedCredits: 174,
+          maximumCredits: 174,
+          pricingSummary,
+        },
+      },
+    );
+    const approval = prompt?.inputRequests?.approval;
+    expect(approval).toMatchObject({
+      params: { message: expect.stringContaining(pricingSummary) },
+    });
+    expect(JSON.stringify(approval)).not.toContain('uses about');
+  });
+
   it('asks the person and signs the approval into the request state', async () => {
     const codec = createApprovalPromptCodec(SERVICE_KEY, 'caller-token');
     if (!codec) throw new Error('codec expected');

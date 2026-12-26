@@ -1,3 +1,4 @@
+import { predictionReceipt } from '@api/helpers/utils/credits/replicate-usage.util';
 import { CacheService } from '@api/services/cache/cache.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { ReplicatePredictionRecord } from '@genfeedai/contracts/interfaces';
@@ -175,6 +176,10 @@ export class ReplicateWebhookVerificationService {
 
     return {
       ...payload,
+      predictionUsage:
+        resourceKind === 'prediction'
+          ? predictionReceipt(prediction)
+          : undefined,
       error: prediction.error,
       output: prediction.output,
       status: prediction.status,

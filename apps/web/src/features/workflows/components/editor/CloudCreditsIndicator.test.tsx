@@ -55,6 +55,18 @@ describe('CloudCreditsIndicator', () => {
     });
   });
 
+  it('shows an estimate for a metered run even at low cost', async () => {
+    mocks.service.getCreditsEstimate.mockResolvedValue({
+      ...price(5),
+      estimatedCredits: 5,
+    });
+    renderBadge();
+    expect(
+      await screen.findByText(
+        'Estimated 5 credits. Price checked again at launch.',
+      ),
+    ).toBeInTheDocument();
+  });
   it('names the share of what is left for the saved workflow', async () => {
     mocks.service.getCreditsEstimate.mockResolvedValue(price(12));
     renderBadge();
