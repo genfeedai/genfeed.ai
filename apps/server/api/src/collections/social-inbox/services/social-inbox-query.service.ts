@@ -123,6 +123,7 @@ export class SocialInboxQueryService {
       where: scopedWhere(scope.organizationId, {
         ...(brandId ? { OR: [{ brandId }, { brandId: null }] } : {}),
         ...hiddenYoutubeWhere('youtube'),
+        isInboxVisible: true,
         ...this.unreadFilter(),
       }),
     });
@@ -189,7 +190,7 @@ export class SocialInboxQueryService {
     const page = boundPage(options.page);
     const where: Prisma.SocialMessageWhereInput = scopedWhere(
       scope.organizationId,
-      { conversationId },
+      { conversationId, isInboxVisible: true },
     );
 
     const [docs, totalDocs] = await Promise.all([
@@ -262,6 +263,7 @@ export class SocialInboxQueryService {
             where: scopedWhere(conversation.organizationId, {
               conversationId: conversation.id,
               id: reference.messageId,
+              isInboxVisible: true,
             }),
           },
           'Social message',
@@ -311,6 +313,7 @@ export class SocialInboxQueryService {
     // conversations from any brand in the organization.
     return scopedWhere(scope.organizationId, {
       id: conversationId,
+      isInboxVisible: true,
     });
   }
 
@@ -339,6 +342,7 @@ export class SocialInboxQueryService {
       scope.organizationId,
       {
         ...(brandId ? { OR: [{ brandId }, { brandId: null }] } : {}),
+        isInboxVisible: true,
       },
     );
 
