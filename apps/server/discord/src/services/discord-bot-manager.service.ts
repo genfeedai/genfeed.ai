@@ -909,13 +909,26 @@ export class DiscordBotManager
     channelId: string,
     message: string,
   ): Promise<string | null> {
-    return sendDiscordChannelMessage(
-      this.bots.get(orgId)?.client,
-      orgId,
-      channelId,
-      message,
-      this.logger,
-    );
+    // Bots are keyed by integration, and only one of an organization's bots
+    // may be a member of the server that owns the channel.
+    const clients = [...this.bots.values()]
+      .filter((bot) => bot.orgId === orgId)
+      .map((bot) => bot.client);
+
+    for (const client of clients.length > 0 ? clients : [undefined]) {
+      const url = await sendDiscordChannelMessage(
+        client,
+        orgId,
+        channelId,
+        message,
+        this.logger,
+      );
+      if (url) {
+        return url;
+      }
+    }
+
+    return null;
   }
 
   // --- API fetch methods ---
