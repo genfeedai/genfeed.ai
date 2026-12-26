@@ -15,6 +15,7 @@ import {
   useHeroCtaRevealed,
 } from '@web-components/topbars/public/useHeroCtaRevealed';
 import { useDeferredIsSignedIn } from '@web-hooks/auth/use-deferred-is-signed-in/use-deferred-is-signed-in';
+import { eventHomeHref } from '@website-src/i18n/event-home';
 import type {
   TopbarCopy,
   TopbarGroupKey,
@@ -59,6 +60,7 @@ import {
   Workflow,
   Zap,
 } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 
 interface TopbarLinkDefinition {
   group: TopbarGroupKey;
@@ -266,6 +268,8 @@ export default function WebsiteTopbar({
   const locale = useMarketingLocale();
   const isSignedIn = useDeferredIsSignedIn();
   const isHeroCtaRevealed = useHeroCtaRevealed();
+  // Translated event pages sit under this bar.
+  const eventHome = eventHomeHref(usePathname());
 
   // The menu's first row: Pricing, then the way back in for a returning
   // visitor at the same level, then the language.
@@ -283,7 +287,7 @@ export default function WebsiteTopbar({
 
   return (
     <TopbarPublic
-      logoHref={localizeHref('/', locale)}
+      logoHref={eventHome ?? localizeHref('/', locale)}
       mobileActions={mobileActions}
       dropdowns={[
         {
