@@ -15,7 +15,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 describe('FacebookController', () => {
   let controller: FacebookController;
-  let facebookService: FacebookService;
 
   const mockUser: User = {
     brandId: testId('brand'),
@@ -24,17 +23,11 @@ describe('FacebookController', () => {
   } as unknown as User;
 
   const mockFacebookService = {
-    createTextPost: vi.fn(),
     exchangeAuthCodeForAccessToken: vi.fn(),
     generateAuthUrl: vi.fn(),
-    getPostAnalytics: vi.fn(),
     getGrantedPermissions: vi.fn(),
-    getUserPages: vi.fn(),
     getUserProfile: vi.fn(),
     listManagedPages: vi.fn().mockResolvedValue([]),
-    schedulePost: vi.fn(),
-    uploadImage: vi.fn(),
-    uploadVideo: vi.fn(),
   };
 
   const mockCredentialsService = {
@@ -107,7 +100,6 @@ describe('FacebookController', () => {
       .compile();
 
     controller = module.get<FacebookController>(FacebookController);
-    facebookService = module.get<FacebookService>(FacebookService);
   });
 
   afterEach(() => {
@@ -528,155 +520,6 @@ describe('FacebookController', () => {
           pageIds: ['999'],
         }),
       ).rejects.toThrow('not available to this Facebook account');
-    });
-  });
-
-  describe('getUserPages', () => {
-    it('should return user Facebook pages', async () => {
-      const pages = [
-        { accessToken: 'token1', id: 'page1', name: 'Page 1' },
-        { accessToken: 'token2', id: 'page2', name: 'Page 2' },
-      ];
-
-      mockFacebookService.getUserPages.mockResolvedValue(pages);
-
-      const result = await controller.getUserPages(mockUser);
-
-      expect(facebookService.getUserPages).toHaveBeenCalledWith(
-        mockUser.organizationId,
-        mockUser.brandId,
-      );
-      expect(result.pages).toEqual(pages);
-    });
-  });
-
-  describe('createPost', () => {
-    it('should create text post', async () => {
-      const body = {
-        message: 'Test post',
-        pageAccessToken: 'token123',
-        pageId: 'page123',
-      };
-
-      const postId = 'post_123';
-      mockFacebookService.createTextPost.mockResolvedValue(postId);
-
-      const result = await controller.createPost(mockUser, body);
-
-      expect(facebookService.createTextPost).toHaveBeenCalledWith(
-        body.pageId,
-        body.pageAccessToken,
-        body.message,
-      );
-      expect(result.postId).toBe(postId);
-    });
-
-    it('should upload image post', async () => {
-      const body = {
-        mediaType: 'image' as const,
-        mediaUrl: 'https://example.com/image.jpg',
-        message: 'Image post',
-        pageAccessToken: 'token123',
-        pageId: 'page123',
-      };
-
-      const postId = 'post_124';
-      mockFacebookService.uploadImage.mockResolvedValue(postId);
-
-      const result = await controller.createPost(mockUser, body);
-
-      expect(facebookService.uploadImage).toHaveBeenCalledWith(
-        body.pageId,
-        body.pageAccessToken,
-        body.mediaUrl,
-        body.message,
-      );
-      expect(result.postId).toBe(postId);
-    });
-
-    it('should upload video post', async () => {
-      const body = {
-        mediaType: 'video' as const,
-        mediaUrl: 'https://example.com/video.mp4',
-        message: 'Video post',
-        pageAccessToken: 'token123',
-        pageId: 'page123',
-      };
-
-      const postId = 'post_125';
-      mockFacebookService.uploadVideo.mockResolvedValue(postId);
-
-      const result = await controller.createPost(mockUser, body);
-
-      expect(facebookService.uploadVideo).toHaveBeenCalledWith(
-        body.pageId,
-        body.pageAccessToken,
-        body.mediaUrl,
-        body.message,
-        body.message,
-      );
-      expect(result.postId).toBe(postId);
-    });
-  });
-
-  describe('schedulePost', () => {
-    it('should schedule a post', async () => {
-      const body = {
-        message: 'Scheduled post',
-        pageAccessToken: 'token123',
-        pageId: 'page123',
-        scheduledTime: '2024-12-31T12:00:00Z',
-      };
-
-      const postId = 'post_126';
-      mockFacebookService.schedulePost.mockResolvedValue(postId);
-
-      const result = await controller.schedulePost(mockUser, body);
-
-      expect(result.postId).toBe(postId);
-    });
-  });
-
-  describe('getPostAnalytics', () => {
-    it('collects the Video node when mediaType is video', async () => {
-      mockFacebookService.getPostAnalytics.mockResolvedValue({ views: 42 });
-      const result = await controller.getPostAnalytics(
-        mockUser,
-        'video',
-        'page-token',
-        'video',
-      );
-      expect(result).toEqual({ views: 42 });
-      expect(facebookService.getPostAnalytics).toHaveBeenCalledWith(
-        'video',
-        'page-token',
-        undefined,
-        true,
-      );
-    });
-
-    it('should return post analytics', async () => {
-      const id = 'post_123';
-      const accessToken = 'token123';
-      const analytics = {
-        comments: 25,
-        reactions: 100,
-        shares: 50,
-      };
-
-      mockFacebookService.getPostAnalytics.mockResolvedValue(analytics);
-
-      const result = await controller.getPostAnalytics(
-        mockUser,
-        id,
-        accessToken,
-      );
-
-      expect(facebookService.getPostAnalytics).toHaveBeenCalledWith(
-        id,
-        accessToken,
-      );
-      expect(result).toEqual(analytics);
     });
   });
 });

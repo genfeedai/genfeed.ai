@@ -1,7 +1,6 @@
 import { WhatsappService } from '@api/services/integrations/whatsapp/services/whatsapp.service';
 import type {
   IWhatsappMessageResponse,
-  IWhatsappMessageStatusResponse,
   IWhatsappSendMessageParams,
   IWhatsappSendTemplateParams,
 } from '@genfeedai/contracts/interfaces';
@@ -409,70 +408,6 @@ describe('WhatsappService', () => {
           url: 'https://messaging.twilio.com/v3/Indicators/Typing.json',
         },
       ]);
-    });
-  });
-
-  describe('getMessageStatus', () => {
-    it('should return message status successfully', async () => {
-      const mockStatusResponse: IWhatsappMessageStatusResponse = {
-        dateCreated: '2024-01-01T00:00:00Z',
-        dateSent: '2024-01-01T00:00:01Z',
-        dateUpdated: '2024-01-01T00:00:02Z',
-        errorCode: null,
-        errorMessage: null,
-        sid: 'SM1234567890abcdef',
-        status: 'delivered',
-      };
-
-      httpService.get.mockReturnValue(
-        of({
-          config: {} as never,
-          data: mockStatusResponse,
-          headers: {},
-          status: 200,
-          statusText: 'OK',
-        }),
-      );
-
-      const result = await service.getMessageStatus('SM1234567890abcdef');
-
-      expect(result).toEqual(mockStatusResponse);
-      expect(httpService.get).toHaveBeenCalledWith(
-        `https://api.twilio.com/2010-04-01/Accounts/${mockAccountSid}/Messages/SM1234567890abcdef.json`,
-        expect.objectContaining({
-          headers: expect.objectContaining({
-            Authorization: expect.stringContaining('Basic'),
-          }),
-        }),
-      );
-      expect(loggerService.log).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          messageSid: 'SM1234567890abcdef',
-          status: 'delivered',
-        }),
-      );
-    });
-
-    it('should throw and log error when message is not found', async () => {
-      const notFoundError = new Error('Message not found');
-      httpService.get.mockReturnValue(throwError(() => notFoundError));
-
-      await expect(service.getMessageStatus('SM_nonexistent')).rejects.toThrow(
-        'Message not found',
-      );
-      expect(loggerService.error).toHaveBeenCalled();
-    });
-
-    it('should throw and log error on network failure', async () => {
-      httpService.get.mockReturnValue(
-        throwError(() => new Error('Network timeout')),
-      );
-
-      await expect(
-        service.getMessageStatus('SM1234567890abcdef'),
-      ).rejects.toThrow('Network timeout');
-      expect(loggerService.error).toHaveBeenCalled();
     });
   });
 });

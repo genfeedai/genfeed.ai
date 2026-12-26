@@ -47,14 +47,14 @@ function handlerFor(
   ) => unknown;
 }
 describe('content tenant read ledger', () => {
-  it('accounts for all 132 actual canonical aliases across 67 controllers', () => {
-    expect(TENANT_READ_CONTENT_ROUTES).toHaveLength(132);
+  it('accounts for all 130 actual canonical aliases across 65 controllers', () => {
+    expect(TENANT_READ_CONTENT_ROUTES).toHaveLength(130);
     expect(new Set(TENANT_READ_CONTENT_ROUTES.map((e) => e.route)).size).toBe(
-      132,
+      130,
     );
     expect(
       new Set(TENANT_READ_CONTENT_ROUTES.map((e) => e.controller)).size,
-    ).toBe(67);
+    ).toBe(65);
     for (const entry of TENANT_READ_CONTENT_ROUTES) {
       const handler = handlerFor(entry);
       expect(Reflect.getMetadata('genfeed.tenantReadPolicy', handler)).toBe(
@@ -224,7 +224,6 @@ import { VideosController } from '@api/collections/videos/controllers/videos.con
 import { VideoProvenanceService } from '@api/collections/videos/services/video-provenance.service';
 import { VisualProjectsController } from '@api/collections/visual-projects/controllers/visual-projects.controller';
 import { AdsResearchController } from '@api/endpoints/ads-research/ads-research.controller';
-import { FacebookController } from '@api/services/integrations/facebook/controllers/facebook.controller';
 import { GoogleAdsController } from '@api/services/integrations/google-ads/controllers/google-ads.controller';
 import { GoogleSearchConsoleController } from '@api/services/integrations/google-search-console/controllers/google-search-console.controller';
 import { MetaAdsController } from '@api/services/integrations/meta-ads/controllers/meta-ads.controller';
@@ -1109,46 +1108,6 @@ describe('selected required-brand data filters', () => {
 });
 
 describe('existing required-brand scalar service arguments', () => {
-  it('Facebook selected pages use target brand and never reuse original brand after selection', async () => {
-    const facebookService = {
-      getUserPages: vi.fn((organizationId: string, brandId: string) =>
-        Promise.resolve(
-          tenantRows.filter(
-            (row) =>
-              row.organizationId === organizationId && row.brandId === brandId,
-          ),
-        ),
-      ),
-    };
-    const controller = instance(FacebookController.prototype, {
-      facebookService,
-      loggerService: logger,
-    });
-    expect(await selectedRead(() => controller.getUserPages(actor))).toEqual({
-      pages: [tenantRows[1]],
-    });
-    expect(facebookService.getUserPages).toHaveBeenLastCalledWith(
-      selectedOrg,
-      selectedBrand,
-    );
-    expect(
-      await runWithTenantReadScope(
-        { organizationId: selectedOrg, isOrganizationOverride: true },
-        () => controller.getUserPages(actor),
-      ),
-    ).toEqual({ pages: [] });
-    expect(facebookService.getUserPages).toHaveBeenLastCalledWith(
-      selectedOrg,
-      '',
-    );
-    expect(await controller.getUserPages(actor)).toEqual({
-      pages: [tenantRows[0]],
-    });
-    expect(facebookService.getUserPages).toHaveBeenLastCalledWith(
-      originalOrg,
-      actor.brandId,
-    );
-  });
   it('viral videos retain selected brand and existing empty-brand zero-data contract', async () => {
     const trendsService = {
       noteBrandRead: vi.fn(),

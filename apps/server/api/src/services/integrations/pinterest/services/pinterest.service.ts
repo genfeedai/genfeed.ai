@@ -506,25 +506,4 @@ export class PinterestService {
   private normalizeMetricName(value: string): string {
     return value.replace(NON_ALPHANUMERIC_CHARS_PATTERN, '').toLowerCase();
   }
-
-  public async searchPins(
-    accessToken: string,
-    query: string,
-  ): Promise<unknown[]> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    try {
-      const response = await firstValueFrom(
-        this.httpService.get(`${this.baseUrl}/search/pins`, {
-          headers: { Authorization: `Bearer ${accessToken}` },
-          params: { query },
-        }),
-      );
-
-      this.loggerService.log(`${url} success`, response.data);
-      return response.data.items || response.data.data || [];
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
-    }
-  }
 }
