@@ -6,6 +6,8 @@ import {
   SocialMessageDirection,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
+import { createBrandLimitExtension } from '@libs/prisma/brand-limit.extension';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
@@ -35,6 +37,10 @@ describe.skipIf(!connectionString)('comment ingestion on PostgreSQL', () => {
   const account = randomUUID();
   const queueCommentTrigger = vi.fn().mockResolvedValue(undefined);
   const inbox = new SocialInboxQueryService(asPrismaService(prisma));
+  /** Like production: holds queries to the brands a limited key names. */
+  const limitedInbox = new SocialInboxQueryService(
+    asPrismaService(prisma.$extends(createBrandLimitExtension())),
+  );
   let id: string;
   let thread: string;
 
@@ -154,6 +160,42 @@ describe.skipIf(!connectionString)('comment ingestion on PostgreSQL', () => {
     expect(
       new Set(queueCommentTrigger.mock.calls.map(([, message]) => message.id)),
     ).toEqual(new Set([stored[0].id]));
+  });
+
+  it('shows a shared account comment only under the brand that received it', async () => {
+    await receive(brandA, account);
+    await receive(brandB, account);
+    const show = async (brandId: string, query: { allBrands?: boolean }) => {
+      const scope = { brandId, organizationId, userId };
+      const { docs } = await limitedInbox.listConversations(scope, {
+        limit: 100,
+        ...query,
+      });
+      const { unreadCount } = await limitedInbox.countUnreadConversations(
+        scope,
+        query,
+      );
+      return {
+        hasUnread: unreadCount > 0,
+        threads: docs.filter((doc) => doc.externalConversationId === thread)
+          .length,
+      };
+    };
+
+    expect(await show(brandA, {})).toEqual({ hasUnread: true, threads: 1 });
+    expect(await show(brandB, {})).toMatchObject({ threads: 0 });
+    // The all-brands view shows it to a member working in brand B as well.
+    expect(await show(brandB, { allBrands: true })).toEqual({
+      hasUnread: true,
+      threads: 1,
+    });
+    // Access limited to brand B never does, whichever view it asks for.
+    await runWithBrandLimit([brandB], async () => {
+      expect(await show(brandB, {})).toMatchObject({ threads: 0 });
+      expect(await show(brandB, { allBrands: true })).toMatchObject({
+        threads: 0,
+      });
+    });
   });
 
   it("receives another brand's reply as a comment of its own", async () => {
