@@ -8,7 +8,9 @@ import { InsightsService } from '@api/collections/insights/services/insights.ser
 import type { ModelsService } from '@api/collections/models/services/models.service';
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
+import { getActionDefinition } from '@genfeedai/actions';
 import { Timeframe, YOUTUBE_APP_ONLY_MESSAGE } from '@genfeedai/contracts';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -25,6 +27,15 @@ type WorkflowActionHandler = (context: {
   provenance?: { executionId: string };
   input: Record<string, unknown>;
 }) => Promise<unknown> | unknown;
+
+const contractFor = (actionId: string) =>
+  compileActionContract(actionId, getActionDefinition(actionId) as never);
+const PROVENANCE = {
+  nodeId: 'node',
+  runId: 'run',
+  workflowId: 'workflow',
+  workflowVersionId: 'version',
+};
 
 describe('InsightsService', () => {
   let service: InsightsService;
@@ -227,6 +238,30 @@ describe('InsightsService', () => {
       expect(delegate.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ select: { id: true }, take: 5 }),
       );
+    });
+
+    it('keeps the YouTube exclusion within the action contracts', async () => {
+      delegate.findMany.mockResolvedValue([]);
+      const request = {
+        isYoutubeExcluded: true,
+        limit: 1,
+        organizationId: 'org-1',
+      };
+      const load = contractFor(INSIGHT_GENERATION_ACTION_IDS.LOAD);
+      load.validateInput({ request }, PROVENANCE);
+
+      const loaded = await workflowActions.get(
+        INSIGHT_GENERATION_ACTION_IDS.LOAD,
+      )?.({ input: { request } });
+
+      expect(loaded).toMatchObject({ isYoutubeExcluded: true });
+      load.validateOutput(loaded, PROVENANCE);
+      expect(() =>
+        contractFor(INSIGHT_GENERATION_ACTION_IDS.GENERATE).validateInput(
+          { plan: loaded },
+          PROVENANCE,
+        ),
+      ).not.toThrow();
     });
 
     const plan = {

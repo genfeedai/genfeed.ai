@@ -1,6 +1,9 @@
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
+import { TwitterResponseMapper } from '@api/services/integrations/twitter/services/twitter-response.mapper';
 import { TwitterPipelineService } from '@api/services/twitter-pipeline/twitter-pipeline.service';
 import { TWITTER_PIPELINE_ACTION_IDS } from '@api/services/twitter-pipeline/twitter-pipeline-workflow-definition';
+import { getActionDefinition } from '@genfeedai/actions';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 
 describe('TwitterPipelineService workflow boundary', () => {
   const runner = {
@@ -450,5 +453,103 @@ describe('TwitterPipelineService draft actions', () => {
         input: { draftContext: { prompt: 'Pick the best replies' } },
       }),
     ).rejects.toBe(error);
+  });
+});
+
+const contractFor = (actionId: string) =>
+  compileActionContract(actionId, getActionDefinition(actionId) as never);
+const PROVENANCE = {
+  nodeId: 'node',
+  runId: 'run',
+  workflowId: 'workflow',
+  workflowVersionId: 'version',
+};
+
+describe('TwitterPipelineService action contracts', () => {
+  const request = {
+    actorUserId: 'user-1',
+    brandId: 'brand-1',
+    organizationId: 'org-1',
+    text: 'Hello',
+    type: 'original' as const,
+  };
+
+  it('accepts a publish request that names who pressed publish', () => {
+    expect(() =>
+      contractFor(
+        TWITTER_PIPELINE_ACTION_IDS.PUBLISH_RESOLVE_CREDENTIAL,
+      ).validateInput({ request }, PROVENANCE),
+    ).not.toThrow();
+    expect(() =>
+      contractFor(TWITTER_PIPELINE_ACTION_IDS.PUBLISH_SEND).validateInput(
+        { credential: { credentialId: 'credential-1' }, request },
+        PROVENANCE,
+      ),
+    ).not.toThrow();
+  });
+
+  it('accepts the structured opportunities the dispatcher returns', async () => {
+    const actions = new Map<string, (context: unknown) => Promise<unknown>>();
+    new TwitterPipelineService(
+      { error: vi.fn(), log: vi.fn() } as never,
+      {} as never,
+      {
+        completeStructured: vi.fn().mockResolvedValue({
+          opportunities: [
+            {
+              reason: 'Fits',
+              suggestedText: 'Short and sharp',
+              tweetIndex: null,
+              type: 'original',
+            },
+          ],
+        }),
+      } as never,
+      {} as never,
+      {} as never,
+      {
+        registerAction: (
+          id: string,
+          handler: (context: unknown) => Promise<unknown>,
+        ) => actions.set(id, handler),
+      } as never,
+    ).onModuleInit();
+
+    const generation = await actions.get(
+      TWITTER_PIPELINE_ACTION_IDS.DRAFT_GENERATE,
+    )?.({ input: { draftContext: { prompt: 'Pick the best replies' } } });
+
+    expect(() =>
+      contractFor(TWITTER_PIPELINE_ACTION_IDS.DRAFT_GENERATE).validateOutput(
+        generation,
+        PROVENANCE,
+      ),
+    ).not.toThrow();
+  });
+
+  it('accepts the tweets the search mapper returns', () => {
+    const tweets = new TwitterResponseMapper().mapSearchResults({
+      data: {
+        data: [
+          {
+            author_id: 'author-1',
+            created_at: '2026-01-01T00:00:00.000Z',
+            id: 'tweet-1',
+            public_metrics: { like_count: 1 },
+            text: 'Shipping beats planning',
+          },
+        ],
+        includes: {
+          users: [{ id: 'author-1', name: 'Alice', username: 'alice' }],
+        },
+      },
+    } as never);
+
+    expect(() =>
+      contractFor(TWITTER_PIPELINE_ACTION_IDS.SEARCH_RECENT).validateOutput(
+        tweets,
+        PROVENANCE,
+      ),
+    ).not.toThrow();
   });
 });
