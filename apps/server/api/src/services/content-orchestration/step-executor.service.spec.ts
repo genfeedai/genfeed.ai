@@ -981,6 +981,54 @@ describe('StepExecutorService', () => {
       vi.unstubAllEnvs();
     });
 
+    it('runs Klein with the requested aspect and the same fixed target on an own key', async () => {
+      mockByokService.resolveApiKey.mockResolvedValue({ apiKey: 'own-key' });
+      mockReplicateService.runModel.mockResolvedValue('pred');
+      mockReplicateService.getPrediction.mockResolvedValue({
+        status: 'succeeded',
+        output: ['https://img.test/image.jpg'],
+      });
+      const result = await service.execute(
+        {
+          model: ImageTaskModel.FLUX_2_KLEIN,
+          type: 'text-to-image',
+          aspectRatio: '9:16',
+        },
+        baseContext,
+      );
+      expect(result).toEqual({
+        contentType: 'image/jpeg',
+        url: 'https://img.test/image.jpg',
+      });
+      expect(mockReplicateService.runModel).toHaveBeenCalledWith(
+        MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B,
+        expect.objectContaining({
+          aspect_ratio: '9:16',
+          output_megapixels: '1',
+          images: [],
+        }),
+        'own-key',
+        undefined,
+        undefined,
+        false,
+      );
+      expect(mockFalService.generateImage).not.toHaveBeenCalled();
+      expect(ledger.charges).toEqual([]);
+    });
+    it('charges the two-credit minimum for the exact hosted Klein input', async () => {
+      mockByokService.resolveApiKey.mockResolvedValue(null);
+      mockReplicateService.runModel.mockResolvedValue('pred');
+      mockReplicateService.getPrediction.mockResolvedValue({
+        status: 'succeeded',
+        output: ['https://img.test/image.jpg'],
+      });
+      await service.execute(
+        { model: ImageTaskModel.FLUX_2_KLEIN, type: 'text-to-image' },
+        baseContext,
+      );
+      expect(ledger.charges).toEqual([2]);
+      expect(ledger.heldCredits()).toBe(0);
+    });
     it.each([
       ['image', imageStep, 8],
       ['music', musicStep, 12],

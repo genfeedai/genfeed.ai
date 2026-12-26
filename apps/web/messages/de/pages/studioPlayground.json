@@ -134,6 +134,7 @@
       "organization": "{model} · Von deiner Organisation festgelegt",
       "personal": "{model} · Deine eigene Wahl"
     },
+    "imageCredits": "{count} Credits",
     "estimateUnavailable": "Schätzung nicht verfügbar",
     "estimatedSeconds": "~{seconds} s",
     "retryCreditBack": "Wiederholung: 25 % zurück",

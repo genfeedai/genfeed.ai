@@ -579,7 +579,7 @@ export class ContentProductionWorkflowService {
 
     return [
       {
-        model: ImageTaskModel.FAL,
+        model: ImageTaskModel.FLUX_2_KLEIN,
         prompt,
         type: 'text-to-image',
       },

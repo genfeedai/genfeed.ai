@@ -1,10 +1,18 @@
 import { ModelsService } from '@api/collections/models/services/models.service';
 import type { SeedanceNativeOutputQuoteEvidence } from '@api/collections/videos/services/seedance-native-output-quote.util';
 import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
+import {
+  type KleinGrants,
+  measureKleinReferences,
+} from '@api/helpers/utils/credits/klein-reference.util';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import { normalizeModelProviderQuoteRequest } from '@api/helpers/utils/credits/model-provider-quote-request.util';
 import { createPricingUnavailableException } from '@api/helpers/utils/credits/pricing-unavailable.util';
-import { isRetiredGenerationModel } from '@genfeedai/contracts/constants';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import {
+  isRetiredGenerationModel,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import type {
   ModelBillablePricingProfile,
   ModelBillableQuoteSnapshot,
@@ -15,6 +23,7 @@ import {
   hashReviewedRateSheetEntry,
   quoteModelBillablePricing,
 } from '@genfeedai/pricing';
+import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -22,7 +31,26 @@ import { Injectable } from '@nestjs/common';
 @Traced()
 @Injectable()
 export class ModelCreditQuoteService {
-  constructor(private readonly modelsService: ModelsService) {}
+  constructor(
+    private readonly modelsService: ModelsService,
+    private readonly files?: FilesClientService,
+    private readonly config?: ConfigService,
+  ) {}
+
+  private async prepareKlein(
+    input: ModelCreditQuoteInput,
+    grants?: KleinGrants,
+  ) {
+    const evidence = await measureKleinReferences(
+      this.modelsService.prisma,
+      this.files,
+      this.config,
+      input.organizationId,
+      input.providerInput?.images,
+      grants,
+    );
+    return { ...input, ...evidence };
+  }
 
   async quoteByKey(
     modelKey: string,
@@ -33,9 +61,14 @@ export class ModelCreditQuoteService {
 
   async quoteSnapshotByKey(
     modelKey: string,
-    input: ModelCreditQuoteInput = {},
+    {
+      kleinGrants,
+      ...input
+    }: ModelCreditQuoteInput & { kleinGrants?: KleinGrants } = {},
     nativeOutput?: SeedanceNativeOutputQuoteEvidence,
   ): Promise<ModelBillableQuoteSnapshot> {
+    if (modelKey === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B)
+      input = await this.prepareKlein(input, kleinGrants);
     const resolved = await this.modelsService.findBillablePricingProfile(
       modelKey,
       input.organizationId,
@@ -131,6 +164,11 @@ export class ModelCreditQuoteService {
       return snapshot;
     }
 
+    if (
+      provider === 'replicate' &&
+      endpoint === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B
+    )
+      input = await this.prepareKlein(input);
     const rateVersion = hashReviewedRateSheetEntry(entry);
     const profile: ModelBillablePricingProfile = {
       cost: 0,

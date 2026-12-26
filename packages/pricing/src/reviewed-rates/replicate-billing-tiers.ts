@@ -1,4 +1,8 @@
-import { stripHtmlTags } from '@genfeedai/contracts/constants';
+import {
+  FLUX_2_KLEIN_OUTPUT_MEGAPIXELS,
+  MODEL_KEYS,
+  stripHtmlTags,
+} from '@genfeedai/contracts/constants';
 import type {
   ProviderBillingUnit,
   ReplicateVariantSelector,
@@ -574,6 +578,39 @@ function uniformModelVariantTitles(
   return uniform;
 }
 
+// Replicate lists two per-MP metrics. Each prediction sends the same images
+// and selects exactly one output size from the endpoint schema.
+function kleinPredictionRates(
+  rates: ReviewedProviderRate[],
+  target: unknown,
+): ReplicateBillingMapping {
+  const options = isJsonObject(target) ? target.enum : undefined;
+  const input = rates.find((rate) => rate.unit === 'input-megapixel');
+  const output = rates.find((rate) => rate.unit === 'megapixel');
+  if (
+    rates.length !== 2 ||
+    !input ||
+    !output ||
+    rates.some((rate) => Object.keys(rate.when).length) ||
+    !Array.isArray(options) ||
+    options.length !== FLUX_2_KLEIN_OUTPUT_MEGAPIXELS.length ||
+    !FLUX_2_KLEIN_OUTPUT_MEGAPIXELS.every((value) => options.includes(value))
+  ) {
+    return { reason: 'unrecognized_klein_prediction_tariff', status: 'failed' };
+  }
+  return {
+    status: 'ok',
+    selectorKeys: ['output_megapixels'],
+    rates: [
+      { ...input, isPerOutput: true },
+      ...FLUX_2_KLEIN_OUTPUT_MEGAPIXELS.map((output_megapixels) => ({
+        ...output,
+        when: { output_megapixels },
+      })),
+    ],
+  };
+}
+
 export function mapReplicateBillingTiers(
   allTiers: unknown[],
   inputProperties: Record<string, unknown>,
@@ -714,6 +751,8 @@ export function mapReplicateBillingTiers(
       }
     }
   }
+  if (endpoint === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B)
+    return kleinPredictionRates(rates, inputProperties.output_megapixels);
   return {
     rates,
     selectorKeys: [...selectorKeys].sort(),

@@ -3,6 +3,7 @@
 import {
   getUsageCostNotice,
   hasSourceDerivedAspect,
+  MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
 import { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
 import type { AgentGenerationQuote } from '@genfeedai/contracts/interfaces/ai/agent-generation-quote.interface';
@@ -117,7 +118,12 @@ export function useStudioSpendQuote(): UseStudioSpendQuoteReturn {
         if (source.kind === 'known' && !source.isByok && source.credits > 0) {
           announceSourceAspect(modelKey);
         }
-        onSubmit();
+        if (
+          source.kind === 'known' &&
+          modelKey === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B
+        ) {
+          onSubmit({ maximumImageCredits: source.isByok ? 0 : source.credits });
+        } else onSubmit();
         return;
       }
 
@@ -167,6 +173,10 @@ export function useStudioSpendQuote(): UseStudioSpendQuoteReturn {
             typeof quote.credits !== 'number' ||
             !Number.isFinite(quote.credits)
           ) {
+            if (quote.unavailableDetail) {
+              notificationsService.error(quote.unavailableDetail);
+              return;
+            }
             reportUnavailable(readReason(quote), {
               key: quote.modelKey ?? pinnedModelKey ?? modelKey,
               models,
@@ -179,7 +189,12 @@ export function useStudioSpendQuote(): UseStudioSpendQuoteReturn {
           if (pinnedModelKey) {
             announceLargeSpend(quote.credits);
           }
-          onSubmit(pinnedModelKey ? { pinnedModelKey } : undefined);
+          if (
+            pinnedModelKey ===
+            MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B
+          )
+            onSubmit({ pinnedModelKey, maximumImageCredits: quote.credits });
+          else onSubmit(pinnedModelKey ? { pinnedModelKey } : undefined);
         } catch (error: unknown) {
           if (controller.signal.aborted) return;
           logger.error('Studio generation price check failed', error);
@@ -196,6 +211,7 @@ export function useStudioSpendQuote(): UseStudioSpendQuoteReturn {
       announceLargeSpend,
       announceSourceAspect,
       getRouterService,
+      notificationsService,
       reportUnavailable,
     ],
   );

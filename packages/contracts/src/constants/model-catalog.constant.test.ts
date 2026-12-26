@@ -524,7 +524,9 @@ describe('UNIFIED_MODEL_CATALOG', () => {
       category: ModelCategory.IMAGE,
       isActive: true,
       isPublic: true,
-      providerCostUsd: 0.01,
+      cost: 2,
+      pricingType: PricingType.PER_MEGAPIXEL,
+      providerCostUsd: 0.001,
     });
     expect(hailuoFast).toMatchObject({
       category: ModelCategory.VIDEO,

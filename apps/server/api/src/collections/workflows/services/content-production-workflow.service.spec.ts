@@ -546,6 +546,10 @@ describe('ContentProductionWorkflowService atomic actions', () => {
       };
 
       expect(request).toBeDefined();
+      if (format === PersonaContentFormat.PHOTO)
+        expect(request?.step).toMatchObject({
+          model: 'flux-2-klein-4b',
+        });
       expect(workflow?.definition.nodes).toHaveLength(3);
       for (const node of workflow?.definition.nodes ?? []) {
         const config = node.data.config as Record<string, unknown>;

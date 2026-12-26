@@ -134,6 +134,7 @@
       "organization": "{model} · Definido por tu organización",
       "personal": "{model} · Tu propia elección"
     },
+    "imageCredits": "{count} créditos",
     "estimateUnavailable": "Estimación no disponible",
     "estimatedSeconds": "~{seconds} s",
     "retryCreditBack": "Reintento: 25 % de vuelta",

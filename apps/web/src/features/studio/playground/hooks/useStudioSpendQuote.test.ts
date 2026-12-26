@@ -138,6 +138,38 @@ describe('useStudioSpendQuote', () => {
     );
   });
 
+  it('names an unreadable reference picture before submission', async () => {
+    const unavailableDetail =
+      "We couldn't measure reference picture 2. Please upload it again or remove it.";
+    mocks.estimateGenerationCredits.mockResolvedValue({
+      isAvailable: false,
+      unavailableReason: 'MISSING_SETTING',
+      unavailableDetail,
+    });
+    let submitted = false;
+    const onSubmit = () => {
+      submitted = true;
+    };
+    const { result } = renderHook(() => useStudioSpendQuote());
+    await act(async () =>
+      result.current.quoteSpend(
+        {
+          models,
+          source: {
+            autoRequest: null,
+            buildRequest: () => REQUEST,
+            kind: 'server',
+          },
+        },
+        onSubmit,
+      ),
+    );
+    await vi.waitFor(() =>
+      expect(mocks.error).toHaveBeenCalledWith(unavailableDetail),
+    );
+    expect(submitted).toBe(false);
+    expect(result.current.isQuoting).toBe(false);
+  });
   it('submits nothing when the server cannot confirm the price', async () => {
     mocks.estimateGenerationCredits.mockResolvedValue({
       isAvailable: false,

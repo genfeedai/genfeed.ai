@@ -55,6 +55,18 @@ describe('DefaultGenerationAffordabilityService', () => {
     });
   });
 
+  it('uses the standard fixed target and no references for a Klein default', async () => {
+    const key = 'black-forest-labs/flux-2-klein-4b';
+    resolveModelKey.mockResolvedValue({ key, source: 'registry-default' });
+    quoteByKey.mockImplementationOnce(async (_key, input) =>
+      input.providerInput.images.length === 0 &&
+      input.providerInput.output_megapixels === '1'
+        ? 2
+        : null,
+    );
+    expect(await service.getDefaultImageCredits('org-1', key)).toBe(2);
+  });
+
   it('prices a resolution-tiered default image at the tier the provider runs', async () => {
     const entry = findReviewedRateSheetEntry(
       'replicate',
