@@ -27,6 +27,7 @@ import {
   MetricList,
   StatusText,
 } from '@mcp/ui/card-parts';
+import { ReplyHint, replyFor, useReplyMode } from '@mcp/ui/card-replies';
 import { record, safeUrl, trustedImageUrl } from '@mcp/ui/card-urls';
 import Card from '@ui/card/Card';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
@@ -269,7 +270,17 @@ export function SummaryCard({
   ) : item.status ? (
     <StatusText status={item.status} />
   ) : null;
-  const actions = item.actions && !resolvedDecision ? item.actions : [];
+  const isReplyMode = useReplyMode();
+  const offered = item.actions && !resolvedDecision ? item.actions : [];
+  // An approval button calls Genfeed itself, so it works everywhere.
+  const actions = isReplyMode
+    ? offered.filter((action) => action.kind === 'resolve_approval')
+    : offered;
+  const replies = isReplyMode
+    ? offered
+        .filter((action) => action.kind !== 'resolve_approval')
+        .map((action) => replyFor(action, item.composer ? '' : item.title))
+    : [];
   const issues = item.issues ?? [];
   return (
     <article className="content-card min-w-0">
@@ -433,6 +444,10 @@ export function SummaryCard({
             })}
           </div>
         ) : null}
+        <ReplyHint
+          {...(item.composer ? { lead: 'Or reply:' } : {})}
+          replies={replies}
+        />
         <FollowUpFeedback state={followUpState} />
       </Card>
     </article>

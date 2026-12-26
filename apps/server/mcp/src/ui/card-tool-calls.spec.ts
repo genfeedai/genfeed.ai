@@ -1,13 +1,8 @@
 import {
   resolveMcpCatalogCall,
-  rewriteSeparateToolReferences,
   separateToolExecutes,
 } from '@genfeedai/actions';
-import {
-  buildBriefGenerateOnePrompt,
-  buildBriefGenerateVersionsPrompt,
-} from '@genfeedai/contracts/constants';
-import { cardMessage, cardToolCall } from '@mcp/ui/card-tool-calls';
+import { cardToolCall } from '@mcp/ui/card-tool-calls';
 import { jobStatusCall } from '@mcp/ui/use-card-media';
 
 const calls = [
@@ -49,19 +44,5 @@ describe('cardToolCall', () => {
       name: 'answer_approval',
     };
     expect(cardToolCall(answer, true)).toEqual(answer);
-  });
-});
-
-describe('cardMessage', () => {
-  it.each([
-    buildBriefGenerateOnePrompt('brief_ab12'),
-    buildBriefGenerateVersionsPrompt('brief_ab12', 3),
-  ])('names the listed tools, as the server words it', (prompt) => {
-    const message = cardMessage(prompt, true);
-
-    expect(prompt).toContain('generate_media(');
-    expect(message).not.toContain('generate_media');
-    expect(message).toBe(rewriteSeparateToolReferences(prompt));
-    expect(cardMessage(prompt, false)).toBe(prompt);
   });
 });

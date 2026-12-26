@@ -14,6 +14,7 @@ import type {
   StatusBadgeProps,
   StatusCheckLineProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
+import { ReplyHint, replyFor, useReplyMode } from '@mcp/ui/card-replies';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import GenerationPlaceholder from '@ui/feedback/generation-placeholder/GenerationPlaceholder';
 import ModelLogo from '@ui/models/ModelLogo';
@@ -224,11 +225,16 @@ export function FollowUpButtons({
   onAction(action: McpCardAction): void;
   title: string;
 }) {
+  const isReplyMode = useReplyMode();
   const followUps = (actions ?? []).filter(
     (action): action is Extract<McpCardAction, { kind: 'follow_up' }> =>
       action.kind === 'follow_up',
   );
   if (!followUps.length) return null;
+  if (isReplyMode)
+    return (
+      <ReplyHint replies={followUps.map((action) => replyFor(action, title))} />
+    );
   const [primary, ...rest] = followUps;
   const quiet = rest.filter((action) =>
     QUIET_FOLLOW_UP_LABELS.has(action.label),

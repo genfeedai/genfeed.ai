@@ -407,14 +407,25 @@ describe('brief as a prompt bar', () => {
     expect(prompt).toContain('use model kling-3-pro for every version');
   });
 
-  it('names the tools of the endpoint the brief came from', async () => {
-    showBar([], { [SEPARATE_TOOLS_META_KEY]: true });
+  it('says what to reply, with the staged changes, where a card cannot send', async () => {
+    Element.prototype.hasPointerCapture = () => false;
+    Element.prototype.releasePointerCapture = () => undefined;
+    Element.prototype.scrollIntoView = () => undefined;
+    showBar([{ label: 'Kling 3.0 Pro', value: 'kling-3-pro' }], {
+      [SEPARATE_TOOLS_META_KEY]: true,
+    });
     await vi.advanceTimersByTimeAsync(0);
-    arrow()?.click();
-    await vi.advanceTimersByTimeAsync(0);
-    const prompt = JSON.stringify(hostCalls('ui/message')[0]?.params);
-    expect(prompt).toContain('show_generated_versions');
-    expect(prompt).not.toContain('generate_media');
+    const hint = () =>
+      document.querySelector('[data-testid="reply-hint"]')?.textContent;
+    expect(arrow()).toBeNull();
+    expect(hint()).toContain('“Yes, make 3 versions with Genfeed”');
+    await pick('Model', 'Kling 3.0 Pro');
+    await pick('Aspect ratio', '16:9');
+    await pick('Versions', '1 version');
+    expect(hint()).toContain(
+      '“Yes, make one version with Genfeed, in 16:9, using Kling 3.0 Pro”',
+    );
+    expect(hostCalls('ui/message')).toHaveLength(0);
   });
 
   it('sends the request only when the arrow is pressed, and only once', async () => {
@@ -3606,5 +3617,104 @@ describe('media card prompt details and mixed grid alignment', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await vi.advanceTimersByTimeAsync(0);
     expect(document.activeElement).toBe(videoPromptTrigger);
+  });
+});
+
+describe('cards where a card cannot send a message', () => {
+  const separate = { [SEPARATE_TOOLS_META_KEY]: true };
+  function show(view: unknown, _meta: Record<string, unknown> = separate) {
+    message('ui/notifications/tool-result', {
+      structuredContent: { genfeedCards: view },
+      _meta,
+    });
+  }
+  const labels = () =>
+    [...document.querySelectorAll('button')].map((node) => node.textContent);
+
+  function planBrief() {
+    return buildCardView('propose_brief', {}, [
+      {
+        brandRules: [],
+        briefId: 'brief_ab12',
+        format: 'video',
+        hook: 'Stop scrolling',
+        id: 'brief-brief_ab12',
+        scenes: [
+          { description: 'The clay', id: 's1', title: 'Clay' },
+          { description: 'The kiln', id: 's2', title: 'Kiln' },
+        ],
+        title: 'Brief',
+        type: 'brief_card',
+        versionCount: 1,
+      },
+    ]);
+  }
+
+  it('offers the shot plan and the edit of a brief as replies', async () => {
+    show(planBrief());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.body.textContent).toContain(
+      '“Plan the shots with Genfeed”',
+    );
+    expect(document.body.textContent).toContain('“Change this Genfeed brief”');
+    expect(labels()).not.toContain('Plan the shots');
+    expect(labels()).not.toContain('Edit brief');
+  });
+
+  it('keeps the buttons on the other endpoints', async () => {
+    show(planBrief(), {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(labels()).toContain('Plan the shots');
+    expect(document.querySelector('[data-testid="reply-hint"]')).toBeNull();
+  });
+
+  it('names a brand to reply with instead of select buttons', async () => {
+    show({
+      cards: ['Acme', 'Beta'].map((title, index) => ({
+        actions: [
+          { brandId: `brand-${index}`, kind: 'select_brand', label: 'Select' },
+        ],
+        date: '',
+        description: '',
+        id: `brand-${index}`,
+        kind: 'summary',
+        platform: '',
+        status: '',
+        title,
+      })),
+      layout: 'cards',
+      title: 'Brands',
+      total: 2,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.body.textContent).toContain('“Use the brand Acme”');
+    expect(labels()).not.toContain('Select');
+  });
+
+  it('tells which result a reply is about', async () => {
+    show({
+      cards: [
+        {
+          actions: [
+            { kind: 'follow_up', label: 'Use as reference', prompt: 'Use it' },
+          ],
+          date: '',
+          description: '',
+          id: 'post-1',
+          kind: 'summary',
+          platform: '',
+          status: '',
+          title: 'Night shift',
+        },
+      ],
+      layout: 'cards',
+      title: 'What worked',
+      total: 1,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.body.textContent).toContain(
+      '“Genfeed: use as reference, Night shift”',
+    );
+    expect(labels()).not.toContain('Use as reference');
   });
 });
