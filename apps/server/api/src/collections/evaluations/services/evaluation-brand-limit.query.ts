@@ -63,7 +63,7 @@ function filterSql(filter: EvaluationIdFilter): Prisma.Sql {
 }
 
 /** The evaluations inside the caller's brand limit. */
-export const readEvaluationIdsInBrandLimit = traced(
+const readEvaluationIdsInBrandLimit = traced(
   'readEvaluationIdsInBrandLimit',
   async (
     prisma: Pick<PrismaService, '$queryRaw'>,
@@ -80,7 +80,7 @@ export const readEvaluationIdsInBrandLimit = traced(
 );
 
 /** One page of them, newest first, with the number of all of them. */
-export const readEvaluationPageInBrandLimit = traced(
+const readEvaluationPageInBrandLimit = traced(
   'readEvaluationPageInBrandLimit',
   async (
     prisma: Pick<PrismaService, '$queryRaw'>,
