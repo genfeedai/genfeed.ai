@@ -29,6 +29,7 @@ import {
   buildEvidence,
   buildLearningRedisReceipt,
   CRUN_SOURCE_CONTRACT,
+  captureCommand,
   cleanupFinalCrunResources,
   cleanupFinalOwnedDatabase,
   collectConnectedEvidence,
@@ -108,6 +109,7 @@ import {
   verifyVisualScenarioSources,
   visualProtocolFiles,
   visualSelection,
+  waitForPostgres,
   workBudget,
 } from './runtime-acceptance.mjs';
 
@@ -4144,6 +4146,49 @@ function finalDatabaseFixture() {
     },
   };
 }
+test('the Postgres wait outlasts the socket-only server that runs during initialisation', async () => {
+  let probes = 0;
+  // Stands in for the container: TCP opens only once initialisation is over.
+  const exec = async (args) => {
+    probes += 1;
+    if (args.includes('127.0.0.1') && probes < 3)
+      throw new Error('no response');
+  };
+  await waitForPostgres(exec, 5, 0);
+  assert.equal(probes, 3);
+  await assert.rejects(
+    waitForPostgres(
+      async () => {
+        throw new Error('no response');
+      },
+      2,
+      0,
+    ),
+    (error) => error.code === 'SERVICE_NOT_READY',
+  );
+});
+test('a failed setup command names itself and the reason, not its arguments', async () => {
+  const fails = (script, timeoutMs, detail) =>
+    assert.rejects(
+      captureCommand(
+        process.execPath,
+        ['-e', script, 'private-value'],
+        process.cwd(),
+        process.env,
+        timeoutMs,
+      ),
+      (error) =>
+        error.code === 'PREPARATION_FAILED' &&
+        error.detail === `${path.basename(process.execPath)} ${detail}`,
+    );
+  await fails('process.exit(3)', 15000, 'exited with 3');
+  await fails('setInterval(() => {}, 1000)', 200, 'timed out after 200ms');
+  await fails(
+    "process.stdout.write('x'.repeat(20000)); setInterval(() => {}, 1000)",
+    15000,
+    'printed more than 16384 bytes',
+  );
+});
 test('final lost CREATE response stays eligible for exact owned disposal while preserving original failure', async () => {
   const value = finalDatabaseFixture(),
     error = Object.assign(new Error('lost response'), {
