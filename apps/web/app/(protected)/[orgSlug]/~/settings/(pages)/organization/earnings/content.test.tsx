@@ -134,6 +134,9 @@ describe('SettingsEarningsPage', () => {
 
     expect(await screen.findByText('Tip from Ada')).toBeInTheDocument();
     expect(screen.getByText('Keep going')).toBeInTheDocument();
+    expect(
+      screen.getByText('Earned credits in your balance'),
+    ).toBeInTheDocument();
     expect(screen.getByText('40 credits')).toBeInTheDocument();
     expect(screen.getByText('165 credits')).toBeInTheDocument();
     expect(screen.getByText('Tips · 3 payments')).toBeInTheDocument();
@@ -150,7 +153,9 @@ describe('SettingsEarningsPage', () => {
     renderPage();
 
     expect(await screen.findByText('165 credits')).toBeInTheDocument();
-    expect(screen.queryByText('Earned balance')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Earned credits in your balance'),
+    ).not.toBeInTheDocument();
   });
 
   it('lets the creator price a public profile and the reader cancel a subscription', async () => {
