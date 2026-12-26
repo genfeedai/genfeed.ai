@@ -518,7 +518,13 @@ export default function FilmQuestionnaire({
               photo={photos[key]}
               onChange={(photo) => {
                 setError('');
-                setPhotos({ ...photos, [key]: photo });
+                setPhotos((current) => ({ ...current, [key]: photo }));
+                if (isDescribed)
+                  change({ answers: withAnswer('photoMode', TOGETHER) });
+              }}
+              onPreparing={() => {
+                setPhotos(({ [key]: _, ...others }) => others);
+                // A photo was picked, so "no photo" no longer opens the next step.
                 if (isDescribed)
                   change({ answers: withAnswer('photoMode', TOGETHER) });
               }}

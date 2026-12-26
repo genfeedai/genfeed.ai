@@ -286,11 +286,16 @@ describe('event page', () => {
     expect(html).toContain(encodeURIComponent('/assets/sample/letter.jpg'));
   });
 
-  it('keeps navigation within the occasion and the site', () => {
+  it('keeps every link, the logo included, within the occasion', () => {
     const html = render('/wedding', [occasion('wedding', [], filled)]);
     const targets = [...html.matchAll(/href="([^"]+)"/g)].map(([, to]) => to);
     expect(new Set(targets)).toEqual(
-      new Set(['/', '/wedding/partner', '/wedding/start', '#recipients']),
+      new Set([
+        '/wedding',
+        '/wedding/partner',
+        '/wedding/start',
+        '#recipients',
+      ]),
     );
   });
 });
