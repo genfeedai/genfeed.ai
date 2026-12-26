@@ -119,7 +119,7 @@ export default function AccountSettingsPage({
       ? []
       : [
           {
-            icon: <RefreshCw aria-hidden="true" />,
+            icon: <RefreshCw aria-hidden="true" className="size-4" />,
             id: 'reconnect',
             isDisabled: isReconnectBlocked,
             label: translate('reconnect'),
@@ -129,7 +129,7 @@ export default function AccountSettingsPage({
     ...(onRequestDisconnect
       ? [
           {
-            icon: <Unlink aria-hidden="true" />,
+            icon: <Unlink aria-hidden="true" className="size-4" />,
             id: 'disconnect',
             isDestructive: true,
             isDisabled: isConfirmingDisconnect,

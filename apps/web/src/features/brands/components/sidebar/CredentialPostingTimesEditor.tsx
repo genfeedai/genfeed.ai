@@ -143,6 +143,7 @@ export default function CredentialPostingTimesEditor({
       <div className="flex items-center gap-2">
         <Input
           aria-label={translate('newPostingTime')}
+          className="w-36"
           isDisabled={isSaving}
           onChange={(event) => setDraft(event.target.value)}
           type="time"
