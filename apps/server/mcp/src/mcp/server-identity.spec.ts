@@ -71,6 +71,24 @@ describe('MCP server instructions', () => {
     expect(instructions.length).toBeLessThan(4096);
   });
 
+  it('opens with whole rules for generating here and for writing copy', () => {
+    const opening = rewriteSeparateToolReferences(
+      buildSeparateMcpServerInstructions(),
+    ).slice(0, 512);
+
+    // Generation: the brief, the yes, the tools to use and the one exception.
+    expect(opening).toContain('never with your own generator');
+    expect(opening).toContain('show_creative_brief');
+    expect(opening).toMatch(
+      /when the person says yes, use generate_image or generate_video with its briefId\./,
+    );
+    expect(opening).toContain('More than one clip needs an approved shot plan');
+    // The copy rule still fits whole, up to its full stop.
+    expect(opening).toMatch(
+      /Before you write or save copy, call get_brand_context with brandId, contentType and platform and follow the brand's writing rules for that copy, or let .+ write it\./,
+    );
+  });
+
   it('sends the agent to a catalog workflow before one-off generation', () => {
     expect(MCP_SERVER_INSTRUCTIONS).toContain(
       'find_workflows(action=templates)',
