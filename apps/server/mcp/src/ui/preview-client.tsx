@@ -71,7 +71,11 @@ import {
   LEADING_AT_SIGN_PATTERN,
   SummaryCard,
 } from '@mcp/ui/card-summary';
-import { cardToolCall, SEPARATE_TOOLS_META_KEY } from '@mcp/ui/card-tool-calls';
+import {
+  cardMessage,
+  cardToolCall,
+  SEPARATE_TOOLS_META_KEY,
+} from '@mcp/ui/card-tool-calls';
 import {
   isPlatformCover,
   mediaUrl,
@@ -1178,6 +1182,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         bridge.resize();
       });
   }
+  const isSeparate = record(record(result)._meta)[SEPARATE_TOOLS_META_KEY];
   /** The button speaks for the person: its prompt goes into the conversation. */
   function sendFollowUp(
     action: Extract<McpCardAction, { kind: 'follow_up' }>,
@@ -1199,7 +1204,12 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     bridge
       .request('ui/message', {
         role: 'user',
-        content: [{ type: 'text', text: action.prompt }],
+        content: [
+          {
+            type: 'text',
+            text: cardMessage(action.prompt, isSeparate === true),
+          },
+        ],
       })
       .then((result) => {
         if (record(result).isError) throw new Error('blocked');

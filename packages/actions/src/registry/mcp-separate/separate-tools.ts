@@ -27,6 +27,7 @@ import {
   SEPARATE_EXCLUDED_WORKFLOWS,
   SEPARATE_TOOL_NAMES,
 } from './operation-names';
+import { SEPARATE_DESCRIPTIONS } from './separate-descriptions';
 import { rewriteSeparateToolReferences } from './separate-references';
 import { MCP_SPLIT_TOOLS } from './split-operations';
 import { separateWriteHints } from './write-hints';
@@ -39,6 +40,9 @@ const VALUE_LIST_PATTERN = /^\w+:/;
 /** The sentences `describeAction` adds for the shared hints. */
 const OPEN_WORLD_SENTENCE = ' Reaches services outside Genfeed.';
 const WRITE_SENTENCE = /(?:Read-only|Adds data|Changes existing data)\.(?= |$)/;
+/** Where the sentences on effects and price begin. */
+const SHARED_SENTENCES =
+  /(?:Variable cost:|Cost comes from|Read-only\.|Adds data\.|Changes existing data\.)/;
 const CREDIT_VALUE_PATTERN = / ?1 credit is \$0\.01\.?/g;
 
 interface SeparateBinding {
@@ -194,6 +198,14 @@ function annotationsOf(
   };
 }
 
+/** The plain text of an operation, before the shared sentences. */
+function plainDescription(executes: string, description: string): string {
+  const purpose = SEPARATE_DESCRIPTIONS[executes];
+  if (!purpose) return description;
+  const start = description.search(SHARED_SENTENCES);
+  return start < 0 ? purpose : `${purpose} ${description.slice(start)}`;
+}
+
 /** Makes the sentences about the shared hints say what the hints here say. */
 function describeHints(
   description: string,
@@ -238,7 +250,9 @@ function toolsOf(source: McpToolOutput, description: string): McpToolOutput[] {
   const spec = SPLIT_BY_NAME.get(source.name);
   if (!spec) {
     const name = SEPARATE_TOOL_NAMES[source.name] ?? source.name;
-    return [separateTool(source, description, name)];
+    return [
+      separateTool(source, plainDescription(source.name, description), name),
+    ];
   }
   return spec.operations.map((operation) =>
     separateTool(

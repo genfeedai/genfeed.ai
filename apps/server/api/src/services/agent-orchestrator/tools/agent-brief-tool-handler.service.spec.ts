@@ -432,6 +432,7 @@ describe('AgentBriefToolHandler.proposeBrief without a card', () => {
       const result = await handler.proposeBrief(input, ctx);
 
       expect(result.data?.note).toContain('reply generate one');
+      expect(result.data?.note).toContain('plain yes');
       expect(result.data?.note).toContain('not visible');
     },
   );

@@ -8,6 +8,24 @@ const SEPARATE_CARD_TOOLS: Readonly<Record<string, string>> = {
   'get_context:organizations': 'get_organizations',
 };
 
+/** The tools a card names in the message its own prompt bar sends. */
+const SEPARATE_PROMPT_REFERENCES: ReadonlyArray<readonly [string, string]> = [
+  ['generate_media(action=media)', 'generate_ tool'],
+  ['generate_media(action=versions)', 'show_generated_versions'],
+];
+
+/**
+ * What a card says for the person, for the endpoint its result came from. The
+ * server words the other buttons; the prompt bar writes its message itself.
+ */
+export function cardMessage(text: string, isSeparate: boolean): string {
+  if (!isSeparate) return text;
+  return SEPARATE_PROMPT_REFERENCES.reduce(
+    (current, [merged, separate]) => current.replaceAll(merged, separate),
+    text,
+  );
+}
+
 interface CardToolCall {
   arguments: Record<string, unknown>;
   name: string;

@@ -9,6 +9,9 @@ import {
 import { MCP_SPLIT_TOOLS } from './split-operations';
 
 const WORDS_PATTERN = /\w+/g;
+/** "the generate tool" once its name stands for several tools. */
+const OWN_CALL = /\bits own the (\w+_) tools call(?!\w)/g;
+const DOUBLED_ARTICLE = /\bthe (the [\w ]+? tools)(?: tools?| calls)?(?!\w)/g;
 
 const SPLIT_BY_NAME = new Map(
   MCP_SPLIT_TOOLS.map((spec) => [spec.executes, spec]),
@@ -118,17 +121,20 @@ export function rewriteSeparateToolReferences(
   text: string,
   { onlyCalls = false }: { onlyCalls?: boolean } = {},
 ): string {
-  return text.replace(
-    REFERENCE,
-    (
-      match,
-      merged?: string,
-      selection?: string,
-      next?: string,
-      named?: string,
-    ) => {
-      if (merged && selection) return callReference(merged, selection, next);
-      return named && !onlyCalls ? toolReference(named) : match;
-    },
-  );
+  return text
+    .replace(
+      REFERENCE,
+      (
+        match,
+        merged?: string,
+        selection?: string,
+        next?: string,
+        named?: string,
+      ) => {
+        if (merged && selection) return callReference(merged, selection, next);
+        return named && !onlyCalls ? toolReference(named) : match;
+      },
+    )
+    .replace(OWN_CALL, 'its own $1 tool call')
+    .replace(DOUBLED_ARTICLE, '$1');
 }
