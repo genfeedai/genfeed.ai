@@ -337,6 +337,14 @@ describe('IngredientInspectorRail', () => {
     ).toBeTruthy();
   });
 
+  it('fades the details at both ends of the rail', () => {
+    render(<IngredientInspectorRail ingredient={ingredient} />);
+
+    expect(
+      screen.getByRole('complementary', { name: 'Asset details' }),
+    ).toHaveClass('scroll-fade-y');
+  });
+
   it('contains the whole image in a bounded preview', () => {
     render(<IngredientInspectorRail ingredient={ingredient} />);
     expect(screen.getByRole('img', { name: 'Apple' })).toHaveClass(

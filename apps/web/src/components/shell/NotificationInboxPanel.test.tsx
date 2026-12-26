@@ -81,6 +81,14 @@ describe('NotificationInboxPanel', () => {
       screen.getByRole('button', { name: 'Mark all read' }),
     ).toBeInTheDocument();
   });
+  it('fades the alerts at both ends of the list', () => {
+    const { container } = render(<NotificationInboxPanel isActive />);
+
+    expect(container.querySelector('.overflow-y-auto')).toHaveClass(
+      'scroll-fade-y',
+    );
+  });
+
   it('titles a policy alert from its source activity', async () => {
     current.history.data.pages[0].items = [
       {

@@ -794,6 +794,18 @@ describe('SocialMessagesPage', () => {
     expect(composer.closest('.border-t')).toBeNull();
   });
 
+  it('fades the open thread at both ends, clear of the composer', async () => {
+    render(<SocialMessagesPage />);
+
+    const thread = (
+      await screen.findByText('Here is a drafted answer.')
+    ).closest('.overflow-y-auto');
+    expect(thread).toHaveClass('scroll-fade-y');
+    expect(thread).not.toContainElement(
+      screen.getByTestId('messages-reply-composer'),
+    );
+  });
+
   it('keeps the shared prompt bar free of status banners and sends on Enter', async () => {
     render(<SocialMessagesPage />);
 

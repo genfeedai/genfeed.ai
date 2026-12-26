@@ -2,7 +2,11 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { RecordInspectorHeader, RecordInspectorTabs } from './RecordInspector';
+import {
+  RecordInspector,
+  RecordInspectorHeader,
+  RecordInspectorTabs,
+} from './RecordInspector';
 
 vi.mock('next-intl', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next-intl')>()),
@@ -28,6 +32,15 @@ function tabs(isActivityOpen: boolean) {
 }
 
 describe('RecordInspector', () => {
+  it('fades the record at both ends of its scroll area', () => {
+    render(<RecordInspector testId="record">Facts</RecordInspector>);
+
+    expect(screen.getByTestId('record')).toHaveClass(
+      'overflow-y-auto',
+      'scroll-fade-y',
+    );
+  });
+
   it('shows no menu when every group is empty', () => {
     render(<RecordInspectorHeader menuGroups={[[], []]} title="Run" />);
 

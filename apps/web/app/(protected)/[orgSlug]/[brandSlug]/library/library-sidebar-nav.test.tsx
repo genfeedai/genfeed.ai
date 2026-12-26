@@ -73,6 +73,14 @@ describe('LibrarySidebarNav', () => {
     route.search = '';
   });
 
+  it('fades the folders at both ends of their scroll area', () => {
+    render(<LibrarySidebarNav />);
+
+    expect(
+      screen.getByTestId('folders').closest('.overflow-y-auto'),
+    ).toHaveClass('scroll-fade-y');
+  });
+
   it('highlights the page while no folder is open', () => {
     render(<LibrarySidebarNav />);
 

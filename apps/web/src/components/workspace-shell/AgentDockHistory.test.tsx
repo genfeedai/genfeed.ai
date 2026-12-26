@@ -20,6 +20,15 @@ describe('AgentDockHistory', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading threads');
     expect(screen.queryByRole('button')).toBeNull();
   });
+  it('fades the threads at both ends of the list', () => {
+    render(
+      <AgentDockHistory threads={[{ id: 'one', title: 'Launch plan' }]} />,
+    );
+    expect(screen.getByTestId('agent-dock-history')).toHaveClass(
+      'overflow-y-auto',
+      'scroll-fade-y',
+    );
+  });
   it('shows an empty state without a duplicate new-thread action', () => {
     render(<AgentDockHistory />);
     expect(screen.getByText('No threads yet')).toBeVisible();
