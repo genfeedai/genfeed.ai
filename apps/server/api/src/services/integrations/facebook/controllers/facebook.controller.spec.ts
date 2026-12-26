@@ -433,7 +433,8 @@ describe('FacebookController', () => {
 
     function verifyWith(input: {
       claimed: Record<string, unknown>;
-      scopes: string[];
+      /** Null: Facebook did not answer the permission request. */
+      scopes: string[] | null;
       stored?: Record<string, unknown>[];
     }) {
       rows = new Map(
@@ -445,7 +446,15 @@ describe('FacebookController', () => {
       mockCredentialsService.claimPendingOAuthCredential.mockResolvedValueOnce(
         input.claimed,
       );
-      mockFacebookService.getGrantedPermissions.mockResolvedValue(input.scopes);
+      if (input.scopes) {
+        mockFacebookService.getGrantedPermissions.mockResolvedValue(
+          input.scopes,
+        );
+      } else {
+        mockFacebookService.getGrantedPermissions.mockRejectedValue(
+          new Error('Graph permissions unavailable'),
+        );
+      }
       return controller.verify({} as never, mockUser, {
         code: 'auth-code',
         state: 'opaque-oauth-state',
@@ -537,7 +546,7 @@ describe('FacebookController', () => {
     });
 
     it('keeps a new connection for ads when the permissions could not be read', async () => {
-      await verifyWith({ claimed: pending, scopes: [] });
+      await verifyWith({ claimed: pending, scopes: null });
       expect(rows.get('cred-pending')?.isConnected).toBe(true);
     });
 
