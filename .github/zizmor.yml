@@ -39,6 +39,10 @@ rules:
       # body and commit messages through the API. It needs pull_request_target
       # so the scan runs with the trusted scanner for fork pull requests too.
       - pr-text-gate.yml
+      # workflow_run on the scheduled test suites sends the run id to a webhook.
+      # `permissions: {}`, no checkout, no artifact, scheduled master runs only,
+      # and the only event value used is a run id checked to be a number.
+      - nightly-fix-webhook.yml
 
   adhoc-packages:
     ignore:
