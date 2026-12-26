@@ -109,6 +109,21 @@ export const STATIC_COLLECTORS = [
     root: 'apps/desktop',
     includes: ['src/**/*.test.ts'],
   },
+  {
+    id: 'deploy-scripts-bun-test',
+    root: 'scripts/deploy/hosted-saas',
+    includes: ['*.test.ts'],
+  },
+  {
+    id: 'brand-fixtures-node-test',
+    root: 'apps/server/api/src/services/brand-validation/fixtures',
+    includes: ['generate-fixtures.test.mjs'],
+  },
+  {
+    id: 'playwright-readme-capture',
+    root: 'playwright/e2e/readme',
+    includes: ['capture-readme-assets.spec.ts'],
+  },
 ];
 
 /**
@@ -605,8 +620,14 @@ export function loadVitestCollectors(rootDir) {
 
   return configFiles
     .filter((configFile) => referenced.has(configFile))
-    .map((configFile) => {
-      const source = readFileSync(path.join(rootDir, configFile), 'utf8');
+    .map((configFile) => ({
+      configFile,
+      source: readFileSync(path.join(rootDir, configFile), 'utf8'),
+    }))
+    // A config with `projects` runs those projects and no files of its own.
+    // Giving it the default include would mark every test in the repo collected.
+    .filter(({ source }) => !VITEST_PROJECTS_KEY_PATTERN.test(source))
+    .map(({ configFile, source }) => {
       const globs = extractVitestTestGlobs(source);
       return {
         id: configFile,

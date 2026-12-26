@@ -129,6 +129,30 @@ export default defineConfig({
     assert.ok(DEFAULT_VITEST_INCLUDES.includes('**/*.test.cjs'));
   });
 
+  it('flags a file outside every project of a root projects config', () => {
+    const rootDir = fixture({
+      'package.json': JSON.stringify({
+        scripts: { test: 'vitest run --config vitest.config.ts' },
+      }),
+      'vitest.config.ts': `
+export default defineConfig({
+  test: { projects: ['packages/*/vitest.config.ts'] },
+});
+`,
+      'packages/kit/vitest.config.ts': `
+export default defineConfig({
+  test: { include: ['__tests__/**/*.test.ts'] },
+});
+`,
+      'packages/kit/__tests__/run.test.ts': "import { it } from 'vitest';",
+      'packages/kit/src/missed.test.ts': "import { it } from 'vitest';",
+    });
+
+    assert.deepEqual(findUncollectedTestFiles(rootDir), [
+      { collectors: [], file: 'packages/kit/src/missed.test.ts' },
+    ]);
+  });
+
   it('flags a .spec.ts next to a *.test.ts-only include', () => {
     const rootDir = fixture({
       'packages/pages/package.json': JSON.stringify({
