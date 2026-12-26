@@ -3,8 +3,10 @@ import {
   enqueueDetectedBreakoutResponse,
   enqueueDetectedBreakoutResponseAfterCommit,
 } from '@api/collections/outliers/services/breakout-response-execution-queue.util';
+import { getActionDefinition } from '@genfeedai/actions';
 import { BreakoutResponseState, Platform } from '@genfeedai/contracts';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 
 const actor = {
   userId: 'user-a',
@@ -123,6 +125,34 @@ function harness({
 }
 
 describe('enqueueDetectedBreakoutResponse', () => {
+  it('queues a request the action input contract accepts', async () => {
+    const h = harness();
+    await enqueueDetectedBreakoutResponse(h.deps, actor, source);
+
+    const action = getActionDefinition('breakout.response.execute');
+    if (!action) throw new Error('Missing breakout action');
+    const contract = compileActionContract(action.id, {
+      inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+      outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+    });
+    const [job] = [...h.jobs.values()] as Array<{
+      input: { inputValues: { request: unknown } };
+    }>;
+
+    // The one node wires `request` alone, so this is its whole input.
+    expect(() =>
+      contract.validateInput(
+        { request: job.input.inputValues.request },
+        {
+          nodeId: 'node',
+          runId: 'run',
+          workflowId: 'workflow',
+          workflowVersionId: 'version',
+        },
+      ),
+    ).not.toThrow();
+  });
+
   it('queues one priority system job with a deterministic id and the pinned actor', async () => {
     const h = harness();
 
@@ -140,10 +170,10 @@ describe('enqueueDetectedBreakoutResponse', () => {
           actionType: 'breakout.response.execute',
           canonicalId: 'breakout.response.execute',
           inputValues: {
+            initiatingActor: { ...actor, scopes: ['a', 'b'] },
             request: {
               brandId: 'brand-a',
               credentialId: 'credential-a',
-              initiatingActor: { ...actor, scopes: ['a', 'b'] },
               organizationId: 'org-a',
               platform: Platform.TWITTER,
               responseId: 'response-a',
@@ -223,9 +253,9 @@ describe('enqueueDetectedBreakoutResponse', () => {
     expect([...h.jobs.values()]).toEqual([
       expect.objectContaining({
         input: expect.objectContaining({
-          inputValues: {
+          inputValues: expect.objectContaining({
             request: expect.objectContaining({ strategyId: 'strategy-a' }),
-          },
+          }),
         }),
       }),
     ]);
