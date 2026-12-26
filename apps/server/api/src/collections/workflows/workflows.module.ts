@@ -88,6 +88,7 @@ import { SystemWorkflowDefinitionRegistrarService } from '@api/collections/workf
 import { TrendNotificationWorkflowService } from '@api/collections/workflows/services/trend-notification-workflow.service';
 import { VideoQaContinuityResolverService } from '@api/collections/workflows/services/video-qa-continuity-resolver.service';
 import { WorkflowAgentEventExecutorRegistrarService } from '@api/collections/workflows/services/workflow-agent-event-executor-registrar.service';
+import { PublicToolUploadService } from '@api/collections/workflows/services/public-tool-upload.service';
 import { WorkflowArtifactLifecycleService } from '@api/collections/workflows/services/workflow-artifact-lifecycle.service';
 import { WorkflowAutomationExecutorRegistrarService } from '@api/collections/workflows/services/workflow-automation-executor-registrar.service';
 import { WorkflowContentExecutorRegistrarService } from '@api/collections/workflows/services/workflow-content-executor-registrar.service';
@@ -203,6 +204,7 @@ import { Module } from '@nestjs/common';
     WorkflowExecutionAuthorizationService,
     WorkflowDelayRecoveryService,
     WorkflowExecutorService,
+    PublicToolUploadService,
     WorkflowArtifactLifecycleService,
     WorkflowExecutionPurgeService,
     WorkflowNodeContinuationCoordinatorService,
@@ -334,6 +336,7 @@ import { Module } from '@nestjs/common';
     WorkflowDelayRecoveryService,
     WorkflowExecutorService,
     HeygenPollQueueService,
+    PublicToolUploadService,
     WorkflowArtifactLifecycleService,
     WorkflowExecutionPurgeService,
     WorkflowNodeClaimService,

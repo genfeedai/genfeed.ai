@@ -13,14 +13,11 @@ import {
   DefinitionRow,
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
-import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
 import { Progress } from '@ui/primitives/progress';
 import { Heading } from '@ui/typography/heading';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
-import { useEarlyInput } from '@web-hooks/ui/use-early-input';
 import {
   WEBSITE_ANALYTICS_EVENTS,
   type WebsiteAnalyticsEventProperties,
@@ -28,6 +25,10 @@ import {
 import { captureWebsiteAnalyticsEvent } from '@website-src/analytics/posthog-client';
 import { loadPublicService } from '@website-src/api/load-public-service';
 import { buildAuthHandoffHref } from '@website-src/auth/auth-handoff';
+import { uploadToolVideo } from '@website-src/tools/upload-tool-video';
+import VideoFileField, {
+  getVideoFileProblem,
+} from '@website-src/tools/video-file-field';
 import { Clock3, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
@@ -122,8 +123,8 @@ function RecommendationCard({
 }
 
 export default function YoutubeClipperContent(): React.ReactElement {
-  const [youtubeUrl, setYoutubeUrl] = useState('');
-  const urlRef = useEarlyInput(setYoutubeUrl);
+  const [file, setFile] = useState<File | null>(null);
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
   const [session, setSession] =
     useState<IPublicYoutubeClipperToolSession | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -219,7 +220,12 @@ export default function YoutubeClipperContent(): React.ReactElement {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isSubmitting || !youtubeUrl.trim()) {
+    if (isSubmitting || !file) {
+      return;
+    }
+    const problem = getVideoFileProblem(file);
+    if (problem) {
+      setError(problem);
       return;
     }
     setIsSubmitting(true);
@@ -232,15 +238,19 @@ export default function YoutubeClipperContent(): React.ReactElement {
       { surface: 'youtube_clipper' },
     );
     try {
+      setUploadPercent(0);
+      const uploadToken = await uploadToolVideo(file, setUploadPercent);
+      setUploadPercent(null);
       const nextSession = await (
         await loadPublicService()
-      ).createPublicYoutubeClipper(youtubeUrl.trim(), crypto.randomUUID());
+      ).createPublicYoutubeClipper(uploadToken, crypto.randomUUID());
       setSession(nextSession);
     } catch {
       setError(
-        'Use a public, available YouTube video URL. Private and unsupported sources are rejected before processing.',
+        'We could not start on your video. Check your connection and try again.',
       );
     } finally {
+      setUploadPercent(null);
       setIsSubmitting(false);
     }
   };
@@ -290,31 +300,23 @@ export default function YoutubeClipperContent(): React.ReactElement {
       <div className="grid gap-8">
         <Form
           className="bg-background p-5 shadow-border sm:p-6"
-          aria-label="YouTube transcript to clips"
+          aria-label="Video to transcript and clips"
           onSubmit={(event) => void handleSubmit(event)}
         >
-          <Field
-            description="Public YouTube videos only. Usage is rate-limited and duplicate submissions reuse the same temporary result."
-            label="YouTube URL"
-          >
-            <Input
-              ref={urlRef}
-              autoComplete="url"
-              maxLength={2048}
-              onChange={(event) => setYoutubeUrl(event.target.value)}
-              placeholder="https://www.youtube.com/watch?v=..."
-              type="url"
-              value={youtubeUrl}
-            />
-          </Field>
+          <VideoFileField
+            description="MP4, MOV or WebM with spoken audio, up to 60 minutes and 1 GB. Your video is deleted within a day unless you continue in Studio."
+            isDisabled={isSubmitting}
+            onChange={setFile}
+            uploadPercent={uploadPercent}
+          />
           {error ? (
             <Text className="text-sm text-destructive" role="alert">
               {error}
             </Text>
           ) : null}
           <Button
-            ariaLabel="Analyze YouTube video"
-            isDisabled={!youtubeUrl.trim() || isSubmitting}
+            ariaLabel="Analyze video"
+            isDisabled={!file || isSubmitting}
             isLoading={isSubmitting}
             label="Find my clips"
             size={ButtonSize.PUBLIC}
@@ -342,7 +344,8 @@ export default function YoutubeClipperContent(): React.ReactElement {
 
         {session?.status === 'failed' ? (
           <Text className="bg-background p-6 text-sm text-destructive shadow-border">
-            This video could not be analyzed. Try another public YouTube video.
+            This video could not be analyzed. Use a video with spoken audio, up to
+            60 minutes long.
           </Text>
         ) : null}
 
@@ -406,8 +409,8 @@ export default function YoutubeClipperContent(): React.ReactElement {
           </ul>
           <Text className="text-xs leading-5 text-muted-foreground">
             <Clock3 aria-hidden="true" className="mr-1 inline size-3.5" />
-            Temporary results expire automatically. The source URL and media are
-            never sent to product analytics.
+            Temporary results expire automatically. Your video is never sent to
+            product analytics.
           </Text>
         </div>
 

@@ -13,16 +13,12 @@ import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
-import {
-  IngredientSerializer,
-  PublicYoutubeLongFormToolSerializer,
-} from '@genfeedai/serializers';
+import { PublicYoutubeLongFormToolSerializer } from '@genfeedai/serializers';
 import { Public } from '@libs/decorators/public.decorator';
 import {
   Body,
   Controller,
   Header,
-  Param,
   Post,
   Req,
   UseGuards,
@@ -44,7 +40,7 @@ export class PublicYoutubeLongFormController {
     { limit: 3, scope: 'ip', windowMs: 60 * 60 * 1000 },
     publicToolDailyLimit(
       PUBLIC_YOUTUBE_LONG_FORM_DAILY_RUNS,
-      'YouTube to long-form tool',
+      'video to article tool',
     ),
   ])
   async create(
@@ -52,7 +48,7 @@ export class PublicYoutubeLongFormController {
     @Body() dto: CreatePublicYoutubeLongFormDto,
   ): Promise<JsonApiSingleResponse> {
     const result = await this.youtubeLongFormWorkflow.runPublic(
-      dto.youtubeUrl,
+      dto.uploadToken,
       dto.outputType,
     );
     return serializeSingle(request, PublicYoutubeLongFormToolSerializer, {
@@ -74,31 +70,12 @@ export class PublicYoutubeLongFormController {
       brandId: user.brandId || undefined,
       organizationId: user.organizationId,
       outputType: dto.outputType,
+      uploadToken: dto.uploadToken,
       userId: user.userId ?? user.id,
-      youtubeUrl: dto.youtubeUrl,
     });
     return serializeSingle(request, PublicYoutubeLongFormToolSerializer, {
       ...result,
       id: result.contentId,
-    });
-  }
-
-  @Post('youtube-long-form/:artifactId/source-library')
-  @RequiredScopes(ApiKeyScope.ADMIN)
-  @Header('Cache-Control', 'no-store')
-  @UseGuards(RolesGuard)
-  async promoteSource(
-    @Req() request: Request,
-    @CurrentUser() user: User,
-    @Param('artifactId') artifactId: string,
-  ): Promise<JsonApiSingleResponse> {
-    const result = await this.youtubeLongFormWorkflow.promoteSourceToLibrary({
-      artifactId,
-      organizationId: user.organizationId,
-      userId: user.userId ?? user.id,
-    });
-    return serializeSingle(request, IngredientSerializer, {
-      id: result.ingredientId,
     });
   }
 }

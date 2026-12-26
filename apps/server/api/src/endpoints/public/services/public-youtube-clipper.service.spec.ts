@@ -1,4 +1,4 @@
-import { youtubeSourceUnavailableError } from '@api/collections/workflows/services/youtube-url.util';
+import type { PublicToolUploadService } from '@api/collections/workflows/services/public-tool-upload.service';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { PublicYoutubeClipperService } from '@api/endpoints/public/services/public-youtube-clipper.service';
 import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
@@ -14,6 +14,14 @@ import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, GoneException } from '@nestjs/common';
 
 const token = 'a'.repeat(43);
+const uploadToken = 'u'.repeat(43);
+const source = {
+  contentType: 'video/mp4',
+  mediaUrl: 'https://cdn.example/ingredients/videos/upload-1.mp4',
+  storageKey: 'ingredients/videos/upload-1.mp4',
+  title: 'My talk',
+  uploadArtifactId: 'artifact-1',
+};
 const storedSession: StoredPublicYoutubeClipperSession = {
   createdAt: '2026-08-26T10:00:00.000Z',
   expiresAt: '2026-08-26T12:00:00.000Z',
@@ -23,7 +31,8 @@ const storedSession: StoredPublicYoutubeClipperSession = {
   preview: { status: 'available' },
   progress: 0,
   sourceFingerprint: 'fingerprint',
-  sourceVideoUrl: 'https://www.youtube.com/watch?v=abc12345',
+  sourceVideoS3Key: source.storageKey,
+  sourceVideoUrl: source.mediaUrl,
   status: 'queued',
   transcriptSegments: [],
 };
@@ -41,6 +50,7 @@ describe('PublicYoutubeClipperService', () => {
     reservePreview: vi.fn(),
     toWorkerProjectId: vi.fn(),
   };
+  const uploads = { requireUploaded: vi.fn() };
   let actions: Map<
     string,
     (request: { input: Record<string, unknown> }) => Promise<unknown>
@@ -60,6 +70,7 @@ describe('PublicYoutubeClipperService', () => {
       `public-youtube-clipper-session-${'f'.repeat(64)}`,
     );
     store.getSession.mockResolvedValue(storedSession);
+    uploads.requireUploaded.mockResolvedValue(source);
     actions = new Map();
     const actionRequest = (input: Record<string, unknown>) => ({ input });
     runner = {
@@ -80,17 +91,12 @@ describe('PublicYoutubeClipperService', () => {
           inputValues?: Record<string, unknown>;
         }) => {
           if (input.canonicalId === 'public-youtube-clipper.create') {
-            const youtubeUrl = String(input.inputValues?.youtubeUrl ?? '');
             const sessionEnvelope = await actions.get(
               'youtube.clipper.create-session',
             )?.(
               actionRequest({
                 idempotencyKey: input.inputValues?.idempotencyKey,
-                source: {
-                  title: 'Public video',
-                  videoId: 'abc12345',
-                  youtubeUrl,
-                },
+                source,
               }),
             );
             const envelope = sessionEnvelope as {
@@ -135,20 +141,21 @@ describe('PublicYoutubeClipperService', () => {
       logger,
       runner,
       store as unknown as PublicClipperToolStoreService,
+      uploads as unknown as PublicToolUploadService,
     );
     service.onModuleInit();
   });
 
-  it('uses the workflow-resolved YouTube source and the free analysis model', async () => {
-    await service.create(
-      'https://www.youtube.com/watch?v=abc12345',
-      'request-key-1',
-    );
+  it('analyzes the stored upload with the free analysis model', async () => {
+    await service.create(uploadToken, 'request-key-1');
 
     expect(store.createSession).toHaveBeenCalledWith(
       expect.objectContaining({
         idempotencyKey: 'request-key-1',
-        sourceVideoUrl: 'https://www.youtube.com/watch?v=abc12345',
+        sourceArtifact: expect.objectContaining({
+          storageKey: source.storageKey,
+        }),
+        uploadArtifactId: source.uploadArtifactId,
       }),
     );
     expect(scheduledAnalysisJobs).toContainEqual(
@@ -158,6 +165,10 @@ describe('PublicYoutubeClipperService', () => {
         maxClips: 3,
         maxSourceDurationSeconds: 3600,
         projectId: `public-youtube-clipper-session-${'f'.repeat(64)}`,
+        source: expect.objectContaining({
+          artifact: expect.objectContaining({ storageKey: source.storageKey }),
+          kind: 'upload',
+        }),
       }),
     );
   });
@@ -166,66 +177,23 @@ describe('PublicYoutubeClipperService', () => {
     expect(isRetiredAgentChatModel(LLM_DEFAULTS.fastText)).toBe(false);
   });
 
-  it.each([
-    'not a url',
-    'https://evil.example/watch?v=abc12345',
-    'https://youtube.com.evil.example/watch?v=abc12345',
-    'file:///etc/passwd',
-    'https://www.youtube.com/channel/abc12345',
-  ])(
-    'rejects unsupported source %s before any cost-bearing work',
-    async (url) => {
-      await expect(service.create(url)).rejects.toBeInstanceOf(
-        BadRequestException,
-      );
-      expect(runner.runWorkflow).not.toHaveBeenCalled();
-      expect(scheduledAnalysisJobs).toHaveLength(0);
-    },
-  );
-
-  it.each([
-    'https://www.youtube.com/watch?v=abc12345',
-    'https://youtu.be/abc12345?t=10',
-    'https://www.youtube.com/shorts/abc12345',
-    'https://www.youtube.com/embed/abc12345',
-    'https://www.youtube.com/live/abc12345',
-  ])('starts the workflow for supported source %s', async (url) => {
-    await service.create(url);
-
-    expect(runner.runWorkflow).toHaveBeenCalledWith(
-      expect.objectContaining({
-        canonicalId: 'public-youtube-clipper.create',
-        inputValues: expect.objectContaining({
-          youtubeUrl: 'https://www.youtube.com/watch?v=abc12345',
-        }),
-      }),
-    );
-  });
-
-  it('maps a coded resolve-source failure to a bounded bad request', async () => {
-    const sourceFailure = youtubeSourceUnavailableError();
-    vi.mocked(runner.runWorkflow).mockRejectedValueOnce(
-      new Error(`Nodes failed: resolve-source: ${sourceFailure.message}`),
+  it('refuses an expired upload before any cost-bearing work', async () => {
+    uploads.requireUploaded.mockRejectedValueOnce(
+      new BadRequestException('expired'),
     );
 
-    try {
-      await service.create('https://youtu.be/abc12345');
-      expect.unreachable('Expected create to reject an unavailable source');
-    } catch (error) {
-      expect(error).toBeInstanceOf(BadRequestException);
-      expect((error as BadRequestException).getResponse()).toEqual({
-        code: 'public_youtube_clipper_source_unavailable',
-        detail: 'The YouTube video is unavailable, private, or unsupported.',
-        title: 'Bad Request',
-      });
-    }
+    await expect(service.create(uploadToken)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(runner.runWorkflow).not.toHaveBeenCalled();
+    expect(scheduledAnalysisJobs).toHaveLength(0);
   });
 
   it('preserves unrelated workflow failures', async () => {
     const failure = new Error('Redis unavailable');
     vi.mocked(runner.runWorkflow).mockRejectedValueOnce(failure);
 
-    await expect(service.create('https://youtu.be/abc12345')).rejects.toBe(
+    await expect(service.create(uploadToken)).rejects.toBe(
       failure,
     );
   });
@@ -308,7 +276,7 @@ describe('PublicYoutubeClipperService', () => {
   it.each([
     [
       'create',
-      () => service.create('https://www.youtube.com/watch?v=abc12345'),
+      () => service.create(uploadToken),
     ],
     ['preview', () => service.requestPreview(token, 'moment-1')],
   ])(
@@ -348,10 +316,7 @@ describe('PublicYoutubeClipperService', () => {
       session: storedSession,
     });
 
-    await service.create(
-      'https://www.youtube.com/watch?v=abc12345',
-      'request-key-1',
-    );
+    await service.create(uploadToken, 'request-key-1');
 
     expect(scheduledAnalysisJobs).toHaveLength(0);
   });

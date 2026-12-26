@@ -5,8 +5,8 @@ import { createPageMetadataWithCanonical } from '@web-components/og/marketing-me
 import PageLayout from '@web-components/PageLayout';
 
 export const generateMetadata = createPageMetadataWithCanonical(
-  'YouTube to Article and Newsletter',
-  'Turn a public YouTube video into a standard article, LinkedIn article, X article, or newsletter with one reusable workflow.',
+  'Video to Article and Newsletter',
+  'Upload a video and turn it into a standard article, LinkedIn article, X article, or newsletter.',
   '/tools/youtube-long-form',
 );
 
@@ -15,8 +15,8 @@ export default function YoutubeLongFormPage(): React.ReactElement {
   return (
     <PageLayout
       compact
-      description="Paste a public YouTube video once, reuse its transcript, and turn it into a publish-ready article or newsletter."
-      title="YouTube to long-form text"
+      description="Upload a video once and turn what was said into a publish-ready article or newsletter."
+      title="Video to article and newsletter"
     >
       <YoutubeLongFormContent />
       <RelatedLinks

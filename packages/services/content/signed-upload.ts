@@ -4,7 +4,8 @@ import {
 } from '@genfeedai/helpers/media/signed-upload.helper';
 import axios from 'axios';
 
-const UPLOAD_TIMEOUT_MS = 300_000;
+/** The signed URL lives one hour; a long video can need most of it. */
+const UPLOAD_TIMEOUT_MS = 3_600_000;
 
 export type UploadProgressCallback = (
   progress: number,

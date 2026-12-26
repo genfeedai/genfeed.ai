@@ -1761,7 +1761,7 @@ const INTERNAL_ACTIONS: readonly GenfeedActionDefinition[] = [
   internalAction(
     'youtube.clipper.create-session',
     'Create Public Clip Session',
-    'Creates or reuses one idempotent public YouTube clip session.',
+    'Creates or reuses one idempotent public clip session.',
     { authorization: 'public', visibility: 'public' },
   ),
   internalAction(
@@ -1789,33 +1789,21 @@ const INTERNAL_ACTIONS: readonly GenfeedActionDefinition[] = [
     { authorization: 'public', visibility: 'public' },
   ),
   internalAction(
-    'youtube.create-source-library-asset',
-    'Save YouTube Source to Library',
-    'Promotes one trusted temporary YouTube source into a durable Library asset.',
-    { authorization: 'user' },
-  ),
-  internalAction(
-    'youtube.extract-audio',
-    'Extract YouTube Audio',
-    'Downloads one resolved YouTube source and extracts its temporary audio.',
+    'uploaded-video.extract-audio',
+    'Extract Uploaded Video Audio',
+    'Extracts the temporary audio of one uploaded video.',
     { authorization: 'public' },
   ),
   internalAction(
-    'youtube.plan-source-library-asset',
-    'Plan YouTube Source Library Asset',
-    'Validates one retained YouTube source and derives its deterministic Library identity.',
-    { authorization: 'user' },
-  ),
-  internalAction(
-    'youtube.transcribe-audio',
-    'Transcribe YouTube Audio',
-    'Transcribes one temporary YouTube audio artifact.',
+    'uploaded-video.transcribe-audio',
+    'Transcribe Uploaded Video Audio',
+    'Transcribes the temporary audio of one uploaded video.',
     { authorization: 'public', credits: { mode: 'dynamic' } },
   ),
   internalAction(
-    'youtube.resolve-source',
-    'Resolve YouTube Source',
-    'Validates and resolves one public YouTube source.',
+    'uploaded-video.resolve-source',
+    'Read Uploaded Video',
+    'Reads one finished website upload by its token.',
     { authorization: 'public', visibility: 'public' },
   ),
   internalAction(

@@ -89,15 +89,15 @@ export const FREE_PUBLIC_TOOLS = [
   },
   {
     description:
-      'Turn one public YouTube video into a standard article, LinkedIn article, X article, or newsletter.',
+      'Upload one video and turn it into a standard article, LinkedIn article, X article, or newsletter.',
     path: '/tools/youtube-long-form',
-    title: 'YouTube to long-form text',
+    title: 'Video to article and newsletter',
   },
   {
     description:
-      'Extract a timestamped transcript from a public YouTube video, find three short-form clip opportunities, and render one preview free.',
+      'Upload a video, get a timestamped transcript, find three short-form clip opportunities, and render one preview free.',
     path: '/tools/youtube-clipper',
-    title: 'YouTube transcript to clips',
+    title: 'Video to transcript and clips',
   },
   ...(IS_YOUTUBE_OUTLIERS_PAUSED
     ? []

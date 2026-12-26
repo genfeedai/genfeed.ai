@@ -398,7 +398,7 @@ describe('IngredientsService', () => {
       expect(http.post).toHaveBeenCalledWith(
         'upload',
         formData,
-        expect.objectContaining({ timeout: 300_000 }),
+        expect.objectContaining({ timeout: 3_600_000 }),
       );
       expect(progress).toHaveBeenNthCalledWith(1, 50, 50, 100);
       expect(progress).toHaveBeenNthCalledWith(2, 10000, 100, 0);
@@ -420,7 +420,7 @@ describe('IngredientsService', () => {
         'upload',
         formData,
         expect.objectContaining({
-          timeout: 300_000,
+          timeout: 3_600_000,
           handledErrorStatuses: [413, 415, 422],
           onUploadProgress: expect.any(Function),
         }),

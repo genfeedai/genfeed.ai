@@ -1797,6 +1797,38 @@ describe('VideoProcessor', () => {
       expect(s3Service.uploadFile).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ['over the limit', String(61 * 60)],
+      ['of unreadable length', undefined],
+    ])(
+      'refuses a stored upload %s before extracting audio',
+      async (_name, duration) => {
+        ffmpegService.getVideoMetadata.mockResolvedValueOnce({
+          codec: 'h264',
+          duration: 0,
+          format: { duration },
+          fps: 30,
+          height: 720,
+          streams: [],
+          width: 1280,
+        } as never);
+        const job = createMockJob(
+          JOB_TYPES.VIDEO_TO_AUDIO,
+          createMockJobData({
+            params: {
+              maxDurationSeconds: 60 * 60,
+              s3Key: 'ingredients/videos/upload-1',
+            },
+          }),
+        );
+
+        await expect(processor.handleVideoToAudio(job)).rejects.toThrow(
+          'This video is longer than 60 minutes. Pick a shorter one.',
+        );
+        expect(ffmpegService.convertVideoToAudio).not.toHaveBeenCalled();
+      },
+    );
+
     it('deletes uploaded source and local files when audio extraction fails', async () => {
       ffmpegService.convertVideoToAudio.mockRejectedValueOnce(
         new Error('Audio extraction failed'),

@@ -41,6 +41,7 @@ export * from './posting-cadence.interface';
 export * from './prompt.interface';
 export * from './prompts-content.interface';
 export * from './public-youtube-clipper-tool.interface';
+export * from './public-tool-upload.interface';
 export * from './public-youtube-long-form-tool.interface';
 export * from './public-youtube-outliers-tool.interface';
 export * from './publish-approval-history.interface';

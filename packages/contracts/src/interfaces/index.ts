@@ -210,6 +210,7 @@ export * from './content/production-vocabulary.interface';
 export * from './content/prompt.interface';
 export * from './content/prompts-content.interface';
 export * from './content/public-youtube-clipper-tool.interface';
+export * from './content/public-tool-upload.interface';
 export * from './content/public-youtube-long-form-tool.interface';
 export * from './content/public-youtube-outliers-tool.interface';
 export * from './content/publish-approval-history.interface';

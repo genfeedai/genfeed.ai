@@ -785,6 +785,16 @@ export class VideoProcessor extends WorkerHost {
         sourceUrl = this.s3Service.getPublicUrl(sourceS3Key);
       } else {
         await this.downloadInput(params, inputPath);
+        if (params.maxDurationSeconds !== undefined) {
+          const { format } =
+            await this.ffmpegService.getVideoMetadata(inputPath);
+          // An unreadable length is refused too: this limit bounds paid work.
+          if (!(Number(format?.duration) <= params.maxDurationSeconds)) {
+            throw new Error(
+              YtDlpService.sourceTooLongMessage(params.maxDurationSeconds),
+            );
+          }
+        }
       }
 
       await this.ffmpegService.convertVideoToAudio(inputPath, outputPath, {

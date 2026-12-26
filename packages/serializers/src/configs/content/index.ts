@@ -56,6 +56,7 @@ export * from '@serializers/configs/content/posting-cadence.config';
 export * from '@serializers/configs/content/posting-set.config';
 export * from '@serializers/configs/content/presigned-upload.config';
 export * from '@serializers/configs/content/public-youtube-clipper-tool.config';
+export * from '@serializers/configs/content/public-tool-upload.config';
 export * from '@serializers/configs/content/public-youtube-long-form-tool.config';
 export * from '@serializers/configs/content/public-youtube-outliers-tool.config';
 export * from '@serializers/configs/content/publish-approval.config';

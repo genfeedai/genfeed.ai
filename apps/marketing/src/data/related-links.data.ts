@@ -338,14 +338,14 @@ const TOOLS: readonly RelatedLink[] = [
         },
       ]),
   {
-    description: 'Turn a public YouTube video into short clips.',
+    description: 'Upload a video and get short clips.',
     href: '/tools/youtube-clipper',
-    label: 'YouTube clipper',
+    label: 'Video clipper',
   },
   {
-    description: 'Turn a long video into posts, a script and clips.',
+    description: 'Upload a video and get an article or newsletter.',
     href: '/tools/youtube-long-form',
-    label: 'YouTube long-form to content',
+    label: 'Video to article',
   },
 ];
 

@@ -8,6 +8,7 @@ import {
   NON_EMPTY_STRING_SCHEMA,
   STRING_SCHEMA,
 } from './schema-builders';
+import { UPLOADED_VIDEO_SOURCE_SCHEMA } from './uploaded-video-source.schema';
 
 const OUTPUT_TYPE = enumSchema([
   'article',
@@ -17,52 +18,21 @@ const OUTPUT_TYPE = enumSchema([
 ] as const);
 const RETENTION_POLICY = enumSchema(['terminal', 'ttl'] as const);
 
-const YOUTUBE_SOURCE = closedObjectSchema(
-  {
-    title: NON_EMPTY_STRING_SCHEMA,
-    videoId: NON_EMPTY_STRING_SCHEMA,
-    youtubeUrl: NON_EMPTY_STRING_SCHEMA,
-  },
-  ['title', 'videoId', 'youtubeUrl'],
-);
-const SOURCE_ARTIFACT_METADATA = closedObjectSchema(
-  {
-    resolvedUrl: NON_EMPTY_STRING_SCHEMA,
-    sourceTitle: NON_EMPTY_STRING_SCHEMA,
-    videoId: NON_EMPTY_STRING_SCHEMA,
-    youtubeUrl: NON_EMPTY_STRING_SCHEMA,
-  },
-  ['resolvedUrl', 'sourceTitle', 'videoId', 'youtubeUrl'],
-);
 const EXTRACTED_MEDIA = closedObjectSchema(
   {
     audioStorageKey: NON_EMPTY_STRING_SCHEMA,
     audioUrl: NON_EMPTY_STRING_SCHEMA,
-    sourceArtifactMetadata: SOURCE_ARTIFACT_METADATA,
-    sourceStorageKey: NON_EMPTY_STRING_SCHEMA,
     title: NON_EMPTY_STRING_SCHEMA,
-    videoId: NON_EMPTY_STRING_SCHEMA,
-    youtubeUrl: NON_EMPTY_STRING_SCHEMA,
   },
-  [
-    'audioStorageKey',
-    'audioUrl',
-    'sourceArtifactMetadata',
-    'sourceStorageKey',
-    'title',
-    'videoId',
-    'youtubeUrl',
-  ],
+  ['audioStorageKey', 'audioUrl', 'title'],
 );
 const TRANSCRIPT = closedObjectSchema(
   {
     language: STRING_SCHEMA,
     title: NON_EMPTY_STRING_SCHEMA,
     transcript: NON_EMPTY_STRING_SCHEMA,
-    videoId: NON_EMPTY_STRING_SCHEMA,
-    youtubeUrl: NON_EMPTY_STRING_SCHEMA,
   },
-  ['language', 'title', 'transcript', 'videoId', 'youtubeUrl'],
+  ['language', 'title', 'transcript'],
 );
 const LONG_FORM_DOCUMENT = closedObjectSchema(
   {
@@ -70,10 +40,8 @@ const LONG_FORM_DOCUMENT = closedObjectSchema(
     outputType: OUTPUT_TYPE,
     summary: NON_EMPTY_STRING_SCHEMA,
     title: NON_EMPTY_STRING_SCHEMA,
-    videoId: NON_EMPTY_STRING_SCHEMA,
-    youtubeUrl: NON_EMPTY_STRING_SCHEMA,
   },
-  ['content', 'outputType', 'summary', 'title', 'videoId', 'youtubeUrl'],
+  ['content', 'outputType', 'summary', 'title'],
 );
 const ARTIFACT_REFERENCE = closedObjectSchema(
   {
@@ -206,7 +174,6 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
         brandId: NON_EMPTY_STRING_SCHEMA,
         document: LONG_FORM_DOCUMENT,
         persistence: enumSchema(['account', 'preview'] as const),
-        sourceArtifact: ARTIFACT_REFERENCE,
       },
       ['document', 'persistence'],
     ),
@@ -215,13 +182,10 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
         content: NON_EMPTY_STRING_SCHEMA,
         contentId: NON_EMPTY_STRING_SCHEMA,
         outputType: OUTPUT_TYPE,
-        sourceArtifactId: NON_EMPTY_STRING_SCHEMA,
         summary: NON_EMPTY_STRING_SCHEMA,
         title: NON_EMPTY_STRING_SCHEMA,
-        videoId: NON_EMPTY_STRING_SCHEMA,
-        youtubeUrl: NON_EMPTY_STRING_SCHEMA,
       },
-      ['content', 'outputType', 'summary', 'title', 'videoId', 'youtubeUrl'],
+      ['content', 'outputType', 'summary', 'title'],
     ),
   },
   'long-form.transform-text': {
@@ -230,6 +194,25 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
       ['outputType', 'transcript'],
     ),
     outputSchema: LONG_FORM_DOCUMENT,
+  },
+  'uploaded-video.extract-audio': {
+    inputSchema: closedObjectSchema({ source: UPLOADED_VIDEO_SOURCE_SCHEMA }, [
+      'source',
+    ]),
+    outputSchema: EXTRACTED_MEDIA,
+  },
+  'uploaded-video.resolve-source': {
+    inputSchema: closedObjectSchema({ uploadToken: NON_EMPTY_STRING_SCHEMA }, [
+      'uploadToken',
+    ]),
+    outputSchema: UPLOADED_VIDEO_SOURCE_SCHEMA,
+  },
+  'uploaded-video.transcribe-audio': {
+    inputSchema: closedObjectSchema(
+      { audioArtifact: ARTIFACT_REFERENCE, media: EXTRACTED_MEDIA },
+      ['media'],
+    ),
+    outputSchema: TRANSCRIPT,
   },
   'workflow.artifact.cleanup': {
     inputSchema: closedObjectSchema(
@@ -337,56 +320,6 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
       ['childWorkflowId'],
     ),
     outputSchema: JSON_DOCUMENT_SCHEMA,
-  },
-  'youtube.create-source-library-asset': {
-    inputSchema: closedObjectSchema(
-      {
-        artifactId: NON_EMPTY_STRING_SCHEMA,
-        ingredientId: NON_EMPTY_STRING_SCHEMA,
-      },
-      ['artifactId', 'ingredientId'],
-    ),
-    outputSchema: closedObjectSchema(
-      {
-        artifactId: NON_EMPTY_STRING_SCHEMA,
-        ingredientId: NON_EMPTY_STRING_SCHEMA,
-        status: { const: 'linked', type: 'string' },
-      },
-      ['artifactId', 'ingredientId', 'status'],
-    ),
-  },
-  'youtube.extract-audio': {
-    inputSchema: closedObjectSchema({ source: YOUTUBE_SOURCE }, ['source']),
-    outputSchema: EXTRACTED_MEDIA,
-  },
-  'youtube.plan-source-library-asset': {
-    inputSchema: closedObjectSchema({ artifactId: NON_EMPTY_STRING_SCHEMA }, [
-      'artifactId',
-    ]),
-    outputSchema: closedObjectSchema(
-      {
-        artifactId: NON_EMPTY_STRING_SCHEMA,
-        ingredientId: NON_EMPTY_STRING_SCHEMA,
-      },
-      ['artifactId', 'ingredientId'],
-    ),
-  },
-  'youtube.resolve-source': {
-    inputSchema: closedObjectSchema({ youtubeUrl: NON_EMPTY_STRING_SCHEMA }, [
-      'youtubeUrl',
-    ]),
-    outputSchema: YOUTUBE_SOURCE,
-  },
-  'youtube.transcribe-audio': {
-    inputSchema: closedObjectSchema(
-      {
-        audioArtifact: ARTIFACT_REFERENCE,
-        media: EXTRACTED_MEDIA,
-        sourceArtifact: ARTIFACT_REFERENCE,
-      },
-      ['media'],
-    ),
-    outputSchema: TRANSCRIPT,
   },
 };
 

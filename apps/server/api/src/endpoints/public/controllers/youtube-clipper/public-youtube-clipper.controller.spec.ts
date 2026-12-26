@@ -22,7 +22,7 @@ function clipper() {
   const sessions = new Map<string, Session>();
   const byKey = new Map<string, string>();
   const service = {
-    create: async (youtubeUrl: string, idempotencyKey?: string) => {
+    create: async (_uploadToken: string, idempotencyKey?: string) => {
       const existing = idempotencyKey && byKey.get(idempotencyKey);
       if (existing) {
         return sessions.get(existing) as Session;
@@ -35,7 +35,6 @@ function clipper() {
         previewToken: token,
         progress: 0,
         recommendations: [],
-        sourceUrl: youtubeUrl,
         status: 'queued',
         transcript: [],
       } as unknown as Session;
@@ -70,10 +69,10 @@ describe('PublicYoutubeClipperController', () => {
     const controller = clipper();
 
     const created = await controller.create(request, 'request-key-1', {
-      youtubeUrl: 'https://youtu.be/abc12345',
+      uploadToken: 'u'.repeat(43),
     });
     const replayed = await controller.create(request, 'request-key-1', {
-      youtubeUrl: 'https://youtu.be/abc12345',
+      uploadToken: 'u'.repeat(43),
     });
     const read = await controller.read(request, TOKEN);
     const previewed = await controller.preview(request, TOKEN, {
@@ -97,7 +96,7 @@ describe('PublicYoutubeClipperController', () => {
   it('cannot read a session without its token', async () => {
     const controller = clipper();
     await controller.create(request, undefined, {
-      youtubeUrl: 'https://youtu.be/abc12345',
+      uploadToken: 'u'.repeat(43),
     });
 
     await expect(controller.read(request, 'b'.repeat(43))).rejects.toThrow(
