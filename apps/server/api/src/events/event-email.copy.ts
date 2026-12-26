@@ -5,9 +5,7 @@ export interface EventReadyEmailCopy {
   action: string;
   body: string;
   footerNote: string;
-  kicker: string;
-  preheader: string;
-  subject: string;
+  christmasTitle: string;
   title: string;
 }
 
@@ -24,39 +22,31 @@ export const EVENT_READY_EMAIL_COPY: Record<
 > = {
   de: {
     action: 'Alle Fotos ansehen',
-    body: 'Hier ein erster Blick. Öffne deinen privaten Link, um alle Fotos zu sehen, herunterzuladen und zu teilen.',
+    body: 'Öffne deinen privaten Link, um alle Fotos zu sehen, herunterzuladen und zu teilen.',
     footerNote: 'Dieser Link ist privat. Behalte ihn für dich.',
-    kicker: 'Frohe Weihnachten',
-    preheader: 'Deine Weihnachtsfotos sind fertig.',
-    subject: 'Deine Weihnachtsfotos sind fertig',
-    title: 'Deine Weihnachtsfotos sind fertig',
+    christmasTitle: 'Deine Weihnachtsfotos sind fertig',
+    title: 'Deine Fotos sind fertig',
   },
   en: {
     action: 'See all my photos',
-    body: 'Here is a first look. Open your private link to see every photo, download and share.',
+    body: 'Open your private link to see every photo, download and share.',
     footerNote: 'This link is private. Keep it to yourself.',
-    kicker: 'Merry Christmas',
-    preheader: 'Your Christmas photos are ready.',
-    subject: 'Your Christmas photos are ready',
-    title: 'Your Christmas photos are ready',
+    christmasTitle: 'Your Christmas photos are ready',
+    title: 'Your photos are ready',
   },
   es: {
     action: 'Ver todas mis fotos',
-    body: 'Aquí tienes un adelanto. Abre tu enlace privado para ver todas las fotos, descargarlas y compartirlas.',
+    body: 'Abre tu enlace privado para ver todas las fotos, descargarlas y compartirlas.',
     footerNote: 'Este enlace es privado. Guárdalo para ti.',
-    kicker: 'Feliz Navidad',
-    preheader: 'Tus fotos de Navidad están listas.',
-    subject: 'Tus fotos de Navidad están listas',
-    title: 'Tus fotos de Navidad están listas',
+    christmasTitle: 'Tus fotos de Navidad están listas',
+    title: 'Tus fotos están listas',
   },
   fr: {
     action: 'Voir toutes mes photos',
-    body: 'Voici un aperçu. Ouvrez votre lien privé pour voir toutes vos photos, les télécharger et les partager.',
+    body: 'Ouvrez votre lien privé pour voir toutes vos photos, les télécharger et les partager.',
     footerNote: 'Ce lien est privé. Gardez-le pour vous.',
-    kicker: 'Joyeux Noël',
-    preheader: 'Vos photos de Noël sont prêtes.',
-    subject: 'Vos photos de Noël sont prêtes',
-    title: 'Vos photos de Noël sont prêtes',
+    christmasTitle: 'Vos photos de Noël sont prêtes',
+    title: 'Vos photos sont prêtes',
   },
 };
 

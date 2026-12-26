@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -41,6 +42,10 @@ describe('system email helpers', () => {
       title: 'Secure Genfeed link',
     });
 
+    // Byte-for-byte secure-link email before the event layout split.
+    expect(createHash('sha256').update(html).digest('hex')).toBe(
+      'c1c46a1647011b1d98fc41ef1d56c607715461b40de797c9c7d868f08990b131',
+    );
     expect(html).toContain('<!doctype html>');
     expect(html).toContain('Genfeed.ai');
     expect(html).toContain('Secure Genfeed link');

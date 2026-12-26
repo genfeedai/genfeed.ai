@@ -76,6 +76,15 @@ export interface IEmailPayload {
 }
 
 export interface IEmailDeliveryRequest extends IEmailPayload {
+  /** One inline JPEG for a single message. Raw base64 only, never a remote path. */
+  attachments?: [
+    {
+      content: string;
+      contentId: string;
+      contentType: 'image/jpeg';
+      filename: string;
+    },
+  ];
   /**
    * Display name for the configured sending address, so a newsletter arrives
    * from "Brand" on the shared Genfeed domain. Ignored when `from` is set.
@@ -95,7 +104,7 @@ export const EMAIL_BATCH_LIMIT = 100;
 
 export interface IEmailBatchDeliveryRequest {
   idempotencyKey: string;
-  messages: Omit<IEmailDeliveryRequest, 'idempotencyKey'>[];
+  messages: Omit<IEmailDeliveryRequest, 'idempotencyKey' | 'attachments'>[];
 }
 
 export type EmailBatchDeliveryResult =

@@ -1,11 +1,50 @@
 import { EventFilmEmailService } from '@api/events/event-film-email.service';
-import type { EventOrder } from '@genfeedai/prisma';
-import { describe, expect, it } from 'vitest';
+import type { FilmOrder } from '@api/events/event-film-media.service';
+import { fakeProcessImage } from '@api/services/files-microservice/client/image-process.fixture';
+import { EVENT_PAGES } from '@genfeedai/contracts/constants';
+import type { IEmailDeliveryRequest } from '@genfeedai/contracts/interfaces';
+import sharp from 'sharp';
+import { describe, expect, it, vi } from 'vitest';
 
-type Message = { html: string; subject: string; text: string };
+type Message = IEmailDeliveryRequest & { text: string };
+vi.mock('@libs/security/bounded-download', () => ({
+  downloadBounded: async (url: string) => {
+    const background = url.endsWith('/print')
+      ? 'red'
+      : url.endsWith('/cover')
+        ? 'blue'
+        : 'lime';
+    return {
+      data: await sharp({
+        create: { width: 90, height: 160, channels: 3, background },
+      })
+        .png()
+        .toBuffer(),
+    };
+  },
+}));
 
-function setup(locale = 'en', slug = 'christmas') {
+async function pixels(mail: Message) {
+  const bytes = Buffer.from(mail.attachments?.[0].content ?? '', 'base64');
+  const image = sharp(bytes);
+  expect(await image.metadata()).toMatchObject({
+    format: 'jpeg',
+    width: 468,
+    height: 832,
+  });
+  const data = await image.removeAlpha().raw().toBuffer();
+  return (x: number, y: number) => [
+    ...data.subarray((y * 468 + x) * 3, (y * 468 + x) * 3 + 3),
+  ];
+}
+
+function setup(locale = 'en', slug = 'christmas', artwork = false) {
   const messages: Message[] = [];
+  const files = {
+    getPresignedDownloadUrlForObjectKey: async (key: string) =>
+      `https://private.test/${key}`,
+    processImage: vi.fn(fakeProcessImage),
+  };
   const service = new EventFilmEmailService(
     {
       filmUrl: (slug: string, id: string) =>
@@ -14,14 +53,23 @@ function setup(locale = 'en', slug = 'christmas') {
     {
       deliverEmail: async (message: Message) => messages.push(message),
     } as never,
+    files as never,
   );
   const order = {
     email: 'a@example.com',
     id: 'order-1',
     locale,
     slug,
-  } as EventOrder;
-  return { messages, order, service };
+    film: {
+      names: ['Mia'],
+      filmType: 'kids',
+      items: (artwork ? ['cover', 'poster', 'print'] : []).map((kind) => ({
+        kind,
+        storageKey: kind,
+      })),
+    },
+  } as unknown as FilmOrder;
+  return { files, messages, order, service };
 }
 
 describe('EventFilmEmailService', () => {
@@ -118,6 +166,110 @@ describe('EventFilmEmailService', () => {
         expect(text).toContain(
           'https://genfeed.ai/valentines-day/film/order-1',
         );
+      }
+    },
+  );
+});
+
+describe('Premiere film delivery', () => {
+  const illustrated = () => setup('en', 'christmas', true);
+  it('links the clean inline poster and the watch action to the same private page', async () => {
+    const { messages, order, service } = illustrated();
+    await service.send(order, 'ready');
+    const mail = messages[0];
+    expect(mail.html).toContain('Mia’s film is ready');
+    expect(mail.html).toContain('Watch your film');
+    expect(mail.html).toContain('src="cid:film-poster"');
+    expect(
+      mail.html.match(/href="https:\/\/genfeed.ai\/christmas\/film\/order-1"/g),
+    ).toHaveLength(2);
+    expect(mail.attachments).toEqual([
+      {
+        content: expect.any(String),
+        contentId: 'film-poster',
+        contentType: 'image/jpeg',
+        filename: 'poster.jpg',
+      },
+    ]);
+    const pixel = await pixels(mail);
+    expect(pixel(20, 20)[0]).toBeGreaterThan(240);
+    // White play disc and dark triangle are embedded in the attached image.
+    expect(Math.min(...pixel(200, 490))).toBeGreaterThan(215);
+    expect(Math.max(...pixel(234, 490))).toBeLessThan(80);
+    expect(JSON.stringify(mail)).not.toContain('private.test');
+    expect(mail.text).toContain('This link is private');
+  });
+  it('renders the cover with a clean title when no print exists', async () => {
+    const { messages, order, service } = illustrated();
+    order.film.items = order.film.items.filter((i) => i.kind !== 'print');
+    await service.send(order, 'ready');
+    const pixel = await pixels(messages[0]);
+    expect(pixel(20, 20)[2]).toBeGreaterThan(240);
+    expect(pixel(20, 820)[2]).toBeLessThan(100);
+  });
+  it('never sends the watermarked preview as the finished film', async () => {
+    const { messages, order, service } = illustrated();
+    order.film.items = order.film.items.filter((i) => i.kind === 'poster');
+    await service.send(order, 'ready');
+    expect(messages[0].attachments).toBeUndefined();
+    expect(messages[0].html).not.toContain('cid:');
+  });
+  it('keeps the page usable if image processing fails or exceeds the JSON budget', async () => {
+    const { messages, order, service, files } = illustrated();
+    files.processImage.mockRejectedValueOnce(new Error('unavailable'));
+    await service.send(order, 'preview');
+    files.processImage.mockImplementationOnce(async (input, request) => {
+      const image = await fakeProcessImage(input, request);
+      return {
+        ...image,
+        outputs: image.outputs.map((output) => ({
+          ...output,
+          data: Buffer.alloc(76000),
+        })),
+      };
+    });
+    await service.send(order, 'ready');
+    for (const message of messages) {
+      expect(Buffer.byteLength(JSON.stringify(message))).toBeLessThan(
+        100 * 1024,
+      );
+      expect(message.attachments).toBeUndefined();
+      expect(message.html).not.toContain('cid:');
+      expect(message.html).toContain('/film/order-1');
+    }
+  });
+  it.each(['preview', 'review', 'deadline', 'reminder', 'failed'] as const)(
+    'uses the right artwork and controls for %s',
+    async (phase) => {
+      const { messages, order, service } = illustrated();
+      await service.send(order, phase);
+      const mail = messages[0];
+      if (phase === 'failed') expect(mail.attachments).toBeUndefined();
+      else expect((await pixels(mail))(234, 490)[1]).toBeGreaterThan(240);
+      for (const part of [mail.html, mail.text]) {
+        expect(part.includes('#unsubscribe')).toBe(
+          ['preview', 'deadline', 'reminder'].includes(phase),
+        );
+        if (phase === 'review') expect(part).toContain('12 hours');
+        if (phase === 'deadline')
+          expect(part).toContain('24 December, 10:00 CET');
+      }
+    },
+  );
+  it.each(['en', 'fr', 'de', 'es'])(
+    'renders every occasion with escaped names and a localized action in %s',
+    async (locale) => {
+      for (const slug of Object.keys(EVENT_PAGES)) {
+        const { messages, order, service } = setup(locale, slug);
+        order.film.names = ['<Mia>'];
+        await service.send(order, 'ready');
+        const { html, text } = messages[0];
+        expect(html).toContain('&lt;Mia&gt;');
+        expect(html).not.toContain('<Mia>');
+        expect(html).toContain(`lang="${locale}"`);
+        expect(text).toContain('<Mia>');
+        expect(html.includes('Watch your film')).toBe(locale === 'en');
+        expect(Buffer.byteLength(html)).toBeLessThan(102 * 1024);
       }
     },
   );
