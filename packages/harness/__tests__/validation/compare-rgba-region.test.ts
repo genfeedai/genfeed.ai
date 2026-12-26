@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareBrandRgbaRegion } from './index';
+import { compareBrandRgbaRegion } from '../../src/validation';
 
 const invalidMessage = 'brand_validation_invalid_rgba_region';
 function expectInvalid(operation: () => boolean): void {
