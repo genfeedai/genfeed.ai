@@ -4,6 +4,7 @@ import {
   publicToolDailyLimit,
 } from '@api/endpoints/public/constants/public-tool-daily-limits.constant';
 import { CreatePublicToolUploadDto } from '@api/endpoints/public/controllers/tool-uploads/public-tool-uploads.dto';
+import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
@@ -20,6 +21,7 @@ export class PublicToolUploadsController {
 
   @Post()
   @Public()
+  @AnyMemberWrite()
   @Header('Cache-Control', 'no-store')
   @Header('Pragma', 'no-cache')
   @RateLimit([

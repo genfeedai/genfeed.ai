@@ -119,24 +119,7 @@ export class PublicYoutubeClipperClaimService {
                 minDuration: 15,
                 mode: 'raw-cut',
               },
-              ...(session.sourceArtifact
-                ? {
-                    source: {
-                      artifact: session.sourceArtifact,
-                      fingerprint: session.sourceFingerprint,
-                      flow: 'review',
-                      kind: session.uploadArtifactId ? 'upload' : 'youtube',
-                      maxRetries: 3,
-                      retryCount: 0,
-                      schemaVersion: CLIPPER_SOURCE_SCHEMA_VERSION,
-                      status: 'completed',
-                      updatedAt: new Date().toISOString(),
-                    },
-                  }
-                : {}),
-              ...(session.sourceVideoS3Key
-                ? { sourceVideoS3Key: session.sourceVideoS3Key }
-                : {}),
+              ...this.projectSource(session),
               sourceVideoUrl: session.sourceVideoUrl,
               transcriptSegments: session.transcriptSegments,
               ...(session.transcriptSrt
@@ -226,6 +209,31 @@ export class PublicYoutubeClipperClaimService {
       throw this.alreadyClaimed();
     }
     return claimed;
+  }
+
+  private projectSource(
+    session: Awaited<ReturnType<PublicClipperToolStoreService['getSession']>>,
+  ) {
+    return {
+      ...(session.sourceArtifact
+        ? {
+            source: {
+              artifact: session.sourceArtifact,
+              fingerprint: session.sourceFingerprint,
+              flow: 'review',
+              kind: session.uploadArtifactId ? 'upload' : 'youtube',
+              maxRetries: 3,
+              retryCount: 0,
+              schemaVersion: CLIPPER_SOURCE_SCHEMA_VERSION,
+              status: 'completed',
+              updatedAt: new Date().toISOString(),
+            },
+          }
+        : {}),
+      ...(session.sourceVideoS3Key
+        ? { sourceVideoS3Key: session.sourceVideoS3Key }
+        : {}),
+    };
   }
 
   private findOwnedProject(
