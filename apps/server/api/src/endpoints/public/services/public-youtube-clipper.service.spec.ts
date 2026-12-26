@@ -1,6 +1,7 @@
 import type { PublicToolUploadService } from '@api/collections/workflows/services/public-tool-upload.service';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { PublicYoutubeClipperService } from '@api/endpoints/public/services/public-youtube-clipper.service';
+import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import type {
   PublicClipperToolStoreService,
@@ -10,6 +11,7 @@ import {
   isRetiredAgentChatModel,
   LLM_DEFAULTS,
 } from '@genfeedai/contracts/constants';
+import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, GoneException } from '@nestjs/common';
 
@@ -40,6 +42,8 @@ const storedSession: StoredPublicYoutubeClipperSession = {
 describe('PublicYoutubeClipperService', () => {
   const scheduledAnalysisJobs: unknown[] = [];
   const files = { getJobStatus: vi.fn(), processVideo: vi.fn() };
+  const filesClient = { getPresignedDownloadUrlForObjectKey: vi.fn() };
+  const config = { isAuthorizedMediaDeliveryEnabled: false };
   const logger = createMockLogger();
   const store = {
     createSession: vi.fn(),
@@ -60,6 +64,7 @@ describe('PublicYoutubeClipperService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    config.isAuthorizedMediaDeliveryEnabled = false;
     scheduledAnalysisJobs.length = 0;
     store.createSession.mockResolvedValue({
       isNew: true,
@@ -137,7 +142,9 @@ describe('PublicYoutubeClipperService', () => {
       ),
     } as unknown as SystemWorkflowRunnerService;
     service = new PublicYoutubeClipperService(
+      config as unknown as ConfigService,
       files as unknown as FileQueueService,
+      filesClient as unknown as FilesClientService,
       logger,
       runner,
       store as unknown as PublicClipperToolStoreService,
@@ -403,6 +410,103 @@ describe('PublicYoutubeClipperService', () => {
       ).rejects.toThrow('[public_youtube_clipper_expired_or_claimed]');
     },
   );
+
+  describe('a finished preview', () => {
+    const cutJobId = 'public-youtube-preview-session-1';
+    const cdnUrl = 'https://cdn.example/ingredients/videos/preview-1';
+    const s3Key = 'ingredients/videos/preview-1';
+    const signedUrl = `${cdnUrl}?Signature=abc`;
+    let stored: StoredPublicYoutubeClipperSession;
+
+    beforeEach(() => {
+      stored = {
+        ...storedSession,
+        preview: {
+          jobId: `${cutJobId}-portrait`,
+          recommendationId: 'moment-1',
+          status: 'generating',
+        },
+        status: 'ready',
+      };
+      store.getSession.mockImplementation(async () => stored);
+      store.patchByToken.mockImplementation(
+        async (
+          _token: string,
+          patch: Partial<StoredPublicYoutubeClipperSession>,
+        ) => {
+          stored = { ...stored, ...patch };
+          return stored;
+        },
+      );
+      files.getJobStatus.mockResolvedValue({
+        result: { s3Key, url: cdnUrl },
+        state: 'completed',
+      });
+      files.processVideo.mockResolvedValue({ status: 'queued' });
+    });
+
+    it('is made vertical before the visitor sees it', async () => {
+      stored = {
+        ...stored,
+        preview: { ...stored.preview, jobId: cutJobId },
+      };
+
+      files.processVideo.mockRejectedValueOnce(
+        new Error('Files queue unavailable'),
+      );
+      const whileUnavailable = await service.read(token);
+      expect(whileUnavailable.preview.status).toBe('generating');
+
+      const afterCut = await service.read(token);
+
+      expect(afterCut.preview).toEqual({
+        recommendationId: 'moment-1',
+        status: 'generating',
+      });
+      expect(files.processVideo).toHaveBeenCalledWith(
+        expect.objectContaining({
+          params: expect.objectContaining({ height: 1920, s3Key, width: 1080 }),
+          type: 'convert-to-portrait',
+        }),
+      );
+
+      const afterFraming = await service.read(token);
+
+      expect(afterFraming.preview).toMatchObject({
+        status: 'ready',
+        url: cdnUrl,
+      });
+    });
+
+    it('gets a signed link when the CDN only serves signed ones', async () => {
+      config.isAuthorizedMediaDeliveryEnabled = true;
+      filesClient.getPresignedDownloadUrlForObjectKey.mockResolvedValue(
+        signedUrl,
+      );
+
+      const response = await service.read(token);
+
+      expect(response.preview).toMatchObject({
+        status: 'ready',
+        url: signedUrl,
+      });
+      expect(stored.preview.url).toBe(cdnUrl);
+    });
+
+    it('stays in progress until a link can be signed', async () => {
+      config.isAuthorizedMediaDeliveryEnabled = true;
+      filesClient.getPresignedDownloadUrlForObjectKey
+        .mockRejectedValueOnce(new Error('Files service unavailable'))
+        .mockResolvedValueOnce(signedUrl);
+
+      const first = await service.read(token);
+      expect(first.preview.status).toBe('generating');
+      expect(first.preview.url).toBeUndefined();
+
+      const second = await service.read(token);
+      expect(second.preview).toMatchObject({ status: 'ready', url: signedUrl });
+    });
+  });
 
   it('renders the one preview from the durable source artifact', async () => {
     const readySession = {
