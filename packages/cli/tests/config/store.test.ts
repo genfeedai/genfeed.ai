@@ -200,10 +200,16 @@ describe('config/store', () => {
       expect(profile.agent.model).toBeUndefined();
     });
 
+    it('preserves both models in an existing profile even after retirement', async () => {
+      mockFileSystem.content = makeConfigJson();
+      const { getActiveProfile } = await import('../../src/config/store');
+      const { profile } = await getActiveProfile();
+      expect(profile.defaults).toEqual({ imageModel: 'imagen-4', videoModel: 'google-veo-3' });
+    });
     it('returns default image model', async () => {
       const { getActiveProfile } = await import('../../src/config/store');
       const { profile } = await getActiveProfile();
-      expect(profile.defaults.imageModel).toBe('imagen-4');
+      expect(profile.defaults.imageModel).toBe('google/nano-banana-2.1');
     });
 
     it('returns custom image model when set', async () => {
@@ -218,7 +224,7 @@ describe('config/store', () => {
     it('returns default video model', async () => {
       const { getActiveProfile } = await import('../../src/config/store');
       const { profile } = await getActiveProfile();
-      expect(profile.defaults.videoModel).toBe('google-veo-3');
+      expect(profile.defaults.videoModel).toBe('minimax/h3');
     });
 
     it('returns custom video model when set', async () => {

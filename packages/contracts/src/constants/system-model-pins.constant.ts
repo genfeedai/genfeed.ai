@@ -13,6 +13,10 @@
  */
 import { ModelProvider, SystemModelPinStatus } from '../enums/model.enum';
 import { LLM_DEFAULTS } from './agent-chat-models.constant';
+import {
+  CLOUD_QUALITY_IMAGE_MODEL_KEY,
+  CLOUD_QUALITY_VIDEO_MODEL_KEY,
+} from './lowest-cost-models.constant';
 import { MODEL_KEYS } from './model-keys.constant';
 
 // The transcription ledger identifier is not a selectable catalog entry.
@@ -543,31 +547,31 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     usedBy: 'Custom model training',
   },
   {
-    area: 'Stale defaults',
-    checkedAgainst: 'Google AI Studio video docs',
-    id: 'cli-imagen',
-    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4,
-    modelLabel: 'Imagen 4',
-    note: 'Default image model of the CLI.',
+    area: 'CLI',
+    checkedAgainst: 'Active generation catalog',
+    id: 'cli-image',
+    modelKey: CLOUD_QUALITY_IMAGE_MODEL_KEY,
+    modelLabel: 'Nano Banana 2.1',
+    note: 'Default image model for new CLI profiles.',
     operation: 'CLI defaults',
     pinnedIn: 'packages/cli/src/config/schema.ts',
     provider: ModelProvider.GENFEED_AI,
     route: 'Genfeed API',
-    status: SystemModelPinStatus.UPGRADE,
+    status: SystemModelPinStatus.CURRENT,
     usedBy: 'genfeed CLI config',
   },
   {
-    area: 'Stale defaults',
-    checkedAgainst: 'Google AI Studio video docs',
-    id: 'cli-veo3',
-    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_VEO_3,
-    modelLabel: 'Veo 3',
-    note: 'Veo 3 is older than the 3.1 previews Google has already shut down. Default video model of the CLI.',
+    area: 'CLI',
+    checkedAgainst: 'Active generation catalog',
+    id: 'cli-video',
+    modelKey: CLOUD_QUALITY_VIDEO_MODEL_KEY,
+    modelLabel: 'MiniMax H3',
+    note: 'New CLI profiles use five seconds at 768P.',
     operation: 'CLI defaults',
     pinnedIn: 'packages/cli/src/config/schema.ts',
     provider: ModelProvider.GENFEED_AI,
     route: 'Genfeed API',
-    status: SystemModelPinStatus.UPGRADE,
+    status: SystemModelPinStatus.CURRENT,
     usedBy: 'genfeed CLI config',
   },
 ];

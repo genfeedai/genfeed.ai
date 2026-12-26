@@ -1,4 +1,5 @@
 import type { IngredientStatus } from '@genfeedai/contracts';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants/model-keys.constant';
 import { withPublicMediaUrl } from '@/utils/media-status';
 import { get, post } from './client';
 import { flattenSingle, type JsonApiDocument } from './json-api';
@@ -40,9 +41,14 @@ export async function createVideo(
   request: CreateVideoRequest,
   signal?: AbortSignal
 ): Promise<Video> {
+  // The command and the workspace submit the same low-cost H3 settings.
+  const body =
+    request.model === MODEL_KEYS.REPLICATE_MINIMAX_H3
+      ? { ...request, duration: request.duration ?? 5, resolution: request.resolution ?? '768P' }
+      : request;
   const response = signal
-    ? await post<JsonApiDocument>('/videos', request, { signal })
-    : await post<JsonApiDocument>('/videos', request);
+    ? await post<JsonApiDocument>('/videos', body, { signal })
+    : await post<JsonApiDocument>('/videos', body);
   return withPublicMediaUrl(flattenSingle<Video>(response));
 }
 

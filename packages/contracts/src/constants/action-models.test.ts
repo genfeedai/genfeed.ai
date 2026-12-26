@@ -65,10 +65,6 @@ describe('shipped model choices', () => {
   });
   it('keeps defaults and platform pins on active registry models', () => {
     const unavailable = SYSTEM_MODEL_PINS.filter((pin) => {
-      // Client versions ship separately. Their pending upgrades report the
-      // installed defaults until the client release changes them.
-      if (pin.status === 'upgrade' && pin.pinnedIn.startsWith('packages/cli/'))
-        return false;
       const row = catalog.get(pin.modelKey);
       return (
         row &&

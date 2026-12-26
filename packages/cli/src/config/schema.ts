@@ -1,3 +1,7 @@
+import {
+  CLOUD_QUALITY_IMAGE_MODEL_KEY,
+  CLOUD_QUALITY_VIDEO_MODEL_KEY,
+} from '@genfeedai/contracts/constants/lowest-cost-models.constant';
 import { z } from 'zod';
 import { SAAS_API_URL } from './endpoints';
 
@@ -25,10 +29,13 @@ export const profileSchema = z.object({
   appUrl: z.string().url().optional(),
   defaults: z
     .object({
-      imageModel: z.string().default('imagen-4'),
-      videoModel: z.string().default('google-veo-3'),
+      imageModel: z.string().default(CLOUD_QUALITY_IMAGE_MODEL_KEY),
+      videoModel: z.string().default(CLOUD_QUALITY_VIDEO_MODEL_KEY),
     })
-    .default({ imageModel: 'imagen-4', videoModel: 'google-veo-3' }),
+    .default({
+      imageModel: CLOUD_QUALITY_IMAGE_MODEL_KEY,
+      videoModel: CLOUD_QUALITY_VIDEO_MODEL_KEY,
+    }),
   organizationId: z.string().optional(),
   role: z.enum(['user', 'admin']).default('user'),
   token: z.string().optional(),

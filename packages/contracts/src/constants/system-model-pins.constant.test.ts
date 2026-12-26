@@ -86,7 +86,13 @@ describe('SYSTEM_MODEL_PINS', () => {
 
   it('finds keys by status', () => {
     const upgrade = getSystemModelKeysByStatus([SystemModelPinStatus.UPGRADE]);
-    expect(upgrade).toContain('google/imagen-4');
+    expect(upgrade).not.toContain('google/imagen-4');
+    expect(getSystemModelPins('minimax/h3')).toContainEqual(
+      expect.objectContaining({
+        id: 'cli-video',
+        status: SystemModelPinStatus.CURRENT,
+      }),
+    );
     expect(getSystemModelPins('gemini-omni-1.2-flash')).toHaveLength(1);
     expect(
       upgrade.every((key) => getSystemModelStatus(key) === 'upgrade'),
