@@ -31,10 +31,6 @@ const storeState = {
   composerSeed: null,
 };
 
-vi.mock('@genfeedai/agent/hooks/use-brand-mentions', () => ({
-  useBrandMentions: () => ({ mentions: [] }),
-}));
-
 const { contentMentionsMock } = vi.hoisted(() => ({
   contentMentionsMock: vi.fn(() => ({ isLoading: false, mentions: [] })),
 }));
