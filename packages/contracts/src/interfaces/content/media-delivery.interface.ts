@@ -38,6 +38,8 @@ export interface MediaResourceProjection {
   ingredientId: string;
   metadataId: string | null;
   grant: MediaDeliveryGrant;
+  /** ISO time the retention sweep deleted the file, when it did. */
+  storageExpiredAt?: string;
 }
 
 export interface MediaAssetProjection {
