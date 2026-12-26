@@ -1,4 +1,6 @@
 import type { AgentStrategyDocument } from '@api/collections/agent-strategies/schemas/agent-strategy.schema';
+import { getActionDefinition } from '@genfeedai/actions';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import { describe, expect, it } from 'vitest';
 
 import { ContentRotationService } from './content-rotation.service';
@@ -34,6 +36,42 @@ describe('ContentRotationService', () => {
       metadata: { contentRotationTargetKey: targetKey },
     };
   }
+
+  it('returns a selection the action contracts accept when a target sets only a key', () => {
+    const { selection } = service.selectStrategies({
+      config: { enabled: true, targets: [{ key: 'any', weight: 1 }] },
+      recentRuns: [],
+      strategies: [strategy({})],
+    });
+    const action = getActionDefinition(
+      'agent-campaign.orchestration.load-context',
+    );
+    if (!action) throw new Error('Missing load-context action');
+    const contract = compileActionContract(action.id, {
+      inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+      outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+    });
+
+    expect(() =>
+      contract.validateOutput(
+        {
+          analyticsOverview: {},
+          campaign: {},
+          goalSummaries: [],
+          organizationId: 'org-1',
+          perStrategyBudget: null,
+          rotationSelection: selection,
+          selectedStrategies: [],
+        },
+        {
+          nodeId: 'node',
+          runId: 'run',
+          workflowId: 'workflow',
+          workflowVersionId: 'v1',
+        },
+      ),
+    ).not.toThrow();
+  });
 
   it('selects the most underrepresented configured topic bucket', () => {
     const launch = strategy({

@@ -100,6 +100,47 @@ describe('ContentEngineService campaign briefs', () => {
     expect(item.objective.includes('Goal over')).toBe(goalSummaries.length > 0);
   });
 
+  it('plans and finalizes a trigger group within the action contracts', async () => {
+    ownerBrandIds = async () => undefined;
+    const provenance = {
+      nodeId: 'node',
+      runId: 'run',
+      workflowId: 'workflow',
+      workflowVersionId: 'v1',
+    };
+    const contractFor = (actionId: string) => {
+      const action = getActionDefinition(actionId);
+      if (!action) throw new Error(`Missing action ${actionId}`);
+      return compileActionContract(actionId, {
+        inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+        outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+      });
+    };
+    const dispatches = await triggered();
+    const orchestration = await service.loadOrchestrationContext(
+      'campaign-1',
+      'org-1',
+    );
+    const planned = service.planOrchestrationDispatches(orchestration);
+
+    // Neither the strategy nor the campaign sets a budget or a rotation.
+    expect(planned.items).toHaveLength(1);
+    contractFor('agent-campaign.orchestration.plan').validateOutput(
+      planned,
+      provenance,
+    );
+    contractFor('agent-campaign.triggers.plan-dispatches').validateOutput(
+      dispatches,
+      provenance,
+    );
+    expect(() =>
+      contractFor('agent-campaign.triggers.finalize-group').validateInput(
+        { batch: {}, request: dispatches.input, state: dispatches },
+        provenance,
+      ),
+    ).not.toThrow();
+  });
+
   it('is given the brand access service by its module', () => {
     expect(
       Reflect.getMetadata(

@@ -319,11 +319,15 @@ export class ContentEngineService {
           : strategy.dailyCreditBudget || undefined;
       return {
         campaign: state.campaign,
-        creditBudget,
+        // Items are JSON documents to the action contracts, so an unset
+        // field is left out rather than carried as `undefined`.
+        ...(creditBudget === undefined ? {} : { creditBudget }),
         objective,
         organizationId: state.organizationId,
         reason,
-        rotationSelection: state.rotationSelection,
+        ...(state.rotationSelection === undefined
+          ? {}
+          : { rotationSelection: state.rotationSelection }),
         strategy,
         userId,
       };
@@ -539,7 +543,7 @@ export class ContentEngineService {
 
       return {
         campaign,
-        creditBudget,
+        ...(creditBudget === undefined ? {} : { creditBudget }),
         input,
         objective,
         reason,
