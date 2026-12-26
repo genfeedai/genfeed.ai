@@ -41,8 +41,13 @@ export class LivestreamBotWorkflowService {
     if (this.readRecord(input.state).acquired !== true)
       return { baseInput: { organizationId }, items: [] };
     const service = this.requireLivestreamService();
-    const items =
+    const sessions =
       await service.discoverActiveSessionsForOrganization(organizationId);
+    const items = sessions.map((session) => ({
+      id: session.id,
+      organizationId: session.organizationId,
+      status: session.status,
+    }));
     return { baseInput: { organizationId }, items };
   }
 
@@ -97,7 +102,7 @@ export class LivestreamBotWorkflowService {
     } catch (error) {
       return {
         ...state,
-        baseInput: {},
+        baseInput: { organizationId, sessionId: state.sessionId },
         error: error instanceof Error ? error.message : String(error),
         items: [],
         status: 'failed',
@@ -224,7 +229,7 @@ export class LivestreamBotWorkflowService {
         status: 'skipped',
       };
     }
-    return { bot, botId, organizationId, status: 'loaded' };
+    return { botId, organizationId, status: 'loaded' };
   }
 
   async syncRestreamChat(
@@ -246,7 +251,7 @@ export class LivestreamBotWorkflowService {
     const result = await service.syncActiveSessionChat(bot);
     return {
       ...state,
-      ...result,
+      ingested: result.ingested,
       status: result.ingested > 0 ? 'completed' : 'skipped',
     };
   }

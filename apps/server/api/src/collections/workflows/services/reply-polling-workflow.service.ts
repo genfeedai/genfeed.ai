@@ -166,7 +166,10 @@ export class ReplyPollingWorkflowService {
     const items = workflows.flatMap((workflow) =>
       workflow.nodes
         .filter((node) => this.isSocialTrigger(node))
-        .map((node) => ({ node, workflow })),
+        .map((node) => ({
+          node: { id: node.id, type: node.type },
+          workflow: { id: workflow.id },
+        })),
     );
     return { baseInput: { organizationId }, items };
   }

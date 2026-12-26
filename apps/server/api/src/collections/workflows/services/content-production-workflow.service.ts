@@ -371,7 +371,9 @@ export class ContentProductionWorkflowService {
       idempotencyKey: `autopilot-${personaId}-${now.toISOString().slice(0, 13)}`,
       organizationId: persona.organizationId,
       personaId,
-      platforms: config.contentStrategy?.platforms,
+      ...(config.contentStrategy?.platforms
+        ? { platforms: config.contentStrategy.platforms }
+        : {}),
       prompt,
       publishMode: 'final',
       step,

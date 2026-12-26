@@ -401,9 +401,7 @@ export class BotsLivestreamService {
     sessionId: string,
   ): Promise<Record<string, unknown>> {
     const records = await this.loadSessionRecords(organizationId, sessionId);
-    return records
-      ? { ...records, sessionId, status: 'loaded' }
-      : { sessionId, status: 'skipped' };
+    return { sessionId, status: records ? 'loaded' : 'skipped' };
   }
 
   async syncActiveSessionRestream(
@@ -449,18 +447,29 @@ export class BotsLivestreamService {
         ? await this.loadSessionRecords(organizationId, input.sessionId)
         : null;
     if (!records) {
-      return { ...input, baseInput: {}, items: [] };
+      return {
+        ...input,
+        baseInput: { organizationId, sessionId: input.sessionId },
+        items: [],
+      };
     }
     const { bot, session } = records;
     const now = new Date();
-    const items = (bot.targets ?? []).filter((target) => {
-      const platform = target.platform;
-      if (!target.isEnabled || !isLivestreamPlatform(platform)) return false;
-      return (
-        this.isAutomaticPostDue(bot, session, platform, now) &&
-        this.buildAutomaticMessage(bot, session, platform) !== null
+    const items = (bot.targets ?? [])
+      .filter((target) => {
+        const platform = target.platform;
+        if (!target.isEnabled || !isLivestreamPlatform(platform)) return false;
+        return (
+          this.isAutomaticPostDue(bot, session, platform, now) &&
+          this.buildAutomaticMessage(bot, session, platform) !== null
+        );
+      })
+      // An unset target field is `undefined`, which is not a JSON value.
+      .map((target) =>
+        Object.fromEntries(
+          Object.entries(target).filter(([, value]) => value !== undefined),
+        ),
       );
-    });
     return {
       ...input,
       baseInput: { organizationId, sessionId: session.id },

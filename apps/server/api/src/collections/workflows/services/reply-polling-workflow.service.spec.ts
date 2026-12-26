@@ -1,5 +1,6 @@
 import { TwitterSocialAdapter } from '@api/collections/workflows/services/adapters/twitter-social.adapter';
 import { ReplyPollingWorkflowService } from '@api/collections/workflows/services/reply-polling-workflow.service';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import type { Prisma } from '@genfeedai/prisma';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -354,6 +355,54 @@ describe('ReplyPollingWorkflowService atomic actions', () => {
           expect(result).toMatchObject({ errors: 1, status: 'failed' });
         },
       );
+    });
+  });
+});
+
+describe('ReplyPollingWorkflowService social trigger contracts', () => {
+  it('passes stored workflow rows through the contracts the engine enforces', async () => {
+    const store = buildPollStateStore({}, [
+      {
+        createdAt: new Date(),
+        id: 'workflow-1',
+        nodes: [
+          {
+            data: { config: {}, inputVariableKeys: [] },
+            id: 'node-a',
+            position: { x: 0, y: 0 },
+            type: 'mentionTrigger',
+          },
+        ],
+        organizationId: 'org-1',
+        userId: 'user-1',
+      },
+    ]);
+    const service = new ReplyPollingWorkflowService(
+      {} as never,
+      store.prisma as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    const discovery = await service.discoverSocialTriggerWorkflows('org-1', {
+      state: { acquired: true },
+    });
+
+    actionContractFor('reply.polling.social.discover-workflows').validateOutput(
+      discovery,
+    );
+    const [item] = discovery.items as unknown[];
+    expect(item).toEqual({
+      node: { id: 'node-a', type: 'mentionTrigger' },
+      workflow: { id: 'workflow-1' },
+    });
+    actionContractFor('reply.polling.social.process-trigger').validateInput({
+      item,
+      organizationId: 'org-1',
     });
   });
 });
