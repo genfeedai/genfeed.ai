@@ -147,6 +147,7 @@ const GROWING_MODELS = [
   'referralReward',
   'socialConversation',
   'socialMessage',
+  'socialMessageAnalytics',
   'socialReplyCampaignRecipient',
   'systemEventDelivery',
   'task',

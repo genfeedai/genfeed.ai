@@ -986,6 +986,7 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   avatarTwins                   AvatarTwin[]
   socialConversations           SocialConversation[]
   socialMessages                SocialMessage[]
+  socialMessageAnalytics SocialMessageAnalytics[]
   agentThreadEvents             AgentThreadEvent[]
   agentThreadSnapshots          AgentThreadSnapshot[]
   threadContextStates           ThreadContextState[]
@@ -1298,6 +1299,7 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   scheduledConversations     ScheduledConversation[]
   socialConversations        SocialConversation[]
   socialMessages             SocialMessage[]
+  socialMessageAnalytics SocialMessageAnalytics[]
   agentStrategyOpportunities AgentStrategyOpportunity[]
   agentStrategyReports       AgentStrategyReport[]
   workflows                  Workflow[]
@@ -2359,6 +2361,7 @@ contentLearningPolicyVersions ContentLearningPolicyVersion[]
   nativeSourceActions SourcePostNativeAction[]
   socialConversations     SocialConversation[]
   socialMessages          SocialMessage[]
+  socialMessageAnalytics SocialMessageAnalytics[]
   personas                Persona[]                @relation("persona_credentials")
   outreachCampaigns       OutreachCampaign[]
   campaignPaidActivations CampaignPaidActivation[]
@@ -5969,6 +5972,9 @@ model SocialConversation {
   credential             Credential?  @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_conversations_credential_org_fkey")
   postId                 String?
   post                   Post?        @relation(fields: [postId], references: [id])
+  /// The collected post this thread is under, when it is not a Genfeed `Post`.
+  sourcePostId           String?
+  sourcePost             SourcePost?  @relation(fields: [sourcePostId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_conversations_source_post_org_fkey")
   platform               String
   conversationType       String       @default("comment")
   externalConversationId String?
@@ -5993,6 +5999,9 @@ model SocialConversation {
   /// value it rendered, so replies ingested after that view stay unread no
   /// matter how stale the receipt is.
   inboundSequence        Int          @default(0)
+  /// False when the thread holds observed comments only: it stays out of the
+  /// inbox and its unread counts.
+  isInboxVisible         Boolean      @default(true)
   needsReview            Boolean      @default(false)
   automationState        String       @default("manual")
   assignedOwnerId        String?
@@ -6010,10 +6019,14 @@ model SocialConversation {
   messages SocialMessage[]
 
   @@unique([organizationId, platform, externalConversationId])
+  /// Two brands of one organization can follow the same thread. This key
+  /// replaces the one above once every writer looks threads up by brand.
+  @@unique([organizationId, brandId, platform, externalConversationId], map: "social_conversations_brand_external_key")
   @@index([organizationId, brandId, status, isDeleted, latestMessageAt(sort: Desc), id], map: "social_conversations_inbox_idx")
   @@index([organizationId, platform, isDeleted, latestMessageAt(sort: Desc), id], map: "social_conversations_platform_idx")
   @@index([credentialId, isDeleted, latestMessageAt(sort: Desc)], map: "social_conversations_credential_idx")
   @@index([postId, isDeleted, latestMessageAt(sort: Desc)], map: "social_conversations_post_idx")
+  @@index([sourcePostId, organizationId], map: "social_conversations_source_post_idx")
   @@map("social_conversations")
 }
 
@@ -6031,9 +6044,23 @@ model SocialMessage {
   credential                 Credential?        @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_messages_credential_org_fkey")
   postId                     String?
   post                       Post?              @relation(fields: [postId], references: [id])
+  /// The collected post this comment is under, when it is not a Genfeed `Post`.
+  sourcePostId               String?
+  sourcePost                 SourcePost?        @relation(fields: [sourcePostId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_messages_source_post_org_fkey")
+  /// The stored comment this one answers. `externalParentMessageId` keeps the
+  /// platform id, also when the parent was never collected.
+  parentMessageId            String?
+  parentMessage              SocialMessage?     @relation("social_message_replies", fields: [parentMessageId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_messages_parent_org_fkey")
+  replies                    SocialMessage[]    @relation("social_message_replies")
   platform                   String
   direction                  String
   messageType                String             @default("comment")
+  /// How the comment got here. Null on rows written before origins were kept.
+  origin                     SocialMessageOrigin?
+  /// False for observed comments: they stay out of the inbox and unread counts.
+  isInboxVisible             Boolean            @default(true)
+  /// When the platform published it; `createdAt` is when Genfeed stored it.
+  publishedAt                DateTime?
   body                       String
   externalMessageId          String?
   externalParentMessageId    String?
@@ -6058,12 +6085,73 @@ model SocialMessage {
   createdAt                  DateTime           @default(now())
   updatedAt                  DateTime           @updatedAt
 
+  botActivities BotActivity[]
+  analytics     SocialMessageAnalytics[]
+
+  @@unique([id, organizationId], map: "social_messages_id_organizationId_key")
   @@unique([organizationId, platform, externalMessageId])
+  /// One comment can be outbound for one brand and inbound for another of the
+  /// same organization. This key replaces the one above once every writer looks
+  /// comments up by brand.
+  @@unique([organizationId, brandId, platform, externalMessageId], map: "social_messages_brand_external_key")
   @@unique([organizationId, idempotencyKey])
   @@index([organizationId, conversationId, isDeleted, createdAt(sort: Desc), id], map: "social_messages_conversation_desc_idx")
   @@index([conversationId, isDeleted, createdAt, id], map: "social_messages_conversation_asc_idx")
   @@index([organizationId, brandId, direction, isDeleted, createdAt(sort: Desc)], map: "social_messages_org_brand_direction_idx")
+  @@index([sourcePostId, organizationId], map: "social_messages_source_post_idx")
+  @@index([parentMessageId, organizationId], map: "social_messages_parent_idx")
   @@map("social_messages")
+}
+
+/// Where a comment came from.
+enum SocialMessageOrigin {
+  INBOX
+  WORKFLOW
+  REPLY_BOT
+  EXTENSION
+  SYNC
+  NATIVE
+  MIGRATION
+}
+
+/// One engagement snapshot per comment, per day. The columns mirror
+/// `PostAnalytics`, so replies stored as posts move here without losing numbers.
+model SocialMessageAnalytics {
+  id                     String        @id @default(cuid())
+  socialMessageId        String
+  socialMessage          SocialMessage @relation(fields: [socialMessageId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_message_analytics_message_org_fkey")
+  organizationId         String
+  organization           Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  brandId                String
+  brand                  Brand         @relation(fields: [brandId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_message_analytics_brand_org_fkey")
+  credentialId           String?
+  credential             Credential?   @relation(fields: [credentialId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "social_message_analytics_credential_org_fkey")
+  platform               String
+  date                   DateTime
+  totalViews             Int           @default(0)
+  totalLikes             Int           @default(0)
+  totalComments          Int           @default(0)
+  totalShares            Int           @default(0)
+  totalSaves             Int           @default(0)
+  totalViewsIncrement    Int           @default(0)
+  totalLikesIncrement    Int           @default(0)
+  totalCommentsIncrement Int           @default(0)
+  totalSharesIncrement   Int           @default(0)
+  totalSavesIncrement    Int           @default(0)
+  impressions            Int?
+  reach                  Int?
+  clicks                 Int?
+  videoViews             Int?
+  engagementRate         Float         @default(0)
+  metricAvailability     Json          @default("{}")
+  isDeleted              Boolean       @default(false)
+  createdAt              DateTime      @default(now())
+  updatedAt              DateTime      @updatedAt
+
+  @@unique([socialMessageId, date], map: "social_message_analytics_message_date_key")
+  @@index([organizationId, brandId, platform, isDeleted, date(sort: Desc)], map: "social_message_analytics_brand_date_idx")
+  @@index([credentialId, date(sort: Desc)], map: "social_message_analytics_credential_date_idx")
+  @@map("social_message_analytics")
 }
 
 /// Throttled reply campaign over conversations that already exist in the social
@@ -7056,6 +7144,9 @@ model BotActivity {
   replyBotConfig     ReplyBotConfig?   @relation(fields: [replyBotConfigId], references: [id])
   monitoredAccountId String?
   monitoredAccount   MonitoredAccount? @relation(fields: [monitoredAccountId], references: [id])
+  /// The stored comment for the reply this activity sent.
+  socialMessageId    String?
+  socialMessage      SocialMessage?    @relation(fields: [socialMessageId, organizationId], references: [id, organizationId], onDelete: Restrict, onUpdate: Cascade, map: "bot_activities_social_message_org_fkey")
   data               Json              @default("{}")
 
   /// Keys copied out of `data` so reply-bot filters and counts never read or
@@ -7074,6 +7165,7 @@ model BotActivity {
   updatedAt          DateTime          @updatedAt
 
   @@index([organizationId, isDeleted, createdAt(sort: Desc)])
+  @@index([socialMessageId, organizationId], map: "bot_activities_social_message_idx")
   @@map("bot_activities")
 }
 
@@ -7179,6 +7271,13 @@ model SourcePost {
   platform             String
   externalId           String
   contentType          String
+  /// What the item is. Null when it is unknown: X items collected before reply
+  /// state was kept, and rows no writer has classified yet.
+  kind                 SourcePostKind?
+  /// Platform id of the post this one answers. `raw.inReplyToId` is the
+  /// replied-to account on X, never this.
+  inReplyToExternalId  String?
+  quotedExternalId     String?
   text                 String?
   authorId             String?
   authorHandle         String?
@@ -7201,13 +7300,23 @@ model SourcePost {
   nativeActions SourcePostNativeAction[]
   exposureObservations PostExposureObservation[]
   breakoutSourceResponses BreakoutResponse[]
+  socialConversations SocialConversation[]
+  socialMessages SocialMessage[]
 
+  @@unique([id, organizationId], map: "source_posts_id_organizationId_key")
   @@unique([id, organizationId, brandId], map: "source_posts_id_scope_key")
   @@unique([sourceId, externalId], map: "source_posts_source_external_key")
   @@index([organizationId, brandId, platform, isDeleted, publishedAt(sort: Desc)], map: "source_posts_brand_feed_idx")
   @@index([organizationId, brandId, isDeleted, collectedAt(sort: Desc)], map: "source_posts_brand_collected_idx")
   @@index([sourceId, isDeleted, publishedAt(sort: Desc)], map: "source_posts_source_published_idx")
   @@map("source_posts")
+}
+
+enum SourcePostKind {
+  POST
+  REPLY
+  QUOTE
+  THREAD_SEGMENT
 }
 
 /// A tenant-owned, bounded definition of the public connector data an operator

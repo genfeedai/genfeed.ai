@@ -45,6 +45,7 @@ describe('social inbox enums', () => {
       'inbound',
       'outbound',
       'system',
+      'observed',
     ]);
     expect(Object.values(SocialMessageType)).toEqual([
       'comment',
