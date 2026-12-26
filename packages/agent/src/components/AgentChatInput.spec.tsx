@@ -53,10 +53,6 @@ vi.mock('@genfeedai/agent/hooks/use-content-mentions', () => ({
   }),
 }));
 
-vi.mock('@genfeedai/agent/hooks/use-brand-mentions', () => ({
-  useBrandMentions: () => ({ isLoading: false, mentions: [] }),
-}));
-
 vi.mock('@genfeedai/agent/hooks/use-team-mentions', () => ({
   useTeamMentions: () => ({ isLoading: false, mentions: [] }),
 }));
