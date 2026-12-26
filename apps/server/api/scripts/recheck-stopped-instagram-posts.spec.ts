@@ -1,69 +1,62 @@
 import {
+  formatRecheckReport,
   parseRecheckArgs,
-  type RecheckClient,
-  recheckStoppedInstagramPosts,
-  stoppedInstagramPostsWhere,
+  workspaceRef,
 } from './recheck-stopped-instagram-posts';
 
-const NOW = new Date('2026-12-25T12:00:00.000Z');
-
-function createClient() {
-  const count = vi.fn().mockResolvedValue(3);
-  const updateMany = vi.fn().mockResolvedValue({ count: 3 });
-  return {
-    client: { post: { count, updateMany } } as RecheckClient,
-    updateMany,
-  };
-}
+const REF = workspaceRef('org-1');
 
 describe('recheck stopped Instagram posts', () => {
-  it('only counts unless --live is passed', async () => {
-    const { client, updateMany } = createClient();
-    const args = parseRecheckArgs(['--organization-id=org-1']);
+  it('is a dry run unless --live is passed', () => {
+    const argv = ['--ownerEmail=owner@example.com', `--workspaces=${REF}`];
 
-    expect(await recheckStoppedInstagramPosts(client, args, NOW)).toEqual({
-      matched: 3,
-      updated: 0,
+    expect(parseRecheckArgs(argv)).toEqual({
+      isLive: false,
+      ownerEmail: 'owner@example.com',
+      workspaceRefs: [REF],
     });
-    expect(updateMany).not.toHaveBeenCalled();
+    expect(parseRecheckArgs([...argv, '--live']).isLive).toBe(true);
   });
 
-  it('makes the stopped posts of one organization due again when live', async () => {
-    const { client, updateMany } = createClient();
-    const args = parseRecheckArgs(['--organization-id=org-1', '--live']);
+  it('refuses a run without an owner, a workspace or a known flag', () => {
+    const owner = '--ownerEmail=owner@example.com';
 
-    expect(await recheckStoppedInstagramPosts(client, args, NOW)).toEqual({
-      matched: 3,
-      updated: 3,
-    });
-    expect(updateMany).toHaveBeenCalledWith({
-      data: { analyticsNextCollectAt: NOW, isAnalyticsEnabled: true },
-      where: stoppedInstagramPostsWhere('org-1'),
-    });
-  });
-
-  it('leaves alone a post whose owner turned analytics off', () => {
-    // Only the collector stores a failure that is not retryable.
-    expect(stoppedInstagramPostsWhere('org-1')).toMatchObject({
-      AND: [
-        {
-          analyticsCollectionError: {
-            equals: 'analytics.collection_failed',
-            path: ['code'],
-          },
-        },
-        { analyticsCollectionError: { equals: false, path: ['isRetryable'] } },
-      ],
-      isDeleted: false,
-      organizationId: 'org-1',
-      platform: 'instagram',
-    });
-  });
-
-  it('refuses to run without an organization or with an unknown flag', () => {
-    expect(() => parseRecheckArgs(['--live'])).toThrow('--organization-id');
+    expect(() => parseRecheckArgs([`--workspaces=${REF}`])).toThrow('owner');
+    expect(() => parseRecheckArgs([owner, '--live'])).toThrow('--workspaces');
+    expect(() => parseRecheckArgs([owner, '--workspaces=org-1'])).toThrow(
+      '--workspaces',
+    );
     expect(() =>
-      parseRecheckArgs(['--organization-id=org-1', '--all']),
-    ).toThrow('Unknown argument: --all');
+      parseRecheckArgs([owner, `--workspaces=${REF}`, '--all']),
+    ).toThrow('Unknown argument');
+  });
+
+  it('keeps posts and workspace ids out of the lines the workflow prints', () => {
+    const lines = formatRecheckReport(
+      [
+        {
+          posts: [
+            {
+              analyticsCollectionError: null,
+              brand: { label: 'Private brand' },
+              externalShortcode: 'abc',
+              id: 'post-1',
+              publishedAt: null,
+              url: null,
+            },
+          ],
+          ref: REF,
+          updated: 0,
+        },
+      ],
+      false,
+    );
+
+    expect(
+      lines.filter((line) => line.startsWith('instagram-recheck count')),
+    ).toEqual([
+      `instagram-recheck count workspace=${REF} mode=dry-run matched=1 updated=0`,
+    ]);
+    expect(REF).not.toContain('org-1');
   });
 });

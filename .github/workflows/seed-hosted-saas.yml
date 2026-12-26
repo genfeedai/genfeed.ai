@@ -23,6 +23,11 @@ run-name: Seed hosted SaaS | ${{ inputs.seed }} | ${{ inputs.live && 'live' || '
 #                        isHighlighted go false. The dry run lists each row it
 #                        would change and writes nothing; live applies it. A row
 #                        holding a category default is listed and left.
+#   instagram-recheck    Asks Instagram again about the posts analytics was
+#                        switched off for (#12171), in the owner's workspaces
+#                        named by `workspaces`. The dry run counts them; live
+#                        makes them due for the normal collection. This log shows
+#                        counts only: the posts stay in the private task log.
 #   backfill-report      Read-only: prints the newest data_backfills rows (the
 #                        report each batched backfill migration writes).
 #   model-usage-report   Read-only: platform catalog flags, provider offers,
@@ -53,6 +58,7 @@ on:
           - articles
           - reference-data-sync
           - model-registry-retirement
+          - instagram-recheck
           - backfill-report
           - linkedin-credential-report
           - model-usage-report
@@ -63,6 +69,11 @@ on:
         type: boolean
       brand_slug:
         description: "review brand slug; required for a live articles run, ignored otherwise"
+        required: false
+        default: ""
+        type: string
+      workspaces:
+        description: "instagram-recheck only: comma-separated workspace references (first 12 hex digits of the id's SHA-256); inputs are public, never a name, slug or id"
         required: false
         default: ""
         type: string
@@ -110,6 +121,7 @@ jobs:
           SEED: ${{ inputs.seed }}
           LIVE: ${{ inputs.live }}
           BRAND_SLUG: ${{ inputs.brand_slug }}
+          WORKSPACES: ${{ inputs.workspaces }}
         run: |
           set -euo pipefail
           missing=0
@@ -121,6 +133,11 @@ jobs:
               echo "::error::brand_slug may only contain letters, digits, '.', '_' and '-'."
               missing=1
             fi
+          fi
+          if [ "${SEED}" = "instagram-recheck" ] &&
+            [[ ! "${WORKSPACES}" =~ ^[0-9a-f]{12}(,[0-9a-f]{12})*$ ]]; then
+            echo "::error::instagram-recheck needs workspaces: comma-separated 12-digit references."
+            missing=1
           fi
           for name in \
             AWS_REGION AWS_DEPLOY_ROLE_ARN PROJECT TF_STATE_BUCKET TF_STATE_KEY \
@@ -179,6 +196,7 @@ jobs:
           SEED: ${{ inputs.seed }}
           LIVE: ${{ inputs.live }}
           BRAND_SLUG: ${{ inputs.brand_slug }}
+          WORKSPACES: ${{ inputs.workspaces }}
           REASON: ${{ inputs.reason }}
           PROJECT: ${{ vars.PROJECT }}
           HOSTED_OWNER_EMAIL: ${{ vars.HOSTED_OWNER_EMAIL }}
@@ -418,6 +436,23 @@ jobs:
                 override+=("--command-arg=${arg}")
               done
               ;;
+            instagram-recheck)
+              TASK_DEFINITION=$(tofu output -raw reference_data_sync_task_definition_arn)
+              CONTAINER=reference-data-sync
+              LOG_GROUP="/ecs/${PROJECT}-production/reference-data-sync"
+              override=(--container-name "${CONTAINER}")
+              recheck_args=(
+                apps/server/dist/apps/api-instagram-recheck/main
+                "--ownerEmail=${HOSTED_OWNER_EMAIL}"
+                "--workspaces=${WORKSPACES}"
+              )
+              if [ "${LIVE}" = "true" ]; then
+                recheck_args+=(--live)
+              fi
+              for arg in "${node_prefix[@]}" "${recheck_args[@]}"; do
+                override+=("--command-arg=${arg}")
+              done
+              ;;
             backfill-report | linkedin-credential-report | model-usage-report)
               TASK_DEFINITION=$(tofu output -raw migrate_task_definition_arn)
               CONTAINER=migrate
@@ -466,6 +501,9 @@ jobs:
           if [ "${SEED}" = "model-usage-report" ]; then
             aws logs tail "${LOG_GROUP}" --since "${STARTED_AT:-45m}" --format short |
               grep -E ' model-usage-report (\{|rows=)' || true
+          elif [ "${SEED}" = "instagram-recheck" ]; then
+            aws logs tail "${LOG_GROUP}" --since "${STARTED_AT:-45m}" --format short |
+              grep -E ' instagram-recheck count ' || true
           else
             aws logs tail "${LOG_GROUP}" --since "${STARTED_AT:-45m}" --format short | tail -n 400 || true
           fi
