@@ -150,7 +150,6 @@ export function registerYoutubeLongFormWorkflowDefinitions(
     retention: SystemWorkflowRetention.KEPT,
     version: 3,
   });
-
 }
 
 function actionNode(

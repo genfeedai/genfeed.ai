@@ -119,10 +119,10 @@ describe('PublicToolUploadService', () => {
     await expect(service.requireUploaded(uploadToken)).rejects.toThrow(
       BadRequestException,
     );
-    await expect(
-      service.requireUploaded('b'.repeat(43)),
-    ).rejects.toMatchObject({
-      response: { code: 'public_tool_upload_expired' },
-    });
+    await expect(service.requireUploaded('b'.repeat(43))).rejects.toMatchObject(
+      {
+        response: { code: 'public_tool_upload_expired' },
+      },
+    );
   });
 });

@@ -83,7 +83,7 @@ describe('buildWorkflowVersionDefinition', () => {
           type: 'workflowInput',
         },
         createGenfeedActionNode({
-          actionId: 'youtube.resolve-source',
+          actionId: 'uploaded-video.resolve-source',
           id: 'resolve-source',
         }),
       ],

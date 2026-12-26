@@ -168,7 +168,9 @@ export class PublicToolUploadService implements OnModuleInit {
       });
     }
     const source = JSON.parse(stored) as UploadedVideoSource;
-    if (!(await this.filesClientService.storedObjectExists(source.storageKey))) {
+    if (
+      !(await this.filesClientService.storedObjectExists(source.storageKey))
+    ) {
       throw new BadRequestException({
         code: 'public_tool_upload_incomplete',
         detail: 'Your video did not finish uploading. Upload it again.',

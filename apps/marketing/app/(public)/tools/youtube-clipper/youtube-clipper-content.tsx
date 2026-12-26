@@ -344,8 +344,8 @@ export default function YoutubeClipperContent(): React.ReactElement {
 
         {session?.status === 'failed' ? (
           <Text className="bg-background p-6 text-sm text-destructive shadow-border">
-            This video could not be analyzed. Use a video with spoken audio, up to
-            60 minutes long.
+            This video could not be analyzed. Use a video with spoken audio, up
+            to 60 minutes long.
           </Text>
         ) : null}
 

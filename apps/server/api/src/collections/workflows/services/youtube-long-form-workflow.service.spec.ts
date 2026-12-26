@@ -146,10 +146,7 @@ describe('YoutubeLongFormWorkflowService', () => {
       result: DOCUMENT,
     });
 
-    const result = await service.runPublic(
-      UPLOAD_TOKEN,
-      DOCUMENT.outputType,
-    );
+    const result = await service.runPublic(UPLOAD_TOKEN, DOCUMENT.outputType);
 
     expect(runner.runWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({

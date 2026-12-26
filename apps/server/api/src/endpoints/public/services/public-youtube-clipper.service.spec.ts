@@ -193,9 +193,7 @@ describe('PublicYoutubeClipperService', () => {
     const failure = new Error('Redis unavailable');
     vi.mocked(runner.runWorkflow).mockRejectedValueOnce(failure);
 
-    await expect(service.create(uploadToken)).rejects.toBe(
-      failure,
-    );
+    await expect(service.create(uploadToken)).rejects.toBe(failure);
   });
 
   it('emits a token-free code when the read-session action is gone', async () => {
@@ -274,10 +272,7 @@ describe('PublicYoutubeClipperService', () => {
   });
 
   it.each([
-    [
-      'create',
-      () => service.create(uploadToken),
-    ],
+    ['create', () => service.create(uploadToken)],
     ['preview', () => service.requestPreview(token, 'moment-1')],
   ])(
     'restores a bounded gone response from coded %s failure',

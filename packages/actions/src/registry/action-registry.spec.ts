@@ -170,7 +170,9 @@ describe('Genfeed action registry', () => {
   });
 
   it('publishes exact long-form and artifact contracts', () => {
-    expect(getActionDefinition('uploaded-video.resolve-source')?.inputSchema).toEqual({
+    expect(
+      getActionDefinition('uploaded-video.resolve-source')?.inputSchema,
+    ).toEqual({
       additionalProperties: false,
       properties: {
         uploadToken: { minLength: 1, type: 'string' },
@@ -191,12 +193,7 @@ describe('Genfeed action registry', () => {
         summary: { minLength: 1, type: 'string' },
         title: { minLength: 1, type: 'string' },
       },
-      required: [
-        'content',
-        'outputType',
-        'summary',
-        'title',
-      ],
+      required: ['content', 'outputType', 'summary', 'title'],
       type: 'object',
     });
     expect(
@@ -386,7 +383,13 @@ describe('Genfeed action registry', () => {
         idempotencyKey: { type: 'string' },
         source: {
           additionalProperties: false,
-          required: ['title', 'videoId', 'youtubeUrl'],
+          required: [
+            'contentType',
+            'mediaUrl',
+            'storageKey',
+            'title',
+            'uploadArtifactId',
+          ],
           type: 'object',
         },
       },
@@ -577,16 +580,19 @@ describe('Genfeed action registry', () => {
   it('splits uploaded video transcription into atomic workflow actions', () => {
     expect(getActionDefinition('youtube.obtain-transcript')).toBeUndefined();
     expect(
-      [
-        'uploaded-video.extract-audio',
-        'uploaded-video.transcribe-audio',
-      ].every((actionId) => getActionDefinition(actionId)),
+      ['uploaded-video.extract-audio', 'uploaded-video.transcribe-audio'].every(
+        (actionId) => getActionDefinition(actionId),
+      ),
     ).toBe(true);
-    expect(getActionDefinition('uploaded-video.extract-audio')?.credits).toEqual({
+    expect(
+      getActionDefinition('uploaded-video.extract-audio')?.credits,
+    ).toEqual({
       amount: 0,
       mode: 'fixed',
     });
-    expect(getActionDefinition('uploaded-video.transcribe-audio')?.credits).toEqual({
+    expect(
+      getActionDefinition('uploaded-video.transcribe-audio')?.credits,
+    ).toEqual({
       mode: 'dynamic',
     });
   });

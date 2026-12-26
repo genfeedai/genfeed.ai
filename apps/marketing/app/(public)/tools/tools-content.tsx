@@ -78,8 +78,8 @@ export default function ToolsContent(): React.ReactElement {
                 Video to transcript and clips
               </Heading>
               <Text as="p" className="mt-2 leading-6" color="muted" size="sm">
-                Upload a video, get a timestamped transcript and three short-form
-                clip opportunities, and render one preview free.
+                Upload a video, get a timestamped transcript and three
+                short-form clip opportunities, and render one preview free.
               </Text>
             </div>
             <Link

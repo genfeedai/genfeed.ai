@@ -172,10 +172,7 @@ describe('PublicService', () => {
     );
 
     await expect(
-      service.createPublicYoutubeClipper(
-        'upload-token',
-        'request-key-1',
-      ),
+      service.createPublicYoutubeClipper('upload-token', 'request-key-1'),
     ).resolves.toMatchObject(session);
     expect(http.post).toHaveBeenCalledWith(
       'youtube-clipper',

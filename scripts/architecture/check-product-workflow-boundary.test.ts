@@ -374,9 +374,7 @@ describe('check-product-workflow-boundary', () => {
         file,
         id: 'youtube-long-form-actions',
         reason: 'Fixture action adapter.',
-        systemWorkflowIds: [
-          'youtube-to-long-form-text',
-        ],
+        systemWorkflowIds: ['youtube-to-long-form-text'],
       },
     ];
 

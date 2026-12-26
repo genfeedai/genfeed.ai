@@ -15,14 +15,7 @@ import { ApiKeyScope } from '@genfeedai/contracts';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import { PublicYoutubeLongFormToolSerializer } from '@genfeedai/serializers';
 import { Public } from '@libs/decorators/public.decorator';
-import {
-  Body,
-  Controller,
-  Header,
-  Post,
-  Req,
-  UseGuards,
-} from '@nestjs/common';
+import { Body, Controller, Header, Post, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 
 @AutoSwagger()
