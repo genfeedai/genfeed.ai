@@ -35,6 +35,7 @@ import {
 } from '@api/collections/workflow-executions/services/run-spend-attribution.util';
 import { reopenStrategyRun } from '@api/collections/workflow-executions/services/strategy-run-retry.util';
 import { readWorkflowAccounting } from '@api/collections/workflow-executions/services/workflow-accounting';
+import { withChargedStepCredits } from '@api/collections/workflow-executions/services/workflow-charged-step-credits.util';
 import { captureMissingWorkflowCostEstimate } from '@api/collections/workflow-executions/services/workflow-cost-estimate';
 import { withLedgerCredits } from '@api/collections/workflow-executions/services/workflow-execution-charges.util';
 import { findWorkflowExecutionCompletionRow } from '@api/collections/workflow-executions/services/workflow-execution-completion-row.util';
@@ -241,14 +242,15 @@ export class WorkflowExecutionsService extends BaseService<
     const execution = await this.findOne(params);
     if (!execution || typeof params.organizationId !== 'string')
       return execution;
+    const accounting = await readWorkflowAccounting(
+      this.prisma,
+      params.organizationId,
+      execution.id,
+    );
     return {
-      ...execution,
+      ...withChargedStepCredits(execution, accounting),
       isResumable: isWorkflowExecutionResumable(execution),
-      accounting: await readWorkflowAccounting(
-        this.prisma,
-        params.organizationId,
-        execution.id,
-      ),
+      accounting,
     };
   }
 

@@ -1,0 +1,43 @@
+import type { WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
+import { workflowExecutionGenerationBillingSchema } from '@api/helpers/utils/credits/workflow-generation-billing.schema';
+import { calculateWorkflowGenerationSettlement } from '@api/helpers/utils/credits/workflow-generation-settlement.util';
+import type { WorkflowAccounting } from '@genfeedai/contracts/interfaces';
+import { traced } from '@libs/tracing/traced';
+
+/**
+ * Reports what each step was charged. The number stored with a step is its
+ * catalog price, which a media step priced by its model never pays. Media steps
+ * share one charge, split here by the settlement that made it; every other step
+ * has its own ledger rows. A step whose credits are still held shows 0.
+ */
+export const withChargedStepCredits = traced(
+  'withChargedStepCredits',
+  (
+    execution: WorkflowExecutionDocument,
+    accounting: WorkflowAccounting | null,
+  ): WorkflowExecutionDocument => {
+    if (!accounting) return execution;
+    const charged = new Map(
+      accounting.nodes.map(({ knownActualCredits, nodeId }) => [
+        nodeId,
+        knownActualCredits,
+      ]),
+    );
+    const plan = workflowExecutionGenerationBillingSchema.safeParse(
+      execution.generationBilling,
+    );
+    const settlement = plan.success
+      ? calculateWorkflowGenerationSettlement(plan.data)
+      : null;
+    for (const { credits, nodeId } of settlement?.operations ?? [])
+      charged.set(nodeId, credits);
+    return {
+      ...execution,
+      creditsUsed: accounting.knownActualCredits,
+      nodeResults: execution.nodeResults.map((result) => ({
+        ...result,
+        creditsUsed: charged.get(result.nodeId) ?? 0,
+      })),
+    };
+  },
+);

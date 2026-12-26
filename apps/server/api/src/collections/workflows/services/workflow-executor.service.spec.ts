@@ -1279,6 +1279,59 @@ describe('WorkflowExecutorService', () => {
       expect(engineAdapter.executeNode).not.toHaveBeenCalled();
     });
 
+    it.each([
+      ['resume', true],
+      ['provider-callback', false],
+    ])(
+      'reopens a failed run for its unpaid steps only when a person asks (%s)',
+      async (type, isReopened) => {
+        const recorded: unknown[][] = [];
+        buildFunded();
+        executionsService.findOne.mockResolvedValue({
+          id: 'exec-1',
+          metadata: {},
+          nodeResults: [],
+          organizationId: 'org-1',
+          status: WorkflowExecutionStatus.FAILED,
+          trigger: WorkflowExecutionTrigger.MANUAL,
+          userId: 'user-1',
+          workflowId: 'workflow-1',
+          workflowVersionId: WORKFLOW_VERSION_ID,
+        });
+        const funded = new WorkflowExecutorService(
+          prisma as never,
+          logger as never,
+          engineAdapter as never,
+          executionsService as never,
+          queueService as never,
+          websocketService as never,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          {
+            recordResume: async (...args: unknown[]) => {
+              recorded.push(args);
+              throw new Error('stop here');
+            },
+          } as never,
+        );
+
+        await expect(
+          funded.continueExistingExecution('exec-1', {
+            data: {},
+            organizationId: 'org-1',
+            platform: 'manual',
+            type,
+            userId: 'user-1',
+          }),
+        ).rejects.toThrow('stop here');
+
+        expect(recorded).toEqual([['exec-1', 'org-1', isReopened]]);
+      },
+    );
+
     it('refuses the approval and tells the reviewer what to do', async () => {
       const funded = buildFunded();
       const convert = engineAdapter.convertToExecutableWorkflow;
