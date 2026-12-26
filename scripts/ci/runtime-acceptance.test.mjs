@@ -3509,7 +3509,7 @@ test('prepared owner revisions retain only the exact approved source hashes', ()
   );
   assert.equal(
     AGENT_PRODUCTION_FILES[0].sha256,
-    'bda75c632f52baff7ef98b2928051bb13be7ef103b7f6158e45fadb077fcf937',
+    '245079d95b04deb4acfabf547cd1b0747b6b12a99cdd77c6c050a7bf3841086e',
   );
   assert.equal(
     AGENT_PRODUCTION_FILES[1].sha256,
