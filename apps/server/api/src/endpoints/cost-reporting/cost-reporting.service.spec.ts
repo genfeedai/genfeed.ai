@@ -109,7 +109,7 @@ describe('CostReportingService', () => {
       ['export', () => service.getExportEntries('org-1', range)],
     ])('holds every ledger in the %s to the brands', async (_name, work) => {
       const { handled, statements } = await read(() =>
-        runWithBrandLimit(['brand-1'], work),
+        runWithBrandLimit<Promise<unknown>>(['brand-1'], work),
       );
 
       expect(handled.every(Boolean)).toBe(true);
