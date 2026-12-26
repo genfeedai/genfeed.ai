@@ -7,6 +7,13 @@ export const KLING_45_OFFER = {
   endpoint: 'kwaivgi/kling-v4.5-preview',
 } as const;
 
+export const LYRIA_PRO_OFFER = {
+  modelKey: MODEL_KEYS.FAL_LYRIA3_PRO,
+  executionModelKey: 'google/lyria-3-pro',
+  provider: 'replicate',
+  endpoint: 'google/lyria-3-pro',
+} as const;
+
 export const HEYGEN_VIDEO_OFFER = {
   modelKey: MODEL_KEYS.FAL_HEYGEN_VIDEO,
   executionModelKey: MODEL_KEYS.HEYGEN_VIDEO,
@@ -65,6 +72,7 @@ export const REVIEWED_MEDIA_OFFERS = Object.values(MEDIA_OFFERS);
 export const MODEL_PROVIDER_ASSOCIATIONS = [
   KLING_45_OFFER,
   HEYGEN_VIDEO_OFFER,
+  LYRIA_PRO_OFFER,
   ...REVIEWED_MEDIA_OFFERS,
   {
     modelKey: 'bytedance/seedance-2.0',

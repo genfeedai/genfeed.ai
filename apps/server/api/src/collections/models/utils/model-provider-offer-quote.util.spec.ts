@@ -1194,3 +1194,80 @@ it.each([
     findModelProviderOfferQuote(prisma, key, 'org', {}),
   ).rejects.toThrow('was retired. Pick a new model');
 });
+
+it('quotes the same Lyria price for a prompt-free estimate, dispatch and native-only offer', async () => {
+  setRuntimeMarginMultiplier(1.5);
+  const key = 'fal-ai/lyria3/pro';
+  const alt = MEDIA_OFFER_REGISTRATIONS.find(
+    (item) => item.endpoint === 'google/lyria-3-pro',
+  );
+  if (!alt) throw new Error('Missing Lyria registration');
+  expect(alt.category).toBe('music');
+  const offers = [alt, { provider: 'fal', endpoint: key, key, schema: {} }].map(
+    ({ provider, endpoint, key, schema }, priority) => {
+      const row = registration(provider, provider, 0.08);
+      return {
+        id: provider,
+        priority,
+        isActive: true,
+        executionModel: {
+          ...row,
+          key,
+          endpoint,
+          category: 'music',
+          pricingType: 'conditional',
+          providerInputSchema: schema,
+          providerContracts: row.providerContracts.map((c) => ({
+            ...c,
+            endpoint,
+            pricing: {
+              ...c.pricing,
+              rates: findReviewedRateSheetEntry(provider, endpoint)?.rates,
+            },
+          })),
+        },
+      };
+    },
+  );
+  const model = { ...offers[1].executionModel, providerOffers: offers };
+  const prisma = asPrismaService({
+    model: { findFirst: vi.fn().mockResolvedValue(model) },
+    providerRoutingSetting: { findMany: vi.fn().mockResolvedValue([]) },
+  });
+  const service = new ModelCreditQuoteService(
+    new ModelsService(prisma, createMockLogger()),
+  );
+  const request = { outputs: 1, requests: 1, organizationId: 'org' };
+  const estimate = await service.quoteSnapshotByKey(key, request);
+  expect(estimate).toMatchObject({
+    modelKey: key,
+    provider: 'replicate',
+    providerCostUsd: 0.08,
+    routedDispatch: { fallback: { provider: 'fal', providerCostUsd: 0.08 } },
+  });
+  expect(
+    await service.quoteSnapshotByKey(key, {
+      ...request,
+      providerInput: { prompt: 'test' },
+    }),
+  ).toMatchObject({ credits: estimate.credits, provider: 'replicate' });
+  expect(
+    await service.quoteSnapshotByKey(key, {
+      ...request,
+      providerInput: {
+        prompt: 'test',
+        image_url: 'https://example.test/photo.png',
+      },
+    }),
+  ).toMatchObject({
+    credits: estimate.credits,
+    provider: 'fal',
+    routedDispatch: { provider: 'fal' },
+  });
+  offers[0].isActive = false;
+  expect(await service.quoteSnapshotByKey(key, request)).toMatchObject({
+    provider: 'fal',
+    credits: estimate.credits,
+    providerCostUsd: 0.08,
+  });
+});

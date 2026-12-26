@@ -515,6 +515,39 @@ describe('StepExecutorService', () => {
       expect(mockReplicateService.runModel).not.toHaveBeenCalled();
     });
 
+    it('polls the selected music offer and charges the reserved price once', async () => {
+      vi.stubEnv('GENFEED_CLOUD', 'true');
+      try {
+        useLedger({ catalogCredits: { [lyriaModel.key]: 12 } });
+        resolveTo(lyriaModel);
+        mockByokService.resolveApiKey.mockResolvedValue(null);
+        mockMusicProviderRegistry.generate.mockResolvedValue({
+          provider: 'replicate',
+          externalId: 'music-job',
+        });
+        mockReplicateService.getPrediction.mockResolvedValue({
+          output: 'https://replicate.delivery/music.mp3',
+          status: 'succeeded',
+        });
+        expect(
+          await service.execute({ type: 'text-to-music' }, baseContext),
+        ).toEqual({
+          contentType: 'audio/mpeg',
+          url: 'https://replicate.delivery/music.mp3',
+        });
+        expect(
+          mockMusicProviderRegistry.generate.mock.calls[0][0],
+        ).toMatchObject({
+          organizationId: 'org-123',
+          quote: { modelKey: lyriaModel.key, credits: 12 },
+        });
+        expect(ledger.charges).toEqual([12]);
+        expect(ledger.heldCredits()).toBe(0);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
     it('polls a Replicate-hosted resolved model with the organization key', async () => {
       resolveTo(replicateMusicModel);
       mockByokService.resolveApiKey.mockResolvedValue({

@@ -689,6 +689,17 @@ describe('direct-provider (HeyGen, ElevenLabs) rate sheet entries', () => {
     return { create, prisma, profile };
   }
 
+  it('ships the native Lyria audio contract for a fresh catalog', async () => {
+    const { create, profile } = await seededProfile('fal-ai/lyria3/pro');
+    expect(create.outputSchema.properties.audio.properties.url.format).toBe(
+      'uri',
+    );
+    expect(profile.reviewedPricing?.rates[0]).toMatchObject({
+      unit: 'output',
+      unitPriceUsd: 0.08,
+    });
+  });
+
   it.each(MEDIA_OFFER_REGISTRATIONS)(
     'ships a reviewed contract for $endpoint',
     async ({ endpoint, schema, provider }) => {

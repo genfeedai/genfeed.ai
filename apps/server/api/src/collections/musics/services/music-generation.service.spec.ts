@@ -1,5 +1,6 @@
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 vi.mock('@api/helpers/utils/response/response.util', () => ({
   serializeSingle: vi.fn((_request, _serializer, data) => ({ data })),
@@ -328,6 +329,37 @@ describe('MusicGenerationService', () => {
       websocketService,
     };
   };
+
+  it('preserves the held route and records the actual music provider for settlement', async () => {
+    const created = createService();
+    const model = MODEL_KEYS.FAL_LYRIA3_PRO;
+    created.modelsService.findOne.mockResolvedValue({
+      ...activeMusicModel,
+      provider: ModelProvider.FAL,
+      endpoint: model,
+    });
+    created.musicProviderRegistry.providerFor.mockReturnValue('fal');
+    created.musicProviderRegistry.generate.mockResolvedValue({
+      externalId: 'prediction',
+      provider: 'replicate',
+    });
+    const modelQuote = {
+      modelKey: model,
+      rateVersion: 'v1',
+      routedDispatch: { provider: 'replicate' },
+    };
+    await created.service.generateMusic(user, buildDto({ model }), {
+      ...request,
+      creditsConfig: { modelQuote },
+    } as unknown as Request);
+    expect(
+      created.musicProviderRegistry.generate.mock.calls[0][0],
+    ).toMatchObject({ quote: modelQuote, organizationId: 'org-1' });
+    expect(created.metadataService.patch.mock.calls[0]).toEqual([
+      'metadata-1',
+      { externalProvider: 'replicate', externalId: 'prediction' },
+    ]);
+  });
 
   it.each([
     [MODEL_KEYS.REPLICATE_META_MUSICGEN, 30, true],
@@ -1259,6 +1291,7 @@ describe('MusicGenerationService', () => {
         new FalMusicGenerationProviderAdapter(fal),
         new MurekaMusicGenerationProviderAdapter(mureka),
         new ReplicateMusicGenerationProviderAdapter(builder, replicate),
+        asPrismaService({}),
       );
       created.musicProviderRegistry.generate.mockImplementation(
         registry.generate.bind(registry),
