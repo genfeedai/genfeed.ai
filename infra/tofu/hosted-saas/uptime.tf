@@ -45,7 +45,9 @@ resource "aws_cloudwatch_metric_alarm" "uptime" {
   evaluation_periods  = 5
   threshold           = 85
   comparison_operator = "LessThanThreshold"
-  treat_missing_data  = "breaching"
-  alarm_actions       = [var.uptime_alarm_topic_arn]
-  ok_actions          = [var.uptime_alarm_topic_arn]
+  # A new health check has no data for its first minutes; counting that as down
+  # would alert on every address the moment it is created.
+  treat_missing_data = "missing"
+  alarm_actions      = [var.uptime_alarm_topic_arn]
+  ok_actions         = [var.uptime_alarm_topic_arn]
 }
