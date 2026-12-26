@@ -42,7 +42,7 @@ aws cloudwatch put-metric-alarm --region us-east-1 \
   --namespace AWS/Route53 --metric-name HealthCheckPercentageHealthy \
   --dimensions Name=HealthCheckId,Value="$ID" --statistic Average \
   --period 60 --evaluation-periods 5 --threshold 85 \
-  --comparison-operator LessThanThreshold --treat-missing-data breaching \
+  --comparison-operator LessThanThreshold --treat-missing-data missing \
   --alarm-actions <topic-arn>
 # After the email arrives:
 aws cloudwatch delete-alarms --region us-east-1 --alarm-names genfeed-production-uptime-drill
