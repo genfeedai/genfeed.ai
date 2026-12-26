@@ -42,12 +42,6 @@ export const PROVIDER_ID_FIELD_RULES: readonly ProviderIdFieldRule[] = [
       'the id of a template in Opus Pro, not one of our workflow templates',
   },
   {
-    onlyIn: /^Facebook[A-Za-z]*Dto$/,
-    pattern: /^pageId$/,
-    reason:
-      'the id of a Facebook page; the page token the caller sends decides which pages can be reached',
-  },
-  {
     onlyIn: /^ReplyBotFiltersDto$/,
     pattern: /^mediaIds$/,
     reason:
