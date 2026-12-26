@@ -2,9 +2,9 @@ import {
   MCP_CATALOG_TOOL_NAMES,
   MEDIA_GENERATION_CREDIT_FLOORS,
 } from '@genfeedai/actions';
+import { asConfigService } from '@libs/config/config.mock';
 import { type MockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
-import type { ConfigService } from '@mcp/config/config.service';
 import { McpAuthGuard } from '@mcp/guards/mcp-auth.guard';
 import {
   MCP_RESOURCES,
@@ -1604,10 +1604,10 @@ describe('ToolRegistryService', () => {
       {} as ClientService,
       logger,
       undefined,
-      {
+      asConfigService({
         get: (key: string) =>
           key === 'GENFEEDAI_CDN_URL' ? 'https://media.example.com' : undefined,
-      } as unknown as ConfigService,
+      }),
     );
     const result = await custom.handleResourceRead({
       uri: McpResourceUri.CONTENT_CARDS,
