@@ -179,6 +179,7 @@ describe('catalog workflow variations: youtube-thumbnail-script', () => {
         request,
       );
       const generationBilling = {
+        assertRunAffordable: vi.fn(),
         prepareFunding: vi.fn().mockResolvedValue({}),
         recoverPreparation: vi.fn().mockResolvedValue({}),
       };
@@ -205,6 +206,7 @@ describe('catalog workflow variations: youtube-thumbnail-script', () => {
         } as never,
         generationBilling as never,
         { assert: vi.fn() } as never,
+        { estimateCredits: vi.fn() } as never,
       );
 
       const quote = await service.quoteVariations(request);
