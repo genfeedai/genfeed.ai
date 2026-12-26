@@ -314,7 +314,7 @@ export const appProducts: AppProduct[] = [
     ],
     learnMore: {
       href: '/tools/youtube-clipper',
-      label: 'Try the free YouTube clipper tool',
+      label: 'Try the free video clipper',
     },
     name: 'Clipper',
     outputs: [

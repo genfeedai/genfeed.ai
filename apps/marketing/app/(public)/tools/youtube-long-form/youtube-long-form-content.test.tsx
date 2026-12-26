@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { hydrateAfterTyping } from '@web-hooks/ui/use-early-input/hydrate-after-typing.testing';
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import YoutubeLongFormContent from './youtube-long-form-content';
@@ -7,15 +6,15 @@ import YoutubeLongFormContent from './youtube-long-form-content';
 type TransformRequest = {
   channel: 'authenticated' | 'public';
   outputType: string;
-  youtubeUrl: string;
+  uploadToken: string;
 };
 
-// Fake backends: which entry each transform request reached, and which
-// source artifacts were promoted to the Library.
+// Fake backends: which files were uploaded, and which entry each transform
+// request reached.
 const backend = vi.hoisted(() => ({
   isSignedIn: false,
-  promoted: [] as string[],
   requests: [] as TransformRequest[],
+  uploads: [] as string[],
 }));
 
 vi.mock('next/link', () => ({
@@ -42,22 +41,17 @@ vi.mock('@genfeedai/auth-client', () => ({
 vi.mock('@services/content/youtube-long-form.service', () => ({
   YoutubeLongFormService: {
     getInstance: () => ({
-      create: async (youtubeUrl: string, outputType: string) => {
+      create: async (uploadToken: string, outputType: string) => {
         backend.requests.push({
           channel: 'authenticated',
           outputType,
-          youtubeUrl,
+          uploadToken,
         });
         return {
           ...baseResult,
           contentId: 'article-1',
           id: 'article-1',
-          sourceArtifactId: 'artifact-1',
         };
-      },
-      promoteSourceToLibrary: async (artifactId: string) => {
-        backend.promoted.push(artifactId);
-        return { ingredientId: 'ingredient-1' };
       },
     }),
   },
@@ -72,10 +66,10 @@ vi.mock('@services/core/environment.service', () => ({
 vi.mock('../../../../src/api/load-public-service', () => ({
   loadPublicService: async () => ({
     createPublicYoutubeLongForm: async (
-      youtubeUrl: string,
+      uploadToken: string,
       outputType: string,
     ) => {
-      backend.requests.push({ channel: 'public', outputType, youtubeUrl });
+      backend.requests.push({ channel: 'public', outputType, uploadToken });
       return baseResult;
     },
   }),
@@ -85,6 +79,13 @@ vi.mock('../../../../src/analytics/posthog-client', () => ({
   captureWebsiteAnalyticsEvent: () => undefined,
 }));
 
+vi.mock('../../../../src/tools/upload-tool-video', () => ({
+  uploadToolVideo: async (file: File) => {
+    backend.uploads.push(file.name);
+    return `token-for-${file.name}`;
+  },
+}));
+
 const baseResult = {
   content: 'Long-form body',
   executionId: 'execution-1',
@@ -92,24 +93,20 @@ const baseResult = {
   outputType: 'article',
   summary: 'Summary',
   title: 'Title',
-  videoId: 'video-1',
-  youtubeUrl: 'https://youtu.be/video-1',
 } as const;
 
 function submit(): void {
-  fireEvent.change(screen.getByLabelText('YouTube URL'), {
-    target: { value: baseResult.youtubeUrl },
+  fireEvent.change(screen.getByLabelText('Your video'), {
+    target: { files: [new File(['video'], 'talk.mp4', { type: 'video/mp4' })] },
   });
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Transform YouTube video' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Transform video' }));
 }
 
 describe('YoutubeLongFormContent', () => {
   beforeEach(() => {
     backend.isSignedIn = false;
-    backend.promoted = [];
     backend.requests = [];
+    backend.uploads = [];
   });
 
   it('keeps the free preview on the public workflow entry', async () => {
@@ -121,7 +118,7 @@ describe('YoutubeLongFormContent', () => {
       {
         channel: 'public',
         outputType: 'article',
-        youtubeUrl: baseResult.youtubeUrl,
+        uploadToken: 'token-for-talk.mp4',
       },
     ]);
     expect(
@@ -129,44 +126,38 @@ describe('YoutubeLongFormContent', () => {
     ).toHaveAttribute('href', 'https://app.genfeed.ai/login');
   });
 
-  it('persists an authenticated output and promotes its source explicitly', async () => {
+  it('saves a signed-in run to the workspace', async () => {
     backend.isSignedIn = true;
     render(<YoutubeLongFormContent />);
     submit();
 
-    const save = await screen.findByRole('button', {
-      name: 'Save YouTube source to Library',
-    });
+    expect(await screen.findByText('Long-form body')).toBeInTheDocument();
     expect(backend.requests).toEqual([
       {
         channel: 'authenticated',
         outputType: 'article',
-        youtubeUrl: baseResult.youtubeUrl,
+        uploadToken: 'token-for-talk.mp4',
       },
     ]);
-    expect(backend.promoted).toEqual([]);
-
-    fireEvent.click(save);
-    await waitFor(() => {
-      expect(backend.promoted).toEqual(['artifact-1']);
-    });
     expect(
-      screen.getByRole('button', { name: 'Save YouTube source to Library' }),
-    ).toHaveTextContent('Source saved');
+      screen.queryByRole('link', { name: 'Sign in to save future results' }),
+    ).not.toBeInTheDocument();
   });
 
-  it('can be submitted with text typed before the page finished loading', async () => {
-    await hydrateAfterTyping(
-      <YoutubeLongFormContent />,
-      'YouTube URL',
-      'https://www.youtube.com/watch?v=abc12345',
-    );
+  it('writes a second format from the same upload', async () => {
+    render(<YoutubeLongFormContent />);
+    submit();
+    await screen.findByText('Long-form body');
 
-    expect(screen.getByLabelText('YouTube URL')).toHaveValue(
-      'https://www.youtube.com/watch?v=abc12345',
-    );
-    expect(
-      screen.getByRole('button', { name: 'Transform YouTube video' }),
-    ).toBeEnabled();
+    fireEvent.click(screen.getByRole('radio', { name: /Newsletter/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Transform video' }));
+
+    await waitFor(() => {
+      expect(backend.requests.map((request) => request.outputType)).toEqual([
+        'article',
+        'newsletter',
+      ]);
+    });
+    expect(backend.uploads).toEqual(['talk.mp4']);
   });
 });

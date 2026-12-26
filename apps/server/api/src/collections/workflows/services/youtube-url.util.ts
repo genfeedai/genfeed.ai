@@ -6,7 +6,6 @@ const YOUTUBE_HOSTS = new Set([
 ]);
 const YOUTUBE_VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{6,20}$/;
 
-export const YOUTUBE_SOURCE_UNAVAILABLE_CODE = 'youtube_source_unavailable';
 export const YOUTUBE_SOURCE_UNAVAILABLE_DETAIL =
   'The YouTube video is unavailable, private, or unsupported.';
 export const YOUTUBE_URL_UNSUPPORTED_DETAIL =
@@ -55,17 +54,4 @@ export function normalizeYoutubeUrl(
     normalizedUrl: `https://www.youtube.com/watch?v=${videoId}`,
     videoId,
   };
-}
-
-export function youtubeSourceUnavailableError(): Error {
-  return new Error(
-    `[${YOUTUBE_SOURCE_UNAVAILABLE_CODE}] ${YOUTUBE_SOURCE_UNAVAILABLE_DETAIL}`,
-  );
-}
-
-export function isYoutubeSourceUnavailableError(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    error.message.includes(`[${YOUTUBE_SOURCE_UNAVAILABLE_CODE}]`)
-  );
 }

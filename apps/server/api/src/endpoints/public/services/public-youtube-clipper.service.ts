@@ -2,16 +2,14 @@ import { hashToken } from '@api/auth/shared/pkce.util';
 import { generateClipSrt } from '@api/collections/clipper-projects/services/clip-srt.util';
 import { CLIPPER_ANALYSIS_WORKFLOW_ID } from '@api/collections/clipper-projects/services/clipper-analysis-workflow-definition';
 import {
+  PublicToolUploadService,
+  type UploadedVideoSource,
+} from '@api/collections/workflows/services/public-tool-upload.service';
+import {
   PUBLIC_LONG_FORM_ORGANIZATION_ID,
   PUBLIC_LONG_FORM_USER_ID,
   YOUTUBE_LONG_FORM_ACTION_IDS,
 } from '@api/collections/workflows/services/youtube-long-form-workflow.service';
-import {
-  isYoutubeSourceUnavailableError,
-  normalizeYoutubeUrl,
-  YOUTUBE_SOURCE_UNAVAILABLE_DETAIL,
-  YOUTUBE_URL_UNSUPPORTED_DETAIL,
-} from '@api/collections/workflows/services/youtube-url.util';
 import {
   type SystemWorkflowActionRequest,
   type SystemWorkflowGraphDefinition,
@@ -29,9 +27,11 @@ import {
   LLM_DEFAULTS,
   PUBLIC_TOOL_SOURCE_MAX_DURATION_SECONDS,
 } from '@genfeedai/contracts/constants';
-import type {
-  IPublicYoutubeClipperRecommendation,
-  IPublicYoutubeClipperToolSession,
+import {
+  CLIPPER_SOURCE_SCHEMA_VERSION,
+  type ClipperSourceContract,
+  type IPublicYoutubeClipperRecommendation,
+  type IPublicYoutubeClipperToolSession,
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -62,12 +62,6 @@ const PUBLIC_YOUTUBE_CLIPPER_ACTION_IDS = {
   RESERVE_PREVIEW: 'youtube.clipper.reserve-preview',
 } as const;
 
-type PublicYoutubeSource = {
-  title: string;
-  videoId: string;
-  youtubeUrl: string;
-};
-
 type PublicYoutubeClipperSessionEnvelope = {
   analysisJobs: Array<{
     highlightFallback: 'deterministic';
@@ -78,6 +72,7 @@ type PublicYoutubeClipperSessionEnvelope = {
     minViralityScore: number;
     orgId: string;
     projectId: string;
+    source: ClipperSourceContract;
     userId: string;
     youtubeUrl: string;
   }>;
@@ -85,7 +80,7 @@ type PublicYoutubeClipperSessionEnvelope = {
   isNew: boolean;
   previewToken: string;
   session: StoredPublicYoutubeClipperSession;
-  source: PublicYoutubeSource;
+  source: UploadedVideoSource;
 };
 
 type PublicYoutubeClipperPreviewEnvelope = {
@@ -103,6 +98,7 @@ export class PublicYoutubeClipperService implements OnModuleInit {
     private readonly logger: LoggerService,
     private readonly runner: SystemWorkflowRunnerService,
     private readonly store: PublicClipperToolStoreService,
+    private readonly uploads: PublicToolUploadService,
   ) {}
 
   onModuleInit(): void {
@@ -167,8 +163,8 @@ export class PublicYoutubeClipperService implements OnModuleInit {
         ],
         inputVariables: [
           {
-            key: 'youtubeUrl',
-            label: 'YouTube URL',
+            key: 'uploadToken',
+            label: 'Uploaded video',
             required: true,
             type: 'string',
           },
@@ -183,8 +179,8 @@ export class PublicYoutubeClipperService implements OnModuleInit {
           this.actionNode(
             'resolve-source',
             YOUTUBE_LONG_FORM_ACTION_IDS.RESOLVE_SOURCE,
-            'Resolve YouTube source',
-            ['youtubeUrl'],
+            'Read uploaded video',
+            ['uploadToken'],
             0,
           ),
           this.actionNode(
@@ -222,11 +218,11 @@ export class PublicYoutubeClipperService implements OnModuleInit {
         ],
       },
       description:
-        'Resolves a YouTube source, creates an idempotent session, and dispatches clip analysis.',
+        'Reads an uploaded video, creates an idempotent session, and dispatches clip analysis.',
       label: 'Public YouTube Clip Creation',
       resultNodeId: 'read-session',
       retention: SystemWorkflowRetention.KEPT,
-      version: 1,
+      version: 2,
     });
     this.runner.registerWorkflow(this.readWorkflowDefinition());
     this.runner.registerWorkflow({
@@ -312,17 +308,10 @@ export class PublicYoutubeClipperService implements OnModuleInit {
   }
 
   async create(
-    youtubeUrl: string,
+    uploadToken: string,
     idempotencyKey?: string,
   ): Promise<IPublicYoutubeClipperToolSession> {
-    const normalizedYoutubeUrl = normalizeYoutubeUrl(youtubeUrl);
-    if (!normalizedYoutubeUrl) {
-      throw new BadRequestException({
-        code: 'public_youtube_clipper_url_unsupported',
-        detail: YOUTUBE_URL_UNSUPPORTED_DETAIL,
-        title: 'Bad Request',
-      });
-    }
+    await this.uploads.requireUploaded(uploadToken);
     const normalizedIdempotencyKey =
       this.normalizeIdempotencyKey(idempotencyKey);
     try {
@@ -334,7 +323,7 @@ export class PublicYoutubeClipperService implements OnModuleInit {
             ...(normalizedIdempotencyKey
               ? { idempotencyKey: normalizedIdempotencyKey }
               : {}),
-            youtubeUrl: normalizedYoutubeUrl.normalizedUrl,
+            uploadToken,
           },
           metadata: { origin: 'website-free-tool' },
           organizationId: PUBLIC_LONG_FORM_ORGANIZATION_ID,
@@ -345,13 +334,6 @@ export class PublicYoutubeClipperService implements OnModuleInit {
     } catch (error) {
       if (this.hasErrorCode(error, PUBLIC_YOUTUBE_CLIPPER_SESSION_GONE_CODE)) {
         throw this.expiredSession();
-      }
-      if (isYoutubeSourceUnavailableError(error)) {
-        throw new BadRequestException({
-          code: 'public_youtube_clipper_source_unavailable',
-          detail: YOUTUBE_SOURCE_UNAVAILABLE_DETAIL,
-          title: 'Bad Request',
-        });
       }
       throw error;
     }
@@ -413,11 +395,18 @@ export class PublicYoutubeClipperService implements OnModuleInit {
       typeof request.input.idempotencyKey === 'string'
         ? request.input.idempotencyKey
         : undefined;
+    const sourceArtifact = {
+      contentType: source.contentType,
+      mediaUrl: source.mediaUrl,
+      storageKey: source.storageKey,
+    };
+    const sourceFingerprint = hashToken(source.storageKey);
     const created = await this.store.createSession({
       ...(idempotencyKey ? { idempotencyKey } : {}),
       language: 'en',
-      sourceFingerprint: hashToken(source.youtubeUrl),
-      sourceVideoUrl: source.youtubeUrl,
+      sourceArtifact,
+      sourceFingerprint,
+      uploadArtifactId: source.uploadArtifactId,
     });
     return {
       analysisJobs: created.isNew
@@ -431,8 +420,20 @@ export class PublicYoutubeClipperService implements OnModuleInit {
               minViralityScore: 0,
               orgId: PUBLIC_LONG_FORM_ORGANIZATION_ID,
               projectId: this.store.toWorkerProjectId(created.previewToken),
+              source: {
+                artifact: sourceArtifact,
+                contentType: source.contentType,
+                fingerprint: sourceFingerprint,
+                flow: 'review',
+                kind: 'upload',
+                maxRetries: 0,
+                retryCount: 0,
+                schemaVersion: CLIPPER_SOURCE_SCHEMA_VERSION,
+                status: 'queued',
+                updatedAt: created.session.createdAt,
+              },
               userId: PUBLIC_LONG_FORM_USER_ID,
-              youtubeUrl: source.youtubeUrl,
+              youtubeUrl: source.mediaUrl,
             },
           ]
         : [],
@@ -534,9 +535,7 @@ export class PublicYoutubeClipperService implements OnModuleInit {
             highlight.end_time,
           ),
           endTime: highlight.end_time,
-          ...(reserved.sourceVideoS3Key
-            ? { s3Key: reserved.sourceVideoS3Key }
-            : { inputPath: reserved.sourceVideoUrl }),
+          s3Key: reserved.sourceVideoS3Key,
           startTime: highlight.start_time,
         },
         type: 'clip-trim',
@@ -729,12 +728,20 @@ export class PublicYoutubeClipperService implements OnModuleInit {
     });
   }
 
-  private readSource(value: unknown): PublicYoutubeSource {
+  private readSource(value: unknown): UploadedVideoSource {
     const record = this.readRecord(value);
     return {
+      contentType: this.requiredString(
+        record.contentType,
+        'source.contentType',
+      ),
+      mediaUrl: this.requiredString(record.mediaUrl, 'source.mediaUrl'),
+      storageKey: this.requiredString(record.storageKey, 'source.storageKey'),
       title: this.requiredString(record.title, 'source.title'),
-      videoId: this.requiredString(record.videoId, 'source.videoId'),
-      youtubeUrl: this.requiredString(record.youtubeUrl, 'source.youtubeUrl'),
+      uploadArtifactId: this.requiredString(
+        record.uploadArtifactId,
+        'source.uploadArtifactId',
+      ),
     };
   }
 

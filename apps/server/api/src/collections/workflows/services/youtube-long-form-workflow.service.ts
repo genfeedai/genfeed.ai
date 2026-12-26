@@ -1,18 +1,17 @@
-import { createHash } from 'node:crypto';
 import { renderNewsletterHtml } from '@api/collections/newsletters/utils/newsletter-html.util';
 import {
+  PublicToolUploadService,
+  type UploadedVideoSource,
+} from '@api/collections/workflows/services/public-tool-upload.service';
+import {
+  PUBLIC_LONG_FORM_ORGANIZATION_ID,
+  PUBLIC_LONG_FORM_USER_ID,
   YOUTUBE_LONG_FORM_ACTION_IDS,
   YOUTUBE_LONG_FORM_OUTPUT_TYPES,
   YOUTUBE_LONG_FORM_WORKFLOW_ID,
-  YOUTUBE_SOURCE_LIBRARY_WORKFLOW_ID,
   type YoutubeLongFormOutputType,
 } from '@api/collections/workflows/services/youtube-long-form-workflow.constants';
 import { registerYoutubeLongFormWorkflowDefinitions } from '@api/collections/workflows/services/youtube-long-form-workflow.definitions';
-import {
-  normalizeYoutubeUrl,
-  YOUTUBE_URL_UNSUPPORTED_DETAIL,
-  youtubeSourceUnavailableError,
-} from '@api/collections/workflows/services/youtube-url.util';
 import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
@@ -27,10 +26,6 @@ import {
   ArticleCategory,
   ArticleStatus,
   AssetScope,
-  IngredientCategory,
-  IngredientOrigin,
-  IngredientStatus,
-  MetadataExtension,
   PromptCategory,
   PromptStatus,
 } from '@genfeedai/contracts';
@@ -38,74 +33,45 @@ import {
   LLM_DEFAULTS,
   PUBLIC_TOOL_SOURCE_MAX_DURATION_SECONDS,
 } from '@genfeedai/contracts/constants';
-import { Prisma } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
-import { HttpService } from '@nestjs/axios';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { firstValueFrom } from 'rxjs';
 
 export {
+  PUBLIC_LONG_FORM_ORGANIZATION_ID,
+  PUBLIC_LONG_FORM_USER_ID,
   YOUTUBE_LONG_FORM_ACTION_IDS,
   YOUTUBE_LONG_FORM_WORKFLOW_ID,
-  YOUTUBE_SOURCE_LIBRARY_WORKFLOW_ID,
   type YoutubeLongFormOutputType,
 } from '@api/collections/workflows/services/youtube-long-form-workflow.constants';
-
-export const PUBLIC_LONG_FORM_ORGANIZATION_ID = 'genfeed-public-tools';
-export const PUBLIC_LONG_FORM_USER_ID = 'genfeed-public-tools';
 
 export type YoutubeLongFormResult = {
   content: string;
   contentId?: string;
   outputType: YoutubeLongFormOutputType;
   summary: string;
-  sourceArtifactId?: string;
   title: string;
-  videoId: string;
-  youtubeUrl: string;
 };
 
 export type PersistedYoutubeLongFormResult = YoutubeLongFormResult & {
   contentId: string;
-  sourceArtifactId: string;
-};
-
-export type YoutubeSourceLibraryResult = {
-  artifactId: string;
-  ingredientId: string;
-  status: 'linked';
 };
 
 type YoutubeLongFormPersistence = 'account' | 'preview';
 
-type ResolvedYoutubeSource = {
-  title: string;
-  videoId: string;
-  youtubeUrl: string;
-};
-
-/** Persisted wire shape stored on the source `WorkflowArtifact.metadata`. */
-type SourceArtifactMetadata = {
-  resolvedUrl: string;
-  sourceTitle: string;
-  videoId: string;
-  youtubeUrl: string;
-};
-
-type ExtractedYoutubeMedia = ResolvedYoutubeSource & {
+type ExtractedMedia = {
   audioStorageKey: string;
   audioUrl: string;
-  sourceArtifactMetadata: SourceArtifactMetadata;
-  sourceStorageKey: string;
+  title: string;
 };
 
-type TranscriptOutput = ResolvedYoutubeSource & {
+type TranscriptOutput = {
   language: string;
+  title: string;
   transcript: string;
 };
 
-type LongFormDocument = ResolvedYoutubeSource & {
+type LongFormDocument = {
   content: string;
   outputType: YoutubeLongFormOutputType;
   summary: string;
@@ -121,10 +87,10 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
     private readonly configService: ConfigService,
     private readonly fileQueueService: FileQueueService,
     private readonly filesClientService: FilesClientService,
-    private readonly httpService: HttpService,
     private readonly openRouterService: OpenRouterService,
     private readonly prisma: PrismaService,
     private readonly runner: SystemWorkflowRunnerService,
+    private readonly uploads: PublicToolUploadService,
     private readonly whisperService: WhisperService,
   ) {}
 
@@ -149,21 +115,14 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
       YOUTUBE_LONG_FORM_ACTION_IDS.PERSIST_OUTPUT,
       (request) => this.persistOutput(request),
     );
-    this.runner.registerAction(
-      YOUTUBE_LONG_FORM_ACTION_IDS.PLAN_SOURCE_LIBRARY_ASSET,
-      (request) => this.planSourceLibraryAssetAction(request),
-    );
-    this.runner.registerAction(
-      YOUTUBE_LONG_FORM_ACTION_IDS.CREATE_SOURCE_LIBRARY_ASSET,
-      (request) => this.createSourceLibraryAssetAction(request),
-    );
     registerYoutubeLongFormWorkflowDefinitions(this.runner);
   }
 
   async runPublic(
-    youtubeUrl: string,
+    uploadToken: string,
     outputType: YoutubeLongFormOutputType,
   ): Promise<YoutubeLongFormResult & { executionId: string }> {
+    await this.uploads.requireUploaded(uploadToken);
     const { provenance, result } =
       await this.runner.runWorkflow<YoutubeLongFormResult>({
         actionType: YOUTUBE_LONG_FORM_WORKFLOW_ID,
@@ -171,8 +130,7 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
         inputValues: {
           outputType,
           persistence: 'preview',
-          retentionPolicy: 'terminal',
-          youtubeUrl,
+          uploadToken,
         },
         metadata: {
           executionRetention: {
@@ -193,10 +151,11 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
     brandId?: string;
     organizationId: string;
     outputType: YoutubeLongFormOutputType;
+    uploadToken: string;
     userId: string;
-    youtubeUrl: string;
   }): Promise<PersistedYoutubeLongFormResult & { executionId: string }> {
     this.assertAuthenticatedPrincipal(input.organizationId, input.userId);
+    await this.uploads.requireUploaded(input.uploadToken);
     const { provenance, result } =
       await this.runner.runWorkflow<PersistedYoutubeLongFormResult>({
         actionType: YOUTUBE_LONG_FORM_WORKFLOW_ID,
@@ -205,15 +164,13 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
           ...(input.brandId ? { brandId: input.brandId } : {}),
           outputType: input.outputType,
           persistence: 'account',
-          retentionPolicy: 'ttl',
-          youtubeUrl: input.youtubeUrl,
+          uploadToken: input.uploadToken,
         },
         metadata: {
           executionRetention: {
             scrubNodePayloads: [
               'extract-audio',
               'register-audio',
-              'register-source',
               'transcribe-audio',
               'transform-text',
             ],
@@ -228,71 +185,26 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
     return { ...result, executionId: provenance.executionId };
   }
 
-  async promoteSourceToLibrary(input: {
-    artifactId: string;
-    organizationId: string;
-    userId: string;
-  }): Promise<YoutubeSourceLibraryResult> {
-    this.assertAuthenticatedPrincipal(input.organizationId, input.userId);
-    const { result } =
-      await this.runner.runWorkflow<YoutubeSourceLibraryResult>({
-        actionType: YOUTUBE_SOURCE_LIBRARY_WORKFLOW_ID,
-        canonicalId: YOUTUBE_SOURCE_LIBRARY_WORKFLOW_ID,
-        inputValues: { artifactId: input.artifactId },
-        metadata: { origin: 'api' },
-        organizationId: input.organizationId,
-        source: 'YoutubeLongFormWorkflowService.promoteSourceToLibrary',
-        userId: input.userId,
-      });
-    return result;
-  }
-
   private async resolveSource(
     request: SystemWorkflowActionRequest,
-  ): Promise<ResolvedYoutubeSource> {
-    const youtubeUrl = this.requiredString(request.input, 'youtubeUrl');
-    const normalized = normalizeYoutubeUrl(youtubeUrl);
-    if (!normalized) {
-      throw new Error(YOUTUBE_URL_UNSUPPORTED_DETAIL);
-    }
-    const { normalizedUrl, videoId } = normalized;
-    try {
-      const response = await firstValueFrom(
-        this.httpService.get<{ title?: string }>(
-          'https://www.youtube.com/oembed',
-          {
-            params: { format: 'json', url: normalizedUrl },
-            timeout: 5_000,
-          },
-        ),
-      );
-      return {
-        title: response.data.title?.trim() || 'Untitled YouTube video',
-        videoId,
-        youtubeUrl: normalizedUrl,
-      };
-    } catch {
-      throw youtubeSourceUnavailableError();
-    }
+  ): Promise<UploadedVideoSource> {
+    return this.uploads.requireUploaded(
+      this.requiredString(request.input, 'uploadToken'),
+    );
   }
 
   private async extractAudio(
     request: SystemWorkflowActionRequest,
-  ): Promise<ExtractedYoutubeMedia> {
-    const source = this.readSource(request.input.source);
+  ): Promise<ExtractedMedia> {
+    const source = this.readRecord(request.input.source);
     const executionId = request.context.executionId ?? request.context.runId;
     const extraction = await this.fileQueueService.processVideo({
       id: `workflow-audio-${executionId}`,
       ingredientId: `workflow-media-${executionId}`,
       organizationId: request.context.organizationId,
       params: {
-        inputPath: source.youtubeUrl,
-        // A free public run is billed to the shared public organization and
-        // pays for transcription, so it takes a shorter source than a
-        // signed-in one.
-        ...(request.context.organizationId === PUBLIC_LONG_FORM_ORGANIZATION_ID
-          ? { maxDurationSeconds: PUBLIC_TOOL_SOURCE_MAX_DURATION_SECONDS }
-          : {}),
+        maxDurationSeconds: PUBLIC_TOOL_SOURCE_MAX_DURATION_SECONDS,
+        s3Key: this.requiredString(source, 'storageKey'),
       },
       type: 'video-to-audio',
       userId: request.context.userId,
@@ -303,24 +215,12 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
     const audioUrl =
       this.optionalString(result.url) ?? this.optionalString(result.outputUrl);
     if (!audioUrl) {
-      throw new Error(
-        'YouTube audio extraction completed without an audio URL',
-      );
+      throw new Error('Audio extraction completed without an audio URL');
     }
-    const audioStorageKey = this.requiredString(result, 's3Key');
-    const sourceStorageKey = this.requiredString(result, 'sourceS3Key');
-    const sourceUrl = this.requiredString(result, 'sourceUrl');
     return {
-      ...source,
-      audioStorageKey,
+      audioStorageKey: this.requiredString(result, 's3Key'),
       audioUrl,
-      sourceArtifactMetadata: {
-        resolvedUrl: sourceUrl,
-        sourceTitle: source.title,
-        videoId: source.videoId,
-        youtubeUrl: source.youtubeUrl,
-      },
-      sourceStorageKey,
+      title: this.requiredString(source, 'title'),
     };
   }
 
@@ -330,9 +230,7 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
    * the extraction job just wrote instead (the Clipper analysis does the same,
    * #11135). The signed URL is built here and never stored in workflow output.
    */
-  private async resolveAudioReadUrl(
-    media: ExtractedYoutubeMedia,
-  ): Promise<string> {
+  private async resolveAudioReadUrl(media: ExtractedMedia): Promise<string> {
     if (!this.configService.isAuthorizedMediaDeliveryEnabled) {
       return media.audioUrl;
     }
@@ -349,12 +247,10 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
       await this.resolveAudioReadUrl(media),
     );
     if (!transcription.text.trim()) {
-      throw new Error('No transcript was available for this YouTube video');
+      throw new Error('No speech was found in this video');
     }
     return {
       title: media.title,
-      videoId: media.videoId,
-      youtubeUrl: media.youtubeUrl,
       language: transcription.language,
       transcript: transcription.text.trim(),
     };
@@ -386,7 +282,7 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
             role: 'system',
           },
           {
-            content: `Video title: ${transcript.title}\nYouTube URL: ${transcript.youtubeUrl}\n\nTranscript:\n${transcript.transcript}`,
+            content: `Video title: ${transcript.title}\n\nTranscript:\n${transcript.transcript}`,
             role: 'user',
           },
         ],
@@ -424,9 +320,6 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
         return {
           ...document,
           outputType,
-          title: document.title,
-          videoId: transcript.videoId,
-          youtubeUrl: transcript.youtubeUrl,
         };
       } catch (error) {
         validationFeedback = `Previous output failed validation: ${error instanceof Error ? error.message : String(error)}. Return a corrected tool call.`;
@@ -450,22 +343,20 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
       request.context.userId,
     );
     const brandId = this.optionalString(request.input.brandId);
-    const sourceArtifactId = this.readArtifactId(request.input.sourceArtifact);
     await this.assertBrandScope(brandId, request.context.organizationId);
     if (document.outputType === 'newsletter') {
       const newsletter = await this.prisma.newsletter.create({
         data: {
           ...(brandId ? { brandId } : {}),
           content: document.content,
-          generationPrompt: `YouTube transcript: ${document.youtubeUrl}`,
+          generationPrompt: `Video transcript: ${document.title}`,
           isDeleted: false,
           label: document.title,
           organizationId: request.context.organizationId,
           sourceRefs: [
             {
               label: document.title,
-              sourceType: 'youtube',
-              url: document.youtubeUrl,
+              sourceType: 'manual',
             },
           ],
           status: 'draft',
@@ -475,7 +366,7 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
         },
         select: { id: true },
       });
-      return { ...document, contentId: newsletter.id, sourceArtifactId };
+      return { ...document, contentId: newsletter.id };
     }
 
     const category =
@@ -514,7 +405,7 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
           isFavorite: false,
           isSkipEnhancement: false,
           organizationId: request.context.organizationId,
-          original: document.youtubeUrl,
+          original: document.title,
           scope: AssetScope.USER,
           status: PromptStatus.GENERATED,
           userId: request.context.userId,
@@ -522,149 +413,7 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
       });
       return article.id;
     });
-    return { ...document, content, contentId: articleId, sourceArtifactId };
-  }
-
-  private async planSourceLibraryAssetAction(
-    request: SystemWorkflowActionRequest,
-  ): Promise<{ artifactId: string; ingredientId: string }> {
-    this.assertAuthenticatedPrincipal(
-      request.context.organizationId,
-      request.context.userId,
-    );
-    const artifactId = this.requiredString(request.input, 'artifactId');
-    const artifact = await this.prisma.workflowArtifact.findFirst({
-      include: { execution: { select: { userId: true } } },
-      where: scopedWhere(request.context.organizationId, {
-        id: artifactId,
-        kind: 'source-video',
-        OR: [
-          {
-            expiresAt: { gt: new Date() },
-            state: { in: ['ACTIVE', 'CLEANUP_FAILED'] },
-          },
-          { state: 'PROMOTED' },
-        ],
-      } satisfies Prisma.WorkflowArtifactWhereInput),
-    });
-    if (!artifact || artifact.execution.userId !== request.context.userId) {
-      throw new Error('YouTube source artifact was not found');
-    }
-    if (artifact.state === 'PROMOTED') {
-      if (
-        artifact.promotionTargetType !== 'ingredient' ||
-        !artifact.promotionTargetId
-      ) {
-        throw new Error('YouTube source artifact has invalid promotion state');
-      }
-      return {
-        artifactId,
-        ingredientId: artifact.promotionTargetId,
-      };
-    }
-    const source = this.readSourceArtifactMetadata(artifact.metadata);
-    const ingredientId = this.sourceIngredientId(
-      request.context.organizationId,
-      request.context.userId,
-      source.videoId,
-    );
-    return { artifactId, ingredientId };
-  }
-
-  private async createSourceLibraryAssetAction(
-    request: SystemWorkflowActionRequest,
-  ): Promise<YoutubeSourceLibraryResult> {
-    this.assertAuthenticatedPrincipal(
-      request.context.organizationId,
-      request.context.userId,
-    );
-    const artifactId = this.requiredString(request.input, 'artifactId');
-    const ingredientId = this.requiredString(request.input, 'ingredientId');
-    const artifact = await this.prisma.workflowArtifact.findFirst({
-      include: { execution: { select: { userId: true } } },
-      where: scopedWhere(request.context.organizationId, {
-        id: artifactId,
-        kind: 'source-video',
-        promotionTargetId: ingredientId,
-        promotionTargetType: 'ingredient',
-        state: 'PROMOTED',
-      } satisfies Prisma.WorkflowArtifactWhereInput),
-    });
-    if (!artifact || artifact.execution.userId !== request.context.userId) {
-      throw new Error('Promoted YouTube source artifact was not found');
-    }
-    const source = this.readSourceArtifactMetadata(artifact.metadata);
-    const existing = await this.prisma.ingredient.findFirst({
-      where: scopedWhere(request.context.organizationId, { id: ingredientId }),
-      select: { id: true },
-    });
-    if (existing) {
-      return { artifactId, ingredientId, status: 'linked' };
-    }
-
-    try {
-      await this.prisma.$transaction(async (transaction) => {
-        const winner = await transaction.ingredient.findFirst({
-          where: scopedWhere(request.context.organizationId, {
-            id: ingredientId,
-          }),
-          select: { id: true },
-        });
-        if (winner) {
-          return;
-        }
-        const metadata = await transaction.metadata.create({
-          data: {
-            description: `YouTube source for ${source.title}`,
-            extension: MetadataExtension.MP4,
-            externalId: source.videoId,
-            externalProvider: 'youtube',
-            hasAudio: true,
-            label: source.title,
-            result: source.url,
-          },
-          select: { id: true },
-        });
-        await transaction.ingredient.create({
-          data: {
-            category: IngredientCategory.VIDEO,
-            // External source: its link lives on `metadata.result` above.
-            generationCompletedAt: new Date(),
-            generationPrompt: source.title,
-            generationSource: `youtube:${source.videoId}`,
-            id: ingredientId,
-            isDeleted: false,
-            metadataId: metadata.id,
-            mimeType: 'video/mp4',
-            origin: IngredientOrigin.IMPORTED,
-            organizationId: request.context.organizationId,
-            providerData: {
-              artifactId,
-              sourceExecutionId: artifact.executionId,
-              videoId: source.videoId,
-              youtubeUrl: source.youtubeUrl,
-            },
-            s3Key: artifact.storageKey,
-            scope: AssetScope.USER,
-            sourceActionId:
-              YOUTUBE_LONG_FORM_ACTION_IDS.CREATE_SOURCE_LIBRARY_ASSET,
-            status: IngredientStatus.GENERATED,
-            userId: request.context.userId,
-            workflowUsed: YOUTUBE_LONG_FORM_WORKFLOW_ID,
-          },
-        });
-      });
-    } catch (error: unknown) {
-      const winner = await this.prisma.ingredient.findFirst({
-        where: scopedWhere(request.context.organizationId, {
-          id: ingredientId,
-        }),
-      });
-      if (!winner) {
-        throw error;
-      }
-    }
-    return { artifactId, ingredientId, status: 'linked' };
+    return { ...document, content, contentId: articleId };
   }
 
   private formatInstruction(outputType: YoutubeLongFormOutputType): string {
@@ -700,41 +449,27 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
     return { content, summary, title };
   }
 
-  private readSource(value: unknown): ResolvedYoutubeSource {
-    const record = this.readRecord(value);
-    return {
-      title: this.requiredString(record, 'title'),
-      videoId: this.requiredString(record, 'videoId'),
-      youtubeUrl: this.requiredString(record, 'youtubeUrl'),
-    };
-  }
-
   private readTranscript(value: unknown): TranscriptOutput {
     const record = this.readRecord(value);
     return {
-      ...this.readSource(record),
       language: this.requiredString(record, 'language'),
+      title: this.requiredString(record, 'title'),
       transcript: this.requiredString(record, 'transcript'),
     };
   }
 
-  private readExtractedMedia(value: unknown): ExtractedYoutubeMedia {
+  private readExtractedMedia(value: unknown): ExtractedMedia {
     const record = this.readRecord(value);
     return {
-      ...this.readSource(record),
       audioStorageKey: this.requiredString(record, 'audioStorageKey'),
       audioUrl: this.requiredString(record, 'audioUrl'),
-      sourceArtifactMetadata: this.readSourceArtifactMetadataRecord(
-        record.sourceArtifactMetadata,
-      ),
-      sourceStorageKey: this.requiredString(record, 'sourceStorageKey'),
+      title: this.requiredString(record, 'title'),
     };
   }
 
   private readDocument(value: unknown): LongFormDocument {
     const record = this.readRecord(value);
     return {
-      ...this.readSource(record),
       content: this.requiredString(record, 'content'),
       outputType: this.readOutputType(record.outputType),
       summary: this.requiredString(record, 'summary'),
@@ -757,34 +492,6 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
       throw new Error('Unsupported long-form persistence mode');
     }
     return value;
-  }
-
-  private readArtifactId(value: unknown): string {
-    return this.requiredString(this.readRecord(value), 'artifactId');
-  }
-
-  private readSourceArtifactMetadataRecord(
-    value: unknown,
-  ): SourceArtifactMetadata {
-    const record = this.readRecord(value);
-    return {
-      resolvedUrl: this.requiredString(record, 'resolvedUrl'),
-      sourceTitle: this.requiredString(record, 'sourceTitle'),
-      videoId: this.requiredString(record, 'videoId'),
-      youtubeUrl: this.requiredString(record, 'youtubeUrl'),
-    };
-  }
-
-  private readSourceArtifactMetadata(
-    value: unknown,
-  ): ResolvedYoutubeSource & { url: string } {
-    const metadata = this.readSourceArtifactMetadataRecord(value);
-    return {
-      title: metadata.sourceTitle,
-      url: metadata.resolvedUrl,
-      videoId: metadata.videoId,
-      youtubeUrl: metadata.youtubeUrl,
-    };
   }
 
   private assertAuthenticatedPrincipal(
@@ -813,17 +520,6 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
     if (!brand) {
       throw new Error('Brand is unavailable in this organization');
     }
-  }
-
-  private sourceIngredientId(
-    organizationId: string,
-    userId: string,
-    videoId: string,
-  ): string {
-    const digest = createHash('sha256')
-      .update(`${organizationId}:${userId}:${videoId}`)
-      .digest('hex');
-    return `y${digest.slice(0, 23)}`;
   }
 
   private readRecord(value: unknown): Record<string, unknown> {

@@ -131,6 +131,28 @@ describe('PublicService', () => {
     expect(result).toMatchObject(preview);
   });
 
+  it('asks where to upload a video by its type, name and exact size', async () => {
+    const upload = {
+      expiresIn: 3600,
+      uploadToken: 'upload-token',
+      uploadUrl: 'https://bucket.example/signed',
+    };
+    http.post.mockResolvedValue(
+      axiosResponse(resourceDocument(upload, { id: 'upload-1' })),
+    );
+
+    await expect(
+      service.createPublicToolUpload(
+        new File(['12345'], 'talk.mp4', { type: 'video/mp4' }),
+      ),
+    ).resolves.toMatchObject({ ...upload, id: 'upload-1' });
+    expect(http.post).toHaveBeenCalledWith('tool-uploads', {
+      contentType: 'video/mp4',
+      filename: 'talk.mp4',
+      sizeBytes: 5,
+    });
+  });
+
   it('creates, polls, and previews a public YouTube clip session by opaque token', async () => {
     const session = {
       expiresAt: '2026-08-26T12:30:00.000Z',
@@ -150,14 +172,11 @@ describe('PublicService', () => {
     );
 
     await expect(
-      service.createPublicYoutubeClipper(
-        'https://www.youtube.com/watch?v=abc12345',
-        'request-key-1',
-      ),
+      service.createPublicYoutubeClipper('upload-token', 'request-key-1'),
     ).resolves.toMatchObject(session);
     expect(http.post).toHaveBeenCalledWith(
       'youtube-clipper',
-      { youtubeUrl: 'https://www.youtube.com/watch?v=abc12345' },
+      { uploadToken: 'upload-token' },
       { headers: { 'Idempotency-Key': 'request-key-1' } },
     );
 

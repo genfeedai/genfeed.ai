@@ -25,6 +25,7 @@ import { PublicMusicsController } from '@api/endpoints/public/controllers/musics
 import { PublicPlatformFlagsController } from '@api/endpoints/public/controllers/platform-flags/public.platform-flags.controller';
 import { PublicPostsController } from '@api/endpoints/public/controllers/posts/public.posts.controller';
 import { PublicRSSController } from '@api/endpoints/public/controllers/rss/rss.controller';
+import { PublicToolUploadsController } from '@api/endpoints/public/controllers/tool-uploads/public-tool-uploads.controller';
 import { PublicVideosController } from '@api/endpoints/public/controllers/videos/public.videos.controller';
 import { PublicWaitlistController } from '@api/endpoints/public/controllers/waitlist/public.waitlist.controller';
 import { PublicYoutubeClipperController } from '@api/endpoints/public/controllers/youtube-clipper/public-youtube-clipper.controller';
@@ -65,6 +66,7 @@ import { GuestImageService } from './services/guest-image.service';
     PublicPlatformFlagsController,
     PublicPostsController,
     PublicRSSController,
+    PublicToolUploadsController,
     PublicVideosController,
     PublicWaitlistController,
     PublicYoutubeClipperController,

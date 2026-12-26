@@ -64,6 +64,8 @@ export const CLIPPER_SOURCE_MAX_DURATION_SECONDS = 6 * 60 * 60;
  * transcription, so a source over this is refused before it is downloaded.
  */
 export const PUBLIC_TOOL_SOURCE_MAX_DURATION_SECONDS = 60 * 60;
+/** Largest video a website visitor may upload to a free tool. */
+export const PUBLIC_TOOL_UPLOAD_MAX_BYTES = 1024 * 1024 * 1024;
 /** Supports materializing multi-hour clip sources before downstream processing. */
 export const YT_DLP_PROCESS_TIMEOUT_MS = 30 * 60_000;
 export const CLIPPER_REFERENCE_FRAME_JOB_TIMEOUT_MS =

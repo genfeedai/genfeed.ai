@@ -9,44 +9,23 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import type { YoutubeLongFormWorkflowService } from '@api/collections/workflows/services/youtube-long-form-workflow.service';
 import { PublicYoutubeLongFormController } from '@api/endpoints/public/controllers/youtube-long-form/public-youtube-long-form.controller';
 import { RATE_LIMIT_KEY } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
-import {
-  IngredientSerializer,
-  PublicYoutubeLongFormToolSerializer,
-} from '@genfeedai/serializers';
+import { PublicYoutubeLongFormToolSerializer } from '@genfeedai/serializers';
 import { IS_PUBLIC_KEY } from '@libs/decorators/public.decorator';
 import type { Request } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 
 const dto = {
   outputType: 'linkedin-article' as const,
-  youtubeUrl: 'https://www.youtube.com/watch?v=video_123',
+  uploadToken: 'u'.repeat(43),
 };
 
 /**
  * The long-form workflow: public runs return only an execution, account runs
- * persist an article for the tenant they ran as, and promotion links a source
- * artifact the organization owns into its library.
+ * persist an article for the tenant they ran as.
  */
 function buildController() {
   const accountRuns: Record<string, unknown>[] = [];
   const workflow = {
-    promoteSourceToLibrary: async (input: {
-      artifactId: string;
-      organizationId: string;
-      userId: string;
-    }) => {
-      if (
-        input.artifactId !== 'artifact-source' ||
-        input.organizationId !== 'org-1'
-      ) {
-        throw new Error('Source artifact not found');
-      }
-      return {
-        artifactId: input.artifactId,
-        ingredientId: `ingredient-for-${input.userId}`,
-        status: 'linked',
-      };
-    },
     runAuthenticated: async (input: Record<string, unknown>) => {
       accountRuns.push(input);
       return {
@@ -54,21 +33,16 @@ function buildController() {
         contentId: 'article-1',
         executionId: 'execution-account',
         outputType: input.outputType,
-        sourceArtifactId: 'artifact-source',
         summary: 'Summary',
         title: 'Title',
-        videoId: 'video_123',
-        youtubeUrl: input.youtubeUrl,
       };
     },
-    runPublic: async (youtubeUrl: string, outputType: string) => ({
+    runPublic: async (_uploadToken: string, outputType: string) => ({
       content: 'Body',
       executionId: 'execution-public',
       outputType,
       summary: 'Summary',
       title: 'Title',
-      videoId: 'video_123',
-      youtubeUrl,
     }),
   };
   return {
@@ -112,7 +86,6 @@ describe('PublicYoutubeLongFormController', () => {
         executionId: 'execution-public',
         id: 'execution-public',
         outputType: dto.outputType,
-        youtubeUrl: dto.youtubeUrl,
       }),
       serializer: PublicYoutubeLongFormToolSerializer,
     });
@@ -126,7 +99,6 @@ describe('PublicYoutubeLongFormController', () => {
     ).resolves.toEqual({
       data: expect.objectContaining({
         id: 'article-1',
-        sourceArtifactId: 'artifact-source',
       }),
       serializer: PublicYoutubeLongFormToolSerializer,
     });
@@ -135,34 +107,15 @@ describe('PublicYoutubeLongFormController', () => {
         brandId: 'brand-1',
         organizationId: 'org-1',
         outputType: dto.outputType,
+        uploadToken: dto.uploadToken,
         userId: 'user-1',
-        youtubeUrl: dto.youtubeUrl,
       },
     ]);
-  });
-
-  it('promotes the source artifact as the authenticated user of its organization', async () => {
-    const { controller } = buildController();
-
-    await expect(
-      controller.promoteSource(request, user, 'artifact-source'),
-    ).resolves.toEqual({
-      data: { id: 'ingredient-for-user-1' },
-      serializer: IngredientSerializer,
-    });
-    await expect(
-      controller.promoteSource(
-        request,
-        { ...user, organizationId: 'org-2' } as User,
-        'artifact-source',
-      ),
-    ).rejects.toThrow('not found');
   });
 
   it.each([
     ['create', true],
     ['createAuthenticated', undefined],
-    ['promoteSource', undefined],
   ] as const)('marks %s public: %s', (handler, expected) => {
     expect(
       Reflect.getMetadata(

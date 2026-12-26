@@ -85,7 +85,7 @@ const definition: SystemWorkflowGraphDefinition = {
     edges: [],
     nodes: [
       createGenfeedActionNode({
-        actionId: 'youtube.resolve-source',
+        actionId: 'uploaded-video.resolve-source',
         id: 'review-hook',
       }),
     ],
@@ -154,11 +154,11 @@ describe('SystemWorkflowRunnerService definitions', () => {
   it('passes the stable run-and-node idempotency key to action executors', async () => {
     const { executors, runner } = createRunner();
     const action = vi.fn().mockResolvedValue({ sourceId: 'source-1' });
-    runner.registerAction('youtube.resolve-source', action);
+    runner.registerAction('uploaded-video.resolve-source', action);
 
-    await executors.get('youtube.resolve-source')?.(
+    await executors.get('uploaded-video.resolve-source')?.(
       {
-        config: { actionId: 'youtube.resolve-source' },
+        config: { actionId: 'uploaded-video.resolve-source' },
         id: 'resolve-source',
         inputs: [],
         label: 'Resolve source',
@@ -184,7 +184,7 @@ describe('SystemWorkflowRunnerService definitions', () => {
     runner.registerWorkflow(definition);
 
     expect(() => runner.onApplicationBootstrap()).toThrow(
-      'System workflow action executors missing: clipper-hook-review:youtube.resolve-source',
+      'System workflow action executors missing: clipper-hook-review:uploaded-video.resolve-source',
     );
   });
 
@@ -1594,16 +1594,16 @@ describe('System workflow module admission', () => {
   it('rechecks module access before the next side-effect node in an active run', async () => {
     const h = admittedRunner();
     const action = vi.fn().mockResolvedValue(null);
-    h.runner.registerAction('youtube.resolve-source', action);
+    h.runner.registerAction('uploaded-video.resolve-source', action);
     const node = {
-      config: { actionId: 'youtube.resolve-source' },
+      config: { actionId: 'uploaded-video.resolve-source' },
       id: 'review-hook',
       inputs: [],
       label: 'Resolve',
       type: 'genfeedAction',
     };
     await h.runner.runWithRegisteredWorkflowModule(input, async () => {
-      await h.executors.get('youtube.resolve-source')?.(
+      await h.executors.get('uploaded-video.resolve-source')?.(
         node,
         new Map(),
         executionContext(),
@@ -1612,7 +1612,7 @@ describe('System workflow module admission', () => {
         new ForbiddenException('Messages disabled'),
       );
       await expect(
-        h.executors.get('youtube.resolve-source')?.(
+        h.executors.get('uploaded-video.resolve-source')?.(
           node,
           new Map(),
           executionContext(),
@@ -1625,7 +1625,7 @@ describe('System workflow module admission', () => {
   it('lets only code-declared terminal state nodes finish after an admitted side effect', async () => {
     const h = admittedRunner();
     const action = vi.fn().mockResolvedValue(null);
-    h.runner.registerAction('youtube.resolve-source', action);
+    h.runner.registerAction('uploaded-video.resolve-source', action);
     const provider = vi.fn();
     h.runner.registerAction('social.inbox.outbound.provider', provider);
     h.runner.registerWorkflow({
@@ -1635,7 +1635,7 @@ describe('System workflow module admission', () => {
       moduleCompletionNodeIds: ['review-hook'],
     });
     const node = {
-      config: { actionId: 'youtube.resolve-source' },
+      config: { actionId: 'uploaded-video.resolve-source' },
       id: 'review-hook',
       inputs: [],
       label: 'Finalize',
@@ -1647,13 +1647,13 @@ describe('System workflow module admission', () => {
         h.assertAccess.mockRejectedValue(
           new ForbiddenException('Messages disabled'),
         );
-        await h.executors.get('youtube.resolve-source')?.(
+        await h.executors.get('uploaded-video.resolve-source')?.(
           node,
           new Map(),
           executionContext(),
         );
         await expect(
-          h.executors.get('youtube.resolve-source')?.(
+          h.executors.get('uploaded-video.resolve-source')?.(
             { ...node, id: 'new-work' },
             new Map(),
             executionContext(),
@@ -1681,12 +1681,12 @@ describe('System workflow module admission', () => {
   it('never exempts an action in another tenant', async () => {
     const h = admittedRunner();
     const action = vi.fn();
-    h.runner.registerAction('youtube.resolve-source', action);
+    h.runner.registerAction('uploaded-video.resolve-source', action);
     await h.runner.runWithRegisteredWorkflowModule(input, async () => {
       await expect(
-        h.executors.get('youtube.resolve-source')?.(
+        h.executors.get('uploaded-video.resolve-source')?.(
           {
-            config: { actionId: 'youtube.resolve-source' },
+            config: { actionId: 'uploaded-video.resolve-source' },
             id: 'review-hook',
             inputs: [],
             label: 'Resolve',

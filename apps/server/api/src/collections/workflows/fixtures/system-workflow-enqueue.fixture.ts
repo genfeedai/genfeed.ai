@@ -16,7 +16,7 @@ export const enqueueDefinition: SystemWorkflowGraphDefinition = {
     edges: [],
     nodes: [
       createGenfeedActionNode({
-        actionId: 'youtube.resolve-source',
+        actionId: 'uploaded-video.resolve-source',
         id: 'review-hook',
       }),
     ],

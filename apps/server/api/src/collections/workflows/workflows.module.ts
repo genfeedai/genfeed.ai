@@ -81,6 +81,7 @@ import { ContentProductionWorkflowService } from '@api/collections/workflows/ser
 import { LivestreamBotWorkflowService } from '@api/collections/workflows/services/livestream-bot-workflow.service';
 import { OutreachCampaignDispatchWorkflowService } from '@api/collections/workflows/services/outreach-campaign-dispatch-workflow.service';
 import { PaidCreativeResearchWorkflowService } from '@api/collections/workflows/services/paid-creative-research-workflow.service';
+import { PublicToolUploadService } from '@api/collections/workflows/services/public-tool-upload.service';
 import { ReplyPollingWorkflowService } from '@api/collections/workflows/services/reply-polling-workflow.service';
 import { ReviewGateNotificationService } from '@api/collections/workflows/services/review-gate-notification.service';
 import { SystemWorkflowCatalogService } from '@api/collections/workflows/services/system-workflow-catalog.service';
@@ -203,6 +204,7 @@ import { Module } from '@nestjs/common';
     WorkflowExecutionAuthorizationService,
     WorkflowDelayRecoveryService,
     WorkflowExecutorService,
+    PublicToolUploadService,
     WorkflowArtifactLifecycleService,
     WorkflowExecutionPurgeService,
     WorkflowNodeContinuationCoordinatorService,
@@ -334,6 +336,7 @@ import { Module } from '@nestjs/common';
     WorkflowDelayRecoveryService,
     WorkflowExecutorService,
     HeygenPollQueueService,
+    PublicToolUploadService,
     WorkflowArtifactLifecycleService,
     WorkflowExecutionPurgeService,
     WorkflowNodeClaimService,

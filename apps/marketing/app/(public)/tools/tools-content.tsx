@@ -14,7 +14,7 @@ export default function ToolsContent(): React.ReactElement {
   return (
     <PageLayout
       compact
-      description={`Choose an AI model${IS_YOUTUBE_OUTLIERS_PAUSED ? '' : ", find a channel's breakout videos,"} or turn a public YouTube video into useful content. Get a result before signup, then keep going in Genfeed.`}
+      description={`Choose an AI model${IS_YOUTUBE_OUTLIERS_PAUSED ? '' : ", find a channel's breakout videos,"} or turn a video you upload into useful content. Get a result before signup, then keep going in Genfeed.`}
       title="Free AI tools for models and content"
     >
       <section className="container mx-auto px-6 py-20">
@@ -51,11 +51,11 @@ export default function ToolsContent(): React.ReactElement {
             </div>
             <div>
               <Heading as="h2" size="xl">
-                YouTube to long-form text
+                Video to article and newsletter
               </Heading>
               <Text as="p" className="mt-2 leading-6" color="muted" size="sm">
-                Turn one video into a standard article, LinkedIn article, X
-                article, or newsletter.
+                Upload one video and turn it into a standard article, LinkedIn
+                article, X article, or newsletter.
               </Text>
             </div>
             <Link
@@ -75,11 +75,11 @@ export default function ToolsContent(): React.ReactElement {
             </div>
             <div>
               <Heading as="h2" size="xl">
-                YouTube transcript to clips
+                Video to transcript and clips
               </Heading>
               <Text as="p" className="mt-2 leading-6" color="muted" size="sm">
-                Extract a timestamped transcript, find three short-form clip
-                opportunities, and render one preview free.
+                Upload a video, get a timestamped transcript and three
+                short-form clip opportunities, and render one preview free.
               </Text>
             </div>
             <Link
