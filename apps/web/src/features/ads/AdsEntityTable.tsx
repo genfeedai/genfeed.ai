@@ -1,6 +1,9 @@
 'use client';
 
-import type { UnifiedInsights } from '@genfeedai/contracts/interfaces';
+import {
+  AdsPlatform,
+  type UnifiedInsights,
+} from '@genfeedai/contracts/interfaces';
 import { formatFullNumber } from '@genfeedai/helpers/formatting/format/format.helper';
 import type { TableColumn } from '@props/ui/display/table.props';
 import AppTable from '@ui/display/table/Table';
@@ -44,7 +47,14 @@ export default function AdsEntityTable({
   const locale = useLocale();
 
   function resultColumn(
-    key: 'spend' | 'impressions' | 'clicks' | 'ctr' | 'conversions' | 'roas',
+    key:
+      | 'spend'
+      | 'impressions'
+      | 'reach'
+      | 'clicks'
+      | 'ctr'
+      | 'conversions'
+      | 'roas',
     format: (value: number) => string,
   ): TableColumn<AdsEntityRow> {
     const read = (insights: UnifiedInsights | undefined) => insights?.[key];
@@ -94,6 +104,9 @@ export default function AdsEntityTable({
       formatAdMoney(value, account.currency, locale),
     ),
     resultColumn('impressions', formatFullNumber),
+    ...(account.platform === AdsPlatform.META
+      ? [resultColumn('reach', formatFullNumber)]
+      : []),
     resultColumn('clicks', formatFullNumber),
     resultColumn('ctr', (value) => formatAdRate(value, locale)),
     resultColumn('conversions', formatFullNumber),

@@ -33,6 +33,7 @@ const SUMMER = insights({
   cpm: 10,
   ctr: 2,
   impressions: 12_000,
+  reach: 8400,
   revenue: 360,
   roas: 3,
   spend: 120,
