@@ -2,7 +2,7 @@ import { organizationIssuerLookup } from '@api/authorization/brand-access/actor-
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import {
   admitBreakoutResponseExecution,
-  buildBreakoutResponseExecutionRequest,
+  buildBreakoutResponseExecutionInputValues,
   readBreakoutPublicationAdmission,
   reauthorizeBreakoutActor,
   reauthorizeBreakoutPublicationActor,
@@ -58,8 +58,15 @@ const scope = {
   strategyId: 'strategy',
 };
 
+function toInputValues({
+  initiatingActor,
+  ...request
+}: Record<string, unknown>) {
+  return { initiatingActor, request };
+}
+
 function fixture(overrides: { memberBrands?: Array<{ id: string }> } = {}) {
-  const stored = buildBreakoutResponseExecutionRequest(scope, actor);
+  const stored = buildBreakoutResponseExecutionInputValues(scope, actor);
   const execution = {
     id: 'run',
     organizationId: 'org',
@@ -83,7 +90,7 @@ function fixture(overrides: { memberBrands?: Array<{ id: string }> } = {}) {
       workflowId: 'workflow',
     },
     result: {
-      inputValues: { request: stored },
+      inputValues: stored,
       metadata: {
         source: BREAKOUT_RESPONSE_WORKFLOW_SOURCE,
         canonicalId: BREAKOUT_RESPONSE_WORKFLOW_ID,
@@ -117,7 +124,7 @@ function fixture(overrides: { memberBrands?: Array<{ id: string }> } = {}) {
       workflowId: 'workflow',
       workflowLabel: 'Breakout',
     },
-    input: { request: stored },
+    input: { request: stored.request },
   } satisfies SystemWorkflowActionRequest;
   return {
     stored,
@@ -143,7 +150,7 @@ describe('breakout response execution admission', () => {
       f.prisma,
       f.policy,
       f.action,
-      { ...f.stored, extra: 'ignored' },
+      { ...f.stored.request, extra: 'ignored' },
     );
     expect(admitted).toEqual({
       initiatingActor: actor,
@@ -162,7 +169,7 @@ describe('breakout response execution admission', () => {
   it('never takes the actor or scope from node input', async () => {
     const f = fixture();
     const forged = {
-      ...f.stored,
+      ...f.stored.request,
       initiatingActor: { ...actor, userId: 'attacker' },
     };
     const admitted = await admitBreakoutResponseExecution(
@@ -174,13 +181,13 @@ describe('breakout response execution admission', () => {
     expect(admitted.initiatingActor.userId).toBe(actor.userId);
     await expect(
       admitBreakoutResponseExecution(f.prisma, f.policy, f.action, {
-        ...f.stored,
+        ...f.stored.request,
         responseId: 'other-response',
       }),
     ).rejects.toThrow('Breakout execution denied');
     await expect(
       admitBreakoutResponseExecution(f.prisma, f.policy, f.action, {
-        ...f.stored,
+        ...f.stored.request,
         strategyId: 'other-strategy',
       }),
     ).rejects.toThrow('Breakout execution denied');
@@ -219,15 +226,18 @@ describe('breakout response execution admission', () => {
       for (const cloud of [true, false]) {
         runtime.cloud = cloud;
         const f = fixture();
-        const request = { ...f.stored } as Record<string, unknown>;
-        mutate(request);
+        const persisted: Record<string, unknown> = {
+          ...f.stored.request,
+          initiatingActor: actor,
+        };
+        mutate(persisted);
         f.execution.result = {
           ...f.execution.result,
-          inputValues: { request },
+          inputValues: toInputValues(persisted),
         };
         await expect(
           admitBreakoutResponseExecution(f.prisma, f.policy, f.action, {
-            ...f.stored,
+            ...f.stored.request,
           }),
         ).rejects.toThrow('Breakout execution denied');
       }
@@ -285,7 +295,12 @@ describe('breakout response execution admission', () => {
     const f = fixture();
     mutate(f.execution);
     await expect(
-      admitBreakoutResponseExecution(f.prisma, f.policy, f.action, f.stored),
+      admitBreakoutResponseExecution(
+        f.prisma,
+        f.policy,
+        f.action,
+        f.stored.request,
+      ),
     ).rejects.toThrow('Breakout execution denied');
   });
 
@@ -293,7 +308,12 @@ describe('breakout response execution admission', () => {
     const f = fixture();
     f.findExecution.mockResolvedValue(null);
     await expect(
-      admitBreakoutResponseExecution(f.prisma, f.policy, f.action, f.stored),
+      admitBreakoutResponseExecution(
+        f.prisma,
+        f.policy,
+        f.action,
+        f.stored.request,
+      ),
     ).rejects.toThrow('Breakout execution denied');
   });
 
@@ -307,7 +327,7 @@ describe('breakout response execution admission', () => {
           ...f.action,
           provenance: { ...f.action.provenance, executionId: 'other' },
         },
-        f.stored,
+        f.stored.request,
       ),
     ).rejects.toThrow('Breakout execution denied');
     expect(f.findExecution).not.toHaveBeenCalled();
@@ -383,11 +403,9 @@ describe('breakout response execution admission', () => {
       async (cloud) => {
         runtime.cloud = cloud;
         const f = fixture();
-        const request = { ...f.stored } as Record<string, unknown>;
-        delete request.initiatingActor;
         f.execution.result = {
           ...f.execution.result,
-          inputValues: { request },
+          inputValues: { request: f.stored.request },
         };
         await expect(
           admitBreakoutPublicationActor(f.prisma, f.policy, 'run', 'org'),
@@ -425,12 +443,12 @@ describe('breakout response execution admission', () => {
       ).rejects.toThrow('Brand access denied');
       const keyed = fixture();
       const withKey = {
-        ...keyed.stored,
+        request: keyed.stored.request,
         initiatingActor: { ...actor, isApiKey: true, apiKeyId: 'key' },
       };
       keyed.execution.result = {
         ...keyed.execution.result,
-        inputValues: { request: withKey },
+        inputValues: withKey,
       };
       keyed.findKey.mockResolvedValue(null);
       await expect(
@@ -490,10 +508,8 @@ describe('breakout response execution admission', () => {
       f.execution.result = {
         ...f.execution.result,
         inputValues: {
-          request: {
-            ...f.stored,
-            initiatingActor: { ...actor, organizationId: 'foreign' },
-          },
+          request: f.stored.request,
+          initiatingActor: { ...actor, organizationId: 'foreign' },
         },
       };
       await expect(
@@ -514,7 +530,8 @@ describe('breakout response execution admission', () => {
         f.execution.result = {
           ...f.execution.result,
           inputValues: {
-            request: { ...f.stored, initiatingActor: keyActor },
+            request: f.stored.request,
+            initiatingActor: keyActor,
           },
         };
         f.findKey.mockResolvedValue({ scopes: liveScopes });

@@ -2,7 +2,7 @@ import type { BrandAccessActor } from '@api/authorization/brand-access/brand-acc
 import { toWorkflowActor } from '@api/authorization/brand-access/workflow-actor.util';
 import { readOrganizationAutomationSettings } from '@api/collections/organization-settings/utils/organization-automation-settings.util';
 import {
-  buildBreakoutResponseExecutionRequest,
+  buildBreakoutResponseExecutionInputValues,
   denyBreakoutExecution,
 } from '@api/collections/outliers/services/breakout-response-execution-admission.util';
 import {
@@ -93,7 +93,7 @@ export async function enqueueDetectedBreakoutResponse(
     });
     return null;
   }
-  const request = buildBreakoutResponseExecutionRequest(
+  const inputValues = buildBreakoutResponseExecutionInputValues(
     {
       brandId: source.brandId,
       credentialId: source.credentialId,
@@ -108,8 +108,8 @@ export async function enqueueDetectedBreakoutResponse(
     {
       actionType: BREAKOUT_RESPONSE_WORKFLOW_ID,
       canonicalId: BREAKOUT_RESPONSE_WORKFLOW_ID,
-      inputValues: { request },
-      organizationId: request.organizationId,
+      inputValues,
+      organizationId: inputValues.request.organizationId,
       source: BREAKOUT_RESPONSE_WORKFLOW_SOURCE,
       userId: initiatingActor.userId,
     },

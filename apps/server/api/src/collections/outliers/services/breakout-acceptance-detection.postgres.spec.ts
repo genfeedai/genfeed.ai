@@ -23,7 +23,10 @@ type QueuedExecution = {
   systemRun: {
     input: {
       canonicalId: string;
-      inputValues: { request: Record<string, unknown> };
+      inputValues: {
+        initiatingActor: unknown;
+        request: Record<string, unknown>;
+      };
       source: string;
       userId: string;
     };
@@ -142,11 +145,13 @@ describe.skipIf(!connectionString)(
       expect(input.inputValues.request).toMatchObject({
         brandId: world.brandId,
         credentialId: world.credentialId,
-        initiatingActor: sessionActor(world, world.owner),
         organizationId: world.organizationId,
         responseId: response.id,
         strategyId: world.strategyId,
       });
+      expect(input.inputValues.initiatingActor).toEqual(
+        sessionActor(world, world.owner),
+      );
     });
 
     it('gives one response and one job when the same collection is replayed or collected again', async () => {
