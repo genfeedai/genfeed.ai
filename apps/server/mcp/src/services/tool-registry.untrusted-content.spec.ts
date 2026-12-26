@@ -30,11 +30,6 @@ const routes = [
     method: 'listSocialConversations',
   },
   {
-    name: 'analyze_clipper_project',
-    args: { assetId: 'asset', brandId: 'brand' },
-    method: 'analyzeClipperProject',
-  },
-  {
     name: 'get_ads_discover',
     args: { keyword: 'shoes' },
     method: 'ads.discoverAds',
@@ -53,17 +48,7 @@ describe('native MCP untrusted-result integration', () => {
     searchArticles: vi.fn(),
     getSocialConversation: vi.fn(),
     listSocialConversations: vi.fn(),
-    analyzeClipperProject: vi.fn(),
     ads: { discoverAds: vi.fn(), searchAds: vi.fn() },
-    isApprovalRequired: vi.fn().mockResolvedValue(true),
-    createApproval: vi.fn(),
-    getApproval: vi.fn(),
-    resolveApproval: vi.fn(),
-    attachApprovalResult: vi.fn(),
-    claimApprovalExecution: vi.fn().mockResolvedValue(true),
-    runYoutubeApproved: vi.fn(
-      async (_approvalId: string, work: () => Promise<unknown>) => work(),
-    ),
   };
   // A route's method may name a sub-client, as `ads.searchAds` does.
   const clientMethod = (method: string) =>
@@ -96,23 +81,8 @@ describe('native MCP untrusted-result integration', () => {
     client.searchArticles.mockResolvedValue([raw]);
     client.getSocialConversation.mockResolvedValue(raw);
     client.listSocialConversations.mockResolvedValue({ conversations: [raw] });
-    client.analyzeClipperProject.mockResolvedValue(raw);
     client.ads.discoverAds.mockResolvedValue([raw]);
     client.ads.searchAds.mockResolvedValue([raw]);
-    client.createApproval.mockResolvedValue({
-      id: 'approval',
-      toolName: 'analyze_clipper_project',
-      status: 'PENDING',
-      arguments: routes[3].args,
-    });
-    // A reviewer approved it in the inbox; MCP only redeems it.
-    client.getApproval.mockResolvedValue({
-      id: 'approval',
-      toolName: 'analyze_clipper_project',
-      status: 'APPROVED',
-      arguments: routes[3].args,
-    });
-    client.attachApprovalResult.mockResolvedValue({});
   });
   it('matches the real curated catalog intersection with the real dispatch precedence', () => {
     // Every MCP tool, including the ones a merged tool runs.
@@ -131,13 +101,7 @@ describe('native MCP untrusted-result integration', () => {
     'gates the complete $name handler result once before card wrapping',
     async ({ name, args, method }) => {
       const service = registry();
-      const result =
-        name === 'analyze_clipper_project'
-          ? await service.handleToolCall({
-              name: 'resolve_approval',
-              arguments: { approvalId: 'approval', decision: 'approve' },
-            })
-          : await service.handleToolCall({ name, arguments: args });
+      const result = await service.handleToolCall({ name, arguments: args });
       expect(clientMethod(method)).toHaveBeenCalledTimes(1);
       expect(client.evaluateMcpToolResult).toHaveBeenCalledTimes(1);
       const [gatedName, content] = client.evaluateMcpToolResult.mock.calls[0];
@@ -207,61 +171,5 @@ describe('native MCP untrusted-result integration', () => {
     );
     expect(client.getSocialConversation).toHaveBeenCalledTimes(1);
     expect(logger.warn).not.toHaveBeenCalled();
-  });
-  it('does not classify pending or declined approvals and executes an approved native write only once', async () => {
-    const service = registry();
-    const pending = await service.handleToolCall({
-      name: routes[3].name,
-      arguments: routes[3].args,
-    });
-    expect(Reflect.get(pending, 'isError')).toBe(true);
-    expect(Reflect.get(pending, 'structuredContent')).toMatchObject({
-      approvalId: 'approval',
-      approvalStatus: 'PENDING',
-      code: 'approval_pending',
-    });
-    expect(client.analyzeClipperProject).not.toHaveBeenCalled();
-    expect(client.evaluateMcpToolResult).not.toHaveBeenCalled();
-    const declined = await service.handleToolCall({
-      name: 'resolve_approval',
-      arguments: { approvalId: 'declined', decision: 'decline' },
-    });
-    expect(declined.content).toEqual([
-      {
-        text: 'Approval declined. The action was not executed.',
-        type: 'text',
-      },
-    ]);
-    expect(client.analyzeClipperProject).not.toHaveBeenCalled();
-    expect(client.evaluateMcpToolResult).not.toHaveBeenCalled();
-    // Two redemptions race; only one wins the execution claim.
-    client.claimApprovalExecution
-      .mockResolvedValueOnce(true)
-      .mockResolvedValueOnce(false);
-    const redemptions = await Promise.all([
-      service.handleToolCall({
-        name: 'resolve_approval',
-        arguments: { approvalId: 'approval', decision: 'approve' },
-      }),
-      service.handleToolCall({
-        name: 'resolve_approval',
-        arguments: { approvalId: 'approval', decision: 'approve' },
-      }),
-    ]);
-    const [winner, loser] = redemptions;
-    expect(Reflect.get(winner, 'isError')).toBeUndefined();
-    expect(winner).toMatchObject({
-      content: [
-        { text: expect.stringContaining('Started clip factory from YouTube') },
-      ],
-    });
-    expect(Reflect.get(loser, 'isError')).toBe(true);
-    expect(loser).toMatchObject({
-      content: [
-        { text: expect.stringContaining('has already run or is running') },
-      ],
-    });
-    expect(client.analyzeClipperProject).toHaveBeenCalledTimes(1);
-    expect(client.evaluateMcpToolResult).toHaveBeenCalledTimes(1);
   });
 });

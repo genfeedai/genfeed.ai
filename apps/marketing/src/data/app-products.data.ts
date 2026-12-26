@@ -283,7 +283,7 @@ export const appProducts: AppProduct[] = [
     definition:
       'Clipper is the Genfeed app that turns long videos and audio into short clips. You bring in a recording or a link, pick the highlights, and export captioned clips that are ready for social.',
     description:
-      'Clipper cuts the best moments of a long video or recording into short, captioned clips ready for social. Start from a video on your own YouTube channel, an upload or your Library.',
+      'Clipper cuts long videos and recordings into short, captioned clips. Start from a video on your own YouTube channel, an upload or your Library.',
     faqs: [
       {
         answer:

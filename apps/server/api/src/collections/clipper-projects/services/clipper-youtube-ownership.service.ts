@@ -6,7 +6,7 @@ import {
 } from '@api/collections/workflows/services/youtube-url.util';
 import { YoutubeMetadataService } from '@api/services/integrations/youtube/services/modules/youtube-metadata.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { CredentialPlatform } from '@genfeedai/contracts';
+import { CredentialPlatform } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 

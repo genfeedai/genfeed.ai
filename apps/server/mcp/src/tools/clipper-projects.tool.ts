@@ -10,10 +10,9 @@ export const CLIPPER_PROJECTS_TOOL_NAMES = new Set([
 /**
  * Clip-projects MCP handlers (issue #1245). Each entry is a thin proxy to the
  * live `clipper-projects` API via {@link ClientService}; org scoping and credit
- * checks are enforced API-side. The write (analyze) is routed through the
- * approval gate in `tool-registry.service.ts`, so this handler only runs it
- * once a reviewer has approved it. `run_clipper` and
- * `get_clipper_projects` run in the API agent executor, shared with the agent.
+ * checks are enforced API-side. Analysis is free, so it runs without an
+ * approval. `run_clipper` and `get_clipper_projects` run in the API agent
+ * executor, shared with the agent.
  */
 export function handleClipperProjectsTool(
   client: ClientService,
