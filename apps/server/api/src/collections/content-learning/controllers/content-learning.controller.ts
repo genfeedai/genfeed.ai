@@ -16,6 +16,7 @@ import { LearningPilotEnrollmentService } from '@api/collections/content-learnin
 import { LearningReadService } from '@api/collections/content-learning/services/learning-read.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -47,6 +48,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import type { Request } from 'express';
+@AssignedBrandsOnly()
 @Controller('content-learning')
 @UseGuards(RolesGuard)
 @UsePipes(

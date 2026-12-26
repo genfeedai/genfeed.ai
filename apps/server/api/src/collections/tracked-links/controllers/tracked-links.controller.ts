@@ -48,6 +48,7 @@ import type {
 
 @AutoSwagger()
 @ApiTags('Tracking')
+@AssignedBrandsOnly()
 @Controller('tracking')
 export class TrackedLinksController {
   constructor(
@@ -147,7 +148,6 @@ export class TrackedLinksController {
    * Get link performance
    */
   @TenantReadPolicy('selected')
-  @AssignedBrandsOnly()
   @Get('links/:id/performance')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getLinkPerformance(
@@ -166,7 +166,6 @@ export class TrackedLinksController {
    * Get content CTA stats
    */
   @TenantReadPolicy('selected')
-  @AssignedBrandsOnly()
   @Get('content/:contentId/cta-stats')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getContentCTAStats(

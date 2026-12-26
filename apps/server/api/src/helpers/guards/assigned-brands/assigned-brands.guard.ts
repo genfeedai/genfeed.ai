@@ -2,8 +2,8 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { findRecordOutsideBrands } from '@api/collections/api-keys/utils/find-record-outside-brands.util';
 import { toWorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
+import type { IRequestContext } from '@api/common/interfaces/request-context.interface';
 import { ASSIGNED_BRANDS_ONLY_KEY } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
-import { API_KEY_BRAND_LIMIT_REFUSED_KEY } from '@api/helpers/guards/api-key/api-key.guard';
 import { assertRequestWithinKeyBrands } from '@api/helpers/utils/auth/assert-within-key-brands.util';
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -17,6 +17,7 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 
 type AssignedBrandsRequest = Omit<Request, 'user'> & {
+  context?: Partial<IRequestContext>;
   user?: AuthenticatedUser;
 };
 
@@ -40,8 +41,11 @@ export class AssignedBrandsGuard implements CanActivate {
       return true;
     }
 
-    const targets = [context.getHandler(), context.getClass()];
-    if (!this.isMarked(ASSIGNED_BRANDS_ONLY_KEY, targets)) {
+    const isMarked = this.reflector.getAllAndOverride<boolean | undefined>(
+      ASSIGNED_BRANDS_ONLY_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (isMarked !== true) {
       return true;
     }
 
@@ -65,30 +69,18 @@ export class AssignedBrandsGuard implements CanActivate {
     if (brandIds.length === 0) {
       throw new ForbiddenException('No brand is assigned to you');
     }
-    if (this.isMarked(API_KEY_BRAND_LIMIT_REFUSED_KEY, targets)) {
-      throw new ForbiddenException(
-        'This data belongs to the whole organization. Ask an owner or admin.',
-      );
-    }
 
     await assertRequestWithinKeyBrands(request, brandIds, (ids) =>
       findRecordOutsideBrands(this.prisma, organizationId, brandIds, ids),
     );
-    request.user = {
-      ...user,
-      allowedBrandIds: brandIds,
-      brandId: brandIds.includes(user.brandId) ? user.brandId : brandIds[0],
-    };
+    const brandId = brandIds.includes(user.brandId)
+      ? user.brandId
+      : brandIds[0];
+    request.user = { ...user, allowedBrandIds: brandIds, brandId };
+    // Reads take their default brand from the request context first.
+    if (request.context) {
+      request.context = { ...request.context, brandId };
+    }
     return true;
-  }
-
-  private isMarked(
-    key: string,
-    targets: Parameters<Reflector['getAllAndOverride']>[1],
-  ): boolean {
-    return (
-      this.reflector.getAllAndOverride<boolean | undefined>(key, targets) ===
-      true
-    );
   }
 }
