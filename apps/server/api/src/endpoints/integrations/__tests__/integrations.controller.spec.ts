@@ -75,17 +75,20 @@ describe('InternalIntegrationsController', () => {
       IntegrationPlatform.TELEGRAM,
       IntegrationPlatform.SLACK,
       IntegrationPlatform.DISCORD,
-    ])('returns the %s integrations with their decrypted tokens', async (platform) => {
-      const integrations = [{ ...mockIntegrationWithToken, platform }];
-      service.findByPlatform.mockImplementation(async (requested) =>
-        requested === platform ? integrations : [],
-      );
+    ])(
+      'returns the %s integrations with their decrypted tokens',
+      async (platform) => {
+        const integrations = [{ ...mockIntegrationWithToken, platform }];
+        service.findByPlatform.mockImplementation(async (requested) =>
+          requested === platform ? integrations : [],
+        );
 
-      const result = await controller.getByPlatform(platform);
+        const result = await controller.getByPlatform(platform);
 
-      expect(result).toEqual(integrations);
-      expect(result[0].botToken).toBe('decrypted-token');
-    });
+        expect(result).toEqual(integrations);
+        expect(result[0].botToken).toBe('decrypted-token');
+      },
+    );
 
     it('should return empty array when no integrations exist for platform', async () => {
       service.findByPlatform.mockResolvedValue([]);
