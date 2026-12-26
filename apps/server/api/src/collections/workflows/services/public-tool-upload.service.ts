@@ -27,6 +27,7 @@ import type Redis from 'ioredis';
 
 export const PUBLIC_TOOL_UPLOAD_WORKFLOW_ID = 'public-tool-upload.register';
 
+const FILE_EXTENSION = /\.[^.]*$/;
 const UPLOAD_PREFIX = 'public-tool-upload:';
 /** The upload URL lives one hour; the token leaves time to use the file after. */
 const UPLOAD_TOKEN_TTL_SECONDS = 2 * 60 * 60;
@@ -181,7 +182,7 @@ export class PublicToolUploadService implements OnModuleInit {
   }
 
   private titleFromFilename(filename: string): string {
-    return filename.replace(/\.[^.]*$/, '').trim() || 'Uploaded video';
+    return filename.replace(FILE_EXTENSION, '').trim() || 'Uploaded video';
   }
 
   private uploadKey(uploadToken: string): string {
