@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PHOTO_MAX_BYTES } from './christmas-format';
 import { FilmPhotoField } from './film-photo-field';
@@ -41,6 +47,7 @@ describe('a film photo over the upload limit', () => {
         name="Mia"
         photo={undefined}
         onChange={onChange}
+        onPreparing={vi.fn()}
         onReject={onReject}
       />,
     );
@@ -52,5 +59,42 @@ describe('a film photo over the upload limit', () => {
     expect(file.type).toBe('image/jpeg');
     expect(file.size).toBeLessThanOrEqual(PHOTO_MAX_BYTES);
     expect(onReject).not.toHaveBeenCalled();
+  });
+
+  it('drops the old photo at once and never overwrites a later choice', async () => {
+    let finish: (bitmap: object) => void = () => {};
+    stubImageDecoding();
+    vi.stubGlobal(
+      'createImageBitmap',
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    URL.createObjectURL = () => 'blob:preview';
+    const onChange = vi.fn();
+    const onPreparing = vi.fn();
+    render(
+      <FilmPhotoField
+        locale="en"
+        name="Mia"
+        photo={undefined}
+        onChange={onChange}
+        onPreparing={onPreparing}
+        onReject={vi.fn()}
+      />,
+    );
+    const input = screen.getByLabelText('Mia');
+    fireEvent.change(input, {
+      target: { files: [photoOf(PHOTO_MAX_BYTES + 1)] },
+    });
+    expect(onPreparing).toHaveBeenCalledTimes(1);
+    const later = photoOf(10);
+    fireEvent.change(input, { target: { files: [later] } });
+    // `act` lets the superseded conversion run to its end.
+    await act(async () => {
+      finish({ close: vi.fn(), height: 3000, width: 4000 });
+    });
+    expect(onChange.mock.calls.map(([{ file }]) => file)).toEqual([later]);
   });
 });

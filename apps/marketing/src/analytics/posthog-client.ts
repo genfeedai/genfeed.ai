@@ -14,6 +14,7 @@ import {
 import {
   filmConsentGranted,
   isFilmFunnelPath,
+  isFilmOrderStep,
   isPublicFilmStart,
   safeFilmProperties,
   safeOrderProperties,
@@ -235,12 +236,10 @@ const protectWebsiteAnalytics: BeforeSendFn = (event) => {
   if (!event) return event;
   if (new URLSearchParams(window.location.search).has('previewToken'))
     return null;
-  // A film is previewed and paid for on a private order page, so its funnel
-  // steps are rebuilt without the address instead of being dropped with it.
-  if (
-    event.event.startsWith('event_') &&
-    hasPrivatePath(window.location.pathname)
-  ) {
+  // A film is previewed and paid for on its private order page, so those two
+  // funnel steps are rebuilt without the address instead of being dropped with
+  // it. Everything else sent from a private page is still refused below.
+  if (isFilmOrderStep(event.event)) {
     const properties = safeOrderProperties(event.properties ?? {});
     if (!properties) return null;
     delete event.$set;

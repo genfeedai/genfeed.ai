@@ -522,6 +522,7 @@ export default function FilmQuestionnaire({
                 if (isDescribed)
                   change({ answers: withAnswer('photoMode', TOGETHER) });
               }}
+              onPreparing={() => setPhotos(({ [key]: _, ...others }) => others)}
               onReject={(reason) => {
                 track('validation_blocked', reason);
                 setError(f('photoProblem'));

@@ -9,7 +9,10 @@ import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import type { BeforeSendFn, CaptureResult } from 'posthog-js';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { safeFilmProperties, safeOrderProperties } from './film-funnel';
-import { initWebsiteAnalytics } from './posthog-client';
+import {
+  captureWebsiteAnalyticsEvent,
+  initWebsiteAnalytics,
+} from './posthog-client';
 
 // The whole path from the button to the wire: the real client and its
 // before_send, with only the SDK's transport replaced.
@@ -94,7 +97,9 @@ beforeEach(async () => {
   sent.length = 0;
   get.mockReset().mockResolvedValue(order);
   checkout.mockReset().mockResolvedValue({ url: '#stripe' });
-  document.cookie = 'genfeed_consent=granted';
+  vi.spyOn(document, 'cookie', 'get').mockReturnValue(
+    'genfeed_consent=granted',
+  );
 });
 
 async function buy(locale: MarketingLocale) {
@@ -209,6 +214,55 @@ describe('funnel events from the photo flow', () => {
       });
       expect(JSON.stringify(sent)).not.toContain('buyer@example.com');
       view.unmount();
+    },
+  );
+});
+
+describe('a replacement photo that is still converting', () => {
+  it('cannot be paid for with the previous upload', async () => {
+    vi.stubGlobal('createImageBitmap', () => new Promise(() => {}));
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: () => 'blob:preview',
+        revokeObjectURL: () => undefined,
+      }),
+    );
+    window.history.replaceState(null, '', '/christmas');
+    const copy = getChristmasCopy('en');
+    const view = render(
+      <ChristmasFlowProvider
+        config={EVENT_PAGES.christmas}
+        copy={copy}
+        locale="en"
+      >
+        <OpenChristmasFlowButton>open</OpenChristmasFlowButton>
+      </ChristmasFlowProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    const input = screen.getByTestId('christmas-photo-input');
+    fireEvent.change(input, {
+      target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] },
+    });
+    const next = screen.getByRole('button', { name: copy.upload.next });
+    await waitFor(() => expect(next).toBeEnabled());
+    const large = new File(['x'], 'b.png', { type: 'image/png' });
+    Object.defineProperty(large, 'size', { value: 20 * 1024 * 1024 });
+    fireEvent.change(input, { target: { files: [large] } });
+    expect(next).toBeDisabled();
+    view.unmount();
+  });
+});
+
+describe('private pages', () => {
+  it.each(['/christmas/photos/secret', '/christmas/thanks', '/gifts/secret'])(
+    'still sends nothing from %s',
+    (path) => {
+      window.history.replaceState(null, '', path);
+      captureWebsiteAnalyticsEvent('event_checkout_started', {
+        slug: 'christmas',
+      });
+      expect(sent).toHaveLength(0);
     },
   );
 });

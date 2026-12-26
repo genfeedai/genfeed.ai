@@ -63,6 +63,17 @@ const CHECKOUT_PAGE = new RegExp(
   `^/(?:(?:de|fr|es)/)?(?:christmas(?:/[a-z-]+)?|(?:${EVENT_SLUGS.join('|')})/film/[^/]+)/?$`,
 );
 
+const FILM_ORDER_PAGE = new RegExp(
+  `^/(?:(?:de|fr|es)/)?(?:${EVENT_SLUGS.join('|')})/film/[^/]+/?$`,
+);
+
+export function isFilmOrderStep(event: string) {
+  return (
+    (event === 'event_checkout_started' || event === 'event_preview_viewed') &&
+    FILM_ORDER_PAGE.test(window.location.pathname)
+  );
+}
+
 export function isFilmFunnelPath() {
   return (
     isPublicFilmStart() ||

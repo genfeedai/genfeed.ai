@@ -10,7 +10,7 @@ import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { Camera } from 'lucide-react';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { PHOTO_TYPES } from './christmas-format';
 import {
   isUploadablePhoto,
@@ -31,6 +31,8 @@ export interface FilmPhotoFieldProps {
   name: string;
   photo: FilmPhoto | undefined;
   onChange: (photo: FilmPhoto) => void;
+  /** The chosen photo has to be converted first: the previous one is gone. */
+  onPreparing: () => void;
   onReject: (reason: PhotoRefusal) => void;
 }
 
@@ -39,16 +41,33 @@ export function FilmPhotoField({
   name,
   photo,
   onChange,
+  onPreparing,
   onReject,
 }: FilmPhotoFieldProps) {
   const t = flowCopy(locale);
   const input = useRef<HTMLInputElement>(null);
+  // Converting takes a moment. Only the latest choice may arrive, and none
+  // after the buyer has left the step.
+  const selection = useRef(0);
+  // use-effect-audit: ignore drops a conversion still running at unmount
+  useEffect(
+    () => () => {
+      selection.current += 1;
+    },
+    [],
+  );
   async function choose(chosen: File | undefined) {
     // A cancelled picker keeps the photo that is there.
     if (!chosen) return;
-    const file = isUploadablePhoto(chosen)
-      ? chosen
-      : await preparePhoto(chosen);
+    selection.current += 1;
+    const turn = selection.current;
+    let file: File | PhotoRefusal = chosen;
+    if (!isUploadablePhoto(chosen)) {
+      if (photo) URL.revokeObjectURL(photo.url);
+      onPreparing();
+      file = await preparePhoto(chosen);
+      if (turn !== selection.current) return;
+    }
     if (typeof file === 'string') return onReject(file);
     if (photo) URL.revokeObjectURL(photo.url);
     onChange({ file, url: URL.createObjectURL(file) });

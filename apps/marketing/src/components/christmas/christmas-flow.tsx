@@ -52,7 +52,11 @@ import {
 } from './christmas-format';
 import ChristmasLookPicker from './christmas-look-picker';
 import ChristmasPackPicker from './christmas-pack-picker';
-import { isUploadablePhoto, preparePhoto } from './christmas-photo';
+import {
+  isUploadablePhoto,
+  type PhotoRefusal,
+  preparePhoto,
+} from './christmas-photo';
 import ChristmasResendDialog from './christmas-resend-dialog';
 import { trackChristmas } from './christmas-track';
 import { filmFailure, trackOrderFailure } from './film-analytics';
@@ -122,6 +126,8 @@ export function ChristmasFlowProvider({
   const [isPaying, setIsPaying] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
+  /** The latest photo choice; an earlier one still in flight is ignored. */
+  const selection = useRef(0);
   const getTurnstileToken = useEventTurnstile();
 
   const actions = useMemo<ChristmasFlowActions>(
@@ -153,10 +159,19 @@ export function ChristmasFlowProvider({
     if (!chosen) {
       return;
     }
-    const file = isUploadablePhoto(chosen)
-      ? chosen
-      : await preparePhoto(chosen);
+    selection.current += 1;
+    const turn = selection.current;
+    let file: File | PhotoRefusal = chosen;
+    if (!isUploadablePhoto(chosen)) {
+      // The previous upload must not be paid for while this one converts.
+      setUploadId(null);
+      setUploadError('');
+      setUploadState('uploading');
+      file = await preparePhoto(chosen);
+      if (turn !== selection.current) return;
+    }
     if (typeof file === 'string') {
+      setUploadId(null);
       setUploadState('failed');
       trackFailure('validation_blocked', 'upload', file);
       setUploadError(
@@ -175,6 +190,7 @@ export function ChristmasFlowProvider({
     try {
       const turnstileToken = await getTurnstileToken();
       const result = await uploadEventPhoto(file, turnstileToken);
+      if (turn !== selection.current) return;
       setUploadId(result.uploadId);
       setUploadState('uploaded');
       trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_PHOTO_UPLOADED, {
@@ -183,6 +199,7 @@ export function ChristmasFlowProvider({
         surface: 'flow',
       });
     } catch (e) {
+      if (turn !== selection.current) return;
       trackFailure('submit_failed', 'upload', filmFailure(e));
       setUploadState('failed');
       setUploadError(copy.upload.failed);
