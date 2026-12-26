@@ -358,10 +358,12 @@ export class CreditReservationService {
 
   async settle(
     input: ISettleCreditReservationInput,
+    admission?: CreditReservationAdmission,
   ): Promise<ICreditWalletSnapshot> {
-    return this.runSerializable('reservation.settle', (tx) =>
-      this.settleInTransaction(input, tx),
-    );
+    return this.runSerializable('reservation.settle', async (tx) => {
+      if (admission) await admission(tx);
+      return this.settleInTransaction(input, tx);
+    });
   }
 
   /** Caller owns the transaction; recovery is restricted by the media-hold service. */

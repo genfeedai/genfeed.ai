@@ -323,6 +323,7 @@ export class AgentOrchestratorPlanModeService {
       actorUserId: params.context.userId,
       brandId: params.context.scope?.brandId,
       credits: this.creditsUtilsService,
+      executionId: params.context.executionId,
       idempotencyKey: `${params.context.executionId ?? params.threadId}:agent-plan-round:1`,
       maximumCredits: await this.agentChatModelRegistry.getMaximumRoundCredits(
         params.model,

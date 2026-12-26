@@ -102,6 +102,22 @@ describe('LlmCompletionTelemetryService', () => {
     errors = [];
   });
 
+  it('marks interrupted calls with no usage as unknown without reporting a completed generation', async () => {
+    await createService(true).recordInterrupted({
+      ...event,
+      workflowLedgerId: 'held',
+    });
+    expect(queued).toEqual([
+      expect.objectContaining({
+        workflowLedgerId: 'held',
+        runId: 'run-1',
+        costEvidence: 'unknown',
+        vendorCostMicros: 0,
+      }),
+    ]);
+    expect(capturedEvents()).toEqual([]);
+  });
+
   it('freezes unknown model pricing explicitly in the receipt', async () => {
     await createService().recordCompletion({
       ...event,

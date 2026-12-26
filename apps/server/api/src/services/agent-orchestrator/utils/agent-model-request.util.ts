@@ -1,4 +1,5 @@
 import type { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
+import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
 import type { AgentChatContext } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
@@ -12,6 +13,31 @@ export class AgentRunCancelledError extends Error {
     this.name = 'AgentRunCancelledError';
   }
 }
+
+// Reserve, settle and save each compete with Stop on this row. Hold the
+// lock only for the database write, never while waiting for the provider.
+export const lockActiveAgentRun = traced(
+  'lockActiveAgentRun',
+  async (
+    tx: PrismaTransactionClient,
+    organizationId: string,
+    executionId: string,
+  ): Promise<void> => {
+    const live = await tx.workflowExecution.updateMany({
+      where: scopedWhere(organizationId, {
+        id: executionId,
+        status: {
+          in: [
+            WorkflowExecutionStatus.PENDING,
+            WorkflowExecutionStatus.RUNNING,
+          ],
+        },
+      }),
+      data: { updatedAt: new Date() },
+    });
+    if (live.count !== 1) throw new AgentRunCancelledError();
+  },
+);
 
 export const isAgentRunCancelled = traced(
   'isAgentRunCancelled',

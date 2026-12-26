@@ -1,3 +1,4 @@
+import type { CreditReservationAdmission } from '@api/collections/credits/services/credit-reservation.service';
 import { AgentOrchestratorStreamLoopService } from '@api/services/agent-orchestrator/agent-orchestrator-stream-loop.service';
 import type { AgentChatContext } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
@@ -112,7 +113,17 @@ function setup(rounds: FakeRound[], gate: Promise<void> = Promise.resolve()) {
       getOrganizationCreditsBalance: async () => 90,
       releaseReservation: async () => undefined,
       reserveCredits: async () => ({ id: 'reservation' }),
-      settleReservation: async (settlement: { actualAmount: number }) => {
+      settleReservation: async (
+        settlement: { actualAmount: number },
+        admission?: CreditReservationAdmission,
+      ) => {
+        await admission?.({
+          workflowExecution: {
+            updateMany: async () => ({
+              count: execution.status === 'RUNNING' ? 1 : 0,
+            }),
+          },
+        } as never);
         settledAmounts.push(settlement.actualAmount);
       },
     } as never,
@@ -331,6 +342,7 @@ describe('Stop during inference', () => {
         await finished;
       }
       expect(turn.cancelled).toEqual(['CANCELLED']);
+      expect(turn.settledAmounts).toEqual([]);
       expect(turn.completions).toEqual([]);
       expect(turn.savedMessages).toEqual([]);
       expect(turn.failures).toEqual([]);
@@ -345,6 +357,7 @@ describe('Stop during inference', () => {
     turn.execution.status = 'CANCELLED';
     gate.resolve();
     await finished;
+    expect(turn.settledAmounts).toEqual([]);
     expect(turn.toolRoundContents).toEqual([]);
     expect(turn.savedMessages).toEqual([]);
     expect(turn.cancelled).toEqual(['CANCELLED']);

@@ -11,7 +11,7 @@ import {
   type AgentArtifactReferenceTelemetryContext,
   scopedWhere,
 } from '@api/index';
-import { AgentRunCancelledError } from '@api/services/agent-orchestrator/utils/agent-model-request.util';
+import { lockActiveAgentRun } from '@api/services/agent-orchestrator/utils/agent-model-request.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { authorizeAgentArtifactWrite } from '@api/shared/utils/agent-artifact-reference-write.util';
@@ -20,7 +20,7 @@ import type {
   AgentArtifactReference,
   ResolvedAgentArtifactReference,
 } from '@genfeedai/contracts/interfaces';
-import { type Prisma, WorkflowExecutionStatus } from '@genfeedai/prisma';
+import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, Injectable } from '@nestjs/common';
@@ -141,19 +141,7 @@ export class AgentMessagesService extends BaseService<
       // Stop and reply creation race on the same row. Recording activity on
       // a live run holds its lock until the assistant message is committed.
       return this.prisma.$transaction(async (tx) => {
-        const live = await tx.workflowExecution.updateMany({
-          where: scopedWhere(dto.organizationId, {
-            id: activeRunId,
-            status: {
-              in: [
-                WorkflowExecutionStatus.PENDING,
-                WorkflowExecutionStatus.RUNNING,
-              ],
-            },
-          }),
-          data: { updatedAt: new Date() },
-        });
-        if (live.count !== 1) throw new AgentRunCancelledError();
+        await lockActiveAgentRun(tx, dto.organizationId, activeRunId);
         const saved = await tx.agentMessage.create({
           data: this.normalizeData(
             messageData,

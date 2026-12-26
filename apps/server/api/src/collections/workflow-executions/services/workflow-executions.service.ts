@@ -1,5 +1,6 @@
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
 import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
+import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
 import { IngredientGenerationCancellationService } from '@api/collections/ingredients/services/ingredient-generation-cancellation.service';
 import type { WorkflowExecutionQueryDto } from '@api/collections/workflow-executions/dto/create-workflow-execution.dto';
@@ -11,6 +12,7 @@ import type {
   WorkflowExecutionDocument,
   WorkflowNodeResult,
 } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
+import { cancelLiveExecution } from '@api/collections/workflow-executions/services/cancel-live-execution.util';
 import { cancelStartedGenerations } from '@api/collections/workflow-executions/services/cancel-started-generations.util';
 import {
   assertKeyedRunNotDeleted,
@@ -197,6 +199,7 @@ export class WorkflowExecutionsService extends BaseService<
     @Optional() private readonly events?: EventEmitter2,
     @Optional()
     private readonly generationCancellation?: IngredientGenerationCancellationService,
+    private readonly credits?: CreditsUtilsService,
   ) {
     super(prisma, 'workflowExecution', logger);
   }
@@ -736,36 +739,24 @@ export class WorkflowExecutionsService extends BaseService<
       where: scopedWhere(organizationId, { id: executionId }),
     });
     if (!existing) return null;
-    const completedAt = new Date();
-    const purgeAt = resolveBackgroundRunPurgeAt(existing.retentionPolicy, {
-      completedAt,
-      isSuccess: false,
+    const transition = await cancelLiveExecution(this.prisma, this.credits, {
+      organizationId,
+      executionId,
+      retentionPolicy: existing.retentionPolicy,
     });
-    const transition = await this.prisma.workflowExecution.updateMany({
-      data: {
-        completedAt,
-        ...(purgeAt ? { purgeAt } : {}),
-        status: PrismaWorkflowExecutionStatus.CANCELLED,
-      },
-      where: {
-        id: executionId,
-        isDeleted: false,
-        organizationId,
-        status: {
-          in: [
-            PrismaWorkflowExecutionStatus.PENDING,
-            PrismaWorkflowExecutionStatus.RUNNING,
-          ],
-        },
-      },
-    });
-
-    if (transition.count !== 1) return this.normalizeDocument(existing);
+    if (!transition) {
+      // A concurrent Stop or completion may have changed the initial snapshot.
+      const current = await this.prisma.workflowExecution.findFirst({
+        where: scopedWhere(organizationId, { id: executionId }),
+      });
+      return this.normalizeDocument(current);
+    }
     emitWorkflowExecutionTerminal(this.events, this.logger, {
       executionId,
       organizationId,
       status: 'cancelled',
     });
+    await transition.publish?.();
     await this.generationBilling?.closeTerminal(executionId, organizationId);
     await cancelStartedGenerations(this.generationCancellation, this.logger, {
       executionId,

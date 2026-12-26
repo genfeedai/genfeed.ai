@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import type { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
+import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
+import { runReservedAgentLlmRound } from '@api/services/agent-orchestrator/utils/agent-llm-round-reservation.util';
+import { runAgentModelRequest } from '@api/services/agent-orchestrator/utils/agent-model-request.util';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -49,6 +53,13 @@ describe.skipIf(!connectionString)(
       await pool.query(
         `CREATE UNIQUE INDEX ON "${schema}"."credit_reservations" ("organizationId","idempotencyKey") WHERE "isDeleted" = false`,
       );
+      await pool.query(
+        `CREATE TYPE "${schema}"."WorkflowExecutionStatus" AS ENUM ('PENDING','RUNNING','COMPLETED','FAILED','CANCELLED')`,
+      );
+      await pool.query(`CREATE TABLE "${schema}"."workflow_executions" (
+        id text PRIMARY KEY, "organizationId" text NOT NULL, "isDeleted" boolean DEFAULT false,
+        status "${schema}"."WorkflowExecutionStatus" NOT NULL DEFAULT 'RUNNING',
+        "completedAt" timestamp(3), "updatedAt" timestamp(3) DEFAULT now())`);
       url.searchParams.set('options', `-c search_path=${schema}`);
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
@@ -104,6 +115,249 @@ describe.skipIf(!connectionString)(
           ),
       };
     }
+
+    function transactionGate() {
+      let resolve = () => {};
+      const promise = new Promise<void>((open) => {
+        resolve = open;
+      });
+      return { promise, resolve };
+    }
+
+    // The execution, wallet and reservation transitions use real PostgreSQL.
+    // Omit unrelated media tasks, workflow metadata and ledger decoration.
+    async function agentTurn() {
+      const funded = await wallet(4900);
+      const { organizationId, actorUserId, billingAccountId } =
+        funded.hold('turn');
+      const executionId = randomUUID();
+      await pool.query(
+        `INSERT INTO "${schema}"."workflow_executions" (id,"organizationId") VALUES ($1,$2)`,
+        [executionId, organizationId],
+      );
+      const client = asPrismaService(
+        prisma.$extends({
+          query: {
+            crunGenerationTask: { findMany: async () => [] },
+            creditTransaction: { updateMany: async () => ({ count: 0 }) },
+            workflowExecution: {
+              findFirst: async ({ args, query }) =>
+                query({
+                  ...args,
+                  select: { id: true, organizationId: true, status: true },
+                }),
+            },
+          },
+        }),
+      );
+      const logger = createMockLogger();
+      const transactions = new TransactionUtil(client, logger);
+      const balances = new CreditBalanceService(client, logger);
+      const entries = {
+        createTransactionEntry: async () => undefined,
+      } as unknown as CreditTransactionsService;
+      const reservations = new CreditReservationService(
+        client,
+        logger,
+        balances,
+        entries,
+        transactions,
+      );
+      const published: number[] = [];
+      const credits = new CreditsUtilsService(
+        logger,
+        client,
+        {
+          resolveForOrganization: async () => ({ id: billingAccountId }),
+        } as never,
+        balances,
+        reservations,
+        entries,
+        {} as never,
+        {
+          emit: async (_path: string, event: { balance: number }) =>
+            published.push(event.balance),
+        } as never,
+        {} as never,
+        transactions,
+      );
+      const executions = new WorkflowExecutionsService(
+        client,
+        logger,
+        {} as never,
+        {} as never,
+        {} as never,
+        {} as never,
+        undefined,
+        undefined,
+        undefined,
+        credits,
+      );
+      const status = () =>
+        prisma.workflowExecution.findFirstOrThrow({
+          where: { id: executionId, organizationId },
+          select: { status: true },
+        });
+      const dispatches: number[] = [];
+      const round = (
+        index: number,
+        respond: () => Promise<void> = async () => {},
+        charge = 1,
+      ) =>
+        runReservedAgentLlmRound({
+          actorUserId,
+          credits,
+          executionId,
+          organizationId,
+          maximumCredits: 1,
+          requestedModel: 'test',
+          waived: false,
+          idempotencyKey: `${executionId}:agent-llm-round:${index}`,
+          pricer: {
+            calculateRoundProviderCostUsd: async () => 0.01,
+            toRoundCredits: () => charge,
+          },
+          run: () =>
+            runAgentModelRequest(
+              { findOneSelect: status } as never,
+              { organizationId, executionId, userId: actorUserId },
+              async () => {
+                dispatches.push(index);
+                await respond();
+                return {
+                  choices: [],
+                  id: 'reply',
+                  model: 'test',
+                  usage: {
+                    prompt_tokens: 1,
+                    completion_tokens: 1,
+                    total_tokens: 2,
+                    cost: 0.01,
+                  },
+                };
+              },
+            ),
+        });
+      return {
+        round,
+        dispatches,
+        published,
+        stop: () => executions.cancelExecution(executionId, organizationId),
+        balance: () => credits.getOrganizationCreditsBalance(organizationId),
+        snapshot: () => credits.getWalletSnapshot(organizationId),
+        holds: () =>
+          prisma.creditReservation.findMany({
+            where: { organizationId },
+            orderBy: { idempotencyKey: 'asc' },
+            select: { status: true, settledAmount: true },
+          }),
+      };
+    }
+
+    it('Stop before dispatch and redelivery never take a credit or reach the provider', async () => {
+      const turn = await agentTurn();
+      await turn.stop();
+      await expect(turn.round(1)).rejects.toThrow('Agent run cancelled');
+      expect(turn.dispatches).toEqual([]);
+      expect(await turn.holds()).toEqual([]);
+      expect(await turn.balance()).toBe(4900);
+    });
+
+    it('does not charge a one-credit response delivered after Stop', async () => {
+      const turn = await agentTurn();
+      const before = await turn.balance();
+      const outcome = await turn
+        .round(1, async () => {
+          expect(await turn.balance()).toBe(before - 1);
+          await turn.stop();
+        })
+        .catch((error: unknown) => error);
+      expect(await turn.balance()).toBe(before);
+      expect(outcome).toMatchObject({ message: 'Agent run cancelled' });
+    });
+
+    it('returns 4899 to 4900 at Stop even if the worker vanishes, then ignores a late expensive reply and redelivery', async () => {
+      const turn = await agentTurn();
+      expect(await turn.balance()).toBe(4900);
+      const started = transactionGate();
+      const reply = transactionGate();
+      const pending = turn.round(
+        1,
+        async () => {
+          started.resolve();
+          await reply.promise;
+        },
+        3,
+      );
+      await Promise.race([started.promise, pending]);
+      expect(await turn.balance()).toBe(4899);
+      await Promise.all([turn.stop(), turn.stop()]);
+      expect(await turn.snapshot()).toMatchObject({
+        available: 4900,
+        held: 0,
+        settled: 4900,
+      });
+      expect(turn.published).toEqual([4899, 4900]);
+      reply.resolve();
+      await expect(pending).rejects.toThrow('Agent run cancelled');
+      await expect(turn.round(1)).rejects.toThrow('Agent run cancelled');
+      expect(turn.dispatches).toEqual([1]);
+      expect(await turn.holds()).toEqual([
+        { status: 'RELEASED', settledAmount: null },
+      ]);
+      expect(await turn.balance()).toBe(4900);
+    });
+
+    it('keeps a completed round charged and releases only the interrupted round', async () => {
+      const turn = await agentTurn();
+      await turn.round(1);
+      expect(await turn.balance()).toBe(4899);
+      await expect(
+        turn.round(2, async () => {
+          expect(await turn.balance()).toBe(4898);
+          await turn.stop();
+          throw new Error('transport aborted');
+        }),
+      ).rejects.toThrow('transport aborted');
+      expect(await turn.holds()).toEqual([
+        { status: 'SETTLED', settledAmount: 1 },
+        { status: 'RELEASED', settledAmount: null },
+      ]);
+      expect(await turn.snapshot()).toMatchObject({
+        available: 4899,
+        held: 0,
+        settled: 4899,
+      });
+    });
+
+    it('concurrent Stop and settlement leave exactly one matching wallet outcome', async () => {
+      const turn = await agentTurn();
+      const started = transactionGate();
+      const reply = transactionGate();
+      const pending = turn.round(1, async () => {
+        started.resolve();
+        await reply.promise;
+      });
+      await Promise.race([started.promise, pending]);
+      reply.resolve();
+      const [outcome, stop] = await Promise.allSettled([pending, turn.stop()]);
+      expect(stop.status).toBe('fulfilled');
+      const settled = outcome.status === 'fulfilled';
+      if (!settled)
+        expect(outcome.reason).toMatchObject({
+          message: 'Agent run cancelled',
+        });
+      expect(await turn.holds()).toEqual([
+        {
+          status: settled ? 'SETTLED' : 'RELEASED',
+          settledAmount: settled ? 1 : null,
+        },
+      ]);
+      expect(await turn.snapshot()).toMatchObject({
+        available: settled ? 4899 : 4900,
+        held: 0,
+      });
+    });
 
     it('takes the hold after losing the wallet to other writers six times', async () => {
       const funded = await wallet(100);

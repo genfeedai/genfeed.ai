@@ -122,6 +122,34 @@ describe('CreditReservationService', () => {
     vi.restoreAllMocks();
   });
 
+  it('applies settlement admission inside the wallet transaction before any debit', async () => {
+    prisma.creditReservation.findFirst.mockResolvedValue({
+      id: 'hold',
+      amount: 1,
+      status: 'RESERVED',
+      organizationId: 'org_1',
+    });
+    await expect(
+      service.settle(
+        {
+          organizationId: 'org_1',
+          reservationId: 'hold',
+          actualAmount: 1,
+          actorUserId: 'actor',
+          description: 'Agent round',
+        },
+        async (tx) => {
+          expect(tx).toBe(txClient);
+          throw new Error('Stop won');
+        },
+      ),
+    ).rejects.toThrow('Stop won');
+    expect(creditBalanceService.applyDelta).not.toHaveBeenCalled();
+    expect(
+      creditTransactionsService.createTransactionEntry,
+    ).not.toHaveBeenCalled();
+  });
+
   describe('refunded failure cap', () => {
     const hold = (workloadType: string) => ({
       actorUserId: 'user_1',

@@ -142,6 +142,7 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
   test('Stop cancels a turn the twin is holding', async () => {
     const user = await signUpTwinUser();
     await buyPlan(user);
+    const before = (await credits(user)).total;
     const previous = new Set((await heldCalls()).map((call) => call.seq));
     const { turn } = await startTurn(user, 'twin-hold');
     const currentCall = async () =>
@@ -153,9 +154,13 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
         timeout: 60000,
       })
       .toBe('pending');
-    await apiPatch(`/agent/runs/${turn.executionId}`, user, {
-      status: 'CANCELLED',
-    });
+    expect((await credits(user)).total).toBeLessThan(before);
+    for (let stop = 0; stop < 2; stop++) {
+      await apiPatch(`/agent/runs/${turn.executionId}`, user, {
+        status: 'CANCELLED',
+      });
+      expect((await credits(user)).total).toBe(before);
+    }
 
     await expect
       .poll(async () => await runsText(user), {
@@ -169,6 +174,7 @@ test.describe('Provider twins — an agent turn against the LLM twin', () => {
         timeout: 10000,
       })
       .toBe('client_aborted');
+    expect((await credits(user)).total).toBe(before);
     expect(await threadText(user, turn.threadId)).not.toContain(
       'This reply was held.',
     );

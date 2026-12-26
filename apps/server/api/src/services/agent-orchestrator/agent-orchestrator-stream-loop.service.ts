@@ -628,6 +628,7 @@ export class AgentOrchestratorStreamLoopService {
         actorUserId: context.userId,
         brandId: context.scope?.brandId,
         credits: this.creditsUtilsService,
+        executionId: context.executionId,
         idempotencyKey: `${context.executionId ?? threadId}:agent-llm-round:${round}`,
         maximumCredits: maximumRoundCredits,
         organizationId: context.organizationId,
@@ -652,8 +653,7 @@ export class AgentOrchestratorStreamLoopService {
           ),
         waived: turnCost === 0,
       });
-      // A transport may resolve despite Stop. Keep the existing settlement
-      // for a successful request, but discard its text and tool calls.
+      // Stop can still arrive after settlement or during an unmetered round.
       if (await this.isRunCancelled(context)) return null;
       const heldBackText = titleFilter?.flush();
       if (heldBackText) await input.onStreamToken(heldBackText);

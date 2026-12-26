@@ -32,6 +32,7 @@ describe('CreditsUtilsService', () => {
   };
   const creditReservationService = {
     release: vi.fn(),
+    releaseInTransaction: vi.fn(),
     reserve: vi.fn(),
     settle: vi.fn(),
   };
@@ -1128,6 +1129,67 @@ describe('CreditsUtilsService', () => {
       workloadId: 'ingredient_1',
       workloadType: 'media-generation',
     };
+
+    it('returns only this run’s active model holds, leaving settled work and other tools untouched', async () => {
+      const rows = [
+        {
+          id: 'active',
+          organizationId: 'org_1',
+          workloadId: 'run',
+          workloadType: 'agent-llm-round',
+          status: 'RESERVED',
+          isDeleted: false,
+        },
+      ];
+      for (const change of [
+        { workloadType: 'tool' },
+        { status: 'SETTLED' },
+        { workloadId: 'another' },
+        { organizationId: 'org_2' },
+      ]) {
+        rows.push({ ...rows[0], ...change, id: 'unrelated' });
+      }
+      const tx = {
+        creditReservation: {
+          findMany: async ({
+            where,
+          }: {
+            where: Record<string, string | boolean>;
+          }) =>
+            rows.filter((row) =>
+              Object.entries(where).every(
+                ([key, value]) => row[key as keyof typeof row] === value,
+              ),
+            ),
+        },
+      };
+      let held = 1;
+      creditReservationService.releaseInTransaction.mockImplementation(
+        async ({ reservationId }, client) => {
+          if (reservationId !== 'active' || client !== tx)
+            throw new Error('unrelated release');
+          held--;
+          return { available: 4900 - held };
+        },
+      );
+      creditBalanceService.getOrCreateBalance.mockImplementation(async () => ({
+        balance: 4900,
+        heldAmount: held,
+      }));
+      const publish = await buildService().releaseAgentRoundHolds(
+        tx as never,
+        'org_1',
+        'run',
+      );
+      expect(held).toBe(0);
+      expect(websocketService.emit).not.toHaveBeenCalled();
+      await publish?.();
+      expect(websocketService.emit).toHaveBeenCalledWith(
+        '/credits/org_1',
+        { balance: 4900 },
+        { organizationId: 'org_1' },
+      );
+    });
 
     it('publishes the spendable balance once a hold lowers it', async () => {
       const service = buildService();

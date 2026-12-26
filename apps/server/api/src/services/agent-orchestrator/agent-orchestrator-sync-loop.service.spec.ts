@@ -1,3 +1,4 @@
+import type { CreditReservationAdmission } from '@api/collections/credits/services/credit-reservation.service';
 import { AgentKnowledgeCitationService } from '@api/services/agent-orchestrator/agent-knowledge-citation.service';
 import { AgentOrchestratorSyncLoopService } from '@api/services/agent-orchestrator/agent-orchestrator-sync-loop.service';
 import { AgentTurnRoundRunnerService } from '@api/services/agent-orchestrator/agent-turn-round-runner.service';
@@ -147,6 +148,7 @@ describe('LLM round credit caps', () => {
     expect(provider.chatCompletion).toHaveBeenCalledOnce();
     expect(credits.settleReservation).toHaveBeenCalledWith(
       expect.objectContaining({ actualAmount: 5 }),
+      expect.any(Function),
     );
     expect(runner.executeToolRound).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -433,7 +435,23 @@ describe('stopped synchronous turns', () => {
   }, 3000);
 
   it('discards a response that resolves just as Stop lands', async () => {
-    const { execution, provider, run, messages } = setup();
+    const { execution, provider, run, messages, credits } = setup();
+    let charged = 0;
+    credits.settleReservation.mockImplementation(
+      async (
+        input: { actualAmount: number },
+        admit?: CreditReservationAdmission,
+      ) => {
+        await admit?.({
+          workflowExecution: {
+            updateMany: async () => ({
+              count: execution.status === 'RUNNING' ? 1 : 0,
+            }),
+          },
+        } as never);
+        charged += input.actualAmount;
+      },
+    );
     provider.chatCompletion.mockImplementation(async () => {
       execution.status = 'CANCELLED';
       return {
@@ -444,5 +462,6 @@ describe('stopped synchronous turns', () => {
     });
     await expect(run(5)).rejects.toThrow('Agent run cancelled');
     expect(messages.addMessage).not.toHaveBeenCalled();
+    expect(charged).toBe(0);
   });
 });

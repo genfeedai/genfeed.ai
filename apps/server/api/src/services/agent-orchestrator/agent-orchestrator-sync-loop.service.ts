@@ -136,6 +136,7 @@ export class AgentOrchestratorSyncLoopService {
       actorUserId: input.context.userId,
       brandId: input.context.scope?.brandId,
       credits: this.creditsUtilsService,
+      executionId: input.context.executionId,
       idempotencyKey: `${input.context.executionId ?? input.threadId}:agent-llm-round:${input.round}`,
       maximumCredits: input.maximumRoundCredits,
       organizationId: input.context.organizationId,
