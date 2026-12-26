@@ -758,15 +758,15 @@
         },
         {
           "path": "SKILL.md",
-          "sha256": "abd940262be6eaf535b3bb44a7e5f9394664d3695a8f0ff29be1decb2f2444b5"
+          "sha256": "435dc05ff0b2dcbe2b83c2a25f6408bceefada31006ad8c46166ea1672f2e750"
         },
         {
           "path": "metadata.json",
           "sha256": "084bc15ca6eef55ea838e3f224168526df21588c53b3f081a6a148824355aab3"
         }
       ],
-      "packageHash": "bc4dc6d15b31af0b5c13f25741d8849d9367ccc80cfc08dfb86b79c34e18dd1e",
-      "instructionsHash": "4708aa97119d78128b1396aacf0529d6072412dcb07f1c842e5a593cb526364f",
+      "packageHash": "20df463c8e24e8d2cb84e7d365e3d1cc141f1ca2306d7aef3cd08de53871ce1a",
+      "instructionsHash": "72ee8e05eb6b3e13660d1fca5d6f6a7581a32d4f7a298f0d3a5b86f38f6ca064",
       "excludedReferences": []
     },
     {

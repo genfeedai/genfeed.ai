@@ -17,9 +17,7 @@ function generationChoices(category: 'image' | 'video'): string {
     .join(', ');
 }
 
-// Hoisted so both `anyOf` branches close over the identical property set: the
-// engine compiles action contracts in strict mode, where every object branch
-// must define the properties it requires and set `additionalProperties`.
+// Both strict anyOf branches must declare every required property.
 const SUGGEST_NEXT_STEP_PROPERTIES = {
   description: {
     description: 'One-line explanation of what this step does.',
@@ -473,9 +471,7 @@ export const AGENT_UI_TOOLS: SourceTool[] = [
             'The offered choices, in the order they should be presented. Every step must carry a destination and/or a prompt — a title alone is not actionable and fails the whole call.',
           items: {
             additionalProperties: false,
-            // A title alone is not actionable, so a step must carry at least
-            // one of the two ways to act on it. Ajv's strictRequired needs each
-            // branch to declare the property it requires, hence the repeat.
+            // Require a destination or prompt so the step is actionable.
             anyOf: [
               {
                 additionalProperties: false,

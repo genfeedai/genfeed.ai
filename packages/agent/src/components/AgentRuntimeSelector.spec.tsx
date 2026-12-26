@@ -38,7 +38,7 @@ describe('AgentRuntimeSelector', () => {
     ).toHaveAttribute('aria-checked', 'true');
     expect(
       screen.getAllByRole('menuitemradio').map((item) => item.textContent),
-    ).toEqual(['Default', 'Genfeed', 'OpenRouter', 'Replicate']);
+    ).toEqual(['Default', 'Genfeed', 'OpenRouter']);
     expect(screen.queryByText('This computer')).toBeNull();
     expect(screen.queryByText(hosted.providerSummary)).toBeNull();
     expect(screen.queryByText(hosted.localToolSummary)).toBeNull();
