@@ -36,6 +36,7 @@ import {
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
 import { createSystemWorkflowRunnerMock } from '@api/shared/testing/system-workflow-runner-mock';
+import { getActionDefinition } from '@genfeedai/actions';
 import {
   ActionOrigin,
   MemberRole,
@@ -43,6 +44,7 @@ import {
   SocialConversationType,
 } from '@genfeedai/contracts';
 import { CredentialPlatform } from '@genfeedai/prisma';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import { asConfigService } from '@libs/config/config.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
@@ -206,6 +208,7 @@ type TestContext = {
   };
   messages: StoreMessage[];
   posts: StorePost[];
+  systemWorkflowRunner: ReturnType<typeof createSystemWorkflowRunnerMock>;
   notificationsPublisher: {
     emit: ReturnType<typeof vi.fn>;
   };
@@ -368,6 +371,30 @@ class MemberSocialInboxService extends SocialInboxService {
     ...args: Parameters<SocialInboxService['approveDraft']>
   ) {
     return MemberSocialInboxService.asMember(() => super.approveDraft(...args));
+  }
+}
+
+/** Holds every registered action's real output to its published contract. */
+function enforceOutputContracts(
+  runner: ReturnType<typeof createSystemWorkflowRunnerMock>,
+) {
+  for (const [actionId, execute] of runner.executors) {
+    const action = getActionDefinition(actionId);
+    if (!action) throw new Error(`Missing action ${actionId}`);
+    const contract = compileActionContract(actionId, {
+      inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+      outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+    });
+    runner.executors.set(actionId, async (request) => {
+      const output = await execute(request);
+      contract.validateOutput(output, {
+        nodeId: 'node',
+        runId: 'run',
+        workflowId: 'workflow',
+        workflowVersionId: 'version',
+      });
+      return output;
+    });
   }
 }
 
@@ -774,6 +801,7 @@ function createContext(): TestContext {
     ),
     settings,
     socialReplyNotifications,
+    systemWorkflowRunner,
     threadsReplyService,
     twitterService,
     youtubeService,
@@ -2500,7 +2528,10 @@ describe('SocialInboxService', () => {
     }
 
     it('posts the reply on X under the latest inbound tweet with the conversation credential', async () => {
-      const { messages, service, twitterService } = createContext();
+      const { messages, service, systemWorkflowRunner, twitterService } =
+        createContext();
+      // The posted reply's parent id has to survive the action contracts.
+      enforceOutputContracts(systemWorkflowRunner);
       const first = await ingestXMention(service, {
         createdAt: new Date('2026-09-01T10:00:00Z'),
         externalMessageId: 'tweet-1',
@@ -2546,7 +2577,9 @@ describe('SocialInboxService', () => {
     });
 
     it('surfaces an X API failure as a mapped bad-gateway error and marks the reply failed', async () => {
-      const { messages, service, twitterService } = createContext();
+      const { messages, service, systemWorkflowRunner, twitterService } =
+        createContext();
+      enforceOutputContracts(systemWorkflowRunner);
       const inbound = await ingestXMention(service);
       twitterService.postTweet.mockRejectedValueOnce(
         Object.assign(new Error('Request failed with code 429'), {
