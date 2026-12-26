@@ -23,6 +23,7 @@ interface Row {
   isDeleted: boolean;
   category: string;
   s3Key: string | null;
+  thumbnailKey: string | null;
 }
 
 interface AccountRow {
@@ -38,6 +39,7 @@ function fixture(
   rows: Row[],
   options: {
     accounts?: AccountRow[];
+    generateThumbnail?: ReturnType<typeof vi.fn>;
     isSigned?: boolean;
     secret?: string | undefined;
   } = {},
@@ -65,6 +67,23 @@ function fixture(
         ),
     },
     ingredient: {
+      updateMany: ({
+        data,
+        where,
+      }: {
+        data: { thumbnailKey: string };
+        where: { id: string; isDeleted: boolean; organizationId: string };
+      }) => {
+        const matches = rows.filter(
+          (row) =>
+            row.id === where.id &&
+            row.organizationId === where.organizationId &&
+            row.isDeleted === where.isDeleted &&
+            row.thumbnailKey === null,
+        );
+        for (const row of matches) Object.assign(row, data);
+        return Promise.resolve({ count: matches.length });
+      },
       findFirst: ({
         where,
       }: {
@@ -91,6 +110,7 @@ function fixture(
       `https://cdn.genfeed.ai/${key}${options.isSignable === false ? '' : '?Signature=fresh'}`,
   } as unknown as MediaUrlService;
   const files = {
+    generateThumbnail: options.generateThumbnail ?? vi.fn(),
     processImage: fakeProcessImage,
   } as unknown as FilesClientService;
   return new EmailMediaUrlService(config, prisma, urls, logger, files);
@@ -102,8 +122,23 @@ const image: Row = {
   isDeleted: false,
   organizationId: 'org-1',
   s3Key: 'ingredients/images/img-1',
+  thumbnailKey: null,
 };
-const video: Row = { ...image, category: 'VIDEO', id: 'vid-1', s3Key: null };
+const video: Row = {
+  ...image,
+  category: 'VIDEO',
+  id: 'vid-1',
+  s3Key: 'ingredients/videos/vid-1',
+};
+
+async function sourceUrlOf(
+  service: EmailMediaUrlService,
+  token: string,
+  now: number,
+): Promise<string> {
+  vi.mocked(axios.get).mockRejectedValue(new Error('not fetched here'));
+  return (await service.renderPreview(token, now)).sourceUrl;
+}
 
 function tokenOf(url: string | null): string {
   return decodeURIComponent((url as string).split('/v1/email-media/')[1]);
@@ -123,18 +158,19 @@ describe('EmailMediaUrlService', () => {
     const url = service.previewUrl(image, 'org-1', NOW);
 
     expect(url).toMatch(/^https:\/\/api\.genfeed\.ai\/v1\/email-media\//);
-    await expect(service.resolve(tokenOf(url), NOW)).resolves.toBe(
+    await expect(sourceUrlOf(service, tokenOf(url), NOW)).resolves.toBe(
       'https://cdn.genfeed.ai/ingredients/images/img-1?Signature=fresh',
     );
   });
 
-  it('opens the thumbnail of a video, not the video', async () => {
-    const service = fixture([video]);
+  it('opens the stored still of a video, not the video', async () => {
+    const row = { ...video, thumbnailKey: 'ingredients/thumbnails/random' };
+    const service = fixture([row]);
 
     await expect(
-      service.resolve(tokenOf(service.previewUrl(video, 'org-1', NOW)), NOW),
+      sourceUrlOf(service, tokenOf(service.previewUrl(row, 'org-1', NOW)), NOW),
     ).resolves.toBe(
-      'https://cdn.genfeed.ai/ingredients/thumbnails/vid-1?Signature=fresh',
+      'https://cdn.genfeed.ai/ingredients/thumbnails/random?Signature=fresh',
     );
   });
 
@@ -143,10 +179,10 @@ describe('EmailMediaUrlService', () => {
     const token = tokenOf(service.previewUrl(image, 'org-1', NOW));
 
     await expect(
-      service.resolve(token, NOW + EMAIL_MEDIA_TOKEN_TTL_MS - 1000),
+      sourceUrlOf(service, token, NOW + EMAIL_MEDIA_TOKEN_TTL_MS - 1000),
     ).resolves.toContain('img-1');
     await expect(
-      service.resolve(token, NOW + EMAIL_MEDIA_TOKEN_TTL_MS + 1000),
+      sourceUrlOf(service, token, NOW + EMAIL_MEDIA_TOKEN_TTL_MS + 1000),
     ).rejects.toThrow('Preview is unavailable');
   });
 
@@ -166,10 +202,10 @@ describe('EmailMediaUrlService', () => {
       'not-a-token',
       '',
     ])
-      await expect(service.resolve(bad, NOW)).rejects.toThrow(
+      await expect(sourceUrlOf(service, bad, NOW)).rejects.toThrow(
         'Preview is unavailable',
       );
-    await expect(otherKey.resolve(token, NOW)).rejects.toThrow(
+    await expect(sourceUrlOf(otherKey, token, NOW)).rejects.toThrow(
       'Preview is unavailable',
     );
   });
@@ -190,7 +226,7 @@ describe('EmailMediaUrlService', () => {
           NOW,
         ),
       );
-      await expect(service.resolve(token, NOW)).rejects.toThrow(
+      await expect(sourceUrlOf(service, token, NOW)).rejects.toThrow(
         'Preview is unavailable',
       );
     }
@@ -230,7 +266,7 @@ describe('EmailMediaUrlService', () => {
       const token = tokenOf(service.avatarUrl(account, 'org-1', NOW));
 
       await expect(
-        service.resolve(token, NOW + EMAIL_MEDIA_TOKEN_TTL_MS - 1000),
+        sourceUrlOf(service, token, NOW + EMAIL_MEDIA_TOKEN_TTL_MS - 1000),
       ).resolves.toBe(
         'https://cdn.genfeed.ai/ingredients/social-avatars/cred-1-9?Signature=fresh',
       );
@@ -244,7 +280,8 @@ describe('EmailMediaUrlService', () => {
         [{ ...account, isDeleted: true }],
       ])
         await expect(
-          fixture([{ ...image, id: 'cred-1' }], { accounts }).resolve(
+          sourceUrlOf(
+            fixture([{ ...image, id: 'cred-1' }], { accounts }),
             token,
             NOW,
           ),
@@ -319,16 +356,58 @@ describe('EmailMediaUrlService', () => {
       vi.mocked(axios.get).mockResolvedValue({
         data: await original(200, 100),
       });
-      const service = fixture([video]);
+      const service = fixture([image]);
 
-      const { preview, sourceUrl } = await service.renderPreview(
-        tokenOf(service.previewUrl(video, 'org-1', NOW)),
+      const { preview } = await service.renderPreview(
+        tokenOf(service.previewUrl(image, 'org-1', NOW)),
         NOW,
       );
 
-      expect(sourceUrl).toContain('/ingredients/thumbnails/vid-1');
       const metadata = await sharp(preview?.body).metadata();
       expect([metadata.width, metadata.height]).toEqual([200, 100]);
+    });
+
+    it.each([
+      ['host', 'https://bucket.s3.amazonaws.com/ingredients/thumbnails/r-1'],
+      ['path', 'https://s3.amazonaws.com/bucket/ingredients/thumbnails/r-1'],
+    ])(
+      'takes a still of a video that has none, once, and saves it (%s-style URL)',
+      async (_style, stored) => {
+        const thumbnailUrl = `${stored}?X-Amz-Signature=s`;
+        const row = { ...video };
+        const generateThumbnail = vi.fn().mockResolvedValue({ thumbnailUrl });
+        const service = fixture([row], { generateThumbnail });
+        const token = tokenOf(service.previewUrl(row, 'org-1', NOW));
+        const still = await original(720, 1280);
+        vi.mocked(axios.get).mockImplementation((url) =>
+          url === thumbnailUrl || url.includes('/ingredients/thumbnails/r-1?')
+            ? Promise.resolve({ data: still })
+            : Promise.reject(new Error(`unexpected ${url}`)),
+        );
+
+        const first = await service.renderPreview(token, NOW);
+        const second = await service.renderPreview(token, NOW);
+
+        expect(first.preview?.contentType).toBe('image/jpeg');
+        expect(second.preview?.contentType).toBe('image/jpeg');
+        expect(row.thumbnailKey).toBe('ingredients/thumbnails/r-1');
+        expect(generateThumbnail).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it('never sends the reader to the video when its still cannot be made', async () => {
+      const row = { ...video };
+      const service = fixture([row], {
+        generateThumbnail: vi.fn().mockRejectedValue(new Error('no frame')),
+      });
+
+      await expect(
+        service.renderPreview(
+          tokenOf(service.previewUrl(row, 'org-1', NOW)),
+          NOW,
+        ),
+      ).rejects.toThrow('Preview is unavailable');
+      expect(row.thumbnailKey).toBeNull();
     });
 
     it('falls back to the signed original when the source cannot be read', async () => {
