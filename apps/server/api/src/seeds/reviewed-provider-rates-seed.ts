@@ -266,6 +266,71 @@ const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
     openapi: googleNanoBanana3Openapi,
     schemaFamily: 'replicate-image-v1',
   },
+  // https://replicate.com/black-forest-labs/flux-schnell/api/schema
+  // A new installation must be able to review the platform offer before
+  // its first prediction. Output is a list of screened file URLs.
+  'black-forest-labs/flux-schnell': {
+    schemaFamily: 'replicate-image-v1',
+    openapi: {
+      openapi: '3.1.0',
+      components: {
+        schemas: {
+          Input: {
+            type: 'object',
+            properties: {
+              prompt: { type: 'string', minLength: 1 },
+              seed: { type: 'integer' },
+              go_fast: { type: 'boolean', default: true },
+              megapixels: { type: 'string', enum: ['1', '0.25'], default: '1' },
+              aspect_ratio: {
+                type: 'string',
+                enum: [
+                  '1:1',
+                  '16:9',
+                  '21:9',
+                  '3:2',
+                  '2:3',
+                  '4:5',
+                  '5:4',
+                  '3:4',
+                  '4:3',
+                  '9:16',
+                  '9:21',
+                ],
+                default: '1:1',
+              },
+              num_outputs: {
+                type: 'integer',
+                minimum: 1,
+                maximum: 4,
+                default: 1,
+              },
+              num_inference_steps: {
+                type: 'integer',
+                minimum: 1,
+                maximum: 4,
+                default: 4,
+              },
+              output_format: {
+                type: 'string',
+                enum: ['webp', 'jpg', 'png'],
+                default: 'webp',
+              },
+              output_quality: {
+                type: 'integer',
+                minimum: 0,
+                maximum: 100,
+                default: 80,
+              },
+              disable_safety_checker: { type: 'boolean', default: false },
+            },
+            required: ['prompt'],
+          },
+          Output: { type: 'array', items: { type: 'string', format: 'uri' } },
+        },
+      },
+    },
+  },
   'alibaba/happy-wan/text-to-video': falVideoFixture(
     'video-text-v1',
     FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,

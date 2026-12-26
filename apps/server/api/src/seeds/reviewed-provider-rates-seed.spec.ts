@@ -699,6 +699,22 @@ describe('direct-provider (HeyGen, ElevenLabs) rate sheet entries', () => {
     },
   );
 
+  it('reviews a fresh Schnell installation before its first guest image', async () => {
+    const { create, profile } = await seededProfile(
+      'black-forest-labs/flux-schnell',
+    );
+    expect(create.inputSchema.properties.disable_safety_checker.default).toBe(
+      false,
+    );
+    expect(create.outputSchema).toMatchObject({
+      type: 'array',
+      items: { format: 'uri' },
+    });
+    expect(profile.reviewedPricing?.rates).toMatchObject([
+      { unit: 'output', unitPriceUsd: 0.003 },
+    ]);
+  });
+
   it('registers the priced HeyGen Video 1 contract for first frames and dialogue', async () => {
     const fal = await seededProfile('heygen/heygen-video/text-to-video');
     expect(fal.create.inputSchema.properties.image_url.format).toBe('uri');
