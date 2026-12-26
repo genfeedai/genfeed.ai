@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { persistQuoteGroupDisposition } from '@api/helpers/utils/credits/persist-quote-group-completion.util';
+import { withPredictionReceipt } from '@api/helpers/utils/credits/replicate-usage.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CreditReservationStatus,
@@ -155,6 +156,54 @@ describe('persistQuoteGroupDisposition', () => {
           throw error;
         }
       },
+    });
+  });
+
+  it('writes the verified units atomically with the bound result', async () => {
+    const model = 'bytedance/seedance-2.5';
+    const when = { model_variant: 'non_video_in', resolution: '720p' };
+    const frozen = quoteModelBillablePricing(
+      billableProfile({
+        key: model,
+        rateVersion: 'v1',
+        reviewedPricing: {
+          currency: 'USD',
+          reviewStatus: 'approved',
+          version: 'v1',
+          sourceUrl: 'https://replicate.com/bytedance/seedance-2.5',
+          verifiedAt: '2026-09-01T00:00:00.000Z',
+          rates: [
+            {
+              unit: 'second',
+              component: 'output',
+              isPerOutput: true,
+              unitPriceUsd: 0.2312,
+              when,
+            },
+          ],
+        },
+      }),
+      { modelKey: model, provider: 'replicate', duration: 5, selectors: when },
+      1.5,
+      '2026-12-26T00:00:00.000Z',
+    );
+    if (frozen.status !== 'priced') throw new Error(frozen.reason);
+    seed(
+      { metadata: { externalProvider: 'replicate', externalId: 'result' } },
+      { metadata: { ...metadata, modelQuote: frozen.snapshot } },
+    );
+    await withPredictionReceipt(
+      {
+        model,
+        predictionId: 'result',
+        units: 3,
+        resolution: '720p',
+        variant: 'non_video_in',
+      },
+      () => persistQuoteGroupDisposition(prisma, where, generated),
+    );
+    expect(hold()?.metadata).toMatchObject({
+      completedArtifacts: [{ ingredientId: 'image-0', reportedUnits: 3 }],
     });
   });
 

@@ -288,6 +288,7 @@ const intent = {
   observedAt: z.iso.datetime(),
 };
 const completion = dimensions.extend({
+  reportedUnits: z.number().finite().positive().optional(),
   completedOutputs: z.literal(1),
   successfulRequests: z.literal(1),
 });

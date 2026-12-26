@@ -342,6 +342,8 @@ export type ModelBillableQuote =
   | { status: 'unresolved'; reason: string };
 
 export interface ModelBillableCompletionInput extends ProviderQuoteDimensions {
+  /** Provider-reported units bound to one verified workflow prediction. */
+  reportedUnits?: number;
   completedOutputs: number;
   successfulRequests: number;
 }

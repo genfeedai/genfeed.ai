@@ -16,6 +16,7 @@ import { createWorkflowApiService } from '@/features/workflows/services/workflow
  */
 export function useConfirmWorkflowRun() {
   const translate = useTranslations('pages.automation.workflows.runConfirm');
+  const usage = useTranslations('ui.usageCostNote');
   const getService = useAuthedService(createWorkflowApiService);
   const { openConfirm } = useConfirmModal();
 
@@ -61,6 +62,17 @@ export function useConfirmWorkflowRun() {
             } else if (notice?.kind === 'large') {
               message = translate('large', { name, percent: notice.percent });
             }
+            if (
+              estimate.maximumCredits !== undefined &&
+              estimate.estimatedCredits !== undefined
+            ) {
+              message +=
+                ' ' +
+                usage('bounds', {
+                  estimate: estimate.estimatedCredits * runs,
+                  maximum: estimate.maximumCredits * runs,
+                });
+            }
           }
         } catch {
           // The service logged it. The question still says usage is spent.
@@ -76,6 +88,6 @@ export function useConfirmWorkflowRun() {
         onConfirm,
       });
     },
-    [getService, openConfirm, translate],
+    [getService, openConfirm, translate, usage],
   );
 }

@@ -64,6 +64,7 @@ type GenerationActionCardControlsProps = {
   duration: number;
   durationOptions: number[];
   estimatedCredits?: number | null;
+  maximumCredits?: number;
   /** `false` when the server could not price this generation (#4672). */
   isEstimateAvailable?: boolean;
   isEstimatePending?: boolean;
@@ -116,6 +117,7 @@ export function GenerationActionCardControls({
   duration,
   durationOptions,
   estimatedCredits,
+  maximumCredits,
   isEstimateAvailable = false,
   isEstimatePending = false,
   estimateUnavailableReason,
@@ -444,6 +446,7 @@ export function GenerationActionCardControls({
             ) : isEstimateAvailable ? (
               <UsageCostNote
                 credits={estimatedCredits}
+                maximumCredits={maximumCredits}
                 remaining={creditsRemaining}
               />
             ) : (

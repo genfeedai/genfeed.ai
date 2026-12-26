@@ -536,6 +536,7 @@
     "outputs": "{count} sur {total} prêts"
   },
   "usageCostNote": {
+    "bounds": "Estimation de {estimate} crédits. Maximum de {maximum}. Les crédits inutilisés sont restitués.",
     "large": "Utilise environ {percent} % de votre quota restant",
     "notEnough": "Quota restant insuffisant"
   },

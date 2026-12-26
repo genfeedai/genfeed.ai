@@ -536,6 +536,7 @@
     "outputs": "{count} de {total} listos"
   },
   "usageCostNote": {
+    "bounds": "Estimación de {estimate} créditos. Máximo de {maximum}. Se devuelven los créditos no utilizados.",
     "large": "Usa cerca del {percent} % de tu uso restante",
     "notEnough": "No te queda uso suficiente"
   },

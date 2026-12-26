@@ -3,6 +3,7 @@ import type { TrainingDocument } from '@api/collections/trainings/schemas/traini
 import { TrainingsService } from '@api/collections/trainings/services/trainings.service';
 import { ReplicateGenerationWebhookHandler } from '@api/endpoints/webhooks/replicate/handlers/replicate-generation-webhook.handler';
 import { ReplicateWebhookVerificationService } from '@api/endpoints/webhooks/replicate/webhooks.replicate.verification.service';
+import { withPredictionReceipt } from '@api/helpers/utils/credits/replicate-usage.util';
 import { ReplicateStatus } from '@api/services/integrations/replicate/helpers/replicate.enum';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { IngredientStatus, TrainingStatus } from '@genfeedai/contracts';
@@ -61,9 +62,11 @@ export class ReplicateWebhookProcessorService {
           payload.status === (ReplicateStatus.SUCCEEDED as string)) &&
         payload.model
       ) {
-        await this.generationWebhookHandler.handleCompleted(
-          payload,
-          workflowContinuationId,
+        await withPredictionReceipt(payload.predictionUsage, () =>
+          this.generationWebhookHandler.handleCompleted(
+            payload,
+            workflowContinuationId,
+          ),
         );
       } else if (
         payload.status === (ReplicateStatus.FAILED as string) ||

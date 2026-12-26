@@ -536,6 +536,7 @@
     "outputs": "{count} von {total} bereit"
   },
   "usageCostNote": {
+    "bounds": "Geschätzt {estimate} Credits. Höchstens {maximum}. Ungenutzte Credits werden erstattet.",
     "large": "Verbraucht etwa {percent} % Ihres restlichen Kontingents",
     "notEnough": "Nicht genug Kontingent übrig"
   },

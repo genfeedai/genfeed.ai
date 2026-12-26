@@ -31,6 +31,7 @@ interface UseGenerationHdOfferParams {
 export interface GenerationHdOffer {
   duration: number;
   estimatedCredits: number;
+  maximumCredits?: number;
   modelKey: string;
   outputs: number;
   resolution: string;
@@ -91,18 +92,27 @@ export function useGenerationHdOffer({
       hdResolution,
     ],
   );
-  const { estimatedCredits, isEstimateAvailable, resolvedModelKey } =
-    useGenerationQuote(
-      apiService,
-      hdEstimateInput,
-      JSON.stringify([hdEstimateInput, quoteScope]),
-      settings !== null,
-    );
+  const {
+    estimatedCredits,
+    maximumCredits,
+    isEstimateAvailable,
+    resolvedModelKey,
+  } = useGenerationQuote(
+    apiService,
+    hdEstimateInput,
+    JSON.stringify([hdEstimateInput, quoteScope]),
+    settings !== null,
+  );
 
   return settings &&
     isEstimateAvailable &&
     estimatedCredits !== null &&
     resolvedModelKey
-    ? { ...settings, estimatedCredits, modelKey: resolvedModelKey }
+    ? {
+        ...settings,
+        estimatedCredits,
+        maximumCredits,
+        modelKey: resolvedModelKey,
+      }
     : null;
 }
