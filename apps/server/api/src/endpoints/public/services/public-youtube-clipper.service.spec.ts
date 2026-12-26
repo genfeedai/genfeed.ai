@@ -11,7 +11,7 @@ import {
   isRetiredAgentChatModel,
   LLM_DEFAULTS,
 } from '@genfeedai/contracts/constants';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, GoneException } from '@nestjs/common';
 
@@ -142,7 +142,7 @@ describe('PublicYoutubeClipperService', () => {
       ),
     } as unknown as SystemWorkflowRunnerService;
     service = new PublicYoutubeClipperService(
-      config as unknown as ConfigService,
+      asConfigService(config),
       files as unknown as FileQueueService,
       filesClient as unknown as FilesClientService,
       logger,
