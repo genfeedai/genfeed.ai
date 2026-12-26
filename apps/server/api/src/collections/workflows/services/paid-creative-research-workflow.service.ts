@@ -74,10 +74,19 @@ export class PaidCreativeResearchWorkflowService {
   ): Promise<Record<string, unknown>> {
     if (this.readRecord(input.state).available !== true)
       return { baseInput: { organizationId }, items: [] };
-    const items =
+    const advertisers =
       await this.paidCreativeResearchIngestionService.discoverAdvertisers(
         organizationId,
       );
+    const items = advertisers.map((advertiser) => ({
+      advertiserHandle: advertiser.advertiserHandle,
+      advertiserName: advertiser.advertiserName,
+      brandId: advertiser.brandId,
+      externalAdvertiserId: advertiser.externalAdvertiserId,
+      id: advertiser.id,
+      organizationId: advertiser.organizationId,
+      platform: advertiser.platform,
+    }));
     return { baseInput: { organizationId }, items };
   }
 
@@ -86,12 +95,13 @@ export class PaidCreativeResearchWorkflowService {
     input: Record<string, unknown>,
   ): Promise<Record<string, unknown>> {
     const advertiser = this.readRecord(input.item) as WatchedAdvertiserScope;
-    const result = await this.paidCreativeResearchIngestionService.ingestOne(
-      organizationId,
-      advertiser,
-      {},
-    );
-    return { ...result };
+    const { nextScanAt: _nextScanAt, ...result } =
+      await this.paidCreativeResearchIngestionService.ingestOne(
+        organizationId,
+        advertiser,
+        {},
+      );
+    return result;
   }
 
   finalizePaidCreativeResearch(

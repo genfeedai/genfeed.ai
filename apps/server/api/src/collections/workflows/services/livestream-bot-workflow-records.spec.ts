@@ -1,6 +1,7 @@
 import { BotsLivestreamService } from '@api/collections/bots/services/bots-livestream.service';
 import { BotsLivestreamRuntimeService } from '@api/collections/bots/services/bots-livestream-runtime.service';
 import { LivestreamBotWorkflowService } from '@api/collections/workflows/services/livestream-bot-workflow.service';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -63,6 +64,8 @@ describe('livestream workflow actions act on stored records', () => {
           matches(storedBot, where) ? storedBot : null,
       },
       livestreamBotSession: {
+        findMany: async ({ where }: { where: Row }) =>
+          matches(session, where) ? [session] : [],
         findFirst: async ({ where }: { where: Row }) =>
           matches(session, where) ? session : null,
         update: async ({ data }: { data: Row }) => Object.assign(session, data),
@@ -114,7 +117,13 @@ describe('livestream workflow actions act on stored records', () => {
       item: { botId: 'bot-2', id: 'session-1' },
     });
 
-    expect(result).toMatchObject({ bot: storedIdentity, status: 'loaded' });
+    expect(result).toEqual({ sessionId: 'session-1', status: 'loaded' });
+    await service.discoverActiveSessionTargets('org-1', { state: result });
+    await service.deliverActiveSessionTarget('org-1', {
+      item: storedTarget,
+      sessionId: 'session-1',
+    });
+    expect(deliveries).toMatchObject([{ bot: storedIdentity }]);
   });
 
   it('skips a session of another organization', async () => {
@@ -175,6 +184,81 @@ describe('livestream workflow actions act on stored records', () => {
       item: storedTarget,
       sessionId: 'session-1',
     });
+
+  it('passes every session step through the contracts the engine enforces', async () => {
+    const run = async (
+      actionId: string,
+      input: Row,
+      execute: () => Row | Promise<Row>,
+    ): Promise<Row> => {
+      const contract = actionContractFor(actionId);
+      contract.validateInput(input);
+      const output = await execute();
+      contract.validateOutput(output);
+      return output;
+    };
+    const begin = { acquired: true, lockKey: 'key', organizationId: 'org-1' };
+    const discovered = await run(
+      'livestream.sessions.discover',
+      { state: begin },
+      () => service.discoverActiveSessions('org-1', { state: begin }),
+    );
+    const [item] = discovered.items as Row[];
+    const loaded = await run(
+      'livestream.sessions.load-one',
+      { item, organizationId: 'org-1' },
+      () => service.loadActiveSession('org-1', { item }),
+    );
+    const synced = await run(
+      'livestream.sessions.sync-restream',
+      { state: loaded },
+      () => service.syncActiveSessionRestream('org-1', { state: loaded }),
+    );
+    const targets = await run(
+      'livestream.sessions.discover-targets',
+      { state: synced },
+      () => service.discoverActiveSessionTargets('org-1', { state: synced }),
+    );
+    const delivery = {
+      ...(targets.baseInput as Row),
+      item: (targets.items as Row[])[0],
+    };
+    const delivered = await run(
+      'livestream.sessions.deliver-target',
+      delivery,
+      () => service.deliverActiveSessionTarget('org-1', delivery),
+    );
+    expect(delivered).toMatchObject({ status: 'processed' });
+    const final = {
+      batch: { results: [{ result: delivered }] },
+      state: targets,
+    };
+    await run('livestream.sessions.finalize-one', final, () =>
+      service.finalizeActiveSession(final),
+    );
+  });
+
+  it('keeps the contract when the session to deliver no longer exists', async () => {
+    const state = { sessionId: 'gone', status: 'loaded' };
+
+    actionContractFor('livestream.sessions.discover-targets').validateOutput(
+      await service.discoverActiveSessionTargets('org-1', { state }),
+    );
+  });
+
+  it('passes the Restream steps through their contracts', async () => {
+    const loaded = await service.loadRestreamBot('org-1', { botId: 'bot-1' });
+    actionContractFor('livestream.restream.load-bot').validateOutput(loaded);
+    const sync = actionContractFor('livestream.restream.sync-chat');
+    sync.validateInput({ state: loaded });
+    const synced = await service.syncRestreamChat('org-1', { state: loaded });
+    sync.validateOutput(synced);
+    const finalize = actionContractFor('livestream.restream.finalize');
+    finalize.validateInput({ loaded, synced });
+    finalize.validateOutput(
+      service.finalizeRestreamChat('org-1', { loaded, synced }),
+    );
+  });
 
   const minutesAgo = (minutes: number) =>
     new Date(Date.now() - minutes * 60_000).toISOString();

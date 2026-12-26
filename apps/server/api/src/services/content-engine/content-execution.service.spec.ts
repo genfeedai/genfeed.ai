@@ -1,5 +1,6 @@
 import { InsufficientCreditsException } from '@api/exceptions/business-logic.exception';
 import { ContentExecutionService } from '@api/services/content-engine/content-execution.service';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
 import { getActionDefinition } from '@genfeedai/actions';
 import {
@@ -134,6 +135,27 @@ describe('ContentExecutionService', () => {
   }
 
   describe('atomic plan execution actions', () => {
+    it('passes the prepared plan through both contracts that receive it', async () => {
+      const state = await service.preparePlanExecution(
+        orgId,
+        brandId,
+        planId,
+        userId,
+      );
+      actionContractFor(
+        'content.production.engine.prepare-plan',
+      ).validateOutput(state);
+      const finalize = actionContractFor(
+        'content.production.engine.finalize-plan',
+      );
+      const batch = { results: [] };
+      finalize.validateInput({ batch, state });
+      finalize.validateOutput({
+        ...(await service.finalizePlanExecution(orgId, brandId, planId, batch)),
+        status: 'processed',
+      });
+    });
+
     it('should validate the plan exists before executing', async () => {
       await executePlanAtomically(orgId, brandId, planId, userId);
 
