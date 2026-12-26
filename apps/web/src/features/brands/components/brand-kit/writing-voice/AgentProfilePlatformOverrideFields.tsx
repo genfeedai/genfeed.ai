@@ -1,6 +1,7 @@
 'use client';
 
 import type { AgentProfilePlatformOverrideFieldsProps } from '@props/pages/brand-detail.props';
+import ModelSelectValue from '@ui/models/ModelSelectValue';
 import { EditableText } from '@ui/primitives/editable-text';
 import { Label } from '@ui/primitives/label';
 import {
@@ -81,7 +82,13 @@ export default function AgentProfilePlatformOverrideFields({
             id={`${platformValue}-default-model`}
             className="w-full"
           >
-            <SelectValue />
+            <ModelSelectValue modelKey={override.defaultModel}>
+              {
+                textModelOptions.find(
+                  ({ value }) => value === override.defaultModel,
+                )?.label
+              }
+            </ModelSelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={AUTO_MODEL_SELECT_VALUE}>

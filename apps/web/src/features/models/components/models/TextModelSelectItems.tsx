@@ -1,5 +1,5 @@
 import type { IFieldOption } from '@genfeedai/contracts/interfaces';
-import { SelectItem } from '@ui/primitives/select';
+import ModelSelectItem from '@ui/models/ModelSelectItem';
 
 type TextModelSelectItemsProps = {
   options: readonly IFieldOption[];
@@ -17,12 +17,12 @@ export default function TextModelSelectItems({
   return (
     <>
       {options.map((option) => (
-        <SelectItem key={option.value} value={option.value}>
+        <ModelSelectItem key={option.value} value={option.value}>
           {option.label}
-        </SelectItem>
+        </ModelSelectItem>
       ))}
       {isSavedKeyMissing ? (
-        <SelectItem value={savedKey}>{savedKey}</SelectItem>
+        <ModelSelectItem value={savedKey}>{savedKey}</ModelSelectItem>
       ) : null}
     </>
   );

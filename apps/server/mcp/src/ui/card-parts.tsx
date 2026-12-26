@@ -14,9 +14,9 @@ import type {
   StatusBadgeProps,
   StatusCheckLineProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
-import { ModelLogo } from '@mcp/ui/card-model-logo';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import GenerationPlaceholder from '@ui/feedback/generation-placeholder/GenerationPlaceholder';
+import ModelLogo from '@ui/models/ModelLogo';
 import { Badge } from '@ui/primitives/badge';
 import { getBadgeStatus } from '@ui/primitives/badge.status';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';

@@ -7,6 +7,8 @@ import type {
   VideoUpscaleSelection,
 } from '@genfeedai/hooks/ui/ingredient/use-enhance-upscale/use-enhance-upscale';
 import { useVideoUpscaleQuote } from '@ui/modals/ingredients/use-video-upscale-quote';
+import ModelSelectItem from '@ui/models/ModelSelectItem';
+import ModelSelectValue from '@ui/models/ModelSelectValue';
 import FormControl from '@ui/primitives/field';
 import { FormRow } from '@ui/primitives/form';
 import {
@@ -140,13 +142,13 @@ export default function VideoUpscaleConfirmControls({
         <FormControl label={translate('upscaleModelLabel')}>
           <Select value={selectedModel.key} onValueChange={handleModelChange}>
             <SelectTrigger>
-              <SelectValue />
+              <ModelSelectValue modelKey={selectedModel.key} />
             </SelectTrigger>
             <SelectContent>
               {modelOptions.map((option) => (
-                <SelectItem key={option.key} value={option.key}>
+                <ModelSelectItem key={option.key} value={option.key}>
                   {option.label}
-                </SelectItem>
+                </ModelSelectItem>
               ))}
             </SelectContent>
           </Select>

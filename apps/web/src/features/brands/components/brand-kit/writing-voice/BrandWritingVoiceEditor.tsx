@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import type { BrandWritingVoiceEditorProps } from '@props/pages/brand-detail.props';
+import ModelSelectValue from '@ui/models/ModelSelectValue';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
@@ -168,7 +169,13 @@ export default function BrandWritingVoiceEditor({
                 )}
                 className="w-full"
               >
-                <SelectValue />
+                <ModelSelectValue modelKey={form.defaultModel}>
+                  {
+                    textModelOptions.find(
+                      ({ value }) => value === form.defaultModel,
+                    )?.label
+                  }
+                </ModelSelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={AUTO_MODEL_SELECT_VALUE}>

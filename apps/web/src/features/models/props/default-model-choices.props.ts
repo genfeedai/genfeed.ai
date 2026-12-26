@@ -10,7 +10,18 @@ export interface DefaultModelChoiceScope {
   options: readonly IFieldOption[];
 }
 
+/** A result a setting can be saved as. */
+export interface DefaultModelChoiceOption extends IFieldOption {
+  /** The model the result runs today. None when no model serves it here. */
+  modelKey?: string;
+}
+
 export interface DefaultModelSelectItemsProps extends DefaultModelChoiceScope {
   /** The saved result or model key. It stays listed when it is unavailable. */
   savedKey: string;
+}
+
+export interface DefaultModelSelectValueProps
+  extends DefaultModelSelectItemsProps {
+  placeholder?: string;
 }
