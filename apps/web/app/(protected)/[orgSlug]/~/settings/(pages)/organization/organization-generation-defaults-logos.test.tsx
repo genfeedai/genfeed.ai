@@ -26,6 +26,7 @@ const TEXT_MODELS = [
   ['GPT-6.1 Terra', 'openai/gpt-6.1-terra', 'openai'],
   ['GPT-6.3 Astra', 'openai/gpt-6.3-astra', 'openai'],
   ['Grok 4.3', 'x-ai/grok-4.3', 'xai'],
+  ['OpenRouter Auto', 'openrouter/auto', 'openrouter'],
 ] as const;
 
 const TEXT_OPTIONS = TEXT_MODELS.map(([label, value]) => ({ label, value }));
