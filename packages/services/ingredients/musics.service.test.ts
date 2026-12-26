@@ -1,26 +1,18 @@
+import { resourceDocument } from '@services/__mocks__/http.mock';
+import { installFakeHttpRoutes } from '@services/__mocks__/http-routes.fake';
 import { MusicsService } from '@services/ingredients/musics.service';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('@services/core/base.service');
+import { describe, expect, it } from 'vitest';
 
 describe('MusicsService', () => {
-  let service: MusicsService;
-  const mockToken = 'test-token-123';
+  it('returns the track that a request creates', async () => {
+    const service = new MusicsService('musics-token');
+    installFakeHttpRoutes(service, {
+      'POST ': resourceDocument({ text: 'Theme' }, { id: 'music-1' }),
+    });
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    service = new MusicsService(mockToken);
-  });
-
-  it('initializes correctly', () => {
-    expect(service).toBeInstanceOf(MusicsService);
-  });
-
-  it('has CRUD methods', () => {
-    expect(service.findAll).toBeDefined();
-    expect(service.findOne).toBeDefined();
-    expect(service.post).toBeDefined();
-    expect(service.patch).toBeDefined();
-    expect(service.delete).toBeDefined();
+    expect(await service.post({ text: 'Theme' })).toMatchObject({
+      id: 'music-1',
+      text: 'Theme',
+    });
   });
 });

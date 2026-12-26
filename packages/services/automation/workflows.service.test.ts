@@ -1,26 +1,37 @@
+import { installFakeHttpRoutes } from '@services/__mocks__/http-routes.fake';
 import { WorkflowsService } from '@services/automation/workflows.service';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-vi.mock('@services/core/base.service');
+const service = new WorkflowsService('workflows-token');
 
-describe('WorkflowsService', () => {
-  let service: WorkflowsService;
-  const mockToken = 'test-token-123';
+describe('WorkflowsService schedules', () => {
+  it('saves a schedule paused and in UTC unless told otherwise', async () => {
+    const http = installFakeHttpRoutes(service, { 'PATCH /workflow-1': {} });
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    service = new WorkflowsService(mockToken);
+    await service.setSchedule('workflow-1', { schedule: '0 9 * * *' });
+    await service.setSchedule('workflow-1', {
+      enabled: true,
+      schedule: '0 9 * * *',
+      timezone: 'Europe/Malta',
+    });
+
+    expect(http.bodies['PATCH /workflow-1']).toEqual([
+      { isScheduleEnabled: false, schedule: '0 9 * * *', timezone: 'UTC' },
+      {
+        isScheduleEnabled: true,
+        schedule: '0 9 * * *',
+        timezone: 'Europe/Malta',
+      },
+    ]);
   });
 
-  it('initializes correctly', () => {
-    expect(service).toBeInstanceOf(WorkflowsService);
-  });
+  it('removes a schedule by clearing it', async () => {
+    const http = installFakeHttpRoutes(service, { 'PATCH /workflow-1': {} });
 
-  it('has CRUD methods', () => {
-    expect(service.findAll).toBeDefined();
-    expect(service.findOne).toBeDefined();
-    expect(service.post).toBeDefined();
-    expect(service.patch).toBeDefined();
-    expect(service.delete).toBeDefined();
+    await service.removeSchedule('workflow-1');
+
+    expect(http.bodies['PATCH /workflow-1']).toEqual([
+      { isScheduleEnabled: false, schedule: null },
+    ]);
   });
 });

@@ -1,51 +1,36 @@
+import { SubscriptionStatus } from '@genfeedai/contracts';
+import type { IAuthPublicData } from '@genfeedai/contracts/interfaces';
+import { resourceDocument } from '@services/__mocks__/http.mock';
+import { installFakeHttpRoutes } from '@services/__mocks__/http-routes.fake';
 import { StripeService } from '@services/billing/stripe.service';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-vi.mock('@services/core/interceptor.service', () => {
-  class MockHTTPBaseService {
-    protected instance = {
-      delete: vi.fn(),
-      get: vi.fn(),
-      patch: vi.fn(),
-      post: vi.fn(),
-    };
-    static getInstance = vi.fn();
-    static clearInstance = vi.fn();
-  }
-  return { HTTPBaseService: MockHTTPBaseService };
-});
-
-vi.mock('@services/core/environment.service', () => ({
-  EnvironmentService: { apiEndpoint: 'https://api.genfeed.ai' },
-}));
-
-vi.mock('@services/core/logger.service', () => ({
-  logger: { debug: vi.fn(), error: vi.fn(), info: vi.fn(), warn: vi.fn() },
-}));
+const service = new StripeService('stripe-token');
 
 describe('StripeService', () => {
-  let service: StripeService;
-  const mockToken = 'test-token-123';
+  it('opens the billing portal, returning to the given page', async () => {
+    installFakeHttpRoutes(service, {
+      'GET /portal': resourceDocument({ url: 'https://billing/default' }),
+      'GET /portal?returnPath=%2Facme%2Fbilling': resourceDocument({
+        url: 'https://billing/acme',
+      }),
+    });
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    service = new StripeService(mockToken);
+    expect((await service.getPortalUrl('/acme/billing')).url).toBe(
+      'https://billing/acme',
+    );
+    expect((await service.getPortalUrl()).url).toBe('https://billing/default');
   });
 
-  it('initializes correctly', () => {
-    expect(service).toBeInstanceOf(StripeService);
-  });
-
-  it('has checkout and portal methods', () => {
-    expect(typeof service.createCheckoutSession).toBe('function');
-    expect(typeof service.getPortalUrl).toBe('function');
-  });
-
-  it('has static subscription utility method', () => {
-    expect(typeof StripeService.isSubscriptionActive).toBe('function');
-  });
-
-  it('has getInstance static method', () => {
-    expect(typeof StripeService.getInstance).toBe('function');
+  it.each([
+    [SubscriptionStatus.ACTIVE, true],
+    [SubscriptionStatus.PAST_DUE, false],
+    [undefined, false],
+  ])('treats a %s subscription as active: %s', (status, isActive) => {
+    expect(
+      StripeService.isSubscriptionActive({
+        stripeSubscriptionStatus: status,
+      } as IAuthPublicData),
+    ).toBe(isActive);
   });
 });

@@ -139,4 +139,26 @@ describe('TagsService library tags (#6011)', () => {
       textColor: '#FFFFFF',
     });
   });
+
+  it('renames a tag, keeping its id', async () => {
+    http.patch.mockResolvedValue(
+      axiosResponse(
+        resourceDocument({ label: 'Autumn' }, { id: 'tag-3', type: 'tag' }),
+      ),
+    );
+
+    expect(await service.updateTag('tag-3', 'Autumn')).toMatchObject({
+      id: 'tag-3',
+      label: 'Autumn',
+    });
+  });
+
+  it('deletes a tag, and reports a refused deletion to the caller', async () => {
+    http.delete.mockResolvedValueOnce(axiosResponse(undefined));
+    await service.removeTag('tag-3');
+    expect(http.delete).toHaveBeenCalledWith('tag-3');
+
+    http.delete.mockRejectedValueOnce(new Error('Forbidden'));
+    await expect(service.removeTag('tag-3')).rejects.toThrow('Forbidden');
+  });
 });
