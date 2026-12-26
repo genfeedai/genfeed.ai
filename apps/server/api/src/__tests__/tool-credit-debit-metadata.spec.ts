@@ -17,6 +17,8 @@ const ALLOWED_FILES = new Set([
   // Internal workflow quality settlement; its adapter spec verifies billing attribution.
   'agent-cadence-execution.service.ts',
   'agent-llm-round-reservation.util.ts',
+  // Settles the turn's existing model-round hold in the transaction that saves the final reply; not an agent tool, and the reservation real-database spec verifies the charge and its replay.
+  'agent-persisted-response-metadata.util.ts',
   'agent-turn-round-runner.service.ts',
   // Holds, settles and releases the catalog price of an orchestrator-billed agent tool for the turn runner; the runner is the caller and its spec verifies that concurrent calls cannot spend past the balance.
   'agent-tool-credit-hold.util.ts',
