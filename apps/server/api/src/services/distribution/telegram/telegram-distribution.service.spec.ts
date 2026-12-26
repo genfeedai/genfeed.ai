@@ -16,11 +16,13 @@ import type { SystemWorkflowRunnerService } from '@api/collections/workflows/sys
 import { TelegramDistributionService } from '@api/services/distribution/telegram/telegram-distribution.service';
 import { TelegramBotApiService } from '@api/services/integrations/telegram/services/telegram-bot-api.service';
 import { createSystemWorkflowRunnerMock } from '@api/shared/testing/system-workflow-runner-mock';
+import { getActionDefinition } from '@genfeedai/actions';
 import {
   DistributionContentType,
   MemberRole,
   PublishStatus,
 } from '@genfeedai/contracts';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { HttpService } from '@nestjs/axios';
@@ -163,7 +165,41 @@ function buildService(credentials: Credential[]) {
       await runner.runWorkflow(input);
     }
   };
-  return { distributions, runQueued, scheduler, service, telegramRequests };
+  return {
+    distributions,
+    runner,
+    runQueued,
+    scheduler,
+    service,
+    telegramRequests,
+  };
+}
+
+/** Holds every registered action's real output to its published contract. */
+function enforceOutputContracts(
+  runner: ReturnType<typeof createSystemWorkflowRunnerMock>,
+) {
+  const checked: string[] = [];
+  for (const [actionId, execute] of runner.executors) {
+    const action = getActionDefinition(actionId);
+    if (!action) throw new Error(`Missing action ${actionId}`);
+    const contract = compileActionContract(actionId, {
+      inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+      outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+    });
+    runner.executors.set(actionId, async (request) => {
+      const output = await execute(request);
+      contract.validateOutput(output, {
+        nodeId: 'node',
+        runId: 'run',
+        workflowId: 'workflow',
+        workflowVersionId: 'version',
+      });
+      checked.push(actionId);
+      return output;
+    });
+  }
+  return checked;
 }
 
 const brandBot: Credential = {
@@ -403,6 +439,20 @@ describe('TelegramDistributionService', () => {
     await service.schedule({ ...forged, scheduledAt: tomorrow() });
     await runQueued();
 
+    expect(telegramRequests).toEqual([
+      delivered('brand-1-token', 'brand-1-chat'),
+    ]);
+  });
+
+  it('delivers a scheduled message through the action contracts', async () => {
+    const { runner, runQueued, service, telegramRequests } =
+      buildService(credentials);
+    const checked = enforceOutputContracts(runner);
+
+    await service.schedule({ ...message, scheduledAt: tomorrow() });
+    await runQueued();
+
+    expect(checked).toHaveLength(4);
     expect(telegramRequests).toEqual([
       delivered('brand-1-token', 'brand-1-chat'),
     ]);
