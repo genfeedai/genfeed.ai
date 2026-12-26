@@ -16,9 +16,10 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@ui/primitives/collapsible';
+import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Heading } from '@ui/typography/heading';
-import { Text } from '@ui/typography/text';
-import { Clock, Sparkles } from 'lucide-react';
+import { MetaLine } from '@ui/typography/meta-line';
+import { Check, Clock, Sparkles } from 'lucide-react';
 import Image from 'next/image';
 import { type ReactNode, useState } from 'react';
 
@@ -92,31 +93,35 @@ function ModelChoices({
           label: `Use ${label}`.slice(0, 40),
           prompt,
         };
+        const isPicked = followUpState?.prompt === prompt;
         return (
           <li key={key} className="min-w-0">
             <Button
               ariaLabel={`Use ${label}`}
-              className="flex w-full min-w-0 items-center gap-2.5 rounded-lg bg-foreground/5 p-2 text-start hover:bg-foreground/10 aria-pressed:ring-1 aria-pressed:ring-primary disabled:opacity-60"
-              aria-pressed={followUpState?.prompt === prompt}
+              className="h-auto w-full min-w-0 justify-start"
+              aria-pressed={isPicked}
               isDisabled={
                 isActionPending || isFollowUpLocked(action, followUpState)
               }
               onClick={() => onAction(action)}
-              variant={ButtonVariant.UNSTYLED}
+              variant={ButtonVariant.SECONDARY}
               withWrapper={false}
             >
               <ModelLogo maker={extractMakerFromKey(key)} />
-              <span className="flex min-w-0 flex-col leading-tight">
+              <span className="flex min-w-0 flex-1 flex-col leading-tight">
                 <span className="truncate text-sm font-medium">{label}</span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {[
+                <MetaLine
+                  as="span"
+                  isTruncated
+                  items={[
                     getBrandConfig(extractMakerFromKey(key)).label,
-                    isFormatShown ? (FORMAT_LABELS[type] ?? type) : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
+                    isFormatShown && (FORMAT_LABELS[type] ?? type),
+                  ]}
+                />
               </span>
+              {isPicked ? (
+                <Check aria-hidden="true" className="size-4" />
+              ) : null}
             </Button>
           </li>
         );
@@ -221,11 +226,13 @@ export function GenerationSummary({
                 {model?.label ?? 'Choose a model'}
               </Heading>
               {maker ? (
-                <Text as="p" size="xs" color="muted">
-                  {generation.isAutoPick
-                    ? `${maker.label} · Picked by Auto`
-                    : maker.label}
-                </Text>
+                <MetaLine
+                  as="p"
+                  items={[
+                    maker.label,
+                    generation.isAutoPick && 'Picked by Auto',
+                  ]}
+                />
               ) : null}
             </div>
           </div>
@@ -252,7 +259,11 @@ export function GenerationSummary({
             )}
           </ul>
           {isVisual && samples.length > 1 ? (
-            <ul className="flex gap-2">
+            <OptionTileGroup
+              ariaLabel="Examples"
+              onValueChange={setPickedId}
+              value={shown?.id}
+            >
               {samples.map((sample, index) => {
                 const poster = mediaUrl(
                   sample.thumbnailUrl ??
@@ -260,27 +271,24 @@ export function GenerationSummary({
                   bridge.origins,
                 );
                 return poster ? (
-                  <li key={sample.id}>
-                    <Button
-                      ariaLabel={`Show example ${index + 1}`}
-                      aria-pressed={sample.id === shown?.id}
-                      className="relative block size-12 overflow-hidden rounded-md opacity-60 outline-media hover:opacity-100 aria-pressed:opacity-100 aria-pressed:ring-2 aria-pressed:ring-primary"
-                      onClick={() => setPickedId(sample.id)}
-                      variant={ButtonVariant.UNSTYLED}
-                      withWrapper={false}
-                    >
-                      <Image
-                        alt=""
-                        className="object-cover"
-                        fill
-                        onError={() => markFailed(sample.id)}
-                        src={poster}
-                      />
-                    </Button>
-                  </li>
+                  <OptionTile
+                    key={sample.id}
+                    ariaLabel={`Show example ${index + 1}`}
+                    className="relative size-12"
+                    size="none"
+                    value={sample.id}
+                  >
+                    <Image
+                      alt=""
+                      className="object-cover"
+                      fill
+                      onError={() => markFailed(sample.id)}
+                      src={poster}
+                    />
+                  </OptionTile>
                 ) : null;
               })}
-            </ul>
+            </OptionTileGroup>
           ) : null}
         </div>
       </div>
