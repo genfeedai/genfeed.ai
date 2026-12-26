@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import type { ClipperSourceView } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import ClipperSourcePreview from './ClipperSourcePreview';
@@ -49,31 +50,49 @@ describe('Clips source preview', () => {
     ).toBeVisible();
   });
 
+  const storedSource: ClipperSourceView = {
+    artifact: {
+      contentType: 'video/mp4',
+      mediaUrl: 'https://cdn.example/source.mp4',
+    },
+    fingerprint: 'fingerprint',
+    flow: 'review',
+    ingredientId: 'library-source',
+    kind: 'upload',
+    maxRetries: 3,
+    retryCount: 0,
+    schemaVersion: 1,
+    status: 'completed',
+    updatedAt: '2026-12-27T00:00:00.000Z',
+  };
+
   it('explains why a claimed source is missing instead of showing a player', () => {
     const { container } = render(
       <ClipperSourcePreview
         source={{
-          artifact: {
-            contentType: 'video/mp4',
-            mediaUrl: 'https://cdn.example/source.mp4',
-          },
+          ...storedSource,
           failure: {
             code: 'clipper_source_storage_full',
             message: 'Your upload storage is full.',
             retryable: false,
           },
-          fingerprint: 'fingerprint',
-          flow: 'review',
-          kind: 'upload',
-          maxRetries: 3,
-          retryCount: 0,
-          schemaVersion: 1,
-          status: 'completed',
-          updatedAt: '2026-12-27T00:00:00.000Z',
         }}
       />,
     );
     expect(screen.getByText('Your upload storage is full.')).toBeVisible();
+    expect(container.querySelector('video')).toBeNull();
+  });
+
+  it('says the source has expired once its file is gone', () => {
+    const { container } = render(
+      <ClipperSourcePreview
+        source={{
+          ...storedSource,
+          storageExpiredAt: '2026-12-27T00:00:00.000Z',
+        }}
+      />,
+    );
+    expect(screen.getByTestId('video-expired-library-source')).toBeVisible();
     expect(container.querySelector('video')).toBeNull();
   });
 });

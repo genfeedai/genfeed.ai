@@ -7,7 +7,7 @@ import type {
   ClipperReferenceFrameSet,
   ClipperResultMode,
   ClipperResultStatus,
-  ClipperSourceContract,
+  ClipperSourceView,
   ClipRawCutFramingContract,
   ClipRawCutMediaValidationContract,
   HookClipApprovalStatus,
@@ -81,6 +81,8 @@ export interface ClipperResult {
   ingredientId?: string | null;
   libraryLinkStatus?: ClipperLibraryLinkStatus;
   libraryLinkError?: string | null;
+  /** ISO time the retention sweep deleted the file; it can no longer play. */
+  storageExpiredAt?: string;
   mediaValidation?: ClipRawCutMediaValidationContract;
   mode?: ClipperResultMode;
   duration: number;
@@ -102,7 +104,7 @@ export interface ProjectState {
   estimatedClips?: number;
   mode: ClipperResultMode;
   referenceFrames?: ClipperReferenceFrameSet;
-  source?: ClipperSourceContract;
+  source?: ClipperSourceView;
   hookApproval?: HookClipApprovalStatus;
 }
 
@@ -135,7 +137,7 @@ export interface ClipperSourcePreviewProps {
   name?: string;
   sourceVideoUrl?: string;
   transcriptText?: string;
-  source?: ClipperSourceContract;
+  source?: ClipperSourceView;
 }
 
 export interface ClipperInputFormProps {

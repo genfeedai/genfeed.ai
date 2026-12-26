@@ -572,4 +572,20 @@ describe('Clipper media projection', () => {
       expect(projectMediaResponse(response, [preview], false)).toBe(response);
     }
   });
+
+  it('says when the stored file of a source or a clip has expired', () => {
+    const storageExpiredAt = '2026-12-27T00:00:00.000Z';
+    const expired: MediaResourceProjection = {
+      ...preview,
+      grant: { ...preview.grant, state: 'FAILED', url: null },
+      storageExpiredAt,
+    };
+
+    expect(deliver(project(), [expired])).toMatchObject({
+      data: { attributes: { source: { storageExpiredAt } } },
+    });
+    expect(deliver(clip(), [expired])).toMatchObject({
+      data: { attributes: { storageExpiredAt, videoUrl: cutUrl } },
+    });
+  });
 });
