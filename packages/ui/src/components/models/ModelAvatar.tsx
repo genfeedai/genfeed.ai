@@ -2,6 +2,7 @@ import {
   extractBrandFromKey,
   getBrandConfig,
 } from '@genfeedai/contracts/constants';
+import { modelCoverUrl } from '@genfeedai/helpers/media/model-cover/model-cover.helper';
 import { getModelBrandIcon } from '@genfeedai/helpers/ui/icons/model-brand-icon';
 import {
   getModelCategoryIcon,
@@ -16,6 +17,7 @@ export default function ModelAvatar({
   className,
   testId,
   isCategoryVisible = true,
+  isCoverVisible = true,
   isProviderVisible = true,
 }: ModelAvatarProps) {
   const brand = getBrandConfig(extractBrandFromKey(model.key ?? 'model'));
@@ -50,7 +52,9 @@ export default function ModelAvatar({
       fallback={ProviderIcon ? <ProviderIcon className="size-4" /> : undefined}
       name={providerLabel}
       role="img"
+      shape="square"
       size="md"
+      src={isCoverVisible ? modelCoverUrl(model.key) : undefined}
       title={`${providerLabel} · ${categoryLabel}`}
     />
   );

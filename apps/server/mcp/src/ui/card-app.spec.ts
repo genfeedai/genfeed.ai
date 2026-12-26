@@ -159,13 +159,21 @@ describe('generation summary', () => {
     expect(document.body.textContent).not.toContain('Read-only');
   });
 
-  it('holds the frame with the logo when no example may load', () => {
+  it('holds the frame with the cover, never called an example', async () => {
     showOptions([
       { id: 's1', kind: 'video', url: 'https://elsewhere.test/s1.mp4' },
     ]);
     expect(stage()?.querySelector('video')).toBeNull();
-    expect(stage()?.querySelector('svg')).not.toBeNull();
+    const cover = stage()?.querySelector('img');
+    expect(cover?.getAttribute('src')).toBe(
+      'https://cdn.genfeed.ai/assets/models/fal-kling-v4-5-preview-text-to-video.webp',
+    );
     expect(stage()?.textContent).not.toContain('Example');
+
+    cover?.dispatchEvent(new Event('error'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stage()?.querySelector('img')).toBeNull();
+    expect(stage()?.querySelector('svg')).not.toBeNull();
   });
 
   it('asks for the picked model in the conversation', async () => {

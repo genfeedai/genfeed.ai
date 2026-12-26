@@ -3,6 +3,7 @@ import {
   extractMakerFromKey,
   getBrandConfig,
 } from '@genfeedai/contracts/constants';
+import { modelCoverUrl } from '@genfeedai/helpers/media/model-cover/model-cover.helper';
 import { getModelCategoryIcon } from '@genfeedai/helpers/ui/icons/model-category-icon';
 import type { McpCardModel } from '@mcp/shared/interfaces/mcp-app.interface';
 import type { GenerationSummaryProps } from '@mcp/shared/interfaces/mcp-preview.interface';
@@ -41,6 +42,9 @@ const FORMAT_LABELS: Readonly<Record<string, string>> = {
   voice: 'Voice',
 };
 
+/** Marks the cover, among the example ids, as a picture that failed to load. */
+const COVER_ID = 'cover';
+
 const RATIO_PATTERN = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/;
 
 /** Width over height of "16:9"; undefined for "auto" and the like. */
@@ -76,6 +80,7 @@ function Spec({ children, icon }: { children: ReactNode; icon: ReactNode }) {
 }
 
 function ModelChoices({
+  bridge,
   choices,
   followUpState,
   isActionPending,
@@ -83,7 +88,7 @@ function ModelChoices({
   onAction,
 }: { choices: McpCardModel[]; isFormatShown: boolean } & Pick<
   GenerationSummaryProps,
-  'followUpState' | 'isActionPending' | 'onAction'
+  'bridge' | 'followUpState' | 'isActionPending' | 'onAction'
 >) {
   return (
     <ul className="grid max-h-80 grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-2 overflow-y-auto">
@@ -107,7 +112,10 @@ function ModelChoices({
               variant={ButtonVariant.SECONDARY}
               withWrapper={false}
             >
-              <ModelLogo maker={extractMakerFromKey(key)} />
+              <ModelLogo
+                maker={extractMakerFromKey(key)}
+                src={mediaUrl(modelCoverUrl(key), bridge.origins)}
+              />
               <span className="flex min-w-0 flex-1 flex-col leading-tight">
                 <span className="truncate text-sm font-medium">{label}</span>
                 <MetaLine
@@ -132,8 +140,9 @@ function ModelChoices({
 
 /**
  * A quoted generation: what the model makes, in the shape that was asked for,
- * beside the model and its settings. With no public output to show, the maker's
- * logo holds the frame. With no model, the card is the choice of one.
+ * beside the model and its settings. With no public output to show, the model's
+ * cover holds the frame, or its maker's logo. With no model, the card is the
+ * choice of one.
  */
 export function GenerationSummary({
   bridge,
@@ -155,10 +164,16 @@ export function GenerationSummary({
   const ratio = ratioOf(aspectRatio);
   const frameRatio = ratio ?? (format === 'video' ? 16 / 9 : 1);
   const isVisual = ['avatar', 'image', 'image-edit', 'video'].includes(format);
+  const coverUrl =
+    model && isVisual && !shown && !failedIds.includes(COVER_ID)
+      ? mediaUrl(modelCoverUrl(model.key), bridge.origins)
+      : undefined;
+  const hasPicture = Boolean(shown || coverUrl);
   const maker = model && getBrandConfig(extractMakerFromKey(model.key));
   const FormatIcon = getModelCategoryIcon(format);
   const picker = choices.length ? (
     <ModelChoices
+      bridge={bridge}
       choices={choices}
       followUpState={followUpState}
       isActionPending={isActionPending}
@@ -174,20 +189,20 @@ export function GenerationSummary({
     <div className="flex flex-col gap-4">
       <div
         className={
-          shown
+          hasPicture
             ? 'flex flex-col gap-4 sm:flex-row sm:items-center'
             : 'flex items-center gap-4'
         }
       >
         {model && maker && isVisual ? (
           <div
-            className={`relative shrink-0 overflow-hidden rounded-lg bg-foreground/5 outline-media ${shown ? 'w-full' : 'w-1/3'}`}
+            className={`relative shrink-0 overflow-hidden rounded-lg bg-foreground/5 outline-media ${hasPicture ? 'w-full' : 'w-1/3'}`}
             data-testid="generation-stage"
             style={{
               aspectRatio: frameRatio,
               // 13rem tall at most, a wide frame 20rem across; the logo alone
               // needs half of that to show the shape.
-              maxWidth: `${Math.min(20, 13 * frameRatio) / (shown ? 1 : 2)}rem`,
+              maxWidth: `${Math.min(20, 13 * frameRatio) / (hasPicture ? 1 : 2)}rem`,
             }}
           >
             {shown ? (
@@ -209,6 +224,14 @@ export function GenerationSummary({
                   Example
                 </Badge>
               </>
+            ) : coverUrl ? (
+              <Image
+                alt=""
+                className="object-cover"
+                fill
+                onError={() => markFailed(COVER_ID)}
+                src={coverUrl}
+              />
             ) : (
               <span className="absolute inset-0 flex items-center justify-center">
                 <ModelLogo maker={extractMakerFromKey(model.key)} size="lg" />
@@ -218,7 +241,7 @@ export function GenerationSummary({
         ) : null}
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            {model && (shown || !isVisual) ? (
+            {model && (hasPicture || !isVisual) ? (
               <ModelLogo maker={extractMakerFromKey(model.key)} size="lg" />
             ) : null}
             <div className="min-w-0 leading-tight">
