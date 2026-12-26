@@ -45,6 +45,7 @@ import {
   trackChristmasPurchase,
   WEBSITE_ANALYTICS_EVENTS,
 } from './christmas-track';
+import { filmFailure, trackOrderFailure } from './film-analytics';
 import { filmCopy } from './film-copy';
 import { FilmProgress, type FilmStage } from './film-progress';
 import { progressCopy } from './film-progress-copy';
@@ -134,7 +135,15 @@ function Offer({ data, token, locale }: OrderProps) {
         currency,
       });
       window.location.assign(url);
-    } catch {
+    } catch (e) {
+      trackOrderFailure({
+        action: 'submit_failed',
+        locale,
+        product: 'film',
+        reason: filmFailure(e),
+        stage: 'checkout',
+        step: 1,
+      });
       setBusy(false);
       setError(true);
     }

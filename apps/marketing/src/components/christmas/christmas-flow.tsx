@@ -19,6 +19,7 @@ import { Input } from '@ui/primitives/input';
 import Spinner from '@ui/primitives/spinner';
 import { MetaLine } from '@ui/typography/meta-line';
 import { WEBSITE_ANALYTICS_EVENTS } from '@website-src/analytics/analytics-events';
+import type { FilmFunnelProperties } from '@website-src/analytics/film-funnel';
 import { countLabel, fillCopy } from '@website-src/i18n/copy/christmas';
 import type { ChristmasCopy } from '@website-src/i18n/copy/christmas-types';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
@@ -44,7 +45,6 @@ import {
   EMAIL_PATTERN,
   MOST_POPULAR_PACK_PHOTOS,
   maxLooksFor,
-  PHOTO_MAX_BYTES,
   PHOTO_TYPES,
   packPrice,
   packsFor,
@@ -52,8 +52,10 @@ import {
 } from './christmas-format';
 import ChristmasLookPicker from './christmas-look-picker';
 import ChristmasPackPicker from './christmas-pack-picker';
+import { isUploadablePhoto, preparePhoto } from './christmas-photo';
 import ChristmasResendDialog from './christmas-resend-dialog';
 import { trackChristmas } from './christmas-track';
+import { filmFailure, trackOrderFailure } from './film-analytics';
 import { useEventTurnstile } from './use-event-turnstile';
 
 type Step = 'checkout' | 'looks' | 'upload';
@@ -130,20 +132,36 @@ export function ChristmasFlowProvider({
     [],
   );
 
+  function trackFailure(
+    action: 'submit_failed' | 'validation_blocked',
+    stage: 'checkout' | 'upload',
+    reason: FilmFunnelProperties['reason'],
+  ) {
+    trackOrderFailure({
+      action,
+      locale,
+      product: 'photos',
+      reason,
+      stage,
+      step: STEP_NUMBER[step],
+    });
+  }
+
   async function handleFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
+    const chosen = event.target.files?.[0];
     event.target.value = '';
-    if (!file) {
+    if (!chosen) {
       return;
     }
-    if (!(PHOTO_TYPES as readonly string[]).includes(file.type)) {
+    const file = isUploadablePhoto(chosen)
+      ? chosen
+      : await preparePhoto(chosen);
+    if (typeof file === 'string') {
       setUploadState('failed');
-      setUploadError(copy.upload.badType);
-      return;
-    }
-    if (file.size > PHOTO_MAX_BYTES) {
-      setUploadState('failed');
-      setUploadError(copy.upload.tooBig);
+      trackFailure('validation_blocked', 'upload', file);
+      setUploadError(
+        file === 'file_size' ? copy.upload.tooBig : copy.upload.badType,
+      );
       return;
     }
 
@@ -164,7 +182,8 @@ export function ChristmasFlowProvider({
         product: 'photos',
         surface: 'flow',
       });
-    } catch {
+    } catch (e) {
+      trackFailure('submit_failed', 'upload', filmFailure(e));
       setUploadState('failed');
       setUploadError(copy.upload.failed);
     }
@@ -201,7 +220,8 @@ export function ChristmasFlowProvider({
       });
       // Stays loading while the browser leaves for Stripe.
       window.location.assign(url);
-    } catch {
+    } catch (e) {
+      trackFailure('submit_failed', 'checkout', filmFailure(e));
       setIsPaying(false);
       setCheckoutError(copy.checkout.failed);
     }

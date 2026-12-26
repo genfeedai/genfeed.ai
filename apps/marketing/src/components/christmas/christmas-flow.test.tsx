@@ -171,13 +171,15 @@ describe('Christmas upload flow', () => {
     ).toBeVisible();
   });
 
-  it('refuses a file that is not a photo before uploading it', () => {
+  it('refuses a file that is not a photo before uploading it', async () => {
     const copy = renderFlow();
     fireEvent.click(screen.getByRole('button', { name: copy.hero.cta }));
 
     choosePhoto(new File(['x'], 'notes.pdf', { type: 'application/pdf' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent(copy.upload.badType);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      copy.upload.badType,
+    );
     expect(uploadEventPhoto).not.toHaveBeenCalled();
   });
 

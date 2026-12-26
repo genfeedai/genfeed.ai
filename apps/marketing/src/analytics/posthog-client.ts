@@ -2,7 +2,7 @@
 
 import { hasPrivatePath } from '@genfeedai/helpers/security/private-path.helper';
 import { pushGoogleTagManagerEvent } from '@ui/shell/google-tag-manager';
-import type { BeforeSendFn, PostHog } from 'posthog-js';
+import type { BeforeSendFn, CaptureOptions, PostHog } from 'posthog-js';
 import { aiAssistant } from './ai-assistant';
 import {
   deriveWebsiteEventsFromCta,
@@ -13,8 +13,10 @@ import {
 } from './analytics-events';
 import {
   filmConsentGranted,
+  isFilmFunnelPath,
   isPublicFilmStart,
   safeFilmProperties,
+  safeOrderProperties,
 } from './film-funnel';
 import { runWhenIdle } from './run-when-idle';
 
@@ -97,6 +99,12 @@ function pushGoogleAdsConversion(
   });
 }
 
+/** For a step taken just before the page leaves for another site. */
+const SEND_BEFORE_LEAVING: CaptureOptions = {
+  send_instantly: true,
+  transport: 'sendBeacon',
+};
+
 /**
  * Capture a derived CTA analytics event. Buffers until the SDK has loaded;
  * no-ops entirely when analytics is disabled for this build.
@@ -119,7 +127,11 @@ export function captureWebsiteAnalyticsEvent<E extends WebsiteAnalyticsEvent>(
   }
 
   try {
-    client.capture(event, properties);
+    if (event === WEBSITE_ANALYTICS_EVENTS.EVENT_CHECKOUT_STARTED) {
+      client.capture(event, properties, SEND_BEFORE_LEAVING);
+    } else {
+      client.capture(event, properties);
+    }
   } catch {
     // Fire-and-forget: a capture failure must never surface to the visitor.
   }
@@ -223,6 +235,28 @@ const protectWebsiteAnalytics: BeforeSendFn = (event) => {
   if (!event) return event;
   if (new URLSearchParams(window.location.search).has('previewToken'))
     return null;
+  // A film is previewed and paid for on a private order page, so its funnel
+  // steps are rebuilt without the address instead of being dropped with it.
+  if (
+    event.event.startsWith('event_') &&
+    hasPrivatePath(window.location.pathname)
+  ) {
+    const properties = safeOrderProperties(event.properties ?? {});
+    if (!properties) return null;
+    delete event.$set;
+    delete event.$set_once;
+    event.properties = { ...properties, token: POSTHOG_KEY };
+    return event;
+  }
+  if (event.event === WEBSITE_ANALYTICS_EVENTS.FILM_QUESTIONNAIRE) {
+    if (!isFilmFunnelPath() || !filmConsentGranted()) return null;
+    const properties = safeFilmProperties(event.properties ?? {});
+    if (!properties) return null;
+    delete event.$set;
+    delete event.$set_once;
+    event.properties = { ...properties, token: POSTHOG_KEY };
+    return event;
+  }
   if (hasPrivatePath(window.location.pathname)) return null;
   const currentUrl = event.properties?.$current_url;
   if (typeof currentUrl === 'string') {
@@ -235,15 +269,6 @@ const protectWebsiteAnalytics: BeforeSendFn = (event) => {
   }
   // Option buttons can expose answers through the SDK's element text.
   if (event.event === '$autocapture' && isPublicFilmStart()) return null;
-  if (event.event === WEBSITE_ANALYTICS_EVENTS.FILM_QUESTIONNAIRE) {
-    if (!isPublicFilmStart() || !filmConsentGranted()) return null;
-    const properties = safeFilmProperties(event.properties ?? {});
-    if (!properties) return null;
-    delete event.$set;
-    delete event.$set_once;
-    event.properties = { ...properties, token: POSTHOG_KEY };
-    return event;
-  }
   event.properties = scrubWebsiteAnalyticsValue(
     event.properties,
   ) as typeof event.properties;

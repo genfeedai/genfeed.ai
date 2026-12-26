@@ -11,7 +11,12 @@ import { Input } from '@ui/primitives/input';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { Camera } from 'lucide-react';
 import { useRef } from 'react';
-import { PHOTO_MAX_BYTES, PHOTO_TYPES } from './christmas-format';
+import { PHOTO_TYPES } from './christmas-format';
+import {
+  isUploadablePhoto,
+  type PhotoRefusal,
+  preparePhoto,
+} from './christmas-photo';
 import { flowCopy } from './film-flow-copy';
 
 /** A chosen photo and the address its preview is shown from. */
@@ -26,7 +31,7 @@ export interface FilmPhotoFieldProps {
   name: string;
   photo: FilmPhoto | undefined;
   onChange: (photo: FilmPhoto) => void;
-  onReject: (reason: 'file_size' | 'file_type') => void;
+  onReject: (reason: PhotoRefusal) => void;
 }
 
 export function FilmPhotoField({
@@ -38,12 +43,13 @@ export function FilmPhotoField({
 }: FilmPhotoFieldProps) {
   const t = flowCopy(locale);
   const input = useRef<HTMLInputElement>(null);
-  function choose(file: File | undefined) {
+  async function choose(chosen: File | undefined) {
     // A cancelled picker keeps the photo that is there.
-    if (!file) return;
-    if (file.size > PHOTO_MAX_BYTES) return onReject('file_size');
-    if (!PHOTO_TYPES.some((type) => type === file.type))
-      return onReject('file_type');
+    if (!chosen) return;
+    const file = isUploadablePhoto(chosen)
+      ? chosen
+      : await preparePhoto(chosen);
+    if (typeof file === 'string') return onReject(file);
     if (photo) URL.revokeObjectURL(photo.url);
     onChange({ file, url: URL.createObjectURL(file) });
   }
@@ -78,7 +84,7 @@ export function FilmPhotoField({
         tabIndex={-1}
         type="file"
         onChange={(e) => {
-          choose(e.target.files?.[0]);
+          void choose(e.target.files?.[0]);
           // The same file can be chosen again after a removal.
           e.target.value = '';
         }}

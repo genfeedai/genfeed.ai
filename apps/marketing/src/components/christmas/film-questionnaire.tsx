@@ -518,7 +518,7 @@ export default function FilmQuestionnaire({
               photo={photos[key]}
               onChange={(photo) => {
                 setError('');
-                setPhotos({ ...photos, [key]: photo });
+                setPhotos((current) => ({ ...current, [key]: photo }));
                 if (isDescribed)
                   change({ answers: withAnswer('photoMode', TOGETHER) });
               }}

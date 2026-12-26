@@ -3,9 +3,9 @@ import { EVENT_SLUGS } from '@genfeedai/contracts/constants';
 import { render, screen } from '@testing-library/react';
 import { GiftShell } from '@web-components/gifts/gift-shell';
 import WebsiteTopbar from '@web-components/shell/topbars/WebsiteTopbar';
+import { getChromeCopy } from '@website-src/i18n/copy/chrome';
 import { eventHomeHref } from '@website-src/i18n/event-home';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
-import { getChromeCopy } from '@website-src/i18n/copy/chrome';
 import { MarketingLocaleProvider } from '@website-src/i18n/locale-context';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -88,64 +88,72 @@ describe('event logo', () => {
 
   it('stays on Christmas around the thank-you and photos pages', () => {
     render(
-      <ChristmasPageFrame discoverLabel="Discover" isStandalone surface="thanks">
+      <ChristmasPageFrame
+        discoverLabel="Discover"
+        isStandalone
+        surface="thanks"
+      >
         page
       </ChristmasPageFrame>,
     );
     expect(logos()).toEqual(['/christmas']);
   });
 
-  it.each(
-    LOCALES.filter((locale) => locale !== 'en'),
-  )('keeps the %s site bar on Christmas', (locale) => {
-    pathname.current = `/${locale}/christmas/photos/abc`;
-    render(
-      <MarketingLocaleProvider
-        chrome={getChromeCopy(locale)}
-        locale={locale as MarketingLocale}
-      >
-        <WebsiteTopbar />
-      </MarketingLocaleProvider>,
-    );
-    expect(logos().length).toBeGreaterThan(0);
-    expect(new Set(logos())).toEqual(new Set([`/${locale}/christmas`]));
-  });
+  it.each(LOCALES.filter((locale) => locale !== 'en'))(
+    'keeps the %s site bar on Christmas',
+    (locale) => {
+      pathname.current = `/${locale}/christmas/photos/abc`;
+      render(
+        <MarketingLocaleProvider
+          chrome={getChromeCopy(locale)}
+          locale={locale as MarketingLocale}
+        >
+          <WebsiteTopbar />
+        </MarketingLocaleProvider>,
+      );
+      expect(logos().length).toBeGreaterThan(0);
+      expect(new Set(logos())).toEqual(new Set([`/${locale}/christmas`]));
+    },
+  );
 
-  it.each(EVENT_SLUGS.filter((slug) => slug !== 'christmas'))('keeps the %s gift pages on the event', (slug) => {
-    for (const locale of LOCALES) {
-      const path = `${prefix(locale)}/${slug}`;
-      const page = {
-        kind: 'occasion',
-        languages: {},
-        locale,
-        path,
-        slug,
-        title: 'Event',
-      } as unknown as GiftPage;
-      const recipient = {
-        ...page,
-        kind: 'recipient',
-        parent: { path, title: 'Event' },
-        path: `${path}/partner`,
-        title: 'Partner',
-      } as GiftPage;
-      for (const [shown, isOrder] of [
-        [page, false],
-        [page, true],
-        [recipient, false],
-      ] as const) {
-        const view = render(
-          <GiftShell isOrder={isOrder} page={shown}>
-            page
-          </GiftShell>,
-        );
-        const marks = screen.getAllByRole('link', { name: 'Genfeed' });
-        expect(marks).toHaveLength(isOrder ? 1 : 2);
-        for (const mark of marks) {
-          expect(mark).toHaveAttribute('href', path);
+  it.each(EVENT_SLUGS.filter((slug) => slug !== 'christmas'))(
+    'keeps the %s gift pages on the event',
+    (slug) => {
+      for (const locale of LOCALES) {
+        const path = `${prefix(locale)}/${slug}`;
+        const page = {
+          kind: 'occasion',
+          languages: {},
+          locale,
+          path,
+          slug,
+          title: 'Event',
+        } as unknown as GiftPage;
+        const recipient = {
+          ...page,
+          kind: 'recipient',
+          parent: { path, title: 'Event' },
+          path: `${path}/partner`,
+          title: 'Partner',
+        } as GiftPage;
+        for (const [shown, isOrder] of [
+          [page, false],
+          [page, true],
+          [recipient, false],
+        ] as const) {
+          const view = render(
+            <GiftShell isOrder={isOrder} page={shown}>
+              page
+            </GiftShell>,
+          );
+          const marks = screen.getAllByRole('link', { name: 'Genfeed' });
+          expect(marks).toHaveLength(isOrder ? 1 : 2);
+          for (const mark of marks) {
+            expect(mark).toHaveAttribute('href', path);
+          }
+          view.unmount();
         }
-        view.unmount();
       }
-    }
-  });
+    },
+  );
 });

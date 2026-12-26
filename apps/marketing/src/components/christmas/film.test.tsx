@@ -222,10 +222,12 @@ describe('Christmas film', () => {
         fireEvent.change(file, {
           target: { files: [photo('private.txt', 'text/plain')] },
         });
-        expect(funnel().at(-1)).toMatchObject({
-          action: 'validation_blocked',
-          reason: 'file_type',
-        });
+        await waitFor(() =>
+          expect(funnel().at(-1)).toMatchObject({
+            action: 'validation_blocked',
+            reason: 'file_type',
+          }),
+        );
         expect(scope.getByText(f('photoProblem'))).toBeTruthy();
         fireEvent.change(file, {
           target: { files: [photo('test.jpg', 'image/jpeg')] },
