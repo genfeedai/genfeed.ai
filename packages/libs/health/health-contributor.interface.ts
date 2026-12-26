@@ -52,6 +52,11 @@ export interface HealthContributor {
   getHealthDetails():
     | Promise<Record<string, unknown>>
     | Record<string, unknown>;
+  /**
+   * Live round trip to the data stores, for `GET /health/dependencies`. False or
+   * a rejection answers 503. Omit for a service with no data store to report.
+   */
+  checkDependencies?(): Promise<boolean>;
   /** Cached, I/O-free readiness view. Omit to always report ready. */
   getReadiness?(): ReadinessSnapshot;
 }

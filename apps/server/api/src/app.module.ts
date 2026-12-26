@@ -42,6 +42,7 @@ import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
 import { MicroservicesService } from '@api/services/microservices/microservices.service';
 import { findSelfHostedConfigIssues } from '@api/services/selfhosted-readiness/selfhosted-config-issues.util';
 import { PrismaModule } from '@api/shared/modules/prisma/prisma.module';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { RateLimitModule } from '@api/shared/modules/rate-limit/rate-limit.module';
 import { SharedModule } from '@api/shared/shared.module';
 import { isBetterAuthEnabled } from '@genfeedai/auth-client/server';
@@ -153,11 +154,12 @@ import { SentryModule } from '@sentry/nestjs/setup';
     },
     { provide: APP_INTERCEPTOR, useExisting: MediaDeliveryResponseInterceptor },
     {
-      inject: [MicroservicesService, ConfigService],
+      inject: [MicroservicesService, ConfigService, PrismaService],
       provide: HEALTH_CONTRIBUTOR,
       useFactory: (
         microservicesService: MicroservicesService,
         configService: ConfigService,
+        prismaService: PrismaService,
       ): HealthContributor => {
         // A self-hosted install can serve traffic while sign-in or generation
         // cannot work (#7886). Cloud keeps its own provisioning, so only
@@ -178,6 +180,13 @@ import { SentryModule } from '@sentry/nestjs/setup';
             : [];
 
         return {
+          checkDependencies: async () => {
+            const [, isRedisHealthy] = await Promise.all([
+              prismaService.$queryRaw`SELECT 1`,
+              microservicesService.checkRedisHealth(),
+            ]);
+            return isRedisHealthy;
+          },
           getHealthDetails: async () => ({
             ...(await microservicesService.getHealthDetails()),
             configurationIssues: getConfigurationIssues(),
