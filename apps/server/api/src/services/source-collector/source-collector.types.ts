@@ -45,7 +45,12 @@ export type CollectedSourcePost = {
   createdAt?: Date;
   mediaUrls?: string[];
   thumbnailUrl?: string;
+  /** On X, the replied-to account; `inReplyToPostId` is the post. */
   inReplyToId?: string | null;
+  /** The first post of the thread this one is in. */
+  conversationId?: string;
+  inReplyToPostId?: string;
+  quotedPostId?: string;
   isRepost?: boolean;
   metrics?: {
     likes?: number;

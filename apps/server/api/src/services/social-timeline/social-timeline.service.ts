@@ -4,6 +4,7 @@ import {
   hiddenYoutubeWhere,
   isYoutubeHiddenFrom,
 } from '@api/action-origin/youtube-app-only.policy';
+import { toSourcePostColumns } from '@api/collections/source-posts/services/source-post-columns.util';
 import {
   type SystemWorkflowActionRequest,
   SystemWorkflowRunnerService,
@@ -364,11 +365,13 @@ export class SocialTimelineService implements OnModuleInit {
         for (const post of posts) {
           const data = {
             ...post,
+            ...toSourcePostColumns(post),
             userId: scope.userId,
             publishedAt: post.publishedAt ? new Date(post.publishedAt) : null,
             collectedAt: new Date(),
             metrics: (post.metrics ?? {}) as Prisma.InputJsonValue,
             raw: {
+              ...post.raw,
               provenance: 'native-following',
               credentialId: credentialId,
             },

@@ -1,4 +1,5 @@
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { readTweetReferences } from '@api/services/integrations/twitter/services/twitter-native-timeline.util';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
 import { createYoutubeClient } from '@api/services/integrations/youtube/utils/youtube-client.util';
 import type {
@@ -174,6 +175,9 @@ export class SocialTimelineProviderService {
         'public_metrics',
         'entities',
         'attachments',
+        'conversation_id',
+        'in_reply_to_user_id',
+        'referenced_tweets',
       ],
       'user.fields': ['username', 'name', 'profile_image_url'],
       'media.fields': ['url', 'preview_image_url', 'type', 'variants'],
@@ -217,6 +221,11 @@ export class SocialTimelineProviderService {
             quotes: metrics?.quote_count,
           },
           hashtags: tweet.entities?.hashtags?.map((tag) => tag.tag) ?? [],
+          raw: {
+            authorId: tweet.author_id,
+            inReplyToId: tweet.in_reply_to_user_id ?? null,
+            ...readTweetReferences(tweet),
+          },
         };
       });
   }
