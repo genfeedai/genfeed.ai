@@ -6,6 +6,9 @@ vi.hoisted(() => {
   process.env.REDIS_URL = process.env.REDIS_URL ?? 'redis://localhost:6379';
 });
 
+import { LearningCheckpointService } from '@api/collections/content-learning/services/learning-checkpoint.service';
+import { PostAnalyticsService } from '@api/collections/posts/services/post-analytics.service';
+import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { CacheModule } from '@api/services/cache/cache.module';
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { NestFactory } from '@nestjs/core';
@@ -32,7 +35,11 @@ describe('AppModule', () => {
     });
 
     try {
-      expect(app).toBeDefined();
+      expect(app.get(PostAnalyticsService)).toBeDefined();
+      expect(app.get(WorkflowExecutionQueueService)).toBeDefined();
+      expect(app.get(LearningCheckpointService, { each: true })).toHaveLength(
+        1,
+      );
     } finally {
       await app.close();
     }

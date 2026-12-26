@@ -469,9 +469,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     // imports AgentOrchestratorModule for AgentTurnAcceptanceService, so
     // importing AgentTransfersModule here would form a cycle. It is a
     // stateless service, so it is duplicate-provided in this branch of the
-    // module graph instead — the same pattern already used for
-    // AgentTurnAcceptanceService across agent-orchestrator.module.ts and
-    // workers-domain.module.ts.
+    // module graph.
     AgentArtifactReferenceService,
     AgentTransfersService,
     { provide: SERVER_TOKENS.logger, useExisting: LoggerService },
