@@ -5,6 +5,7 @@ import {
 } from '@api/action-origin/youtube-app-only.testing';
 import { rowsMatchingPlatformWhere } from '@api/action-origin/youtube-rows.testing';
 import type { ServerPrisma } from '@api/server.dependencies';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import {
   DEFAULT_WORST_PERFORMER_MIN_VIEWS,
   PerformanceSummaryService,
@@ -64,6 +65,36 @@ describe('PerformanceSummaryService', () => {
     sourcePostFindMany.mockResolvedValue([]);
     queryRaw.mockResolvedValue([]);
     analyticsAggregate.mockResolvedValue({ _sum: {} });
+  });
+
+  it('passes the summary and ranked rows through the optimization contracts', async () => {
+    analyticsFindMany.mockResolvedValue([makeAnalytics()]);
+    postFindMany.mockResolvedValue([makePost()]);
+    postCount.mockResolvedValue(1);
+    sourcePostFindMany.mockResolvedValue([
+      {
+        contentType: 'video',
+        id: 'source-1',
+        metrics: { likes: 4, views: 100 },
+        platform: 'twitter',
+        publishedAt: new Date('2026-07-20T10:00:00.000Z'),
+        text: 'Imported post',
+      },
+    ]);
+
+    actionContractFor('content.optimization.summary.load').validateOutput(
+      await service.getWeeklySummary('org-1', 'brand-1'),
+    );
+    actionContractFor(
+      'content.optimization.prompt.load-context',
+    ).validateOutput({
+      performanceContext: await service.generatePerformanceContext(
+        'org-1',
+        'brand-1',
+      ),
+      topPerformers: await service.getTopPerformers('org-1', 'brand-1'),
+      worstPerformers: await service.getWorstPerformers('org-1', 'brand-1'),
+    });
   });
 
   describe('getTopPerformers', () => {

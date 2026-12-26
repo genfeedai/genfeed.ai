@@ -14,6 +14,9 @@ const TRUE_SCHEMA = { const: true, type: 'boolean' } as const;
 const FALSE_SCHEMA = { const: false, type: 'boolean' } as const;
 const PERFORMANCE_ITEM = closedObjectSchema(
   {
+    id: STRING_SCHEMA,
+    origin: enumSchema(['genfeed', 'imported'] as const),
+    sourcePostId: STRING_SCHEMA,
     comments: NUMBER_SCHEMA,
     description: STRING_SCHEMA,
     engagementRate: NUMBER_SCHEMA,
@@ -41,6 +44,15 @@ const PERFORMANCE_ITEM = closedObjectSchema(
 );
 const WEEKLY_SUMMARY = closedObjectSchema(
   {
+    dataset: closedObjectSchema(
+      {
+        confidence: enumSchema(['none', 'low', 'medium', 'high'] as const),
+        genfeedPosts: INTEGER_SCHEMA,
+        importedPosts: INTEGER_SCHEMA,
+        totalPosts: INTEGER_SCHEMA,
+      },
+      ['confidence', 'genfeedPosts', 'importedPosts', 'totalPosts'],
+    ),
     avgEngagementByContentType: arraySchema(
       closedObjectSchema(
         {

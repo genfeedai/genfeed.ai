@@ -5,6 +5,8 @@ import { HarnessProfilesService } from '@api/collections/harness-profiles/servic
 import { SERVER_TOKENS } from '@api/server.dependencies';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import { HarnessWinnerPromotionService } from '@api/services/harness/harness-winner-promotion.service';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
+import { OrganizationCategory } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -116,6 +118,47 @@ describe('EmailDigestService durable delivery', () => {
           'performance-digest/brand-1/2026-08-01T00:00:00.000Z/2026-08-07T23:59:59.999Z',
       }),
     );
+  });
+
+  it('passes an expert digest through every contract that carries it', async () => {
+    prisma.organization.findFirst.mockResolvedValue({
+      accountType: OrganizationCategory.EXPERT,
+      label: 'Test org',
+      slug: 'test-org',
+      userId: 'owner-1',
+    });
+    getWeeklySummary.mockResolvedValue({
+      ...summary,
+      topPerformers: [
+        {
+          comments: 1,
+          description: 'Post',
+          engagementRate: 2,
+          id: 'analytics-1',
+          likes: 3,
+          origin: 'genfeed',
+          platform: 'twitter',
+          postId: 'post-1',
+          saves: 0,
+          shares: 0,
+          title: 'Post',
+          views: 10,
+        },
+      ],
+    });
+    listPromotedWinners.mockResolvedValue([{ content: 'Winning post' }]);
+
+    const prepared = await service.prepareDigest(options);
+    actionContractFor('email-digest.prepare').validateOutput(prepared);
+    const discover = actionContractFor('email-digest.discover-recipients');
+    discover.validateInput({ prepared });
+    const state = await service.discoverDigestRecipients(prepared);
+    discover.validateOutput(state);
+    const render = actionContractFor('email-digest.render');
+    render.validateInput({ state });
+    const rendered = service.renderDigest(state);
+    render.validateOutput(rendered);
+    expect(rendered.deliveries[0]?.html).toContain('Winning post');
   });
 
   it('rejects external recipient overrides before rendering or queueing', async () => {
