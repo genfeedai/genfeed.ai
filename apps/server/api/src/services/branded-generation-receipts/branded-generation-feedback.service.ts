@@ -1,3 +1,7 @@
+import {
+  POST_STATUS_SELECT,
+  projectPostState,
+} from '@api/collections/posts/services/post-document-projection.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
 import { hashBrandedGenerationTextV1 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
@@ -124,7 +128,11 @@ export class BrandedGenerationFeedbackService {
     };
     if (output.artifact?.kind !== 'post') return none;
     const post = await tx.post.findFirst({
-      select: { description: true, reviewDecision: true, status: true },
+      select: {
+        description: true,
+        reviewDecision: true,
+        ...POST_STATUS_SELECT,
+      },
       where: scopedWhere(actor.organizationId, { id: output.artifact.id }),
     });
     if (!post) {
@@ -143,7 +151,7 @@ export class BrandedGenerationFeedbackService {
         hashBrandedGenerationTextV1(post.description) !==
         output.artifact.version,
       isDiscarded: false,
-      postStatus: post.status,
+      postStatus: projectPostState(post).status,
       reviewDecision: decision === ReviewDecision.UNSET ? null : decision,
     };
   }
