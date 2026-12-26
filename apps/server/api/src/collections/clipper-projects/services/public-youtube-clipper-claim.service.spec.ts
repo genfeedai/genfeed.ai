@@ -1,9 +1,13 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
+import type { ClipperLibraryLinkService } from '@api/collections/clipper-projects/services/clipper-library-link.service';
 import { PublicYoutubeClipperClaimService } from '@api/collections/clipper-projects/services/public-youtube-clipper-claim.service';
+import { UploadedStorageQuotaExceededException } from '@api/collections/ingredients/utils/uploaded-storage-quota.util';
 import type { WorkflowArtifactLifecycleService } from '@api/collections/workflows/services/workflow-artifact-lifecycle.service';
 import { PUBLIC_LONG_FORM_ORGANIZATION_ID } from '@api/collections/workflows/services/youtube-long-form-workflow.constants';
 import type { PublicClipperToolStoreService } from '@api/services/public-clipper-tool/public-clipper-tool-store.service';
+import type { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type Row = Record<string, unknown> & { id: string };
@@ -34,6 +38,7 @@ const readySession = (): Session => ({
   language: 'en',
   preview: {
     recommendationId: 'moment-1',
+    s3Key: 'ingredients/videos/preview',
     status: 'ready',
     url: 'https://cdn.example/preview.mp4',
   },
@@ -52,6 +57,9 @@ const readySession = (): Session => ({
 
 describe('PublicYoutubeClipperClaimService', () => {
   let brands: Row[];
+  let library: Row[];
+  let linkError: Error | undefined;
+  let uploadError: Error | undefined;
   let projects: Map<string, Row>;
   let promoted: Row[];
   let results: Row[];
@@ -64,6 +72,9 @@ describe('PublicYoutubeClipperClaimService', () => {
       { id: 'brand-1', isDeleted: false, organizationId: 'org-1' },
       { id: 'brand-foreign', isDeleted: false, organizationId: 'org-2' },
     ];
+    library = [];
+    linkError = undefined;
+    uploadError = undefined;
     projects = new Map();
     promoted = [];
     results = [];
@@ -78,6 +89,47 @@ describe('PublicYoutubeClipperClaimService', () => {
           project.isDeleted === where.isDeleted
           ? project
           : null;
+      },
+      patch: async (
+        id: string,
+        patch: Row,
+        _populate: unknown,
+        organizationId: string,
+      ) => {
+        const project = projects.get(id);
+        if (project?.organizationId !== organizationId) {
+          throw new Error('Project not found');
+        }
+        Object.assign(project.config as Row, patch);
+        return project;
+      },
+    };
+    const libraryLink = {
+      linkReadyClip: async (input: Row) => {
+        if (linkError) throw linkError;
+        const result = results.find(
+          (row) =>
+            row.id === input.clipperResultId &&
+            row.organizationId === input.organizationId,
+        );
+        library.push({
+          id: 'library-clip',
+          organizationId: input.organizationId,
+          s3Key: (result?.data as Row | undefined)?.videoS3Key,
+        });
+      },
+    };
+    const uploads = {
+      registerStoredVideo: async (owner: AuthenticatedUser, input: Row) => {
+        if (uploadError) throw uploadError;
+        const upload = {
+          brandId: input.brandId,
+          id: 'library-source',
+          organizationId: owner.organizationId,
+          s3Key: input.s3Key,
+        };
+        library.push(upload);
+        return upload;
       },
     };
     const prisma = {
@@ -107,6 +159,11 @@ describe('PublicYoutubeClipperClaimService', () => {
             },
           },
         });
+        if (staged.projects.some(({ id }) => projects.has(id))) {
+          throw Object.assign(new Error('Unique constraint'), {
+            code: 'P2002',
+          });
+        }
         for (const project of staged.projects) {
           projects.set(project.id, project);
         }
@@ -130,9 +187,12 @@ describe('PublicYoutubeClipperClaimService', () => {
           promoted.push(input);
         },
       } as unknown as WorkflowArtifactLifecycleService,
+      libraryLink as unknown as ClipperLibraryLinkService,
       clipperProjects as unknown as ClipperProjectsService,
+      createMockLogger(),
       asPrismaService(prisma),
       store as unknown as PublicClipperToolStoreService,
+      uploads as unknown as PresignedUploadService,
     );
   });
 
@@ -231,5 +291,75 @@ describe('PublicYoutubeClipperClaimService', () => {
     expect(projects.size).toBe(0);
     expect(results).toEqual([]);
     expect(sessions.has(token)).toBe(true);
+  });
+
+  const claimedSource = () =>
+    ((projects.get(projectId) as Row).config as { source: Row }).source;
+
+  it('saves the clip and the source to the Library of the claiming brand', async () => {
+    await service.claim({ brandId: 'brand-1', previewToken: token, user });
+
+    expect(library).toEqual([
+      {
+        id: 'library-clip',
+        organizationId: 'org-1',
+        s3Key: 'ingredients/videos/preview',
+      },
+      {
+        brandId: 'brand-1',
+        id: 'library-source',
+        organizationId: 'org-1',
+        s3Key: 'clips/sources/source.mp4',
+      },
+    ]);
+    // The project names the record that its player link is signed through.
+    expect(claimedSource()).toMatchObject({
+      artifact: { mediaUrl: 'https://cdn.example/source.mp4' },
+      ingredientId: 'library-source',
+    });
+    expect(claimedSource().failure).toBeUndefined();
+  });
+
+  it('adds nothing to the Library when the same claim is repeated or runs twice', async () => {
+    await service.claim({ previewToken: token, user });
+    await service.claim({ previewToken: token, user });
+    expect(library).toHaveLength(2);
+
+    // A second request that read the session before the first one finished.
+    projects.clear();
+    sessions.set(token, readySession());
+    library = [];
+    await Promise.allSettled([
+      service.claim({ previewToken: token, user }),
+      service.claim({ previewToken: token, user }),
+    ]);
+    expect(library).toHaveLength(2);
+  });
+
+  it('keeps the claim and the clip when upload storage is full, and says why the source is missing', async () => {
+    uploadError = new UploadedStorageQuotaExceededException();
+
+    const claimed = await service.claim({ previewToken: token, user });
+
+    expect(claimed).toMatchObject({ status: 'completed' });
+    expect(library.map(({ id }) => id)).toEqual(['library-clip']);
+    expect(claimedSource()).toMatchObject({
+      failure: { code: 'clipper_source_storage_full', retryable: false },
+      status: 'completed',
+    });
+    expect(claimedSource().ingredientId).toBeUndefined();
+  });
+
+  it('keeps the claim when the Library cannot take the clip or the source', async () => {
+    linkError = new Error('library down');
+    uploadError = new Error('storage down');
+
+    await expect(
+      service.claim({ previewToken: token, user }),
+    ).resolves.toMatchObject({ id: projectId });
+    expect(results).toHaveLength(1);
+    expect(claimedSource()).toMatchObject({
+      failure: { code: 'clipper_source_not_saved' },
+    });
   });
 });

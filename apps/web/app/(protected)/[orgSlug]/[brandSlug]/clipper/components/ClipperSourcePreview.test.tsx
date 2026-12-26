@@ -48,4 +48,32 @@ describe('Clips source preview', () => {
       screen.getByText('The transcript will appear here after transcription.'),
     ).toBeVisible();
   });
+
+  it('explains why a claimed source is missing instead of showing a player', () => {
+    const { container } = render(
+      <ClipperSourcePreview
+        source={{
+          artifact: {
+            contentType: 'video/mp4',
+            mediaUrl: 'https://cdn.example/source.mp4',
+          },
+          failure: {
+            code: 'clipper_source_storage_full',
+            message: 'Your upload storage is full.',
+            retryable: false,
+          },
+          fingerprint: 'fingerprint',
+          flow: 'review',
+          kind: 'upload',
+          maxRetries: 3,
+          retryCount: 0,
+          schemaVersion: 1,
+          status: 'completed',
+          updatedAt: '2026-12-27T00:00:00.000Z',
+        }}
+      />,
+    );
+    expect(screen.getByText('Your upload storage is full.')).toBeVisible();
+    expect(container.querySelector('video')).toBeNull();
+  });
 });

@@ -1097,6 +1097,83 @@ describe('PresignedUploadService', () => {
       );
     });
   });
+  describe('registerStoredVideo', () => {
+    const s3Key = 'ingredients/videos/visitor-upload';
+    const input = {
+      brandId: testId('brand'),
+      contentType: 'video/quicktime',
+      label: 'Free clip source',
+      s3Key,
+    };
+    let contentRange: string | undefined;
+
+    beforeEach(() => {
+      contentRange = 'bytes 0-0/52428800';
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(
+          async () =>
+            new Response('x', {
+              headers: contentRange ? { 'content-range': contentRange } : {},
+              status: 206,
+            }),
+        ),
+      );
+      filesClientService.getPresignedDownloadUrlForObjectKey.mockResolvedValue(
+        'https://s3.amazonaws.com/bucket/visitor-upload?signature=abc',
+      );
+      sharedService.createMediaDocuments.mockResolvedValue({
+        ingredientData: createIngredientDocument({}),
+        metadataData: createMetadataEntity(),
+      } as never);
+      ingredientsService.patch.mockImplementation((async (
+        _id: string,
+        patch: Partial<IngredientDocument>,
+      ) => createIngredientDocument(patch)) as never);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('records the stored file as an upload with its real size', async () => {
+      await expect(
+        service.registerStoredVideo(mockUser, input),
+      ).resolves.toMatchObject({
+        mimeType: 'video/quicktime',
+        s3Key,
+        status: IngredientStatus.UPLOADED,
+      });
+      expect(
+        sharedService.createMediaDocuments.mock.calls[0]?.[1],
+      ).toMatchObject({
+        brandId: input.brandId,
+        category: IngredientCategory.VIDEO,
+        extension: 'MOV',
+        origin: IngredientOrigin.UPLOADED,
+        size: 52428800,
+      });
+    });
+
+    it('refuses a file whose size is unknown before creating a record', async () => {
+      contentRange = undefined;
+
+      await expect(
+        service.registerStoredVideo(mockUser, input),
+      ).rejects.toThrow('size of the stored file');
+      expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
+    });
+
+    it('never deletes the stored file when the record cannot be saved', async () => {
+      ingredientsService.patch.mockRejectedValueOnce(new Error('db down'));
+
+      await expect(
+        service.registerStoredVideo(mockUser, input),
+      ).rejects.toThrow('db down');
+      expect(filesClientService.deleteStoredObject).not.toHaveBeenCalled();
+    });
+  });
+
   describe('confirmPublicImageUpload', () => {
     /** The public tree: destination key to the object copied there. */
     let publicTree: Map<string, string>;
