@@ -207,6 +207,16 @@ describe('StoryboardReferenceAnalysisService', () => {
     expect(system()).toContain('at most 20 seconds');
   });
 
+  it('asks for every take of a reel with more takes than shots, at the measured cut times', async () => {
+    const { service, system } = setup({ stored: null });
+    await service.analyse({ ...request, planBudgetSeconds: 20 });
+    const prompt = system();
+    expect(prompt).toContain('When the reference has more takes than 5');
+    expect(prompt).toContain('never drop a take');
+    expect(prompt).toMatch(/measuredCutSeconds are hard cuts .* exact times/);
+    expect(prompt).toMatch(/camera move such as [^;]*\broll\b/);
+  });
+
   it('lets a longer reference set the runtime', async () => {
     const { service, system } = setup({ stored: null, duration: 44.1 });
     const result = await service.analyse({ ...request, planBudgetSeconds: 20 });
