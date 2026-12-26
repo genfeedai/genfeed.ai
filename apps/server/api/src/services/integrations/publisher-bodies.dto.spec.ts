@@ -8,8 +8,6 @@ import {
 } from '@api/services/integrations/ghost/dto/ghost-publisher.dto';
 import { OpenAiOAuthController } from '@api/services/integrations/openai-llm/controllers/openai-oauth.controller';
 import { OpenAiOAuthVerifyDto } from '@api/services/integrations/openai-llm/dto/openai-oauth-verify.dto';
-import { PinterestController } from '@api/services/integrations/pinterest/controllers/pinterest.controller';
-import { PinterestCreatePinDto } from '@api/services/integrations/pinterest/dto/pinterest-create-pin.dto';
 import { ShopifyController } from '@api/services/integrations/shopify/controllers/shopify.controller';
 import { ShopifyCreateProductDto } from '@api/services/integrations/shopify/dto/shopify-create-product.dto';
 import { WordpressController } from '@api/services/integrations/wordpress/controllers/wordpress.controller';
@@ -40,7 +38,6 @@ describe('publisher integration bodies', () => {
       [GhostController.prototype, 'createPost', GhostCreatePostDto],
       [WordpressController.prototype, 'createPost', WordPressCreatePostDto],
       [ShopifyController.prototype, 'createProduct', ShopifyCreateProductDto],
-      [PinterestController.prototype, 'createPin', PinterestCreatePinDto],
       [OpenAiOAuthController.prototype, 'verify', OpenAiOAuthVerifyDto],
     ];
 
@@ -163,29 +160,6 @@ describe('publisher integration bodies', () => {
       ['images that are not strings', { images: [1] }],
     ])('refuses %s', async (_label, patch) => {
       await refuses(ShopifyCreateProductDto, { ...product, ...patch });
-    });
-  });
-
-  describe('pinterest pin', () => {
-    const pin = {
-      accessToken: 't',
-      boardId: 'b1',
-      imageUrl: 'https://e.co/a.png',
-      title: 'T',
-    };
-
-    it('accepts a pin', async () => {
-      await expect(run(PinterestCreatePinDto, pin)).resolves.toMatchObject({
-        boardId: 'b1',
-      });
-    });
-
-    it.each([
-      ['no board', { boardId: undefined }],
-      ['a title over 500 characters', { title: 'a'.repeat(501) }],
-      ['a link that is not a string', { link: 1 }],
-    ])('refuses %s', async (_label, patch) => {
-      await refuses(PinterestCreatePinDto, { ...pin, ...patch });
     });
   });
 
