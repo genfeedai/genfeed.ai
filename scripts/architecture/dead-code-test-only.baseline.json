@@ -2,9 +2,6 @@
   "testOnlyFiles": [
     "apps/extension/src/components/ui/NextImage.tsx",
     "apps/extension/src/types/next-image.ts",
-    "apps/server/api/src/collections/agent-strategies/sources/agent-source-candidates.ts",
-    "apps/server/api/src/collections/agent-strategies/sources/agent-source-policy.ts",
-    "apps/server/api/src/collections/agent-strategies/sources/agent-source-saved-ad-reader.ts",
     "apps/server/api/src/collections/brands/entities/brand.entity.ts",
     "apps/server/api/src/collections/content-runs/services/brand-remix-runs.factory.ts",
     "apps/server/api/src/collections/contexts/utils/tenant-read-automation.registry.ts",
