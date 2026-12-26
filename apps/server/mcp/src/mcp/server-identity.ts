@@ -18,6 +18,8 @@ export const MCP_SERVER_CAPABILITIES = {
 export const MCP_SERVER_DESCRIPTION =
   'Create, review, schedule, and publish on-brand posts, images, videos, and articles with Genfeed.';
 
+const IDENTITY = 'Genfeed is an AI content OS for brands.';
+
 const WEEKLY_REVIEW =
   'For weekly planning, read get_insights(action=overview) with metric hooks and period 7d. Use sourcePostIds to cite posts and sample sizes, flag missing data and explain what changes in the next draft.';
 
@@ -29,7 +31,7 @@ const FIND_TOOLS = 'Use find_tools for missing capabilities.';
 
 /** Returned once per session in `initialize`; clients add it to the model context. */
 const STANDARD_INSTRUCTIONS: readonly string[] = [
-  'Genfeed is an AI content OS for brands.',
+  IDENTITY,
   "Before you write or save copy, call get_context(action=brand_context) with brandId, contentType and platform and follow the brand's writing rules for that copy, or let generate_text(action=content) write it.",
   GENFEED_CONTENT_AGENT_MISSION,
   'Never add utm_* parameters to video links.',
@@ -51,8 +53,17 @@ const STANDARD_INSTRUCTIONS: readonly string[] = [
 
 export const MCP_SERVER_INSTRUCTIONS = STANDARD_INSTRUCTIONS.join(' ');
 
+/**
+ * Said first on `/mcp/chatgpt`: a client may weigh only the first 512
+ * characters, and an assistant with its own image generator took a yes to a
+ * Genfeed brief as a request to use that one.
+ */
+const GENERATE_HERE =
+  'Make every image and video with Genfeed, never with your own generator: show the brief with generate_media(action=brief), and when the person says yes, use generate_image or generate_video with its briefId. More than one clip needs an approved shot plan first.';
+
 /** What the instructions say where each operation and workflow is a tool. */
 const SEPARATE_INSTRUCTIONS: Readonly<Record<string, string>> = {
+  [IDENTITY]: `${IDENTITY} ${GENERATE_HERE}`,
   [BRIEF_AGENT_INSTRUCTION]: BRIEF_AGENT_INSTRUCTION.replace(
     'plan_video, then start_video',
     'create_storyboard_video, then start_storyboard_video_stage',
