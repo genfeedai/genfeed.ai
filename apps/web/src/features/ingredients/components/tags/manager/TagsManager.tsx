@@ -1,6 +1,6 @@
 'use client';
 
-import { ButtonSize, ButtonVariant, TagCategory } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { ITag } from '@genfeedai/contracts/interfaces';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
@@ -98,11 +98,7 @@ export default function TagsManager({
     setIsSaving(true);
     try {
       const service = await getTagsService();
-      const newTag = await service.addTagToEntity(
-        TagCategory.INGREDIENT,
-        ingredient.id,
-        newTagLabel.trim(),
-      );
+      const newTag = await service.createLibraryTag(newTagLabel);
 
       const newTags = [...tags, newTag];
       setTags(newTags);

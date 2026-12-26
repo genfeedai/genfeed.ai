@@ -2,7 +2,7 @@ import {
   buildSelfHostedUploadBody,
   isSelfHostedUploadUrl,
 } from '@genfeedai/helpers/media/signed-upload.helper';
-import axios from 'axios';
+import axios, { type AxiosProgressEvent } from 'axios';
 
 /** The signed URL lives one hour; a long video can need most of it. */
 const UPLOAD_TIMEOUT_MS = 3_600_000;
@@ -13,6 +13,20 @@ export type UploadProgressCallback = (
   total: number,
 ) => void;
 
+/**
+ * Report an upload's progress as a percentage. The browser cannot always tell
+ * how large the request is; the percentage then stays at 0 until the upload
+ * completes, instead of counting bytes as percent.
+ */
+export function reportUploadProgress(
+  event: Pick<AxiosProgressEvent, 'loaded' | 'total'>,
+  progressCallback?: UploadProgressCallback,
+): void {
+  const total = event.total ?? 0;
+  const progress = total > 0 ? Math.round((event.loaded * 100) / total) : 0;
+  progressCallback?.(progress, event.loaded, total);
+}
+
 /** Sends a browser file to the upload URL the API handed out for it. */
 export async function uploadFileToSignedUrl(
   file: File,
@@ -20,20 +34,8 @@ export async function uploadFileToSignedUrl(
   progressCallback?: UploadProgressCallback,
   localUpload?: { key: string; type: string },
 ): Promise<void> {
-  const onUploadProgress = (progressEvent: {
-    loaded: number;
-    total?: number;
-  }) => {
-    const percentCompleted = Math.round(
-      (progressEvent.loaded * 100) / (progressEvent.total || 1),
-    );
-
-    progressCallback?.(
-      percentCompleted,
-      progressEvent.loaded,
-      progressEvent.total || 0,
-    );
-  };
+  const onUploadProgress = (event: AxiosProgressEvent) =>
+    reportUploadProgress(event, progressCallback);
 
   if (isSelfHostedUploadUrl(uploadUrl)) {
     if (!localUpload) {

@@ -401,7 +401,7 @@ describe('IngredientsService', () => {
         expect.objectContaining({ timeout: 300_000 }),
       );
       expect(progress).toHaveBeenNthCalledWith(1, 50, 50, 100);
-      expect(progress).toHaveBeenNthCalledWith(2, 10000, 100, 0);
+      expect(progress).toHaveBeenNthCalledWith(2, 0, 100, 0);
       expect(result.id).toBe('ing_up');
     });
 
@@ -642,7 +642,6 @@ describe('IngredientsService', () => {
       expect(http.patch).toHaveBeenNthCalledWith(1, 'ing_1', {
         folderId: 'folder_1',
       });
-      // `patch` drops null values, so only this request can clear a folder.
       expect(http.patch).toHaveBeenNthCalledWith(2, 'ing_1', {
         folderId: null,
       });
