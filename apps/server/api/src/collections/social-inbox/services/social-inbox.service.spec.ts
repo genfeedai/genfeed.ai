@@ -1150,7 +1150,7 @@ describe('SocialInboxService', () => {
       expect(context.notificationsPublisher.emit).toHaveBeenLastCalledWith(
         expect.anything(),
         expect.objectContaining({ kind: 'conversation-updated' }),
-        { organizationId: 'org-1' },
+        { brandId: 'brand-1', organizationId: 'org-1' },
       );
     });
 
@@ -1209,6 +1209,24 @@ describe('SocialInboxService', () => {
       );
 
       expect(read.unreadCount).toBe(0);
+    });
+
+    it('tells the people of each brand that its threads were read', async () => {
+      const context = createContext();
+      await seedThread(context.service, { brandId: 'brand-1', id: 'a' });
+      await seedThread(context.service, { brandId: 'brand-1', id: 'b' });
+      await seedThread(context.service, { brandId: 'brand-2', id: 'c' });
+      context.notificationsPublisher.emit.mockClear();
+
+      await context.service.markAllConversationsRead(scope);
+
+      const audiences = context.notificationsPublisher.emit.mock.calls
+        .filter(([path]) => path === '/social-inbox/org-1')
+        .map(([, , audience]) => audience);
+      expect(audiences).toEqual([
+        { brandId: 'brand-1', organizationId: 'org-1' },
+        { brandId: 'brand-2', organizationId: 'org-1' },
+      ]);
     });
 
     it('marks every unread thread read, past ten thousand of them', async () => {
@@ -1802,7 +1820,7 @@ describe('SocialInboxService', () => {
         conversationId: message.conversationId,
         kind: 'message-created',
       },
-      { organizationId: 'org-1' },
+      { brandId: 'brand-1', organizationId: 'org-1' },
     );
     expect(notificationsPublisher.emit).toHaveBeenCalledWith(
       `/social-inbox/conversations/${message.conversationId}`,
@@ -1810,7 +1828,7 @@ describe('SocialInboxService', () => {
         conversationId: message.conversationId,
         kind: 'message-created',
       },
-      { organizationId: 'org-1' },
+      { brandId: 'brand-1', organizationId: 'org-1' },
     );
     expect(JSON.stringify(notificationsPublisher.emit.mock.calls)).not.toMatch(
       /Sensitive customer text|Sensitive identity/,

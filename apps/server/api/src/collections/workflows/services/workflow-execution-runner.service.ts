@@ -41,7 +41,10 @@ import {
   WorkflowExecutionTrigger,
   WorkflowStatus,
 } from '@genfeedai/contracts';
-import type { ExecutionRunResult } from '@genfeedai/workflows/engine';
+import type {
+  ExecutableWorkflow,
+  ExecutionRunResult,
+} from '@genfeedai/workflows/engine';
 import {
   applyWorkflowEtaProgress,
   precomputeWorkflowEtaPlan,
@@ -241,7 +244,7 @@ export class WorkflowExecutionRunnerService {
       );
     } catch (error) {
       return this.failResumedExecution({
-        emitSharedEvents: executableWorkflow.emitSharedEvents,
+        executableWorkflow,
         error,
         executionId,
         keepsWorkflowActive,
@@ -525,10 +528,14 @@ export class WorkflowExecutionRunnerService {
       });
     }
     if (prepared.executableWorkflow.emitSharedEvents !== false) {
-      await this.progressService.emitEvent(prepared, 'started', {
-        executionId: prepared.executionId,
-        status: 'started',
-      });
+      await this.progressService.emitEvent(
+        prepared.executableWorkflow,
+        'started',
+        {
+          executionId: prepared.executionId,
+          status: 'started',
+        },
+      );
     }
     return true;
   }
@@ -575,10 +582,14 @@ export class WorkflowExecutionRunnerService {
   ): Promise<void> {
     if (finalStatus === WorkflowExecutionStatus.RUNNING) {
       if (prepared.executableWorkflow.emitSharedEvents !== false) {
-        await this.progressService.emitEvent(prepared, 'delayed', {
-          executionId: prepared.executionId,
-          status: finalStatus,
-        });
+        await this.progressService.emitEvent(
+          prepared.executableWorkflow,
+          'delayed',
+          {
+            executionId: prepared.executionId,
+            status: finalStatus,
+          },
+        );
       }
       return;
     }
@@ -611,7 +622,7 @@ export class WorkflowExecutionRunnerService {
     }
     if (prepared.executableWorkflow.emitSharedEvents !== false) {
       await this.progressService.emitEvent(
-        prepared,
+        prepared.executableWorkflow,
         finalStatus === WorkflowExecutionStatus.COMPLETED
           ? 'completed'
           : 'failed',
@@ -704,10 +715,14 @@ export class WorkflowExecutionRunnerService {
       }
     }
     if (prepared.executableWorkflow.emitSharedEvents !== false) {
-      await this.progressService.emitEvent(prepared, 'error', {
-        error: errorMessage,
-        executionId: prepared.executionId,
-      });
+      await this.progressService.emitEvent(
+        prepared.executableWorkflow,
+        'error',
+        {
+          error: errorMessage,
+          executionId: prepared.executionId,
+        },
+      );
     }
     await this.progressService.publishWorkflowTaskUpdate({
       error: errorMessage,
@@ -853,7 +868,7 @@ export class WorkflowExecutionRunnerService {
    */
   @Traced()
   private async failResumedExecution(input: {
-    emitSharedEvents?: boolean;
+    executableWorkflow: ExecutableWorkflow;
     error: unknown;
     executionId: string;
     keepsWorkflowActive: boolean;
@@ -891,8 +906,8 @@ export class WorkflowExecutionRunnerService {
       organizationId: input.organizationId,
       workflowId: input.workflowId,
     });
-    if (input.emitSharedEvents !== false) {
-      await this.progressService.emitEvent(input, 'error', {
+    if (input.executableWorkflow.emitSharedEvents !== false) {
+      await this.progressService.emitEvent(input.executableWorkflow, 'error', {
         error: errorMessage,
         executionId: input.executionId,
       });

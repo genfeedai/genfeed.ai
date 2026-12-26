@@ -751,3 +751,44 @@ describe('the brands a member may publish to and see analytics for', () => {
     expect(f.findMember).not.toHaveBeenCalled();
   });
 });
+
+describe('listing the members who do not see a brand', () => {
+  const people = [
+    { brands: [], role: MemberRole.OWNER, userId: 'owner' },
+    { brands: [], role: MemberRole.ADMIN, userId: 'admin' },
+    { brands: ['brand-a'], role: MemberRole.USER, userId: 'assigned' },
+    { brands: ['brand-b'], role: MemberRole.USER, userId: 'elsewhere' },
+    { brands: [], role: MemberRole.ANALYTICS, userId: 'unassigned' },
+  ];
+  const service = new BrandAccessService(
+    asPrismaService({
+      member: {
+        findMany: async ({ where }: Prisma.MemberFindManyArgs) => {
+          const role = where?.role as { is: { key: { notIn: string[] } } };
+          const brands = where?.brands as { none: { id: string } };
+          return people
+            .filter(
+              (person) =>
+                where?.organizationId === 'org-a' &&
+                !role.is.key.notIn.includes(person.role) &&
+                !person.brands.includes(brands.none.id),
+            )
+            .map(({ userId }) => ({ userId }));
+        },
+      },
+    }),
+  );
+
+  it('names everybody but owners, admins and the members assigned to it', async () => {
+    runtime.cloud = true;
+    expect(await service.membersOutsideBrand('org-a', 'brand-a')).toEqual([
+      'elsewhere',
+      'unassigned',
+    ]);
+  });
+
+  it('names nobody when self-hosted, where assignments are ignored', async () => {
+    runtime.cloud = false;
+    expect(await service.membersOutsideBrand('org-a', 'brand-a')).toEqual([]);
+  });
+});

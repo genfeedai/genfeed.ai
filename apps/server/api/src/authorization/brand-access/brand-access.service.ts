@@ -194,6 +194,28 @@ export class BrandAccessService {
     return (await this.resolve(actor, tx)).distributionBrandIds;
   }
 
+  /**
+   * The members of an organization who do not see one of its brands: the same
+   * rule as {@link distributionBrandIds}, asked from the brand's side.
+   */
+  async membersOutsideBrand(
+    organizationId: string,
+    brandId: string,
+  ): Promise<string[]> {
+    if (!isCloudDeployment()) return [];
+    const members = await this.prisma.member.findMany({
+      where: {
+        organizationId,
+        isActive: true,
+        isDeleted: false,
+        role: { is: { key: { notIn: [MemberRole.OWNER, MemberRole.ADMIN] } } },
+        brands: { none: { id: brandId } },
+      },
+      select: { userId: true },
+    });
+    return members.map((member) => member.userId);
+  }
+
   /** Refuses publishing to a brand outside {@link distributionBrandIds}. */
   async assertDistribution(
     actor: BrandAccessActor,

@@ -1,3 +1,4 @@
+import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { Status } from '@genfeedai/contracts';
 import type {
@@ -13,12 +14,20 @@ describe('NotificationsPublisherService', () => {
 
   beforeEach(() => {
     published = [];
-    service = new NotificationsPublisherService({
-      publish: async (channel: string, payload: unknown) => {
-        published.push({ channel, payload });
-        return 1;
-      },
-    } as unknown as RedisService);
+    service = new NotificationsPublisherService(
+      {
+        publish: async (channel: string, payload: unknown) => {
+          published.push({ channel, payload });
+          return 1;
+        },
+      } as unknown as RedisService,
+      {
+        membersOutsideBrand: async (
+          _organizationId: string,
+          brandId: string,
+        ) => (brandId === 'brand-b' ? ['user-a'] : []),
+      } as unknown as BrandAccessService,
+    );
   });
 
   const media = (url: string) => ({ url }) as unknown as IMediaResult;
@@ -98,11 +107,42 @@ describe('NotificationsPublisherService', () => {
       },
     ],
     [
-      'a generic event for an organization',
+      'an organization event about no brand',
       (s: NotificationsPublisherService) =>
-        s.emit('custom/path', { foo: 'bar' }, { organizationId: 'org-1' }),
+        s.emit(
+          'custom/path',
+          { foo: 'bar' },
+          { brandId: null, organizationId: 'org-1' },
+        ),
       'scoped-events',
       { data: { foo: 'bar' }, path: 'custom/path', room: 'org-org-1' },
+    ],
+    [
+      'an event about a brand every member sees',
+      (s: NotificationsPublisherService) =>
+        s.emit(
+          'custom/path',
+          { foo: 'bar' },
+          { brandId: 'brand-a', organizationId: 'org-1' },
+        ),
+      'scoped-events',
+      { data: { foo: 'bar' }, path: 'custom/path', room: 'org-org-1' },
+    ],
+    [
+      'an event about a brand without the members who do not see it',
+      (s: NotificationsPublisherService) =>
+        s.emit(
+          'custom/path',
+          { foo: 'bar' },
+          { brandId: 'brand-b', organizationId: 'org-1' },
+        ),
+      'scoped-events',
+      {
+        data: { foo: 'bar' },
+        exceptRooms: ['org:org-1:user:user-a'],
+        path: 'custom/path',
+        room: 'org-org-1',
+      },
     ],
     [
       'a generic event for a user',

@@ -475,7 +475,11 @@ export class CreditsUtilsService implements ICreditsUtilsService {
   /** Unlike `publishBalance`, a failed publish reaches the credit write. */
   private emitBalance(organizationId: string, balance: number) {
     const path = `/credits/${organizationId}`;
-    return this.websocketService.emit(path, { balance }, { organizationId });
+    return this.websocketService.emit(
+      path,
+      { balance },
+      { brandId: null, organizationId },
+    );
   }
 
   private publishBalance(organizationId: string, available?: number) {

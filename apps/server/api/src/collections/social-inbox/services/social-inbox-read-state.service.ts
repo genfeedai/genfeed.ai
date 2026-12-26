@@ -115,6 +115,8 @@ export class SocialInboxReadStateService {
     // Walk by id so every unread thread is visited exactly once, however many
     // there are and whatever arrives meanwhile.
     let lastClearedId: string | undefined;
+    // One conversation of each brand: people hear about the brands they see.
+    const clearedByBrand = new Map<string | null, { id: string }>();
     while (true) {
       const unreadConversations = await this.prisma.socialConversation.findMany(
         {
@@ -141,6 +143,9 @@ export class SocialInboxReadStateService {
 
       const ids = unreadConversations.map((row) => row.id);
       lastClearedId = ids[ids.length - 1];
+      for (const row of unreadConversations) {
+        clearedByBrand.set(row.brandId, row);
+      }
       await this.prisma.socialConversation.updateMany({
         data: { unreadCount: 0 },
         where: scopedWhere(scope.organizationId, {
@@ -161,13 +166,14 @@ export class SocialInboxReadStateService {
       }
     }
 
-    if (lastClearedId) {
-      await this.realtimeService.emit(
-        scope.organizationId,
-        lastClearedId,
-        'conversation-updated',
-      );
-    }
+    await Promise.all(
+      [...clearedByBrand].map(([brandId, { id }]) =>
+        this.realtimeService.emit(
+          { brandId, id, organizationId: scope.organizationId },
+          'conversation-updated',
+        ),
+      ),
+    );
 
     return this.queryService.countUnreadConversations(scope, {
       allBrands: filter.allBrands,
@@ -266,11 +272,7 @@ export class SocialInboxReadStateService {
       });
       current = await this.queryService.getConversation(scope, current.id);
       if (cleared.count > 0) {
-        await this.realtimeService.emit(
-          current.organizationId,
-          current.id,
-          'conversation-updated',
-        );
+        await this.realtimeService.emit(current, 'conversation-updated');
         return current;
       }
     }

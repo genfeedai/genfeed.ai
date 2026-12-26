@@ -408,10 +408,7 @@ export class WorkflowReviewGateService {
 
     if (input.workflow.emitSharedEvents !== false) {
       await this.progressService.emitEvent(
-        {
-          organizationId: input.workflow.organizationId,
-          workflowId: input.workflow.id,
-        },
+        input.workflow,
         'review-gate-pending',
         {
           approvalId: input.executionId,

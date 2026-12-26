@@ -130,7 +130,9 @@ describe('SocialInboxSyncWorkflowService', () => {
         SOCIAL_INBOX_SYNC_ACTION_IDS.YOUTUBE_COMMENTS,
       );
       return action?.({
-        input: { state: { credentialId, organizationId: 'org-1' } },
+        input: {
+          state: { brandId: 'brand-1', credentialId, organizationId: 'org-1' },
+        },
       });
     }
 
@@ -192,16 +194,22 @@ describe('SocialInboxSyncWorkflowService', () => {
         realtime,
       );
 
-      expect(realtime.emitSyncResult).toHaveBeenCalledWith('org-1', {
-        commentsSeen: 2,
-        conversationType: 'comment',
-        conversationsCreated: 1,
-        kind: 'sync-completed',
-        messagesCreated: 2,
-        platform: 'youtube',
-        postFailureCount: 0,
-        postsScanned: 1,
-      });
+      expect(realtime.emitSyncResult).toHaveBeenCalledWith(
+        expect.objectContaining({
+          brandId: 'brand-1',
+          organizationId: 'org-1',
+        }),
+        {
+          commentsSeen: 2,
+          conversationType: 'comment',
+          conversationsCreated: 1,
+          kind: 'sync-completed',
+          messagesCreated: 2,
+          platform: 'youtube',
+          postFailureCount: 0,
+          postsScanned: 1,
+        },
+      );
     });
 
     it('publishes a failed sync and still fails the job', async () => {

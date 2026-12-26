@@ -113,18 +113,11 @@ export class WorkflowNodeProgressTrackerService {
     );
 
     if (input.workflow.emitSharedEvents !== false) {
-      await this.progressService.emitEvent(
-        {
-          organizationId: input.workflow.organizationId,
-          workflowId: input.workflow.id,
-        },
-        'node-started',
-        {
-          executionId: input.executionId,
-          nodeId: input.node.id,
-          nodeType: getExecutableNodeOperationId(input.node),
-        },
-      );
+      await this.progressService.emitEvent(input.workflow, 'node-started', {
+        executionId: input.executionId,
+        nodeId: input.node.id,
+        nodeType: getExecutableNodeOperationId(input.node),
+      });
     }
   }
 
@@ -164,18 +157,11 @@ export class WorkflowNodeProgressTrackerService {
     );
 
     if (input.workflow.emitSharedEvents !== false) {
-      await this.progressService.emitEvent(
-        {
-          organizationId: input.workflow.organizationId,
-          workflowId: input.workflow.id,
-        },
-        'node-completed',
-        {
-          executionId: input.executionId,
-          nodeId: input.nodeId,
-          nodeType: getExecutableNodeOperationId(input.node),
-        },
-      );
+      await this.progressService.emitEvent(input.workflow, 'node-completed', {
+        executionId: input.executionId,
+        nodeId: input.nodeId,
+        nodeType: getExecutableNodeOperationId(input.node),
+      });
     }
   }
 
@@ -213,19 +199,12 @@ export class WorkflowNodeProgressTrackerService {
     );
 
     if (input.workflow.emitSharedEvents !== false) {
-      await this.progressService.emitEvent(
-        {
-          organizationId: input.workflow.organizationId,
-          workflowId: input.workflow.id,
-        },
-        'node-failed',
-        {
-          error: input.errorMessage,
-          executionId: input.executionId,
-          nodeId: input.nodeId,
-          nodeType: getExecutableNodeOperationId(input.node),
-        },
-      );
+      await this.progressService.emitEvent(input.workflow, 'node-failed', {
+        error: input.errorMessage,
+        executionId: input.executionId,
+        nodeId: input.nodeId,
+        nodeType: getExecutableNodeOperationId(input.node),
+      });
     }
   }
 }

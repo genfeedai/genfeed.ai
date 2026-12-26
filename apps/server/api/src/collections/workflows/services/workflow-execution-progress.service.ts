@@ -42,7 +42,10 @@ interface EtaProgressOptions {
 }
 
 /** The workflow an event is about and the organization that may receive it. */
-type WorkflowEventScope = { organizationId: string; workflowId: string };
+type WorkflowEventScope = Pick<
+  ExecutableWorkflow,
+  'brandId' | 'id' | 'organizationId'
+>;
 
 export class WorkflowExecutionProgressService {
   private readonly logContext = 'WorkflowExecutorService';
@@ -463,7 +466,7 @@ export class WorkflowExecutionProgressService {
 
   @Traced()
   async emitEvent(
-    { organizationId, workflowId }: WorkflowEventScope,
+    { brandId, id: workflowId, organizationId }: WorkflowEventScope,
     event: string,
     data: Record<string, unknown>,
   ): Promise<void> {
@@ -473,7 +476,7 @@ export class WorkflowExecutionProgressService {
       await this.websocketService.emit(
         `workflow:${workflowId}:${event}`,
         { workflowId, ...data },
-        { organizationId },
+        { brandId, organizationId },
       );
     } catch {
       // Ignore websocket errors.

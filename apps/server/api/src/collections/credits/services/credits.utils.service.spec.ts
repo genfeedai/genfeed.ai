@@ -427,7 +427,7 @@ describe('CreditsUtilsService', () => {
         expect(websocketService.emit).toHaveBeenCalledExactlyOnceWith(
           '/credits/org_1',
           { balance: 170 },
-          { organizationId: 'org_1' },
+          { brandId: null, organizationId: 'org_1' },
         );
         expect(
           accessBootstrapCacheService.invalidateForOrganization,
@@ -1187,7 +1187,7 @@ describe('CreditsUtilsService', () => {
       expect(websocketService.emit).toHaveBeenCalledWith(
         '/credits/org_1',
         { balance: 4900 },
-        { organizationId: 'org_1' },
+        { brandId: null, organizationId: 'org_1' },
       );
     });
 
