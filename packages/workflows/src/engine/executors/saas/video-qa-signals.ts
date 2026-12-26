@@ -30,6 +30,23 @@ export function isIntentionalSegment(
   );
 }
 
+/** Times of the hard cuts in a files-service `detectLog`, in order. */
+export function parseSceneCutSeconds(
+  detectLog: string,
+  durationSeconds: number | null,
+): number[] {
+  return [
+    ...new Set(
+      [...detectLog.matchAll(/\bpts_time:\s*([\d.]+)/g)]
+        .map((match) => Number(match[1]))
+        .filter(
+          (time) =>
+            time > 0 && (durationSeconds === null || time < durationSeconds),
+        ),
+    ),
+  ].sort((a, b) => a - b);
+}
+
 export function analyzeVideoQaSignals(input: {
   detectLog: string;
   loudnessLog: string | null;
@@ -58,16 +75,7 @@ export function analyzeVideoQaSignals(input: {
   }
   if (silenceStart !== null && durationSeconds !== null)
     silenceSegments.push({ start: silenceStart, end: durationSeconds });
-  const sceneCuts = [
-    ...new Set(
-      [...input.detectLog.matchAll(/\bpts_time:\s*([\d.]+)/g)]
-        .map((match) => Number(match[1]))
-        .filter(
-          (time) =>
-            time > 0 && (durationSeconds === null || time < durationSeconds),
-        ),
-    ),
-  ].sort((a, b) => a - b);
+  const sceneCuts = parseSceneCutSeconds(input.detectLog, durationSeconds);
   const boundaries = [
     0,
     ...sceneCuts,
