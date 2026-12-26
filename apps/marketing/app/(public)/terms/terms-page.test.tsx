@@ -41,7 +41,7 @@ describe('TermsPage opening section', () => {
 
     expect(
       screen.getByText(
-        /within 48 hours of delivery, or by 27 December if that is later/,
+        /Christmas films have a different window instead of the 14 days: write within 48 hours of delivery, or by 27 December if that is later/,
       ),
     ).toBeInTheDocument();
   });
