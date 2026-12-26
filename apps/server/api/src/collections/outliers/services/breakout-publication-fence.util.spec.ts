@@ -7,7 +7,7 @@ import {
   assertBreakoutPublicationFence,
   isBreakoutPublicationHold,
 } from '@api/collections/outliers/services/breakout-publication-fence.util';
-import { buildBreakoutResponseExecutionRequest } from '@api/collections/outliers/services/breakout-response-execution-admission.util';
+import { buildBreakoutResponseExecutionInputValues } from '@api/collections/outliers/services/breakout-response-execution-admission.util';
 import {
   BREAKOUT_RESPONSE_WORKFLOW_ID,
   BREAKOUT_RESPONSE_WORKFLOW_SOURCE,
@@ -59,7 +59,7 @@ const candidate = {
 
 /** The generating hidden execution, as persisted, and a post whose delivery restamped its own. */
 function harness(options: { actor?: Record<string, unknown> } = {}) {
-  const request = buildBreakoutResponseExecutionRequest(
+  const inputValues = buildBreakoutResponseExecutionInputValues(
     scope,
     (options.actor ?? human) as typeof human,
   );
@@ -86,7 +86,7 @@ function harness(options: { actor?: Record<string, unknown> } = {}) {
       workflowId: 'workflow',
     },
     result: {
-      inputValues: { request } as Record<string, unknown>,
+      inputValues: inputValues as Record<string, unknown>,
       metadata: {
         source: BREAKOUT_RESPONSE_WORKFLOW_SOURCE,
         canonicalId: BREAKOUT_RESPONSE_WORKFLOW_ID,
@@ -305,8 +305,7 @@ describe('breakout publication fence', () => {
   describe('actor authority', () => {
     it('holds a response whose execution carries no bound actor', async () => {
       const h = harness();
-      delete (h.execution.result.inputValues.request as Record<string, unknown>)
-        .initiatingActor;
+      delete h.execution.result.inputValues.initiatingActor;
       await expect(
         assertBreakoutPublicationFence(h.tx, candidate),
       ).rejects.toThrow('Breakout execution denied');
