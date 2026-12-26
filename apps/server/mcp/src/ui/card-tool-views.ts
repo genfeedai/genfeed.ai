@@ -6,6 +6,7 @@ import {
 import type {
   McpCard,
   McpCardFact,
+  McpCardModel,
   McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import {
@@ -16,6 +17,7 @@ import {
   formatAmount,
   list,
   metric,
+  percentMetric,
   record,
   rows,
   safeCardUrl,
@@ -50,12 +52,6 @@ import {
  * a person reads it; identifiers stay in the structured data for the agent.
  */
 
-function percent(value: unknown): string {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? `${Math.round(value)}%`
-    : '';
-}
-
 function onOff(value: unknown): string {
   if (value === true) return 'On';
   if (value === false) return 'Off';
@@ -82,9 +78,36 @@ function enhancementFact(settings: Record<string, unknown>): McpCardFact[] {
   ];
 }
 
+const FORMAT_NOUNS: Readonly<Record<string, string>> = {
+  'image-edit': 'image edit',
+};
+
+/** The models of the quoted format, each with the message that picks it. */
+function modelChoices(
+  models: readonly Record<string, unknown>[],
+  format: string,
+  currentKey: string,
+): McpCardModel[] {
+  return models.flatMap((row) => {
+    const key = text(row, 'key');
+    const type = text(row, 'type');
+    if (!key || key === currentKey || (format && type !== format)) return [];
+    const label = text(row, 'label') || key;
+    const noun = FORMAT_NOUNS[type] ?? type;
+    return [
+      {
+        key,
+        label,
+        prompt: `Use ${label} (${key})${noun ? ` for this ${noun}` : ''} and show me the new estimate. Do not generate anything yet.`,
+        type,
+      },
+    ];
+  });
+}
+
 /**
- * `get_generation_options`: a read-only receipt for the requested estimate.
- * The full callable catalog remains in structured data for the assistant.
+ * `get_generation_options`: the quoted generation, led by what the model makes.
+ * The facts repeat it in words for clients that render text only.
  */
 function buildGenerationOptionsView(
   data: Record<string, unknown>,
@@ -96,23 +119,23 @@ function buildGenerationOptionsView(
   const isUnavailable = text(estimate, 'status') === 'unavailable';
   const modelKey = text(estimate, 'modelKey') || text(input, 'modelKey');
   const model = models.find((model) => text(model, 'key') === modelKey);
-  const duration = input.duration;
+  const modelLabel = (model && text(model, 'label')) || modelKey;
+  const format = text(input, 'type');
+  const duration =
+    typeof input.duration === 'number' &&
+    Number.isFinite(input.duration) &&
+    input.duration > 0
+      ? input.duration
+      : undefined;
   const settings = record(data.settings);
-  const note =
-    'Read-only summary. Ask your assistant to change the generation settings.';
+  const { credits } = estimate;
+  const { balance } = cost;
   const card = summaryCard(
     'Generation summary',
     [
-      ...fact(
-        'Model',
-        (model && text(model, 'label')) || modelKey || 'Not selected',
-      ),
-      ...fact('Format', words(text(input, 'type'))),
-      ...(typeof duration === 'number' &&
-      Number.isFinite(duration) &&
-      duration > 0
-        ? fact('Length', `${duration}s`)
-        : []),
+      ...fact('Model', modelLabel || 'Not selected'),
+      ...fact('Format', words(format)),
+      ...(duration ? fact('Length', `${duration}s`) : []),
       ...fact('Aspect ratio', text(input, 'aspectRatio')),
       ...(estimate.provider === 'heygen' &&
       typeof estimate.providerEstimateUsd === 'number'
@@ -144,15 +167,59 @@ function buildGenerationOptionsView(
           ? text(estimate, 'unavailableDetail') ||
             words(text(estimate, 'unavailableReason'))
           : '',
-        text(estimate, 'billingBasis') || note,
+        text(estimate, 'billingBasis'),
       ]
         .filter(Boolean)
         .join('\n'),
+      generation: {
+        aspectRatio: text(input, 'aspectRatio') || undefined,
+        choices: modelChoices(models, format, modelKey),
+        durationSeconds: duration,
+        format,
+        isAutoPick: estimate.isAutoPick === true,
+        isEnhanced:
+          typeof settings.isEnabled === 'boolean'
+            ? settings.isEnabled
+            : undefined,
+        model: modelKey ? { key: modelKey, label: modelLabel } : undefined,
+        samples: rows(data.samples).flatMap((sample) => {
+          const url = safeCardUrl(text(sample, 'url'));
+          const kind = text(sample, 'kind');
+          return url && (kind === 'image' || kind === 'video')
+            ? [
+                {
+                  id: text(sample, 'id'),
+                  kind,
+                  thumbnailUrl: safeCardUrl(text(sample, 'thumbnailUrl')),
+                  url,
+                },
+              ]
+            : [];
+        }),
+      },
       id: 'generation-options',
       metrics: [
-        ...metric('Estimated credits', estimate.credits, { isPrimary: true }),
-        ...metric('Credit balance', cost.balance),
+        ...metric('Estimated credits', credits, { isPrimary: true }),
+        ...metric('Credit balance', balance),
+        ...(typeof credits === 'number' &&
+        typeof balance === 'number' &&
+        credits > 0 &&
+        credits <= balance
+          ? metric('Left after', balance - credits)
+          : []),
       ],
+      ...(typeof credits === 'number' &&
+      typeof balance === 'number' &&
+      credits > balance
+        ? {
+            issues: [
+              {
+                message: `${formatAmount(credits - balance)} more credits are needed to run this.`,
+                severity: 'warning' as const,
+              },
+            ],
+          }
+        : {}),
     },
   );
   return single('Generation summary', card);
@@ -392,14 +459,7 @@ function buildOnboardingView(data: Record<string, unknown>): McpCardView {
         {
           id: text(data, 'brandId'),
           metrics: [
-            ...(percent(data.completenessScore)
-              ? [
-                  {
-                    label: 'Brand profile',
-                    value: percent(data.completenessScore),
-                  },
-                ]
-              : []),
+            ...percentMetric('Brand profile', data.completenessScore),
             ...metric('Credits earned', data.creditsEarned),
           ],
           status: 'completed',
@@ -428,14 +488,7 @@ function buildOnboardingView(data: Record<string, unknown>): McpCardView {
           description: isFailed ? words(text(data, 'errorCode')) : '',
           id: text(data, 'brandId'),
           linkLabel: 'Review brand',
-          metrics: percent(data.completenessScore)
-            ? [
-                {
-                  label: 'Brand profile',
-                  value: percent(data.completenessScore),
-                },
-              ]
-            : [],
+          metrics: percentMetric('Brand profile', data.completenessScore),
           status: SCAN_STATES[text(data, 'scanStatus')] ?? 'processing',
           url: safeCardUrl(text(data, 'reviewUrl')),
         },
@@ -447,9 +500,7 @@ function buildOnboardingView(data: Record<string, unknown>): McpCardView {
   const colors = [
     text(summary, 'primaryColor'),
     text(summary, 'secondaryColor'),
-  ]
-    .filter(Boolean)
-    .join(', ');
+  ].filter(Boolean);
   return single(
     'Onboarding',
     summaryCard(
@@ -458,7 +509,15 @@ function buildOnboardingView(data: Record<string, unknown>): McpCardView {
         : text(summary, 'name') || 'Website scan',
       [
         ...fact('Website', text(data, 'sourceUrl')),
-        ...fact('Colors', colors),
+        ...(colors.length
+          ? [
+              {
+                items: colors.map((color) => ({ color, label: color })),
+                label: 'Colors',
+                value: colors.join(', '),
+              },
+            ]
+          : []),
         ...fact('Tone', text(summary, 'tone').slice(0, 200)),
       ],
       {

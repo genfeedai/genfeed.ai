@@ -16,6 +16,7 @@ import type {
   CallableGenerationModelType,
 } from '@genfeedai/contracts/interfaces';
 import { AgentGenerationQuoteUnavailableReason as Reason } from '@genfeedai/contracts/interfaces';
+import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -37,6 +38,19 @@ function isCallableType(type: string): type is CallableGenerationModelType {
     type === 'voice' ||
     type === 'music'
   );
+}
+
+const VISUAL_TYPES: ReadonlySet<unknown> = new Set([
+  'image',
+  'image-edit',
+  'video',
+]);
+
+/** The model the estimate priced, which the router may have picked. */
+function pricedModelKey(cost: unknown): string | undefined {
+  if (!isRecord(cost) || !isRecord(cost.estimate)) return undefined;
+  const { modelKey } = cost.estimate;
+  return typeof modelKey === 'string' && modelKey ? modelKey : undefined;
 }
 
 /**
@@ -194,11 +208,17 @@ export class AgentGenerationOptionsToolHandler {
     // the organization's own saved voices.
     const voices =
       type === 'voice' ? await this.voices.summarize(params, ctx) : undefined;
+    const pricedKey = pricedModelKey(cost.data) ?? params.modelKey;
+    const samples =
+      typeof pricedKey === 'string' && VISUAL_TYPES.has(type)
+        ? await this.models.listPublicModelSamples(pricedKey)
+        : [];
     return {
       creditsUsed: 0,
       data: {
         cost: cost.data,
         models: callableModels,
+        ...(samples.length ? { samples } : {}),
         settings: settings.data,
         ...(voices ?? {}),
       },

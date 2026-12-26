@@ -14,15 +14,16 @@ import type {
   StatusBadgeProps,
   StatusCheckLineProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
+import { ModelLogo } from '@mcp/ui/card-model-logo';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import GenerationPlaceholder from '@ui/feedback/generation-placeholder/GenerationPlaceholder';
 import { Badge } from '@ui/primitives/badge';
 import { getBadgeStatus } from '@ui/primitives/badge.status';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
+import { ColorSwatch } from '@ui/primitives/color-swatch';
 import { Progress } from '@ui/primitives/progress';
 import { SelectField } from '@ui/primitives/select';
-import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import { useState } from 'react';
@@ -395,7 +396,11 @@ export function FactValue({ fact }: FactValueProps) {
                   size="lg"
                   isTruncated
                   icon={
-                    item.avatarUrl || item.hasAvatar ? (
+                    item.maker ? (
+                      <ModelLogo maker={item.maker} size="2xs" />
+                    ) : item.color ? (
+                      <ColorSwatch color={item.color} isBordered />
+                    ) : item.avatarUrl || item.hasAvatar ? (
                       <BrandAvatar
                         name={item.label}
                         size="2xs"
@@ -418,46 +423,44 @@ export function FactValue({ fact }: FactValueProps) {
 
 const TREND_ICONS = { down: TrendingDown, flat: Minus, up: TrendingUp };
 
-/** Headline figures: the first one large, the rest in a row beneath it. */
+/** Headline figures as tiles, the one that matters most first and larger. */
 export function MetricList({ metrics }: MetricListProps) {
   const primary = metrics.find((metric) => metric.isPrimary) ?? metrics[0];
-  const rest = metrics.filter((metric) => metric !== primary);
   if (!primary) return null;
+  const ordered = [primary, ...metrics.filter((metric) => metric !== primary)];
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-0.5">
-        <Text size="xs" color="muted">
-          {primary.label}
-        </Text>
-        <Heading as="p" size="2xl" className="tabular-nums">
-          {primary.value}
-        </Heading>
-      </div>
-      {rest.length ? (
-        <dl className="grid grid-cols-2 gap-3 border-t border-border pt-3">
-          {rest.map((metric) => {
-            const TrendIcon = metric.trend
-              ? TREND_ICONS[metric.trend.direction]
-              : undefined;
-            return (
-              <div key={metric.label} className="flex min-w-0 flex-col gap-0.5">
-                <Text as="dt" size="xs" color="muted">
-                  {metric.label}
-                </Text>
-                <dd className="flex flex-wrap items-center gap-2 text-sm font-medium tabular-nums">
-                  {metric.value}
-                  {metric.trend && TrendIcon ? (
-                    <Badge variant="info" icon={<TrendIcon />}>
-                      {metric.trend.label}
-                    </Badge>
-                  ) : null}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      ) : null}
-    </div>
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6.25rem),1fr))] gap-2">
+      {ordered.map((metric) => {
+        const TrendIcon = metric.trend
+          ? TREND_ICONS[metric.trend.direction]
+          : undefined;
+        return (
+          <div
+            key={metric.label}
+            className="flex min-w-0 flex-col justify-between gap-1 rounded-lg bg-foreground/5 p-3"
+          >
+            <Text as="dt" size="xs" color="muted">
+              {metric.label}
+            </Text>
+            <dd className="flex flex-col gap-2">
+              <span
+                className={`flex flex-wrap items-center gap-2 font-semibold tabular-nums ${metric === primary ? 'text-2xl' : 'text-lg'}`}
+              >
+                {metric.value}
+                {metric.trend && TrendIcon ? (
+                  <Badge variant="info" icon={<TrendIcon />}>
+                    {metric.trend.label}
+                  </Badge>
+                ) : null}
+              </span>
+              {metric.progress === undefined ? null : (
+                <Progress value={metric.progress} aria-label={metric.label} />
+              )}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
   );
 }
 

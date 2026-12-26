@@ -9,6 +9,7 @@ import {
   CALLABLE_GENERATION_MODEL_TYPES,
   type CallableGenerationModel,
   type CallableGenerationModelType,
+  type GenerationModelSample,
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { platformOrTenantScope } from '@libs/prisma/platform-scope';
@@ -25,7 +26,11 @@ import {
   findUnpriceableModelIds,
   unpriceableModelsScope,
 } from '../utils/model-pricing-attention.util';
+import { findPublicSampleOutputs } from '../utils/model-public-detail.util';
 import { ModelsService } from './models.service';
+
+/** One large example and three to switch to. */
+const MODEL_SAMPLES_LIMIT = 4;
 
 function isCallableGenerationModelType(
   value: string,
@@ -149,6 +154,69 @@ export class ModelRegistrationService {
         ? [{ key: row.key, label: row.label, type: row.category }]
         : [],
     );
+  }
+
+  /**
+   * Public outputs a platform model already made, so a choice of model can be
+   * seen. They decorate an answer, so a failed read gives none.
+   */
+  async listPublicModelSamples(
+    modelKey: string,
+  ): Promise<GenerationModelSample[]> {
+    try {
+      // tenant-scope-ignore: platform catalog rows only (organizationId null)
+      const model = await this.prisma.model.findFirst({
+        select: {
+          category: true,
+          key: true,
+          providerOffers: {
+            select: {
+              executionModel: { select: { endpoint: true, key: true } },
+            },
+          },
+        },
+        where: {
+          isActive: true,
+          isDeleted: false,
+          isPublic: true,
+          key: modelKey,
+          organizationId: null,
+        },
+      });
+      if (!model) return [];
+      const keys = [
+        model.key,
+        ...model.providerOffers.flatMap(({ executionModel }) => [
+          executionModel.key,
+          executionModel.endpoint,
+        ]),
+      ].filter(Boolean);
+      const outputs = await findPublicSampleOutputs(
+        this.prisma,
+        model.category,
+        [...new Set(keys)],
+        model.key,
+        MODEL_SAMPLES_LIMIT,
+      );
+      return outputs.flatMap(({ category, cdnUrl, id, thumbnailUrl }) =>
+        cdnUrl
+          ? [
+              {
+                id,
+                kind: category === 'VIDEO' ? 'video' : 'image',
+                ...(thumbnailUrl ? { thumbnailUrl } : {}),
+                url: cdnUrl,
+              },
+            ]
+          : [],
+      );
+    } catch (error: unknown) {
+      this.logger.warn('Could not read the samples of a model', {
+        error,
+        modelKey,
+      });
+      return [];
+    }
   }
 
   /**

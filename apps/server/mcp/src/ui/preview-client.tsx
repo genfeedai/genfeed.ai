@@ -521,12 +521,13 @@ function CardPreview({
           approvalId ? resolvedApprovals?.[approvalId] : undefined
         }
         when={when}
-        renderMedia={(item) => (
+        renderMedia={(item, options) => (
           <MediaPreview
             item={item}
             bridge={bridge}
+            isFill={options?.isFill}
             openImage={openImage}
-            onError={onMediaError}
+            onError={options?.onError ?? onMediaError}
           />
         )}
       />
