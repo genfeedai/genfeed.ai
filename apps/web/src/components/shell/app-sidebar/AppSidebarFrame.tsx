@@ -25,7 +25,8 @@ function PendingPageRow({ id }: Pick<AppSidebarPendingPage, 'id'>) {
 }
 
 /**
- * The app's one navigation column: the pages the person keeps, More, then whatever fills the rest. Space tells the parts apart, not lines. What it
+ * The app's one navigation column: the pages the person keeps, More, then
+ * whatever fills the rest. Space tells the parts apart, not lines. What it
  * shows comes in through props, so it is the same signed out. On a short
  * screen the pages scroll, so the body and the account stay in reach. With
  * `back`, the open page's own menu replaces all of it but the footer.
@@ -33,6 +34,7 @@ function PendingPageRow({ id }: Pick<AppSidebarPendingPage, 'id'>) {
 export default function AppSidebarFrame({
   back,
   children,
+  customize,
   footer,
   label,
   more,
@@ -76,51 +78,55 @@ export default function AppSidebarFrame({
             className="min-h-0 overflow-y-auto px-1.5 pb-2 pt-1.5"
           >
             {search}
-            <SidebarHighlightGroup>
-              <ul
-                className="flex flex-col gap-px"
-                data-testid="app-sidebar-pages"
-              >
-                {pages.map((page) =>
-                  'isPending' in page ? (
-                    <PendingPageRow id={page.id} key={page.id} />
-                  ) : (
-                    <MenuItem
-                      badgeCount={page.badge?.count}
-                      badgeKind={page.badge?.kind}
-                      badgeLabel={page.badge?.label}
-                      href={page.href}
-                      icon={
-                        page.lockedLabel ? (
-                          <Lock aria-hidden="true" className="size-4" />
-                        ) : undefined
-                      }
-                      isActive={page.isActive}
-                      isCollapsed={false}
-                      key={page.id}
-                      label={page.label}
-                      lockedLabel={page.lockedLabel}
-                      onClick={page.onOpen}
-                      outline={page.icon}
-                      testId={`app-sidebar-page-${page.id}`}
-                      trailingAction={
-                        onUnpinPage && !page.isTemporary
-                          ? {
-                              icon: PinOff,
-                              label: translate('unpinPage', {
-                                page: page.label,
-                              }),
-                              onClick: () => onUnpinPage(page.id),
-                            }
-                          : undefined
-                      }
-                      variant="icon"
-                    />
-                  ),
-                )}
-              </ul>
-            </SidebarHighlightGroup>
-            {more}
+            {customize ?? (
+              <>
+                <SidebarHighlightGroup>
+                  <ul
+                    className="flex flex-col gap-px"
+                    data-testid="app-sidebar-pages"
+                  >
+                    {pages.map((page) =>
+                      'isPending' in page ? (
+                        <PendingPageRow id={page.id} key={page.id} />
+                      ) : (
+                        <MenuItem
+                          badgeCount={page.badge?.count}
+                          badgeKind={page.badge?.kind}
+                          badgeLabel={page.badge?.label}
+                          href={page.href}
+                          icon={
+                            page.lockedLabel ? (
+                              <Lock aria-hidden="true" className="size-4" />
+                            ) : undefined
+                          }
+                          isActive={page.isActive}
+                          isCollapsed={false}
+                          key={page.id}
+                          label={page.label}
+                          lockedLabel={page.lockedLabel}
+                          onClick={page.onOpen}
+                          outline={page.icon}
+                          testId={`app-sidebar-page-${page.id}`}
+                          trailingAction={
+                            onUnpinPage
+                              ? {
+                                  icon: PinOff,
+                                  label: translate('unpinPage', {
+                                    page: page.label,
+                                  }),
+                                  onClick: () => onUnpinPage(page.id),
+                                }
+                              : undefined
+                          }
+                          variant="icon"
+                        />
+                      ),
+                    )}
+                  </ul>
+                </SidebarHighlightGroup>
+                {more}
+              </>
+            )}
           </nav>
           <div
             className="flex min-h-40 flex-1 flex-col"

@@ -58,15 +58,13 @@ const pageLink = (sidebar: Locator, name: string) =>
 /** Where the rows below Calendar and Analytics start. */
 async function rowsBelow(sidebar: Locator): Promise<number[]> {
   return Promise.all(
-    ['app-sidebar-page-workspace', 'app-sidebar-more', 'app-sidebar-body'].map(
-      async (testId) => {
-        const box = await sidebar.getByTestId(testId).boundingBox();
-        if (!box) {
-          throw new Error(`${testId} has no layout box`);
-        }
-        return Math.round(box.y);
-      },
-    ),
+    ['app-sidebar-more', 'app-sidebar-body'].map(async (testId) => {
+      const box = await sidebar.getByTestId(testId).boundingBox();
+      if (!box) {
+        throw new Error(`${testId} has no layout box`);
+      }
+      return Math.round(box.y);
+    }),
   );
 }
 

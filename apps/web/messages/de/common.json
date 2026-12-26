@@ -433,11 +433,8 @@
     "unpinPage": "{page} von der Seitenleiste lösen",
     "back": "Zurück",
     "customize": "Seitenleiste anpassen",
-    "customizeHint": "Ausgeschaltete Seiten bleiben unter „Mehr“.",
-    "groups": {
-      "daily": "Täglich",
-      "app": "Apps"
-    }
+    "done": "Fertig",
+    "reorderPage": "{page} verschieben"
   },
   "appRail": {
     "apps": "Apps",

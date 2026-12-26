@@ -433,11 +433,8 @@
     "unpinPage": "Dejar de fijar {page} en la barra lateral",
     "back": "Volver",
     "customize": "Personalizar barra lateral",
-    "customizeHint": "Las páginas desactivadas siguen en Más.",
-    "groups": {
-      "daily": "A diario",
-      "app": "Apps"
-    }
+    "done": "Listo",
+    "reorderPage": "Reordenar {page}"
   },
   "appRail": {
     "apps": "Aplicaciones",

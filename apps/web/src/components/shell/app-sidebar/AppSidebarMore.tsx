@@ -9,6 +9,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@ui/primitives/popover';
+import { Separator } from '@ui/primitives/separator';
 import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import {
@@ -18,7 +19,6 @@ import {
   Pin,
   SlidersHorizontal,
 } from 'lucide-react';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -30,27 +30,18 @@ import type {
   AppSidebarMoreProps,
 } from '@/props/ui/app-sidebar.props';
 
-// The switches load when someone customizes the sidebar.
-const LazyAppSidebarCustomizeDialog = dynamic(
-  () => import('./AppSidebarCustomizeDialog'),
-  { ssr: false },
-);
-
-/** The menu's sections, in order: the route manifest's groups. */
-const GROUPS = ['daily', 'app'] as const;
-
 /**
  * The pages that are not in the sidebar, beside the menu. A name opens its
  * page and the pin next to it moves the page into the sidebar.
  */
 export default function AppSidebarMore({
+  onCustomize,
   onKeepChange,
   pages,
 }: AppSidebarMoreProps) {
   const translate = useTranslations('common.appSidebar');
   const isDesktop = useIsDesktopNavigation();
   const [isOpen, setIsOpen] = useState(false);
-  const [isCustomizing, setIsCustomizing] = useState(false);
   const hiddenPages = pages.filter((page) => !page.isKept);
   // The menu's links are not on screen until it opens, so `<Link>` would not
   // have asked for them by the first click.
@@ -63,6 +54,8 @@ export default function AppSidebarMore({
     !isActive && badge && badge.count > 0 ? [`${label}: ${badge.label}`] : [],
   );
   const hasUnread = unreadLabels.length > 0;
+  // The open page has no row of its own, so More marks where the person is.
+  const hasActivePage = hiddenPages.some((page) => page.isActive);
 
   const renderPage = (page: AppSidebarMorePage) => {
     const Icon = page.icon;
@@ -105,10 +98,7 @@ export default function AppSidebarMore({
               className="size-4 shrink-0 text-muted-foreground"
             />
           )}
-          <span className="shrink-0">{page.label}</span>
-          <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-            {page.description}
-          </span>
+          <span className="min-w-0 flex-1 truncate">{page.label}</span>
           {page.badge && page.badge.count > 0 ? (
             <Badge
               aria-hidden="true"
@@ -142,69 +132,58 @@ export default function AppSidebarMore({
   };
 
   return (
-    <>
-      <Popover onOpenChange={setIsOpen} open={isOpen}>
-        <PopoverTrigger asChild>
-          <SidebarActionTrigger
-            ariaLabel={
-              hasUnread
-                ? `${translate('more')}, ${unreadLabels.join(', ')}`
-                : translate('more')
-            }
-            className="mt-px"
-            data-testid="app-sidebar-more"
-            icon={<Ellipsis aria-hidden="true" className="size-4" />}
-            label={translate('more')}
-            trailing={
-              <>
-                {hasUnread ? (
-                  <Badge
-                    aria-hidden="true"
-                    isDot
-                    shape="pill"
-                    size="sm"
-                    variant="info"
-                  />
-                ) : null}
-                <ChevronRight
+    <Popover onOpenChange={setIsOpen} open={isOpen}>
+      <PopoverTrigger asChild>
+        <SidebarActionTrigger
+          ariaLabel={
+            hasUnread
+              ? `${translate('more')}, ${unreadLabels.join(', ')}`
+              : translate('more')
+          }
+          aria-current={hasActivePage ? 'true' : undefined}
+          className={cn(
+            'mt-px',
+            hasActivePage && 'bg-foreground/5 text-foreground',
+          )}
+          data-testid="app-sidebar-more"
+          icon={<Ellipsis aria-hidden="true" className="size-4" />}
+          label={translate('more')}
+          trailing={
+            <>
+              {hasUnread ? (
+                <Badge
                   aria-hidden="true"
-                  className="size-3.5 shrink-0 text-muted-foreground max-md:rotate-90"
+                  isDot
+                  shape="pill"
+                  size="sm"
+                  variant="info"
                 />
-              </>
-            }
-          />
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          className="flex max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[calc(100vw-1rem)] flex-col gap-px overflow-y-auto p-1.5"
-          data-testid="app-sidebar-more-menu"
-          // The phone drawer has no room beside it.
-          side={isDesktop ? 'right' : 'bottom'}
-          sideOffset={isDesktop ? 12 : 4}
-        >
-          {GROUPS.map((group) => {
-            const groupPages = hiddenPages.filter(
-              (page) => page.group === group,
-            );
-            return groupPages.length > 0 ? (
-              <section
-                aria-label={translate(`groups.${group}`)}
-                className="flex flex-col gap-px"
-                key={group}
-              >
-                <p className="px-2 pb-1 pt-1.5 text-xs text-muted-foreground">
-                  {translate(`groups.${group}`)}
-                </p>
-                {groupPages.map(renderPage)}
-              </section>
-            ) : null;
-          })}
-          {onKeepChange ? (
+              ) : null}
+              <ChevronRight
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted-foreground max-md:rotate-90"
+              />
+            </>
+          }
+        />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="flex max-h-[var(--radix-popover-content-available-height)] w-56 max-w-[calc(100vw-1rem)] flex-col gap-px overflow-y-auto p-1.5"
+        data-testid="app-sidebar-more-menu"
+        // The phone drawer has no room beside it.
+        side={isDesktop ? 'right' : 'bottom'}
+        sideOffset={isDesktop ? 12 : 4}
+      >
+        {hiddenPages.map(renderPage)}
+        {onCustomize ? (
+          <>
+            {hiddenPages.length > 0 ? <Separator className="my-1" /> : null}
             <Button
-              className={cn('w-full', hiddenPages.length > 0 && 'mt-1.5')}
+              className="w-full justify-start gap-2 px-2 font-normal"
               onClick={() => {
                 setIsOpen(false);
-                setIsCustomizing(true);
+                onCustomize();
               }}
               size={ButtonSize.SM}
               textTransform="none"
@@ -212,20 +191,15 @@ export default function AppSidebarMore({
               variant={ButtonVariant.GHOST}
               withWrapper={false}
             >
-              <SlidersHorizontal aria-hidden="true" className="size-4" />
+              <SlidersHorizontal
+                aria-hidden="true"
+                className="size-4 text-muted-foreground"
+              />
               {translate('customize')}
             </Button>
-          ) : null}
-        </PopoverContent>
-      </Popover>
-      {onKeepChange && isCustomizing ? (
-        <LazyAppSidebarCustomizeDialog
-          isOpen
-          onKeepChange={onKeepChange}
-          onOpenChange={setIsCustomizing}
-          pages={pages}
-        />
-      ) : null}
-    </>
+          </>
+        ) : null}
+      </PopoverContent>
+    </Popover>
   );
 }

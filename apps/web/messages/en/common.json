@@ -1823,11 +1823,8 @@
     "unpinPage": "Unpin {page} from sidebar",
     "back": "Back",
     "customize": "Customize sidebar",
-    "customizeHint": "Pages that are off stay under More.",
-    "groups": {
-      "daily": "Daily",
-      "app": "Apps"
-    }
+    "done": "Done",
+    "reorderPage": "Reorder {page}"
   },
   "appRail": {
     "apps": "Apps",
