@@ -30,11 +30,11 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import OverviewLayout from '@/components/overview/OverviewLayout';
 import { useIsHrefAvailable } from '@/components/shell/use-available-rail-apps';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import type {
   PlatformConnectionHealth,
   PlatformHomeContentProps,
 } from '@/features/platforms/props/platform-home.props';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { usePlatformOAuthConnect } from '@/hooks/auth/use-platform-oauth-connect/use-platform-oauth-connect';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 import {
@@ -59,7 +59,7 @@ export default function PlatformHomePage({
 }: PlatformHomeContentProps) {
   const translate = useTranslations('pages.platforms.home');
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const { brand, brandId, hasBrandId, isLoading, socialConnections } =
     useBrandDetail();
   const connectPlatform = usePlatformOAuthConnect({ brandId });
@@ -132,7 +132,7 @@ export default function PlatformHomePage({
                 size={ButtonSize.SM}
                 withWrapper={false}
               >
-                <Link href={connectorsHref('socials')}>
+                <Link href={settingsModalHref('brand/accounts')}>
                   {translate('empty.manage')}
                 </Link>
               </Button>
@@ -180,7 +180,7 @@ export default function PlatformHomePage({
       color: 'bg-categorical-emerald/10 text-categorical-emerald',
       cta: connectionCta,
       description: connectionDescription,
-      href: connectorsHref('socials'),
+      href: settingsModalHref('brand/accounts'),
       icon: Plug,
       id: 'connection',
       label: translate('connection.label'),

@@ -18,7 +18,7 @@ import { useModalContentGlobalSideEffectCleanup } from '../utils/modal-global-si
 import { Button } from './button';
 
 /**
- * Inside a modal that shows pages (the Connectors modal), a dialog opened by
+ * Inside a modal that shows pages (the Settings modal), a dialog opened by
  * a page must not stack a second modal on top. Under this provider every
  * dialog renders in place, as a section of the page: same header, body and
  * footer, no portal, overlay or focus trap. The page shows it instead of its

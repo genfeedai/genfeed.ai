@@ -8,7 +8,6 @@ import {
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
-  CONNECTORS_MODAL_PARAM,
   createBrandAppRoute,
   createOrganizationAppRoute,
   creatorProfilePath,
@@ -34,7 +33,6 @@ import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import {
   ChevronsUpDown,
   Layers,
-  Plug,
   Plus,
   Settings,
   UserRound,
@@ -132,16 +130,6 @@ function ScopeSwitcherContent({
                   'brand/profile',
                 ),
                 icon: Settings,
-                onAction: noop,
-              },
-              {
-                ariaLabel: translate('openConnectors', { name }),
-                href: withModalParam(
-                  homeHref,
-                  CONNECTORS_MODAL_PARAM,
-                  'socials',
-                ),
-                icon: Plug,
                 onAction: noop,
               },
             ]
@@ -244,12 +232,6 @@ function ScopeSwitcherContent({
             'organization/general',
           ),
           icon: Settings,
-          onAction: noop,
-        },
-        {
-          ariaLabel: translate('openConnectors', { name: organization.label }),
-          href: withModalParam(homeHref, CONNECTORS_MODAL_PARAM, 'agents'),
-          icon: Plug,
           onAction: noop,
         },
       ],

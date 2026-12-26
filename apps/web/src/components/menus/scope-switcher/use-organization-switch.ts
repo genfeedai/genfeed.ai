@@ -68,7 +68,7 @@ export function useOrganizationSwitch() {
         NotificationsService.getInstance().error(translate('switchFailed')),
       );
       if (confirmedSlug) {
-        // An open Settings or Connectors modal stays open across the switch.
+        // An open Settings modal stays open across the switch.
         const current = locationRef.current;
         push(
           carryModalParams(

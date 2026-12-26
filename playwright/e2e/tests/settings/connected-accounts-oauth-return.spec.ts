@@ -1,6 +1,6 @@
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type { Page, Route } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
@@ -9,7 +9,9 @@ import { generateMockBrand } from '../../utils/api-interceptor';
 import { brandPath } from '../../utils/app-chrome';
 import { exactUrlPattern } from '../../utils/exact-url';
 
-const CONNECTED_ACCOUNTS_ROUTE = brandPath(getConnectorsLandingPath('socials'));
+const CONNECTED_ACCOUNTS_ROUTE = brandPath(
+  getSettingsLandingPath('brand/accounts'),
+);
 
 async function mockBrandWithXAccount(page: Page): Promise<void> {
   const brand = generateMockBrand({
@@ -94,6 +96,8 @@ test.describe('Accounts after the OAuth redirect', () => {
     });
     await expect(table).toBeVisible({ timeout: 20000 });
     await expect(table.getByText('@GenfeedAI')).toBeVisible();
-    await expect(table.getByRole('img', { name: 'Connected' })).toBeVisible();
+    await expect(
+      table.getByRole('button', { name: 'Details for Genfeed.ai' }),
+    ).toBeVisible();
   });
 });

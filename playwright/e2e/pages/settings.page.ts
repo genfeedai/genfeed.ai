@@ -1,6 +1,6 @@
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
@@ -26,9 +26,9 @@ export class SettingsPage {
 
   // Layout
   readonly canvas: Locator;
-  // The Connectors modal page area. The modal is a dialog portal outside the
+  // The Settings modal page area. The modal is a dialog portal outside the
   // workspace canvas region.
-  readonly connectorsPage: Locator;
+  readonly modalPage: Locator;
   readonly settingsNav: Locator;
 
   // Personal settings (settings-profile-page.tsx)
@@ -57,7 +57,7 @@ export class SettingsPage {
     // mobile drawer, see AppLayout.tsx); only DesktopSidebar renders the
     // `aria-label="Navigation"` landmark, so scoping to it avoids strict-mode
     // duplicates.
-    this.connectorsPage = page.getByTestId('connectors-modal-page');
+    this.modalPage = page.getByTestId('settings-modal-page');
     this.settingsNav = page.getByRole('complementary', {
       exact: true,
       name: 'Navigation',
@@ -78,7 +78,7 @@ export class SettingsPage {
       .locator('img');
 
     // The empty list repeats the action, so take the first.
-    this.generateApiKeyButton = this.connectorsPage
+    this.generateApiKeyButton = this.modalPage
       .getByRole('button', { exact: true, name: 'Create key' })
       .first();
 
@@ -123,7 +123,7 @@ export class SettingsPage {
   }
 
   async goToApiKeys(): Promise<void> {
-    await this.open(orgPath(getConnectorsLandingPath('api-keys')));
+    await this.open(orgPath(getSettingsLandingPath('organization/api-keys')));
   }
 
   /**

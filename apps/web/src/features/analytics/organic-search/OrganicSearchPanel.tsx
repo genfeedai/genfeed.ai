@@ -29,7 +29,7 @@ import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 
 import { CitationReport, SearchArchive } from './SearchFiles';
 
@@ -77,7 +77,7 @@ function Report({
   onBrief,
 }: PanelProps & { brandId: string; organizationId: string }) {
   const t = useTranslations('common.organicSearch');
-  const connectors = useConnectorsModalHref();
+  const connectors = useSettingsModalHref();
   const [siteUrl, setSite] = useState<string>();
   const [days, setDays] = useState(28);
   const query = useAuthedQuery({

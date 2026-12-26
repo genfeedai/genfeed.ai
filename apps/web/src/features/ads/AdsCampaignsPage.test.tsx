@@ -66,8 +66,8 @@ vi.mock(
   () => ({ usePlatformOAuthConnect: () => state.connect }),
 );
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (tab: string) => `/connectors/${tab}`,
+vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+  useSettingsModalHref: () => (tab: string) => `/connectors/${tab}`,
 }));
 
 vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({

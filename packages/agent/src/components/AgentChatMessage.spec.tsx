@@ -831,7 +831,7 @@ describe('AgentChatMessage', () => {
     expect(screen.getAllByText('Choose an integration')).toHaveLength(1);
     // The card asks for one action, so it opens the Connect account dialog
     // over the conversation: same page, same query, one added parameter, and
-    // never the Connectors modal.
+    // never the Settings modal.
     fireEvent.click(screen.getByRole('button', { name: 'Open integrations' }));
     expect(routerPush).toHaveBeenCalledTimes(1);
     expect(routerPush).toHaveBeenCalledWith(

@@ -1,7 +1,7 @@
 {
-  "title": "Konnektoren",
+  "title": "Verbindungen",
   "sectionErrorTitle": "Dieser Bereich konnte nicht geladen werden",
-  "sectionErrorDescription": "Ihre anderen Konnektoren-Bereiche funktionieren weiterhin.",
+  "sectionErrorDescription": "Die anderen Einstellungsseiten funktionieren weiterhin.",
   "apiKeys": {
     "connected": "Verbunden",
     "replaceKey": "Schlüssel ersetzen",

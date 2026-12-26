@@ -11,52 +11,49 @@ import { Button } from '@ui/primitives/button';
 import { createContext, Fragment, type ReactNode, use } from 'react';
 import { createPortal } from 'react-dom';
 
-/** A page inside a section, after the section's own crumb ("Connect account"). */
-interface ConnectorsModalCrumb {
+/** A page inside a settings page, after that page's own crumb ("Connect account"). */
+interface SettingsModalCrumb {
   label: string;
 }
 
-interface ConnectorsModalTrailSlot {
-  /** Where the header shows the crumbs after "Connectors". */
+interface SettingsModalTrailSlot {
+  /** Where the header shows the crumbs after "Settings". */
   element: HTMLElement | null;
-  /** The open section's name ("Socials"), the crumb that goes back. */
+  /** The open page's name ("Accounts"), the crumb that goes back. */
   sectionLabel: string;
 }
 
-const ConnectorsModalTrailContext =
-  createContext<ConnectorsModalTrailSlot | null>(null);
+const SettingsModalTrailContext = createContext<SettingsModalTrailSlot | null>(
+  null,
+);
 
-export function ConnectorsModalTrailProvider({
+export function SettingsModalTrailProvider({
   children,
   element,
   sectionLabel,
-}: ConnectorsModalTrailSlot & { children: ReactNode }) {
+}: SettingsModalTrailSlot & { children: ReactNode }) {
   return (
-    <ConnectorsModalTrailContext value={{ element, sectionLabel }}>
+    <SettingsModalTrailContext value={{ element, sectionLabel }}>
       {children}
-    </ConnectorsModalTrailContext>
+    </SettingsModalTrailContext>
   );
 }
 
-interface ConnectorsModalTrailProps {
+interface SettingsModalTrailProps {
   /** The pages after the section's crumb; empty on the section's own list. */
-  trail: ConnectorsModalCrumb[];
+  trail: SettingsModalCrumb[];
   /** Back to the section's list, from the section's crumb. */
   onBack: () => void;
 }
 
 /**
- * Names the page a section shows inside the Connectors modal (Connect
- * account, one account, a key) in the modal's breadcrumb, and turns the
- * section's crumb into the way back. A page replaces the section's list:
- * never a dialog over the modal. While a page is named, the modal hides the
- * section's toolbar. Outside the modal it renders nothing.
+ * Names what a settings page opened in place of its list (Connect account,
+ * one account, a key) in the modal's breadcrumb, and turns the page's own crumb
+ * into the way back: never a dialog over the modal. While one is named, the
+ * modal hides the page's toolbar. Outside the modal it renders nothing.
  */
-export function ConnectorsModalTrail({
-  onBack,
-  trail,
-}: ConnectorsModalTrailProps) {
-  const slot = use(ConnectorsModalTrailContext);
+export function SettingsModalTrail({ onBack, trail }: SettingsModalTrailProps) {
+  const slot = use(SettingsModalTrailContext);
 
   if (!slot?.element || trail.length === 0) {
     return null;

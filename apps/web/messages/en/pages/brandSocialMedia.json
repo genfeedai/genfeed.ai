@@ -138,6 +138,41 @@
     "risky": "Risky",
     "warming": "Warming"
   },
-  "socialsTitle": "Socials",
-  "invalidBrandId": "Invalid brand ID."
+  "invalidBrandId": "Invalid brand ID.",
+  "accountsTitle": "Accounts",
+  "readiness": {
+    "summary": "{count, plural, one {# account} other {# accounts}}",
+    "needsAttention": "{count, plural, one {# needs attention} other {# need attention}}",
+    "showDetails": "Details for {account}",
+    "accountSettings": "Account settings",
+    "copyDiagnostics": "Copy diagnostics",
+    "couldNotBeLoaded": "This account could not be checked. Reload the page to try again.",
+    "readyToPublish": "Ready to publish.",
+    "status": {
+      "ready": "Ready",
+      "reconnect": "Reconnect",
+      "checking": "Checking",
+      "unavailable": "Not checked",
+      "blocked": "Cannot publish",
+      "setup": "Check setup",
+      "token": "Check access",
+      "callback": "Check callback",
+      "permissions": "Check permissions",
+      "appReview": "Check app review",
+      "quota": "Check quota"
+    },
+    "checks": {
+      "token": "Token",
+      "callback": "Callback",
+      "permissions": "Permissions",
+      "appReview": "App review",
+      "quota": "Quota"
+    },
+    "checkStatus": {
+      "pass": "pass",
+      "warn": "warning",
+      "fail": "failed",
+      "unknown": "not checked"
+    }
+  }
 }

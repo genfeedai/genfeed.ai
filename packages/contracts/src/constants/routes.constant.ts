@@ -1,4 +1,4 @@
-import { isBrandOnlyConnectorsHref } from './connectors-modal.constant';
+import { isBrandSettingsModalHref } from './settings-modal.constant';
 
 const LEADING_SLASH_PATTERN = /^\//;
 const QUERY_OR_HASH_PATTERN = /[?#]/u;
@@ -380,8 +380,6 @@ export const APP_ROUTES = {
     POSTING_SETS: '/settings/posting-sets',
     /** Feeds that turn into posts for chosen channels, as a table. */
     RSS_SOURCES: '/settings/rss-sources',
-    /** Whether each connected account can publish, as a table. */
-    READINESS: '/settings/readiness',
     /**
      * Organization settings home. Bare `/:orgSlug/~/settings` redirects here
      * the same way Workspace ROOT redirects to Overview.
@@ -735,7 +733,6 @@ const BRAND_ONLY_SETTINGS_PREFIXES = [
   APP_ROUTES.SETTINGS.PUBLISHING,
   APP_ROUTES.SETTINGS.POSTING_SETS,
   APP_ROUTES.SETTINGS.RSS_SOURCES,
-  APP_ROUTES.SETTINGS.READINESS,
   APP_ROUTES.SETTINGS.SKILLS,
   APP_ROUTES.SETTINGS.KNOWLEDGE,
   APP_ROUTES.SETTINGS.BRAND_KIT_SETUP,
@@ -766,7 +763,7 @@ function toOrganizationScopePath(brandScopedPath: string): string {
     ? brandScopedPath
     : `/${brandScopedPath}`;
 
-  return isBrandOnlySettingsPath(path) || isBrandOnlyConnectorsHref(path)
+  return isBrandOnlySettingsPath(path) || isBrandSettingsModalHref(path)
     ? APP_ROUTES.SETTINGS.BRANDS
     : path;
 }

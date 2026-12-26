@@ -496,8 +496,7 @@ export function ModalOrganizationScopeProvider({
 }
 
 /**
- * Surfaces read and write failures per organization inside the Settings and
- * Connectors modals when "All organizations" scope is active (#12762).
+ * Surfaces read and write failures per organization inside the Settings modal when "All organizations" scope is active (#12762).
  */
 export function MultiOrgScopeBanner(): ReactElement | null {
   const translate = useTranslations('common.settings.multiOrg');

@@ -11,6 +11,7 @@ export const SETTINGS_MODAL_PAGE_IDS: Record<
   readonly string[]
 > = {
   brand: [
+    'accounts',
     'agent',
     'brand-kit',
     'knowledge',
@@ -18,23 +19,26 @@ export const SETTINGS_MODAL_PAGE_IDS: Record<
     'posting-sets',
     'profile',
     'publishing',
-    'readiness',
     'rss-sources',
     'skills',
     'usage',
   ],
   organization: [
+    'agent-connections',
     'agents',
+    'api-keys',
     'brands',
     'credits',
     'earnings',
     'general',
+    'integrations',
     'members',
     'memory',
     'modules',
     'referrals',
     'subscription',
     'usage',
+    'webhooks',
   ],
   personal: [
     'about',

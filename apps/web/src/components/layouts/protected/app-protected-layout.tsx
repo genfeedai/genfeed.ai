@@ -76,16 +76,10 @@ import { useAppProtectedLayout } from './useAppProtectedLayout';
 
 const TRAILING_SLASH_PATTERN = /\/$/;
 
-// Lazy: the modal pulls in the Connectors page catalogs, which stay out of the
-// eager layout graph. It renders nothing until `?connectors=` is in the URL.
 // The Connect account dialog opens alone from `?connect-account=`.
 const LazyConnectAccountDialogHost = dynamic(
   () =>
     import('@/features/connectors/connect-account/ConnectAccountDialogHost'),
-  { ssr: false },
-);
-const LazyConnectorsModal = dynamic(
-  () => import('@/features/connectors/modal/ConnectorsModal'),
   { ssr: false },
 );
 
@@ -268,7 +262,7 @@ function AppLayoutWithDynamicMenu({
 
   // The open page's own menu. The sidebar shows it in place of the threads.
   const moduleMenu = useMemo(() => {
-    // A page that belongs to no app (Apps, Connectors, a platform's page) has
+    // A page that belongs to no app (Apps, a platform's page) has
     // no menu of its own, so the threads stay instead of another app's menu.
     if (
       currentApp === 'workspace' &&
@@ -587,7 +581,6 @@ function AppLayoutWithDynamicMenu({
         <SettingsCommandsBridge currentApp={currentApp} />
         <PageCommandsBridge>{guardedMainLayout}</PageCommandsBridge>
         <GlobalTaskComposer />
-        <LazyConnectorsModal />
         <LazySettingsModal />
         <LazyAgentResultModal />
         <LazyConnectAccountDialogHost />

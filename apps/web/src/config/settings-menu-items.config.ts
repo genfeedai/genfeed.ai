@@ -21,21 +21,29 @@ import {
   Grip,
   HandHeart,
   IdCard,
+  Key,
   Link,
   LockKeyhole,
   Palette,
+  PlugZap,
   Settings,
+  Share2,
   Smile,
-  Thermometer,
   User,
   Users,
   Wallet,
+  Webhook,
 } from 'lucide-react';
 
 // Brand settings resolve against the current brandSlug via the sidebar's
 // `prefixHref`. Shared route constants cover paths used outside this menu.
 /** Which settings context the sidebar is rendering. */
 export type SettingsScope = SettingsSurface;
+
+export interface SettingsMenuItem extends MenuItemConfig {
+  /** The page's id in the Settings modal, for a page with no route (`href`). */
+  modalPage?: string;
+}
 
 export interface BuildSettingsMenuItemsParams {
   /**
@@ -58,11 +66,10 @@ export interface BuildSettingsMenuItemsParams {
 /**
  * Menu grouping rules (keep meaningful headers per scope):
  * - Never add a top-level "Settings" shell label — the route/scope already says that.
- * - Org: Organization (who/what + Agents defaults) · Billing (money).
- *   Connections (agents, channels, providers, keys, webhooks) live on the
- *   Connectors page, not in Settings.
- * - Brand: Brand (public + identity) · Automation (how content runs) ·
- *   Billing (cost attribution)
+ * - Org: Organization (who/what) · AI (models, agent policies, memory) ·
+ *   Connections (agents, providers, keys, webhooks) · Billing (money).
+ * - Brand: Brand (public + identity) · Channels (accounts and how they
+ *   publish) · Agent · Usage (cost attribution)
  * - Personal: Account (Personal, Notifications, Chat, Progress, Help, and
  *   Desktop in the Desktop app).
  *
@@ -75,8 +82,8 @@ export interface BuildSettingsMenuItemsParams {
  *   `/settings/agents` and keeps the existing slug.
  */
 
-function buildPersonalMenuItems(isDesktop: boolean): MenuItemConfig[] {
-  const desktopItems: MenuItemConfig[] = isDesktop
+function buildPersonalMenuItems(isDesktop: boolean): SettingsMenuItem[] {
+  const desktopItems: SettingsMenuItem[] = isDesktop
     ? [
         {
           group: 'Account',
@@ -138,7 +145,7 @@ function buildPersonalMenuItems(isDesktop: boolean): MenuItemConfig[] {
 function buildOrganizationMenuItems(
   isEnterprise: boolean,
   showCredits: boolean,
-): MenuItemConfig[] {
+): SettingsMenuItem[] {
   return [
     {
       group: 'Organization',
@@ -176,7 +183,7 @@ function buildOrganizationMenuItems(
     },
     {
       // Org model catalog + defaults for the studio prompt bar.
-      group: 'Organization',
+      group: 'AI',
       href: APP_ROUTES.SETTINGS.MODELS,
       hrefScope: 'organization',
       label: 'Models',
@@ -185,7 +192,7 @@ function buildOrganizationMenuItems(
     },
     {
       // Org agent/automation defaults (reply style, autonomy, credit caps).
-      group: 'Organization',
+      group: 'AI',
       href: APP_ROUTES.SETTINGS.AGENTS,
       hrefScope: 'organization',
       label: 'Agent policies',
@@ -195,7 +202,7 @@ function buildOrganizationMenuItems(
     ...(isEnterprise
       ? [
           {
-            group: 'Organization',
+            group: 'AI',
             href: APP_ROUTES.SETTINGS.MEMORY,
             hrefScope: 'organization' as const,
             label: 'Memory',
@@ -204,6 +211,38 @@ function buildOrganizationMenuItems(
           },
         ]
       : []),
+    {
+      group: 'Connections',
+      hrefScope: 'organization',
+      label: 'Agent connections',
+      modalPage: 'agent-connections',
+      outline: Bot,
+      solid: Bot,
+    },
+    {
+      group: 'Connections',
+      hrefScope: 'organization',
+      label: 'Integrations',
+      modalPage: 'integrations',
+      outline: PlugZap,
+      solid: PlugZap,
+    },
+    {
+      group: 'Connections',
+      hrefScope: 'organization',
+      label: 'API keys',
+      modalPage: 'api-keys',
+      outline: Key,
+      solid: Key,
+    },
+    {
+      group: 'Connections',
+      hrefScope: 'organization',
+      label: 'Webhooks',
+      modalPage: 'webhooks',
+      outline: Webhook,
+      solid: Webhook,
+    },
     // Billing is a sidebar group header only — pages live under it.
     ...(showCredits
       ? [
@@ -256,7 +295,7 @@ function buildOrganizationMenuItems(
   ];
 }
 
-function buildBrandMenuItems(): MenuItemConfig[] {
+function buildBrandMenuItems(): SettingsMenuItem[] {
   return [
     {
       group: 'Brand',
@@ -292,15 +331,15 @@ function buildBrandMenuItems(): MenuItemConfig[] {
       solid: BookText,
     },
     {
-      group: 'Automation',
-      href: APP_ROUTES.SETTINGS.AGENT,
+      group: 'Channels',
       hrefScope: 'brand',
-      label: 'Agent settings',
-      outline: Bot,
-      solid: Bot,
+      label: 'Accounts',
+      modalPage: 'accounts',
+      outline: Share2,
+      solid: Share2,
     },
     {
-      group: 'Automation',
+      group: 'Channels',
       href: APP_ROUTES.SETTINGS.PUBLISHING,
       hrefScope: 'brand',
       label: 'Publishing',
@@ -308,7 +347,7 @@ function buildBrandMenuItems(): MenuItemConfig[] {
       solid: CalendarDays,
     },
     {
-      group: 'Automation',
+      group: 'Channels',
       href: APP_ROUTES.SETTINGS.POSTING_SETS,
       hrefScope: 'brand',
       label: 'Posting sets',
@@ -316,7 +355,7 @@ function buildBrandMenuItems(): MenuItemConfig[] {
       solid: Copy,
     },
     {
-      group: 'Automation',
+      group: 'Channels',
       href: APP_ROUTES.SETTINGS.RSS_SOURCES,
       hrefScope: 'brand',
       label: 'RSS sources',
@@ -324,15 +363,15 @@ function buildBrandMenuItems(): MenuItemConfig[] {
       solid: Captions,
     },
     {
-      group: 'Automation',
-      href: APP_ROUTES.SETTINGS.READINESS,
+      group: 'Agent',
+      href: APP_ROUTES.SETTINGS.AGENT,
       hrefScope: 'brand',
-      label: 'Readiness',
-      outline: Thermometer,
-      solid: Thermometer,
+      label: 'Agent settings',
+      outline: Bot,
+      solid: Bot,
     },
     {
-      group: 'Automation',
+      group: 'Agent',
       href: APP_ROUTES.SETTINGS.SKILLS,
       hrefScope: 'brand',
       label: 'Skills',
@@ -354,7 +393,7 @@ function buildBrandMenuItems(): MenuItemConfig[] {
  * Sidebar group headers collapse when the group's first item carries
  * `isCollapsible`. A scope with a single group has nothing to fold away.
  */
-function withCollapsibleGroups(items: MenuItemConfig[]): MenuItemConfig[] {
+function withCollapsibleGroups(items: SettingsMenuItem[]): SettingsMenuItem[] {
   const groups = new Set(items.map((item) => item.group));
   if (groups.size < 2) return items;
   const seen = new Set<string | undefined>();
@@ -375,7 +414,7 @@ export function buildSettingsMenuItems({
   isEnterprise = false,
   showCredits = true,
   isDesktop = false,
-}: BuildSettingsMenuItemsParams): MenuItemConfig[] {
+}: BuildSettingsMenuItemsParams): SettingsMenuItem[] {
   if (scope === 'brand') {
     return withCollapsibleGroups(buildBrandMenuItems());
   }

@@ -529,7 +529,7 @@ describe('OperationalHomeContent', () => {
       within(accounts).getByRole('link', { name: 'Connect account' }),
     ).toHaveAttribute(
       'href',
-      '/acme/moonrise/workspace/overview?connectors=socials',
+      '/acme/moonrise/workspace/overview?settings=brand%2Faccounts',
     );
   });
 
@@ -984,7 +984,7 @@ describe('OperationalHomeContent', () => {
     );
     expect(queue.getByRole('link', { name: 'Reconnect' })).toHaveAttribute(
       'href',
-      '/acme/moonrise/workspace/overview?connectors=socials',
+      '/acme/moonrise/workspace/overview?settings=brand%2Faccounts',
     );
   });
 

@@ -1,6 +1,6 @@
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type { Page, Route } from '@playwright/test';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
@@ -22,7 +22,9 @@ import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
  * CRITICAL: All tests use mocked API responses.
  * No real backend calls occur during tests.
  */
-const CONNECTED_ACCOUNTS_ROUTE = brandPath(getConnectorsLandingPath('socials'));
+const CONNECTED_ACCOUNTS_ROUTE = brandPath(
+  getSettingsLandingPath('brand/accounts'),
+);
 const MESSAGES_ROUTE = brandPath(APP_ROUTES.MESSAGES.ROOT);
 
 const OLD_GRANT_X_ACCOUNT = {
@@ -147,15 +149,13 @@ test.describe('Reconnect X to enable DMs', () => {
       .getByRole('row')
       .filter({ hasText: '@shipshitdev' });
 
-    // Status is icon-only: the DM warning is a button named by its tooltip.
-    await expect(
-      oldGrantRow.getByRole('button', { name: 'DMs need reconnect' }),
-    ).toBeVisible();
-    await expect(
-      dmGrantRow.getByRole('button', { name: 'DMs need reconnect' }),
-    ).toHaveCount(0);
+    await expect(oldGrantRow.getByText('DMs need reconnect')).toBeVisible();
+    await expect(dmGrantRow.getByText('DMs need reconnect')).toHaveCount(0);
 
     await oldGrantRow.getByText('@genfeedai').click();
+    await authenticatedPage
+      .getByRole('button', { name: 'Account settings' })
+      .click();
 
     await expect(
       authenticatedPage.getByText('Reconnect X to enable DMs'),

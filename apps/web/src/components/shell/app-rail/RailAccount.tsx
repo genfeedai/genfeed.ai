@@ -4,15 +4,12 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthUser } from '@genfeedai/hooks/auth/use-auth-user/use-auth-user';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import { Plug } from 'lucide-react';
-import { useTranslations } from 'next-intl';
 import UserDropdown from '@/components/menus/user-dropdown/UserDropdown';
 import { useSidebarClose } from '@/components/shell/app-sidebar/sidebar-close.context';
 import AccountCredits from '@/components/topbars/credits-bar/AccountCredits';
-import { useConnectorsModal } from '@/features/connectors/modal/use-connectors-modal';
 import { useSettingsModal } from '@/features/settings/modal/use-settings-modal';
 import type { AccountAdminLink } from '@/props/ui/app-sidebar.props';
-import RailAccountFrame, { RailLink } from './RailAccountFrame';
+import RailAccountFrame from './RailAccountFrame';
 
 function resolveDisplayName(
   fullName: string | null | undefined,
@@ -46,8 +43,6 @@ interface RailAccountProps {
 interface RailAccountAvatarProps {
   admin?: AccountAdminLink;
   isOnboarding?: boolean;
-  /** Puts Connectors in the account menu. */
-  onOpenConnectors?: () => void;
   showName?: boolean;
   side: 'bottom' | 'right' | 'top';
 }
@@ -60,7 +55,6 @@ interface RailAccountAvatarProps {
 export function RailAccountAvatar({
   admin,
   isOnboarding = false,
-  onOpenConnectors,
   showName = false,
   side,
 }: RailAccountAvatarProps) {
@@ -80,7 +74,6 @@ export function RailAccountAvatar({
         credits={<AccountCredits />}
         imageUrl={user.imageUrl}
         isOnboarding={isOnboarding}
-        onOpenConnectors={onOpenConnectors}
         showName={showName}
         side={side}
         userName={resolveDisplayName(
@@ -95,13 +88,10 @@ export function RailAccountAvatar({
 }
 
 /**
- * Bottom of the app rail, Codex-style: Connectors, Settings and the signed-in
- * avatar. The Apps page is linked from the More menu's header. Connectors is where
- * everything a workspace connects lives (a brand's social accounts, agents, AI
- * providers, API keys, webhooks). The avatar opens
- * the account menu. During onboarding every link shows but stays off; only the
- * avatar menu (Sign out) works. In a `row` the account comes first, with its
- * name, its menu holds Connectors, and only Settings keeps an icon.
+ * Bottom of the app rail, Codex-style: Settings and the signed-in avatar. The
+ * Apps page is linked from the More menu's header. The avatar opens the account
+ * menu. During onboarding every link shows but stays off; only the avatar menu
+ * (Sign out) works. In a `row` the account comes first, with its name.
  */
 export default function RailAccount({
   admin,
@@ -110,18 +100,9 @@ export default function RailAccount({
 }: RailAccountProps = {}) {
   const isRow = orientation === 'row';
   const side = isRow ? 'top' : 'right';
-  const translate = useTranslations('common.appRail');
-  const { brandSlug, orgSlug } = useOrgUrl();
-  const connectors = useConnectorsModal();
+  const { orgSlug } = useOrgUrl();
   const settings = useSettingsModal();
   const closeSidebar = useSidebarClose();
-  // Socials are a brand's own accounts: Connectors opens on them once a brand is
-  // in scope, and on Agents at organization scope, where Socials has no section.
-  const hasBrandScope = Boolean(brandSlug);
-  const openConnectors = () => {
-    connectors.open(hasBrandScope ? 'socials' : 'agents');
-    closeSidebar?.();
-  };
 
   return (
     <RailAccountFrame
@@ -137,20 +118,10 @@ export default function RailAccount({
           <RailAccountAvatar
             admin={admin}
             isOnboarding={isOnboarding}
-            onOpenConnectors={openConnectors}
             showName
             side={side}
           />
-        ) : (
-          <RailLink
-            isDisabled={isOnboarding}
-            icon={Plug}
-            isActive={connectors.section !== null}
-            label={translate('connectors')}
-            onClick={openConnectors}
-            testId="app-rail-connectors"
-          />
-        )
+        ) : undefined
       }
       end={
         isRow ? null : (

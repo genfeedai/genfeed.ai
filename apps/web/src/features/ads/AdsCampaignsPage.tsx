@@ -41,7 +41,7 @@ import {
   useAdAccounts,
   useAdsManagerData,
 } from '@/features/ads/use-ads-manager-data';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 
 /** The campaigns, ad sets and ads a brand already runs, with their results. */
@@ -62,7 +62,7 @@ export default function AdsCampaignsPage() {
     new URLSearchParams(currentQuery),
   );
   const { search, setSearch } = useAdminSearchParam();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
 
   const datePreset =
     ADS_DATE_RANGES.find((range) => range === location.range) ??
@@ -159,7 +159,7 @@ export default function AdsCampaignsPage() {
         <EmptyState
           action={{
             label: translate('connect.action'),
-            onClick: () => router.push(connectorsHref('socials')),
+            onClick: () => router.push(settingsModalHref('brand/accounts')),
           }}
           description={translate('connect.description')}
           icon={Megaphone}

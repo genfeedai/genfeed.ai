@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
 import {
   cleanup,
   fireEvent,
@@ -8,10 +9,14 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { SettingsModalTrail } from './settings-modal-trail.context';
 
 const modal = vi.hoisted(() => ({
   hasModules: false,
+  hasSelectedRow: false,
+  hasSubPage: false,
   close: vi.fn(),
+  onBack: vi.fn(),
   pageId: 'organization/general' as string | null,
   select: vi.fn(),
 }));
@@ -114,6 +119,32 @@ vi.mock('./OrganizationSettingsPages', () => ({
     <div data-testid="page-stub">{`organization:${page}`}</div>
   ),
 }));
+vi.mock('./ConnectionSettingsPages', () => ({
+  default: ({ page }: { page: string }) => (
+    <>
+      <div data-testid="page-stub">{`connection:${page}`}</div>
+      {modal.hasSubPage ? (
+        <SettingsModalTrail
+          onBack={modal.onBack}
+          trail={[{ label: 'New key' }]}
+        />
+      ) : null}
+      {modal.hasSelectedRow ? (
+        <ContextSidebarPanel
+          onClose={vi.fn()}
+          selection={{
+            id: 'row-1',
+            kind: 'account',
+            origin: 'user',
+            title: 'Genfeed',
+          }}
+        >
+          <p>Row detail</p>
+        </ContextSidebarPanel>
+      ) : null}
+    </>
+  ),
+}));
 vi.mock('./PersonalSettingsPages', () => ({
   default: ({ page }: { page: string }) => (
     <div data-testid="page-stub">{`personal:${page}`}</div>
@@ -132,6 +163,9 @@ import SettingsModal from './SettingsModal';
 describe('SettingsModal', () => {
   beforeEach(() => {
     modal.hasModules = false;
+    modal.hasSelectedRow = false;
+    modal.hasSubPage = false;
+    modal.onBack.mockReset();
     modal.close.mockReset();
     modal.select.mockReset();
     modal.pageId = 'organization/general';
@@ -319,6 +353,63 @@ describe('SettingsModal', () => {
     ).toBeNull();
   });
 
+  it.each(['agent-connections', 'api-keys', 'integrations', 'webhooks'])(
+    'shows what the organization connects on its own page: %s',
+    async (page) => {
+      modal.pageId = `organization/${page}`;
+      render(<SettingsModal />);
+
+      expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+        `connection:${page}`,
+      );
+      expect(menu().getByText('Connections')).toBeInTheDocument();
+    },
+  );
+
+  it("lists a brand's accounts with its other pages", async () => {
+    modal.pageId = 'brand/accounts';
+    render(<SettingsModal />);
+
+    expect((await screen.findByTestId('page-stub')).textContent).toBe(
+      'brand:accounts',
+    );
+    expect(screen.getByTestId('settings-modal-title')).toHaveTextContent(
+      'Accounts',
+    );
+  });
+
+  it("names a page's own page in the header and goes back from the page crumb", async () => {
+    modal.pageId = 'organization/api-keys';
+    modal.hasSubPage = true;
+    render(<SettingsModal />);
+    await screen.findByTestId('page-stub');
+
+    const trail = within(
+      within(screen.getByTestId('settings-modal-header')).getByTestId(
+        'settings-modal-trail',
+      ),
+    );
+    expect(trail.getByText('New key')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('settings-modal-trail')).toHaveTextContent(
+      'API keys/New key',
+    );
+    fireEvent.click(trail.getByRole('button', { name: 'API keys' }));
+    expect(modal.onBack).toHaveBeenCalled();
+  });
+
+  it('shows the detail of a selected row inside the modal, not behind it', async () => {
+    modal.pageId = 'organization/webhooks';
+    modal.hasSelectedRow = true;
+    render(<SettingsModal />);
+    await screen.findByTestId('page-stub');
+
+    expect(
+      within(screen.getByTestId('settings-modal-sidebar')).getByText(
+        'Row detail',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('switches page from the menu', () => {
     render(<SettingsModal />);
 
@@ -439,6 +530,10 @@ describe('SettingsModal', () => {
 
     expect(menu().getByRole('button', { name: 'General' })).toBeInTheDocument();
     expect(menu().queryByRole('button', { name: 'Members' })).toBeNull();
+    expect(menu().queryByRole('button', { name: 'API keys' })).toBeNull();
+    expect(
+      menu().getByRole('button', { name: 'Webhooks' }),
+    ).toBeInTheDocument();
     expect(await screen.findByTestId('page-stub')).toHaveTextContent(
       /^organization:general$/,
     );

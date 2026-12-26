@@ -8,7 +8,7 @@ import { SettingsPage } from '../../pages/settings.page';
 import { brandPath, orgPath } from '../../utils/app-chrome';
 
 /**
- * Settings opens as a modal over the page, like Connectors: a titled bar, a
+ * Settings opens as a modal over the page: a titled bar, a
  * menu with the scope's name, a search field and its pages, and the open page
  * named in the page title. One gear opens one scope: the organization's gear
  * its organization pages, the avatar menu the account pages. The modal never
