@@ -704,14 +704,7 @@ async function engineRun(
 
 describe('A2/A3 actual typed templates, converter and engine contracts', () => {
   afterEach(() => vi.useRealTimers());
-  it('versions only reconcile/checkpoint and preserves schedule and all four older templates', () => {
-    const changed = CONTENT_LEARNING_WORKFLOW_TEMPLATES.filter(
-      (item) => item.version === 2,
-    );
-    expect(changed.map((item) => item.id)).toEqual([
-      CONTENT_LEARNING_ACTION_IDS.RECONCILE,
-      CONTENT_LEARNING_ACTION_IDS.CHECKPOINT,
-    ]);
+  it('versions every template and preserves its schedule', () => {
     for (const template of CONTENT_LEARNING_WORKFLOW_TEMPLATES) {
       if (template.id === CONTENT_LEARNING_ACTION_IDS.RECONCILE)
         expect(template).toMatchObject({
@@ -720,21 +713,36 @@ describe('A2/A3 actual typed templates, converter and engine contracts', () => {
         });
       else if (template.id === CONTENT_LEARNING_ACTION_IDS.RETENTION)
         expect(template).toMatchObject({
-          version: 1,
           schedule: '20 3 * * *',
           isScheduleEnabled: true,
         });
       else expect(template.isScheduleEnabled).toBe(false);
-      if (template.version === 2) {
-        expect(template.changeSummary).toBe(
-          'Refresh committed learning evidence through bounded account and scope pages.',
-        );
-        expect(template.nodes?.[0]?.data).toMatchObject({
-          config: { parameters: {} },
-        });
-        expect(JSON.stringify(template.nodes)).not.toContain('{{inputs.');
-      } else expect(template.version).toBe(1);
+      expect(template.version).toBe(2);
+      expect(template.nodes?.[0]?.data).toMatchObject({
+        config: { parameters: {} },
+      });
+      expect(JSON.stringify(template.nodes)).not.toContain('{{inputs.');
     }
+  });
+  it.each([
+    [
+      CONTENT_LEARNING_ACTION_IDS.ACCOUNT_REBUILD,
+      { credentialId: 'credential', scopeKey: 'scope' },
+    ],
+    [CONTENT_LEARNING_ACTION_IDS.DATASET_TRAIN, { operationId: 'operation' }],
+    [CONTENT_LEARNING_ACTION_IDS.EVALUATE, { operationId: 'operation' }],
+  ])('hands %s the queued values, not placeholder text', async (id, values) => {
+    const run = await engineRun(
+      id,
+      values,
+      undefined,
+      {},
+      {
+        status: 'completed',
+      },
+    );
+    expect(run.result.status).toBe('completed');
+    expect(run.inputsSeen).toEqual([values]);
   });
   it('keeps absent optional values absent and false/zero typed through the real engine into actual reconcile', async () => {
     const absent = await engineRun(CONTENT_LEARNING_ACTION_IDS.RECONCILE);
@@ -834,9 +842,8 @@ describe('A2/A3 actual typed templates, converter and engine contracts', () => {
     f.prisma.contentLearningRun.findFirst.mockResolvedValue(null);
     const run = await engineRun(
       CONTENT_LEARNING_ACTION_IDS.DATASET_TRAIN,
-      {},
-      f,
       { operationId: 'operation' },
+      f,
     );
     expect(run.result.status).toBe('completed');
     expect(run.result.nodeResults.get('learning-action')?.output).toEqual({
