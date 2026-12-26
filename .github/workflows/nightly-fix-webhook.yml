@@ -3,6 +3,7 @@ name: Nightly Fix Webhook
 # Tells a fix task that a test run on master ended red, so it starts when the run is over instead of
 # at a guessed time. Scheduled suites go to the nightly fix task, Master Merge Check goes to the
 # release task. Sends run identifiers only: the task reads the rest from GitHub.
+# `workflow.name` tells them apart: `workflow_run.name` is the run name, which can carry the SHA.
 on:
   workflow_run:
     workflows: [E2E Tests, Nightly Playwright Full Tier, Full Suite, Master Merge Check]
@@ -35,7 +36,7 @@ jobs:
       ((github.event.workflow_run.event == 'schedule' &&
       github.event.workflow_run.conclusion != 'success') ||
       (github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.name == 'Master Merge Check' &&
+      github.event.workflow.name == 'Master Merge Check' &&
       contains(fromJSON('["failure", "timed_out", "startup_failure"]'),
       github.event.workflow_run.conclusion))))
     runs-on: ubuntu-latest
@@ -46,7 +47,7 @@ jobs:
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || format('manual-{0}', github.run_id) }}
           RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
           WEBHOOK_URL: >-
-            ${{ (inputs.task == 'master' || github.event.workflow_run.name == 'Master Merge Check')
+            ${{ (inputs.task == 'master' || github.event.workflow.name == 'Master Merge Check')
             && secrets.MASTER_CHECK_WEBHOOK_URL || secrets.NIGHTLY_FIX_WEBHOOK_URL }}
         run: |
           set -euo pipefail
