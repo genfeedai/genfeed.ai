@@ -585,7 +585,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
       outputSchema: objectOutput(
         {
           avgEngagementRate: NUMBER_SCHEMA,
-          bestPlatform: nullableSchema(STRING_SCHEMA),
+          bestPlatform: STRING_SCHEMA,
           bestPostingTimes: arraySchema(
             closedObjectSchema(
               {
@@ -603,10 +603,11 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
           weekOverWeekDirection: enumSchema(['up', 'down', 'stable']),
           worstTopics: arraySchema(STRING_SCHEMA),
         },
-        // `releaseEvidence` is emitted only when the run analyzed a release.
+        // `releaseEvidence` is emitted only when the run analyzed a release, and
+        // `bestPlatform` only when a platform has engagement data: it feeds the
+        // text-only `platform` handle, so a missing one leaves that edge closed.
         [
           'avgEngagementRate',
-          'bestPlatform',
           'bestPostingTimes',
           'topHooks',
           'topTopics',
@@ -1230,6 +1231,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         audio: objectOutput({
           id: STRING_SCHEMA,
           audioUrl: STRING_SCHEMA,
+          duration: NUMBER_SCHEMA,
           status: STRING_SCHEMA,
         }),
         reviewRequired: { const: true, type: 'boolean' },
@@ -1326,9 +1328,18 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
             subject: STRING_SCHEMA,
             to: STRING_SCHEMA,
           }),
-          objectOutput({
-            skipped: { const: true, type: 'boolean' },
-          }),
+          // `reason` feeds `sendEmail`; the filter settings explain an
+          // empty digest and are set only when nothing met them.
+          objectOutput(
+            {
+              minViralScore: NUMBER_SCHEMA,
+              platforms: arraySchema(STRING_SCHEMA),
+              reason: STRING_SCHEMA,
+              skipped: { const: true, type: 'boolean' },
+              sourceTopicCount: INTEGER_SCHEMA,
+            },
+            ['reason', 'skipped'],
+          ),
         ],
       },
     },

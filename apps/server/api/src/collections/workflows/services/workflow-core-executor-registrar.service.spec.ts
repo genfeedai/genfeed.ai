@@ -51,6 +51,41 @@ describe('WorkflowCoreExecutorRegistrarService', () => {
     expect(registered).toContain('analyticsFeedback');
   });
 
+  it('completes analyticsFeedback for a brand with no platform data', async () => {
+    const engine = new WorkflowEngine();
+    new WorkflowCoreExecutorRegistrarService(
+      new WorkflowEngineExecutorHelperService({} as never),
+      logger,
+      { findOne: async () => null } as never,
+      {
+        getWeeklySummary: async () => ({
+          avgEngagementByPlatform: [],
+          bestPostingTimes: [],
+          topHooks: [],
+          topPerformers: [],
+          weekOverWeekTrend: { direction: 'stable', percentageChange: 0 },
+          worstPerformers: [],
+        }),
+      } as never,
+    ).register(engine);
+    const node = createExecutableActionNode({
+      actionId: 'analyticsFeedback',
+      parameters: { brandId: 'brand-1' },
+      id: 'analytics-feedback',
+    });
+
+    // The registered executor validates its output against the closed contract.
+    const output = await engine.getExecutor(node.type)?.(node, new Map(), {
+      organizationId: 'org-1',
+      runId: 'run-1',
+      userId: 'user-1',
+      workflowId: 'workflow-1',
+    } as never);
+
+    // No platform means no key, so the edge into `platform` stays closed.
+    expect(output).not.toHaveProperty('bestPlatform');
+  });
+
   it('skips brand-scoped executors when BrandsService is absent', () => {
     const registered = register(undefined);
 

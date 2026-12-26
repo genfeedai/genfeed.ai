@@ -751,7 +751,7 @@ export class SourcePostsService {
       ...post.ingredientLinks.map((link) => link.ingredient.id),
       ingredientId,
     ]);
-    const updated = await this.db.post.update({
+    await this.db.post.update({
       data: {
         category: 'IMAGE',
         ingredientLinks: replacePostIngredientLinks(Array.from(ingredientIds)),
@@ -762,12 +762,8 @@ export class SourcePostsService {
       }),
     });
 
-    return {
-      ingredientId,
-      post: updated,
-      postId,
-      status: 'attached',
-    };
+    // The action returns ids only; the post row stays server-side.
+    return { ingredientId, postId };
   }
 
   private buildScopedWhere(

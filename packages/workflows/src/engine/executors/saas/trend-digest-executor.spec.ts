@@ -1,4 +1,6 @@
+import { getActionDefinition } from '@genfeedai/actions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { compileActionContract } from '../../validation/action-contract';
 import type { ExecutionContext } from '../../execution/engine';
 import type { ExecutableNode } from '../../types';
 import type { ExecutorInput } from '../base-executor';
@@ -13,6 +15,20 @@ import {
   type TrendDigestReadyOutput,
   type TrendDigestSkippedOutput,
 } from './trend-digest-executor';
+
+function assertOutputContract(output: unknown): void {
+  const action = getActionDefinition('trendDigest');
+  if (!action) throw new Error('Missing action trendDigest');
+  compileActionContract('trendDigest', {
+    inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+    outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+  }).validateOutput(output, {
+    nodeId: 'node',
+    runId: 'run',
+    workflowId: 'workflow',
+    workflowVersionId: 'version',
+  });
+}
 
 const SAMPLE_TRENDS: TrendDigestEntry[] = [
   { platform: 'tiktok', topic: 'Dancing cats', type: 'video', viralScore: 92 },
@@ -115,6 +131,28 @@ describe('TrendDigestExecutor', () => {
     await executor.execute(makeInput());
     const key = mocks.idempotencyGuard.mock.calls[0]?.[0] as string;
     expect(key).toMatch(/^workflow-digest:wf-1:\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it.each([
+    [
+      'a bare skip',
+      () => mocks.ownerResolver.mockResolvedValueOnce({ email: null }),
+    ],
+    [
+      'a filtered skip',
+      () =>
+        mocks.trendsProvider.mockResolvedValueOnce({
+          sourceTopicCount: 50,
+          trends: [],
+        }),
+    ],
+    ['a ready digest', () => undefined],
+  ])('returns %s that the action contract accepts', async (_label, arrange) => {
+    arrange();
+
+    const result = await executor.execute(makeInput({ creditCost: 5 }));
+
+    assertOutputContract(result.data);
   });
 
   it('skips with no-owner-email and never acquires the marker', async () => {

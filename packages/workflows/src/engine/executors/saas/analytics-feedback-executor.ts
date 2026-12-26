@@ -14,7 +14,7 @@ export interface AnalyticsFeedbackOutput {
   topTopics: string[];
   topHooks: string[];
   worstTopics: string[];
-  bestPlatform: string | null;
+  bestPlatform?: string;
   avgEngagementRate: number;
   weekOverWeekDirection: 'up' | 'down' | 'stable';
   weekOverWeekChange: number;
@@ -145,7 +145,6 @@ export class AnalyticsFeedbackExecutor extends BaseExecutor {
       return {
         data: {
           avgEngagementRate: 0,
-          bestPlatform: null,
           bestPostingTimes: [],
           topHooks: [],
           topTopics: [],

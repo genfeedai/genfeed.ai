@@ -1,3 +1,5 @@
+import { getActionDefinition } from '@genfeedai/actions';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import {
   IN_APP_CALLERS,
@@ -28,6 +30,20 @@ import {
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+
+function assertOutputContract(output: unknown): void {
+  const action = getActionDefinition('attachPostIngredient');
+  if (!action) throw new Error('Missing action attachPostIngredient');
+  compileActionContract('attachPostIngredient', {
+    inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+    outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+  }).validateOutput(output, {
+    nodeId: 'node',
+    runId: 'run',
+    workflowId: 'workflow',
+    workflowVersionId: 'version',
+  });
+}
 
 vi.mock(
   '@api/collections/outliers/services/native-source-exposure-observation.util',
@@ -944,9 +960,17 @@ describe('SourcePostsService', () => {
     ingredient.findFirst.mockResolvedValue({ id: 'new-ingredient' });
     post.update.mockResolvedValue({ id: 'post-1' });
 
-    await service.attachIngredientToPost('post-1', 'new-ingredient', {
-      brandId: 'brand-1',
-      organizationId: 'org-1',
+    const attached = await service.attachIngredientToPost(
+      'post-1',
+      'new-ingredient',
+      { brandId: 'brand-1', organizationId: 'org-1' },
+    );
+
+    // The closed contract refuses the post row, so only ids leave the service.
+    assertOutputContract(attached);
+    expect(attached).toEqual({
+      ingredientId: 'new-ingredient',
+      postId: 'post-1',
     });
 
     expect(post.findFirst).toHaveBeenCalledWith(

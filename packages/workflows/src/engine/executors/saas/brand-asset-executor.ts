@@ -90,6 +90,10 @@ export class BrandAssetExecutor extends BaseExecutor {
 
     const isMultiple = assetType === 'references';
 
+    if (!isMultiple && !result.url) {
+      throw new Error(`Brand ${brandId} has no ${assetType}`);
+    }
+
     return {
       data: isMultiple ? result.urls : result.url,
       metadata: {
