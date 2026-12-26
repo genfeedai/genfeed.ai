@@ -1,5 +1,6 @@
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 
 // Real, schema-derived getModelMeta/PRISMA_MODEL_METADATA.Newsletter via the
 // light @genfeedai/prisma/testing subpath — no heavy PrismaClient/runtime
@@ -167,6 +168,57 @@ describe('NewslettersService (Prisma schema reconciliation)', () => {
     for (const [definition] of workflowRunner.registerWorkflow.mock.calls) {
       expect(definition).toMatchObject({ organizationModule: 'publishing' });
     }
+  });
+
+  it('passes a chosen model and model-written topics through the contracts', async () => {
+    service.onModuleInit();
+    const action = (id: string) =>
+      workflowRunner.registerAction.mock.calls.find(
+        ([actionId]) => actionId === id,
+      )?.[1];
+    const runtime = {
+      context: { organizationId: ctx.organizationId, userId: ctx.userId },
+    };
+
+    const load = actionContractFor('newsletter.load-draft-context');
+    const input = {
+      brandId: ctx.brandId,
+      dto: { model: 'openai/gpt-4o-mini', topic: 'Launch' },
+    };
+    load.validateInput(input);
+    const draft = await action('newsletter.load-draft-context')({
+      ...runtime,
+      input,
+    });
+    load.validateOutput(draft);
+    actionContractFor('newsletter.generate-draft').validateInput({
+      state: draft,
+    });
+
+    openRouterService.chatCompletion.mockResolvedValue({
+      choices: [
+        {
+          message: {
+            content: JSON.stringify([
+              { angle: 'a', hook: 'extra', reason: 'r', title: 't' },
+              { title: 'incomplete' },
+            ]),
+          },
+        },
+      ],
+    });
+    const topicState = await action('newsletter.load-topic-context')({
+      ...runtime,
+      input: { brandId: ctx.brandId, dto: {} },
+    });
+    actionContractFor('newsletter.load-topic-context').validateOutput(
+      topicState,
+    );
+    const topics = await action('newsletter.generate-topics')({
+      input: { state: topicState },
+    });
+    expect(topics).toEqual([{ angle: 'a', reason: 'r', title: 't' }]);
+    actionContractFor('newsletter.generate-topics').validateOutput(topics);
   });
 
   it('createScoped writes scalar FK keys, not legacy relation aliases', async () => {

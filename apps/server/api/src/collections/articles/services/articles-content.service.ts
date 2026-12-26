@@ -107,6 +107,13 @@ function toGeneratedArticleSlug(
   );
 }
 
+/** The model may write `null` or non-strings; the step contract takes labels only. */
+function toDraftTags(tags: unknown): { tags?: string[] } {
+  return Array.isArray(tags)
+    ? { tags: tags.filter((tag): tag is string => typeof tag === 'string') }
+    : {};
+}
+
 @Traced()
 @Injectable()
 export class ArticlesContentService {
@@ -458,7 +465,7 @@ export class ArticlesContentService {
           `article-${Date.now()}-${index}`,
         ),
         summary: generated.summary || '',
-        tags: generated.tags,
+        ...toDraftTags(generated.tags),
       };
     });
   }
@@ -491,7 +498,7 @@ export class ArticlesContentService {
             `x-article-${Date.now()}`,
           ),
           summary: response.summary || '',
-          tags: response.tags,
+          ...toDraftTags(response.tags),
         },
       ],
       wordCount,
