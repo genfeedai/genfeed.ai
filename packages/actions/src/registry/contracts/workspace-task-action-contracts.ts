@@ -1,11 +1,14 @@
+import { VoiceProvider } from '@genfeedai/contracts';
 import type { ActionJsonSchema } from '../../interfaces/action-definition.interface';
 import type { ActionContractSchemas } from './action-contract.interface';
 import {
   arraySchema,
   BOOLEAN_SCHEMA,
   closedObjectSchema,
+  enumSchema,
   JSON_DOCUMENT_SCHEMA,
   NUMBER_SCHEMA,
+  nullableSchema,
   STRING_SCHEMA,
 } from './schema-builders';
 
@@ -65,14 +68,49 @@ const LINKED_EXECUTIONS = closedObjectSchema(
   { executionIds: arraySchema(STRING_SCHEMA), taskId: STRING_SCHEMA },
   ['executionIds', 'taskId'],
 );
+const OWNERSHIP = enumSchema(['private', 'public'] as const);
+const HEYGEN_CONNECTION = closedObjectSchema(
+  {
+    credentialVersionId: STRING_SCHEMA,
+    kind: enumSchema(['byok', 'platform'] as const),
+    organizationId: STRING_SCHEMA,
+    provider: enumSchema(['heygen'] as const),
+  },
+  ['kind', 'organizationId', 'provider'],
+);
+const AVATAR_REF = closedObjectSchema(
+  {
+    connection: HEYGEN_CONNECTION,
+    groupId: nullableSchema(STRING_SCHEMA),
+    lookId: STRING_SCHEMA,
+    ownership: OWNERSHIP,
+    source: enumSchema(['heygen-look'] as const),
+  },
+  ['lookId', 'ownership'],
+);
+const VOICE_REF = closedObjectSchema(
+  {
+    connection: HEYGEN_CONNECTION,
+    externalVoiceId: STRING_SCHEMA,
+    internalVoiceId: STRING_SCHEMA,
+    label: STRING_SCHEMA,
+    ownership: OWNERSHIP,
+    preview: nullableSchema(STRING_SCHEMA),
+    provider: enumSchema(Object.values(VoiceProvider)),
+    source: enumSchema(['catalog', 'cloned'] as const),
+  },
+  ['provider', 'source'],
+);
 const GENERATION = closedObjectSchema(
   {
     avatarId: STRING_SCHEMA,
+    avatarRef: AVATAR_REF,
     clonedVoiceId: STRING_SCHEMA,
     heygenVoiceId: STRING_SCHEMA,
     text: STRING_SCHEMA,
     useIdentity: BOOLEAN_SCHEMA,
     voiceProvider: STRING_SCHEMA,
+    voiceRef: VOICE_REF,
   },
   ['text', 'useIdentity'],
 );
