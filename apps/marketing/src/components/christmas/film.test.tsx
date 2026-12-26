@@ -205,6 +205,24 @@ describe('Christmas film', () => {
     render(page);
     expect(funnel()).toEqual([]);
   });
+  it('holds Next while a photo picked after "no photo" converts', async () => {
+    vi.stubGlobal('createImageBitmap', () => new Promise(() => undefined));
+    render(page);
+    answerStory();
+    typeName('Mia');
+    next();
+    press(f('noPhoto'));
+    press(filmCopy('en').t('back'));
+    // The phone's history moves the step back a moment later.
+    const file = await screen.findByLabelText('Mia');
+    const nextButton = () =>
+      screen.getByRole('button', { name: filmCopy('en').t('next') });
+    expect(nextButton()).toBeEnabled();
+    fireEvent.change(file, {
+      target: { files: [photo('phone.tiff', 'image/tiff')] },
+    });
+    expect(nextButton()).toBeDisabled();
+  });
   it.each(['describe', 'together'])(
     'walks the questionnaire and requests a private poster with %s',
     async (mode) => {

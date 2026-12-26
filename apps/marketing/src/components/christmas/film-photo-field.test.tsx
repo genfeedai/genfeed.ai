@@ -97,4 +97,37 @@ describe('a film photo over the upload limit', () => {
     });
     expect(onChange.mock.calls.map(([{ file }]) => file)).toEqual([later]);
   });
+
+  it('drops a conversion still running when the step is left', async () => {
+    let finish: (bitmap: object) => void = () => {};
+    stubImageDecoding();
+    vi.stubGlobal(
+      'createImageBitmap',
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const onChange = vi.fn();
+    const onReject = vi.fn();
+    const { unmount } = render(
+      <FilmPhotoField
+        locale="en"
+        name="Mia"
+        photo={undefined}
+        onChange={onChange}
+        onPreparing={vi.fn()}
+        onReject={onReject}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Mia'), {
+      target: { files: [photoOf(PHOTO_MAX_BYTES + 1)] },
+    });
+    unmount();
+    await act(async () => {
+      finish({ close: vi.fn(), height: 3000, width: 4000 });
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onReject).not.toHaveBeenCalled();
+  });
 });

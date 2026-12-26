@@ -10,7 +10,7 @@ import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { Camera } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { PHOTO_TYPES } from './christmas-format';
 import {
   isUploadablePhoto,
@@ -47,15 +47,8 @@ export function FilmPhotoField({
   const t = flowCopy(locale);
   const input = useRef<HTMLInputElement>(null);
   // Converting takes a moment. Only the latest choice may arrive, and none
-  // after the buyer has left the step.
+  // after the buyer has left the step, which empties the input's ref.
   const selection = useRef(0);
-  // use-effect-audit: ignore drops a conversion still running at unmount
-  useEffect(
-    () => () => {
-      selection.current += 1;
-    },
-    [],
-  );
   async function choose(chosen: File | undefined) {
     // A cancelled picker keeps the photo that is there.
     if (!chosen) return;
@@ -66,7 +59,7 @@ export function FilmPhotoField({
       if (photo) URL.revokeObjectURL(photo.url);
       onPreparing();
       file = await preparePhoto(chosen);
-      if (turn !== selection.current) return;
+      if (turn !== selection.current || !input.current) return;
     }
     if (typeof file === 'string') return onReject(file);
     if (photo) URL.revokeObjectURL(photo.url);
