@@ -1248,9 +1248,10 @@ export const REQUIRED = {
 };
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 export class AcceptanceError extends Error {
-  constructor(code) {
+  constructor(code, detail) {
     super(code);
     this.code = code;
+    this.detail = detail;
   }
 }
 function requireThat(condition, code) {
@@ -2729,7 +2730,19 @@ export async function verifyVisualRuntimeProbe(capture, cwd, env, imageId) {
     'VISUAL_RUNTIME_PREREQUISITE',
   );
 }
-async function captureCommand(executable, args, cwd, env, timeoutMs = 15000) {
+/** A failure names the command, never its arguments: those can hold values. */
+export async function captureCommand(
+  executable,
+  args,
+  cwd,
+  env,
+  timeoutMs = 15000,
+) {
+  const failure = (reason) =>
+    new AcceptanceError(
+      'PREPARATION_FAILED',
+      `${path.basename(executable)} ${reason}`,
+    );
   const child = spawn(executable, args, {
     cwd,
     env,
@@ -2739,7 +2752,9 @@ async function captureCommand(executable, args, cwd, env, timeoutMs = 15000) {
   activeGroups.add(child.pid);
   let output = '';
   let size = 0;
+  let timedOut = false;
   const timer = setTimeout(() => {
+    timedOut = true;
     try {
       process.kill(-child.pid, 'SIGKILL');
     } catch {}
@@ -2755,14 +2770,13 @@ async function captureCommand(executable, args, cwd, env, timeoutMs = 15000) {
       }
     });
     child.stderr.resume();
-    child.once('error', () =>
-      reject(new AcceptanceError('PREPARATION_FAILED')),
-    );
-    child.once('close', (code) => {
+    child.once('error', () => reject(failure('did not start')));
+    child.once('close', (code, signal) => {
       activeGroups.delete(child.pid);
       clearTimeout(timer);
-      if (code !== 0 || size > 16384)
-        reject(new AcceptanceError('PREPARATION_FAILED'));
+      if (timedOut) reject(failure(`timed out after ${timeoutMs}ms`));
+      else if (size > 16384) reject(failure('printed more than 16384 bytes'));
+      else if (code !== 0) reject(failure(`exited with ${code ?? signal}`));
       else resolve(output.trim());
     });
   });
@@ -2968,6 +2982,29 @@ export function postgresClientInvocation(containerId, psqlArgs, credentials) {
     ],
     env: { PGPASSWORD: credentials.password },
   };
+}
+/**
+ * Asks over TCP. While the image initialises, a temporary server answers on
+ * the Unix socket only, then stops: a socket check passes too early.
+ */
+export async function waitForPostgres(exec, attempts = 60, delayMs = 1000) {
+  for (let index = 0; index < attempts; index++) {
+    try {
+      await exec([
+        'pg_isready',
+        '-h',
+        '127.0.0.1',
+        '-U',
+        'genfeed',
+        '-d',
+        'test',
+      ]);
+      return;
+    } catch {
+      requireThat(index < attempts - 1, 'SERVICE_NOT_READY');
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
 }
 async function persistIdentity(identity) {
   await atomicJson(path.join(identity.state, 'identity.json'), identity);
@@ -5473,28 +5510,14 @@ export async function execution(identity, env) {
         identity.resources[kind] = id;
         await persistIdentity(identity);
       }
-      for (let index = 0; index < 60; index++) {
-        try {
-          await capture(
-            'docker',
-            [
-              'exec',
-              identity.resources.postgres,
-              'pg_isready',
-              '-U',
-              'genfeed',
-              '-d',
-              'test',
-            ],
-            identity.repo,
-            privateEnv,
-          );
-          break;
-        } catch {
-          requireThat(index < 59, 'SERVICE_NOT_READY');
-          await new Promise((resolve) => setTimeout(resolve, 1000));
-        }
-      }
+      await waitForPostgres((args) =>
+        capture(
+          'docker',
+          ['exec', identity.resources.postgres, ...args],
+          identity.repo,
+          privateEnv,
+        ),
+      );
     } else if (identity.group !== 'visual-isolation') {
       identity.resources.postgres = serviceId(
         env.RUNTIME_ACCEPTANCE_POSTGRES_ID,
@@ -6526,6 +6549,8 @@ export async function execution(identity, env) {
         requireThat(library.cleanupConfirmed, 'VISUAL_CLEANUP_UNCONFIRMED');
       });
   } catch (error) {
+    if (error.detail)
+      process.stderr.write(`runtime-acceptance preparation: ${error.detail}\n`);
     failures.push({
       stage: 'preparation',
       code: error.code ?? 'PREPARATION_FAILED',

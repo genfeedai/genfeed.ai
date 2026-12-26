@@ -1111,7 +1111,7 @@ export async function mockAnalyticsData(page: Page): Promise<void> {
           approvedCount: 1,
           changesRequestedCount: 1,
           pendingCount: 2,
-          readyCount: 2,
+          readyCount: 1,
           recentItems: [
             {
               createdAt: '2026-03-28T10:15:00.000Z',
