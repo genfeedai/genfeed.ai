@@ -22,6 +22,7 @@ import {
   DEFAULT_AGENT_CHAT_MODEL_KEY,
   estimateAgentMessageCredits,
   getAgentChatModel,
+  NON_WRITING_MODEL_CAPABILITIES,
   REASONING_FEATURE,
 } from '@genfeedai/contracts/constants';
 import { getRuntimeAgentChatMarginMultiplier } from '@genfeedai/pricing';
@@ -274,6 +275,33 @@ export class AgentChatModelRegistryService
     organizationId?: string | null,
   ): Promise<AgentChatRegistryRow | undefined> {
     return (await this.orgRowsFor(organizationId)).get(key.trim());
+  }
+
+  /**
+   * The keys among `keys` that name a model which reads images and cannot
+   * write. A saved default naming one is passed over, never run.
+   */
+  async findNonWritingModelKeys(
+    keys: ReadonlyArray<string | null | undefined>,
+  ): Promise<ReadonlySet<string>> {
+    const wanted = keys.filter((key): key is string => Boolean(key));
+    if (wanted.length === 0) {
+      return new Set();
+    }
+    const rows = await crossOrgUnsafe(
+      async () =>
+        // tenant-scope-ignore: platform-wide model registry (organizationId null)
+        await this.prisma.model.findMany({
+          select: { key: true },
+          where: {
+            capabilities: { hasSome: [...NON_WRITING_MODEL_CAPABILITIES] },
+            isDeleted: false,
+            key: { in: wanted },
+            organizationId: null,
+          },
+        }),
+    );
+    return new Set(rows.map((row) => row.key));
   }
 
   /** The row for a key as one organization sees it: its own, else the platform's. */

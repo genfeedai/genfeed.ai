@@ -174,9 +174,12 @@ export class AgentSpawnService implements OnModuleInit {
       { agentType, credentialId, organizationId: parentContext.organizationId },
     );
 
+    const brandModel = brandContext?.defaultModel;
+    const nonWriting =
+      await this.agentChatModelRegistry.findNonWritingModelKeys([brandModel]);
     const model =
       (helperBudget && parentLimits.model) ||
-      brandContext?.defaultModel ||
+      (brandModel && !nonWriting.has(brandModel) ? brandModel : undefined) ||
       (await this.agentChatModelRegistry.getDefaultModelKey());
     // The same balance the sub-agent's first turn will ask for, so an
     // organization that is out of credits is not left with a queued failure.

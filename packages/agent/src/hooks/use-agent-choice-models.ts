@@ -3,6 +3,7 @@ import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { ModelCategory, VoiceProvider } from '@genfeedai/contracts';
 import type { GenerationChoiceType } from '@genfeedai/contracts/constants/generation-choices.constant';
 import { HEYGEN_AVATAR_ENGINE_MODEL_KEYS } from '@genfeedai/contracts/constants/heygen-avatar-engines.constant';
+import { canWriteText } from '@genfeedai/contracts/constants/model-helpers.constant';
 import { voiceSpeechModelKeysFor } from '@genfeedai/contracts/constants/voice-speech-models.constant';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import { resolveOrgAllowlistedModels } from '@genfeedai/helpers/model-allowlist.helper';
@@ -88,7 +89,8 @@ export function useAgentChoiceModels({
 
   const getModels = useCallback(
     (type: GenerationChoiceType): AgentChoiceModels => {
-      const entry = loaded[`${organizationId}:${MODEL_CATEGORIES[type]}`];
+      const category = MODEL_CATEGORIES[type];
+      const entry = loaded[`${organizationId}:${category}`];
       if (!entry?.models) {
         return {
           hasError: entry?.hasError ?? false,
@@ -104,7 +106,11 @@ export function useAgentChoiceModels({
           enabledModelIds: settings?.enabledModelIds,
           isSettingsReady: !settingsLoading,
           organizationId,
-        }).filter((model) => !runnableKeys || runnableKeys.includes(model.key)),
+        }).filter(
+          (model) =>
+            (category !== ModelCategory.TEXT || canWriteText(model)) &&
+            (!runnableKeys || runnableKeys.includes(model.key)),
+        ),
       };
     },
     [loaded, organizationId, settings?.enabledModelIds, settingsLoading],

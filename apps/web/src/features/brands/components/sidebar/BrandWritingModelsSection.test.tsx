@@ -28,6 +28,7 @@ vi.mock('@services/core/notifications.service', () => ({
 
 vi.mock('@/features/models/hooks/useEnabledTextModelOptions', () => ({
   useEnabledTextModelOptions: () => mocks.textOptions,
+  useWritingModelValue: () => (savedKey: string) => savedKey,
 }));
 
 vi.mock('@/hooks/data/organization/use-organization/use-organization', () => ({

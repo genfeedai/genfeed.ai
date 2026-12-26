@@ -15,6 +15,10 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
+vi.mock('@/features/workflows/hooks/useWorkflowModelCatalog', () => ({
+  useWorkflowModelCatalog: () => ({ models: [] }),
+}));
+
 const TEXT_MODELS = [
   ['Claude Haiku 5.5', 'anthropic/claude-haiku-5.5', 'anthropic'],
   ['Claude Opus 5.5', 'anthropic/claude-opus-5.5', 'anthropic'],

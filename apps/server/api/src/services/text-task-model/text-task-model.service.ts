@@ -70,16 +70,27 @@ export class TextTaskModelService {
     task: TextTask,
     scope: Pick<TextTaskModelScope, 'organizationId' | 'userId'>,
   ): Promise<string | undefined> {
-    return toModelKey(
-      await this.personalDefaultModel.find(TEXT_TASKS[task].field, scope),
+    return this.writingModelKey(
+      toModelKey(
+        await this.personalDefaultModel.find(TEXT_TASKS[task].field, scope),
+      ),
     );
+  }
+
+  /** `key`, unless it names a model that cannot write: then no default. */
+  async writingModelKey(
+    key: string | null | undefined,
+  ): Promise<string | undefined> {
+    const nonWriting =
+      await this.agentChatModelRegistry.findNonWritingModelKeys([key]);
+    return key && !nonWriting.has(key) ? key : undefined;
   }
 
   async resolve(task: TextTask, scope: TextTaskModelScope): Promise<string> {
     const { field, systemDefault } = TEXT_TASKS[task];
     const { brandId, organizationId, platform, userId } = scope;
     const explicit =
-      scope.explicit?.trim() ||
+      (await this.writingModelKey(scope.explicit?.trim())) ||
       (await this.personalDefault(task, { organizationId, userId }));
     const [brand, organization] =
       explicit || !organizationId
@@ -111,12 +122,22 @@ export class TextTaskModelService {
             platform,
           )?.defaultModel
         : undefined;
+    const brandKey = toModelKey(brand?.[field]);
+    const organizationKey = toModelKey(organization?.[field]);
+    const nonWriting =
+      await this.agentChatModelRegistry.findNonWritingModelKeys([
+        platformDefault,
+        brandKey,
+        organizationKey,
+      ]);
+    const writing = (key: string | undefined) =>
+      key && !nonWriting.has(key) ? key : undefined;
 
     return this.agentChatModelRegistry.resolveModelKey(
       resolveGenerationDefaultModel<string>({
-        brandDefault: platformDefault || toModelKey(brand?.[field]),
+        brandDefault: writing(platformDefault) || writing(brandKey),
         explicit,
-        organizationDefault: toModelKey(organization?.[field]),
+        organizationDefault: writing(organizationKey),
         systemDefault,
       }),
       undefined,

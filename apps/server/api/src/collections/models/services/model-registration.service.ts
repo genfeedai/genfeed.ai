@@ -2,6 +2,7 @@ import { RetiredModelException } from '@api/helpers/exceptions/retired-model/ret
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
+  canWriteText,
   isRetiredGenerationModel,
   KLING_45_OFFER,
 } from '@genfeedai/contracts/constants';
@@ -230,13 +231,20 @@ export class ModelRegistrationService {
     const rows = await this.listEnabledModelRows(organizationId, [
       ModelCategory.TEXT,
     ]);
-    return rows.map(({ key, label }) => ({ key, label }));
+    return rows.filter(canWriteText).map(({ key, label }) => ({ key, label }));
   }
 
   private async listEnabledModelRows(
     organizationId: string,
     categories: readonly string[],
-  ): Promise<Array<{ category: string; key: string; label: string }>> {
+  ): Promise<
+    Array<{
+      capabilities: string[];
+      category: string;
+      key: string;
+      label: string;
+    }>
+  > {
     const enabledModelIds =
       await this.orgSettingsService.resolveEnabledModelIds(organizationId);
     if (enabledModelIds.length === 0) {
@@ -250,7 +258,13 @@ export class ModelRegistrationService {
     // tenant-scope-ignore: platform catalog plus this organization via platformOrTenantScope, with isDeleted:false; other tenants never match
     const rows = await this.prisma.model.findMany({
       orderBy: [{ category: 'asc' }, { label: 'asc' }],
-      select: { category: true, id: true, key: true, label: true },
+      select: {
+        capabilities: true,
+        category: true,
+        id: true,
+        key: true,
+        label: true,
+      },
       where: {
         ...platformOrTenantScope(organizationId),
         AND: [

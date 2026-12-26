@@ -18,6 +18,10 @@ function setup({
     organizationSetting: { findFirst: vi.fn().mockResolvedValue(organization) },
   };
   const registry = {
+    findNonWritingModelKeys: vi.fn(
+      async (keys: ReadonlyArray<string | undefined>) =>
+        new Set(keys.filter((key) => key === 'x/ocr')),
+    ),
     resolveModelKey: vi.fn(async (key?: string) => key),
   };
   const personalDefaultModel = {
@@ -196,5 +200,32 @@ describe('TextTaskModelService', () => {
         }),
       ).resolves.toBe('x/picked');
     });
+  });
+
+  it.each([
+    ['copywriting', 'defaultCopywritingModel', LLM_DEFAULTS.contentWriting],
+    ['rewriting', 'defaultRewritingModel', LLM_DEFAULTS.productTextFallback],
+  ] as const)(
+    'runs %s on the system default when every saved default reads images',
+    async (task, field, systemDefault) => {
+      const { service } = setup({
+        brand: { [field]: 'x/ocr' },
+        organization: { [field]: 'x/ocr' },
+        personal: { [field]: 'x/ocr' },
+      });
+      await expect(
+        service.resolve(task, { ...scope, userId: 'user-1' }),
+      ).resolves.toBe(systemDefault);
+    },
+  );
+
+  it('passes over a saved image reader for the next default', async () => {
+    const { service } = setup({
+      brand: { defaultCopywritingModel: 'x/ocr' },
+      organization,
+    });
+    await expect(service.resolve('copywriting', scope)).resolves.toBe(
+      'x/org-copy',
+    );
   });
 });
