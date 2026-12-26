@@ -51,6 +51,21 @@ describe('ModelSelectorModelSpec', () => {
     expect(container.querySelector('img')).toBeNull();
   });
 
+  it('marks a hosted model with its maker, not its host', () => {
+    render(
+      <ModelSelectorModelSpec
+        option={createOption({
+          key: 'fal/kling/v4.5-preview/text-to-video',
+          label: 'Kling 4.5 Preview',
+          provider: ModelProvider.FAL,
+        })}
+      />,
+    );
+    const avatar = screen.getByTestId('model-spec-provider-icon');
+    expect(avatar).toHaveAccessibleName('Kling');
+    expect(avatar.querySelector('svg')).not.toBeNull();
+  });
+
   it('carries the detail the flat row drops', () => {
     render(
       <ModelSelectorModelSpec

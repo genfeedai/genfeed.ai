@@ -116,7 +116,10 @@ it('shows a meaningful loading card immediately and while waiting for the tool r
 });
 
 describe('generation summary', () => {
-  function showOptions(samples: unknown[] = []) {
+  function showOptions(
+    samples: unknown[] = [],
+    modelKey = 'fal/kling/v4.5-preview/text-to-video',
+  ) {
     message('ui/notifications/tool-result', {
       structuredContent: {
         genfeedCards: buildCardView(
@@ -126,7 +129,7 @@ describe('generation summary', () => {
               balance: 678.87,
               estimate: {
                 credits: 148,
-                modelKey: 'fal/kling/v4.5-preview/text-to-video',
+                modelKey,
                 status: 'estimated',
               },
             },
@@ -137,6 +140,7 @@ describe('generation summary', () => {
                 type: 'video',
               },
               { key: 'google/veo-3', label: 'Veo 3', type: 'video' },
+              { key: 'kwaivgi/kling-v4.0', label: 'Kling 4.0', type: 'video' },
             ],
             samples,
           },
@@ -174,6 +178,13 @@ describe('generation summary', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(stage()?.querySelector('img')).toBeNull();
     expect(stage()?.querySelector('svg')).not.toBeNull();
+
+    // Another model in the same card still gets to try its own cover.
+    showOptions([], 'kwaivgi/kling-v4.0');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(stage()?.querySelector('img')?.getAttribute('src')).toBe(
+      'https://cdn.genfeed.ai/assets/models/kwaivgi-kling-v4-0.webp',
+    );
   });
 
   it('asks for the picked model in the conversation', async () => {

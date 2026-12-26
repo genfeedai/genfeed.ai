@@ -1,5 +1,5 @@
 import {
-  extractBrandFromKey,
+  extractMakerFromKey,
   getBrandConfig,
 } from '@genfeedai/contracts/constants';
 import { modelCoverUrl } from '@genfeedai/helpers/media/model-cover/model-cover.helper';
@@ -20,7 +20,7 @@ export default function ModelAvatar({
   isCoverVisible = true,
   isProviderVisible = true,
 }: ModelAvatarProps) {
-  const brand = getBrandConfig(extractBrandFromKey(model.key ?? 'model'));
+  const brand = getBrandConfig(extractMakerFromKey(model.key ?? 'model'));
   const isInfrastructureBrand = ['Fal', 'Replicate', 'Genfeed'].includes(
     brand.label,
   );

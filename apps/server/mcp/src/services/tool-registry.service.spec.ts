@@ -4,6 +4,7 @@ import {
 } from '@genfeedai/actions';
 import { type MockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
+import type { ConfigService } from '@mcp/config/config.service';
 import { McpAuthGuard } from '@mcp/guards/mcp-auth.guard';
 import {
   MCP_RESOURCES,
@@ -1596,6 +1597,30 @@ describe('ToolRegistryService', () => {
       uri: stale,
     });
     expect(result.contents[0].text).toContain('Genfeed content');
+  });
+
+  it('lets cards load shared assets when another CDN is configured', async () => {
+    const custom = new ToolRegistryService(
+      {} as ClientService,
+      logger,
+      undefined,
+      {
+        get: (key: string) =>
+          key === 'GENFEEDAI_CDN_URL' ? 'https://media.example.com' : undefined,
+      } as unknown as ConfigService,
+    );
+    const result = (await custom.handleResourceRead({
+      uri: McpResourceUri.CONTENT_CARDS,
+    })) as {
+      contents: { _meta: { ui: { csp: { resourceDomains: string[] } } } }[];
+    };
+
+    expect(result.contents[0]._meta.ui.csp.resourceDomains).toEqual(
+      expect.arrayContaining([
+        'https://cdn.genfeed.ai',
+        'https://media.example.com',
+      ]),
+    );
   });
 
   it('handleResourceRead returns org analytics', async () => {

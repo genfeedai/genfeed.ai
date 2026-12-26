@@ -42,9 +42,6 @@ const FORMAT_LABELS: Readonly<Record<string, string>> = {
   voice: 'Voice',
 };
 
-/** Marks the cover, among the example ids, as a picture that failed to load. */
-const COVER_ID = 'cover';
-
 const RATIO_PATTERN = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/;
 
 /** Width over height of "16:9"; undefined for "auto" and the like. */
@@ -155,6 +152,7 @@ export function GenerationSummary({
 }: GenerationSummaryProps) {
   const { aspectRatio, choices, durationSeconds, format, model } = generation;
   const [failedIds, setFailedIds] = useState<readonly string[]>([]);
+  const [failedCoverUrl, setFailedCoverUrl] = useState('');
   const [pickedId, setPickedId] = useState('');
   const samples = generation.samples.filter(
     (sample) =>
@@ -165,10 +163,11 @@ export function GenerationSummary({
   const frameRatio = ratio ?? (format === 'video' ? 16 / 9 : 1);
   const isVisual = ['avatar', 'image', 'image-edit', 'video'].includes(format);
   const coverUrl =
-    model && isVisual && !shown && !failedIds.includes(COVER_ID)
+    model && isVisual && !shown
       ? mediaUrl(modelCoverUrl(model.key), bridge.origins)
       : undefined;
-  const hasPicture = Boolean(shown || coverUrl);
+  const isCoverShown = Boolean(coverUrl) && coverUrl !== failedCoverUrl;
+  const hasPicture = Boolean(shown) || isCoverShown;
   const maker = model && getBrandConfig(extractMakerFromKey(model.key));
   const FormatIcon = getModelCategoryIcon(format);
   const picker = choices.length ? (
@@ -224,12 +223,15 @@ export function GenerationSummary({
                   Example
                 </Badge>
               </>
-            ) : coverUrl ? (
+            ) : coverUrl && isCoverShown ? (
               <Image
                 alt=""
                 className="object-cover"
                 fill
-                onError={() => markFailed(COVER_ID)}
+                onError={() => {
+                  setFailedCoverUrl(coverUrl);
+                  bridge.resize();
+                }}
                 src={coverUrl}
               />
             ) : (
