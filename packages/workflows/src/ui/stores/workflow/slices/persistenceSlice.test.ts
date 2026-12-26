@@ -352,6 +352,23 @@ describe('persistenceSlice — API operations', () => {
 });
 
 describe('persistenceSlice — validateWorkflow', () => {
+  it('flags a saved incompatible video size before run without rewriting the workflow', () => {
+    const parameters = { model: 'bytedance/seedance-2.5', resolution: '2K' };
+    useWorkflowStore.setState({
+      nodes: [
+        makeNode('film', 'genfeedAction', { actionId: 'videoGen', parameters }),
+      ],
+    });
+    const result = useWorkflowStore.getState().validateWorkflow();
+    expect(result.isValid).toBe(false);
+    expect(result.errors).toContainEqual({
+      nodeId: 'film',
+      severity: 'error',
+      message: expect.stringMatching(/2K.*480p.*720p/),
+    });
+    expect(parameters.resolution).toBe('2K');
+  });
+
   it('rejects an empty workflow', () => {
     const result = useWorkflowStore.getState().validateWorkflow();
     expect(result.isValid).toBe(false);

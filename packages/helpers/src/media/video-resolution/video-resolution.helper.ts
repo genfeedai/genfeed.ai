@@ -393,3 +393,26 @@ export function resolveModelDefaultResolution(
       : model.resolutions?.[0])
   );
 }
+
+/** Use the provider's spelling when a saved size is valid for this model. */
+export function matchVideoResolution(
+  model: ResolutionModelRow,
+  value: unknown,
+): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  return resolveModelResolutionOptions(model).find(
+    (option) => option.value.toLowerCase() === value.toLowerCase(),
+  )?.value;
+}
+
+/** Missing sizes use model defaults. Leave unlisted models to their reviewed schema. */
+export function videoResolutionError(
+  model: ResolutionModelRow,
+  value: unknown,
+): string | undefined {
+  if (value == null || value === '' || matchVideoResolution(model, value))
+    return undefined;
+  const options = resolveModelResolutionOptions(model);
+  if (!options.length) return undefined;
+  return `Unsupported video resolution "${String(value)}". Choose ${options.map((option) => option.value).join(', ')}.`;
+}

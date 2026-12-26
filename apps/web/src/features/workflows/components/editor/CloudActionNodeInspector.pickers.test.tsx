@@ -7,7 +7,9 @@ import {
 import { ModelCategory } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { restoreWorkflowNodeTypes } from '@/features/workflows/nodes/node-type-normalization';
 import { CloudActionNodeInspector } from './CloudActionNodeInspector';
 
 const mocks = vi.hoisted(() => ({
@@ -40,16 +42,40 @@ vi.mock(
 );
 
 vi.mock('@/features/workflows/hooks/useWorkflowModelCatalog', () => ({
-  useWorkflowModelCatalog: () => ({
+  useWorkflowModelCatalog: (categories: readonly ModelCategory[]) => ({
     hasError: false,
     isLoading: false,
-    models: [
-      {
-        category: ModelCategory.IMAGE,
-        key: 'black-forest-labs/flux-2-pro',
-        label: 'Flux 2 Pro',
-      },
-    ] as IModel[],
+    models: (
+      [
+        {
+          category: ModelCategory.IMAGE,
+          key: 'black-forest-labs/flux-2-pro',
+          label: 'Flux 2 Pro',
+        },
+        {
+          category: ModelCategory.VIDEO,
+          key: 'minimax/h3',
+          label: 'MiniMax H3',
+        },
+        {
+          category: ModelCategory.VIDEO,
+          key: 'bytedance/seedance-2.5',
+          label: 'Seedance 2.5',
+        },
+        {
+          category: ModelCategory.VIDEO,
+          key: 'test/registry',
+          label: 'Registry video',
+          resolutions: ['2k', '4k'],
+          defaultResolution: '4k',
+        },
+        {
+          category: ModelCategory.VIDEO,
+          key: 'test/fixed',
+          label: 'Fixed size',
+        },
+      ] as IModel[]
+    ).filter((model) => categories.includes(model.category)),
   }),
 }));
 
@@ -106,6 +132,67 @@ describe('CloudActionNodeInspector pickers', () => {
     mocks.updateNodeData.mockClear();
   });
 
+  it.each([
+    ['Seedance 2.5', 'bytedance/seedance-2.5', '2K', '720p'],
+    ['Registry video', 'test/registry', '2K', '2k'],
+    ['Registry video', 'test/registry', '768P', '4k'],
+    ['Fixed size', 'test/fixed', '2K', undefined],
+  ] as const)(
+    'saves a compatible size for %s after H3 at %s',
+    (label, model, from, to) => {
+      mocks.actionId = 'videoGen';
+      mocks.parameters = {
+        model: 'minimax/h3',
+        resolution: from,
+        duration: 8,
+        generate_audio: true,
+      };
+      renderInspector();
+      fireEvent.click(screen.getByRole('button', { name: 'Model MiniMax H3' }));
+      fireEvent.click(screen.getByRole('radio', { name: new RegExp(label) }));
+      const patch = mocks.updateNodeData.mock.calls.at(-1)?.[1];
+      const [saved] = restoreWorkflowNodeTypes([
+        {
+          id: 'node-1',
+          type: 'genfeedAction',
+          position: { x: 0, y: 0 },
+          data: {
+            ...mocks.parameters,
+            actionId: 'videoGen',
+            parameters: mocks.parameters,
+            ...patch,
+          },
+        },
+      ]);
+      expect(saved.data?.config).toEqual({
+        actionId: 'videoGen',
+        parameters: {
+          model,
+          duration: 8,
+          generate_audio: true,
+          ...(to ? { resolution: to } : {}),
+        },
+      });
+    },
+  );
+
+  it('offers only resolutions the selected video model accepts', async () => {
+    const user = userEvent.setup();
+    mocks.actionId = 'videoGen';
+    mocks.parameters = { model: 'bytedance/seedance-2.5', resolution: '720p' };
+    renderInspector();
+    const picker = screen.getByRole('combobox', { name: 'Resolution' });
+    expect(picker).toHaveTextContent('720p');
+    await user.click(picker);
+    const draft = await screen.findByRole('option', { name: /480p/ });
+    expect(screen.queryByRole('option', { name: '2K' })).toBeNull();
+    await user.click(draft);
+    expect(mocks.updateNodeData.mock.calls.at(-1)?.[1]).toEqual({
+      resolution: '480p',
+      parameters: { model: 'bytedance/seedance-2.5', resolution: '480p' },
+    });
+  });
+
   it('replaces the model text field with a catalog picker for image generation', () => {
     mocks.parameters = { model: 'black-forest-labs/flux-2-pro' };
     renderInspector();
@@ -117,6 +204,14 @@ describe('CloudActionNodeInspector pickers', () => {
     fireEvent.click(trigger);
     const dialog = screen.getByRole('dialog', { name: 'Choose a model' });
     expect(within(dialog).getByText('All models')).toBeTruthy();
+  });
+
+  it('shows the saved incompatible choice with the allowed sizes before a run', () => {
+    mocks.actionId = 'videoGen';
+    mocks.parameters = { model: 'bytedance/seedance-2.5', resolution: '2K' };
+    renderInspector();
+    expect(screen.getByRole('alert')).toHaveTextContent(/2K.*480p.*720p/);
+    expect(mocks.parameters.resolution).toBe('2K');
   });
 
   it('writes the chosen catalog key into the node parameters', () => {

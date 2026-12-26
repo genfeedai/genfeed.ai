@@ -1,4 +1,3 @@
-import type { ModelCategory } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 
 export interface ModelBrowserModalProps {
@@ -12,7 +11,7 @@ export interface ModelBrowserModalProps {
 }
 
 export interface WorkflowModelFieldProps {
-  categories: readonly ModelCategory[];
+  catalog: Pick<ModelBrowserModalProps, 'models' | 'hasError' | 'isLoading'>;
   onChange: (modelKey: string) => void;
   value: string;
 }
