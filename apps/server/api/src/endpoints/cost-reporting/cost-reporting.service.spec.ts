@@ -1,3 +1,7 @@
+import {
+  isRawSqlHandled,
+  runWithBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { CostReportingService } from './cost-reporting.service';
@@ -80,6 +84,55 @@ describe('CostReportingService', () => {
         providerCostUsd: 3,
       }),
     ]);
+  });
+
+  describe('brand limit', () => {
+    const range = { from: '2026-08-20', to: '2026-08-20' };
+    const read = async (work: () => Promise<unknown>) => {
+      const handled: boolean[] = [];
+      prisma.$queryRaw.mockImplementation(async () => {
+        handled.push(isRawSqlHandled());
+        return [];
+      });
+      await work();
+      return {
+        handled,
+        statements: prisma.$queryRaw.mock.calls.map(
+          ([statement]) => statement as { sql: string; values: unknown[] },
+        ),
+      };
+    };
+
+    it.each([
+      ['summary', () => service.getSummary('org-1', range)],
+      ['entries', () => service.getEntries('org-1', range)],
+      ['export', () => service.getExportEntries('org-1', range)],
+    ])('holds every ledger in the %s to the brands', async (_name, work) => {
+      const { handled, statements } = await read(() =>
+        runWithBrandLimit(['brand-1'], work),
+      );
+
+      expect(handled.every(Boolean)).toBe(true);
+      for (const { sql, values } of statements) {
+        // One filter for each of the LLM, media and credit ledgers.
+        expect(sql.match(/= ANY\(/g)).toHaveLength(3);
+        expect(
+          values.filter(
+            (value) => Array.isArray(value) && value[0] === 'brand-1',
+          ),
+        ).toHaveLength(3);
+      }
+    });
+
+    it('reads every brand for a caller without a limit', async () => {
+      const { statements } = await read(() =>
+        service.getSummary('org-1', range),
+      );
+
+      for (const { sql } of statements) {
+        expect(sql).not.toContain('= ANY(');
+      }
+    });
   });
 
   describe('credit usage SQL', () => {

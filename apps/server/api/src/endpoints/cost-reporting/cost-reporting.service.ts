@@ -20,6 +20,8 @@ import type {
   ICostReportTotals,
 } from '@genfeedai/contracts/interfaces/billing';
 import { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
+import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -112,8 +114,11 @@ export class CostReportingService {
       to: range.to,
     });
 
-    const [brandRows, dailyRows] = await Promise.all([
-      this.prisma.$queryRaw<CostBrandSummaryRow[]>(Prisma.sql`
+    const [brandRows, dailyRows] = await runHandledRawSql(
+      'brand-filtered',
+      () =>
+        Promise.all([
+          this.prisma.$queryRaw<CostBrandSummaryRow[]>(Prisma.sql`
         WITH "costEvents" AS (${events})
         SELECT
           b."id" AS "brandId",
@@ -131,7 +136,7 @@ export class CostReportingService {
         GROUP BY b."id", b."label"
         ORDER BY "providerCostMicros" DESC, "creditsUsed" DESC, "brandLabel" ASC
       `),
-      this.prisma.$queryRaw<CostDailySummaryRow[]>(Prisma.sql`
+          this.prisma.$queryRaw<CostDailySummaryRow[]>(Prisma.sql`
         WITH "costEvents" AS (${events})
         SELECT
           TO_CHAR(e."createdAt" AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS "date",
@@ -143,7 +148,8 @@ export class CostReportingService {
         GROUP BY "date"
         ORDER BY "date" ASC
       `),
-    ]);
+        ]),
+    );
 
     const byBrand = brandRows.map((row) => this.mapBrandSummary(row));
     const total = byBrand.reduce<ICostReportTotals>(
@@ -217,7 +223,8 @@ export class CostReportingService {
       to: range.to,
     });
 
-    return this.prisma.$queryRaw<CostEntryRow[]>(Prisma.sql`
+    return runHandledRawSql('brand-filtered', () =>
+      this.prisma.$queryRaw<CostEntryRow[]>(Prisma.sql`
       WITH "costEvents" AS (${events})
       SELECT
         e."id" AS "id",
@@ -240,7 +247,8 @@ export class CostReportingService {
       ORDER BY e."createdAt" DESC, e."id" DESC
       LIMIT ${limit}
       OFFSET ${skip}
-    `);
+    `),
+    );
   }
 
   private normalizedEventsSql(options: {
@@ -249,13 +257,14 @@ export class CostReportingService {
     organizationId: string;
     to: Date;
   }): Prisma.Sql {
+    // The ledger is exempt from the automatic brand limit, so it is held here.
     const ledgerBrandFilter = options.brandId
       ? Prisma.sql`AND "brandId" = ${options.brandId}`
-      : Prisma.empty;
+      : brandLimitSql('"brandId"');
     // Rows written before the brandId column carry the brand in metadata only.
     const creditBrandFilter = options.brandId
       ? Prisma.sql`AND ${CREDIT_USAGE_BRAND_SQL} = ${options.brandId}`
-      : Prisma.empty;
+      : brandLimitSql(CREDIT_USAGE_BRAND_SQL.sql);
 
     return Prisma.sql`
       SELECT

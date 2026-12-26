@@ -61,6 +61,7 @@ const ENTITY_TYPE_TO_CONTENT_TYPE: Record<
 };
 
 @AutoSwagger()
+@AssignedBrandsOnly()
 @Controller('evaluations')
 @UseGuards(RolesGuard)
 export class EvaluationsController extends BaseCRUDController<
@@ -243,7 +244,6 @@ export class EvaluationsController extends BaseCRUDController<
    * Get evaluation trends and analytics
    */
   @TenantReadPolicy('selected')
-  @AssignedBrandsOnly()
   @Get('analytics/trends')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getTrends(
@@ -307,10 +307,10 @@ export class EvaluationsController extends BaseCRUDController<
   ) {
     const ownershipFilter = CollectionFilterUtil.buildOwnershipFilter(user);
 
-    const evaluation = await this.evaluationsService.findOneSelect(
-      { id: evaluationId, ...ownershipFilter },
-      { id: true },
-    );
+    const evaluation = await this.evaluationsService.findOne({
+      id: evaluationId,
+      ...ownershipFilter,
+    });
 
     if (!evaluation) {
       return returnNotFound(this.constructorName, evaluationId);

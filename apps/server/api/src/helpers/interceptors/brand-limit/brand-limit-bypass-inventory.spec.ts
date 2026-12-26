@@ -44,6 +44,11 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'endpoints/analytics/account-analytics.service.ts': { 'brand-filtered': 4 },
   'endpoints/analytics/analytics.service.ts': { 'brand-filtered': 11 },
   'endpoints/analytics/entity-leaderboard.service.ts': { 'brand-filtered': 4 },
+  'endpoints/cost-reporting/cost-reporting.service.ts': { 'brand-filtered': 2 },
+  // Evaluations have no brand column: these follow the content they are about.
+  'collections/evaluations/services/evaluation-brand-limit.query.ts': {
+    'brand-filtered': 2,
+  },
   // One statement each way: a similarity search and a memory read filter on
   // the brands; the counters follow rows that were read first.
   'collections/contexts/services/context-embedding-write.service.ts': {

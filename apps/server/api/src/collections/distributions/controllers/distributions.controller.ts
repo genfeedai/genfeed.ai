@@ -35,6 +35,7 @@ import type { Request } from 'express';
 @AutoSwagger()
 @ApiTags('Distributions')
 @OrganizationModule('publishing')
+@AssignedBrandsOnly()
 @Controller('distributions')
 export class DistributionsController {
   constructor(
@@ -48,7 +49,6 @@ export class DistributionsController {
    *
    * POST /distributions
    */
-  @AssignedBrandsOnly()
   @Post()
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -147,7 +147,6 @@ export class DistributionsController {
    *
    * DELETE /distributions/:id
    */
-  @AssignedBrandsOnly()
   @Delete(':id')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
