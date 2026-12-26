@@ -1,9 +1,11 @@
+import { META_SPECIAL_AD_CATEGORIES } from '@genfeedai/contracts/constants/meta-special-ad-category.constant';
 import type { ActionJsonSchema } from '../../interfaces/action-definition.interface';
 import type { ActionContractSchemas } from './action-contract.interface';
 import {
   arraySchema,
   BOOLEAN_SCHEMA,
   closedObjectSchema,
+  enumSchema,
   INTEGER_SCHEMA,
   JSON_DOCUMENT_SCHEMA,
   NUMBER_SCHEMA,
@@ -29,7 +31,7 @@ const state = (
     Object.keys(properties).filter((field) => !optional.includes(field)),
   );
 
-const PAID_RESULT = state({
+const PAID_RESULT_PROPERTIES = {
   adAccountId: STRING_SCHEMA,
   adId: STRING_SCHEMA,
   adSetId: STRING_SCHEMA,
@@ -44,6 +46,12 @@ const PAID_RESULT = state({
   variantId: STRING_SCHEMA,
   workflowExecutionId: STRING_SCHEMA,
   workflowId: STRING_SCHEMA,
+} as const;
+const PAID_RESULT = state(PAID_RESULT_PROPERTIES);
+/** Meta also records what the person declared about the campaign. */
+const META_PAID_RESULT = state({
+  ...PAID_RESULT_PROPERTIES,
+  specialAdCategories: arraySchema(enumSchema(META_SPECIAL_AD_CATEGORIES)),
 });
 
 const META_BASE = {
@@ -269,13 +277,13 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
     STATE_INPUT,
     state(META_PREPARED, ['creative']),
   ),
-  'brand-remix.meta.persist-lineage': contract(STATE_INPUT, PAID_RESULT),
+  'brand-remix.meta.persist-lineage': contract(STATE_INPUT, META_PAID_RESULT),
   'brand-remix.meta.persist-mapping': contract(
     STATE_INPUT,
     state(
       {
         ...META_PREPARED,
-        result: PAID_RESULT,
+        result: META_PAID_RESULT,
         workflowLabel: STRING_SCHEMA,
       },
       ['creative'],
