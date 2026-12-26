@@ -29,10 +29,10 @@ const EXTRACTED_MEDIA = closedObjectSchema(
 const TRANSCRIPT = closedObjectSchema(
   {
     language: STRING_SCHEMA,
+    text: NON_EMPTY_STRING_SCHEMA,
     title: NON_EMPTY_STRING_SCHEMA,
-    transcript: NON_EMPTY_STRING_SCHEMA,
   },
-  ['language', 'title', 'transcript'],
+  ['language', 'text', 'title'],
 );
 const LONG_FORM_DOCUMENT = closedObjectSchema(
   {

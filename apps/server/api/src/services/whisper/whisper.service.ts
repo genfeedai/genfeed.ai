@@ -3,6 +3,10 @@ import { FileQueueService } from '@api/services/files-microservice/queue/file-qu
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
+import {
+  type TranscriptSegment,
+  toTranscriptSegment,
+} from '@api/services/whisper/transcript-segment.util';
 import { FileInputType } from '@genfeedai/contracts';
 import { MAX_FILE_SIZE } from '@genfeedai/contracts/constants';
 import type { SpeechWord } from '@genfeedai/contracts/interfaces';
@@ -245,12 +249,7 @@ export class WhisperService {
     srt: string;
     language: string;
     duration: number;
-    segments: Array<{
-      start: number;
-      end: number;
-      text: string;
-      words?: Array<{ start: number; end: number; word: string }>;
-    }>;
+    segments: TranscriptSegment[];
   }> {
     const methodName = `${this.constructorName}.transcribeUrl`;
     this.loggerService.log(`${methodName} Transcribing from URL`);
@@ -268,7 +267,7 @@ export class WhisperService {
         language,
       });
 
-      const segments = result.segments || [];
+      const segments = (result.segments ?? []).map(toTranscriptSegment);
       const srt = this.formatTranscriptionToSrt(result);
 
       this.loggerService.log(

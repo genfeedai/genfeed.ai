@@ -1,8 +1,8 @@
+import type { TranscriptSegment } from '@api/services/whisper/transcript-segment.util';
 import {
   formatSrtTimestamp,
   generateClipSrt,
   isTranscriptSegment,
-  type TranscriptSegment,
 } from './clip-srt.util';
 
 const SEGMENTS: TranscriptSegment[] = [

@@ -1,7 +1,6 @@
+import type { TranscriptSegment } from '@api/services/whisper/transcript-segment.util';
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
-
-import type { TranscriptSegment } from './clip-srt.util';
 import {
   planClipEdit,
   selectTranscriptWindow,

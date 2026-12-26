@@ -17,6 +17,7 @@ export const CLIPPER_ANALYSIS_ACTION_IDS = {
 export function buildClipperAnalysisWorkflowDefinition(): SystemWorkflowGraphDefinition {
   return {
     canonicalId: CLIPPER_ANALYSIS_WORKFLOW_ID,
+    failureWorkflowCanonicalId: CLIPPER_ANALYSIS_FAILURE_WORKFLOW_ID,
     definition: {
       edges: [
         {
