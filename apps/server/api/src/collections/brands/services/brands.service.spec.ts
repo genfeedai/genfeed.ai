@@ -12,6 +12,8 @@ vi.mock('@genfeedai/prisma', async () => {
   return canonicalPrismaMock();
 });
 
+import { UpdateBrandDto } from '@api/collections/brands/dto/update-brand.dto';
+import { UpdateBrandSettingsDto } from '@api/collections/brands/dto/update-brand-settings.dto';
 import { BrandGenerationService } from '@api/collections/brands/services/brand-generation.service';
 import { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import { BrandKitDraftService } from '@api/collections/brands/services/brand-kit-draft.service';
@@ -34,6 +36,7 @@ import {
 } from '@api/common/constants/cache-patterns.constants';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
+import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import type { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -676,6 +679,54 @@ describe('BrandsService', () => {
 
       expect(cachedPublicResponses.size).toBe(3);
     });
+
+    it.each([
+      ['brand', UpdateBrandDto],
+      ['brand settings', UpdateBrandSettingsDto],
+    ] as const)(
+      'clears all eight retired overrides through the %s patch and reads them back by slug',
+      async (_route, metatype) => {
+        const clears = {
+          defaultCopywritingModel: null,
+          defaultImageEditModel: null,
+          defaultImageModel: null,
+          defaultImageToVideoModel: null,
+          defaultMusicModel: null,
+          defaultRewritingModel: null,
+          defaultVideoModel: null,
+          defaultVoiceModel: null,
+        };
+        const row = {
+          id: 'brand-1',
+          organizationId: 'org-1',
+          slug: 'test',
+          ...Object.fromEntries(
+            Object.keys(clears).map((field) => [field, 'provider/retired']),
+          ),
+        };
+        delegate.update.mockImplementation(
+          async ({ data }: { data: Record<string, unknown> }) =>
+            Object.assign(row, data),
+        );
+        delegate.findFirst.mockImplementation(async () => ({ ...row }));
+        const dto = await new ValidationPipe().transform(clears, {
+          metatype,
+          type: 'body',
+        });
+        if (!(dto instanceof metatype)) {
+          throw new Error('Expected validated brand settings');
+        }
+
+        await runWithTenantContext(
+          { organizationId: row.organizationId },
+          async () => {
+            await service.patch(row.id, dto);
+            const reloaded = await service.findOneBySlug({ slug: 'test' });
+            expect(reloaded).toMatchObject({ ...clears, slug: 'test' });
+          },
+        );
+      },
+    );
 
     it('omits undefined DTO fields so Prisma never receives undefined write keys', async () => {
       const existing = {
