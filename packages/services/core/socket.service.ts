@@ -149,7 +149,7 @@ export function classifySocketDisconnect(
 
   // The server deliberately rejected this namespace (most commonly invalid
   // or expired auth). Reconnecting with the same handshake can never recover;
-  // token rotation will explicitly reconnect once fresh credentials exist.
+  // SocketManager fetches a fresh token and connects with it.
   if (reason === 'io server disconnect') {
     return { expected: false, recovery: 'none' };
   }
@@ -178,6 +178,9 @@ export class SocketService {
   private static classInstance?: SocketService;
   public socket!: Socket;
   private currentToken?: string;
+  private rejectionsInARow = 0;
+  /** One refused token is a tab waking up; this many in a row is an outage. */
+  private static readonly REPORT_AFTER_REJECTIONS = 3;
 
   private constructor(token?: string) {
     this.currentToken = token;
@@ -217,6 +220,7 @@ export class SocketService {
     });
 
     this.socket.on('connected', (data: unknown) => {
+      this.rejectionsInARow = 0;
       logger.info('Socket received connected confirmation from server', data);
     });
 
@@ -252,8 +256,16 @@ export class SocketService {
         return;
       }
 
+      const isRejected = reason === 'io server disconnect';
+      if (isRejected) {
+        this.rejectionsInARow += 1;
+      }
+
       logger.warn('Socket disconnected unexpectedly', {
         ...context,
+        reportToSentry:
+          !isRejected ||
+          this.rejectionsInARow >= SocketService.REPORT_AFTER_REJECTIONS,
         tags: {
           component: 'realtime',
           recovery: disposition.recovery,
