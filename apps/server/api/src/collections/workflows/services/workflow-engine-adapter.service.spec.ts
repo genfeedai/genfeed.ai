@@ -978,10 +978,13 @@ describe('WorkflowEngineAdapterService', () => {
       expectCompleted(result);
       expect(result.nodeResults.get('analytics')?.output).toEqual(
         expect.objectContaining({
-          bestPlatform: null,
           topTopics: [],
           weekOverWeekDirection: 'stable',
         }),
+      );
+      // Absent, so an edge from this handle stays closed.
+      expect(result.nodeResults.get('analytics')?.output).not.toHaveProperty(
+        'bestPlatform',
       );
     });
 

@@ -9,8 +9,10 @@ import type { BreakoutRemixOfferService } from '@api/collections/outliers/servic
 import { prepareNativeCollectedExposure } from '@api/collections/outliers/services/native-source-exposure-observation.util';
 import type { OutliersService } from '@api/collections/outliers/services/outliers.service';
 import type { SourceCollectResult } from '@api/services/source-collector/source-collector.types';
+import { getActionDefinition } from '@genfeedai/actions';
 import type { BreakoutNativeCaptureInput } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 
 vi.mock('@genfeedai/prisma', async () => {
   const { canonicalPrismaMock } = await import(
@@ -28,6 +30,20 @@ import {
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+
+function assertOutputContract(output: unknown): void {
+  const action = getActionDefinition('attachPostIngredient');
+  if (!action) throw new Error('Missing action attachPostIngredient');
+  compileActionContract('attachPostIngredient', {
+    inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+    outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+  }).validateOutput(output, {
+    nodeId: 'node',
+    runId: 'run',
+    workflowId: 'workflow',
+    workflowVersionId: 'version',
+  });
+}
 
 vi.mock(
   '@api/collections/outliers/services/native-source-exposure-observation.util',
@@ -944,9 +960,17 @@ describe('SourcePostsService', () => {
     ingredient.findFirst.mockResolvedValue({ id: 'new-ingredient' });
     post.update.mockResolvedValue({ id: 'post-1' });
 
-    await service.attachIngredientToPost('post-1', 'new-ingredient', {
-      brandId: 'brand-1',
-      organizationId: 'org-1',
+    const attached = await service.attachIngredientToPost(
+      'post-1',
+      'new-ingredient',
+      { brandId: 'brand-1', organizationId: 'org-1' },
+    );
+
+    // The closed contract refuses the post row, so only ids leave the service.
+    assertOutputContract(attached);
+    expect(attached).toEqual({
+      ingredientId: 'new-ingredient',
+      postId: 'post-1',
     });
 
     expect(post.findFirst).toHaveBeenCalledWith(

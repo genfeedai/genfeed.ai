@@ -450,7 +450,7 @@ export class WorkflowCoreExecutorRegistrarService {
                   ? current
                   : best,
               ).platform
-            : null;
+            : undefined;
         return {
           avgEngagementRate:
             summary.avgEngagementByPlatform.length > 0
@@ -459,7 +459,7 @@ export class WorkflowCoreExecutorRegistrarService {
                   0,
                 ) / summary.avgEngagementByPlatform.length
               : 0,
-          bestPlatform,
+          ...(bestPlatform ? { bestPlatform } : {}),
           bestPostingTimes: summary.bestPostingTimes.map((t) => ({
             avgEngagement: t.avgEngagementRate,
             dayOfWeek: 0,
@@ -612,7 +612,6 @@ export class WorkflowCoreExecutorRegistrarService {
 function createEmptyAnalyticsFeedback(): AnalyticsFeedbackOutput {
   return {
     avgEngagementRate: 0,
-    bestPlatform: null,
     bestPostingTimes: [],
     topHooks: [],
     topTopics: [],

@@ -3,8 +3,24 @@ import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { MediaLocalizationService } from '@api/services/media-localization/media-localization.service';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
+import { getActionDefinition } from '@genfeedai/actions';
 import { ByokProvider, IngredientStatus } from '@genfeedai/contracts';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import type { MediaUrlConfig } from '@libs/media/media-url.util';
+
+function assertOutputContract(output: unknown): void {
+  const action = getActionDefinition('separateDialogue');
+  if (!action) throw new Error('Missing action separateDialogue');
+  compileActionContract('separateDialogue', {
+    inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+    outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+  }).validateOutput(output, {
+    nodeId: 'node',
+    runId: 'run',
+    workflowId: 'workflow',
+    workflowVersionId: 'version',
+  });
+}
 
 vi.mock('@api/collections/ingredients/services/ingredients.service', () => ({
   IngredientsService: class {},
@@ -226,6 +242,18 @@ describe('MediaLocalizationService', () => {
 
       expect(measuredLinks(h, '/background.wav').map(isSigned)).toEqual([true]);
     });
+  });
+  it('returns separated dialogue that its action contract accepts', async () => {
+    const h = harness();
+    h.files.extractMetadataFromUrl.mockResolvedValue({
+      duration: 30,
+      hasAudio: true,
+    });
+
+    const result = await h.service.separateDialogue(request);
+
+    expect(result.audio.duration).toBe(30);
+    assertOutputContract(result);
   });
   it('translates with the text provider key and keeps the Replicate key on Replicate', async () => {
     const h = harness();
