@@ -25,6 +25,7 @@ const DRAFT_DTO = closedObjectSchema(
     angle: STRING_SCHEMA,
     contextNewsletterIds: arraySchema(STRING_SCHEMA),
     instructions: STRING_SCHEMA,
+    model: STRING_SCHEMA,
     newsletterId: STRING_SCHEMA,
     sourceRefs: arraySchema(SOURCE_REF),
     topic: STRING_SCHEMA,
