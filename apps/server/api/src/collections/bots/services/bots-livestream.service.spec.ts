@@ -215,6 +215,53 @@ describe('BotsLivestreamService', () => {
     expect(result).toEqual([]);
   });
 
+  it('leaves out a session that started more than a day ago', async () => {
+    const startedHoursAgo = (id: string, hours: number) =>
+      sessionRow(id, {
+        botId: 'bot-1',
+        organizationId: 'org-1',
+        startedAt: new Date(Date.now() - hours * 60 * 60 * 1000).toISOString(),
+        status: 'active',
+      });
+    prisma.livestreamBotSession.findMany.mockResolvedValue([
+      startedHoursAgo('abandoned', 25),
+      startedHoursAgo('live', 23),
+    ]);
+
+    const sessions =
+      await service.discoverActiveSessionsForOrganization('org-1');
+
+    expect(sessions.map((session) => session.id)).toEqual(['live']);
+  });
+
+  it('keeps an old session in service once someone resumes it', async () => {
+    prisma.livestreamBotSession.findFirst.mockResolvedValue(
+      sessionRow('session-1', {
+        botId: 'bot-1',
+        organizationId: 'org-1',
+        startedAt: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
+        status: 'paused',
+      }),
+    );
+    prisma.livestreamBotSession.update.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({
+        ...sessionRow('session-1', {
+          botId: 'bot-1',
+          organizationId: 'org-1',
+          status: 'paused',
+        }),
+        ...data,
+      }),
+    );
+
+    const resumed = await service.resumeSession(botRow('bot-1') as never);
+    prisma.livestreamBotSession.findMany.mockResolvedValue([resumed]);
+    const sessions =
+      await service.discoverActiveSessionsForOrganization('org-1');
+
+    expect(sessions.map((session) => session.id)).toEqual(['session-1']);
+  });
+
   it('fails closed when creating a session without organizationId', async () => {
     await expect(
       service.getOrCreateSession(
@@ -246,6 +293,7 @@ function sessionRow(
   data: {
     botId: string;
     organizationId: string;
+    startedAt?: string;
     status: string;
   },
 ): Record<string, unknown> {
