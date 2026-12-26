@@ -382,7 +382,31 @@ describe('hosted SaaS on-demand seed contract', () => {
     );
   });
 
-  test.each(['articles', 'reference-data-sync', 'model-registry-retirement'])(
+  test('the Instagram recheck needs opaque workspace references and prints counts only', async () => {
+    const seed = await workflow('seed-hosted-saas.yml');
+    const start = seed.indexOf('\n            instagram-recheck)');
+    const block = seed.slice(start, seed.indexOf('\n              ;;', start));
+
+    expect(seed).toContain('          - instagram-recheck');
+    expect(seed).toContain(
+      '[[ ! "${WORKSPACES}" =~ ^[0-9a-f]{12}(,[0-9a-f]{12})*$ ]]',
+    );
+    expect(block).toContain('"--ownerEmail=${HOSTED_OWNER_EMAIL}"');
+    expect(block).toContain('"--workspaces=${WORKSPACES}"');
+    expect(block).toMatch(
+      /if \[ "\$\{LIVE\}" = "true" \]; then\n\s+recheck_args\+=\(--live\)/,
+    );
+    expect(seed).toMatch(
+      /= "instagram-recheck" \]; then\n\s+aws logs tail [^\n]+\n\s+grep -E ' instagram-recheck count '/,
+    );
+  });
+
+  test.each([
+    'articles',
+    'reference-data-sync',
+    'model-registry-retirement',
+    'instagram-recheck',
+  ])(
     'the %s override loop hands every argument to the task runner in equals form',
     async (seedName) => {
       const seed = await workflow('seed-hosted-saas.yml');
