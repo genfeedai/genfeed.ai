@@ -10,6 +10,7 @@ import {
 } from '@genfeedai/contracts';
 import type { ICredential, IRssSource } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
+import { isAdsOnlyConnection } from '@genfeedai/helpers/oauth/ads-only-connection.helper';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
@@ -124,7 +125,10 @@ export default function BrandRssSources() {
   const connectedCredentials = useMemo(
     () =>
       (brand?.credentials ?? []).filter(
-        (credential) => credential.isConnected && credential.id,
+        (credential) =>
+          credential.isConnected &&
+          credential.id &&
+          !isAdsOnlyConnection(credential),
       ),
     [brand?.credentials],
   );

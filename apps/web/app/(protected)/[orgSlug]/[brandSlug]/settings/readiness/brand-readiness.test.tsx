@@ -245,8 +245,21 @@ describe('BrandReadiness', () => {
     expect(screen.queryByText('Ready account')).not.toBeInTheDocument();
   });
 
-  it('points to Socials when no account is connected', () => {
-    mocks.brandDetail = { ...mocks.brandDetail, brand: { credentials: [] } };
+  it.each([
+    ['no account is connected', []],
+    [
+      'the only login reads ads',
+      [
+        {
+          externalName: 'Person',
+          id: 'credential-ads',
+          isConnected: true,
+          platform: 'facebook',
+        },
+      ],
+    ],
+  ])('points to Socials when %s', (_case, credentials) => {
+    mocks.brandDetail = { ...mocks.brandDetail, brand: { credentials } };
     render(<BrandReadiness />, { wrapper: queryClientWrapper() });
 
     expect(screen.getByText('No connected accounts')).toBeVisible();

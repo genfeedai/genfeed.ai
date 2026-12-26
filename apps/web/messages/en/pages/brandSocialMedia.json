@@ -1,4 +1,6 @@
 {
+  "adsOnly": "Meta Ads only",
+  "adsOnlyDescription": "Facebook shared no Page with this login, so it only works for Meta Ads. To post and reply, connect an account that manages a Page.",
   "accountDisconnected": "Account disconnected",
   "accountHealth": "Account health",
   "accountHealthDescription": "Warmup and risk signals.",

@@ -506,6 +506,8 @@ export class CredentialsService
       where: {
         brandId,
         externalId: null,
+        // A lapsed ads-only Facebook login has a name; an attempt never does.
+        externalName: null,
         isConnected: false,
         isDeleted: false,
         organizationId,

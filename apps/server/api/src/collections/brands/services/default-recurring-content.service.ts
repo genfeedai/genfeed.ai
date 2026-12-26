@@ -396,6 +396,8 @@ export class DefaultRecurringContentService {
               where: scopedWhere(params.organizationId, {
                 brandId: params.brandId,
                 isConnected: true,
+                // An ads-only Facebook login cannot publish.
+                NOT: { externalId: null, platform: 'FACEBOOK' },
               }),
             })
           )?.id ?? null)

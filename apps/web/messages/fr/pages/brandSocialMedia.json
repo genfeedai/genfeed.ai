@@ -1,4 +1,6 @@
 {
+  "adsOnly": "Meta Ads uniquement",
+  "adsOnlyDescription": "Facebook n'a partagé aucune Page avec cette connexion, elle ne fonctionne donc que pour Meta Ads. Pour publier et répondre, connectez un compte qui gère une Page.",
   "accountDisconnected": "Compte déconnecté",
   "accountHealth": "État du compte",
   "accountHealthDescription": "Signaux de montée en charge et de risque.",

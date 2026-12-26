@@ -110,8 +110,8 @@ export default function AccountSettingsPage({
   ...sectionProps
 }: AccountSettingsPageProps) {
   const translate = useTranslations('pages.brandSocialMedia');
-  const needsReconnect =
-    getAccountConnectionStatus(connection) === 'needsReconnect';
+  const status = getAccountConnectionStatus(connection);
+  const needsReconnect = status === 'needsReconnect';
   // The open confirmation owns the next step, so the header actions wait.
   const isReconnectBlocked = isReconnectDisabled || isConfirmingDisconnect;
   const overflow: CollectionOverflowAction[] = [
@@ -204,12 +204,18 @@ export default function AccountSettingsPage({
         />
       ) : null}
 
-      <AccountSettingsSections
-        key={connection.credentialId}
-        connection={connection}
-        health={health}
-        {...sectionProps}
-      />
+      {status === 'adsOnly' ? (
+        <p className="text-sm text-muted-foreground">
+          {translate('adsOnlyDescription')}
+        </p>
+      ) : (
+        <AccountSettingsSections
+          key={connection.credentialId}
+          connection={connection}
+          health={health}
+          {...sectionProps}
+        />
+      )}
     </div>
   );
 }

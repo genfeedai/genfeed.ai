@@ -6,6 +6,12 @@
       "retry": "Reintentar",
       "signIn": "Iniciar sesión"
     },
+    "adsOnly": {
+      "connectPage": "Conectar una página",
+      "description": "Esta cuenta solo sirve para Meta Ads. Para publicar y responder, vuelve a conectar con una cuenta de Facebook que administre una página y selecciona esa página al iniciar sesión.",
+      "keep": "Conservar para anuncios",
+      "title": "No se compartió ninguna página de Facebook"
+    },
     "auth": {
       "description": "Inicia sesión para terminar de conectar tu cuenta de {platform}.",
       "title": "Se requiere iniciar sesión"
@@ -15,6 +21,9 @@
     "error": {
       "denied": "Se denegó la autorización. Puedes volver a intentar la conexión.",
       "description": "No se pudo verificar tu cuenta. Inténtalo de nuevo.",
+      "facebookPageNotShared": "Facebook no compartió ninguna página, así que no se conectó nada. Vuelve a conectar con una cuenta de Facebook que administre una página y selecciona esa página al iniciar sesión.",
+      "facebookPageNotSharedOnReconnect": "Facebook no compartió tu página esta vez, así que no se cambió nada. Vuelve a conectar con una cuenta de Facebook que administre la página y selecciona esa página al iniciar sesión.",
+      "facebookPageNotSharedTitle": "No se compartió ninguna página de Facebook",
       "failed": "El proveedor rechazó esta autorización. Inténtalo de nuevo.",
       "googleBusinessNotReadyTitle": "Google Business no está listo",
       "instagramMissingScopes": "Meta no concedió acceso a tu cuenta profesional de Instagram. Reinicia la autorización y permite el acceso a la cuenta que quieres conectar.",

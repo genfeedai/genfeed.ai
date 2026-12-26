@@ -48,12 +48,12 @@ import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 export default function AdsCampaignsPage() {
   const translate = useTranslations('pages.adsManager');
   const {
-    credentials,
     credentialsError,
     credentialsLoading,
     isBrandScopeResolved,
     isReady,
     refreshBrands,
+    selectedBrand,
   } = useBrand();
   const pathname = usePathname() ?? '';
   const router = useRouter();
@@ -72,7 +72,7 @@ export default function AdsCampaignsPage() {
   const level = getAdsLevel(location);
 
   const areLoginsReady = isReady && isBrandScopeResolved && !credentialsLoading;
-  const logins = getAdsLogins(credentials);
+  const logins = getAdsLogins(selectedBrand?.credentials ?? []);
   const login = areLoginsReady
     ? pickAdsLogin(logins, location.credential)
     : undefined;

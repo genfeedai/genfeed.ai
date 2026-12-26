@@ -208,6 +208,23 @@ function SelectedBrandConsumer() {
   );
 }
 
+function CredentialsConsumer() {
+  const { credentials, selectedBrand } = useBrand();
+
+  return (
+    <div>
+      <span data-testid="channels">
+        {credentials.map((credential) => credential.id).join(',')}
+      </span>
+      <span data-testid="all-logins">
+        {selectedBrand?.credentials
+          .map((credential) => credential.id)
+          .join(',')}
+      </span>
+    </div>
+  );
+}
+
 function BrandReadyConsumer() {
   const { brandId, isReady, organizationId } = useBrand();
 
@@ -309,6 +326,43 @@ describe('BrandProvider', () => {
       enabledModelId,
     );
     expect(screen.getByTestId('fleet-brand-enabled')).toHaveTextContent('true');
+  });
+
+  it('keeps a Facebook login without a Page out of the channels', () => {
+    const facebook = { isConnected: true, platform: 'facebook' };
+    renderWithQueryClient(
+      <BrandProvider
+        initialBootstrap={
+          {
+            ...initialBootstrap,
+            brands: [
+              {
+                ...initialBootstrap.brands[0],
+                credentials: [
+                  {
+                    ...facebook,
+                    externalId: '111',
+                    externalName: 'Acme Page',
+                    id: 'page',
+                  },
+                  {
+                    ...facebook,
+                    externalId: null,
+                    externalName: 'Person',
+                    id: 'ads',
+                  },
+                ],
+              },
+            ],
+          } as never
+        }
+      >
+        <CredentialsConsumer />
+      </BrandProvider>,
+    );
+
+    expect(screen.getByTestId('channels')).toHaveTextContent(/^page$/);
+    expect(screen.getByTestId('all-logins')).toHaveTextContent(/^page,ads$/);
   });
 
   it('uses bootstrap data without triggering service calls on mount', () => {

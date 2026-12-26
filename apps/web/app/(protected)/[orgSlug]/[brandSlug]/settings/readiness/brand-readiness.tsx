@@ -1,5 +1,6 @@
 'use client';
 
+import { isAdsOnlyConnection } from '@genfeedai/helpers/oauth/ads-only-connection.helper';
 import { toConnectedAccount } from '@helpers/publisher/connected-account.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { ClipboardService } from '@services/core/clipboard.service';
@@ -57,7 +58,10 @@ export default function BrandReadiness() {
   const connectedCredentials = useMemo(
     () =>
       (brand?.credentials ?? []).filter(
-        (credential) => credential.isConnected && credential.id,
+        (credential) =>
+          credential.isConnected &&
+          credential.id &&
+          !isAdsOnlyConnection(credential),
       ),
     [brand?.credentials],
   );

@@ -100,6 +100,34 @@ describe('AccountsTable', () => {
     expect(screen.getByText('No Handle')).toBeInTheDocument();
   });
 
+  it('shows a Facebook login without a Page as Meta Ads only and never offers live video', () => {
+    facebookLive.isOffered = true;
+    render(
+      <AccountsTable
+        accountHealth={[]}
+        connections={[
+          buildConnection({
+            externalId: null,
+            name: 'Person',
+            platform: CredentialPlatform.FACEBOOK,
+          }),
+        ]}
+        onConnectAccount={noop}
+        onDisconnect={noop}
+        onGoLive={noop}
+        onOpenSettings={noop}
+        onReconnect={noop}
+        reconnectingCredentialId={null}
+        unavailablePlatforms={new Set()}
+      />,
+    );
+
+    expect(screen.getByText(/Meta Ads only/)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Meta Ads only' })).toBeVisible();
+    expect(screen.queryByRole('img', { name: 'Connected' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Go live' })).toBeNull();
+  });
+
   it('derives Needs reconnect from a disconnected (not deleted) credential', () => {
     render(
       <AccountsTable

@@ -1,4 +1,6 @@
 {
+  "adsOnly": "Nur Meta Ads",
+  "adsOnlyDescription": "Facebook hat für diese Anmeldung keine Seite freigegeben, daher funktioniert sie nur für Meta Ads. Um zu posten und zu antworten, verbinden Sie ein Konto, das eine Seite verwaltet.",
   "accountDisconnected": "Konto getrennt",
   "accountHealth": "Kontozustand",
   "accountHealthDescription": "Aufwärm- und Risikosignale.",

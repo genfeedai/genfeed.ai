@@ -10,6 +10,7 @@ import {
   Flame,
   HeartPulse,
   type LucideIcon,
+  Megaphone,
   MessageSquareWarning,
   ShieldAlert,
   TriangleAlert,
@@ -72,11 +73,11 @@ export default function AccountStatusIcons({
   health: healthOverride,
 }: AccountStatusIconsProps) {
   const translate = useTranslations('pages.brandSocialMedia');
-  const needsReconnect =
-    getAccountConnectionStatus({
-      ...connection,
-      accountHealth: healthOverride ?? connection.accountHealth,
-    }) === 'needsReconnect';
+  const status = getAccountConnectionStatus({
+    ...connection,
+    accountHealth: healthOverride ?? connection.accountHealth,
+  });
+  const needsReconnect = status === 'needsReconnect';
 
   // `healthOverride` is the live-fetched health for the brand; the connection's
   // own `accountHealth` is whatever the brand payload carried. Prefer the
@@ -85,7 +86,13 @@ export default function AccountStatusIcons({
 
   return (
     <div className="flex items-center justify-end gap-0.5">
-      {needsReconnect ? (
+      {status === 'adsOnly' ? (
+        <StatusIcon
+          icon={Megaphone}
+          label={translate('adsOnly')}
+          tone="success"
+        />
+      ) : needsReconnect ? (
         <StatusIcon
           icon={TriangleAlert}
           label={translate('needsReconnect')}
@@ -98,7 +105,9 @@ export default function AccountStatusIcons({
           tone="success"
         />
       )}
-      {!needsReconnect && health && hasWarmupBlueprint(connection.platform) ? (
+      {status === 'connected' &&
+      health &&
+      hasWarmupBlueprint(connection.platform) ? (
         <StatusIcon
           icon={HEALTH_STATE_ICONS[health.state]}
           label={translate(STATE_MESSAGE_KEYS[health.state])}

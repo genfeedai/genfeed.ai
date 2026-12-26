@@ -168,7 +168,7 @@ export default function AccountsTable({
         isVisible: (connection) =>
           IS_FACEBOOK_LIVE_OFFERED &&
           connection.platform === CredentialPlatform.FACEBOOK &&
-          getAccountConnectionStatus(connection) !== 'needsReconnect',
+          getAccountConnectionStatus(connection) === 'connected',
         onClick: onGoLive,
         tooltip: translate('goLive'),
       },

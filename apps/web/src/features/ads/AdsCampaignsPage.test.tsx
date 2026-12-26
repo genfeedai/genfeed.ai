@@ -164,12 +164,12 @@ describe('AdsCampaignsPage', () => {
     state.role = 'admin';
     state.connect.mockResolvedValue(undefined);
     state.brand = {
-      credentials: [login],
       credentialsError: null,
       credentialsLoading: false,
       isBrandScopeResolved: true,
       isReady: true,
       refreshBrands: vi.fn(),
+      selectedBrand: { credentials: [login] },
     };
     state.gateway.listAccounts.mockResolvedValue([
       {
@@ -240,7 +240,7 @@ describe('AdsCampaignsPage', () => {
   });
 
   it('offers to connect an ad platform when there is no login', async () => {
-    state.brand.credentials = [{ ...login, platform: 'twitter' }];
+    state.brand.selectedBrand.credentials = [{ ...login, platform: 'twitter' }];
     show();
     fireEvent.click(
       await screen.findByRole('button', { name: 'Connect an ad account' }),
@@ -249,7 +249,9 @@ describe('AdsCampaignsPage', () => {
   });
 
   it('reads nothing from a login without ads access and reconnects that login', async () => {
-    state.brand.credentials = [{ ...login, adsCapability: 'reconnect' }];
+    state.brand.selectedBrand.credentials = [
+      { ...login, adsCapability: 'reconnect' },
+    ];
     show();
     expect(
       await screen.findByText('Facebook is connected, but without ads access'),
@@ -262,7 +264,7 @@ describe('AdsCampaignsPage', () => {
   });
 
   it('still shows ads when the login is too old to say what it may do', async () => {
-    state.brand.credentials = [
+    state.brand.selectedBrand.credentials = [
       { ...login, adsCapability: 'unknown', adsEditCapability: 'unknown' },
     ];
     show();
@@ -361,7 +363,9 @@ describe('AdsCampaignsPage', () => {
   });
 
   it('explains a login that may read ads but not change them', async () => {
-    state.brand.credentials = [{ ...login, adsEditCapability: 'reconnect' }];
+    state.brand.selectedBrand.credentials = [
+      { ...login, adsEditCapability: 'reconnect' },
+    ];
     show();
     expect(
       await screen.findByText('Facebook is connected, but can’t change ads'),
@@ -479,7 +483,7 @@ describe('AdsCampaignsPage', () => {
   });
 
   it('edits and pauses a Google Ads campaign with loginCustomerId and keeps ad groups read-only', async () => {
-    state.brand.credentials = [
+    state.brand.selectedBrand.credentials = [
       {
         id: 'cred-google',
         isConnected: true,
@@ -604,7 +608,7 @@ describe('AdsCampaignsPage', () => {
       gatewayPlatform,
       statusText,
     }) => {
-      state.brand.credentials = [
+      state.brand.selectedBrand.credentials = [
         {
           id: `cred-${gatewayPlatform}`,
           isConnected: true,
@@ -651,7 +655,7 @@ describe('AdsCampaignsPage', () => {
   );
 
   it('allows editing a LinkedIn draft without offering Pause', async () => {
-    state.brand.credentials = [
+    state.brand.selectedBrand.credentials = [
       {
         id: 'cred-linkedin',
         isConnected: true,

@@ -20,6 +20,14 @@ const CREDENTIALS = [
   },
 ];
 
+/** A Facebook login that shared no Page: it only reads ads. */
+const ADS_ONLY_LOGIN = {
+  externalName: 'Person',
+  id: 'credential-ads',
+  isConnected: true,
+  platform: 'facebook',
+};
+
 const BROKEN_SOURCE = {
   approvalMode: 'approval',
   failedCount: 3,
@@ -318,8 +326,11 @@ describe('BrandRssSources', () => {
     });
   });
 
-  it('asks to connect an account before a source can target one', async () => {
-    mocks.brandDetail = { ...mocks.brandDetail, brand: { credentials: [] } };
+  it.each([
+    ['no account is connected', []],
+    ['the only login reads ads', [ADS_ONLY_LOGIN]],
+  ])('asks to connect an account when %s', async (_case, credentials) => {
+    mocks.brandDetail = { ...mocks.brandDetail, brand: { credentials } };
     render(<BrandRssSources />);
 
     fireEvent.click(

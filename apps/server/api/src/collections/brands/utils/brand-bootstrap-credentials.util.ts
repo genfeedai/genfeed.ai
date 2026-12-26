@@ -97,6 +97,8 @@ function toBootstrapCredential(
 export const BOOTSTRAP_CREDENTIAL_VISIBLE: Prisma.CredentialWhereInput[] = [
   { isConnected: true },
   { externalId: { not: null } },
+  // A lapsed ads-only Facebook login: named, but bound to no Page.
+  { externalName: { not: null }, platform: 'FACEBOOK' },
 ];
 
 export function bootstrapCredentialInclude(organizationId: string) {

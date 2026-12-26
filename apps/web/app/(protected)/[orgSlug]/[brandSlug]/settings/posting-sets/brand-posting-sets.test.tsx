@@ -29,6 +29,14 @@ const CREDENTIALS = [
   },
 ];
 
+/** A Facebook login that shared no Page: it only reads ads. */
+const ADS_ONLY_LOGIN = {
+  externalName: 'Person',
+  id: 'credential-ads',
+  isConnected: true,
+  platform: 'facebook',
+};
+
 const mocks = vi.hoisted(() => ({
   brandDetail: {} as Record<string, unknown>,
   error: vi.fn(),
@@ -319,26 +327,32 @@ describe('BrandPostingSets', () => {
     expect(mocks.error).not.toHaveBeenCalled();
   });
 
-  it('tells the operator to connect an account when there is none to pick', async () => {
-    mocks.brandDetail = {
-      ...mocks.brandDetail,
-      brand: { credentials: [] },
-    };
-    render(<BrandPostingSets />, { wrapper: queryClientWrapper() });
-    await screen.findByText('No posting sets yet');
+  it.each([
+    ['there is none to pick', []],
+    ['the only login reads ads', [ADS_ONLY_LOGIN]],
+  ])(
+    'tells the operator to connect an account when %s',
+    async (_case, credentials) => {
+      mocks.brandDetail = {
+        ...mocks.brandDetail,
+        brand: { credentials },
+      };
+      render(<BrandPostingSets />, { wrapper: queryClientWrapper() });
+      await screen.findByText('No posting sets yet');
 
-    fireEvent.click(
-      within(screen.getByTestId('page-header-primary')).getByRole('button', {
-        name: 'Create Set',
-      }),
-    );
+      fireEvent.click(
+        within(screen.getByTestId('page-header-primary')).getByRole('button', {
+          name: 'Create Set',
+        }),
+      );
 
-    expect(
-      await screen.findByText(
-        'Connect a social account to include it in a posting set.',
-      ),
-    ).toBeVisible();
-  });
+      expect(
+        await screen.findByText(
+          'Connect a social account to include it in a posting set.',
+        ),
+      ).toBeVisible();
+    },
+  );
 
   it('shows an error for an invalid brand and offers no Create Set while the brand is missing', () => {
     mocks.brandDetail = { ...mocks.brandDetail, hasBrandId: false };

@@ -51,6 +51,19 @@ describe('isVisibleCredentialRow', () => {
     ).toBe(false);
   });
 
+  it('keeps a lapsed ads-only Facebook login visible', () => {
+    expect(
+      isVisibleCredentialRow(
+        buildCredential({
+          externalId: undefined,
+          externalName: 'Person',
+          isConnected: false,
+          platform: CredentialPlatform.FACEBOOK,
+        }),
+      ),
+    ).toBe(true);
+  });
+
   it('always hides a deleted credential regardless of connection state', () => {
     expect(
       isVisibleCredentialRow(

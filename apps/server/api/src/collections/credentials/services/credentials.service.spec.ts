@@ -796,6 +796,7 @@ describe('CredentialsService', () => {
         where: {
           brandId,
           externalId: null,
+          externalName: null,
           isConnected: false,
           isDeleted: false,
           organizationId: orgId,

@@ -27,6 +27,7 @@ import type {
   SocialConversationStatus,
   SocialInboxSyncRealtimeEvent,
 } from '@genfeedai/contracts/interfaces';
+import { isAdsOnlyConnection } from '@genfeedai/helpers/oauth/ads-only-connection.helper';
 import type { SocialMessageModel } from '@genfeedai/models/social/social-message.model';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -233,6 +234,7 @@ export default function MessagesPage() {
           (credential) =>
             credential.isConnected === true &&
             !credential.isDeleted &&
+            !isAdsOnlyConnection(credential) &&
             MESSAGE_CREDENTIAL_PLATFORMS.has(
               String(credential.platform).toLowerCase() as Platform,
             ),
