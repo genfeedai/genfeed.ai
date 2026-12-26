@@ -141,7 +141,10 @@ describe.skipIf(!connectionString)(
     function states(tx: Prisma.TransactionClient) {
       return tx.post.findMany({
         orderBy: { id: 'asc' },
-        where: { brandId: 'brand-1', isDeleted: { in: [true, false] } },
+        where: {
+          brandId: 'brand-1',
+          OR: [{ isDeleted: false }, { isDeleted: true }],
+        },
       });
     }
 
