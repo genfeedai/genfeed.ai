@@ -40,7 +40,7 @@ export default function PromptEmptyState({
     <div
       className={cn(
         isInFlow
-          ? 'scroll-fade-bottom flex min-h-0 flex-1 flex-col overflow-y-auto px-4 md:px-6'
+          ? 'scroll-fade-y flex min-h-0 flex-1 flex-col overflow-y-auto px-4 md:px-6'
           : 'pointer-events-none absolute inset-0 flex items-center justify-center px-4 md:px-6',
         className,
       )}

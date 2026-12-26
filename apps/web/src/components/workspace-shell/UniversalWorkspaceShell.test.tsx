@@ -1344,6 +1344,8 @@ describe('UniversalWorkspaceShell', () => {
     expect(canvas).toHaveClass('overflow-auto');
     expect(canvas).toHaveClass('[--pinned-topbar-height:0px]');
     expect(canvas).toContainElement(screen.getByText('Task list'));
+    // The fade follows the element that scrolls, so it must live inside it.
+    expect(canvas).toContainElement(screen.getByTestId('scroll-fade-strip'));
   });
 
   it('gives canonical workflow editors focused canvas overflow ownership', () => {
@@ -1360,6 +1362,7 @@ describe('UniversalWorkspaceShell', () => {
       'overflow-hidden',
     );
     expect(screen.getByText('Workflow graph editor')).toBeInTheDocument();
+    expect(screen.queryByTestId('scroll-fade-strip')).toBeNull();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 

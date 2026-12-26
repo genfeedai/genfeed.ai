@@ -327,7 +327,7 @@ describe('MenuShared', () => {
 
     expect(screen.getByTestId('sidebar-navigation-section')).toHaveClass(
       'overflow-y-auto',
-      'scroll-fade-bottom',
+      'scroll-fade-y',
     );
   });
 

@@ -122,6 +122,19 @@ describe('MessagesConversationSidebar', () => {
     expect(screen.getByRole('button', { name: /with lena/ })).toBeVisible();
   });
 
+  it('fades the conversations at both ends of the list', () => {
+    renderSidebar({
+      conversations: [conversation('c1', { participantName: 'maya' })],
+      hasConnectedAccounts: true,
+    });
+
+    expect(
+      screen
+        .getByRole('button', { name: /with maya/ })
+        .closest('.overflow-y-auto'),
+    ).toHaveClass('scroll-fade-y');
+  });
+
   it('shows who wrote, what is unread and what the row is about', () => {
     renderSidebar({
       brandOptions: [{ id: 'brand-1', label: 'Demo Brand' }],

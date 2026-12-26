@@ -218,6 +218,74 @@ body.gf-studio-app {
    same geometry at roughly a tenth of the opacity, because on white a
    dark-mode shadow is a bruise.
    ────────────────────────────────────────────────────────────────────────── */
+/* Animated by the scroll position, so it must be a real length. The utilities
+   below set each animation property on its own: Lightning CSS folds a timeline
+   into the `animation` shorthand, which browsers reject. */
+@property --scroll-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes scroll-fade-top {
+  to {
+    --scroll-fade-top: 2rem;
+  }
+}
+@keyframes scroll-fade-reveal {
+  to {
+    opacity: 1;
+  }
+}
+/*
+ * The fade for a scroll area between a header and a footer. The bottom is the
+ * same as `scroll-fade-bottom`. The top fades in over the first 2rem of
+ * scrolling, so nothing is dimmed at rest; a browser without scroll-driven
+ * animations keeps a plain top edge. The second mask layer keeps the scrollbar
+ * lane opaque. An area with sticky headings of its own uses
+ * `scroll-fade-bottom`: a mask would dim the pinned heading too.
+ */
+@utility scroll-fade-y {
+  padding-bottom: 2rem;
+  scroll-padding-block: 2rem;
+  mask-image:
+    linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--scroll-fade-top),
+      #000 calc(100% - 2rem),
+      transparent
+    ),
+    linear-gradient(#000, #000);
+  mask-position: left, right;
+  mask-repeat: no-repeat;
+  mask-size:
+    100% 100%,
+    0.5rem 100%;
+  @supports (animation-timeline: scroll()) {
+    animation-name: scroll-fade-top;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self);
+    animation-range: 0 2rem;
+  }
+}
+/*
+ * The same top fade as a strip under a pinned header that sits inside the
+ * scroll area, where a mask would dim the header itself.
+ */
+@utility scroll-fade-strip {
+  height: 1.5rem;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(to bottom, hsl(var(--background)), transparent);
+  @supports (animation-timeline: scroll()) {
+    animation-name: scroll-fade-reveal;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(nearest);
+    animation-range: 0 2rem;
+  }
+}
 /*
  * The one bottom fade: a scroll area above a fixed footer or prompt bar fades
  * out instead of being sliced by its edge. It masks the content, so it works on

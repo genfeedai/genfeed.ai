@@ -35,7 +35,16 @@ export default function AppTopbarFrame({
           isBesideMenu ? 'md:pl-6' : 'md:pl-1',
         )}
       >
-        <div className="flex h-full min-w-0 flex-1 items-center gap-1 md:gap-3">
+        <div
+          className={cn(
+            'flex h-full min-w-0 flex-1 items-center gap-1 md:gap-3',
+            // The open panel's header starts right after this row. While it is
+            // shut the panel toggles just continue the row.
+            panel &&
+              'md:pr-[min(0.75rem,max(var(--workspace-inspector-width,0px),var(--shell-page-panel-width,0px)))]',
+          )}
+          data-testid="app-protected-topbar-page"
+        >
           <div
             className={cn(
               'pointer-events-auto flex min-w-0 items-center gap-1 md:gap-1.5',

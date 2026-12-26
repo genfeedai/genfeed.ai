@@ -14,7 +14,7 @@ export default function AgentDockHistory({
   const translate = useTranslations('common.agentDock');
   return (
     <div
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3"
+      className="scroll-fade-y flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-3"
       data-testid="agent-dock-history"
     >
       {isThreadListLoading ? (

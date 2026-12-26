@@ -255,13 +255,13 @@ describe('AgentThreadsPanel', () => {
     renderPanel();
 
     expect(screen.getByTestId('agent-threads-panel-list')).toHaveClass(
-      'scroll-fade-bottom',
+      'scroll-fade-y',
     );
     // The foot only scrolls once a group is open.
     const foot = screen.getByTestId('agent-threads-panel-foot');
-    expect(foot).not.toHaveClass('scroll-fade-bottom');
+    expect(foot).not.toHaveClass('scroll-fade-y');
     expect(foot).toHaveClass(
-      'has-[h3>button[aria-expanded=true]]:scroll-fade-bottom',
+      'has-[h3>button[aria-expanded=true]]:scroll-fade-y',
     );
   });
 
@@ -511,6 +511,20 @@ describe('AgentThreadsPanel', () => {
       rerenderPanel({ openThreadId: 'old' });
 
       expect(list().scrollTop).toBe(1246 + 56 - (LIST_HEIGHT - 32));
+    });
+
+    it('stops the row below the top fade', () => {
+      layOutRowsAt(200);
+      const readStyle = window.getComputedStyle.bind(window);
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element) =>
+        Object.assign(readStyle(element), { scrollPaddingTop: '32px' }),
+      );
+      const { rerenderPanel } = renderPanel();
+      list().scrollTop = 900;
+
+      rerenderPanel({ openThreadId: 'old' });
+
+      expect(list().scrollTop).toBe(200 - 32);
     });
 
     it('scrolls once the open thread arrives in the list', () => {

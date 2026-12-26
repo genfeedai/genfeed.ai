@@ -219,7 +219,7 @@ export function AgentThreadList({
 
       <div
         data-testid="agent-thread-list-scroll"
-        className="scroll-fade-bottom min-h-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-thin"
+        className="scroll-fade-y min-h-0 flex-1 overflow-x-hidden overflow-y-auto scrollbar-thin"
       >
         {showEmptyOrLoadStates ? (
           shouldShowEmptyState ? (

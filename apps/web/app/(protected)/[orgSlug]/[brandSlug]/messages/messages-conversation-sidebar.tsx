@@ -463,7 +463,7 @@ export function MessagesConversationSidebar({
       <div
         aria-busy={isLoading}
         className={cn(
-          'scroll-fade-bottom min-h-0 flex-1 overflow-y-auto px-1.5 scrollbar-thin transition-opacity',
+          'scroll-fade-y min-h-0 flex-1 overflow-y-auto px-1.5 scrollbar-thin transition-opacity',
           isLoading && conversations.length > 0 && 'opacity-60',
         )}
       >

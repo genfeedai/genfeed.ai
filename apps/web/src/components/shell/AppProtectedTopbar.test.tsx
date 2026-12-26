@@ -399,6 +399,10 @@ describe('AppProtectedTopbar', () => {
     expect(panelHeader).toHaveClass(
       'md:min-w-[max(var(--workspace-inspector-width,0px),var(--shell-page-panel-width,0px))]',
     );
+    // The last page control never touches an open panel's edge.
+    expect(screen.getByTestId('app-protected-topbar-page')).toHaveClass(
+      'md:pr-[min(0.75rem,max(var(--workspace-inspector-width,0px),var(--shell-page-panel-width,0px)))]',
+    );
   });
 
   it('leaves the switcher to the menu while it is open beside the page', () => {

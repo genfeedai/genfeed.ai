@@ -284,7 +284,7 @@ export default function IngredientInspectorRail({
     <aside
       aria-label="Asset details"
       className={cn(
-        'flex min-w-0 flex-col gap-4 overflow-y-auto px-4 py-4 scrollbar-thin',
+        'scroll-fade-y flex min-w-0 flex-col gap-4 overflow-y-auto px-4 pt-4 scrollbar-thin',
         className,
       )}
     >

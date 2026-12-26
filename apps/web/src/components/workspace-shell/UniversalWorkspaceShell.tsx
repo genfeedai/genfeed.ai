@@ -62,6 +62,7 @@ import {
   useState,
 } from 'react';
 import DesktopNotificationsBridge from '@/components/desktop/DesktopNotificationsBridge';
+import ScrollFadeStrip from '@/components/layouts/app/ScrollFadeStrip';
 import NotificationInboxPanel from '@/components/shell/NotificationInboxPanel';
 import {
   AnalyticsWorkspaceSurfaceAdapterProvider,
@@ -424,6 +425,9 @@ function UniversalWorkspaceShellContent({
       ),
     [rawPathname, searchParamsString],
   );
+  // These routes own their scrolling, so the canvas itself never scrolls.
+  const isCanvasFixed =
+    isAgentRoute || isAgentOutputSurface || workflowSurfaceRoute.isGraphCanvas;
   // The full-page agent composer is an in-flow footer of the conversation
   // column. An absolute dock on this shell is what clips the bar when the
   // page height settles on reload. Product routes keep the composer with the
@@ -1338,11 +1342,7 @@ function UniversalWorkspaceShellContent({
               aria-label="Primary workspace canvas"
               className={cn(
                 'flex min-h-0 min-w-0 flex-1 flex-col bg-background [--pinned-topbar-height:0px] focus:outline-none',
-                isAgentRoute ||
-                  isAgentOutputSurface ||
-                  workflowSurfaceRoute.isGraphCanvas
-                  ? 'overflow-hidden'
-                  : 'overflow-auto',
+                isCanvasFixed ? 'overflow-hidden' : 'overflow-auto',
               )}
               data-testid="workspace-canvas-layout"
               ref={primaryRegionRef}
@@ -1357,6 +1357,7 @@ function UniversalWorkspaceShellContent({
               }}
               tabIndex={-1}
             >
+              {isCanvasFixed ? null : <ScrollFadeStrip />}
               <ResearchWorkspaceSurfaceAdapterRegistrationContext.Provider
                 value={registerSurfaceAdapter}
               >

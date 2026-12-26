@@ -129,7 +129,7 @@ export default function NotificationInboxPanel({
         </Button>
       </div>
       <div
-        className="min-h-0 flex-1 overflow-y-auto text-xs"
+        className="scroll-fade-y min-h-0 flex-1 overflow-y-auto text-xs"
         aria-busy={history.isFetching || read.isPending}
       >
         {count.isError ? (
