@@ -105,7 +105,7 @@ export function approvalGenerationQuote(
     ...(bounds
       ? {
           ...bounds,
-          pricingSummary: `Estimated ${bounds.estimatedCredits} credits. Maximum ${bounds.maximumCredits} credits. Unused credits are returned.`,
+          pricingSummary: `Up to ${bounds.maximumCredits} credits. Unused credits are returned.`,
         }
       : {}),
   };

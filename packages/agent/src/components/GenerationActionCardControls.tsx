@@ -431,10 +431,13 @@ export function GenerationActionCardControls({
           )}
         </div>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1">
           <span
             aria-live="polite"
-            className="mr-1 flex flex-col items-end text-xs font-medium text-muted-foreground empty:hidden"
+            className={cn(
+              'mr-1 flex min-w-0 flex-col items-end text-right text-xs font-medium text-muted-foreground empty:hidden',
+              maximumCredits !== undefined && 'basis-full',
+            )}
           >
             {isChoosingModels && resolvedModelKey ? (
               <span className="max-w-[8rem] truncate">

@@ -1,5 +1,6 @@
 import { WorkflowGenerationAdmissionPlanService } from '@api/collections/workflows/services/workflow-generation-admission-plan.service';
 import type { WorkflowMediaAllocationInput } from '@api/collections/workflows/services/workflow-media-billing-plan.service';
+import { fixedStepCredits } from '@api/collections/workflows/utils/workflow-fixed-price-step.util';
 import { captureWorkflowGenerationAdmissionSource } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
 import { projectWorkflowAdmissionExecutable } from '@api/collections/workflows/utils/workflow-generation-admission-source.util';
 import { createInitialWorkflowNodeState } from '@api/collections/workflows/utils/workflow-initial-node-state.util';
@@ -140,14 +141,24 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
         version: 1,
         inputSchema: [],
         graph: {
-          nodes: [1, 2, 3].map((variationIndex) => ({
-            id: `image-${variationIndex}`,
-            type: 'genfeedAction',
-            data: {
-              label: 'Image',
-              config: { actionId: 'imageGen', variationIndex },
+          nodes: [
+            {
+              id: 'script',
+              type: 'genfeedAction',
+              data: {
+                label: 'Script',
+                config: { actionId: 'talkingHeadScript' },
+              },
             },
-          })),
+            ...[1, 2, 3].map((variationIndex) => ({
+              id: `image-${variationIndex}`,
+              type: 'genfeedAction',
+              data: {
+                label: 'Image',
+                config: { actionId: 'imageGen', variationIndex },
+              },
+            })),
+          ],
         },
         workflow: {
           id: 'workflow',
@@ -188,10 +199,16 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
       );
       const quote = await service.quoteVariations(request);
       expect(quote).toEqual({
-        totalCredits: credits,
-        oneVariationCredits: 7,
-        breakdown: ids.map((nodeId) => ({ nodeId, credits: 7 })),
+        totalCredits: credits + fixedStepCredits('talkingHeadScript'),
+        oneVariationCredits: 7 + fixedStepCredits('talkingHeadScript'),
+        breakdown: [
+          ...ids.map((nodeId) => ({ nodeId, credits: 7 })),
+          { nodeId: 'script', credits: fixedStepCredits('talkingHeadScript') },
+        ],
       });
+      expect((await service.quoteRun(request)).totalCredits).toBe(
+        credits + fixedStepCredits('talkingHeadScript'),
+      );
       expect(generationBilling.prepareFunding).not.toHaveBeenCalled();
       await service.fundExecution('execution-1', 'org');
       expect(generationBilling.prepareFunding).toHaveBeenCalledExactlyOnceWith(

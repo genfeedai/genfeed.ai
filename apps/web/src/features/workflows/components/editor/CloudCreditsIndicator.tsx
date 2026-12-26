@@ -44,7 +44,7 @@ function SavedWorkflowPrice() {
   return (
     <UsageCostNote
       credits={data.totalCredits}
-      maximumCredits={data.maximumCredits}
+      isEstimate={data.estimatedCredits !== undefined}
       remaining={data.availableCredits}
     />
   );

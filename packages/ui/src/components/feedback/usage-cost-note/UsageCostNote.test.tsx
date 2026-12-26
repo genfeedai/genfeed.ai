@@ -8,12 +8,10 @@ vi.mock('next-intl', async () => {
 });
 
 describe('UsageCostNote', () => {
-  it('states the estimate, maximum and refund even for a small metered job', () => {
+  it('states the maximum and refund even for a small metered job', () => {
     render(<UsageCostNote credits={5} maximumCredits={5} remaining={100} />);
     expect(
-      screen.getByText(
-        'Estimated 5 credits. Maximum 5. Unused credits are returned.',
-      ),
+      screen.getByText('Up to 5 credits. Unused credits are returned.'),
     ).toBeInTheDocument();
   });
 

@@ -155,6 +155,26 @@ it('keeps the controls on one row when the review has room', async () => {
   expect(rowsOf(buttons)).toHaveLength(1);
 });
 
+it('wraps a metered quote and keeps Generate visible at 360px', async () => {
+  await renderControls(360, { estimatedCredits: 174, maximumCredits: 174 });
+  const column = document.querySelector(
+    '[data-testid="column"]',
+  ) as HTMLElement;
+  const submit = column.querySelector(
+    '[aria-label="Generate image"]',
+  ) as HTMLElement;
+  const bounds = column.getBoundingClientRect();
+  const buttons = [...column.querySelectorAll('button')];
+  expect(rowsOf(buttons.slice(-2))).toHaveLength(1);
+  expect(submit.getBoundingClientRect().right).toBeLessThanOrEqual(
+    bounds.right + 1,
+  );
+  expect(column.scrollWidth).toBeLessThanOrEqual(column.clientWidth + 1);
+  expect(column.textContent).toContain(
+    'Up to 174 credits. Unused credits are returned.',
+  );
+  await page_screenshot('generation-metered-360');
+});
 it('moves the price and buttons down together at 360px, never leaving a control alone', async () => {
   await renderControls(360);
   const row = document.querySelector('[data-testid="generation-controls-row"]');
@@ -179,5 +199,10 @@ it('moves the price and buttons down together at 360px, never leaving a control 
 
 async function page_screenshot(name: string): Promise<void> {
   const { page } = await import('vitest/browser');
-  await page.screenshot({ path: `../../dist/vitest/screenshots/${name}.png` });
+  await page.screenshot({
+    ...(name === 'generation-metered-360'
+      ? { element: page.getByTestId('column') }
+      : {}),
+    path: `../../dist/vitest/screenshots/${name}.png`,
+  });
 }

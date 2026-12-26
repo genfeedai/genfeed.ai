@@ -2,6 +2,10 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
 import { WorkflowMediaBillingPlanService } from '@api/collections/workflows/services/workflow-media-billing-plan.service';
+import {
+  fixedStepCredits,
+  isFixedPriceStep,
+} from '@api/collections/workflows/utils/workflow-fixed-price-step.util';
 import { assertWorkflowGenerationActorAdmission } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
 import {
   captureWorkflowGenerationAdmissionSource,
@@ -104,23 +108,41 @@ function isMotionImagePending(
   );
 }
 
-function runUsageBounds(nodes: WorkflowGenerationNodeAllocation[]) {
-  if (
-    !nodes.some(
-      (node) =>
-        node.billingMode === 'credits' && replicateUsageBounds(node.quote),
-    )
-  )
-    return;
-  const total = sumCredits(nodes);
-  return { estimatedCredits: total, maximumCredits: total };
-}
-
-function sumCredits(nodes: WorkflowGenerationNodeAllocation[]): number {
-  return nodes.reduce(
-    (credits, node) => credits + (node.quote?.credits ?? 0),
+// Fixed-price steps charge separately at execution. Include them in the preview
+// without creating a second media allocation or promising a cap before admission.
+function previewRun(
+  allocations: WorkflowGenerationNodeAllocation[],
+  source: WorkflowAdmissionAvailableSourceV1,
+) {
+  const breakdown = allocations.map(({ billingMode, nodeId, quote }) => ({
+    nodeId,
+    credits: billingMode === 'byok' ? 0 : (quote?.credits ?? null),
+    ...(billingMode === 'credits' && replicateUsageBounds(quote)
+      ? { estimatedCredits: quote?.credits }
+      : {}),
+  }));
+  for (const node of source.workflow.nodes) {
+    const actionId = node.config?.actionId;
+    if (
+      typeof actionId === 'string' &&
+      isFixedPriceStep(actionId) &&
+      source.selectedNodeIds.includes(node.id) &&
+      !source.initiallyCompletedNodeIds.includes(node.id)
+    ) {
+      breakdown.push({ nodeId: node.id, credits: fixedStepCredits(actionId) });
+    }
+  }
+  const totalCredits = breakdown.reduce(
+    (total, row) => total + (row.credits ?? 0),
     0,
   );
+  return {
+    breakdown,
+    totalCredits,
+    ...(breakdown.some((row) => row.estimatedCredits !== undefined)
+      ? { estimatedCredits: totalCredits }
+      : {}),
+  };
 }
 
 /** Compiles static Replicate image/video allocations from frozen admission source. */
@@ -140,7 +162,7 @@ export class WorkflowGenerationAdmissionPlanService {
   async quoteVariations(input: WorkflowGenerationAdmissionCaptureInput) {
     const quote = (request: WorkflowGenerationAdmissionCaptureInput) =>
       this.quoteAllocations('variation-quote', request, true);
-    const [allocations, single] = await Promise.all([
+    const [all, single] = await Promise.all([
       quote(input),
       quote({
         ...input,
@@ -150,38 +172,18 @@ export class WorkflowGenerationAdmissionPlanService {
         },
       }),
     ]);
-    return {
-      totalCredits: sumCredits(allocations),
-      ...runUsageBounds(allocations),
-      oneVariationCredits: sumCredits(single),
-      breakdown: allocations.map(({ nodeId, quote }) => ({
-        nodeId,
-        credits: quote?.credits ?? 0,
-        ...replicateUsageBounds(quote),
-      })),
-    };
+    return { ...all, oneVariationCredits: single.totalCredits };
   }
 
-  /** Read-only price of one run of any saved workflow version, with the funding pricing path. */
   async quoteRun(input: WorkflowGenerationAdmissionCaptureInput) {
-    const allocations = await this.quoteAllocations('run-quote', input, false);
-    return {
-      totalCredits: sumCredits(allocations),
-      ...runUsageBounds(allocations),
-      // Only the customer's own provider key makes a missing quote free.
-      breakdown: allocations.map(({ billingMode, nodeId, quote }) => ({
-        nodeId,
-        credits: quote?.credits ?? (billingMode === 'byok' ? 0 : null),
-        ...(billingMode === 'credits' ? replicateUsageBounds(quote) : {}),
-      })),
-    };
+    return this.quoteAllocations('run-quote', input, false);
   }
 
   private async quoteAllocations(
     quoteId: string,
     request: WorkflowGenerationAdmissionCaptureInput,
     requireVariations: boolean,
-  ): Promise<WorkflowGenerationNodeAllocation[]> {
+  ) {
     const source = await captureWorkflowGenerationAdmissionSource(
       this.prisma,
       request,
@@ -203,7 +205,7 @@ export class WorkflowGenerationAdmissionPlanService {
       source,
       this.prisma,
     );
-    return this.compileAllocations(quoteId, source);
+    return previewRun(await this.compileAllocations(quoteId, source), source);
   }
 
   async fundExecution(

@@ -221,6 +221,7 @@ describe('usage consent and workflow settlement', () => {
     expect(approvalGenerationQuote(pricing)).toMatchObject({
       estimatedCredits: snapshot.credits,
       maximumCredits: snapshot.credits,
+      pricingSummary: `Up to ${snapshot.credits} credits. Unused credits are returned.`,
     });
     expect(approvalGenerationConstraint(pricing)?.maximumCredits).toBe(
       snapshot.credits,

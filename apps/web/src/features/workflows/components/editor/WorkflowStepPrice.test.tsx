@@ -54,16 +54,15 @@ describe('WorkflowStepPrice', () => {
     useWorkflowStore.setState({ isDirty: false, workflowId: 'wf-1' });
   });
 
-  it('shows the estimate and maximum before running one metered step', async () => {
+  it('shows an estimate before running one metered step', async () => {
     mocks.service.getCreditsEstimate.mockResolvedValueOnce({
       totalCredits: 12,
       estimatedCredits: 12,
-      maximumCredits: 12,
     });
     renderPrice('motion');
     expect(
       await screen.findByText(
-        'Estimated 12 credits. Maximum 12. Unused credits are returned.',
+        'Estimated 12 credits. Price checked again at launch.',
       ),
     ).toBeInTheDocument();
   });

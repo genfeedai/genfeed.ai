@@ -272,7 +272,7 @@ export class WorkflowRunControlService {
       availableCredits,
       breakdown,
       ...(quotedCredits?.hasUsage && totalCredits !== null
-        ? { estimatedCredits: totalCredits, maximumCredits: totalCredits }
+        ? { estimatedCredits: totalCredits }
         : {}),
       hasInsufficientCredits:
         totalCredits !== null && totalCredits > availableCredits,
@@ -321,7 +321,7 @@ export class WorkflowRunControlService {
         steps: new Map(
           breakdown.map(({ credits, nodeId }) => [nodeId, credits]),
         ),
-        hasUsage: breakdown.some((step) => step.maximumCredits !== undefined),
+        hasUsage: breakdown.some((step) => step.estimatedCredits !== undefined),
       };
     } catch (error: unknown) {
       // The workflow is not ready to run yet, for example without a prompt.

@@ -135,7 +135,8 @@ interface PendingApproval {
   /** Set for a scheduled release batch (#10134). */
   batch?: IScheduledReleaseBatchPending;
   estimatedCredits?: number;
-  /** The price range, when the cost cannot be estimated up front. */
+  maximumCredits?: number;
+  /** Server wording for a usage ceiling or a variable price. */
   pricingSummary?: string;
   /** Digest of the posts a scheduling review showed (#13003). */
   reviewDigest?: string;
@@ -174,6 +175,9 @@ function readPendingApproval(result: unknown): PendingApproval | null {
     ...(isBatchPending(content.batch) ? { batch: content.batch } : {}),
     ...(typeof content.estimatedCredits === 'number'
       ? { estimatedCredits: content.estimatedCredits }
+      : {}),
+    ...(typeof content.maximumCredits === 'number'
+      ? { maximumCredits: content.maximumCredits }
       : {}),
     ...(typeof content.pricingSummary === 'string' && content.pricingSummary
       ? { pricingSummary: content.pricingSummary }
@@ -349,7 +353,11 @@ function batchPromptMessage(
 export function approvalPromptMessage(
   pending: Pick<
     PendingApproval,
-    'batch' | 'estimatedCredits' | 'pricingSummary' | 'toolName'
+    | 'batch'
+    | 'estimatedCredits'
+    | 'maximumCredits'
+    | 'pricingSummary'
+    | 'toolName'
   >,
   args: Record<string, unknown>,
 ): string | null {
@@ -365,7 +373,8 @@ export function approvalPromptMessage(
         }`
       : `Run "${getToolByName(pending.toolName)?.title ?? pending.toolName}"`;
   const cost =
-    pending.estimatedCredits !== undefined
+    pending.estimatedCredits !== undefined &&
+    !(pending.maximumCredits !== undefined && pending.pricingSummary)
       ? ` It uses about ${pending.estimatedCredits} credits.`
       : '';
   const summary = pending.pricingSummary ? ` ${pending.pricingSummary}` : '';

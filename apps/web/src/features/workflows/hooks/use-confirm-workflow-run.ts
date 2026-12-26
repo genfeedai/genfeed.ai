@@ -62,15 +62,11 @@ export function useConfirmWorkflowRun() {
             } else if (notice?.kind === 'large') {
               message = translate('large', { name, percent: notice.percent });
             }
-            if (
-              estimate.maximumCredits !== undefined &&
-              estimate.estimatedCredits !== undefined
-            ) {
+            if (estimate.estimatedCredits !== undefined) {
               message +=
                 ' ' +
-                usage('bounds', {
+                usage('workflowEstimate', {
                   estimate: estimate.estimatedCredits * runs,
-                  maximum: estimate.maximumCredits * runs,
                 });
             }
           }

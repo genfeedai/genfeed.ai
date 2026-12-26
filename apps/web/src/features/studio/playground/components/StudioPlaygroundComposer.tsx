@@ -1,11 +1,15 @@
 'use client';
 
+import { shouldShowCreditsNav } from '@genfeedai/config/license';
 import {
   isFlux3ImageModel,
   isMaiImageEditModel,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import { canSubmitStudioGeneration } from '@genfeedai/services/core/desktop-runtime.service';
+import {
+  canSubmitStudioGeneration,
+  getDesktopCreditsVisibility,
+} from '@genfeedai/services/core/desktop-runtime.service';
 import { AUTO_MODEL_OPTION_VALUE } from '@ui/dropdowns/model-selector/model-selector.constants';
 import { useModelFavorites } from '@ui/dropdowns/model-selector/useModelFavorites';
 import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
@@ -336,7 +340,8 @@ export default function StudioPlaygroundComposer({
         value={prompt}
       />
 
-      {displayedEstimate.status === 'estimated' &&
+      {shouldShowCreditsNav(getDesktopCreditsVisibility(runtime)) &&
+      displayedEstimate.status === 'estimated' &&
       displayedEstimate.billingMode !== 'byok' &&
       displayedEstimate.maximumCredits !== undefined ? (
         <UsageCostNote

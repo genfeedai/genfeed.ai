@@ -53,10 +53,8 @@ function SavedStepPrice({ nodeId }: WorkflowUIStepPriceProps) {
     return null;
   }
 
-  if (data?.maximumCredits !== undefined)
-    return (
-      <UsageCostNote credits={credits} maximumCredits={data.maximumCredits} />
-    );
+  if (data?.estimatedCredits !== undefined)
+    return <UsageCostNote credits={credits} isEstimate />;
   return (
     <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
       {credits === 0

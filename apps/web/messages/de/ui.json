@@ -536,7 +536,8 @@
     "outputs": "{count} von {total} bereit"
   },
   "usageCostNote": {
-    "bounds": "Geschätzt {estimate} Credits. Höchstens {maximum}. Ungenutzte Credits werden erstattet.",
+    "bounds": "Bis zu {maximum} Credits. Ungenutzte Credits werden erstattet.",
+    "workflowEstimate": "Geschätzt {estimate} Credits. Der Preis wird beim Start erneut geprüft.",
     "large": "Verbraucht etwa {percent} % Ihres restlichen Kontingents",
     "notEnough": "Nicht genug Kontingent übrig"
   },

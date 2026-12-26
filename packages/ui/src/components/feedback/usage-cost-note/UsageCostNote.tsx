@@ -6,12 +6,13 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 
 /**
- * Metered jobs state both bounds before submission. Fixed quotes retain
+ * Metered jobs state the maximum before submission. Fixed quotes retain
  * their existing low-balance and large-spend notices.
  */
 export default function UsageCostNote({
   credits,
   maximumCredits,
+  isEstimate,
   remaining,
   className,
 }: UsageCostNoteProps) {
@@ -22,7 +23,9 @@ export default function UsageCostNote({
     credits > 0 &&
     typeof maximumCredits === 'number' &&
     maximumCredits >= credits;
-  if (!notice && !showBounds) {
+  const showEstimate =
+    isEstimate && !showBounds && typeof credits === 'number' && credits > 0;
+  if (!notice && !showBounds && !showEstimate) {
     return null;
   }
 
@@ -33,9 +36,9 @@ export default function UsageCostNote({
       size="xs"
       tone={notice?.kind === 'notEnough' ? 'error' : 'muted'}
     >
-      {showBounds &&
-        translate('bounds', { estimate: credits, maximum: maximumCredits })}
-      {showBounds && notice ? ' ' : null}
+      {showBounds && translate('bounds', { maximum: maximumCredits })}
+      {showEstimate && translate('workflowEstimate', { estimate: credits })}
+      {(showBounds || showEstimate) && notice ? ' ' : null}
       {notice &&
         (notice.kind === 'notEnough'
           ? translate('notEnough')

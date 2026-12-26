@@ -158,7 +158,10 @@ export function buildMutationApprovalCard(
   const estimateSentence =
     typeof estimatedCredits === 'number'
       ? [
-          `Estimated cost: ${estimatedCredits} credits.`,
+          generationQuote?.maximumCredits !== undefined &&
+          generationQuote.pricingSummary
+            ? undefined
+            : `Estimated cost: ${estimatedCredits} credits.`,
           generationQuote?.pricingSummary,
         ]
           .filter(Boolean)

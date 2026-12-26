@@ -81,7 +81,6 @@ export interface CreditCostConfig {
 
 export interface CreditEstimate {
   estimatedCredits?: number;
-  maximumCredits?: number;
   /** `null` when at least one step has no known price. */
   totalCredits: number | null;
   breakdown: Array<{

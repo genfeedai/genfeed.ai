@@ -55,16 +55,15 @@ describe('CloudCreditsIndicator', () => {
     });
   });
 
-  it('shows the estimate and limit for a metered run even at low cost', async () => {
+  it('shows an estimate for a metered run even at low cost', async () => {
     mocks.service.getCreditsEstimate.mockResolvedValue({
       ...price(5),
       estimatedCredits: 5,
-      maximumCredits: 5,
     });
     renderBadge();
     expect(
       await screen.findByText(
-        'Estimated 5 credits. Maximum 5. Unused credits are returned.',
+        'Estimated 5 credits. Price checked again at launch.',
       ),
     ).toBeInTheDocument();
   });

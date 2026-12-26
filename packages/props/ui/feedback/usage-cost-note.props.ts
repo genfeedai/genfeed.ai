@@ -3,6 +3,8 @@ export interface UsageCostNoteProps {
   credits?: number | null;
   /** What the account has left; unknown says nothing. */
   remaining?: number | null;
+  /** Workflow prices are checked again at admission. */
+  isEstimate?: boolean;
   maximumCredits?: number;
   className?: string;
 }
