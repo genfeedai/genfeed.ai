@@ -2823,13 +2823,21 @@ describe('ScheduledPostDeliveryService', () => {
     }
 
     it('returns an outcome the delivery action contract accepts', async () => {
-      mockRateLimitedPublisher(30 * 60 * 1000);
+      mockRateLimitedPublisher(60 * 1000);
+      // Past the give-up window the publisher's own result is the outcome, so
+      // nothing replaces it with a retry-scheduled one.
+      const post = createScheduledPost({
+        targetError: {
+          code: 'rate_limited',
+          failedAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
+          isRetryable: true,
+          message: '429 rate limit',
+        },
+      });
 
-      const outcome = await executeDelivery(
-        mocks,
-        createScheduledPost(),
-        'scheduled_sweep',
-      );
+      const outcome = await executeDelivery(mocks, post, 'scheduled_sweep');
+
+      expect(outcome.executionState).toBe(TargetExecutionState.FAILED);
 
       expect(() =>
         compileActionContract(
