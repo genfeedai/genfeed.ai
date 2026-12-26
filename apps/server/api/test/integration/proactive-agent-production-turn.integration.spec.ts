@@ -87,7 +87,7 @@ describe('proactive production turn acceptance', () => {
       actorUserId: actor.userId,
       status: 'SETTLED',
       idempotencyKey: `${execution.id}:agent-llm-round:1`,
-      workloadId: `${execution.id}:agent-llm-round:1`,
+      workloadId: execution.id,
       settledAmount: cost,
       ...attribution,
     });
@@ -445,7 +445,7 @@ describe('proactive production turn acceptance', () => {
       actorUserId: actor.userId,
       status: 'SETTLED',
       idempotencyKey: `${executionId}:agent-llm-round:1`,
-      workloadId: `${executionId}:agent-llm-round:1`,
+      workloadId: executionId,
       settledAmount: cost,
     });
     const debits = await fixture.prisma.creditTransaction.findMany({
