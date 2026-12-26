@@ -372,7 +372,11 @@ function channelAcceptsMedia(
     (issue) =>
       issue.code === 'channel_target.media_required' ||
       issue.code === 'channel_target.unsupported_media_kind' ||
-      issue.code === 'channel_target.too_many_media_items',
+      issue.code === 'channel_target.too_many_media_items' ||
+      // Fan-out carries no per-account privacy choice, so a YouTube image has
+      // no explicit Public audience and would be refused after its siblings
+      // were already scheduled.
+      issue.code === 'channel_target.youtube_image_post_public_only',
   );
 }
 
