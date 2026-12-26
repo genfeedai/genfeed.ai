@@ -6,6 +6,7 @@ import { getAnalyticsMenuItemsForScope } from '@/config/analytics-menu-items.con
 import { AUTOMATION_MENU_ITEMS } from '@/config/automation-menu-items.config';
 import { DISCOVERY_MENU_ITEMS } from '@/config/discovery-menu-items.config';
 import { APP_MENU_ITEMS } from '@/config/menu-items.config';
+import { NEWSLETTER_MENU_ITEMS } from '@/config/newsletter-menu-items.config';
 import { PUBLISHING_MENU_ITEMS } from '@/config/publishing-menu-items.config';
 
 const route = vi.hoisted(() => ({
@@ -105,7 +106,7 @@ describe('the menu row a page highlights', () => {
     // Pages without a row of their own light nothing, least of all Overview.
     ['/analytics/accounts', ANALYTICS, []],
     ['/analytics/accounts/account-1', ANALYTICS, []],
-    ['/analytics/newsletter', ANALYTICS, []],
+    ['/newsletter/analytics', NEWSLETTER_MENU_ITEMS, ['Analytics']],
     ['/automation', AUTOMATION_MENU_ITEMS, ['Overview']],
     ['/automation/overview', AUTOMATION_MENU_ITEMS, ['Overview']],
     ['/automation/workflows/workflow-1', AUTOMATION_MENU_ITEMS, ['Workflows']],

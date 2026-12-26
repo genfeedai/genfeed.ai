@@ -1080,11 +1080,6 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
         path: '/publishing/campaigns/:id/edit',
         parent: { label: 'Campaigns', href: '/publishing/campaigns' },
       },
-      '/publishing/newsletter',
-      {
-        path: '/publishing/newsletter/settings',
-        parent: { label: 'Newsletter', href: '/publishing/newsletter' },
-      },
     ],
   },
   {
@@ -1264,7 +1259,6 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/analytics/outliers', help: 'analyticsOutliers' },
       { path: '/analytics/performance-lab', help: 'analyticsPerformanceLab' },
       { path: '/analytics/streaks', help: 'analyticsStreaks' },
-      '/analytics/newsletter',
     ],
   },
   {

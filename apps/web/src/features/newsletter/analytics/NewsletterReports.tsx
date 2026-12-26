@@ -52,7 +52,7 @@ export default function NewsletterReports() {
   const router = useRouter();
   const pathname = usePathname();
   const restored = restoreAnalyticsSurfaceState({
-    pathname: APP_ROUTES.ANALYTICS.NEWSLETTER,
+    pathname: APP_ROUTES.NEWSLETTER.ANALYTICS,
     searchParams: new URLSearchParams(search.toString()),
   });
   return (
