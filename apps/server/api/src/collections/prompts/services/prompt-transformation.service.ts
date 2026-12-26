@@ -75,10 +75,7 @@ export class PromptTransformationService {
     if (isEntityId(dto.brandId)) {
       const brand = await this.brandsService.findOne({
         id: dto.brandId,
-        OR: [
-          { userId: user.userId ?? user.id },
-          { organizationId: user.organizationId },
-        ],
+        organizationId: user.organizationId,
       });
       selectedBrand = brand ?? undefined;
     }

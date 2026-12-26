@@ -87,8 +87,8 @@ export class AssetsController {
     // Use CollectionFilterUtil for common filtering patterns
     // Build match conditions
     const matchConditions: AssetMatchConditions = {
+      ...(await this.assetsService.buildOwnedWhere(user)),
       isDeleted: QueryDefaultsUtil.getIsDeletedDefault(query.isDeleted),
-      userId: user.userId ?? user.id,
     };
 
     if (!query.parentType || query.parentType === AssetParent.BRAND) {
@@ -146,7 +146,7 @@ export class AssetsController {
 
     const asset = await this.assetsService.findOne({
       id: validatedId,
-      userId: user.userId ?? user.id,
+      ...(await this.assetsService.buildOwnedWhere(user)),
     });
 
     if (!asset) {
@@ -171,7 +171,7 @@ export class AssetsController {
     );
 
     const existingAsset = await this.assetsService.findOneSelect(
-      { id: validatedId, userId: user.userId ?? user.id },
+      { id: validatedId, ...(await this.assetsService.buildOwnedWhere(user)) },
       { category: true, kitSlot: true },
     );
 
@@ -314,7 +314,7 @@ export class AssetsController {
     );
 
     const existingAsset = await this.assetsService.findOneSelect(
-      { id: validatedId, userId: user.userId ?? user.id },
+      { id: validatedId, ...(await this.assetsService.buildOwnedWhere(user)) },
       { category: true },
     );
 

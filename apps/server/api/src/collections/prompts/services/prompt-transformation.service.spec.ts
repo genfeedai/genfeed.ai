@@ -134,7 +134,7 @@ describe('PromptTransformationService', () => {
 
     expect(brandsService.findOne).toHaveBeenCalledWith({
       id: brandId,
-      OR: [{ userId }, { organizationId }],
+      organizationId,
     });
     expect(result).toEqual({
       normalizedType: PromptCategory.MODELS_PROMPT_IMAGE,

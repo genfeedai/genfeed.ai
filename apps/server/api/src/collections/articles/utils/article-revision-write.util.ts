@@ -60,7 +60,6 @@ export const applyPublishStateTransition = traced(
     ) => Promise<{ publishedAt?: Date | string | null } | null>,
     params: {
       id: string;
-      userId: string;
       organizationId: string;
       updateData: Record<string, unknown>;
       publishedAtFromDto?: string;
@@ -71,10 +70,7 @@ export const applyPublishStateTransition = traced(
     const currentArticle = await findOneSelect(
       {
         id: params.id,
-        OR: [
-          { userId: params.userId },
-          { organizationId: params.organizationId },
-        ],
+        organizationId: params.organizationId,
       },
       { publishedAt: true },
     );
