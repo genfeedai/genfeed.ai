@@ -1,6 +1,5 @@
 import type {
   IWhatsappMessageResponse,
-  IWhatsappMessageStatusResponse,
   IWhatsappQuickReplyTemplateParams,
   IWhatsappSendMessageParams,
   IWhatsappSendTemplateParams,
@@ -177,33 +176,6 @@ export class WhatsappService {
       return response.data;
     } catch (error: unknown) {
       this.loggerService.error(`${caller} failed`, error);
-      throw error;
-    }
-  }
-
-  public async getMessageStatus(
-    messageSid: string,
-  ): Promise<IWhatsappMessageStatusResponse> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    try {
-      const response = await firstValueFrom(
-        this.httpService.get<IWhatsappMessageStatusResponse>(
-          `${this.getBaseUrl()}/Messages/${messageSid}.json`,
-          {
-            headers: {
-              Authorization: this.getAuthHeader(),
-            },
-          },
-        ),
-      );
-
-      this.loggerService.log(`${url} success`, {
-        messageSid,
-        status: response.data.status,
-      });
-      return response.data;
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
       throw error;
     }
   }

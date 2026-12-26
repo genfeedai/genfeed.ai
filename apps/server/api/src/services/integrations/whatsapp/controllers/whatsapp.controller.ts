@@ -4,8 +4,6 @@ import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-bran
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
-import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
-import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { returnBadRequest } from '@api/helpers/utils/response/response.util';
 import {
   WhatsappSendMessageDto,
@@ -15,7 +13,7 @@ import { WhatsappService } from '@api/services/integrations/whatsapp/services/wh
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Post } from '@nestjs/common';
 
 @AutoSwagger()
 @Controller('services/whatsapp')
@@ -85,40 +83,6 @@ export class WhatsappController {
     }
 
     const result = await this.whatsappService.sendTemplateMessage(body);
-    return { data: result };
-  }
-
-  @TenantReadPolicy('selected')
-  @Get('status/:messageSid')
-  async getMessageStatus(
-    @CurrentUser() user: User,
-    @Param('messageSid') messageSid: string,
-    @Query('brandId') brandId: string,
-  ) {
-    const readScope = resolveTenantReadScope(user);
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.loggerService.log(url, { messageSid });
-
-    if (!brandId) {
-      return returnBadRequest({
-        detail: 'Brand ID is required',
-        title: 'Invalid payload',
-      });
-    }
-
-    const brand = await this.brandsService.findOneSelect(
-      { id: brandId, organizationId: readScope.organizationId },
-      { id: true },
-    );
-
-    if (!brand) {
-      return returnBadRequest({
-        detail: 'You do not have access to this brand',
-        title: 'Invalid payload',
-      });
-    }
-
-    const result = await this.whatsappService.getMessageStatus(messageSid);
     return { data: result };
   }
 }

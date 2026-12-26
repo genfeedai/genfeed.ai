@@ -1,6 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
-import { runWithTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { WhatsappController } from '@api/services/integrations/whatsapp/controllers/whatsapp.controller';
 import type { WhatsappService } from '@api/services/integrations/whatsapp/services/whatsapp.service';
 import type {
@@ -51,10 +50,6 @@ describe('WhatsappController', () => {
       return Promise.resolve({ sid, status: 'queued' });
     };
     const whatsappService = {
-      getMessageStatus: async (sid: string) => {
-        const message = outbox.find((sent) => sent.sid === sid);
-        return { sid, status: message ? 'delivered' : 'unknown' };
-      },
       sendMediaMessage: (params: IWhatsappSendMessageParams) =>
         send('media', params),
       sendTemplateMessage: (params: IWhatsappSendTemplateParams) =>
@@ -129,46 +124,6 @@ describe('WhatsappController', () => {
         badRequest('You do not have access to this brand'),
       );
       expect(outbox).toEqual([]);
-    });
-  });
-
-  describe('getMessageStatus', () => {
-    it('reads the status of a sent message for an own brand', async () => {
-      await controller.sendMessage(user, {
-        body: 'Hi',
-        brandId: 'brand-1',
-        to: '+1',
-      });
-
-      await expect(
-        controller.getMessageStatus(user, 'SM1', 'brand-1'),
-      ).resolves.toEqual({ data: { sid: 'SM1', status: 'delivered' } });
-    });
-
-    it('checks the brand against the selected organization scope', async () => {
-      await expect(
-        runWithTenantReadScope(
-          {
-            brandId: 'brand-other',
-            isOrganizationOverride: true,
-            organizationId: 'org-2',
-          },
-          () => controller.getMessageStatus(user, 'SM1', 'brand-other'),
-        ),
-      ).resolves.toEqual({ data: { sid: 'SM1', status: 'unknown' } });
-    });
-
-    it.each([
-      ['no brand', '', 'Brand ID is required'],
-      [
-        "another organization's brand",
-        'brand-other',
-        'You do not have access to this brand',
-      ],
-    ])('refuses %s', async (_case, brandId, detail) => {
-      await expect(
-        controller.getMessageStatus(user, 'SM1', brandId),
-      ).rejects.toMatchObject(badRequest(detail));
     });
   });
 });
