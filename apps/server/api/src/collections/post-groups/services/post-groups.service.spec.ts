@@ -1950,6 +1950,46 @@ describe('PostGroupsService', () => {
     );
   });
 
+  it('publishes the remaining targets when a cancelled YouTube image target is private', async () => {
+    prisma.postGroup.findFirst.mockResolvedValue(
+      makeGroup({
+        id: 'group-1',
+        media: [{ assetId: 'asset-1', kind: 'image' }],
+        status: ReleaseStatus.DRAFT,
+      }),
+    );
+    prisma.post.findMany.mockResolvedValue([
+      makeTarget({
+        credentialId: 'cred-cancelled',
+        groupId: 'group-1',
+        id: 'target-cancelled',
+        platform: CredentialPlatform.YOUTUBE,
+        targetExecutionState: TargetExecutionState.CANCELLED,
+        targetSettings: { privacyStatus: 'private' },
+      }),
+      makeTarget({
+        groupId: 'group-1',
+        id: 'target-1',
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+      }),
+    ]);
+    prisma.postGroup.update.mockImplementation(({ data }) =>
+      Promise.resolve(
+        makeGroup({
+          id: 'group-1',
+          status: data.status ?? ReleaseStatus.SCHEDULED,
+          statusTransitions: data.statusTransitions ?? [],
+        }),
+      ),
+    );
+
+    await service.publishNow('org-1', 'user-1', 'group-1');
+
+    expect(
+      postPublishQueueService.enqueue.mock.calls.map(([job]) => job.postId),
+    ).toEqual(['target-1']);
+  });
+
   it('queues a publish-now target with its bound approval operation', async () => {
     prisma.postGroup.findFirst.mockResolvedValue(
       makeGroup({ id: 'group-1', status: ReleaseStatus.DRAFT }),

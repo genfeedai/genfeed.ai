@@ -181,6 +181,26 @@ export function resolveYouTubeUploadVisibility(
   return narrowerPostVisibility(canonicalVisibility, settingsVisibility);
 }
 
+/** Shown when a YouTube image or carousel post is not set to Public. */
+export const YOUTUBE_IMAGE_POST_PUBLIC_ONLY =
+  'YouTube image and carousel posts are always public. Set the privacy to Public, or post a video instead.';
+
+/**
+ * Whether a YouTube image or carousel post may go out. YouTube publishes these
+ * to everyone and takes no privacy value, so an audience that is narrower,
+ * missing or unknown must stop the post instead of widening it.
+ */
+export function isYouTubeImagePostAudiencePublic(
+  canonical: string | null | undefined,
+  settingsPrivacy: unknown,
+): boolean {
+  return (
+    parseKnownPostVisibility(settingsPrivacy) === PostVisibility.PUBLIC &&
+    (canonical == null ||
+      parseKnownPostVisibility(canonical) === PostVisibility.PUBLIC)
+  );
+}
+
 /**
  * Audience the YouTube editor shows. Unknown values stay unset so the control
  * can require a choice instead of inheriting the public upload default.

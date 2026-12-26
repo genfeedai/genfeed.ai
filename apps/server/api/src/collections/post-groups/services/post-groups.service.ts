@@ -706,6 +706,9 @@ export class PostGroupsService {
         );
 
       for (const target of targets) {
+        if (!GROUP_ACTION_STATES.has(target.targetExecutionState)) {
+          continue;
+        }
         const validation = validateChannelTargetSettings({
           caption: group.baseContent,
           credentialId: target.credentialId,
@@ -728,15 +731,13 @@ export class PostGroupsService {
           );
         }
 
-        if (GROUP_ACTION_STATES.has(target.targetExecutionState)) {
-          this.readinessService.assertSchedulable(
-            {
-              credentialId: target.credentialId,
-              platform: target.platform,
-            },
-            readinessByCredential.get(target.credentialId),
-          );
-        }
+        this.readinessService.assertSchedulable(
+          {
+            credentialId: target.credentialId,
+            platform: target.platform,
+          },
+          readinessByCredential.get(target.credentialId),
+        );
       }
 
       await this.readinessService.assertXPostingAllowed(

@@ -184,6 +184,52 @@ describe('validateChannelTargetSettings', () => {
     expect(result.errors).toEqual([]);
   });
 
+  test.each([
+    ['private', undefined],
+    ['unlisted', undefined],
+    [undefined, undefined],
+    ['public', PostVisibility.PRIVATE],
+  ])(
+    'refuses to schedule a YouTube image post with privacy %s and visibility %s',
+    (privacyStatus, visibility) => {
+      const target = {
+        caption: 'Community update',
+        platform: CredentialPlatform.YOUTUBE,
+        settings: privacyStatus ? { privacyStatus } : {},
+        visibility,
+      };
+      const image = [{ id: 'asset_1', kind: 'image' as const }];
+      const publicOnly = expect.objectContaining({
+        code: 'channel_target.youtube_image_post_public_only',
+        field: 'settings.privacyStatus',
+      });
+
+      for (const publishMode of ['scheduled', 'publish_now'] as const) {
+        const result = validateChannelTargetSettings({
+          ...target,
+          media: image,
+          publishMode,
+        });
+        expect(result.valid).toBe(false);
+        expect(result.errors).toContainEqual(publicOnly);
+      }
+      expect(
+        validateChannelTargetSettings({
+          ...target,
+          media: image,
+          publishMode: 'draft',
+        }).errors,
+      ).not.toContainEqual(publicOnly);
+      expect(
+        validateChannelTargetSettings({
+          ...target,
+          media: [{ id: 'asset_1', kind: 'video' }],
+          publishMode: 'scheduled',
+        }).errors,
+      ).not.toContainEqual(publicOnly);
+    },
+  );
+
   test('accepts a YouTube image carousel of 1-10 images and rejects 11 images or multiple videos', () => {
     const accepted = validateChannelTargetSettings({
       caption: 'Carousel update',
