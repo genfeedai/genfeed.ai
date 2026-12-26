@@ -91,12 +91,18 @@ describe('AvatarsController', () => {
   });
 
   describe('getHedraVoices', () => {
-    it('should return Hedra voices', async () => {
+    it('returns the organization’s Hedra voices in the provider catalog', async () => {
       const controller = buildController();
-      vi.mocked(mockHedraService.getVoices).mockResolvedValue([] as never);
+      const voices = [{ id: 'v1', name: 'Test voice', provider: 'hedra' }];
+      vi.mocked(mockHedraService.getVoices).mockResolvedValue(voices);
 
       const result = await controller.getHedraVoices(makeUser());
-      expect(result.data?.attributes?.provider).toBe('hedra');
+      expect(result.data).toEqual({
+        attributes: { provider: 'hedra', voices },
+        id: 'hedra',
+        type: 'voice-provider',
+      });
+      expect(mockHedraService.getVoices).toHaveBeenCalledWith(orgId);
     });
 
     it('should throw on failure', async () => {
@@ -133,12 +139,21 @@ describe('AvatarsController', () => {
   });
 
   describe('getHedraAvatars', () => {
-    it('should return Hedra avatars', async () => {
+    it('returns the organization’s Hedra avatars in the provider catalog', async () => {
       const controller = buildController();
-      vi.mocked(mockHedraService.getAvatars).mockResolvedValue([] as never);
+      const avatars = [
+        { id: 'a1', name: 'First', type: 'video' },
+        { id: 'a2', name: 'Second', type: 'video' },
+      ];
+      vi.mocked(mockHedraService.getAvatars).mockResolvedValue(avatars);
 
       const result = await controller.getHedraAvatars(makeUser());
-      expect(result.data?.attributes?.provider).toBe('hedra');
+      expect(result.data).toEqual({
+        attributes: { provider: 'hedra', avatars },
+        id: 'hedra',
+        type: 'avatar-provider',
+      });
+      expect(mockHedraService.getAvatars).toHaveBeenCalledWith(orgId);
     });
 
     it('should throw on failure', async () => {
