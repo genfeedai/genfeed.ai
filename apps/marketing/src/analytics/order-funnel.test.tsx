@@ -1,6 +1,10 @@
+import { EVENT_PAGES } from '@genfeedai/contracts/constants';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { ChristmasFlowProvider } from '@web-components/christmas/christmas-flow';
+import { OpenChristmasFlowButton } from '@web-components/christmas/christmas-flow-buttons';
 import { filmCopy } from '@web-components/christmas/film-copy';
 import { FilmOrderPage } from '@web-components/christmas/film-order';
+import { getChristmasCopy } from '@website-src/i18n/copy/christmas';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import type { BeforeSendFn, CaptureResult } from 'posthog-js';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +13,7 @@ import { initWebsiteAnalytics } from './posthog-client';
 
 // The whole path from the button to the wire: the real client and its
 // before_send, with only the SDK's transport replaced.
-const { sent, sdk, checkout, get } = vi.hoisted(() => {
+const { sent, sdk, checkout, get, photoCheckout } = vi.hoisted(() => {
   // The client reads its key when it is first imported.
   process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_testkey';
   const sent: {
@@ -21,6 +25,7 @@ const { sent, sdk, checkout, get } = vi.hoisted(() => {
   return {
     checkout: vi.fn(),
     get: vi.fn(),
+    photoCheckout: vi.fn(),
     sdk: {
       init: (_key: string, config: { before_send: BeforeSendFn }) => {
         beforeSend = config.before_send;
@@ -59,6 +64,8 @@ vi.mock('@web-components/christmas/christmas-api', async (original) => ({
   >()),
   filmCheckout: (...args: unknown[]) => checkout(...args),
   getFilm: () => get(),
+  startEventCheckout: () => photoCheckout(),
+  uploadEventPhoto: async () => ({ uploadId: 'up-1' }),
 }));
 
 const TOKEN = 'secret-order-token';
@@ -151,6 +158,59 @@ describe('funnel events from a private order page', () => {
     expect(named('event_checkout_started')).toHaveLength(0);
     expect(JSON.stringify(sent)).not.toContain(TOKEN);
   });
+});
+
+describe('funnel events from the photo flow', () => {
+  it.each(['en', 'fr', 'de', 'es'] as const)(
+    'sends event_checkout_started in %s before leaving for Stripe',
+    async (locale) => {
+      photoCheckout.mockResolvedValue({ url: '#stripe' });
+      vi.stubGlobal(
+        'URL',
+        Object.assign(URL, {
+          createObjectURL: () => 'blob:preview',
+          revokeObjectURL: () => undefined,
+        }),
+      );
+      window.history.replaceState(null, '', '/christmas');
+      const copy = getChristmasCopy(locale);
+      const view = render(
+        <ChristmasFlowProvider
+          config={EVENT_PAGES.christmas}
+          copy={copy}
+          locale={locale}
+        >
+          <OpenChristmasFlowButton>open</OpenChristmasFlowButton>
+        </ChristmasFlowProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'open' }));
+      fireEvent.change(screen.getByTestId('christmas-photo-input'), {
+        target: { files: [new File(['x'], 'me.png', { type: 'image/png' })] },
+      });
+      const next = screen.getByRole('button', { name: copy.upload.next });
+      await waitFor(() => expect(next).toBeEnabled());
+      fireEvent.click(next);
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: new RegExp(copy.looksStep.continue),
+        }),
+      );
+      const email = await screen.findByLabelText(copy.checkout.emailLabel);
+      fireEvent.change(email, { target: { value: 'buyer@example.com' } });
+      const form = email.closest('form');
+      if (!form) throw new Error('No checkout form');
+      fireEvent.submit(form);
+      await waitFor(() =>
+        expect(named('event_checkout_started')).toHaveLength(1),
+      );
+      expect(named('event_checkout_started')[0]).toMatchObject({
+        options: { send_instantly: true, transport: 'sendBeacon' },
+        properties: { locale, product: 'photos', slug: 'christmas' },
+      });
+      expect(JSON.stringify(sent)).not.toContain('buyer@example.com');
+      view.unmount();
+    },
+  );
 });
 
 describe('rebuilt event properties', () => {
