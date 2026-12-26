@@ -46,6 +46,16 @@ describe('TermsPage opening section', () => {
     ).toBeInTheDocument();
   });
 
+  it('gives every other personal film the 14 days its page promises', () => {
+    render(<TermsPage />);
+
+    expect(
+      screen.getByText(
+        /Personal films are the exception: write to support@genfeed\.ai within 14 days of delivery/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('says plan usage resets at renewal and bought credits last 12 months', () => {
     render(<TermsPage />);
 

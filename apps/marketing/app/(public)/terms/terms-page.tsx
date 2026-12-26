@@ -53,7 +53,7 @@ const legalInfo = [
   },
   {
     content:
-      'Usage included in a subscription resets at each renewal and does not carry over. Credit purchases are final. Credits you buy separately are non-refundable but valid for 12 months from purchase date. If you experience technical issues preventing you from using the platform, contact support within 30 days for resolution. Christmas films are the exception: write to support@genfeed.ai within 48 hours of delivery, or by 27 December if that is later, and we remake your film once, free; if you are still not happy, we refund it in full.',
+      'Usage included in a subscription resets at each renewal and does not carry over. Credit purchases are final. Credits you buy separately are non-refundable but valid for 12 months from purchase date. If you experience technical issues preventing you from using the platform, contact support within 30 days for resolution. Personal films are the exception: write to support@genfeed.ai within 14 days of delivery, and we remake your film once, free; if you are still not happy, we refund it in full. For Christmas films, write within 48 hours of delivery, or by 27 December if that is later.',
     icon: Gavel,
     shortLabel: 'Refunds',
     title: 'Refund policy',
