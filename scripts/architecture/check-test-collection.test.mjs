@@ -12,6 +12,7 @@ import {
   extractVitestTestGlobs,
   findUncollectedTestFiles,
   globToRegExp,
+  loadStaticCollectors,
   matchGlob,
   TEST_COLLECTION_ALLOWLIST,
 } from './check-test-collection.mjs';
@@ -151,6 +152,28 @@ export default defineConfig({
     assert.deepEqual(findUncollectedTestFiles(rootDir), [
       { collectors: [], file: 'packages/kit/src/missed.test.ts' },
     ]);
+  });
+
+  it('drops a static collector once no workflow or script runs its command', () => {
+    const collector = {
+      command: 'node --test tools/check.test.mjs',
+      id: 'tools',
+      includes: ['check.test.mjs'],
+      root: 'tools',
+    };
+    const workflow = (run) =>
+      fixture({
+        '.github/workflows/nightly.yml': `jobs:\n  a:\n    steps:\n      - run: ${run}\n`,
+      });
+
+    assert.deepEqual(
+      loadStaticCollectors(workflow(collector.command), [collector]),
+      [collector],
+    );
+    assert.deepEqual(
+      loadStaticCollectors(workflow('echo nothing'), [collector]),
+      [],
+    );
   });
 
   it('flags a .spec.ts next to a *.test.ts-only include', () => {
