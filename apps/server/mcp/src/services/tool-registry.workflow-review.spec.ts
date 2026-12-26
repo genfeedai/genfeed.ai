@@ -212,6 +212,24 @@ describe('workflow reviews in MCP', () => {
     });
     expect(writes).toEqual([]);
   });
+  it('says the run still waits and where to answer when the API refuses the answer', async () => {
+    const { registry, client, card, attrs } = setup();
+    vi.spyOn(client.workflows, 'submitWorkflowReview').mockRejectedValue(
+      new McpUpstreamError('Required roles', { status: 403 }),
+    );
+    const answer = await registry.handleToolCall({
+      name: 'answer_approval',
+      arguments: { ...(await card()), decision: 'approve' },
+    });
+    expect(answer).toMatchObject({
+      isError: true,
+      structuredContent: { code: 'approval_not_run' },
+    });
+    const text = JSON.stringify(answer.content);
+    expect(text).toMatch(/still waiting/);
+    expect(text).toContain('/automation/runs/run-1');
+    expect(attrs.status).toBe('RUNNING');
+  });
   it('does not present a stale answer as success when the API wins the race', async () => {
     const { registry, client, card } = setup();
     vi.spyOn(client.workflows, 'submitWorkflowReview').mockRejectedValue(

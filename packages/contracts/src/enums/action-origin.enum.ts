@@ -66,6 +66,14 @@ export const MCP_CONFIRMATION_PROOF_HEADER = 'x-genfeed-mcp-confirmation-proof';
 export const MCP_YOUTUBE_APPROVAL_PROOF_HEADER =
   'x-genfeed-mcp-youtube-approval-proof';
 
+/**
+ * Server-to-server proof header the MCP adapter adds only to the answer a
+ * person gave to a workflow review. Its value is a digest, keyed by the service
+ * key, of the run, the review step and the decision.
+ */
+export const MCP_WORKFLOW_REVIEW_PROOF_HEADER =
+  'x-genfeed-mcp-workflow-review-proof';
+
 /** Reserved API-key metadata field populated by trusted issuance paths. */
 export const API_KEY_ACTION_ORIGIN_METADATA_KEY = 'actionOrigin';
 

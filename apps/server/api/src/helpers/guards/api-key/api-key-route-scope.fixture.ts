@@ -35,6 +35,7 @@ export function buildGuard(apiKey: ApiKeyDocument): ApiKeyAuthGuard {
     isActiveMember: async () => true,
     isIpAllowed: () => true,
     isMcpOAuthSession: () => false,
+    isTrustedWorkflowReviewAnswer: () => false,
     readMcpAccessMode: () => 'standard',
     resolveActionOrigin: () => ActionOrigin.API,
     resolveAnyBrandId: async () => 'brand-1',

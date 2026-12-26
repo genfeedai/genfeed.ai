@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import {
   MCP_ACTION_ORIGIN_PROOF_HEADER,
   MCP_CONFIRMATION_PROOF_HEADER,
+  MCP_WORKFLOW_REVIEW_PROOF_HEADER,
   MCP_YOUTUBE_APPROVAL_PROOF_HEADER,
 } from '@genfeedai/contracts';
 import {
@@ -86,36 +87,36 @@ describe('BaseApiClient MCP origin proof', () => {
   });
 });
 
-describe('BaseApiClient confirmation proof', () => {
-  function createClientWithInterceptor() {
-    let intercept:
-      | ((config: { headers: Map<string, string> }) => unknown)
-      | undefined;
-    const instance = {
-      defaults: { headers: {} as Record<string, string> },
-      interceptors: { request: { use: vi.fn((fn) => (intercept = fn)) } },
-    };
-    const client = new BaseApiClient(
-      { error: vi.fn(), warn: vi.fn() } as never,
-      { axiosRef: { create: vi.fn(() => instance) } } as never,
-      {
-        get: vi.fn((key: string) =>
-          key === 'GENFEEDAI_API_KEY' ? 'internal-service-key' : undefined,
-        ),
-      } as never,
-    );
-    const headersFor = () => {
-      const headers = new Map<string, string>();
-      (headers as unknown as { set: Map<string, string>['set'] }).set =
-        headers.set.bind(headers);
-      intercept?.({
-        headers: Object.assign(headers, { set: headers.set.bind(headers) }),
-      });
-      return headers;
-    };
-    return { client, headersFor };
-  }
+function createClientWithInterceptor() {
+  let intercept:
+    | ((config: { headers: Map<string, string> }) => unknown)
+    | undefined;
+  const instance = {
+    defaults: { headers: {} as Record<string, string> },
+    interceptors: { request: { use: vi.fn((fn) => (intercept = fn)) } },
+  };
+  const client = new BaseApiClient(
+    { error: vi.fn(), warn: vi.fn() } as never,
+    { axiosRef: { create: vi.fn(() => instance) } } as never,
+    {
+      get: vi.fn((key: string) =>
+        key === 'GENFEEDAI_API_KEY' ? 'internal-service-key' : undefined,
+      ),
+    } as never,
+  );
+  const headersFor = () => {
+    const headers = new Map<string, string>();
+    (headers as unknown as { set: Map<string, string>['set'] }).set =
+      headers.set.bind(headers);
+    intercept?.({
+      headers: Object.assign(headers, { set: headers.set.bind(headers) }),
+    });
+    return headers;
+  };
+  return { client, headersFor };
+}
 
+describe('BaseApiClient confirmation proof', () => {
   it('adds the confirmation proof only inside a confirmed scope', async () => {
     const { client, headersFor } = createClientWithInterceptor();
 
@@ -143,6 +144,18 @@ describe('BaseApiClient confirmation proof', () => {
       expect(headersFor().has(MCP_CONFIRMATION_PROOF_HEADER)).toBe(false);
     });
     expect(headersFor().has(MCP_YOUTUBE_APPROVAL_PROOF_HEADER)).toBe(false);
+  });
+});
+
+describe('BaseApiClient workflow review proof', () => {
+  it('names the run, the step and the decision', () => {
+    const { client } = createClientWithInterceptor();
+
+    expect(client.workflowReviewProofHeaders('run-1', 'review', true)).toEqual({
+      [MCP_WORKFLOW_REVIEW_PROOF_HEADER]: createHash('sha256')
+        .update('internal-service-key:workflow-review:["run-1","review",true]')
+        .digest('base64url'),
+    });
   });
 });
 

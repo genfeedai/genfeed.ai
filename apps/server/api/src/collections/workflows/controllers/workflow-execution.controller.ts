@@ -22,6 +22,7 @@ import { RefuseBrandLimitedKeys } from '@api/helpers/decorators/scopes/refuse-br
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { MemberReviewAnswer } from '@api/helpers/guards/api-key/member-review-answer.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { RunCreditsInterceptor } from '@api/helpers/interceptors/run-credits/run-credits.interceptor';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -359,6 +360,7 @@ export class WorkflowExecutionController {
   }
 
   @Post(':workflowId/executions/:executionId/approve')
+  @MemberReviewAnswer()
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

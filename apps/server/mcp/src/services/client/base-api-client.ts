@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   MCP_ACTION_ORIGIN_PROOF_HEADER,
   MCP_CONFIRMATION_PROOF_HEADER,
+  MCP_WORKFLOW_REVIEW_PROOF_HEADER,
   MCP_YOUTUBE_APPROVAL_PROOF_HEADER,
 } from '@genfeedai/contracts';
 import {
@@ -20,6 +21,7 @@ import { resolveApiBaseUrl } from '@mcp/shared/utils/api-url.util';
 import {
   createMcpConfirmationProof,
   createMcpOriginProof,
+  createMcpWorkflowReviewProof,
   createMcpYoutubeApprovalProof,
 } from '@mcp/shared/utils/mcp-origin-proof.util';
 import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
@@ -183,6 +185,21 @@ export class BaseApiClient {
     const proof = createMcpYoutubeApprovalProof(this.serviceApiKey, approvalId);
     if (!proof) return work();
     return this.youtubeApprovalScope.run(proof, work);
+  }
+
+  /** The header proving a person gave this answer to this workflow review. */
+  workflowReviewProofHeaders(
+    executionId: string,
+    nodeId: string,
+    isApproved: boolean,
+  ): Record<string, string> {
+    const proof = createMcpWorkflowReviewProof(
+      this.serviceApiKey,
+      executionId,
+      nodeId,
+      isApproved,
+    );
+    return proof ? { [MCP_WORKFLOW_REVIEW_PROOF_HEADER]: proof } : {};
   }
 
   /**

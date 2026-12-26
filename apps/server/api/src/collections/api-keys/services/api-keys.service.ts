@@ -1,5 +1,8 @@
 import * as crypto from 'node:crypto';
-import { isTrustedMcpOriginProof } from '@api/action-origin/mcp-origin-proof.util';
+import {
+  isTrustedMcpOriginProof,
+  isTrustedMcpWorkflowReviewProof,
+} from '@api/action-origin/mcp-origin-proof.util';
 import { isDesktopSessionKey } from '@api/authorization/brand-access/mcp-session-brand-view.util';
 import { CreateApiKeyDto } from '@api/collections/api-keys/dto/create-api-key.dto';
 import { UpdateApiKeyDto } from '@api/collections/api-keys/dto/update-api-key.dto';
@@ -823,6 +826,18 @@ export class ApiKeysService extends BaseService<
 
     return isTrustedMcpOriginProof(
       this.configService.get('GENFEEDAI_API_KEY'),
+      supplied,
+    );
+  }
+
+  /** Whether the MCP server proved a person gave this answer to this review. */
+  isTrustedWorkflowReviewAnswer(
+    review: Parameters<typeof isTrustedMcpWorkflowReviewProof>[1],
+    supplied: unknown,
+  ): boolean {
+    return isTrustedMcpWorkflowReviewProof(
+      this.configService.get('GENFEEDAI_API_KEY'),
+      review,
       supplied,
     );
   }
