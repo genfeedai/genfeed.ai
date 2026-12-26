@@ -30,6 +30,42 @@ function createOption(
 }
 
 describe('ModelSelectorModelSpec', () => {
+  it('leads with the cover of a model that has one', () => {
+    const { container, rerender } = render(
+      <ModelSelectorModelSpec
+        option={createOption({
+          key: 'google/nano-banana-3',
+          label: 'Nano Banana 3',
+        })}
+      />,
+    );
+    expect(container.querySelector('img')?.getAttribute('src')).toContain(
+      'google-nano-banana-3.webp',
+    );
+
+    rerender(
+      <ModelSelectorModelSpec
+        option={createOption({ key: 'acme/custom', label: 'Custom' })}
+      />,
+    );
+    expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('marks a hosted model with its maker, not its host', () => {
+    render(
+      <ModelSelectorModelSpec
+        option={createOption({
+          key: 'fal/kling/v4.5-preview/text-to-video',
+          label: 'Kling 4.5 Preview',
+          provider: ModelProvider.FAL,
+        })}
+      />,
+    );
+    const avatar = screen.getByTestId('model-spec-provider-icon');
+    expect(avatar).toHaveAccessibleName('Kling');
+    expect(avatar.querySelector('svg')).not.toBeNull();
+  });
+
   it('carries the detail the flat row drops', () => {
     render(
       <ModelSelectorModelSpec

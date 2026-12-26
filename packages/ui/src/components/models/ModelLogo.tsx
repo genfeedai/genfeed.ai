@@ -12,8 +12,11 @@ const LOGO_SIZES = {
   xs: 'size-3.5',
 } as const;
 
-/** The logo of the company that made a model, or its initials. */
-export default function ModelLogo({ maker, size = 'md' }: ModelLogoProps) {
+/**
+ * The logo of the company that made a model, or its initials. A model's cover,
+ * when passed as `src`, takes its place.
+ */
+export default function ModelLogo({ maker, size = 'md', src }: ModelLogoProps) {
   const brand = getBrandConfig(maker);
   const Icon = getModelBrandIcon(brand.iconKey);
   return (
@@ -23,6 +26,7 @@ export default function ModelLogo({ maker, size = 'md' }: ModelLogoProps) {
       name={brand.label}
       shape="square"
       size={size}
+      src={src}
     />
   );
 }

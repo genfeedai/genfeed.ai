@@ -2,6 +2,7 @@ import {
   MCP_CATALOG_TOOL_NAMES,
   MEDIA_GENERATION_CREDIT_FLOORS,
 } from '@genfeedai/actions';
+import { asConfigService } from '@libs/config/config.mock';
 import { type MockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { McpAuthGuard } from '@mcp/guards/mcp-auth.guard';
@@ -1596,6 +1597,34 @@ describe('ToolRegistryService', () => {
       uri: stale,
     });
     expect(result.contents[0].text).toContain('Genfeed content');
+  });
+
+  it('lets cards load shared assets when another CDN is configured', async () => {
+    const custom = new ToolRegistryService(
+      {} as ClientService,
+      logger,
+      undefined,
+      asConfigService({
+        get: (key: string) =>
+          key === 'GENFEEDAI_CDN_URL' ? 'https://media.example.com' : undefined,
+      }),
+    );
+    const result = await custom.handleResourceRead({
+      uri: McpResourceUri.CONTENT_CARDS,
+    });
+
+    expect(result.contents[0]).toMatchObject({
+      _meta: {
+        ui: {
+          csp: {
+            resourceDomains: expect.arrayContaining([
+              'https://cdn.genfeed.ai',
+              'https://media.example.com',
+            ]),
+          },
+        },
+      },
+    });
   });
 
   it('handleResourceRead returns org analytics', async () => {
