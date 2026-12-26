@@ -802,6 +802,8 @@
     "notAllowed": "Nicht erlaubt: {title}",
     "remote": {
       "note": "Angefragt auf „{computer}“. Ihre Antwort gilt nur für diese eine Anfrage.",
+      "signInAgain": "Erneut anmelden",
+      "signInNote": "Melden Sie sich erneut an, um dies auf „{computer}“ zu erlauben. Vor der Ausführung prüfen Sie die Anfrage noch einmal.",
       "onlyAtComputer": "Ein Teil davon kann hier nicht angezeigt werden und lässt sich daher nur auf „{computer}“ erlauben. Ablehnen können Sie hier.",
       "submitFailed": "Ihre Antwort hat „{computer}“ nicht erreicht. Versuchen Sie es erneut."
     },

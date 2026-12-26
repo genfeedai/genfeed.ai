@@ -480,6 +480,7 @@ describe.skipIf(!connectionString)(
 
     describe('permission requests', () => {
       let credential: string;
+      let browser: Member & { sessionId: string };
       const ask = (requestId: string, over = {}) =>
         permissions.open(
           { ...computer, credential },
@@ -497,10 +498,10 @@ describe.skipIf(!connectionString)(
       const answer = (
         requestId: string,
         decision: 'allow-once' | 'deny' = 'allow-once',
-        by: Member = member,
+        by: Member & { sessionId?: string } = browser,
       ) => permissions.answer(by, threadId, requestId, decision);
       const shown = async () =>
-        (await messages.getComputer(member, threadId)).permissionRequests;
+        (await messages.getComputer(browser, threadId)).permissionRequests;
       const answers = async () =>
         (await devices.checkIn(computer, credential)).permissionAnswers;
       const read = (requestId: string) =>
@@ -508,18 +509,151 @@ describe.skipIf(!connectionString)(
           where: { deviceId_requestId: { deviceId, requestId } },
         });
 
+      const signInOnWeb = (userId = member.userId) =>
+        database().session.create({
+          data: {
+            userId,
+            token: randomUUID(),
+            expiresAt: new Date(Date.now() + 60_000),
+          },
+        });
+
       beforeEach(async () => {
         ({ credential } = await open());
         await start('running');
+        browser = { ...member, sessionId: (await signInOnWeb()).id };
+      });
+
+      const ageLogin = () =>
+        database().session.update({
+          where: { id: browser.sessionId },
+          data: { createdAt: new Date(Date.now() - 601_000) },
+        });
+
+      it('requires a new browser session for a command even with a refreshed token and forged answer fields', async () => {
+        await ask('command');
+        await ageLogin();
+        const api = new AgentPermissionRequestsController(
+          permissions,
+          {} as never,
+          createMockLogger(),
+          access,
+        );
+        const actor = {
+          ...browser,
+          id: member.userId,
+          brandId: computer.brandId,
+        };
+        const fresh = await signInOnWeb();
+        const forged = {
+          decision: 'allow-once' as const,
+          kind: 'read',
+          command: null,
+          requiresSignIn: false,
+          sessionId: fresh.id,
+          createdAt: new Date(),
+        };
+        expect(await api.answer(threadId, 'command', forged, actor)).toEqual({
+          isAccepted: false,
+          requiresSignIn: true,
+        });
+        expect(await shown()).toMatchObject([{ requiresSignIn: true }]);
+        expect(await answers()).toEqual([]);
+        expect((await read('command')).status).toBe('open');
+        const signedIn = { ...actor, sessionId: fresh.id };
+        expect(
+          (await messages.getComputer(signedIn, threadId)).permissionRequests,
+        ).toMatchObject([{ decision: null, requiresSignIn: false }]);
+        expect(await answers()).toEqual([]);
+        expect(
+          await api.answer(
+            threadId,
+            'command',
+            { decision: 'allow-once' },
+            signedIn,
+          ),
+        ).toEqual({ isAccepted: true });
+        expect(await answers()).toMatchObject([
+          { requestId: 'command', decision: 'allow-once' },
+        ]);
+      });
+
+      it('accepts a read and a decline with an older login but challenges mutations and unknown operations', async () => {
+        await ageLogin();
+        await ask('read', {
+          kind: 'read',
+          command: null,
+          title: 'Read notes.txt',
+        });
+        expect(await answer('read')).toEqual({ isAccepted: true });
+        for (const kind of [
+          'read',
+          'execute',
+          'delete',
+          'edit',
+          'write',
+          'move',
+          'unrecognized',
+        ]) {
+          const id = `risky-${kind}`;
+          await ask(id, { kind, command: kind === 'read' ? 'bun test' : null });
+          expect(await answer(id)).toEqual({
+            isAccepted: false,
+            requiresSignIn: true,
+          });
+          expect(await answer(id, 'deny')).toEqual({ isAccepted: true });
+        }
+      });
+
+      it('cannot use a different member’s fresh login or an impersonation session', async () => {
+        await ask('waiting');
+        const other = await signInOnWeb((await createUser()).id);
+        expect(
+          await answer('waiting', 'allow-once', {
+            ...member,
+            sessionId: other.id,
+          }),
+        ).toEqual({ isAccepted: false, requiresSignIn: true });
+        await database().session.update({
+          where: { id: browser.sessionId },
+          data: { impersonatedBy: other.userId },
+        });
+        expect(await answer('waiting')).toEqual({
+          isAccepted: false,
+          requiresSignIn: true,
+        });
+        expect(await answers()).toEqual([]);
+      });
+
+      it('does not deliver an approval if the stored command changes', async () => {
+        await ask('changed');
+        expect(await answer('changed')).toEqual({ isAccepted: true });
+        await database().agentPermissionRequest.updateMany({
+          where: {
+            deviceId,
+            organizationId: member.organizationId,
+            requestId: 'changed',
+          },
+          data: { command: 'bun run build' },
+        });
+        expect(await answers()).toEqual([]);
+      });
+
+      it('invalidates an answered request if the computer repeats its id with a changed command', async () => {
+        await ask('changed');
+        expect(await answer('changed')).toEqual({ isAccepted: true });
+        await ask('changed', { command: 'bun run build' });
+        expect(await answers()).toEqual([]);
+        expect(await shown()).toEqual([]);
       });
 
       it('does not accept an answer or message from a revoked web session', async () => {
-        const web = await signIn();
+        const web = await signInOnWeb();
         const actor = {
           ...member,
           id: member.userId,
           brandId: computer.brandId,
-          sessionId: web.session.id,
+          sessionId: web.id,
         };
         const answersApi = new AgentPermissionRequestsController(
           permissions,
@@ -543,7 +677,7 @@ describe.skipIf(!connectionString)(
             actor,
           ),
         ).toEqual({ isAccepted: true });
-        await database().session.delete({ where: { id: web.session.id } });
+        await database().session.delete({ where: { id: web.id } });
         await expect(
           answersApi.answer(
             threadId,
@@ -704,6 +838,7 @@ describe.skipIf(!connectionString)(
           {
             command: 'bun test',
             decision: null,
+            requiresSignIn: false,
             isAllowableRemotely: true,
             kind: 'execute',
             requestId: 'p1',
@@ -744,7 +879,11 @@ describe.skipIf(!connectionString)(
           organizationId: member.organizationId,
           userId: (await createUser()).id,
         };
-        for (const other of [colleague, await createMember()]) {
+        const otherOrg = await createMember();
+        for (const other of [
+          { ...colleague, sessionId: (await signInOnWeb(colleague.userId)).id },
+          { ...browser, organizationId: otherOrg.organizationId },
+        ]) {
           await expect(answer('p1', 'allow-once', other)).rejects.toThrow(
             'not found',
           );

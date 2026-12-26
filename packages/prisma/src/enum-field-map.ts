@@ -582,6 +582,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
   },
   AgentPermissionRequest: {
     allFields: [
+      'approvedRequestHash',
       'command',
       'createdAt',
       'decision',

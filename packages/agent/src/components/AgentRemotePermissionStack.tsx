@@ -7,13 +7,18 @@ import {
 import { AGENT_CONVERSATION_COMPOSER_FOOTER_CLASS } from '@genfeedai/agent/constants/conversation-layout.constant';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import type { AgentPermissionDecision } from '@genfeedai/contracts/constants';
+import {
+  type AgentPermissionDecision,
+  APP_ROUTES,
+} from '@genfeedai/contracts/constants';
 import type {
   IAgentPermissionRequest,
   IAgentThreadComputer,
 } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
 
@@ -24,6 +29,33 @@ interface AgentRemotePermissionCardProps {
   computerName: string;
   request: IAgentPermissionRequest;
   threadId: string;
+}
+
+function SignInForPermission({
+  threadId,
+  requestId,
+}: {
+  threadId: string;
+  requestId: string;
+}): ReactElement {
+  const translate = useTranslations('agent.acpPermission.remote');
+  const { href } = useOrgUrl();
+  const thread = href(
+    `${APP_ROUTES.AGENT.ROOT}/${encodeURIComponent(threadId)}`,
+  );
+  const callbackUrl = `${thread}?${new URLSearchParams({ permissionRequest: requestId })}`;
+  return (
+    <Button
+      asChild
+      size={ButtonSize.SM}
+      variant={ButtonVariant.DEFAULT}
+      withWrapper={false}
+    >
+      <a href={`${APP_ROUTES.LOGIN}?${new URLSearchParams({ callbackUrl })}`}>
+        {translate('signInAgain')}
+      </a>
+    </Button>
+  );
 }
 
 function AgentRemotePermissionCard({
@@ -39,6 +71,7 @@ function AgentRemotePermissionCard({
   const [answered, setAnswered] = useState<
     AgentPermissionDecision | 'expired' | null
   >(null);
+  const [challenged, setChallenged] = useState(false);
   const [hasSubmitFailed, setHasSubmitFailed] = useState(false);
 
   const handleDecision = async (
@@ -47,11 +80,16 @@ function AgentRemotePermissionCard({
     setHasSubmitFailed(false);
     setSubmitting(decision);
     try {
-      const { isAccepted } = await apiService.answerPermissionRequest(
-        threadId,
-        request.requestId,
-        decision,
-      );
+      const { isAccepted, requiresSignIn } =
+        await apiService.answerPermissionRequest(
+          threadId,
+          request.requestId,
+          decision,
+        );
+      if (requiresSignIn) {
+        setChallenged(true);
+        return;
+      }
       setAnswered(isAccepted ? decision : 'expired');
     } catch {
       setHasSubmitFailed(true);
@@ -80,19 +118,27 @@ function AgentRemotePermissionCard({
   }
 
   const names = { computer: computerName };
+  const needsLogin =
+    request.isAllowableRemotely && (request.requiresSignIn || challenged);
+  const note = request.isAllowableRemotely
+    ? 'remote.note'
+    : 'remote.onlyAtComputer';
   return (
     <AgentPermissionPrompt
       command={request.command}
       error={hasSubmitFailed ? translate('remote.submitFailed', names) : null}
       kind={request.kind}
-      note={translate(
-        request.isAllowableRemotely ? 'remote.note' : 'remote.onlyAtComputer',
-        names,
-      )}
+      note={translate(needsLogin ? 'remote.signInNote' : note, names)}
       requestId={request.requestId}
       title={request.title}
     >
-      {request.isAllowableRemotely ? (
+      {needsLogin ? (
+        <SignInForPermission
+          threadId={threadId}
+          requestId={request.requestId}
+        />
+      ) : null}
+      {request.isAllowableRemotely && !needsLogin ? (
         <Button
           isDisabled={submitting !== null}
           isLoading={submitting === 'allow-once'}
@@ -128,10 +174,19 @@ export function AgentRemotePermissionStack({
   threadComputer: IAgentThreadComputer | null;
   threadId: string | null;
 }): ReactElement | null {
+  const returningTo = useSearchParams()?.get('permissionRequest');
   const computer = threadComputer?.computer;
   const requests = threadComputer?.permissionRequests ?? [];
   if (!computer || !threadId || requests.length === 0) return null;
 
+  // The return address only brings an existing pending question to the front.
+  // Never reconstruct a request or replay a decision from URL parameters.
+  const pending = requests.find(
+    (request) => request.requestId === returningTo && !request.decision,
+  );
+  const ordered = pending
+    ? [pending, ...requests.filter((request) => request !== pending)]
+    : requests;
   return (
     <div
       className={cn(
@@ -140,7 +195,7 @@ export function AgentRemotePermissionStack({
       )}
       data-testid="remote-permission-stack"
     >
-      {requests.map((request) => (
+      {ordered.map((request) => (
         <AgentRemotePermissionCard
           key={request.requestId}
           apiService={apiService}

@@ -36,6 +36,10 @@ import {
   getBetterAuthBearerToken,
   type OrganizationMineResponseItem,
 } from '@/lib/navigation/proxy-api';
+import {
+  getSafeSignedInCallbackPath,
+  isPermissionSignIn,
+} from '@/lib/navigation/signed-in-callback';
 import { isPlainCloudRootVisit } from '@/lib/navigation/signed-out-root';
 import { createSlugCache } from '@/lib/navigation/slug-cache';
 
@@ -878,27 +882,6 @@ function getBetterAuthSessionCookie(req: NextRequest): string | null {
   );
 }
 
-/**
- * Product continuation from `callbackUrl` / `return_to` / `redirect_url`.
- * Absolute web URLs, runtime paths, and auth-loop routes are rejected by the
- * shared resolver.
- */
-function getSafeSignedInCallbackPath(req: NextRequest): string | null {
-  const raw =
-    req.nextUrl.searchParams.get('callbackUrl') ||
-    req.nextUrl.searchParams.get('return_to') ||
-    req.nextUrl.searchParams.get('redirect_url');
-
-  if (!raw) {
-    return null;
-  }
-
-  const continuation = resolveAuthContinuation(raw);
-  return continuation?.startsWith('/') && continuation !== '/'
-    ? continuation
-    : null;
-}
-
 function getContinuationWorkspaceSlugs(
   continuation: string,
 ): WorkspaceSlugs | null {
@@ -1087,7 +1070,11 @@ async function routeBetterAuthRequest(
   }
 
   if (isBetterAuthPublicRoute(pathname)) {
-    if (hasSession && pathname.startsWith(APP_ROUTES.LOGIN)) {
+    if (
+      hasSession &&
+      pathname.startsWith(APP_ROUTES.LOGIN) &&
+      !isPermissionSignIn(req)
+    ) {
       const token =
         options.preferredBearerToken ??
         (await getBetterAuthBearerToken(req)).token;

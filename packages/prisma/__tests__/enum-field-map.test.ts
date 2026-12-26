@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { getModelMeta, PRISMA_MODEL_METADATA } from '../src/enum-field-map';
 
 describe('getModelMeta', () => {
+  it('recognizes the operation bound to a remote approval', () => {
+    expect(getModelMeta('agentPermissionRequest')?.allFields).toContain(
+      'approvedRequestHash',
+    );
+  });
+
   it('recognizes the login references used to scope Desktop access', () => {
     expect(getModelMeta('session')?.allFields).toContain('desktopApiKeyId');
     expect(getModelMeta('agentDevice')?.allFields).toContain('remoteApiKeyId');

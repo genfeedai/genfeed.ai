@@ -5819,6 +5819,8 @@ model AgentPermissionRequest {
   command        String?
   /// False when the text here is not all of what would run.
   isAllowableRemotely Boolean
+  /// Approval is valid only for the exact operation the member reviewed.
+  approvedRequestHash String?
   /// `open`, `answered` or `closed`.
   status         String      @default("open")
   /// `allow-once` or `deny`; null until answered from another client.
