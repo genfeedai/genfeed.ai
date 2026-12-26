@@ -13,10 +13,33 @@ export interface OperationalHomeSectionsProps {
 export type ReviewInboxItem =
   OverviewBootstrapPayload['reviewInbox']['recentItems'][number];
 
-export type NeedsYouItem =
-  | { credential: ICredential; key: string; type: 'credential' }
-  | { execution: IWorkflowExecution; key: string; type: 'failed' }
-  | { item: ReviewInboxItem; key: string; type: 'review' };
+/** One workflow's unresolved failed runs, newest first. */
+export interface FailedWorkflowGroup {
+  key: string;
+  label: string;
+  latest: IWorkflowExecution;
+  runs: IWorkflowExecution[];
+}
+
+export interface FailedWorkflowRowProps {
+  group: FailedWorkflowGroup;
+  /** Omitted for users who may not resolve a failed run. */
+  onResolve?: (ids: string[]) => Promise<void>;
+  runHref: (executionId: string) => string;
+}
+
+export interface AttentionQueueProps {
+  brandSlug?: string;
+  credentials: ICredential[];
+  failedExecutions: IWorkflowExecution[];
+  isError: boolean;
+  isLoading: boolean;
+  /** Omitted for users who may not resolve a failed run. */
+  onResolve?: (ids: string[]) => Promise<void>;
+  onRetry: () => Promise<void>;
+  orgSlug: string;
+  reviewInbox: OverviewBootstrapPayload['reviewInbox'];
+}
 
 export interface PublishingSurfaceProps {
   brandId?: string;

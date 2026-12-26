@@ -2,9 +2,6 @@ import { useBrand } from '@contexts/user/brand-context/brand-context';
 import {
   ButtonSize,
   ButtonVariant,
-  ComponentSize,
-  normalizeReviewDecision,
-  ReviewDecision,
   TargetExecutionState,
   WorkflowExecutionStatus,
 } from '@genfeedai/contracts';
@@ -12,14 +9,8 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
   createOrganizationAppRoute,
-  createPublishingApprovalsRoute,
 } from '@genfeedai/contracts/constants';
-import type {
-  ICredential,
-  IWorkflowExecution,
-} from '@genfeedai/contracts/interfaces';
-import { getWorkflowExecutionLabel } from '@genfeedai/helpers/automation/workflow-execution.helper';
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import type { ICredential } from '@genfeedai/contracts/interfaces';
 import {
   getPublishingPostHref,
   getPublishingReleaseHref,
@@ -27,15 +18,12 @@ import {
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
-import type { OverviewBootstrapPayload } from '@services/auth/auth.service';
 import { WorkflowExecutionsService } from '@services/automation/workflow-executions.service';
 import { ReleaseGroupsService } from '@services/content/release-groups.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 
 import { MetricSummary } from '@ui/card/metric-card/MetricCard';
-import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
-import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { ListRow } from '@ui/lists/list-row/ListRow';
 import {
   credentialToSocialConnection,
@@ -45,24 +33,17 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import DateText from '@ui/time/DateText';
 import { Text } from '@ui/typography/text';
-import { ArrowRight, RefreshCw, TriangleAlert } from 'lucide-react';
-import Image from 'next/image';
+import { ArrowRight, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
 import AccountCell from '@/features/brands/components/integrations/AccountCell';
 import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import type {
-  NeedsYouItem,
   OperationalHomeSectionsProps,
   PublishingSurfaceProps,
-  ReviewInboxItem,
 } from '@/features/home/props/operational-home-sections.props';
-import {
-  failureMessageKey,
-  getExecutionTimestamp,
-} from '@/features/home/workflow-run-presentation';
 import WorkspaceActivitySurface from '@/features/home/workspace-activity-surface';
 import {
   EmptyLine,
@@ -71,7 +52,6 @@ import {
 } from '@/features/home/workspace-surface-parts';
 import PublishingContentChannels from '@/features/posts/library/publishing-content-channels';
 import { createPublishingContentAccounts } from '@/features/posts/library/publishing-content-library.helpers';
-import PublishingPostHoverPreview from '@/features/posts/library/publishing-post-hover-preview';
 import {
   badgeVariantForTone,
   releaseStatusBadge,
@@ -79,7 +59,7 @@ import {
 import { useIsSuperAdmin } from '@/hooks/auth/use-is-super-admin/use-is-super-admin';
 import { useOverviewBootstrap } from '@/hooks/data/overview/use-overview-bootstrap';
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';
-import OpenRunButton from './open-run-button';
+import AttentionQueue from './attention-queue';
 import {
   getCredentialBadge,
   needsAttentionCredential,
@@ -89,56 +69,10 @@ import {
 import { useHomePublications } from './use-home-publications';
 
 const CREDENTIAL_ROW_LIMIT = 5;
-const NEEDS_YOU_LIMIT = 5;
-const WORKFLOW_UNAVAILABLE_LABEL = 'Workflow unavailable';
 const UPCOMING_SCHEDULE_DAYS = 7;
 
 function toLocalDayKey(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
-}
-
-function isAwaitingReview(item: ReviewInboxItem): boolean {
-  return normalizeReviewDecision(item.reviewDecision) === ReviewDecision.UNSET;
-}
-
-function buildNeedsYouItems({
-  credentials,
-  failedExecutions,
-  reviewInbox,
-}: {
-  credentials: ICredential[];
-  failedExecutions: IWorkflowExecution[];
-  reviewInbox: OverviewBootstrapPayload['reviewInbox'];
-}): { hasBlockingItem: boolean; items: NeedsYouItem[]; total: number } {
-  const reviewItems: NeedsYouItem[] = reviewInbox.recentItems
-    .filter(isAwaitingReview)
-    .map((item) => ({
-      item,
-      key: `review-${item.id}`,
-      type: 'review',
-    }));
-  const failedItems: NeedsYouItem[] = failedExecutions.map((execution) => ({
-    execution,
-    key: `failed-${execution.id}`,
-    type: 'failed',
-  }));
-  const credentialItems: NeedsYouItem[] = credentials
-    .filter(needsAttentionCredential)
-    .map((credential) => ({
-      credential,
-      key: `credential-${credential.id}`,
-      type: 'credential',
-    }));
-  const blockingItems = [...failedItems, ...credentialItems];
-  // The bootstrap samples reviews. The full inbox can contain more.
-
-  return {
-    hasBlockingItem: blockingItems.length > 0,
-    items: [...blockingItems, ...reviewItems],
-    total:
-      blockingItems.length +
-      Math.max(reviewInbox.readyCount, reviewItems.length),
-  };
 }
 
 function formatScheduleDayLabel(date: Date, index: number): string {
@@ -147,351 +81,6 @@ function formatScheduleDayLabel(date: Date, index: number): string {
   }
 
   return date.toLocaleDateString('en-US', { weekday: 'short' });
-}
-
-function NeedsYouSurface({
-  brandSlug,
-  credentials,
-  failedExecutions,
-  isError,
-  isLoading,
-
-  onResolve,
-  onRetry,
-  orgSlug,
-  reviewInbox,
-}: {
-  brandSlug?: string;
-  credentials: ICredential[];
-  failedExecutions: IWorkflowExecution[];
-  isError: boolean;
-  isLoading: boolean;
-
-  onResolve?: (id: string) => Promise<void>;
-  onRetry: () => Promise<void>;
-  orgSlug: string;
-  reviewInbox: OverviewBootstrapPayload['reviewInbox'];
-}) {
-  const translate = useTranslations('common');
-  const [expanded, setExpanded] = useState(false);
-  const [resolvingId, setResolvingId] = useState<string | null>(null);
-
-  const brandSetupHref = createOrganizationAppRoute(
-    orgSlug,
-    APP_ROUTES.SETTINGS.BRANDS,
-  );
-  const reviewHref = brandSlug
-    ? createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.PUBLISHING.APPROVALS)
-    : brandSetupHref;
-  const reviewItemHref = (item: ReviewInboxItem) =>
-    brandSlug
-      ? createBrandAppRoute(
-          orgSlug,
-          brandSlug,
-          createPublishingApprovalsRoute({
-            run: item.turboRunId,
-            item: item.id,
-          }),
-        )
-      : brandSetupHref;
-  const runHref = (executionId: string) =>
-    brandSlug
-      ? createBrandAppRoute(
-          orgSlug,
-          brandSlug,
-          `${APP_ROUTES.AUTOMATION.RUNS}/${encodeURIComponent(executionId)}`,
-        )
-      : brandSetupHref;
-  const credentialsHref = useConnectorsModalHref()('socials');
-  const {
-    hasBlockingItem,
-    items: needsYouItems,
-    total: needsYouTotal,
-  } = buildNeedsYouItems({
-    credentials,
-    failedExecutions,
-    reviewInbox,
-  });
-  const hasAttention =
-    !isLoading && !isError && Boolean(brandSlug) && needsYouTotal > 0;
-
-  const visibleItems = expanded
-    ? needsYouItems
-    : needsYouItems.slice(0, NEEDS_YOU_LIMIT);
-  return (
-    <WorkspaceSurface
-      data-testid="operational-home-needs-you"
-      isLoading={isLoading}
-      density="compact"
-      flush
-      tone={
-        hasAttention ? (hasBlockingItem ? 'critical' : 'attention') : 'default'
-      }
-      title={
-        <span className="flex items-center gap-2">
-          {hasAttention ? (
-            <TriangleAlert
-              aria-hidden="true"
-              className={cn(
-                'size-4 shrink-0',
-                hasBlockingItem ? 'text-destructive' : 'text-warning',
-              )}
-              data-testid="operational-home-needs-you-alert"
-            />
-          ) : null}
-          {hasBlockingItem ? (
-            translate('home.approvals.title')
-          ) : (
-            <SurfaceTitleLink href={reviewHref}>
-              {translate('home.approvals.title')}
-            </SurfaceTitleLink>
-          )}
-          {hasAttention ? (
-            <>
-              <Badge
-                aria-hidden="true"
-                data-testid="operational-home-needs-you-count"
-                isSolid
-                shape="pill"
-                size="sm"
-                value={needsYouTotal}
-                variant={hasBlockingItem ? 'destructive' : 'warning'}
-              />
-              <span className="sr-only">
-                {translate('home.approvals.count', { count: needsYouTotal })}
-              </span>
-            </>
-          ) : null}
-        </span>
-      }
-    >
-      {isError ? (
-        <ErrorLine
-          description={translate('home.approvals.unavailable')}
-          onRetry={onRetry}
-        />
-      ) : null}
-      {!brandSlug ? (
-        <EmptyLine description={translate('home.approvals.addBrand')} />
-      ) : needsYouTotal === 0 ? (
-        isError ? null : (
-          <EmptyLine description={translate('home.approvals.empty')} />
-        )
-      ) : (
-        <div>
-          {visibleItems.map((needsYouItem) => {
-            if (needsYouItem.type === 'review') {
-              const { item } = needsYouItem;
-
-              return (
-                <PublishingPostHoverPreview
-                  className="border-b border-border last:border-b-0"
-                  key={needsYouItem.key}
-                  postId={item.postId}
-                  target={{
-                    id: item.id,
-                    caption: item.summary,
-                    platform: item.platform ?? 'social',
-                    media: item.mediaUrl
-                      ? [
-                          {
-                            id: item.id,
-                            kind:
-                              item.format === 'video' ||
-                              item.format === 'short_video'
-                                ? 'video'
-                                : 'image',
-                            url: item.mediaUrl,
-                          },
-                        ]
-                      : [],
-                  }}
-                >
-                  <ListRow
-                    className="border-b-0"
-                    data-testid="operational-home-needs-you-row"
-                    density="compact"
-                    leading={
-                      item.mediaUrl ? (
-                        <span className="relative block size-10 overflow-hidden rounded-md bg-card shadow-border">
-                          {item.format === 'video' ||
-                          item.format === 'short_video' ? (
-                            <VideoPlayer
-                              className="size-full"
-                              src={`${item.mediaUrl.split('#')[0]}#t=0.001`}
-                              config={{
-                                muted: true,
-                                controls: false,
-                                loop: false,
-                                preload: 'metadata',
-                                playsInline: true,
-                              }}
-                              mediaProps={{ tabIndex: -1 }}
-                              mediaClassName="object-cover"
-                            />
-                          ) : (
-                            <Image
-                              alt=""
-                              className="object-cover"
-                              fill
-                              sizes="40px"
-                              src={item.mediaUrl}
-                            />
-                          )}
-                        </span>
-                      ) : null
-                    }
-                    meta={
-                      <span className="flex flex-wrap items-center gap-2">
-                        {item.platform ? (
-                          <PlatformBadge
-                            platform={item.platform}
-                            showLabel={false}
-                            size={ComponentSize.SM}
-                          />
-                        ) : null}
-                        <span>{item.format}</span>
-                      </span>
-                    }
-                    title={
-                      <Link
-                        aria-label={`Open ${item.summary}`}
-                        className="block truncate hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                        href={reviewItemHref(item)}
-                      >
-                        {item.summary}
-                      </Link>
-                    }
-                    trailing={
-                      <Link
-                        href={reviewItemHref(item)}
-                        className="text-sm font-medium hover:underline"
-                      >
-                        {translate('home.approvals.readyToReview')}
-                      </Link>
-                    }
-                  />
-                </PublishingPostHoverPreview>
-              );
-            }
-
-            if (needsYouItem.type === 'failed') {
-              const { execution } = needsYouItem;
-
-              return (
-                <ListRow
-                  data-testid="operational-home-needs-you-row"
-                  density="compact"
-                  description={translate(failureMessageKey(execution))}
-                  key={needsYouItem.key}
-                  meta={
-                    <>
-                      <span>{translate('home.approvals.pastRun')}</span>
-                      <DateText
-                        emptyLabel={translate('home.timeUnavailable')}
-                        value={getExecutionTimestamp(execution)}
-                      />
-                      {onResolve ? (
-                        <Button
-                          disabled={resolvingId !== null}
-                          isLoading={resolvingId === execution.id}
-                          onClick={async () => {
-                            setResolvingId(execution.id);
-                            try {
-                              await onResolve(execution.id);
-                            } finally {
-                              setResolvingId(null);
-                            }
-                          }}
-                          size={ButtonSize.SM}
-                          variant={ButtonVariant.GHOST}
-                          withWrapper={false}
-                        >
-                          {translate('home.approvals.markResolved')}
-                        </Button>
-                      ) : null}
-                    </>
-                  }
-                  title={getWorkflowExecutionLabel(
-                    execution,
-                    WORKFLOW_UNAVAILABLE_LABEL,
-                  )}
-                  trailing={
-                    <div className="flex items-center gap-2">
-                      <Badge status="failed" />
-                      <OpenRunButton
-                        href={runHref(execution.id)}
-                        label={translate('home.approvals.openItem')}
-                      />
-                    </div>
-                  }
-                />
-              );
-            }
-
-            const { credential } = needsYouItem;
-            const badge = getCredentialBadge(credential);
-
-            return (
-              <ListRow
-                data-testid="operational-home-needs-you-row"
-                density="compact"
-                key={needsYouItem.key}
-                title={
-                  <AccountCell
-                    connection={credentialToSocialConnection(credential)}
-                  />
-                }
-                trailing={
-                  <div className="flex items-center gap-2">
-                    <Badge status={badge.status} />
-                    <Button
-                      asChild
-                      size={ButtonSize.SM}
-                      variant={ButtonVariant.SECONDARY}
-                      withWrapper={false}
-                    >
-                      <Link href={credentialsHref}>
-                        {translate('home.credentials.reconnect')}
-                      </Link>
-                    </Button>
-                  </div>
-                }
-              />
-            );
-          })}
-          {needsYouTotal > needsYouItems.length ||
-          needsYouItems.length > NEEDS_YOU_LIMIT ? (
-            <div className="flex flex-wrap items-center gap-2 px-4 py-2">
-              {needsYouItems.length > NEEDS_YOU_LIMIT ? (
-                <Button
-                  aria-expanded={expanded}
-                  onClick={() => setExpanded(!expanded)}
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.GHOST}
-                  withWrapper={false}
-                >
-                  {expanded
-                    ? translate('home.approvals.showLess')
-                    : translate('home.approvals.showMore', {
-                        count: needsYouItems.length - NEEDS_YOU_LIMIT,
-                      })}
-                </Button>
-              ) : null}
-              {needsYouTotal > needsYouItems.length ? (
-                <Link
-                  className="text-sm font-medium hover:underline"
-                  href={reviewHref}
-                >
-                  {translate('home.approvals.allReviews')}
-                </Link>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      )}
-    </WorkspaceSurface>
-  );
 }
 
 function UpcomingScheduleBlock({
@@ -841,11 +430,19 @@ export default function OperationalHomeSections({
   const getExecutionsService = useAuthedService((token: string) =>
     WorkflowExecutionsService.getInstance(token),
   );
-  const handleResolve = async (id: string) => {
+  const handleResolve = async (ids: string[]) => {
     try {
       const service = await getExecutionsService();
-      await service.setAdminFailureResolved(id, true);
-      await refreshExecutions();
+      const results = await Promise.allSettled(
+        ids.map((id) => service.setAdminFailureResolved(id, true)),
+      );
+      const failed = results.filter((result) => result.status === 'rejected');
+      if (failed.length < ids.length) {
+        await refreshExecutions();
+      }
+      if (failed.length > 0) {
+        throw new Error('Some runs were not marked as resolved');
+      }
     } catch {
       notifications.error(translate('home.approvals.resolveError'));
     }
@@ -878,7 +475,7 @@ export default function OperationalHomeSections({
       className="flex flex-col gap-4"
       data-testid="operational-home-sections"
     >
-      <NeedsYouSurface
+      <AttentionQueue
         brandSlug={brandSlug}
         credentials={accountCredentials}
         failedExecutions={failedExecutions}
