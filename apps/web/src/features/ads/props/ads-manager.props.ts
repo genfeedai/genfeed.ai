@@ -7,8 +7,8 @@ import type {
   UnifiedInsights,
   UpdateAdSetInput,
 } from '@genfeedai/contracts/interfaces';
+import type { ScopedQueryResult } from '@hooks/data/use-scoped-query/use-scoped-query';
 import type { AdsAccountScope } from '@services/ads/ads-gateway.types';
-import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
 export type AdsEntityLevel = AdsEntityResultsParams['level'];
@@ -163,7 +163,7 @@ export interface AdsLoginGateProps {
 /** The brand's ad logins, and the ad account an ads page is about. */
 export interface AdsAccountSelection extends AdsLogins {
   account?: UnifiedAdAccount;
-  accounts: UseQueryResult<UnifiedAdAccount[]>;
+  accounts: ScopedQueryResult<UnifiedAdAccount[]>;
   login?: ICredential;
   platform?: AdsPlatform;
   scope?: AdsAccountScope;
