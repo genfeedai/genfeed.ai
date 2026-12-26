@@ -2,9 +2,12 @@ import type { WorkflowExecutionDocument } from '@api/collections/workflow-execut
 import { settledMediaFunding } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
 import type { WorkflowAccounting } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it, vi } from 'vitest';
+import { readWorkflowAccounting } from './workflow-accounting';
 import { withChargedStepCredits } from './workflow-charged-step-credits.util';
+import { WorkflowExecutionsService } from './workflow-executions.service';
 
 vi.unmock('@genfeedai/prisma');
+vi.mock('./workflow-accounting', () => ({ readWorkflowAccounting: vi.fn() }));
 
 const ledger = {
   knownActualCredits: 36,
@@ -58,5 +61,21 @@ describe('withChargedStepCredits', () => {
       image: 0,
       video: 0,
     });
+  });
+
+  it('is what a member reads when opening the run', async () => {
+    vi.mocked(readWorkflowAccounting).mockResolvedValue(ledger);
+    const opened =
+      await WorkflowExecutionsService.prototype.findOneWithAccounting.call(
+        { findOne: async () => run } as never,
+        { id: 'run', organizationId: 'org-a' },
+      );
+
+    expect(opened?.creditsUsed).toBe(36);
+    expect(opened && credits(opened)).toMatchObject({
+      'lip-sync': 30,
+      video: 5,
+    });
+    expect(opened?.accounting).toBe(ledger);
   });
 });
