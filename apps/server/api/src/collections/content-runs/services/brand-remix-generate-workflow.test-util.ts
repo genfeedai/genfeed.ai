@@ -1,3 +1,4 @@
+import { runUnderActionContract } from '@api/collections/content-runs/services/brand-remix-action-contracts.test-util';
 import { BRAND_REMIX_DOWNSTREAM_ACTION_IDS } from '@api/collections/content-runs/services/brand-remix-downstream-workflow-definition';
 import type { RunSystemWorkflowInput } from '@api/collections/workflows/system-workflow-definition';
 
@@ -23,11 +24,13 @@ export async function runBrandRemixGenerateWorkflow(input: {
   const execute = async (id: string, actionInput: Record<string, unknown>) => {
     const action = input.actions.get(id);
     if (!action) throw new Error(`Missing action ${id}`);
-    return action({
-      input: actionInput,
-      provenance,
-      runtimeContext: input.request.runtimeContext,
-    });
+    return runUnderActionContract(id, actionInput, () =>
+      action({
+        input: actionInput,
+        provenance,
+        runtimeContext: input.request.runtimeContext,
+      }),
+    );
   };
   const ids = BRAND_REMIX_DOWNSTREAM_ACTION_IDS;
   const startRequest = input.request.inputValues?.request;

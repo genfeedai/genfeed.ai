@@ -148,6 +148,50 @@ const VARIANT_CREDIT = state({
   variantId: STRING_SCHEMA,
 });
 
+/** The projected run `brandRemixRunViewSchema` returns to the caller. */
+const RUN_VIEW = state(
+  {
+    analysisSource: JSON_DOCUMENT_SCHEMA,
+    brand: JSON_DOCUMENT_SCHEMA,
+    brandId: STRING_SCHEMA,
+    concept: JSON_DOCUMENT_SCHEMA,
+    contract: STRING_SCHEMA,
+    createdAt: STRING_SCHEMA,
+    draft: JSON_DOCUMENT_SCHEMA,
+    execution: JSON_DOCUMENT_SCHEMA,
+    generationClaim: JSON_DOCUMENT_SCHEMA,
+    generationQuote: JSON_DOCUMENT_SCHEMA,
+    id: STRING_SCHEMA,
+    paidDraft: JSON_DOCUMENT_SCHEMA,
+    paidDraftOperation: JSON_DOCUMENT_SCHEMA,
+    phase: STRING_SCHEMA,
+    readiness: JSON_DOCUMENT_SCHEMA,
+    recipeVersion: { const: 1, type: 'integer' },
+    review: JSON_DOCUMENT_SCHEMA,
+    reviewClaim: JSON_DOCUMENT_SCHEMA,
+    revision: INTEGER_SCHEMA,
+    scenePipeline: JSON_DOCUMENT_SCHEMA,
+    source: JSON_DOCUMENT_SCHEMA,
+    sourceSnapshot: JSON_DOCUMENT_SCHEMA,
+    status: STRING_SCHEMA,
+    updatedAt: STRING_SCHEMA,
+    version: { const: 1, type: 'integer' },
+  },
+  [
+    'analysisSource',
+    'concept',
+    'execution',
+    'generationClaim',
+    'generationQuote',
+    'paidDraft',
+    'paidDraftOperation',
+    'review',
+    'reviewClaim',
+    'scenePipeline',
+    'source',
+  ],
+);
+
 const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
   'brand-remix.scene-step': contract(
     state({
@@ -171,42 +215,7 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
     REQUEST_INPUT,
     state(GENERATE_STATE, GENERATE_STATE_OPTIONAL),
   ),
-  'brand-remix.generate.clear-claim': contract(
-    STATE_INPUT,
-    state(
-      {
-        brand: JSON_DOCUMENT_SCHEMA,
-        brandId: STRING_SCHEMA,
-        contract: STRING_SCHEMA,
-        createdAt: STRING_SCHEMA,
-        draft: JSON_DOCUMENT_SCHEMA,
-        execution: JSON_DOCUMENT_SCHEMA,
-        generationClaim: JSON_DOCUMENT_SCHEMA,
-        id: STRING_SCHEMA,
-        paidDraft: JSON_DOCUMENT_SCHEMA,
-        paidDraftOperation: JSON_DOCUMENT_SCHEMA,
-        phase: STRING_SCHEMA,
-        readiness: JSON_DOCUMENT_SCHEMA,
-        recipeVersion: { const: 1, type: 'integer' },
-        review: JSON_DOCUMENT_SCHEMA,
-        reviewClaim: JSON_DOCUMENT_SCHEMA,
-        source: JSON_DOCUMENT_SCHEMA,
-        sourceSnapshot: JSON_DOCUMENT_SCHEMA,
-        status: STRING_SCHEMA,
-        updatedAt: STRING_SCHEMA,
-        version: { const: 1, type: 'integer' },
-      },
-      [
-        'execution',
-        'generationClaim',
-        'paidDraft',
-        'paidDraftOperation',
-        'review',
-        'reviewClaim',
-        'source',
-      ],
-    ),
-  ),
+  'brand-remix.generate.clear-claim': contract(STATE_INPUT, RUN_VIEW),
   'brand-remix.generate.dispatch-variant': contract(
     closedObjectSchema({ item: JSON_DOCUMENT_SCHEMA }, ['item']),
     state({
@@ -219,20 +228,20 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
       { batch: JSON_DOCUMENT_SCHEMA, state: JSON_DOCUMENT_SCHEMA },
       ['state'],
     ),
-    state(GENERATE_STATE, GENERATE_STATE_OPTIONAL),
+    state(
+      {
+        ...GENERATE_STATE,
+        successfulVariantIds: arraySchema(STRING_SCHEMA),
+      },
+      [...GENERATE_STATE_OPTIONAL, 'successfulVariantIds'],
+    ),
   ),
   'brand-remix.generate.reserve-credits': contract(
     closedObjectSchema(
       { batch: JSON_DOCUMENT_SCHEMA, state: JSON_DOCUMENT_SCHEMA },
       ['state'],
     ),
-    state(
-      {
-        ...GENERATE_STATE,
-        baseInput: JSON_DOCUMENT_SCHEMA,
-      },
-      GENERATE_STATE_OPTIONAL,
-    ),
+    state(GENERATE_STATE, GENERATE_STATE_OPTIONAL),
   ),
   'brand-remix.generate.resolve-variant-credits': contract(
     closedObjectSchema({ item: JSON_DOCUMENT_SCHEMA }, ['item']),
@@ -295,42 +304,7 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
     state(REVIEW_HANDOFF),
   ),
   'brand-remix.review.prepare': contract(REQUEST_INPUT, state(REVIEW_PREPARED)),
-  'brand-remix.review.project': contract(
-    STATE_INPUT,
-    state(
-      {
-        brand: JSON_DOCUMENT_SCHEMA,
-        brandId: STRING_SCHEMA,
-        contract: STRING_SCHEMA,
-        createdAt: STRING_SCHEMA,
-        draft: JSON_DOCUMENT_SCHEMA,
-        execution: JSON_DOCUMENT_SCHEMA,
-        generationClaim: JSON_DOCUMENT_SCHEMA,
-        id: STRING_SCHEMA,
-        paidDraft: JSON_DOCUMENT_SCHEMA,
-        paidDraftOperation: JSON_DOCUMENT_SCHEMA,
-        phase: STRING_SCHEMA,
-        readiness: JSON_DOCUMENT_SCHEMA,
-        recipeVersion: { const: 1, type: 'integer' },
-        review: JSON_DOCUMENT_SCHEMA,
-        reviewClaim: JSON_DOCUMENT_SCHEMA,
-        source: JSON_DOCUMENT_SCHEMA,
-        sourceSnapshot: JSON_DOCUMENT_SCHEMA,
-        status: STRING_SCHEMA,
-        updatedAt: STRING_SCHEMA,
-        version: { const: 1, type: 'integer' },
-      },
-      [
-        'execution',
-        'generationClaim',
-        'paidDraft',
-        'paidDraftOperation',
-        'review',
-        'reviewClaim',
-        'source',
-      ],
-    ),
-  ),
+  'brand-remix.review.project': contract(STATE_INPUT, RUN_VIEW),
   'brand-remix.review.record-lineage': contract(
     STATE_INPUT,
     state(REVIEW_HANDOFF),

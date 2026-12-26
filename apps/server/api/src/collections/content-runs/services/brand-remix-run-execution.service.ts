@@ -77,7 +77,6 @@ type BrandRemixVariantItem = {
 };
 type BrandRemixGenerateState = {
   avatarByokBypass: boolean;
-  baseInput?: BrandRemixGenerateState;
   brandContext: ResolvedBrandContext;
   brandId: string;
   config: BrandRemixRunConfig;
@@ -196,16 +195,7 @@ export class BrandRemixRunExecutionService implements OnModuleInit {
     state: BrandRemixGenerateState,
     items: BrandRemixVariantItem[],
   ): BrandRemixGenerateState {
-    const { baseInput: _baseInput, ...rest } = state;
-    const next = {
-      ...rest,
-      hasWork: items.length > 0,
-      items,
-    };
-    return {
-      ...next,
-      baseInput: next,
-    };
+    return { ...state, hasWork: items.length > 0, items };
   }
 
   private async claimAction(

@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { runUnderActionContract } from '@api/collections/content-runs/services/brand-remix-action-contracts.test-util';
 import { BRAND_REMIX_DOWNSTREAM_ACTION_IDS } from '@api/collections/content-runs/services/brand-remix-downstream-workflow-definition';
 import { runBrandRemixGenerateWorkflow } from '@api/collections/content-runs/services/brand-remix-generate-workflow.test-util';
 import { assembleBrandRemixRunsGraph } from '@api/collections/content-runs/services/brand-remix-runs.factory';
@@ -284,7 +285,9 @@ describe('BrandRemixRunsService', () => {
       const execute = async (id: string, input: Record<string, unknown>) => {
         const action = workflowActions.get(id);
         if (!action) throw new Error(`Missing action ${id}`);
-        return action({ input, provenance } as never);
+        return runUnderActionContract(id, input, () =>
+          action({ input, provenance } as never),
+        );
       };
       const ids = BRAND_REMIX_DOWNSTREAM_ACTION_IDS;
       let state = (await execute(ids.REVIEW_PREPARE, {
