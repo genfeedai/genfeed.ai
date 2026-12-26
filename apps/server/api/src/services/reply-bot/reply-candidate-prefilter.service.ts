@@ -1,4 +1,5 @@
 import type { ReplyBotConfigDocument } from '@api/collections/reply-bot-configs/schemas/reply-bot-config.schema';
+import { defaultReplyMaxAgeHours } from '@api/services/reply-bot/reply-intent.util';
 import type { SocialContentData } from '@api/services/reply-bot/social-monitor.service';
 import type { ReplyBotPlatform, ReplyBotType } from '@genfeedai/contracts';
 import type { IReplyBotCredentialData } from '@genfeedai/contracts/interfaces';
@@ -43,7 +44,7 @@ interface NormalizedReplyFilters {
   excludedKeywords: string[];
   excludedUrls: string[];
   includeKeywords: string[];
-  maxAgeHours?: number;
+  maxAgeHours: number;
   maxFollowers?: number;
   minComments?: number;
   minFollowers?: number;
@@ -137,7 +138,9 @@ export class ReplyCandidatePrefilterService {
         ...this.asStringArray(filters.includeKeywords),
         ...this.asStringArray(keywords.include),
       ].map((value) => value.toLowerCase()),
-      maxAgeHours: this.asPositiveNumber(filters.maxAgeHours),
+      maxAgeHours:
+        this.asPositiveNumber(filters.maxAgeHours) ??
+        defaultReplyMaxAgeHours(options.platform),
       maxFollowers: this.asPositiveNumber(filters.maxFollowers),
       minComments: this.asPositiveNumber(minEngagement.minReplies),
       minFollowers: this.asPositiveNumber(filters.minFollowers),
@@ -186,9 +189,8 @@ export class ReplyCandidatePrefilterService {
     }
 
     if (
-      filters.maxAgeHours &&
       Date.now() - candidate.createdAt.getTime() >
-        filters.maxAgeHours * 60 * 60 * 1000
+      filters.maxAgeHours * 60 * 60 * 1000
     ) {
       return 'too_old';
     }

@@ -7,6 +7,7 @@
  * shadow mode measures agreement against. It must keep working on its own.
  */
 
+import { ReplyBotPlatform } from '@genfeedai/contracts';
 import type { ReplyIntent } from '@genfeedai/contracts/interfaces';
 import { REPLY_INTENT_VALUES } from '@genfeedai/contracts/interfaces';
 
@@ -129,6 +130,13 @@ export function resolveReplyIntent(
     return override;
   }
   return classifyReplyIntent(text);
+}
+
+/** Oldest content a bot replies to when its own settings give no limit. */
+export function defaultReplyMaxAgeHours(platform: ReplyBotPlatform): number {
+  return platform === ReplyBotPlatform.YOUTUBE
+    ? MAX_REPLY_MAX_AGE_HOURS
+    : DEFAULT_REPLY_MAX_AGE_HOURS;
 }
 
 export function clampReplyMaxAgeHours(hours: number | undefined): number {
