@@ -137,6 +137,37 @@ describe('ClipperHighlightDetector structured boundary', () => {
     expect(post.mock.calls[0][1].model).toBe(LLM_DEFAULTS.highlighted);
     expect(post).toHaveBeenCalledTimes(1);
   });
+  it('still finds clips when none of them suit the brand', async () => {
+    post
+      .mockReturnValueOnce(response('{"highlights":[]}'))
+      .mockReturnValueOnce(response(JSON.stringify({ highlights: [clip] })));
+
+    expect(
+      await service.detectHighlights('text', segments, 1, {
+        brandContext: { brandName: 'Acme' },
+      }),
+    ).toEqual([clip]);
+
+    const [branded, unbranded] = post.mock.calls.map(
+      ([, body]) => body.messages[1].content,
+    );
+    expect(branded).toContain('Acme');
+    expect(branded).toContain('never leave out a clip');
+    expect(unbranded).not.toContain('Acme');
+  });
+  it('reports an empty result, so it is not mistaken for a failure', async () => {
+    post.mockReturnValue(response('{"highlights":[]}'));
+
+    expect(
+      await service.detectHighlights('text', segments, 1, {
+        brandContext: { brandName: 'Acme' },
+      }),
+    ).toEqual([]);
+    expect(warn).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.objectContaining({ code: 'clip_highlight_empty_result' }),
+    );
+  });
   it('propagates transport failure without repair or default fallback', async () => {
     const error = new Error('down');
     post.mockReturnValue(throwError(() => error));

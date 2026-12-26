@@ -7,6 +7,7 @@ import {
 } from '@api/collections/saved-ads/dto/saved-ad.dto';
 import { SavedAdsService } from '@api/collections/saved-ads/services/saved-ads.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -40,6 +41,7 @@ const MAX_LOCAL_MUTATION_BATCH_SIZE = 50;
 
 @AutoSwagger()
 @OrganizationModule('discovery')
+@AssignedBrandsOnly()
 @Controller('saved-ads')
 @UseGuards(RolesGuard)
 export class SavedAdsController {

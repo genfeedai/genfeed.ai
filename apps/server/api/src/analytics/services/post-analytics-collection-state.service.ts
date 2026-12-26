@@ -16,8 +16,10 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { RECONNECT_RESOLVED_FAILURE_CODES } from '../analytics-collection-credential';
 import {
   ANALYTICS_RETRY_DELAY_MS,
+  ANALYTICS_WEEK_MS,
+  type AnalyticsRetrySchedule,
   computeAnalyticsNextCollectAt,
-  computeAnalyticsRetryCollectAt,
+  computeAnalyticsRetry,
 } from '../analytics-next-collect-at';
 
 export interface MarkAnalyticsCollectionPendingInput {
@@ -179,6 +181,7 @@ export class PostAnalyticsCollectionStateService
             analyticsCollectionAttemptKey: null,
             analyticsCollectionError: Prisma.DbNull,
             analyticsCollectionState: TargetAnalyticsCollectionState.READY,
+            analyticsFailureCount: 0,
             analyticsNextCollectAt: new Date(nextCollectAtMs),
             missingFromPlatformSince: null,
             removedFromPlatformAt: null,
@@ -224,7 +227,12 @@ export class PostAnalyticsCollectionStateService
       platform: target.platform,
     };
     const post = await this.prisma.post.findFirst({
-      select: { missingFromPlatformSince: true, removedFromPlatformAt: true },
+      select: {
+        analyticsFailureCount: true,
+        analyticsNextCollectAt: true,
+        missingFromPlatformSince: true,
+        removedFromPlatformAt: true,
+      },
       where: scopedWhere(target.organizationId, missedPost),
     });
     if (!post) {
@@ -238,6 +246,18 @@ export class PostAnalyticsCollectionStateService
     const removedAt =
       post.removedFromPlatformAt ??
       (isSecondSighting && (await isAccountReadable()) ? seenAt : null);
+    // The first sighting starts its own count, so earlier failures of another
+    // kind cannot delay the check that confirms it.
+    const retry = computeAnalyticsRetry(
+      {
+        ...post,
+        analyticsFailureCount: post.missingFromPlatformSince
+          ? post.analyticsFailureCount
+          : 0,
+      },
+      seenAt,
+      failure,
+    );
 
     await this.prisma.post.updateMany({
       data: {
@@ -248,10 +268,10 @@ export class PostAnalyticsCollectionStateService
           message: failure.message,
         },
         analyticsCollectionState: TargetAnalyticsCollectionState.FAILED,
-        analyticsNextCollectAt: computeAnalyticsRetryCollectAt(
-          seenAt,
-          removedAt === null,
-        ),
+        analyticsFailureCount: retry.analyticsFailureCount,
+        analyticsNextCollectAt: removedAt
+          ? new Date(seenAt.getTime() + ANALYTICS_WEEK_MS)
+          : retry.analyticsNextCollectAt,
         missingFromPlatformSince: missingSince,
         removedFromPlatformAt: removedAt,
       },
@@ -279,7 +299,7 @@ export class PostAnalyticsCollectionStateService
   }
 
   /**
-   * Writes one `updateMany` per (scope, failure) group.
+   * Writes one `updateMany` per (scope, failure, retry schedule) group.
    *
    * A per-post fetch loop fails each post for its own reason, which used to
    * mean one `markFailed` round trip per post. `classifyAnalyticsCollectionError`
@@ -317,30 +337,57 @@ export class PostAnalyticsCollectionStateService
       if (!scope?.attemptKey) {
         continue;
       }
-      await this.prisma.post.updateMany({
-        data: {
-          analyticsCollectionError: {
-            code: scope.failure.code,
-            failedAt: failedAt.toISOString(),
-            isRetryable: scope.failure.isRetryable,
-            message: scope.failure.message,
-          },
-          analyticsCollectionState: TargetAnalyticsCollectionState.FAILED,
-          analyticsNextCollectAt: computeAnalyticsRetryCollectAt(
-            failedAt,
-            scope.failure.isRetryable,
-          ),
+      const failedPosts = {
+        analyticsCollectionAttemptKey: scope.attemptKey,
+        brandId: scope.brandId,
+        parentId: null,
+        platform: scope.platform,
+      };
+      const posts = await this.prisma.post.findMany({
+        select: {
+          analyticsFailureCount: true,
+          analyticsNextCollectAt: true,
+          id: true,
         },
-        where: {
-          ...scopedWhere(scope.organizationId, {
-            brandId: scope.brandId,
-            id: { in: groupedTargets.map((target) => target.id) },
-            parentId: null,
-            platform: scope.platform,
-          }),
-          analyticsCollectionAttemptKey: scope.attemptKey,
-        },
+        where: scopedWhere(scope.organizationId, {
+          ...failedPosts,
+          id: { in: groupedTargets.map((target) => target.id) },
+        }),
       });
+      const retries = new Map<
+        string,
+        { ids: string[]; schedule: AnalyticsRetrySchedule }
+      >();
+      for (const { id, ...current } of posts) {
+        const schedule = computeAnalyticsRetry(
+          current,
+          failedAt,
+          scope.failure,
+        );
+        const retryKey = JSON.stringify(schedule);
+        const retry = retries.get(retryKey) ?? { ids: [], schedule };
+        retry.ids.push(id);
+        retries.set(retryKey, retry);
+      }
+
+      for (const { ids, schedule } of retries.values()) {
+        await this.prisma.post.updateMany({
+          data: {
+            ...schedule,
+            analyticsCollectionError: {
+              code: scope.failure.code,
+              failedAt: failedAt.toISOString(),
+              isRetryable: scope.failure.isRetryable,
+              message: scope.failure.message,
+            },
+            analyticsCollectionState: TargetAnalyticsCollectionState.FAILED,
+          },
+          where: scopedWhere(scope.organizationId, {
+            ...failedPosts,
+            id: { in: ids },
+          }),
+        });
+      }
     }
   }
 }

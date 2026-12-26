@@ -9,7 +9,6 @@ import {
 } from '@api/analytics/analytics-collection-authorization';
 import {
   attributionFailureFor,
-  isAnalyticsAccountFailure,
   resolveAnalyticsCollectionCredential,
 } from '@api/analytics/analytics-collection-credential';
 import { classifyAnalyticsCollectionError } from '@api/analytics/analytics-collection-state';
@@ -20,7 +19,6 @@ import {
 import { PostAnalyticsCollectionStateService } from '@api/analytics/services/post-analytics-collection-state.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { PostAnalyticsService } from '@api/collections/posts/services/post-analytics.service';
-import { PostsService } from '@api/collections/posts/services/posts.service';
 import {
   AccountAnalyticsSnapshotService,
   extractProfileCounts,
@@ -54,7 +52,6 @@ export class AnalyticsProviderCollectionService {
     private readonly threadsService: ThreadsService,
     private readonly postAnalyticsService: PostAnalyticsService,
     private readonly collectionState: PostAnalyticsCollectionStateService,
-    private readonly postsService: PostsService,
     private readonly logger: LoggerService,
     private readonly accountSnapshots: AccountAnalyticsSnapshotService,
   ) {}
@@ -338,26 +335,7 @@ export class AnalyticsProviderCollectionService {
         `Failed to collect ${platformLabel} analytics for post ${post.id}`,
         error,
       );
-      if (!failure.isRetryable && !isAnalyticsAccountFailure(failure.code)) {
-        await this.disableAnalytics(post.id, authorization);
-      }
       throw error;
-    }
-  }
-
-  private async disableAnalytics(
-    postId: string,
-    authorization?: AnalyticsCollectionAuthorization,
-  ): Promise<void> {
-    try {
-      await admitAnalyticsCollection(authorization);
-      await this.postsService.patch(postId, { isAnalyticsEnabled: false });
-    } catch (error: unknown) {
-      if (isAnalyticsCollectionAuthorizationFailure(error)) throw error;
-      this.logger.error(
-        `Failed to disable analytics after a terminal collection error for post ${postId}`,
-        error,
-      );
     }
   }
 

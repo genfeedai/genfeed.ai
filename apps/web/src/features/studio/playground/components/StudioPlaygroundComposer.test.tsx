@@ -232,6 +232,10 @@ vi.mock('@/features/studio/playground/hooks/useStudioLooks', () => ({
   }),
 }));
 
+vi.mock('@contexts/user/brand-context/brand-context', () => ({
+  useBrandId: () => 'active-brand',
+}));
+
 const estimateMocks = vi.hoisted(() => ({
   resolve: vi.fn(),
 }));
@@ -2357,6 +2361,55 @@ describe('StudioPlaygroundComposer', () => {
     expect(
       screen.getByRole('button', { name: 'Generate' }),
     ).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('shows the price for the original Klein photo, waits for it, and submits that ceiling', () => {
+    const key = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
+    const props = {
+      ...baseProps,
+      attachedAssets: [
+        {
+          id: 'attach',
+          ingredientId: 'photo-id',
+          name: 'Phone photo',
+          kind: 'image' as const,
+          role: 'reference' as const,
+          source: 'upload' as const,
+          previewUrl: 'blob:preview',
+        },
+      ],
+      models: [
+        {
+          key,
+          category: ModelCategory.IMAGE,
+          provider: ModelProvider.REPLICATE,
+          isActive: true,
+          label: 'FLUX.2 Klein',
+        } as IModel,
+      ],
+      type: 'image' as const,
+      settings: { ...settings, modelKey: key },
+      prompt: 'A product photo',
+    };
+    estimateMocks.resolve.mockReturnValue({ credits: null, status: 'loading' });
+    const { rerender } = render(<StudioPlaygroundComposer {...props} />);
+    const send = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
+    send();
+    expect(baseProps.onSubmit.mock.calls).toEqual([]);
+    expect(estimateMocks.resolve.mock.lastCall?.[0]?.brandId).toBe(
+      'active-brand',
+    );
+    expect(estimateMocks.resolve.mock.lastCall?.[0]?.referenceUrls).toEqual([
+      expect.stringMatching(/\/images\/photo-id$/),
+    ]);
+    estimateMocks.resolve.mockReturnValue({ credits: 4, status: 'estimated' });
+    rerender(<StudioPlaygroundComposer {...props} />);
+    expect(screen.getByText('4 credits')).toBeVisible();
+    send();
+    expect(baseProps.onSubmit.mock.calls).toEqual([
+      [{ maximumImageCredits: 4 }],
+    ]);
   });
 
   it('updates the pre-send cost warning for the selected resolution', () => {

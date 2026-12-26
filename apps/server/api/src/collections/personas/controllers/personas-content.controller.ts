@@ -41,6 +41,7 @@ import {
 import type { Request } from 'express';
 
 @AutoSwagger()
+@AssignedBrandsOnly()
 @Controller('personas')
 @UseGuards(RolesGuard)
 export class PersonasContentController {
@@ -122,7 +123,6 @@ export class PersonasContentController {
     }
   }
 
-  @AssignedBrandsOnly()
   @Post(':id/publish')
   @RequiredScopes(
     ApiKeyScope.POSTS_SCHEDULE,

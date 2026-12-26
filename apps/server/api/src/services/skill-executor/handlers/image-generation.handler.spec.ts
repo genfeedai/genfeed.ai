@@ -305,24 +305,36 @@ describe('ImageGenerationHandler', () => {
     );
   });
 
-  it('defaults to FAL when model param is not provided', async () => {
-    mockByokProviderFactoryService.resolveProvider.mockResolvedValue({
-      source: 'hosted',
-    });
-    mockFalService.generateImage.mockResolvedValue({
-      url: 'https://img.test/default.jpg',
-    });
-
-    const result = await handler.execute(baseContext, {
-      prompt: 'default model test',
-    });
-
-    expect(result.mediaUrls).toEqual(['https://img.test/default.jpg']);
-    expect(mockFalService.generateImage).toHaveBeenCalled();
-    expect(mockLeonardoService.generateImage).not.toHaveBeenCalled();
-    expect(mockReplicateService.runModel).not.toHaveBeenCalled();
-  });
-
+  it.each([undefined, 'black-forest-labs/flux-2-klein-4b'])(
+    'renders one megapixel on Replicate for model %s',
+    async (model) => {
+      mockByokProviderFactoryService.resolveProvider.mockResolvedValue({
+        source: 'hosted',
+      });
+      finishPrediction({
+        output: ['https://img.test/default.jpg'],
+        status: 'succeeded',
+      });
+      const result = await handler.execute(baseContext, {
+        model,
+        prompt: 'default model test',
+      });
+      expect(result.mediaUrls).toEqual(['https://img.test/default.jpg']);
+      expect(mockReplicateService.runModel).toHaveBeenCalledWith(
+        'black-forest-labs/flux-2-klein-4b',
+        expect.objectContaining({
+          output_megapixels: '1',
+          aspect_ratio: '1:1',
+          images: [],
+        }),
+        undefined,
+        undefined,
+        undefined,
+        false,
+      );
+      expect(mockFalService.generateImage).not.toHaveBeenCalled();
+    },
+  );
   it('routes generation through managed inference when a managed key is configured', async () => {
     mockByokProviderFactoryService.resolveProvider.mockResolvedValue({
       apiKey: 'gf_live_managed',
@@ -356,7 +368,7 @@ describe('ImageGenerationHandler', () => {
 
   describe('charge', () => {
     const FLUX_DEV_CREDITS = 8;
-    const request = { prompt: 'city at night' };
+    const request = { prompt: 'city at night', model: ImageTaskModel.FAL };
     const capacityError = Object.assign(new Error('rate limit exceeded'), {
       status: 429,
     });
@@ -370,6 +382,15 @@ describe('ImageGenerationHandler', () => {
       });
     });
 
+    it('charges two credits once for a default Klein render', async () => {
+      finishPrediction({
+        status: 'succeeded',
+        output: ['https://img.test/default.jpg'],
+      });
+      await handler.execute(baseContext, { prompt: request.prompt });
+      expect(ledger.charges).toEqual([2]);
+      expect(ledger.heldCredits()).toBe(0);
+    });
     it('charges the model price for one image', async () => {
       await handler.execute(baseContext, request);
 

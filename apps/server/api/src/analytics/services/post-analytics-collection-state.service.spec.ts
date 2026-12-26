@@ -171,6 +171,7 @@ describe('PostAnalyticsCollectionStateService', () => {
           analyticsCollectionAttemptKey: null,
           analyticsCollectionError: Prisma.DbNull,
           analyticsCollectionState: TargetAnalyticsCollectionState.READY,
+          analyticsFailureCount: 0,
           analyticsNextCollectAt: new Date('2026-08-02T01:00:00.000Z'),
           missingFromPlatformSince: null,
           removedFromPlatformAt: null,
@@ -277,7 +278,8 @@ describe('PostAnalyticsCollectionStateService', () => {
     /** One stored post, updated only by the attempt that owns it. */
     function createStoredPost() {
       const row = {
-        analyticsNextCollectAt: null as Date | null,
+        analyticsFailureCount: 0,
+        analyticsNextCollectAt: FIRST_SEEN,
         attemptKey: 'attempt-1',
         id: 'post-1',
         missingFromPlatformSince: null as Date | null,
@@ -296,6 +298,7 @@ describe('PostAnalyticsCollectionStateService', () => {
             findMany: vi.fn(async () => [{ ...row }]),
             updateMany: vi.fn(async ({ data, where }) => {
               if (!isOwner(where)) return { count: 0 };
+              row.analyticsFailureCount = data.analyticsFailureCount;
               row.analyticsNextCollectAt = data.analyticsNextCollectAt;
               if ('missingFromPlatformSince' in data) {
                 row.missingFromPlatformSince = data.missingFromPlatformSince;
@@ -368,7 +371,18 @@ describe('PostAnalyticsCollectionStateService', () => {
       await missAt(minutesLater(90), async () => false);
 
       expect(row.removedFromPlatformAt).toBeNull();
-      expect(row.analyticsNextCollectAt).toEqual(minutesLater(120));
+      // The second failure in a row, so the wait has doubled to an hour.
+      expect(row.analyticsNextCollectAt).toEqual(minutesLater(150));
+    });
+
+    it('is confirmed in 30 minutes, however often it failed before', async () => {
+      const { missAt, row } = createStoredPost();
+      row.analyticsFailureCount = 9;
+
+      await missAt(FIRST_SEEN);
+
+      expect(row.analyticsFailureCount).toBe(1);
+      expect(row.analyticsNextCollectAt).toEqual(minutesLater(30));
     });
 
     it('keeps the first removal date on later checks', async () => {
@@ -390,6 +404,7 @@ describe('PostAnalyticsCollectionStateService', () => {
 
       await stored.markReady(makeTarget(), minutesLater(20_000));
 
+      expect(row.analyticsFailureCount).toBe(0);
       expect(row.missingFromPlatformSince).toBeNull();
       expect(row.removedFromPlatformAt).toBeNull();
       expect(invalidateByTags).toHaveBeenCalledWith(['public-brand-content']);
@@ -419,6 +434,74 @@ describe('PostAnalyticsCollectionStateService', () => {
   });
 
   describe('markFailedTargets', () => {
+    const DUE = new Date('2026-08-01T12:00:00.000Z');
+    /** The stored posts, by id, with how often each has failed in a row. */
+    const storePosts = (failureCounts: Record<string, number>) =>
+      findMany.mockImplementation(async ({ where }) =>
+        Object.entries(failureCounts)
+          .filter(([id]) => where.id.in.includes(id))
+          .map(([id, analyticsFailureCount]) => ({
+            analyticsFailureCount,
+            analyticsNextCollectAt: DUE,
+            id,
+          })),
+      );
+
+    beforeEach(() => {
+      vi.useFakeTimers({ now: DUE });
+      storePosts({ 'post-1': 0, 'post-2': 0 });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('makes the post that failed more often wait longer', async () => {
+      storePosts({ 'post-1': 0, 'post-2': 9 });
+
+      await service.markFailedTargets([
+        { ...makeTarget({ id: 'post-1' }), failure: FAILURE },
+        { ...makeTarget({ id: 'post-2' }), failure: FAILURE },
+      ]);
+
+      expect(
+        updateMany.mock.calls.map(([{ data, where }]) => [
+          where.id.in,
+          data.analyticsFailureCount,
+          data.analyticsNextCollectAt.toISOString(),
+        ]),
+      ).toEqual([
+        [['post-1'], 1, '2026-08-01T12:30:00.000Z'],
+        [['post-2'], 10, '2026-08-08T12:00:00.000Z'],
+      ]);
+    });
+
+    it.each([
+      ['an expired login or revoked permission', 'authentication_failed'],
+      ['a disconnected account', 'account_missing'],
+    ])('still reports %s, without counting it', async (_name, reason) => {
+      storePosts({ 'post-1': 5 });
+      const code = `analytics.${reason}`;
+
+      await service.markFailedTargets([
+        { ...makeTarget(), failure: { ...FAILURE, code, isRetryable: false } },
+      ]);
+
+      expect(updateMany.mock.calls[0]?.[0].data).toMatchObject({
+        analyticsCollectionError: { code, isRetryable: false },
+        analyticsCollectionState: TargetAnalyticsCollectionState.FAILED,
+        analyticsFailureCount: 5,
+      });
+    });
+
+    it('leaves alone a post another collection has taken over', async () => {
+      storePosts({});
+
+      await service.markFailedTargets([{ ...makeTarget(), failure: FAILURE }]);
+
+      expect(updateMany).not.toHaveBeenCalled();
+    });
+
     it('collapses identically classified targets into one write', async () => {
       await service.markFailedTargets([
         { ...makeTarget({ id: 'post-1' }), failure: FAILURE },
@@ -435,6 +518,7 @@ describe('PostAnalyticsCollectionStateService', () => {
             message: 'provider unavailable',
           },
           analyticsCollectionState: TargetAnalyticsCollectionState.FAILED,
+          analyticsFailureCount: 1,
           analyticsNextCollectAt: expect.any(Date),
         },
         where: expect.objectContaining({
@@ -483,6 +567,16 @@ describe('PostAnalyticsCollectionStateService', () => {
   });
 
   describe('markFailedBatch and markFailed', () => {
+    beforeEach(() => {
+      findMany.mockImplementation(async ({ where }) =>
+        where.id.in.map((id: string) => ({
+          analyticsFailureCount: 0,
+          analyticsNextCollectAt: REQUESTED_AT,
+          id,
+        })),
+      );
+    });
+
     it('applies one failure classification across the batch', async () => {
       await service.markFailedBatch(
         [makeTarget({ id: 'post-1' }), makeTarget({ id: 'post-2' })],

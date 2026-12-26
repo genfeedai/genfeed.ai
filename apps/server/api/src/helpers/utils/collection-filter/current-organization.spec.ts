@@ -212,7 +212,7 @@ describe('records of the current organization', () => {
       const removed: string[] = [];
       const controller = prototypeOf(EvaluationsController, {
         evaluationsService: {
-          findOneSelect: async (where: unknown) =>
+          findOne: async (where: unknown) =>
             rows.find((row) => found(where).includes(row.id)) ?? null,
           patch: async (evaluationId: string) => {
             removed.push(evaluationId);

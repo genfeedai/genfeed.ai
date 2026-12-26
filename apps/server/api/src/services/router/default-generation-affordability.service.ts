@@ -1,9 +1,13 @@
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
+import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/replicate/flux-2-klein.builder';
 import type { DefaultGenerationAffordabilityInput } from '@api/services/router/interfaces/router.interfaces';
 import { RouterService } from '@api/services/router/router.service';
 import { hasOrganizationBilling } from '@genfeedai/config';
 import { ModelCategory } from '@genfeedai/contracts';
-import { NANO_BANANA_DEFAULT_RESOLUTION } from '@genfeedai/contracts/constants';
+import {
+  MODEL_KEYS,
+  NANO_BANANA_DEFAULT_RESOLUTION,
+} from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -54,9 +58,11 @@ export class DefaultGenerationAffordabilityService {
       const credits = await this.modelCreditQuote.quoteByKey(modelKey, {
         organizationId,
         outputs: 1,
-        ...(resolutionTier
-          ? { providerInput: { resolution: resolutionTier } }
-          : {}),
+        ...(modelKey === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B
+          ? { providerInput: buildFlux2KleinInput('') }
+          : resolutionTier
+            ? { providerInput: { resolution: resolutionTier } }
+            : {}),
       });
       return Number.isFinite(credits) && credits > 0 ? credits : null;
     } catch (error: unknown) {

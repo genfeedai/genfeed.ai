@@ -34,6 +34,7 @@ export class PipelineChargeService {
       description,
       model,
       provider,
+      providerInput,
       size,
       source,
       usesOwnKey,
@@ -46,6 +47,7 @@ export class PipelineChargeService {
       provider,
       model,
       {
+        ...(providerInput ? { providerInput } : {}),
         ...size,
         organizationId: context.organizationId,
         outputs: 1,

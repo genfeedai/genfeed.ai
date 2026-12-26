@@ -296,6 +296,72 @@ const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
     openapi: googleNanoBanana3Openapi,
     schemaFamily: 'replicate-image-v1',
   },
+  // https://replicate.com/black-forest-labs/flux-2-klein-4b/api/schema
+  'black-forest-labs/flux-2-klein-4b': {
+    schemaFamily: 'replicate-image-v1',
+    openapi: {
+      openapi: '3.1.0',
+      components: {
+        schemas: {
+          Input: {
+            type: 'object',
+            required: ['prompt'],
+            properties: {
+              seed: { type: 'integer', nullable: true },
+              images: {
+                type: 'array',
+                items: { type: 'string', format: 'uri' },
+                default: [],
+                maxItems: 5,
+              },
+              prompt: { type: 'string' },
+              go_fast: { type: 'boolean', default: false },
+              aspect_ratio: {
+                enum: [
+                  '1:1',
+                  '16:9',
+                  '9:16',
+                  '3:2',
+                  '2:3',
+                  '4:3',
+                  '3:4',
+                  '5:4',
+                  '4:5',
+                  '21:9',
+                  '9:21',
+                  'match_input_image',
+                ],
+                type: 'string',
+                default: '1:1',
+              },
+              output_format: {
+                enum: ['webp', 'jpg', 'png'],
+                type: 'string',
+                default: 'jpg',
+              },
+              output_quality: {
+                type: 'integer',
+                default: 95,
+                maximum: 100,
+                minimum: 0,
+              },
+              output_megapixels: {
+                enum: ['0.25', '0.5', '1', '2', '4'],
+                type: 'string',
+                default: '1',
+              },
+              disable_safety_checker: { type: 'boolean', default: false },
+            },
+          },
+          Output: {
+            type: 'array',
+            items: { type: 'string', format: 'uri' },
+            title: 'Output',
+          },
+        },
+      },
+    },
+  },
   // https://replicate.com/black-forest-labs/flux-schnell/api/schema
   // A new installation must be able to review the platform offer before
   // its first prediction. Output is a list of screened file URLs.

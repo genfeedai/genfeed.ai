@@ -30,6 +30,9 @@ run-name: Seed hosted SaaS | ${{ inputs.seed }} | ${{ inputs.live && 'live' || '
 #                        counts only: the posts stay in the private task log.
 #   backfill-report      Read-only: prints the newest data_backfills rows (the
 #                        report each batched backfill migration writes).
+#   legacy-counts-report Read-only: hosted row counts and fallback evidence.
+#                        Counts use public bands, dates use UTC months. A null
+#                        dimension denotes a subtotal. No request logs or replays.
 #   model-usage-report   Read-only: platform catalog flags, provider offers,
 #                        defaults, zero-cost keys and aggregate saved choices.
 #                        rowsOrgs gives [distinct rows, distinct organizations].
@@ -62,6 +65,7 @@ on:
           - backfill-report
           - linkedin-credential-report
           - model-usage-report
+          - legacy-counts-report
       live:
         description: "apply the seed; unchecked is a dry run"
         required: false
@@ -115,8 +119,8 @@ jobs:
         env:
           AWS_DEPLOY_ROLE_ARN: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
           PROJECT: ${{ vars.PROJECT }}
-          HOSTED_OWNER_EMAIL: ${{ vars.HOSTED_OWNER_EMAIL }}
-          HOSTED_ORGANIZATION_LABEL: ${{ vars.HOSTED_ORGANIZATION_LABEL }}
+          HOSTED_OWNER_EMAIL: ${{ (inputs.seed == 'articles' || inputs.seed == 'instagram-recheck') && vars.HOSTED_OWNER_EMAIL || '' }}
+          HOSTED_ORGANIZATION_LABEL: ${{ inputs.seed == 'articles' && vars.HOSTED_ORGANIZATION_LABEL || '' }}
           REASON: ${{ inputs.reason }}
           SEED: ${{ inputs.seed }}
           LIVE: ${{ inputs.live }}
@@ -139,11 +143,14 @@ jobs:
             echo "::error::instagram-recheck needs workspaces: comma-separated 12-digit references."
             missing=1
           fi
-          for name in \
-            AWS_REGION AWS_DEPLOY_ROLE_ARN PROJECT TF_STATE_BUCKET TF_STATE_KEY \
-            HOSTED_OWNER_EMAIL HOSTED_ORGANIZATION_LABEL
-          do
-            eval "value=\${$name-}"
+          required=(AWS_REGION AWS_DEPLOY_ROLE_ARN PROJECT TF_STATE_BUCKET TF_STATE_KEY)
+          if [ "${SEED}" = "articles" ]; then
+            required+=(HOSTED_OWNER_EMAIL HOSTED_ORGANIZATION_LABEL)
+          elif [ "${SEED}" = "instagram-recheck" ]; then
+            required+=(HOSTED_OWNER_EMAIL)
+          fi
+          for name in "${required[@]}"; do
+            value="${!name-}"
             if [ -z "${value}" ]; then
               echo "::error::Missing required hosted SaaS variable: ${name}"
               missing=1
@@ -199,8 +206,8 @@ jobs:
           WORKSPACES: ${{ inputs.workspaces }}
           REASON: ${{ inputs.reason }}
           PROJECT: ${{ vars.PROJECT }}
-          HOSTED_OWNER_EMAIL: ${{ vars.HOSTED_OWNER_EMAIL }}
-          HOSTED_ORGANIZATION_LABEL: ${{ vars.HOSTED_ORGANIZATION_LABEL }}
+          HOSTED_OWNER_EMAIL: ${{ (inputs.seed == 'articles' || inputs.seed == 'instagram-recheck') && vars.HOSTED_OWNER_EMAIL || '' }}
+          HOSTED_ORGANIZATION_LABEL: ${{ inputs.seed == 'articles' && vars.HOSTED_ORGANIZATION_LABEL || '' }}
           # *-report reader; argv[1] picks one of its fixed queries. The image of
           # the last deploy may predate any repo script, so it is inline. TLS
           # matches packages/libs/prisma/prisma-pg-config.ts (configured or
@@ -335,7 +342,9 @@ jobs:
               'rowsOrgs',jsonb_object_agg(key,jsonb_build_array(rows,orgs))) FROM counts GROUP BY place,scope
             ORDER BY 1,2`;
 
+            const counts = process.argv[1] === 'legacy-counts-report';
             const REPORTS = {
+              'legacy-counts-report': counts && require('node:fs').readFileSync('../../../scripts/deploy/hosted-saas/legacy-counts.sql','utf8'),
               'backfill-report': 'SELECT id, "completedAt", report FROM data_backfills ORDER BY "completedAt" DESC LIMIT 100',
               'linkedin-credential-report': `SELECT * FROM (SELECT 'summary' AS kind, c."platform"::text AS platform, NULL::text AS "organizationId", NULL::text AS "brandId", c."isConnected", c."isDeleted", (c."brandId" IS NOT NULL) AS "hasBrand", (c."organizationId" IS NOT NULL) AS "hasOrganization", NULL::boolean AS "brandDeleted", NULL::boolean AS "hasTrendPreferences", count(*)::int AS credentials, count(DISTINCT c."brandId")::int AS brands, max(left(c."updatedAt"::text, 10)) AS "lastUpdated" FROM credentials c WHERE c."platform" IN ('INSTAGRAM', 'LINKEDIN', 'PINTEREST', 'REDDIT', 'TIKTOK', 'TWITTER', 'YOUTUBE') GROUP BY c."platform", c."isConnected", c."isDeleted", (c."brandId" IS NOT NULL), (c."organizationId" IS NOT NULL) UNION ALL SELECT 'linkedin', 'LINKEDIN', c."organizationId", c."brandId", c."isConnected", c."isDeleted", (c."brandId" IS NOT NULL), (c."organizationId" IS NOT NULL), b."isDeleted", EXISTS (SELECT 1 FROM trend_preferences p WHERE p."brandId" = c."brandId" AND p."isDeleted" = false), 1, 1, left(c."updatedAt"::text, 10) FROM credentials c LEFT JOIN brands b ON b.id = c."brandId" WHERE c."platform" = 'LINKEDIN' AND c."isDeleted" = false) q ORDER BY kind DESC, platform, "isConnected" DESC, "organizationId", "brandId" LIMIT 200`,
               'model-usage-report': modelUsage,
@@ -345,6 +354,35 @@ jobs:
 
             // Package only the selected, fixed SQL on the runner. The migrate task
             // decompresses data, never executable code or dispatch input.
+            async function readCounts(client, name, sql) {
+              const labels = new Set([...sql.matchAll(/'([a-z0-9_-]+)'/g)].map(m => m[1]));
+              function band(n) {
+                if (typeof n === 'boolean' || n === null) return n;
+                if (/^\d+$/.test(n)) return n == 0 ? 0 : n < 20 ? '1-19' : n < 1000 ? '20-999' :
+                  n < 100000 ? '1k-99k' : n < 1000000 ? '100k-999k' : n < 5000000 ? '1M-4.9M' : '5M or more';
+                if (/^\d{4}-\d{2}$/.test(n) || labels.has(n)) return n;
+                throw Error('Unexpected dimension');
+              }
+              await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+              await client.query("SET LOCAL TIME ZONE 'UTC'");
+              const parts = sql.split(/^-- (\w+)$/m);
+              for (let i=1; i<parts.length; i+=2) {
+                const group = parts[i];
+                await client.query('SAVEPOINT section');
+                try {
+                  const {rows} = await client.query(parts[i+1]);
+                  for (const row of rows) {
+                    for (const field in row) row[field] = band(row[field]);
+                    console.log(name, JSON.stringify({group,...row}));
+                  }
+                } catch (e) {
+                  if (!['57014','55P03'].includes(e.code)) throw e;
+                  await client.query('ROLLBACK TO section');
+                  console.log(name, JSON.stringify({group,result:'not measured'}));
+                }
+                await client.query('RELEASE section');
+              }
+            }
             async function readReport(name, packed) {
               const { readFileSync, existsSync } = require('node:fs');
               const { Client } = require('pg');
@@ -355,22 +393,29 @@ jobs:
               const client = new Client({ connectionString: url.toString(), ssl: ca ? { ca: readFileSync(ca, 'utf8'), rejectUnauthorized: true } : undefined });
               await client.connect();
               await client.query('BEGIN READ ONLY');
-              const sql = require('node:zlib').gunzipSync(Buffer.from(packed,'base64')).toString();
-              if (name === 'model-usage-report') {
+              const legacy = name === 'legacy-counts-report';
+              const sql = require('node:zlib')[legacy ? 'brotliDecompressSync' : 'gunzipSync'](Buffer.from(packed,'base64')).toString();
+              if (legacy || name === 'model-usage-report') {
                 await client.query("SET LOCAL statement_timeout = '12s'");
                 await client.query("SET LOCAL lock_timeout = '1s'");
                 await client.query('SET LOCAL jit = off');
                 await client.query('SET LOCAL max_parallel_workers_per_gather = 0');
               }
-              const { rows } = await client.query(sql);
-              if (rows.some(row => row.kind === 'guard' && row.data !== 0)) throw new Error('row cap');
-              for (const row of rows) console.log(`${name} ${JSON.stringify(row)}`);
-              console.log(`${name} rows=${rows.length}`);
+              if (legacy) {
+                await readCounts(client, name, sql);
+              } else {
+                const { rows } = await client.query(sql);
+                if (rows.some(row => row.kind === 'guard' && row.data !== 0)) throw new Error('row cap');
+                for (const row of rows) console.log(`${name} ${JSON.stringify(row)}`);
+                console.log(`${name} rows=${rows.length}`);
+              }
               await client.query('ROLLBACK');
               await client.end();
             }
-            const packed = require('node:zlib').gzipSync(REPORTS[name]).toString('base64');
-            const script = `(${readReport})(process.argv[1],'${packed}').catch(() => {
+            const codec = require('node:zlib');
+            const packed = (counts ? codec.brotliCompressSync : codec.gzipSync)(REPORTS[name]).toString('base64');
+            const script = `${counts ? readCounts : ''}
+            (${readReport})(process.argv[1],'${packed}').catch(() => {
               console.error('Report failed');
               process.exit(1);
             });`;
@@ -453,7 +498,7 @@ jobs:
                 override+=("--command-arg=${arg}")
               done
               ;;
-            backfill-report | linkedin-credential-report | model-usage-report)
+            backfill-report | linkedin-credential-report | model-usage-report | legacy-counts-report)
               TASK_DEFINITION=$(tofu output -raw migrate_task_definition_arn)
               CONTAINER=migrate
               LOG_GROUP="/ecs/${PROJECT}-production/migrate"
@@ -475,7 +520,13 @@ jobs:
             echo "- Seed: \`${SEED}\` (${mode})"
             echo "- Task definition: \`${TASK_DEFINITION}\`"
             echo "- Reason: ${REASON}"
-            echo "- Runs the image of the last deploy; a seed changed since then needs a deploy first."
+            if [ "${SEED}" = "legacy-counts-report" ]; then
+              echo "- Hosted snapshot. Fixed SQL from master runs inside the last deployed image."
+              echo "- Request usage, billing retries, actual grant fallback hits and self-hosted usage are unknown."
+              echo "- Row and event dates describe retained data. Only last_use measures fallback use."
+            else
+              echo "- Runs the image of the last deploy; a seed changed since then needs a deploy first."
+            fi
           } >>"${GITHUB_STEP_SUMMARY}"
           echo "log_group=${LOG_GROUP}" >>"${GITHUB_OUTPUT}"
           echo "started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"${GITHUB_OUTPUT}"
@@ -498,7 +549,10 @@ jobs:
           STARTED_AT: ${{ steps.seed.outputs.started_at }}
         run: |
           echo "::group::CloudWatch logs — ${LOG_GROUP}"
-          if [ "${SEED}" = "model-usage-report" ]; then
+          if [ "${SEED}" = "legacy-counts-report" ]; then
+            aws logs tail "${LOG_GROUP}" --since "${STARTED_AT:-45m}" --format short |
+              grep -E ' legacy-counts-report \{"group":'
+          elif [ "${SEED}" = "model-usage-report" ]; then
             aws logs tail "${LOG_GROUP}" --since "${STARTED_AT:-45m}" --format short |
               grep -E ' model-usage-report (\{|rows=)' || true
           elif [ "${SEED}" = "instagram-recheck" ]; then

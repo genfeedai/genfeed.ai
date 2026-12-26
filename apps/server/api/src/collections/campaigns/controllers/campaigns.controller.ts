@@ -75,6 +75,7 @@ import type { Request } from 'express';
 
 @AutoSwagger()
 @ApiTags('Campaigns')
+@AssignedBrandsOnly()
 @Controller('campaigns')
 @OrganizationModule('publishing')
 export class CampaignsController {
@@ -106,7 +107,6 @@ export class CampaignsController {
     return serializeCollection(request, CampaignSerializer, data);
   }
 
-  @AssignedBrandsOnly()
   @Get('compare')
   async compare(
     @Req() request: Request,
@@ -150,7 +150,6 @@ export class CampaignsController {
   }
 
   @TenantReadPolicy('selected')
-  @AssignedBrandsOnly()
   @Get(':id/performance')
   async getPerformance(
     @Req() request: Request,

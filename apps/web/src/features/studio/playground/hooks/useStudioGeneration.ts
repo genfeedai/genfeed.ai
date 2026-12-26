@@ -23,7 +23,10 @@ import type {
   GenerationResponse,
   SocketResult,
 } from '@genfeedai/contracts/interfaces/content/generation-payload.interface';
-import type { AssetQueryService } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
+import type {
+  AssetQueryService,
+  StudioSubmitOptions,
+} from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
 import { buildVideoDraftSettings } from '@genfeedai/helpers/media/video-draft/video-draft.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useSocketManager } from '@hooks/utils/use-socket-manager/use-socket-manager';
@@ -119,7 +122,7 @@ export interface UseStudioGenerationReturn {
   ) => Promise<boolean>;
 }
 
-interface StudioGenerationOptions {
+interface StudioGenerationOptions extends StudioSubmitOptions {
   originalText?: string;
   crunRequest?: CrunImageQuoteRequest;
   crunVideoRequest?: CrunVideoQuoteRequest;
@@ -129,19 +132,12 @@ interface StudioGenerationOptions {
   > | null;
   requestedSkillSlugs?: string[];
   harness?: boolean;
-  /**
-   * Composer reference painted on the card until the result arrives.
-   * Not sent to the provider.
-   */
+  /** Preview for the pending card only. */
   referencePreviewUrl?: string;
   /** Explicit Knowledge pick from the Library picker; absent means Auto. */
   knowledge?: KnowledgeSelection;
   /** Set only when the prompt came from an agent proposal. */
   promptAuthor?: GenerationPromptAuthor;
-  /** The model an Auto choice was priced at; submitted instead of routing again. */
-  pinnedModelKey?: string;
-  /** Submit the video's cheap draft settings instead of the real ones. */
-  isDraft?: boolean;
   /** The user removed every brand reference Studio showed; the server adds none. */
   skipBrandReferences?: boolean;
 }
@@ -1070,6 +1066,8 @@ export function useStudioGeneration({
               },
               promptData,
             );
+            if (options?.maximumImageCredits !== undefined)
+              payload.maximumImageCredits = options.maximumImageCredits;
             if (flux) payload.aspectRatio = activeSettings.aspectRatio;
             const data = (await service.post(payload)) as GenerationResponse;
             trackPendingIds(resolvePendingIds(data), pendingContext);
