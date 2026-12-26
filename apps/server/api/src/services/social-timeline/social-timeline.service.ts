@@ -368,7 +368,7 @@ export class SocialTimelineService implements OnModuleInit {
         for (const post of posts) {
           const data = {
             ...post,
-            ...toSourcePostColumns(post),
+            ...toSourcePostColumns({ ...post, raw: post.raw }),
             userId: scope.userId,
             publishedAt: post.publishedAt ? new Date(post.publishedAt) : null,
             collectedAt: new Date(),
@@ -428,6 +428,7 @@ export class SocialTimelineService implements OnModuleInit {
         post: {
           ...post,
           publishedAt: post.publishedAt ? new Date(post.publishedAt) : null,
+          raw: post.raw,
         },
       });
     }
