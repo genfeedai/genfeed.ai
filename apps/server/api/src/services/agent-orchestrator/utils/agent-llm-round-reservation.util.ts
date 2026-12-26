@@ -1,3 +1,4 @@
+import type { AgentReplySettlement } from '@api/collections/credits/services/credit-agent-round.util';
 import type { CreditReservationAdmission } from '@api/collections/credits/services/credit-reservation.service';
 import { AGENT_LLM_ROUND_WORKLOAD_TYPE } from '@api/collections/credits/services/credit-transaction-options';
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
@@ -10,8 +11,10 @@ import { lockActiveAgentRun } from '@api/services/agent-orchestrator/utils/agent
 import { normalizeResponseModel } from '@api/services/agent-orchestrator/utils/agent-response-model.util';
 import { toBillablePromptTokens } from '@api/services/integrations/llm/prompt-cache.util';
 import type { OpenRouterChatCompletionResponse } from '@api/services/integrations/openrouter/dto/openrouter.dto';
+import { usesMeteredCredits } from '@genfeedai/config';
 import { ActivitySource } from '@genfeedai/contracts';
 import { getAgentChatModel } from '@genfeedai/contracts/constants';
+import type { ISettleCreditReservationInput } from '@genfeedai/contracts/interfaces/billing';
 
 type ReservationCreditsClient = Pick<
   CreditsUtilsService,
@@ -26,7 +29,13 @@ const AGENT_LLM_ROUND_OVERFLOW_REFERENCE_TYPE = 'agent_llm_round_overflow';
 /** Where a settled round's provider USD came from. */
 type AgentRoundCostSource = 'byok' | 'provider_reported' | 'token_price';
 
+export interface PendingAgentReply extends Omit<AgentReplySettlement, 'write'> {
+  input: ISettleCreditReservationInput & { reservationId: string };
+  settleIntermediate: () => Promise<void>;
+}
+
 export interface AgentLlmRoundResult {
+  pendingReply?: PendingAgentReply;
   /** Exact fractional credits billed for the round. */
   credits: number;
   /** Raw provider charge in USD (0 for BYOK or waived rounds). */
@@ -43,8 +52,7 @@ export interface AgentLlmRoundResult {
  * answering model's $/1M token list price × reported usage (native
  * Anthropic/OpenAI). A BYOK round bills zero. A round that outgrew its hold
  * settles the hold in full and deducts the remainder with a matching
- * overdraft allowance — the inference already happened, so it is never
- * silently gifted.
+ * overdraft allowance. For a final answer both debits commit with the reply.
  */
 export async function runReservedAgentLlmRound(params: {
   actorUserId: string;
@@ -151,36 +159,64 @@ export async function runReservedAgentLlmRound(params: {
     workloadType: AGENT_LLM_ROUND_WORKLOAD_TYPE,
   };
 
-  await params.credits.settleReservation(
-    {
-      actualAmount: settledCredits,
-      actorUserId: params.actorUserId,
-      description,
-      metadata,
-      organizationId: params.organizationId,
-      reservationId: reservation.id,
-      source: ActivitySource.AGENT_CHAT,
-    },
-    admission,
-  );
+  const input = {
+    actualAmount: settledCredits,
+    actorUserId: params.actorUserId,
+    description,
+    metadata,
+    organizationId,
+    reservationId: reservation.id,
+    source: ActivitySource.AGENT_CHAT,
+  };
+  const overflow =
+    overflowCredits > 0
+      ? {
+          organizationId,
+          userId: params.actorUserId,
+          creditsToDeduct: overflowCredits,
+          description: `${description} — beyond hold`,
+          source: ActivitySource.AGENT_CHAT,
+          url: 'Agent LLM round',
+          options: {
+            ...(params.brandId ? { brandId: params.brandId } : {}),
+            idempotencyKey: `${params.idempotencyKey}:overflow`,
+            maxOverdraftCredits: overflowCredits,
+            metadata: { ...metadata, isOverflow: true },
+            referenceId: reservation.id,
+            referenceType: AGENT_LLM_ROUND_OVERFLOW_REFERENCE_TYPE,
+          },
+        }
+      : undefined;
+  const settleIntermediate = async () => {
+    await params.credits.settleReservation(input, admission);
+    if (overflow) {
+      await params.credits.deductCreditsFromOrganization(
+        organizationId,
+        params.actorUserId,
+        overflow.creditsToDeduct,
+        overflow.description,
+        overflow.source,
+        overflow.options,
+      );
+    }
+  };
 
-  if (overflowCredits > 0) {
-    await params.credits.deductCreditsFromOrganization(
-      params.organizationId,
-      params.actorUserId,
-      overflowCredits,
-      `${description} — beyond hold`,
-      ActivitySource.AGENT_CHAT,
-      {
-        ...(params.brandId ? { brandId: params.brandId } : {}),
-        idempotencyKey: `${params.idempotencyKey}:overflow`,
-        maxOverdraftCredits: overflowCredits,
-        metadata: { ...metadata, isOverflow: true },
-        referenceId: reservation.id,
-        referenceType: AGENT_LLM_ROUND_OVERFLOW_REFERENCE_TYPE,
-      },
-    );
+  // A tool call completes a round immediately. A final answer is only
+  // complete once saved. Stop can release its hold until that transaction.
+  const choice = response.choices[0];
+  if (
+    admission &&
+    usesMeteredCredits() &&
+    choice &&
+    !choice.message.tool_calls?.length
+  ) {
+    return {
+      credits,
+      providerCostUsd,
+      response,
+      pendingReply: { lockRun: admission, input, overflow, settleIntermediate },
+    };
   }
-
+  await settleIntermediate();
   return { credits, providerCostUsd, response };
 }

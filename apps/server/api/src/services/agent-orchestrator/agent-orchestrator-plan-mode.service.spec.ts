@@ -1,9 +1,14 @@
-import type { CreditReservationAdmission } from '@api/collections/credits/services/credit-reservation.service';
 import { AgentOrchestratorPlanModeService } from '@api/services/agent-orchestrator/agent-orchestrator-plan-mode.service';
 import type { OpenRouterChatCompletionParams } from '@api/services/integrations/openrouter/dto/openrouter.dto';
+import { mockAgentRoundCredits } from '@api-test/mocks/agent-round-credits.mocks';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { testId } from '@helpers/testing/test-id.helper';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@genfeedai/config', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  usesMeteredCredits: () => true,
+}));
 
 /**
  * #4672: the thread's `planModeEnabled` boolean became `mode` (an
@@ -190,24 +195,31 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
     );
   });
 
-  it('keeps a late plan off the bill when Stop wins during planning', async () => {
-    let charged = 0;
-    Object.assign(creditsUtilsService, {
-      reserveCredits: async () => ({ id: 'planning-hold' }),
-      settleReservation: async (
-        input: { actualAmount: number },
-        admit?: CreditReservationAdmission,
-      ) => {
-        await admit?.({
-          workflowExecution: {
-            updateMany: async () => ({
-              count: execution.status === 'RUNNING' ? 1 : 0,
-            }),
-          },
-        } as never);
-        charged += input.actualAmount;
-      },
+  it('does not charge a plan stopped after planning but before the message is saved', async () => {
+    const credits = mockAgentRoundCredits(execution);
+    Object.assign(creditsUtilsService, credits);
+    Object.assign(agentMessagesService, {
+      prepareReplyWrite: async () => async () => undefined,
     });
+    host.maybeUpdateThreadTitle.mockImplementationOnce(async () => {
+      execution.status = 'CANCELLED';
+    });
+    await expect(
+      service.generatePlanModeResponse(
+        {
+          ...baseParams,
+          turnCost: 1,
+          context: { ...baseParams.context, executionId: 'run-1' },
+        },
+        host,
+      ),
+    ).rejects.toThrow('Agent run cancelled');
+    expect(credits.settledAmounts).toEqual([]);
+  });
+
+  it('keeps a late plan off the bill when Stop wins during planning', async () => {
+    const credits = mockAgentRoundCredits(execution);
+    Object.assign(creditsUtilsService, credits);
     llmDispatcher.chatCompletion.mockImplementation(async () => {
       execution.status = 'CANCELLED';
       return {
@@ -225,7 +237,7 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
         host,
       ),
     ).rejects.toThrow('Agent run cancelled');
-    expect(charged).toBe(0);
+    expect(credits.settledAmounts).toEqual([]);
     expect(agentMessagesService.addMessage).not.toHaveBeenCalled();
   });
 

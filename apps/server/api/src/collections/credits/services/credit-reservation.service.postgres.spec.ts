@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import type { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
@@ -7,6 +8,8 @@ import { WorkflowExecutionsService } from '@api/collections/workflow-executions/
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
 import { runReservedAgentLlmRound } from '@api/services/agent-orchestrator/utils/agent-llm-round-reservation.util';
 import { runAgentModelRequest } from '@api/services/agent-orchestrator/utils/agent-model-request.util';
+import { saveAgentReply } from '@api/services/agent-orchestrator/utils/agent-persisted-response-metadata.util';
+import { AgentMessageRole } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -60,6 +63,15 @@ describe.skipIf(!connectionString)(
         id text PRIMARY KEY, "organizationId" text NOT NULL, "isDeleted" boolean DEFAULT false,
         status "${schema}"."WorkflowExecutionStatus" NOT NULL DEFAULT 'RUNNING',
         "completedAt" timestamp(3), "updatedAt" timestamp(3) DEFAULT now())`);
+      await pool.query(`CREATE TABLE "${schema}"."agent_messages" (
+        id text PRIMARY KEY, "threadId" text NOT NULL, "organizationId" text NOT NULL,
+        "userId" text, "brandId" text, role text NOT NULL, content text, "toolCalls" jsonb,
+        "toolResults" jsonb, metadata jsonb, "artifactReferences" jsonb DEFAULT '[]',
+        "artifactVersionPinIds" text[] DEFAULT '{}', "mentionedUserIds" text[] DEFAULT '{}',
+        "isLegacyArtifactReferenceEligible" boolean DEFAULT false, "artifactReferenceEligibleReadCount" integer DEFAULT 0,
+        "legacyArtifactReferenceReadCount" integer DEFAULT 0, "legacyArtifactReferenceLastUsedAt" timestamp(3),
+        "legacyArtifactReferenceLastSource" text, "isDeleted" boolean DEFAULT false,
+        "createdAt" timestamp(3) DEFAULT now(), "updatedAt" timestamp(3) DEFAULT now())`);
       url.searchParams.set('options', `-c search_path=${schema}`);
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
@@ -139,7 +151,10 @@ describe.skipIf(!connectionString)(
         prisma.$extends({
           query: {
             crunGenerationTask: { findMany: async () => [] },
-            creditTransaction: { updateMany: async () => ({ count: 0 }) },
+            creditTransaction: {
+              findFirst: async () => null,
+              updateMany: async () => ({ count: 0 }),
+            },
             workflowExecution: {
               findFirst: async ({ args, query }) =>
                 query({
@@ -178,7 +193,7 @@ describe.skipIf(!connectionString)(
           emit: async (_path: string, event: { balance: number }) =>
             published.push(event.balance),
         } as never,
-        {} as never,
+        { invalidateForOrganization: async () => undefined } as never,
         transactions,
       );
       const executions = new WorkflowExecutionsService(
@@ -198,11 +213,15 @@ describe.skipIf(!connectionString)(
           where: { id: executionId, organizationId },
           select: { status: true },
         });
+      const messages = new AgentMessagesService(client, logger, {
+        resolveReferencesFromMetadata: async () => [],
+      } as never);
       const dispatches: number[] = [];
       const round = (
         index: number,
         respond: () => Promise<void> = async () => {},
         charge = 1,
+        finalReply = false,
       ) =>
         runReservedAgentLlmRound({
           actorUserId,
@@ -225,7 +244,18 @@ describe.skipIf(!connectionString)(
                 dispatches.push(index);
                 await respond();
                 return {
-                  choices: [],
+                  choices: finalReply
+                    ? [
+                        {
+                          index: 0,
+                          finish_reason: 'stop' as const,
+                          message: {
+                            role: 'assistant' as const,
+                            content: 'Final reply',
+                          },
+                        },
+                      ]
+                    : [],
                   id: 'reply',
                   model: 'test',
                   usage: {
@@ -240,6 +270,21 @@ describe.skipIf(!connectionString)(
         });
       return {
         round,
+        save: (result: Awaited<ReturnType<typeof round>>) =>
+          saveAgentReply(messages, credits, result.pendingReply, {
+            activeRunId: executionId,
+            content: 'Final reply',
+            organizationId,
+            role: AgentMessageRole.ASSISTANT,
+            room: 'thread',
+            userId: actorUserId,
+          }),
+        replies: () =>
+          prisma.agentMessage.findMany({
+            where: { organizationId, isDeleted: false },
+            select: { content: true },
+            take: 2,
+          }),
         dispatches,
         published,
         stop: () => executions.cancelExecution(executionId, organizationId),
@@ -253,6 +298,113 @@ describe.skipIf(!connectionString)(
           }),
       };
     }
+
+    it('charges only earlier work when Stop wins between the final model result and the reply write', async () => {
+      const turn = await agentTurn();
+      await turn.round(1);
+      const result = await turn.round(2, undefined, 1, true);
+      await Promise.all([turn.stop(), turn.stop()]);
+      await expect(turn.save(result)).rejects.toThrow('Agent run cancelled');
+      await expect(turn.round(2)).rejects.toThrow('Agent run cancelled');
+      expect(await turn.replies()).toEqual([]);
+      expect(await turn.snapshot()).toMatchObject({
+        available: 4899,
+        held: 0,
+        settled: 4899,
+      });
+    });
+
+    it('keeps a reply saved just before Stop visible and charged once through redelivery', async () => {
+      const turn = await agentTurn();
+      const result = await turn.round(1, undefined, 1, true);
+      await turn.save(result);
+      await Promise.all([turn.stop(), turn.stop()]);
+      await expect(turn.round(1)).rejects.toThrow('Agent run cancelled');
+      expect(await turn.replies()).toEqual([{ content: 'Final reply' }]);
+      expect(await turn.snapshot()).toMatchObject({
+        available: 4899,
+        held: 0,
+        settled: 4899,
+      });
+    });
+
+    it('rolls back the hold settlement and overflow together when inserting the reply fails', async () => {
+      const turn = await agentTurn();
+      const result = await turn.round(1, undefined, 3, true);
+      await pool.query(
+        `ALTER TABLE "${schema}"."agent_messages" ADD CONSTRAINT reject_reply CHECK (false) NOT VALID`,
+      );
+      try {
+        await expect(turn.save(result)).rejects.toThrow('reject_reply');
+      } finally {
+        await pool.query(
+          `ALTER TABLE "${schema}"."agent_messages" DROP CONSTRAINT reject_reply`,
+        );
+      }
+      expect(await turn.snapshot()).toMatchObject({
+        available: 4899,
+        held: 1,
+        settled: 4900,
+      });
+      await turn.stop();
+      expect(await turn.snapshot()).toMatchObject({
+        available: 4900,
+        held: 0,
+        settled: 4900,
+      });
+      expect(await turn.replies()).toEqual([]);
+    });
+
+    it('saves one reply on concurrent redelivery, with its exact fractional balance', async () => {
+      const turn = await agentTurn();
+      const result = await turn.round(1, undefined, 0.25, true);
+      const replay = await turn.round(1, undefined, 0.25, true);
+      expect(await Promise.all([turn.save(result), turn.save(replay)])).toEqual(
+        [4899.75, 4899.75],
+      );
+      await turn.stop();
+      expect(await turn.snapshot()).toMatchObject({
+        available: 4899.75,
+        held: 0,
+        settled: 4899.75,
+      });
+      expect(await turn.replies()).toEqual([{ content: 'Final reply' }]);
+    });
+
+    it('never adds a new overflow debit when redelivery produces a more expensive answer', async () => {
+      const turn = await agentTurn();
+      await turn.save(await turn.round(1, undefined, 1, true));
+      await turn.save(await turn.round(1, undefined, 3, true));
+      await turn.stop();
+      expect(await turn.replies()).toEqual([{ content: 'Final reply' }]);
+      expect(await turn.snapshot()).toMatchObject({
+        available: 4899,
+        held: 0,
+        settled: 4899,
+      });
+    });
+
+    it('orders a simultaneous Stop and reply by the same execution lock', async () => {
+      const turn = await agentTurn();
+      const result = await turn.round(1, undefined, 1, true);
+      const [saved, stopped] = await Promise.allSettled([
+        turn.save(result),
+        turn.stop(),
+      ]);
+      expect(stopped.status).toBe('fulfilled');
+      const committed = saved.status === 'fulfilled';
+      if (!committed)
+        expect(saved.reason).toMatchObject({ message: 'Agent run cancelled' });
+      expect(await turn.replies()).toEqual(
+        committed ? [{ content: 'Final reply' }] : [],
+      );
+      const balance = committed ? 4899 : 4900;
+      expect(await turn.snapshot()).toMatchObject({
+        available: balance,
+        held: 0,
+        settled: balance,
+      });
+    });
 
     it('Stop before dispatch and redelivery never take a credit or reach the provider', async () => {
       const turn = await agentTurn();

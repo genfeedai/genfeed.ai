@@ -33,13 +33,16 @@ import type {
 } from '@api/services/agent-orchestrator/interfaces/agent-turn-round-runner.interface';
 import { resolveAgentAutoRoutingRound } from '@api/services/agent-orchestrator/utils/agent-auto-routing-round.util';
 import { normalizeFinalAssistantContent } from '@api/services/agent-orchestrator/utils/agent-final-content.util';
-import { runReservedAgentLlmRound } from '@api/services/agent-orchestrator/utils/agent-llm-round-reservation.util';
+import {
+  type AgentLlmRoundResult,
+  runReservedAgentLlmRound,
+} from '@api/services/agent-orchestrator/utils/agent-llm-round-reservation.util';
 import {
   AgentRunCancelledError,
   isAgentRunCancelled,
   runAgentModelRequest,
 } from '@api/services/agent-orchestrator/utils/agent-model-request.util';
-import { buildPersistedAgentResponseMetadata } from '@api/services/agent-orchestrator/utils/agent-persisted-response-metadata.util';
+import { saveAgentReply } from '@api/services/agent-orchestrator/utils/agent-persisted-response-metadata.util';
 import { toPersistedToolCalls } from '@api/services/agent-orchestrator/utils/agent-persisted-tool-calls.util';
 import {
   AGENT_WRAP_UP_INSTRUCTION,
@@ -113,10 +116,7 @@ export class AgentOrchestratorSyncLoopService {
     tools: Parameters<typeof buildAgentChatCompletionParams>[0]['tools'];
     turnCost: number;
     userContent: string;
-  }): Promise<{
-    credits: number;
-    response: OpenRouterChatCompletionResponse;
-  }> {
+  }): Promise<Omit<AgentLlmRoundResult, 'providerCostUsd'>> {
     if (input.terminalContent) {
       return {
         credits: 0,
@@ -263,6 +263,8 @@ export class AgentOrchestratorSyncLoopService {
             )
           ) {
             hasRequestedUnproducedDrafts = true;
+            await loopState.pendingReply?.settleIntermediate();
+            loopState.pendingReply = undefined;
             messages.push(
               { content: assistantMessage.content ?? '', role: 'assistant' },
               { content: AGENT_UNPRODUCED_DRAFTS_INSTRUCTION, role: 'system' },
@@ -476,6 +478,7 @@ export class AgentOrchestratorSyncLoopService {
     const response = reservedRound.response;
     loopState.terminalContent = undefined;
     if (!isTerminalCompletion) {
+      loopState.pendingReply = reservedRound.pendingReply;
       loopState.latestProviderUsage = response.usage;
       const actualModel = await this.turnRoundRunner.recordAgentResponseModel({
         actualModels: Array.from(loopState.actualModels),
@@ -534,10 +537,6 @@ export class AgentOrchestratorSyncLoopService {
       title: threadEnvelope.title,
     });
 
-    const creditsRemaining =
-      await this.creditsUtilsService.getOrganizationCreditsBalance(
-        context.organizationId,
-      );
     const memoryEntriesForResponse =
       this.contextService.buildMemoryEntriesForResponse(resolvedMemories);
     const memoryInfluence =
@@ -566,22 +565,23 @@ export class AgentOrchestratorSyncLoopService {
       toolRoundState,
     });
 
-    await this.agentMessagesService.addMessage({
-      activeRunId: context.executionId,
-      brandId: context.scope?.brandId,
-      content,
-      metadata: buildPersistedAgentResponseMetadata(
-        assistantMetadata,
-        creditsRemaining,
-        context.executionId,
-        response.usage,
-      ),
-      organizationId: context.organizationId,
-      role: AgentMessageRole.ASSISTANT,
-      room: threadId,
-      toolCalls: toPersistedToolCalls(toolRoundState.toolCalls),
-      userId: context.userId,
-    });
+    const creditsRemaining = await saveAgentReply(
+      this.agentMessagesService,
+      this.creditsUtilsService,
+      loopState.pendingReply,
+      {
+        activeRunId: context.executionId,
+        brandId: context.scope?.brandId,
+        content,
+        metadata: assistantMetadata,
+        organizationId: context.organizationId,
+        role: AgentMessageRole.ASSISTANT,
+        room: threadId,
+        toolCalls: toPersistedToolCalls(toolRoundState.toolCalls),
+        userId: context.userId,
+      },
+      response.usage,
+    );
     await this.threadEventRecorder.recordAssistantFinalized({
       content,
       context,

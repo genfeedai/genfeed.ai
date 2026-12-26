@@ -1,3 +1,5 @@
+import { mockAgentRoundCredits } from '@api-test/mocks/agent-round-credits.mocks';
+
 vi.mock(
   '@api/services/agent-orchestrator/constants/agent-credit-costs.constant',
   async (importOriginal) => ({
@@ -14,6 +16,11 @@ import {
 import { buildAgentChatCompletionParams } from '@api/services/agent-orchestrator/utils/agent-tool-definitions.util';
 import { RouterPriority } from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@genfeedai/config', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  usesMeteredCredits: () => true,
+}));
 
 const TOOL_ROUND = {
   id: 'tool-round',
@@ -60,12 +67,7 @@ function setup(rounds: unknown[]) {
     getRoundCredits: vi.fn().mockResolvedValue(5),
     toRoundCredits: vi.fn().mockReturnValue(5),
   };
-  const credits = {
-    getOrganizationCreditsBalance: vi.fn().mockResolvedValue(90),
-    releaseReservation: vi.fn(),
-    reserveCredits: vi.fn().mockResolvedValue({ id: 'reservation' }),
-    settleReservation: vi.fn(),
-  };
+  const credits = mockAgentRoundCredits({ status: 'RUNNING' });
   const context = {
     buildMemoryEntriesForResponse: vi.fn().mockReturnValue([]),
     buildMemoryInfluenceMetadata: vi.fn().mockReturnValue({}),
@@ -92,7 +94,7 @@ function setup(rounds: unknown[]) {
     provider as never,
     registry as never,
     {} as never,
-    { addMessage: vi.fn() } as never,
+    { prepareReplyWrite: async () => async () => undefined } as never,
     credits as never,
     runner as never,
     { isTurboRunIntent: vi.fn().mockReturnValue(false) } as never,
