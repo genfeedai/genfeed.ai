@@ -389,6 +389,45 @@ describe('ThreadsController', () => {
     });
   });
 
+  it('stores the exact account id from the profile, not the rounded number from the token response', async () => {
+    mockCredentialsService.claimPendingOAuthCredential.mockResolvedValue({
+      brandId: 'brand-id',
+      id: 'credential-id',
+      organizationId: 'organization-id',
+      userId: 'user-id',
+    });
+    mockHttpService.post.mockReturnValue(
+      of({
+        data: JSON.parse(
+          '{"access_token":"short-token","user_id":12345678901234567}',
+        ),
+      }),
+    );
+    mockHttpService.get.mockReturnValue(
+      of({ data: { access_token: 'long-token', expires_in: 3600 } }),
+    );
+    mockThreadsService.getAccountDetails.mockResolvedValue({
+      id: '12345678901234567',
+      username: 'threads-user',
+    });
+    mockCredentialsService.patch.mockResolvedValue({ id: 'credential-id' });
+    mockCredentialsService.updateExternalProfile.mockResolvedValue({
+      id: 'credential-id',
+      isConnected: true,
+    });
+
+    await controller.verify(mockRequest, mockUser, {
+      code: 'auth-code',
+      state: 'opaque-oauth-state',
+    });
+
+    expect(mockCredentialsService.updateExternalProfile).toHaveBeenCalledWith(
+      'credential-id',
+      'organization-id',
+      expect.objectContaining({ id: '12345678901234567' }),
+    );
+  });
+
   describe('verify granted scopes', () => {
     const connect = async (grantedScopes: string[] | undefined) => {
       mockCredentialsService.claimPendingOAuthCredential.mockResolvedValue({

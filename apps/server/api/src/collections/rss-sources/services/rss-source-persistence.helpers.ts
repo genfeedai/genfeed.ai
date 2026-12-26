@@ -1,3 +1,4 @@
+import { parseContractInput } from '@api/shared/utils/parse-contract-input.util';
 import { CredentialPlatform, parsePlatform } from '@genfeedai/contracts';
 import type {
   PersistRssSourceInput,
@@ -9,8 +10,6 @@ import {
   rssTargetChannelSchema,
   updateRssSourceInputSchema,
 } from '@genfeedai/contracts/api-types/contracts/rss-sources.contract';
-import { BadRequestException } from '@nestjs/common';
-import type { ZodError, ZodType } from 'zod';
 
 export type StoredRssSourceRow = {
   approvalMode: string;
@@ -40,30 +39,6 @@ export type StoredPostingSignatureRow = {
   isEnabled: boolean;
   platforms: string[];
 };
-
-function badRequestFromZod(
-  error: ZodError,
-  title: string,
-): BadRequestException {
-  return new BadRequestException({
-    detail: error.issues
-      .map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`)
-      .join('; '),
-    title,
-  });
-}
-
-function parseContractInput<T>(
-  schema: ZodType<T>,
-  value: unknown,
-  title: string,
-): T {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success) {
-    throw badRequestFromZod(parsed.error, title);
-  }
-  return parsed.data;
-}
 
 export function parseCreateRssSourceInput(
   value: unknown,

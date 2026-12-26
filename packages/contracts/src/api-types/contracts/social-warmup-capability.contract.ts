@@ -244,7 +244,6 @@ export const SOCIAL_WARMUP_CAPABILITY_MATRIX = {
       'pages_manage_posts',
       'pages_read_engagement',
       'pages_manage_metadata',
-      'publish_video',
     ],
     evidenceFreshness: `Reviewed ${SOCIAL_WARMUP_CAPABILITY_REVIEWED_ON} against FacebookService Graph v24 OAuth, page publish/insights, and the hidden Facebook scheduler channel.`,
     nativeOnlyActions: [

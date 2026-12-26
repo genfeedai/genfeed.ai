@@ -9,6 +9,7 @@ import {
 import type { EventFilm, EventFilmItem } from '@genfeedai/prisma';
 
 const FPS = 24;
+/** How long the title stays over the opening shot. */
 const TITLE = 3 * FPS;
 const SLATE = 2 * FPS;
 const PAUSE = FPS / 4;
@@ -74,8 +75,8 @@ export function filmEdition(addons: readonly string[]) {
 const seconds = (ms: number | null | undefined) => ((ms ?? 0) * FPS) / 1000;
 
 /**
- * The shots play back to back in the format of the film, so no picture is ever
- * held. The narrator speaks over them: a line longer than its shot runs on into
+ * The shots play back to back in the format of the film, from the first frame,
+ * so no picture is ever held. The title lies over the opening shot. The narrator speaks over them: a line longer than its shot runs on into
  * the next one, and the line after it waits.
  */
 function filmTimeline(film: RenderStory, tv: boolean) {
@@ -89,7 +90,7 @@ function filmTimeline(film: RenderStory, tv: boolean) {
   const hasLetter = film.addons.includes('letter');
   if (voices.length !== film.sceneCount + Number(hasLetter))
     throw new Error('Missing narration');
-  let cursor = TITLE;
+  let cursor = 0;
   let quiet = TITLE;
   const lines: { voice: StoryAsset; start: number; frames: number }[] = [];
   const speak = (voice: StoryAsset) => {
@@ -190,7 +191,16 @@ export function filmRender(
       },
     });
   }
-  card('title', title, 0, TITLE, film.names.join('').length > 25 ? 58 : 82);
+  // Low in the frame, clear of the faces the opening picture shows.
+  card(
+    'title',
+    title,
+    0,
+    TITLE,
+    film.names.join('').length > 25 ? 58 : 82,
+    titles,
+    tv ? 82 : 78,
+  );
   for (const { shot, start, frames } of scenes)
     asset(video, shot, start, frames);
   for (const { voice, start, frames } of lines)

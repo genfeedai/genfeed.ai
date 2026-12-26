@@ -8,6 +8,7 @@ import {
   type ServerPrisma,
 } from '@api/server.dependencies';
 import { scopedWhere } from '@api/tenancy/scoped-where';
+import { engagementExposure } from '@genfeedai/contracts/analytics';
 import type { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { Inject, Injectable } from '@nestjs/common';
@@ -37,6 +38,8 @@ export interface AnalyticsSyncItem {
   hookVersion?: string;
   hookUsed?: string;
   promptUsed?: string;
+  /** Absent when the provider did not report impressions. */
+  impressions?: number;
   likes: number;
   measuredAt: string;
   organizationId: string;
@@ -91,6 +94,7 @@ export class AnalyticsSyncService {
         clicks: true,
         date: true,
         id: true,
+        impressions: true,
         platform: true,
         postId: true,
         totalComments: true,
@@ -149,6 +153,9 @@ export class AnalyticsSyncService {
           ...(post.hookVersion ? { hookVersion: post.hookVersion } : {}),
           ...(hookUsed ? { hookUsed } : {}),
           ...(promptUsed ? { promptUsed } : {}),
+          ...(typeof row.impressions === 'number'
+            ? { impressions: row.impressions }
+            : {}),
           likes: row.totalLikes ?? 0,
           measuredAt: new Date(row.date).toISOString(),
           organizationId: options.organizationId,
@@ -188,6 +195,10 @@ export class AnalyticsSyncService {
       shares: item.shares,
       views: item.views,
     };
+    const engagementRate = this.computeEngagementRate(
+      metrics,
+      engagementExposure(item),
+    );
     const data = {
       brandId: item.brandId,
       comments: item.comments,
@@ -195,7 +206,7 @@ export class AnalyticsSyncService {
       contentType: item.contentType,
       data: {
         ...metrics,
-        engagementRate: this.computeEngagementRate(metrics),
+        engagementRate,
         measuredAt: item.measuredAt,
         platform: item.platform,
         contentType: item.contentType,
@@ -212,7 +223,7 @@ export class AnalyticsSyncService {
         publishIntent: item.publishIntent,
         scheduleSlot: item.scheduleSlot,
       },
-      engagementRate: this.computeEngagementRate(metrics),
+      engagementRate,
       externalPostId: item.externalPostId,
       generationId: item.generationId,
       isDeleted: false,
@@ -387,6 +398,7 @@ export class AnalyticsSyncService {
       hookVersion: optionalString('hookVersion'),
       hookUsed: optionalString('hookUsed'),
       promptUsed: optionalString('promptUsed'),
+      impressions: optionalNumber('impressions'),
       likes: requiredNumber('likes'),
       measuredAt: requiredString('measuredAt'),
       organizationId: requiredString('organizationId'),
@@ -434,20 +446,22 @@ export class AnalyticsSyncService {
     return value.measuredAt ?? value.createdAt;
   }
 
-  private computeEngagementRate(metrics: {
-    comments: number;
-    likes: number;
-    saves: number;
-    shares: number;
-    views: number;
-  }): number {
-    if (metrics.views === 0) {
+  private computeEngagementRate(
+    metrics: {
+      comments: number;
+      likes: number;
+      saves: number;
+      shares: number;
+    },
+    exposure: number,
+  ): number {
+    if (exposure === 0) {
       return 0;
     }
     return Number(
       (
         ((metrics.likes + metrics.comments + metrics.shares + metrics.saves) /
-          metrics.views) *
+          exposure) *
         100
       ).toFixed(2),
     );

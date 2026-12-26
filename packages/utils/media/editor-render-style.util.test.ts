@@ -117,4 +117,18 @@ describe('editor text overlays', () => {
         .textShadow,
     ).toBeUndefined();
   });
+
+  it('gives a title without a box a deeper shadow than a boxed card', () => {
+    const { backgroundColor: _, ...bare } = {
+      ...caption,
+      layout: 'card' as const,
+    };
+    const title = buildEditorTextOverlayStyle(bare).textShadow;
+    const boxed = buildEditorTextOverlayStyle({
+      ...bare,
+      backgroundColor: '#161429',
+    }).textShadow;
+    expect(title).toBeDefined();
+    expect(title).not.toBe(boxed);
+  });
 });

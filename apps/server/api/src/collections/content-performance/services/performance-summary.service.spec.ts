@@ -836,6 +836,19 @@ describe('PerformanceSummaryService', () => {
       expect(args.where.publishedAt.lte).toBeInstanceOf(Date);
     });
 
+    it('rates an imported X video by impressions, not video plays', async () => {
+      sourcePostFindMany.mockResolvedValue([
+        makeSourcePost({
+          metrics: { comments: 1, impressions: 80, likes: 3, views: 10 },
+          platform: 'twitter',
+        }),
+      ]);
+
+      const [item] = await service.getTopPerformers('org-1', 'brand-1', 1);
+
+      expect(item).toMatchObject({ engagementRate: 5, views: 10 });
+    });
+
     it('ranks imported posts alongside Genfeed analytics and marks their origin', async () => {
       analyticsFindMany.mockResolvedValue([
         makeAnalytics({ engagementRate: 5, postId: 'post-1' }),

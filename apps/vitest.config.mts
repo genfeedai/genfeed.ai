@@ -9,25 +9,23 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '..');
-const appRoot = process.cwd();
-const packageJsonPath = path.resolve(appRoot, './package.json');
-const packageJson = fs.existsSync(packageJsonPath)
-  ? JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'))
-  : null;
-const packageName =
-  typeof packageJson?.name === 'string'
+function appName(appRoot: string) {
+  const packageJsonPath = path.resolve(appRoot, './package.json');
+  const packageJson = fs.existsSync(packageJsonPath)
+    ? JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'))
+    : null;
+  return typeof packageJson?.name === 'string'
     ? packageJson.name
     : path.relative(repoRoot, appRoot);
-const localUiRoot = path.resolve(appRoot, './src/ui');
-const hasLocalUiRoot = fs.existsSync(localUiRoot);
-const pagesRoot = path.resolve(appRoot, './src/page-modules');
+}
+
 process.env.TZ ??= 'UTC';
 installVitestWarningFilter();
 const customLogger = createVitestWarningLogger();
 
-export default defineConfig({
+// Relative destinations are scoped to the app that owns the project.
+const shared = {
   customLogger,
-  root: appRoot,
   resolve: {
     alias: [
       {
@@ -48,23 +46,23 @@ export default defineConfig({
       },
       {
         find: /^@app$/,
-        replacement: path.resolve(appRoot, './app'),
+        replacement: './app',
       },
       {
         find: /^@\/(.*)$/,
-        replacement: path.resolve(appRoot, './src/$1'),
+        replacement: './src/$1',
       },
       {
         find: /^@app\/(.*)$/,
-        replacement: path.resolve(appRoot, './app/$1'),
+        replacement: './app/$1',
       },
       {
         find: /^@app-tests$/,
-        replacement: path.resolve(appRoot, './tests'),
+        replacement: './tests',
       },
       {
         find: /^@app-tests\/(.*)$/,
-        replacement: path.resolve(appRoot, './tests/$1'),
+        replacement: './tests/$1',
       },
       {
         find: /^@genfeedai\/actions$/,
@@ -323,64 +321,64 @@ export default defineConfig({
       },
       {
         find: /^@public$/,
-        replacement: path.resolve(appRoot, './app/(public)'),
+        replacement: './app/(public)',
       },
       {
         find: /^@public\/(.*)$/,
-        replacement: path.resolve(appRoot, './app/(public)/$1'),
+        replacement: './app/(public)/$1',
       },
       {
         // Matches apps/web/tsconfig.json: `@protected` is the admin route tree.
         find: /^@protected$/,
-        replacement: path.resolve(appRoot, './app/(protected)/admin'),
+        replacement: './app/(protected)/admin',
       },
       {
         find: /^@protected\/(.*)$/,
-        replacement: path.resolve(appRoot, './app/(protected)/admin/$1'),
+        replacement: './app/(protected)/admin/$1',
       },
       {
         find: /^@pages$/,
-        replacement: pagesRoot,
+        replacement: './src/page-modules',
       },
       {
         find: /^@pages\/(.*)$/,
-        replacement: `${pagesRoot}/$1`,
+        replacement: './src/page-modules/$1',
       },
       {
         find: /^@website$/,
-        replacement: path.resolve(appRoot, './app'),
+        replacement: './app',
       },
       {
         find: /^@website\/(.*)$/,
-        replacement: path.resolve(appRoot, './app/$1'),
+        replacement: './app/$1',
       },
       {
         find: /^@website-src\/(.*)$/,
-        replacement: path.resolve(appRoot, './src/$1'),
+        replacement: './src/$1',
       },
       {
         find: /^@creator\/(.*)$/,
-        replacement: path.resolve(appRoot, './app/creator-profile/[handle]/$1'),
+        replacement: './app/creator-profile/[handle]/$1',
       },
       {
         find: /^@web-components$/,
-        replacement: path.resolve(appRoot, './src/components'),
+        replacement: './src/components',
       },
       {
         find: /^@data$/,
-        replacement: path.resolve(appRoot, './src/data'),
+        replacement: './src/data',
       },
       {
         find: /^@data\/(.*)$/,
-        replacement: path.resolve(appRoot, './src/data/$1'),
+        replacement: './src/data/$1',
       },
       {
         find: /^@web-components\/(.*)$/,
-        replacement: path.resolve(appRoot, './src/components/$1'),
+        replacement: './src/components/$1',
       },
       {
         find: /^@web-hooks\/(.*)$/,
-        replacement: path.resolve(appRoot, './src/hooks/$1'),
+        replacement: './src/hooks/$1',
       },
       {
         find: /^@styles$/,
@@ -398,33 +396,28 @@ export default defineConfig({
         find: /^@shared\/(.*)$/,
         replacement: path.resolve(__dirname, '../tests/$1'),
       },
-      ...(hasLocalUiRoot
-        ? [
-            {
-              find: /^@ui\/providers$/,
-              replacement: path.resolve(localUiRoot, './providers'),
-            },
-            {
-              find: /^@ui\/providers\/(.*)$/,
-              replacement: path.resolve(localUiRoot, './providers/$1'),
-            },
-            {
-              find: /^@ui\/marketing\/PricingStrip$/,
-              replacement: path.resolve(
-                localUiRoot,
-                './marketing/PricingStrip.tsx',
-              ),
-            },
-            {
-              find: /^@ui\/workflow-builder$/,
-              replacement: path.resolve(localUiRoot, './workflow-builder'),
-            },
-            {
-              find: /^@ui\/workflow-builder\/(.*)$/,
-              replacement: path.resolve(localUiRoot, './workflow-builder/$1'),
-            },
-          ]
-        : []),
+
+      {
+        find: /^@ui\/providers$/,
+        replacement: './src/ui/providers',
+      },
+      {
+        find: /^@ui\/providers\/(.*)$/,
+        replacement: './src/ui/providers/$1',
+      },
+      {
+        find: /^@ui\/marketing\/PricingStrip$/,
+        replacement: './src/ui/marketing/PricingStrip.tsx',
+      },
+      {
+        find: /^@ui\/workflow-builder$/,
+        replacement: './src/ui/workflow-builder',
+      },
+      {
+        find: /^@ui\/workflow-builder\/(.*)$/,
+        replacement: './src/ui/workflow-builder/$1',
+      },
+
       {
         find: /^@ui\/primitives$/,
         replacement: path.resolve(__dirname, '../packages/ui/src/primitives'),
@@ -600,7 +593,7 @@ export default defineConfig({
       },
       {
         find: /^@\//,
-        replacement: `${appRoot}/src/`,
+        replacement: './src/',
       },
     ],
     extensions: ['.tsx', '.ts', '.jsx', '.js', '.mjs', '.json'],
@@ -610,8 +603,33 @@ export default defineConfig({
     exclude: ['**/node_modules/**'],
     globals: true,
     include: ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}'],
-    name: packageName,
-    setupFiles: [path.resolve(appRoot, './vitest.setup.ts')],
     testTimeout: 15_000,
   },
-});
+};
+
+export function appConfig(appRoot: string) {
+  const hasLocalUi = fs.existsSync(path.join(appRoot, 'src/ui'));
+  const alias = shared.resolve.alias
+    .filter(
+      ({ replacement }) => hasLocalUi || !replacement.startsWith('./src/ui/'),
+    )
+    .map(({ find, replacement }) => ({
+      find,
+      replacement: path.isAbsolute(replacement)
+        ? replacement
+        : path.join(appRoot, replacement),
+    }));
+  return defineConfig({
+    ...shared,
+    root: appRoot,
+    resolve: { ...shared.resolve, alias },
+    test: {
+      ...shared.test,
+      name: appName(appRoot),
+      setupFiles: [path.join(appRoot, 'vitest.setup.ts')],
+    },
+  });
+}
+
+// Marketing also runs this shared config directly from its package script.
+export default defineConfig(() => appConfig(process.cwd()));

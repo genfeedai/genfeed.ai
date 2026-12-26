@@ -48,6 +48,15 @@ function gainExpression(column: string, previous: string): Prisma.Sql {
   );
 }
 
+/**
+ * What engagement rates divide by, the SQL side of `engagementExposure`:
+ * impressions gained on X, where views count only video plays, views elsewhere.
+ */
+const RATE_EXPOSURE_GAIN = Prisma.sql`CASE
+  WHEN lower("platform"::text) = 'twitter' AND "impressions" > 0
+    THEN ${gainExpression('impressions', 'prev_impressions')}
+  ELSE ${gainExpression('totalViews', 'prev_views')} END`;
+
 /** Legacy positive counts are evidence; a legacy zero alone is not. */
 const OBSERVED_VIEWS_SQL = `CASE
   WHEN "metricAvailability"->>'views' = 'unavailable' THEN NULL
@@ -223,6 +232,7 @@ export function analyticsPeriodTotalsSql(options: {
       COALESCE(SUM(${gainExpression('totalShares', 'prev_shares')}), 0) AS total_shares,
       COALESCE(SUM(${gainExpression('totalViews', 'prev_views')}), 0) AS total_views,
       SUM(${gainExpression('impressions', 'prev_impressions')}) AS total_impressions,
+      COALESCE(SUM(${RATE_EXPOSURE_GAIN}), 0) AS rate_exposures,
       COUNT(DISTINCT ("postId", "platform")) AS covered_destinations,
       COUNT(DISTINCT ("postId", "platform")) FILTER (WHERE ${gainExpression('totalViews', 'prev_views')} IS NOT NULL) AS view_destinations,
       0 AS total_engagement
@@ -273,7 +283,8 @@ export function analyticsPeriodPlatformComparisonSql(options: {
         COALESCE(SUM(${gainExpression('totalLikes', 'prev_likes')}), 0) AS total_likes,
         COALESCE(SUM(${gainExpression('totalSaves', 'prev_saves')}), 0) AS total_saves,
         COALESCE(SUM(${gainExpression('totalShares', 'prev_shares')}), 0) AS total_shares,
-        COALESCE(SUM(${gainExpression('totalViews', 'prev_views')}), 0) AS total_views
+        COALESCE(SUM(${gainExpression('totalViews', 'prev_views')}), 0) AS total_views,
+        COALESCE(SUM(${RATE_EXPOSURE_GAIN}), 0) AS rate_exposures
       FROM history
       WHERE "date" >= ${options.startDate}
         AND "date" <= ${options.endDate}
@@ -289,8 +300,8 @@ export function analyticsPeriodPlatformComparisonSql(options: {
       total_views,
       (total_likes + total_comments + total_shares + total_saves) AS total_engagement,
       CASE
-        WHEN total_views > 0
-          THEN ((total_likes + total_comments + total_shares + total_saves)::float / total_views) * 100
+        WHEN rate_exposures > 0
+          THEN ((total_likes + total_comments + total_shares + total_saves)::float / rate_exposures) * 100
         ELSE 0
       END AS avg_engagement_rate
     FROM platform_totals
@@ -387,6 +398,7 @@ export function analyticsPostPeriodSql(
     SELECT "postId", "platform", MAX("date") AS date,
       SUM(${gainExpression('totalViews', 'prev_views')}) AS "totalViews",
       SUM(${gainExpression('impressions', 'prev_impressions')}) AS impressions,
+      SUM(${RATE_EXPOSURE_GAIN}) AS "rateExposures",
       SUM(${gainExpression('totalLikes', 'prev_likes')}) AS "totalLikes",
       SUM(${gainExpression('totalComments', 'prev_comments')}) AS "totalComments",
       SUM(${gainExpression('totalShares', 'prev_shares')}) AS "totalShares",
@@ -410,8 +422,8 @@ export function analyticsEntityCurrentSql(options: {
       orgFilter: Prisma.empty,
     })}
     SELECT ${options.column} AS entity_id,
-      CASE WHEN SUM(g."totalViews") > 0 THEN
-        (SUM(g."totalLikes" + g."totalComments" + g."totalShares" + g."totalSaves")::float / SUM(g."totalViews")) * 100
+      CASE WHEN SUM(g."rateExposures") > 0 THEN
+        (SUM(g."totalLikes" + g."totalComments" + g."totalShares" + g."totalSaves")::float / SUM(g."rateExposures")) * 100
         ELSE 0 END AS avg_engagement_rate,
       SUM(g."totalViews") AS total_views,
       SUM(g.impressions) AS total_impressions,
@@ -450,8 +462,8 @@ export function analyticsAccountTopPostsSql(options: {
       p."publishedAt" AS publish_date, p.url, pa."totalViews" AS views,
       pa.impressions, pa."totalLikes" AS likes, pa."totalComments" AS comments,
       pa."totalShares" AS shares,
-      CASE WHEN pa."totalViews" > 0 THEN
-        ((pa."totalLikes" + pa."totalComments" + pa."totalShares" + pa."totalSaves")::float / pa."totalViews") * 100
+      CASE WHEN pa."rateExposures" > 0 THEN
+        ((pa."totalLikes" + pa."totalComments" + pa."totalShares" + pa."totalSaves")::float / pa."rateExposures") * 100
         ELSE 0 END AS engagement_rate
     FROM post_gains pa INNER JOIN posts p ON p.id = pa."postId"
     WHERE p."organizationId" = ${options.organizationId} AND p."isDeleted" = false

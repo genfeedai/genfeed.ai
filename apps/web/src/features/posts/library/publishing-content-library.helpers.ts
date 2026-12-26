@@ -76,23 +76,6 @@ export const IN_FLIGHT_REFETCH_MS = 5_000;
 /** Safety cap matching `MAX_COLLECTED_PAGES` in BaseService / ReleaseGroupsService. */
 export const MAX_COLLECTED_RELEASE_PAGES = 50;
 
-/**
- * A post that is being published changes status within seconds, so a list
- * loaded in that window would keep saying "Publishing" for a post that is
- * already live. The library re-reads while this is true.
- */
-export function hasPublishingInFlight({
-  posts,
-  releases,
-}: {
-  posts: readonly IPost[];
-  releases: readonly IReleaseGroup[];
-}): boolean {
-  return [...releases, ...posts].some((entry) =>
-    IN_FLIGHT_STATUSES.has(normalizedStatus(entry.status)),
-  );
-}
-
 export function getInFlightPublishingIds({
   posts,
   releases,

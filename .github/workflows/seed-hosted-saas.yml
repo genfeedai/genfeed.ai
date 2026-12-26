@@ -25,37 +25,17 @@ run-name: Seed hosted SaaS | ${{ inputs.seed }} | ${{ inputs.live && 'live' || '
 #                        holding a category default is listed and left.
 #   backfill-report      Read-only: prints the newest data_backfills rows (the
 #                        report each batched backfill migration writes).
-#   webhook-id-report    Read-only: counts live workflows whose webhook id lacks
-#                        the wh_ prefix the trigger route requires (#9610).
-#   instagram-reconnect-report
-#                        Read-only: counts live connected Instagram credentials,
-#                        with their brands and organizations. Before the
-#                        externalBusinessId column exists, every one of them is
-#                        disconnected by the #9608 hard-cut migration and must
-#                        reconnect.
-#   storyboard-unbilled-report
-#                        Read-only: storyboard journal operations that rendered
-#                        (ready) but whose hold was released, so the render was
-#                        never charged (#10419), per organization, journal and
-#                        reservation status.
+#   model-usage-report   Read-only: platform catalog flags, provider offers,
+#                        defaults, zero-cost keys and aggregate saved choices.
+#                        rowsOrgs gives [distinct rows, distinct organizations].
+#                        User settings have no organization. No generation history.
 #   linkedin-credential-report
 #                        Read-only: scoped trend credential counts per platform
 #                        and every live LinkedIn credential row (#9023).
-#   release-health-report
-#                        Read-only counts for a release check: workflow runs
-#                        abandoned for 7 days, finished runs past their purgeAt,
-#                        skipped workflow.status emails older than 30 days (#10382,
-#                        #10384), scheduled-post.publish runs per day (#10392) and
-#                        overdue scheduled or publishing posts per platform.
 #
-#   media-key-report
-#                        Read-only: IMAGE/VIDEO ingredients by category, status,
-#                        scope and stored-key shape (null, empty, url, canonical,
-#                        uuid, invalid, other), and the five ids of #9975.
-
 # The *-report entries run a fixed query from READ_ONLY_REPORT_SCRIPT in a READ
 # ONLY transaction in the migrate task; `live` is ignored and they never write.
-# The whole script travels as one ECS container override, which AWS caps at
+# The reader and its fixed SQL travel in one ECS override, which AWS caps at
 # 8192 characters of JSON, so keep it small and retire a report once it has
 # been read.
 # Run logs of this public repository are public, so a report prints counts or
@@ -74,12 +54,8 @@ on:
           - reference-data-sync
           - model-registry-retirement
           - backfill-report
-          - webhook-id-report
-          - instagram-reconnect-report
-          - storyboard-unbilled-report
           - linkedin-credential-report
-          - release-health-report
-          - media-key-report
+          - model-usage-report
       live:
         description: "apply the seed; unchecked is a dry run"
         required: false
@@ -141,7 +117,7 @@ jobs:
             if [ -z "${BRAND_SLUG}" ]; then
               echo "::error::A live articles seed needs brand_slug (the review brand)."
               missing=1
-            elif ! printf '%s' "${BRAND_SLUG}" | grep -Eq '^[A-Za-z0-9._-]{1,64}$'; then
+            elif [[ ! "${BRAND_SLUG}" =~ ^[A-Za-z0-9._-]{1,64}$ ]]; then
               echo "::error::brand_slug may only contain letters, digits, '.', '_' and '-'."
               missing=1
             fi
@@ -212,41 +188,177 @@ jobs:
           # matches packages/libs/prisma/prisma-pg-config.ts (configured or
           # bundled RDS CA).
           READ_ONLY_REPORT_SCRIPT: |
-            const { readFileSync, existsSync } = require('node:fs');
-            const { Client } = require('pg');
-            const REPORT_PARAMS = {};
+            // Only fixed SQL identifiers and exact keys. Never project a user-saved value.
+            const retiring = `
+              openai/gpt-image-1.5 gpt-image-1.5 fal-ai/gpt-image-1.5 fal-ai/gpt-image-1.5/edit
+              openai/gpt-image-2 gpt-image-2 fal-ai/gpt-image-2 fal-ai/gpt-image-2/edit
+              openai/gpt-image-2/edit openai/gpt-image-2/text-to-image openai/gpt-image-1.5/edit
+              fal/openai/gpt-image-2 fal/openai/gpt-image-1.5 fal/google/nano-banana fal/google/nano-banana/edit
+              google/nano-banana google/nano-banana/edit nano-banana fal-ai/nano-banana fal-ai/nano-banana/edit
+              gemini-2.5-flash-image google/gemini-2.5-flash-image gemini-2.5-flash-image-preview`;
+            const keys = `
+              ${retiring}
+              google/imagen-3 google/imagen-3-fast google/imagen-4 google/imagen-4-fast google/imagen-4-ultra
+              imagen-3 imagen-3-fast imagen-4 imagen-4-fast imagen-4-ultra imagen4
+              google/veo-2 google/veo-3 google/veo-3-fast google/veo-3.1 google/veo-3.1-fast google/veo-3.1-lite
+              veo-2 veo-3 veo-3-fast veo-3.1 veo-3.1-fast veo-3.1-lite google-veo-3 veo3 veo3.1
+              crun/google/veo3-1-fast-t2v google/veo3-1-fast-t2v replicate-google-veo-3-1
+              veo-3.1-generate-preview veo-3.1-fast-generate-preview gemini-omni-1.1-flash
+              sora-2 sora-2-pro openai/sora-2 openai/sora-2-pro gpt-image-1 openai/gpt-image-1
+              meta/meta-llama-3.1-405b-instruct meta-llama-3.1-405b-instruct
+              flux-dev genfeed-ai/flux-dev black-forest-labs/flux-dev fal-ai/flux/dev
+              flux-schnell black-forest-labs/flux-schnell fal-ai/flux/schnell
+              fal-ai/minimax/video-01-live video-01-live sdxl stability-ai/sdxl stability-ai/sdxl:latest
+              kling-v2 klingai-v2 p-video prunaai/p-video xai/grok-imagine-video kwaivgi/kling-v3-motion-control
+              kwaivgi/kling-v4.5-preview fal/kling/v4.5-preview/text-to-video fal/kling/v4.5-preview/image-to-video
+              kling/v4.5-preview/text-to-video kling/v4.5-preview/image-to-video kling-v4.5-preview/text-to-video`;
+            const list = text => text.trim().split(/\s+/).map(key => `'${key}'`).join(',');
+            const defaults = 'Image ImageEdit Video ImageToVideo Music Voice Copywriting Rewriting'
+              .split(' ').map(type => 'default' + type + 'Model');
+            const fields = (table, columns, org = 't."organizationId"', live = 'NOT t."isDeleted"') =>
+              `SELECT '${table}.' || field, t.id, ${org}, value
+               FROM ${table} t CROSS JOIN LATERAL (VALUES
+                 ${columns.map(c => `('${c}', t."${c}")`).join(',')}
+               ) f(field,value) WHERE ${live} AND value IS NOT NULL`;
+            // Each JSON source is read once per row, independent of the number of keys.
+            // Bound the recursive walk before expansion. A guard row aborts the whole
+            // report instead of presenting a truncated count.
+            const documents = {
+              brands: '"agentConfig"',
+              organization_settings: '"agentPolicy"',
+              templates: 'jsonb_build_array(config,variables)',
+              presets: 'config',
+              studio_generate_drafts: '"settingsByType"',
+              agent_threads: `jsonb_build_array(config,jsonb_build_object('model',"requestedModel"))`,
+              agent_strategies: 'jsonb_build_array(config,policies,"workflowInputOverrides")',
+              agent_goals: 'config', agent_campaigns: 'config', agent_workflows: 'config',
+              bots: 'jsonb_build_array(config,settings)', reply_bot_configs: 'config',
+              engagement_rules: '"actionPayload"', turbo_projects: 'settings',
+              content_plans: 'config', personas: 'config', skills: 'config', harness_profiles: 'content',
+              editor_projects: 'config', clip_projects: 'config', outreach_campaigns: 'config'
+            };
+            const modelUsage = `
+            WITH catalog AS (
+              SELECT id,key,category,provider,"isActive","isPublic","isDefault",lifecycle,
+                "isFree",cost,"reviewStatus" IS NOT DISTINCT FROM 'approved' approved,
+                EXISTS (SELECT FROM model_provider_contracts p WHERE p."modelId"=m.id
+                  AND p.version=m."reviewedProviderContractVersion" AND p."reviewStatus"='approved'
+                  AND p."mappingStatus"='supported') contract_approved
+              FROM models m WHERE "organizationId" IS NULL AND "trainingId" IS NULL AND NOT "isDeleted"
+            ), targets AS (
+              SELECT key, key IN (${list(retiring)}) retiring FROM unnest(ARRAY[${list(keys)}]) k(key)
+            ), docs(place,rid,org,doc) AS (
+              ${Object.entries(documents).map(([table,doc]) =>
+                `(SELECT '${table}',id,"organizationId",${doc} FROM ${table}
+                  ${table === 'organization_settings' ? '' : 'WHERE NOT "isDeleted"'} LIMIT 50001)`).join(' UNION ALL ')}
+              UNION ALL
+              (SELECT part || CASE WHEN w."isScheduleEnabled" OR w.status IN ('active','running')
+                  THEN '.active' ELSE '.other' END, w.id,w."organizationId",doc
+                FROM workflows w JOIN workflow_versions v ON v.id=w."currentVersionId"
+                  AND v."workflowId"=w.id AND v."organizationId"=w."organizationId"
+                CROSS JOIN LATERAL (VALUES ('nodes',v.graph->'nodes'),('workflow',w.config)) d(part,doc)
+                WHERE NOT w."isDeleted" LIMIT 100001)
+            ), overflow AS (
+              SELECT count(*) n FROM (
+                SELECT split_part(place,'.',1) FROM docs GROUP BY 1 HAVING count(*)>50000
+              ) large
+            ), picks(place,rid,org,value) AS (
+              ${fields('brands',defaults)}
+              UNION ALL ${fields('organization_settings',[...defaults,'defaultModel','defaultModelReview','defaultModelUpdate'],undefined,'true')}
+              UNION ALL ${fields('settings',defaults,'NULL','NOT t."isDeleted" AND EXISTS (SELECT FROM users u WHERE u.id=t."userId" AND NOT u."isDeleted")')}
+              UNION ALL ${fields('platform_settings',['klingModel','elevenlabsModel','murekaModel','replicateTrainerModel','agentContextCompressionModel','mediaPerceptionVisionModel','brandVisionOcrModelKey','brandVisionDetectModelKey'],'NULL')}
+              UNION ALL SELECT 'enabled',id,"organizationId",unnest("enabledModelKeys") FROM organization_settings
+              UNION ALL SELECT 'favorites',s.id,NULL,unnest("favoriteModelKeys") FROM settings s
+                JOIN users u ON u.id=s."userId" WHERE NOT s."isDeleted" AND NOT u."isDeleted"
+              UNION ALL SELECT 'organization_model_default',id,"organizationId",key FROM models
+                WHERE "organizationId" IS NOT NULL AND "isDefault" AND NOT "isDeleted"
+              UNION ALL SELECT 'studio_looks',id,"organizationId","modelKey" FROM studio_looks WHERE NOT "isDeleted"
+              UNION ALL SELECT 'draft_prompts',id,"organizationId",model FROM prompts
+                WHERE NOT "isDeleted" AND status='DRAFT' AND "ingredientId" IS NULL AND model IS NOT NULL
+              UNION ALL SELECT place,rid,org,pick #>> '{}'
+                FROM docs CROSS JOIN LATERAL jsonb_path_query(doc,'strict $.** ? (@.type() == "object")') obj
+                CROSS JOIN LATERAL jsonb_each(obj) attr
+                CROSS JOIN LATERAL jsonb_path_query(attr.value,'$[*] ? (@.type() == "string")') pick
+                WHERE (SELECT n FROM overflow)=0 AND attr.key ~* 'model(s|Id|Key|Keys|Name)?$'
+            ), hits AS (
+              SELECT place,rid,org,coalesce(k.key,'other') key,k.retiring,
+                CASE WHEN place LIKE 'settings.%' OR place='favorites' THEN 'user'
+                  WHEN org IS NULL THEN 'global' WHEN u."platformRole"='SUPERADMIN' THEN 'own' ELSE 'others' END scope
+              FROM picks p LEFT JOIN targets k ON k.key=p.value
+                LEFT JOIN organizations o ON o.id=org LEFT JOIN users u ON u.id=o."userId"
+              WHERE value<>'' AND (org IS NULL OR NOT o."isDeleted")
+            ), counts AS (
+              SELECT place,scope,key,count(DISTINCT rid) rows,count(DISTINCT org) orgs
+              FROM hits GROUP BY 1,2,3
+              UNION ALL SELECT 'retiring',scope,'all',count(DISTINCT (place,rid)),count(DISTINCT org)
+              FROM hits WHERE retiring AND place NOT IN ('enabled','favorites') GROUP BY scope
+              UNION ALL SELECT 'retiring.activeWorkflows',scope,'all',count(DISTINCT rid),count(DISTINCT org)
+              FROM hits WHERE retiring AND place IN ('nodes.active','workflow.active') GROUP BY scope
+              UNION ALL SELECT 'retiring.defaults',scope,'all',count(DISTINCT (split_part(place,'.',1),rid)),count(DISTINCT org)
+              FROM hits WHERE retiring AND split_part(place,'.',2) LIKE 'default%' GROUP BY scope
+            )
+            SELECT 'guard' kind,to_jsonb(n) data FROM overflow
+            UNION ALL SELECT 'model',to_jsonb(m) FROM (
+              SELECT k.key,c.id IS NOT NULL present,c."isActive",c."isPublic",c."isDefault",c.lifecycle,c.approved,c.contract_approved
+              FROM targets k LEFT JOIN catalog c USING(key)
+            ) m
+            UNION ALL SELECT 'offer',to_jsonb(a) FROM (
+              SELECT c.key,e.key execution,f."isActive",e."isActive" registration,e.approved,e.contract_approved,
+                coalesce(r."isActive",true) provider_active
+              FROM model_provider_offers f JOIN catalog c ON c.id=f."modelId"
+                JOIN catalog e ON e.id=f."executionModelId"
+                LEFT JOIN provider_routing_settings r ON r.provider=e.provider
+              WHERE c.key IN (SELECT key FROM targets) OR e.key IN (SELECT key FROM targets)
+            ) a
+            UNION ALL SELECT 'default',jsonb_build_array(category,key) FROM catalog WHERE "isDefault"
+            UNION ALL SELECT 'zero',jsonb_build_object('count',count(*),'freeByKey',jsonb_object_agg(key,"isFree"))
+              FROM catalog WHERE "isActive" AND cost=0
+            UNION ALL SELECT 'usage',jsonb_build_object('place',place,'scope',scope,
+              'rowsOrgs',jsonb_object_agg(key,jsonb_build_array(rows,orgs))) FROM counts GROUP BY place,scope
+            ORDER BY 1,2`;
+
             const REPORTS = {
               'backfill-report': 'SELECT id, "completedAt", report FROM data_backfills ORDER BY "completedAt" DESC LIMIT 100',
-              'instagram-reconnect-report': `SELECT count(*)::int AS "connected", count(DISTINCT c."brandId")::int AS "brands", count(DISTINCT COALESCE(c."organizationId", b."organizationId"))::int AS "organizations" FROM credentials c LEFT JOIN brands b ON b.id = c."brandId" WHERE c."platform" = 'INSTAGRAM' AND c."isConnected" = true AND c."isDeleted" = false`,
-              'webhook-id-report': `SELECT count(*) FILTER (WHERE config->>'webhookId' IS NOT NULL)::int AS "withWebhookId", count(*) FILTER (WHERE config->>'webhookId' IS NOT NULL AND config->>'webhookId' NOT LIKE 'wh\\_%')::int AS "withoutPrefix" FROM workflows WHERE "isDeleted" = false`,
-              'storyboard-unbilled-report': `WITH ops AS (SELECT r."organizationId" AS org, j.kind, op FROM content_runs r CROSS JOIN (VALUES ('still', 'stillOperations'), ('shotRender', 'shotRenderOperations'), ('asset', 'assetOperations')) AS j(kind, key) CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(r.config -> j.key) = 'array' THEN r.config -> j.key ELSE '[]'::jsonb END) AS op WHERE r."contract" = 'storyboard-run' AND r."isDeleted" = false AND op ->> 'state' = 'ready' AND op ->> 'billing' = 'released' AND op ->> 'billingMode' = 'platform') SELECT o.org AS "organizationId", o.kind, COALESCE(cr.status::text, 'none') AS "reservationStatus", count(*)::int AS "operations", COALESCE(sum((o.op ->> 'credits')::numeric), 0)::float AS "credits", min(left(o.op ->> 'updatedAt', 10)) AS "firstDate", max(left(o.op ->> 'updatedAt', 10)) AS "lastDate" FROM ops o LEFT JOIN credit_reservations cr ON cr.id = o.op ->> 'reservationId' GROUP BY o.org, o.kind, COALESCE(cr.status::text, 'none') ORDER BY "credits" DESC, o.org, o.kind LIMIT 200`,
               'linkedin-credential-report': `SELECT * FROM (SELECT 'summary' AS kind, c."platform"::text AS platform, NULL::text AS "organizationId", NULL::text AS "brandId", c."isConnected", c."isDeleted", (c."brandId" IS NOT NULL) AS "hasBrand", (c."organizationId" IS NOT NULL) AS "hasOrganization", NULL::boolean AS "brandDeleted", NULL::boolean AS "hasTrendPreferences", count(*)::int AS credentials, count(DISTINCT c."brandId")::int AS brands, max(left(c."updatedAt"::text, 10)) AS "lastUpdated" FROM credentials c WHERE c."platform" IN ('INSTAGRAM', 'LINKEDIN', 'PINTEREST', 'REDDIT', 'TIKTOK', 'TWITTER', 'YOUTUBE') GROUP BY c."platform", c."isConnected", c."isDeleted", (c."brandId" IS NOT NULL), (c."organizationId" IS NOT NULL) UNION ALL SELECT 'linkedin', 'LINKEDIN', c."organizationId", c."brandId", c."isConnected", c."isDeleted", (c."brandId" IS NOT NULL), (c."organizationId" IS NOT NULL), b."isDeleted", EXISTS (SELECT 1 FROM trend_preferences p WHERE p."brandId" = c."brandId" AND p."isDeleted" = false), 1, 1, left(c."updatedAt"::text, 10) FROM credentials c LEFT JOIN brands b ON b.id = c."brandId" WHERE c."platform" = 'LINKEDIN' AND c."isDeleted" = false) q ORDER BY kind DESC, platform, "isConnected" DESC, "organizationId", "brandId" LIMIT 200`,
-              'media-key-report': `WITH i AS (SELECT id, category::text AS category, status::text AS status, scope::text AS scope, ("storageExpiredAt" IS NOT NULL) AS expired, left("s3Key", 19) AS prefix, CASE WHEN "s3Key" IS NULL THEN 'null' WHEN "s3Key" = '' THEN 'empty' WHEN "s3Key" ~* '^https?://' THEN 'url' WHEN "s3Key" IN ('ingredients/images/' || id, 'ingredients/videos/' || id) THEN 'canonical' WHEN "s3Key" ~ '^ingredients/(images|videos)/[0-9a-f]{8}-' THEN 'uuid' WHEN left("s3Key", 1) = '/' OR position(chr(92) in "s3Key") > 0 OR "s3Key" LIKE '%//%' OR "s3Key" ~ '[[:cntrl:]]' THEN 'invalid' ELSE 'other' END AS shape FROM ingredients WHERE "isDeleted" = false AND (category::text IN ('IMAGE', 'IMAGE_EDIT', 'VIDEO', 'VIDEO_EDIT') OR id IN ('cmwqfzdlc00860fnxtn6qd46l','cmw3vudti00gi0dmvtfefbdti','cmvl675to00340dnxwtkn0ewc','cmvesye0l000q0enwwf7b1021','cmumczyhi00dp0eo8z57m7b3y'))) SELECT * FROM (SELECT 'shape' AS kind, category AS a, status AS b, scope AS c, shape AS d, expired AS e, count(*)::int AS n FROM i GROUP BY 2, 3, 4, 5, 6 UNION ALL SELECT 'id', id, status, scope, shape || ' ' || coalesce(prefix, ''), expired, 1 FROM i WHERE id IN ('cmwqfzdlc00860fnxtn6qd46l','cmw3vudti00gi0dmvtfefbdti','cmvl675to00340dnxwtkn0ewc','cmvesye0l000q0enwwf7b1021','cmumczyhi00dp0eo8z57m7b3y')) q ORDER BY kind DESC, n DESC LIMIT 100`,
-              'release-health-report': `SELECT metric, value FROM (SELECT 'abandonedRuns' AS metric, count(*) AS value FROM workflow_executions WHERE status IN ('PENDING', 'RUNNING') AND "updatedAt" < (now() AT TIME ZONE 'UTC') - interval '7 days' UNION ALL SELECT 'duePurgeRuns', count(*) FROM workflow_executions WHERE "purgeAt" <= (now() AT TIME ZONE 'UTC') AND status IN ('COMPLETED', 'FAILED', 'CANCELLED') UNION ALL SELECT 'skippedEmailsOver30d', count(*) FROM notification_deliveries WHERE topic = 'workflow.status' AND channel = 'email' AND status = 'skipped' AND "createdAt" < (now() AT TIME ZONE 'UTC') - interval '30 days' UNION ALL SELECT 'publishRuns ' || to_char("createdAt", 'MM-DD'), count(*) FROM workflow_executions WHERE "canonicalId" = 'scheduled-post.publish' AND "createdAt" > (now() AT TIME ZONE 'UTC') - interval '4 days' GROUP BY 1 UNION ALL SELECT 'overduePosts ' || coalesce(platform, '-') || ' ' || "targetExecutionState", count(*) FROM posts WHERE "isDeleted" = false AND "targetExecutionState" IN ('scheduled', 'publishing') AND "scheduledDate" < (now() AT TIME ZONE 'UTC') - interval '1 hour' GROUP BY 1 UNION ALL SELECT 'postsDue ' || to_char("scheduledDate", 'MM-DD'), count(*) FROM posts WHERE "isDeleted" = false AND "scheduledDate" > (now() AT TIME ZONE 'UTC') - interval '4 days' AND "scheduledDate" <= (now() AT TIME ZONE 'UTC') GROUP BY 1) m ORDER BY metric LIMIT 100`,
+              'model-usage-report': modelUsage,
             };
             const name = process.argv[1];
-            const sql = REPORTS[name];
-            if (!sql) {
-              console.error(`unknown report '${name}'`);
-              process.exit(1);
-            }
-            const url = new URL(process.env.DATABASE_URL);
-            for (const key of ['sslmode', 'ssl', 'connection_limit', 'pool_timeout']) url.searchParams.delete(key);
-            const ca = [process.env.PRISMA_POSTGRES_CA_FILE, process.env.PGSSLROOTCERT, '/certs/rds-ca.pem']
-              .find((file) => file && existsSync(file));
-            const client = new Client({ connectionString: url.toString(), ssl: ca ? { ca: readFileSync(ca, 'utf8'), rejectUnauthorized: true } : undefined });
-            (async () => {
+            if (!Object.hasOwn(REPORTS, name)) process.exit(1);
+
+            // Package only the selected, fixed SQL on the runner. The migrate task
+            // decompresses data, never executable code or dispatch input.
+            async function readReport(name, packed) {
+              const { readFileSync, existsSync } = require('node:fs');
+              const { Client } = require('pg');
+              const url = new URL(process.env.DATABASE_URL);
+              for (const key of ['sslmode', 'ssl', 'connection_limit', 'pool_timeout']) url.searchParams.delete(key);
+              const ca = [process.env.PRISMA_POSTGRES_CA_FILE, process.env.PGSSLROOTCERT, '/certs/rds-ca.pem']
+                .find((file) => file && existsSync(file));
+              const client = new Client({ connectionString: url.toString(), ssl: ca ? { ca: readFileSync(ca, 'utf8'), rejectUnauthorized: true } : undefined });
               await client.connect();
               await client.query('BEGIN READ ONLY');
-              const { rows } = await client.query(sql, REPORT_PARAMS[name] ?? []);
+              const sql = require('node:zlib').gunzipSync(Buffer.from(packed,'base64')).toString();
+              if (name === 'model-usage-report') {
+                await client.query("SET LOCAL statement_timeout = '12s'");
+                await client.query("SET LOCAL lock_timeout = '1s'");
+                await client.query('SET LOCAL jit = off');
+                await client.query('SET LOCAL max_parallel_workers_per_gather = 0');
+              }
+              const { rows } = await client.query(sql);
+              if (rows.some(row => row.kind === 'guard' && row.data !== 0)) throw new Error('row cap');
               for (const row of rows) console.log(`${name} ${JSON.stringify(row)}`);
               console.log(`${name} rows=${rows.length}`);
               await client.query('ROLLBACK');
               await client.end();
-            })().catch((error) => {
-              console.error(`${name} failed: ${error.message}`);
+            }
+            const packed = require('node:zlib').gzipSync(REPORTS[name]).toString('base64');
+            const script = `(${readReport})(process.argv[1],'${packed}').catch(() => {
+              console.error('Report failed');
               process.exit(1);
-            });
+            });`;
+            const command = ['node', '-e', script, name];
+            if (JSON.stringify({containerOverrides:[{command,name:'migrate'}]}).length > 8192) process.exit(1);
+            process.stdout.write(script);
         run: |
           set -euo pipefail
           CLUSTER=$(tofu output -raw cluster_name)
@@ -306,12 +418,13 @@ jobs:
                 override+=("--command-arg=${arg}")
               done
               ;;
-            backfill-report | webhook-id-report | instagram-reconnect-report | storyboard-unbilled-report | linkedin-credential-report | release-health-report | media-key-report)
+            backfill-report | linkedin-credential-report | model-usage-report)
               TASK_DEFINITION=$(tofu output -raw migrate_task_definition_arn)
               CONTAINER=migrate
               LOG_GROUP="/ecs/${PROJECT}-production/migrate"
               # READ_ONLY_REPORT_SCRIPT (step env) holds the fixed queries; SEED is
               # one of the choice options above, so no free-form input reaches it.
+              READ_ONLY_REPORT_SCRIPT=$(node -e "${READ_ONLY_REPORT_SCRIPT}" "${SEED}")
               override=(--container-name "${CONTAINER}" --command-arg node --command-arg=-e --command-arg "${READ_ONLY_REPORT_SCRIPT}" --command-arg "${SEED}")
               ;;
             *)
@@ -345,9 +458,15 @@ jobs:
       - name: Print seed task logs
         if: ${{ always() && steps.seed.outputs.log_group != '' }}
         env:
+          SEED: ${{ inputs.seed }}
           LOG_GROUP: ${{ steps.seed.outputs.log_group }}
           STARTED_AT: ${{ steps.seed.outputs.started_at }}
         run: |
           echo "::group::CloudWatch logs — ${LOG_GROUP}"
-          aws logs tail "${LOG_GROUP}" --since "${STARTED_AT:-45m}" --format short | tail -n 400 || true
+          if [ "${SEED}" = "model-usage-report" ]; then
+            aws logs tail "${LOG_GROUP}" --since "${STARTED_AT:-45m}" --format short |
+              grep -E ' model-usage-report (\{|rows=)' || true
+          else
+            aws logs tail "${LOG_GROUP}" --since "${STARTED_AT:-45m}" --format short | tail -n 400 || true
+          fi
           echo "::endgroup::"

@@ -7,6 +7,7 @@ import {
   RUN_SELECT,
 } from '@api/collections/content-runs/services/brand-remix-runs.types';
 import { contentRunTitleSearch } from '@api/collections/content-runs/services/content-run-title-search';
+import { parseStoryboardInput } from '@api/collections/content-runs/services/parse-storyboard-input';
 import {
   type StoryboardStoredRunConfig,
   storyboardStoredRunConfigSchema,
@@ -75,18 +76,6 @@ import {
   HttpStatus,
   Injectable,
 } from '@nestjs/common';
-import type { ZodType } from 'zod';
-
-function parseInput<T>(schema: ZodType<T>, value: unknown): T {
-  const parsed = schema.safeParse(value);
-  if (!parsed.success)
-    throw new BadRequestException(
-      parsed.error.issues
-        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-        .join('; '),
-    );
-  return parsed.data;
-}
 
 function canonicalInput(value: unknown): string {
   if (value === null || typeof value !== 'object')
@@ -211,7 +200,7 @@ export class StoryboardRunsService {
     userId: string,
     body: unknown,
   ): Promise<StoryboardRun> {
-    const input = parseInput(createStoryboardRunSchema, body);
+    const input = parseStoryboardInput(createStoryboardRunSchema, body);
     if (
       input.faceless &&
       !(input.source.kind === 'brief' && input.source.length === 'long_form')
@@ -323,7 +312,7 @@ export class StoryboardRunsService {
     brandId: string,
     query: unknown,
   ): Promise<StoryboardRunSummary[]> {
-    const input = parseInput(listStoryboardRunsSchema, query);
+    const input = parseStoryboardInput(listStoryboardRunsSchema, query);
     const records = await this.prisma.contentRun.findMany({
       select: RUN_SELECT,
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
@@ -383,7 +372,7 @@ export class StoryboardRunsService {
     runId: string,
     body: unknown,
   ): Promise<StoryboardRun> {
-    const input = parseInput(updateStoryboardPlanSchema, body);
+    const input = parseStoryboardInput(updateStoryboardPlanSchema, body);
     const { config } = await this.store.read(
       organizationId,
       brandId,
@@ -458,7 +447,7 @@ export class StoryboardRunsService {
     runId: string,
     body: unknown,
   ): Promise<StoryboardRun> {
-    const input = parseInput(controlStoryboardRunSchema, body);
+    const input = parseStoryboardInput(controlStoryboardRunSchema, body);
     const { config } = await this.store.read(
       organizationId,
       brandId,
@@ -503,7 +492,7 @@ export class StoryboardRunsService {
     userId: string,
     body: unknown,
   ): Promise<{ notice?: string; run: StoryboardRun }> {
-    const input = parseInput(draftStoryboardPlanSchema, body);
+    const input = parseStoryboardInput(draftStoryboardPlanSchema, body);
     const { config } = await this.store.read(
       organizationId,
       brandId,
@@ -662,7 +651,7 @@ export class StoryboardRunsService {
     runId: string,
     body: unknown,
   ): Promise<StoryboardRun> {
-    const input = parseInput(controlStoryboardRunSchema, body);
+    const input = parseStoryboardInput(controlStoryboardRunSchema, body);
     const { config } = await this.store.read(
       organizationId,
       brandId,
@@ -721,7 +710,7 @@ export class StoryboardRunsService {
     runId: string,
     body: unknown,
   ): Promise<StoryboardRun> {
-    const input = parseInput(updateStoryboardSourceSchema, body);
+    const input = parseStoryboardInput(updateStoryboardSourceSchema, body);
     const { config } = await this.store.read(
       organizationId,
       brandId,

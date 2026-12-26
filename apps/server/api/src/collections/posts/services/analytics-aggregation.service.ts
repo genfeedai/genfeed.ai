@@ -136,6 +136,7 @@ export class AnalyticsAggregationService {
         runHandledRawSql('brand-filtered', () =>
           this.prisma.$queryRaw<
             Array<{
+              rate_exposures: number;
               total_comments: number;
               total_likes: number;
               total_posts: number;
@@ -202,6 +203,7 @@ export class AnalyticsAggregationService {
     const current = currentRow[0];
     const previous = previousRow[0];
     const currentViews = Number(current?.total_views ?? 0);
+    const currentRateExposures = Number(current?.rate_exposures ?? 0);
     const currentEngagement =
       Number(current?.total_likes ?? 0) +
       Number(current?.total_comments ?? 0) +
@@ -210,7 +212,9 @@ export class AnalyticsAggregationService {
     const currentAggregate = {
       _avg: {
         engagementRate:
-          currentViews > 0 ? (currentEngagement / currentViews) * 100 : 0,
+          currentRateExposures > 0
+            ? (currentEngagement / currentRateExposures) * 100
+            : 0,
       },
       _count: { _all: Number(current?.total_posts ?? 0) },
       _sum: {
