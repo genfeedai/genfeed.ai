@@ -18,6 +18,24 @@ const API_APP_PATH_PATTERN = /^apps\/server\/api(?:\/|$)/;
 const MCP_AUTH_RUNTIME_PATH_PATTERN =
   /^(?:apps\/server\/|packages\/|apps\/web\/.*(?:oauth|consent)|scripts\/ci\/|\.github\/(?:workflows\/ci\.yml|actions\/setup-bun-env\/)|(?:package\.json|bun\.lock|turbo\.json|tsconfig[^/]*\.json|Dockerfile[^/]*|patches\/|apps\/server\/Dockerfile))/;
 
+// Where a change cannot reach the server suites (API E2E Full and the proactive
+// production turn acceptance): the other apps and documentation. Everything
+// else runs them, so a new directory or root file is covered from the start.
+const SERVER_SUITES_UNRELATED_PATTERN =
+  /^(?:apps\/(?:desktop|docs|extension|marketing|mobile|web)\/|docs\/|\.(?:agents|claude|codex|cursor|grok)\/|[^/]+\.md$)/;
+
+// The full tier's launch-path contracts read these files of other apps.
+// pr-test-plan.test.mjs derives the list from that spec.
+export const SERVER_SUITES_APP_FILES = [
+  'apps/marketing/next.config.ts',
+  'apps/web/next.config.ts',
+  'apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/agents/[agentId]/AgentWorkflowBindCard.tsx',
+  'apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/agents/agent-workflow-run-input.util.ts',
+  'apps/web/app/(protected)/[orgSlug]/~/agent/AgentWorkspaceLayoutClient.tsx',
+  'apps/web/src/features/workflows/hooks/useCloudNodeCatalog.ts',
+  'apps/web/src/features/workflows/nodes/merged-node-types.ts',
+];
+
 export const APP_SUITE_ROOT = 'apps/web';
 export const API_SUITE_ROOT = 'apps/server/api';
 
@@ -91,6 +109,18 @@ export function appliesMcpAuthRuntime(
     runHeavy ||
     !Array.isArray(changedFiles) ||
     changedFiles.some((file) => MCP_AUTH_RUNTIME_PATH_PATTERN.test(file))
+  );
+}
+
+/** Whether a change can break the server suites. Unsure means yes. */
+export function appliesServerSuites(changedFiles) {
+  return (
+    !Array.isArray(changedFiles) ||
+    changedFiles.some(
+      (file) =>
+        !SERVER_SUITES_UNRELATED_PATTERN.test(file) ||
+        SERVER_SUITES_APP_FILES.includes(file),
+    )
   );
 }
 
@@ -323,6 +353,7 @@ export function createPrTestPlan({
   turboTasks = {},
   forceAllSurfaces = false,
   runHeavy = false,
+  isCalledSuite = false,
   timings = {},
 }) {
   const classification = classifyChangedFiles(changedFiles);
@@ -406,6 +437,10 @@ export function createPrTestPlan({
       forceAllSurfaces,
       forceFull,
     ),
+    // Pull requests and merge groups only. The suites that call this workflow
+    // own these jobs elsewhere, so they never plan them here.
+    serverSuites:
+      !forceAllSurfaces && !isCalledSuite && appliesServerSuites(changedFiles),
     base,
     changedFiles: [...changedFiles].sort(),
     forceFull,
@@ -483,6 +518,8 @@ export async function readChangedFiles(base, commandRunner = runCommand) {
   const output = await commandRunner('git', [
     'diff',
     '--name-only',
+    // A rename also lists the old path: moving a file out of a surface changes it.
+    '--no-renames',
     '--diff-filter=ACDMR',
     '-z',
     base,
@@ -538,6 +575,7 @@ function parseArguments(argv) {
   const values = {
     base: '',
     event: '',
+    isCalledSuite: false,
     runHeavy: false,
     timings: path.join(
       process.env.RUNNER_TEMP || REPOSITORY_ROOT,
@@ -560,6 +598,9 @@ function parseArguments(argv) {
     } else if (argument === '--run-heavy') {
       values.runHeavy = (argv[index + 1] ?? '') === 'true';
       index += 1;
+    } else if (argument === '--called-suite') {
+      values.isCalledSuite = (argv[index + 1] ?? '') === 'true';
+      index += 1;
     } else {
       throw new Error(`Unknown argument: ${argument}`);
     }
@@ -580,6 +621,7 @@ export function createPlanOutputs(plan, manifestPath) {
     app_tests: plan.appTests.applicable,
     api_tests: plan.apiTests.applicable,
     mcp_auth_runtime: plan.mcpAuthRuntime,
+    server_suites: plan.serverSuites,
     app_count: plan.appTests.count,
     api_count: plan.apiTests.count,
     app_matrix: JSON.stringify(plan.appTests.matrix),
@@ -640,6 +682,7 @@ function writeSummary(plan) {
     '',
     `- Base: \`${plan.base}\``,
     `- Full-suite escalation: ${plan.forceFull ? 'yes' : 'no'}`,
+    `- Server suites (API E2E Full, production turn acceptance): ${plan.serverSuites ? 'run' : 'skip'}`,
     '',
     '| Surface | Test files | Shards | Expected seconds per shard |',
     '| --- | ---: | ---: | --- |',
@@ -704,6 +747,7 @@ async function runCli() {
     turboTasks,
     forceAllSurfaces,
     runHeavy: args.runHeavy,
+    isCalledSuite: args.isCalledSuite,
     timings: loadTimings(args.timings),
   });
   const manifestPath = path.join(

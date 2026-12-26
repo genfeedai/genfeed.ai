@@ -1,0 +1,69 @@
+name: Run Agent Production Acceptance
+description: >-
+  Builds, runs, seals and uploads the proactive production turn acceptance. Run
+  it after `runtime-acceptance.mjs preflight`, with the job env that preflight
+  used (ACCEPTANCE_REPO, ACCEPTANCE_STATE, CANDIDATE_SHA, CONTROL_SHA and
+  RUNTIME_ACCEPTANCE_*).
+
+inputs:
+  is-setup-done:
+    description: '"false" seals and uploads the evidence of a failed setup without running the suite'
+    required: false
+    default: 'true'
+  postgres-id:
+    description: Container ID of the job's Postgres service
+    required: true
+  redis-id:
+    description: Container ID of the job's Redis service
+    required: true
+
+outputs:
+  result:
+    description: Passed only after the checked receipt and evidence upload.
+    value: ${{ steps.complete.outputs.result }}
+
+runs:
+  using: composite
+  steps:
+    - name: Generate Prisma and build within dedicated setup budget
+      if: inputs.is-setup-done == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        remaining=$(((300000 + RUNTIME_ACCEPTANCE_JOB_STARTED_MS - $(date +%s%3N)) / 1000))
+        test "$remaining" -gt 0
+        timeout "${remaining}s" bash <<'BUILD'
+          set -euo pipefail
+          export DATABASE_URL="$(node --input-type=module -e 'import { databaseUrl, readPostgresCredentials } from "./scripts/ci/runtime-acceptance.mjs"; process.stdout.write(databaseUrl("test", readPostgresCredentials(process.env)))')"
+          bun run --cwd packages/prisma db:generate
+          bunx turbo run build --filter="./packages/*"
+        BUILD
+        test "$((300000 + RUNTIME_ACCEPTANCE_JOB_STARTED_MS - $(date +%s%3N)))" -gt 0
+    - name: Run serial runtime acceptance
+      if: inputs.is-setup-done == 'true'
+      env:
+        RUNTIME_ACCEPTANCE_POSTGRES_ID: ${{ inputs.postgres-id }}
+        RUNTIME_ACCEPTANCE_REDIS_ID: ${{ inputs.redis-id }}
+      shell: bash
+      run: node scripts/ci/runtime-acceptance.mjs agent-production --repo "$ACCEPTANCE_REPO" --state "$ACCEPTANCE_STATE" --candidate-sha "$CANDIDATE_SHA" --control-sha "$CONTROL_SHA"
+    - name: Seal available runtime evidence
+      id: seal
+      if: always()
+      shell: bash
+      run: node scripts/ci/runtime-acceptance.mjs seal --repo "$ACCEPTANCE_REPO" --state "$ACCEPTANCE_STATE" --candidate-sha "$CANDIDATE_SHA" --control-sha "$CONTROL_SHA"
+    - name: Retain runtime evidence
+      id: upload
+      if: always() && steps.seal.outcome != 'skipped'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: agent-production-${{ github.sha }}
+        path: |
+          ${{ runner.temp }}/agent-production/public/receipt.json
+          ${{ runner.temp }}/agent-production/public/evidence.json
+        retention-days: 7
+        if-no-files-found: error
+    - name: Confirm checked receipt and evidence upload
+      id: complete
+      if: steps.seal.outputs.result == 'passed' && steps.upload.outcome == 'success'
+      shell: bash
+      run: echo 'result=passed' >> "$GITHUB_OUTPUT"

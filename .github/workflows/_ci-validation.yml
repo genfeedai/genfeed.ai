@@ -48,6 +48,7 @@ jobs:
       app_tests: ${{ steps.plan.outputs.app_tests }}
       api_tests: ${{ steps.plan.outputs.api_tests }}
       mcp_auth_runtime: ${{ steps.plan.outputs.mcp_auth_runtime }}
+      server_suites: ${{ steps.plan.outputs.server_suites }}
       app_matrix: ${{ steps.plan.outputs.app_matrix }}
       api_matrix: ${{ steps.plan.outputs.api_matrix }}
       force_full: ${{ steps.plan.outputs.force_full }}
@@ -187,7 +188,10 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           RUN_HEAVY: ${{ steps.tier.outputs.heavy }}
-        run: node scripts/ci/pr-test-plan.mjs --event "$EVENT_NAME" --base "$CI_BASE_SHA" --run-heavy "$RUN_HEAVY"
+          # The Full Suite and PR Heavy CI call this workflow; the server suites
+          # are not theirs to run here (the Full Suite runs e2e.yml itself).
+          CALLED_SUITE: ${{ inputs.run_heavy_tests == true }}
+        run: node scripts/ci/pr-test-plan.mjs --event "$EVENT_NAME" --base "$CI_BASE_SHA" --run-heavy "$RUN_HEAVY" --called-suite "$CALLED_SUITE"
       - name: Upload pull-request test plan
         if: github.event_name == 'pull_request' && steps.plan.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1205,7 +1209,7 @@ jobs:
     timeout-minutes: 15
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     services:
-      postgres:
+      postgres: &test-postgres
         image: pgvector/pgvector:pg17
         env:
           POSTGRES_DB: test
@@ -1218,7 +1222,7 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      redis:
+      redis: &test-redis
         image: redis:7
         ports:
           - 6379:6379
@@ -1465,6 +1469,121 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # The two e2e.yml suites that broke master after green pull requests (#14555,
+  # #14587). They run here on every pull request and merge group that can break
+  # them, and the verdict requires them. e2e.yml runs the same actions, with the
+  # same services and env, after the merge, nightly and for a release. The
+  # suites that call this workflow skip both jobs: they would run them twice.
+  # The Full Suite is never a pull request event, and `labeled` is PR Heavy CI:
+  # ci.yml does not start on it.
+  api-e2e-full:
+    name: API E2E Full
+    runs-on: ubuntu-latest
+    # The start step reads the Plan job's artifact, which needs `actions: read`.
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    timeout-minutes: 30
+    if: >-
+      ${{ github.event_name == 'merge_group'
+      || (github.event_name == 'pull_request' && github.event.action != 'labeled'
+      && !github.event.pull_request.draft) }}
+    services:
+      postgres: *test-postgres
+      redis: *test-redis
+    env:
+      RUNTIME_ACCEPTANCE_PARTITION_MODE: shared
+      NODE_ENV: test
+      PORT: "3000"
+      DATABASE_URL: postgresql://genfeed:genfeed_local@localhost:5432/test
+      REDIS_URL: redis://localhost:6379
+      REPLICATE_API_TOKEN: test-mock-key
+      STRIPE_SECRET_KEY: test-mock-key
+      BETTER_AUTH_SECRET: test-better-auth-secret
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - name: Start test job
+        id: start
+        uses: ./.github/actions/start-test-leg
+        with:
+          kind: server-suites
+          run-heavy: ${{ inputs.run_heavy_tests }}
+      - name: Build packages
+        if: steps.start.outputs.run == 'true'
+        run: bunx turbo run build --filter="./packages/*"
+      - name: Run API E2E full tier and check its partition
+        if: steps.start.outputs.run == 'true'
+        uses: ./.github/actions/run-api-e2e-full
+
+  agent-production-acceptance:
+    name: Proactive Production Turn Acceptance
+    runs-on: ubuntu-latest
+    # The start step reads the Plan job's artifact, which needs `actions: read`.
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    # Twenty minutes for the acceptance, as in e2e.yml, plus the wait for the plan.
+    timeout-minutes: 30
+    if: >-
+      ${{ github.event_name == 'merge_group'
+      || (github.event_name == 'pull_request' && github.event.action != 'labeled'
+      && !github.event.pull_request.draft) }}
+    services:
+      postgres: *test-postgres
+      redis: *test-redis
+    env:
+      TURBO_TOKEN: ''
+      RUNTIME_ACCEPTANCE_POSTGRES_USER: genfeed
+      RUNTIME_ACCEPTANCE_POSTGRES_PASSWORD: genfeed_local
+      ACCEPTANCE_REPO: ${{ github.workspace }}
+      CANDIDATE_SHA: ${{ github.sha }}
+      CONTROL_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - name: Start test job
+        id: start
+        uses: ./.github/actions/start-test-leg
+        with:
+          kind: server-suites
+          run-heavy: ${{ inputs.run_heavy_tests }}
+      # The acceptance deadline starts here, not with the job: the install and the
+      # wait for the plan are over. Node supplies the time because the preflight
+      # right after compares it with Node's clock: the runner's `date +%3N` printed
+      # a time half a second ahead, and the preflight refuses a future start.
+      - name: Anchor acceptance deadline
+        if: steps.start.outputs.run == 'true'
+        run: |
+          {
+            echo "RUNTIME_ACCEPTANCE_JOB_STARTED_MS=$(node -p 'Date.now()')"
+            echo "ACCEPTANCE_STATE=$RUNNER_TEMP/agent-production"
+          } >> "$GITHUB_ENV"
+      - name: Validate acceptance prerequisites
+        if: steps.start.outputs.run == 'true'
+        run: node scripts/ci/runtime-acceptance.mjs preflight --repo "$ACCEPTANCE_REPO" --state "$ACCEPTANCE_STATE" --candidate-sha "$CANDIDATE_SHA" --control-sha "$CONTROL_SHA" --group agent-production
+      - name: Run proactive production turn acceptance
+        id: acceptance
+        if: steps.start.outputs.run == 'true'
+        uses: ./.github/actions/run-agent-production-acceptance
+        with:
+          postgres-id: ${{ job.services.postgres.id }}
+          redis-id: ${{ job.services.redis.id }}
+      # e2e.yml checks this receipt in its API E2E Full Gate.
+      - name: Require the passed receipt
+        if: steps.start.outputs.run == 'true'
+        env:
+          RECEIPT: ${{ steps.acceptance.outputs.result }}
+        run: test "$RECEIPT" = passed
+
   tests-gate:
     name: Validation Verdict
     runs-on: ubuntu-latest
@@ -1479,6 +1598,8 @@ jobs:
       - test-api
       - cloud-tenant-guard
       - mcp-auth-runtime
+      - api-e2e-full
+      - agent-production-acceptance
       - build
     if: >-
       ${{ always()
@@ -1548,6 +1669,9 @@ jobs:
           CLOUD_TENANT_GUARD_RESULT: ${{ needs.cloud-tenant-guard.result }}
           PLAN_MCP_AUTH_RUNTIME: ${{ needs.plan.outputs.mcp_auth_runtime }}
           MCP_AUTH_RUNTIME_RESULT: ${{ needs.mcp-auth-runtime.result }}
+          PLAN_SERVER_SUITES: ${{ needs.plan.outputs.server_suites }}
+          API_E2E_FULL_RESULT: ${{ needs.api-e2e-full.result }}
+          AGENT_PRODUCTION_ACCEPTANCE_RESULT: ${{ needs.agent-production-acceptance.result }}
           BUILD_RESULT: ${{ needs.build.result }}
         shell: bash
         run: node scripts/ci/tests-gate.mjs | tee -a "$GITHUB_STEP_SUMMARY"

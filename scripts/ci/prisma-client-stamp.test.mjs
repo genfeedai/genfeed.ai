@@ -470,6 +470,8 @@ for (const jobId of [
   'cloud-tenant-guard',
   'build',
   'mcp-auth-runtime',
+  'api-e2e-full',
+  'agent-production-acceptance',
 ]) {
   test(`the ${jobId} validation job installs through the start action`, () => {
     const job = validationJobs[jobId];
