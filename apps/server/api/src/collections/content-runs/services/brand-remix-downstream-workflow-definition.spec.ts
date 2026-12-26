@@ -33,6 +33,20 @@ function branch(
 }
 
 describe('brand remix downstream workflow definitions', () => {
+  it('feeds each Generate fan-out its items only', () => {
+    const { edges } = buildBrandRemixGenerateWorkflowDefinition().definition;
+
+    // The child workflows declare `item` alone, and a `baseInput` edge would
+    // need the state nested inside itself, which the action contracts refuse.
+    expect(
+      edges
+        .filter((edge) =>
+          ['resolve-variant-credits', 'dispatch-variant'].includes(edge.target),
+        )
+        .map((edge) => edge.targetHandle),
+    ).toEqual(['items', 'items']);
+  });
+
   it('models review claiming, handoff, optional lineage, completion, and projection as nodes', () => {
     const definition = buildBrandRemixReviewWorkflowDefinition();
 

@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { runUnderActionContract } from '@api/collections/content-runs/services/brand-remix-action-contracts.test-util';
 import { BRAND_REMIX_DOWNSTREAM_ACTION_IDS } from '@api/collections/content-runs/services/brand-remix-downstream-workflow-definition';
 import { runBrandRemixGenerateWorkflow } from '@api/collections/content-runs/services/brand-remix-generate-workflow.test-util';
 import { assembleBrandRemixRunsGraph } from '@api/collections/content-runs/services/brand-remix-runs.factory';
@@ -236,7 +237,10 @@ describe('BrandRemixRunsService', () => {
     workflowActions.clear();
     systemWorkflowRunner.registerAction.mockImplementation(
       (id: string, action: CapturedWorkflowAction) => {
-        workflowActions.set(id, action);
+        // Every step is held to the contract the engine enforces.
+        workflowActions.set(id, async (request) =>
+          runUnderActionContract(id, request.input, () => action(request)),
+        );
       },
     );
     ingestSourceMedia = vi

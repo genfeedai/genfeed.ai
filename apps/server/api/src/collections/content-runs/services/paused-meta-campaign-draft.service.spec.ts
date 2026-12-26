@@ -1,3 +1,4 @@
+import { runUnderActionContract } from '@api/collections/content-runs/services/brand-remix-action-contracts.test-util';
 import { BRAND_REMIX_DOWNSTREAM_ACTION_IDS } from '@api/collections/content-runs/services/brand-remix-downstream-workflow-definition';
 import { PausedMetaCampaignDraftService } from '@api/collections/content-runs/services/paused-meta-campaign-draft.service';
 import { MetaGraphPaginationLimitError } from '@api/services/integrations/meta-ads/services/meta-ads.service';
@@ -162,7 +163,9 @@ describe('PausedMetaCampaignDraftService', () => {
       ) => {
         const action = actions.get(id);
         if (!action) throw new Error(`Missing action ${id}`);
-        return action({ input: stateInput, provenance });
+        return runUnderActionContract(id, stateInput, () =>
+          action({ input: stateInput, provenance }),
+        );
       };
       const ids = BRAND_REMIX_DOWNSTREAM_ACTION_IDS;
       let state = (await execute(ids.META_VALIDATE_SOURCE, {

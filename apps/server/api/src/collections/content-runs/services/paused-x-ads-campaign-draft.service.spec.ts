@@ -1,3 +1,4 @@
+import { runUnderActionContract } from '@api/collections/content-runs/services/brand-remix-action-contracts.test-util';
 import { BRAND_REMIX_DOWNSTREAM_ACTION_IDS } from '@api/collections/content-runs/services/brand-remix-downstream-workflow-definition';
 import { PausedXAdsCampaignDraftService } from '@api/collections/content-runs/services/paused-x-ads-campaign-draft.service';
 import { IngredientStatus } from '@genfeedai/contracts';
@@ -167,7 +168,9 @@ describe('PausedXAdsCampaignDraftService', () => {
       ) => {
         const action = actions.get(id);
         if (!action) throw new Error(`Missing action ${id}`);
-        return action({ input: stateInput, provenance });
+        return runUnderActionContract(id, stateInput, () =>
+          action({ input: stateInput, provenance }),
+        );
       };
       const ids = BRAND_REMIX_DOWNSTREAM_ACTION_IDS;
       let state = await execute(ids.X_VALIDATE_SOURCE, {
