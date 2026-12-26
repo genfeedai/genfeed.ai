@@ -53,6 +53,7 @@ const service = new ContentEngineService(
 const triggered = () =>
   service.planTriggeredDispatches({
     campaignId: 'campaign-1',
+    contentMixSummary: null,
     organizationId: 'org-1',
     postingRecommendations: [],
     strategies: [strategy as never],
