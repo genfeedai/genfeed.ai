@@ -164,11 +164,15 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
         `Scheduled post ${request.postId} is no longer publishable`,
       );
     }
-    return this.publishSinglePostAction(
-      post,
-      request.source,
-      workflowExecutionId,
-    );
+    // The provider's retry hint is spent once the next attempt is scheduled,
+    // and it is not part of the delivery outcome later steps read.
+    const { retryAfterMs: _retryAfterMs, ...outcome } =
+      await this.publishSinglePostAction(
+        post,
+        request.source,
+        workflowExecutionId,
+      );
+    return outcome;
   }
 
   private async publishSinglePostAction(

@@ -20,6 +20,7 @@ import { ShopifyPublisherService } from '@api/services/integrations/publishers/s
 import { ThreadsPublisherService } from '@api/services/integrations/publishers/threads-publisher.service';
 import { TwitterPublisherService } from '@api/services/integrations/publishers/twitter-publisher.service';
 import { WordpressPublisherService } from '@api/services/integrations/publishers/wordpress-publisher.service';
+import { getActionDefinition } from '@genfeedai/actions';
 import {
   ActivityKey,
   CredentialPlatform,
@@ -34,6 +35,7 @@ import {
   type IPublishingProviderReadiness,
   PublishError,
 } from '@genfeedai/contracts/interfaces';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { ForbiddenException } from '@nestjs/common';
@@ -2819,6 +2821,28 @@ describe('ScheduledPostDeliveryService', () => {
           );
       return writes[writes.length - 1];
     }
+
+    it('returns an outcome the delivery action contract accepts', async () => {
+      mockRateLimitedPublisher(30 * 60 * 1000);
+
+      const outcome = await executeDelivery(
+        mocks,
+        createScheduledPost(),
+        'scheduled_sweep',
+      );
+
+      expect(() =>
+        compileActionContract(
+          SCHEDULED_POST_ACTION_IDS.DELIVER,
+          getActionDefinition(SCHEDULED_POST_ACTION_IDS.DELIVER) as never,
+        ).validateOutput(outcome, {
+          nodeId: 'node',
+          runId: 'run',
+          workflowId: 'workflow',
+          workflowVersionId: 'version',
+        }),
+      ).not.toThrow();
+    });
 
     it('waits for the reset the provider named without spending a retry', async () => {
       mockRateLimitedPublisher(30 * 60 * 1000);
