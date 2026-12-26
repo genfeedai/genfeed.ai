@@ -47,7 +47,7 @@ export const PINNED_CATALOG_WORKFLOWS: Readonly<Record<string, string>> = {
   "story-film-illustration": "Story Film Illustration: Draw a single storybook scene using the shared cast and optional photo reference.",
   "story-film-motion": "Story Film Motion: Film one approved storyboard picture as a continuous vertical shot. Keep the shot silent for the narrator.",
   "story-film-poster": "Story Film Poster: Create a drawn portrait and typeset the title and preview watermark separately. A paid order can request a printable poster.",
-  "story-film-render": "Story Film Render: Film every approved storyboard picture as its own shot, once upright for phones and once in widescreen for TV, and never show a still. Lay the narration over the shots, then add a letter if supplied, name credits, an optional song and the Genfeed slate. Export portrait and TV films.",
+  "story-film-render": "Story Film Render: Film every approved storyboard picture as its own shot, once upright for phones and once in widescreen for TV, and never show a still. The title appears over the opening shot. Lay the narration over the shots, then add a letter if supplied, name credits, an optional song and the Genfeed slate. Export portrait and TV films.",
   "story-film-scenes": "Story Film Scenes: Illustrate the script in order and wait for the buyer to review the story and artwork. Continue after twelve hours without a response.",
   "story-film-script": "Story Film Script: Turn questionnaire answers into a localized script. Every scene gets a spoken line, a storyboard brief and a directed film shot.",
   "story-film-speech": "Story Film Speech: Read a story, approved line or letter and return the recording with its measured duration.",

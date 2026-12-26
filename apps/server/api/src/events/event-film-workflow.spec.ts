@@ -62,6 +62,33 @@ describe('film cast', () => {
   });
 });
 
+describe('test orders', () => {
+  const scenes = (amountCents: number, paidAt: Date | null) =>
+    filmInputs({
+      slug: 'valentines-day',
+      locale: 'en',
+      amountCents,
+      paidAt,
+      film: {
+        names: ['Anna', 'Tom'],
+        filmType: 'couple',
+        styleKey: 'story-film-style-valentines',
+        recipient: 'partner',
+        tier: 'classic',
+        answers: { answers: ['partner'] },
+      },
+    } as unknown as FilmOrder).sceneCount;
+
+  it('films one scene of an order that was paid with a full discount', () => {
+    expect(scenes(0, new Date())).toBe(1);
+  });
+
+  it('films every scene of an order somebody paid for, and of an unpaid one', () => {
+    expect(scenes(3999, new Date())).toBe(12);
+    expect(scenes(0, null)).toBe(12);
+  });
+});
+
 describe('pinned story workflows', () => {
   it.each(['en', 'de', 'fr', 'es'])(
     'renders the %s graph through the review gate, including all child flows',
@@ -106,6 +133,7 @@ describe('pinned story workflows', () => {
           case 'imageGen':
             if (workflowKey === 'story-film-widescreen') {
               expect(input.prompt).toContain(`snow ${position}`);
+              expect(input.prompt).toContain(base.art.style);
               expect(input.brandId).toBe('event');
               return {
                 id: 'image',

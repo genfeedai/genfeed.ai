@@ -109,7 +109,9 @@ describe('story film contracts', () => {
             position,
             kind,
             storageKey: `ingredients/videos/${kind}${position}`,
-            durationMs: kind === 'speech' ? voiceMs : shotMs,
+            // The opening shot is longer: the title lies over it.
+            durationMs:
+              kind === 'speech' ? voiceMs : shotMs + (position ? 0 : 3000),
           })),
         ).flat(),
         { kind: 'music', storageKey: 'ingredients/musics/score', id: 'score' },
@@ -144,9 +146,15 @@ describe('story film contracts', () => {
         );
         // They follow each other without a gap, up to the closing names.
         pictures.clips.forEach((clip, i) => {
-          expect(clip.durationFrames).toBe(7 * fps);
-          expect(clip.startFrame).toBe((3 + 7 * i) * fps);
+          expect(clip.durationFrames).toBe((i ? 7 : 10) * fps);
+          expect(clip.startFrame).toBe(i ? (3 + 7 * i) * fps : 0);
         });
+        // The title lies over the moving opening shot, below the faces, and the
+        // narrator waits for it.
+        const title = snapshot.tracks[3].clips.find(({ id }) => id === 'title');
+        expect(title).toMatchObject({ durationFrames: 3 * fps, startFrame: 0 });
+        expect(title?.textOverlay?.position.y).toBeGreaterThan(70);
+        expect(voices.clips[0].startFrame).toBeGreaterThanOrEqual(3 * fps);
         expect(voices.clips).toHaveLength(scenes);
         expect(pictures.volume).toBe(0);
         expect(
@@ -169,9 +177,9 @@ describe('story film contracts', () => {
         before.startFrame + before.durationFrames - 1,
       );
     });
-    expect(pictures.clips.every((clip) => clip.durationFrames === 168)).toBe(
-      true,
-    );
+    expect(pictures.clips.map((clip) => clip.durationFrames)).toEqual([
+      240, 168, 168,
+    ]);
     const last = voices.clips[2];
     const credits = titles.clips.find(({ id }) => id === 'credits');
     expect(credits?.startFrame).toBeGreaterThanOrEqual(

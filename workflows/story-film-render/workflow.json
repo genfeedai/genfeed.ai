@@ -2,7 +2,7 @@
   "key": "story-film-render",
   "label": "Story Film Render",
   "category": "generation",
-  "description": "Film every approved storyboard picture as its own shot, once upright for phones and once in widescreen for TV, and never show a still. Lay the narration over the shots, then add a letter if supplied, name credits, an optional song and the Genfeed slate. Export portrait and TV films.",
+  "description": "Film every approved storyboard picture as its own shot, once upright for phones and once in widescreen for TV, and never show a still. The title appears over the opening shot. Lay the narration over the shots, then add a letter if supplied, name credits, an optional song and the Genfeed slate. Export portrait and TV films.",
   "icon": "film",
   "inputVariables": [
     {
@@ -10,6 +10,13 @@
       "label": "Ordered approved scenes with imageUrl, imagePrompt and motionPrompt",
       "type": "json",
       "required": true
+    },
+    {
+      "key": "art",
+      "label": "Shared art direction",
+      "type": "json",
+      "required": true,
+      "description": "An object with brandId, characters, style and optional referenceImage. Use one cast sheet for separate portraits."
     },
     {
       "key": "lines",
@@ -269,6 +276,22 @@
           "parameters": {}
         }
       }
+    },
+    {
+      "id": "art",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Shared art direction",
+        "config": {
+          "inputName": "art",
+          "inputType": "json",
+          "required": true
+        }
+      }
     }
   ],
   "edges": [
@@ -350,8 +373,8 @@
       "targetHandle": "items"
     },
     {
-      "id": "voice-widen-baseInput",
-      "source": "voice",
+      "id": "art-widen-baseInput",
+      "source": "art",
       "target": "widen",
       "targetHandle": "baseInput"
     },
