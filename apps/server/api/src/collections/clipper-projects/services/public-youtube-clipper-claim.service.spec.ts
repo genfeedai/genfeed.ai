@@ -320,6 +320,17 @@ describe('PublicYoutubeClipperClaimService', () => {
     expect(claimedSource().failure).toBeUndefined();
   });
 
+  it('claims without a brand and leaves the project and the source without one', async () => {
+    const claimed = await service.claim({
+      previewToken: token,
+      user: { ...user, brandId: 'brand-1' },
+    });
+
+    expect(claimed.brandId).toBeUndefined();
+    expect(library).toHaveLength(2);
+    expect(library[1]).toMatchObject({ brandId: undefined });
+  });
+
   it('adds nothing to the Library when the same claim is repeated or runs twice', async () => {
     await service.claim({ previewToken: token, user });
     await service.claim({ previewToken: token, user });

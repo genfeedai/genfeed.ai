@@ -210,7 +210,9 @@ export class PresignedUploadService {
   ): Promise<IngredientDocument> {
     const size = await this.readStoredSize(input.s3Key);
     const { ingredientData } = await this.sharedService.createMediaDocuments(
-      user,
+      // Without a brand the record is shared by the organization. The member's
+      // current brand must not be filled in: the caller did not choose it.
+      { ...user, brandId: input.brandId ?? '' },
       {
         brandId: input.brandId,
         category: IngredientCategory.VIDEO,

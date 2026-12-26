@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { IngredientEntity } from '@api/collections/ingredients/entities/ingredient.entity';
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { UploadedStorageQuotaExceededException } from '@api/collections/ingredients/utils/uploaded-storage-quota.util';
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { CategoryPrismaUtil } from '@api/helpers/utils/category-prisma/category-prisma.util';
@@ -1153,6 +1154,30 @@ describe('PresignedUploadService', () => {
         origin: IngredientOrigin.UPLOADED,
         size: 52428800,
       });
+    });
+
+    it('does not file a video without a brand under the current brand', async () => {
+      await service.registerStoredVideo(
+        { ...mockUser, brandId: testId('brand', 2) },
+        { ...input, brandId: undefined },
+      );
+
+      const [owner, documents] =
+        sharedService.createMediaDocuments.mock.calls[0] ?? [];
+      expect(documents?.brandId ?? owner?.brandId).toBe('');
+    });
+
+    it('leaves nothing behind when the upload limit is reached', async () => {
+      // SharedService refuses before it writes any record.
+      sharedService.createMediaDocuments.mockRejectedValue(
+        new UploadedStorageQuotaExceededException(),
+      );
+
+      await expect(
+        service.registerStoredVideo(mockUser, input),
+      ).rejects.toBeInstanceOf(UploadedStorageQuotaExceededException);
+      expect(ingredientsService.patch).not.toHaveBeenCalled();
+      expect(filesClientService.deleteStoredObject).not.toHaveBeenCalled();
     });
 
     it('refuses a file whose size is unknown before creating a record', async () => {
