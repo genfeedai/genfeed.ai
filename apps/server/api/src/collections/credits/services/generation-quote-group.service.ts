@@ -30,7 +30,10 @@ import {
   IngredientCategory,
   IngredientStatus,
 } from '@genfeedai/contracts';
-import { MEDIA_GENERATION_GROUP_WORKLOAD_TYPE } from '@genfeedai/contracts/constants';
+import {
+  MEDIA_GENERATION_GROUP_WORKLOAD_TYPE,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import type { ModelBillableCompletionInput } from '@genfeedai/contracts/interfaces';
 import { Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -535,6 +538,16 @@ export class GenerationQuoteGroupService {
       return;
     }
     const completionInput: ModelBillableCompletionInput = {
+      // Every successful Klein prediction received the same full set of
+      // measured inputs. The frozen per-output rate multiplies it by successes.
+      ...(metadata.modelQuote.modelKey ===
+        MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B &&
+      metadata.modelQuote.provider === 'replicate' &&
+      metadata.modelQuote.pricingProfile.reviewedPricing?.rates.some(
+        (rate) => rate.unit === 'input-megapixel' && rate.isPerOutput,
+      )
+        ? { inputMegapixels: metadata.modelQuote.quantities.inputMegapixels }
+        : {}),
       completedOutputs: completedCount,
       successfulRequests:
         reservedRequests === 1 ? Number(completedCount > 0) : completedCount,

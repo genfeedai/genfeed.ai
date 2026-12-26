@@ -10,6 +10,7 @@ import {
   HAILUO_2_3_FAST_INPUT_PROPERTIES,
   HAILUO_2_3_FAST_PAGE_HTML,
 } from './replicate-billing-tiers.fixture';
+import { REVIEWED_RATE_SHEET_ENTRIES } from './reviewed-rate-sheet.data';
 
 describe('extractReplicateBillingTiers', () => {
   it('reads billingConfig.current_tiers out of the page props script', () => {
@@ -603,4 +604,33 @@ describe('mapReplicateBillingTiers', () => {
       '1080p',
     ]);
   });
+});
+
+it('reproduces the reviewed Klein rates on refresh and fails closed on a changed target schema', () => {
+  const endpoint = 'black-forest-labs/flux-2-klein-4b';
+  const tiers = [
+    {
+      criteria: [],
+      prices: ['input', 'output'].map((direction) => ({
+        price: '$1',
+        type: 'per-unit',
+        title: `per thousand ${direction} image megapixels`,
+        metric: `image_${direction}_megapixel_count`,
+      })),
+    },
+  ];
+  const map = (sizes: string[]) =>
+    mapReplicateBillingTiers(
+      tiers,
+      { output_megapixels: { enum: sizes } },
+      endpoint,
+    );
+  expect(map(['0.25', '0.5', '1', '2', '4'])).toEqual({
+    status: 'ok',
+    selectorKeys: ['output_megapixels'],
+    rates: REVIEWED_RATE_SHEET_ENTRIES.find(
+      (entry) => entry.endpoint === endpoint,
+    )?.rates,
+  });
+  expect(map(['1', '2', '8'])).toMatchObject({ status: 'failed' });
 });

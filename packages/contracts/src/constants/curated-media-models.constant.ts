@@ -183,15 +183,10 @@ export const CURATED_MEDIA_MODELS = [
     providerConfig: { name: 'flux-schnell', owner: 'black-forest-labs' },
     providerCostUsd: 0.003,
   },
-  /**
-   * Draft model for storyboard sketch stills (#6738). Replicate bills $0.001
-   * per output megapixel plus $0.001 per input megapixel, and dispatch does
-   * not report input megapixels, so the flat row covers a 1 MP output with up
-   * to five references totalling about 9 MP.
-   */
+  /** Base quote for one 1 MP output. The reviewed tariff also meters each reference. */
   {
     category: ModelCategory.IMAGE,
-    cost: 4,
+    cost: 2,
     costTier: CostTier.LOW,
     qualityTier: QualityTier.BASIC,
     speedTier: SpeedTier.FAST,
@@ -201,10 +196,10 @@ export const CURATED_MEDIA_MODELS = [
     isHighlighted: false,
     key: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B,
     label: 'FLUX.2 klein 4B',
-    pricingType: PricingType.FLAT,
+    pricingType: PricingType.PER_MEGAPIXEL,
     provider: ModelProvider.REPLICATE,
     providerConfig: { name: 'flux-2-klein-4b', owner: 'black-forest-labs' },
-    providerCostUsd: 0.01,
+    providerCostUsd: 0.001,
   },
   /**
    * Cloud default. H3 costs $0.08/s at 768P and $0.13/s at 2K. Seed the

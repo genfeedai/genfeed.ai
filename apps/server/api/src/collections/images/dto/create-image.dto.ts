@@ -10,11 +10,13 @@ import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
   Matches,
   MaxLength,
+  Min,
   ValidateBy,
   ValidateIf,
   ValidateNested,
@@ -37,6 +39,12 @@ export class CreateImageDto extends CreateMediaGenerationDto {
   @IsString()
   @ApiProperty({ description: 'Image generation prompt', required: true })
   readonly text!: string;
+
+  /** A client can lower the spending limit, never override the server price. */
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsInt()
+  @Min(0)
+  readonly maximumImageCredits?: number;
 
   @IsOptional()
   @IsString()

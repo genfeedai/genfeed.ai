@@ -1,4 +1,6 @@
+import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { projectModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
+import { modelBillableQuoteSnapshotSchema } from '@api/helpers/utils/credits/model-billable-quote.schema';
 import {
   MEDIA_OFFER_REGISTRATIONS,
   seedProviderOfferAssociations,
@@ -8,6 +10,7 @@ import {
   RATE_SHEET_REVIEWER,
   seedReviewedProviderRates,
 } from '@api/seeds/reviewed-provider-rates-seed';
+import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/replicate/flux-2-klein.builder';
 import {
   applyMargin,
   classifyModelPricingAttention,
@@ -709,6 +712,85 @@ describe('direct-provider (HeyGen, ElevenLabs) rate sheet entries', () => {
       expect(profile.reviewedPricing?.rates.length).toBeGreaterThan(0);
     },
   );
+
+  it('prices a fresh Klein installation without a previous provider observation', async () => {
+    const { create, profile } = await seededProfile(
+      'black-forest-labs/flux-2-klein-4b',
+    );
+    expect(create.inputSchema.properties.images.maxItems).toBe(5);
+    expect(create.inputSchema.properties.output_megapixels.enum).toEqual([
+      '0.25',
+      '0.5',
+      '1',
+      '2',
+      '4',
+    ]);
+    expect(create.outputSchema).toMatchObject({
+      type: 'array',
+      items: { format: 'uri' },
+    });
+    expect(
+      quoteModelBillablePricing(
+        profile,
+        {
+          modelKey: profile.key,
+          provider: 'replicate',
+          inputMegapixels: 16,
+          selectors: { output_megapixels: '1' },
+          requests: 1,
+          outputs: 1,
+        },
+        1.5,
+        '2026-12-27T00:00:00Z',
+      ),
+    ).toMatchObject({
+      status: 'priced',
+      snapshot: { credits: 3, providerCostUsd: 0.017 },
+    });
+  });
+
+  it('quotes the same original in Studio and at admission with the seeded Klein contract', async () => {
+    const { profile } = await seededProfile(
+      'black-forest-labs/flux-2-klein-4b',
+    );
+    const quotes = new ModelCreditQuoteService(
+      {
+        findBillablePricingProfile: async () => profile,
+        prisma: {
+          ingredient: {
+            findFirst: async () => ({
+              mediaProbe: { kind: 'image', width: 6000, height: 4000 },
+            }),
+          },
+        },
+      } as never,
+      {} as never,
+      { cdnUrl: 'https://cdn.example' } as never,
+    );
+    const quote = (picture: string) =>
+      quotes.quoteSnapshotByKey(profile.key, {
+        organizationId: 'org',
+        outputs: 1,
+        requests: 1,
+        width: 576,
+        height: 1024,
+        providerInput: buildFlux2KleinInput('Product photo', [picture], '9:16'),
+      });
+    const preview = await quote('https://cdn.example/ingredients/images/phone');
+    const admitted = await quote(
+      'https://cdn.example/ingredients/images/phone?sig=new',
+    );
+    expect(preview.credits).toBe(4);
+    expect(modelBillableQuoteSnapshotSchema.parse(admitted)).toMatchObject({
+      credits: preview.credits,
+      providerCostUsd: 0.025,
+      quantities: {
+        inputMegapixels: 24,
+        selectors: { output_megapixels: '1' },
+        referenceEvidenceHash: preview.quantities.referenceEvidenceHash,
+      },
+    });
+  });
 
   it('reviews a fresh Schnell installation before its first guest image', async () => {
     const { create, profile } = await seededProfile(

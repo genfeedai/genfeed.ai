@@ -135,6 +135,29 @@ describe('ImageGenerationCreditsService', () => {
     );
   });
 
+  it('stops a higher price before holding credits, and accepts a price within the displayed limit', async () => {
+    const request = {
+      creditsConfig: { deferred: true },
+      body: { sourceActionId: 'image-cap' },
+      user: { userId: 'user-1' },
+    };
+    const admit = (maximumImageCredits: number) =>
+      service.ensureDeferredCredits(
+        { maximumImageCredits, outputs: 1 } as never,
+        'test/image',
+        'org-1',
+        request as never,
+      );
+    await expect(admit(4)).rejects.toThrow('image price changed');
+    expect(request.creditsConfig).toEqual({ deferred: true });
+    expect(creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
+    await admit(10);
+    expect(request.creditsConfig).toMatchObject({
+      amount: 10,
+      deferred: false,
+    });
+  });
+
   describe('approved remix quote', () => {
     const dto = { outputs: 1, height: 1024, width: 1024 };
     const model = 'fal/model';

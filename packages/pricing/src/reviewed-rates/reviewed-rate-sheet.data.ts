@@ -8,6 +8,57 @@ import type { ReviewedRateSheetEntry } from './reviewed-rate-sheet.types';
  */
 export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
   {
+    endpoint: 'black-forest-labs/flux-2-klein-4b',
+    provider: 'replicate',
+    // One prediction per output, with the full reference set on each request.
+    rates: [
+      {
+        component: 'input-megapixel',
+        unit: 'input-megapixel',
+        unitPriceUsd: 0.001,
+        isPerOutput: true,
+        when: {},
+      },
+      {
+        component: 'output',
+        unit: 'megapixel',
+        unitPriceUsd: 0.001,
+        isPerOutput: true,
+        when: { output_megapixels: '0.25' },
+      },
+      {
+        component: 'output',
+        unit: 'megapixel',
+        unitPriceUsd: 0.001,
+        isPerOutput: true,
+        when: { output_megapixels: '0.5' },
+      },
+      {
+        component: 'output',
+        unit: 'megapixel',
+        unitPriceUsd: 0.001,
+        isPerOutput: true,
+        when: { output_megapixels: '1' },
+      },
+      {
+        component: 'output',
+        unit: 'megapixel',
+        unitPriceUsd: 0.001,
+        isPerOutput: true,
+        when: { output_megapixels: '2' },
+      },
+      {
+        component: 'output',
+        unit: 'megapixel',
+        unitPriceUsd: 0.001,
+        isPerOutput: true,
+        when: { output_megapixels: '4' },
+      },
+    ],
+    sourceUrl: 'https://replicate.com/black-forest-labs/flux-2-klein-4b',
+    verifiedAt: '2026-12-26T00:00:00.000Z',
+  },
+  {
     endpoint: 'fal-ai/nano-banana',
     provider: 'fal',
     rates: [

@@ -1750,6 +1750,25 @@ describe('ImageGenerationService', () => {
     const deletedId = testId('reference', 3);
     const sameTenantUrl = `${REFERENCE_INGREDIENTS_ENDPOINT}/images/${sameTenantId}`;
 
+    it('rejects a missing Klein picture in its original position before dispatch', async () => {
+      const { service, ingredientsService, replicateService } = createService();
+      mockTenantIngredients(ingredientsService, [
+        { id: sameTenantId, organizationId: ORG },
+        { id: deletedId, organizationId: ORG, isDeleted: true },
+      ]);
+      await expect(
+        service.generateImage(
+          buildUser(),
+          baseDto({
+            model: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B,
+            references: [sameTenantId, deletedId],
+          }),
+          buildRequest(),
+        ),
+      ).rejects.toThrow(/picture 2.*upload it again or remove it/i);
+      expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
+    });
+
     it('dispatches a same-tenant reference URL to the provider', async () => {
       const { service, falService, ingredientsService } = createService();
       mockTenantIngredients(ingredientsService, [

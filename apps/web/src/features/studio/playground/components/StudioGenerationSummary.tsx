@@ -1,6 +1,7 @@
 'use client';
 
 import { shouldShowCreditsNav } from '@genfeedai/config/license';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
 import {
   canSubmitStudioGeneration,
@@ -106,6 +107,7 @@ export default function StudioGenerationSummary({
     ) {
       return translate('summary.avatarEstimateNeedsInput');
     }
+    if (estimate.unavailableDetail) return estimate.unavailableDetail;
     return estimate.unavailableReason
       ? translate(`summary.estimateReasons.${estimate.unavailableReason}`)
       : translate('summary.estimateUnavailable');
@@ -114,6 +116,20 @@ export default function StudioGenerationSummary({
 
   return (
     <TooltipProvider>
+      {showCredits &&
+      !isByok &&
+      model?.key === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B &&
+      (quotedCredits !== null || estimate.unavailableDetail) ? (
+        <InlineMessage
+          as="span"
+          size="xs"
+          tone={quotedCredits === null ? 'error' : 'muted'}
+        >
+          {quotedCredits === null
+            ? estimate.unavailableDetail
+            : translate('summary.imageCredits', { count: quotedCredits })}
+        </InlineMessage>
+      ) : null}
       <Tooltip onOpenChange={(isOpen) => (isOpen ? onOpen?.() : undefined)}>
         <TooltipTrigger asChild>
           {isDisabled ? (

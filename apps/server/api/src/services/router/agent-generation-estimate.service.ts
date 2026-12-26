@@ -9,6 +9,7 @@ import { ModelCreditQuoteService } from '@api/collections/models/services/model-
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { getFalEndpointFromModelKey } from '@api/collections/models/utils/model-key.util';
 import { prepareFalVideoDispatch } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
+import { KleinPictureError } from '@api/helpers/utils/credits/klein-reference.util';
 import { replicateUsageBounds } from '@api/helpers/utils/credits/replicate-usage.util';
 import { buildVideoQuoteSelectors } from '@api/helpers/utils/credits/video-quote-selectors.util';
 import { isImageToVideoRequest } from '@api/helpers/utils/generation-defaults/generation-defaults.util';
@@ -770,7 +771,10 @@ export class AgentGenerationEstimateService {
         modelKey,
       );
     }
-    if (error instanceof VideoLengthUnavailableException) {
+    if (
+      error instanceof VideoLengthUnavailableException ||
+      error instanceof KleinPictureError
+    ) {
       return unavailableQuote(
         AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
         modelKey,

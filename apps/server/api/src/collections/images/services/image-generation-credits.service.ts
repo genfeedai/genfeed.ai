@@ -151,6 +151,14 @@ export class ImageGenerationCreditsService {
       model,
       modelQuote.provider,
     );
+    if (
+      !byok &&
+      createImageDto.maximumImageCredits !== undefined &&
+      requiredCredits > createImageDto.maximumImageCredits
+    )
+      throw new ConflictException(
+        'The image price changed. Review the new price before generating.',
+      );
     assertApprovedGenerationQuote(
       reqWithCredits.creditsConfig?.approvedGenerationQuote,
       modelQuote,

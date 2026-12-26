@@ -58,6 +58,7 @@ export const imageGenerationRequestAttributes = [
   'outputs',
   'crunControls',
   'crunQuoteId',
+  'maximumImageCredits',
   'subject',
   'action',
   'style',

@@ -186,7 +186,12 @@ export function quoteReviewedProviderPricing(
       return unresolved(`Unpriced or ambiguous variant: ${component}`);
     const rate = matches[0];
     if (!rate) return unresolved(`Missing rate: ${component}`);
-    const units = unitsForRate(rate, input);
+    // A reviewed MP target takes precedence over the approximate canvas
+    // dimensions. Only an exact match to the dispatched tier reaches here.
+    const units =
+      rate.unit === 'megapixel' && rate.when.output_megapixels !== undefined
+        ? selectorNumber(rate.when.output_megapixels)
+        : unitsForRate(rate, input);
     const included = rate.includedUnits ?? 0;
     const minimum = rate.minimumUnits ?? 0;
     const step = rate.roundUnitsTo ?? 0;

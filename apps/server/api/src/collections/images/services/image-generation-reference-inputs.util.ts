@@ -3,7 +3,8 @@ import { resolveBrandDefaultReferences } from '@api/collections/brands/utils/bra
 import type { BrandGenerationReference } from '@api/collections/brands/utils/brand-kit-generation-references.util';
 import type { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
 import type { ImageGenerationAdmissionService } from '@api/collections/images/services/image-generation-admission.service';
-import { isFlux3ImageModel } from '@genfeedai/contracts/constants';
+import { KleinPictureError } from '@api/helpers/utils/credits/klein-reference.util';
+import { isFlux3ImageModel, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
 import { traced } from '@libs/tracing/traced';
 
@@ -66,11 +67,27 @@ export const resolveImageReferenceInputs = traced(
             params.brandId,
             referenceIds,
           )
-        : await params.admissionService.resolveReferenceImageUrls(
-            organizationId,
-            referenceIds,
-            params.grantedAvatarOwners,
-          ));
+        : params.model ===
+            MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B
+          ? // The general resolver omits missing records. A priced reference must
+            // keep its position or fail before a cheaper request can be admitted.
+            await Promise.all(
+              referenceIds.map(async (id, index) => {
+                const [url] =
+                  await params.admissionService.resolveReferenceImageUrls(
+                    organizationId,
+                    [id],
+                    params.grantedAvatarOwners,
+                  );
+                if (!url) throw new KleinPictureError(index + 1);
+                return url;
+              }),
+            )
+          : await params.admissionService.resolveReferenceImageUrls(
+              organizationId,
+              referenceIds,
+              params.grantedAvatarOwners,
+            ));
 
     const isRecorded =
       attachedAssetIds.length > 0 || defaults?.skippedReason !== undefined;
