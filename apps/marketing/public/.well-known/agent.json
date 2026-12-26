@@ -8,12 +8,12 @@
     {
       "id": "image-generation",
       "name": "Generate AI Image",
-      "description": "Generate AI images using multiple models including Flux, DALL-E, Imagen, and more."
+      "description": "Generate images with Nano Banana 2.1 or another available image model."
     },
     {
       "id": "video-generation",
       "name": "Generate AI Video",
-      "description": "Create AI videos with voice-over using models including Google Veo 3 and OpenAI Sora 2."
+      "description": "Create videos with MiniMax H3 or another available video model."
     },
     {
       "id": "content-management",

@@ -133,7 +133,7 @@ Content-Disposition: form-data; name="parent"
 ########################################
 
 ### Generate Logo with AI
-# Create a logo using OpenAI DALL-E
+# Create a logo using Nano Banana 2.1
 # Requires credits
 POST {{apiBaseUrl}}/assets/generate
 Authorization: Bearer {{bearerToken}}

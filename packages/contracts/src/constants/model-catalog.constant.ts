@@ -183,10 +183,6 @@ const LEGACY_FLUX_MEDIA_KEYS: ReadonlySet<string> = new Set([
 const LEGACY_MEDIA_KEYS: ReadonlySet<string> = new Set([
   MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDREAM_4,
   MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDREAM_4_5,
-  MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3,
-  MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3_FAST,
-  MODEL_KEYS.REPLICATE_GOOGLE_VEO_3,
-  MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_FAST,
   MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_1,
   MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_1_MASTER,
   MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_5_TURBO_PRO,
@@ -198,7 +194,7 @@ const LEGACY_MEDIA_KEYS: ReadonlySet<string> = new Set([
 
 // Include provider-only registrations that have no standalone catalog entry.
 // The slash boundary includes edit endpoints without matching later versions.
-export const RETIRED_IMAGE_ENDPOINTS = [
+export const RETIRED_GENERATION_ENDPOINTS = [
   MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
   MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_1_5,
   MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_2,
@@ -206,12 +202,30 @@ export const RETIRED_IMAGE_ENDPOINTS = [
   'fal-ai/gpt-image-1.5',
   'fal-ai/nano-banana',
   'google/gemini-2.5-flash-image',
+  MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3,
+  MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3_FAST,
+  MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4,
+  MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4_FAST,
+  MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4_ULTRA,
+  MODEL_KEYS.REPLICATE_GOOGLE_VEO_2,
+  MODEL_KEYS.REPLICATE_GOOGLE_VEO_3,
+  MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_FAST,
+  MODEL_KEYS.REPLICATE_OPENAI_SORA_2,
+  MODEL_KEYS.REPLICATE_OPENAI_SORA_2_PRO,
+  // Saved CLI profiles and skill runs predate provider-qualified keys.
+  'imagen-4',
+  'imagen4',
+  'google-veo-3',
+  MODEL_KEYS.REPLICATE_META_LLAMA_3_1_405B_INSTRUCT,
+  'meta-llama-3.1-405b-instruct',
 ] as const;
 
-export function isRetiredImageModel(key: string | null | undefined): boolean {
+export function isRetiredGenerationModel(
+  key: string | null | undefined,
+): boolean {
   if (!key) return false;
   const base = (key.startsWith('fal/') ? key.slice(4) : key).split(':')[0];
-  return RETIRED_IMAGE_ENDPOINTS.some(
+  return RETIRED_GENERATION_ENDPOINTS.some(
     (endpoint) => base === endpoint || base.startsWith(`${endpoint}/`),
   );
 }
@@ -223,9 +237,8 @@ export function isRetiredImageModel(key: string | null | undefined): boolean {
  * choice of one stops with a clear message until the user picks a new model.
  */
 const RETIRED_MEDIA_KEYS: ReadonlySet<string> = new Set([
-  ...RETIRED_IMAGE_ENDPOINTS,
+  ...RETIRED_GENERATION_ENDPOINTS,
   MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V1_6_PRO,
-  MODEL_KEYS.REPLICATE_META_LLAMA_3_1_405B_INSTRUCT,
   MODEL_KEYS.REPLICATE_DEEPSEEK_AI_DEEPSEEK_R1,
   MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO,
   MODEL_KEYS.OPENROUTER_XAI_GROK_4_1_FAST,

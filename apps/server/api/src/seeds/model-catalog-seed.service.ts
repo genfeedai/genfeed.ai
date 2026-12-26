@@ -5,9 +5,9 @@ import {
   CLOUD_QUALITY_IMAGE_MODEL_KEY,
   getModelCatalogForDeployment,
   isRetiredAgentChatModel,
-  isRetiredImageModel,
+  isRetiredGenerationModel,
   type ModelCatalogSeedEntry,
-  RETIRED_IMAGE_ENDPOINTS,
+  RETIRED_GENERATION_ENDPOINTS,
   shouldUseLowestCostModelDefaults,
 } from '@genfeedai/contracts/constants';
 import type { Prisma } from '@genfeedai/prisma';
@@ -210,17 +210,17 @@ export class ModelCatalogSeedService {
    * Keep the original rows and contracts for history. Only a platform pin
    * moves. A failure to install its replacement rolls back the retirement.
    */
-  async retireImageRegistrations(): Promise<number> {
+  async retireGenerationRegistrations(): Promise<number> {
     return this.prisma.$transaction(
       async (tx) => {
         // tenant-scope-ignore: platform registry only, including hidden provider variants
-        // sql-risk-audit: ignore unbounded-read -- filtered by the retired image endpoint families
+        // sql-risk-audit: ignore unbounded-read -- filtered by the retired generation endpoint families
         const rows = await tx.model.findMany({
           where: {
             AND: platformTenantProof(),
             organizationId: null,
             isDeleted: false,
-            OR: RETIRED_IMAGE_ENDPOINTS.flatMap((endpoint) => [
+            OR: RETIRED_GENERATION_ENDPOINTS.flatMap((endpoint) => [
               ...[endpoint, `fal/${endpoint}`].flatMap((key) => [
                 { key },
                 { key: { startsWith: `${key}/` } },
@@ -306,7 +306,7 @@ export class ModelCatalogSeedService {
   }
 
   /**
-   * Manual cleanup, separate from terminal image retirement during deploy.
+   * Manual cleanup, separate from terminal generation retirement during deploy.
    * Two kinds of registry rows are reconciled:
    * - a catalog RETIRED row, always;
    * - any other catalog row seeded inactive, only while the stored row is
@@ -526,7 +526,7 @@ export class ModelCatalogSeedService {
     entry: ModelCatalogSeedEntry,
     existingRow: ExistingModelRow | null,
   ): Promise<boolean> {
-    if (!isRetiredImageModel(entry.key)) return false;
+    if (!isRetiredGenerationModel(entry.key)) return false;
     if (existingRow) return true;
     // tenant-scope-ignore: platform provider registration
     const alias = await this.prisma.model.findFirst({
@@ -543,19 +543,22 @@ export class ModelCatalogSeedService {
 
   // Even an inactive default occupies the unique slot. Install a missing
   // replacement without claiming the slot before the transaction.
-  private async hasRetiringImageDefault(): Promise<boolean> {
+  private async hasRetiringDefault(category: string): Promise<boolean> {
     // tenant-scope-ignore: platform category default only
     const pin = await this.prisma.model.findFirst({
       where: {
         AND: platformTenantProof(),
         organizationId: null,
-        category: 'image',
+        category,
         isDeleted: false,
         isDefault: true,
       },
       select: { key: true, endpoint: true },
     });
-    return isRetiredImageModel(pin?.key) || isRetiredImageModel(pin?.endpoint);
+    return (
+      isRetiredGenerationModel(pin?.key) ||
+      isRetiredGenerationModel(pin?.endpoint)
+    );
   }
 
   private async upsertEntry(
@@ -600,8 +603,10 @@ export class ModelCatalogSeedService {
       return 'unchanged';
     if (
       entry.isDefault &&
-      entry.category === 'image' &&
-      (await this.hasRetiringImageDefault())
+      (entry.category === 'image' ||
+        entry.category === 'video' ||
+        entry.category === 'text') &&
+      (await this.hasRetiringDefault(entry.category))
     ) {
       createData.isDefault = false;
     }

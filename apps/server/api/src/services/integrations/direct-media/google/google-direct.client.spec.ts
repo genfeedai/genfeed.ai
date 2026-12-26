@@ -43,12 +43,22 @@ describe('Google direct client', () => {
         .mockImplementation(async (_url, init) => {
           expect(started).toHaveBeenCalledTimes(1);
           expect(init?.method).toBe('POST');
-          return json({ name });
+          return json({
+            name,
+            steps: [
+              {
+                type: 'model_output',
+                content: [
+                  { type: 'video', mime_type: 'video/mp4', data: 'AA==' },
+                ],
+              },
+            ],
+          });
         });
       const result = new GoogleDirectClient(transport).submit(
         compileGoogleDirectRequest({
           ...input,
-          model: 'veo-3.1-generate-preview',
+          model: 'gemini-omni-1.2-flash',
           mode: 'text-to-video',
         }),
         { ...context, onProviderSubmissionStarted: started },
@@ -355,10 +365,9 @@ describe('Google direct client', () => {
       expect.objectContaining({ body: originalBody }),
     );
   });
-  it('submits Veo once and polls the exact operation with original credential', async () => {
+  it('recovers an existing operation with the original credential without a new submission', async () => {
     const transport = vi
       .fn<typeof fetch>()
-      .mockResolvedValueOnce(json({ name: operation }))
       .mockResolvedValueOnce(json({ done: false }))
       .mockResolvedValueOnce(
         json({
@@ -377,16 +386,11 @@ describe('Google direct client', () => {
         }),
       );
     const client = new GoogleDirectClient(transport);
-    const task = await client.submit(
-      compileGoogleDirectRequest({
-        ...input,
-        model: 'veo-3.1-generate-preview',
-        mode: 'text-to-video',
-      }),
-      context,
-    );
-    expect(task.kind).toBe('task');
-    if (task.kind !== 'task') throw new Error('expected task');
+    const task = {
+      externalId: operation,
+      model: 'veo-3.1-generate-preview',
+      pollingUrl: `https://generativelanguage.googleapis.com/v1beta/${operation}`,
+    };
     expect(await client.poll(task, context)).toEqual({ status: 'running' });
     expect(await client.poll(task, context)).toEqual({
       status: 'succeeded',
@@ -401,7 +405,7 @@ describe('Google direct client', () => {
     expect(await client.cancel(task, context)).toEqual({
       status: 'unsupported',
     });
-    expect(transport).toHaveBeenCalledTimes(3);
+    expect(transport).toHaveBeenCalledTimes(2);
   });
   it('redacts operation errors and rejects malformed media after submission as uncertain', async () => {
     const transport = vi

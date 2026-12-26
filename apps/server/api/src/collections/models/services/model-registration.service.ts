@@ -2,7 +2,7 @@ import { RetiredModelException } from '@api/helpers/exceptions/retired-model/ret
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
-  isRetiredImageModel,
+  isRetiredGenerationModel,
   KLING_45_OFFER,
 } from '@genfeedai/contracts/constants';
 import {
@@ -56,7 +56,7 @@ export class ModelRegistrationService {
   ): Promise<ModelDocument> {
     const model = await this.findVisibleModel(modelKey, organizationId);
 
-    if (isRetiredImageModel(modelKey))
+    if (isRetiredGenerationModel(modelKey))
       throw new RetiredModelException(modelKey, model?.label);
     if (!model) {
       throw new BadRequestException(`Unknown model: ${modelKey}`);
@@ -121,7 +121,7 @@ export class ModelRegistrationService {
   ): Promise<void> {
     const model = await this.findVisibleModel(modelKey, organizationId);
     if (
-      isRetiredImageModel(modelKey) ||
+      isRetiredGenerationModel(modelKey) ||
       model?.lifecycle === ModelLifecycle.RETIRED
     ) {
       throw new RetiredModelException(modelKey, model?.label);

@@ -13,7 +13,7 @@ type ThreadWhere = { id?: string; organizationId?: string };
 const scope = { organizationId: 'org-1', threadId: 'thread-1' };
 
 /** What Genfeed recommends for each choice; a test can move it forward. */
-function setup(modelChoices: unknown = {}) {
+function setup(modelChoices: unknown = {}, runtimeKey?: string) {
   const recommended: Record<string, string> = {
     'avatar:draft': 'avatar/draft',
     'conversation:quick': 'chat/quick',
@@ -31,7 +31,11 @@ function setup(modelChoices: unknown = {}) {
     agentThread: {
       findFirst: vi.fn(async ({ where }: { where: ThreadWhere }) =>
         where.id === 'thread-1' && where.organizationId === 'org-1'
-          ? { config: { modelChoices } }
+          ? {
+              config: { modelChoices },
+              runtimeKey,
+              requestedModel: 'meta/meta-llama-3.1-405b-instruct',
+            }
           : null,
       ),
     },
@@ -69,6 +73,15 @@ describe('ConversationModelChoiceService', () => {
       await expect(service.find(type, scope)).resolves.toBe(model);
     },
   );
+
+  it('keeps the existing conversation choice or policy default for a saved hosted runtime', async () => {
+    const { service } = setup({}, 'hosted/replicate');
+    await expect(service.find('conversation', scope)).resolves.toBeUndefined();
+    const picked = setup({ conversation: pick('quick') }, 'hosted/replicate');
+    await expect(picked.service.find('conversation', scope)).resolves.toBe(
+      'chat/quick',
+    );
+  });
 
   it('moves a choice to the newest recommended model and leaves an exact pick alone', async () => {
     const choices: ModelChoices = {

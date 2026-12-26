@@ -151,29 +151,28 @@ Content-Type: application/json
 }
 
 
-### Generate Video with OpenAI Sora
+### Generate Video with MiniMax H3
 POST {{apiBaseUrl}}/videos
 Authorization: Bearer {{bearerToken}}
 Content-Type: application/json
 
 {
   "text": "A futuristic city with flying cars and neon lights",
-  "model": "openai-sora-2",
-  "width": 1920,
-  "height": 1080,
+  "model": "minimax/h3",
+  "resolution": "768P",
   "duration": 5,
   "outputs": 1
 }
 
 
-### Generate Video with Google VEO
+### Generate Video with P-Video 2
 POST {{apiBaseUrl}}/videos
 Authorization: Bearer {{bearerToken}}
 Content-Type: application/json
 
 {
   "text": "Ocean waves crashing on a beach at golden hour",
-  "model": "google-veo-2",
+  "model": "prunaai/p-video-2",
   "width": 1280,
   "height": 720,
   "duration": 4

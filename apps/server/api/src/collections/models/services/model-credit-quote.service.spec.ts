@@ -22,6 +22,8 @@ describe('ModelCreditQuoteService', () => {
 
   it.each([
     ['fal', 'fal-ai/nano-banana/edit'],
+    ['replicate', 'google/veo-3'],
+    ['replicate', 'google/imagen-4'],
     ['replicate', 'google/nano-banana'],
     ['replicate', 'openai/gpt-image-2'],
   ])(

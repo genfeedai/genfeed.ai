@@ -17,7 +17,7 @@ webhook-signature: v1,test_signature_here
 
 {
   "id": "{{testExternalId}}",
-  "model": "google-imagen-3",
+  "model": "google/nano-banana-2.1",
   "version": "v1",
   "status": "succeeded",
   "output": "https://example.com/images/output.jpg",
@@ -35,7 +35,7 @@ webhook-signature: v1,test_signature_here
 
 {
   "id": "{{testExternalId}}",
-  "model": "google-imagen-4",
+  "model": "google/nano-banana-2.1",
   "version": "v1",
   "status": "succeeded",
   "output": [
@@ -60,7 +60,7 @@ webhook-signature: v1,test_signature_here
 
 {
   "id": "{{testExternalId}}",
-  "model": "google-veo-2",
+  "model": "prunaai/p-video-2",
   "version": "v1",
   "status": "succeeded",
   "output": "https://example.com/videos/output.mp4",
@@ -160,7 +160,7 @@ webhook-signature: v1,test_signature_here
 
 {
   "id": "pred_abc123",
-  "model": "google-imagen-3",
+  "model": "google/nano-banana-2.1",
   "status": "succeeded",
   "output": "https://example.com/images/metadata-output.jpg",
   "webhook_metadata": {
@@ -183,7 +183,7 @@ webhook-signature: v1,test_signature_here
 
 {
   "id": "{{testExternalId}}",
-  "model": "google-veo-2",
+  "model": "prunaai/p-video-2",
   "status": "failed",
   "error": "Content policy violation detected",
   "output": null
@@ -199,7 +199,7 @@ webhook-signature: v1,test_signature_here
 
 {
   "id": "{{testExternalId}}",
-  "model": "google-imagen-3",
+  "model": "google/nano-banana-2.1",
   "status": "error",
   "error": "System error occurred",
   "output": null
@@ -217,7 +217,7 @@ Content-Type: application/json
 
 {
   "id": "test_no_headers",
-  "model": "google-imagen-3",
+  "model": "google/nano-banana-2.1",
   "status": "succeeded",
   "output": "https://example.com/test.jpg"
 }
@@ -233,7 +233,7 @@ webhook-signature: v1,invalid_signature
 
 {
   "id": "test_invalid",
-  "model": "google-imagen-3",
+  "model": "google/nano-banana-2.1",
   "status": "succeeded",
   "output": "https://example.com/test.jpg"
 }

@@ -18,14 +18,13 @@ import {
 const UNSEEDED_PINNED_KEYS = [
   'cjwbw/demucs',
   'gemini-3.1-flash-image',
-  'gemini-omni-1.1-flash',
+  'gemini-omni-1.2-flash',
   'grok-imagine-image-2.0',
   'grok-imagine-video-1.5',
   'kling-v2',
   'mureka-9',
   'openai/whisper',
   'stability-ai/sdxl',
-  'veo-3.1-generate-preview',
   'victor-upmeet/whisperx',
 ];
 
@@ -88,6 +87,7 @@ describe('SYSTEM_MODEL_PINS', () => {
   it('finds keys by status', () => {
     const upgrade = getSystemModelKeysByStatus([SystemModelPinStatus.UPGRADE]);
     expect(upgrade).toContain('google/imagen-4');
+    expect(getSystemModelPins('gemini-omni-1.2-flash')).toHaveLength(1);
     expect(
       upgrade.every((key) => getSystemModelStatus(key) === 'upgrade'),
     ).toBe(true);

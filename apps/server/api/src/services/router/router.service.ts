@@ -48,7 +48,7 @@ import {
   hasNativeExtend,
   hasSourceVideoEdit,
   isModelChoiceType,
-  isRetiredImageModel,
+  isRetiredGenerationModel,
   isSavedChoice,
   type ModelChoiceType,
   readSavedChoice,
@@ -272,7 +272,7 @@ export class RouterService {
       // An explicit choice of a retired model stops here. It is never swapped
       // for another model; the user picks a new one.
       if (
-        isRetiredImageModel(key) ||
+        isRetiredGenerationModel(key) ||
         (model?.lifecycle === ModelLifecycle.RETIRED &&
           model.category === category)
       ) {

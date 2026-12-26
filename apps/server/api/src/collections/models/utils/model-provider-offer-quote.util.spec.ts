@@ -1181,6 +1181,8 @@ it('ranks H3 by expense while preserving the previous customer rate and native c
 
 it.each([
   'openai/gpt-image-1.5',
+  'google/veo-3-fast',
+  'openai/sora-2-pro',
   'fal-ai/gpt-image-2',
   'google/nano-banana',
   'fal-ai/nano-banana/edit',

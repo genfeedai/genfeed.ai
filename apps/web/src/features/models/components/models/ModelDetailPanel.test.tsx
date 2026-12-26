@@ -1,3 +1,4 @@
+import { SYSTEM_MODEL_PINS_CHECKED_ON } from '@genfeedai/contracts/constants';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -46,8 +47,8 @@ describe('ModelDetailPanel', () => {
           {
             category: 'image',
             id: 'model-1',
-            key: 'google/imagen-4',
-            label: 'Imagen 4',
+            key: 'google/nano-banana-2.1',
+            label: 'Nano Banana 2.1',
             provider: 'replicate',
           } as IModel
         }
@@ -56,9 +57,12 @@ describe('ModelDetailPanel', () => {
 
     const section = screen.getByTestId('model-system-use');
     expect(section).toHaveTextContent('System use');
-    expect(section).toHaveTextContent('Image skill fallback');
-    expect(section).toHaveTextContent('Upgrade');
-    expect(section).toHaveTextContent('Checked 2026-12-04 against:');
+    expect(section).toHaveTextContent('Slideshow slides');
+    expect(section).toHaveTextContent('Image skill');
+    expect(section).toHaveTextContent('Current');
+    expect(section).toHaveTextContent(
+      `Checked ${SYSTEM_MODEL_PINS_CHECKED_ON} against:`,
+    );
   });
 
   it('says so when the system pins the model nowhere', () => {

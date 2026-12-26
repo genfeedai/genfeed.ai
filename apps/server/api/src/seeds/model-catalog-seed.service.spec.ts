@@ -869,6 +869,20 @@ describe('ModelCatalogSeedService', () => {
     expect(call?.update).not.toHaveProperty('endpoint');
   });
 
+  it('leaves a registered video model in place for transactional retirement', async () => {
+    const key = 'google/veo-3';
+    prisma.model.findUnique.mockResolvedValue({
+      id: 'registered-video',
+      key,
+      lifecycle: ModelLifecycle.AVAILABLE,
+      isDefault: true,
+    });
+    await service.reconcileCatalog(
+      UNIFIED_MODEL_CATALOG.filter((row) => row.key === key),
+    );
+    expect(callForKey(key)).toBeUndefined();
+  });
+
   it('creates Retired rows and carries lifecycle forward without touching operator flags', async () => {
     const retiredEntry = UNIFIED_MODEL_CATALOG.find(
       (entry) => entry.lifecycle === ModelLifecycle.RETIRED,
@@ -952,7 +966,7 @@ describe('ModelCatalogSeedService', () => {
   describe('admin pin survives restarts (existing rows)', () => {
     it('never writes isDefault for a non-default catalog entry, even when its row already exists', async () => {
       const nonDefault = UNIFIED_MODEL_CATALOG.find(
-        (entry) => !entry.isDefault,
+        (entry) => !entry.isDefault && entry.isActive,
       );
       expect(nonDefault).toBeDefined();
 

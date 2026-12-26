@@ -59,7 +59,7 @@ export interface RunImageGenerationBriefResult {
 
 const IMAGE_TASK_MODEL_KEYS: Record<string, string> = {
   [ImageTaskModel.FAL]: MODEL_KEYS.FAL_FLUX_DEV,
-  [ImageTaskModel.IMAGEN4]: MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4,
+  [ImageTaskModel.NANO_BANANA_2_1]: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_1,
   [ImageTaskModel.LEONARDO]: MODEL_KEYS.LEONARDOAI,
   [ImageTaskModel.REPLICATE]: MODEL_KEYS.SDXL,
   [ImageTaskModel.SDXL]: MODEL_KEYS.SDXL,

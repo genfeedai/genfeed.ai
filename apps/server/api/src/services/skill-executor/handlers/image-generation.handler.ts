@@ -2,6 +2,7 @@ import { waitForReplicatePrediction } from '@api/collections/images/services/pro
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { ManagedInferenceProvider } from '@api/endpoints/v1/managed-inference/dto/managed-inference-request.dto';
 import { ManagedInferenceClientService } from '@api/endpoints/v1/managed-inference/managed-inference-client.service';
+import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
 import { ByokProviderFactoryService } from '@api/services/byok/byok-provider-factory.service';
 import { runImageGenerationBrief } from '@api/services/generation-brief';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
@@ -17,8 +18,11 @@ import type {
 import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
 import { ByokProvider, ImageTaskModel } from '@genfeedai/contracts';
 import {
+  ASPECT_RATIOS,
   isFlux2KleinAspectRatio,
+  isRetiredGenerationModel,
   MODEL_KEYS,
+  NANO_BANANA_DEFAULT_RESOLUTION,
 } from '@genfeedai/contracts/constants';
 import type { ByokResolutionResult } from '@genfeedai/contracts/interfaces';
 import { calculateAspectRatio } from '@genfeedai/helpers';
@@ -90,6 +94,11 @@ export class ImageGenerationHandler implements SkillHandler {
       throw new Error('image-generation requires a prompt');
     }
 
+    if (
+      typeof params.model === 'string' &&
+      isRetiredGenerationModel(params.model)
+    )
+      throw new RetiredModelException(params.model);
     const model =
       typeof params.model === 'string'
         ? (params.model as ImageTaskModel)
@@ -119,13 +128,32 @@ export class ImageGenerationHandler implements SkillHandler {
         context,
         this.leonardoImage(compiledPrompt, size),
       );
+    } else if (model === ImageTaskModel.NANO_BANANA_2_1) {
+      const key = MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_1;
+      await this.modelRegistrationService.assertNotRetired(
+        key,
+        context.organizationId,
+      );
+      const ratio = ASPECT_RATIOS.NANO_BANANA_2.find((value) => {
+        const [x, y] = value.split(':').map(Number);
+        return width > 0 && height > 0 && width * y === height * x;
+      });
+      if (!ratio) throw new Error('Unsupported image aspect ratio');
+      imageUrl = await this.generateImage(
+        context,
+        this.replicateImage(key, size, {
+          prompt: compiledPrompt,
+          aspect_ratio: ratio,
+          resolution: NANO_BANANA_DEFAULT_RESOLUTION[key],
+        }),
+      );
     } else if (
       model === ImageTaskModel.SDXL ||
-      model === ImageTaskModel.REPLICATE ||
-      model === ImageTaskModel.IMAGEN4
+      model === ImageTaskModel.REPLICATE
     ) {
-      const modelId = await this.resolveReplicateModelId(
-        model,
+      const modelId = 'stability-ai/sdxl:latest';
+      await this.modelRegistrationService.assertNotRetired(
+        modelId,
         context.organizationId,
       );
       imageUrl = await this.generateImage(
@@ -186,26 +214,6 @@ export class ImageGenerationHandler implements SkillHandler {
       skillSlug: 'image-generation',
       type: 'image',
     };
-  }
-
-  /**
-   * The Replicate model a task runs. A retired catalog model has no successor:
-   * it stops here, before the provider call and before the capacity fallback
-   * can swap in another model.
-   */
-  private async resolveReplicateModelId(
-    model: ImageTaskModel,
-    organizationId: string,
-  ): Promise<string> {
-    const modelId =
-      model === ImageTaskModel.IMAGEN4
-        ? MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4
-        : 'stability-ai/sdxl:latest';
-    await this.modelRegistrationService.assertNotRetired(
-      modelId,
-      organizationId,
-    );
-    return modelId;
   }
 
   private leonardoImage(prompt: string, size: ImageSize): SkillImageRequest {

@@ -3,7 +3,7 @@ import { type ModelSchema, modelSchema } from '@genfeedai/client/schemas';
 import { useCurrentUser } from '@genfeedai/contexts/user/user-context/user-context';
 import { ModalEnum, ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import {
-  MODEL_KEYS,
+  CLOUD_QUALITY_IMAGE_MODEL_KEY,
   MODEL_STRENGTHS,
   type ModelStrength,
 } from '@genfeedai/contracts/constants';
@@ -48,23 +48,16 @@ export default function ModalModel({
     [],
   );
 
-  const modelKeys = useMemo(
-    () => Object.values(MODEL_KEYS) as IModel['key'][],
-    [],
-  );
-
   const defaultModelValues = useMemo<ModelSchema>(
     () => ({
-      category: modelCategories[0] ?? ModelCategory.IMAGE,
+      category: ModelCategory.IMAGE,
       cost: 0,
       description: '',
-      key:
-        modelKeys[0] ??
-        (MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4_FAST as IModel['key']),
+      key: CLOUD_QUALITY_IMAGE_MODEL_KEY as IModel['key'],
       label: '',
-      provider: modelProviders[0] ?? ModelProvider.REPLICATE,
+      provider: ModelProvider.REPLICATE,
     }),
-    [modelCategories, modelKeys, modelProviders],
+    [],
   );
 
   // The list shown is the one read from the provider; sending it back would

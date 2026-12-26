@@ -305,7 +305,7 @@ describe('AgentPanel', () => {
     expect(screen.getByText('Cloud')).toBeInTheDocument();
     expect(
       screen.getAllByRole('menuitemradio').map((item) => item.textContent),
-    ).toEqual(['Default', 'Genfeed', 'OpenRouter', 'Replicate']);
+    ).toEqual(['Default', 'Genfeed', 'OpenRouter']);
     expect(screen.queryByText('This computer')).toBeNull();
   });
 

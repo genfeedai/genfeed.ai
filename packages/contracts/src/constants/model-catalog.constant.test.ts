@@ -929,8 +929,6 @@ describe('model version lifecycle', () => {
   it('flags older media versions Legacy without a successor', () => {
     for (const key of [
       MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDREAM_4_5,
-      MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3,
-      MODEL_KEYS.REPLICATE_GOOGLE_VEO_3,
       MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_1,
       MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3_FAST,
     ]) {
@@ -944,6 +942,8 @@ describe('model version lifecycle', () => {
   it('retires models the provider no longer serves', () => {
     for (const key of [
       MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V1_6_PRO,
+      MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3,
+      MODEL_KEYS.REPLICATE_GOOGLE_VEO_3,
       MODEL_KEYS.REPLICATE_META_LLAMA_3_1_405B_INSTRUCT,
       MODEL_KEYS.REPLICATE_DEEPSEEK_AI_DEEPSEEK_R1,
       MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO,

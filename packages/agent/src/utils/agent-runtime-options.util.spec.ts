@@ -65,7 +65,6 @@ describe('buildAgentRuntimeCatalog', () => {
       '',
       'hosted/genfeed',
       'hosted/openrouter',
-      'hosted/replicate',
     ]);
     expect(catalog.localToolSummary).toBe(
       'No local CLI agent found on this computer',
@@ -114,7 +113,6 @@ describe('buildAgentRuntimeCatalog', () => {
       'local/codex-cli',
       'hosted/genfeed',
       'hosted/openrouter',
-      'hosted/replicate',
     ]);
     expect(catalog.options[1]?.hint).toBe(
       'Runs on your Claude Code subscription — no Genfeed credits',
@@ -336,6 +334,18 @@ describe('resolveDesktopCliRuntimeBlocker', () => {
 
 describe('resolveThreadRuntimeOption', () => {
   const catalog = buildAgentRuntimeCatalog({ desktopTools: DESKTOP_TOOLS });
+
+  it('shows Auto for saved hosted metadata and omits the retired picker entry', () => {
+    expect(catalog.options.map((option) => option.key)).not.toContain(
+      'hosted/replicate',
+    );
+    expect(
+      resolveThreadRuntimeOption({
+        catalog,
+        thread: { runtimeKey: 'hosted/replicate' },
+      }),
+    ).toMatchObject({ key: '', requestedModel: '' });
+  });
 
   it('resolves by runtimeKey, then falls back to Auto', () => {
     expect(

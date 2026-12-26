@@ -8,6 +8,17 @@ import { ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('runImageGenerationBrief', () => {
+  it('records the current provider key for the Google skill option', () => {
+    const result = runImageGenerationBrief({
+      model: 'nano-banana-2.1',
+      height: 1024,
+      width: 1024,
+      objective: 'sunrise',
+      surface: 'agent_skill',
+    });
+    expect(result.evidence.modelKey).toBe('google/nano-banana-2.1');
+  });
+
   it('stamps the originating surface on compiled evidence (#3469)', () => {
     const result = runImageGenerationBrief({
       height: 1080,

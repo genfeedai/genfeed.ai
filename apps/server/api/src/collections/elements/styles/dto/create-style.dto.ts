@@ -1,5 +1,8 @@
 import { PlatformElementDto } from '@api/shared/dto/element/platform-element.dto';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  CLOUD_QUALITY_IMAGE_MODEL_KEY,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsArray, IsEnum, IsOptional } from 'class-validator';
 
@@ -8,7 +11,7 @@ export class CreateElementStyleDto extends PlatformElementDto {
     description: 'Array of model keys this style applies to',
     enum: Object.values(MODEL_KEYS),
     enumName: 'ModelKey',
-    example: [MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3, MODEL_KEYS.LEONARDOAI],
+    example: [CLOUD_QUALITY_IMAGE_MODEL_KEY],
     isArray: true,
     required: false,
   })
