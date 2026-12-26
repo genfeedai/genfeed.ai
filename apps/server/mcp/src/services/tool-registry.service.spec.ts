@@ -1609,18 +1609,22 @@ describe('ToolRegistryService', () => {
           key === 'GENFEEDAI_CDN_URL' ? 'https://media.example.com' : undefined,
       } as unknown as ConfigService,
     );
-    const result = (await custom.handleResourceRead({
+    const result = await custom.handleResourceRead({
       uri: McpResourceUri.CONTENT_CARDS,
-    })) as {
-      contents: { _meta: { ui: { csp: { resourceDomains: string[] } } } }[];
-    };
+    });
 
-    expect(result.contents[0]._meta.ui.csp.resourceDomains).toEqual(
-      expect.arrayContaining([
-        'https://cdn.genfeed.ai',
-        'https://media.example.com',
-      ]),
-    );
+    expect(result.contents[0]).toMatchObject({
+      _meta: {
+        ui: {
+          csp: {
+            resourceDomains: expect.arrayContaining([
+              'https://cdn.genfeed.ai',
+              'https://media.example.com',
+            ]),
+          },
+        },
+      },
+    });
   });
 
   it('handleResourceRead returns org analytics', async () => {
