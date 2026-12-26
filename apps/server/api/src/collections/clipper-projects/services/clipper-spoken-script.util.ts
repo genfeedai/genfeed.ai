@@ -1,4 +1,4 @@
-import type { TranscriptSegment } from '@api/services/whisper/transcript-segment.util';
+import type { TranscriptSegment } from './clip-srt.util';
 
 const EDGE_NON_WORD_PATTERN = /^[^a-z0-9']+|[^a-z0-9']+$/g;
 const NON_ALPHANUMERIC_CHARS_PATTERN = /[^a-z0-9\s]/g;

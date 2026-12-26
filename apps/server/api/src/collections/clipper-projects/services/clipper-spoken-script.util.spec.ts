@@ -1,4 +1,4 @@
-import type { TranscriptSegment } from '@api/services/whisper/transcript-segment.util';
+import type { TranscriptSegment } from './clip-srt.util';
 import { buildSpokenScript } from './clipper-spoken-script.util';
 
 describe('buildSpokenScript', () => {

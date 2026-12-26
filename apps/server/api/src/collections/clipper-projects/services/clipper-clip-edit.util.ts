@@ -1,6 +1,8 @@
-import { generateClipSrt } from '@api/collections/clipper-projects/services/clip-srt.util';
+import {
+  generateClipSrt,
+  type TranscriptSegment,
+} from '@api/collections/clipper-projects/services/clip-srt.util';
 import { isTerminalClipStatus } from '@api/collections/clipper-shared/clipper-terminal-contract.util';
-import type { TranscriptSegment } from '@api/services/whisper/transcript-segment.util';
 import {
   CLIPPER_CLIP_CONTEXT_LIMITS,
   CLIPPER_CLIP_EDIT_LIMITS,

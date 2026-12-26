@@ -4,6 +4,8 @@ import {
   toTranscriptSegment,
 } from '@api/services/whisper/transcript-segment.util';
 
+export type { TranscriptSegment } from '@api/services/whisper/transcript-segment.util';
+
 const WHITESPACE_RUN_PATTERN = /\s+/;
 const PHRASE_END_PUNCTUATION_PATTERN = /[.!?,;:]$/;
 

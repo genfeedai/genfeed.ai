@@ -13,7 +13,6 @@ import {
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
 import { AvatarVideoService } from '@api/services/avatar-video/avatar-video.service';
-import type { TranscriptSegment } from '@api/services/whisper/transcript-segment.util';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { videoGenerationBriefSchema } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
 import type { AvatarRenderQuality } from '@genfeedai/contracts/constants';
@@ -29,7 +28,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
-import { generateClipSrt } from './clip-srt.util';
+import { generateClipSrt, type TranscriptSegment } from './clip-srt.util';
 import {
   buildClipperGenerationWorkflowDefinition,
   CLIPPER_GENERATION_WORKFLOW_ID,
