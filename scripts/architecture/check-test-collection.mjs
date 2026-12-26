@@ -618,24 +618,26 @@ export function loadVitestCollectors(rootDir) {
   const configFiles = listVitestConfigFiles(rootDir);
   const referenced = listReferencedVitestConfigFiles(rootDir, configFiles);
 
-  return configFiles
-    .filter((configFile) => referenced.has(configFile))
-    .map((configFile) => ({
-      configFile,
-      source: readFileSync(path.join(rootDir, configFile), 'utf8'),
-    }))
-    // A config with `projects` runs those projects and no files of its own.
-    // Giving it the default include would mark every test in the repo collected.
-    .filter(({ source }) => !VITEST_PROJECTS_KEY_PATTERN.test(source))
-    .map(({ configFile, source }) => {
-      const globs = extractVitestTestGlobs(source);
-      return {
-        id: configFile,
-        root: path.posix.dirname(configFile.replaceAll('\\', '/')),
-        includes: globs.includes,
-        excludes: globs.excludes,
-      };
-    });
+  return (
+    configFiles
+      .filter((configFile) => referenced.has(configFile))
+      .map((configFile) => ({
+        configFile,
+        source: readFileSync(path.join(rootDir, configFile), 'utf8'),
+      }))
+      // A config with `projects` runs those projects and no files of its own.
+      // Giving it the default include would mark every test in the repo collected.
+      .filter(({ source }) => !VITEST_PROJECTS_KEY_PATTERN.test(source))
+      .map(({ configFile, source }) => {
+        const globs = extractVitestTestGlobs(source);
+        return {
+          id: configFile,
+          root: path.posix.dirname(configFile.replaceAll('\\', '/')),
+          includes: globs.includes,
+          excludes: globs.excludes,
+        };
+      })
+  );
 }
 
 /**
