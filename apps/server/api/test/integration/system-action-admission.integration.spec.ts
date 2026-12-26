@@ -139,7 +139,14 @@ const catalogChildIds = new Set(
   catalogConfigs.flatMap(({ parameters }) => parameters?.childWorkflowId ?? []),
 );
 /** Run inputs some catalog workflows require from the person starting them. */
-const inputValues = { postId: 'post', query: 'query', sourceId: 'source' };
+const inputValues = {
+  credentialId: 'credential',
+  operationId: 'operation',
+  postId: 'post',
+  query: 'query',
+  scopeKey: 'scope',
+  sourceId: 'source',
+};
 
 function actionNode(
   actionId: string,
