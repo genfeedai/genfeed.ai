@@ -675,7 +675,7 @@ describe.skipIf(!connectionString)(
     it('exports only the assigned brand’s posts and gains when no brand is selected', async () => {
       const service = new AnalyticsExportService(
         new PostsService(db(), logger, {} as never),
-        db(),
+        analytics(),
       );
       const download = () =>
         service.exportData('csv', ['id', 'views', 'likes'], {

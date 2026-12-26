@@ -6,7 +6,9 @@ import {
 } from '@api/action-origin/youtube-app-only.testing';
 import { normalizePostDocument } from '@api/collections/posts/services/post-document-projection.util';
 import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
+import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import { AnalyticsExportService } from '@api/endpoints/analytics/analytics-export.service';
+import { Prisma } from '@genfeedai/prisma';
 import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 
 describe('AnalyticsExportService', () => {
@@ -32,7 +34,7 @@ describe('AnalyticsExportService', () => {
   const $queryRaw = vi.fn();
   const service = new AnalyticsExportService(
     { findAll } as never,
-    { $queryRaw } as never,
+    new AnalyticsService({ $queryRaw } as never, {} as never, {} as never),
   );
 
   beforeEach(() => {
@@ -51,18 +53,18 @@ describe('AnalyticsExportService', () => {
     }));
     $queryRaw.mockResolvedValue([
       {
-        postId: published.id,
+        post_id: published.id,
         platform: 'INSTAGRAM',
-        totalViews: 123n,
-        totalLikes: 12n,
-        totalComments: 3n,
+        total_views: 123n,
+        total_likes: 12n,
+        total_comments: 3n,
       },
       {
-        postId: published.id,
+        post_id: published.id,
         platform: 'TWITTER',
-        totalViews: 900n,
-        totalLikes: 42n,
-        totalComments: 6n,
+        total_views: 900n,
+        total_likes: 42n,
+        total_comments: 6n,
       },
     ]);
 
@@ -104,7 +106,8 @@ describe('AnalyticsExportService', () => {
       ],
     });
     expect(findAll.mock.calls[0][1].limit).toBe(5000);
-    const query = $queryRaw.mock.calls[0][0];
+    const [strings, ...params] = $queryRaw.mock.calls[0];
+    const query = Prisma.sql(strings, ...params);
     expect(query.sql).toContain('FROM post_gains');
     expect(query.values).toEqual(
       expect.arrayContaining([
@@ -113,6 +116,7 @@ describe('AnalyticsExportService', () => {
         'INSTAGRAM',
         ['brand-1'],
         ['post-1'],
+        ['INSTAGRAM'],
         range.gte,
         range.lte,
       ]),
@@ -122,11 +126,11 @@ describe('AnalyticsExportService', () => {
   it('keeps unavailable metrics blank and measured zeroes numeric', async () => {
     $queryRaw.mockResolvedValue([
       {
-        postId: 'post-1',
+        post_id: 'post-1',
         platform: 'INSTAGRAM',
-        totalViews: null,
-        totalLikes: 0n,
-        totalComments: 0n,
+        total_views: null,
+        total_likes: 0n,
+        total_comments: 0n,
       },
     ]);
     expect(

@@ -4,16 +4,13 @@ import {
 } from '@api/action-origin/youtube-app-only.policy';
 import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { PostsService } from '@api/collections/posts/services/posts.service';
-import { analyticsPostPeriodSql } from '@api/endpoints/analytics/analytics-period-sql';
+import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   fromPrismaCredentialPlatform,
   toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
-import { Prisma } from '@genfeedai/prisma';
-import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import {
@@ -40,16 +37,12 @@ export interface AnalyticsExportScope {
   readonly startDate?: string;
 }
 
-interface PostGains {
-  platform: string;
-  postId: string;
-  totalViews: bigint | null;
-  totalLikes: bigint | null;
-  totalComments: bigint | null;
-}
-
-function counter(value: bigint | null | undefined): number | undefined {
-  return value == null ? undefined : Number(value);
+function exportPlatform(post: ExportPostData): string {
+  return (
+    post.platform ??
+    fromPrismaCredentialPlatform(post.credential?.platform) ??
+    ''
+  );
 }
 
 @Traced()
@@ -57,7 +50,7 @@ function counter(value: bigint | null | undefined): number | undefined {
 export class AnalyticsExportService {
   constructor(
     private readonly postsService: PostsService,
-    private readonly prisma: PrismaService,
+    private readonly analytics: AnalyticsService,
   ) {}
 
   @LogMethod({ level: 'log', logEnd: true, logError: true, logStart: true })
@@ -122,35 +115,39 @@ export class AnalyticsExportService {
       (post) => post.credential?.platform,
     );
 
-    const gains =
-      includeMetrics && docs.length
-        ? await this.readPeriodGains(
-            scope,
-            range,
-            docs.map((post) => post.id),
-          )
-        : new Map<string, PostGains>();
+    const gains = includeMetrics
+      ? await this.analytics.getPostPeriodGains({
+          organizationId: scope.organizationId,
+          brandId: scope.brandId,
+          platform: scope.platform,
+          startDate: range.gte ?? new Date(0),
+          endDate: range.lte ?? new Date(),
+          destinations: new Map(
+            docs.map((post) => {
+              const platform = exportPlatform(post);
+              return [
+                post.id,
+                toPrismaCredentialPlatform(platform) ?? platform,
+              ];
+            }),
+          ),
+        })
+      : undefined;
 
     return docs.map((pub) => {
-      const platform =
-        pub.platform ??
-        fromPrismaCredentialPlatform(pub.credential?.platform) ??
-        '';
-      const stats = gains.get(
-        `${pub.id}:${toPrismaCredentialPlatform(platform) ?? platform}`,
-      );
+      const stats = gains?.get(pub.id);
 
       return {
-        comments: counter(stats?.totalComments),
+        comments: stats?.comments,
         createdAt: pub.createdAt,
         description: pub.description,
         extension: pub.metadata?.extension || '',
         id: pub.id,
         isRepeat: pub.isRepeat,
-        likes: counter(stats?.totalLikes),
+        likes: stats?.likes,
         maxRepeats: pub.maxRepeats || 0,
         model: pub.metadata?.model || '',
-        platform,
+        platform: exportPlatform(pub),
         publicationDate: pub.publicationDate ?? pub.publishedAt,
         repeatCount: pub.repeatCount || 0,
         repeatFrequency: pub.repeatFrequency || '',
@@ -163,7 +160,7 @@ export class AnalyticsExportService {
         updatedAt: pub.updatedAt,
         videoDescription: pub.metadata?.description || '',
         videoLabel: pub.metadata?.label || pub.label || '',
-        views: counter(stats?.totalViews),
+        views: stats?.views,
       };
     });
   }
@@ -198,38 +195,6 @@ export class AnalyticsExportService {
       ...(startDate ? { gte: startDate } : {}),
       ...(endDate ? { lte: endDate } : {}),
     };
-  }
-
-  // Use the same baseline, counter resets and duplicate handling as Top Content.
-  // Limit the result after identity resolution so a duplicate can supply a baseline.
-  private async readPeriodGains(
-    scope: AnalyticsExportScope,
-    range: Record<string, Date>,
-    postIds: string[],
-  ): Promise<Map<string, PostGains>> {
-    const period = analyticsPostPeriodSql({
-      startDate: range.gte ?? new Date(0),
-      endDate: range.lte ?? new Date(),
-      platformFilter: scope.platform
-        ? Prisma.sql`AND "platform"::text = ${toPrismaCredentialPlatform(scope.platform) ?? scope.platform}`
-        : Prisma.empty,
-      orgFilter: Prisma.sql`AND "organizationId" = ${scope.organizationId}`,
-      brandFilter: scope.brandId
-        ? Prisma.sql`AND "brandId" = ${scope.brandId}`
-        : Prisma.empty,
-    });
-    const query = Prisma.sql`
-        ${period}
-        SELECT g."postId", g.platform, g."totalViews", g."totalLikes", g."totalComments"
-        FROM post_gains g
-        WHERE g."postId" = ANY(${postIds}::text[])
-      `;
-    // The shared period query applies brandLimitSql to observations even when
-    // no brand was selected. The post IDs also come from a brand-limited read.
-    const rows = await runHandledRawSql('brand-filtered', () =>
-      this.prisma.$queryRaw<PostGains[]>(query),
-    );
-    return new Map(rows.map((row) => [`${row.postId}:${row.platform}`, row]));
   }
 
   private generateCsv(data: ProcessedExportData[], fields: string[]): string {
