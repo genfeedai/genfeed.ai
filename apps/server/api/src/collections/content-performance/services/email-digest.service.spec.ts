@@ -125,6 +125,7 @@ describe('EmailDigestService durable delivery', () => {
       accountType: OrganizationCategory.EXPERT,
       label: 'Test org',
       slug: 'test-org',
+      userId: 'owner-1',
     });
     getWeeklySummary.mockResolvedValue({
       ...summary,
