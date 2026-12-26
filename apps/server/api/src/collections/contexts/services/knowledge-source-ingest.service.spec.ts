@@ -1,4 +1,5 @@
 import { KnowledgeRecordsService } from '@api/collections/contexts/services/knowledge-records.service';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 
 vi.mock(
@@ -491,5 +492,34 @@ describe('KnowledgeSourceIngestService', () => {
 
     expect(prisma.knowledgeCaptureRequest.updateMany).not.toHaveBeenCalled();
     expect(prisma.knowledgeSourceRefreshRun.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('knowledge.source.load contract', () => {
+  it('passes a video capture with its transcript options to the next step', async () => {
+    const { service } = buildService(
+      versionRow({
+        payload: {
+          isTranscriptGenerationAllowed: true,
+          referenceUrl: 'https://example.com/video.mp4',
+          transcriptUrl: 'https://example.com/video.vtt',
+        },
+        source: {
+          ...versionRow().source,
+          kind: KnowledgeSourceKind.VIDEO,
+        },
+      }),
+    );
+
+    const state = await service.loadSource(request);
+
+    expect(state.version).toMatchObject({
+      isTranscriptGenerationAllowed: true,
+      transcriptUrl: 'https://example.com/video.vtt',
+    });
+    actionContractFor('knowledge.source.load').validateOutput(state);
+    actionContractFor('knowledge.source.mark-processing').validateInput({
+      state,
+    });
   });
 });

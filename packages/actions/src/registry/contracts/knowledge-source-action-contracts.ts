@@ -61,8 +61,10 @@ const VERSION = closedObjectSchema(
   {
     id: STRING_SCHEMA,
     isCurrent: BOOLEAN_SCHEMA,
+    isTranscriptGenerationAllowed: BOOLEAN_SCHEMA,
     referenceUrl: STRING_SCHEMA,
     text: STRING_SCHEMA,
+    transcriptUrl: STRING_SCHEMA,
     version: NUMBER_SCHEMA,
   },
   ['id', 'isCurrent', 'version'],
