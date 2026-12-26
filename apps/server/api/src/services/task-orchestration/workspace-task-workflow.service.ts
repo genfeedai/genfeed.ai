@@ -326,11 +326,13 @@ export class WorkspaceTaskWorkflowService implements OnModuleInit {
     );
     const generation: FacecamState['generation'] = {
       ...(input.avatarRef
-        ? { avatarRef: input.avatarRef }
+        ? { avatarRef: heyGenAvatarCandidateSchema.parse(input.avatarRef) }
         : hasExplicitAvatar
           ? { avatarId: input.heygenAvatarId }
           : {}),
-      ...(input.voiceRef ? { voiceRef: input.voiceRef } : {}),
+      ...(input.voiceRef
+        ? { voiceRef: savedVoiceRefSchema.parse(input.voiceRef) }
+        : {}),
       text: input.request,
       useIdentity: !hasExplicitAvatar || !hasExplicitVoice,
     };

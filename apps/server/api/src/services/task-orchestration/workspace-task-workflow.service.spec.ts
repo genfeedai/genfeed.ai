@@ -3,6 +3,7 @@ import {
   WORKSPACE_TASK_ACTION_IDS,
   WORKSPACE_TASK_WORKFLOW_DEFINITIONS,
 } from '@api/services/task-orchestration/workspace-task-workflow-definition';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 
 describe('WorkspaceTaskWorkflowService', () => {
   it('registers every task action and immutable graph', () => {
@@ -32,6 +33,56 @@ describe('WorkspaceTaskWorkflowService', () => {
     expect(runner.registerWorkflow).toHaveBeenCalledTimes(
       WORKSPACE_TASK_WORKFLOW_DEFINITIONS.length,
     );
+  });
+
+  it('passes saved avatar and voice selections through the facecam contracts', async () => {
+    const runner = { registerAction: vi.fn(), registerWorkflow: vi.fn() };
+    const service = new WorkspaceTaskWorkflowService(
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      runner as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    service.onModuleInit();
+    const prepare = runner.registerAction.mock.calls.find(
+      ([id]) => id === WORKSPACE_TASK_ACTION_IDS.FACECAM_PREPARE,
+    )?.[1];
+    const request = {
+      avatarRef: {
+        label: 'Studio look',
+        lookId: 'look-1',
+        ownership: 'private',
+        preview: null,
+        provider: 'heygen',
+        source: 'heygen-look',
+        version: 1,
+      },
+      organizationId: 'org-1',
+      request: 'Say hello',
+      taskId: 'task-1',
+      userId: 'user-1',
+      voiceRef: {
+        externalVoiceId: 'voice-1',
+        provider: 'HEYGEN',
+        source: 'catalog',
+      },
+    };
+
+    const state = await prepare({ input: { request } });
+
+    expect(state.generation).toMatchObject({
+      avatarRef: { lookId: 'look-1' },
+      voiceRef: { externalVoiceId: 'voice-1' },
+    });
+    actionContractFor('workspace.task.facecam.prepare').validateOutput(state);
+    actionContractFor('workspace.task.facecam.record-start').validateInput({
+      request,
+      state,
+    });
   });
 
   it('runs each agent subtask in its own thread', async () => {
