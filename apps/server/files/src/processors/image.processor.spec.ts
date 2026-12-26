@@ -5,7 +5,7 @@ import type { FilesKenBurnsEffectService } from '@files/services/files/ken-burns
 import type { FilesSplitScreenService } from '@files/services/files/split/files-split-screen.service';
 import type { WebSocketService } from '@files/services/websocket/websocket.service';
 import type { ImageJobData } from '@files/shared/interfaces/job.interface';
-import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Job } from 'bullmq';
 
 type MockJob = {

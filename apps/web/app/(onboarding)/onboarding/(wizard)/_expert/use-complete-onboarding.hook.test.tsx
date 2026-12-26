@@ -3,6 +3,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CompleteOnboardingOptions } from '@/features/onboarding/props/complete-onboarding.props';
+import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
 import { useCompleteOnboarding } from './use-complete-onboarding.hook';
 
 const mocks = vi.hoisted(() => ({
@@ -85,7 +86,7 @@ describe('useCompleteOnboarding', () => {
     mocks.settings = undefined;
     mocks.flags = {};
     mocks.billing = false;
-    localStorage.setItem('gf_onboarding_brand_domain', 'acme.co');
+    localStorage.setItem(ONBOARDING_STORAGE_KEYS.brandDomain, 'acme.co');
   });
   afterEach(() => vi.unstubAllGlobals());
 
@@ -94,7 +95,9 @@ describe('useCompleteOnboarding', () => {
     const { result } = renderHook(() => useCompleteOnboarding());
     await expect(result.current()).rejects.toThrow('network');
     expect(mocks.reload).not.toHaveBeenCalled();
-    expect(localStorage.getItem('gf_onboarding_brand_domain')).toBe('acme.co');
+    expect(localStorage.getItem(ONBOARDING_STORAGE_KEYS.brandDomain)).toBe(
+      'acme.co',
+    );
   });
   it('does not leave onboarding without authentication', async () => {
     mocks.token = null;
@@ -112,7 +115,9 @@ describe('useCompleteOnboarding', () => {
   it('marks the user as onboarded and clears the saved answers', async () => {
     await finish();
     expect(mocks.patch).toHaveBeenCalledWith({ isOnboardingCompleted: true });
-    expect(localStorage.getItem('gf_onboarding_brand_domain')).toBeNull();
+    expect(
+      localStorage.getItem(ONBOARDING_STORAGE_KEYS.brandDomain),
+    ).toBeNull();
   });
   it('falls back to the Agent homepage when the brand slugs are not known yet', async () => {
     expect(await finish({ isLandingOnDrafts: true })).toEqual([
