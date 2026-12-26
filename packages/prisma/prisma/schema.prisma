@@ -3418,6 +3418,9 @@ learningCheckpoints ContentLearningCheckpoint[]
   // Next time the hourly producer may enqueue this post. Default now() so a
   // newly published row is due on the next tick without a publish-path write.
   analyticsNextCollectAt         DateTime           @default(now())
+  // Failed collections in a row, not counting account failures. Each one makes
+  // the next wait longer; a collection that works sets it back to 0.
+  analyticsFailureCount          Int                @default(0)
   retryCount                     Int                @default(0)
   lastAttemptAt                  DateTime?
   targetSettings                 Json               @default("{}")

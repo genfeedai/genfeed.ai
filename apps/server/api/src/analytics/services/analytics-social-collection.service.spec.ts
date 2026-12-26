@@ -10,7 +10,6 @@ import type {
   ServerInstagramAnalytics,
   ServerLogger,
   ServerPostAnalytics,
-  ServerPosts,
 } from '@api/server.dependencies';
 import { CredentialPlatform, Platform } from '@genfeedai/contracts';
 import type { ServerAnalyticsCollectionState } from '@genfeedai/contracts/interfaces';
@@ -36,9 +35,6 @@ function createHarness() {
     processTwitterAnalytics: vi.fn().mockResolvedValue(undefined),
     processYouTubeAnalytics: vi.fn().mockResolvedValue(undefined),
   } satisfies ServerPostAnalytics;
-  const posts = {
-    patch: vi.fn().mockResolvedValue(undefined),
-  } satisfies ServerPosts;
   const collectionState = {
     markFailed: vi.fn().mockResolvedValue(undefined),
     markFailedBatch: vi.fn().mockResolvedValue(undefined),
@@ -77,7 +73,6 @@ function createHarness() {
     socialAnalytics,
     socialAnalytics,
     postAnalytics,
-    posts,
     collectionState,
     credentials,
     logger,
@@ -90,7 +85,6 @@ function createHarness() {
     credentials,
     findOne,
     postAnalytics,
-    posts,
     service,
     socialAnalytics,
   };
@@ -180,7 +174,6 @@ describe('AnalyticsSocialCollectionService', () => {
         expect(process).not.toHaveBeenCalled();
       expect(h.collectionState.markFailed).not.toHaveBeenCalled();
       expect(h.collectionState.markReady).not.toHaveBeenCalled();
-      expect(h.posts.patch).not.toHaveBeenCalled();
       expect(h.accountSnapshots.upsertDailySnapshot).not.toHaveBeenCalled();
     },
   );
@@ -217,7 +210,6 @@ describe('AnalyticsSocialCollectionService', () => {
       );
       expect(h.collectionState.markFailed).not.toHaveBeenCalled();
       expect(h.collectionState.markReady).not.toHaveBeenCalled();
-      expect(h.posts.patch).not.toHaveBeenCalled();
     });
 
     it('proves the login with the account the post was published from', async () => {
@@ -407,16 +399,11 @@ describe('AnalyticsSocialCollectionService', () => {
     );
   });
 
-  it.each([
-    ['keeps measuring a post whose account login expired', 401, []],
-    [
-      'stops measuring a post the provider rejects',
-      422,
-      [['post-1', { isAnalyticsEnabled: false }]],
-    ],
-  ])('%s', async (_name, status, patches) => {
+  it('records a rejection as a failure to retry, not the end of the post', async () => {
     const harness = createHarness();
-    const error = Object.assign(new Error('provider rejected'), { status });
+    const error = Object.assign(new Error('provider rejected'), {
+      status: 422,
+    });
     vi.mocked(harness.socialAnalytics.getMediaAnalytics).mockRejectedValue(
       error,
     );
@@ -425,8 +412,10 @@ describe('AnalyticsSocialCollectionService', () => {
       harness.service.collect(input(), analyticsCollectionAuthorizationFixture),
     ).rejects.toBe(error);
 
-    expect(harness.collectionState.markFailed).toHaveBeenCalled();
-    expect(harness.posts.patch.mock.calls).toEqual(patches);
+    expect(harness.collectionState.markFailed).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'post-1' }),
+      expect.objectContaining({ isRetryable: true }),
+    );
   });
 
   it('rejects batch-shaped inputs at the action boundary', async () => {

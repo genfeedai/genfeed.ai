@@ -10,7 +10,6 @@ import {
 } from '@api/analytics/analytics-collection-authorization';
 import {
   attributionFailureFor,
-  isAnalyticsAccountFailure,
   resolveAnalyticsCollectionCredential,
 } from '@api/analytics/analytics-collection-credential';
 import {
@@ -31,7 +30,6 @@ import {
   type ServerInstagramAnalytics,
   type ServerLogger,
   type ServerPostAnalytics,
-  type ServerPosts,
   type ServerRemovalAwareAnalytics,
   type ServerSocialAnalytics,
 } from '@api/server.dependencies';
@@ -64,8 +62,6 @@ export class AnalyticsSocialCollectionService {
     private readonly pinterestService: ServerSocialAnalytics,
     @Inject(SERVER_TOKENS.postAnalytics)
     private readonly postAnalyticsService: ServerPostAnalytics,
-    @Inject(SERVER_TOKENS.posts)
-    private readonly postsService: ServerPosts,
     @Inject(SERVER_TOKENS.analyticsCollectionState)
     private readonly analyticsCollectionState: ServerAnalyticsCollectionState,
     @Inject(SERVER_TOKENS.credentials)
@@ -126,10 +122,6 @@ export class AnalyticsSocialCollectionService {
         this.target(data.attemptKey, post),
         failure,
       );
-      if (!failure.isRetryable && !isAnalyticsAccountFailure(failure.code)) {
-        await admitAnalyticsCollection(authorization);
-        await this.postsService.patch(post.id, { isAnalyticsEnabled: false });
-      }
       throw error;
     }
   }

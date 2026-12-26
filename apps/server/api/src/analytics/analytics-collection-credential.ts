@@ -38,17 +38,6 @@ export function isAnalyticsAttributionFailure(code: string): boolean {
   );
 }
 
-/**
- * The account is the problem, not the post: reconnecting it makes the post
- * measurable again, so the post must never be switched off for it.
- */
-export function isAnalyticsAccountFailure(code: string): boolean {
-  return (
-    code === ANALYTICS_AUTHENTICATION_FAILED_CODE ||
-    isAnalyticsAttributionFailure(code)
-  );
-}
-
 /** Failures that connecting the post's account can resolve. */
 export const RECONNECT_RESOLVED_FAILURE_CODES = [
   ANALYTICS_AUTHENTICATION_FAILED_CODE,
