@@ -1218,7 +1218,9 @@ describe('SocialInboxService', () => {
       await seedThread(context.service, { brandId: 'brand-2', id: 'c' });
       context.notificationsPublisher.emit.mockClear();
 
-      await context.service.markAllConversationsRead(scope);
+      await context.service.markAllConversationsRead(scope, {
+        allBrands: true,
+      });
 
       const audiences = context.notificationsPublisher.emit.mock.calls
         .filter(([path]) => path === '/social-inbox/org-1')

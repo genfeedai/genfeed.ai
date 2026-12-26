@@ -1260,7 +1260,7 @@ describe('CreditsUtilsService', () => {
         {
           balance: 36,
         },
-        { organizationId: 'org_1' },
+        { brandId: null, organizationId: 'org_1' },
       );
       expect(
         creditReservationService.reserve.mock.invocationCallOrder[0],
@@ -1286,7 +1286,7 @@ describe('CreditsUtilsService', () => {
         {
           balance: 36,
         },
-        { organizationId: 'org_1' },
+        { brandId: null, organizationId: 'org_1' },
       );
     });
 
@@ -1308,7 +1308,7 @@ describe('CreditsUtilsService', () => {
         {
           balance: 100,
         },
-        { organizationId: 'org_1' },
+        { brandId: null, organizationId: 'org_1' },
       );
     });
 

@@ -126,7 +126,9 @@ describe('ingestInboundSocialMessage', () => {
       },
     });
     expect(ports.queueCommentTrigger).toHaveBeenCalledWith(input, winner, {
+      brandId: 'brand-1',
       id: 'conversation-1',
+      organizationId: 'org-1',
     });
     expect(ports.prisma.socialConversation.updateMany).not.toHaveBeenCalled();
     expect(ports.realtime.emit).not.toHaveBeenCalled();

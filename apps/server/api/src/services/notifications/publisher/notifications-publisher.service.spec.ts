@@ -1,11 +1,18 @@
-import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { Status } from '@genfeedai/contracts';
 import type {
   IBackgroundTaskUpdatePayload,
   IMediaResult,
 } from '@genfeedai/contracts/interfaces';
+import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { RedisService } from '@libs/redis/redis.service';
+
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => true,
+}));
 
 describe('NotificationsPublisherService', () => {
   // Every message that reached a Redis channel, in order.
@@ -232,5 +239,42 @@ describe('NotificationsPublisherService', () => {
         payload: expect.objectContaining({ result }),
       },
     ]);
+  });
+});
+
+describe('organization events after a brand is taken from a member', () => {
+  it('stops at the next event, without a new connection', async () => {
+    const member = {
+      brandIds: ['brand-b'],
+      userId: 'user-a',
+    };
+    const leftOut: unknown[] = [];
+    const service = new NotificationsPublisherService(
+      {
+        publish: async (_channel: string, payload: unknown) => {
+          leftOut.push((payload as { exceptRooms?: string[] }).exceptRooms);
+          return 1;
+        },
+      } as unknown as RedisService,
+      new BrandAccessService(
+        asPrismaService({
+          member: {
+            findMany: async ({ where }: Prisma.MemberFindManyArgs) => {
+              const brands = where?.brands as { none: { id: string } };
+              return member.brandIds.includes(brands.none.id)
+                ? []
+                : [{ userId: member.userId }];
+            },
+          },
+        }),
+      ),
+    );
+    const target = { brandId: 'brand-b', organizationId: 'org-1' };
+
+    await service.emit('/posts/post-1', {}, target);
+    member.brandIds = ['brand-a'];
+    await service.emit('/posts/post-1', {}, target);
+
+    expect(leftOut).toEqual([undefined, ['org:org-1:user:user-a']]);
   });
 });

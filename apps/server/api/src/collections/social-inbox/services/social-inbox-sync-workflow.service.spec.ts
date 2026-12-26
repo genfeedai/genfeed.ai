@@ -230,7 +230,10 @@ describe('SocialInboxSyncWorkflowService', () => {
       ).rejects.toThrow('no connected account');
 
       expect(realtime.emitSyncResult).toHaveBeenCalledWith(
-        'org-1',
+        expect.objectContaining({
+          brandId: 'brand-1',
+          organizationId: 'org-1',
+        }),
         expect.objectContaining({
           kind: 'sync-failed',
           message: expect.stringContaining('no connected account'),
