@@ -603,9 +603,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
           weekOverWeekDirection: enumSchema(['up', 'down', 'stable']),
           worstTopics: arraySchema(STRING_SCHEMA),
         },
-        // `releaseEvidence` is emitted only when the run analyzed a release, and
-        // `bestPlatform` only when a platform has engagement data: it feeds the
-        // text-only `platform` handle, so a missing one leaves that edge closed.
+        // `releaseEvidence` needs a release, `bestPlatform` engagement data.
         [
           'avgEngagementRate',
           'bestPostingTimes',
@@ -1328,8 +1326,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
             subject: STRING_SCHEMA,
             to: STRING_SCHEMA,
           }),
-          // `reason` feeds `sendEmail`; the filter settings explain an
-          // empty digest and are set only when nothing met them.
+          // `reason` feeds `sendEmail`; the rest explain a filtered digest.
           objectOutput(
             {
               minViralScore: NUMBER_SCHEMA,
