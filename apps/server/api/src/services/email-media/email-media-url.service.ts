@@ -33,6 +33,8 @@ export const EMAIL_PREVIEW_MAX_EDGE_PX = 640;
 const EMAIL_PREVIEW_JPEG_QUALITY = 78;
 /** Behind a transparent PNG; matches the tile panel in the email. */
 const EMAIL_PREVIEW_BACKGROUND = '#161616';
+/** The frame a video's still is taken from, as in the generation webhook. */
+const VIDEO_STILL_SECONDS = 1;
 const SOURCE_FETCH_TIMEOUT_MS = 8_000;
 const SOURCE_MAX_BYTES = 40 * 1024 * 1024;
 /** Decoded size cap, so a small file that expands to a huge raster is refused. */
@@ -51,6 +53,14 @@ const THUMBNAIL_STORAGE_PREFIX = 'ingredients/thumbnails/';
 const SOCIAL_AVATAR_STORAGE_PREFIX = 'ingredients/social-avatars/';
 /** A self-hosted URL is `/local/<key>`, with or without a host. */
 const STORED_PATH_PREFIX_PATTERN = /^\/(?:local\/)?/;
+
+interface EmailMediaSource {
+  cacheKey: string;
+  sourceId: string;
+  sourceUrl: string;
+  /** Set when a video has no stored still yet: `sourceUrl` is then the video. */
+  stillFor?: { ingredientId: string; organizationId: string };
+}
 
 interface EmailMediaClaim {
   /** Ingredient id, or the connected account's id when `k` is `avatar`. */
@@ -175,15 +185,7 @@ export class EmailMediaUrlService {
     }
   }
 
-  /** The signed CDN URL a valid claim stands for; throws when it stands for none. */
-  async resolve(token: string, now = Date.now()): Promise<string> {
-    return (await this.lookup(token, now)).sourceUrl;
-  }
-
-  private async lookup(
-    token: string,
-    now: number,
-  ): Promise<{ cacheKey: string; sourceId: string; sourceUrl: string }> {
+  private async lookup(token: string, now: number): Promise<EmailMediaSource> {
     const claim = this.verify(token, now);
     if (!claim) throw new NotFoundException('Preview is unavailable');
     if (claim.k === 'avatar') return this.lookupAvatar(claim);
@@ -191,7 +193,12 @@ export class EmailMediaUrlService {
       { organizationId: claim.o },
       () =>
         this.prisma.ingredient.findFirst({
-          select: { category: true, id: true, s3Key: true },
+          select: {
+            category: true,
+            id: true,
+            s3Key: true,
+            thumbnailKey: true,
+          },
           where: scopedWhere(claim.o, {
             category: {
               in: [IngredientCategory.IMAGE, IngredientCategory.VIDEO],
@@ -203,16 +210,22 @@ export class EmailMediaUrlService {
     if (!ingredient) throw new NotFoundException('Preview is unavailable');
     // A key the media policy would refuse to sign is no preview either.
     try {
+      const isVideo = ingredient.category === IngredientCategory.VIDEO;
       const key = requireStoredMediaKey({
-        s3Key:
-          ingredient.category === IngredientCategory.VIDEO
-            ? `${THUMBNAIL_STORAGE_PREFIX}${ingredient.id}`
-            : ingredient.s3Key,
+        s3Key: (isVideo && ingredient.thumbnailKey) || ingredient.s3Key,
       });
       return {
         cacheKey: `${ingredient.id}:${key}`,
         sourceId: ingredient.id,
         sourceUrl: this.urls.buildUrl(key),
+        ...(isVideo && !ingredient.thumbnailKey
+          ? {
+              stillFor: {
+                ingredientId: ingredient.id,
+                organizationId: claim.o,
+              },
+            }
+          : {}),
       };
     } catch {
       throw new NotFoundException('Preview is unavailable');
@@ -221,7 +234,7 @@ export class EmailMediaUrlService {
 
   private async lookupAvatar(
     claim: EmailMediaClaim,
-  ): Promise<{ cacheKey: string; sourceId: string; sourceUrl: string }> {
+  ): Promise<EmailMediaSource> {
     const credential = await runWithTenantContext(
       { organizationId: claim.o },
       () =>
@@ -244,13 +257,15 @@ export class EmailMediaUrlService {
    * The still for a valid claim, resized for an email: the email links the
    * image rather than carrying it, so what size costs is the recipient's load
    * time. `null` when the source cannot be fetched or decoded; the caller then
-   * sends the reader to the signed original instead of a broken tile.
+   * sends the reader to the signed original instead of a broken tile. A video
+   * whose still cannot be made opens nothing: its claim never opens the video.
    */
   async renderPreview(
     token: string,
     now = Date.now(),
   ): Promise<{ preview: EmailMediaPreview | null; sourceUrl: string }> {
-    const { cacheKey, sourceId, sourceUrl } = await this.lookup(token, now);
+    const source = await this.lookup(token, now);
+    const { cacheKey, sourceUrl } = source;
     const cached = this.previews.get(cacheKey);
     if (cached) {
       // Touch it, so the entry that goes first is the one read longest ago.
@@ -260,13 +275,15 @@ export class EmailMediaUrlService {
     }
     let rendering = this.rendering.get(cacheKey);
     if (!rendering) {
-      rendering = this.render(sourceUrl, sourceId).finally(() =>
+      rendering = this.render(source).finally(() =>
         this.rendering.delete(cacheKey),
       );
       this.rendering.set(cacheKey, rendering);
     }
     const preview = await rendering;
     if (preview) this.remember(cacheKey, preview);
+    else if (source.stillFor)
+      throw new NotFoundException('Preview is unavailable');
     return { preview, sourceUrl };
   }
 
@@ -279,12 +296,46 @@ export class EmailMediaUrlService {
     }
   }
 
+  /**
+   * Takes a still from a video that has none and saves its key on the
+   * ingredient, so it is taken once and is deleted with the video.
+   */
+  private async createStill(
+    videoUrl: string,
+    scope: { ingredientId: string; organizationId: string },
+  ): Promise<string> {
+    const { thumbnailUrl } = (await this.files.generateThumbnail(
+      videoUrl,
+      scope.ingredientId,
+      VIDEO_STILL_SECONDS,
+    )) as { thumbnailUrl?: unknown };
+    if (typeof thumbnailUrl !== 'string')
+      throw new Error('The video still could not be made');
+    // A signed storage URL carries the key after the host, or after the bucket.
+    const path = decodeURIComponent(new URL(thumbnailUrl).pathname);
+    const start = path.indexOf(THUMBNAIL_STORAGE_PREFIX);
+    if (start < 0) throw new Error('The video still has no stored key');
+    const thumbnailKey = requireStoredMediaKey({ s3Key: path.slice(start) });
+    await runWithTenantContext({ organizationId: scope.organizationId }, () =>
+      this.prisma.ingredient.updateMany({
+        data: { thumbnailKey },
+        where: scopedWhere(scope.organizationId, {
+          id: scope.ingredientId,
+          thumbnailKey: null,
+        }),
+      }),
+    );
+    return thumbnailUrl;
+  }
+
   private async render(
-    sourceUrl: string,
-    sourceId: string,
+    source: EmailMediaSource,
   ): Promise<EmailMediaPreview | null> {
     try {
-      const { data } = await axios.get<ArrayBuffer>(sourceUrl, {
+      const stillUrl = source.stillFor
+        ? await this.createStill(source.sourceUrl, source.stillFor)
+        : source.sourceUrl;
+      const { data } = await axios.get<ArrayBuffer>(stillUrl, {
         maxContentLength: SOURCE_MAX_BYTES,
         maxRedirects: 0,
         responseType: 'arraybuffer',
@@ -319,8 +370,8 @@ export class EmailMediaUrlService {
       return { body, contentType: 'image/jpeg' };
     } catch (error: unknown) {
       this.logger.warn(
-        `${EmailMediaUrlService.name} could not render a preview, sending the reader to the original`,
-        { error: getErrorMessage(error), sourceId },
+        `${EmailMediaUrlService.name} could not render a preview`,
+        { error: getErrorMessage(error), sourceId: source.sourceId },
       );
       return null;
     }
