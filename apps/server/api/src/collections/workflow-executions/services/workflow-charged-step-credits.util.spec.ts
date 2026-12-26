@@ -55,7 +55,7 @@ describe('withChargedStepCredits', () => {
     const open = {
       ...run,
       generationBilling: { ...settledMediaFunding(), dispatchClosed: false },
-    } as WorkflowExecutionDocument;
+    } as unknown as WorkflowExecutionDocument;
 
     expect(credits(withChargedStepCredits(open, ledger))).toMatchObject({
       image: 0,
