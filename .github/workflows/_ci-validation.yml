@@ -1557,12 +1557,14 @@ jobs:
           kind: server-suites
           run-heavy: ${{ inputs.run_heavy_tests }}
       # The acceptance deadline starts here, not with the job: the install and the
-      # wait for the plan are over.
+      # wait for the plan are over. Node supplies the time because the preflight
+      # right after compares it with Node's clock: the runner's `date +%3N` printed
+      # a time half a second ahead, and the preflight refuses a future start.
       - name: Anchor acceptance deadline
         if: steps.start.outputs.run == 'true'
         run: |
           {
-            echo "RUNTIME_ACCEPTANCE_JOB_STARTED_MS=$(date +%s%3N)"
+            echo "RUNTIME_ACCEPTANCE_JOB_STARTED_MS=$(node -p 'Date.now()')"
             echo "ACCEPTANCE_STATE=$RUNNER_TEMP/agent-production"
           } >> "$GITHUB_ENV"
       - name: Validate acceptance prerequisites

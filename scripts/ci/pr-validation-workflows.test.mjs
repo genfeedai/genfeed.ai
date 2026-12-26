@@ -3318,6 +3318,11 @@ test('server pull requests run the same two suites as e2e.yml, beside the other 
       /secrets\.|continue-on-error/,
     );
   }
+  // The preflight compares the anchor with Node's clock moments later.
+  const anchor = core['agent-production-acceptance'].steps.find(
+    (step) => step.name === 'Anchor acceptance deadline',
+  );
+  assert.match(anchor.run, /JOB_STARTED_MS=\$\(node -p 'Date\.now\(\)'\)/);
   assert.equal(
     core['agent-production-acceptance'].steps.at(-1).run,
     'test "$RECEIPT" = passed',
