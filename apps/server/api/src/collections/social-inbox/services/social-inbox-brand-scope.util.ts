@@ -3,11 +3,16 @@ import { SocialMessageDirection } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 
 /** The brand's own rows, or ones stored before rows named a brand. */
-function ownBrandOrNone(
+export function ownBrandOrNone(
   brandId: string | null | undefined,
 ): { OR: [{ brandId: string }, { brandId: null }] } | { brandId: null } {
   return brandId ? { OR: [{ brandId }, { brandId: null }] } : { brandId: null };
 }
+
+/** Puts the brand's own row before one without a brand. */
+export const OWN_BRAND_FIRST = {
+  brandId: { nulls: 'last', sort: 'asc' },
+} as const;
 
 /** The connected account a comment reached, and its brand. */
 export type ReceivingAccount = {

@@ -616,6 +616,9 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
           ...state,
           ...(result.contentId ? { replyContentId: result.contentId } : {}),
           ...(result.contentUrl ? { replyContentUrl: result.contentUrl } : {}),
+          ...(result.socialMessageId
+            ? { socialMessageId: result.socialMessageId }
+            : {}),
           replySent: true,
         };
       } catch (error: unknown) {
@@ -705,6 +708,9 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
         replyText: state.replyText,
         replyTweetId: state.replyContentId,
         replyTweetUrl: state.replyContentUrl,
+        ...(state.socialMessageId
+          ? { socialMessageId: state.socialMessageId }
+          : {}),
         status: dmScheduled
           ? BotActivityStatus.PROCESSING
           : BotActivityStatus.COMPLETED,

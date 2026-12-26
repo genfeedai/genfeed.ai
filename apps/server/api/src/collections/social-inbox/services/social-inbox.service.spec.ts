@@ -1973,6 +1973,7 @@ describe('SocialInboxService', () => {
       workflowRunId: 'workflow-run-1',
     });
     expect(first.workflowRunId).toBe('workflow-run-1');
+    expect(first.origin).toBe('WORKFLOW');
     expect(first.status).toBe('sent');
   });
 
@@ -2573,6 +2574,7 @@ describe('SocialInboxService', () => {
         messageType: 'reply',
         organizationId: 'org-1',
         platform: Platform.TWITTER,
+        origin: 'INBOX',
         sourceUrl: 'https://x.com/genfeed/status/x-reply-1',
         status: 'sent',
       });

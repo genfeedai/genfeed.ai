@@ -42,6 +42,8 @@ export interface IReplyBotReplyResult {
   success: boolean;
   contentId?: string;
   contentUrl?: string;
+  /** The stored comment. Absent when the reply went out but was not recorded. */
+  socialMessageId?: string;
   error?: string;
 }
 

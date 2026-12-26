@@ -8,10 +8,13 @@ import {
   parseExtensionPublicationCaptureInput,
   resolveExtensionPublicationObservedVisibility,
 } from '@api/collections/posts/services/post-publication-capture.util';
+import { upsertComment } from '@api/collections/social-inbox/services/comments/upsert-comment';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   PostVisibility,
+  SocialMessageDirection,
+  SocialMessageOrigin,
   TargetExecutionState,
   toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
@@ -23,6 +26,7 @@ import type {
   PublicationCaptureOptions,
 } from '@genfeedai/contracts/interfaces/content/extension-publication.interface';
 import { PostCategory, Prisma } from '@genfeedai/prisma';
+import { isCapturedReply } from '@helpers/content/source-post-publication.helper';
 import {
   BadRequestException,
   ConflictException,
@@ -114,15 +118,110 @@ export async function recordExternalPublicationWrite(
   const normalized = normalizeExtensionPublication(capture);
   if (!toPrismaCredentialPlatform(capture.platform))
     throw new BadRequestException('Unsupported publication platform');
-  return prisma.$transaction((tx) =>
-    recordExternalPublicationInTransaction(
+  return prisma.$transaction(async (tx) => {
+    const result = await recordExternalPublicationInTransaction(
       tx,
       capture,
       scope,
       normalized,
       options,
-    ),
-  );
+    );
+    await recordCapturedComment(tx, capture, scope, normalized, options);
+    return result;
+  });
+}
+
+/**
+ * Keeps a captured reply as the brand's comment, next to its post row. On X a
+ * reply to the brand's own post is a thread segment and stays a post. A pasted
+ * link proves no authorship by itself, so it needs a matching account.
+ */
+async function recordCapturedComment(
+  tx: Prisma.TransactionClient,
+  capture: ExtensionPublicationCaptureInput,
+  scope: ExtensionPublicationCaptureScope,
+  normalized: NormalizedExtensionPublication,
+  options?: PublicationCaptureOptions,
+): Promise<void> {
+  const externalId = normalized.externalId;
+  const repliedToExternalId = options?.thread?.repliedToExternalId;
+  if (
+    !externalId ||
+    (capture.publicationKind !== 'reply' && !repliedToExternalId)
+  )
+    return;
+  const parent = readCapturedReplyParent(capture);
+  const parentPost =
+    parent || repliedToExternalId
+      ? await tx.post.findFirst({
+          select: { id: true, targetSettings: true },
+          where: scopedWhere(scope.organizationId, {
+            brandId: scope.brandId,
+            OR: repliedToExternalId
+              ? [{ externalId: repliedToExternalId }]
+              : parent
+                ? publicationIdentities(capture.platform, parent)
+                : [],
+            platform: capture.platform,
+          }),
+        })
+      : null;
+  const ownPostId =
+    parentPost && !isCapturedReply(parentPost.targetSettings)
+      ? parentPost.id
+      : null;
+  if (ownPostId && capture.platform === 'twitter') return;
+
+  const credentialId = await findCaptureCredentialId(tx, capture, scope);
+  if (options && !credentialId) return;
+  await upsertComment(tx, {
+    body: capture.description,
+    brandId: scope.brandId,
+    conversationExternalId: options?.thread?.conversationExternalId,
+    credentialId,
+    direction: SocialMessageDirection.OUTBOUND,
+    externalMessageId: externalId,
+    externalParentMessageId: repliedToExternalId ?? parent?.externalId,
+    organizationId: scope.organizationId,
+    origin: options
+      ? SocialMessageOrigin.NATIVE
+      : SocialMessageOrigin.EXTENSION,
+    platform: capture.platform,
+    postId: ownPostId,
+    publishedAt: new Date(capture.publicationDate),
+    sender: {
+      externalId: capture.author?.externalId,
+      handle: capture.author?.handle,
+    },
+    sourceUrl: normalized.url,
+    userId: scope.userId,
+  });
+}
+
+/**
+ * The post a captured reply is under. Off X the reply's own link names it; an X
+ * reply link does not, so there the caller must have reported the parent link.
+ */
+function readCapturedReplyParent(
+  capture: ExtensionPublicationCaptureInput,
+): NormalizedExtensionPublication | null {
+  const url =
+    capture.contextUrl ??
+    (capture.platform === 'twitter' ? undefined : capture.url);
+  if (capture.publicationKind !== 'reply' || !url) return null;
+  const { externalId, urlIdentity } = normalizeExtensionPublication({
+    platform: capture.platform,
+    publicationKind: 'post',
+    url,
+  });
+  return {
+    contextUrl: null,
+    // The link can carry the comment's own id; only the post in it counts.
+    externalId: externalId ?? urlIdentity?.value ?? null,
+    url: null,
+    urlIdentity,
+    urlKind: 'permalink',
+  };
 }
 
 async function recordExternalPublicationInTransaction(

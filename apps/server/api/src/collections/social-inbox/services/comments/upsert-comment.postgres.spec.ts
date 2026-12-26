@@ -1,0 +1,553 @@
+import { randomUUID } from 'node:crypto';
+import { recordExternalPublicationWrite } from '@api/collections/posts/services/post-publication-capture.write';
+import {
+  releaseSyncedCopy,
+  upsertComment,
+} from '@api/collections/social-inbox/services/comments/upsert-comment';
+import type { UpsertCommentInput } from '@api/collections/social-inbox/services/comments/upsert-comment.types';
+import { ingestInboundSocialMessage } from '@api/collections/social-inbox/services/ingestion/inbound-message-ingestion';
+import { SocialInboxQueryService } from '@api/collections/social-inbox/services/social-inbox-query.service';
+import { recordCollectedComment } from '@api/collections/source-posts/services/collected-comment.util';
+import {
+  SocialConversationType,
+  SocialMessageDirection,
+  SocialMessageOrigin,
+} from '@genfeedai/contracts';
+import { PrismaClient } from '@genfeedai/prisma';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { PrismaPg } from '@prisma/adapter-pg';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+vi.unmock('@genfeedai/prisma');
+vi.unmock('@prisma/adapter-pg');
+
+/** A disposable, migrated database, never DATABASE_URL. */
+const connectionString = process.env.BRAND_DELETE_SAFETY_TEST_DATABASE_URL;
+
+describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
+  const prisma = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: connectionString ?? '' }),
+  });
+  const userId = randomUUID();
+  const organizationId = randomUUID();
+  const brandId = randomUUID();
+  const otherBrandId = randomUUID();
+  const scope = { brandId, organizationId, userId };
+  const logger = createMockLogger();
+  const queueCommentTrigger = vi.fn().mockResolvedValue(undefined);
+  const inbox = new SocialInboxQueryService(asPrismaService(prisma));
+  let sourceId: string;
+  let sequence = 0;
+  /** X ids are digits; every test gets its own. */
+  const nextId = () => `${Date.now()}${String(sequence++).padStart(4, '0')}`;
+
+  function reply(
+    externalMessageId: string,
+    overrides: Partial<UpsertCommentInput> = {},
+  ): UpsertCommentInput {
+    return {
+      body: 'good point',
+      brandId,
+      direction: SocialMessageDirection.OUTBOUND,
+      externalMessageId,
+      organizationId,
+      origin: SocialMessageOrigin.REPLY_BOT,
+      platform: 'twitter',
+      publishedAt: new Date('2026-12-01T10:00:00Z'),
+      ...overrides,
+    } as UpsertCommentInput;
+  }
+  const rows = (externalMessageId: string) =>
+    prisma.socialMessage.findMany({
+      include: { conversation: true },
+      where: { externalMessageId, isDeleted: false, organizationId },
+    });
+  async function row(externalMessageId: string) {
+    const found = await rows(externalMessageId);
+    expect(found).toHaveLength(1);
+    return found[0];
+  }
+  function receive(
+    externalMessageId: string,
+    externalConversationId: string,
+    brand = brandId,
+  ) {
+    return ingestInboundSocialMessage(
+      {
+        body: 'a question',
+        brandId: brand,
+        conversationType: SocialConversationType.COMMENT,
+        createdAt: new Date(),
+        externalConversationId,
+        externalMessageId,
+        externalParentId: externalMessageId,
+        organizationId,
+        participantExternalId: 'person',
+        participantHandle: 'person',
+        platform: 'twitter',
+        userId,
+      },
+      {
+        hasWorkflowQueue: () => true,
+        prisma: asPrismaService(prisma),
+        queueCommentTrigger,
+        realtime: { emit: vi.fn() },
+      },
+    );
+  }
+  const post = (externalId: string) =>
+    prisma.post.create({
+      data: {
+        brandId,
+        category: 'TEXT',
+        description: 'own post',
+        externalId,
+        organizationId,
+        platform: 'twitter',
+        userId,
+      },
+    });
+  const sourcePost = (externalId: string) =>
+    prisma.sourcePost.create({
+      data: {
+        brandId,
+        contentType: 'tweet',
+        externalId,
+        kind: 'POST',
+        organizationId,
+        platform: 'twitter',
+        sourceId,
+      },
+    });
+  const collect = (
+    externalId: string,
+    raw: Record<string, unknown>,
+    isOwnAccount = false,
+  ) =>
+    recordCollectedComment(prisma, logger, {
+      brandId,
+      isOwnAccount,
+      organizationId,
+      post: {
+        authorHandle: 'author',
+        authorId: 'author',
+        externalId,
+        platform: 'twitter',
+        publishedAt: new Date('2026-12-01T10:00:00Z'),
+        raw: { authorId: 'author', ...raw },
+        text: 'collected reply',
+      },
+    });
+
+  beforeAll(async () => {
+    await prisma.user.create({
+      data: { handle: `comment-${userId}`, id: userId },
+    });
+    await prisma.organization.create({
+      data: {
+        id: organizationId,
+        label: 'Comments',
+        slug: `c-${organizationId}`,
+        userId,
+      },
+    });
+    for (const id of [brandId, otherBrandId])
+      await prisma.brand.create({
+        data: {
+          id,
+          label: 'Comments',
+          organizationId,
+          slug: `c-${id}`,
+          userId,
+        },
+      });
+    const source = await prisma.socialSource.create({
+      data: {
+        brandId,
+        handle: 'author',
+        organizationId,
+        platform: 'twitter',
+        userId,
+      },
+    });
+    sourceId = source.id;
+  });
+  beforeEach(() => vi.clearAllMocks());
+  afterAll(() => prisma.$disconnect());
+
+  describe('identity', () => {
+    it('stores one row however often and however concurrently it is written', async () => {
+      const id = nextId();
+      const written = await Promise.all(
+        Array.from({ length: 6 }, () => upsertComment(prisma, reply(id))),
+      );
+      const again = await upsertComment(prisma, reply(id));
+
+      const stored = await row(id);
+      expect(new Set(written.map((result) => result?.id))).toEqual(
+        new Set([stored.id]),
+      );
+      expect(written.filter((result) => result?.isCreated)).toHaveLength(1);
+      expect(again).toMatchObject({ id: stored.id, isCreated: false });
+    });
+
+    it('does not abort the caller’s transaction on a duplicate', async () => {
+      const id = nextId();
+      await prisma.$transaction(async (tx) => {
+        await upsertComment(tx, reply(id));
+        await upsertComment(tx, reply(id));
+        await tx.brand.findFirst({ where: { id: brandId, organizationId } });
+      });
+      await row(id);
+    });
+
+    it('gives each brand of an organization its own row', async () => {
+      const id = nextId();
+      await upsertComment(prisma, reply(id));
+      await upsertComment(
+        prisma,
+        reply(id, {
+          brandId: otherBrandId,
+          direction: SocialMessageDirection.OBSERVED,
+          origin: SocialMessageOrigin.SYNC,
+        }),
+      );
+
+      const stored = await rows(id);
+      expect(
+        Object.fromEntries(
+          stored.map((item) => [item.brandId, item.direction]),
+        ),
+      ).toEqual({ [brandId]: 'outbound', [otherBrandId]: 'observed' });
+      expect(new Set(stored.map((item) => item.conversationId)).size).toBe(2);
+    });
+
+    it('leaves a deleted comment deleted', async () => {
+      const id = nextId();
+      await upsertComment(prisma, reply(id));
+      await prisma.socialMessage.updateMany({
+        data: { isDeleted: true },
+        where: { externalMessageId: id, organizationId },
+      });
+
+      expect(await upsertComment(prisma, reply(id))).toBeNull();
+      expect(await rows(id)).toEqual([]);
+    });
+  });
+
+  describe('a later writer that knows more', () => {
+    it('turns an observed reply into the brand’s own, never back', async () => {
+      const id = nextId();
+      const observed = {
+        direction: SocialMessageDirection.OBSERVED,
+        origin: SocialMessageOrigin.SYNC,
+      } as const;
+      await upsertComment(prisma, reply(id, observed));
+      expect(await row(id)).toMatchObject({ isInboxVisible: false });
+
+      await upsertComment(prisma, reply(id));
+      await upsertComment(prisma, reply(id, observed));
+
+      expect(await row(id)).toMatchObject({
+        direction: 'outbound',
+        isInboxVisible: true,
+        messageType: 'reply',
+        origin: 'REPLY_BOT',
+        status: 'sent',
+      });
+    });
+
+    it('names the tool behind a reply a sync stored first', async () => {
+      const id = nextId();
+      await upsertComment(
+        prisma,
+        reply(id, { origin: SocialMessageOrigin.NATIVE }),
+      );
+      await upsertComment(
+        prisma,
+        reply(id, { origin: SocialMessageOrigin.EXTENSION }),
+      );
+      await upsertComment(
+        prisma,
+        reply(id, { origin: SocialMessageOrigin.NATIVE }),
+      );
+
+      expect(await row(id)).toMatchObject({ origin: 'EXTENSION' });
+    });
+
+    it('moves a reply under its thread once that is known', async () => {
+      const [root, id] = [nextId(), nextId()];
+      const parent = await sourcePost(root);
+      await upsertComment(prisma, reply(id));
+      expect((await row(id)).conversation.externalConversationId).toBe(id);
+
+      await upsertComment(prisma, reply(id, { externalParentMessageId: root }));
+
+      const stored = await row(id);
+      expect(stored).toMatchObject({
+        externalParentMessageId: root,
+        sourcePostId: parent.id,
+      });
+      expect(stored.conversation.externalConversationId).toBe(root);
+    });
+  });
+
+  describe('extension capture', () => {
+    const capture = (externalId: string, parentId: string) =>
+      recordExternalPublicationWrite(
+        asPrismaService(prisma),
+        {
+          brandId,
+          contextUrl: `https://x.com/someone/status/${parentId}`,
+          description: 'my reply',
+          externalId,
+          platform: 'twitter',
+          publicationDate: '2026-12-01T10:00:00.000Z',
+          publicationKind: 'reply',
+        },
+        scope,
+      );
+
+    it('keeps a reply as an outbound comment under the collected post', async () => {
+      const [parentId, id] = [nextId(), nextId()];
+      const parent = await sourcePost(parentId);
+      const first = await capture(id, parentId);
+      const second = await capture(id, parentId);
+
+      expect(second).toMatchObject({ created: false, postId: first.postId });
+      expect(await row(id)).toMatchObject({
+        direction: 'outbound',
+        externalParentMessageId: parentId,
+        origin: 'EXTENSION',
+        sourcePostId: parent.id,
+      });
+    });
+
+    it('leaves a reply to the brand’s own X post as a post', async () => {
+      const [parentId, id] = [nextId(), nextId()];
+      await post(parentId);
+      await capture(id, parentId);
+
+      expect(await rows(id)).toEqual([]);
+    });
+
+    it('links a comment on another platform to the post in its link', async () => {
+      const own = await prisma.post.create({
+        data: {
+          brandId,
+          category: 'TEXT',
+          description: 'own video',
+          externalId: 'vid-own',
+          organizationId,
+          platform: 'youtube',
+          userId,
+        },
+      });
+      await recordExternalPublicationWrite(
+        asPrismaService(prisma),
+        {
+          brandId,
+          description: 'pinned comment',
+          platform: 'youtube',
+          publicationDate: '2026-12-01T10:00:00.000Z',
+          publicationKind: 'reply',
+          url: 'https://www.youtube.com/watch?v=vid-own&lc=comment-1',
+        },
+        scope,
+      );
+
+      expect(await row('comment-1')).toMatchObject({
+        direction: 'outbound',
+        postId: own.id,
+      });
+    });
+
+    it('does not claim a pasted reply link no connected account wrote', async () => {
+      const [parentId, id] = [nextId(), nextId()];
+      await recordExternalPublicationWrite(
+        asPrismaService(prisma),
+        {
+          brandId,
+          description: 'someone’s reply',
+          platform: 'twitter',
+          publicationDate: '2026-12-01T10:00:00.000Z',
+          publicationKind: 'post',
+          url: `https://x.com/stranger/status/${id}`,
+        },
+        scope,
+        { origin: 'link', thread: { repliedToExternalId: parentId } },
+      );
+
+      expect(await rows(id)).toEqual([]);
+    });
+  });
+
+  describe('source sync', () => {
+    it('observes a followed account’s reply outside the inbox, once', async () => {
+      const [root, id] = [nextId(), nextId()];
+      const raw = {
+        conversationId: root,
+        inReplyToId: 'someone',
+        inReplyToPostId: root,
+      };
+      await collect(id, raw);
+      await collect(id, raw);
+
+      const stored = await row(id);
+      expect(stored).toMatchObject({
+        direction: 'observed',
+        externalParentMessageId: root,
+        isInboxVisible: false,
+        origin: 'SYNC',
+        workflowTriggerStatus: null,
+      });
+      expect(stored.conversation).toMatchObject({
+        externalConversationId: root,
+        inboundSequence: 0,
+        isInboxVisible: false,
+        unreadCount: 0,
+      });
+      expect(queueCommentTrigger).not.toHaveBeenCalled();
+      const listed = await inbox.listConversations(scope, { limit: 100 });
+      expect(listed.docs.map((doc) => doc.id)).not.toContain(
+        stored.conversationId,
+      );
+      await expect(
+        inbox.getConversation(scope, stored.conversationId),
+      ).rejects.toThrow();
+    });
+
+    it('stores the brand’s own reply as sent on the platform', async () => {
+      const id = nextId();
+      await collect(id, { inReplyToId: 'someone' }, true);
+      expect(await row(id)).toMatchObject({
+        direction: 'outbound',
+        origin: 'NATIVE',
+      });
+    });
+
+    it('stores no comment for posts, thread segments and unknown items', async () => {
+      const ids = [nextId(), nextId(), nextId()];
+      await collect(ids[0], { inReplyToId: null });
+      await collect(ids[1], { inReplyToId: 'author' });
+      await collect(ids[2], {});
+      for (const id of ids) expect(await rows(id)).toEqual([]);
+      expect(logger.error).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('inbox sync', () => {
+    it('receives an observed reply once, as a new unread message', async () => {
+      const [root, id] = [nextId(), nextId()];
+      await collect(id, {
+        conversationId: root,
+        inReplyToId: 'brand',
+        inReplyToPostId: root,
+      });
+      await receive(id, root);
+      await receive(id, root);
+
+      const stored = await row(id);
+      expect(stored).toMatchObject({
+        direction: 'inbound',
+        isInboxVisible: true,
+      });
+      expect(stored.conversation).toMatchObject({
+        inboundSequence: 1,
+        isInboxVisible: true,
+        participantHandle: 'person',
+        unreadCount: 1,
+      });
+    });
+
+    it('keeps observed replies out of a thread that is in the inbox', async () => {
+      const [root, inboundId, observedId] = [nextId(), nextId(), nextId()];
+      await receive(inboundId, root);
+      await collect(observedId, {
+        conversationId: root,
+        inReplyToId: 'someone',
+        inReplyToPostId: root,
+      });
+
+      const stored = await row(observedId);
+      expect(stored.conversation.unreadCount).toBe(1);
+      const messages = await inbox.listMessages(scope, stored.conversationId);
+      expect(messages.docs.map((doc) => doc.externalMessageId)).toEqual([
+        inboundId,
+      ]);
+    });
+
+    it('does not reopen or trigger on the brand’s own reply read back', async () => {
+      const [root, inboundId, id] = [nextId(), nextId(), nextId()];
+      await receive(inboundId, root);
+      queueCommentTrigger.mockClear();
+      const sent = await upsertComment(
+        prisma,
+        reply(id, { externalParentMessageId: inboundId }),
+      );
+      const received = await receive(id, root);
+
+      expect(received.id).toBe(sent?.id);
+      expect(queueCommentTrigger).not.toHaveBeenCalled();
+      const parent = await row(inboundId);
+      expect(await row(id)).toMatchObject({
+        conversationId: parent.conversationId,
+        direction: 'outbound',
+        parentMessageId: parent.id,
+      });
+    });
+  });
+
+  it('gives a confirmed send the id a sync took first', async () => {
+    const [id, answerId] = [nextId(), nextId()];
+    const copy = await upsertComment(
+      prisma,
+      reply(id, { origin: SocialMessageOrigin.NATIVE }),
+    );
+    const answer = await upsertComment(
+      prisma,
+      reply(answerId, { externalParentMessageId: id }),
+    );
+    const pending = await prisma.socialMessage.create({
+      data: {
+        body: 'good point',
+        brandId,
+        conversationId: copy?.conversationId ?? '',
+        direction: 'outbound',
+        idempotencyKey: randomUUID(),
+        organizationId,
+        platform: 'twitter',
+        status: 'pending',
+      },
+    });
+
+    await prisma.$transaction(async (tx) => {
+      await releaseSyncedCopy(
+        tx,
+        { brandId, externalMessageId: id, organizationId, platform: 'twitter' },
+        pending.id,
+      );
+      await tx.socialMessage.updateMany({
+        data: { externalMessageId: id, status: 'sent' },
+        where: { id: pending.id, organizationId },
+      });
+    });
+
+    expect((await row(id)).id).toBe(pending.id);
+    expect(
+      await prisma.socialMessage.findUnique({
+        select: { parentMessageId: true },
+        where: { id: answer?.id },
+      }),
+    ).toEqual({ parentMessageId: pending.id });
+  });
+});

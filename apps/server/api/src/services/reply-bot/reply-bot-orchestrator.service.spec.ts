@@ -305,6 +305,35 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
       );
     });
 
+    it('links the activity to the comment the posted reply was stored as', async () => {
+      replyBotConfigsService.findOneById.mockResolvedValue({
+        id: 'bot-1',
+        type: ReplyBotType.REPLY_GUY,
+        userId: 'user-1',
+      });
+      botActionExecutorService.postReply.mockResolvedValue({
+        contentId: 'reply-1',
+        socialMessageId: 'message-1',
+        success: true,
+      });
+
+      const sent = await action(REPLY_BOT_ACTION_IDS.SEND_REPLY)({
+        input: { state: DRAFTED_STATE },
+      });
+      await action(REPLY_BOT_ACTION_IDS.FINALIZE_CONTENT)({
+        input: { state: sent },
+      });
+
+      expect(botActivitiesService.updateStatus).toHaveBeenCalledWith(
+        'activity-1',
+        'org-1',
+        expect.objectContaining({
+          replyTweetId: 'reply-1',
+          socialMessageId: 'message-1',
+        }),
+      );
+    });
+
     it('queues and sends the DM of a comment reply within the contracts', async () => {
       replyBotConfigsService.findOneById.mockResolvedValue({
         actionType: 'reply_and_dm',

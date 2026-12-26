@@ -4,6 +4,7 @@ import {
   hiddenYoutubeWhere,
   isYoutubeHiddenFrom,
 } from '@api/action-origin/youtube-app-only.policy';
+import { recordCollectedComment } from '@api/collections/source-posts/services/collected-comment.util';
 import { toSourcePostColumns } from '@api/collections/source-posts/services/source-post-columns.util';
 import {
   type SystemWorkflowActionRequest,
@@ -43,6 +44,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma, SourcePostNativeAction } from '@genfeedai/prisma';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
+import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -58,6 +60,7 @@ export class SocialTimelineService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly provider: SocialTimelineProviderService,
     private readonly workflows: SystemWorkflowRunnerService,
+    private readonly logger: LoggerService,
   ) {}
 
   onModuleInit(): void {
@@ -417,6 +420,17 @@ export class SocialTimelineService implements OnModuleInit {
       },
       { timeout: 30000 },
     );
+    for (const post of posts) {
+      await recordCollectedComment(this.prisma, this.logger, {
+        brandId: scope.brandId,
+        isOwnAccount: false,
+        organizationId: scope.organizationId,
+        post: {
+          ...post,
+          publishedAt: post.publishedAt ? new Date(post.publishedAt) : null,
+        },
+      });
+    }
   }
 
   async act(

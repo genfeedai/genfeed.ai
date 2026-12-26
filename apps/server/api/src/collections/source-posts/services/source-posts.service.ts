@@ -13,6 +13,7 @@ import {
   replacePostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
 import type { SourcePostDocument } from '@api/collections/source-posts/schemas/source-post.schema';
+import { recordCollectedComment } from '@api/collections/source-posts/services/collected-comment.util';
 import { toSourcePostColumns } from '@api/collections/source-posts/services/source-post-columns.util';
 import {
   readPlaybackFields,
@@ -364,6 +365,13 @@ export class SourcePostsService {
             );
         }
       }
+      await recordCollectedComment(this.prisma, this._logger, {
+        brandId: source.brandId,
+        credentialId: accountSource.credentialId,
+        isOwnAccount: accountSource.sourceType === SocialSourceType.OWN_ACCOUNT,
+        organizationId: source.organizationId,
+        post: { ...postData, externalId },
+      });
       collected.push(saved);
     }
 

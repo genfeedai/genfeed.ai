@@ -1,3 +1,4 @@
+import { upsertComment } from '@api/collections/social-inbox/services/comments/upsert-comment';
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
 import { assertSenderPublishesBrand } from '@api/publish-approvals/publish-approval-authorization';
 import { assertYoutubeMemberApproval } from '@api/publish-approvals/youtube-member-approval';
@@ -9,7 +10,11 @@ import {
   unsupportedReplyBotPlatformMessage,
 } from '@api/services/reply-bot/reply-bot-platform.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { ReplyBotPlatform } from '@genfeedai/contracts';
+import {
+  ReplyBotPlatform,
+  SocialMessageDirection,
+  SocialMessageOrigin,
+} from '@genfeedai/contracts';
 import type {
   IReplyBotContentData,
   IReplyBotCredentialData,
@@ -237,6 +242,27 @@ export class BotActionExecutorService {
   ): Promise<IReplyBotReplyResult> {
     const refusal = await this.readSendRefusal(sender);
     if (refusal) return { error: refusal, success: false };
+    const result = await this.publishReply(
+      credential,
+      targetContent,
+      replyText,
+    );
+    if (!result.success || !result.contentId) return result;
+    const socialMessageId = await this.recordReplyComment(
+      credential,
+      targetContent,
+      replyText,
+      sender,
+      { contentId: result.contentId, contentUrl: result.contentUrl },
+    );
+    return { ...result, ...(socialMessageId ? { socialMessageId } : {}) };
+  }
+
+  private async publishReply(
+    credential: IReplyBotCredentialData,
+    targetContent: IReplyBotContentData,
+    replyText: string,
+  ): Promise<IReplyBotReplyResult> {
     const platformInput = credential.platform ?? ReplyBotPlatform.TWITTER;
     const platform = normalizeReplyBotPlatform(platformInput);
 
@@ -256,6 +282,50 @@ export class BotActionExecutorService {
           error: unsupportedReplyBotPlatformMessage(platformInput),
           success: false,
         };
+    }
+  }
+
+  /**
+   * Keeps a sent reply as the brand's comment. The reply is already public, so
+   * a failure here is logged, never returned: a caller would send it again.
+   */
+  private async recordReplyComment(
+    credential: IReplyBotCredentialData,
+    targetContent: IReplyBotContentData,
+    replyText: string,
+    sender: ReplyBotSender,
+    reply: { contentId: string; contentUrl?: string },
+  ): Promise<string | undefined> {
+    const brandId = sender.brandId ?? credential.brandId;
+    if (!brandId) return undefined;
+    try {
+      const comment = await upsertComment(this.prisma, {
+        body: replyText,
+        brandId,
+        conversationExternalId: targetContent.parentContentId,
+        credentialId: credential.id,
+        direction: SocialMessageDirection.OUTBOUND,
+        externalMessageId: reply.contentId,
+        externalParentMessageId: targetContent.id,
+        organizationId: sender.organizationId,
+        origin: SocialMessageOrigin.REPLY_BOT,
+        platform: credential.platform ?? ReplyBotPlatform.TWITTER,
+        publishedAt: new Date(),
+        sender: {
+          externalId: credential.externalId,
+          handle: credential.username,
+        },
+        sourceUrl: reply.contentUrl,
+        userId: sender.actorUserId,
+      });
+      return comment?.id;
+    } catch (error: unknown) {
+      this.loggerService.error('Sent reply was not stored as a comment', {
+        contentId: reply.contentId,
+        error: error instanceof Error ? error.message : String(error),
+        organizationId: sender.organizationId,
+      });
+      return undefined;
     }
   }
 
