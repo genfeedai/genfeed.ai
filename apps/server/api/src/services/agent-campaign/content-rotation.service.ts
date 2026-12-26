@@ -101,12 +101,18 @@ export class ContentRotationService {
       selection: {
         actualShare: selected.actualShare,
         key: selected.target.key,
-        label: selected.target.label,
-        platform: selected.target.platform,
+        ...(selected.target.label === undefined
+          ? {}
+          : { label: selected.target.label }),
+        ...(selected.target.platform === undefined
+          ? {}
+          : { platform: selected.target.platform }),
         recentCount: selected.recentCount,
         score: selected.score,
         targetShare: selected.targetShare,
-        topic: selected.target.topic,
+        ...(selected.target.topic === undefined
+          ? {}
+          : { topic: selected.target.topic }),
       },
     };
   }

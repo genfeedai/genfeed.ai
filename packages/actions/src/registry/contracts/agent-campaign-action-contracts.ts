@@ -366,10 +366,15 @@ const CONTRACTS: Readonly<Record<string, ActionContractSchemas>> = {
     ),
     outputSchema: TRIGGER_RESULT,
   },
+  // Runs inside the per-group child workflow, whose `request` is the group.
   'agent-campaign.triggers.finalize-group': {
-    inputSchema: requestInput(
-      { batch: JSON_DOCUMENT_SCHEMA, state: TRIGGER_DISPATCH_STATE },
-      ['batch', 'state'],
+    inputSchema: closedObjectSchema(
+      {
+        batch: JSON_DOCUMENT_SCHEMA,
+        request: TRIGGER_INPUT,
+        state: TRIGGER_DISPATCH_STATE,
+      },
+      ['batch', 'request', 'state'],
     ),
     outputSchema: CYCLE_RESULT,
   },
