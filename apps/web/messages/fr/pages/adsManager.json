@@ -176,5 +176,42 @@
       "results": "Impossible de charger les résultats de ces publicités",
       "previews": "Impossible de charger les images des publicités. Les résultats restent affichés ci-dessous."
     }
+  },
+  "overview": {
+    "title": "Aperçu des publicités",
+    "accounts": "Comptes publicitaires",
+    "currency": "Devise",
+    "compared": "Par rapport aux {days} jours précédents.",
+    "notCompared": "Pas de comparaison : les résultats de la période précédente n’ont pas pu être lus pour tous les comptes.",
+    "openCampaigns": "Ouvrir les campagnes de {name}",
+    "openCreatives": "Ouvrir {name} dans Créations",
+    "perDay": {
+      "spend": "Dépenses par jour",
+      "clicks": "Clics par jour",
+      "empty": "Aucune publicité diffusée à ces dates"
+    },
+    "highlights": {
+      "strongest": "Meilleures publicités",
+      "weakest": "Publicités les plus faibles",
+      "basis": "Selon le CTR, parmi les publicités d’au moins {minimum} impressions.",
+      "empty": "Pas assez de publicités avec autant d’impressions"
+    },
+    "notes": {
+      "failedLogins": "Il manque des comptes publicitaires : {platforms} n’a pas pu être lu.",
+      "failedAccounts": "Les résultats de {accounts} n’ont pas pu être chargés ; les totaux ne les comptent pas.",
+      "tooMany": "{shown} comptes publicitaires affichés sur {total}. Choisissez-en d’autres dans les filtres.",
+      "currency": "Les totaux, tendances et graphiques couvrent les comptes en {currency}. Les montants dans d’autres devises ne sont pas additionnés.",
+      "withoutDays": "Absents des graphiques, car la plateforme ne donne pas de résultats par jour ici : {accounts}.",
+      "failedDays": "Absents des graphiques, car leurs résultats quotidiens n’ont pas pu être chargés : {accounts}.",
+      "failedAds": "Les publicités de {accounts} n’ont pas pu être classées."
+    },
+    "failed": {
+      "title": "Impossible de charger les résultats de vos publicités",
+      "description": "Réessayez. Si le problème persiste, reconnectez la plateforme publicitaire."
+    },
+    "noAccounts": {
+      "title": "Aucun compte publicitaire sur vos connexions",
+      "description": "Demandez l’accès à un compte sur la plateforme publicitaire, puis actualisez cette page."
+    }
   }
 }

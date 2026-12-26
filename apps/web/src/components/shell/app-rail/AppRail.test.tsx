@@ -1108,7 +1108,7 @@ describe('AppRail', () => {
     rerender(rail({ ...RELEASED_FLAGS, release_ads: true }));
     expect(screen.getByRole('link', { name: 'Ads' })).toHaveAttribute(
       'href',
-      '/acme/~/ads/campaigns',
+      '/acme/~/ads/overview',
     );
   });
 

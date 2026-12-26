@@ -271,6 +271,7 @@ export const APP_ROUTES = {
   /** Ads a brand already runs: campaigns, ad sets, ads and results (#13403). */
   ADS: {
     ROOT: '/ads',
+    OVERVIEW: '/ads/overview',
     CAMPAIGNS: '/ads/campaigns',
     CREATIVES: '/ads/creatives',
   },

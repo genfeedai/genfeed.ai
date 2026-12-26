@@ -23,6 +23,7 @@ describe('Organization ads entry', () => {
     { segments: [] },
     { segments: ['campaigns'] },
     { segments: ['creatives'] },
+    { segments: ['overview'] },
   ])('asks for a brand at $segments', async ({ segments }) => {
     render(await open(segments));
     expect(screen.getByText('Choose a brand')).toBeDefined();

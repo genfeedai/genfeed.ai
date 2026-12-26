@@ -4,11 +4,10 @@ import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Megaphone } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import AdsConnectionNotice from '@/features/ads/AdsConnectionNotice';
+import AdsLoginGate from '@/features/ads/AdsLoginGate';
 import type { AdsAccountGateProps } from '@/features/ads/props/ads-manager.props';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 
 /** The page once an ad account is chosen, else what stands in the way. */
 export default function AdsAccountGate({
@@ -16,45 +15,10 @@ export default function AdsAccountGate({
   selection,
 }: AdsAccountGateProps) {
   const translate = useTranslations('pages.adsManager');
-  const router = useRouter();
-  const connectorsHref = useConnectorsModalHref();
-  const {
-    account,
-    accounts,
-    areLoginsReady,
-    hasCredentialsError,
-    login,
-    platform,
-    refreshBrands,
-  } = selection;
+  const { account, accounts, login, platform } = selection;
 
-  if (hasCredentialsError)
-    return (
-      <EmptyState
-        action={{
-          label: translate('errors.retry'),
-          onClick: () => void refreshBrands(),
-        }}
-        icon={Megaphone}
-        surface="card"
-        title={translate('errors.credentials')}
-      />
-    );
-  if (!areLoginsReady)
-    return <InlineMessage tone="muted">{translate('loading')}</InlineMessage>;
   if (!login || !platform)
-    return (
-      <EmptyState
-        action={{
-          label: translate('connect.action'),
-          onClick: () => router.push(connectorsHref('socials')),
-        }}
-        description={translate('connect.description')}
-        icon={Megaphone}
-        surface="card"
-        title={translate('connect.title')}
-      />
-    );
+    return <AdsLoginGate logins={selection}>{null}</AdsLoginGate>;
   const platformName = translate(`platforms.${platform}`);
   if (platform === AdsPlatform.META && login.adsCapability === 'reconnect')
     return <AdsConnectionNotice credential={login} kind="permission" />;
