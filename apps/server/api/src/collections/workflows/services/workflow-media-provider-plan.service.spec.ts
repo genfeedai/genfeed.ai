@@ -15,6 +15,7 @@ import {
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock(
@@ -36,7 +37,7 @@ const context: ExecutionContext = {
   workflowId: 'workflow-1',
   workflowVersionId: 'version-1',
 };
-function fixture() {
+function fixture(prisma?: ReturnType<typeof asPrismaService>) {
   const sideEffects = {
     createAndLinkProcessingOutput: vi.fn(),
     createWorkflowOutputIngredient: vi.fn(),
@@ -83,6 +84,7 @@ function fixture() {
     { getPresignedDownloadUrl } as unknown as FilesClientService,
     asConfigService(config),
     mediaIssuer as unknown as AuthorizedMediaUrlService,
+    prisma,
   );
   return {
     config,
@@ -361,6 +363,48 @@ describe('WorkflowMediaProviderPlanService internal media URLs (#6037)', () => {
 });
 
 describe('WorkflowMediaProviderPlanService', () => {
+  it('checks row-only resolutions from the platform and the active organization', async () => {
+    const findFirst = vi
+      .fn()
+      .mockResolvedValue({ resolutions: ['720p', '1080p'] });
+    const { service } = fixture(asPrismaService({ model: { findFirst } }));
+    const action = node('videoGen', {
+      model: 'example/custom-video',
+      resolution: '2K',
+      prompt: 'A train enters a station',
+    });
+    await expect(
+      service.prepareNode(action, new Map(), context),
+    ).rejects.toThrow(/2K.*720p.*1080p/);
+    expect(findFirst.mock.calls[0]?.[0].where).toEqual({
+      key: 'example/custom-video',
+      isDeleted: false,
+      OR: [{ organizationId: 'org-1' }, { organizationId: null }],
+    });
+  });
+
+  it('rejects a stale video size in the API and MCP action envelope before pricing and reports the alternatives', async () => {
+    const f = fixture();
+    const action = node('videoGen', {
+      model: 'bytedance/seedance-2.5',
+      prompt: 'A train enters a station',
+      duration: 8,
+      generate_audio: true,
+      resolution: '2K',
+    });
+    await expect(
+      f.service.prepareNode(action, new Map(), context),
+    ).rejects.toThrow(/2K.*480p.*720p/);
+    const prepared = await f.service.prepareNode(
+      { ...action, config: { ...action.config, resolution: '720p' } },
+      new Map(),
+      context,
+    );
+    expect(prepared.input.resolution).toBe('720p');
+    for (const effect of Object.values(f.sideEffects))
+      expect(effect).not.toHaveBeenCalled();
+  });
+
   it('prepares Library photos for both image steps and grants access only at dispatch', async () => {
     const f = fixture();
     f.config.isAuthorizedMediaDeliveryEnabled = true;

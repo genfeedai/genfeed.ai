@@ -207,6 +207,27 @@ function fixture(byok = false) {
 }
 
 describe('server-owned single-operation workflow media billing compiler', () => {
+  it('stops a video step with a stale 2K size before a credit quote or a customer key is used', async () => {
+    const f = fixture();
+    const node = createExecutableActionNode({
+      actionId: 'videoGen',
+      id: args.node.id,
+      parameters: {
+        brandId: 'brand-1',
+        model: 'bytedance/seedance-2.5',
+        resolution: '2K',
+        duration: 8,
+        prompt: 'Waves on a beach',
+        generate_audio: true,
+      },
+    });
+    await expect(
+      f.service.prepareAllocation({ ...args, inputs: new Map(), node }),
+    ).rejects.toThrow(/2K.*480p.*720p/);
+    expect(f.quoteSnapshotByKey).not.toHaveBeenCalled();
+    expect(f.lookupApiKeyWithIdentity).not.toHaveBeenCalled();
+  });
+
   it('quotes the actual shared compiled input and validates with the frozen profile after the current tariff changes', async () => {
     const f = fixture();
     const planned = await f.service.prepareAllocation(args);

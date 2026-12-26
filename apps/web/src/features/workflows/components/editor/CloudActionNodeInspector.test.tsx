@@ -15,6 +15,14 @@ const DAILY_PUBLISHING_NODE_DATA = {
   parameters: { brandId: 'brand-shipshit' },
 };
 
+vi.mock('@/features/workflows/hooks/useWorkflowModelCatalog', () => ({
+  useWorkflowModelCatalog: () => ({
+    hasError: false,
+    isLoading: false,
+    models: [],
+  }),
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };

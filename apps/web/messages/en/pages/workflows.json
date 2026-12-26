@@ -8,6 +8,7 @@
     "minScore": "Minimum score",
     "minScorePlaceholder": "Hold below this score",
     "model": "Model",
+    "unsupportedResolution": "This model does not support {size}. Choose {choices}.",
     "noStrategy": "No strategy",
     "notices": {
       "namePlaceholder": "Write {placeholder} to greet the commenter by name.",
