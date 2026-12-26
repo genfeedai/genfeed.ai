@@ -1,0 +1,52 @@
+name: Nightly Fix Webhook
+
+# Tells the nightly fix task that a scheduled test run ended, so it starts when the run is over
+# instead of at a guessed time. Sends run identifiers only: the task reads the rest from GitHub.
+on:
+  workflow_run:
+    workflows: [E2E Tests, Nightly Playwright Full Tier, Full Suite]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Scheduled run to send again
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: nightly-fix-webhook-${{ inputs.run_id || github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    name: Notify nightly fix task
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'schedule' &&
+      github.event.workflow_run.head_branch == 'master' &&
+      github.event.workflow_run.conclusion != 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send run identifiers
+        env:
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || format('manual-{0}', github.run_id) }}
+          RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
+          WEBHOOK_URL: ${{ secrets.NIGHTLY_FIX_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "::error::NIGHTLY_FIX_WEBHOOK_URL is not set"
+            exit 1
+          fi
+          if ! [[ "$RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::run_id must be a number"
+            exit 1
+          fi
+          printf '{"repository":"%s","run_id":"%s","run_attempt":"%s"}' \
+            "$GITHUB_REPOSITORY" "$RUN_ID" "$RUN_ATTEMPT" |
+            curl --fail --silent --show-error --output /dev/null --max-time 20 \
+              --retry 4 --retry-all-errors \
+              --header 'Content-Type: application/json' --data-binary @- "$WEBHOOK_URL"
