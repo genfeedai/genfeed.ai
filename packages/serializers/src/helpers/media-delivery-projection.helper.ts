@@ -113,6 +113,49 @@ function assetIdentity(record: Record<string, unknown>): string | undefined {
   return undefined;
 }
 
+interface ClipperMediaReference {
+  ingredientId: string;
+  withUrl: (
+    record: Record<string, unknown>,
+    url: string,
+  ) => Record<string, unknown>;
+}
+
+/**
+ * Clipper sources and finished clips name their Library record in
+ * `ingredientId` but carry the playable link in their own fields. Only that
+ * record identity is used: stored URLs and storage keys are client-editable,
+ * so they never decide what gets signed.
+ */
+function clipperMediaReference(
+  record: Record<string, unknown>,
+): ClipperMediaReference | undefined {
+  const { ingredientId } = record;
+  if (typeof ingredientId !== 'string') return undefined;
+  if (
+    isPlainObjectRecord(record.artifact) &&
+    typeof record.artifact.mediaUrl === 'string'
+  )
+    return {
+      ingredientId,
+      withUrl: (source, url) => ({
+        ...source,
+        artifact: {
+          ...(source.artifact as Record<string, unknown>),
+          mediaUrl: url,
+        },
+      }),
+    };
+  if (typeof record.projectId !== 'string') return undefined;
+  // The Library record holds the captioned cut when there is one.
+  const field = ['captionedVideoUrl', 'videoUrl'].find(
+    (key) => typeof record[key] === 'string' && record[key] !== '',
+  );
+  return field
+    ? { ingredientId, withUrl: (clip, url) => ({ ...clip, [field]: url }) }
+    : undefined;
+}
+
 function projectedAssetUrl(asset: unknown): string | null {
   if (!isPlainObjectRecord(asset)) return null;
   const attributes = isPlainObjectRecord(asset.attributes)
@@ -191,6 +234,14 @@ export function inspectMediaResponse(
     const ingredientId = ingredientIdentity(current);
     if (ingredientId) {
       ingredientIds.add(ingredientId);
+      hasMediaNodes = true;
+    }
+    const clipperMedia =
+      isOrganizationView && !ingredientId
+        ? clipperMediaReference(current)
+        : undefined;
+    if (clipperMedia) {
+      ingredientIds.add(clipperMedia.ingredientId);
       hasMediaNodes = true;
     }
     const assetId = assetIdentity(current);
@@ -327,7 +378,15 @@ export function projectMediaResponse(
       !isPublicBrand &&
       !isPublicOrgSetting
     ) {
-      return output ?? input;
+      const clipperMedia = isOrganizationView
+        ? clipperMediaReference(input)
+        : undefined;
+      const url =
+        clipperMedia && ingredients.get(clipperMedia.ingredientId)?.grant.url;
+      // Without a grant the stored link stays as it is, unsigned.
+      return clipperMedia && url
+        ? clipperMedia.withUrl(output ?? input, url)
+        : (output ?? input);
     }
 
     const clonedOutput = output ?? { ...input };
