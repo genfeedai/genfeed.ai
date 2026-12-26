@@ -2,7 +2,7 @@ import { buildCardView, withCardResult } from '@mcp/ui/card-data';
 import { describe, expect, it } from 'vitest';
 
 describe('cards for settings, plans and receipts', () => {
-  it('shows a compact read-only summary instead of noninteractive model chips', () => {
+  it('leads with the quoted model and offers every other one as a choice', () => {
     expect(
       buildCardView('get_generation_options', {
         cost: {
@@ -31,9 +31,22 @@ describe('cards for settings, plans and receipts', () => {
           metrics: [
             { isPrimary: true, label: 'Estimated credits', value: '24' },
             { label: 'Credit balance', value: '1,200' },
+            { label: 'Left after', value: '1,176' },
           ],
-          description:
-            'Read-only summary. Ask your assistant to change the generation settings.',
+          description: '',
+          generation: {
+            choices: [
+              {
+                key: 'flux-2-pro',
+                label: 'FLUX.2 Pro',
+                prompt:
+                  'Use FLUX.2 Pro (flux-2-pro) for this image and show me the new estimate. Do not generate anything yet.',
+              },
+              { key: 'seedream-4' },
+            ],
+            isEnhanced: true,
+            model: { key: 'veo-3', label: 'Veo 3' },
+          },
           title: 'Generation summary',
         },
       ],
@@ -91,6 +104,42 @@ describe('cards for settings, plans and receipts', () => {
     });
     expect(unselected?.facts?.some((fact) => fact.items?.length)).toBe(false);
     expect(unselected?.actions).toBeUndefined();
+  });
+
+  it('shows only web samples and only models of the quoted format', () => {
+    const card = buildCardView(
+      'get_generation_options',
+      {
+        cost: { balance: 10, estimate: { credits: 24, modelKey: 'a' } },
+        models: [
+          { key: 'a', label: 'A', type: 'video' },
+          { key: 'b', label: 'B', type: 'video' },
+          { key: 'c', label: 'C', type: 'image' },
+        ],
+        samples: [
+          {
+            id: 's1',
+            kind: 'video',
+            thumbnailUrl: 'https://cdn.genfeed.ai/s1.webp',
+            url: 'https://cdn.genfeed.ai/s1.mp4',
+          },
+          { id: 's2', kind: 'image', url: 'javascript:alert(1)' },
+        ],
+      },
+      [],
+      { type: 'video' },
+    )?.cards[0];
+    expect(card?.generation?.choices.map(({ key }) => key)).toEqual(['b']);
+    expect(card?.generation?.samples.map(({ id }) => id)).toEqual(['s1']);
+    expect(card?.metrics?.map(({ label }) => label)).not.toContain(
+      'Left after',
+    );
+    expect(card?.issues).toEqual([
+      {
+        message: '14 more credits are needed to run this.',
+        severity: 'warning',
+      },
+    ]);
   });
 
   it('says why an estimate is unavailable', () => {

@@ -1,3 +1,7 @@
+import {
+  extractMakerFromKey,
+  MODEL_BRANDS,
+} from '@genfeedai/contracts/constants';
 import type {
   McpCard,
   McpCardAccount,
@@ -171,6 +175,39 @@ export function chips(
       value: values.join(', '),
     },
   ];
+}
+
+/** Models as chips that carry their maker's logo. */
+export function modelFact(
+  label: string,
+  models: readonly { key: string; label: string }[],
+): McpCardFact[] {
+  if (!models.length) return [];
+  return [
+    {
+      // The maker only: a model's own identifier never reaches a card's chips.
+      items: models.map((model) => {
+        const maker = extractMakerFromKey(model.key);
+        return {
+          label: model.label,
+          ...(MODEL_BRANDS[maker] ? { maker } : {}),
+        };
+      }),
+      label,
+      value: models.map((model) => model.label).join(', '),
+    },
+  ];
+}
+
+/** A share of a whole as a figure with its bar. */
+export function percentMetric(
+  label: string,
+  value: unknown,
+  extra: Partial<McpCardMetric> = {},
+): McpCardMetric[] {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return [];
+  const progress = Math.round(value);
+  return [{ label, progress, value: `${progress}%`, ...extra }];
 }
 
 /** A file size in the unit people read it in. */

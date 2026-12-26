@@ -54,7 +54,8 @@ export function cardResource(
     _meta: {
       ui: {
         csp: { connectDomains: [...connectDomains], resourceDomains },
-        prefersBorder: true,
+        // Every card draws its own frame; the host's would be a second one.
+        prefersBorder: false,
       },
     },
     mimeType: MCP_APP_MIME_TYPE,

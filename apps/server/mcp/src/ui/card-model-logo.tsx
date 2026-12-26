@@ -1,0 +1,27 @@
+import { getBrandConfig } from '@genfeedai/contracts/constants';
+import { getModelBrandIcon } from '@genfeedai/helpers/ui/icons/model-brand-icon';
+import type { ModelLogoProps } from '@mcp/shared/interfaces/mcp-preview.interface';
+import { Avatar } from '@ui/primitives/avatar';
+
+const LOGO_SIZES = {
+  '2xs': 'size-3',
+  lg: 'size-5',
+  md: 'size-4',
+  sm: 'size-3.5',
+  xl: 'size-8',
+} as const;
+
+/** The logo of the company that made a model, or its initials. */
+export function ModelLogo({ maker, size = 'md' }: ModelLogoProps) {
+  const brand = getBrandConfig(maker);
+  const Icon = getModelBrandIcon(brand.iconKey);
+  return (
+    <Avatar
+      aria-hidden="true"
+      fallback={Icon ? <Icon className={LOGO_SIZES[size]} /> : undefined}
+      name={brand.label}
+      shape="square"
+      size={size}
+    />
+  );
+}

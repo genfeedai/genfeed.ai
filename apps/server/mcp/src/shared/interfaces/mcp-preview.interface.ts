@@ -3,6 +3,7 @@ import type {
   McpCard,
   McpCardAction,
   McpCardFact,
+  McpCardGeneration,
   McpCardMetric,
   McpCardScheduleReview,
   McpCardView,
@@ -91,8 +92,26 @@ export interface CardPreviewProps {
   followUpState?: FollowUpState;
   onAction(action: McpCardAction): void;
 }
+interface SummaryMediaOptions {
+  /** Fills a sized frame instead of keeping the file's own size. */
+  isFill?: boolean;
+  onError?(): void;
+}
+export interface GenerationSummaryProps
+  extends Pick<
+    SummaryCardProps,
+    'bridge' | 'followUpState' | 'isActionPending' | 'item' | 'onAction'
+  > {
+  generation: McpCardGeneration;
+  renderMedia: SummaryCardProps['renderMedia'];
+}
+export interface ModelLogoProps {
+  /** The maker's brand slug, from `extractMakerFromKey`. */
+  maker: string;
+  size?: 'lg' | 'md' | 'sm' | 'xl' | '2xs';
+}
 export interface SummaryCardProps {
-  renderMedia(item: McpCard): ReactNode;
+  renderMedia(item: McpCard, options?: SummaryMediaOptions): ReactNode;
   item: McpCard;
   bridge: PreviewBridge;
   isActionPending: boolean;

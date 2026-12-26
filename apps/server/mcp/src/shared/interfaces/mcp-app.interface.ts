@@ -56,7 +56,11 @@ interface McpCardFactItem {
   avatarUrl?: string;
   /** Shows the avatar frame (initials when there is no picture), for brands and people. */
   hasAvatar?: boolean;
+  /** A colour the entry names, shown as a swatch. */
+  color?: string;
   label: string;
+  /** The brand slug of a model's maker, shown as its logo. */
+  maker?: string;
   /** The connected account behind a channel; the entry then shows it like the app does. */
   account?: McpCardAccount;
   /** A social platform; the entry then shows the platform badge. */
@@ -81,6 +85,8 @@ export interface McpCardMetric {
   value: string;
   /** The first metric of a card is shown large. */
   isPrimary?: boolean;
+  /** 0–100 when the figure is a share of a whole, drawn as a bar. */
+  progress?: number;
   /** A change over a period, shown as an arrow badge. */
   trend?: { direction: 'down' | 'flat' | 'up'; label: string };
 }
@@ -182,6 +188,33 @@ export interface McpCardScheduleReview {
   canLeaveOut: boolean;
 }
 
+/** A model on a generation card, with its maker's logo drawn from the key. */
+export interface McpCardModel {
+  key: string;
+  label: string;
+  /** The message that picks this model; built by the server. */
+  prompt: string;
+  /** What it makes: `image`, `video`… */
+  type: string;
+}
+
+/** What a quoted generation will make, drawn rather than listed. */
+export interface McpCardGeneration {
+  aspectRatio?: string;
+  durationSeconds?: number;
+  /** `image`, `video`, `voice`…; empty when the call named none. */
+  format: string;
+  /** The router chose the model, not the person. */
+  isAutoPick: boolean;
+  /** Whether prompt enhancement applies; absent when unknown. */
+  isEnhanced?: boolean;
+  /** Models of the same format to switch to. */
+  choices: McpCardModel[];
+  model?: Pick<McpCardModel, 'key' | 'label'>;
+  /** Public outputs the model already made. */
+  samples: McpCardMedia[];
+}
+
 export interface McpCard {
   id: string;
   title: string;
@@ -205,6 +238,8 @@ export interface McpCard {
   /** Brand logo or account avatar shown at the head of a summary card. */
   avatarUrl?: string;
   actions?: McpCardAction[];
+  /** A quoted generation; the card leads with it. */
+  generation?: McpCardGeneration;
   /** A brief card shown as a prompt bar; its arrow sends the request. */
   composer?: McpCardComposer;
   /** Shows the avatar frame (initials when there is no picture) without an action. */

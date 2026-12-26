@@ -114,6 +114,76 @@ it('shows a meaningful loading card immediately and while waiting for the tool r
   ).toBe('0');
 });
 
+describe('generation summary', () => {
+  function showOptions(samples: unknown[] = []) {
+    message('ui/notifications/tool-result', {
+      structuredContent: {
+        genfeedCards: buildCardView(
+          'get_generation_options',
+          {
+            cost: {
+              balance: 678.87,
+              estimate: {
+                credits: 148,
+                modelKey: 'fal/kling/v4.5-preview/text-to-video',
+                status: 'estimated',
+              },
+            },
+            models: [
+              {
+                key: 'fal/kling/v4.5-preview/text-to-video',
+                label: 'Kling 4.5 Preview',
+                type: 'video',
+              },
+              { key: 'google/veo-3', label: 'Veo 3', type: 'video' },
+            ],
+            samples,
+          },
+          [],
+          { aspectRatio: '16:9', duration: 5, type: 'video' },
+        ),
+      },
+    });
+  }
+  const stage = () =>
+    document.querySelector('[data-testid="generation-stage"]');
+
+  it('plays an example the model made, with its maker beside it', () => {
+    showOptions([
+      { id: 's1', kind: 'video', url: 'https://cdn.genfeed.ai/s1.mp4' },
+    ]);
+    expect(stage()?.querySelector('video')).not.toBeNull();
+    expect(stage()?.textContent).toContain('Example');
+    expect(document.body.textContent).toContain('Kling 4.5 Preview');
+    expect(document.body.textContent).not.toContain('Read-only');
+  });
+
+  it('holds the frame with the logo when no example may load', () => {
+    showOptions([
+      { id: 's1', kind: 'video', url: 'https://elsewhere.test/s1.mp4' },
+    ]);
+    expect(stage()?.querySelector('video')).toBeNull();
+    expect(stage()?.querySelector('svg')).not.toBeNull();
+    expect(stage()?.textContent).not.toContain('Example');
+  });
+
+  it('asks for the picked model in the conversation', async () => {
+    showOptions();
+    const button = (name: string) =>
+      [...document.querySelectorAll('button')].find(
+        (item) =>
+          item.textContent === name || item.getAttribute('aria-label') === name,
+      );
+    button('Change model')?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    button('Use Veo 3')?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(JSON.stringify(hostCalls('ui/message'))).toContain(
+      'Use Veo 3 (google/veo-3) for this video',
+    );
+  });
+});
+
 describe('brief action feedback', () => {
   function showBrief(id = 'brief-example') {
     message('ui/notifications/tool-result', {
