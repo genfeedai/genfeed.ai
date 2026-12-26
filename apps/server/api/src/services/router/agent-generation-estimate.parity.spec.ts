@@ -285,4 +285,73 @@ describe('AgentGenerationEstimateService parity with charging', () => {
       });
     },
   );
+
+  it('prices an image-to-video model before its picture is chosen', async () => {
+    const fixtures = JSON.parse(
+      readFileSync(
+        new URL(
+          '../../../../workers/test/fixtures/fal/seedance-contracts.json',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    ) as Array<{ endpoint: string; contract: { inputSchema: FalJsonSchema } }>;
+    const schema = fixtures.find(
+      (row) => row.endpoint === 'bytedance/seedance-2.5/image-to-video',
+    )?.contract.inputSchema;
+    if (!schema) throw new Error('Missing captured provider schema');
+    const endpoint = 'bytedance/seedance-2.6/image-to-video';
+    const key = `fal/${endpoint}`;
+    validateModelForOrg.mockResolvedValue({
+      category: 'video',
+      key,
+      endpoint,
+      provider: 'fal',
+      providerInputSchema: schema,
+      providerSchemaFamily: FalSchemaFamily.VIDEO_IMAGE,
+      isActive: true,
+      isDeleted: false,
+      isFree: false,
+      organizationId: null,
+      pricingType: 'conditional',
+      providerCostUsd: null,
+      cost: 0,
+      requiredSelectorKeys: ['resolution'],
+      rateVersion: 'captured-native-v1',
+      reviewedPricing: {
+        version: 'captured-native-v1',
+        currency: 'USD',
+        sourceUrl: `https://fal.ai/models/${endpoint}`,
+        verifiedAt: '2026-12-18T00:00:00.000Z',
+        reviewStatus: 'approved',
+        invariantSelectors: ['generate_audio'],
+        rates: [
+          {
+            component: 'output',
+            unit: 'video-token',
+            unitPriceUsd: 2.26e-5,
+            when: { resolution: '720p' },
+            isPerOutput: true,
+          },
+        ],
+      },
+    });
+    buildPrompt.mockResolvedValue({ input: {} });
+    const request = {
+      category: 'video' as const,
+      modelKey: key,
+      organizationId: 'org-1',
+      prompt: 'A slow pan',
+      duration: 5,
+    };
+
+    const withPicture = await service.estimate({
+      ...request,
+      referenceUrls: ['https://example.org/a.png'],
+    });
+    const beforePicture = await service.estimate(request);
+
+    expect(withPicture.credits).toBeGreaterThan(0);
+    expect(beforePicture).toEqual(withPicture);
+  });
 });

@@ -11,6 +11,7 @@ import { getFalEndpointFromModelKey } from '@api/collections/models/utils/model-
 import { prepareFalVideoDispatch } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import { buildVideoQuoteSelectors } from '@api/helpers/utils/credits/video-quote-selectors.util';
 import { isImageToVideoRequest } from '@api/helpers/utils/generation-defaults/generation-defaults.util';
+import { FalSchemaFamily } from '@api/services/integrations/fal/services/fal-contract';
 import {
   hasProviderVideoDurationRule,
   normalizeProviderVideoDuration,
@@ -82,6 +83,8 @@ type VideoEstimateModel = Pick<Model, 'provider'> &
     Pick<Model, 'endpoint' | 'providerInputSchema' | 'providerSchemaFamily'>
   >;
 
+const QUOTE_STAND_IN_IMAGE = 'https://quote.invalid/start-image.png';
+
 /**
  * Video models whose builder refuses to run without a source image (and audio
  * for the avatar). Their tariff is by duration and resolution, so a quote
@@ -95,10 +98,10 @@ const VIDEO_QUOTE_STAND_INS: Readonly<
     references: ['https://quote.invalid/portrait.png'],
   },
   [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_1]: {
-    references: ['https://quote.invalid/start-image.png'],
+    references: [QUOTE_STAND_IN_IMAGE],
   },
   [MODEL_KEYS.REPLICATE_WAN_VIDEO_WAN_2_2_I2V_FAST]: {
-    references: ['https://quote.invalid/start-image.png'],
+    references: [QUOTE_STAND_IN_IMAGE],
   },
 };
 
@@ -657,7 +660,13 @@ export class AgentGenerationEstimateService {
           providerInput = prepareFalVideoDispatch({
             ...dimensions,
             duration,
-            imageUrl: input.referenceUrls?.[0],
+            // A discovered image-to-video schema requires its picture; one not
+            // chosen yet is priced with the stand-in.
+            imageUrl:
+              input.referenceUrls?.[0] ??
+              (model.providerSchemaFamily === FalSchemaFamily.VIDEO_IMAGE
+                ? QUOTE_STAND_IN_IMAGE
+                : undefined),
             model: modelKey,
             modelEndpoint: endpoint,
             modelInputSchema: isRecord(model.providerInputSchema)
