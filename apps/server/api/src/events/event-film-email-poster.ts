@@ -3,6 +3,7 @@ import type { FilmOrder } from '@api/events/event-film-media.service';
 import { renderFilmPoster } from '@api/events/event-film-story';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { downloadBounded } from '@libs/security/bounded-download';
+import { traced } from '@libs/tracing/traced';
 
 // Allow room for base64 expansion, HTML, text and headers in a 100 KB JSON request.
 const POSTER_BYTES = 60 * 1024;
@@ -28,48 +29,47 @@ async function read(files: FilesClientService, key: string) {
   return data;
 }
 
-export async function filmEmailPoster(
-  files: FilesClientService,
-  order: FilmOrder,
-  ready: boolean,
-) {
-  const key = (kind: string) =>
-    order.film.items.find((item) => item.kind === kind)?.storageKey;
-  const source = key(ready ? 'print' : 'poster');
-  const cover = ready ? key('cover') : null;
-  if (!source && !cover) return;
-  let poster = source
-    ? await read(files, source).catch(() => undefined)
-    : undefined;
-  if (!poster && cover)
-    poster = await renderFilmPoster(
-      files,
-      await read(files, cover),
-      filmPosterTitle(order),
-      true,
-    );
-  if (!poster) return;
-  const { outputs } = await files.processImage(poster, {
-    firstUnderBytes: POSTER_BYTES,
-    outputs: [468, 378, 288].map((width, index) => {
-      const height = (width / 9) * 16;
-      return {
-        encode: { format: 'jpeg', mozjpeg: true, quality: 78 - index * 10 },
-        steps: [
-          { op: 'resize', width, height },
-          ...(ready
-            ? [
-                {
-                  op: 'compositeSvg' as const,
-                  inputBase64: playMark(width, height),
-                },
-              ]
-            : []),
-        ],
-      };
-    }),
-  });
-  return outputs
-    .find(({ data }) => data.length > 0 && data.length <= POSTER_BYTES)
-    ?.data.toString('base64');
-}
+export const filmEmailPoster = traced(
+  'filmEmailPoster',
+  async (files: FilesClientService, order: FilmOrder, ready: boolean) => {
+    const key = (kind: string) =>
+      order.film.items.find((item) => item.kind === kind)?.storageKey;
+    const source = key(ready ? 'print' : 'poster');
+    const cover = ready ? key('cover') : null;
+    if (!source && !cover) return;
+    let poster = source
+      ? await read(files, source).catch(() => undefined)
+      : undefined;
+    if (!poster && cover)
+      poster = await renderFilmPoster(
+        files,
+        await read(files, cover),
+        filmPosterTitle(order),
+        true,
+      );
+    if (!poster) return;
+    const { outputs } = await files.processImage(poster, {
+      firstUnderBytes: POSTER_BYTES,
+      outputs: [468, 378, 288].map((width, index) => {
+        const height = (width / 9) * 16;
+        return {
+          encode: { format: 'jpeg', mozjpeg: true, quality: 78 - index * 10 },
+          steps: [
+            { op: 'resize', width, height },
+            ...(ready
+              ? [
+                  {
+                    op: 'compositeSvg' as const,
+                    inputBase64: playMark(width, height),
+                  },
+                ]
+              : []),
+          ],
+        };
+      }),
+    });
+    return outputs
+      .find(({ data }) => data.length > 0 && data.length <= POSTER_BYTES)
+      ?.data.toString('base64');
+  },
+);
