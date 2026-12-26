@@ -54,6 +54,7 @@ const SYNC_ITEM = closedObjectSchema(
     generationId: STRING_SCHEMA,
     hookUsed: STRING_SCHEMA,
     hookVersion: STRING_SCHEMA,
+    impressions: NUMBER_SCHEMA,
     likes: NUMBER_SCHEMA,
     measuredAt: STRING_SCHEMA,
     organizationId: STRING_SCHEMA,

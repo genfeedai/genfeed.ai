@@ -6,10 +6,28 @@ import type {
   ServerLogger,
   ServerPrisma,
 } from '@api/server.dependencies';
+import { getActionDefinition } from '@genfeedai/actions';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import { PerformanceSource } from '../schemas/content-performance.schema';
 import { AnalyticsSyncService } from './analytics-sync.service';
 
 const NOW = new Date('2026-08-01T00:00:00.000Z');
+
+function contractFor(actionId: string) {
+  const action = getActionDefinition(actionId);
+  if (!action) throw new Error(`Missing action ${actionId}`);
+  return compileActionContract(actionId, {
+    inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+    outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+  });
+}
+
+const PROVENANCE = {
+  nodeId: 'node',
+  runId: 'run',
+  workflowId: 'workflow',
+  workflowVersionId: 'version',
+};
 
 describe('AnalyticsSyncService action operations', () => {
   const analyticsFindMany = vi.fn();
@@ -249,6 +267,60 @@ describe('AnalyticsSyncService action operations', () => {
       'write failed',
     );
   });
+
+  it.each([
+    ['with impressions', { impressions: 4000 }],
+    ['without impressions', {}],
+  ])(
+    'passes a row %s through the contracts the engine enforces',
+    async (_label, metrics) => {
+      analyticsFindMany.mockResolvedValue([
+        {
+          brandId: 'brand-1',
+          date: NOW,
+          id: 'analytics-1',
+          platform: 'twitter',
+          postId: 'post-1',
+          totalComments: 5,
+          totalLikes: 10,
+          totalSaves: 2,
+          totalShares: 3,
+          totalViews: 1000,
+          userId: 'user-1',
+          ...metrics,
+        },
+      ]);
+      postFindMany.mockResolvedValue([
+        {
+          brandId: 'brand-1',
+          category: 'TEXT',
+          description: 'Post',
+          id: 'post-1',
+          isDeleted: false,
+          organizationId: 'org-1',
+          userId: 'user-1',
+        },
+      ]);
+
+      const discovered = await service.discoverItems({
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+      });
+      expect(discovered.items).toHaveLength(1);
+      contractFor('analytics.generic.discover').validateOutput(
+        discovered,
+        PROVENANCE,
+      );
+      for (const item of discovered.items) {
+        const persist = contractFor('analytics.generic.persist');
+        persist.validateInput({ item }, PROVENANCE);
+        persist.validateOutput(
+          await service.persistItem('org-1', item),
+          PROVENANCE,
+        );
+      }
+    },
+  );
 
   it('runs memory sync and alert detection as separate fail-closed operations', async () => {
     const persisted = {
