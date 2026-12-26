@@ -177,6 +177,12 @@ variable "alarm_topic_arn" {
   description = "SNS topic of the existing alerts channel. Empty creates the security alarms without a notification."
 }
 
+variable "uptime_alarm_topic_arn" {
+  type        = string
+  default     = ""
+  description = "us-east-1 SNS topic for the outside uptime alarms. Empty creates no uptime checks."
+}
+
 variable "security_alarm_401_threshold" {
   type        = number
   default     = 50
