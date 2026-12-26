@@ -1,3 +1,4 @@
+import { getActionDefinition } from '@genfeedai/actions';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ActionSchemaFields } from './ActionSchemaFields';
@@ -19,6 +20,45 @@ const schema = {
 };
 
 describe('ActionSchemaFields with shared controls', () => {
+  it.each([
+    [{}, '', 'aspectRatio'],
+    [{ aspectRatio: '16:9' }, '16:9', 'aspectRatio'],
+    [{ aspect_ratio: '9:16' }, '9:16', 'aspect_ratio'],
+    [{ aspectRatio: '16:9', aspect_ratio: '1:1' }, '1:1', 'aspect_ratio'],
+  ] as const)(
+    'shows and edits just the effective aspect ratio for %j',
+    (values, expected, field) => {
+      const onChange = vi.fn();
+      const action = getActionDefinition('videoGen');
+      if (!action) throw new Error('Missing video action');
+      render(
+        <ActionSchemaFields
+          schema={action.inputSchema}
+          values={values}
+          onChange={onChange}
+        />,
+      );
+      const input = screen.getByLabelText('Aspect Ratio');
+      expect(input).toHaveValue(expected);
+      fireEvent.change(input, { target: { value: '4:3' } });
+      expect(onChange.mock.calls).toEqual([[field, '4:3']]);
+    },
+  );
+
+  it('keeps a single spelling when that is all the schema exposes', () => {
+    render(
+      <ActionSchemaFields
+        schema={{
+          type: 'object',
+          properties: { aspect_ratio: { type: 'string' } },
+        }}
+        values={{ aspect_ratio: '9:16' }}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText('Aspect Ratio')).toHaveValue('9:16');
+  });
+
   it('preserves text, numeric, checkbox and textarea changes', () => {
     const onChange = vi.fn();
     render(
