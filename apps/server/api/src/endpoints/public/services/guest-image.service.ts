@@ -217,53 +217,58 @@ async function renderReplicate(
   return trustedOutput(prediction.parse(body).output[0], 'replicate.delivery');
 }
 
-export async function renderGuestOffer(
-  prompt: string,
-  config: ConfigService,
-  pricing: ModelCreditQuoteService,
-) {
-  // The platform pays. This lookup only selects the compatible active offers,
-  // inside the existing lock and after DeviceCheck has admitted the visitor.
-  const quote = await pricing.quoteSnapshotByKey(schnell, {
-    width: 1024,
-    height: 1024,
-    outputs: 1,
-    requests: 1,
-    providerInput: falInput(prompt),
-  });
-  const route = quote.routedDispatch;
-  if (!route) throw new Error('No guest offer');
-  const signal = AbortSignal.timeout(18000);
-  const submit = (offer: RoutedModelDispatch) => {
-    const replicate =
-      offer.provider === 'replicate' && offer.endpoint === schnell;
-    if (
-      !replicate &&
-      !(
-        offer.provider === 'fal' &&
-        offer.endpoint === MODEL_KEYS.FAL_FLUX_SCHNELL
+export const renderGuestOffer = traced(
+  'renderGuestOffer',
+  async (
+    prompt: string,
+    config: ConfigService,
+    pricing: ModelCreditQuoteService,
+  ) => {
+    // The platform pays. This lookup only selects the compatible active offers,
+    // inside the existing lock and after DeviceCheck has admitted the visitor.
+    const quote = await pricing.quoteSnapshotByKey(schnell, {
+      width: 1024,
+      height: 1024,
+      outputs: 1,
+      requests: 1,
+      providerInput: falInput(prompt),
+    });
+    const route = quote.routedDispatch;
+    if (!route) throw new Error('No guest offer');
+    const signal = AbortSignal.timeout(18000);
+    const submit = (offer: RoutedModelDispatch) => {
+      const replicate =
+        offer.provider === 'replicate' && offer.endpoint === schnell;
+      if (
+        !replicate &&
+        !(
+          offer.provider === 'fal' &&
+          offer.endpoint === MODEL_KEYS.FAL_FLUX_SCHNELL
+        )
       )
-    )
-      throw new Error('Unexpected guest offer');
-    const key = config.get<string>(replicate ? 'REPLICATE_KEY' : 'FAL_API_KEY');
-    if (typeof key !== 'string' || !key.trim())
-      throw new Error('Missing provider');
-    return replicate
-      ? renderReplicate(prompt, key, signal)
-      : renderGuestImage(prompt, key, signal);
-  };
-  try {
-    return await submit(route);
-  } catch (error) {
-    if (
-      !(error instanceof GuestImageRefusal) ||
-      signal.aborted ||
-      !route.fallback
-    )
-      throw error;
-    return submit(route.fallback);
-  }
-}
+        throw new Error('Unexpected guest offer');
+      const key = config.get<string>(
+        replicate ? 'REPLICATE_KEY' : 'FAL_API_KEY',
+      );
+      if (typeof key !== 'string' || !key.trim())
+        throw new Error('Missing provider');
+      return replicate
+        ? renderReplicate(prompt, key, signal)
+        : renderGuestImage(prompt, key, signal);
+    };
+    try {
+      return await submit(route);
+    } catch (error) {
+      if (
+        !(error instanceof GuestImageRefusal) ||
+        signal.aborted ||
+        !route.fallback
+      )
+        throw error;
+      return submit(route.fallback);
+    }
+  },
+);
 
 export const redeemTrial = traced(
   'redeemTrial',
