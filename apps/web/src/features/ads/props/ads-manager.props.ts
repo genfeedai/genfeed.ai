@@ -1,5 +1,6 @@
 import type {
   AdsEntityResultsParams,
+  AdsPlatform,
   ICredential,
   UnifiedAd,
   UnifiedAdAccount,
@@ -7,6 +8,8 @@ import type {
   UpdateAdSetInput,
 } from '@genfeedai/contracts/interfaces';
 import type { AdsAccountScope } from '@services/ads/ads-gateway.types';
+import type { UseQueryResult } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 
 export type AdsEntityLevel = AdsEntityResultsParams['level'];
 
@@ -26,6 +29,14 @@ export interface AdsEntityRow {
   insights?: UnifiedInsights;
 }
 
+/** The results ads can be ranked by. */
+export type AdsCreativeSort =
+  | 'spend'
+  | 'roas'
+  | 'conversions'
+  | 'ctr'
+  | 'clicks';
+
 export interface AdsResultTotals {
   spend: number;
   impressions: number;
@@ -41,7 +52,9 @@ export interface AdsManagerLocation {
   account?: string;
   campaign?: string;
   adset?: string;
+  page?: string;
   range?: string;
+  sort?: string;
   status?: string;
 }
 
@@ -125,6 +138,33 @@ export interface AdsResultTotalsProps {
   rows: AdsEntityRow[];
 }
 
+/** The brand's ad logins, and the ad account an ads page is about. */
+export interface AdsAccountSelection {
+  account?: UnifiedAdAccount;
+  accounts: UseQueryResult<UnifiedAdAccount[]>;
+  areLoginsReady: boolean;
+  hasCredentialsError: boolean;
+  login?: ICredential;
+  logins: ICredential[];
+  platform?: AdsPlatform;
+  refreshBrands: () => Promise<unknown>;
+  scope?: AdsAccountScope;
+}
+
+export interface AdsAccountGateProps {
+  children: ReactNode;
+  selection: AdsAccountSelection;
+}
+
+export interface AdsCreativesGridProps {
+  account: UnifiedAdAccount;
+  isLoadingPreviews: boolean;
+  /** Absent where Genfeed cannot remake an ad of this platform. */
+  onRemix?: (row: AdsEntityRow) => void;
+  rows: AdsEntityRow[];
+  sort: AdsCreativeSort;
+}
+
 export interface AdsConnectionNoticeProps {
   credential: ICredential;
   kind: 'permission' | 'editNotice' | 'editPermission';
@@ -136,4 +176,12 @@ export interface UseAdsManagerDataOptions {
   datePreset: string;
   level: AdsEntityLevel;
   scope?: AdsAccountScope;
+}
+
+export interface UseAdsCreativesOptions {
+  datePreset: string;
+  /** 1-based. A page past the end shows the last one. */
+  page: number;
+  scope?: AdsAccountScope;
+  sort: AdsCreativeSort;
 }
