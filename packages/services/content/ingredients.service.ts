@@ -45,6 +45,7 @@ import { Video } from '@genfeedai/models/ingredients/video.model';
 import { Voice } from '@genfeedai/models/ingredients/voice.model';
 import { MediaPreviewBatchService } from '@services/content/media-preview-batch.service';
 import {
+  reportUploadProgress,
   type UploadProgressCallback,
   uploadFileToSignedUrl,
 } from '@services/content/signed-upload';
@@ -55,10 +56,6 @@ import {
 import { EnvironmentService } from '@services/core/environment.service';
 import { deserializeResource } from '@services/core/json-api';
 import { serializeRequest } from '@services/core/request-serializers';
-import {
-  reportUploadProgress,
-  type UploadProgressCallback,
-} from '@services/core/upload-progress';
 import axios from 'axios';
 
 // Local type for model constructors (IngredientModelMap expects instances, but we need constructors)

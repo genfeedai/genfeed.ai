@@ -1,13 +1,13 @@
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import { Asset } from '@genfeedai/models/ingredients/asset.model';
 import {
+  reportUploadProgress,
+  type UploadProgressCallback,
+} from '@services/content/signed-upload';
+import {
   BaseService,
   type JsonApiResponseDocument,
 } from '@services/core/base.service';
-import {
-  reportUploadProgress,
-  type UploadProgressCallback,
-} from '@services/core/upload-progress';
 
 export class AssetsService extends BaseService<Asset> {
   constructor(token: string) {
