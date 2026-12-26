@@ -32,19 +32,6 @@ describe('PostAnalyticsService', () => {
     service = new PostAnalyticsService(mockToken);
   });
 
-  it('initializes correctly', () => {
-    expect(service).toBeInstanceOf(PostAnalyticsService);
-  });
-
-  it('has analytics retrieval method', () => {
-    expect(typeof service.getPostAnalytics).toBe('function');
-  });
-
-  it('has analytics refresh methods', () => {
-    expect(typeof service.postAnalytics).toBe('function');
-    expect(typeof service.postAllAnalytics).toBe('function');
-  });
-
   it('sends the owning brand when reading and refreshing a publication', async () => {
     const instance = (
       service as unknown as {
@@ -70,9 +57,5 @@ describe('PostAnalyticsService', () => {
         params: { brandId: 'brand-2' },
       },
     );
-  });
-
-  it('has getInstance static method', () => {
-    expect(typeof PostAnalyticsService.getInstance).toBe('function');
   });
 });

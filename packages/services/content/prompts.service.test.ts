@@ -1,47 +1,53 @@
+import {
+  collectionDocument,
+  resourceDocument,
+} from '@services/__mocks__/http.mock';
+import { installFakeHttpRoutes } from '@services/__mocks__/http-routes.fake';
 import { PromptsService } from '@services/content/prompts.service';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-vi.mock('../core/base.service');
+const service = new PromptsService('prompts-token');
 
 describe('PromptsService', () => {
-  let service: PromptsService;
-  const mockToken = 'test-token-123';
+  it('returns the prompt a remix creates', async () => {
+    installFakeHttpRoutes(service, {
+      'POST prompt-1/remix': resourceDocument(
+        { original: 'A red fox' },
+        { id: 'prompt-2' },
+      ),
+    });
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    service = new PromptsService(mockToken);
-  });
-
-  describe('constructor', () => {
-    it('initializes correctly', () => {
-      expect(service).toBeInstanceOf(PromptsService);
+    expect(await service.postRemix('prompt-1')).toMatchObject({
+      id: 'prompt-2',
+      original: 'A red fox',
     });
   });
 
-  describe('prompt management', () => {
-    it('has findAll method for fetching all prompts', () => {
-      expect(service.findAll).toBeDefined();
-      expect(typeof service.findAll).toBe('function');
+  it('returns the enhanced prompt', async () => {
+    installFakeHttpRoutes(service, {
+      'PATCH prompt-1/enhance': resourceDocument(
+        { enhanced: 'A red fox at dawn' },
+        { id: 'prompt-1' },
+      ),
     });
 
-    it('has findOne method for fetching single prompt', () => {
-      expect(service.findOne).toBeDefined();
-      expect(typeof service.findOne).toBe('function');
+    expect(await service.postEnhance('prompt-1')).toMatchObject({
+      enhanced: 'A red fox at dawn',
+      id: 'prompt-1',
+    });
+  });
+
+  it('pages through prompts that never produced a generation', async () => {
+    installFakeHttpRoutes(service, {
+      'GET admin/without-generation?page=2': collectionDocument(
+        [{ id: 'prompt-3', original: 'Unused' }],
+        { pagination: { limit: 1, page: 2, pages: 3, total: 3 } },
+      ),
     });
 
-    it('has post method for creating prompts', () => {
-      expect(service.post).toBeDefined();
-      expect(typeof service.post).toBe('function');
-    });
+    const page = await service.findAdminWithoutGeneration({ page: 2 });
 
-    it('has patch method for updating prompts', () => {
-      expect(service.patch).toBeDefined();
-      expect(typeof service.patch).toBe('function');
-    });
-
-    it('has delete method for removing prompts', () => {
-      expect(service.delete).toBeDefined();
-      expect(typeof service.delete).toBe('function');
-    });
+    expect(page.items.map((prompt) => prompt.id)).toEqual(['prompt-3']);
+    expect(page).toMatchObject({ page: 2, totalPages: 3 });
   });
 });

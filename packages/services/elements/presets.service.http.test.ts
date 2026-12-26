@@ -36,7 +36,6 @@ describe('PresetsService HTTP contract', () => {
     expect(http.patch).toHaveBeenCalledWith('/preset-1', {
       duration: null,
       label: 'Animation',
-      style: undefined,
     });
     expect(preset.label).toBe('Animation');
   });
