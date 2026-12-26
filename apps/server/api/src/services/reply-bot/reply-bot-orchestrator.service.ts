@@ -452,12 +452,6 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
       dmDelayMs: Math.max(0, botConfig.dmConfig?.delaySeconds ?? 60) * 1000,
       dmItems: [],
       intent: classification?.intent ?? 'default',
-      ...(classification?.confidence === undefined
-        ? {}
-        : { intentConfidence: classification.confidence }),
-      ...(classification === undefined
-        ? {}
-        : { intentSource: classification.source }),
       replySent: false,
       skipped: false,
     };

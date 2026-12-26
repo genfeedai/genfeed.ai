@@ -13,10 +13,7 @@ import {
   ReplyLength,
   ReplyTone,
 } from '@genfeedai/contracts';
-import type {
-  ReplyIntent,
-  ReplyIntentSource,
-} from '@genfeedai/contracts/interfaces';
+import type { ReplyIntent } from '@genfeedai/contracts/interfaces';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 
 export function requiredString(value: unknown, field: string): string {
@@ -67,9 +64,6 @@ export type ReplyBotContentState = ReplyBotContentRequest & {
   dmText?: string;
   error?: string;
   intent?: ReplyIntent;
-  /** Present only when a decision answered; 0..1 (#4866). */
-  intentConfidence?: number;
-  intentSource?: ReplyIntentSource;
   /** Reply drafted for a person to post; nothing was sent to the platform. */
   isAwaitingApproval?: boolean;
   replyContentId?: string;
@@ -162,7 +156,9 @@ export function readForEachResult<T>(value: unknown): ForEachResult<T> {
 export function serializeCandidate(
   candidate: ReplyCandidate,
 ): SerializedReplyCandidate {
-  return { ...candidate, createdAt: candidate.createdAt.toISOString() };
+  // Candidates travel between actions as JSON documents, where an optional field
+  // a monitor left unset must be absent rather than `undefined`.
+  return JSON.parse(JSON.stringify(candidate)) as SerializedReplyCandidate;
 }
 
 export function deserializeCandidate(

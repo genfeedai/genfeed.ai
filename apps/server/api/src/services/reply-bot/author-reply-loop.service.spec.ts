@@ -15,11 +15,29 @@ import {
   resolveReplyIntent,
 } from '@api/services/reply-bot/reply-intent.util';
 import { createSystemWorkflowRunnerMock } from '@api/shared/testing/system-workflow-runner-mock';
+import { getActionDefinition } from '@genfeedai/actions';
 import type {
   IReplyIntentClassification,
   IReplyIntentClassifyParams,
 } from '@genfeedai/contracts/interfaces';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const PROVENANCE = {
+  nodeId: 'node',
+  runId: 'run',
+  workflowId: 'workflow',
+  workflowVersionId: 'version',
+};
+
+function contractFor(actionId: string) {
+  const action = getActionDefinition(actionId);
+  if (!action) throw new Error(`Missing action ${actionId}`);
+  return compileActionContract(actionId, {
+    inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+    outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+  });
+}
 
 describe('AuthorReplyLoopService', () => {
   const prisma = {
@@ -348,6 +366,29 @@ describe('AuthorReplyLoopService', () => {
     );
     expect(result.success).toBe(true);
     expect(result.contentId).toBe('x-reply-1');
+  });
+
+  it('drafts a reply through the action contracts', async () => {
+    const checked: string[] = [];
+    for (const [actionId, execute] of systemWorkflowRunner.executors) {
+      systemWorkflowRunner.executors.set(actionId, async (request) => {
+        const output = await execute(request);
+        contractFor(actionId).validateOutput(output, PROVENANCE);
+        checked.push(actionId);
+        return output;
+      });
+    }
+
+    await service.draftReply({
+      brandId: 'brand-1',
+      commentAuthor: 'fan',
+      commentId: 'c1',
+      commentText: 'How did you do this?',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    });
+
+    expect(checked).toContain(AUTHOR_REPLY_ACTION_IDS.FINALIZE_DRAFT);
   });
 
   it('sends a reply for the person who asked for it', async () => {
