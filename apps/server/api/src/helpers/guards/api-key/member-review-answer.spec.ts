@@ -13,6 +13,7 @@ import {
   MCP_WORKFLOW_REVIEW_PROOF_HEADER,
   MemberRole,
 } from '@genfeedai/contracts';
+import { testId } from '@helpers/testing/test-id.helper';
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
@@ -65,7 +66,7 @@ async function answer({
       readMcpAccessMode: () => 'standard',
       resolveActionOrigin: () => ActionOrigin.API,
       resolveAnyBrandId: async () => 'brand-1',
-      resolveEffectiveOrganizationId: async () => 'ka4p0pcnf7urmc40ro1ui4aa',
+      resolveEffectiveOrganizationId: async () => testId('org'),
       resolveValidDefaultBrandId: async () => undefined,
       updateLastUsed: async () => undefined,
     },
