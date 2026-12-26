@@ -1,7 +1,4 @@
-import {
-  MODEL_KEYS,
-  workflowModelShortKey,
-} from '@genfeedai/contracts/constants/model-keys.constant';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants/model-keys.constant';
 import type {
   ClipChainIdentityIngredientIds,
   ClipChainIdentityReference,
@@ -253,9 +250,7 @@ function buildClipChainNodes(
                 })),
               }
             : {}),
-          model:
-            videoConfig?.model ??
-            workflowModelShortKey(MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_1_FAST),
+          model: videoConfig?.model ?? MODEL_KEYS.REPLICATE_MINIMAX_H3,
           // identityDirective + segmentPrompt are already folded into `prompt`
           // above; segmentIndex is template bookkeeping only. None are part
           // of the videoGen action's input contract, so they stay off the

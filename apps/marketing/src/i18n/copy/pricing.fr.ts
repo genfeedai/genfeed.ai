@@ -179,7 +179,7 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
         'Voix off (1 000 caractères)',
         'Article / publication SEO',
       ],
-      note: `Les prix des images valent pour FLUX.3 et ceux des vidéos pour Veo 3, sans et avec le son. Les autres modèles sont tarifés par modèle au prix du fournisseur plus ${t.generationMarkupPercent} %, et Studio affiche les crédits exacts avant le lancement.`,
+      note: `Les prix des images valent pour FLUX.3 et ceux des vidéos pour MiniMax H3 en 768P et en 2K, sans vidéo de référence. Les autres modèles sont tarifés par modèle au prix du fournisseur plus ${t.generationMarkupPercent} %, et Studio affiche les crédits exacts avant le lancement.`,
       pricedByLength: 'Selon la longueur',
       title: 'Combien coûte une production',
     },

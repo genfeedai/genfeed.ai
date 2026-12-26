@@ -205,6 +205,31 @@ describe('persistenceSlice — loadWorkflow', () => {
     expect(prompt?.data.prompt).toBe('hello');
   });
 
+  it('keeps legacy video settings intact, including omitted model and resolution', () => {
+    const saved = [
+      makeNode('a', 'videoGen', { model: 'google/veo-3.1', duration: 6 }),
+      makeNode('b', 'videoGen', { resolution: '720p' }),
+      makeNode('c', 'genfeedAction', {
+        actionId: 'videoGen',
+        parameters: { model: 'google/veo-3.1-fast', resolution: '1080p' },
+      }),
+    ];
+    useWorkflowStore.getState().loadWorkflow(makeFile({ nodes: saved }));
+    const { getNodeById } = useWorkflowStore.getState();
+    expect(getNodeById('a')?.data).toMatchObject({
+      model: 'google/veo-3.1',
+      duration: 6,
+      status: 'idle',
+    });
+    expect(getNodeById('a')?.data).not.toHaveProperty('resolution');
+    expect(getNodeById('b')?.data).not.toHaveProperty('model');
+    expect(getNodeById('b')?.data.resolution).toBe('720p');
+    expect(getNodeById('c')?.data.parameters).toEqual({
+      model: 'google/veo-3.1-fast',
+      resolution: '1080p',
+    });
+  });
+
   it('keeps unknown node types untouched', () => {
     const file = makeFile({
       nodes: [makeNode('x', 'mystery', { custom: true })],

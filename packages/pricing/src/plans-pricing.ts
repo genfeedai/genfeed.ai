@@ -477,22 +477,14 @@ export function avatarClipCreditRange(seconds: number): CreditRange {
   );
 }
 
-/**
- * Credits for a Veo 3 clip of `seconds`, from the reviewed Replicate rates at
- * the default margin: the floor is a silent clip, the ceiling one with audio.
- */
-export function veo3ClipCreditRange(seconds: number): CreditRange {
-  return reviewedCreditRange(
-    'replicate',
-    [MODEL_KEYS.REPLICATE_GOOGLE_VEO_3],
-    'second',
-    seconds,
-  );
-}
-
-/** Public video prices: Veo 3 at the length the website quotes. */
+/** H3 at 768P and 2K, with no billable reference footage. */
 export const VIDEO_CREDIT_COSTS = {
-  video8s: veo3ClipCreditRange(8),
+  video8s: reviewedCreditRange(
+    'replicate',
+    [MODEL_KEYS.REPLICATE_MINIMAX_H3],
+    'second',
+    8,
+  ),
 } as const;
 
 /** ElevenLabs speech models, each billed per character. */

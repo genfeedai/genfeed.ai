@@ -945,7 +945,7 @@ describe('ClipChainVideoTemplate', () => {
           isActionNode(node, 'videoGen'),
         );
         expect(clips.map((clip) => actionParameters(clip).model)).toEqual(
-          Array(DEFAULT_CLIP_CHAIN_SEGMENT_COUNT).fill(model ?? 'veo-3.1-fast'),
+          Array(DEFAULT_CLIP_CHAIN_SEGMENT_COUNT).fill(model ?? 'minimax/h3'),
         );
       },
     );
