@@ -1,3 +1,4 @@
+import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
 import { Prisma } from '@genfeedai/prisma';
 import {
   getBrandLimit,
@@ -102,5 +103,51 @@ export const readEvaluationPageInBrandLimit = traced(
       ]),
     );
     return { ids: rows.map((row) => row.id), total: counts[0]?.total ?? 0 };
+  },
+);
+
+/** The given evaluations, without those outside the caller's brand limit. */
+export const keepEvaluationsInBrandLimit = traced(
+  'keepEvaluationsInBrandLimit',
+  async <T extends { id: string }>(
+    prisma: Pick<PrismaService, '$queryRaw'>,
+    evaluations: T[],
+    filter: EvaluationIdFilter,
+  ): Promise<T[]> => {
+    if (evaluations.length === 0 || !getBrandLimit()) return evaluations;
+    const ids = await readEvaluationIdsInBrandLimit(prisma, filter);
+    return evaluations.filter((evaluation) => ids.has(evaluation.id));
+  },
+);
+
+/** The requested page of them, loaded by id. */
+export const paginateEvaluationsInBrandLimit = traced(
+  'paginateEvaluationsInBrandLimit',
+  async <T>(
+    prisma: Pick<PrismaService, '$queryRaw'>,
+    filter: EvaluationIdFilter,
+    options: { limit?: number; page?: number },
+    loadDocs: (ids: string[]) => Promise<T[]>,
+  ): Promise<AggregatePaginateResult<T>> => {
+    const page = options.page ?? 1;
+    const limit = options.limit ?? 20;
+    const { ids, total } = await readEvaluationPageInBrandLimit(
+      prisma,
+      filter,
+      { limit, offset: (page - 1) * limit },
+    );
+    const hasNextPage = page * limit < total;
+    return {
+      docs: await loadDocs(ids),
+      hasNextPage,
+      hasPrevPage: page > 1,
+      limit,
+      nextPage: hasNextPage ? page + 1 : null,
+      page,
+      pagingCounter: (page - 1) * limit + 1,
+      prevPage: page > 1 ? page - 1 : null,
+      totalDocs: total,
+      totalPages: Math.ceil(total / limit),
+    };
   },
 );
