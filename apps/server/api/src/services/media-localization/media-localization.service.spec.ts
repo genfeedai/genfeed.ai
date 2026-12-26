@@ -1,11 +1,11 @@
-import { getActionDefinition } from '@genfeedai/actions';
-import { compileActionContract } from '@genfeedai/workflows/engine';
 import { generateKeyPairSync } from 'node:crypto';
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { MediaLocalizationService } from '@api/services/media-localization/media-localization.service';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
+import { getActionDefinition } from '@genfeedai/actions';
 import { ByokProvider, IngredientStatus } from '@genfeedai/contracts';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import type { MediaUrlConfig } from '@libs/media/media-url.util';
 
 function assertOutputContract(output: unknown): void {

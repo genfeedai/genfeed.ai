@@ -1,8 +1,8 @@
 import { getActionDefinition } from '@genfeedai/actions';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { compileActionContract } from '../../validation/action-contract';
 import type { ExecutionContext } from '../../execution/engine';
 import type { ExecutableNode } from '../../types';
+import { compileActionContract } from '../../validation/action-contract';
 import type { ExecutorInput } from '../base-executor';
 import {
   type DigestCreditsChecker,

@@ -1,5 +1,3 @@
-import { getActionDefinition } from '@genfeedai/actions';
-import { compileActionContract } from '@genfeedai/workflows/engine';
 import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
 import {
   IN_APP_CALLERS,
@@ -11,8 +9,10 @@ import type { BreakoutRemixOfferService } from '@api/collections/outliers/servic
 import { prepareNativeCollectedExposure } from '@api/collections/outliers/services/native-source-exposure-observation.util';
 import type { OutliersService } from '@api/collections/outliers/services/outliers.service';
 import type { SourceCollectResult } from '@api/services/source-collector/source-collector.types';
+import { getActionDefinition } from '@genfeedai/actions';
 import type { BreakoutNativeCaptureInput } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 
 vi.mock('@genfeedai/prisma', async () => {
   const { canonicalPrismaMock } = await import(
