@@ -237,7 +237,10 @@ describe('BrandRemixRunsService', () => {
     workflowActions.clear();
     systemWorkflowRunner.registerAction.mockImplementation(
       (id: string, action: CapturedWorkflowAction) => {
-        workflowActions.set(id, action);
+        // Every step is held to the contract the engine enforces.
+        workflowActions.set(id, async (request) =>
+          runUnderActionContract(id, request.input, () => action(request)),
+        );
       },
     );
     ingestSourceMedia = vi
@@ -285,9 +288,7 @@ describe('BrandRemixRunsService', () => {
       const execute = async (id: string, input: Record<string, unknown>) => {
         const action = workflowActions.get(id);
         if (!action) throw new Error(`Missing action ${id}`);
-        return runUnderActionContract(id, input, () =>
-          action({ input, provenance } as never),
-        );
+        return action({ input, provenance } as never);
       };
       const ids = BRAND_REMIX_DOWNSTREAM_ACTION_IDS;
       let state = (await execute(ids.REVIEW_PREPARE, {

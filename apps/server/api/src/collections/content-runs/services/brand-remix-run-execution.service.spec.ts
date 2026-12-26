@@ -147,7 +147,10 @@ describe('BrandRemixRunExecutionService', () => {
     registeredWorkflows.length = 0;
     systemWorkflowRunner.registerAction.mockImplementation(
       (id: string, action: CapturedWorkflowAction) => {
-        actions.set(id, action);
+        // Every step is held to the contract the engine enforces.
+        actions.set(id, async (request) =>
+          runUnderActionContract(id, request.input, () => action(request)),
+        );
       },
     );
     runtime.randomId.mockReturnValue('variant-1');
@@ -297,11 +300,7 @@ describe('BrandRemixRunExecutionService', () => {
     };
 
     // Reconciliation writes `partialReason: undefined` for every image run.
-    await runUnderActionContract(
-      BRAND_REMIX_DOWNSTREAM_ACTION_IDS.GENERATE_RECONCILE,
-      input,
-      () => reconcile?.({ input } as never),
-    );
+    await expect(reconcile?.({ input } as never)).resolves.toBeDefined();
   });
 
   it('fails reserve-credits on mixed BYOK before any provider dispatch', async () => {
