@@ -787,30 +787,6 @@ describe('DiscordBotManager', () => {
       await service.createBotInstance(mockIntegration);
     });
 
-    it('should ignore bot messages', async () => {
-      const mockMessage = {
-        attachments: new Map(),
-        author: { bot: true, id: '123456789' },
-        channelId: 'channel-1',
-        content: 'Hello',
-      };
-
-      await messageHandler(mockMessage);
-      // No error thrown = ignored
-    });
-
-    it('should ignore messages from unauthorized users', async () => {
-      const mockMessage = {
-        attachments: new Map(),
-        author: { bot: false, id: 'unauthorized-user' },
-        channelId: 'channel-1',
-        content: 'Hello',
-      };
-
-      await messageHandler(mockMessage);
-      // No error thrown = ignored
-    });
-
     it('should ignore messages without active session', async () => {
       const mockMessage = {
         attachments: new Map(),

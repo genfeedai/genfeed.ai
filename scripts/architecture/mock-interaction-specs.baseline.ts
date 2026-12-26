@@ -226,7 +226,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/slack/src/services/__tests__/slack-bot-manager.workflows.spec.ts',
   // keep: Handler wiring: each command and action delegates to the workflow service with the right ids; there is no result to return.
   'apps/server/slack/src/services/slack-bot-handlers.spec.ts',
-  'apps/server/slack/src/services/slack-bot-manager.service.spec.ts',
   'apps/server/telegram/src/services/__tests__/telegram-bot-handlers.spec.ts',
   'apps/server/telegram/src/services/__tests__/telegram-bot-manager.service.spec.ts',
   'apps/server/workers/src/crons/ingredients/cron.ingredients.service.spec.ts',
