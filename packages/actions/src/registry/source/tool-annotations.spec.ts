@@ -391,14 +391,6 @@ const FROZEN_MCP_PRESENTATIONS = [
   ['create_brand_from_url', 'Create Brand From Url', false, true, false, false],
   ['create_chat', 'Create Chat', false, true, false, false],
   [
-    'create_clipper_project_from_youtube',
-    'Create Clipper Project From Youtube',
-    false,
-    true,
-    false,
-    false,
-  ],
-  [
     'create_instagram_remix_workflow',
     'Create Instagram Remix Workflow',
     false,

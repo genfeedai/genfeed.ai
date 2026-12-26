@@ -15,11 +15,6 @@ function buildClient() {
       projectId: 'proj-1',
       status: 'analyzing',
     }),
-    createClipperProjectFromYoutube: vi.fn().mockResolvedValue({
-      batchJobId: 'batch-1',
-      projectId: 'proj-1',
-      status: 'processing',
-    }),
     getClipperHighlights: vi.fn().mockResolvedValue({
       highlights: [],
       projectId: 'proj-1',
@@ -45,7 +40,6 @@ describe('CLIPPER_PROJECTS_TOOL_NAMES', () => {
   it('lists the clip tools MCP proxies itself', () => {
     expect([...CLIPPER_PROJECTS_TOOL_NAMES].sort()).toEqual([
       'analyze_clipper_project',
-      'create_clipper_project_from_youtube',
       'get_clipper_highlights',
       'get_clipper_project',
     ]);
@@ -65,13 +59,13 @@ describe('handleClipperProjectsTool', () => {
       const client = buildClient();
       const result = await call(client, 'analyze_clipper_project', {
         maxClips: 5,
-        youtubeUrl: 'https://youtu.be/abc',
+        assetId: 'asset-1',
       });
 
       expect(client.analyzeClipperProject).toHaveBeenCalledWith(
         expect.objectContaining({
           maxClips: 5,
-          youtubeUrl: 'https://youtu.be/abc',
+          assetId: 'asset-1',
         }),
       );
       expect(result).toMatchObject({
@@ -80,60 +74,12 @@ describe('handleClipperProjectsTool', () => {
       expect(result.content[0].text).not.toContain('proj-1');
     });
 
-    it('requires youtubeUrl', async () => {
+    it('requires assetId', async () => {
       const client = buildClient();
       await expect(call(client, 'analyze_clipper_project', {})).rejects.toThrow(
-        /youtubeUrl is required/,
+        /assetId is required/,
       );
       expect(client.analyzeClipperProject).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('create_clipper_project_from_youtube', () => {
-    it('requires avatarId and voiceId for vendor-backed factories', async () => {
-      const client = buildClient();
-      await expect(
-        call(client, 'create_clipper_project_from_youtube', {
-          youtubeUrl: 'https://youtu.be/abc',
-        }),
-      ).rejects.toThrow(/avatarId and voiceId, or a brandId/);
-      expect(client.createClipperProjectFromYoutube).not.toHaveBeenCalled();
-    });
-
-    it('allows managed GenfeedAI factories without vendor identity IDs', async () => {
-      const client = buildClient();
-
-      await call(client, 'create_clipper_project_from_youtube', {
-        avatarProvider: 'genfeedai',
-        brandId: 'brand-1',
-        youtubeUrl: 'https://youtu.be/abc',
-      });
-
-      expect(client.createClipperProjectFromYoutube).toHaveBeenCalledWith(
-        expect.objectContaining({
-          avatarId: undefined,
-          avatarProvider: 'genfeedai',
-          brandId: 'brand-1',
-          voiceId: undefined,
-        }),
-      );
-    });
-
-    it('forwards the full factory payload', async () => {
-      const client = buildClient();
-      await call(client, 'create_clipper_project_from_youtube', {
-        avatarId: 'av-1',
-        voiceId: 'vo-1',
-        youtubeUrl: 'https://youtu.be/abc',
-      });
-
-      expect(client.createClipperProjectFromYoutube).toHaveBeenCalledWith(
-        expect.objectContaining({
-          avatarId: 'av-1',
-          voiceId: 'vo-1',
-          youtubeUrl: 'https://youtu.be/abc',
-        }),
-      );
     });
   });
 
@@ -153,7 +99,7 @@ describe('handleClipperProjectsTool', () => {
       });
       expect(result).toMatchObject({ structuredContent: { data: { recap } } });
       expect(result.content[0].text).toContain('After approval');
-      expect(client.createClipperProjectFromYoutube).not.toHaveBeenCalled();
+      expect(client.analyzeClipperProject).not.toHaveBeenCalled();
     });
 
     it('get_clipper_highlights requires projectId', async () => {

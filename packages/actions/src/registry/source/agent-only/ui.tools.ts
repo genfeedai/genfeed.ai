@@ -210,7 +210,7 @@ export const AGENT_UI_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Start a free analysis of a YouTube video for clips: it downloads the audio, transcribes it and picks the best segments. It returns a clip project id right away and the analysis runs in the background, so read the result with get_clip_highlights a minute or two later. Analysis spends no credits; generating avatar clips from the highlights does, and needs its own approval.',
+      'Start a free analysis for clips of a YouTube video on a channel the organization connected: it downloads the audio, transcribes it and picks the best segments. It returns a clip project id right away and the analysis runs in the background, so read the result with get_clip_highlights a minute or two later. Analysis spends no credits; generating avatar clips from the highlights does, and needs its own approval.',
     name: 'start_clip_analysis',
     parameters: {
       properties: {
@@ -236,7 +236,8 @@ export const AGENT_UI_TOOLS: SourceTool[] = [
           type: 'string',
         },
         youtubeUrl: {
-          description: 'The YouTube watch, share or shorts link to analyze.',
+          description:
+            'The YouTube watch, share or shorts link to analyze. The video must be on a connected channel; for any other video, ask the person to upload the file in Clipper.',
           type: 'string',
         },
       },

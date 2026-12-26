@@ -329,7 +329,7 @@ describe('tool credit pricing', () => {
     const avatarV = CURATED_MEDIA_MODELS.find(
       (model) => model.key === MODEL_KEYS.HEYGEN_AVATAR_V,
     );
-    for (const name of ['run_clipper', 'create_clipper_project_from_youtube']) {
+    for (const name of ['run_clipper']) {
       expect(pricingOf(name)).toEqual({
         maximum: avatarV && 'costPerUnit' in avatarV ? avatarV.costPerUnit : -1,
         minimum: 0,

@@ -29,7 +29,6 @@ describe('the read-only and destructive hints of separate tools', () => {
     ['dub_video', 'changes'],
     ['generate_voiceover', 'changes'],
     ['generate_avatar_video', 'changes'],
-    ['create_clip_project_from_youtube', 'changes'],
     ['generate_music', 'adds'],
     ['cancel_scheduled_post', 'changes'],
     ['delete_brand', 'changes'],

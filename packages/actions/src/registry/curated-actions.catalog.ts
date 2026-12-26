@@ -384,14 +384,6 @@ export const CURATED_ACTION_CATALOG = [
   },
   {
     category: 'other',
-    mcpApproval: 'generation',
-    mutationPolicy: 'approval-required',
-    name: 'create_clipper_project_from_youtube',
-    surfaces: ['mcp'],
-    toolset: 'clipper',
-  },
-  {
-    category: 'other',
     mutationPolicy: 'direct',
     name: 'create_goal',
     surfaces: ['agent'],

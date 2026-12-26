@@ -226,8 +226,7 @@ function argsFor(tool: CanonicalToolDefinition): Record<string, unknown> {
   if (tool.name === 'update_ads_adset') args.adSetId = '1234';
   if (tool.name === 'update_ads_ad') args.adId = '1234';
   if (tool.name === 'get_preset') args.key = 'studio-banner';
-  if (tool.name === 'create_clipper_project_from_youtube')
-    args.brandId = 'input-private';
+  if (tool.name === 'analyze_clipper_project') args.brandId = 'input-private';
   if (tool.name === 'execute_workflow') args.workflowId = 'ad-remix-review';
   if (tool.name === 'install_system_workflow')
     args.canonicalId = 'daily-trends-digest';
