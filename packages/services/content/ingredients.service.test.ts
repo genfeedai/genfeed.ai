@@ -642,7 +642,6 @@ describe('IngredientsService', () => {
       expect(http.patch).toHaveBeenNthCalledWith(1, 'ing_1', {
         folderId: 'folder_1',
       });
-      // `patch` drops null values, so only this request can clear a folder.
       expect(http.patch).toHaveBeenNthCalledWith(2, 'ing_1', {
         folderId: null,
       });

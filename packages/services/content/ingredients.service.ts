@@ -52,6 +52,10 @@ import {
   BaseService,
   type JsonApiResponseDocument,
 } from '@services/core/base.service';
+import {
+  reportUploadProgress,
+  type UploadProgressCallback,
+} from '@services/core/upload-progress';
 import { EnvironmentService } from '@services/core/environment.service';
 import { deserializeResource } from '@services/core/json-api';
 import { serializeRequest } from '@services/core/request-serializers';
@@ -323,28 +327,12 @@ export class IngredientsService<
 
   public async postUpload(
     formData: FormData,
-    progressCallback?: (
-      progress: number,
-      loaded: number,
-      total: number,
-    ) => void,
+    progressCallback?: UploadProgressCallback,
     options?: IHttpRequestOptions,
   ): Promise<T> {
     return await this.instance
       .post<JsonApiResponseDocument>(`upload`, formData, {
-        // Track upload progress
-        onUploadProgress: (progressEvent) => {
-          const percentCompleted = Math.round(
-            (progressEvent.loaded * 100) / (progressEvent.total || 1),
-          );
-          if (progressCallback) {
-            progressCallback(
-              percentCompleted,
-              progressEvent.loaded,
-              progressEvent.total || 0,
-            );
-          }
-        },
+        onUploadProgress: (event) => reportUploadProgress(event, progressCallback),
         // Increase timeout for uploads (5 minutes)
         timeout: 300_000,
         ...options,
@@ -478,7 +466,6 @@ export class IngredientsService<
 
   /**
    * File one asset into a folder, or take it out of its folder with `null`.
-   * `patch` drops null values, so clearing a folder needs its own request.
    */
   public async moveToFolder(id: string, folderId: string | null): Promise<T> {
     return await this.instance

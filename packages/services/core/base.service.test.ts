@@ -77,6 +77,8 @@ import {
   BaseService,
   type JsonApiResponseDocument,
 } from '@services/core/base.service';
+import { resourceDocument } from '@services/__mocks__/http.mock';
+import { installFakeHttpRoutes } from '@services/__mocks__/http-routes.fake';
 import { logger } from '@services/core/logger.service';
 import type { AxiosRequestConfig } from 'axios';
 
@@ -955,17 +957,15 @@ describe('BaseService', () => {
       });
     });
 
-    it('should remove null values from body', async () => {
-      const mockResponse = {
-        data: { data: { id: '123', name: 'Updated' } },
-      };
-
-      service.getInstanceForTest().patch.mockResolvedValue(mockResponse);
+    it('sends null so an update can clear a stored field', async () => {
+      const http = installFakeHttpRoutes(service, {
+        'PATCH /123': resourceDocument({ name: 'Updated' }, { id: '123' }),
+      });
 
       await service.patch('123', { description: null, name: 'Updated' });
 
-      expect(service.getInstanceForTest().patch).toHaveBeenCalledWith('/123', {
-        name: 'Updated',
+      expect(http.bodies).toEqual({
+        'PATCH /123': [{ description: null, name: 'Updated' }],
       });
     });
 

@@ -181,8 +181,7 @@ describe('AssetsService', () => {
       const formData = new FormData();
       await service.postUpload(formData, progressCallback);
 
-      // Should use 1 as fallback for undefined total
-      expect(progressCallback).toHaveBeenCalledWith(5000, 50, 0);
+      expect(progressCallback).toHaveBeenCalledWith(0, 50, 0);
     });
 
     it('should handle progress with zero total', async () => {
@@ -196,8 +195,7 @@ describe('AssetsService', () => {
       const formData = new FormData();
       await service.postUpload(formData, progressCallback);
 
-      // Should use 1 as fallback for zero total
-      expect(progressCallback).toHaveBeenCalledWith(5000, 50, 0);
+      expect(progressCallback).toHaveBeenCalledWith(0, 50, 0);
     });
 
     it('should handle upload errors', async () => {
