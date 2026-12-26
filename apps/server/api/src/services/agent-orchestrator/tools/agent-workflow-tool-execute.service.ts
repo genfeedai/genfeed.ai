@@ -1,3 +1,4 @@
+import { buildLimitedCallerRunWhere } from '@api/collections/workflow-executions/services/workflow-execution-query.util';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import type { WorkflowInputVariable } from '@api/collections/workflows/schemas/workflow.schema';
 import { BatchWorkflowExecutionService } from '@api/collections/workflows/services/batch-workflow-execution.service';
@@ -290,6 +291,7 @@ export class AgentWorkflowToolExecuteService {
     const where: Record<string, unknown> = {
       isDeleted: false,
       organizationId: ctx.organizationId,
+      ...buildLimitedCallerRunWhere(ctx.organizationId, ctx.userId),
     };
     if (workflowId) where.workflowId = workflowId;
     if (status) where.status = status;
@@ -329,6 +331,7 @@ export class AgentWorkflowToolExecuteService {
     const run = await this.workflowExecutionsService.findOne({
       id: runId,
       organizationId: ctx.organizationId,
+      ...buildLimitedCallerRunWhere(ctx.organizationId, ctx.userId),
     });
 
     if (!run) {
