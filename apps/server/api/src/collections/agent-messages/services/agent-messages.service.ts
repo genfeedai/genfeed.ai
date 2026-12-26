@@ -11,6 +11,7 @@ import {
   type AgentArtifactReferenceTelemetryContext,
   scopedWhere,
 } from '@api/index';
+import { lockActiveAgentRun } from '@api/services/agent-orchestrator/utils/agent-model-request.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { authorizeAgentArtifactWrite } from '@api/shared/utils/agent-artifact-reference-write.util';
@@ -27,6 +28,8 @@ import { ConflictException, Injectable } from '@nestjs/common';
 type BranchCutoff = Pick<AgentMessageDocument, 'createdAt' | 'id'>;
 
 export interface AddMessageDto {
+  /** Serialize a model reply with Stop on the execution that produced it. */
+  activeRunId?: string;
   /** Stable server identity for idempotent queue redelivery. */
   id?: string;
   room: string;
@@ -104,7 +107,7 @@ export class AgentMessagesService extends BaseService<
   }
 
   async addMessage(dto: AddMessageDto): Promise<AgentMessageDocument> {
-    const { room, ...rest } = dto;
+    const { room, activeRunId, ...rest } = dto;
     const artifactWrite = await authorizeAgentArtifactWrite({
       authorizer: this.agentArtifactReferenceService,
       inputs: [dto],
@@ -133,6 +136,20 @@ export class AgentMessagesService extends BaseService<
       isDeleted: false,
       isLegacyArtifactReferenceEligible: false,
     } as unknown as Partial<AgentMessageDocument>;
+
+    if (activeRunId) {
+      // Stop and reply creation race on the same row. Recording activity on
+      // a live run holds its lock until the assistant message is committed.
+      return this.prisma.$transaction(async (tx) => {
+        await lockActiveAgentRun(tx, dto.organizationId, activeRunId);
+        const saved = await tx.agentMessage.create({
+          data: this.normalizeData(
+            messageData,
+          ) as Prisma.AgentMessageUncheckedCreateInput,
+        });
+        return this.normalizeDocument(saved);
+      });
+    }
 
     if (dto.id) {
       // Insert-if-absent as one statement (ON CONFLICT DO NOTHING). An upsert

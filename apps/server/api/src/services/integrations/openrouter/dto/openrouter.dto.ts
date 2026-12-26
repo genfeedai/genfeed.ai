@@ -116,6 +116,8 @@ export interface OpenRouterReasoningPreferences {
 }
 
 export interface OpenRouterChatCompletionParams {
+  /** Transport only. Never sent in the provider request body. */
+  signal?: AbortSignal;
   model: string;
   messages: OpenRouterMessage[];
   temperature?: number;

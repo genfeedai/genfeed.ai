@@ -78,6 +78,22 @@ describe('OpenRouterService', () => {
     expect(service).toBeDefined();
   });
 
+  it.each(['chatCompletion', 'streamChatCompletionAggregated'] as const)(
+    'passes Stop only to HTTP for %s',
+    async (method) => {
+      const { signal } = new AbortController();
+      httpService.post.mockReturnValue(
+        throwError(() => new Error('test transport')),
+      );
+      await expect(
+        service[method]({ ...defaultParams, signal }),
+      ).rejects.toThrow('test transport');
+      const [, body, options] = httpService.post.mock.calls[0];
+      expect(options?.signal).toBe(signal);
+      expect(body).not.toHaveProperty('signal');
+    },
+  );
+
   describe('mediaCompletion', () => {
     it('sends actual media with enforced retention and schema policy and preserves provider usage', async () => {
       httpService.post.mockReturnValue(

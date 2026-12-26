@@ -1,3 +1,4 @@
+import type { CreditReservationAdmission } from '@api/collections/credits/services/credit-reservation.service';
 import { AgentKnowledgeCitationService } from '@api/services/agent-orchestrator/agent-knowledge-citation.service';
 import { AgentOrchestratorSyncLoopService } from '@api/services/agent-orchestrator/agent-orchestrator-sync-loop.service';
 import { AgentTurnRoundRunnerService } from '@api/services/agent-orchestrator/agent-turn-round-runner.service';
@@ -7,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 const SEED_TITLE = 'Draft this week';
 
 function setup() {
+  const execution = { status: 'RUNNING' };
   const provider = {
     chatCompletion: vi.fn().mockResolvedValue({
       id: 'reply',
@@ -93,6 +95,7 @@ function setup() {
     recorder as never,
     routing as never,
     { isAvailableForTurn: async () => true } as never,
+    { findOneSelect: async () => execution } as never,
   );
   const run = (
     creditBudget: number,
@@ -119,6 +122,7 @@ function setup() {
       turnCost: 5,
     });
   return {
+    execution,
     provider,
     credits,
     routing,
@@ -144,6 +148,7 @@ describe('LLM round credit caps', () => {
     expect(provider.chatCompletion).toHaveBeenCalledOnce();
     expect(credits.settleReservation).toHaveBeenCalledWith(
       expect.objectContaining({ actualAmount: 5 }),
+      expect.any(Function),
     );
     expect(runner.executeToolRound).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -407,5 +412,56 @@ describe('announced drafts that were never written', () => {
     expect(provider.chatCompletion).toHaveBeenCalledTimes(2);
     expect(result.message.content).not.toContain('are ready above');
     expect(result.message.content).toContain('have not written the drafts');
+  });
+});
+
+describe('stopped synchronous turns', () => {
+  it('aborts the pending request without reporting a failed run', async () => {
+    const { execution, provider, run, messages, recorder, credits } = setup();
+    credits.releaseReservation.mockResolvedValue(undefined);
+    provider.chatCompletion.mockImplementation(({ signal }) => {
+      execution.status = 'CANCELLED';
+      return new Promise((_, reject) => {
+        signal.addEventListener(
+          'abort',
+          () => reject(new Error('transport closed')),
+          { once: true },
+        );
+      });
+    });
+    await expect(run(5)).rejects.toThrow('Agent run cancelled');
+    expect(messages.addMessage).not.toHaveBeenCalled();
+    expect(recorder.recordRunFailed).not.toHaveBeenCalled();
+  }, 3000);
+
+  it('discards a response that resolves just as Stop lands', async () => {
+    const { execution, provider, run, messages, credits } = setup();
+    let charged = 0;
+    credits.settleReservation.mockImplementation(
+      async (
+        input: { actualAmount: number },
+        admit?: CreditReservationAdmission,
+      ) => {
+        await admit?.({
+          workflowExecution: {
+            updateMany: async () => ({
+              count: execution.status === 'RUNNING' ? 1 : 0,
+            }),
+          },
+        } as never);
+        charged += input.actualAmount;
+      },
+    );
+    provider.chatCompletion.mockImplementation(async () => {
+      execution.status = 'CANCELLED';
+      return {
+        id: 'late',
+        usage: { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3 },
+        choices: [{ message: { role: 'assistant', content: 'too late' } }],
+      };
+    });
+    await expect(run(5)).rejects.toThrow('Agent run cancelled');
+    expect(messages.addMessage).not.toHaveBeenCalled();
+    expect(charged).toBe(0);
   });
 });

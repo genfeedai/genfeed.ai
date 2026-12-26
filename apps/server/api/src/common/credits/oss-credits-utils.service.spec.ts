@@ -23,6 +23,7 @@ describe('OssCreditsUtilsService', () => {
   });
 
   it('keeps mutation methods as contract-compatible no-ops', async () => {
+    await expect(service.releaseAgentRoundHolds()).resolves.toBeUndefined();
     const expiresAt = new Date('2026-01-01T00:00:00.000Z');
 
     await expect(

@@ -33,6 +33,7 @@ describe('WorkflowExecutionsService', () => {
     generationCancellation?: {
       cancelProcessingForExecution: ReturnType<typeof vi.fn>;
     },
+    credits?: { releaseAgentRoundHolds: ReturnType<typeof vi.fn> },
   ) => {
     const workflowExecution = {
       aggregate: vi.fn().mockResolvedValue({ _avg: { durationMs: null } }),
@@ -114,12 +115,40 @@ describe('WorkflowExecutionsService', () => {
         generationBilling as never,
         events as never,
         generationCancellation as never,
+        credits as never,
       ),
       activityRecorder,
       events,
       workflowEventWebhookService,
     };
   };
+
+  it('commits Stop and the returned credit together, then publishes the restored balance once', async () => {
+    const balances: number[] = [];
+    let committed = false;
+    const credits = {
+      releaseAgentRoundHolds: vi.fn(async (tx, organizationId, executionId) => {
+        expect(tx).toBe(prisma);
+        expect([organizationId, executionId]).toEqual(['org-1', 'run']);
+        expect(committed).toBe(false);
+        return async () => {
+          if (committed) balances.push(4900);
+        };
+      }),
+    };
+    const { service, prisma } = makeService(undefined, undefined, credits);
+    prisma.$transaction.mockImplementation(async (fn) => {
+      const result = await fn(prisma);
+      committed = true;
+      return result;
+    });
+    prisma.workflowExecution.updateMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValue({ count: 0 });
+    await service.cancelExecution('run', 'org-1');
+    await service.cancelExecution('run', 'org-1');
+    expect(balances).toEqual([4900]);
+  });
 
   it('records proactive report and outcome inside the terminal transaction once', async () => {
     const { service, prisma, activityRecorder } = makeService();

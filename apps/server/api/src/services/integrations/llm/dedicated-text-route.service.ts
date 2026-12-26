@@ -107,7 +107,11 @@ export class DedicatedTextRouteService {
         tool_choice: params.tool_choice,
         tools: params.tools,
       },
-      { maxRedirects: 0, timeout: DEDICATED_TEXT_TIMEOUT_MS },
+      {
+        maxRedirects: 0,
+        signal: params.signal,
+        timeout: DEDICATED_TEXT_TIMEOUT_MS,
+      },
     );
 
     return this.toBillableResponse(response.data, params.model);

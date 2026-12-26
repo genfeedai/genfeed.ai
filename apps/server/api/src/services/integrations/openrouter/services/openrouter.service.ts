@@ -133,6 +133,7 @@ export class OpenRouterService {
     params: OpenRouterChatCompletionParams,
   ): OpenRouterChatCompletionParams {
     const {
+      signal: _signal,
       reasoning: requestedReasoning,
       temperature,
       ...rest
@@ -247,6 +248,7 @@ export class OpenRouterService {
               'HTTP-Referer': 'https://genfeed.ai',
               'X-Title': 'Genfeed AI',
             },
+            signal: params.signal,
             timeout: UPLOAD_HTTP_TIMEOUT_MS,
           },
         ),
@@ -255,6 +257,7 @@ export class OpenRouterService {
     try {
       return (await send(params)).data;
     } catch (error: unknown) {
+      params.signal?.throwIfAborted();
       const details = this.getSafeErrorDetails(error);
       const isReasoningMandatory =
         params.reasoning?.enabled === false &&
@@ -285,6 +288,7 @@ export class OpenRouterService {
 
       return await this.attachExactUsageCost(data, apiKey);
     } catch (error: unknown) {
+      params.signal?.throwIfAborted();
       this.logRequestFailure(
         `${this.constructorName}.chatCompletion failed`,
         error,
@@ -572,6 +576,7 @@ export class OpenRouterService {
         onToken,
       );
     } catch (error: unknown) {
+      params.signal?.throwIfAborted();
       this.loggerService.error(
         `${this.constructorName}.streamChatCompletionAggregated failed`,
         this.getSafeErrorDetails(error),
@@ -660,6 +665,7 @@ export class OpenRouterService {
             'X-Title': 'Genfeed AI',
           },
           responseType: 'stream',
+          signal: params.signal,
           timeout: UPLOAD_HTTP_TIMEOUT_MS,
         },
       ),

@@ -1,3 +1,4 @@
+import type { CreditReservationAdmission } from '@api/collections/credits/services/credit-reservation.service';
 import { AgentOrchestratorPlanModeService } from '@api/services/agent-orchestrator/agent-orchestrator-plan-mode.service';
 import type { OpenRouterChatCompletionParams } from '@api/services/integrations/openrouter/dto/openrouter.dto';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
@@ -45,6 +46,7 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
   // #4865: `off` is the shipped default, so plan mode keeps today's request.
   let autoModelResolver: { resolve: ReturnType<typeof vi.fn> };
   let isCodedMotionAvailable: boolean;
+  const execution = { status: 'RUNNING' };
   let service: AgentOrchestratorPlanModeService;
 
   const organizationId = testId('org');
@@ -53,6 +55,7 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
   const host = { maybeUpdateThreadTitle: vi.fn().mockResolvedValue(null) };
 
   beforeEach(() => {
+    execution.status = 'RUNNING';
     isCodedMotionAvailable = true;
     agentThreadsService = {
       findOne: vi.fn(),
@@ -114,6 +117,7 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
       agentChatModelRegistry as never,
       autoModelResolver as never,
       { isAvailableForTurn: async () => isCodedMotionAvailable } as never,
+      { findOneSelect: async () => execution } as never,
     );
   });
 
@@ -124,9 +128,6 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
     resolvedMemories: [],
     seedTitle: 'Thread',
     threadId,
-    // Waives the LLM-round credit reservation (`runReservedAgentLlmRound`)
-    // so this spec only needs `getOrganizationCreditsBalance` — the
-    // reservation machinery itself is exercised elsewhere.
     turnCost: 0,
   };
 
@@ -188,6 +189,69 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
       'never plan a provider video model in its place',
     );
   });
+
+  it('keeps a late plan off the bill when Stop wins during planning', async () => {
+    let charged = 0;
+    Object.assign(creditsUtilsService, {
+      reserveCredits: async () => ({ id: 'planning-hold' }),
+      settleReservation: async (
+        input: { actualAmount: number },
+        admit?: CreditReservationAdmission,
+      ) => {
+        await admit?.({
+          workflowExecution: {
+            updateMany: async () => ({
+              count: execution.status === 'RUNNING' ? 1 : 0,
+            }),
+          },
+        } as never);
+        charged += input.actualAmount;
+      },
+    });
+    llmDispatcher.chatCompletion.mockImplementation(async () => {
+      execution.status = 'CANCELLED';
+      return {
+        choices: [{ message: { content: 'A late plan' } }],
+        model: 'test-model',
+      };
+    });
+    await expect(
+      service.generatePlanModeResponse(
+        {
+          ...baseParams,
+          turnCost: 1,
+          context: { ...baseParams.context, executionId: 'run-1' },
+        },
+        host,
+      ),
+    ).rejects.toThrow('Agent run cancelled');
+    expect(charged).toBe(0);
+    expect(agentMessagesService.addMessage).not.toHaveBeenCalled();
+  });
+
+  it('stops a silent planning call and does not retry or publish a plan', async () => {
+    llmDispatcher.chatCompletion.mockImplementation(({ signal }) => {
+      execution.status = 'CANCELLED';
+      return new Promise((_, reject) => {
+        signal.addEventListener(
+          'abort',
+          () => reject(new Error('transport closed')),
+          { once: true },
+        );
+      });
+    });
+    await expect(
+      service.generatePlanModeResponse(
+        {
+          ...baseParams,
+          context: { ...baseParams.context, executionId: 'run-1' },
+        },
+        host,
+      ),
+    ).rejects.toThrow('Agent run cancelled');
+    expect(agentMessagesService.addMessage).not.toHaveBeenCalled();
+    expect(threadEventRecorder.recordPlanUpserted).not.toHaveBeenCalled();
+  }, 3000);
 
   it('stamps the drafted plan reply with the run that produced it', async () => {
     agentThreadsService.findOne.mockResolvedValue({ mode: 'plan' });

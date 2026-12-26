@@ -43,6 +43,7 @@ describe('LlmDispatcherService', () => {
   };
   let llmCompletionTelemetryService: {
     beginWorkflowOperation: ReturnType<typeof vi.fn>;
+    recordInterrupted: ReturnType<typeof vi.fn>;
     recordCompletion: ReturnType<typeof vi.fn>;
   };
   let configService: { get: ReturnType<typeof vi.fn> };
@@ -95,6 +96,7 @@ describe('LlmDispatcherService', () => {
     };
     llmCompletionTelemetryService = {
       beginWorkflowOperation: vi.fn().mockResolvedValue(undefined),
+      recordInterrupted: vi.fn().mockResolvedValue(undefined),
       recordCompletion: vi.fn().mockResolvedValue(undefined),
     };
     // Platform keys present by default so openai/* and anthropic/* prefer
@@ -268,6 +270,72 @@ describe('LlmDispatcherService', () => {
       await service.chatCompletion(makeParams('x-ai/grok-3'));
 
       expect(openRouterService.chatCompletion).toHaveBeenCalled();
+    });
+
+    it.each(['chatCompletion', 'streamChatCompletionAggregated'] as const)(
+      'does not start a paid fallback when Stop races a %s routing error',
+      async (method) => {
+        const controller = new AbortController();
+        const unavailable = { response: { status: 404 } };
+        openRouterService[method].mockImplementationOnce(async () => {
+          controller.abort();
+          throw unavailable;
+        });
+        await expect(
+          service[method](
+            { ...makeParams('openrouter/free'), signal: controller.signal },
+            orgId,
+          ),
+        ).rejects.toBe(unavailable);
+        expect(
+          llmCompletionTelemetryService.recordInterrupted.mock.calls[0]?.[0],
+        ).toMatchObject({
+          organizationId: orgId,
+          model: 'openrouter/free',
+          provider: 'openrouter',
+        });
+        expect(
+          llmCompletionTelemetryService.recordCompletion,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
+    it('opens no provider receipt when Stop arrives before dispatch', async () => {
+      const stopped = new Error('Stopped');
+      await expect(
+        service.chatCompletion(
+          { ...makeParams('x-ai/grok-3'), signal: AbortSignal.abort(stopped) },
+          orgId,
+        ),
+      ).rejects.toBe(stopped);
+      expect(
+        llmCompletionTelemetryService.beginWorkflowOperation,
+      ).not.toHaveBeenCalled();
+      expect(
+        llmCompletionTelemetryService.recordInterrupted,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('keeps provider cost when a reply arrives after Stop', async () => {
+      const controller = new AbortController();
+      openRouterService.chatCompletion.mockImplementationOnce(async () => {
+        controller.abort();
+        return {
+          ...mockResponse,
+          usage: { ...mockResponse.usage, cost: 0.012345 },
+        };
+      });
+      await service.chatCompletion(
+        { ...makeParams('x-ai/grok-3'), signal: controller.signal },
+        orgId,
+        { runId: 'stopped' },
+      );
+      expect(
+        llmCompletionTelemetryService.recordCompletion.mock.calls[0]?.[0],
+      ).toMatchObject({ runId: 'stopped', vendorCostMicros: 12345 });
+      expect(
+        llmCompletionTelemetryService.recordInterrupted,
+      ).not.toHaveBeenCalled();
     });
 
     it('falls back from the experimental Free router to DeepSeek on capability failure', async () => {

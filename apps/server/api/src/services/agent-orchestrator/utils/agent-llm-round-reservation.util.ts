@@ -1,9 +1,12 @@
+import type { CreditReservationAdmission } from '@api/collections/credits/services/credit-reservation.service';
+import { AGENT_LLM_ROUND_WORKLOAD_TYPE } from '@api/collections/credits/services/credit-transaction-options';
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import {
   hasReliableReportedCost,
   resolveBillableCompletionTokens,
 } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import type { AgentRoundPricer } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
+import { lockActiveAgentRun } from '@api/services/agent-orchestrator/utils/agent-model-request.util';
 import { normalizeResponseModel } from '@api/services/agent-orchestrator/utils/agent-response-model.util';
 import { toBillablePromptTokens } from '@api/services/integrations/llm/prompt-cache.util';
 import type { OpenRouterChatCompletionResponse } from '@api/services/integrations/openrouter/dto/openrouter.dto';
@@ -18,7 +21,6 @@ type ReservationCreditsClient = Pick<
   | 'settleReservation'
 >;
 
-const AGENT_LLM_ROUND_WORKLOAD_TYPE = 'agent-llm-round';
 const AGENT_LLM_ROUND_OVERFLOW_REFERENCE_TYPE = 'agent_llm_round_overflow';
 
 /** Where a settled round's provider USD came from. */
@@ -49,6 +51,7 @@ export async function runReservedAgentLlmRound(params: {
   /** Brand the round is attributed to; omit for brandless runs. */
   brandId?: string | null;
   credits: ReservationCreditsClient;
+  executionId?: string;
   idempotencyKey: string;
   maximumCredits: number;
   organizationId: string;
@@ -62,15 +65,22 @@ export async function runReservedAgentLlmRound(params: {
     return { credits: 0, providerCostUsd: 0, response: await params.run() };
   }
 
-  const reservation = await params.credits.reserveCredits({
-    actorUserId: params.actorUserId,
-    amount: maximumCredits,
-    ...(params.brandId ? { brandId: params.brandId } : {}),
-    idempotencyKey: params.idempotencyKey,
-    organizationId: params.organizationId,
-    workloadId: params.idempotencyKey,
-    workloadType: AGENT_LLM_ROUND_WORKLOAD_TYPE,
-  });
+  const { executionId, organizationId } = params;
+  const admission: CreditReservationAdmission | undefined = executionId
+    ? (tx) => lockActiveAgentRun(tx, organizationId, executionId)
+    : undefined;
+  const reservation = await params.credits.reserveCredits(
+    {
+      actorUserId: params.actorUserId,
+      amount: maximumCredits,
+      ...(params.brandId ? { brandId: params.brandId } : {}),
+      idempotencyKey: params.idempotencyKey,
+      organizationId: params.organizationId,
+      workloadId: executionId ?? params.idempotencyKey,
+      workloadType: AGENT_LLM_ROUND_WORKLOAD_TYPE,
+    },
+    admission,
+  );
 
   let response: OpenRouterChatCompletionResponse;
   try {
@@ -141,15 +151,18 @@ export async function runReservedAgentLlmRound(params: {
     workloadType: AGENT_LLM_ROUND_WORKLOAD_TYPE,
   };
 
-  await params.credits.settleReservation({
-    actualAmount: settledCredits,
-    actorUserId: params.actorUserId,
-    description,
-    metadata,
-    organizationId: params.organizationId,
-    reservationId: reservation.id,
-    source: ActivitySource.AGENT_CHAT,
-  });
+  await params.credits.settleReservation(
+    {
+      actualAmount: settledCredits,
+      actorUserId: params.actorUserId,
+      description,
+      metadata,
+      organizationId: params.organizationId,
+      reservationId: reservation.id,
+      source: ActivitySource.AGENT_CHAT,
+    },
+    admission,
+  );
 
   if (overflowCredits > 0) {
     await params.credits.deductCreditsFromOrganization(

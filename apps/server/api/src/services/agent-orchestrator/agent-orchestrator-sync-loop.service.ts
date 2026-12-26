@@ -1,8 +1,7 @@
-import { AgentCampaignsService } from '@api/collections/agent-campaigns/services/agent-campaigns.service';
 import { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
-import { AgentMessageBusService } from '@api/services/agent-campaign/agent-message-bus.service';
+import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { AgentAutoModelResolverService } from '@api/services/agent-orchestrator/agent-auto-model-resolver.service';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { AgentCodedMotionAvailabilityService } from '@api/services/agent-orchestrator/agent-coded-motion-availability.service';
@@ -35,6 +34,11 @@ import type {
 import { resolveAgentAutoRoutingRound } from '@api/services/agent-orchestrator/utils/agent-auto-routing-round.util';
 import { normalizeFinalAssistantContent } from '@api/services/agent-orchestrator/utils/agent-final-content.util';
 import { runReservedAgentLlmRound } from '@api/services/agent-orchestrator/utils/agent-llm-round-reservation.util';
+import {
+  AgentRunCancelledError,
+  isAgentRunCancelled,
+  runAgentModelRequest,
+} from '@api/services/agent-orchestrator/utils/agent-model-request.util';
 import { buildPersistedAgentResponseMetadata } from '@api/services/agent-orchestrator/utils/agent-persisted-response-metadata.util';
 import { toPersistedToolCalls } from '@api/services/agent-orchestrator/utils/agent-persisted-tool-calls.util';
 import {
@@ -85,10 +89,7 @@ export class AgentOrchestratorSyncLoopService {
     private readonly threadEventRecorder: AgentThreadEventRecorderService,
     private readonly autoModelResolver: AgentAutoModelResolverService,
     private readonly codedMotionAvailability: AgentCodedMotionAvailabilityService,
-    @Optional()
-    private readonly agentMessageBusService?: AgentMessageBusService,
-    @Optional()
-    private readonly agentCampaignsService?: AgentCampaignsService,
+    private readonly workflowExecutionsService: WorkflowExecutionsService,
     @Optional()
     private readonly skillRuntimeService?: SkillRuntimeService,
   ) {}
@@ -135,37 +136,45 @@ export class AgentOrchestratorSyncLoopService {
       actorUserId: input.context.userId,
       brandId: input.context.scope?.brandId,
       credits: this.creditsUtilsService,
+      executionId: input.context.executionId,
       idempotencyKey: `${input.context.executionId ?? input.threadId}:agent-llm-round:${input.round}`,
       maximumCredits: input.maximumRoundCredits,
       organizationId: input.context.organizationId,
       pricer: this.agentChatModelRegistry,
       requestedModel: input.dispatchedModel,
-      run: async () =>
-        this.llmDispatcher.chatCompletion(
-          buildAgentChatCompletionParams({
-            autoAllowedModelKeys:
-              await this.agentChatModelRegistry.getAutoAllowedModelKeys(),
-            defaultModelKey: input.defaultModelKey,
-            dispatchModelKey: input.latestAutoRouting?.dispatchModelKey,
-            isWebSearchNeeded: input.latestAutoRouting?.isWebSearchNeeded,
-            messages: input.messages,
-            model: input.model,
-            prompt: input.userContent,
-            prioritize: input.generationPriority,
-            seedTitle: input.seedTitle,
-            sessionId: input.threadId,
-            source: input.source,
-            toolChoice: input.toolChoice,
-            tools: input.tools,
-          }),
-          input.context.organizationId,
-          {
-            brandId: input.context.scope?.brandId,
-            runId: input.context.executionId,
-            threadId: input.threadId,
-            userId: input.context.userId,
-          },
-        ),
+      run: async () => {
+        const chatParams = buildAgentChatCompletionParams({
+          autoAllowedModelKeys:
+            await this.agentChatModelRegistry.getAutoAllowedModelKeys(),
+          defaultModelKey: input.defaultModelKey,
+          dispatchModelKey: input.latestAutoRouting?.dispatchModelKey,
+          isWebSearchNeeded: input.latestAutoRouting?.isWebSearchNeeded,
+          messages: input.messages,
+          model: input.model,
+          prompt: input.userContent,
+          prioritize: input.generationPriority,
+          seedTitle: input.seedTitle,
+          sessionId: input.threadId,
+          source: input.source,
+          toolChoice: input.toolChoice,
+          tools: input.tools,
+        });
+        return runAgentModelRequest(
+          this.workflowExecutionsService,
+          input.context,
+          (signal) =>
+            this.llmDispatcher.chatCompletion(
+              { ...chatParams, signal },
+              input.context.organizationId,
+              {
+                brandId: input.context.scope?.brandId,
+                runId: input.context.executionId,
+                threadId: input.threadId,
+                userId: input.context.userId,
+              },
+            ),
+        );
+      },
       waived: input.turnCost === 0,
     });
   }
@@ -303,6 +312,7 @@ export class AgentOrchestratorSyncLoopService {
     } catch (error: unknown) {
       toolRoundState.totalCreditsUsed +=
         await this.settleAccruedTurnCredits(loopState);
+      if (error instanceof AgentRunCancelledError) throw error;
       await this.threadEventRecorder.recordRunFailed({
         context,
         error: error instanceof Error ? error.message : 'Unknown error',
@@ -331,11 +341,7 @@ export class AgentOrchestratorSyncLoopService {
   }> {
     const { context, threadId, request, resolvedMemories } = params;
     let resolvedSystemPrompt = params.systemPromptOverride;
-    if (
-      context.campaignId &&
-      this.agentCampaignsService &&
-      this.agentMessageBusService
-    ) {
+    if (context.campaignId) {
       resolvedSystemPrompt = await this.contextService.injectCampaignContext(
         context.campaignId,
         context.organizationId,
@@ -465,6 +471,8 @@ export class AgentOrchestratorSyncLoopService {
       turnCost,
       userContent: request.content,
     });
+    if (await isAgentRunCancelled(this.workflowExecutionsService, context))
+      throw new AgentRunCancelledError();
     const response = reservedRound.response;
     loopState.terminalContent = undefined;
     if (!isTerminalCompletion) {
@@ -559,6 +567,7 @@ export class AgentOrchestratorSyncLoopService {
     });
 
     await this.agentMessagesService.addMessage({
+      activeRunId: context.executionId,
       brandId: context.scope?.brandId,
       content,
       metadata: buildPersistedAgentResponseMetadata(

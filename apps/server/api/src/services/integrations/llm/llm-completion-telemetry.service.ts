@@ -84,6 +84,25 @@ export class LlmCompletionTelemetryService {
     return workflowLedgerId;
   }
 
+  /** A disconnect gives us no final usage. Keep the provider receipt reconcilable. */
+  async recordInterrupted(
+    event: Omit<
+      ILlmCompletionTelemetryEvent,
+      'completionTokens' | 'promptTokens' | 'vendorCostMicros'
+    >,
+  ): Promise<void> {
+    if (!event.organizationId) return;
+    await this.persistSettlement({
+      ...event,
+      organizationId: event.organizationId,
+      completionTokens: 0,
+      promptTokens: 0,
+      vendorCostMicros: 0,
+      costEvidence: event.isByok ? 'byok' : 'unknown',
+      pricingSnapshot: this.capturePricing(event.model),
+    });
+  }
+
   async recordCompletion(event: ILlmCompletionTelemetryEvent): Promise<void> {
     const costInput = {
       completionTokens: event.completionTokens,
