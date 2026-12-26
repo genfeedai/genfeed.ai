@@ -45,6 +45,7 @@ export class ClipperYoutubeOwnershipService {
       throw new BadRequestException(YOUTUBE_URL_UNSUPPORTED_DETAIL);
     }
 
+    // sql-risk-audit: ignore unbounded-read -- One organization's connected YouTube channels; a limit would refuse videos on the channels it left out.
     const channels = await this.prisma.credential.findMany({
       select: { brandId: true, externalId: true, id: true },
       where: {

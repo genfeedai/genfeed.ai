@@ -53,8 +53,6 @@ const ALLOWED_LINES: readonly string[] = [
   "name: 'YouTube Chat Agent'",
   // Says YouTube is not reachable over MCP.
   'You need networks Genfeed does not publish to over MCP, such as YouTube',
-  // Clips from a public link, which any agent may ask for.
-  'You want to turn long YouTube videos into captioned clips from the agent.',
 ];
 
 /** YouTube lines in the llms files that offer no channel access. */

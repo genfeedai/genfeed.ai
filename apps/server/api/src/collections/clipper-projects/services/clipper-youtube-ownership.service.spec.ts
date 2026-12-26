@@ -7,8 +7,8 @@ import {
 } from '@api/collections/clipper-projects/services/clipper-youtube-ownership.service';
 import { YOUTUBE_SOURCE_UNAVAILABLE_DETAIL } from '@api/collections/workflows/services/youtube-url.util';
 import type { YoutubeMetadataService } from '@api/services/integrations/youtube/services/modules/youtube-metadata.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActionOrigin } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const URL = 'https://youtu.be/dQw4w9WgXcQ';
 const OWN = { brandId: 'brand-1', externalId: 'UC-own', id: 'credential-1' };
@@ -22,7 +22,7 @@ describe('ClipperYoutubeOwnershipService', () => {
     isApiKeyConfigured: vi.fn(),
   };
   const service = new ClipperYoutubeOwnershipService(
-    { credential: { findMany } } as unknown as PrismaService,
+    asPrismaService({ credential: { findMany } }),
     metadata as unknown as YoutubeMetadataService,
   );
   const check = (origin = ActionOrigin.UI, url = URL) =>
