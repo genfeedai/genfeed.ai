@@ -190,6 +190,7 @@ export class OpenAiLlmService {
 
       const response = await client.chat.completions.create(
         requestParams as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming,
+        { signal: params.signal },
       );
 
       const choice = response.choices[0];
@@ -243,6 +244,7 @@ export class OpenAiLlmService {
         },
       };
     } catch (error: unknown) {
+      params.signal?.throwIfAborted();
       this.loggerService.error(
         `${this.constructorName}.chatCompletion failed`,
         this.getSafeErrorDetails(error),
@@ -424,6 +426,7 @@ export class OpenAiLlmService {
 
       const stream = await client.chat.completions.create(
         requestParams as unknown as OpenAI.Chat.Completions.ChatCompletionCreateParamsStreaming,
+        { signal: params.signal },
       );
 
       let content = '';
@@ -506,6 +509,8 @@ export class OpenAiLlmService {
         }
       }
 
+      // A stopped SDK stream can end iteration without throwing.
+      params.signal?.throwIfAborted();
       const toolCalls = this.toToolCalls(toolCallsByIndex);
 
       return {
@@ -525,6 +530,7 @@ export class OpenAiLlmService {
         usage,
       };
     } catch (error: unknown) {
+      params.signal?.throwIfAborted();
       this.loggerService.error(
         `${this.constructorName}.streamChatCompletionAggregated failed`,
         this.getSafeErrorDetails(error),

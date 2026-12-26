@@ -4,7 +4,6 @@ import { AgentThreadsService } from '@api/collections/agent-threads/services/age
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
-import { scopedWhere } from '@api/index';
 import { AgentAutoModelResolverService } from '@api/services/agent-orchestrator/agent-auto-model-resolver.service';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { AgentCodedMotionAvailabilityService } from '@api/services/agent-orchestrator/agent-coded-motion-availability.service';
@@ -36,6 +35,12 @@ import { mergeAgentArtifactCompletionMetadata } from '@api/services/agent-orches
 import { resolveAgentAutoRoutingRound } from '@api/services/agent-orchestrator/utils/agent-auto-routing-round.util';
 import { normalizeFinalAssistantContent } from '@api/services/agent-orchestrator/utils/agent-final-content.util';
 import { runReservedAgentLlmRound } from '@api/services/agent-orchestrator/utils/agent-llm-round-reservation.util';
+import {
+  AgentRunCancelledError,
+  isAgentRunCancelled,
+  MODEL_CANCEL_CHECK_INTERVAL_MS,
+  runAgentModelRequest,
+} from '@api/services/agent-orchestrator/utils/agent-model-request.util';
 import { buildPersistedAgentResponseMetadata } from '@api/services/agent-orchestrator/utils/agent-persisted-response-metadata.util';
 import { toPersistedToolCalls } from '@api/services/agent-orchestrator/utils/agent-persisted-tool-calls.util';
 import { buildResolvedModelMetadata } from '@api/services/agent-orchestrator/utils/agent-response-model.util';
@@ -76,32 +81,15 @@ import {
   AgentMessageRole,
   AgentType,
   type RouterPriority,
-  WorkflowExecutionStatus,
 } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpException, Injectable, Optional } from '@nestjs/common';
 
-// During live token streaming, cancellation cannot be checked per token
-// (isRunCancelled is a Redis lookup); throttle it to at most once per this
-// interval so a cancelled run tears down the upstream stream promptly without
-// a lookup on every delta.
-const STREAM_CANCEL_CHECK_INTERVAL_MS = 750;
 // Per-token publish failures are swallowed to avoid aborting a live stream on a
 // transient Redis hiccup, but a sustained outage should be diagnosable — log at
 // most once per this interval per turn instead of once per dropped token.
 const STREAM_PUBLISH_LOG_INTERVAL_MS = 5_000;
-
-// Thrown from the streaming onToken callback when the run has been cancelled.
-// It unwinds the provider's for-await loop (tearing down the upstream HTTP/SDK
-// stream) and is caught at the dispatch site, which routes it to the
-// cancelled-stream handler rather than treating it as a generation error.
-class StreamCancelledError extends Error {
-  constructor() {
-    super('agent stream cancelled');
-    this.name = 'StreamCancelledError';
-  }
-}
 
 @Traced()
 @Injectable()
@@ -140,10 +128,10 @@ export class AgentOrchestratorStreamLoopService {
   ): Promise<void> {
     counters.roundStreamedTokenCount++;
     const now = Date.now();
-    if (now - counters.lastCancelCheckAt >= STREAM_CANCEL_CHECK_INTERVAL_MS) {
+    if (now - counters.lastCancelCheckAt >= MODEL_CANCEL_CHECK_INTERVAL_MS) {
       counters.lastCancelCheckAt = now;
       if (await this.isRunCancelled(context)) {
-        throw new StreamCancelledError();
+        throw new AgentRunCancelledError();
       }
     }
     try {
@@ -302,7 +290,10 @@ export class AgentOrchestratorStreamLoopService {
     const { context, threadId } = params;
     state.toolRoundState.totalCreditsUsed +=
       await this.settleAccruedTurnCredits(state);
-    if (await this.isRunCancelled(context)) {
+    if (
+      error instanceof AgentRunCancelledError ||
+      (await this.isRunCancelled(context))
+    ) {
       await this.handleCancelledStream(context, threadId);
       return;
     }
@@ -602,10 +593,8 @@ export class AgentOrchestratorStreamLoopService {
   }
 
   /**
-   * Reserves credits and dispatches one inference round. A mid-stream
-   * cancellation (StreamCancelledError thrown from onStreamToken) resolves to
-   * null so the caller routes it to the cancelled-stream handler; any other
-   * error still propagates as a real failure.
+   * A stopped request resolves to null so the caller publishes cancellation.
+   * Transport failures unrelated to Stop still propagate.
    */
   private async reserveStreamInferenceRound(input: {
     chatParams: ReturnType<typeof buildAgentChatCompletionParams>;
@@ -626,7 +615,11 @@ export class AgentOrchestratorStreamLoopService {
     const titleFilter = params.seedTitle?.trim()
       ? createThreadTitleFilter()
       : null;
-    const onStreamToken = async (delta: string): Promise<void> => {
+    const onStreamToken = async (
+      delta: string,
+      signal?: AbortSignal,
+    ): Promise<void> => {
+      signal?.throwIfAborted();
       const visible = titleFilter ? titleFilter.push(delta) : delta;
       if (visible) await input.onStreamToken(visible);
     };
@@ -641,24 +634,32 @@ export class AgentOrchestratorStreamLoopService {
         pricer: this.agentChatModelRegistry,
         requestedModel: dispatchedModel,
         run: () =>
-          this.llmDispatcher.streamChatCompletionAggregated(
-            chatParams,
-            context.organizationId,
-            onStreamToken,
-            {
-              brandId: context.scope?.brandId,
-              runId: context.executionId,
-              threadId,
-              userId: context.userId,
-            },
+          runAgentModelRequest(
+            this.workflowExecutionsService,
+            context,
+            (signal) =>
+              this.llmDispatcher.streamChatCompletionAggregated(
+                { ...chatParams, signal },
+                context.organizationId,
+                (delta) => onStreamToken(delta, signal),
+                {
+                  brandId: context.scope?.brandId,
+                  runId: context.executionId,
+                  threadId,
+                  userId: context.userId,
+                },
+              ),
           ),
         waived: turnCost === 0,
       });
+      // A transport may resolve despite Stop. Keep the existing settlement
+      // for a successful request, but discard its text and tool calls.
+      if (await this.isRunCancelled(context)) return null;
       const heldBackText = titleFilter?.flush();
       if (heldBackText) await input.onStreamToken(heldBackText);
       return reservedRound;
     } catch (error) {
-      if (error instanceof StreamCancelledError) {
+      if (error instanceof AgentRunCancelledError) {
         return null;
       }
       throw error;
@@ -796,6 +797,7 @@ export class AgentOrchestratorStreamLoopService {
     // Save assistant message to DB. The enclosing workflow result owns
     // artifact provenance; the message keeps the user-facing projection.
     await this.agentMessagesService.addMessage({
+      activeRunId: context.executionId,
       brandId: context.scope?.brandId,
       content,
       metadata: buildPersistedAgentResponseMetadata(
@@ -918,15 +920,7 @@ export class AgentOrchestratorStreamLoopService {
   }
 
   private async isRunCancelled(context: AgentChatContext): Promise<boolean> {
-    if (!context.executionId) {
-      return false;
-    }
-
-    const execution = await this.workflowExecutionsService.findOneSelect(
-      scopedWhere(context.organizationId, { id: context.executionId }),
-      { status: true },
-    );
-    return execution?.status === WorkflowExecutionStatus.CANCELLED;
+    return isAgentRunCancelled(this.workflowExecutionsService, context);
   }
 
   private async handleCancelledStream(

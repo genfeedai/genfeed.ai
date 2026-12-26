@@ -48,6 +48,10 @@ function toResponse({ deltas, toolName }: FakeRound) {
  * the completion open until `gate` resolves.
  */
 function setup(rounds: FakeRound[], gate: Promise<void> = Promise.resolve()) {
+  const execution = { status: 'RUNNING' };
+  const started = deferred();
+  let signal: AbortSignal | undefined;
+  const cancelled: string[] = [];
   const tokens: string[] = [];
   const savedMessages: Array<{ content: string }> = [];
   const completions: Array<{ content: string; threadTitle?: string }> = [];
@@ -77,12 +81,14 @@ function setup(rounds: FakeRound[], gate: Promise<void> = Promise.resolve()) {
         return toResponse(nextRound());
       },
       streamChatCompletionAggregated: async (
-        _params: unknown,
+        params: { signal?: AbortSignal },
         _organizationId: string,
         onToken: (delta: string) => Promise<void>,
       ) => {
+        signal = params.signal;
         const round = nextRound();
         for (const delta of round.deltas) await onToken(delta);
+        started.resolve();
         await gate;
         return toResponse(round);
       },
@@ -138,6 +144,9 @@ function setup(rounds: FakeRound[], gate: Promise<void> = Promise.resolve()) {
       }) => {
         if (!response.suppressTokenStreaming) tokens.push(response.content);
       },
+      publishStreamCancelled: async () => {
+        cancelled.push(execution.status);
+      },
       publishStreamCompletion: async (completion: {
         content: string;
         threadTitle?: string;
@@ -153,7 +162,7 @@ function setup(rounds: FakeRound[], gate: Promise<void> = Promise.resolve()) {
       },
     } as never,
     {
-      findOne: async () => ({ status: 'RUNNING' }),
+      findOne: async () => execution,
       findOneSelect: delegateFindOneSelect(),
     } as never,
     { resolve: async () => ({ mode: 'off' }) } as never,
@@ -184,6 +193,12 @@ function setup(rounds: FakeRound[], gate: Promise<void> = Promise.resolve()) {
     );
 
   return {
+    cancelled,
+    execution,
+    started: started.promise,
+    get signal() {
+      return signal;
+    },
     completions,
     failures,
     run,
@@ -294,5 +309,54 @@ describe('credits set aside for helpers', () => {
 
     await expect(isAnswered(15)).resolves.toBe(true);
     await expect(isAnswered(16)).resolves.toBe(false);
+  });
+});
+
+describe('Stop during inference', () => {
+  it.each([{ deltas: [] }, { deltas: ['partial'] }])(
+    'aborts a silent request even between deltas (%j)',
+    async ({ deltas }) => {
+      const gate = deferred();
+      const turn = setup([{ deltas }], gate.promise);
+      const finished = turn.run('');
+      await turn.started;
+      turn.execution.status = 'CANCELLED';
+      try {
+        await vi.waitFor(() => expect(turn.signal?.aborted).toBe(true), {
+          timeout: 2000,
+        });
+      } finally {
+        // Simulate a provider returning a response despite the abort.
+        gate.resolve();
+        await finished;
+      }
+      expect(turn.cancelled).toEqual(['CANCELLED']);
+      expect(turn.completions).toEqual([]);
+      expect(turn.savedMessages).toEqual([]);
+      expect(turn.failures).toEqual([]);
+    },
+  );
+
+  it('does not execute a late tool call when Stop wins before the next poll', async () => {
+    const gate = deferred();
+    const turn = setup([{ deltas: [], toolName: 'get_brands' }], gate.promise);
+    const finished = turn.run('');
+    await turn.started;
+    turn.execution.status = 'CANCELLED';
+    gate.resolve();
+    await finished;
+    expect(turn.toolRoundContents).toEqual([]);
+    expect(turn.savedMessages).toEqual([]);
+    expect(turn.cancelled).toEqual(['CANCELLED']);
+  });
+
+  it('does not dispatch on redelivery after Stop', async () => {
+    const turn = setup([{ deltas: ['old reply'] }]);
+    turn.execution.status = 'CANCELLED';
+    await turn.run('');
+    await turn.run('');
+    expect(turn.signal).toBeUndefined();
+    expect(turn.tokens).toEqual([]);
+    expect(turn.savedMessages).toEqual([]);
   });
 });

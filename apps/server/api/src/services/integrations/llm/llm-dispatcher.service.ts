@@ -312,6 +312,7 @@ export class LlmDispatcherService {
       if (
         organizationId &&
         provider === 'openai' &&
+        !params.signal?.aborted &&
         apiKeyOverride &&
         this.isUnauthorizedError(error)
       ) {
@@ -510,6 +511,7 @@ export class LlmDispatcherService {
       if (
         organizationId &&
         provider === 'openai' &&
+        !params.signal?.aborted &&
         apiKeyOverride &&
         this.isUnauthorizedError(error)
       ) {
@@ -555,6 +557,7 @@ export class LlmDispatcherService {
         isByok,
         callContext,
       );
+    params.signal?.throwIfAborted();
     const response = await run();
     // `is_byok` is owned here, not by the provider: a round served with the
     // organization's own key is BYOK whether or not the provider reported a
@@ -619,7 +622,10 @@ export class LlmDispatcherService {
             apiKeyOverride,
           );
         } catch (error: unknown) {
-          if (!this.shouldFallbackFreeRouter(params.model, error)) {
+          if (
+            params.signal?.aborted ||
+            !this.shouldFallbackFreeRouter(params.model, error)
+          ) {
             throw error;
           }
           this.loggerService.warn(
@@ -663,7 +669,10 @@ export class LlmDispatcherService {
             onToken,
           );
         } catch (error: unknown) {
-          if (!this.shouldFallbackFreeRouter(params.model, error)) {
+          if (
+            params.signal?.aborted ||
+            !this.shouldFallbackFreeRouter(params.model, error)
+          ) {
             throw error;
           }
           this.loggerService.warn(

@@ -13,8 +13,8 @@ vi.mock('@anthropic-ai/sdk', () => {
   return {
     default: class Anthropic {
       messages = {
-        stream: (params: unknown) =>
-          mockStream(params) ?? {
+        stream: (params: unknown, options?: { signal?: AbortSignal }) =>
+          mockStream(params, options) ?? {
             finalMessage: () => mockFinalMessage(params),
           },
       };
@@ -136,6 +136,22 @@ describe('AnthropicService', () => {
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
+
+  it.each(['chatCompletion', 'streamChatCompletionAggregated'] as const)(
+    'passes Stop to the SDK for %s',
+    async (method) => {
+      const { signal } = new AbortController();
+      mockStream.mockImplementationOnce(() => {
+        throw new Error('test transport');
+      });
+      await expect(
+        service[method]({ ...defaultParams, signal }),
+      ).rejects.toThrow('test transport');
+      const [body, options] = mockStream.mock.calls[0];
+      expect(options.signal).toBe(signal);
+      expect(body).not.toHaveProperty('signal');
+    },
+  );
 
   describe('chatCompletion', () => {
     it('should return a converted response on success', async () => {
@@ -583,6 +599,7 @@ describe('AnthropicService', () => {
           system: [expect.objectContaining({ text: 'System prompt' })],
           tools: [expect.objectContaining({ name: 'lookup' })],
         }),
+        { signal: undefined },
       );
       expect(mockStream.mock.calls[0]?.[0]).not.toHaveProperty('temperature');
       expect(mockStream.mock.calls[0]?.[0].messages).toHaveLength(3);
@@ -652,6 +669,7 @@ describe('AnthropicService', () => {
           system: [expect.objectContaining({ text: 'System prompt' })],
           tools: [expect.objectContaining({ name: 'lookup' })],
         }),
+        undefined,
       );
       expect(mockStream.mock.calls[0]?.[0]).not.toHaveProperty('temperature');
       expect(mockStream.mock.calls[0]?.[0].messages).toHaveLength(3);

@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 const SEED_TITLE = 'Draft this week';
 
 function setup() {
+  const execution = { status: 'RUNNING' };
   const provider = {
     chatCompletion: vi.fn().mockResolvedValue({
       id: 'reply',
@@ -93,6 +94,7 @@ function setup() {
     recorder as never,
     routing as never,
     { isAvailableForTurn: async () => true } as never,
+    { findOneSelect: async () => execution } as never,
   );
   const run = (
     creditBudget: number,
@@ -119,6 +121,7 @@ function setup() {
       turnCost: 5,
     });
   return {
+    execution,
     provider,
     credits,
     routing,
@@ -407,5 +410,39 @@ describe('announced drafts that were never written', () => {
     expect(provider.chatCompletion).toHaveBeenCalledTimes(2);
     expect(result.message.content).not.toContain('are ready above');
     expect(result.message.content).toContain('have not written the drafts');
+  });
+});
+
+describe('stopped synchronous turns', () => {
+  it('aborts the pending request without reporting a failed run', async () => {
+    const { execution, provider, run, messages, recorder, credits } = setup();
+    credits.releaseReservation.mockResolvedValue(undefined);
+    provider.chatCompletion.mockImplementation(({ signal }) => {
+      execution.status = 'CANCELLED';
+      return new Promise((_, reject) => {
+        signal.addEventListener(
+          'abort',
+          () => reject(new Error('transport closed')),
+          { once: true },
+        );
+      });
+    });
+    await expect(run(5)).rejects.toThrow('Agent run cancelled');
+    expect(messages.addMessage).not.toHaveBeenCalled();
+    expect(recorder.recordRunFailed).not.toHaveBeenCalled();
+  }, 3000);
+
+  it('discards a response that resolves just as Stop lands', async () => {
+    const { execution, provider, run, messages } = setup();
+    provider.chatCompletion.mockImplementation(async () => {
+      execution.status = 'CANCELLED';
+      return {
+        id: 'late',
+        usage: { prompt_tokens: 2, completion_tokens: 1, total_tokens: 3 },
+        choices: [{ message: { role: 'assistant', content: 'too late' } }],
+      };
+    });
+    await expect(run(5)).rejects.toThrow('Agent run cancelled');
+    expect(messages.addMessage).not.toHaveBeenCalled();
   });
 });

@@ -270,6 +270,27 @@ describe('LlmDispatcherService', () => {
       expect(openRouterService.chatCompletion).toHaveBeenCalled();
     });
 
+    it.each(['chatCompletion', 'streamChatCompletionAggregated'] as const)(
+      'does not start a paid fallback when Stop races a %s routing error',
+      async (method) => {
+        const controller = new AbortController();
+        const unavailable = { response: { status: 404 } };
+        openRouterService[method].mockImplementationOnce(async () => {
+          controller.abort();
+          throw unavailable;
+        });
+        await expect(
+          service[method](
+            { ...makeParams('openrouter/free'), signal: controller.signal },
+            orgId,
+          ),
+        ).rejects.toBe(unavailable);
+        expect(
+          llmCompletionTelemetryService.recordCompletion,
+        ).not.toHaveBeenCalled();
+      },
+    );
+
     it('falls back from the experimental Free router to DeepSeek on capability failure', async () => {
       openRouterService.chatCompletion
         .mockRejectedValueOnce({ response: { status: 404 } })

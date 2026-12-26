@@ -95,6 +95,22 @@ describe('OpenAiLlmService', () => {
     expect(service).toBeDefined();
   });
 
+  it.each(['chatCompletion', 'streamChatCompletionAggregated'] as const)(
+    'passes Stop to the SDK for %s',
+    async (method) => {
+      const { signal } = new AbortController();
+      mockCreate.mockImplementationOnce(() => {
+        throw new Error('test transport');
+      });
+      await expect(service[method](makeParams({ signal }))).rejects.toThrow(
+        'test transport',
+      );
+      const [body, options] = mockCreate.mock.calls[0];
+      expect(options.signal).toBe(signal);
+      expect(body).not.toHaveProperty('signal');
+    },
+  );
+
   describe('chatCompletion', () => {
     it('preserves image evidence on the native OpenAI route', async () => {
       mockCreate.mockResolvedValue(makeOpenAIResponse());
@@ -280,6 +296,20 @@ describe('OpenAiLlmService', () => {
   });
 
   describe('streamChatCompletionAggregated', () => {
+    it('rejects a partial answer when the SDK ends iteration on abort', async () => {
+      const controller = new AbortController();
+      async function* interrupted() {
+        yield { choices: [{ delta: { content: 'partial' } }] };
+        controller.abort(new Error('stopped'));
+      }
+      mockCreate.mockResolvedValue(interrupted());
+      await expect(
+        service.streamChatCompletionAggregated(
+          makeParams({ signal: controller.signal }),
+        ),
+      ).rejects.toThrow('stopped');
+    });
+
     it('should emit each text delta and aggregate the full content', async () => {
       async function* asyncGen() {
         yield { choices: [{ delta: { content: 'Hello' } }], id: 'chunk-1' };

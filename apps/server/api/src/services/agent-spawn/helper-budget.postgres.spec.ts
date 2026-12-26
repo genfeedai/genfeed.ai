@@ -212,6 +212,7 @@ class HelperBudgetRuntime {
       } as never,
       { resolve: ignore } as never,
       { isAvailableForTurn: async () => true } as never,
+      { findOneSelect: async () => ({ status: 'RUNNING' }) } as never,
     );
     this.turns = Reflect.construct(AgentTurnWorkflowExecutionService, [
       this.prisma,

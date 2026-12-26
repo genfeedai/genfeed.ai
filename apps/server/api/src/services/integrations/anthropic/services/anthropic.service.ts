@@ -431,11 +431,12 @@ export class AnthropicService {
       const requestParams = this.buildRequestParams(params);
       // The SDK refuses a long answer that is not streamed.
       const response = await client.messages
-        .stream(requestParams)
+        .stream(requestParams, { signal: params.signal })
         .finalMessage();
       this.assertNotDeclined(response);
       return this.convertResponse(response, this.toRegistryKey(params.model));
     } catch (error: unknown) {
+      params.signal?.throwIfAborted();
       this.loggerService.error(
         `${this.constructorName}.chatCompletion failed`,
         this.getSafeErrorDetails(error),
@@ -500,7 +501,9 @@ export class AnthropicService {
     const client = await this.createClient(apiKey);
 
     try {
-      const stream = client.messages.stream(this.buildRequestParams(params));
+      const stream = client.messages.stream(this.buildRequestParams(params), {
+        signal: params.signal,
+      });
 
       for await (const event of stream) {
         if (
@@ -522,6 +525,7 @@ export class AnthropicService {
         this.toRegistryKey(params.model),
       );
     } catch (error: unknown) {
+      params.signal?.throwIfAborted();
       this.loggerService.error(
         `${this.constructorName}.streamChatCompletionAggregated failed`,
         this.getSafeErrorDetails(error),

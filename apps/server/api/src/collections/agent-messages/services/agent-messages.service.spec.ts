@@ -1,6 +1,7 @@
 import { AgentMessagesService } from '@api/collections/agent-messages/services/agent-messages.service';
 import { encodeAgentMessageCursor } from '@api/collections/agent-messages/utils/agent-message-cursor.util';
 import type { AgentArtifactReferenceService } from '@api/index';
+import { AgentMessageRole } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
@@ -84,6 +85,50 @@ describe('AgentMessagesService', () => {
       artifactReferenceService as unknown as AgentArtifactReferenceService,
     );
   });
+
+  it.each([true, false])(
+    'serializes the assistant write with Stop (active=%s)',
+    async (active) => {
+      const tx = {
+        agentMessage,
+        workflowExecution: {
+          updateMany: vi.fn().mockResolvedValue({ count: active ? 1 : 0 }),
+        },
+      };
+      const messages = new AgentMessagesService(
+        asPrismaService({
+          agentMessage,
+          $transaction: async (run: (client: typeof tx) => Promise<unknown>) =>
+            run(tx),
+        }),
+        logger,
+        artifactReferenceService as unknown as AgentArtifactReferenceService,
+      );
+      const write = messages.addMessage({
+        activeRunId: 'run-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+        room: 'thread-1',
+        role: AgentMessageRole.ASSISTANT,
+        content: 'late answer',
+      });
+      if (active) {
+        await expect(write).resolves.toMatchObject({ content: 'late answer' });
+        expect(agentMessage.create.mock.calls[0][0].data).not.toHaveProperty(
+          'activeRunId',
+        );
+      } else {
+        await expect(write).rejects.toThrow('Agent run cancelled');
+        expect(agentMessage.create).not.toHaveBeenCalled();
+      }
+      expect(tx.workflowExecution.updateMany.mock.calls[0][0].where).toEqual({
+        id: 'run-1',
+        organizationId: 'org-1',
+        isDeleted: false,
+        status: { in: ['PENDING', 'RUNNING'] },
+      });
+    },
+  );
 
   it('rebuilds and authorizes explicit references before persisting a new message', async () => {
     await service.addMessage({

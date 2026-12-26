@@ -163,6 +163,7 @@ async function runTurn(
       } as never,
       routing as never,
       codedMotion,
+      { findOneSelect: async () => ({ status: 'RUNNING' }) } as never,
     ).executeSynchronousChatLoop({
       context: CONTEXT,
       generationPriority: RouterPriority.QUALITY,

@@ -45,6 +45,7 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
   // #4865: `off` is the shipped default, so plan mode keeps today's request.
   let autoModelResolver: { resolve: ReturnType<typeof vi.fn> };
   let isCodedMotionAvailable: boolean;
+  const execution = { status: 'RUNNING' };
   let service: AgentOrchestratorPlanModeService;
 
   const organizationId = testId('org');
@@ -53,6 +54,7 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
   const host = { maybeUpdateThreadTitle: vi.fn().mockResolvedValue(null) };
 
   beforeEach(() => {
+    execution.status = 'RUNNING';
     isCodedMotionAvailable = true;
     agentThreadsService = {
       findOne: vi.fn(),
@@ -114,6 +116,7 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
       agentChatModelRegistry as never,
       autoModelResolver as never,
       { isAvailableForTurn: async () => isCodedMotionAvailable } as never,
+      { findOneSelect: async () => execution } as never,
     );
   });
 
@@ -188,6 +191,30 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
       'never plan a provider video model in its place',
     );
   });
+
+  it('stops a silent planning call and does not retry or publish a plan', async () => {
+    llmDispatcher.chatCompletion.mockImplementation(({ signal }) => {
+      execution.status = 'CANCELLED';
+      return new Promise((_, reject) => {
+        signal.addEventListener(
+          'abort',
+          () => reject(new Error('transport closed')),
+          { once: true },
+        );
+      });
+    });
+    await expect(
+      service.generatePlanModeResponse(
+        {
+          ...baseParams,
+          context: { ...baseParams.context, executionId: 'run-1' },
+        },
+        host,
+      ),
+    ).rejects.toThrow('Agent run cancelled');
+    expect(agentMessagesService.addMessage).not.toHaveBeenCalled();
+    expect(threadEventRecorder.recordPlanUpserted).not.toHaveBeenCalled();
+  }, 3000);
 
   it('stamps the drafted plan reply with the run that produced it', async () => {
     agentThreadsService.findOne.mockResolvedValue({ mode: 'plan' });
