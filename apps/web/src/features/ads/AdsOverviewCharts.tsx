@@ -14,7 +14,7 @@ import {
 } from '@/features/analytics/components/analytics/charts/chart-theme';
 
 const PLATFORM_COLORS: Record<AdsPlatform, string> = {
-  [AdsPlatform.GOOGLE]: chartPlatformColor('youtube'),
+  [AdsPlatform.GOOGLE]: 'hsl(var(--warning))',
   [AdsPlatform.LINKEDIN]: chartPlatformColor('linkedin'),
   [AdsPlatform.META]: chartPlatformColor('facebook'),
   [AdsPlatform.TIKTOK]: chartPlatformColor('tiktok'),

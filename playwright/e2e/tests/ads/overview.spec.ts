@@ -163,7 +163,9 @@ test.describe('ads overview @core', () => {
 
     await assertRouteLoads(page, brandPath('/ads/overview'));
     await expect(page.getByText('€2,970.00')).toBeVisible();
-    await expect(page.getByText('+20%')).toBeVisible();
+    await expect(
+      page.getByTestId('metric-card').filter({ hasText: 'Spend' }),
+    ).toContainText('+20%');
     await expect(
       page.getByRole('link', { name: 'Open Beach days in Creatives' }),
     ).toBeVisible();
