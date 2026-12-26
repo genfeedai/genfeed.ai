@@ -1,3 +1,11 @@
+import {
+  type TranscriptSegment,
+  type TranscriptWord,
+  toTranscriptSegment,
+} from '@api/services/whisper/transcript-segment.util';
+
+export type { TranscriptSegment } from '@api/services/whisper/transcript-segment.util';
+
 const WHITESPACE_RUN_PATTERN = /\s+/;
 const PHRASE_END_PUNCTUATION_PATTERN = /[.!?,;:]$/;
 
@@ -6,19 +14,6 @@ const PHRASE_END_PUNCTUATION_PATTERN = /[.!?,;:]$/;
 const CAPTION_VISUAL_LEAD_SECONDS = 0.04;
 const CAPTION_VISUAL_TAIL_SECONDS = 0.12;
 const MAX_CAPTION_PHRASE_WORDS = 6;
-
-interface TranscriptWord {
-  end: number;
-  start: number;
-  word: string;
-}
-
-export interface TranscriptSegment {
-  start: number;
-  end: number;
-  text: string;
-  words?: TranscriptWord[];
-}
 
 interface CaptionPhrase {
   end: number;
@@ -54,6 +49,13 @@ function isTranscriptWord(value: unknown): value is TranscriptWord {
     typeof word.end === 'number' &&
     typeof word.word === 'string'
   );
+}
+
+/** The timed text of a project's stored transcript. */
+export function readTranscriptSegments(value: unknown): TranscriptSegment[] {
+  return Array.isArray(value)
+    ? value.filter(isTranscriptSegment).map(toTranscriptSegment)
+    : [];
 }
 
 /**

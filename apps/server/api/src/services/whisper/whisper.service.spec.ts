@@ -220,6 +220,38 @@ describe('WhisperService', () => {
       expect(result.srt).toContain('2\n00:00:05,000 --> 00:00:10,000\nWorld');
     });
 
+    it('keeps only the timed text of the speech model response', async () => {
+      replicateMock.transcribeAudio.mockResolvedValue({
+        duration: 5,
+        language: 'en',
+        segments: [
+          {
+            avg_logprob: -0.2,
+            end: 5,
+            id: 0,
+            seek: 0,
+            start: 0,
+            text: 'Hello',
+            tokens: [1, 2],
+            words: [{ end: 5, probability: 0.9, start: 0, word: 'Hello' }],
+          },
+        ],
+        text: 'Hello',
+      });
+
+      const result = await service.transcribeUrl(
+        'https://example.com/audio.mp3',
+      );
+      expect(result.segments).toEqual([
+        {
+          end: 5,
+          start: 0,
+          text: 'Hello',
+          words: [{ end: 5, start: 0, word: 'Hello' }],
+        },
+      ]);
+    });
+
     it('should fallback to single SRT entry when no segments', async () => {
       replicateMock.transcribeAudio.mockResolvedValue({
         duration: 3,

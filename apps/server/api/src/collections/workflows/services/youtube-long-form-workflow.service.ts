@@ -67,8 +67,8 @@ type ExtractedMedia = {
 
 type TranscriptOutput = {
   language: string;
+  text: string;
   title: string;
-  transcript: string;
 };
 
 type LongFormDocument = {
@@ -252,7 +252,7 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
     return {
       title: media.title,
       language: transcription.language,
-      transcript: transcription.text.trim(),
+      text: transcription.text.trim(),
     };
   }
 
@@ -282,7 +282,7 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
             role: 'system',
           },
           {
-            content: `Video title: ${transcript.title}\n\nTranscript:\n${transcript.transcript}`,
+            content: `Video title: ${transcript.title}\n\nTranscript:\n${transcript.text}`,
             role: 'user',
           },
         ],
@@ -454,7 +454,7 @@ export class YoutubeLongFormWorkflowService implements OnModuleInit {
     return {
       language: this.requiredString(record, 'language'),
       title: this.requiredString(record, 'title'),
-      transcript: this.requiredString(record, 'transcript'),
+      text: this.requiredString(record, 'text'),
     };
   }
 
