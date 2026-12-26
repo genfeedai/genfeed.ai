@@ -757,8 +757,8 @@ blur and never changes size or animates on its own.
 A scroll area between a header and a footer carries `scroll-fade-y`: its first
 and last 32px fade out, so no row or line is sliced by either edge. The top fades
 only once the area is scrolled, and the scrollbar stays opaque. An area with
-sticky headings of its own uses `scroll-fade-bottom`. Under the pinned page header
-`PageHeader` draws the same fade as a strip. Each
+sticky headings of its own uses `scroll-fade-bottom`. Under the page header
+`ScrollFadeStrip` draws the same fade, inside the element that scrolls. Each
 utility also sets the matching bottom padding, so the last item is fully readable
 at the end of the scroll; do not add another bottom padding. The footer sits
 below the scroll area, never over it, and paints no fade of its own.

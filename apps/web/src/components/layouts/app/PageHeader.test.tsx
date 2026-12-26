@@ -47,21 +47,6 @@ describe('PageHeader', () => {
     expect(panel.style.getPropertyValue('--pinned-topbar-height')).toBe('');
   });
 
-  it('fades the page under the header only while the header is pinned', () => {
-    const { queryByTestId, rerender } = render(
-      <PageHeader isPinned {...handlers} />,
-    );
-    // Right below the header, and out of the way of clicks.
-    expect(queryByTestId('page-header-fade')).toHaveClass(
-      'sticky',
-      'top-[var(--pinned-topbar-height,0px)]',
-      'pointer-events-none',
-    );
-
-    rerender(<PageHeader isPinned={false} {...handlers} />);
-    expect(queryByTestId('page-header-fade')).toBeNull();
-  });
-
   it('lets every button take the first free place on a phone', () => {
     const { getByTestId } = render(
       <PageHeader isPinned={false} {...handlers} />,

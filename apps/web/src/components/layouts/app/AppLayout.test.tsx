@@ -400,6 +400,28 @@ describe('AppLayout', () => {
     );
   });
 
+  it('fades the page under its header only where the page itself scrolls', () => {
+    const { rerender } = render(
+      <AppLayout railComponent={<RailComponent />} topbarComponent={TopbarMock}>
+        <div>Rows</div>
+      </AppLayout>,
+    );
+    expect(screen.getByTestId('app-main-content')).toContainElement(
+      screen.getByTestId('scroll-fade-strip'),
+    );
+
+    rerender(
+      <AppLayout
+        lockViewportHeight
+        railComponent={<RailComponent />}
+        topbarComponent={TopbarMock}
+      >
+        <div>Rows</div>
+      </AppLayout>,
+    );
+    expect(screen.queryByTestId('scroll-fade-strip')).toBeNull();
+  });
+
   it('keeps the page header on phones, without pinning it', () => {
     const original = window.matchMedia;
     window.matchMedia = ((query: string) => ({

@@ -28,6 +28,7 @@ import CollapsedSidebarToggle from './CollapsedSidebarToggle';
 import DesktopRail from './DesktopRail';
 import DesktopSidebar from './DesktopSidebar';
 import PageHeader from './PageHeader';
+import ScrollFadeStrip from './ScrollFadeStrip';
 import { useAppLayout } from './useAppLayout';
 
 export default function AppLayout({
@@ -388,6 +389,13 @@ export default function AppLayout({
                       onTitleElement={setTitleElement}
                       onToolsElement={setToolsElement}
                     />
+                  ) : null}
+                  {/* A locked shell scrolls inside its own canvas, which
+                      carries the fade there. */}
+                  {hasPageHeader &&
+                  isDesktopNavigation &&
+                  !lockViewportHeight ? (
+                    <ScrollFadeStrip />
                   ) : null}
                   {lockViewportHeight ? (
                     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
