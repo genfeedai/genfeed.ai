@@ -101,7 +101,7 @@ describe('assets of the current organization', () => {
       tenantReadQuery(AssetQueryDto, { parentType: AssetParent.INGREDIENT }),
       request,
     );
-    expect((page.data as Row[]).map((row) => row.id)).toEqual([
+    expect((page.data as { id: string }[]).map((row) => row.id)).toEqual([
       CURRENT.id,
       CURRENT_BY_PARENT.id,
       UNATTACHED.id,

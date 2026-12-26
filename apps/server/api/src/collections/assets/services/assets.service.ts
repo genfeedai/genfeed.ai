@@ -9,6 +9,7 @@ import { BaseService } from '@api/shared/services/base/base.service';
 import { AssetParent } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 type AssetCreateInput = CreateAssetDto & {
@@ -19,6 +20,7 @@ type AssetCreateInput = CreateAssetDto & {
   userId: string;
 };
 
+@Traced()
 @Injectable()
 export class AssetsService extends BaseService<
   AssetDocument,
@@ -41,6 +43,7 @@ export class AssetsService extends BaseService<
   async buildOwnedWhere(user: User): Promise<Prisma.AssetWhereInput> {
     const { organizationId } = user;
     const userId = user.userId ?? user.id;
+    // sql-risk-audit: ignore unbounded-read -- one user's own rows without an organization, reduced to their distinct parents; a cap would silently hide assets
     const unstamped = await this.prisma.asset.findMany({
       distinct: ['parentArticleId', 'parentBrandId', 'parentIngredientId'],
       select: {
