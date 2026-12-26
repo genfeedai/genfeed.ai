@@ -1,3 +1,4 @@
+import { expectModelLogo } from '@app-tests/model-logo.helpers';
 import type {
   AgentProfilePlatformOverrideFieldsProps,
   AgentProfilePlatformOverrideFormState,
@@ -197,8 +198,7 @@ describe('AgentProfilePlatformOverrideFields', () => {
 
     const control = screen.getByRole('combobox', { name: /model override/i });
     expect(control).toHaveTextContent('Opus');
-    // The logo and the chevron.
-    expect(control.querySelectorAll('svg')).toHaveLength(2);
+    expectModelLogo(control, 'anthropic');
   });
 
   it('disables the override controls when isDisabled is set', () => {

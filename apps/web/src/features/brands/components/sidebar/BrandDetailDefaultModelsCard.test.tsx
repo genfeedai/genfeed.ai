@@ -1,3 +1,4 @@
+import { expectModelLogo } from '@app-tests/model-logo.helpers';
 import type { BrandDetailDefaultModelsCardProps } from '@props/pages/brand-detail.props';
 import { resourceDocument } from '@services/__mocks__/http.mock';
 import { installFakeHttpRoutes } from '@services/__mocks__/http-routes.fake';
@@ -129,6 +130,22 @@ describe('BrandDetailDefaultModelsCard', () => {
     expect(mocks.patch).toHaveBeenLastCalledWith('brand-1', {
       defaultVideoModel: null,
     });
+  });
+
+  it('shows the maker logo of a saved model in the control and the list', async () => {
+    render(
+      <BrandDetailDefaultModelsCard
+        brand={{ ...brand, defaultVoiceModel: 'elevenlabs/eleven_v4' }}
+      />,
+    );
+
+    const control = screen.getByRole('combobox', { name: 'Voice' });
+    expectModelLogo(control, 'elevenlabs');
+    fireEvent.click(control);
+    expectModelLogo(
+      await screen.findByRole('option', { name: 'Speech' }),
+      'elevenlabs',
+    );
   });
 
   it('clears retired image and video overrides on reload and keeps the other defaults', async () => {

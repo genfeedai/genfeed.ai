@@ -1,8 +1,8 @@
 import '@testing-library/jest-dom/vitest';
+import { expectModelLogo } from '@app-tests/model-logo.helpers';
 import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import { resolveWritingChoiceModelKey } from '@genfeedai/contracts/constants';
 import type { IModel } from '@genfeedai/contracts/interfaces';
-import { getModelBrandIcon } from '@genfeedai/helpers/ui/icons/model-brand-icon';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -48,33 +48,10 @@ const NO_MEDIA_DEFAULTS: Record<MediaDefaultField, string> = {
   defaultVoiceModel: '',
 };
 
-/** The shapes a mark is drawn with, whatever its size and gradient ids. */
-function shapesOf(svg: SVGElement | null): string {
-  return [...(svg?.querySelectorAll('path') ?? [])]
-    .map((path) => path.getAttribute('d'))
-    .join(' ');
-}
-
-function artworkOf(iconKey: string): string {
-  const Icon = getModelBrandIcon(iconKey);
-  if (!Icon) {
-    throw new Error(`No icon for ${iconKey}`);
-  }
-  const { container, unmount } = render(<Icon />);
-  const artwork = shapesOf(container.querySelector('svg'));
-  unmount();
-  return artwork;
-}
-
-function drawnArtwork(element: HTMLElement): string[] {
-  return [...element.querySelectorAll('svg')].map(shapesOf);
-}
-
 describe('generation default model logos', () => {
   it.each(TEXT_MODELS)(
     'shows the maker logo of %s in the open list and the closed control',
     async (label, key, iconKey) => {
-      const artwork = artworkOf(iconKey);
       const user = userEvent.setup();
       render(
         <OrganizationGenerationDefaultsTextSection
@@ -88,18 +65,18 @@ describe('generation default model logos', () => {
         name: /agent text model/i,
       });
       expect(control).toHaveTextContent(label);
-      expect(drawnArtwork(control)).toContain(artwork);
+      expectModelLogo(control, iconKey);
 
       await user.click(control);
-      expect(
-        drawnArtwork(await screen.findByRole('option', { name: label })),
-      ).toContain(artwork);
+      expectModelLogo(
+        await screen.findByRole('option', { name: label }),
+        iconKey,
+      );
     },
   );
 
   it('shows the logo of the model a saved result runs', async () => {
     const draftModelKey = resolveWritingChoiceModelKey('draft') ?? '';
-    const artwork = artworkOf('google');
     const user = userEvent.setup();
     render(
       <OrganizationGenerationDefaultsTextSection
@@ -113,12 +90,13 @@ describe('generation default model logos', () => {
     );
 
     const control = screen.getByRole('combobox', { name: /copywriting/i });
-    expect(drawnArtwork(control)).toContain(artwork);
+    expectModelLogo(control, 'google');
 
     await user.click(control);
-    expect(
-      drawnArtwork(await screen.findByRole('option', { name: /^draft/i })),
-    ).toContain(artwork);
+    expectModelLogo(
+      await screen.findByRole('option', { name: /^draft/i }),
+      'google',
+    );
   });
 
   it('shows the maker of a hosted media model, not its host', () => {
@@ -144,11 +122,10 @@ describe('generation default model logos', () => {
       />,
     );
 
-    expect(
-      drawnArtwork(
-        screen.getByRole('combobox', { name: /^default video model/i }),
-      ),
-    ).toContain(artworkOf('kling'));
+    expectModelLogo(
+      screen.getByRole('combobox', { name: /^default video model/i }),
+      'kling',
+    );
   });
 
   it('shows no logo for the system default', async () => {

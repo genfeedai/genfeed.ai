@@ -1,13 +1,13 @@
 import { formatCreditCostEstimate } from '@genfeedai/contracts/constants';
 import ModelSelectItem from '@ui/models/ModelSelectItem';
 import ModelSelectValue from '@ui/models/ModelSelectValue';
-import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-} from '@ui/primitives/select';
+} from '@ui/primitives';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { Switch } from '@ui/primitives/switch';
 import SettingsRow from '@ui/settings/SettingsRow';

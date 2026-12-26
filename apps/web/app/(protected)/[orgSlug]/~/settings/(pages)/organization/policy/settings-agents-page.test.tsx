@@ -113,6 +113,7 @@ vi.mock('@ui/card/Card', () => ({
   ),
 }));
 
+vi.mock('@ui/primitives', () => import('@ui/primitives/select'));
 vi.mock('@ui/primitives/select', () => ({
   Select: ({
     children,
