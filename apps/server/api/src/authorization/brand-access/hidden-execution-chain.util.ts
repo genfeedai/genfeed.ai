@@ -388,13 +388,16 @@ function assertSingleChild(
   const nodes = Array.isArray(graph.nodes) ? graph.nodes : [];
   const node = record(nodes.find((value) => record(value).id === nodeId));
   const config = record(record(node.data).config);
+  // Action nodes are saved as `{ actionId, parameters }`; the child id is the only parameter.
+  const parameters = record(config.parameters);
   if (
     node.type !== 'genfeedAction' ||
     config.actionId !== 'workflow.run-child' ||
-    config.childWorkflowId !== canonicalId ||
+    parameters.childWorkflowId !== canonicalId ||
     Object.keys(config).some(
-      (key) => key !== 'actionId' && key !== 'childWorkflowId',
+      (key) => key !== 'actionId' && key !== 'parameters',
     ) ||
+    Object.keys(parameters).some((key) => key !== 'childWorkflowId') ||
     !Array.isArray(graph.edges) ||
     graph.edges.length !== 0
   )
