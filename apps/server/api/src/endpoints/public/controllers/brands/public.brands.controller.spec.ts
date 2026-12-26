@@ -4,7 +4,7 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
 }));
 
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
-import { BrandEntity } from '@api/collections/brands/entities/brand.entity';
+import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { ImagesService } from '@api/collections/images/services/images.service';
 import { LinksService } from '@api/collections/links/services/links.service';
@@ -59,7 +59,7 @@ describe('PublicBrandsController', () => {
    */
   const scopeFilteringFindOne =
     (storedScope: string) =>
-    async (filter: Record<string, unknown>): Promise<BrandEntity | null> => {
+    async (filter: Record<string, unknown>): Promise<BrandDocument | null> => {
       const requested = filter.scope;
 
       if (typeof requested !== 'string') {
@@ -69,7 +69,7 @@ describe('PublicBrandsController', () => {
       const normalized = requested.toUpperCase();
 
       return normalized === storedScope
-        ? ({ ...mockBrand, scope: storedScope } as unknown as BrandEntity)
+        ? ({ ...mockBrand, scope: storedScope } as unknown as BrandDocument)
         : null;
     };
 
@@ -298,7 +298,7 @@ describe('PublicBrandsController', () => {
   describe('findBySlug', () => {
     it('queries an exact case-insensitive slug and excludes deleted brands', async () => {
       brandsService.findOneBySlug.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
 
       const result = await controller.findOneBySlug(mockReq, 'test-brand');
@@ -315,7 +315,7 @@ describe('PublicBrandsController', () => {
       const logo = { cdnUrl: 'https://cdn.genfeed.ai/logos/asset_1', id: 'a1' };
       brandsService.findOneBySlug.mockResolvedValue({
         ...mockBrand,
-      } as unknown as BrandEntity);
+      } as unknown as BrandDocument);
       brandsService.attachBrandKitAssetRelations.mockImplementation(
         async (brands) => {
           for (const brand of brands) {
@@ -337,7 +337,7 @@ describe('PublicBrandsController', () => {
     it('lists the connected socials as profile links', async () => {
       brandsService.findOneBySlug.mockResolvedValue({
         ...mockBrand,
-      } as unknown as BrandEntity);
+      } as unknown as BrandDocument);
 
       const result = await controller.findOneBySlug(mockReq, 'test-brand');
 
@@ -385,7 +385,7 @@ describe('PublicBrandsController', () => {
     it('resolves the brand assets for a public brand lookup by id', async () => {
       brandsService.findOne.mockResolvedValue({
         ...mockBrand,
-      } as unknown as BrandEntity);
+      } as unknown as BrandDocument);
 
       const brand = await controller.findOne(mockReq, brandId);
       expect(brand).toMatchObject({ id: brandId, scope: PRISMA_SCOPE_PUBLIC });
@@ -398,7 +398,7 @@ describe('PublicBrandsController', () => {
 
     it('constrains scope in the query and serializes a PUBLIC brand row', async () => {
       brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
 
       const result = await controller.findOne(mockReq, brandId);
@@ -435,7 +435,7 @@ describe('PublicBrandsController', () => {
         ...mockBrand,
         organizationId: 'org_profile',
         userId: 'user_owner',
-      } as unknown as BrandEntity);
+      } as unknown as BrandDocument);
       referralsService.findPublicCode.mockResolvedValue('owner2345xyz');
 
       await expect(controller.findBrandReferral(brandId)).resolves.toEqual({
@@ -472,7 +472,7 @@ describe('PublicBrandsController', () => {
   describe('findBrandArticles', () => {
     it('queries public brand articles with persisted status values', async () => {
       brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
       articlesService.findAll.mockResolvedValue({
         docs: [],
@@ -533,7 +533,7 @@ describe('PublicBrandsController', () => {
   describe('public brand asset filters', () => {
     it('uses brandId for links, videos, images, and articles', async () => {
       brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
       linksService.findAll.mockResolvedValue({ docs: [] } as never);
       videosService.findAll.mockResolvedValue({ docs: [] } as never);

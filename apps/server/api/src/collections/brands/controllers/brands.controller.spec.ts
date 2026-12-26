@@ -1,4 +1,3 @@
-import type { BrandEntity } from '@api/collections/brands/entities/brand.entity';
 import { BrandRelocationJobsService } from '@api/collections/brands/services/brand-relocation-jobs.service';
 import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -918,7 +917,7 @@ describe('BrandsController', () => {
     it('should return a brand by id', async () => {
       const brandId = 'cmbrand000000000000000001';
       brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
 
       const result = await controller.findOne(mockRequest, mockUser, brandId);
@@ -1293,7 +1292,7 @@ describe('BrandsController', () => {
         status: 'ready',
       };
       brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
       brandsService.crawlWebsiteBrandKitDraft.mockResolvedValue(
         draft as Awaited<
@@ -1336,7 +1335,7 @@ describe('BrandsController', () => {
         organizationId: undefined,
       } as unknown as User;
       brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
 
       await expect(
@@ -1383,7 +1382,7 @@ describe('BrandsController', () => {
 
     it('verifies access, tenant-binds, and serializes a one-time claim', async () => {
       brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
       brandsService.claimBrandOsPreview.mockResolvedValue(handoff);
 
@@ -1414,7 +1413,7 @@ describe('BrandsController', () => {
 
     it('verifies access and tenant scope before reading a claimed draft', async () => {
       brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
       brandsService.readClaimedBrandOsPreview.mockResolvedValue(handoff);
 
@@ -1438,7 +1437,7 @@ describe('BrandsController', () => {
 
     it('serializes a missing claimed draft as an empty success', async () => {
       brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
       brandsService.readClaimedBrandOsPreview.mockResolvedValue(null);
 
@@ -1458,7 +1457,7 @@ describe('BrandsController', () => {
 
     it('does not consume the token without organization context', async () => {
       brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
 
       await expect(
@@ -1487,7 +1486,7 @@ describe('BrandsController', () => {
         status: 'accepted',
       };
       brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
       brandsService.applyBrandKitDraft.mockResolvedValue(
         applyResult as Awaited<ReturnType<BrandsService['applyBrandKitDraft']>>,
@@ -1541,7 +1540,7 @@ describe('BrandsController', () => {
         organizationId: undefined,
       } as unknown as User;
       brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
 
       await expect(
@@ -1590,7 +1589,7 @@ describe('BrandsController', () => {
         status: 'ready',
       };
       brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
       brandsService.buildManualBrandKitDraft.mockResolvedValue(
         draft as Awaited<ReturnType<BrandsService['buildManualBrandKitDraft']>>,
@@ -1629,7 +1628,7 @@ describe('BrandsController', () => {
         organizationId: undefined,
       } as unknown as User;
       brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
 
       await expect(
@@ -1671,7 +1670,7 @@ describe('BrandsController', () => {
         status: 'accepted',
       };
       brandsService.findOne.mockResolvedValue(
-        mockBrand as unknown as BrandEntity,
+        mockBrand as unknown as BrandDocument,
       );
       brandsService.importBrandKitAssets.mockResolvedValue(
         importResult as Awaited<
