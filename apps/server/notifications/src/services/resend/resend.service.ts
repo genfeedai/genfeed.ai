@@ -2,6 +2,7 @@ import {
   EMAIL_BATCH_LIMIT,
   type IEmailBatchDeliveryRequest,
   type IEmailBatchDeliveryResponse,
+  type IEmailDeliveryRequest,
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -9,18 +10,6 @@ import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@notifications/config/config.service';
 import { NotificationRuntimeSettingsService } from '@notifications/services/runtime-settings/notification-runtime-settings.service';
 import { type ErrorResponse, Resend } from 'resend';
-
-export interface ResendEmailPayload {
-  readonly to: string;
-  readonly subject: string;
-  readonly html: string;
-  readonly text?: string;
-  readonly from?: string;
-  readonly fromName?: string;
-  readonly headers?: Record<string, string>;
-  readonly replyTo?: string;
-  readonly idempotencyKey?: string;
-}
 
 export interface ResendEmailDeliveryErrorOptions {
   readonly providerCode: ErrorResponse['name'] | null;
@@ -149,7 +138,7 @@ export class ResendService {
   }
 
   private emailOptions(
-    payload: ResendEmailPayload,
+    payload: IEmailDeliveryRequest,
     settings: Awaited<ReturnType<NotificationRuntimeSettingsService['get']>>,
   ) {
     return {
@@ -162,6 +151,18 @@ export class ResendService {
         payload.from ? undefined : payload.fromName,
       ),
       ...(payload.headers ? { headers: payload.headers } : {}),
+      ...(payload.attachments
+        ? {
+            attachments: payload.attachments.map(
+              ({ content, contentId, contentType, filename }) => ({
+                content,
+                contentId,
+                contentType,
+                filename,
+              }),
+            ),
+          }
+        : {}),
       html: payload.html,
       replyTo: payload.replyTo || (settings.emailReplyToAddress ?? undefined),
       subject: payload.subject
@@ -257,7 +258,7 @@ export class ResendService {
     }
   }
 
-  async sendEmail(payload: ResendEmailPayload): Promise<string | null> {
+  async sendEmail(payload: IEmailDeliveryRequest): Promise<string | null> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     if (!this.configService.isResendEnabled()) {

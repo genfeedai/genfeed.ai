@@ -3,12 +3,9 @@ import {
   EVENT_READY_EMAIL_COPY,
   eventEmailLocale,
 } from '@api/events/event-email.copy';
+import type { EventEmailImage } from '@api/events/event-email.template';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
-import {
-  buildEventReadyEmailHtml,
-  EVENT_READY_EMAIL_MAX_PHOTOS,
-  type EventReadyEmailPhoto,
-} from '@api/events/event-ready-email.template';
+import { buildEventReadyEmail } from '@api/events/event-ready-email.template';
 import { NotificationsService } from '@api/services/notifications/notifications.service';
 import {
   buildSystemEmailHtml,
@@ -44,24 +41,15 @@ export class EventDeliveryEmailService {
     kind: 'link' | 'ready',
     order: EventDeliveryEmailOrder,
     idempotencyKey: string,
-    photos: readonly EventReadyEmailPhoto[] = [],
+    photos: readonly EventEmailImage[] = [],
   ): Promise<void> {
     const locale = eventEmailLocale(order.locale);
     const url = this.links.photosUrl(order.slug, order.id, order.locale);
 
     if (kind === 'ready') {
-      const copy = EVENT_READY_EMAIL_COPY[locale];
       await this.notifications.deliverEmail({
-        html: buildEventReadyEmailHtml({
-          copy,
-          photos: photos.slice(0, EVENT_READY_EMAIL_MAX_PHOTOS),
-          url,
-        }),
+        ...buildEventReadyEmail(order.slug, locale, photos, url),
         idempotencyKey,
-        subject: copy.subject,
-        text: [copy.title, '', copy.body, '', url, '', copy.footerNote].join(
-          '\n',
-        ),
         to: order.email,
       });
     } else {

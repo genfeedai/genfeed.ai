@@ -118,13 +118,22 @@ export const isTestOrder = (order: FilmOrder) =>
 export const orderSceneCount = (order: FilmOrder) =>
   isTestOrder(order) ? 1 : filmSceneCount(order.film.tier);
 
+export function filmPosterTitle(
+  { film, locale, slug }: FilmOrder,
+  seasonal = eventPreset(slug, film.filmType),
+) {
+  const title = z
+    .string()
+    .parse(readRecord(seasonal.values.title)[eventEmailLocale(locale)]);
+  return title.replace('{{names}}', () => film.names.join(' & '));
+}
+
 export function filmInputs(order: FilmOrder, referenceImage?: string) {
   const { film, locale: language } = order;
   const locale = eventEmailLocale(language);
   const seasonal = eventPreset(order.slug, film.filmType);
   const narrator = preset(`story-film-narrator-${locale}`);
   const style = preset(film.styleKey);
-  const title = z.string().parse(readRecord(seasonal.values.title)[locale]);
   const data = readRecord(film.answers);
   const pets = filmPets(film.answers);
   const withPetRule = (prompt: string, rule: string) =>
@@ -147,7 +156,7 @@ export function filmInputs(order: FilmOrder, referenceImage?: string) {
     locale,
     names,
     filmType: film.filmType,
-    title: title.replace('{{names}}', () => names),
+    title: filmPosterTitle(order, seasonal),
     sceneCount: orderSceneCount(order),
     answersJson: JSON.stringify({
       ...answers,

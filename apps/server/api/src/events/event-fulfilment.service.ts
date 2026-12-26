@@ -1,5 +1,6 @@
 import { ProviderGenerationFailedError } from '@api/collections/ingredients/errors/provider-generation-failed.error';
 import { EventDeliveryEmailService } from '@api/events/event-delivery-email.service';
+import type { EventEmailImage } from '@api/events/event-email.template';
 import { classifyEventFailure } from '@api/events/event-failure-kind.util';
 import { EventLibraryImportService } from '@api/events/event-library-import.service';
 import {
@@ -9,10 +10,7 @@ import {
 } from '@api/events/event-look-generation';
 import { readMetaConsent } from '@api/events/event-meta-consent';
 import { EventPurchaseQueueService } from '@api/events/event-purchase-queue.service';
-import {
-  EVENT_READY_EMAIL_MAX_PHOTOS,
-  type EventReadyEmailPhoto,
-} from '@api/events/event-ready-email.template';
+import { EVENT_READY_EMAIL_MAX_PHOTOS } from '@api/events/event-ready-email.template';
 import { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type {
@@ -679,7 +677,7 @@ export class EventFulfilmentService implements OnModuleInit, OnModuleDestroy {
     id: string;
     lookKeys: string[];
     slug: string;
-  }): Promise<EventReadyEmailPhoto[]> {
+  }): Promise<EventEmailImage[]> {
     try {
       // sql-risk-audit: ignore unbounded-read -- Bounded by one order's images.
       const ready = await this.prisma.eventOrderImage.findMany({

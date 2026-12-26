@@ -169,6 +169,23 @@ describe('ResendService', () => {
     );
   });
 
+  it('forwards inline JPEG content and its CID without forwarding a remote path', async () => {
+    mockSend.mockResolvedValue({ data: { id: 'id' }, error: null });
+    const poster = {
+      content: 'YWJj',
+      contentType: 'image/jpeg' as const,
+      contentId: 'film-poster',
+      filename: 'poster.jpg',
+    };
+    await service.sendEmail({
+      to: 'test@example.com',
+      subject: 'Ready',
+      html: '<img src="cid:film-poster">',
+      attachments: [Object.assign({ path: 'https://example.invalid' }, poster)],
+    });
+    expect(mockSend.mock.calls.at(-1)?.[0].attachments).toEqual([poster]);
+  });
+
   it('reports whether Resend is configured', () => {
     configMock.isResendEnabled.mockReturnValue(true);
     expect(service.isConfigured()).toBe(true);

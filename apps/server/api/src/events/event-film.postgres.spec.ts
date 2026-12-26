@@ -828,10 +828,14 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
     const start = new Date(cutoff - 12 * day);
     const messages: { idempotencyKey: string; text: string; html: string }[] =
       [];
-    const send = new EventFilmEmailService(links, {
-      deliverEmail: async (message: (typeof messages)[number]) =>
-        messages.push(message),
-    } as never);
+    const send = new EventFilmEmailService(
+      links,
+      {
+        deliverEmail: async (message: (typeof messages)[number]) =>
+          messages.push(message),
+      } as never,
+      {} as never,
+    );
     const make = () =>
       new EventFilmRemindersService(
         db,
