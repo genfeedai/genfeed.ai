@@ -102,9 +102,7 @@ export class ArticlesTransformationsController {
   ) {
     return await this.articlesService.convertToTwitterThread(
       articleId,
-      user.userId ?? user.id,
       user.organizationId,
-      user.brandId,
     );
   }
 
@@ -126,9 +124,7 @@ export class ArticlesTransformationsController {
   ) {
     return await this.articlesService.analyzeVirality(
       articleId,
-      user.userId ?? user.id,
       user.organizationId,
-      user.brandId,
       (request as CreditsGuardRequest).creditsConfig?.byokApiKeyOverride,
     );
   }
@@ -262,10 +258,7 @@ export class ArticlesTransformationsController {
   ) {
     const article = await this.articlesService.findOne({
       id: articleId,
-      OR: [
-        { userId: user.userId ?? user.id },
-        { organizationId: user.organizationId },
-      ],
+      organizationId: user.organizationId,
     });
 
     if (!article) {
@@ -320,10 +313,7 @@ export class ArticlesTransformationsController {
   ) {
     const article = await this.articlesService.findOne({
       id: articleId,
-      OR: [
-        { userId: user.userId ?? user.id },
-        { organizationId: user.organizationId },
-      ],
+      organizationId: user.organizationId,
     });
 
     if (!article) {

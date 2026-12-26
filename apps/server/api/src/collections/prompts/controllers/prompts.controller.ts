@@ -288,10 +288,7 @@ export class PromptsController {
     const prompt = await this.promptsService.findOneSelect(
       {
         id: promptId,
-        OR: [
-          { userId: user.userId ?? user.id },
-          { organizationId: user.organizationId },
-        ],
+        organizationId: user.organizationId,
       },
       { id: true },
     );
