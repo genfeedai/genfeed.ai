@@ -7,6 +7,7 @@ import type {
 import { testId } from '@helpers/testing/test-id.helper';
 import { cardResource } from '@mcp/ui/card-app';
 import { buildCardView, withApprovalCard } from '@mcp/ui/card-data';
+import { SEPARATE_TOOLS_META_KEY } from '@mcp/ui/card-tool-calls';
 
 function hostCalls(method: string) {
   return vi
@@ -235,7 +236,10 @@ describe('brief action feedback', () => {
 });
 
 describe('brief as a prompt bar', () => {
-  function showBar(models: { label: string; value: string }[] = []) {
+  function showBar(
+    models: { label: string; value: string }[] = [],
+    meta: Record<string, unknown> = {},
+  ) {
     const view = buildCardView('propose_brief', {}, [
       {
         aspect: '9:16',
@@ -262,6 +266,7 @@ describe('brief as a prompt bar', () => {
             : [],
         },
       },
+      _meta: meta,
     });
   }
   const arrow = () =>
@@ -330,6 +335,16 @@ describe('brief as a prompt bar', () => {
     const prompt = JSON.stringify(hostCalls('ui/message')[0]?.params);
     expect(prompt).toContain('Generate one version of brief brief_ab12');
     expect(prompt).toContain('use model kling-3-pro for every version');
+  });
+
+  it('names the tools of the endpoint the brief came from', async () => {
+    showBar([], { [SEPARATE_TOOLS_META_KEY]: true });
+    await vi.advanceTimersByTimeAsync(0);
+    arrow()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    const prompt = JSON.stringify(hostCalls('ui/message')[0]?.params);
+    expect(prompt).toContain('show_generated_versions');
+    expect(prompt).not.toContain('generate_media');
   });
 
   it('sends the request only when the arrow is pressed, and only once', async () => {

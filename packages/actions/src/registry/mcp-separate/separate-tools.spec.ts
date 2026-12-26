@@ -9,6 +9,7 @@ import {
 } from '../mcp-catalog-calls';
 import { getToolsForSurface } from '../tool-registry';
 import { SEPARATE_EXCLUDED_OPERATIONS } from './operation-names';
+import { SEPARATE_DESCRIPTIONS } from './separate-descriptions';
 import { rewriteSeparateToolReferences } from './separate-references';
 import {
   canRunCatalogWorkflows,
@@ -103,6 +104,33 @@ describe('separate tools', () => {
       expect(text, name).not.toMatch(/\$\d|\bpay \b|buy credits|top.?up/i);
       expect(text, name).not.toMatch(/every action except|\(action=/i);
     }
+  });
+
+  it('describes every tool in plain words', () => {
+    for (const { description, inputSchema, name } of tools) {
+      expect(description, name).not.toMatch(
+        /\b(?:canonical|dispatch|BYOK|LLM|gateway|corpus|catalog row|holds use|threaded|persist\w*|idempoten\w*)\b/i,
+      );
+      expect(JSON.stringify([description, inputSchema]), name).not.toMatch(
+        /\b(the|a|an) (the|a|an)\b|tools tools?\b/i,
+      );
+    }
+  });
+
+  it('keeps the effect and the price after a plain description', () => {
+    const executed = new Map(
+      tools.map((tool) => [separateToolExecutes(tool.name), tool]),
+    );
+    for (const operation of Object.keys(SEPARATE_DESCRIPTIONS))
+      expect(executed.get(operation)?.description, operation).toMatch(
+        /(?:Read-only|Adds data|Changes existing data)\./,
+      );
+    expect(byName.get('generate_clips')?.description).toContain(
+      'Variable cost:',
+    );
+    expect(byName.get('start_remix_generation')?.description).toContain(
+      'Cost comes from the approved quote_remix_generation quote.',
+    );
   });
 
   it('asks an avatar video for a prompt or saved narration, not both', () => {
@@ -289,6 +317,14 @@ describe('rewriteSeparateToolReferences', () => {
     [
       'the generate_media(action=plan_video) quote',
       'the quote_storyboard_video_stage',
+    ],
+    [
+      'Make it with the generate_media tool, from the generate_media calls.',
+      'Make it with the generate_ tools, from the generate_ tools.',
+    ],
+    [
+      'Make each one with its own generate_media(action=media) call.',
+      'Make each one with its own generate_ tool call.',
     ],
     ['Retry control_scheduled_release.', 'Retry the scheduled post tools.'],
   ])('%s', (text, expected) => {
