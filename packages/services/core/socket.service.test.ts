@@ -389,7 +389,7 @@ describe('SocketService', () => {
       },
     );
 
-    it('keeps server-rejected auth observable without retrying it', () => {
+    it('reports server-rejected auth only when it keeps being rejected', () => {
       SocketService.getInstance();
 
       socketState.active = false;
@@ -401,12 +401,27 @@ describe('SocketService', () => {
           expected: false,
           reason: 'io server disconnect',
           recovery: 'none',
+          reportToSentry: false,
           tags: {
             component: 'realtime',
             recovery: 'none',
           },
         },
       );
+
+      const lastReport = () =>
+        mockLogger.warn.mock.calls.at(-1)?.[1]?.reportToSentry;
+      const reject = () =>
+        socketEventHandlers.get('disconnect')?.('io server disconnect');
+
+      reject();
+      expect(lastReport()).toBe(false);
+      reject();
+      expect(lastReport()).toBe(true);
+
+      socketEventHandlers.get('connected')?.({});
+      reject();
+      expect(lastReport()).toBe(false);
     });
 
     it('does not report temporary connection errors while Socket.IO retries', () => {

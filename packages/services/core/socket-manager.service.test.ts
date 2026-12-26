@@ -271,7 +271,75 @@ describe('SocketManager', () => {
       );
     });
 
-    it('waits for fresh auth after a server-rejected namespace', () => {
+    it('reconnects with a fresh token after the server rejects the old one', async () => {
+      vi.useFakeTimers();
+      const manager = SocketManager.getInstance({
+        autoConnect: false,
+        resolveToken: vi.fn().mockResolvedValue('token-b'),
+        token: 'token-a',
+      });
+      const states: string[] = [];
+      manager.subscribeConnectionState((state) => states.push(state));
+
+      socketState.active = false;
+      getSocketHandler('disconnect')?.('io server disconnect');
+      expect(states.at(-1)).toBe('reconnecting');
+
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      expect(manager.getSocketService().socket.auth).toEqual({
+        token: 'token-b',
+      });
+      expect(mockSocketConnect).toHaveBeenCalled();
+    });
+
+    it('backs off until the server confirms, even when the token is unchanged', async () => {
+      vi.useFakeTimers();
+      SocketManager.getInstance({
+        autoConnect: false,
+        resolveToken: vi.fn().mockResolvedValue('token-a'),
+        token: 'token-a',
+      });
+      socketState.active = false;
+      const rejectAfterConnect = () => {
+        getSocketHandler('connect')?.();
+        getSocketHandler('disconnect')?.('io server disconnect');
+      };
+
+      rejectAfterConnect();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(mockSocketConnect).toHaveBeenCalledTimes(1);
+
+      rejectAfterConnect();
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(mockSocketConnect).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(mockSocketConnect).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not reconnect when the user signs out during the refresh', async () => {
+      vi.useFakeTimers();
+      let deliverToken: (token: string) => void = () => undefined;
+      SocketManager.getInstance({
+        autoConnect: false,
+        resolveToken: () =>
+          new Promise((resolve) => {
+            deliverToken = resolve;
+          }),
+        token: 'token-a',
+      });
+      socketState.active = false;
+      getSocketHandler('disconnect')?.('io server disconnect');
+      await vi.advanceTimersByTimeAsync(1_000);
+
+      SocketManager.clearInstance();
+      deliverToken('token-b');
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(mockSocketConnect).not.toHaveBeenCalled();
+    });
+
+    it('stays offline after a rejection when no fresh token can be asked for', () => {
       vi.useFakeTimers();
       const manager = SocketManager.getInstance({ autoConnect: false });
       const states: string[] = [];
