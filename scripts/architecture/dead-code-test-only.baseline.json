@@ -22,9 +22,6 @@
     "packages/models/content/agent-publish-audit.model.ts",
     "packages/models/content/engagement-rule.model.ts",
     "packages/models/content/rss-source.model.ts",
-    "packages/services/ai/contexts.service.ts",
-    "packages/services/ai/optimizers.service.ts",
-    "packages/services/analytics/subscription-attribution.service.ts",
-    "packages/services/core/raw-fetch-client.ts"
+    "packages/services/analytics/subscription-attribution.service.ts"
   ]
 }
