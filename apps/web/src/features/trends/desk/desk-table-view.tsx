@@ -176,11 +176,7 @@ interface DeskRowActionsProps {
   onSelectFinding?: (item: DiscoveryDeskItem) => void;
 }
 
-/**
- * The row's action cluster. It is a component rather than an inline `render`
- * body so each row owns its own hooks and request state — the pattern
- * `trend-content-card.tsx` and `SourcePostCard` already use.
- */
+// Each row owns its action state while requests are in flight.
 function DeskRowActions({ href, item, onSelectFinding }: DeskRowActionsProps) {
   const brandId = useBrandId();
   const router = useRouter();

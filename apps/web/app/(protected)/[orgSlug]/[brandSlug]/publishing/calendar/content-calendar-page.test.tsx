@@ -11,6 +11,7 @@ import {
   ArticleStatus,
   CalendarSlotState,
   CredentialPlatform,
+  ModalEnum,
   PostCategory,
   ReleaseStatus,
   ReleaseTargetSource,
@@ -844,7 +845,7 @@ describe('ContentCalendarPage', () => {
     await user.click(
       await screen.findByRole('menuitem', { name: 'New article' }),
     );
-    expect(articleModal.open).toHaveBeenCalledWith('modal-article');
+    expect(articleModal.open).toHaveBeenCalledWith(ModalEnum.ARTICLE);
     expect(articleModal.mount).toHaveBeenCalled();
     articleModal.onCreated?.('article-created');
     expect(pushMock).toHaveBeenCalledWith(
@@ -901,7 +902,7 @@ describe('ContentCalendarPage', () => {
     await user.click(
       await screen.findByRole('menuitem', { name: 'New article' }),
     );
-    expect(articleModal.open).toHaveBeenCalledWith('modal-article');
+    expect(articleModal.open).toHaveBeenCalledWith(ModalEnum.ARTICLE);
   });
 
   it('mounts the calendar controls in the sub bar, not above the grid', async () => {

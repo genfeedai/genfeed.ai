@@ -6,13 +6,26 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import DeskTableView from '@/features/trends/desk/desk-table-view';
 import type { DiscoveryDeskItem } from '@/features/trends/props/discovery-desk.props';
+import { toDeskItemFromTrend } from './desk-items';
 import '@testing-library/jest-dom/vitest';
 
+const brief = vi.hoisted(() => ({
+  createResearchBriefRun: vi.fn(),
+  success: vi.fn(),
+  error: vi.fn(),
+}));
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrandId: () => 'brand-1',
 }));
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
-  useAuthedService: () => vi.fn(),
+  useAuthedService: () => async () => ({
+    createResearchBriefRun: brief.createResearchBriefRun,
+  }),
+}));
+vi.mock('@services/core/notifications.service', () => ({
+  NotificationsService: {
+    getInstance: () => ({ success: brief.success, error: brief.error }),
+  },
 }));
 vi.mock('@/features/research/remix/DiscoveryRemixProvider', () => ({
   useOptionalDiscoveryRemix: () => null,
@@ -223,5 +236,88 @@ describe('Discovery table remix navigation', () => {
     expect(router.prefetch.mock.calls).toEqual([
       ['/acme/moonrise/playground?platform=youtube&sourcePostId=post-7'],
     ]);
+  });
+});
+
+describe('Discovery table research briefs', () => {
+  async function saveBrief() {
+    const item = toDeskItemFromTrend({
+      authorHandle: 'builderx',
+      contentRank: 1,
+      contentType: 'tweet',
+      id: 'source-1',
+      matchedTrends: ['#AIAgents'],
+      metrics: { likes: 120 },
+      platform: 'twitter',
+      requiresAuth: false,
+      sourcePreviewState: 'live',
+      sourceReferenceId: 'source-ref-1',
+      sourceUrl: 'https://x.com/builderx/status/1',
+      text: 'AI agents are getting embedded directly into content workflows.',
+      title: 'AI agents are getting embedded directly into workflows',
+      trendId: 'trend-1',
+      trendMentions: 20000,
+      trendTopic: '#AIAgents',
+      trendViralityScore: 90,
+    });
+    render(
+      <DeskTableView
+        cursorKey={null}
+        href={(path) => path}
+        items={[item]}
+        onCursor={vi.fn()}
+        onToggleSelect={vi.fn()}
+        selection={new Set()}
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: 'More actions' });
+    fireEvent.pointerDown(trigger);
+    fireEvent.click(trigger);
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Save brief' }),
+    );
+  }
+
+  it('saves the selected trend with its evidence and source identity', async () => {
+    brief.createResearchBriefRun.mockResolvedValueOnce({ _id: 'run-1' });
+    await saveBrief();
+    await waitFor(() =>
+      expect(brief.success).toHaveBeenCalledWith('Brief saved to Content Runs'),
+    );
+    const [brandId, payload] = brief.createResearchBriefRun.mock.calls[0] ?? [];
+    expect(brandId).toBe('brand-1');
+    expect(payload).toMatchObject({
+      angle: 'AI agents are getting embedded directly into workflows',
+      evidence: [
+        'AI agents are getting embedded directly into workflows',
+        'AI agents are getting embedded directly into content workflows.',
+        'Creator: @builderx',
+        'Source: https://x.com/builderx/status/1',
+      ],
+      matchedTrends: ['#AIAgents'],
+      metrics: { likes: 120 },
+      platform: 'twitter',
+      sourceContentId: 'source-1',
+      sourceReferenceId: 'source-ref-1',
+      sourceUrl: 'https://x.com/builderx/status/1',
+      trendId: 'trend-1',
+      trendTopic: '#AIAgents',
+    });
+    expect(brief.error).not.toHaveBeenCalled();
+  });
+
+  it('allows another save after the first attempt fails', async () => {
+    brief.createResearchBriefRun.mockRejectedValueOnce(new Error('offline'));
+    await saveBrief();
+    await waitFor(() =>
+      expect(brief.error).toHaveBeenCalledWith('Failed to save brief'),
+    );
+    const trigger = screen.getByRole('button', { name: 'More actions' });
+    fireEvent.pointerDown(trigger);
+    fireEvent.click(trigger);
+    expect(
+      await screen.findByRole('menuitem', { name: 'Save brief' }),
+    ).not.toHaveAttribute('data-disabled');
   });
 });
