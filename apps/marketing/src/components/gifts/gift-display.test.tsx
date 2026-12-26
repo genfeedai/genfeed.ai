@@ -290,7 +290,12 @@ describe('event page', () => {
     const html = render('/wedding', [occasion('wedding', [], filled)]);
     const targets = [...html.matchAll(/href="([^"]+)"/g)].map(([, to]) => to);
     expect(new Set(targets)).toEqual(
-      new Set(['/wedding', '/wedding/partner', '/wedding/start', '#recipients']),
+      new Set([
+        '/wedding',
+        '/wedding/partner',
+        '/wedding/start',
+        '#recipients',
+      ]),
     );
   });
 });
