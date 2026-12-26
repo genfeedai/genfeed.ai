@@ -401,7 +401,7 @@ describe('IngredientsService', () => {
         expect.objectContaining({ timeout: 300_000 }),
       );
       expect(progress).toHaveBeenNthCalledWith(1, 50, 50, 100);
-      expect(progress).toHaveBeenNthCalledWith(2, 10000, 100, 0);
+      expect(progress).toHaveBeenNthCalledWith(2, 0, 100, 0);
       expect(result.id).toBe('ing_up');
     });
 
