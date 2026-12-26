@@ -31,7 +31,7 @@ import { useSearchParams } from 'next/navigation';
 import { useState, useSyncExternalStore } from 'react';
 import { EventApiError, previewFilm, uploadEventPhoto } from './christmas-api';
 import { readEventAttribution } from './christmas-attribution';
-import { EMAIL_PATTERN, formatPrice } from './christmas-format';
+import { EMAIL_PATTERN, filmFromPrice, formatPrice } from './christmas-format';
 import { christmasMedia, type Scene, scenePath } from './christmas-media';
 import { trackChristmas, WEBSITE_ANALYTICS_EVENTS } from './christmas-track';
 import { filmFailure, useFilmAnalytics } from './film-analytics';
@@ -431,6 +431,10 @@ export default function FilmQuestionnaire({
           className="flex-1"
           value={((step + 1) / total) * 100}
         />
+        {/* The price stays in view from the first question to the last. */}
+        <span className="text-foreground/70">
+          {t('from')} {filmFromPrice(config, locale)}
+        </span>
         <span>
           {step + 1}/{total}
         </span>

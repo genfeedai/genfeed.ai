@@ -1,5 +1,6 @@
 import { GIFT_ROUTES } from '@data/gift-paths';
 import {
+  CHRISTMAS_FILM,
   CHRISTMAS_RECIPIENTS,
   EVENT_PAGES,
   FILM_TYPES,
@@ -14,6 +15,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventApiError } from './christmas-api';
+import { filmFromPrice } from './christmas-format';
 import { filmCopy } from './film-copy';
 import { filmDraftKey } from './film-draft';
 import { flowCopy } from './film-flow-copy';
@@ -205,6 +207,22 @@ describe('Christmas film', () => {
     render(page);
     expect(funnel()).toEqual([]);
   });
+  it.each(['en', 'fr', 'de', 'es'] as const)(
+    'shows the starting price on every question in %s',
+    (locale) => {
+      const { t } = filmCopy(locale);
+      render(
+        <FilmQuestionnaire slug="christmas" isStandalone locale={locale} />,
+      );
+      // Read from the page as the buyer sees it, spacing aside.
+      const shown = () => document.body.textContent?.replace(/\s+/g, ' ');
+      const price = `${t('from')} ${filmFromPrice(CHRISTMAS_FILM, locale)}`;
+      expect(shown()).toContain(price.replace(/\s+/g, ' '));
+      fireEvent.click(screen.getAllByRole('radio')[0]);
+      fireEvent.click(screen.getByRole('button', { name: t('next') }));
+      expect(shown()).toContain(price.replace(/\s+/g, ' '));
+    },
+  );
   it('holds Next while a photo picked after "no photo" converts', async () => {
     vi.stubGlobal('createImageBitmap', () => new Promise(() => undefined));
     render(page);
