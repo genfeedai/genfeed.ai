@@ -1,9 +1,12 @@
 import { randomUUID, sign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { CacheService } from '@api/services/cache/cache.service';
+import { isFalExhaustedBalance } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
 import type { SSMClient } from '@aws-sdk/client-ssm';
 import { isCloudDeployment } from '@genfeedai/config';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants/model-keys.constant';
+import type { RoutedModelDispatch } from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced, traced } from '@libs/tracing/traced';
 import {
@@ -95,39 +98,172 @@ async function deviceCheck(deviceToken: string) {
   };
 }
 
+const schnell = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_SCHNELL;
+const pendingPrediction = z.object({
+  id: z.string().regex(/^[a-zA-Z0-9_-]+$/),
+  status: z.enum(['starting', 'processing']),
+});
+const prediction = z.object({
+  status: z.literal('succeeded'),
+  error: z.null(),
+  model: z.literal(schnell),
+  input: z.object({ disable_safety_checker: z.literal(false) }),
+  output: z.tuple([z.url()]),
+});
+class GuestImageRefusal extends Error {}
+
+function trustedOutput(value: string, host: string) {
+  const url = new URL(value);
+  if (
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    url.port ||
+    !(url.hostname === host || url.hostname.endsWith(`.${host}`))
+  )
+    throw new Error('Invalid image');
+  return url.href;
+}
+
 export const renderGuestImage = traced(
   'renderGuestImage',
-  async (prompt: string, key: string) => {
+  async (
+    prompt: string,
+    key: string,
+    signal: AbortSignal = AbortSignal.timeout(18000),
+  ) => {
     const response = await fetch(
       `https://fal.run/${MODEL_KEYS.FAL_FLUX_SCHNELL}`,
       {
         method: 'POST',
         redirect: 'error',
-        signal: AbortSignal.timeout(18000),
+        signal,
         headers: {
           Authorization: `Key ${key}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          prompt,
-          image_size: 'square_hd',
-          num_images: 1,
-          num_inference_steps: 4,
-          enable_safety_checker: true,
-        }),
+        body: JSON.stringify(falInput(prompt)),
       },
     );
+    const body: unknown = await response.json();
+    if (isFalExhaustedBalance({ status: response.status, body }))
+      throw new GuestImageRefusal();
     if (!response.ok) throw new Error('Generation failed');
-    const result = imageResult.parse(await response.json());
-    const url = new URL(result.images[0].url);
-    if (
-      url.protocol !== 'https:' ||
-      !(url.hostname === 'fal.media' || url.hostname.endsWith('.fal.media'))
-    )
-      throw new Error('Invalid image');
-    return url.href;
+    const result = imageResult.parse(body);
+    return trustedOutput(result.images[0].url, 'fal.media');
   },
 );
+
+function falInput(prompt: string) {
+  return {
+    prompt,
+    image_size: 'square_hd',
+    num_images: 1,
+    num_inference_steps: 4,
+    enable_safety_checker: true,
+  };
+}
+
+async function renderReplicate(
+  prompt: string,
+  key: string,
+  signal: AbortSignal,
+) {
+  const headers = { Authorization: `Bearer ${key}` };
+  const response = await fetch(
+    `https://api.replicate.com/v1/models/${schnell}/predictions`,
+    {
+      method: 'POST',
+      redirect: 'error',
+      signal,
+      headers: {
+        ...headers,
+        'Content-Type': 'application/json',
+        Prefer: 'wait=15',
+        'Cancel-After': '18s',
+      },
+      body: JSON.stringify({
+        input: {
+          prompt,
+          aspect_ratio: '1:1',
+          megapixels: '1',
+          num_inference_steps: 4,
+          num_outputs: 1,
+          output_format: 'jpg',
+          go_fast: false,
+          disable_safety_checker: false,
+        },
+      }),
+    },
+  );
+  // Only a rejection of creation can start a different provider. A status
+  // error, missing URL or timeout may follow acceptance of the original job.
+  if (response.status === 402) throw new GuestImageRefusal();
+  if (!response.ok) throw new Error('Generation failed');
+  let body: unknown = await response.json();
+  for (;;) {
+    const job = pendingPrediction.safeParse(body);
+    if (!job.success) break;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const status = await fetch(
+      `https://api.replicate.com/v1/predictions/${job.data.id}`,
+      { headers, redirect: 'error', signal },
+    );
+    if (!status.ok) throw new Error('Prediction unavailable');
+    body = await status.json();
+  }
+  // Require confirmation that screening stayed on and exactly one output
+  // on a successful, terminal prediction.
+  return trustedOutput(prediction.parse(body).output[0], 'replicate.delivery');
+}
+
+export async function renderGuestOffer(
+  prompt: string,
+  config: ConfigService,
+  pricing: ModelCreditQuoteService,
+) {
+  // The platform pays. This lookup only selects the compatible active offers,
+  // inside the existing lock and after DeviceCheck has admitted the visitor.
+  const quote = await pricing.quoteSnapshotByKey(schnell, {
+    width: 1024,
+    height: 1024,
+    outputs: 1,
+    requests: 1,
+    providerInput: falInput(prompt),
+  });
+  const route = quote.routedDispatch;
+  if (!route) throw new Error('No guest offer');
+  const signal = AbortSignal.timeout(18000);
+  const submit = (offer: RoutedModelDispatch) => {
+    const replicate =
+      offer.provider === 'replicate' && offer.endpoint === schnell;
+    if (
+      !replicate &&
+      !(
+        offer.provider === 'fal' &&
+        offer.endpoint === MODEL_KEYS.FAL_FLUX_SCHNELL
+      )
+    )
+      throw new Error('Unexpected guest offer');
+    const key = config.get<string>(replicate ? 'REPLICATE_KEY' : 'FAL_API_KEY');
+    if (typeof key !== 'string' || !key.trim())
+      throw new Error('Missing provider');
+    return replicate
+      ? renderReplicate(prompt, key, signal)
+      : renderGuestImage(prompt, key, signal);
+  };
+  try {
+    return await submit(route);
+  } catch (error) {
+    if (
+      !(error instanceof GuestImageRefusal) ||
+      signal.aborted ||
+      !route.fallback
+    )
+      throw error;
+    return submit(route.fallback);
+  }
+}
 
 export const redeemTrial = traced(
   'redeemTrial',
@@ -150,16 +286,18 @@ export class GuestImageService {
   constructor(
     private readonly cache: CacheService,
     private readonly config: ConfigService,
+    private readonly pricing: ModelCreditQuoteService,
   ) {}
   async generate(deviceToken: string, prompt: string) {
     try {
-      const key = this.config.get<string>('FAL_API_KEY');
-      if (typeof key !== 'string' || !key) throw new Error('Missing provider');
       const check = await deviceCheck(deviceToken);
       // DeviceCheck tokens rotate. Serialize across replicas rather than locking by token.
       const result = await this.cache.withLock(
         'genfeed:guest-image',
-        () => redeemTrial(check, () => renderGuestImage(prompt, key)),
+        () =>
+          redeemTrial(check, () =>
+            renderGuestOffer(prompt, this.config, this.pricing),
+          ),
         60,
       );
       if (!result) throw new ServiceUnavailableException();
