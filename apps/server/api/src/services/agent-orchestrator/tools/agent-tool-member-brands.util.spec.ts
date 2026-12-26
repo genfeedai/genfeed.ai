@@ -1,5 +1,5 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
-import { runWithinAnalyticsBrands } from '@api/services/agent-orchestrator/tools/agent-tool-analytics-scope.util';
+import { runWithinMemberBrands } from '@api/services/agent-orchestrator/tools/agent-tool-member-brands.util';
 import type { CuratedActionName } from '@genfeedai/actions';
 import { MemberRole } from '@genfeedai/contracts';
 import {
@@ -35,7 +35,7 @@ async function seenBy(
   brandAccess: BrandAccessService,
   toolName: CuratedActionName,
 ) {
-  const result = await runWithinAnalyticsBrands(
+  const result = await runWithinMemberBrands(
     brandAccess,
     toolName,
     context,
@@ -52,7 +52,7 @@ async function seenBy(
   return result.data;
 }
 
-describe('runWithinAnalyticsBrands', () => {
+describe('runWithinMemberBrands', () => {
   beforeEach(() => {
     runtime.cloud = true;
   });
@@ -95,9 +95,36 @@ describe('runWithinAnalyticsBrands', () => {
     ).resolves.toEqual({ limit: undefined, sharesCache: true });
   });
 
-  it('leaves every other tool unchanged', async () => {
+  it.each<CuratedActionName>([
+    'get_approval_summary',
+    'get_assets',
+    'get_clipper_projects',
+    'get_editor_project',
+    'get_editor_projects',
+    'get_review_queue',
+    'get_workflow_inputs',
+    'get_workflow_runs',
+    'inspect_workflow',
+  ])('holds a member using %s to their assigned brands', async (toolName) => {
     await expect(
-      seenBy(brandAccessFor(MemberRole.CREATOR, ['brand-a']), 'get_assets'),
+      seenBy(brandAccessFor(MemberRole.CREATOR, ['brand-a']), toolName),
+    ).resolves.toEqual({ limit: ['brand-a'], sharesCache: false });
+  });
+
+  it('shows a member with no assigned brand no brand at all', async () => {
+    await expect(
+      seenBy(brandAccessFor(MemberRole.CREATOR, []), 'get_review_queue'),
+    ).resolves.toEqual({ limit: [], sharesCache: false });
+  });
+
+  it.each<CuratedActionName>([
+    'check_onboarding_status',
+    'create_brand',
+    'create_brand_from_url',
+    'get_brand_scan_status',
+  ])('lets %s see every brand', async (toolName) => {
+    await expect(
+      seenBy(brandAccessFor(MemberRole.CREATOR, ['brand-a']), toolName),
     ).resolves.toEqual({ limit: undefined, sharesCache: true });
   });
 
