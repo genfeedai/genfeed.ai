@@ -420,6 +420,7 @@ const createService = (quotes?: ModelCreditQuoteService) => {
 function sharedKleinQuote(
   pricingProfile: ModelBillablePricingProfile,
   foreignId: string,
+  grant: { revokedAt: Date | null } = { revokedAt: null },
 ) {
   return new ModelCreditQuoteService(
     {
@@ -433,7 +434,7 @@ function sharedKleinQuote(
             if (
               where.recipientOrganizationId !== ORG ||
               where.ownerOrganizationId !== FOREIGN_ORG ||
-              where.revokedAt !== null ||
+              where.revokedAt !== grant.revokedAt ||
               image.id !== foreignId ||
               image.organizationId !== FOREIGN_ORG ||
               image.isDeleted !== false
@@ -1793,7 +1794,7 @@ describe('ImageGenerationService', () => {
     const deletedId = testId('reference', 3);
     const sameTenantUrl = `${REFERENCE_INGREDIENTS_ENDPOINT}/images/${sameTenantId}`;
 
-    it('prices a shared Klein preview only for the admitted brand and exact picture', async () => {
+    it('prices a shared Klein preview only for the admitted brand and exact picture while the grant is live', async () => {
       const model = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
       const { pricingProfile } = await new ModelCreditQuoteService(
         {} as never,
@@ -1807,6 +1808,7 @@ describe('ImageGenerationService', () => {
         personasService,
         routerService,
       } = createService();
+      const grant: { revokedAt: Date | null } = { revokedAt: null };
       const grants = noCharacterAdmission();
       grants.grantedAvatarOwners.set(foreignId, FOREIGN_ORG);
       personasService.resolveCharacterReferences.mockImplementation(
@@ -1835,7 +1837,7 @@ describe('ImageGenerationService', () => {
         routerService as never,
         modelRegistrationService as never,
         loggerService,
-        sharedKleinQuote(pricingProfile, foreignId),
+        sharedKleinQuote(pricingProfile, foreignId, grant),
         promptBuilderService as never,
         testMediaTaskModel(),
       );
@@ -1887,6 +1889,12 @@ describe('ImageGenerationService', () => {
           `${REFERENCE_INGREDIENTS_ENDPOINT}/images/${deletedId}`,
         ]),
       ).resolves.toMatchObject({ credits: null, isAvailable: false });
+      // Admission still reports the owner, but the grant was revoked before measurement.
+      grant.revokedAt = new Date();
+      await expect(preview(RESOLVED_BRAND)).resolves.toMatchObject({
+        credits: null,
+        isAvailable: false,
+      });
       brandAccess.assert.mockRejectedValue(new ForbiddenException());
       await expect(preview(RESOLVED_BRAND)).rejects.toThrow(ForbiddenException);
     });
