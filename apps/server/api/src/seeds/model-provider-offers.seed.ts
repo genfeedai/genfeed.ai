@@ -6,6 +6,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   HEYGEN_VIDEO_OFFER,
   KLING_45_OFFER,
+  LYRIA_PRO_OFFER,
   MODEL_PROVIDER_ASSOCIATIONS,
   REVIEWED_MEDIA_OFFERS,
 } from '@genfeedai/contracts/constants';
@@ -277,20 +278,37 @@ export const FAL_SYNC_LIPSYNC_V2_INPUT_SCHEMA = {
   required: ['video_url', 'audio_url'],
 };
 
-export const MEDIA_OFFER_REGISTRATIONS = REVIEWED_MEDIA_OFFERS.map((offer) => {
-  return {
-    key: offer.executionModelKey,
-    endpoint: offer.endpoint,
-    provider: offer.provider,
-    label: offer.executionModelKey,
-    category: 'video',
-    schemaFamily:
-      offer.provider === 'replicate' ? 'replicate-video-v1' : 'video-text-v1',
-    schema: z.toJSONSchema(
-      MEDIA_OFFER_INPUTS[offer.endpoint],
-    ) as Prisma.InputJsonObject,
-  };
-});
+export const MEDIA_OFFER_REGISTRATIONS = [
+  ...REVIEWED_MEDIA_OFFERS.map((offer) => {
+    return {
+      key: offer.executionModelKey,
+      endpoint: offer.endpoint,
+      provider: offer.provider,
+      label: offer.executionModelKey,
+      category: 'video',
+      schemaFamily:
+        offer.provider === 'replicate' ? 'replicate-video-v1' : 'video-text-v1',
+      schema: z.toJSONSchema(
+        MEDIA_OFFER_INPUTS[offer.endpoint],
+      ) as Prisma.InputJsonObject,
+    };
+  }),
+  {
+    key: LYRIA_PRO_OFFER.executionModelKey,
+    endpoint: LYRIA_PRO_OFFER.endpoint,
+    provider: LYRIA_PRO_OFFER.provider,
+    label: 'Lyria 3 Pro',
+    category: 'music',
+    schemaFamily: 'replicate-music-v1',
+    // Only the composed prompt is common to both music adapters.
+    schema: {
+      type: 'object',
+      properties: { prompt: { type: 'string', minLength: 1 } },
+      required: ['prompt'],
+      additionalProperties: false,
+    },
+  },
+];
 
 const PROVIDER_REGISTRATIONS = [
   ...MEDIA_OFFER_REGISTRATIONS,
@@ -542,7 +560,15 @@ export async function seedProviderOfferAssociations(
           }))
         ) {
           await tx.modelProviderOffer.create({
-            data: { modelId: model.id, executionModelId },
+            data: {
+              modelId: model.id,
+              executionModelId,
+              // Prefer the alternate on a price tie. Preserve operator edits on reseed.
+              ...(association.modelKey === LYRIA_PRO_OFFER.modelKey &&
+              executionModelId === model.id
+                ? { priority: 1 }
+                : {}),
+            },
           });
           changed++;
         }

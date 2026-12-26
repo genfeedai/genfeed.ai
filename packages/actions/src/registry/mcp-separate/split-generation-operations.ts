@@ -356,7 +356,7 @@ export const GENERATION_SPLIT_TOOLS: readonly McpSplitToolSpec[] = [
   {
     executes: 'storyboard_video',
     picker: 'action',
-    reference: 'get_storyboard_video',
+    reference: 'create_storyboard_video',
     notes: {
       runId: 'Id of the storyboard video.',
       expectedRevision: 'Revision of the video, from get_storyboard_video.',

@@ -225,6 +225,73 @@ describe('ModelRegistrationService.assertNotRetired', () => {
   });
 });
 
+describe('ModelRegistrationService.listPublicModelSamples', () => {
+  function makeSampleService(findIngredients: () => Promise<unknown[]>) {
+    const findFirst = vi.fn().mockResolvedValue({
+      category: 'video',
+      key: 'fal/kling/v4.5',
+      providerOffers: [
+        { executionModel: { endpoint: 'kwaivgi/kling', key: 'kwaivgi/kling' } },
+      ],
+    });
+    const findMany = vi.fn(findIngredients);
+    const service = new ModelRegistrationService(
+      asPrismaService({ ingredient: { findMany }, model: { findFirst } }),
+      {} as OrganizationSettingsService,
+      createMockLogger(),
+      {} as ModelsService,
+    );
+    return { findFirst, findMany, service };
+  }
+  const row = {
+    category: 'VIDEO',
+    cdnUrl: 'https://cdn.genfeed.test/a.mp4',
+    createdAt: new Date(),
+    id: 'a',
+    thumbnailUrl: 'https://cdn.genfeed.test/a.webp',
+  };
+
+  it('returns playable public outputs, including those of its providers', async () => {
+    const { findFirst, findMany, service } = makeSampleService(async () => [
+      row,
+      { ...row, cdnUrl: null, id: 'b' },
+    ]);
+    await expect(
+      service.listPublicModelSamples('fal/kling/v4.5'),
+    ).resolves.toEqual([
+      {
+        id: 'a',
+        kind: 'video',
+        thumbnailUrl: 'https://cdn.genfeed.test/a.webp',
+        url: 'https://cdn.genfeed.test/a.mp4',
+      },
+    ]);
+    expect(findFirst.mock.calls[0][0].where).toMatchObject({
+      isPublic: true,
+      organizationId: null,
+    });
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: expect.arrayContaining([
+            { modelUsed: { in: ['fal/kling/v4.5', 'kwaivgi/kling'] } },
+          ]),
+          scope: 'PUBLIC',
+        }),
+      }),
+    );
+  });
+
+  it('gives none instead of failing the options when the read fails', async () => {
+    const { service } = makeSampleService(async () => {
+      throw new Error('database down');
+    });
+    await expect(
+      service.listPublicModelSamples('fal/kling/v4.5'),
+    ).resolves.toEqual([]);
+  });
+});
+
 describe('ModelRegistrationService.listCallableGenerationModels', () => {
   const schnellKey = 'black-forest-labs/flux-schnell';
 

@@ -1,3 +1,4 @@
+import { readRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   EdgeStyle,
   NodeType,
@@ -8,6 +9,7 @@ import type {
   WorkflowRefNodeData,
 } from '@genfeedai/contracts/types';
 import { NODE_DEFINITIONS } from '@genfeedai/contracts/types';
+import { videoResolutionError } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 import type { StateCreator } from 'zustand';
 import { getConnectedInputsForNode, getUpstreamNodeIds } from '../../../lib';
 import {
@@ -356,6 +358,17 @@ export const createPersistenceSlice: StateCreator<
     }
 
     for (const node of nodes) {
+      if (node.data.actionId === 'videoGen') {
+        const params = readRecord(node.data.parameters);
+        if (typeof params.model === 'string') {
+          const message = videoResolutionError(
+            { key: params.model },
+            params.resolution,
+          );
+          if (message)
+            errors.push({ nodeId: node.id, message, severity: 'error' });
+        }
+      }
       const nodeDef = NODE_DEFINITIONS[node.type as NodeType];
       if (!nodeDef) continue;
 

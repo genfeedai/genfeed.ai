@@ -1180,6 +1180,15 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-10-06T21:45:00.000Z',
   },
   {
+    endpoint: 'google/lyria-3-pro',
+    provider: 'replicate',
+    rates: [
+      { component: 'output', unit: 'output', unitPriceUsd: 0.08, when: {} },
+    ],
+    sourceUrl: 'https://replicate.com/google/lyria-3-pro',
+    verifiedAt: '2026-12-26T00:00:00.000Z',
+  },
+  {
     endpoint: 'fal-ai/lyria3/pro',
     provider: 'fal',
     rates: [

@@ -1,4 +1,10 @@
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import {
+  type AgentReplySettlement,
+  type DeductOverflow,
+  releaseAgentRoundHolds,
+  settleAgentReply,
+} from '@api/collections/credits/services/credit-agent-round.util';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { publishAvailableBalance } from '@api/collections/credits/services/credit-balance-event.util';
 import { computeCycleCredits } from '@api/collections/credits/services/credit-cycle-metrics.util';
@@ -20,7 +26,6 @@ import {
 import { retryOnCreditConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import {
   type AddCreditsCoreInput,
-  AGENT_LLM_ROUND_WORKLOAD_TYPE,
   BALANCE_TX_OPTIONS,
   type CreditAdditionResult,
   type CreditDeductionResult,
@@ -40,7 +45,6 @@ import {
 import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
 import { scopedWhere } from '@api/index';
-import { AGENT_MAX_TOOL_ROUNDS } from '@api/services/agent-orchestrator/constants/agent-credit-costs.constant';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -428,40 +432,36 @@ export class CreditsUtilsService implements ICreditsUtilsService {
 
   async settleReservation(
     input: ISettleCreditReservationInput,
-    admission?: CreditReservationAdmission,
+    admission?: CreditReservationAdmission | AgentReplySettlement,
   ): Promise<ICreditWalletSnapshot> {
-    const snapshot = await this.creditReservationService.settle(
-      input,
-      admission,
-    );
-    await this.publishBalance(input.organizationId, snapshot.available);
+    const reservations = this.creditReservationService;
+    const org = input.organizationId;
+    const deduct: DeductOverflow = async (debit, tx) => {
+      await this.deductCreditsCore(debit, tx);
+      return this.getWalletSnapshot(org, tx);
+    };
+    const snapshot =
+      typeof admission === 'object'
+        ? await settleAgentReply(reservations, input, admission, deduct)
+        : await reservations.settle(input, admission);
+    await this.publishBalance(org, snapshot.available);
+    if (typeof admission === 'object' && admission.overflow)
+      await this.accessBootstrapCacheService.invalidateForOrganization(org);
     return snapshot;
   }
 
-  /** Stop owns the execution lock. Publish the restored balance only after commit. */
   async releaseAgentRoundHolds(
     tx: PrismaTransactionClient,
     organizationId: string,
     executionId: string,
   ) {
-    const holds = await tx.creditReservation.findMany({
-      // A run has one key per tool round and at most one planning key.
-      // Redelivery reuses those same reservation keys.
-      take: AGENT_MAX_TOOL_ROUNDS + 1,
-      orderBy: { id: 'asc' },
-      select: { id: true },
-      where: scopedWhere(organizationId, {
-        workloadType: AGENT_LLM_ROUND_WORKLOAD_TYPE,
-        workloadId: executionId,
-        status: CreditReservationStatus.RESERVED,
-      }),
-    });
-    if (!holds.length) return;
-    for (const { id: reservationId } of holds) {
-      const input = { organizationId, reservationId };
-      await this.creditReservationService.releaseInTransaction(input, tx);
-    }
-    return () => this.publishBalance(organizationId);
+    return releaseAgentRoundHolds(
+      this.creditReservationService,
+      tx,
+      organizationId,
+      executionId,
+      () => this.publishBalance(organizationId),
+    );
   }
 
   async releaseReservation(

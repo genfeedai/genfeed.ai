@@ -3,11 +3,11 @@ import type {
   McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import {
-  chips,
   fact,
   formatAmount,
   list,
   metric,
+  modelFact,
   record,
   rows,
   single,
@@ -45,6 +45,10 @@ function dimensions(width: unknown, height: unknown): string {
   return typeof width === 'number' && typeof height === 'number'
     ? `${width} × ${height}`
     : '';
+}
+
+function modelOf(row: Record<string, unknown>): { key: string; label: string } {
+  return { key: text(row, 'key'), label: text(row, 'label') };
 }
 
 /** The size, length and frame rate of a composition. */
@@ -105,14 +109,16 @@ export function buildVisualCodeCatalogView(
           status: 'active',
           value: 'Available',
         },
-        ...fact(
-          'Default model',
-          defaultModel ? text(defaultModel, 'label') : 'None set',
-        ),
-        ...chips('Models', [
-          ...new Set(
-            usable.map((model) => text(model, 'label')).filter(Boolean),
-          ),
+        ...(defaultModel
+          ? modelFact('Default model', [modelOf(defaultModel)])
+          : fact('Default model', 'None set')),
+        ...modelFact('Models', [
+          ...new Map(
+            usable
+              .map(modelOf)
+              .filter((model) => model.label)
+              .map((model) => [model.label, model]),
+          ).values(),
         ]),
         ...(models.length > usable.length
           ? fact(

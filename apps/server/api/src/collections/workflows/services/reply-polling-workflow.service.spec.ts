@@ -107,6 +107,7 @@ describe('ReplyPollingWorkflowService atomic actions', () => {
     function buildPoller(
       store: ReturnType<typeof buildPollStateStore>,
       eventIds: Record<string, string | null>,
+      data: Record<string, unknown> = {},
     ) {
       const queued: Array<{ event: unknown; jobId?: string }> = [];
       const queue = {
@@ -135,7 +136,7 @@ describe('ReplyPollingWorkflowService atomic actions', () => {
       ).mockImplementation(async (_workflow, node, lastEventId) => {
         const eventId = eventIds[(node as { id: string }).id];
         if (!eventId || eventId === lastEventId) return null;
-        return { data: {}, lastEventId: eventId, platform: 'twitter' };
+        return { data, lastEventId: eventId, platform: 'twitter' };
       });
       return { queued, service };
     }
@@ -183,6 +184,45 @@ describe('ReplyPollingWorkflowService atomic actions', () => {
       expect(second.triggered).toBe(0);
       expect(store.row.config.metadata?.pollState?.['node-a']).toBe('evt-a');
     });
+
+    it.each(['mentionedAt', 'commentedAt', 'detectedAt'])(
+      'moves past an event older than a day by %s without running it',
+      async (timeKey) => {
+        const pollEventAged = async (hours: number) => {
+          const store = buildPollStateStore(baseWorkflow.config, [
+            storedWorkflow,
+          ]);
+          const { queued, service } = buildPoller(
+            store,
+            { 'node-a': 'evt-a' },
+            {
+              [timeKey]: new Date(
+                Date.now() - hours * 60 * 60 * 1000,
+              ).toISOString(),
+            },
+          );
+          const result = await service.processSocialTriggerWorkflow('org-1', {
+            item: { node: nodeA, workflow: baseWorkflow },
+          });
+          return {
+            cursor: store.row.config.metadata?.pollState?.['node-a'],
+            queued: queued.length,
+            result,
+          };
+        };
+
+        expect(await pollEventAged(25)).toEqual({
+          cursor: 'evt-a',
+          queued: 0,
+          result: { errors: 0, status: 'processed', triggered: 0 },
+        });
+        expect(await pollEventAged(23)).toEqual({
+          cursor: 'evt-a',
+          queued: 1,
+          result: { errors: 0, status: 'processed', triggered: 1 },
+        });
+      },
+    );
 
     it('keeps config saved by a user between the read and the write', async () => {
       const store = buildPollStateStore(baseWorkflow.config, [storedWorkflow]);

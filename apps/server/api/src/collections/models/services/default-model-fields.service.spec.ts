@@ -1,5 +1,12 @@
 import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
+import { UpdateOrganizationSettingDto } from '@api/collections/organization-settings/dto/update-organization-setting.dto';
+import { UpdateSettingDto } from '@api/collections/settings/dto/update-setting.dto';
+import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  OrganizationSettingSerializer,
+  SettingSerializer,
+} from '@genfeedai/serializers';
 
 const platformModels = [
   { category: 'image', key: 'provider/image' },
@@ -86,6 +93,37 @@ describe('DefaultModelFieldsService', () => {
       status: 400,
     });
   });
+
+  it.each([
+    {
+      scope: 'organization',
+      serializer: OrganizationSettingSerializer,
+      metatype: UpdateOrganizationSettingDto,
+    },
+    {
+      scope: 'personal',
+      serializer: SettingSerializer,
+      metatype: UpdateSettingDto,
+    },
+  ])(
+    'preserves $scope clears through request serialization and validation',
+    async ({ serializer, metatype }) => {
+      const clears = { defaultImageModel: null, defaultVideoModel: null };
+      const body = JSON.parse(JSON.stringify(serializer.serialize(clears)));
+      const changes = await new ValidationPipe().transform(body, {
+        metatype,
+        type: 'body',
+      });
+      expect(changes).toMatchObject(clears);
+      expect(changes).not.toHaveProperty('defaultMusicModel', null);
+      await expect(
+        validate(changes as Record<string, unknown>, {
+          defaultImageModel: 'retired/image',
+          defaultVideoModel: 'retired/video',
+        }),
+      ).resolves.toBeUndefined();
+    },
+  );
 
   it.each([null, '', undefined])('lets %o clear a default', async (value) => {
     await expect(

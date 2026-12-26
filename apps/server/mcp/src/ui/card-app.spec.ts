@@ -7,6 +7,7 @@ import type {
 import { testId } from '@helpers/testing/test-id.helper';
 import { cardResource } from '@mcp/ui/card-app';
 import { buildCardView, withApprovalCard } from '@mcp/ui/card-data';
+import { SEPARATE_TOOLS_META_KEY } from '@mcp/ui/card-tool-calls';
 
 function hostCalls(method: string) {
   return vi
@@ -112,6 +113,76 @@ it('shows a meaningful loading card immediately and while waiting for the tool r
       .querySelector('[role="progressbar"]')
       ?.getAttribute('aria-valuenow'),
   ).toBe('0');
+});
+
+describe('generation summary', () => {
+  function showOptions(samples: unknown[] = []) {
+    message('ui/notifications/tool-result', {
+      structuredContent: {
+        genfeedCards: buildCardView(
+          'get_generation_options',
+          {
+            cost: {
+              balance: 678.87,
+              estimate: {
+                credits: 148,
+                modelKey: 'fal/kling/v4.5-preview/text-to-video',
+                status: 'estimated',
+              },
+            },
+            models: [
+              {
+                key: 'fal/kling/v4.5-preview/text-to-video',
+                label: 'Kling 4.5 Preview',
+                type: 'video',
+              },
+              { key: 'google/veo-3', label: 'Veo 3', type: 'video' },
+            ],
+            samples,
+          },
+          [],
+          { aspectRatio: '16:9', duration: 5, type: 'video' },
+        ),
+      },
+    });
+  }
+  const stage = () =>
+    document.querySelector('[data-testid="generation-stage"]');
+
+  it('plays an example the model made, with its maker beside it', () => {
+    showOptions([
+      { id: 's1', kind: 'video', url: 'https://cdn.genfeed.ai/s1.mp4' },
+    ]);
+    expect(stage()?.querySelector('video')).not.toBeNull();
+    expect(stage()?.textContent).toContain('Example');
+    expect(document.body.textContent).toContain('Kling 4.5 Preview');
+    expect(document.body.textContent).not.toContain('Read-only');
+  });
+
+  it('holds the frame with the logo when no example may load', () => {
+    showOptions([
+      { id: 's1', kind: 'video', url: 'https://elsewhere.test/s1.mp4' },
+    ]);
+    expect(stage()?.querySelector('video')).toBeNull();
+    expect(stage()?.querySelector('svg')).not.toBeNull();
+    expect(stage()?.textContent).not.toContain('Example');
+  });
+
+  it('asks for the picked model in the conversation', async () => {
+    showOptions();
+    const button = (name: string) =>
+      [...document.querySelectorAll('button')].find(
+        (item) =>
+          item.textContent === name || item.getAttribute('aria-label') === name,
+      );
+    button('Change model')?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    button('Use Veo 3')?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(JSON.stringify(hostCalls('ui/message'))).toContain(
+      'Use Veo 3 (google/veo-3) for this video',
+    );
+  });
 });
 
 describe('brief action feedback', () => {
@@ -235,7 +306,10 @@ describe('brief action feedback', () => {
 });
 
 describe('brief as a prompt bar', () => {
-  function showBar(models: { label: string; value: string }[] = []) {
+  function showBar(
+    models: { label: string; value: string }[] = [],
+    meta: Record<string, unknown> = {},
+  ) {
     const view = buildCardView('propose_brief', {}, [
       {
         aspect: '9:16',
@@ -262,6 +336,7 @@ describe('brief as a prompt bar', () => {
             : [],
         },
       },
+      _meta: meta,
     });
   }
   const arrow = () =>
@@ -330,6 +405,16 @@ describe('brief as a prompt bar', () => {
     const prompt = JSON.stringify(hostCalls('ui/message')[0]?.params);
     expect(prompt).toContain('Generate one version of brief brief_ab12');
     expect(prompt).toContain('use model kling-3-pro for every version');
+  });
+
+  it('names the tools of the endpoint the brief came from', async () => {
+    showBar([], { [SEPARATE_TOOLS_META_KEY]: true });
+    await vi.advanceTimersByTimeAsync(0);
+    arrow()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    const prompt = JSON.stringify(hostCalls('ui/message')[0]?.params);
+    expect(prompt).toContain('show_generated_versions');
+    expect(prompt).not.toContain('generate_media');
   });
 
   it('sends the request only when the arrow is pressed, and only once', async () => {

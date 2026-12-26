@@ -610,6 +610,7 @@ describe('AuthorReplyLoopService', () => {
     it('returns the scalar userId FK', async () => {
       replyBotConfigsService.find.mockResolvedValue([
         {
+          isActive: true,
           platform: 'twitter',
           type: 'comment_responder',
           userId: 'user-1',
@@ -624,6 +625,7 @@ describe('AuthorReplyLoopService', () => {
     it('does not fall back to the Document user alias', async () => {
       replyBotConfigsService.find.mockResolvedValue([
         {
+          isActive: true,
           platform: 'twitter',
           type: 'comment_responder',
           user: 'user-1',
@@ -633,6 +635,34 @@ describe('AuthorReplyLoopService', () => {
       await expect(
         service.findResponderOwnerUserId('org-1', 'brand-1'),
       ).resolves.toBeUndefined();
+    });
+
+    const responder = (userId: string, isActive: boolean) => ({
+      isActive,
+      platform: 'twitter',
+      type: 'comment_responder',
+      userId,
+    });
+
+    it('returns nobody while the bot is switched off', async () => {
+      replyBotConfigsService.find.mockResolvedValue([
+        responder('user-1', false),
+      ]);
+
+      await expect(
+        service.findResponderOwnerUserId('org-1', 'brand-1'),
+      ).resolves.toBeUndefined();
+    });
+
+    it('finds the active bot behind one that is switched off', async () => {
+      replyBotConfigsService.find.mockResolvedValue([
+        responder('user-1', false),
+        responder('user-2', true),
+      ]);
+
+      await expect(
+        service.findResponderOwnerUserId('org-1', 'brand-1'),
+      ).resolves.toBe('user-2');
     });
   });
 

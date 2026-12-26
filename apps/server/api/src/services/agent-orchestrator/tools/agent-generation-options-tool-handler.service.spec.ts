@@ -79,6 +79,7 @@ function setup() {
   const models = {
     validateModelForOrg: vi.fn().mockResolvedValue({ key: modelKey }),
     listCallableGenerationModels: vi.fn().mockResolvedValue(MODELS),
+    listPublicModelSamples: vi.fn().mockResolvedValue([]),
   };
   const voices = {
     summarize: vi.fn().mockResolvedValue({
@@ -106,6 +107,28 @@ function setup() {
 }
 
 describe('AgentGenerationOptionsToolHandler', () => {
+  it('adds public samples of the model the estimate priced', async () => {
+    const { cost, handler, models } = setup();
+    const samples = [
+      { id: 's1', kind: 'image', url: 'https://cdn.genfeed.ai/s1.webp' },
+    ];
+    models.listPublicModelSamples.mockImplementation(async (key: string) =>
+      key === 'router/pick' ? samples : [],
+    );
+    cost.execute.mockResolvedValue({
+      creditsUsed: 0,
+      data: { balance: 42, estimate: { credits: 7, modelKey: 'router/pick' } },
+      success: true,
+    });
+    const image = await handler.execute(
+      { modelKey: 'Auto', prompt: 'a cat', type: 'image' },
+      ctx,
+    );
+    expect(image.data).toMatchObject({ samples });
+    const music = await handler.execute({ type: 'music' }, ctx);
+    expect(music.data).not.toHaveProperty('samples');
+  });
+
   const request = {
     type: 'avatar',
     duration: 11,
@@ -362,7 +385,10 @@ describe('AgentGenerationOptionsToolHandler', () => {
         testMediaTaskModel(),
         { refusal: async () => null } as never,
       ),
-      { listCallableGenerationModels: vi.fn(async () => []) } as never,
+      {
+        listCallableGenerationModels: vi.fn(async () => []),
+        listPublicModelSamples: vi.fn(async () => []),
+      } as never,
       { summarize: vi.fn() } as never,
       {} as never,
     );

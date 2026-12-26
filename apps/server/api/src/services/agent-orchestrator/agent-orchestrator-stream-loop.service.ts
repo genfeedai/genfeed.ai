@@ -34,14 +34,17 @@ import type {
 import { mergeAgentArtifactCompletionMetadata } from '@api/services/agent-orchestrator/utils/agent-artifact-reference-metadata.util';
 import { resolveAgentAutoRoutingRound } from '@api/services/agent-orchestrator/utils/agent-auto-routing-round.util';
 import { normalizeFinalAssistantContent } from '@api/services/agent-orchestrator/utils/agent-final-content.util';
-import { runReservedAgentLlmRound } from '@api/services/agent-orchestrator/utils/agent-llm-round-reservation.util';
+import {
+  type AgentLlmRoundResult,
+  runReservedAgentLlmRound,
+} from '@api/services/agent-orchestrator/utils/agent-llm-round-reservation.util';
 import {
   AgentRunCancelledError,
   isAgentRunCancelled,
   MODEL_CANCEL_CHECK_INTERVAL_MS,
   runAgentModelRequest,
 } from '@api/services/agent-orchestrator/utils/agent-model-request.util';
-import { buildPersistedAgentResponseMetadata } from '@api/services/agent-orchestrator/utils/agent-persisted-response-metadata.util';
+import { saveAgentReply } from '@api/services/agent-orchestrator/utils/agent-persisted-response-metadata.util';
 import { toPersistedToolCalls } from '@api/services/agent-orchestrator/utils/agent-persisted-tool-calls.util';
 import { buildResolvedModelMetadata } from '@api/services/agent-orchestrator/utils/agent-response-model.util';
 import {
@@ -539,31 +542,32 @@ export class AgentOrchestratorStreamLoopService {
       this.publishStreamDelta(context, threadId, delta, streamCounters);
 
     const isTerminalCompletion = Boolean(state.terminalContent);
-    const reservedRound = state.terminalContent
-      ? {
-          credits: 0,
-          response: {
-            choices: [
-              {
-                finish_reason: 'stop',
-                message: {
-                  content: state.terminalContent,
-                  role: 'assistant',
+    const reservedRound: Omit<AgentLlmRoundResult, 'providerCostUsd'> | null =
+      state.terminalContent
+        ? {
+            credits: 0,
+            response: {
+              choices: [
+                {
+                  finish_reason: 'stop',
+                  message: {
+                    content: state.terminalContent,
+                    role: 'assistant',
+                  },
                 },
-              },
-            ],
-            id: `terminal-tool-${context.executionId ?? threadId}`,
-            usage: state.latestProviderUsage,
-          } satisfies OpenRouterChatCompletionResponse,
-        }
-      : await this.reserveStreamInferenceRound({
-          chatParams,
-          dispatchedModel,
-          maximumRoundCredits,
-          onStreamToken,
-          params,
-          round,
-        });
+              ],
+              id: `terminal-tool-${context.executionId ?? threadId}`,
+              usage: state.latestProviderUsage,
+            } satisfies OpenRouterChatCompletionResponse,
+          }
+        : await this.reserveStreamInferenceRound({
+            chatParams,
+            dispatchedModel,
+            maximumRoundCredits,
+            onStreamToken,
+            params,
+            round,
+          });
     state.terminalContent = undefined;
 
     if (!reservedRound) {
@@ -571,6 +575,7 @@ export class AgentOrchestratorStreamLoopService {
     }
     const response: OpenRouterChatCompletionResponse = reservedRound.response;
     if (!isTerminalCompletion) {
+      state.pendingReply = reservedRound.pendingReply;
       state.latestProviderUsage = response.usage;
       const actualModel = await this.turnRoundRunner.recordAgentResponseModel({
         actualModels: Array.from(state.actualModels),
@@ -603,10 +608,7 @@ export class AgentOrchestratorStreamLoopService {
     onStreamToken: (delta: string) => Promise<void>;
     params: StreamLoopParams;
     round: number;
-  }): Promise<{
-    credits: number;
-    response: OpenRouterChatCompletionResponse;
-  } | null> {
+  }): Promise<Omit<AgentLlmRoundResult, 'providerCostUsd'> | null> {
     const { chatParams, dispatchedModel, maximumRoundCredits } = input;
     const { params, round } = input;
     const { context, threadId, turnCost } = params;
@@ -653,7 +655,7 @@ export class AgentOrchestratorStreamLoopService {
           ),
         waived: turnCost === 0,
       });
-      // Stop can still arrive after settlement or during an unmetered round.
+      // Stop may arrive between the last token and the transport closing.
       if (await this.isRunCancelled(context)) return null;
       const heldBackText = titleFilter?.flush();
       if (heldBackText) await input.onStreamToken(heldBackText);
@@ -693,6 +695,8 @@ export class AgentOrchestratorStreamLoopService {
       )
     ) {
       state.hasRequestedUnproducedDrafts = true;
+      await state.pendingReply?.settleIntermediate();
+      state.pendingReply = undefined;
       messages.push(
         { content: assistantMessage.content ?? '', role: 'assistant' },
         { content: AGENT_UNPRODUCED_DRAFTS_INSTRUCTION, role: 'system' },
@@ -728,10 +732,6 @@ export class AgentOrchestratorStreamLoopService {
       title: threadEnvelope.title,
     });
 
-    const creditsRemaining =
-      await this.creditsUtilsService.getOrganizationCreditsBalance(
-        context.organizationId,
-      );
     const reasoning = assistantMessage.reasoning_content ?? null;
 
     if (await this.isRunCancelled(context)) {
@@ -742,7 +742,6 @@ export class AgentOrchestratorStreamLoopService {
     await this.publishStreamFinalResponse({
       appliedThreadTitle,
       citations,
-      creditsRemaining,
       inference,
       inputs,
       isFallbackContent: normalizedContent.isFallback,
@@ -758,7 +757,6 @@ export class AgentOrchestratorStreamLoopService {
     citations: Awaited<
       ReturnType<AgentTurnRoundRunnerService['finalizeKnowledgeCitations']>
     >;
-    creditsRemaining: number;
     inference: StreamInferenceRound;
     inputs: StreamTurnInputs;
     isFallbackContent: boolean;
@@ -766,8 +764,7 @@ export class AgentOrchestratorStreamLoopService {
     reasoning: string | null;
     state: StreamLoopState;
   }): Promise<void> {
-    const { appliedThreadTitle, citations, creditsRemaining, inference } =
-      input;
+    const { appliedThreadTitle, citations, inference } = input;
     const { inputs, isFallbackContent, params, reasoning, state } = input;
     const { context, model, runStartedAt, threadId } = params;
     const { toolRoundState } = state;
@@ -796,12 +793,15 @@ export class AgentOrchestratorStreamLoopService {
 
     // Save assistant message to DB. The enclosing workflow result owns
     // artifact provenance; the message keeps the user-facing projection.
-    await this.agentMessagesService.addMessage({
-      activeRunId: context.executionId,
-      brandId: context.scope?.brandId,
-      content,
-      metadata: buildPersistedAgentResponseMetadata(
-        {
+    const creditsRemaining = await saveAgentReply(
+      this.agentMessagesService,
+      this.creditsUtilsService,
+      state.pendingReply,
+      {
+        activeRunId: context.executionId,
+        brandId: context.scope?.brandId,
+        content,
+        metadata: {
           ...artifactMetadata,
           ...buildAgentScopeMetadata(context),
           ...buildAgentRoutingMetadata({
@@ -824,16 +824,14 @@ export class AgentOrchestratorStreamLoopService {
           totalCreditsUsed: toolRoundState.totalCreditsUsed,
           uiActions: enhancedUiActions.uiActions,
         },
-        creditsRemaining,
-        context.executionId,
-        inference.response.usage,
-      ),
-      organizationId: context.organizationId,
-      role: AgentMessageRole.ASSISTANT,
-      room: threadId,
-      toolCalls: toPersistedToolCalls(toolRoundState.toolCalls),
-      userId: context.userId,
-    });
+        organizationId: context.organizationId,
+        role: AgentMessageRole.ASSISTANT,
+        room: threadId,
+        toolCalls: toPersistedToolCalls(toolRoundState.toolCalls),
+        userId: context.userId,
+      },
+      inference.response.usage,
+    );
 
     await this.streamEffects.publishStreamCompletion({
       completionMetadata: {

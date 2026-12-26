@@ -1,9 +1,13 @@
 import type { BrandDetailDefaultModelsCardProps } from '@props/pages/brand-detail.props';
+import { resourceDocument } from '@services/__mocks__/http.mock';
+import { installFakeHttpRoutes } from '@services/__mocks__/http-routes.fake';
+import { BrandsService } from '@services/social/brands.service';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BrandDetailDefaultModelsCard from '@/features/brands/components/sidebar/BrandDetailDefaultModelsCard';
 
 const mocks = vi.hoisted(() => ({
+  notifyError: vi.fn(),
   patch: vi.fn(),
   orgImageModel: 'org-image-model',
   retiredKeys: {} as Record<string, string>,
@@ -23,6 +27,12 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
     patch: mocks.patch,
     patchSettings: vi.fn(),
   }),
+}));
+
+vi.mock('@services/core/notifications.service', () => ({
+  NotificationsService: {
+    getInstance: () => ({ error: mocks.notifyError }),
+  },
 }));
 
 vi.mock('@/features/models/hooks/useRetiredModels', () => ({
@@ -91,6 +101,7 @@ describe('BrandDetailDefaultModelsCard', () => {
     mocks.retiredKeys = {};
     mocks.orgImageModel = 'org-image-model';
     mocks.patch.mockReset();
+    mocks.notifyError.mockReset();
   });
 
   const brand = {
@@ -118,6 +129,75 @@ describe('BrandDetailDefaultModelsCard', () => {
     expect(mocks.patch).toHaveBeenLastCalledWith('brand-1', {
       defaultVideoModel: null,
     });
+  });
+
+  it('clears retired image and video overrides on reload and keeps the other defaults', async () => {
+    mocks.retiredKeys = { 'old-image': 'Old Image', 'old-video': 'Old Video' };
+    const service = new BrandsService('test-token');
+    const stored = {
+      defaultImageModel: 'old-image',
+      defaultVideoModel: 'old-video',
+      defaultImageEditModel: 'new-edit',
+    };
+    const read = () =>
+      resourceDocument({ ...stored }, { id: 'brand-1', type: 'brands' });
+    installFakeHttpRoutes(service, {
+      'GET slug?slug=test': read,
+      'PATCH /brand-1': (body: unknown) => {
+        Object.assign(stored, body);
+        return read();
+      },
+    });
+    mocks.patch.mockImplementation(service.patch.bind(service));
+    const load = async () => (
+      <BrandDetailDefaultModelsCard
+        brand={await service.findOneBySlug('test')}
+      />
+    );
+    const view = render(await load());
+    expect(screen.getByText('Old Image was retired')).toBeInTheDocument();
+    expect(screen.getByText('Old Video was retired')).toBeInTheDocument();
+
+    await pickOption('Image', 'Inherit (org-image-model)');
+    await pickOption('Video', 'Inherit');
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: 'Video' })).toBeEnabled(),
+    );
+    view.unmount();
+    render(await load());
+
+    expect(stored).toEqual({
+      defaultImageModel: null,
+      defaultVideoModel: null,
+      defaultImageEditModel: 'new-edit',
+    });
+    expect(screen.queryByText(/was retired/)).not.toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Image' })).toHaveTextContent(
+      'Inherit (org-image-model)',
+    );
+    expect(screen.getByRole('combobox', { name: 'Video' })).toHaveTextContent(
+      'Inherit',
+    );
+    expect(screen.getAllByText('Set by Genfeed')).toHaveLength(3);
+    expect(screen.getAllByText('Set by the organization')).toHaveLength(2);
+  });
+
+  it('shows the save error and keeps the retired override when the patch is refused', async () => {
+    mocks.retiredKeys = { 'test-video-model': 'Old Video' };
+    mocks.patch.mockRejectedValue(new Error('refused'));
+    render(
+      <BrandDetailDefaultModelsCard brand={{ ...brand, id: 'brand-1' }} />,
+    );
+
+    await pickOption('Video', 'Inherit');
+
+    await waitFor(() =>
+      expect(mocks.notifyError).toHaveBeenCalledWith(
+        'Could not save the model',
+      ),
+    );
+    expect(screen.getByText('Old Video was retired')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Video' })).toBeEnabled();
   });
 
   it('saves a result instead of the model behind it', async () => {

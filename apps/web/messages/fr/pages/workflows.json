@@ -8,6 +8,7 @@
     "minScore": "Score minimal",
     "minScorePlaceholder": "Retenir en dessous de ce score",
     "model": "Modèle",
+    "unsupportedResolution": "Ce modèle ne prend pas en charge la résolution {size}. Choisissez parmi {choices}.",
     "noStrategy": "Aucune stratégie",
     "notices": {
       "namePlaceholder": "Écrivez {placeholder} pour saluer l'auteur du commentaire par son nom.",

@@ -45,18 +45,7 @@ export class FalMusicGenerationProviderAdapter
     request: MusicGenerationProviderRequest,
   ): Promise<MusicGenerationProviderResult> {
     const endpoint = getFalEndpointFromModelKey(request.modelEndpoint);
-    const normalized = normalizeMusicSettings(request.model, {
-      ...request.createMusicDto,
-      duration: request.duration,
-    });
-    const input = this.buildInput(
-      endpoint,
-      {
-        ...request,
-        createMusicDto: { ...request.createMusicDto, ...normalized },
-      },
-      normalized.duration,
-    );
+    const input = request.preparedInput ?? this.prepareInput(request);
 
     const data = (await this.falService.run(
       endpoint,
@@ -76,6 +65,24 @@ export class FalMusicGenerationProviderAdapter
     }
 
     return { externalId: randomUUID(), outputUrl: audioUrl };
+  }
+
+  prepareInput(
+    request: MusicGenerationProviderRequest,
+  ): Record<string, unknown> {
+    const endpoint = getFalEndpointFromModelKey(request.modelEndpoint);
+    const normalized = normalizeMusicSettings(request.model, {
+      ...request.createMusicDto,
+      duration: request.duration,
+    });
+    return this.buildInput(
+      endpoint,
+      {
+        ...request,
+        createMusicDto: { ...request.createMusicDto, ...normalized },
+      },
+      normalized.duration,
+    );
   }
 
   /**

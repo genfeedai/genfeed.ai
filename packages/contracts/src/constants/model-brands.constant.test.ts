@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   extractBrandFromKey,
+  extractMakerFromKey,
   getBrandConfig,
   MODEL_BRANDS,
 } from './model-brands.constant';
@@ -29,6 +30,22 @@ describe('extractBrandFromKey', () => {
     expect(extractBrandFromKey('black-forest-labs/flux-schnell')).toBe(
       'black-forest-labs',
     );
+  });
+});
+
+describe('extractMakerFromKey', () => {
+  it.each([
+    ['fal/kling/v4.5-preview/text-to-video', 'kwaivgi'],
+    ['fal-ai/kling-video/v3/pro', 'kwaivgi'],
+    ['fal/bytedance/seedance-2.6/text-to-video', 'bytedance'],
+    ['fal-ai/nano-banana-2', 'google'],
+    ['alibaba/wan-3', 'wan-video'],
+    ['fal/microsoft/mai-image-2.7/edit', 'microsoft'],
+    ['fal-ai/face-swap', 'fal-ai'],
+    ['google/veo-3', 'google'],
+    ['genfeed-ai/flux2-dev', 'genfeed-ai'],
+  ])('names who made %s', (key, maker) => {
+    expect(extractMakerFromKey(key)).toBe(maker);
   });
 });
 

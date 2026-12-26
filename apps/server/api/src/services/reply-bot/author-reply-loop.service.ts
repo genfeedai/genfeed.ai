@@ -39,7 +39,7 @@ import { BotActionExecutorService } from '@api/services/reply-bot/bot-action-exe
 import { toReplyBotSender } from '@api/services/reply-bot/reply-bot-sender.util';
 import { ReplyGenerationService } from '@api/services/reply-bot/reply-generation.service';
 import {
-  DEFAULT_REPLY_MAX_AGE_HOURS,
+  defaultReplyMaxAgeHours,
   getReplyIntentPersona,
   isReplyIntent,
 } from '@api/services/reply-bot/reply-intent.util';
@@ -195,8 +195,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
       params.platform === 'youtube'
         ? ReplyBotPlatform.YOUTUBE
         : ReplyBotPlatform.TWITTER;
-    const maxAgeHours =
-      platform === ReplyBotPlatform.YOUTUBE ? 48 : DEFAULT_REPLY_MAX_AGE_HOURS;
+    const maxAgeHours = defaultReplyMaxAgeHours(platform);
     const existing = await this.findAuthorResponderConfig(
       params.organizationId,
       params.brandId,
@@ -798,7 +797,8 @@ export class AuthorReplyLoopService implements OnModuleInit {
   }
 
   /**
-   * Owner user id for billing/auto-send (from comment_responder config).
+   * Owner user id for billing/auto-send, from the active comment_responder
+   * config. A bot that is switched off has no owner to send for.
    */
   async findResponderOwnerUserId(
     organizationId: string,
@@ -810,7 +810,7 @@ export class AuthorReplyLoopService implements OnModuleInit {
       brandId,
       platform,
     );
-    if (!config) {
+    if (!config?.isActive) {
       return undefined;
     }
     // Scalar FK only — the Document `user` alias is undefined at runtime.
@@ -831,16 +831,14 @@ export class AuthorReplyLoopService implements OnModuleInit {
       type: ReplyBotType.COMMENT_RESPONDER,
     });
     const platformKey = String(platform).toLowerCase();
-    return (
-      configs.find((config) => {
-        const fromRoot = String(config.platform ?? '').toLowerCase();
-        const fromConfig = String(
-          (config.config as Record<string, unknown> | undefined)?.platform ??
-            '',
-        ).toLowerCase();
-        return fromRoot === platformKey || fromConfig === platformKey;
-      }) ?? null
-    );
+    const matches = configs.filter((config) => {
+      const fromRoot = String(config.platform ?? '').toLowerCase();
+      const fromConfig = String(
+        (config.config as Record<string, unknown> | undefined)?.platform ?? '',
+      ).toLowerCase();
+      return fromRoot === platformKey || fromConfig === platformKey;
+    });
+    return matches.find((config) => config.isActive) ?? matches[0] ?? null;
   }
 
   private readCredentialId(config: ReplyBotConfigDocument): string | undefined {

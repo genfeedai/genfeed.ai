@@ -689,6 +689,17 @@ describe('direct-provider (HeyGen, ElevenLabs) rate sheet entries', () => {
     return { create, prisma, profile };
   }
 
+  it('ships the native Lyria audio contract for a fresh catalog', async () => {
+    const { create, profile } = await seededProfile('fal-ai/lyria3/pro');
+    expect(create.outputSchema.properties.audio.properties.url.format).toBe(
+      'uri',
+    );
+    expect(profile.reviewedPricing?.rates[0]).toMatchObject({
+      unit: 'output',
+      unitPriceUsd: 0.08,
+    });
+  });
+
   it.each(MEDIA_OFFER_REGISTRATIONS)(
     'ships a reviewed contract for $endpoint',
     async ({ endpoint, schema, provider }) => {
@@ -698,6 +709,22 @@ describe('direct-provider (HeyGen, ElevenLabs) rate sheet entries', () => {
       expect(profile.reviewedPricing?.rates.length).toBeGreaterThan(0);
     },
   );
+
+  it('reviews a fresh Schnell installation before its first guest image', async () => {
+    const { create, profile } = await seededProfile(
+      'black-forest-labs/flux-schnell',
+    );
+    expect(create.inputSchema.properties.disable_safety_checker.default).toBe(
+      false,
+    );
+    expect(create.outputSchema).toMatchObject({
+      type: 'array',
+      items: { format: 'uri' },
+    });
+    expect(profile.reviewedPricing?.rates).toMatchObject([
+      { unit: 'output', unitPriceUsd: 0.003 },
+    ]);
+  });
 
   it('registers the priced HeyGen Video 1 contract for first frames and dialogue', async () => {
     const fal = await seededProfile('heygen/heygen-video/text-to-video');

@@ -56,6 +56,9 @@ const SEPARATE_INSTRUCTIONS: Readonly<Record<string, string>> = {
   [BRIEF_AGENT_INSTRUCTION]: BRIEF_AGENT_INSTRUCTION.replace(
     'plan_video, then start_video',
     'create_storyboard_video, then start_storyboard_video_stage',
+  ).replace(
+    'until the person presses Generate versions or Generate one.',
+    'until the person presses the arrow on the card or agrees in the chat.',
   ),
   [CATALOG_WORKFLOWS]:
     'For a named deliverable (a video thumbnail, a reel), look for a run_ tool first: each runs one catalog workflow in one call (variations: 1 for a single version), and check_job(action=workflow_run) lists each variation with its Library asset id. No match: use a generate_ tool.',

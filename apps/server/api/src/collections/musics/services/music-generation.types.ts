@@ -1,6 +1,7 @@
 import type { ModelDocument } from '@api/collections/models/schemas/model.schema';
 import type { CreateMusicDto } from '@api/collections/musics/dto/create-music.dto';
 import type { ModelCategory, ModelProvider } from '@genfeedai/contracts';
+import type { ModelBillableQuoteSnapshot } from '@genfeedai/contracts/interfaces';
 
 /**
  * Provider identifiers a music generation adapter can claim. Kept as a plain
@@ -15,6 +16,13 @@ export interface MusicGenerationProviderRequest {
    * adapter runs on the platform's credentials.
    */
   apiKeyOverride?: string;
+  organizationId?: string;
+  quote?: Pick<
+    ModelBillableQuoteSnapshot,
+    'modelKey' | 'routedDispatch' | 'rateVersion'
+  >;
+  /** Validated provider input on the quoted music route. */
+  preparedInput?: Record<string, unknown>;
   /** Full DTO so adapters can read provider-specific optional params. */
   createMusicDto: CreateMusicDto;
   duration?: number;
@@ -30,6 +38,8 @@ export interface MusicGenerationProviderRequest {
 
 export interface MusicGenerationProviderResult {
   externalId: string;
+  /** Set when an offer selected the execution provider. */
+  provider?: MusicGenerationProvider;
   /**
    * Present only for providers that complete synchronously (fal, Mureka —
    * both poll to completion inside their own adapter). Replicate stays

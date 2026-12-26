@@ -33,6 +33,9 @@ const SOCIAL_TRIGGER_TYPES = [
   'engagementTrigger',
 ] as const;
 
+/** An event older than this moves the cursor but starts no run. */
+const SOCIAL_TRIGGER_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 type SocialTriggerType = (typeof SOCIAL_TRIGGER_TYPES)[number];
 type ReplyPollingAction =
   | typeof AUTOMATION_WORKFLOW_IDS.REPLY_BOTS
@@ -216,19 +219,21 @@ export class ReplyPollingWorkflowService {
         typeof previousEventId === 'string' ? previousEventId : null,
       );
       if (result) {
-        const triggerEvent: TriggerEvent = {
-          data: result.data,
-          organizationId,
-          platform: result.platform,
-          type: node.type,
-          userId: workflowUserId,
-        };
-        // Enqueue first, advance the cursor second: a crash in between
-        // re-delivers the event, which the job id makes a no-op.
-        await this.executionQueue.queueTriggerEvent(triggerEvent, {
-          jobId: socialTriggerJobId(workflow.id, node.id, result.lastEventId),
-        });
-        triggered = true;
+        if (!this.isStaleEvent(result.data)) {
+          const triggerEvent: TriggerEvent = {
+            data: result.data,
+            organizationId,
+            platform: result.platform,
+            type: node.type,
+            userId: workflowUserId,
+          };
+          // Enqueue first, advance the cursor second: a crash in between
+          // re-delivers the event, which the job id makes a no-op.
+          await this.executionQueue.queueTriggerEvent(triggerEvent, {
+            jobId: socialTriggerJobId(workflow.id, node.id, result.lastEventId),
+          });
+          triggered = true;
+        }
         nextEventId = result.lastEventId;
       }
     } catch (error) {
@@ -250,6 +255,20 @@ export class ReplyPollingWorkflowService {
       status: errors === 0 ? 'processed' : 'failed',
       triggered: triggered ? 1 : 0,
     };
+  }
+
+  /**
+   * Mentions, comments and keyword matches carry the time they were posted.
+   * Followers, likes, reposts and engagement have no platform time to check.
+   */
+  private isStaleEvent(data: Record<string, unknown>): boolean {
+    const postedAt = data.mentionedAt ?? data.commentedAt ?? data.detectedAt;
+    if (typeof postedAt !== 'string' && !(postedAt instanceof Date)) {
+      return false;
+    }
+    return (
+      Date.now() - new Date(postedAt).getTime() > SOCIAL_TRIGGER_MAX_AGE_MS
+    );
   }
 
   async finalizePolling(

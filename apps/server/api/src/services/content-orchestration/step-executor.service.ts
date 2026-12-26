@@ -331,8 +331,10 @@ export class StepExecutorService {
         provider: modelDocument.provider,
         usesOwnKey: Boolean(apiKeyOverride),
       },
-      async () => {
+      async (quote) => {
         const result = await this.musicProviderRegistry.generate({
+          organizationId: context.organizationId,
+          quote,
           apiKeyOverride,
           createMusicDto: Object.assign(new CreateMusicDto(), {
             duration,
@@ -351,7 +353,7 @@ export class StepExecutorService {
         if (result.outputUrl) {
           return { contentType: 'audio/mpeg', url: result.outputUrl };
         }
-        if (provider !== 'replicate') {
+        if ((result.provider ?? provider) !== 'replicate') {
           throw new Error(
             `Music model ${model} returned no output URL from ${provider ?? 'an unknown provider'}`,
           );

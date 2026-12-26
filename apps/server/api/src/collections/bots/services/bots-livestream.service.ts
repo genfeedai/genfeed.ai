@@ -38,6 +38,8 @@ import { BotsRestreamChatService } from './bots-restream-chat.service';
 
 const WHITESPACE_RUNS_PATTERN = /\s+/g;
 const SENTENCE_PUNCTUATION_PATTERN = /[.!?]/;
+/** A session nobody stopped is taken as abandoned this long after its start. */
+const ABANDONED_SESSION_AFTER_MS = 24 * 60 * 60 * 1000;
 
 type LivestreamMessageType = BotLivestreamMessageType;
 
@@ -231,6 +233,7 @@ export class BotsLivestreamService {
     const normalizedBot = normalizeLivestreamBotDocument(bot);
     const session = await this.getOrCreateSession(normalizedBot);
     session.status = 'active';
+    session.startedAt = new Date();
     session.pausedAt = null;
     return this.persistSession(session);
   }
@@ -356,7 +359,13 @@ export class BotsLivestreamService {
       .map((session) =>
         normalizeLivestreamSessionDocument(session as Record<string, unknown>),
       )
-      .filter((session) => session.status === 'active');
+      .filter(
+        (session) =>
+          session.status === 'active' &&
+          (!session.startedAt ||
+            Date.now() - session.startedAt.getTime() <=
+              ABANDONED_SESSION_AFTER_MS),
+      );
   }
 
   /**

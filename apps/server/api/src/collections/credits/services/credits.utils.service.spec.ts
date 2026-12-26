@@ -1191,6 +1191,56 @@ describe('CreditsUtilsService', () => {
       );
     });
 
+    it('publishes the reply balance only after the debit and the message commit', async () => {
+      const events: string[] = [];
+      Object.assign(creditReservationService, {
+        runSerializable: async (
+          _name: string,
+          work: (tx: PrismaTransactionClient) => Promise<number>,
+        ) => {
+          const balance = await work(txClient);
+          events.push('committed');
+          return balance;
+        },
+        settleInTransaction: async (
+          _input: unknown,
+          tx: PrismaTransactionClient,
+        ) => {
+          expect(tx).toBe(txClient);
+          events.push('debited');
+          return { available: 9.5 };
+        },
+      });
+      websocketService.emit.mockImplementationOnce(async () =>
+        events.push('published'),
+      );
+      await buildService().settleReservation(
+        {
+          organizationId: 'org_1',
+          actorUserId: 'user',
+          reservationId: 'round',
+          description: 'Final reply',
+          actualAmount: 0.5,
+        },
+        {
+          lockRun: async () => {
+            events.push('locked');
+          },
+          write: async (tx, balance) => {
+            expect(tx).toBe(txClient);
+            events.push(`saved ${balance}`);
+          },
+        },
+      );
+      expect(events).toEqual([
+        'locked',
+        'debited',
+        'saved 9.5',
+        'committed',
+        'published',
+      ]);
+    });
+
     it('publishes the spendable balance once a hold lowers it', async () => {
       const service = buildService();
       creditReservationService.reserve.mockResolvedValueOnce({ id: 'res_1' });

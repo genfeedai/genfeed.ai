@@ -34,85 +34,90 @@ const VISUAL_MODEL_CATEGORIES = new Set([
   'video-edit',
 ]);
 
-async function findPublicSampleOutputs(
-  prisma: PrismaService,
-  category: string,
-  modelKeys: readonly string[],
-  fallbackModelKey: string,
-): Promise<PublicModelSampleOutput[]> {
-  if (
-    !VISUAL_MODEL_CATEGORIES.has(category.toLowerCase()) ||
-    !prisma.ingredient?.findMany ||
-    modelKeys.length === 0
-  ) {
-    return [];
-  }
-
-  // tenant-scope-ignore: strictly scoped to AssetScope.PUBLIC, GENERATED, non-deleted visual outputs
-  const rows = await prisma.ingredient.findMany({
-    include: {
-      metadata: {
-        select: {
-          duration: true,
-          height: true,
-          model: true,
-          width: true,
-        },
-      },
-      prompt: {
-        select: {
-          original: true,
-        },
-      },
-    },
-    orderBy: [{ isHighlighted: 'desc' }, { createdAt: 'desc' }],
-    take: PUBLIC_SAMPLE_OUTPUTS_LIMIT,
-    where: {
-      category: {
-        in: [IngredientCategory.IMAGE, IngredientCategory.VIDEO],
-      },
-      isDeleted: false,
-      OR: [
-        { modelUsed: { in: [...modelKeys] } },
-        { metadata: { is: { model: { in: [...modelKeys] } } } },
-      ],
-      s3Key: { not: null },
-      scope: AssetScope.PUBLIC,
-      status: IngredientStatus.GENERATED,
-    },
-  });
-
-  const outputs: PublicModelSampleOutput[] = [];
-  for (const row of rows) {
+/** Public outputs of a model: the newest highlighted ones first. */
+export const findPublicSampleOutputs = traced(
+  'findPublicSampleOutputs',
+  async (
+    prisma: PrismaService,
+    category: string,
+    modelKeys: readonly string[],
+    fallbackModelKey: string,
+    limit = PUBLIC_SAMPLE_OUTPUTS_LIMIT,
+  ): Promise<PublicModelSampleOutput[]> => {
     if (
-      row.category !== IngredientCategory.IMAGE &&
-      row.category !== IngredientCategory.VIDEO
+      !VISUAL_MODEL_CATEGORIES.has(category.toLowerCase()) ||
+      !prisma.ingredient?.findMany ||
+      modelKeys.length === 0
     ) {
-      continue;
+      return [];
     }
-    const cdnUrl =
-      'cdnUrl' in row && typeof row.cdnUrl === 'string' ? row.cdnUrl : null;
-    const thumbnailUrl =
-      'thumbnailUrl' in row && typeof row.thumbnailUrl === 'string'
-        ? row.thumbnailUrl
-        : null;
-    const rawPrompt = row.generationPrompt ?? row.prompt?.original ?? null;
-    const prompt = rawPrompt?.trim() ? rawPrompt.trim() : null;
-    outputs.push({
-      category: row.category,
-      cdnUrl,
-      createdAt: row.createdAt.toISOString(),
-      duration: row.metadata?.duration ?? null,
-      height: row.metadata?.height ?? null,
-      id: row.id,
-      modelKey: row.modelUsed ?? row.metadata?.model ?? fallbackModelKey,
-      prompt,
-      thumbnailUrl,
-      width: row.metadata?.width ?? null,
+
+    // tenant-scope-ignore: strictly scoped to AssetScope.PUBLIC, GENERATED, non-deleted visual outputs
+    const rows = await prisma.ingredient.findMany({
+      include: {
+        metadata: {
+          select: {
+            duration: true,
+            height: true,
+            model: true,
+            width: true,
+          },
+        },
+        prompt: {
+          select: {
+            original: true,
+          },
+        },
+      },
+      orderBy: [{ isHighlighted: 'desc' }, { createdAt: 'desc' }],
+      take: limit,
+      where: {
+        category: {
+          in: [IngredientCategory.IMAGE, IngredientCategory.VIDEO],
+        },
+        isDeleted: false,
+        OR: [
+          { modelUsed: { in: [...modelKeys] } },
+          { metadata: { is: { model: { in: [...modelKeys] } } } },
+        ],
+        s3Key: { not: null },
+        scope: AssetScope.PUBLIC,
+        status: IngredientStatus.GENERATED,
+      },
     });
-  }
-  return outputs;
-}
+
+    const outputs: PublicModelSampleOutput[] = [];
+    for (const row of rows) {
+      if (
+        row.category !== IngredientCategory.IMAGE &&
+        row.category !== IngredientCategory.VIDEO
+      ) {
+        continue;
+      }
+      const cdnUrl =
+        'cdnUrl' in row && typeof row.cdnUrl === 'string' ? row.cdnUrl : null;
+      const thumbnailUrl =
+        'thumbnailUrl' in row && typeof row.thumbnailUrl === 'string'
+          ? row.thumbnailUrl
+          : null;
+      const rawPrompt = row.generationPrompt ?? row.prompt?.original ?? null;
+      const prompt = rawPrompt?.trim() ? rawPrompt.trim() : null;
+      outputs.push({
+        category: row.category,
+        cdnUrl,
+        createdAt: row.createdAt.toISOString(),
+        duration: row.metadata?.duration ?? null,
+        height: row.metadata?.height ?? null,
+        id: row.id,
+        modelKey: row.modelUsed ?? row.metadata?.model ?? fallbackModelKey,
+        prompt,
+        thumbnailUrl,
+        width: row.metadata?.width ?? null,
+      });
+    }
+    return outputs;
+  },
+);
 
 /**
  * Look up a single public platform model by slug or key, assembling its live

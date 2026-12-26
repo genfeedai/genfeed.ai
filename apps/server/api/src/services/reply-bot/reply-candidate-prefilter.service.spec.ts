@@ -146,4 +146,44 @@ describe('ReplyCandidatePrefilterService', () => {
       'Engagement: likes 10, comments 3, shares 2, views 1000',
     );
   });
+
+  it.each([
+    ['X', ReplyBotPlatform.TWITTER, {}, 23, 25],
+    ['YouTube', ReplyBotPlatform.YOUTUBE, {}, 47, 49],
+    [
+      'a bot with its own limit',
+      ReplyBotPlatform.TWITTER,
+      { maxAgeHours: 72 },
+      71,
+      73,
+    ],
+  ])(
+    'limits the age of what it answers for %s',
+    (_case, platform, filters, freshHours, oldHours) => {
+      const hoursAgo = (hours: number) =>
+        new Date(Date.now() - hours * 60 * 60 * 1000);
+      const result = service.prefilter(
+        [
+          makeContent({
+            createdAt: hoursAgo(freshHours),
+            id: 'fresh',
+            platform,
+          }),
+          makeContent({ createdAt: hoursAgo(oldHours), id: 'old', platform }),
+        ],
+        {
+          botConfig: makeConfig(filters),
+          botType: ReplyBotType.COMMENT_RESPONDER,
+          credential: { accessToken: 'token', username: 'brand' },
+          organizationId: 'org-1',
+          platform,
+        },
+      );
+
+      expect(result.candidates.map((candidate) => candidate.id)).toEqual([
+        'fresh',
+      ]);
+      expect(result.skipCounts).toEqual({ too_old: 1 });
+    },
+  );
 });

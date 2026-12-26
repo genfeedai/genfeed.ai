@@ -7,7 +7,7 @@ import type {
   McpCardScheduleReview,
   McpCardScheduleReviewChannel,
 } from '@mcp/shared/interfaces/mcp-app.interface';
-import { readComposer } from '@mcp/ui/card-composer-data';
+import { readComposer, readGeneration } from '@mcp/ui/card-composer-data';
 import { record, safeUrl, text } from '@mcp/ui/card-urls';
 
 /**
@@ -20,6 +20,8 @@ const CARDS_MAX = SCHEDULED_RELEASE_BATCH_MAX + 1;
 export const CARD_MEDIA_MAX = 35;
 /** Settings and holds listed on one reviewed post, so none is hidden. */
 const REVIEW_LINES_MAX = 200;
+/** Colours reach a style attribute, so only plain hex passes. */
+const HEX_COLOR_PATTERN = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 /** The connected account a row names; an avatar must come from a trusted origin. */
 function readAccount(
@@ -63,6 +65,7 @@ function card(value: unknown): McpCard | undefined {
     avatarUrl: safeUrl(row.avatarUrl),
     account: readAccount(row.account, text(row.platform)),
     composer: readComposer(row.composer),
+    generation: readGeneration(row.generation),
     issues: Array.isArray(row.issues)
       ? row.issues.slice(0, 12).flatMap((value) => {
           const item = record(value);
@@ -164,6 +167,11 @@ function card(value: unknown): McpCard | undefined {
                   label: text(item.label),
                   value: text(item.value),
                   isPrimary: item.isPrimary === true,
+                  progress:
+                    typeof item.progress === 'number' &&
+                    Number.isFinite(item.progress)
+                      ? Math.max(0, Math.min(100, item.progress))
+                      : undefined,
                   trend: ['up', 'down', 'flat'].includes(text(trend.direction))
                     ? {
                         direction: text(trend.direction) as
@@ -209,7 +217,11 @@ function readFacts(value: unknown, limit: number): McpCardFact[] | undefined {
                             text(chip.platform),
                           ),
                           avatarUrl: safeUrl(chip.avatarUrl),
+                          color: HEX_COLOR_PATTERN.test(text(chip.color))
+                            ? text(chip.color)
+                            : undefined,
                           hasAvatar: chip.hasAvatar === true || undefined,
+                          maker: text(chip.maker) || undefined,
                           platform: text(chip.platform) || undefined,
                           status: text(chip.status) || undefined,
                         },
