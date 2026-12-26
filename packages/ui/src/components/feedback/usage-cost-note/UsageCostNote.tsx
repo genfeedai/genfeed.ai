@@ -6,18 +6,26 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 
 /**
- * The cost line beside a Generate button. Ordinary jobs show nothing; a job
- * that takes a large share of what is left, or more than is left, says so
- * without a credit number.
+ * Metered jobs state the maximum before submission. Fixed quotes retain
+ * their existing low-balance and large-spend notices.
  */
 export default function UsageCostNote({
   credits,
+  maximumCredits,
+  isEstimate,
   remaining,
   className,
 }: UsageCostNoteProps) {
   const translate = useTranslations('ui.usageCostNote');
-  const notice = getUsageCostNotice(credits, remaining);
-  if (!notice) {
+  const notice = getUsageCostNotice(maximumCredits ?? credits, remaining);
+  const showBounds =
+    typeof credits === 'number' &&
+    credits > 0 &&
+    typeof maximumCredits === 'number' &&
+    maximumCredits >= credits;
+  const showEstimate =
+    isEstimate && !showBounds && typeof credits === 'number' && credits > 0;
+  if (!notice && !showBounds && !showEstimate) {
     return null;
   }
 
@@ -26,11 +34,15 @@ export default function UsageCostNote({
       as="span"
       className={className}
       size="xs"
-      tone={notice.kind === 'notEnough' ? 'error' : 'muted'}
+      tone={notice?.kind === 'notEnough' ? 'error' : 'muted'}
     >
-      {notice.kind === 'notEnough'
-        ? translate('notEnough')
-        : translate('large', { percent: notice.percent })}
+      {showBounds && translate('bounds', { maximum: maximumCredits })}
+      {showEstimate && translate('workflowEstimate', { estimate: credits })}
+      {(showBounds || showEstimate) && notice ? ' ' : null}
+      {notice &&
+        (notice.kind === 'notEnough'
+          ? translate('notEnough')
+          : translate('large', { percent: notice.percent }))}
     </InlineMessage>
   );
 }

@@ -63,6 +63,13 @@ function jobBlock(workflow, jobId, fileName) {
   return match[1];
 }
 
+function readAction(name) {
+  return readFileSync(
+    path.join(REPOSITORY_ROOT, '.github', 'actions', name, 'action.yml'),
+    'utf8',
+  );
+}
+
 function topLevelConcurrencyBlock(workflow, fileName) {
   const match = workflow.match(/^concurrency:\n((?: {2}.*(?:\n|$))+)/m);
   assert.ok(match, `${fileName} must define top-level concurrency`);
@@ -686,7 +693,10 @@ test('adopts a fair pull-request validation budget with a stricter ratchet targe
 // The cap guards runner pressure per pull request (#5863: an 88-minute run with
 // specs queued for an hour). A job whose `if` pins the master ref never starts
 // on a pull request, so it is not counted (the nightly timing recorder, #10273).
-test('caps the recursively reachable CI runnable inventory at twenty jobs', () => {
+// Twenty until API E2E Full and the proactive production turn acceptance moved
+// in front of the merge (approved on the project decision card 2026-12-26):
+// two more runners, only on pull requests that touch the server.
+test('caps the recursively reachable CI runnable inventory at twenty-two jobs', () => {
   const graph = new Map([
     ['ci.yml', new Set(['_ci-validation.yml', '_ci-frontend.yml'])],
     ['_ci-validation.yml', new Set()],
@@ -715,7 +725,7 @@ test('caps the recursively reachable CI runnable inventory at twenty jobs', () =
     }
     return runners;
   }
-  assert.equal(count('ci.yml'), 20);
+  assert.equal(count('ci.yml'), 22);
   assert.equal(seen.size, 4);
 });
 
@@ -2095,7 +2105,10 @@ test('final Full Suite forwards full API discovery only with explicit runtime ac
 test('dedicated production agent and BRAND jobs preserve full-tier selection and immutable receipt gates', () => {
   const workflow = readWorkflow('e2e.yml'),
     suite = readWorkflow('full-suite.yml');
-  const full = jobBlock(workflow, 'e2e-api-full', 'e2e.yml');
+  // The job and the action that holds its suite, read as one.
+  const full =
+    jobBlock(workflow, 'e2e-api-full', 'e2e.yml') +
+    readAction('run-api-e2e-full');
   assert.match(
     full,
     /\(github.event_name == 'schedule' && github.workflow == 'E2E Tests'\) \|\| inputs\.run_api_full == true/,
@@ -2198,7 +2211,9 @@ test('dedicated production agent and BRAND jobs preserve full-tier selection and
     ['brand-acceptance', 'brand-acceptance', 30, false],
   ]) {
     assert.equal(workflow.split(`  ${job}:\n`).length, 2);
-    const block = jobBlock(workflow, job, 'e2e.yml');
+    const block =
+      jobBlock(workflow, job, 'e2e.yml') +
+      (redis ? readAction('run-agent-production-acceptance') : '');
     assert.match(
       block,
       /if: .*inputs\.run_api_full == true \|\| inputs\.run_runtime_acceptance == true/,
@@ -2718,6 +2733,8 @@ test('link routing preserves ready direct PRs across fork trust and heavy caller
     'test-api',
     'cloud-tenant-guard',
     'mcp-auth-runtime',
+    'api-e2e-full',
+    'agent-production-acceptance',
     'build',
   ]);
 });
@@ -3252,4 +3269,100 @@ test('the verdict fails a planned test job that ended idle, and may read the run
     'read',
     'the called workflow can only read the Plan artifact if its caller allows it',
   );
+});
+
+const SERVER_SUITE_JOBS = [
+  ['api-e2e-full', 'e2e-api-full', 'run-api-e2e-full'],
+  [
+    'agent-production-acceptance',
+    'agent-production-acceptance',
+    'run-agent-production-acceptance',
+  ],
+];
+
+test('server pull requests run the same two suites as e2e.yml, beside the other checks', () => {
+  const core = parseYaml(readWorkflow('_ci-validation.yml')).jobs;
+  const e2e = parseYaml(readWorkflow('e2e.yml')).jobs;
+  for (const [jobId, e2eJobId, action] of SERVER_SUITE_JOBS) {
+    const job = core[jobId];
+    const original = e2e[e2eJobId];
+    const uses = `./.github/actions/${action}`;
+    assert.equal(job.name, original.name);
+    assert.equal(job.needs, undefined, `${jobId} must not wait for a check`);
+    assert.deepEqual(job.services, original.services, jobId);
+    assert.deepEqual(
+      job.env,
+      jobId === 'api-e2e-full'
+        ? { ...original.env, RUNTIME_ACCEPTANCE_PARTITION_MODE: 'shared' }
+        : original.env,
+      jobId,
+    );
+    for (const owner of [job, original])
+      assert.equal(owner.steps.filter((step) => step.uses === uses).length, 1);
+
+    // The trust gate and the plan come first; read-only token, no secret.
+    const startIndex = job.steps.findIndex((step) => step.id === 'start');
+    assert.equal(startIndex, 1);
+    const start = job.steps[startIndex];
+    assert.equal(start.uses, './.github/actions/start-test-leg');
+    assert.equal(start.with.kind, 'server-suites');
+    for (const step of job.steps.slice(startIndex + 1))
+      assert.equal(step.if, "steps.start.outputs.run == 'true'", step.name);
+    assert.deepEqual(job.permissions, {
+      actions: 'read',
+      contents: 'read',
+      'pull-requests': 'read',
+    });
+    assert.doesNotMatch(
+      JSON.stringify(job) + readAction(action),
+      /secrets\.|continue-on-error/,
+    );
+  }
+  // The preflight compares the anchor with Node's clock moments later.
+  const anchor = core['agent-production-acceptance'].steps.find(
+    (step) => step.name === 'Anchor acceptance deadline',
+  );
+  assert.match(anchor.run, /JOB_STARTED_MS=\$\(node -p 'Date\.now\(\)'\)/);
+  assert.equal(
+    core['agent-production-acceptance'].steps.at(-1).run,
+    'test "$RECEIPT" = passed',
+  );
+});
+
+test('the server suites run on ready pull requests and merge groups, never in a calling suite', () => {
+  const core = parseYaml(readWorkflow('_ci-validation.yml')).jobs;
+  for (const [jobId] of SERVER_SUITE_JOBS)
+    for (const event of [
+      'pull_request',
+      'merge_group',
+      'push',
+      'schedule',
+      'workflow_dispatch',
+      'release',
+    ])
+      for (const draft of [false, true])
+        for (const action of ['opened', 'synchronize', 'labeled'])
+          assert.equal(
+            evaluateCandidate(core[jobId].if, {
+              github: {
+                event_name: event,
+                event: { action, pull_request: { draft } },
+              },
+            }),
+            event === 'merge_group' ||
+              (event === 'pull_request' && !draft && action !== 'labeled'),
+            `${jobId} ${event} ${action} draft=${draft}`,
+          );
+  // `labeled` tells the two pull request entrypoints apart, so neither may
+  // start on the other's events.
+  const types = (file) => parseYaml(readWorkflow(file)).on.pull_request.types;
+  assert.deepEqual(types('pr-heavy-ci.yml'), ['labeled']);
+  assert.ok(!types('ci.yml').includes('labeled'));
+  const plan = core.plan.steps.find((step) => step.id === 'plan');
+  assert.equal(
+    plan.env.CALLED_SUITE,
+    '${{ inputs.run_heavy_tests == true }}',
+    'the plan must not call for jobs a calling suite skips',
+  );
+  assert.match(plan.run, /--called-suite "\$CALLED_SUITE"/);
 });

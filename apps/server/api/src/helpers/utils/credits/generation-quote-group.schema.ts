@@ -113,6 +113,7 @@ export const generationQuoteGroupMetadataSchema = z
       .array(
         z.object({
           ingredientId: z.string().min(1),
+          reportedUnits: z.number().finite().positive().optional(),
           s3Key: z.string().min(1),
           completedAt: z.iso.datetime(),
         }),

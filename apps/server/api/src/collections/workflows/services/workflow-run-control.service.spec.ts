@@ -62,6 +62,30 @@ describe('WorkflowRunControlService.validateCredits', () => {
     });
   });
 
+  it('estimates a run without promising a ceiling across re-pricing', async () => {
+    saveWorkflow([
+      input,
+      step('image', 'imageGen'),
+      step('script', 'talkingHeadScript'),
+    ]);
+    quoteRun.mockResolvedValue({
+      breakdown: [
+        {
+          credits: 12,
+          estimatedCredits: 12,
+          nodeId: 'image',
+        },
+        { nodeId: 'script', credits: 3 },
+      ],
+    });
+    const quote = await estimate();
+    expect(quote).not.toHaveProperty('maximumCredits');
+    expect(quote).toMatchObject({
+      totalCredits: 15,
+      estimatedCredits: 15,
+    });
+  });
+
   it('prices a media step with the quote that funds the run', async () => {
     saveWorkflow([input, step('image', 'imageGen')]);
 

@@ -1,5 +1,8 @@
 import * as crypto from 'node:crypto';
-import { isTrustedMcpOriginProof } from '@api/action-origin/mcp-origin-proof.util';
+import {
+  isTrustedMcpOriginProof,
+  isTrustedMcpWorkflowReviewProof,
+} from '@api/action-origin/mcp-origin-proof.util';
 import { isDesktopSessionKey } from '@api/authorization/brand-access/mcp-session-brand-view.util';
 import { CreateApiKeyDto } from '@api/collections/api-keys/dto/create-api-key.dto';
 import { UpdateApiKeyDto } from '@api/collections/api-keys/dto/update-api-key.dto';
@@ -12,6 +15,10 @@ import {
   buildApiKeyMetadata,
   signActionOrigin,
 } from '@api/collections/api-keys/utils/api-key-origin-metadata.util';
+import {
+  type ApiKeyRateLimitResult,
+  FIXED_RATE_LIMITS,
+} from '@api/collections/api-keys/utils/api-key-rate-limit.util';
 import {
   API_KEY_VERIFY_CACHE_ID_PREFIX,
   API_KEY_VERIFY_CACHE_PREFIX,
@@ -87,27 +94,6 @@ const DEFAULT_API_KEY_SCOPES: readonly string[] = [
   'images:read',
   'analytics:read',
 ];
-
-/**
- * Result of a rate-limit check. `limit` is `null` when the caller has no
- * platform-enforced ceiling (Enterprise custom / non-cloud unlimited).
- * `retryAfterSeconds` is only meaningful when `allowed` is `false`.
- */
-/** Per-minute budgets of an API key that its plan's limit does not cover. */
-const FIXED_RATE_LIMITS = {
-  // Desktop runs up to 8 local turns, each with a batch a second and a renewal
-  // every 10 seconds: 528.
-  'local-turn': 600,
-  // Signed whoami requests reserve one identity check per startup message (6)
-  // and ordinary request (1) at 60/minute.
-  'mcp-identity': 420,
-} as const;
-
-export interface ApiKeyRateLimitResult {
-  allowed: boolean;
-  limit: number | null;
-  retryAfterSeconds: number;
-}
 
 @Traced()
 @Injectable()
@@ -823,6 +809,18 @@ export class ApiKeysService extends BaseService<
 
     return isTrustedMcpOriginProof(
       this.configService.get('GENFEEDAI_API_KEY'),
+      supplied,
+    );
+  }
+
+  /** Whether the MCP server proved a person gave this answer to this review. */
+  isTrustedWorkflowReviewAnswer(
+    review: Parameters<typeof isTrustedMcpWorkflowReviewProof>[1],
+    supplied: unknown,
+  ): boolean {
+    return isTrustedMcpWorkflowReviewProof(
+      this.configService.get('GENFEEDAI_API_KEY'),
+      review,
       supplied,
     );
   }

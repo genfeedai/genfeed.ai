@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { getPublicAppUrl } from '@mcp/mcp/setup-page';
 import type { WorkflowClient } from '@mcp/services/client/workflow.client';
 import type { McpApprovalAnswer } from '@mcp/shared/interfaces/approval.interface';
 import type { McpCardMedia } from '@mcp/shared/interfaces/mcp-app.interface';
@@ -224,8 +226,9 @@ export async function answerWorkflowReview(
     answer.excludedIndexes
   )
     return staleReview();
+  let review: ReturnType<typeof workflowReview>;
   try {
-    const review = workflowReview(await client.getWorkflowRun(runId));
+    review = workflowReview(await client.getWorkflowRun(runId));
     if (!review?.canAnswer || review.approvalId !== answer.approvalId)
       return staleReview();
     const approved = answer.decision === 'approve';
@@ -254,6 +257,12 @@ export async function answerWorkflowReview(
   } catch (error) {
     if (error instanceof McpUpstreamError) {
       if (error.status === 400 || error.status === 409) return staleReview();
+      // The caller could read this run, so its status and link are theirs to see.
+      if (review && (error.status === 401 || error.status === 403))
+        return mcpToolErrorResult({
+          code: 'approval_not_run',
+          message: `Your answer was not accepted, because this connection may not answer this review. Workflow run ${runId} is still waiting for an answer at ${review.nodeId}. Answer it in Genfeed: ${getPublicAppUrl()}${APP_ROUTES.AUTOMATION.RUNS}/${encodeURIComponent(runId)}`,
+        });
       if (error.status === 403 || error.status === 404 || error.status === 401)
         return mcpToolErrorResult({
           code: 'approval_not_run',

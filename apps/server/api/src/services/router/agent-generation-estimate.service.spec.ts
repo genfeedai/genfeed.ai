@@ -79,6 +79,39 @@ describe('AgentGenerationEstimateService', () => {
     });
     expect(quote.unavailableDetail).toContain('45 seconds');
   });
+  it('returns both credit figures for a reviewed image count without exposing the rate', async () => {
+    const key = 'google/nano-banana-2-lite';
+    validateModelForOrg.mockResolvedValue({
+      ...model,
+      key,
+      rateVersion: 'v1',
+      reviewedPricing: {
+        currency: 'USD',
+        reviewStatus: 'approved',
+        version: 'v1',
+        sourceUrl: 'https://replicate.com/google/nano-banana-2-lite',
+        verifiedAt: '2026-01-01T00:00:00.000Z',
+        rates: [
+          {
+            unit: 'output',
+            component: 'output',
+            unitPriceUsd: 0.034,
+            when: {},
+          },
+        ],
+      },
+    });
+    const result = await service.estimate({ ...input, modelKey: key });
+    expect(result.isAvailable).toBe(true);
+    expect(result.credits).toBeGreaterThan(0);
+    expect(result).toEqual({
+      modelKey: key,
+      isAvailable: true,
+      credits: result.credits,
+      estimatedCredits: result.credits,
+      maximumCredits: result.credits,
+    });
+  });
   it('prices Auto and explicit model from the same validated organization row', async () => {
     const auto = await service.estimate({
       ...input,

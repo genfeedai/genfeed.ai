@@ -2,9 +2,6 @@
   "testOnlyFiles": [
     "apps/extension/src/components/ui/NextImage.tsx",
     "apps/extension/src/types/next-image.ts",
-    "apps/server/api/src/collections/agent-strategies/sources/agent-source-candidates.ts",
-    "apps/server/api/src/collections/agent-strategies/sources/agent-source-policy.ts",
-    "apps/server/api/src/collections/agent-strategies/sources/agent-source-saved-ad-reader.ts",
     "apps/server/api/src/collections/content-runs/services/brand-remix-runs.factory.ts",
     "apps/server/api/src/collections/contexts/utils/tenant-read-automation.registry.ts",
     "apps/server/api/src/collections/imported-sources/tenant-read-account.registry.ts",
@@ -14,12 +11,8 @@
     "apps/server/api/src/services/generation-brief/generation-brief-eval-corpus.ts",
     "apps/server/api/src/services/generation-brief/schnell-live-ablation.ts",
     "apps/server/api/src/services/moderation/moderation-calibration.util.ts",
-    "apps/server/api/src/workers-domain.module.ts",
     "apps/web/src/lib/security/content-security-policy.ts",
     "packages/models/billing/stripe.model.ts",
-    "packages/services/ai/contexts.service.ts",
-    "packages/services/ai/optimizers.service.ts",
-    "packages/services/analytics/subscription-attribution.service.ts",
-    "packages/services/core/raw-fetch-client.ts"
+    "packages/services/analytics/subscription-attribution.service.ts"
   ]
 }

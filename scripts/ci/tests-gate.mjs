@@ -88,6 +88,17 @@ export function createTestsGateJobs(env) {
       result: readResult(env, 'MCP_AUTH_RUNTIME_RESULT'),
       applicable: planned('PLAN_MCP_AUTH_RUNTIME'),
     },
+    {
+      // The two e2e.yml suites that otherwise first run after the merge.
+      name: 'API E2E Full',
+      result: readResult(env, 'API_E2E_FULL_RESULT'),
+      applicable: planned('PLAN_SERVER_SUITES'),
+    },
+    {
+      name: 'Proactive Production Turn Acceptance',
+      result: readResult(env, 'AGENT_PRODUCTION_ACCEPTANCE_RESULT'),
+      applicable: planned('PLAN_SERVER_SUITES'),
+    },
   ];
 }
 

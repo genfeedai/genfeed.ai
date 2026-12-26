@@ -37,3 +37,23 @@ export function createMcpConfirmationProof(
     .update(`${serviceApiKey}:confirmed-in-conversation`)
     .digest('base64url');
 }
+
+/**
+ * Added only to the answer a person gave to a workflow review. It names the
+ * run, the step and the decision, so it never clears another review.
+ */
+export function createMcpWorkflowReviewProof(
+  serviceApiKey: string | undefined,
+  executionId: string,
+  nodeId: string,
+  isApproved: boolean,
+): string | undefined {
+  if (!serviceApiKey) {
+    return undefined;
+  }
+  return createHash('sha256')
+    .update(
+      `${serviceApiKey}:workflow-review:${JSON.stringify([executionId, nodeId, isApproved])}`,
+    )
+    .digest('base64url');
+}

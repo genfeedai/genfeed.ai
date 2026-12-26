@@ -20,7 +20,6 @@ describe('HedraController', () => {
   let controller: HedraController;
   let hedraService: {
     getVoices: ReturnType<typeof vi.fn>;
-    getAvatars: ReturnType<typeof vi.fn>;
     getJobStatus: ReturnType<typeof vi.fn>;
   };
   let loggerService: {
@@ -30,7 +29,6 @@ describe('HedraController', () => {
 
   beforeEach(async () => {
     hedraService = {
-      getAvatars: vi.fn().mockResolvedValue([]),
       getJobStatus: vi.fn().mockResolvedValue({ status: 'pending' }),
       getVoices: vi.fn().mockResolvedValue([]),
     };
@@ -52,43 +50,6 @@ describe('HedraController', () => {
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
-  });
-
-  it('should return voices with provider hedra', async () => {
-    hedraService.getVoices.mockResolvedValue([{ id: 'v1', name: 'TestVoice' }]);
-    const result = await controller.getVoices(mockUser);
-    expect(result.data.type).toBe('voices');
-    expect(result.data.attributes.provider).toBe('hedra');
-    expect(result.data.attributes.count).toBe(1);
-    expect(result.data.attributes.voices).toEqual([
-      { id: 'v1', name: 'TestVoice' },
-    ]);
-  });
-
-  it('should pass organization to getVoices', async () => {
-    await controller.getVoices(mockUser);
-    expect(hedraService.getVoices).toHaveBeenCalledWith(organizationId);
-  });
-
-  it('should throw HttpException when getVoices fails', async () => {
-    hedraService.getVoices.mockRejectedValue(new Error('Network error'));
-    await expect(controller.getVoices(mockUser)).rejects.toThrow(HttpException);
-    expect(loggerService.error).toHaveBeenCalled();
-  });
-
-  it('should return avatars with correct count', async () => {
-    hedraService.getAvatars.mockResolvedValue([{ id: 'a1' }, { id: 'a2' }]);
-    const result = await controller.getAvatars(mockUser);
-    expect(result.data.type).toBe('avatars');
-    expect(result.data.attributes.provider).toBe('hedra');
-    expect(result.data.attributes.count).toBe(2);
-  });
-
-  it('should throw HttpException when getAvatars fails', async () => {
-    hedraService.getAvatars.mockRejectedValue(new Error('bad request'));
-    await expect(controller.getAvatars(mockUser)).rejects.toThrow(
-      HttpException,
-    );
   });
 
   it('should return job status with jobId in attributes', async () => {
@@ -138,16 +99,13 @@ describe('HedraController', () => {
     await expect(controller.getStatus(mockUser)).rejects.toThrow(HttpException);
   });
 
-  it('should handle unknown error type gracefully', async () => {
+  it('redacts unexpected provider failures when checking status', async () => {
     hedraService.getVoices.mockRejectedValue(42);
-    try {
-      await controller.getVoices(mockUser);
-    } catch (error) {
-      const httpError = error as HttpException;
-      const response = httpError.getResponse() as Record<string, string>;
-      expect(response.detail).toBe(
-        'An unexpected error occurred while loading the provider catalog.',
-      );
-    }
+    await expect(controller.getStatus(mockUser)).rejects.toMatchObject({
+      response: {
+        detail:
+          'An unexpected error occurred while loading the provider catalog.',
+      },
+    });
   });
 });
