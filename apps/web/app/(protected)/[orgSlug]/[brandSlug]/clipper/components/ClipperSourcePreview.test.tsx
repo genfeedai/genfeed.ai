@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import type { ClipperSourceView } from '@genfeedai/contracts/interfaces';
+import type { ClipperSourceContract } from '@genfeedai/contracts/interfaces';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import ClipperSourcePreview from './ClipperSourcePreview';
@@ -50,7 +50,7 @@ describe('Clips source preview', () => {
     ).toBeVisible();
   });
 
-  const storedSource: ClipperSourceView = {
+  const storedSource: ClipperSourceContract = {
     artifact: {
       contentType: 'video/mp4',
       mediaUrl: 'https://cdn.example/source.mp4',

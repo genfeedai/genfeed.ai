@@ -2,6 +2,7 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import type { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
 import type { ClipperLibraryLinkService } from '@api/collections/clipper-projects/services/clipper-library-link.service';
 import { PublicYoutubeClipperClaimService } from '@api/collections/clipper-projects/services/public-youtube-clipper-claim.service';
+import { PublicYoutubeClipperLibraryService } from '@api/collections/clipper-projects/services/public-youtube-clipper-library.service';
 import { UploadedStorageQuotaExceededException } from '@api/collections/ingredients/utils/uploaded-storage-quota.util';
 import type { WorkflowArtifactLifecycleService } from '@api/collections/workflows/services/workflow-artifact-lifecycle.service';
 import { PUBLIC_LONG_FORM_ORGANIZATION_ID } from '@api/collections/workflows/services/youtube-long-form-workflow.constants';
@@ -187,12 +188,15 @@ describe('PublicYoutubeClipperClaimService', () => {
           promoted.push(input);
         },
       } as unknown as WorkflowArtifactLifecycleService,
-      libraryLink as unknown as ClipperLibraryLinkService,
       clipperProjects as unknown as ClipperProjectsService,
-      createMockLogger(),
+      new PublicYoutubeClipperLibraryService(
+        libraryLink as unknown as ClipperLibraryLinkService,
+        clipperProjects as unknown as ClipperProjectsService,
+        createMockLogger(),
+        uploads as unknown as PresignedUploadService,
+      ),
       asPrismaService(prisma),
       store as unknown as PublicClipperToolStoreService,
-      uploads as unknown as PresignedUploadService,
     );
   });
 

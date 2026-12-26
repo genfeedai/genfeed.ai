@@ -73,9 +73,6 @@ export interface ClipperSourceContract {
   ingredientId?: string;
   jobId?: string;
   sizeBytes?: number;
-}
-
-/** A source as a response shows it. The expiry is read live, never stored. */
-export interface ClipperSourceView extends ClipperSourceContract {
+  /** Read live into responses once the stored file has expired; never stored. */
   storageExpiredAt?: string;
 }

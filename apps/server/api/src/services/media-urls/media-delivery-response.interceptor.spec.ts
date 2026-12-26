@@ -419,7 +419,10 @@ describe('MediaDeliveryResponseInterceptor claimed Clipper projects', () => {
   };
 
   /** Reads through the real signing service, over an in-memory Library. */
-  async function readAs(user: Partial<AuthenticatedUser>) {
+  async function readAs(
+    user: Partial<AuthenticatedUser>,
+    storageExpiredAt: Date | null = null,
+  ) {
     const config = asConfigService({
       isAuthorizedMediaDeliveryEnabled: true,
       isCdnSigningEnabled: true,
@@ -435,11 +438,13 @@ describe('MediaDeliveryResponseInterceptor claimed Clipper projects', () => {
         }: {
           where: { id: { in: string[] }; organizationId: string };
         }) =>
-          rows.filter(
-            (row) =>
-              where.id.in.includes(row.id) &&
-              row.organizationId === where.organizationId,
-          ),
+          rows
+            .filter(
+              (row) =>
+                where.id.in.includes(row.id) &&
+                row.organizationId === where.organizationId,
+            )
+            .map((row) => ({ ...row, storageExpiredAt })),
       },
       personaGrant: { findMany: async () => [] },
       post: { findFirst: async () => null },
@@ -475,5 +480,19 @@ describe('MediaDeliveryResponseInterceptor claimed Clipper projects', () => {
     expect(await readAs({ id: 'user-2', organizationId: 'org-2' })).toEqual(
       response,
     );
+  });
+
+  it('tells the member that a file has expired instead of signing a dead link', async () => {
+    const result = await readAs(
+      { id: 'user-1', organizationId: 'org-1' },
+      new Date('2026-12-27T00:00:00.000Z'),
+    );
+
+    const storageExpiredAt = '2026-12-27T00:00:00.000Z';
+    expect(result.clip).toEqual({ ...response.clip, storageExpiredAt });
+    expect(result.project.source).toEqual({
+      ...response.project.source,
+      storageExpiredAt,
+    });
   });
 });

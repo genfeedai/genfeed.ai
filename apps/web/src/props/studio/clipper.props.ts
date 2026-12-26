@@ -7,7 +7,7 @@ import type {
   ClipperReferenceFrameSet,
   ClipperResultMode,
   ClipperResultStatus,
-  ClipperSourceView,
+  ClipperSourceContract,
   ClipRawCutFramingContract,
   ClipRawCutMediaValidationContract,
   HookClipApprovalStatus,
@@ -104,7 +104,7 @@ export interface ProjectState {
   estimatedClips?: number;
   mode: ClipperResultMode;
   referenceFrames?: ClipperReferenceFrameSet;
-  source?: ClipperSourceView;
+  source?: ClipperSourceContract;
   hookApproval?: HookClipApprovalStatus;
 }
 
@@ -137,7 +137,7 @@ export interface ClipperSourcePreviewProps {
   name?: string;
   sourceVideoUrl?: string;
   transcriptText?: string;
-  source?: ClipperSourceView;
+  source?: ClipperSourceContract;
 }
 
 export interface ClipperInputFormProps {

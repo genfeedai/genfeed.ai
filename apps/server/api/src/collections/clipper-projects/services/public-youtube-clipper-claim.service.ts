@@ -1,9 +1,11 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
 import type { ClipperProjectDocument } from '@api/collections/clipper-projects/schemas/clipper-project.schema';
-import { ClipperLibraryLinkService } from '@api/collections/clipper-projects/services/clipper-library-link.service';
+import {
+  claimedClipperSource,
+  PublicYoutubeClipperLibraryService,
+} from '@api/collections/clipper-projects/services/public-youtube-clipper-library.service';
 import { buildClipperProjectReadiness } from '@api/collections/clipper-shared/clipper-terminal-contract.util';
-import { UploadedStorageQuotaExceededException } from '@api/collections/ingredients/utils/uploaded-storage-quota.util';
 import { WorkflowArtifactLifecycleService } from '@api/collections/workflows/services/workflow-artifact-lifecycle.service';
 import { PUBLIC_LONG_FORM_ORGANIZATION_ID } from '@api/collections/workflows/services/youtube-long-form-workflow.constants';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -11,31 +13,13 @@ import { scopedWhere } from '@api/index';
 import {
   PublicClipperToolStoreService,
   type StoredPublicYoutubeClipperSession,
+  type StoredPublicYoutubeHighlight,
+  type StoredPublicYoutubePreview,
 } from '@api/services/public-clipper-tool/public-clipper-tool-store.service';
-import { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import {
-  CLIPPER_SOURCE_SCHEMA_VERSION,
-  type ClipperSourceContract,
-  type ClipperSourceFailure,
-} from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
-import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, GoneException, Injectable } from '@nestjs/common';
-
-const SOURCE_STORAGE_FULL: ClipperSourceFailure = {
-  code: 'clipper_source_storage_full',
-  message:
-    'Your upload storage is full, so the original video was not saved to your Library. The rest of this project is saved.',
-  retryable: false,
-};
-const SOURCE_NOT_SAVED: ClipperSourceFailure = {
-  code: 'clipper_source_not_saved',
-  message:
-    'The original video could not be saved to your Library, so it cannot be played here. Upload it again if you need it.',
-  retryable: false,
-};
 
 interface ClaimPublicYoutubeClipperInput {
   readonly brandId?: string;
@@ -48,12 +32,10 @@ interface ClaimPublicYoutubeClipperInput {
 export class PublicYoutubeClipperClaimService {
   constructor(
     private readonly artifacts: WorkflowArtifactLifecycleService,
-    private readonly clipperLibraryLinkService: ClipperLibraryLinkService,
     private readonly clipperProjectsService: ClipperProjectsService,
-    private readonly logger: LoggerService,
+    private readonly library: PublicYoutubeClipperLibraryService,
     private readonly prisma: PrismaService,
     private readonly store: PublicClipperToolStoreService,
-    private readonly uploads: PresignedUploadService,
   ) {}
 
   async claim(
@@ -178,20 +160,7 @@ export class PublicYoutubeClipperClaimService {
         if (preview && highlight) {
           await transaction.clipperResult.create({
             data: {
-              data: {
-                clipType: highlight.clip_type,
-                duration: highlight.end_time - highlight.start_time,
-                endTime: highlight.end_time,
-                index: 0,
-                providerName: 'public-youtube-clipper-tool',
-                publicPreview: true,
-                startTime: highlight.start_time,
-                summary: highlight.summary,
-                tags: highlight.tags,
-                title: highlight.title,
-                ...(preview.s3Key ? { videoS3Key: preview.s3Key } : {}),
-                videoUrl: preview.url,
-              },
+              data: this.clipData(preview, highlight),
               id: resultId,
               isSelected: true,
               mode: 'raw-cut',
@@ -235,10 +204,13 @@ export class PublicYoutubeClipperClaimService {
     await this.store.deleteSession(input.previewToken);
     // Only the claim that created the project gets here, so a repeated or
     // concurrent claim never adds a second Library item.
-    if (preview && highlight) {
-      await this.saveClipToLibrary(resultId, organizationId);
-    }
-    await this.saveSourceToLibrary(input, session, projectId);
+    await this.library.save({
+      brandId: input.brandId,
+      clipperResultId: preview && highlight ? resultId : undefined,
+      projectId,
+      session,
+      user: input.user,
+    });
     const claimed = await this.findOwnedProject(projectId, organizationId);
     if (!claimed) {
       throw this.alreadyClaimed();
@@ -246,97 +218,28 @@ export class PublicYoutubeClipperClaimService {
     return claimed;
   }
 
-  /** A failed link stays on the clip, where the member can retry it. */
-  private async saveClipToLibrary(
-    clipperResultId: string,
-    organizationId: string,
-  ): Promise<void> {
-    try {
-      await this.clipperLibraryLinkService.linkReadyClip({
-        clipperResultId,
-        organizationId,
-      });
-    } catch (error: unknown) {
-      this.logger.error('Claimed clip was not saved to the Library', error, {
-        clipperResultId,
-        organizationId,
-      });
-    }
-  }
-
-  /** The claim stands either way; without a record the project says why. */
-  private async saveSourceToLibrary(
-    input: ClaimPublicYoutubeClipperInput,
-    session: StoredPublicYoutubeClipperSession,
-    projectId: string,
-  ): Promise<void> {
-    const source = this.clipperSource(session);
-    const s3Key = source?.artifact?.storageKey;
-    if (!source?.artifact || !s3Key || !session.uploadArtifactId) {
-      return;
-    }
-
-    let outcome: Pick<ClipperSourceContract, 'failure' | 'ingredientId'>;
-    try {
-      const upload = await this.uploads.registerStoredVideo(input.user, {
-        brandId: input.brandId,
-        contentType: source.artifact.contentType,
-        durationSeconds: source.artifact.durationSeconds,
-        label: 'Free clip source',
-        s3Key,
-      });
-      outcome = { ingredientId: String(upload.id) };
-    } catch (error: unknown) {
-      const isStorageFull =
-        error instanceof UploadedStorageQuotaExceededException;
-      outcome = {
-        failure: isStorageFull ? SOURCE_STORAGE_FULL : SOURCE_NOT_SAVED,
-      };
-      if (!isStorageFull) {
-        this.logger.error(
-          'Claimed source video was not saved to the Library',
-          error,
-          { projectId },
-        );
-      }
-    }
-
-    try {
-      await this.clipperProjectsService.patch(
-        projectId,
-        { source: { ...source, ...outcome } },
-        [],
-        input.user.organizationId,
-      );
-    } catch (error: unknown) {
-      this.logger.error('Claimed source video was not linked', error, {
-        ingredientId: outcome.ingredientId,
-        projectId,
-      });
-    }
-  }
-
-  private clipperSource(
-    session: StoredPublicYoutubeClipperSession,
-  ): ClipperSourceContract | undefined {
-    if (!session.sourceArtifact) {
-      return undefined;
-    }
+  private clipData(
+    preview: StoredPublicYoutubePreview,
+    highlight: StoredPublicYoutubeHighlight,
+  ) {
     return {
-      artifact: session.sourceArtifact,
-      fingerprint: session.sourceFingerprint,
-      flow: 'review',
-      kind: session.uploadArtifactId ? 'upload' : 'youtube',
-      maxRetries: 3,
-      retryCount: 0,
-      schemaVersion: CLIPPER_SOURCE_SCHEMA_VERSION,
-      status: 'completed',
-      updatedAt: new Date().toISOString(),
+      clipType: highlight.clip_type,
+      duration: highlight.end_time - highlight.start_time,
+      endTime: highlight.end_time,
+      index: 0,
+      providerName: 'public-youtube-clipper-tool',
+      publicPreview: true,
+      startTime: highlight.start_time,
+      summary: highlight.summary,
+      tags: highlight.tags,
+      title: highlight.title,
+      ...(preview.s3Key ? { videoS3Key: preview.s3Key } : {}),
+      videoUrl: preview.url,
     };
   }
 
   private projectSource(session: StoredPublicYoutubeClipperSession) {
-    const source = this.clipperSource(session);
+    const source = claimedClipperSource(session);
     return {
       ...(source ? { source } : {}),
       ...(session.sourceVideoS3Key
