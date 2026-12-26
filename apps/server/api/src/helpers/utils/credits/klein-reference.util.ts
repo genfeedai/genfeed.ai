@@ -1,3 +1,4 @@
+import { personaReferencesAnyWhere } from '@api/collections/personas/utils/persona-references.util';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import {
   classifyInternalMediaUrl,
@@ -33,6 +34,98 @@ const assetPath =
 const queryOrHash = /[?#]/;
 const recordId = /^[\w-]+$/;
 
+interface GrantedPicture {
+  brandId: string;
+  id: string;
+  owner: string;
+}
+
+/** Server-only. Bind the admitted ID to the exact URL, including opaque signed paths. */
+export type KleinGrants = ReadonlyMap<string, GrantedPicture>;
+
+export function bindKleinGrants(
+  brandId: string,
+  ids: readonly string[],
+  urls: readonly string[],
+  owners: ReadonlyMap<string, string>,
+): KleinGrants {
+  const grants = new Map<string, GrantedPicture>();
+  for (const [index, id] of ids.entries()) {
+    const owner = owners.get(id);
+    const url = urls[index];
+    if (owner && url) grants.set(url, { brandId, id, owner });
+  }
+  return grants;
+}
+
+const previewPath = /^\/(?:ingredients\/)?images\/([\w-]+)$/;
+
+export function kleinPreviewIds(
+  config: ConfigService,
+  urls: readonly string[],
+) {
+  const hosts = internalMediaHosts([
+    config.cdnUrl,
+    config.ingredientsEndpoint,
+    config.apiUrl,
+  ]);
+  return urls.map((value) => {
+    const url = URL.parse(value);
+    if (
+      !url ||
+      !hosts.size ||
+      !classifyInternalMediaUrl(value, hosts).isInternal
+    )
+      return '';
+    return previewPath.exec(url.pathname)?.[1] ?? '';
+  });
+}
+
+/** Read through the recipient's live grant, never through an unscoped owner lookup. */
+async function grantedPicture(
+  prisma: PrismaService,
+  organizationId: string,
+  { owner, id, brandId }: GrantedPicture,
+) {
+  const grant = await prisma.personaGrant.findFirst({
+    where: {
+      recipientOrganizationId: organizationId,
+      ownerOrganizationId: owner,
+      revokedAt: null,
+      OR: [
+        { availabilityMode: 'ALL_BRANDS' },
+        {
+          availabilityMode: 'SELECTED_BRANDS',
+          availableBrandIds: { has: brandId },
+        },
+      ],
+      persona: {
+        is: {
+          organizationId: owner,
+          isDeleted: false,
+          OR: personaReferencesAnyWhere([id]),
+        },
+      },
+    },
+    select: {
+      ownerOrganization: {
+        select: {
+          ingredients: {
+            where: {
+              id,
+              organizationId: owner,
+              isDeleted: false,
+              category: 'IMAGE',
+            },
+            select: { s3Key: true, mediaProbe: true },
+          },
+        },
+      },
+    },
+  });
+  return grant?.ownerOrganization.ingredients[0];
+}
+
 /** Ignore rotating signatures when checking the final list against the frozen quote. */
 export function kleinReferenceHash(
   images: readonly string[],
@@ -50,7 +143,13 @@ async function pixelsForPicture(
   config: ConfigService,
   organizationId: string,
   value: string,
+  granted?: GrantedPicture,
 ) {
+  if (granted) {
+    const image = await grantedPicture(prisma, organizationId, granted);
+    if (!image) return null;
+    return imageSize(files, image);
+  }
   const hosts = internalMediaHosts([
     config.cdnUrl,
     config.ingredientsEndpoint,
@@ -83,37 +182,41 @@ async function pixelsForPicture(
     },
     select: { s3Key: true, mediaProbe: true },
   });
-  const probe = stored.safeParse(ingredient?.mediaProbe);
-  if (probe.success) return probe.data;
-  let objectKey = ingredient?.s3Key;
-  if (!ingredient) {
-    const asset = await prisma.asset.findFirst({
-      where: {
-        parentOrgId: organizationId,
-        isDeleted: false,
-        OR: [
-          ...(id ? [{ id }] : []),
-          ...(key ? [{ cloudObjectKey: key }] : []),
-        ],
-        category: { in: ['REFERENCE', 'LOGO', 'BANNER'] },
-      },
-      select: {
-        id: true,
-        category: true,
-        parentType: true,
-        cloudObjectKey: true,
-        originalWidth: true,
-        originalHeight: true,
-      },
-    });
-    if (!asset) return null;
-    const dimensions = size.safeParse({
-      width: asset.originalWidth,
-      height: asset.originalHeight,
-    });
-    if (dimensions.success) return dimensions.data;
-    objectKey = resolveAssetStorageKey(asset);
-  }
+  if (ingredient) return imageSize(files, ingredient);
+  const asset = await prisma.asset.findFirst({
+    where: {
+      parentOrgId: organizationId,
+      isDeleted: false,
+      OR: [...(id ? [{ id }] : []), ...(key ? [{ cloudObjectKey: key }] : [])],
+      category: { in: ['REFERENCE', 'LOGO', 'BANNER'] },
+    },
+    select: {
+      id: true,
+      category: true,
+      parentType: true,
+      cloudObjectKey: true,
+      originalWidth: true,
+      originalHeight: true,
+    },
+  });
+  if (!asset) return null;
+  const dimensions = size.safeParse({
+    width: asset.originalWidth,
+    height: asset.originalHeight,
+  });
+  if (dimensions.success) return dimensions.data;
+  return probeImage(files, resolveAssetStorageKey(asset));
+}
+
+function imageSize(
+  files: FilesClientService,
+  ingredient: { mediaProbe: unknown; s3Key: string | null },
+) {
+  const probe = stored.safeParse(ingredient.mediaProbe);
+  return probe.success ? probe.data : probeImage(files, ingredient.s3Key);
+}
+
+async function probeImage(files: FilesClientService, objectKey: string | null) {
   const source = trustedAssetKey(objectKey ?? null);
   if (!source) return null;
   const signed = await files.getPresignedDownloadUrlForObjectKey(source);
@@ -128,6 +231,7 @@ export const measureKleinReferences = traced(
     config: ConfigService | undefined,
     organizationId: string | undefined,
     images: unknown,
+    grants?: KleinGrants,
   ) => {
     if (!Array.isArray(images))
       throw new BadRequestException(
@@ -148,6 +252,7 @@ export const measureKleinReferences = traced(
               config,
               organizationId,
               value,
+              grants?.get(value),
             ).catch(() => null)
           : null;
       if (!dimensions) throw new KleinPictureError(index + 1);

@@ -1,5 +1,7 @@
+import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 import { ModelsModule } from '@api/collections/models/models.module';
 import { OrganizationSettingsModule } from '@api/collections/organization-settings/organization-settings.module';
+import { PersonasCoreModule } from '@api/collections/personas/personas-core.module';
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
 import { PromptBuilderModule } from '@api/services/prompt-builder/prompt-builder.module';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
@@ -28,6 +30,8 @@ import { Module } from '@nestjs/common';
     VideoLengthGateService,
   ],
   imports: [
+    BrandAccessModule,
+    PersonasCoreModule,
     LoggerModule,
     ModelsModule,
     OrganizationModuleAccessModule,

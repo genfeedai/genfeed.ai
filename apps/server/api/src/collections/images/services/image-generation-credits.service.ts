@@ -27,6 +27,7 @@ import {
   createInsufficientCreditsException,
   rethrowReservationFailure,
 } from '@api/helpers/utils/credits/insufficient-credits.util';
+import type { KleinGrants } from '@api/helpers/utils/credits/klein-reference.util';
 import { ByokService } from '@api/services/byok/byok.service';
 import { resolveModelByokKey } from '@api/services/byok/byok-provider-map.util';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
@@ -125,6 +126,7 @@ export class ImageGenerationCreditsService {
     organization: string,
     request: Request,
     providerInput?: Record<string, unknown>,
+    kleinGrants?: KleinGrants,
   ): Promise<void> {
     const reqWithCredits = request as unknown as DeferredCreditsRequest;
     if (!isDeferredCreditsRequest(reqWithCredits)) {
@@ -144,6 +146,7 @@ export class ImageGenerationCreditsService {
         model,
         organization,
         providerInput,
+        kleinGrants,
       );
     const byok = await resolveModelByokKey(
       this.byokService,
@@ -239,6 +242,7 @@ export class ImageGenerationCreditsService {
     model: string,
     organizationId: string,
     providerInput?: Record<string, unknown>,
+    kleinGrants?: KleinGrants,
   ) {
     const resolvedModelDoc = await this.modelsService.findOne({ key: model });
     const provider = this.providerRegistry.providerFor(
@@ -254,6 +258,7 @@ export class ImageGenerationCreditsService {
       createImageDto.outputs ?? 1,
     );
     const modelQuote = await this.modelCreditQuote.quoteSnapshotByKey(model, {
+      ...(kleinGrants ? { kleinGrants } : {}),
       organizationId,
       provider,
       providerInput:

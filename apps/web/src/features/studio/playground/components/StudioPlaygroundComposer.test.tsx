@@ -232,6 +232,10 @@ vi.mock('@/features/studio/playground/hooks/useStudioLooks', () => ({
   }),
 }));
 
+vi.mock('@contexts/user/brand-context/brand-context', () => ({
+  useBrandId: () => 'active-brand',
+}));
+
 const estimateMocks = vi.hoisted(() => ({
   resolve: vi.fn(),
 }));
@@ -2393,6 +2397,9 @@ describe('StudioPlaygroundComposer', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Generate' }));
     send();
     expect(baseProps.onSubmit.mock.calls).toEqual([]);
+    expect(estimateMocks.resolve.mock.lastCall?.[0]?.brandId).toBe(
+      'active-brand',
+    );
     expect(estimateMocks.resolve.mock.lastCall?.[0]?.referenceUrls).toEqual([
       expect.stringMatching(/\/images\/photo-id$/),
     ]);

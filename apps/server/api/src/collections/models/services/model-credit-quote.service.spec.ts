@@ -89,6 +89,81 @@ describe('ModelCreditQuoteService', () => {
       });
       expect(probeMediaFromUrl).not.toHaveBeenCalled();
     });
+    it('rechecks the grant for opaque signed images and probes only the authorized original', async () => {
+      const { pricingProfile } = await build().quote([]);
+      const shared = vi
+        .fn()
+        .mockResolvedValueOnce({
+          ownerOrganization: {
+            ingredients: [{ s3Key: 'private/avatar', mediaProbe: null }],
+          },
+        })
+        .mockResolvedValue(null);
+      const files = {
+        getPresignedDownloadUrlForObjectKey: vi.fn(
+          async () => 'https://signed.example/original',
+        ),
+        probeMediaFromUrl: vi.fn(async () => ({ width: 6000, height: 4000 })),
+      };
+      const billing = new ModelCreditQuoteService(
+        {
+          findBillablePricingProfile: async () => pricingProfile,
+          prisma: {
+            personaGrant: { findFirst: shared },
+            ingredient: { findFirst: async () => null },
+            asset: { findFirst: async () => null },
+          },
+        } as never,
+        files as never,
+        { cdnUrl: 'https://cdn.example' } as never,
+      );
+      const signed = 'https://cdn.example/opaque/key?signature=first';
+      const quote = (url: string) =>
+        billing.quoteSnapshotByKey(key, {
+          organizationId: 'recipient',
+          kleinGrants: new Map([
+            [
+              signed,
+              { id: 'avatar', owner: 'owning-org', brandId: 'active-brand' },
+            ],
+          ]),
+          providerInput: { images: [url], output_megapixels: '1' },
+        });
+      const snapshot = await quote(signed);
+      expect(snapshot.credits).toBe(4);
+      expect(snapshot.quantities).not.toHaveProperty('kleinGrants');
+      expect(JSON.stringify(snapshot)).not.toContain('owning-org');
+      expect(shared.mock.calls[0][0].where).toMatchObject({
+        ownerOrganizationId: 'owning-org',
+        recipientOrganizationId: 'recipient',
+        revokedAt: null,
+        persona: {
+          is: {
+            isDeleted: false,
+            organizationId: 'owning-org',
+            OR: expect.arrayContaining([
+              { avatarIngredientId: { in: ['avatar'] } },
+            ]),
+          },
+        },
+        OR: expect.arrayContaining([
+          {
+            availabilityMode: 'SELECTED_BRANDS',
+            availableBrandIds: { has: 'active-brand' },
+          },
+        ]),
+      });
+      await expect(quote(signed)).rejects.toThrow(/picture 1/i);
+      await expect(quote('https://cdn.example/opaque/other')).rejects.toThrow(
+        /picture 1/i,
+      );
+      expect(files.getPresignedDownloadUrlForObjectKey.mock.calls).toEqual([
+        ['private/avatar'],
+      ]);
+      expect(files.probeMediaFromUrl.mock.calls).toEqual([
+        ['https://signed.example/original', 'image'],
+      ]);
+    });
     it('rejects a stale flat row until reviewed pixel rates are active', async () => {
       modelsService.findBillablePricingProfile.mockResolvedValue(
         billableProfile({ key, provider: 'replicate', reviewedPricing: null }),

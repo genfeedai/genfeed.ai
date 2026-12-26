@@ -15,11 +15,15 @@ import { KlingAiImageGenerationProviderAdapter } from '@api/collections/images/s
 import { LeonardoImageGenerationProviderAdapter } from '@api/collections/images/services/providers/leonardo-image-generation-provider.adapter';
 import { ReplicateImageGenerationProviderAdapter } from '@api/collections/images/services/providers/replicate-image-generation-provider.adapter';
 import { SdxlImageGenerationProviderAdapter } from '@api/collections/images/services/providers/sdxl-image-generation-provider.adapter';
+import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { noCharacterAdmission } from '@api/collections/personas/utils/character-admission.util';
 import type { RequestWithContext as ExpressRequest } from '@api/common/middleware/request-context.middleware';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
+import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/replicate/flux-2-klein.builder';
+import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
+import { RouterController } from '@api/services/router/router.controller';
 import {
   IngredientOrigin,
   IngredientStatus,
@@ -29,6 +33,7 @@ import {
   RouterPriority,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import type { ModelBillablePricingProfile } from '@genfeedai/contracts/interfaces';
 import {
   mapReplicateBillingTiers,
   TRAINED_MODEL_IMAGE_RATE,
@@ -97,7 +102,7 @@ const baseDto = (overrides: Partial<CreateImageDto> = {}): CreateImageDto =>
     ...overrides,
   }) as CreateImageDto;
 
-const createService = () => {
+const createService = (quotes?: ModelCreditQuoteService) => {
   let savedDocCount = 0;
   const sharedService = {
     createMediaDocuments: vi.fn().mockImplementation((_user, params) => {
@@ -353,7 +358,7 @@ const createService = () => {
       isByokActiveForProvider: vi.fn().mockResolvedValue(false),
       resolveApiKey: vi.fn().mockResolvedValue(undefined),
     } as never,
-    testModelCreditQuote(modelsService as never, 'replicate'),
+    quotes ?? testModelCreditQuote(modelsService as never, 'replicate'),
     promptBuilderService as never,
   );
   const admissionService = new ImageGenerationAdmissionService(
@@ -411,6 +416,44 @@ const createService = () => {
     enhancementService,
   };
 };
+
+function sharedKleinQuote(
+  pricingProfile: ModelBillablePricingProfile,
+  foreignId: string,
+) {
+  return new ModelCreditQuoteService(
+    {
+      findBillablePricingProfile: async () => pricingProfile,
+      prisma: {
+        ingredient: { findFirst: async () => null },
+        asset: { findFirst: async () => null },
+        personaGrant: {
+          findFirst: vi.fn(async ({ where, select }) => {
+            const image = select.ownerOrganization.select.ingredients.where;
+            if (
+              where.recipientOrganizationId !== ORG ||
+              where.ownerOrganizationId !== FOREIGN_ORG ||
+              where.revokedAt !== null ||
+              image.id !== foreignId ||
+              image.organizationId !== FOREIGN_ORG ||
+              image.isDeleted !== false
+            )
+              return null;
+            return {
+              ownerOrganization: {
+                ingredients: [
+                  { mediaProbe: { kind: 'image', width: 6000, height: 4000 } },
+                ],
+              },
+            };
+          }),
+        },
+      },
+    } as never,
+    {} as never,
+    { cdnUrl: REFERENCE_CDN } as never,
+  );
+}
 
 function mockTenantIngredients(
   ingredientsService: { findOne: ReturnType<typeof vi.fn> },
@@ -1749,6 +1792,161 @@ describe('ImageGenerationService', () => {
     const foreignId = testId('reference', 2);
     const deletedId = testId('reference', 3);
     const sameTenantUrl = `${REFERENCE_INGREDIENTS_ENDPOINT}/images/${sameTenantId}`;
+
+    it('prices a shared Klein preview only for the admitted brand and exact picture', async () => {
+      const model = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
+      const { pricingProfile } = await new ModelCreditQuoteService(
+        {} as never,
+      ).quoteDispatchedModel('replicate', model, {
+        providerInput: buildFlux2KleinInput('portrait'),
+      });
+      const {
+        loggerService,
+        modelRegistrationService,
+        promptBuilderService,
+        personasService,
+        routerService,
+      } = createService();
+      const grants = noCharacterAdmission();
+      grants.grantedAvatarOwners.set(foreignId, FOREIGN_ORG);
+      personasService.resolveCharacterReferences.mockImplementation(
+        async ({ brandId, organizationId, ingredientIds }) =>
+          brandId === RESOLVED_BRAND &&
+          organizationId === ORG &&
+          ingredientIds.includes(foreignId)
+            ? grants
+            : noCharacterAdmission(),
+      );
+      const brandAccess = { assert: vi.fn().mockResolvedValue(undefined) };
+      modelRegistrationService.validateModelForOrg.mockResolvedValue({
+        key: model,
+        isActive: true,
+        isDeleted: false,
+        category: ModelCategory.IMAGE,
+        provider: ModelProvider.REPLICATE,
+        endpoint: model,
+      } as never);
+      promptBuilderService.buildPrompt.mockImplementation(
+        async (_model, params) => ({
+          input: buildFlux2KleinInput('portrait', params.references),
+        }),
+      );
+      const estimate = new AgentGenerationEstimateService(
+        routerService as never,
+        modelRegistrationService as never,
+        loggerService,
+        sharedKleinQuote(pricingProfile, foreignId),
+        promptBuilderService as never,
+        testMediaTaskModel(),
+      );
+      const controller = new RouterController(
+        routerService as never,
+        loggerService,
+        estimate,
+        brandAccess as never,
+        personasService as never,
+        { cdnUrl: REFERENCE_CDN } as never,
+      );
+      const preview = (
+        brandId: string,
+        referenceUrls = [
+          `${REFERENCE_INGREDIENTS_ENDPOINT}/images/${foreignId}`,
+        ],
+      ) =>
+        controller.estimateGenerationCredits(
+          {
+            category: ModelCategory.IMAGE,
+            modelKey: model,
+            brandId,
+            referenceUrls,
+            grantedAvatarOwners: { [foreignId]: FOREIGN_ORG },
+          } as never,
+          buildUser(),
+        );
+      await expect(preview(RESOLVED_BRAND)).resolves.toEqual({
+        isAvailable: true,
+        credits: 4,
+        modelKey: model,
+      });
+      expect(brandAccess.assert).toHaveBeenCalledWith(
+        buildUser(),
+        RESOLVED_BRAND,
+      );
+      await expect(preview('other-brand')).resolves.toMatchObject({
+        credits: null,
+        isAvailable: false,
+      });
+      await expect(
+        preview(RESOLVED_BRAND, [
+          `https://outside.example/images/${foreignId}`,
+        ]),
+      ).resolves.toMatchObject({ credits: null, isAvailable: false });
+      await expect(
+        preview(RESOLVED_BRAND, [
+          `${REFERENCE_INGREDIENTS_ENDPOINT}/images/${foreignId}`,
+          `${REFERENCE_INGREDIENTS_ENDPOINT}/images/${deletedId}`,
+        ]),
+      ).resolves.toMatchObject({ credits: null, isAvailable: false });
+      brandAccess.assert.mockRejectedValue(new ForbiddenException());
+      await expect(preview(RESOLVED_BRAND)).rejects.toThrow(ForbiddenException);
+    });
+
+    it.each([true, false])(
+      'prices and dispatches a foreign Klein character only with an admitted grant (%s)',
+      async (granted) => {
+        const model = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
+        const { pricingProfile } = await new ModelCreditQuoteService(
+          {} as never,
+        ).quoteDispatchedModel('replicate', model, {
+          providerInput: buildFlux2KleinInput('portrait'),
+        });
+        const quotes = sharedKleinQuote(pricingProfile, foreignId);
+        const {
+          service,
+          ingredientsService,
+          replicateService,
+          personasService,
+          promptBuilderService,
+        } = createService(quotes);
+        mockTenantIngredients(ingredientsService, [
+          { id: foreignId, organizationId: FOREIGN_ORG },
+        ]);
+        const admission = noCharacterAdmission();
+        if (granted) {
+          admission.availableAvatarIds.add(foreignId);
+          admission.grantedAvatarOwners.set(foreignId, FOREIGN_ORG);
+          admission.personaId = 'shared';
+        }
+        personasService.resolveCharacterReferences.mockResolvedValue(admission);
+        promptBuilderService.buildPrompt.mockImplementation(
+          async (_model, params) => ({
+            input: buildFlux2KleinInput('portrait', params.references),
+          }),
+        );
+        const request = buildRequest({ creditsConfig: { deferred: true } });
+        const run = service.generateImage(
+          buildUser(),
+          baseDto({ model, references: [foreignId], maximumImageCredits: 4 }),
+          request,
+        );
+        if (!granted) {
+          await expect(run).rejects.toThrow(/picture 1/i);
+          expect(request).toMatchObject({ creditsConfig: { deferred: true } });
+          expect(replicateService.generateTextToImage).not.toHaveBeenCalled();
+          return;
+        }
+        await run;
+        expect(request).toMatchObject({
+          creditsConfig: { amount: 4, deferred: false },
+        });
+        expect(
+          replicateService.generateTextToImage.mock.calls[0]?.[1],
+        ).toMatchObject({
+          images: [`${REFERENCE_INGREDIENTS_ENDPOINT}/images/${foreignId}`],
+          output_megapixels: '1',
+        });
+      },
+    );
 
     it('rejects a missing Klein picture in its original position before dispatch', async () => {
       const { service, ingredientsService, replicateService } = createService();

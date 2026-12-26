@@ -1,5 +1,6 @@
 'use client';
 
+import { useBrandId } from '@contexts/user/brand-context/brand-context';
 import { ModelCategory } from '@genfeedai/contracts';
 import {
   MODEL_KEYS,
@@ -98,6 +99,7 @@ export function useStudioComposerPricing({
   // Video starts as a draft (#7727); `null` means the user has not chosen yet,
   // so the default survives a model switch until they turn it off or on.
   const [draftChoice, setIsDraftMode] = useState<boolean | null>(null);
+  const brandId = useBrandId();
   const costPromptData = buildStudioPromptData({
     brandId: '',
     models,
@@ -155,7 +157,7 @@ export function useStudioComposerPricing({
         })
       : costPromptData;
     const modelKey = draftOverride?.modelKey ?? pinnedModelKey ?? quoteModelKey;
-    return buildStudioGenerationQuoteRequest({
+    const request = buildStudioGenerationQuoteRequest({
       aspectRatio: quoteSettings.aspectRatio,
       duration: isOverridden ? quoteData.duration : quoteDuration,
       editSize: hasEditMask ? 'source' : quoteSettings.editSize,
@@ -183,6 +185,11 @@ export function useStudioComposerPricing({
       type,
       width: quoteData.width,
     });
+    return request?.referenceUrls?.length &&
+      modelKey === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B &&
+      brandId
+      ? { ...request, brandId }
+      : request;
   };
   // The server quote admission charges; Studio never recalculates it.
   const serverEstimate = useStudioGenerationEstimate(

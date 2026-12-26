@@ -1,21 +1,15 @@
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
 import { resolveBrandDefaultReferences } from '@api/collections/brands/utils/brand-default-references.util';
-import type { BrandGenerationReference } from '@api/collections/brands/utils/brand-kit-generation-references.util';
 import type { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
+import type { ImageReferenceInputs } from '@api/collections/images/services/image-generation.types';
 import type { ImageGenerationAdmissionService } from '@api/collections/images/services/image-generation-admission.service';
-import { KleinPictureError } from '@api/helpers/utils/credits/klein-reference.util';
+import {
+  bindKleinGrants,
+  KleinPictureError,
+} from '@api/helpers/utils/credits/klein-reference.util';
 import { isFlux3ImageModel, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
 import { traced } from '@libs/tracing/traced';
-
-export interface ImageReferenceInputs {
-  /** Brand references added because the caller attached none, with roles. */
-  brandReferences?: readonly BrandGenerationReference[];
-  generationHarness: GenerationHarnessReceipt;
-  /** The caller's references, then any brand defaults. */
-  referenceIds: string[];
-  referenceImageUrls: string[];
-}
 
 /**
  * The reference images a request dispatches with. A request that attached
@@ -106,6 +100,18 @@ export const resolveImageReferenceInputs = traced(
             },
           }
         : generationHarness,
+      ...(params.model ===
+        MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B &&
+      params.grantedAvatarOwners.size
+        ? {
+            kleinGrants: bindKleinGrants(
+              params.brandId,
+              referenceIds,
+              referenceImageUrls,
+              params.grantedAvatarOwners,
+            ),
+          }
+        : {}),
       referenceIds,
       referenceImageUrls,
     };
