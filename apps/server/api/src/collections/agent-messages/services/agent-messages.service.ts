@@ -5,6 +5,7 @@ import {
   decodeAgentMessageCursor,
   encodeAgentMessageCursor,
 } from '@api/collections/agent-messages/utils/agent-message-cursor.util';
+import type { AgentReplySettlement } from '@api/collections/credits/services/credit-agent-round.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   AgentArtifactReferenceService,
@@ -106,7 +107,7 @@ export class AgentMessagesService extends BaseService<
     super(prisma, 'agentMessage', logger);
   }
 
-  async addMessage(dto: AddMessageDto): Promise<AgentMessageDocument> {
+  private async prepareMessageData(dto: AddMessageDto) {
     const { room, activeRunId, ...rest } = dto;
     const artifactWrite = await authorizeAgentArtifactWrite({
       authorizer: this.agentArtifactReferenceService,
@@ -137,6 +138,42 @@ export class AgentMessagesService extends BaseService<
       isLegacyArtifactReferenceEligible: false,
     } as unknown as Partial<AgentMessageDocument>;
 
+    return { activeRunId, messageData };
+  }
+
+  /** Authorize artifacts before taking the execution and wallet locks. */
+  async prepareReplyWrite(
+    dto: AddMessageDto,
+    id: string,
+  ): Promise<AgentReplySettlement['write']> {
+    const { messageData } = await this.prepareMessageData(dto);
+    return async (tx, creditsRemaining) => {
+      const data = this.normalizeData({
+        ...messageData,
+        id,
+        metadata: { ...dto.metadata, creditsRemaining },
+      }) as Prisma.AgentMessageUncheckedCreateInput;
+      // The reservation is stable across concurrent deliveries of this round.
+      const inserted = await tx.agentMessage.createMany({
+        data: [data],
+        skipDuplicates: true,
+      });
+      if (inserted.count) return;
+      const saved = await tx.agentMessage.findFirst({
+        where: scopedWhere(dto.organizationId, {
+          id,
+          threadId: dto.room,
+          role: dto.role,
+        }),
+        select: { id: true },
+      });
+      if (!saved)
+        throw new ConflictException('Agent message id is already in use');
+    };
+  }
+
+  async addMessage(dto: AddMessageDto): Promise<AgentMessageDocument> {
+    const { activeRunId, messageData } = await this.prepareMessageData(dto);
     if (activeRunId) {
       // Stop and reply creation race on the same row. Recording activity on
       // a live run holds its lock until the assistant message is committed.

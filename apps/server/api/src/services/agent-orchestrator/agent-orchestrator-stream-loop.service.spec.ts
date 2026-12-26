@@ -1,9 +1,14 @@
-import type { CreditReservationAdmission } from '@api/collections/credits/services/credit-reservation.service';
 import { AgentOrchestratorStreamLoopService } from '@api/services/agent-orchestrator/agent-orchestrator-stream-loop.service';
 import type { AgentChatContext } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
+import { mockAgentRoundCredits } from '@api-test/mocks/agent-round-credits.mocks';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { RouterPriority } from '@genfeedai/contracts';
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@genfeedai/config', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  usesMeteredCredits: () => true,
+}));
 
 const SEED_TITLE = 'draft a launch plan for my coffee brand';
 
@@ -51,6 +56,7 @@ function toResponse({ deltas, toolName }: FakeRound) {
 function setup(rounds: FakeRound[], gate: Promise<void> = Promise.resolve()) {
   const execution = { status: 'RUNNING' };
   const started = deferred();
+  const beforeSave = vi.fn();
   let signal: AbortSignal | undefined;
   const cancelled: string[] = [];
   const tokens: string[] = [];
@@ -58,7 +64,7 @@ function setup(rounds: FakeRound[], gate: Promise<void> = Promise.resolve()) {
   const completions: Array<{ content: string; threadTitle?: string }> = [];
   const failures: unknown[] = [];
   const toolRoundContents: unknown[] = [];
-  const settledAmounts: number[] = [];
+  const credits = mockAgentRoundCredits(execution);
   const thread = { title: SEED_TITLE };
   const remainingRounds = [...rounds];
   const nextRound = (): FakeRound => {
@@ -105,28 +111,14 @@ function setup(rounds: FakeRound[], gate: Promise<void> = Promise.resolve()) {
       },
     } as never,
     {
+      prepareReplyWrite: async (message: { content: string }) => async () => {
+        savedMessages.push(message);
+      },
       addMessage: async (message: { content: string }) => {
         savedMessages.push(message);
       },
     } as never,
-    {
-      getOrganizationCreditsBalance: async () => 90,
-      releaseReservation: async () => undefined,
-      reserveCredits: async () => ({ id: 'reservation' }),
-      settleReservation: async (
-        settlement: { actualAmount: number },
-        admission?: CreditReservationAdmission,
-      ) => {
-        await admission?.({
-          workflowExecution: {
-            updateMany: async () => ({
-              count: execution.status === 'RUNNING' ? 1 : 0,
-            }),
-          },
-        } as never);
-        settledAmounts.push(settlement.actualAmount);
-      },
-    } as never,
+    credits as never,
     {
       executeToolRound: async (round: { assistantContent: unknown }) => {
         toolRoundContents.push(round.assistantContent);
@@ -153,6 +145,7 @@ function setup(rounds: FakeRound[], gate: Promise<void> = Promise.resolve()) {
         content: string;
         suppressTokenStreaming?: boolean;
       }) => {
+        beforeSave();
         if (!response.suppressTokenStreaming) tokens.push(response.content);
       },
       publishStreamCancelled: async () => {
@@ -204,6 +197,7 @@ function setup(rounds: FakeRound[], gate: Promise<void> = Promise.resolve()) {
     );
 
   return {
+    beforeSave,
     cancelled,
     execution,
     started: started.promise,
@@ -214,7 +208,7 @@ function setup(rounds: FakeRound[], gate: Promise<void> = Promise.resolve()) {
     failures,
     run,
     savedMessages,
-    settledAmounts,
+    settledAmounts: credits.settledAmounts,
     thread,
     tokens,
     toolRoundContents,
@@ -348,6 +342,21 @@ describe('Stop during inference', () => {
       expect(turn.failures).toEqual([]);
     },
   );
+
+  it('keeps only the tool round charged when Stop arrives as the final stream ends', async () => {
+    const turn = setup([
+      { deltas: [], toolName: 'get_brands' },
+      { deltas: ['Final answer'] },
+    ]);
+    turn.beforeSave.mockImplementation(() => {
+      turn.execution.status = 'CANCELLED';
+    });
+    await turn.run('');
+    expect(turn.settledAmounts).toEqual([5]);
+    expect(turn.cancelled).toEqual(['CANCELLED']);
+    expect(turn.savedMessages).toEqual([]);
+    expect(turn.completions).toEqual([]);
+  });
 
   it('does not execute a late tool call when Stop wins before the next poll', async () => {
     const gate = deferred();

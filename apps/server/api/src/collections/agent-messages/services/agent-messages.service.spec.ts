@@ -86,6 +86,42 @@ describe('AgentMessagesService', () => {
     );
   });
 
+  it('stores the committed balance and the stable reply identity in the settlement transaction', async () => {
+    const saved: unknown[] = [];
+    const write = await service.prepareReplyWrite(
+      {
+        activeRunId: 'run-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+        room: 'thread-1',
+        role: AgentMessageRole.ASSISTANT,
+        content: 'Final answer',
+        metadata: { runId: 'run-1' },
+      },
+      'reservation-1',
+    );
+    await write(
+      {
+        agentMessage: {
+          createMany: async ({ data }: { data: unknown[] }) => {
+            saved.push(...data);
+            return { count: 1 };
+          },
+        },
+      } as never,
+      91.25,
+    );
+    expect(saved).toMatchObject([
+      {
+        content: 'Final answer',
+        id: 'reservation-1',
+        metadata: { runId: 'run-1', creditsRemaining: 91.25 },
+        organizationId: 'org-1',
+        threadId: 'thread-1',
+      },
+    ]);
+  });
+
   it.each([true, false])(
     'serializes the assistant write with Stop (active=%s)',
     async (active) => {

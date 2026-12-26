@@ -4,6 +4,7 @@ import type {
   AgentChatRequest,
 } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import type { ResolvedAgentExecutionPolicy } from '@api/services/agent-orchestrator/interfaces/agent-execution-policy.interface';
+import type { PendingAgentReply } from '@api/services/agent-orchestrator/utils/agent-llm-round-reservation.util';
 import type { buildAgentChatCompletionParams } from '@api/services/agent-orchestrator/utils/agent-tool-definitions.util';
 import type { OpenRouterChatCompletionResponse } from '@api/services/integrations/openrouter/dto/openrouter.dto';
 import type { RouterPriority } from '@genfeedai/contracts';
@@ -30,6 +31,7 @@ export interface SyncLoopState {
   hasPreviousRoundUsedTools: boolean;
   latestAutoRouting: AgentAutoRoutingResolution | undefined;
   latestProviderUsage: OpenRouterChatCompletionResponse['usage'];
+  pendingReply?: PendingAgentReply;
   roundCredits: number;
   terminalContent: string | undefined;
 }
