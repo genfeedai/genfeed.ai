@@ -265,9 +265,12 @@ describe('PausedXAdsCampaignDraftService', () => {
     xAdsService.listLineItems.mockResolvedValue([
       { id: 'line-item-1', name: 'Genfeed Remix run-1-2-variant-1 Line Item' },
     ]);
-    xAdsService.listPromotedTweets.mockResolvedValue([
-      { id: 'promoted-tweet-1', tweetId: 'tweet-1' },
-    ]);
+    xAdsService.listPromotedTweets.mockImplementation(
+      async (_credential, _account, { lineItemId }) =>
+        lineItemId === 'line-item-1'
+          ? [{ id: 'promoted-tweet-1', tweetId: 'tweet-1' }]
+          : [],
+    );
 
     const result = await service.prepare(input);
 
