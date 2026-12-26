@@ -8,6 +8,7 @@
     "minScore": "Puntuación mínima",
     "minScorePlaceholder": "Retener por debajo de esta puntuación",
     "model": "Modelo",
+    "unsupportedResolution": "Este modelo no admite {size}. Elige entre {choices}.",
     "noStrategy": "Sin estrategia",
     "notices": {
       "namePlaceholder": "Escribe {placeholder} para saludar a quien comenta por su nombre.",

@@ -12,6 +12,7 @@ import type {
   WorkflowMotionControlProviderPlan,
   WorkflowVideoProviderPlan,
 } from '@api/collections/workflows/services/workflow-media-provider-plan.interface';
+import { assertWorkflowVideoResolution } from '@api/collections/workflows/utils/assert-workflow-video-resolution.util';
 import { planMotionControl } from '@api/collections/workflows/utils/motion-control-plan.util';
 import { assertWorkflowExtensionSourceEvidence } from '@api/collections/workflows/utils/workflow-extension-source-evidence.util';
 import {
@@ -510,6 +511,12 @@ export class WorkflowMediaProviderPlanService {
         params.parentIngredientId,
       ],
     });
+    await assertWorkflowVideoResolution(
+      this.prisma,
+      context.organizationId,
+      model,
+      params.resolution,
+    );
     return { brandId, identityReferences, availableAvatarIds, personaId };
   }
 
