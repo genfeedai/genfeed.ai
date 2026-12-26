@@ -112,7 +112,8 @@ export class TrainingsController extends BaseCRUDController<
   };
 
   /**
-   * Override buildFindAllQuery to support both user and organization filtering
+   * Trainings of the current organization: the caller's own, the active
+   * brand's and those without a brand.
    */
   public buildFindAllQuery(user: User, query: TrainingsQueryDto) {
     CollectionFilterUtil.resolveListOrganizationId(query, user);
@@ -122,14 +123,14 @@ export class TrainingsController extends BaseCRUDController<
     const ownershipOr = [
       { userId: user.userId ?? user.id },
       { brandId: user.brandId },
-      {
-        brandId: null,
-        organizationId: user.organizationId,
-      },
+      { brandId: null },
     ];
 
     const where: Record<string, unknown> = {
-      ...(adminFilter ?? { OR: ownershipOr }),
+      ...(adminFilter ?? {
+        organizationId: user.organizationId,
+        OR: ownershipOr,
+      }),
       isDeleted: query.isDeleted ?? false,
       ...buildSearchWhere(query.search, {
         columns: ['label', 'description', 'externalId'],

@@ -163,13 +163,6 @@ describe('PostsController.buildFindAllQuery', () => {
     const query: PostsQueryDto = {} as PostsQueryDto;
     const result = controller.buildFindAllQuery(makeUser(), query);
 
-    const orFilter = (result.where as Record<string, unknown>).OR as Record<
-      string,
-      unknown
-    >[];
-
-    expect(orFilter).toBeDefined();
-
     expect(result.where).not.toHaveProperty('parent');
     expect(result.where).toHaveProperty('parentId', null);
   });
@@ -181,21 +174,11 @@ describe('PostsController.buildFindAllQuery', () => {
     expect(result.where).toMatchObject({ parentId: null });
   });
 
-  it('keeps ownership branches on canonical scalar FKs', () => {
+  it('keeps ownership on the canonical scalar FK', () => {
     const query: PostsQueryDto = {} as PostsQueryDto;
     const result = controller.buildFindAllQuery(makeUser(), query);
 
-    const orFilter = (result.where as Record<string, unknown>).OR as Record<
-      string,
-      unknown
-    >[];
-
-    expect(orFilter).toEqual(
-      expect.arrayContaining([
-        { userId: 'user-1' },
-        { organizationId: 'org-1' },
-      ]),
-    );
+    expect(result.where).toHaveProperty('organizationId', 'org-1');
   });
 
   it('maps publicationState posted onto live posts, leaving out TikTok Inbox receipts', () => {

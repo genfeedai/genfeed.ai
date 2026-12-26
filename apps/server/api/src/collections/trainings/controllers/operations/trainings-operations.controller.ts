@@ -91,10 +91,7 @@ export class TrainingsOperationsController {
     try {
       const existingTraining = await this.trainingsService.findOne({
         id: trainingId,
-        OR: [
-          { userId: user.userId ?? user.id },
-          { organizationId: user.organizationId },
-        ],
+        organizationId: user.organizationId,
       });
 
       if (!existingTraining) {

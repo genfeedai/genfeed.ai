@@ -178,18 +178,9 @@ export class TrainingsService extends BaseService<
     const sourceResult = await this.ingredientsService.findAll(
       {
         where: {
-          // Keep the source restriction and ownership restriction under
-          // separate `AND` branches so neither predicate overwrites the other.
-          AND: [
-            { id: { in: sources } },
-            {
-              OR: [
-                { userId: ownerIds.userId },
-                { organizationId: ownerIds.organizationId },
-              ],
-            },
-          ],
           category: IngredientCategory.IMAGE,
+          id: { in: sources },
+          organizationId: ownerIds.organizationId,
         },
       },
       {
@@ -268,10 +259,7 @@ export class TrainingsService extends BaseService<
     await this.ingredientsService.patchAll(
       {
         id: { in: sourceImages.map((img) => img.id) },
-        OR: [
-          { userId: ownerIds.userId },
-          { organizationId: ownerIds.organizationId },
-        ],
+        organizationId: ownerIds.organizationId,
       },
       {
         category: IngredientCategory.SOURCE,

@@ -323,8 +323,8 @@ export class PostsController extends BaseCRUDController<
   @RequiredScopes(...API_KEY_POST_READ_SCOPES)
   // No @RolesDecorator here: the posts list backs normal-user surfaces (e.g. the
   // brand calendar). `buildFindAllQuery` already scopes results to the caller via
-  // `buildOwnershipFilter` (own/org posts) or, for superadmins passing explicit
-  // org/brand params, `buildAdminFilter`. The class-level RolesGuard still
+  // `buildOwnershipFilter` (the current organization's posts) or, for superadmins
+  // passing explicit org/brand params, `buildAdminFilter`. The class-level RolesGuard still
   // enforces org membership. The prior `@RolesDecorator('superadmin')` was a
   // carried-over migration artifact that 403'd every non-superadmin (#1223).
   @LogMethod({ logEnd: false, logError: true, logStart: true })

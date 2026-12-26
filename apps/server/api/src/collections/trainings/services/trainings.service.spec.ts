@@ -96,7 +96,7 @@ describe('TrainingsService', () => {
       expect(ingredientsService.findAll).not.toHaveBeenCalled();
     });
 
-    it('nests the id filter and the ownership filter under AND so neither is dropped', async () => {
+    it('filters the sources by id and organization', async () => {
       const sourceIds = Array.from({ length: 12 }, (_, i) => `source-${i}`);
       ingredientsService.findAll.mockResolvedValueOnce({
         docs: sourceIds.map((id) => ({ id, metadata: { extension: 'jpg' } })),
@@ -114,18 +114,10 @@ describe('TrainingsService', () => {
         { where: Record<string, unknown> },
       ];
 
-      // A sibling `OR` key would overwrite the canonical id constraint and
-      // silently match every image the caller owns.
-      expect(aggregate.where).not.toHaveProperty('OR');
-      expect(aggregate.where.AND).toEqual([
-        { id: { in: sourceIds } },
-        {
-          OR: [
-            { userId: identity.userId },
-            { organizationId: identity.organizationId },
-          ],
-        },
-      ]);
+      expect(aggregate.where).toMatchObject({
+        id: { in: sourceIds },
+        organizationId: identity.organizationId,
+      });
     });
 
     it('throws when fewer than 10 source images are found', async () => {
@@ -221,10 +213,7 @@ describe('TrainingsService', () => {
       expect(ingredientsService.patchAll).toHaveBeenCalledWith(
         {
           id: { in: sourceIds },
-          OR: [
-            { userId: identity.userId },
-            { organizationId: identity.organizationId },
-          ],
+          organizationId: identity.organizationId,
         },
         {
           category: 'SOURCE',
