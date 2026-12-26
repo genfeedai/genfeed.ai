@@ -135,8 +135,11 @@ describe('routes.constant', () => {
     expect(APP_ROUTES.PUBLISHING).not.toHaveProperty('OUTREACH_CAMPAIGNS_NEW');
   });
 
-  it('lists everything on a schedule under Automation', () => {
-    expect(APP_ROUTES.AUTOMATION.SCHEDULED).toBe('/automation/scheduled');
+  it('uses the Newsletter app and the schedules view of Runs', () => {
+    expect(APP_ROUTES.NEWSLETTER.SUBSCRIBERS).toBe('/newsletter/subscribers');
+    expect(APP_ROUTES.NEWSLETTER.SETTINGS).toBe('/newsletter/settings');
+    expect(APP_ROUTES.NEWSLETTER.ANALYTICS).toBe('/newsletter/analytics');
+    expect(APP_ROUTES.AUTOMATION.RUNS).toBe('/automation/runs');
   });
 
   it('nests agent detail under the agents list', () => {

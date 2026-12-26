@@ -220,31 +220,20 @@ const config = createAppNextConfig({
       destination: 'https://cdn.genfeed.ai/assets/email/platforms/:file',
       permanent: true,
     },
-    ...[
-      [
-        APP_ROUTES.PUBLISHING.NEWSLETTER_SETTINGS,
-        APP_ROUTES.NEWSLETTER.SETTINGS,
-      ],
-      [APP_ROUTES.PUBLISHING.NEWSLETTER, APP_ROUTES.NEWSLETTER.SUBSCRIBERS],
-      [APP_ROUTES.ANALYTICS.NEWSLETTER, APP_ROUTES.NEWSLETTER.ANALYTICS],
-      [
+    // Agent preview cards saved before #8082 link to the original editor.
+    {
+      source: createBrandAppRoute(
+        GUARDED_ORG_SLUG,
+        ':brandSlug',
         `${APP_ROUTES.EDIT.ROOT}/newsletter/:id`,
+      ),
+      destination: createBrandAppRoute(
+        ':orgSlug',
+        ':brandSlug',
         `${APP_ROUTES.NEWSLETTER.ISSUES}/:id`,
-      ],
-      // Schedules are a view of the Runs page.
-      [
-        APP_ROUTES.AUTOMATION.SCHEDULED,
-        `${APP_ROUTES.AUTOMATION.RUNS}?view=schedules`,
-      ],
-      [
-        `${APP_ROUTES.AGENT.ROOT}/scheduled`,
-        `${APP_ROUTES.AUTOMATION.RUNS}?view=schedules`,
-      ],
-    ].map(([source, destination]) => ({
-      source: createBrandAppRoute(GUARDED_ORG_SLUG, ':brandSlug', source),
-      destination: createBrandAppRoute(':orgSlug', ':brandSlug', destination),
+      ),
       permanent: true,
-    })),
+    },
     // Platform admin home is Overview. Bare `/admin` permanently redirects here.
     {
       destination: APP_ROUTES.ADMIN.OVERVIEW.ROOT,
