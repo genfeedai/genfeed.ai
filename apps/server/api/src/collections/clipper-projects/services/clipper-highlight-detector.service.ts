@@ -108,7 +108,7 @@ function buildBrandContextPromptBlock(
   if (lines.length === 0) {
     return '';
   }
-  return `\nChannel editorial criteria (every clip must fit this channel and pass the first-line test—never open on a dangling "and/but/because/so" without context):\n${lines.map((line) => `- ${line}`).join('\n')}\n`;
+  return `\nChannel context (use it to rank the clips and word their titles; never leave out a clip because its subject is outside this channel). Prefer clips whose first line does not open on a dangling "and/but/because/so":\n${lines.map((line) => `- ${line}`).join('\n')}\n`;
 }
 
 @Traced()
@@ -135,87 +135,41 @@ export class ClipperHighlightDetector {
     maxClips: number,
     options: ClipperHighlightDetectionOptions = {},
   ): Promise<HighlightResult[]> {
-    const formattedTranscript = segments
-      .map((seg) => {
-        const mins = Math.floor(seg.start / 60);
-        const secs = Math.floor(seg.start % 60);
-        const endMins = Math.floor(seg.end / 60);
-        const endSecs = Math.floor(seg.end % 60);
-        return `[${mins}:${String(secs).padStart(2, '0')} - ${endMins}:${String(endSecs).padStart(2, '0')}] ${seg.text}`;
-      })
-      .join('\n');
-
-    const brandBlock = buildBrandContextPromptBlock(options.brandContext);
-    const userPrompt = `Analyze this transcript and find the ${maxClips} best clips between 15-90 seconds long.${brandBlock}
-
-Transcript with timestamps:
-${formattedTranscript}
-
-Select clips with the highest virality scores for the highlights field.`;
-
-    const openRouterApiKey = this.configService.get('OPENROUTER_API_KEY') || '';
-
     try {
-      const messages = [
-        { content: HIGHLIGHT_SYSTEM_PROMPT, role: 'system' },
-        { content: userPrompt, role: 'user' },
-      ];
-      const result = await runStructuredCompletion({
-        schema: createLenientClipperHighlightDetectionSchema((dropped) =>
-          this.logger.warn(`${this.logContext} dropped invalid highlights`, {
-            code: 'clip_highlight_items_dropped',
-            dropped,
-            droppedCount: dropped.length,
-          }),
-        ),
-        schemaName: CLIPPER_HIGHLIGHT_DETECTION_SCHEMA_NAME,
-        attempt: async (repair) => {
-          const response = await firstValueFrom(
-            this.httpService.post(
-              this.openRouterUrl,
-              {
-                max_tokens: 4096,
-                messages: repair
-                  ? [
-                      ...messages,
-                      { role: 'assistant', content: repair.previousRaw },
-                      { role: 'user', content: repair.instruction },
-                    ]
-                  : messages,
-                model: options.model ?? LLM_DEFAULTS.highlighted,
-                provider: OPENROUTER_FIRST_PARTY_PROVIDER_POLICY,
-                response_format: buildStructuredResponseFormat(
-                  CLIPPER_HIGHLIGHT_DETECTION_SCHEMA_NAME,
-                  toStructuredJsonSchema(clipperHighlightDetectionSchema),
-                ),
-                stream: false,
-                temperature: 0.3,
-              },
-              {
-                headers: {
-                  Authorization: `Bearer ${openRouterApiKey}`,
-                  'Content-Type': 'application/json',
-                  'HTTP-Referer': 'https://genfeed.ai',
-                  'X-Title': 'Genfeed AI Clip Factory',
-                },
-                timeout: 60_000,
-              },
-            ),
-          );
-          return response.data?.choices?.[0]?.message?.content ?? '';
-        },
-      });
-      const highlights = result.highlights
-        .sort((a, b) => b.virality_score - a.virality_score)
-        .slice(0, maxClips);
-      if (highlights.length === 0 && options.fallback === 'deterministic') {
-        this.logger.warn(`${this.logContext} using deterministic fallback`, {
-          code: 'clip_highlight_empty_result',
+      const brandBlock = buildBrandContextPromptBlock(options.brandContext);
+      let highlights = await this.requestHighlights(
+        segments,
+        maxClips,
+        brandBlock,
+        options.model,
+      );
+      if (highlights.length === 0 && brandBlock) {
+        // The channel may only rank clips. When it left none, ask without it.
+        this.logger.warn(`${this.logContext} found no highlights for brand`, {
+          code: 'clip_highlight_empty_for_brand',
+          segmentCount: segments.length,
         });
+        highlights = await this.requestHighlights(
+          segments,
+          maxClips,
+          '',
+          options.model,
+        );
       }
-      return highlights.length > 0 || options.fallback !== 'deterministic'
-        ? highlights
-        : this.buildDeterministicFallback(segments, maxClips);
+      if (highlights.length > 0) {
+        return highlights;
+      }
+      const isFallback = options.fallback === 'deterministic';
+      this.logger.warn(
+        `${this.logContext} ${isFallback ? 'using deterministic fallback' : 'found no highlights'}`,
+        {
+          code: 'clip_highlight_empty_result',
+          segmentCount: segments.length,
+        },
+      );
+      return isFallback
+        ? this.buildDeterministicFallback(segments, maxClips)
+        : [];
     } catch (error) {
       if (options.fallback !== 'deterministic') {
         throw error;
@@ -228,6 +182,85 @@ Select clips with the highest virality scores for the highlights field.`;
       });
       return this.buildDeterministicFallback(segments, maxClips);
     }
+  }
+
+  private async requestHighlights(
+    segments: TranscriptSegment[],
+    maxClips: number,
+    brandBlock: string,
+    model: string | undefined,
+  ): Promise<HighlightResult[]> {
+    const formattedTranscript = segments
+      .map((seg) => {
+        const mins = Math.floor(seg.start / 60);
+        const secs = Math.floor(seg.start % 60);
+        const endMins = Math.floor(seg.end / 60);
+        const endSecs = Math.floor(seg.end % 60);
+        return `[${mins}:${String(secs).padStart(2, '0')} - ${endMins}:${String(endSecs).padStart(2, '0')}] ${seg.text}`;
+      })
+      .join('\n');
+
+    const userPrompt = `Analyze this transcript and find the ${maxClips} best clips between 15-90 seconds long.${brandBlock}
+
+Transcript with timestamps:
+${formattedTranscript}
+
+Select clips with the highest virality scores for the highlights field.`;
+
+    const openRouterApiKey = this.configService.get('OPENROUTER_API_KEY') || '';
+
+    const messages = [
+      { content: HIGHLIGHT_SYSTEM_PROMPT, role: 'system' },
+      { content: userPrompt, role: 'user' },
+    ];
+    const result = await runStructuredCompletion({
+      schema: createLenientClipperHighlightDetectionSchema((dropped) =>
+        this.logger.warn(`${this.logContext} dropped invalid highlights`, {
+          code: 'clip_highlight_items_dropped',
+          dropped,
+          droppedCount: dropped.length,
+        }),
+      ),
+      schemaName: CLIPPER_HIGHLIGHT_DETECTION_SCHEMA_NAME,
+      attempt: async (repair) => {
+        const response = await firstValueFrom(
+          this.httpService.post(
+            this.openRouterUrl,
+            {
+              max_tokens: 4096,
+              messages: repair
+                ? [
+                    ...messages,
+                    { role: 'assistant', content: repair.previousRaw },
+                    { role: 'user', content: repair.instruction },
+                  ]
+                : messages,
+              model: model ?? LLM_DEFAULTS.highlighted,
+              provider: OPENROUTER_FIRST_PARTY_PROVIDER_POLICY,
+              response_format: buildStructuredResponseFormat(
+                CLIPPER_HIGHLIGHT_DETECTION_SCHEMA_NAME,
+                toStructuredJsonSchema(clipperHighlightDetectionSchema),
+              ),
+              stream: false,
+              temperature: 0.3,
+            },
+            {
+              headers: {
+                Authorization: `Bearer ${openRouterApiKey}`,
+                'Content-Type': 'application/json',
+                'HTTP-Referer': 'https://genfeed.ai',
+                'X-Title': 'Genfeed AI Clip Factory',
+              },
+              timeout: 60_000,
+            },
+          ),
+        );
+        return response.data?.choices?.[0]?.message?.content ?? '';
+      },
+    });
+    return result.highlights
+      .sort((a, b) => b.virality_score - a.virality_score)
+      .slice(0, maxClips);
   }
 
   private buildDeterministicFallback(

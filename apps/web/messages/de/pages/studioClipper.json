@@ -137,6 +137,7 @@
   "title": "Clipper",
   "clipper": "Clipper",
   "reviewHighlights": "Highlights prüfen",
+  "noHighlightsFound": "In diesem Video wurden keine Momente für Clips gefunden. Starte ein neues Projekt mit einem anderen Video oder einem niedrigeren Mindestwert.",
   "avatarConfiguration": "Avatar-Konfiguration",
   "avatarId": "Avatar-ID",
   "voiceId": "Stimmen-ID",
