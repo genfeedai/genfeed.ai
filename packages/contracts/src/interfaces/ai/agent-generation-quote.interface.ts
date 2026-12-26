@@ -81,6 +81,8 @@ export enum AgentGenerationQuoteUnavailableReason {
 }
 
 export interface AgentGenerationQuote {
+  estimatedCredits?: number;
+  maximumCredits?: number;
   /** `null` when unavailable; generation requires an available finite quote. */
   credits: number | null;
   isAvailable: boolean;

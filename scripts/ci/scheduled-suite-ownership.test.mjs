@@ -54,10 +54,21 @@ const LEARNING_SPECS = [
 const LEARNING_FAMILY = 'learning-runtime';
 
 function parseWorkflow(name) {
-  const lines = readFileSync(
-    path.join(WORKFLOWS_DIRECTORY, name),
-    'utf8',
-  ).split('\n');
+  const source = readFileSync(path.join(WORKFLOWS_DIRECTORY, name), 'utf8');
+  const lines = source.split('\n');
+  // A suite can live in a local action, so its lines belong to the workflow.
+  const actionLines = [
+    ...new Set(
+      [...source.matchAll(/uses: \.\/(\.github\/actions\/[\w-]+)/g)].map(
+        (match) => match[1],
+      ),
+    ),
+  ].flatMap((directory) =>
+    readFileSync(
+      path.join(WORKFLOWS_DIRECTORY, '../..', directory, 'action.yml'),
+      'utf8',
+    ).split('\n'),
+  );
   const topLevel = (key) => lines.findIndex((line) => line.startsWith(key));
   const blockEnd = (start) => {
     let end = start + 1;
@@ -72,7 +83,7 @@ function parseWorkflow(name) {
     jobsStart < 0 ? [] : lines.slice(jobsStart + 1, blockEnd(jobsStart));
   return {
     name,
-    lines,
+    lines: [...lines, ...actionLines],
     isScheduled: onLines.some((line) => /^ {2}schedule:\s*$/.test(line)),
     crons: onLines
       .map((line) => line.match(/^\s+- cron:\s*["']([^"']+)["']/)?.[1])

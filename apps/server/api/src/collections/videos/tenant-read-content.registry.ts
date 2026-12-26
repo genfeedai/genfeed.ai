@@ -56,14 +56,12 @@ import { VideosController } from '@api/collections/videos/controllers/videos.con
 import { VisualProjectsController } from '@api/collections/visual-projects/controllers/visual-projects.controller';
 import { AdsResearchController } from '@api/endpoints/ads-research/ads-research.controller';
 import { CostReportingController } from '@api/endpoints/cost-reporting/cost-reporting.controller';
-import { FacebookController } from '@api/services/integrations/facebook/controllers/facebook.controller';
 import { GoogleAdsController } from '@api/services/integrations/google-ads/controllers/google-ads.controller';
 import { GoogleSearchConsoleController } from '@api/services/integrations/google-search-console/controllers/google-search-console.controller';
 import { MetaAdsController } from '@api/services/integrations/meta-ads/controllers/meta-ads.controller';
 import { MetaAdsBulkController } from '@api/services/integrations/meta-ads/controllers/meta-ads-bulk.controller';
 import { MetaAdsOptimizationController } from '@api/services/integrations/meta-ads/controllers/meta-ads-optimization.controller';
 import { UnipileController } from '@api/services/integrations/unipile/controllers/unipile.controller';
-import { WhatsappController } from '@api/services/integrations/whatsapp/controllers/whatsapp.controller';
 import { SyncController } from '@api/services/sync/sync.controller';
 
 export const TENANT_READ_CONTENT_ROUTES = [
@@ -548,12 +546,6 @@ export const TENANT_READ_CONTENT_ROUTES = [
     policy: 'selected',
   },
   {
-    controller: FacebookController,
-    handler: 'getUserPages',
-    route: '/v1/services/facebook/pages',
-    policy: 'selected',
-  },
-  {
     controller: GoogleAdsController,
     handler: 'getAdGroupInsights',
     route: '/v1/services/google-ads/ad-groups/{id}/insights',
@@ -707,12 +699,6 @@ export const TENANT_READ_CONTENT_ROUTES = [
     controller: UnipileController,
     handler: 'status',
     route: '/v1/services/unipile/status',
-    policy: 'selected',
-  },
-  {
-    controller: WhatsappController,
-    handler: 'getMessageStatus',
-    route: '/v1/services/whatsapp/status/{messageSid}',
     policy: 'selected',
   },
   {

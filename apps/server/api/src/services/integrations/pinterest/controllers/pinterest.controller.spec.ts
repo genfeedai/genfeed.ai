@@ -11,8 +11,6 @@ describe('PinterestController', () => {
     createPin: vi.fn(),
     exchangeCodeForToken: vi.fn(),
     generateAuthUrl: vi.fn().mockReturnValue('url'),
-    getPinAnalytics: vi.fn(),
-    searchPins: vi.fn(),
   } as unknown as PinterestService;
   const loggerMock = createMockLogger();
   const brandsServiceMock = {

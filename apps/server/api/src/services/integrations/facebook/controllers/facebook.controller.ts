@@ -10,20 +10,14 @@ import {
   claimOAuthVerifyCredential,
   verifiedOAuthState,
 } from '@api/collections/credentials/utils/oauth-verify-claim.util';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
-import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
-import {
-  FacebookCreatePostDto,
-  FacebookSchedulePostDto,
-} from '@api/services/integrations/facebook/dto/facebook-post.dto';
 import { SelectFacebookPagesDto } from '@api/services/integrations/facebook/dto/select-facebook-pages.dto';
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
 import { FacebookPageConnectionService } from '@api/services/integrations/facebook/services/facebook-page-connection.service';
@@ -47,7 +41,6 @@ import {
   HttpStatus,
   Param,
   Post,
-  Query,
   Req,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -272,117 +265,5 @@ export class FacebookController {
     return serializeCollection(request, CredentialSerializer, {
       docs: connected,
     });
-  }
-
-  @TenantReadPolicy('selected')
-  @Get('pages')
-  async getUserPages(@CurrentUser() user: User) {
-    const readScope = resolveTenantReadScope(user);
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.loggerService.log(`${url} started`);
-
-    const pages = await this.facebookService.getUserPages(
-      readScope.organizationId,
-      readScope.brandId ?? '',
-    );
-
-    return { pages };
-  }
-
-  @Post('post')
-  @RequiredScopes(ApiKeyScope.ADMIN)
-  async createPost(
-    @CurrentUser() _user: User,
-    @Body() body: FacebookCreatePostDto,
-  ) {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.loggerService.log(`${url} started`);
-
-    const { pageId, pageAccessToken, message, mediaUrl, mediaType } = body;
-
-    let postId: string;
-
-    if (mediaUrl && mediaType === 'image') {
-      postId = await this.facebookService.uploadImage(
-        pageId,
-        pageAccessToken,
-        mediaUrl,
-        message,
-      );
-    } else if (mediaUrl && mediaType === 'video') {
-      postId = await this.facebookService.uploadVideo(
-        pageId,
-        pageAccessToken,
-        mediaUrl,
-        message,
-        message,
-      );
-    } else {
-      postId = await this.facebookService.createTextPost(
-        pageId,
-        pageAccessToken,
-        message,
-      );
-    }
-
-    return { postId };
-  }
-
-  @Post('schedule')
-  @RequiredScopes(ApiKeyScope.ADMIN)
-  async schedulePost(
-    @CurrentUser() _user: User,
-    @Body() body: FacebookSchedulePostDto,
-  ) {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.loggerService.log(`${url} started`);
-
-    const {
-      pageId,
-      pageAccessToken,
-      message,
-      scheduledTime,
-      mediaUrl,
-      mediaType,
-    } = body;
-
-    const scheduledPublishTime = Math.floor(
-      new Date(scheduledTime).getTime() / 1000,
-    );
-
-    const postId = await this.facebookService.schedulePost(
-      pageId,
-      pageAccessToken,
-      message,
-      scheduledPublishTime,
-      mediaUrl,
-      mediaType,
-    );
-
-    return { postId };
-  }
-
-  @AssignedBrandsOnly()
-  @Get(':facebookId/analytics')
-  async getPostAnalytics(
-    @CurrentUser() _user: User,
-    @Param('facebookId') facebookId: string,
-    @Query('accessToken') accessToken: string,
-    @Query('mediaType') mediaType?: string,
-  ) {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.loggerService.log(`${url} started`);
-
-    const analytics =
-      mediaType === 'video'
-        ? await this.facebookService.getPostAnalytics(
-            facebookId,
-            accessToken,
-            undefined,
-            true,
-          )
-        : await this.facebookService.getPostAnalytics(facebookId, accessToken);
-
-    return analytics;
   }
 }

@@ -64,10 +64,6 @@ vi.mock('discord.js', () => {
   };
 });
 
-vi.mock('rxjs', () => ({
-  firstValueFrom: vi.fn(),
-}));
-
 vi.mock('@genfeedai/integrations', async (importOriginal) => ({
   // The real base class: its lifecycle is what these managers run on.
   ...(await importOriginal<typeof import('@genfeedai/integrations')>()),
@@ -85,7 +81,6 @@ vi.mock('@genfeedai/integrations', async (importOriginal) => ({
   extractWorkflowOutputsFromExecution: vi.fn().mockReturnValue([]),
 }));
 
-import { firstValueFrom } from 'rxjs';
 import { DiscordBotManager } from './discord-bot-manager.service';
 
 const mockConfigService = {
@@ -128,73 +123,6 @@ const mockIntegration = {
   status: 'ACTIVE' as const,
   updatedAt: new Date(),
 };
-
-describe('DiscordBotManager', () => {
-  let manager: DiscordBotManager;
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-    (firstValueFrom as ReturnType<typeof vi.fn>).mockResolvedValue({
-      data: [],
-    });
-    manager = createManager();
-  });
-
-  it('should initialize and subscribe to redis events', async () => {
-    await manager.initialize();
-    expect(mockRedisService.subscribe).toHaveBeenCalled();
-  });
-
-  it('should fetch active integrations during init', async () => {
-    await manager.initialize();
-    // BotInternalApiClient.fetchActiveIntegrations is called internally;
-    // firstValueFrom is no longer invoked directly by the manager.
-    expect(mockRedisService.subscribe).toHaveBeenCalled();
-    expect(manager.getActiveCount()).toBe(0);
-  });
-
-  it('should return 0 active bots initially', () => {
-    expect(manager.getActiveCount()).toBe(0);
-  });
-
-  it('should create a bot instance with discord client', async () => {
-    const instance = await manager.createBotInstance(mockIntegration);
-    expect(instance).toHaveProperty('client');
-    expect(instance).toHaveProperty('id', 'int-1');
-    expect(instance).toHaveProperty('orgId', 'org-1');
-  });
-
-  it('should destroy bot instance without throwing', async () => {
-    const instance = await manager.createBotInstance(mockIntegration);
-    await expect(manager.destroyBotInstance(instance)).resolves.not.toThrow();
-  });
-
-  it('should shutdown and clear bots', async () => {
-    await manager.shutdown();
-    expect(manager.getActiveCount()).toBe(0);
-  });
-
-  it('should handle empty integrations array from API', async () => {
-    (firstValueFrom as ReturnType<typeof vi.fn>).mockResolvedValue({
-      data: [],
-    });
-    await manager.initialize();
-    expect(manager.getActiveCount()).toBe(0);
-  });
-
-  it('should handle API failure during fetchActiveIntegrations gracefully', async () => {
-    (firstValueFrom as ReturnType<typeof vi.fn>).mockRejectedValue(
-      new Error('ECONNREFUSED'),
-    );
-    await manager.initialize();
-    expect(manager.getActiveCount()).toBe(0);
-  });
-
-  it('should sendToChannel return null when no bot found', async () => {
-    const result = await manager.sendToChannel('unknown-org', 'ch-1', 'hello');
-    expect(result).toBeNull();
-  });
-});
 
 describe('Discord agent report reviews', () => {
   const token = 'b'.repeat(32);

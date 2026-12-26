@@ -93,45 +93,6 @@ export class OpusProService {
     }
   }
 
-  public async getVideoStatus(
-    videoId: string,
-    _organizationId?: string,
-    _userId?: string,
-  ): Promise<{
-    status: string;
-    videoUrl?: string;
-    progress?: number;
-    error?: string;
-  }> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      this.loggerService.log(`${url} started`, { videoId });
-
-      const apiKey = this.getApiKey();
-
-      const res = await firstValueFrom(
-        this.httpService.get(`${this.endpoint}/v1/video/${videoId}`, {
-          headers: this.getHeaders(apiKey),
-        }),
-      );
-
-      if (res.status !== 200) {
-        throw new Error('Opus Pro API returned non-200 status');
-      }
-
-      return {
-        error: res.data?.error,
-        progress: res.data?.progress,
-        status: res.data?.status,
-        videoUrl: res.data?.videoUrl || res.data?.video_url,
-      };
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} error`, error);
-      throw error;
-    }
-  }
-
   public async getTemplates(
     _organizationId?: string,
     _userId?: string,

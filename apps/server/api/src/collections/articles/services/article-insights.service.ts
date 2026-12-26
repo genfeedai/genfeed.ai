@@ -53,7 +53,6 @@ export class ArticleInsightsService {
 
   async analyzeVirality(
     articleId: string,
-    userId: string,
     organizationId: string,
     findArticle: ArticleFinder,
     patchArticle: ArticlePatcher,
@@ -66,7 +65,7 @@ export class ArticleInsightsService {
 
       const article = await findArticle({
         id: articleId,
-        OR: [{ userId }, { organizationId }],
+        organizationId,
         isDeleted: false,
       });
       if (!article) {

@@ -25,6 +25,7 @@ export type ModelBrandIconKey =
   | 'minimax'
   | 'moonshot'
   | 'openai'
+  | 'openrouter'
   | 'pruna'
   | 'qwen'
   | 'replicate'
@@ -85,6 +86,7 @@ export const MODEL_BRANDS: Record<string, ModelBrandConfig> = {
   minimax: { color: '#F97316', iconKey: 'minimax', label: 'MiniMax' },
   moonshotai: { color: '#16A34A', iconKey: 'moonshot', label: 'Moonshot' },
   openai: { color: '#10A37F', iconKey: 'openai', label: 'OpenAI' },
+  openrouter: { color: '#8B5CF6', iconKey: 'openrouter', label: 'OpenRouter' },
   prunaai: { color: '#10B981', iconKey: 'pruna', label: 'Pruna' },
   qwen: { color: '#6366F1', iconKey: 'qwen', label: 'Qwen' },
   replicate: { color: '#D97706', iconKey: 'replicate', label: 'Replicate' },

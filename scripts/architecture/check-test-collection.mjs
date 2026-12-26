@@ -89,9 +89,10 @@ const PACKAGE_JSON_NAME = 'package.json';
 
 /**
  * Reviewed extras that are not Vitest configs. Each entry is a collector the
- * repository actually runs in CI or a package script.
+ * repository actually runs in CI or a package script. One with a `command`
+ * counts only while a workflow or package script still contains it.
  *
- * @type {Array<{ id: string, root: string, includes: string[], excludes?: string[] }>}
+ * @type {Array<{ id: string, root: string, includes: string[], excludes?: string[], command?: string }>}
  */
 export const STATIC_COLLECTORS = [
   {
@@ -108,6 +109,25 @@ export const STATIC_COLLECTORS = [
     id: 'desktop-bun-test',
     root: 'apps/desktop',
     includes: ['src/**/*.test.ts'],
+  },
+  {
+    id: 'deploy-scripts-bun-test',
+    root: 'scripts/deploy/hosted-saas',
+    includes: ['*.test.ts'],
+    command: 'bun run test:deploy-scripts',
+  },
+  {
+    id: 'brand-fixtures-node-test',
+    root: 'apps/server/api/src/services/brand-validation/fixtures',
+    includes: ['generate-fixtures.test.mjs'],
+    command:
+      'node --test apps/server/api/src/services/brand-validation/fixtures/generate-fixtures.test.mjs',
+  },
+  {
+    id: 'playwright-readme-capture',
+    root: 'playwright/e2e/readme',
+    includes: ['capture-readme-assets.spec.ts'],
+    command: 'bun run scripts/capture-readme-assets.ts',
   },
 ];
 
@@ -603,10 +623,16 @@ export function loadVitestCollectors(rootDir) {
   const configFiles = listVitestConfigFiles(rootDir);
   const referenced = listReferencedVitestConfigFiles(rootDir, configFiles);
 
+  // A config with `projects` runs those projects and no files of its own.
+  // Giving it the default include would mark every test in the repo collected.
   return configFiles
     .filter((configFile) => referenced.has(configFile))
-    .map((configFile) => {
-      const source = readFileSync(path.join(rootDir, configFile), 'utf8');
+    .map((configFile) => ({
+      configFile,
+      source: readFileSync(path.join(rootDir, configFile), 'utf8'),
+    }))
+    .filter(({ source }) => !VITEST_PROJECTS_KEY_PATTERN.test(source))
+    .map(({ configFile, source }) => {
       const globs = extractVitestTestGlobs(source);
       return {
         id: configFile,
@@ -618,11 +644,27 @@ export function loadVitestCollectors(rootDir) {
 }
 
 /**
+ * @param {string} rootDir
+ * @param {typeof STATIC_COLLECTORS} [collectors]
+ * @returns {typeof STATIC_COLLECTORS}
+ */
+export function loadStaticCollectors(rootDir, collectors = STATIC_COLLECTORS) {
+  const commands = listExecutableRunnerCommands(rootDir);
+  return collectors.filter(
+    ({ command }) =>
+      !command || commands.some(({ text }) => text.includes(command)),
+  );
+}
+
+/**
  * @param {string} [rootDir]
  * @returns {{ file: string, collectors: string[] }[]}
  */
 export function findUncollectedTestFiles(rootDir = REPOSITORY_ROOT) {
-  const collectors = [...loadVitestCollectors(rootDir), ...STATIC_COLLECTORS];
+  const collectors = [
+    ...loadVitestCollectors(rootDir),
+    ...loadStaticCollectors(rootDir),
+  ];
   const files = listTestFiles(rootDir);
 
   return files

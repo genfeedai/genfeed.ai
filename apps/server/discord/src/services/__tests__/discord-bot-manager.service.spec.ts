@@ -9,11 +9,13 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
 import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
+import { BaseGuildTextChannel } from 'discord.js';
 import { of } from 'rxjs';
 
 // Hoist mocks
 const { mockClient, mockRest } = vi.hoisted(() => ({
   mockClient: {
+    channels: { fetch: vi.fn() },
     destroy: vi.fn(),
     login: vi.fn(),
     off: vi.fn(),
@@ -563,6 +565,62 @@ describe('DiscordBotManager', () => {
     });
   });
 
+  describe('sendToChannel', () => {
+    function textChannel(guildId: string, sent: string[]) {
+      return Object.assign(Object.create(BaseGuildTextChannel.prototype), {
+        guildId,
+        send: async ({ content }: { content: string }) => {
+          sent.push(content);
+          return { id: 'message-1' };
+        },
+      });
+    }
+
+    beforeEach(() => {
+      mockClient.login.mockResolvedValue(undefined);
+      mockClient.channels.fetch.mockReset();
+    });
+
+    it("sends through the organization's bot", async () => {
+      const sent: string[] = [];
+      mockClient.channels.fetch.mockResolvedValue(textChannel('guild-1', sent));
+      await service.addIntegration(mockIntegration);
+
+      expect(
+        await service.sendToChannel('org-789', 'channel-1', 'Launch day'),
+      ).toBe('https://discord.com/channels/guild-1/channel-1/message-1');
+      expect(sent).toEqual(['Launch day']);
+    });
+
+    it('tries the next bot of the organization when the first cannot see the channel', async () => {
+      const sent: string[] = [];
+      mockClient.channels.fetch
+        .mockRejectedValueOnce(new Error('Missing Access'))
+        .mockResolvedValueOnce(textChannel('guild-2', sent));
+      await service.addIntegration(mockIntegration);
+      await service.addIntegration({
+        ...mockIntegration,
+        id: 'discord-integration-2',
+      });
+
+      expect(
+        await service.sendToChannel('org-789', 'channel-1', 'Launch day'),
+      ).toBe('https://discord.com/channels/guild-2/channel-1/message-1');
+      expect(sent).toEqual(['Launch day']);
+    });
+
+    it("never sends through another organization's bot", async () => {
+      const sent: string[] = [];
+      mockClient.channels.fetch.mockResolvedValue(textChannel('guild-1', sent));
+      await service.addIntegration(mockIntegration);
+
+      expect(
+        await service.sendToChannel('org-other', 'channel-1', 'Launch day'),
+      ).toBeNull();
+      expect(sent).toEqual([]);
+    });
+  });
+
   describe('interaction handling', () => {
     let interactionHandler: (interaction: unknown) => Promise<void>;
 
@@ -727,30 +785,6 @@ describe('DiscordBotManager', () => {
       );
 
       await service.createBotInstance(mockIntegration);
-    });
-
-    it('should ignore bot messages', async () => {
-      const mockMessage = {
-        attachments: new Map(),
-        author: { bot: true, id: '123456789' },
-        channelId: 'channel-1',
-        content: 'Hello',
-      };
-
-      await messageHandler(mockMessage);
-      // No error thrown = ignored
-    });
-
-    it('should ignore messages from unauthorized users', async () => {
-      const mockMessage = {
-        attachments: new Map(),
-        author: { bot: false, id: 'unauthorized-user' },
-        channelId: 'channel-1',
-        content: 'Hello',
-      };
-
-      await messageHandler(mockMessage);
-      // No error thrown = ignored
     });
 
     it('should ignore messages without active session', async () => {

@@ -1,15 +1,18 @@
 import {
   DEFAULT_MODEL_CHOICE_TYPES,
   type GenerationChoiceType,
+  isSavedChoice,
   isWritingChoiceType,
   readSavedChoice,
   resolveWritingChoiceModelKey,
   toSavedChoice,
 } from '@genfeedai/contracts/constants';
-import type { IFieldOption } from '@genfeedai/contracts/interfaces';
 import { getModelChoiceRows } from '@ui/dropdowns/model-selector/model-selector.utils';
 import { useTranslations } from 'next-intl';
-import type { DefaultModelChoiceScope } from '@/features/models/props/default-model-choices.props';
+import type {
+  DefaultModelChoiceOption,
+  DefaultModelChoiceScope,
+} from '@/features/models/props/default-model-choices.props';
 
 function getChoiceType(field: string): GenerationChoiceType | undefined {
   return Object.entries(DEFAULT_MODEL_CHOICE_TYPES).find(
@@ -19,8 +22,14 @@ function getChoiceType(field: string): GenerationChoiceType | undefined {
 
 /** The results a default-model setting can be saved as, named for its menu. */
 export function useDefaultModelChoices(): {
-  getChoiceOptions: (scope: DefaultModelChoiceScope) => IFieldOption[];
+  getChoiceOptions: (
+    scope: DefaultModelChoiceScope,
+  ) => DefaultModelChoiceOption[];
   getSavedLabel: (
+    scope: DefaultModelChoiceScope,
+    savedKey: string,
+  ) => string | undefined;
+  getSavedModelKey: (
     scope: DefaultModelChoiceScope,
     savedKey: string,
   ) => string | undefined;
@@ -31,7 +40,7 @@ export function useDefaultModelChoices(): {
     field,
     models = [],
     options,
-  }: DefaultModelChoiceScope): IFieldOption[] => {
+  }: DefaultModelChoiceScope): DefaultModelChoiceOption[] => {
     const type = getChoiceType(field);
     if (!type) {
       return [];
@@ -49,11 +58,12 @@ export function useDefaultModelChoices(): {
             ({ value }) => value === resolveWritingChoiceModelKey(id),
           ),
       )
-      .map(({ id, modelLabel }) => ({
+      .map(({ id, modelKey, modelLabel }) => ({
         label: translate('savedChoice', {
           choice: translate(`names.${id}`),
           model: modelLabel,
         }),
+        modelKey,
         value: toSavedChoice(id),
       }));
   };
@@ -71,5 +81,15 @@ export function useDefaultModelChoices(): {
     return listed?.label ?? (choiceId && translate(`names.${choiceId}`));
   };
 
-  return { getChoiceOptions, getSavedLabel };
+  /** The model behind a saved result, or the saved model itself. */
+  const getSavedModelKey = (
+    scope: DefaultModelChoiceScope,
+    savedKey: string,
+  ): string | undefined =>
+    isSavedChoice(savedKey)
+      ? getChoiceOptions(scope).find(({ value }) => value === savedKey)
+          ?.modelKey
+      : savedKey || undefined;
+
+  return { getChoiceOptions, getSavedLabel, getSavedModelKey };
 }

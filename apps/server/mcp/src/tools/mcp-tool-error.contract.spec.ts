@@ -12,6 +12,7 @@ import {
   approvalPendingToolResult,
   classifyMcpToolFailure,
   confirmationRequiredToolResult,
+  generateApprovalCostEstimate,
   isInsufficientCreditsFailure,
   isMcpToolRefusal,
   type McpToolError,
@@ -442,6 +443,31 @@ describe('MCP tool error contract', () => {
     expect(result.structuredContent).not.toHaveProperty('nextStepUrl');
   });
 
+  it('reports only the confirmed maximum in approval text', () => {
+    const pricingSummary = 'Up to 174 credits. Unused credits are returned.';
+    const approval = {
+      id: 'apr-1',
+      toolName: 'generate',
+      status: 'PENDING' as const,
+      generationQuote: {
+        modelKey: 'model',
+        isAvailable: true,
+        credits: 174,
+        maximumCredits: 174,
+        pricingSummary,
+      },
+    };
+    const result = approvalPendingToolResult(
+      approval,
+      generateApprovalCostEstimate(approval, { type: 'video' }),
+    );
+    expect(result.structuredContent).toMatchObject({
+      maximumCredits: 174,
+      pricingSummary,
+    });
+    expect(result.structuredContent.message).toContain(pricingSummary);
+    expect(result.structuredContent.message).not.toContain('Estimated cost');
+  });
   it('reports a zero estimate when the caller supplies one', () => {
     const result = approvalPendingToolResult(
       {

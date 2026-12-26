@@ -456,7 +456,6 @@ export class ArticlesService
             organizationId,
             publishedAtFromDto: updateArticleDto.publishedAt,
             updateData,
-            userId,
           },
         );
       }
@@ -772,7 +771,7 @@ export class ArticlesService
   ): Promise<ArticleExistingReviewContext> {
     const article = await this.findOne({
       id: articleId,
-      OR: [{ userId }, { organizationId }],
+      organizationId,
     });
 
     if (!article) {
@@ -872,9 +871,7 @@ export class ArticlesService
    */
   async convertToTwitterThread(
     articleId: string,
-    userId: string,
     organizationId: string,
-    _brandId: string,
   ): Promise<TwitterThreadResponse> {
     if (!this.articlesContentService) {
       throw new Error('ArticlesContentService not available');
@@ -882,7 +879,7 @@ export class ArticlesService
 
     const article = await this.findOne({
       id: articleId,
-      OR: [{ userId }, { organizationId }],
+      organizationId,
     });
 
     if (!article) {
@@ -898,14 +895,11 @@ export class ArticlesService
   /** Analyze article virality potential using AI */
   analyzeVirality(
     articleId: string,
-    userId: string,
     organizationId: string,
-    _brandId: string,
     byokApiKeyOverride?: string,
   ): Promise<ViralityAnalysisResponse> {
     return this.articleInsightsService.analyzeVirality(
       articleId,
-      userId,
       organizationId,
       (criteria) => this.findOne(criteria),
       (id, updates) => this.patch(id, updates),

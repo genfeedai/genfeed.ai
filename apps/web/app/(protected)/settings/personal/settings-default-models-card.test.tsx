@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { expectModelLogo } from '@app-tests/model-logo.helpers';
 import { resolveWritingChoiceModelKey } from '@genfeedai/contracts/constants';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -110,6 +111,18 @@ describe('SettingsDefaultModelsCard', () => {
 
     await pick('Image', 'HD, now Large One');
     expect(onChange).toHaveBeenCalledWith({ defaultImageModel: 'choice:hd' });
+  });
+
+  it('shows the maker logo of a saved model in the control and the list', async () => {
+    renderCard({ defaultVoiceModel: 'elevenlabs/eleven_v4' });
+
+    const control = screen.getByRole('combobox', { name: 'Voice' });
+    expectModelLogo(control, 'elevenlabs');
+    fireEvent.click(control);
+    expectModelLogo(
+      await screen.findByRole('option', { name: 'Speech' }),
+      'elevenlabs',
+    );
   });
 
   it('offers only the writing results whose model this organization uses', () => {

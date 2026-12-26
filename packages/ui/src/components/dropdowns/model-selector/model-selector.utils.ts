@@ -451,7 +451,9 @@ export function getModelChoiceRows({
     return GENERATION_CHOICE_IDS[type].flatMap((id) => {
       const modelKey = resolveWritingChoiceModelKey(id);
       const pin = SYSTEM_MODEL_PINS.find((item) => item.modelKey === modelKey);
-      return pin ? [{ id, modelLabel: pin.modelLabel }] : [];
+      return pin
+        ? [{ id, modelKey: pin.modelKey, modelLabel: pin.modelLabel }]
+        : [];
     });
   }
   if (!isModelChoiceType(type)) {
@@ -460,11 +462,12 @@ export function getModelChoiceRows({
   return resolveGenerationChoices(type, models, { hasImageInput }).map(
     ({ id, model }) =>
       isTextChoiceType(type)
-        ? { id, modelLabel: model.label }
+        ? { id, modelKey: model.key, modelLabel: model.label }
         : {
             costLabel: formatModelCostLabel(model),
             id,
             lockReason: getModelCreditLockReason(model.cost, creditsAvailable),
+            modelKey: model.key,
             modelLabel: model.label,
           },
   );

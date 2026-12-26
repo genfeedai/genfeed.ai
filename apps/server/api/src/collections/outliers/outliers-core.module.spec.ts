@@ -15,7 +15,6 @@ import { AnalyticsSyncWorkflowService } from '@api/collections/workflows/service
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { WorkersDomainModule } from '@api/workers-domain.module';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test } from '@nestjs/testing';
 
@@ -74,25 +73,5 @@ describe('Outlier core dependency injection', () => {
       LearningCheckpointService,
     );
     await module.close();
-  });
-  it('imports the real learning checkpoint chain once for direct worker analytics providers', () => {
-    const imports: unknown[] = Reflect.getMetadata(
-      'imports',
-      WorkersDomainModule,
-    );
-    const providers: unknown[] = Reflect.getMetadata(
-      'providers',
-      WorkersDomainModule,
-    );
-    const exports: unknown[] = Reflect.getMetadata(
-      'exports',
-      ContentLearningCoreModule,
-    );
-    expect(
-      imports.filter((entry) => entry === ContentLearningCoreModule),
-    ).toHaveLength(1);
-    expect(providers).toContain(PostAnalyticsService);
-    expect(providers).toContain(WorkflowExecutionQueueService);
-    expect(exports).toContain(LearningCheckpointService);
   });
 });

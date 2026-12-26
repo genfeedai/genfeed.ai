@@ -1,3 +1,4 @@
+import ModelSelectItem from '@ui/models/ModelSelectItem';
 import {
   SelectGroup,
   SelectItem,
@@ -42,11 +43,17 @@ export default function DefaultModelSelectItems({
     <>
       <SelectGroup>
         <SelectLabel>{translate('recommended')}</SelectLabel>
-        {choices.map(({ label, value }) => (
-          <SelectItem key={value} value={value}>
-            {label}
-          </SelectItem>
-        ))}
+        {choices.map(({ label, modelKey, value }) =>
+          modelKey ? (
+            <ModelSelectItem key={value} modelKey={modelKey} value={value}>
+              {label}
+            </ModelSelectItem>
+          ) : (
+            <SelectItem key={value} value={value}>
+              {label}
+            </SelectItem>
+          ),
+        )}
       </SelectGroup>
       <SelectSeparator />
       <SelectGroup>

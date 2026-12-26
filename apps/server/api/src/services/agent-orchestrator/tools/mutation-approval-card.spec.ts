@@ -3,6 +3,24 @@ import { describe, expect, it } from 'vitest';
 
 describe('mutation approval summary', () => {
   const context = { organizationId: 'org-1', userId: 'user-1' };
+  it('shows only the server ceiling for a metered generation', () => {
+    const pricingSummary = 'Up to 174 credits. Unused credits are returned.';
+    const card = buildMutationApprovalCard(
+      'apr-1',
+      'generate',
+      { type: 'video' },
+      context,
+      {
+        credits: 174,
+        isAvailable: true,
+        modelKey: 'bytedance/seedance-2.5',
+        maximumCredits: 174,
+        pricingSummary,
+      },
+    );
+    expect(card.description).toContain(pricingSummary);
+    expect(card.description).not.toContain('Estimated cost');
+  });
   it.each([2, 64, 0])(
     'uses the trusted selected-model quote of %i credits',
     (credits) => {

@@ -144,6 +144,9 @@ export class AgentClient {
         return {
           ...approval,
           generationQuote: {
+            ...(typeof pricing.maximumCredits === 'number'
+              ? { maximumCredits: pricing.maximumCredits }
+              : {}),
             ...(typeof pricing.pricingSummary === 'string'
               ? { pricingSummary: pricing.pricingSummary }
               : {}),

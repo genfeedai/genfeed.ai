@@ -85,6 +85,10 @@ jobs:
       - name: Install ffmpeg for the files service
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
 
+      # Here because it needs ffmpeg and ffprobe, which pull request jobs stub.
+      - name: Check the brand fixture generator
+        run: node --test apps/server/api/src/services/brand-validation/fixtures/generate-fixtures.test.mjs
+
       - name: Apply Prisma migrations to test DB
         run: bun x prisma migrate deploy
         working-directory: packages/prisma

@@ -1,17 +1,25 @@
 name: Nightly Fix Webhook
 
-# Tells the nightly fix task that a scheduled test run ended, so it starts when the run is over
-# instead of at a guessed time. Sends run identifiers only: the task reads the rest from GitHub.
+# Tells a fix task that a test run on master ended red, so it starts when the run is over instead of
+# at a guessed time. Scheduled suites go to the nightly fix task, Master Merge Check goes to the
+# release task. Sends run identifiers only: the task reads the rest from GitHub.
+# `workflow.name` tells them apart: `workflow_run.name` is the run name, which can carry the SHA.
 on:
   workflow_run:
-    workflows: [E2E Tests, Nightly Playwright Full Tier, Full Suite]
+    workflows: [E2E Tests, Nightly Playwright Full Tier, Full Suite, Master Merge Check]
     types: [completed]
   workflow_dispatch:
     inputs:
       run_id:
-        description: Scheduled run to send again
+        description: Run to send again
         required: true
         type: string
+      task:
+        description: Task that receives the run
+        required: true
+        type: choice
+        options: [nightly, master]
+        default: nightly
 
 permissions: {}
 
@@ -21,12 +29,16 @@ concurrency:
 
 jobs:
   notify:
-    name: Notify nightly fix task
+    name: Notify fix task
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.event == 'schedule' &&
-      github.event.workflow_run.head_branch == 'master' &&
-      github.event.workflow_run.conclusion != 'success')
+      (github.event.workflow_run.head_branch == 'master' &&
+      ((github.event.workflow_run.event == 'schedule' &&
+      github.event.workflow_run.conclusion != 'success') ||
+      (github.event.workflow_run.event == 'push' &&
+      github.event.workflow.name == 'Master Merge Check' &&
+      contains(fromJSON('["failure", "timed_out", "startup_failure"]'),
+      github.event.workflow_run.conclusion))))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -34,11 +46,13 @@ jobs:
         env:
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || format('manual-{0}', github.run_id) }}
           RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
-          WEBHOOK_URL: ${{ secrets.NIGHTLY_FIX_WEBHOOK_URL }}
+          WEBHOOK_URL: >-
+            ${{ (inputs.task == 'master' || github.event.workflow.name == 'Master Merge Check')
+            && secrets.MASTER_CHECK_WEBHOOK_URL || secrets.NIGHTLY_FIX_WEBHOOK_URL }}
         run: |
           set -euo pipefail
           if [ -z "$WEBHOOK_URL" ]; then
-            echo "::error::NIGHTLY_FIX_WEBHOOK_URL is not set"
+            echo "::error::The webhook URL secret is not set"
             exit 1
           fi
           if ! [[ "$RUN_ID" =~ ^[0-9]+$ ]]; then

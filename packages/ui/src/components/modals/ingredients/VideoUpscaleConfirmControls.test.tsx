@@ -51,6 +51,28 @@ describe('VideoUpscaleConfirmControls', () => {
     });
   });
 
+  it('shows the maker logo beside the chosen upscale model', () => {
+    modelChoice.isChoosing = true;
+    render(
+      <VideoUpscaleConfirmControls
+        modelOptions={[
+          {
+            ...modelOptions[0],
+            key: 'topazlabs/video-upscale',
+            label: 'Topaz',
+          },
+        ]}
+        videoId="video-1"
+        onChange={vi.fn()}
+      />,
+    );
+
+    const [model] = screen.getAllByRole('combobox');
+    expect(model).toHaveTextContent('Topaz');
+    // The logo and the chevron.
+    expect(model.querySelectorAll('svg')).toHaveLength(2);
+  });
+
   it('offers the model and frame rate to a person who picks models', () => {
     modelChoice.isChoosing = true;
     render(

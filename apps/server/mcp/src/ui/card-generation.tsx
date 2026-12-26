@@ -7,9 +7,9 @@ import { modelCoverUrl } from '@genfeedai/helpers/media/model-cover/model-cover.
 import { getModelCategoryIcon } from '@genfeedai/helpers/ui/icons/model-category-icon';
 import type { McpCardModel } from '@mcp/shared/interfaces/mcp-app.interface';
 import type { GenerationSummaryProps } from '@mcp/shared/interfaces/mcp-preview.interface';
-import { ModelLogo } from '@mcp/ui/card-model-logo';
 import { isFollowUpLocked } from '@mcp/ui/card-parts';
 import { mediaUrl } from '@mcp/ui/card-urls';
+import ModelLogo from '@ui/models/ModelLogo';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {

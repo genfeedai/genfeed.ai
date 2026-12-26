@@ -30,6 +30,7 @@ import process from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import {
+  appliesServerSuites,
   classifyChangedFiles,
   createPlanOutputs,
   isChangeRunEvent,
@@ -52,6 +53,7 @@ export const PLAN_OUTPUT_NAMES = [
   'app_tests',
   'api_tests',
   'mcp_auth_runtime',
+  'server_suites',
   'app_matrix',
   'api_matrix',
   'force_full',
@@ -96,6 +98,16 @@ const SINGLE_JOBS = [
     job: 'MCP Auth Runtime',
     step: 'Execute isolated real auth and brand policy journey',
     isPlanned: (outputs) => isTrue(outputs.mcp_auth_runtime),
+  },
+  {
+    job: 'API E2E Full',
+    step: 'Run API E2E full tier and check its partition',
+    isPlanned: (outputs) => isTrue(outputs.server_suites),
+  },
+  {
+    job: 'Proactive Production Turn Acceptance',
+    step: 'Run proactive production turn acceptance',
+    isPlanned: (outputs) => isTrue(outputs.server_suites),
   },
 ];
 
@@ -286,6 +298,7 @@ export function mayHaveWork({
   if (kind === 'cloud-tenant-guard') {
     return everything || classification.api;
   }
+  if (kind === 'server-suites') return appliesServerSuites(changedFiles);
   if (kind === 'spec-typecheck') {
     if (everything || changedFiles.length === 0) return true;
     // Matches the ignore arm in _ci-validation.yml (`docs/*|.agents/*|*.md`),
@@ -618,6 +631,7 @@ const HISTORY_KINDS = new Set([
   'api',
   'workspaces',
   'cloud-tenant-guard',
+  'server-suites',
   'spec-typecheck',
 ]);
 
@@ -672,9 +686,11 @@ async function commandAwait() {
       ? isTrue(outputs.api_tests)
       : kind === 'mcp-auth-runtime'
         ? isTrue(outputs.mcp_auth_runtime)
-        : kind === 'spec-typecheck'
-          ? isTrue(outputs.spec_run)
-          : run;
+        : kind === 'server-suites'
+          ? isTrue(outputs.server_suites)
+          : kind === 'spec-typecheck'
+            ? isTrue(outputs.spec_run)
+            : run;
   writeOutputs({
     run: planned,
     leg: JSON.stringify(leg ?? {}),

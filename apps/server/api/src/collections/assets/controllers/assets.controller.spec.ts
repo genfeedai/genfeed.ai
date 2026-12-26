@@ -49,6 +49,7 @@ describe('AssetsController', () => {
   } as unknown as Asset;
 
   const mockAssetsService = {
+    buildOwnedWhere: async () => ({ userId: mockUserId }),
     findAll: vi.fn(),
     findOne: vi.fn(),
     findOneSelect: delegateFindOneSelect(),

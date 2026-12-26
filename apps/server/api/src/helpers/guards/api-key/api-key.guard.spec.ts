@@ -90,6 +90,7 @@ describe('ApiKeyAuthGuard', () => {
     };
 
     const mockReflector = {
+      get: vi.fn(),
       getAllAndOverride: vi.fn(),
     };
 

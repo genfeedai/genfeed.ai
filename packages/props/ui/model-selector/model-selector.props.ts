@@ -114,6 +114,7 @@ export interface ModelChoiceRow {
   costLabel?: string;
   id: GenerationChoiceId;
   lockReason?: string;
+  modelKey: string;
   modelLabel: string;
 }
 

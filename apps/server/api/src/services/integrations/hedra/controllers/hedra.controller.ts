@@ -12,24 +12,6 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Controller, Get, Param } from '@nestjs/common';
 
-type HedraVoicesResponse = ProviderCatalogResponse<
-  'voices',
-  {
-    voices: unknown[];
-    provider: 'hedra';
-    count: number;
-  }
->;
-
-type HedraAvatarsResponse = ProviderCatalogResponse<
-  'avatars',
-  {
-    avatars: unknown[];
-    provider: 'hedra';
-    count: number;
-  }
->;
-
 type HedraJobStatusResponse = ProviderCatalogResponse<
   'job-status',
   {
@@ -56,58 +38,6 @@ export class HedraController {
     private readonly loggerService: LoggerService,
     private readonly hedraService: HedraService,
   ) {}
-
-  @Get('voices')
-  async getVoices(@CurrentUser() user: User): Promise<HedraVoicesResponse> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.loggerService.log(url);
-
-    try {
-      const voices = await this.hedraService.getVoices(user.organizationId);
-
-      return serializeProviderCatalog({
-        attributes: {
-          count: voices.length,
-          provider: 'hedra',
-          voices,
-        },
-        type: 'voices',
-      });
-    } catch (error: unknown) {
-      this.loggerService.error(
-        `${url} failed`,
-        undefined,
-        describeProviderCatalogError(error),
-      );
-      throwProviderCatalogError('Failed to fetch Hedra voices', error);
-    }
-  }
-
-  @Get('avatars')
-  async getAvatars(@CurrentUser() user: User): Promise<HedraAvatarsResponse> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.loggerService.log(url);
-
-    try {
-      const avatars = await this.hedraService.getAvatars(user.organizationId);
-
-      return serializeProviderCatalog({
-        attributes: {
-          avatars,
-          count: avatars.length,
-          provider: 'hedra',
-        },
-        type: 'avatars',
-      });
-    } catch (error: unknown) {
-      this.loggerService.error(
-        `${url} failed`,
-        undefined,
-        describeProviderCatalogError(error),
-      );
-      throwProviderCatalogError('Failed to fetch Hedra avatars', error);
-    }
-  }
 
   @Get('jobs/:jobId')
   async getJobStatus(

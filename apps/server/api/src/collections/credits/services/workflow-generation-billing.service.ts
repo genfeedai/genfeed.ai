@@ -1,7 +1,7 @@
 import { isCreditTransactionConflict } from '@api/collections/credits/services/credit-transaction-conflict';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { ReservationEvidenceChangedException } from '@api/collections/credits/services/reservation-evidence-changed.exception';
-import { readWorkflowFalCompletionEvidence } from '@api/collections/credits/services/workflow-fal-completion-evidence.util';
+import { workflowOutputProof } from '@api/collections/credits/services/workflow-output-proof.util';
 import {
   MAX_SERIALIZABLE_CONFLICT_ATTEMPTS,
   retryTransactionStart,
@@ -389,6 +389,7 @@ export class WorkflowGenerationBillingService {
       nodeId: string;
       organizationId: string;
       provider: string;
+      providerResult?: unknown;
     },
     evidence:
       | {
@@ -437,33 +438,17 @@ export class WorkflowGenerationBillingService {
       return;
     }
     if (evidence.kind === 'completed') {
-      const fal =
-        continuation.provider === 'fal'
-          ? await readWorkflowFalCompletionEvidence(
-              tx,
-              { ...continuation, id: continuation.id ?? '' },
-              allocation,
-            )
-          : undefined;
       await this.recordOperationProof(
         tx,
         continuation.executionId,
         continuation.organizationId,
         {
-          artifacts: [
-            {
-              assetKey:
-                fal?.assetKey ??
-                `workflow-generation/${continuation.ingredientId}`,
-              ingredientId: continuation.ingredientId,
-              role: 'primary',
-            },
-          ],
-          completion: fal?.completion ?? {
-            ...allocation.dispatch.quantities,
-            completedOutputs: 1,
-            successfulRequests: 1,
-          },
+          ...(await workflowOutputProof(
+            tx,
+            continuation,
+            allocation,
+            evidence.providerJobId,
+          )),
           intentId: operationId,
           observedAt,
           operationId,
@@ -878,6 +863,12 @@ export class WorkflowGenerationBillingService {
     if (hold.status !== CreditReservationStatus.RESERVED) return;
     const settlement = calculateWorkflowGenerationSettlement(plan);
     if (!settlement) return;
+    for (const operation of settlement.operations)
+      if (operation.absorbedCredits)
+        this.logger.warn('Workflow operation exceeded its hold', {
+          operationId: operation.operationId,
+          absorbedCredits: operation.absorbedCredits,
+        });
     const assetId = singleChargedWorkflowAsset(settlement.operations);
     if (settlement.actualAmount === 0)
       await this.credits.releaseReservation({

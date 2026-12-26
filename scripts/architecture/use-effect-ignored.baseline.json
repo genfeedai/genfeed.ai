@@ -406,7 +406,6 @@
     "packages/agent/src/hooks/use-agent-shared-thread-sync.ts": 1,
     "packages/agent/src/hooks/use-agent-thread-status-push.ts": 4,
     "packages/agent/src/hooks/use-agent-thread-update.ts": 1,
-    "packages/agent/src/hooks/use-animated-text.ts": 1,
     "packages/agent/src/hooks/use-character-mentions.ts": 2,
     "packages/agent/src/hooks/use-composer-follow-up-queue.ts": 2,
     "packages/agent/src/hooks/use-content-mentions.ts": 1,

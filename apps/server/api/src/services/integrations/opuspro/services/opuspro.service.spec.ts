@@ -116,65 +116,6 @@ describe('OpusProService', () => {
     });
   });
 
-  describe('getVideoStatus', () => {
-    it('should return status, videoUrl, and progress', async () => {
-      httpService.get.mockReturnValue(
-        of({
-          data: {
-            progress: 42,
-            status: 'processing',
-            videoUrl: 'https://cdn/v.mp4',
-          },
-          status: 200,
-        }),
-      );
-
-      const result = await service.getVideoStatus(
-        'vid-abc',
-        mockOrgId,
-        mockUserId,
-      );
-
-      expect(result).toEqual({
-        error: undefined,
-        progress: 42,
-        status: 'processing',
-        videoUrl: 'https://cdn/v.mp4',
-      });
-    });
-
-    it('should fall back to video_url field', async () => {
-      httpService.get.mockReturnValue(
-        of({
-          data: { status: 'done', video_url: 'https://cdn/v2.mp4' },
-          status: 200,
-        }),
-      );
-
-      const result = await service.getVideoStatus('vid-xyz');
-      expect(result.videoUrl).toBe('https://cdn/v2.mp4');
-    });
-
-    it('should throw when status is not 200', async () => {
-      httpService.get.mockReturnValue(of({ data: {}, status: 500 }));
-
-      await expect(service.getVideoStatus('vid-fail')).rejects.toThrow(
-        'Opus Pro API returned non-200 status',
-      );
-    });
-
-    it('should log and rethrow errors', async () => {
-      httpService.get.mockImplementation(() => {
-        throw new Error('timeout');
-      });
-
-      await expect(service.getVideoStatus('vid-err')).rejects.toThrow(
-        'timeout',
-      );
-      expect(loggerService.error).toHaveBeenCalled();
-    });
-  });
-
   describe('getTemplates', () => {
     it('should map templates from data.templates', async () => {
       httpService.get.mockReturnValue(

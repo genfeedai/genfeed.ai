@@ -84,7 +84,6 @@ describe('ArticleInsightsService', () => {
 
       const result = await service.analyzeVirality(
         'article_1',
-        'user_1',
         'org_1',
         vi.fn().mockResolvedValue({
           category: 'blog',
@@ -112,7 +111,6 @@ describe('ArticleInsightsService', () => {
 
       await service.analyzeVirality(
         'article_1',
-        'user_1',
         'org_1',
         findArticle,
         patchArticle,
@@ -139,7 +137,6 @@ describe('ArticleInsightsService', () => {
 
       await service.analyzeVirality(
         'article_1',
-        'user_1',
         'org_1',
         findArticle,
         patchArticle,

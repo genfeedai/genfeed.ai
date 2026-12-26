@@ -430,41 +430,6 @@ export class FacebookService {
     );
   }
 
-  public async createTextPost(
-    pageId: string,
-    pageAccessToken: string,
-    message: string,
-    link?: string,
-  ): Promise<string> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      const params: Record<string, string> = {
-        access_token: pageAccessToken,
-        message,
-      };
-
-      if (link) {
-        params.link = link;
-      }
-
-      const response = await firstValueFrom(
-        this.httpService.post(
-          `${this.graphUrl}/${this.apiVersion}/${pageId}/feed`,
-          null,
-          { params },
-        ),
-      );
-
-      this.loggerService.log(`${url} succeeded`, response.data);
-
-      return response.data.id;
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
-    }
-  }
-
   public async uploadImage(
     pageId: string,
     pageAccessToken: string,
@@ -529,47 +494,6 @@ export class FacebookService {
       this.loggerService.log(`${url} succeeded`, response.data);
 
       return this.requireString(response.data?.id, 'Facebook video ID');
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
-    }
-  }
-
-  public async schedulePost(
-    pageId: string,
-    pageAccessToken: string,
-    message: string,
-    scheduledPublishTime: number,
-    mediaUrl?: string,
-    mediaType?: 'image' | 'video',
-  ): Promise<string> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      const params: Record<string, string | number | boolean> = {
-        access_token: pageAccessToken,
-        message,
-        published: false,
-        scheduled_publish_time: scheduledPublishTime,
-      };
-
-      let endpoint = `${this.graphUrl}/${this.apiVersion}/${pageId}/feed`;
-
-      if (mediaUrl && mediaType === 'image') {
-        endpoint = `${this.graphUrl}/${this.apiVersion}/${pageId}/photos`;
-        params.url = mediaUrl;
-      } else if (mediaUrl && mediaType === 'video') {
-        endpoint = `${this.graphUrl}/${this.apiVersion}/${pageId}/videos`;
-        params.file_url = mediaUrl;
-      }
-
-      const response = await firstValueFrom(
-        this.httpService.post(endpoint, null, { params }),
-      );
-
-      this.loggerService.log(`${url} succeeded`, response.data);
-
-      return response.data.id;
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;

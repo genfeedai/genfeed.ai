@@ -4,7 +4,6 @@ import type { AnyExtension } from '@tiptap/core';
 import type { Ref } from 'react';
 
 export type {
-  AgentBrandMentionItem as BrandMentionItem,
   AgentCharacterMentionItem as CharacterMentionItem,
   AgentContentMentionItem as ContentMentionItem,
   AgentTeamMentionItem as TeamMentionItem,

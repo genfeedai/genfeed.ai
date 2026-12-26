@@ -14,6 +14,7 @@ import {
   voiceSpeechModelKeysFor,
 } from '@genfeedai/contracts/constants';
 import {
+  type AgentGenerationQuote,
   AgentGenerationQuoteUnavailableReason,
   type AgentToolResult,
 } from '@genfeedai/contracts/interfaces';
@@ -194,25 +195,7 @@ export class AgentGenerationCostToolHandler {
       });
       return this.result(
         balance,
-        quote.isAvailable && quote.credits !== null
-          ? {
-              credits: quote.credits,
-              ...(isAutoPick && quote.modelKey
-                ? { isAutoPick: true, modelKey: quote.modelKey }
-                : {}),
-              status: 'estimated',
-            }
-          : {
-              credits: null,
-              ...(isAutoPick && quote.modelKey
-                ? { modelKey: quote.modelKey }
-                : {}),
-              status: 'unavailable',
-              ...(quote.unavailableDetail
-                ? { unavailableDetail: quote.unavailableDetail }
-                : {}),
-              unavailableReason: quote.unavailableReason,
-            },
+        this.displayEstimate(quote, Boolean(isAutoPick)),
       );
     } catch (error: unknown) {
       // Invalid output counts reject; the tool still answers with the balance.
@@ -430,6 +413,35 @@ export class AgentGenerationCostToolHandler {
     } catch {
       return null;
     }
+  }
+
+  private displayEstimate(
+    quote: AgentGenerationQuote,
+    isAutoPick: boolean,
+  ): StudioGenerationCostEstimate {
+    const picked =
+      isAutoPick && quote.modelKey ? { modelKey: quote.modelKey } : undefined;
+    if (!quote.isAvailable || quote.credits === null)
+      return {
+        credits: null,
+        ...picked,
+        status: 'unavailable',
+        ...(quote.unavailableDetail
+          ? { unavailableDetail: quote.unavailableDetail }
+          : {}),
+        unavailableReason: quote.unavailableReason,
+      };
+    return {
+      credits: quote.credits,
+      ...(quote.maximumCredits !== undefined
+        ? {
+            estimatedCredits: quote.credits,
+            maximumCredits: quote.maximumCredits,
+          }
+        : {}),
+      ...(picked ? { ...picked, isAutoPick: true } : {}),
+      status: 'estimated',
+    };
   }
 
   private result(

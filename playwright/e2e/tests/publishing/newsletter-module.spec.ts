@@ -367,7 +367,7 @@ test.describe('newsletter module @core', () => {
     await expect(page.getByText('No issues sent in this period')).toBeVisible();
   });
 
-  test('legacy newsletter links keep queries and open the standalone app', async ({
+  test('newsletter deep links preserve filters and select the Newsletter app', async ({
     authenticatedPage: page,
   }) => {
     await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
@@ -383,32 +383,21 @@ test.describe('newsletter module @core', () => {
         await route.fallback();
       },
     );
-    for (const [legacy, canonical, search, heading] of [
+    for (const [path, search, heading] of [
+      ['/newsletter/subscribers', 'status=active&page=2', 'Newsletter'],
+      ['/newsletter/settings', 'tab=sender', 'Newsletter settings'],
       [
-        '/publishing/newsletter',
-        '/newsletter/subscribers',
-        'status=active&page=2',
-        'Newsletter',
-      ],
-      [
-        '/publishing/newsletter/settings',
-        '/newsletter/settings',
-        'tab=sender',
-        'Newsletter settings',
-      ],
-      [
-        '/analytics/newsletter',
         '/newsletter/analytics',
         'startDate=2026-01-01&endDate=2026-01-07',
         'No issues sent in this period',
       ],
     ]) {
-      await page.goto(`${brandPath(legacy)}?${search}`, {
+      await page.goto(`${brandPath(path)}?${search}`, {
         waitUntil: 'domcontentloaded',
         timeout: 120_000,
       });
       const url = new URL(page.url());
-      expect(url.pathname).toBe(brandPath(canonical));
+      expect(url.pathname).toBe(brandPath(path));
       for (const [key, value] of new URLSearchParams(search))
         expect(url.searchParams.get(key)).toBe(value);
       await expect(

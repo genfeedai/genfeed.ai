@@ -4,6 +4,7 @@ import { MCP_OPERATOR_ACCESS_KEY } from '@api/endpoints/admin/guards/mcp-operato
 import { RateLimitError } from '@api/helpers/exceptions/api/api-error.exception';
 import { LOCAL_TURN_BUDGET_KEY } from '@api/helpers/guards/api-key/local-turn-budget.decorator';
 import { MCP_IDENTITY_KEY } from '@api/helpers/guards/api-key/mcp-identity.decorator';
+import { MEMBER_REVIEW_ANSWER_KEY } from '@api/helpers/guards/api-key/member-review-answer.decorator';
 import { UNCLAIMED_AGENT_ACCESS_KEY } from '@api/helpers/guards/api-key/unclaimed-agent-access.decorator';
 import {
   type ApiKeyRouteAccess,
@@ -12,7 +13,10 @@ import {
 } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
 import type { BrandNamingRequest } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { assertRequestWithinKeyBrands } from '@api/helpers/utils/auth/assert-within-key-brands.util';
-import { MCP_ACTION_ORIGIN_PROOF_HEADER } from '@genfeedai/contracts';
+import {
+  MCP_ACTION_ORIGIN_PROOF_HEADER,
+  MCP_WORKFLOW_REVIEW_PROOF_HEADER,
+} from '@genfeedai/contracts';
 import {
   isAgentSignupApiKey,
   isOperatorApiKey,
@@ -30,6 +34,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { Request } from 'express';
 
 export const API_KEY_SCOPES_KEY = 'apiKeyScopes';
 export const API_KEY_ROUTE_ACCESS_KEY = 'apiKeyRouteAccess';
@@ -167,6 +172,9 @@ export class ApiKeyAuthGuard implements CanActivate {
       ...(isAgentSignupApiKey(apiKey.metadata)
         ? { isUnclaimedAgent: true }
         : {}),
+      ...(this.isVerifiedReviewAnswer(request, context)
+        ? { isVerifiedReviewAnswer: true }
+        : {}),
       isSuperAdmin: false,
       organizationId,
       scopes: apiKey.scopes,
@@ -178,6 +186,27 @@ export class ApiKeyAuthGuard implements CanActivate {
     ).catch(() => undefined);
 
     return true;
+  }
+
+  /** Read only on the `@MemberReviewAnswer()` route, for the review it names. */
+  private isVerifiedReviewAnswer(
+    request: Request,
+    context: ExecutionContext,
+  ): boolean {
+    return (
+      this.reflector.get<boolean | undefined>(
+        MEMBER_REVIEW_ANSWER_KEY,
+        context.getHandler(),
+      ) === true &&
+      this.apiKeysService.isTrustedWorkflowReviewAnswer(
+        {
+          executionId: request.params?.executionId,
+          isApproved: request.body?.approved,
+          nodeId: request.body?.nodeId,
+        },
+        request.headers[MCP_WORKFLOW_REVIEW_PROOF_HEADER],
+      )
+    );
   }
 
   /**

@@ -33,6 +33,11 @@ export interface AuthenticatedUser {
    * claimed yet. Written by the key guard from the key row, never a header.
    */
   isUnclaimedAgent?: boolean;
+  /**
+   * This request carries the person's own answer to the workflow review it
+   * names. Written by the key guard after it verifies the MCP server's proof.
+   */
+  isVerifiedReviewAnswer?: boolean;
   /** The MCP session may move between its user's organizations. */
   canSwitchOrganizations?: boolean;
   mcpAccessMode?: McpAccessMode;

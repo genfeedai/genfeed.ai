@@ -676,7 +676,8 @@ function buildApprovalView(
     return buildBatchApprovalView(data, record(data.batch));
   }
   const credits =
-    typeof data.estimatedCredits === 'number'
+    typeof data.estimatedCredits === 'number' &&
+    !(typeof data.maximumCredits === 'number' && text(data, 'pricingSummary'))
       ? data.estimatedCredits
       : undefined;
   const card = summaryCard(

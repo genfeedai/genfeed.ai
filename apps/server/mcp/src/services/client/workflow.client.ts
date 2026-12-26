@@ -408,6 +408,7 @@ export class WorkflowClient {
     );
   }
 
+  /** Call only with a person's verified answer: the API trusts it as theirs. */
   submitWorkflowReview(
     workflowId: string,
     runId: string,
@@ -419,6 +420,13 @@ export class WorkflowClient {
         const response = await http.post(
           `/workflows/${encodeURIComponent(workflowId)}/executions/${encodeURIComponent(runId)}/approve`,
           decision,
+          {
+            headers: this.base.workflowReviewProofHeaders(
+              runId,
+              decision.nodeId,
+              decision.approved,
+            ),
+          },
         );
         return this.base.unwrapData<{
           executionId: string;

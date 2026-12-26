@@ -9,7 +9,6 @@ import {
   claimOAuthVerifyCredential,
   verifiedOAuthState,
 } from '@api/collections/credentials/utils/oauth-verify-claim.util';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -25,12 +24,9 @@ import { LoggerService } from '@libs/logger/logger.service';
 import {
   Body,
   Controller,
-  Get,
   HttpException,
   HttpStatus,
-  Param,
   Post,
-  Query,
   Req,
 } from '@nestjs/common';
 import type { Request } from 'express';
@@ -161,26 +157,5 @@ export class PinterestController {
       body.link,
     );
     return { data: { id } };
-  }
-
-  @AssignedBrandsOnly()
-  @Get('pins/:id/analytics')
-  async pinAnalytics(
-    @Query('accessToken') accessToken: string,
-    @Param('id') id: string,
-  ) {
-    this.loggerService.log('Pinterest pin analytics');
-    const data = await this.pinterestService.getPinAnalytics(accessToken, id);
-    return { data };
-  }
-
-  @Get('search')
-  async search(
-    @Query('accessToken') accessToken: string,
-    @Query('query') query: string,
-  ) {
-    this.loggerService.log('Pinterest search');
-    const data = await this.pinterestService.searchPins(accessToken, query);
-    return { data };
   }
 }
