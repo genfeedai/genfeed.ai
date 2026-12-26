@@ -213,6 +213,72 @@ describe('funnel events from the photo flow', () => {
   );
 });
 
+describe('failures in the photo flow', () => {
+  it('records a refused photo and a checkout that could not be created', async () => {
+    photoCheckout.mockRejectedValue(new TypeError('offline'));
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: () => 'blob:preview',
+        revokeObjectURL: () => undefined,
+      }),
+    );
+    window.history.replaceState(null, '', '/fr/christmas');
+    const copy = getChristmasCopy('fr');
+    render(
+      <ChristmasFlowProvider
+        config={EVENT_PAGES.christmas}
+        copy={copy}
+        locale="fr"
+      >
+        <OpenChristmasFlowButton>open</OpenChristmasFlowButton>
+      </ChristmasFlowProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'open' }));
+    const input = screen.getByTestId('christmas-photo-input');
+    fireEvent.change(input, {
+      target: { files: [new File(['x'], 'a.pdf', { type: 'text/plain' })] },
+    });
+    await screen.findByRole('alert');
+    fireEvent.change(input, {
+      target: { files: [new File(['x'], 'me.png', { type: 'image/png' })] },
+    });
+    const next = screen.getByRole('button', { name: copy.upload.next });
+    await waitFor(() => expect(next).toBeEnabled());
+    fireEvent.click(next);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: new RegExp(copy.looksStep.continue),
+      }),
+    );
+    const email = await screen.findByLabelText(copy.checkout.emailLabel);
+    fireEvent.change(email, { target: { value: 'buyer@example.com' } });
+    const form = email.closest('form');
+    if (!form) throw new Error('No checkout form');
+    fireEvent.submit(form);
+    await waitFor(() =>
+      expect(named('film_questionnaire')).toMatchObject([
+        {
+          properties: {
+            action: 'validation_blocked',
+            product: 'photos',
+            reason: 'file_type',
+            stage: 'upload',
+          },
+        },
+        {
+          properties: {
+            action: 'submit_failed',
+            product: 'photos',
+            reason: 'network',
+            stage: 'checkout',
+          },
+        },
+      ]),
+    );
+  });
+});
+
 describe('rebuilt event properties', () => {
   it('keeps what cookieless ingestion needs to accept the event', () => {
     const plumbing = { $host: 'genfeed.ai', $raw_user_agent: 'Phone' };

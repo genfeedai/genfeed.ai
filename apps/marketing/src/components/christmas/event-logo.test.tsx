@@ -1,16 +1,21 @@
 import type { GiftPage } from '@data/gift-pages';
-import { EVENT_SLUGS } from '@genfeedai/contracts/constants';
+import { EVENT_PAGES, EVENT_SLUGS } from '@genfeedai/contracts/constants';
 import { render, screen } from '@testing-library/react';
 import { GiftShell } from '@web-components/gifts/gift-shell';
 import WebsiteTopbar from '@web-components/shell/topbars/WebsiteTopbar';
+import { getChristmasCopy } from '@website-src/i18n/copy/christmas';
 import { getChromeCopy } from '@website-src/i18n/copy/chrome';
 import { eventHomeHref } from '@website-src/i18n/event-home';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { MarketingLocaleProvider } from '@website-src/i18n/locale-context';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import EnglishFilmPage from '../../../app/(landing)/christmas/film/[token]/page';
+import TranslatedFilmPage from '../../../app/locales/[locale]/christmas/film/[token]/page';
+import ChristmasLanding from './christmas-landing';
 import ChristmasPageFrame from './christmas-page-frame';
 import ChristmasPageShell from './christmas-page-shell';
+import ChristmasPhotoLanding from './christmas-photo-landing';
 
 const { pathname } = vi.hoisted(() => ({ pathname: { current: '/' } }));
 vi.mock('next/navigation', () => ({ usePathname: () => pathname.current }));
@@ -39,6 +44,8 @@ vi.mock('@ui/shell/PublicShell', () => ({
     </>
   ),
 }));
+
+vi.mock('./film-order', () => ({ FilmOrderPage: () => null }));
 
 const LOCALES = ['en', 'fr', 'de', 'es'] as const;
 const prefix = (locale: string) => (locale === 'en' ? '' : `/${locale}`);
@@ -85,6 +92,39 @@ describe('event logo', () => {
     );
     expect(logos()).toEqual([`${prefix(locale)}/christmas`]);
   });
+
+  it.each(LOCALES)('stays on Christmas on the %s landing pages', (locale) => {
+    const copy = getChristmasCopy(locale);
+    // The translated photo landing has no bar of its own: the site bar, tested
+    // below, carries its logo.
+    const landings =
+      locale === 'en'
+        ? [ChristmasLanding, ChristmasPhotoLanding]
+        : [ChristmasLanding];
+    for (const Landing of landings) {
+      const view = render(
+        <Landing
+          config={EVENT_PAGES.christmas}
+          copy={copy}
+          isStandalone={locale === 'en'}
+          locale={locale}
+        />,
+      );
+      expect(logos()).toEqual([`${prefix(locale)}/christmas`]);
+      view.unmount();
+    }
+  });
+
+  it.each([
+    ['en', EnglishFilmPage],
+    ['fr', TranslatedFilmPage],
+  ] as const)(
+    'stays on Christmas on the %s film page',
+    async (locale, Page) => {
+      render(await Page({ params: Promise.resolve({ locale, token: 'abc' }) }));
+      expect(logos()).toEqual([`${prefix(locale)}/christmas`]);
+    },
+  );
 
   it('stays on Christmas around the thank-you and photos pages', () => {
     render(
