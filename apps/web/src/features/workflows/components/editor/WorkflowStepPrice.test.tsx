@@ -7,6 +7,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import workflows from '@/../messages/en/pages/workflows.json';
+import ui from '@/../messages/en/ui.json';
 import { WorkflowStepPrice } from './WorkflowStepPrice';
 
 const mocks = vi.hoisted(() => ({
@@ -31,7 +32,7 @@ const STEP_CREDITS: Record<string, number | null> = {
 
 const renderPrice = (nodeId: string) =>
   render(
-    <NextIntlClientProvider locale="en" messages={{ pages: { workflows } }}>
+    <NextIntlClientProvider locale="en" messages={{ pages: { workflows }, ui }}>
       <WorkflowStepPrice nodeId={nodeId} />
     </NextIntlClientProvider>,
     { wrapper: queryClientWrapper(createTestQueryClient()) },
@@ -53,6 +54,19 @@ describe('WorkflowStepPrice', () => {
     useWorkflowStore.setState({ isDirty: false, workflowId: 'wf-1' });
   });
 
+  it('shows the estimate and maximum before running one metered step', async () => {
+    mocks.service.getCreditsEstimate.mockResolvedValueOnce({
+      totalCredits: 12,
+      estimatedCredits: 12,
+      maximumCredits: 12,
+    });
+    renderPrice('motion');
+    expect(
+      await screen.findByText(
+        'Estimated 12 credits. Maximum 12. Unused credits are returned.',
+      ),
+    ).toBeInTheDocument();
+  });
   it.each([
     ['motion', '12 credits'],
     ['single', '1 credit'],

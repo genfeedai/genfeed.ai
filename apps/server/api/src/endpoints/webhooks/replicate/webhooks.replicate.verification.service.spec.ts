@@ -162,6 +162,35 @@ describe('ReplicateWebhookVerificationService', () => {
       expect(replicateService.getPrediction).not.toHaveBeenCalled();
     });
 
+    it('takes billing units only from the re-fetched prediction', async () => {
+      const forged = {
+        ...signedPayload,
+        predictionUsage: { units: 200 },
+        metrics: { video_output_duration_seconds: 200 },
+      };
+      const record = {
+        id: signedPayload.id,
+        model: 'bytedance/seedance-2.5',
+        status: 'succeeded',
+      };
+      replicateService.getPrediction
+        .mockResolvedValueOnce(record)
+        .mockResolvedValueOnce({
+          ...record,
+          metrics: { video_output_duration_seconds: 4 },
+        });
+      expect(
+        (await service.resolveTrustedPayload(forged))?.predictionUsage,
+      ).toBeUndefined();
+      expect(
+        (await service.resolveTrustedPayload(forged))?.predictionUsage,
+      ).toMatchObject({
+        units: 4,
+        model: record.model,
+        predictionId: record.id,
+      });
+    });
+
     it('overrides a forged success with the real failed status', async () => {
       replicateService.getPrediction.mockResolvedValue({
         error: 'NSFW content detected',

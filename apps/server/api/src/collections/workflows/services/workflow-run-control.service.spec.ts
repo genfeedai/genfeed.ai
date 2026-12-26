@@ -62,6 +62,25 @@ describe('WorkflowRunControlService.validateCredits', () => {
     });
   });
 
+  it('quotes the total hold and estimate together for metered runs', async () => {
+    saveWorkflow([input, step('image', 'imageGen')]);
+    quoteRun.mockResolvedValue({
+      breakdown: [
+        {
+          credits: 12,
+          estimatedCredits: 12,
+          maximumCredits: 12,
+          nodeId: 'image',
+        },
+      ],
+    });
+    expect(await estimate()).toMatchObject({
+      totalCredits: 12,
+      estimatedCredits: 12,
+      maximumCredits: 12,
+    });
+  });
+
   it('prices a media step with the quote that funds the run', async () => {
     saveWorkflow([input, step('image', 'imageGen')]);
 

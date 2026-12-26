@@ -8,6 +8,15 @@ vi.mock('next-intl', async () => {
 });
 
 describe('UsageCostNote', () => {
+  it('states the estimate, maximum and refund even for a small metered job', () => {
+    render(<UsageCostNote credits={5} maximumCredits={5} remaining={100} />);
+    expect(
+      screen.getByText(
+        'Estimated 5 credits. Maximum 5. Unused credits are returned.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('stays silent for an ordinary job', () => {
     const { container } = render(<UsageCostNote credits={5} remaining={100} />);
     expect(container).toBeEmptyDOMElement();

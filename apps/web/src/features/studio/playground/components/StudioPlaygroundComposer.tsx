@@ -8,6 +8,7 @@ import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { canSubmitStudioGeneration } from '@genfeedai/services/core/desktop-runtime.service';
 import { AUTO_MODEL_OPTION_VALUE } from '@ui/dropdowns/model-selector/model-selector.constants';
 import { useModelFavorites } from '@ui/dropdowns/model-selector/useModelFavorites';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import PromptBarAttachedAssetsTray from '@ui/prompt-bars/components/attached-assets-tray/PromptBarAttachedAssetsTray';
 import PromptBarComposer from '@ui/prompt-bars/components/shell/PromptBarComposer';
 import PromptBarReferenceControls from '@ui/prompt-bars/components/toolbar/PromptBarReferenceControls';
@@ -163,6 +164,9 @@ export default function StudioPlaygroundComposer({
     type,
   });
   const { isDraftActive } = pricing;
+  const displayedEstimate = isDraftActive
+    ? pricing.draftEstimate
+    : pricing.estimate;
   const isSubmitBlocked =
     isPromptInvalid ||
     isCrunRestoreBlocked ||
@@ -332,6 +336,14 @@ export default function StudioPlaygroundComposer({
         value={prompt}
       />
 
+      {displayedEstimate.status === 'estimated' &&
+      displayedEstimate.billingMode !== 'byok' &&
+      displayedEstimate.maximumCredits !== undefined ? (
+        <UsageCostNote
+          credits={displayedEstimate.credits}
+          maximumCredits={displayedEstimate.maximumCredits}
+        />
+      ) : null}
       <StudioComposerImageControls
         droppedEditingControls={droppedEditingControls}
         editSourceLimit={validation.editSourceLimit}
@@ -463,9 +475,7 @@ export default function StudioPlaygroundComposer({
               isStopAvailable && isPromptEmpty && !isSubmitting ? null : (
                 <StudioGenerationSummary
                   crunQuote={crunQuote}
-                  estimate={
-                    isDraftActive ? pricing.draftEstimate : pricing.estimate
-                  }
+                  estimate={displayedEstimate}
                   // Music Auto is one catalog default with a tariff, and an
                   // avatar quote resolves its Auto engine on the server, so
                   // both stay visible. Image and video Auto hide it, unless a

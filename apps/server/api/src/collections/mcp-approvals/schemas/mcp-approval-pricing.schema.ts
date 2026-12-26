@@ -1,6 +1,7 @@
 import type { ApprovedGenerationQuoteConstraint } from '@api/helpers/utils/credits/generation-credit-cost.util';
 import { modelBillableQuoteSnapshotSchema } from '@api/helpers/utils/credits/model-billable-quote.schema';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
+import { replicateUsageBounds } from '@api/helpers/utils/credits/replicate-usage.util';
 import type { AgentGenerationQuote } from '@genfeedai/contracts/interfaces';
 import { z } from 'zod';
 
@@ -92,13 +93,22 @@ export function approvalGenerationQuote(
       pricingSummary: describeAvatarEstimate(avatar.data),
     };
   const pricing = readMcpApprovalPricing(value);
-  return pricing
-    ? {
-        credits: pricing.credits,
-        isAvailable: true,
-        modelKey: pricing.snapshot.modelKey,
-      }
-    : null;
+  if (!pricing) return null;
+  const bounds =
+    pricing.billingMode === 'credits'
+      ? replicateUsageBounds(pricing.snapshot)
+      : undefined;
+  return {
+    credits: pricing.credits,
+    isAvailable: true,
+    modelKey: pricing.snapshot.modelKey,
+    ...(bounds
+      ? {
+          ...bounds,
+          pricingSummary: `Estimated ${bounds.estimatedCredits} credits. Maximum ${bounds.maximumCredits} credits. Unused credits are returned.`,
+        }
+      : {}),
+  };
 }
 
 export function approvalGenerationConstraint(

@@ -19,7 +19,10 @@ import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// Exercise the real decimal implementation used for fractional output seconds.
+vi.unmock('@genfeedai/prisma');
 
 type Row = Record<string, unknown>;
 
@@ -389,6 +392,44 @@ const request = (
 });
 
 describe('GenerationQuoteGroupService', () => {
+  it('settles once at the measured seconds and releases unused funding', async () => {
+    const key = 'bytedance/seedance-2.5';
+    const when = { resolution: '720p', model_variant: 'non_video_in' };
+    const state = world(
+      {
+        key,
+        rateVersion: 'v1',
+        reviewedPricing: {
+          currency: 'USD',
+          reviewStatus: 'approved',
+          version: 'v1',
+          sourceUrl: 'https://replicate.com/bytedance/seedance-2.5',
+          verifiedAt: '2026-09-01T00:00:00.000Z',
+          rates: [
+            {
+              unit: 'second',
+              component: 'output',
+              isPerOutput: true,
+              unitPriceUsd: 0.2312,
+              when,
+            },
+          ],
+        },
+      },
+      3,
+      { modelKey: key, duration: 5, selectors: when },
+    );
+    state.recordComplete(0);
+    Object.assign(state.hold.metadata.completedArtifacts[0], {
+      reportedUnits: 3,
+    });
+    await state.service.settleGroup('hold-1', 'org-1');
+    await state.service.settleGroup('hold-1', 'org-1');
+    expect(state.ledger).toEqual([
+      expect.objectContaining({ amount: 70, kind: 'settle' }),
+    ]);
+  });
+
   describe('native provider completion', () => {
     it('settles once from the actual adapter quantities, keeping only hashed provider ids', async () => {
       const state = nativeWorld();

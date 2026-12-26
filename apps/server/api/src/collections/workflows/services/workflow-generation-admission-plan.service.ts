@@ -14,6 +14,7 @@ import { isWorkflowInputNodeType } from '@api/collections/workflows/workflow-nod
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
+import { replicateUsageBounds } from '@api/helpers/utils/credits/replicate-usage.util';
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { WorkflowGenerationNodeAllocation } from '@genfeedai/contracts/interfaces/billing';
@@ -103,6 +104,18 @@ function isMotionImagePending(
   );
 }
 
+function runUsageBounds(nodes: WorkflowGenerationNodeAllocation[]) {
+  if (
+    !nodes.some(
+      (node) =>
+        node.billingMode === 'credits' && replicateUsageBounds(node.quote),
+    )
+  )
+    return;
+  const total = sumCredits(nodes);
+  return { estimatedCredits: total, maximumCredits: total };
+}
+
 function sumCredits(nodes: WorkflowGenerationNodeAllocation[]): number {
   return nodes.reduce(
     (credits, node) => credits + (node.quote?.credits ?? 0),
@@ -139,10 +152,12 @@ export class WorkflowGenerationAdmissionPlanService {
     ]);
     return {
       totalCredits: sumCredits(allocations),
+      ...runUsageBounds(allocations),
       oneVariationCredits: sumCredits(single),
       breakdown: allocations.map(({ nodeId, quote }) => ({
         nodeId,
         credits: quote?.credits ?? 0,
+        ...replicateUsageBounds(quote),
       })),
     };
   }
@@ -152,10 +167,12 @@ export class WorkflowGenerationAdmissionPlanService {
     const allocations = await this.quoteAllocations('run-quote', input, false);
     return {
       totalCredits: sumCredits(allocations),
+      ...runUsageBounds(allocations),
       // Only the customer's own provider key makes a missing quote free.
       breakdown: allocations.map(({ billingMode, nodeId, quote }) => ({
         nodeId,
         credits: quote?.credits ?? (billingMode === 'byok' ? 0 : null),
+        ...(billingMode === 'credits' ? replicateUsageBounds(quote) : {}),
       })),
     };
   }

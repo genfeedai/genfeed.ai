@@ -104,6 +104,26 @@ describe('AgentGenerationCostToolHandler', () => {
     setRuntimeMarginMultiplier(1);
   });
 
+  it('passes both usage bounds to the generation cost tool', async () => {
+    const { estimateService, handler } = setup();
+    vi.spyOn(estimateService, 'estimate').mockResolvedValue({
+      credits: 6,
+      estimatedCredits: 6,
+      maximumCredits: 6,
+      isAvailable: true,
+      modelKey: NANO_BANANA_2_LITE,
+    });
+    const result = await handler.execute(
+      { modelKey: NANO_BANANA_2_LITE, type: 'image' },
+      ctx,
+    );
+    expect(result.data?.estimate).toMatchObject({
+      credits: 6,
+      estimatedCredits: 6,
+      maximumCredits: 6,
+      status: 'estimated',
+    });
+  });
   it('#6199: a model admission quotes from configured provider USD gets the same estimate', async () => {
     const { handler } = setup();
     // The quote admission charges for this exact profile.

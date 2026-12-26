@@ -393,7 +393,12 @@ export class McpApprovalsService extends BaseService<
       ...(quote?.pricingSummary
         ? { pricingSummary: quote.pricingSummary }
         : {}),
-      estimatedCredits: quote?.credits ?? null,
+      estimatedCredits: quote?.estimatedCredits ?? quote?.credits ?? null,
+      ...(quote?.maximumCredits !== undefined
+        ? {
+            maximumCredits: quote.maximumCredits,
+          }
+        : {}),
       modelKey: quote?.modelKey ?? null,
       quoteStatus: quote ? 'available' : 'unavailable',
     };

@@ -9,6 +9,7 @@ import { ModelCreditQuoteService } from '@api/collections/models/services/model-
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { getFalEndpointFromModelKey } from '@api/collections/models/utils/model-key.util';
 import { prepareFalVideoDispatch } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
+import { replicateUsageBounds } from '@api/helpers/utils/credits/replicate-usage.util';
 import { buildVideoQuoteSelectors } from '@api/helpers/utils/credits/video-quote-selectors.util';
 import { isImageToVideoRequest } from '@api/helpers/utils/generation-defaults/generation-defaults.util';
 import { FalSchemaFamily } from '@api/services/integrations/fal/services/fal-contract';
@@ -556,7 +557,13 @@ export class AgentGenerationEstimateService {
     });
     const credits = quote.credits;
     return Number.isFinite(credits) && credits >= 0
-      ? { credits, isAvailable: true, modelKey, snapshot: quote }
+      ? {
+          credits,
+          isAvailable: true,
+          modelKey,
+          snapshot: quote,
+          ...replicateUsageBounds(quote),
+        }
       : unavailableQuote(
           AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED,
           modelKey,

@@ -459,6 +459,27 @@ describe('StudioPlaygroundComposer', () => {
     expect(baseProps.onRemoveAttachedAsset).toHaveBeenCalledWith('reference');
   });
 
+  it('shows the estimate and maximum without hovering before submission', () => {
+    estimateMocks.resolve.withImplementation(
+      () => ({ credits: 5, maximumCredits: 5, status: 'estimated' }),
+      () => {
+        render(
+          <StudioPlaygroundComposer
+            {...baseProps}
+            models={[{ key: 'banana', label: 'Nano Banana 2 Lite' } as IModel]}
+            prompt="A green apple"
+            settings={{ ...settings, modelKey: 'banana' }}
+            type="image"
+          />,
+        );
+        expect(
+          screen.getByText(
+            'Estimated 5 credits. Maximum 5. Unused credits are returned.',
+          ),
+        ).toBeInTheDocument();
+      },
+    );
+  });
   describe('Advanced Mode', () => {
     afterEach(() => {
       advancedModeMocks.isAdvancedMode = true;

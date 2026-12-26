@@ -253,7 +253,7 @@ export class WorkflowRunControlService {
       if (pricing !== 'quoted') {
         return pricing;
       }
-      const credits = quotedCredits?.get(nodeId);
+      const credits = quotedCredits?.steps.get(nodeId);
       // A media step that the quote leaves out does not run, so it is free.
       return credits === undefined && quotedCredits ? 0 : (credits ?? null);
     };
@@ -271,6 +271,9 @@ export class WorkflowRunControlService {
     return {
       availableCredits,
       breakdown,
+      ...(quotedCredits?.hasUsage && totalCredits !== null
+        ? { estimatedCredits: totalCredits, maximumCredits: totalCredits }
+        : {}),
       hasInsufficientCredits:
         totalCredits !== null && totalCredits > availableCredits,
       totalCredits,
@@ -282,7 +285,10 @@ export class WorkflowRunControlService {
     workflow: WorkflowDocument,
     input: WorkflowCreditEstimateInput,
     inputValues: Record<string, unknown>,
-  ): Promise<Map<string, WorkflowStepCredits> | null> {
+  ): Promise<{
+    steps: Map<string, WorkflowStepCredits>;
+    hasUsage: boolean;
+  } | null> {
     const { actorScopes, actorUserId, apiKeyId, nodeIds = [] } = input;
     if (
       !this.workflowAdmissionPlan ||
@@ -311,7 +317,12 @@ export class WorkflowRunControlService {
         workflowId: input.workflowId,
         workflowVersionId: workflow.versionId,
       });
-      return new Map(breakdown.map(({ credits, nodeId }) => [nodeId, credits]));
+      return {
+        steps: new Map(
+          breakdown.map(({ credits, nodeId }) => [nodeId, credits]),
+        ),
+        hasUsage: breakdown.some((step) => step.maximumCredits !== undefined),
+      };
     } catch (error: unknown) {
       // The workflow is not ready to run yet, for example without a prompt.
       if (

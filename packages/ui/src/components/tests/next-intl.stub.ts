@@ -497,6 +497,8 @@ const UI_TEST_MESSAGES = {
     },
     assetLabel: { untitled: 'Untitled asset' },
     usageCostNote: {
+      bounds:
+        'Estimated {estimate} credits. Maximum {maximum}. Unused credits are returned.',
       large: 'Uses about {percent}% of your remaining usage',
       notEnough: 'Not enough usage left',
     },

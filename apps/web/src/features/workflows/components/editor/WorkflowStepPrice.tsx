@@ -11,6 +11,7 @@ import {
   useWorkflowStore,
 } from '@genfeedai/workflows/ui/stores';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import UsageCostNote from '@ui/feedback/usage-cost-note/UsageCostNote';
 import { useTranslations } from 'next-intl';
 import {
   createWorkflowApiService,
@@ -52,6 +53,10 @@ function SavedStepPrice({ nodeId }: WorkflowUIStepPriceProps) {
     return null;
   }
 
+  if (data?.maximumCredits !== undefined)
+    return (
+      <UsageCostNote credits={credits} maximumCredits={data.maximumCredits} />
+    );
   return (
     <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">
       {credits === 0

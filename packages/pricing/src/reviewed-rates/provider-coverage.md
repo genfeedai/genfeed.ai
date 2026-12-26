@@ -102,3 +102,13 @@ Text rates show standard input/output per million tokens. The [OpenRouter catalo
 | `anthropic/claude-opus-5.5` | [openrouter $4/20](https://openrouter.ai/anthropic/claude-opus-5.5) | [Anthropic $4/20](https://openrouter.ai/api/v1/models/anthropic/claude-opus-5.5/endpoints) | OpenRouter handles text endpoint selection. The media router has no chat stream or tool-call contract. |
 | `lucataco/florence-2-large` | [replicate $0.000975/GPU s](https://replicate.com/lucataco/florence-2-large) | — | Pinned OCR build. No verified second host for the same revision and output schema. |
 | `adirik/owlvit-base-patch32` | [replicate $0.000225/GPU s](https://replicate.com/adirik/owlvit-base-patch32) | — | Pinned detection build. No verified second host for this revision and bounding-box output. |
+
+## Reported usage
+
+Reviewed 26 December 2026 using public prediction examples. No paid checks. The six native routes below reserve the quoted cost of the requested count or duration. This is both the estimate and the maximum. Reconcile delivered outputs against the original tier and margin, release any excess hold and record overruns without charging extra. Missing or unmatched usage uses the estimate for that output. Own-key jobs retain their existing billing behavior.
+
+- [Nano Banana 2.1](https://replicate.com/google/nano-banana-2.1/examples) and [Nano Banana 3](https://replicate.com/google/nano-banana-3/examples) report image count and target resolution. [Nano Banana 2 Lite](https://replicate.com/google/nano-banana-2-lite/examples) reports image count at one rate.
+- [GPT Image 2.5 Flare](https://replicate.com/openai/gpt-image-2.5-flare/examples) and [Sunburst](https://replicate.com/openai/gpt-image-2.5-sunburst/examples) report image count and variant. A native batch reports the count once.
+- [Seedance 2.5](https://replicate.com/bytedance/seedance-2.5/examples) reports output seconds, resolution and variant. Only examples without video input established usage. Runtime and token counts do not price that tariff.
+
+No new alternate routes. The two GPT Image 2.6 models and Seedance 2.0 Mini and 2.6 have no verified token receipt on their catalog provider. [Klein 4B](https://replicate.com/black-forest-labs/flux-2-klein-4b/examples) examples reported runtime without input and output megapixels. The requested size alone cannot prove either billed quantity.
