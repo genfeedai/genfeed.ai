@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { runUnderActionContract } from '@api/collections/content-runs/services/brand-remix-action-contracts.test-util';
 import { BRAND_REMIX_DOWNSTREAM_ACTION_IDS } from '@api/collections/content-runs/services/brand-remix-downstream-workflow-definition';
 import { runBrandRemixGenerateWorkflow } from '@api/collections/content-runs/services/brand-remix-generate-workflow.test-util';
 import { BrandRemixRunExecutionService } from '@api/collections/content-runs/services/brand-remix-run-execution.service';
@@ -21,6 +22,63 @@ type CapturedWorkflowAction = (request: {
 }) => Promise<unknown> | unknown;
 
 const createdAt = new Date('2026-08-20T10:00:00.000Z');
+
+function imageRunConfig(overrides: Record<string, unknown> = {}) {
+  return brandRemixRunConfigSchema.parse({
+    contract: 'brand-remix-run',
+    draft: {
+      fidelityMode: 'guided',
+      identity: {},
+      intent: { objective: 'Create an original brand execution.' },
+      output: { aspectRatio: '1:1', count: 1, kind: 'image' },
+      references: [],
+      reviewRequired: true,
+      target: { kind: 'organic', platform: 'instagram' },
+    },
+    execution: {
+      actualCount: 0,
+      generationBrief: {
+        constraints: [],
+        fidelityMode: 'guided',
+        intent: {
+          objective: 'Create an original brand execution.',
+          requestedText: [],
+          subjects: ['Acme'],
+        },
+        mediaKind: 'image',
+        output: { aspectRatio: '1:1' },
+        provenance: [],
+        references: [],
+        version: 1,
+      },
+      requestedCount: 1,
+      variants: [
+        {
+          assetIds: [],
+          id: 'variant-1',
+          recipeRevision: 1,
+          status: 'queued',
+        },
+      ],
+    },
+    phase: 'generating',
+    readiness: { issues: [], state: 'ready' },
+    recipeVersion: 1,
+    revision: 1,
+    sourceSnapshot: {
+      capturedAt: '2026-08-20T10:00:00.000Z',
+      evidence: ['hook'],
+      metrics: {},
+      pattern: { hook: 'Outcome-led relevance hook.' },
+      platform: 'instagram',
+      selector: { kind: 'source_post', sourcePostId: 'source-post-1' },
+      sourceId: 'source-post-1',
+      title: 'hook',
+    },
+    version: 1,
+    ...overrides,
+  });
+}
 
 describe('BrandRemixRunExecutionService', () => {
   // In-memory content_runs rows; reads match the tenant-scoped where.
@@ -154,63 +212,12 @@ describe('BrandRemixRunExecutionService', () => {
   });
 
   it('returns the live claim without redispatching while the generation lease is active', async () => {
-    const config = brandRemixRunConfigSchema.parse({
-      contract: 'brand-remix-run',
-      draft: {
-        fidelityMode: 'guided',
-        identity: {},
-        intent: { objective: 'Create an original brand execution.' },
-        output: { aspectRatio: '1:1', count: 1, kind: 'image' },
-        references: [],
-        reviewRequired: true,
-        target: { kind: 'organic', platform: 'instagram' },
-      },
-      execution: {
-        actualCount: 0,
-        generationBrief: {
-          constraints: [],
-          fidelityMode: 'guided',
-          intent: {
-            objective: 'Create an original brand execution.',
-            requestedText: [],
-            subjects: ['Acme'],
-          },
-          mediaKind: 'image',
-          output: { aspectRatio: '1:1' },
-          provenance: [],
-          references: [],
-          version: 1,
-        },
-        requestedCount: 1,
-        variants: [
-          {
-            assetIds: [],
-            id: 'variant-1',
-            recipeRevision: 1,
-            status: 'queued',
-          },
-        ],
-      },
+    const config = imageRunConfig({
       generationClaim: {
         claimedAt: '2026-08-20T10:00:00.000Z',
         id: 'run-1:generate:1',
         variantIds: ['variant-1'],
       },
-      phase: 'generating',
-      readiness: { issues: [], state: 'ready' },
-      recipeVersion: 1,
-      revision: 1,
-      sourceSnapshot: {
-        capturedAt: '2026-08-20T10:00:00.000Z',
-        evidence: ['hook'],
-        metrics: {},
-        pattern: { hook: 'Outcome-led relevance hook.' },
-        platform: 'instagram',
-        selector: { kind: 'source_post', sourcePostId: 'source-post-1' },
-        sourceId: 'source-post-1',
-        title: 'hook',
-      },
-      version: 1,
     });
     contentRunRows.push({
       brandId: 'brand-1',
@@ -256,6 +263,45 @@ describe('BrandRemixRunExecutionService', () => {
     ]);
     expect(result.generationClaim?.id).toBe('run-1:generate:1');
     expect(generatedImages).toEqual([]);
+  });
+
+  it('reconciles an image run into a state its action contract accepts', async () => {
+    const config = imageRunConfig();
+    contentRunRows.push({
+      brandId: 'brand-1',
+      config,
+      createdAt,
+      id: 'run-1',
+      isDeleted: false,
+      organizationId: 'org-1',
+      status: ContentRunStatus.RUNNING,
+      updatedAt: createdAt,
+    });
+    const reconcile = actions.get(
+      BRAND_REMIX_DOWNSTREAM_ACTION_IDS.GENERATE_RECONCILE,
+    );
+    const input = {
+      batch: { count: 0, results: [] },
+      state: {
+        avatarByokBypass: false,
+        brandContext: {},
+        brandId: 'brand-1',
+        config,
+        hasWork: true,
+        items: [],
+        organizationId: 'org-1',
+        recipeRevision: 1,
+        run: contentRunRows[0],
+        runId: 'run-1',
+      },
+    };
+
+    // Reconciliation writes `partialReason: undefined` for every image run.
+    await runUnderActionContract(
+      BRAND_REMIX_DOWNSTREAM_ACTION_IDS.GENERATE_RECONCILE,
+      input,
+      () => reconcile?.({ input } as never),
+    );
   });
 
   it('fails reserve-credits on mixed BYOK before any provider dispatch', async () => {
