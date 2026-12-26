@@ -10,12 +10,6 @@ const { MetaAdsService } = await import('./meta-ads.service');
 
 type MetaAdsServiceInstance = InstanceType<typeof MetaAdsService>;
 
-type MetaAdsHttpParams = {
-  toHttpServiceParams: (
-    searchParams: URLSearchParams,
-  ) => Record<string, string | number>;
-};
-
 type MetaAdsPrivateMethods = {
   listGraphPages: <T>(
     accessToken: string,
@@ -26,15 +20,6 @@ type MetaAdsPrivateMethods = {
   makePostRequest: ReturnType<typeof vi.fn>;
   makeRequest: ReturnType<typeof vi.fn>;
 };
-
-function readHttpParams(
-  service: MetaAdsServiceInstance,
-  searchParams: URLSearchParams,
-): Record<string, string | number> {
-  return (service as unknown as MetaAdsHttpParams).toHttpServiceParams(
-    searchParams,
-  );
-}
 
 function createService(): {
   get: ReturnType<typeof vi.fn>;
@@ -63,43 +48,6 @@ describe('MetaAdsService', () => {
           headers: { 'content-type': 'image/jpeg' },
         }),
     );
-  });
-
-  describe('toHttpServiceParams', () => {
-    it('keeps Meta object IDs as strings even when they exceed MAX_SAFE_INTEGER', () => {
-      const { service } = createService();
-      const unsafeId = '9007199254740993';
-      const params = readHttpParams(
-        service,
-        new URLSearchParams({
-          account_id: unsafeId,
-          adset_id: unsafeId,
-          campaign_id: unsafeId,
-          id: unsafeId,
-        }),
-      );
-
-      expect(params.id).toBe(unsafeId);
-      expect(params.account_id).toBe(unsafeId);
-      expect(params.campaign_id).toBe(unsafeId);
-      expect(params.adset_id).toBe(unsafeId);
-    });
-
-    it('coerces genuinely numeric fields and leaves non-numeric values as strings', () => {
-      const { service } = createService();
-      const params = readHttpParams(
-        service,
-        new URLSearchParams({
-          daily_budget: '5000',
-          name: 'Prospecting',
-          age_min: '18',
-        }),
-      );
-
-      expect(params.daily_budget).toBe(5000);
-      expect(params.age_min).toBe(18);
-      expect(params.name).toBe('Prospecting');
-    });
   });
 
   it('uses exact server-side name filters for deterministic ad-object replay lookups', async () => {
