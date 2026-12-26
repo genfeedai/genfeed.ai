@@ -145,6 +145,14 @@ describe('SettingsEarningsPage', () => {
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
   });
 
+  it('leaves out the wallet balance when the member sees only some brands', async () => {
+    getEarningsMock.mockResolvedValue({ ...EARNINGS, earnedBalance: null });
+    renderPage();
+
+    expect(await screen.findByText('165 credits')).toBeInTheDocument();
+    expect(screen.queryByText('Earned balance')).not.toBeInTheDocument();
+  });
+
   it('lets the creator price a public profile and the reader cancel a subscription', async () => {
     getEarningsMock.mockResolvedValue(EARNINGS);
     listSubscriptionPlansMock.mockResolvedValue([
