@@ -29,6 +29,7 @@ import type {
   AgentArtifactReference,
   WorkspaceShellOverlayRequest,
 } from '@genfeedai/contracts/interfaces';
+import { buildContextualRemixHref } from '@genfeedai/utils/url/contextual-remix-url.util';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
@@ -62,13 +63,11 @@ import {
 } from 'react';
 import DesktopNotificationsBridge from '@/components/desktop/DesktopNotificationsBridge';
 import NotificationInboxPanel from '@/components/shell/NotificationInboxPanel';
-
 import {
   AnalyticsWorkspaceSurfaceAdapterProvider,
   useActiveAnalyticsWorkspaceSurfaceAdapter,
 } from '@/features/analytics/work-surface/analytics-workspace-surface-adapter-context';
 import { useConversationContextPane } from '@/features/creative-tools/use-conversation-context-pane';
-import { buildLibraryRemixIntentHref } from '@/features/library-remix/library-remix-reference';
 import {
   type ResearchWorkspaceSurfaceAdapterRegistration,
   ResearchWorkspaceSurfaceAdapterRegistrationContext,
@@ -1001,7 +1000,7 @@ function UniversalWorkspaceShellContent({
         return;
       }
 
-      const destinationHref = buildLibraryRemixIntentHref(
+      const destinationHref = buildContextualRemixHref(
         href(APP_ROUTES.STUDIO.PLAYGROUND),
         reference,
       );
