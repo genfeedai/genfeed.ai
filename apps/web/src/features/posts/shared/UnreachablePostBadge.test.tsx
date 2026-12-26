@@ -43,9 +43,7 @@ describe('UnreachablePostBadge', () => {
     await user.click(screen.getByRole('button', { name: "Can't check" }));
     await user.click(screen.getByRole('button', { name: "It's deleted" }));
 
-    expect(
-      screen.getByRole('button', { name: "It's deleted" }),
-    ).toBeEnabled();
+    expect(screen.getByRole('button', { name: "It's deleted" })).toBeEnabled();
   });
 
   it('links to the post, so the owner can look first', async () => {
@@ -53,10 +51,9 @@ describe('UnreachablePostBadge', () => {
 
     await user.click(screen.getByRole('button', { name: "Can't check" }));
 
-    expect(screen.getByRole('link', { name: 'Open on TikTok' })).toHaveAttribute(
-      'href',
-      'https://www.tiktok.com/@brand/video/1',
-    );
+    expect(
+      screen.getByRole('link', { name: 'Open on TikTok' }),
+    ).toHaveAttribute('href', 'https://www.tiktok.com/@brand/video/1');
   });
 
   it('is a plain badge where the question cannot be answered', () => {
