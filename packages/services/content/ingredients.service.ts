@@ -52,13 +52,13 @@ import {
   BaseService,
   type JsonApiResponseDocument,
 } from '@services/core/base.service';
+import { EnvironmentService } from '@services/core/environment.service';
+import { deserializeResource } from '@services/core/json-api';
+import { serializeRequest } from '@services/core/request-serializers';
 import {
   reportUploadProgress,
   type UploadProgressCallback,
 } from '@services/core/upload-progress';
-import { EnvironmentService } from '@services/core/environment.service';
-import { deserializeResource } from '@services/core/json-api';
-import { serializeRequest } from '@services/core/request-serializers';
 import axios from 'axios';
 
 // Local type for model constructors (IngredientModelMap expects instances, but we need constructors)
@@ -332,7 +332,8 @@ export class IngredientsService<
   ): Promise<T> {
     return await this.instance
       .post<JsonApiResponseDocument>(`upload`, formData, {
-        onUploadProgress: (event) => reportUploadProgress(event, progressCallback),
+        onUploadProgress: (event) =>
+          reportUploadProgress(event, progressCallback),
         // Increase timeout for uploads (5 minutes)
         timeout: 300_000,
         ...options,

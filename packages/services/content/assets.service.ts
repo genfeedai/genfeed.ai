@@ -24,7 +24,8 @@ export class AssetsService extends BaseService<Asset> {
   ) {
     return await this.instance
       .post<JsonApiResponseDocument>(`/upload`, formData, {
-        onUploadProgress: (event) => reportUploadProgress(event, progressCallback),
+        onUploadProgress: (event) =>
+          reportUploadProgress(event, progressCallback),
         // Increase timeout for uploads (5 minutes)
         timeout: 300_000,
       })

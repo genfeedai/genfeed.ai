@@ -72,13 +72,13 @@ vi.mock('@services/core/logger.service', () => ({
   },
 }));
 
+import { resourceDocument } from '@services/__mocks__/http.mock';
+import { installFakeHttpRoutes } from '@services/__mocks__/http-routes.fake';
 // Import after mocks
 import {
   BaseService,
   type JsonApiResponseDocument,
 } from '@services/core/base.service';
-import { resourceDocument } from '@services/__mocks__/http.mock';
-import { installFakeHttpRoutes } from '@services/__mocks__/http-routes.fake';
 import { logger } from '@services/core/logger.service';
 import type { AxiosRequestConfig } from 'axios';
 
