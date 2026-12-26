@@ -4,7 +4,7 @@ import { CreateMediaGenerationDto } from '@api/collections/ingredients/dto/creat
 import { CreateMetadataDto } from '@api/collections/metadata/dto/create-metadata.dto';
 import { toCommaSeparatedStrings } from '@api/helpers/dto/comma-separated-strings.transform';
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { CLOUD_QUALITY_IMAGE_MODEL_KEY } from '@genfeedai/contracts/constants';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -137,7 +137,7 @@ export class CreateImageDto extends CreateMediaGenerationDto {
   @IsString()
   @IsOptional()
   @ApiProperty({
-    default: MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_1_5,
+    default: CLOUD_QUALITY_IMAGE_MODEL_KEY,
     description:
       'The model to use for image generation. Can be a ModelKey enum value or a custom model path (e.g., Replicate destination or training model ID).',
   })

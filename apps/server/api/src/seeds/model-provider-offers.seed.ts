@@ -278,19 +278,14 @@ export const FAL_SYNC_LIPSYNC_V2_INPUT_SCHEMA = {
 };
 
 export const MEDIA_OFFER_REGISTRATIONS = REVIEWED_MEDIA_OFFERS.map((offer) => {
-  const image = offer.endpoint.startsWith('fal-ai/nano-banana');
   return {
     key: offer.executionModelKey,
     endpoint: offer.endpoint,
     provider: offer.provider,
     label: offer.executionModelKey,
-    category: image ? 'image' : 'video',
+    category: 'video',
     schemaFamily:
-      offer.provider === 'replicate'
-        ? 'replicate-video-v1'
-        : image
-          ? 'image-text-v1'
-          : 'video-text-v1',
+      offer.provider === 'replicate' ? 'replicate-video-v1' : 'video-text-v1',
     schema: z.toJSONSchema(
       MEDIA_OFFER_INPUTS[offer.endpoint],
     ) as Prisma.InputJsonObject,
@@ -530,7 +525,13 @@ export async function seedProviderOfferAssociations(
           endpoint: association.endpoint,
         },
       });
-      if (!model || !source) return 0;
+      if (
+        !model ||
+        !source ||
+        model.lifecycle === 'RETIRED' ||
+        source.lifecycle === 'RETIRED'
+      )
+        return 0;
       let changed = 0;
       for (const executionModelId of [model.id, source.id]) {
         if (

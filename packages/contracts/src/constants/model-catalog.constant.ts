@@ -185,7 +185,6 @@ const LEGACY_MEDIA_KEYS: ReadonlySet<string> = new Set([
   MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDREAM_4_5,
   MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3,
   MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_3_FAST,
-  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
   MODEL_KEYS.REPLICATE_GOOGLE_VEO_3,
   MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_FAST,
   MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V2_1,
@@ -197,6 +196,26 @@ const LEGACY_MEDIA_KEYS: ReadonlySet<string> = new Set([
   MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_2_5_SUNBURST,
 ]);
 
+// Include provider-only registrations that have no standalone catalog entry.
+// The slash boundary includes edit endpoints without matching later versions.
+export const RETIRED_IMAGE_ENDPOINTS = [
+  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+  MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_1_5,
+  MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_2,
+  MODEL_KEYS.FAL_GPT_IMAGE_2,
+  'fal-ai/gpt-image-1.5',
+  'fal-ai/nano-banana',
+  'google/gemini-2.5-flash-image',
+] as const;
+
+export function isRetiredImageModel(key: string | null | undefined): boolean {
+  if (!key) return false;
+  const base = (key.startsWith('fal/') ? key.slice(4) : key).split(':')[0];
+  return RETIRED_IMAGE_ENDPOINTS.some(
+    (endpoint) => base === endpoint || base.startsWith(`${endpoint}/`),
+  );
+}
+
 /**
  * Models the provider no longer serves: Replicate returns 404, or, for text
  * keys that complete through OpenRouter, OpenRouter lists no endpoint (checked
@@ -204,6 +223,7 @@ const LEGACY_MEDIA_KEYS: ReadonlySet<string> = new Set([
  * choice of one stops with a clear message until the user picks a new model.
  */
 const RETIRED_MEDIA_KEYS: ReadonlySet<string> = new Set([
+  ...RETIRED_IMAGE_ENDPOINTS,
   MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V1_6_PRO,
   MODEL_KEYS.REPLICATE_META_LLAMA_3_1_405B_INSTRUCT,
   MODEL_KEYS.REPLICATE_DEEPSEEK_AI_DEEPSEEK_R1,
@@ -276,7 +296,7 @@ function mediaLifecycle(
 function buildMediaCatalogEntries(): ModelCatalogSeedEntry[] {
   return Object.entries(MODEL_OUTPUT_CAPABILITIES).map(([key, capability]) => {
     const curated = CURATED_MEDIA_BY_KEY.get(key);
-    const isCurated = Boolean(curated);
+    const isCurated = Boolean(curated) && !RETIRED_MEDIA_KEYS.has(key);
 
     const entry: ModelCatalogSeedEntry = {
       category: capability.category,

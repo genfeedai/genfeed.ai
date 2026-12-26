@@ -19,7 +19,6 @@ const UNSEEDED_PINNED_KEYS = [
   'cjwbw/demucs',
   'gemini-3.1-flash-image',
   'gemini-omni-1.1-flash',
-  'gpt-image-1',
   'grok-imagine-image-2.0',
   'grok-imagine-video-1.5',
   'kling-v2',
@@ -31,6 +30,16 @@ const UNSEEDED_PINNED_KEYS = [
 ];
 
 describe('SYSTEM_MODEL_PINS', () => {
+  it('uses the active Lite model for new extension reply images', () => {
+    const pin = SYSTEM_MODEL_PINS.find((entry) => entry.id === 'extension');
+    expect(pin).toMatchObject({
+      modelKey: 'google/nano-banana-2-lite',
+      status: SystemModelPinStatus.CURRENT,
+    });
+    expect(
+      UNIFIED_MODEL_CATALOG.find((entry) => entry.key === pin?.modelKey),
+    ).toMatchObject({ isActive: true, isPublic: true });
+  });
   it('gives every pin a unique id', () => {
     const ids = SYSTEM_MODEL_PINS.map((pin) => pin.id);
     expect(new Set(ids).size).toBe(ids.length);

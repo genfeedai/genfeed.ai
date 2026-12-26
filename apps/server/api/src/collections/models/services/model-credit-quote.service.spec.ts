@@ -20,6 +20,18 @@ describe('ModelCreditQuoteService', () => {
     ),
   );
 
+  it.each([
+    ['fal', 'fal-ai/nano-banana/edit'],
+    ['replicate', 'google/nano-banana'],
+    ['replicate', 'openai/gpt-image-2'],
+  ])(
+    'rejects direct %s quotes at %s even with a historical price',
+    async (provider, endpoint) => {
+      await expect(
+        service.quoteDispatchedModel(provider, endpoint),
+      ).rejects.toThrow('was retired. Pick a new model');
+    },
+  );
   it('preserves exact versioned identity and organization during raw tariff lookup', async () => {
     modelsService.findBillablePricingProfile.mockResolvedValue(
       billableProfile({ key: 'owner/model:version', cost: 12 }),

@@ -6,6 +6,17 @@ import { MODEL_KEYS } from './model-keys.constant';
 const modelKeyValues = new Set(Object.values(MODEL_KEYS));
 
 describe('CURATED_MEDIA_MODELS', () => {
+  it.each([
+    MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+    MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_1_5,
+    MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_2,
+  ])('keeps historical metadata for %s without offering it', (key) => {
+    expect(CURATED_MEDIA_MODELS.find((row) => row.key === key)).toMatchObject({
+      isActive: false,
+      isDefault: false,
+      lifecycle: ModelLifecycle.RETIRED,
+    });
+  });
   it('uses unique registry keys that exist on MODEL_KEYS', () => {
     const keys = CURATED_MEDIA_MODELS.map((model) => model.key);
 

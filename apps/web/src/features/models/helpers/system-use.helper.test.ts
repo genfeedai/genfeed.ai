@@ -23,10 +23,12 @@ describe('buildUnregisteredPinnedModels', () => {
 
   it('carries the provider only where the route maps to one', () => {
     const rows = buildUnregisteredPinnedModels(new Set());
-    const gptImage = rows.find((row) => row.key === 'gpt-image-1');
+    const geminiImage = rows.find(
+      (row) => row.key === 'gemini-3.1-flash-image',
+    );
     const kling = rows.find((row) => row.key === 'kling-v2');
 
-    expect(gptImage?.provider).toBe(ModelProvider.GENFEED_AI);
+    expect(geminiImage?.provider).toBe(ModelProvider.GOOGLE);
     expect(kling?.provider).toBeUndefined();
   });
 

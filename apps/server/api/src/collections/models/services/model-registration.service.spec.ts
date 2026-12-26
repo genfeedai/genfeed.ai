@@ -48,6 +48,39 @@ function makeService() {
 }
 
 describe('ModelRegistrationService.validateModelForOrg', () => {
+  it.each([
+    'openai/gpt-image-1.5',
+    'openai/gpt-image-2:older',
+    'fal/openai/gpt-image-2/edit',
+    'fal-ai/nano-banana/edit',
+    'google/nano-banana',
+  ])(
+    'stops the saved key %s even without a current provider row',
+    async (key) => {
+      const { service } = makeService();
+      await expect(
+        service.validateModelForOrg(key, organizationId),
+      ).rejects.toThrow('was retired. Pick a new model');
+      await expect(
+        service.assertNotRetired(key, organizationId),
+      ).rejects.toThrow('was retired. Pick a new model');
+    },
+  );
+  it('does not let a workspace enablement override a retired image alias', async () => {
+    const { service, modelsService, orgSettingsService } = makeService();
+    const key = 'google/gemini-2.5-flash-image';
+    modelsService.findOne.mockResolvedValue(makeModel({ key }));
+    orgSettingsService.resolveEnabledModelIds.mockResolvedValue([modelId]);
+    await expect(
+      service.validateModelForOrg(key, organizationId),
+    ).rejects.toThrow('was retired. Pick a new model');
+  });
+  it('refuses an older extension reply request without choosing a paid replacement', async () => {
+    const { service } = makeService();
+    await expect(
+      service.validateModelForOrg('gpt-image-1', organizationId),
+    ).rejects.toThrow('Unknown model: gpt-image-1');
+  });
   it('allows a model in the organization enabled set', async () => {
     const { modelsService, orgSettingsService, service } = makeService();
     const model = makeModel();

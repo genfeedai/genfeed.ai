@@ -25,6 +25,18 @@ function compileError(
 }
 
 describe('B2B playbook catalog', () => {
+  it('keeps the first B2B image choice and offers a supported alternative for every image preset', () => {
+    const images = B2B_PLAYBOOKS.filter(
+      (playbook) => playbook.mediaType === 'image',
+    );
+    expect(images).toHaveLength(3);
+    for (const preset of images) {
+      expect(preset.allowedModels).toEqual([
+        'google/nano-banana-2',
+        'google/nano-banana-2.1',
+      ]);
+    }
+  });
   it('seeds one valid playbook per B2B format with unique keys', () => {
     expect(B2B_PLAYBOOKS.map((playbook) => playbook.format)).toEqual([
       ...b2bPlaybookFormats,

@@ -29,7 +29,10 @@ vi.mock('@api/seeds/reviewed-provider-rates-seed', () => ({
 describe('ReferenceDataSyncService', () => {
   let logger: MockLogger;
   let fontFamilies: { reconcileCatalog: ReturnType<typeof vi.fn> };
-  let models: { reconcileCatalog: ReturnType<typeof vi.fn> };
+  let models: {
+    reconcileCatalog: ReturnType<typeof vi.fn>;
+    retireImageRegistrations: ReturnType<typeof vi.fn>;
+  };
   let skills: {
     backfillOrganizations: ReturnType<typeof vi.fn>;
     reconcileCatalog: ReturnType<typeof vi.fn>;
@@ -47,6 +50,7 @@ describe('ReferenceDataSyncService', () => {
         .mockResolvedValue({ failed: [], unchanged: 8, written: 1 }),
     };
     models = {
+      retireImageRegistrations: vi.fn().mockResolvedValue(0),
       reconcileCatalog: vi.fn().mockResolvedValue({ unchanged: 3, written: 1 }),
     };
     skills = {
@@ -96,6 +100,29 @@ describe('ReferenceDataSyncService', () => {
       'ReferenceDataSyncService',
     );
     expect(skills.backfillOrganizations).toHaveBeenCalledOnce();
+  });
+
+  it('only retires model registrations after their replacements are ready', async () => {
+    models.retireImageRegistrations.mockResolvedValue(4);
+    const report = await service.reconcile();
+    expect(report.domains.find((row) => row.domain === 'models')?.written).toBe(
+      5,
+    );
+    expect(studioPresets.reconcileCatalog).toHaveBeenCalledBefore(
+      models.retireImageRegistrations,
+    );
+    expect(platformTemplates.reconcileCatalog).toHaveBeenCalledBefore(
+      models.retireImageRegistrations,
+    );
+  });
+  it('leaves old registrations in place if a preset could not be upgraded', async () => {
+    studioPresets.reconcileCatalog.mockRejectedValue(
+      new Error('preset unavailable'),
+    );
+    expect((await service.reconcile()).failedDomains).toContain(
+      'studio-presets',
+    );
+    expect(models.retireImageRegistrations).not.toHaveBeenCalled();
   });
 
   it('attempts remaining domains after one fails and names the failed domain', async () => {
