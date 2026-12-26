@@ -72,7 +72,10 @@ describe('WorkspaceTaskWorkflowService', () => {
       },
     };
 
-    const state = await prepare({ input: { request } });
+    const state = await prepare({
+      context: { organizationId: 'org-1' },
+      input: { request },
+    });
 
     expect(state.generation).toMatchObject({
       avatarRef: { lookId: 'look-1' },
