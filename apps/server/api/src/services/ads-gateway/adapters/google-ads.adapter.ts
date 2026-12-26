@@ -9,6 +9,7 @@ import {
   resolveAdsInsightsDateRange,
 } from '@api/services/ads-gateway/ads-insights-range.util';
 import type {
+  GoogleAdsAd,
   GoogleAdsCampaign,
   GoogleAdsMetrics,
 } from '@api/services/integrations/google-ads/interfaces/google-ads.interface';
@@ -87,7 +88,12 @@ export class GoogleAdsAdapter implements IAdsAdapter {
     { level, parentId, ...params }: AdsEntityResultsParams,
   ): Promise<UnifiedEntityResults[]> {
     // The parent goes into a GAQL query, so it must be a plain Google id.
-    if (level !== 'campaign' && !GOOGLE_ADS_ID.test(parentId ?? '')) {
+    const isParentOptional = level === 'ad' && parentId === undefined;
+    if (
+      level !== 'campaign' &&
+      !isParentOptional &&
+      !GOOGLE_ADS_ID.test(parentId ?? '')
+    ) {
       throw new BadRequestException('Invalid Google Ads parent ID.');
     }
     const dateRange = resolveAdsInsightsDateRange(params);
@@ -104,6 +110,24 @@ export class GoogleAdsAdapter implements IAdsAdapter {
         entityId: row.id,
         insights: this.toUnifiedInsights(row, dateRange),
       }));
+  }
+
+  async listDailyResults(
+    ctx: AdsAdapterContext,
+    params: AdsInsightsParams,
+  ): Promise<UnifiedInsights[]> {
+    const rows = await this.googleAdsService.listDailyMetrics(
+      ctx.accessToken,
+      ctx.adAccountId,
+      resolveAdsInsightsDateRange(params, { defaultPreset: 'last_30d' }),
+      ctx.loginCustomerId,
+    );
+    return rows
+      .filter((row) => row.impressions > 0 || row.costMicros > 0)
+      .map((row) =>
+        this.toUnifiedInsights(row, { endDate: row.date, startDate: row.date }),
+      )
+      .sort((a, b) => a.dateStart.localeCompare(b.dateStart));
   }
 
   async getCampaignInsights(
@@ -300,28 +324,48 @@ export class GoogleAdsAdapter implements IAdsAdapter {
       ctx.loginCustomerId,
     );
 
-    return ads.map((ad) => {
-      const videoThumbnailUrl = ad.youtubeVideoId
-        ? `https://img.youtube.com/vi/${ad.youtubeVideoId}/hqdefault.jpg`
-        : undefined;
+    return ads.map((ad) => this.toUnifiedAd(ad));
+  }
 
-      return {
-        adSetId: ad.adGroupId,
-        creative: {
-          body: ad.descriptions?.[0],
-          callToAction: ad.callToAction,
-          imageUrl: ad.imageUrl ?? videoThumbnailUrl,
-          linkUrl: ad.finalUrls?.[0],
-          thumbnailUrl: videoThumbnailUrl ?? ad.imageUrl,
-          title: ad.headlines?.[0],
-          videoId: ad.youtubeVideoId,
-        },
-        id: ad.id,
-        name: ad.name,
-        platform: this.platform,
-        status: ad.status,
-      };
-    });
+  async listAdsByIds(
+    ctx: AdsAdapterContext,
+    adIds: string[],
+  ): Promise<UnifiedAd[]> {
+    // The ids go into a GAQL query, so they must be plain Google ids.
+    if (!adIds.every((id) => GOOGLE_ADS_ID.test(id))) {
+      throw new BadRequestException('Invalid Google Ads ad ID.');
+    }
+    const ads = await this.googleAdsService.listAds(
+      ctx.accessToken,
+      ctx.adAccountId,
+      undefined,
+      ctx.loginCustomerId,
+      adIds,
+    );
+    return ads.map((ad) => this.toUnifiedAd(ad));
+  }
+
+  private toUnifiedAd(ad: GoogleAdsAd): UnifiedAd {
+    const videoThumbnailUrl = ad.youtubeVideoId
+      ? `https://img.youtube.com/vi/${ad.youtubeVideoId}/hqdefault.jpg`
+      : undefined;
+
+    return {
+      adSetId: ad.adGroupId,
+      creative: {
+        body: ad.descriptions?.[0],
+        callToAction: ad.callToAction,
+        imageUrl: ad.imageUrl ?? videoThumbnailUrl,
+        linkUrl: ad.finalUrls?.[0],
+        thumbnailUrl: videoThumbnailUrl ?? ad.imageUrl,
+        title: ad.headlines?.[0],
+        videoId: ad.youtubeVideoId,
+      },
+      id: ad.id,
+      name: ad.name,
+      platform: this.platform,
+      status: ad.status,
+    };
   }
 
   async createAd(
