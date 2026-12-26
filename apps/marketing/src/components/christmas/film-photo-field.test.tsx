@@ -108,16 +108,16 @@ describe('a film photo over the upload limit', () => {
           finish = resolve;
         }),
     );
-    const onChange = vi.fn();
-    const onReject = vi.fn();
+    // Everything the field hands back to the questionnaire.
+    const arrived: unknown[] = [];
     const { unmount } = render(
       <FilmPhotoField
         locale="en"
         name="Mia"
         photo={undefined}
-        onChange={onChange}
-        onPreparing={vi.fn()}
-        onReject={onReject}
+        onChange={(photo) => arrived.push(photo)}
+        onPreparing={() => undefined}
+        onReject={(reason) => arrived.push(reason)}
       />,
     );
     fireEvent.change(screen.getByLabelText('Mia'), {
@@ -127,7 +127,6 @@ describe('a film photo over the upload limit', () => {
     await act(async () => {
       finish({ close: vi.fn(), height: 3000, width: 4000 });
     });
-    expect(onChange).not.toHaveBeenCalled();
-    expect(onReject).not.toHaveBeenCalled();
+    expect(arrived).toEqual([]);
   });
 });
