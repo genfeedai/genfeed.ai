@@ -8,7 +8,7 @@ import { resolveModelByokProvider } from '@api/services/byok/byok-provider-map.u
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   HEYGEN_VIDEO_OFFER,
-  isRetiredImageModel,
+  isRetiredGenerationModel,
   KLING_45_OFFER,
   REVIEWED_MEDIA_OFFERS,
 } from '@genfeedai/contracts/constants';
@@ -38,7 +38,7 @@ export async function findModelProviderOfferQuote(
   input: ModelCreditQuoteInput,
   byok?: Pick<ByokService, 'lookupApiKey'>,
 ): Promise<RoutedPricingProfile | undefined> {
-  if (isRetiredImageModel(key)) throw new RetiredModelException(key);
+  if (isRetiredGenerationModel(key)) throw new RetiredModelException(key);
   const lookup = (key: string) =>
     // tenant-scope-ignore: exact catalog key is restricted to this organization or platform rows.
     prisma.model.findFirst({
@@ -127,7 +127,7 @@ export async function findModelProviderOfferQuote(
       ].includes(source.provider) ||
       (ownProvider && source.provider !== ownProvider) ||
       source.lifecycle === 'RETIRED' ||
-      isRetiredImageModel(source.endpoint) ||
+      isRetiredGenerationModel(source.endpoint) ||
       !offer.isActive ||
       disabled.has(source.provider) ||
       !source.isActive ||

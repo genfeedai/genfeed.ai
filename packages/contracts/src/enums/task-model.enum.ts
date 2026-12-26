@@ -1,5 +1,5 @@
 export enum ImageTaskModel {
-  IMAGEN4 = 'imagen4',
+  NANO_BANANA_2_1 = 'nano-banana-2.1',
   LEONARDO = 'leonardo',
   SDXL = 'sdxl',
   REPLICATE = 'replicate',

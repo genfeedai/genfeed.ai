@@ -1,7 +1,7 @@
 import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelLifecycle } from '@genfeedai/contracts';
-import { isRetiredImageModel } from '@genfeedai/contracts/constants';
+import { isRetiredGenerationModel } from '@genfeedai/contracts/constants';
 import type { ExecutableNode } from '@genfeedai/workflows/engine';
 import { traced } from '@libs/tracing/traced';
 
@@ -84,7 +84,7 @@ export const assertNoRetiredWorkflowModels = traced(
       },
     });
     for (const key of keys) {
-      if (!isRetiredImageModel(key) && !isRetiredKey(key, rows)) {
+      if (!isRetiredGenerationModel(key) && !isRetiredKey(key, rows)) {
         continue;
       }
       const row = rows.find(

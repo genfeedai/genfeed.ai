@@ -1,18 +1,16 @@
 # Reviewed Google direct media leaf
 
-Contract reviewed against official sources on 2026-10-02. These framework-neutral
+Contract reviewed against official sources on 2026-12-26. These framework-neutral
 compiler/client leaves do not activate a provider, change defaults, select an
 account, or fall back to an aggregator/platform credential.
 
 | Exact model | Modes | Reviewed controls | References | Lifecycle |
 | --- | --- | --- | --- | --- |
 | `gemini-3.1-flash-image` (Nano Banana) | Text to image, image edit | Documented image ratios; image size `512`, `1K`, `2K`, `4K` | 1–14 for editing; admitted HTTPS image URI or inline PNG/JPEG/WebP | Synchronous Interactions output |
-| `gemini-omni-1.1-flash` | Text to video, image to video | `16:9`, `9:16`; `720p`, `1080p` (upscaled) | One starting image | Synchronous Interactions, explicit inline delivery |
-| `veo-3.1-generate-preview` | Text to video, image to video | `16:9`, `9:16`; 4/6/8 seconds; `720p`, `1080p`, `4k`; higher resolutions require explicit 8 seconds | One inline PNG/JPEG/WebP starting image | `predictLongRunning`, exact returned operation polling |
+| `gemini-omni-1.2-flash` | Text to video, image to video | `16:9`, `9:16`; `720p`, `1080p` (upscaled) | One starting image | Synchronous Interactions, explicit inline delivery |
 
-Veo remote asset retrieval/inline admission belongs to the account-bound media
-layer; this compiler rejects remote Veo references rather than fetching arbitrary
-URLs. Width, height, seed, unreviewed controls, extra fields, unsupported modes,
+The retired Veo preview can only be polled for an existing operation. New video
+requests use the explicit Omni model. Width, height, seed, unreviewed controls, extra fields, unsupported modes,
 reference counts, and model aliases fail before submission. Omni duration control
 is not enabled merely because the generic API schema contains a duration field.
 Omni's additional documented resolutions and two-frame modes remain outside this
@@ -30,7 +28,7 @@ embedded credentials, and carry `requiresCredential: true`. The original account
 key must be used by the downstream output downloader. URI Interactions output
 also needs Files readiness handling there; inline Omni is requested to avoid
 creating a separate Files polling lifecycle in this leaf. Remote cancellation is
-unsupported for all three models; aborting HTTP does not cancel provider spend.
+unsupported; aborting HTTP does not cancel provider spend.
 Credential validation reads model metadata and never makes a paid generation call.
 
 Sources:

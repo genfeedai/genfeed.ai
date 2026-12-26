@@ -64,7 +64,7 @@ Content-Type: application/json
       "params": {
         "type": "image",
         "prompt": "Daily motivational quote background",
-        "model": "gpt-image-1"
+        "model": "google/nano-banana-2.1"
       }
     },
     {
@@ -99,7 +99,7 @@ Content-Type: application/json
       "params": {
         "type": "image",
         "prompt": "Product photo on {{background}}",
-        "model": "gpt-image-1",
+        "model": "google/nano-banana-2.1",
         "outputs": 4
       }
     }
@@ -204,7 +204,7 @@ Content-Type: application/json
       "params": {
         "type": "image",
         "prompt": "Updated prompt",
-        "model": "google-imagen-4"
+        "model": "google/nano-banana-2.1"
       }
     }
   ]

@@ -18,7 +18,7 @@ import { MODEL_KEYS } from './model-keys.constant';
 // The transcription ledger identifier is not a selectable catalog entry.
 export const TRANSCRIPTION_MODEL_KEY = 'openai/whisper';
 
-export const SYSTEM_MODEL_PINS_CHECKED_ON = '2026-12-04';
+export const SYSTEM_MODEL_PINS_CHECKED_ON = '2026-12-26';
 
 /** Lower rank means more urgent, so a model shows its most urgent pin. */
 export const SYSTEM_MODEL_PIN_STATUS_RANK: Record<
@@ -273,19 +273,18 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
   },
   {
     area: 'Image',
-    checkedAgainst: 'Google AI Studio models page',
-    id: 'skill-imagen',
-    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_IMAGEN_4,
-    modelLabel: 'Imagen 4',
-    note: 'An older generation. Gemini 3.1 Flash Image and Nano Banana 2.1 are the current Google image models.',
-    operation: 'Image skill fallback',
+    checkedAgainst: 'Reviewed image catalog and provider rate sheet',
+    id: 'skill-image',
+    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_1,
+    modelLabel: 'Nano Banana 2.1',
+    note: 'Image generation skill, explicit Google image option.',
+    operation: 'Image skill',
     pinnedIn:
       'apps/server/api/src/services/skill-executor/handlers/image-generation.handler.ts',
     provider: ModelProvider.REPLICATE,
     route: 'Replicate',
-    status: SystemModelPinStatus.UPGRADE,
-    usedBy:
-      'Image generation skill when the chosen provider is out of capacity',
+    status: SystemModelPinStatus.CURRENT,
+    usedBy: 'Image generation skill with the Google image option',
   },
   {
     area: 'Image',
@@ -335,32 +334,17 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
   },
   {
     area: 'Video and avatar',
-    checkedAgainst: 'Google AI Studio video docs',
-    id: 'veo-direct',
-    modelKey: 'veo-3.1-generate-preview',
-    modelLabel: 'Veo 3.1 Preview',
-    note: 'Google says the Veo 3.1 Preview models were shut down on 22 Oct 2026 and points to Gemini Omni Flash. This pin is likely dead.',
-    operation: 'Google direct video',
-    pinnedIn:
-      'apps/server/api/src/services/integrations/direct-media/google/google-direct.contract.ts',
-    provider: ModelProvider.GOOGLE,
-    route: 'Google',
-    status: SystemModelPinStatus.UPGRADE,
-    usedBy: 'Direct Google media route',
-  },
-  {
-    area: 'Video and avatar',
     checkedAgainst: 'Google AI Studio models page',
     id: 'omni-direct',
-    modelKey: 'gemini-omni-1.1-flash',
-    modelLabel: 'Gemini Omni 1.1 Flash',
-    note: 'Gemini Omni 1.2 Flash is listed and also the one Google recommends in the video docs.',
+    modelKey: 'gemini-omni-1.2-flash',
+    modelLabel: 'Gemini Omni 1.2 Flash',
+    note: 'Direct synchronous video requests use the current Omni endpoint.',
     operation: 'Google direct clip video and edit',
     pinnedIn:
       'apps/server/api/src/services/integrations/direct-media/google/google-direct.contract.ts',
     provider: ModelProvider.GOOGLE,
     route: 'Google',
-    status: SystemModelPinStatus.UPGRADE,
+    status: SystemModelPinStatus.CURRENT,
     usedBy: 'Direct Google media route',
   },
   {
@@ -407,20 +391,6 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     route: 'xAI API',
     status: SystemModelPinStatus.CURRENT,
     usedBy: 'Direct xAI media route',
-  },
-  {
-    area: 'Video and avatar',
-    checkedAgainst: 'Google AI Studio video docs',
-    id: 'mcp-video',
-    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_VEO_2,
-    modelLabel: 'Veo 2',
-    note: 'Two Veo generations behind and hard-coded. Every MCP video request asks for it.',
-    operation: 'MCP create video',
-    pinnedIn: 'apps/server/mcp/src/services/client/media.client.ts',
-    provider: ModelProvider.GENFEED_AI,
-    route: 'Genfeed API',
-    status: SystemModelPinStatus.UPGRADE,
-    usedBy: 'MCP server video creation',
   },
   {
     area: 'Video and avatar',
@@ -571,20 +541,6 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     route: 'Replicate',
     status: SystemModelPinStatus.UNVERIFIED,
     usedBy: 'Custom model training',
-  },
-  {
-    area: 'Stale defaults',
-    checkedAgainst: 'Genfeed catalog',
-    id: 'agent-hosted',
-    modelKey: MODEL_KEYS.REPLICATE_META_LLAMA_3_1_405B_INSTRUCT,
-    modelLabel: 'Llama 3.1 405B',
-    note: 'Same old default as the workflow editor, and the agent is the surface people use most.',
-    operation: 'Hosted Replicate agent runtime',
-    pinnedIn: 'packages/agent/src/utils/agent-runtime-options.util.ts',
-    provider: ModelProvider.REPLICATE,
-    route: 'Replicate',
-    status: SystemModelPinStatus.UPGRADE,
-    usedBy: 'Agent runtime picker',
   },
   {
     area: 'Stale defaults',

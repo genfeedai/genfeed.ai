@@ -1,3 +1,4 @@
+import { DEFAULT_AGENT_CHAT_MODEL_KEY } from '../../constants/agent-chat-models.constant';
 import {
   MODEL_KEYS,
   workflowModelShortKey,
@@ -230,9 +231,7 @@ export const NODE_DEFINITIONS: Record<NodeType, NodeDefinition> = {
       jobId: null,
       label: 'LLM',
       maxTokens: 1024,
-      model: workflowModelShortKey(
-        MODEL_KEYS.REPLICATE_META_LLAMA_3_1_405B_INSTRUCT,
-      ),
+      model: DEFAULT_AGENT_CHAT_MODEL_KEY,
       outputText: null,
       status: 'idle',
       systemPrompt:
@@ -240,7 +239,7 @@ export const NODE_DEFINITIONS: Record<NodeType, NodeDefinition> = {
       temperature: 0.7,
       topP: 0.9,
     },
-    description: 'Generate text with meta-llama',
+    description: 'Generate text with a language model',
     icon: 'Brain',
     inputs: [{ id: 'prompt', label: 'Prompt', required: true, type: 'text' }],
     label: 'LLM',

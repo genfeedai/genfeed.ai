@@ -101,10 +101,6 @@ import type {
   SkillsProInstallation,
 } from '@mcp/shared/interfaces/skills-pro.interface';
 import type {
-  VideoCreationParams,
-  VideoResponse,
-} from '@mcp/shared/interfaces/video.interface';
-import type {
   SystemWorkflowCatalogEntry,
   SystemWorkflowCatalogListParams,
   SystemWorkflowInstallParams,
@@ -328,11 +324,7 @@ export class ClientService {
     return this.agent.attachApprovalResult(approvalId, result);
   }
 
-  // ── Media (video / image / avatar / music) ──
-
-  createVideo(params: VideoCreationParams): Promise<VideoResponse> {
-    return this.media.createVideo(params);
-  }
+  // ── Media (image / music) ──
 
   createImage(params: ImageCreationParams): Promise<ImageResponse> {
     return this.media.createImage(params);

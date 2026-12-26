@@ -50,6 +50,8 @@ function makeService() {
 describe('ModelRegistrationService.validateModelForOrg', () => {
   it.each([
     'openai/gpt-image-1.5',
+    'google/veo-2',
+    'imagen-4',
     'openai/gpt-image-2:older',
     'fal/openai/gpt-image-2/edit',
     'fal-ai/nano-banana/edit',

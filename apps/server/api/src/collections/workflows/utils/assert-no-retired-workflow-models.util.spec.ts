@@ -38,11 +38,15 @@ const live = (key: string): Row => ({
 
 describe('assertNoRetiredWorkflowModels', () => {
   it.each([
+    'google/veo-3',
+    'meta-llama-3.1-405b-instruct',
+    'google/imagen-4',
+    'openai/sora-2',
     'fal-ai/nano-banana/edit',
     'openai/gpt-image-1.5:old',
     'fal/openai/gpt-image-2/edit',
   ])(
-    'stops the saved image option %s before the first workflow step even on a fresh install',
+    'stops the saved option %s before the first workflow step even on a fresh install',
     async (key) => {
       const { prisma } = prismaWith([]);
       await expect(
@@ -160,11 +164,15 @@ describe('assertNoRetiredWorkflowModels', () => {
 
   it('lets a legacy model and an unknown key through', async () => {
     const { prisma } = prismaWith([
-      { key: 'google/veo-3', label: 'Veo 3', lifecycle: ModelLifecycle.LEGACY },
+      {
+        key: 'google/veo-3.1',
+        label: 'Veo 3.1',
+        lifecycle: ModelLifecycle.LEGACY,
+      },
     ]);
     await expect(
       assertNoRetiredWorkflowModels(prisma, 'org', [
-        node('google/veo-3'),
+        node('google/veo-3.1'),
         node('owner/never-seen'),
       ]),
     ).resolves.toBeUndefined();

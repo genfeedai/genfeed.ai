@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { MCP_ACTION_ORIGIN_PROOF_HEADER, Platform } from '@genfeedai/contracts';
 import {
   UNATTRIBUTED_FORWARDED_HEADER,
@@ -11,6 +12,7 @@ import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
 import axios, { type AxiosInstance } from 'axios';
 import type { Mock } from 'vitest';
+import { MediaClient } from './client/media.client';
 
 describe('ClientService (MCP)', () => {
   let service: ClientService;
@@ -131,54 +133,19 @@ describe('ClientService (MCP)', () => {
 
   // ==================== VIDEO TESTS ====================
 
-  describe('createVideo', () => {
-    it('should create video with valid parameters', async () => {
-      const params = {
-        description: 'Test video description',
-        duration: 30,
-        title: 'Test Video',
-      };
-
-      const mockResponse = {
-        data: {
-          data: {
-            attributes: { status: 'processing' },
-            id: 'video-123',
-          },
-        },
-      };
-
-      (mockAxiosInstance.post as Mock).mockResolvedValue(mockResponse);
-
-      const result = await service.createVideo(params);
-
-      expect(mockAxiosInstance.post).toHaveBeenCalledWith(
-        '/videos',
-        expect.objectContaining({
-          data: expect.objectContaining({
-            attributes: expect.objectContaining({ model: 'google/veo-2' }),
-            type: 'videos',
-          }),
-        }),
+  it('leaves video generation to the validated generation action', () => {
+    expect(service).not.toHaveProperty('createVideo');
+    expect(MediaClient.prototype).not.toHaveProperty('createVideo');
+    // Keep a single contract for video creation, including type-only clients.
+    const interfaces = new URL('../shared/interfaces/', import.meta.url);
+    for (const file of readdirSync(interfaces).filter((name) =>
+      name.endsWith('.interface.ts'),
+    )) {
+      expect(readFileSync(new URL(file, interfaces), 'utf8'), file).not.toMatch(
+        /export interface VideoCreationParams\b/,
       );
-      expect(result.id).toBe('video-123');
-      expect(result.status).toBe('processing');
-    });
-
-    it('should handle video creation error', async () => {
-      const params = { description: 'Test', title: 'Test' };
-      (mockAxiosInstance.post as Mock).mockRejectedValue({
-        message: 'API Error',
-        response: { data: { errors: [{ detail: 'Failed to create video' }] } },
-      });
-
-      await expect(service.createVideo(params)).rejects.toThrow(
-        'Failed to create video',
-      );
-    });
+    }
   });
-
-  // ==================== ARTICLE TESTS ====================
 
   describe('searchArticles', () => {
     it('should search articles by query', async () => {
@@ -1560,9 +1527,9 @@ describe('ClientService (MCP)', () => {
         },
       });
 
-      await expect(
-        service.createVideo({ description: 'Test', title: 'Test' }),
-      ).rejects.toThrow('Specific error message');
+      await expect(service.createImage({ prompt: 'Test' })).rejects.toThrow(
+        'Specific error message',
+      );
     });
   });
 });

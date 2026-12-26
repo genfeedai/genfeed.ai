@@ -146,7 +146,7 @@ export class ReferenceDataSyncService {
 
     if (!failedDomains.length) {
       // Only remove live routes once every shipped dependency has reconciled.
-      const retired = await this.models.retireImageRegistrations();
+      const retired = await this.models.retireGenerationRegistrations();
       const models = domains.find((domain) => domain.domain === 'models');
       if (models) models.written += retired;
     }

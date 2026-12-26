@@ -1,4 +1,3 @@
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type {
   ImageCreationParams,
   ImageResponse,
@@ -7,53 +6,12 @@ import type {
   MusicCreationParams,
   MusicResponse,
 } from '@mcp/shared/interfaces/music.interface';
-import type {
-  VideoCreationParams,
-  VideoResponse,
-} from '@mcp/shared/interfaces/video.interface';
 import type { BaseApiClient } from './base-api-client';
 import { CONTENT_STATUS } from './client.types';
 
-/** Media generation: videos, images, and music. */
+/** Media generation: images and music. */
 export class MediaClient {
   constructor(private readonly base: BaseApiClient) {}
-
-  createVideo(params: VideoCreationParams): Promise<VideoResponse> {
-    this.base.logger.debug('Creating video', { params });
-
-    return this.base.request(
-      'creating video',
-      async (http) => {
-        const response = await http.post('/videos', {
-          data: {
-            attributes: {
-              duration: params.duration,
-              height: 1080,
-              model: MODEL_KEYS.REPLICATE_GOOGLE_VEO_2,
-              prompt: params.description,
-              style: params.style,
-              text: params.description,
-              title: params.title,
-              width: 1920,
-              ...(params.voiceOver?.enabled && { voiceOver: params.voiceOver }),
-            },
-            type: 'videos',
-          },
-        });
-
-        const video = response.data?.data;
-        return {
-          estimatedCompletion: new Date(
-            Date.now() + 5 * 60 * 1000,
-          ).toISOString(),
-          id: video?.id || video?.attributes?.id,
-          status: video?.attributes?.status || CONTENT_STATUS.PROCESSING,
-          url: video?.attributes?.url,
-        };
-      },
-      this.base.failWithDetail('Failed to create video'),
-    );
-  }
 
   createImage(params: ImageCreationParams): Promise<ImageResponse> {
     this.base.logger.debug('Creating image', { params });

@@ -32,7 +32,7 @@ describe('Google direct compiler', () => {
         },
       },
     });
-    expect(GOOGLE_DIRECT_MODELS).toHaveLength(3);
+    expect(GOOGLE_DIRECT_MODELS).toHaveLength(2);
   });
   it('encodes 14 admitted editing references without silently dropping any', () => {
     const references = Array.from({ length: 14 }, () => ({
@@ -76,14 +76,14 @@ describe('Google direct compiler', () => {
     expect(
       compileGoogleDirectRequest({
         ...nano,
-        model: 'gemini-omni-1.1-flash',
+        model: 'gemini-omni-1.2-flash',
         mode: 'image-to-video',
         references: [{ url: 'data:image/png;base64,YQ==' }],
         resolution: '1080p',
         aspectRatio: '9:16',
       }).body,
     ).toEqual({
-      model: 'gemini-omni-1.1-flash',
+      model: 'gemini-omni-1.2-flash',
       input: [
         { type: 'text', text: 'A tree' },
         { type: 'image', data: 'YQ==', mime_type: 'image/png' },
@@ -99,41 +99,20 @@ describe('Google direct compiler', () => {
     expect(() =>
       compileGoogleDirectRequest({
         ...nano,
-        model: 'gemini-omni-1.1-flash',
+        model: 'gemini-omni-1.2-flash',
         mode: 'text-to-video',
         durationSeconds: 8,
       }),
     ).toThrow();
   });
-  it('compiles Veo LRO and enforces higher-resolution duration', () => {
-    expect(
-      compileGoogleDirectRequest({
-        ...nano,
-        model: 'veo-3.1-generate-preview',
-        mode: 'image-to-video',
-        references: [{ url: 'data:image/png;base64,YQ==' }],
-        durationSeconds: 8,
-        resolution: '4k',
-      }).body,
-    ).toEqual({
-      instances: [
-        {
-          prompt: 'A tree',
-          image: { bytesBase64Encoded: 'YQ==', mimeType: 'image/png' },
-        },
-      ],
-      parameters: { durationSeconds: 8, resolution: '4k' },
-    });
-    expect(() =>
-      compileGoogleDirectRequest({
-        ...nano,
-        model: 'veo-3.1-generate-preview',
-        mode: 'text-to-video',
-        durationSeconds: 6,
-        resolution: '1080p',
-      }),
-    ).toThrow();
-  });
+  it.each(['veo-3.1-generate-preview', 'gemini-omni-1.1-flash'])(
+    'refuses the saved retired video key %s',
+    (model) => {
+      expect(() =>
+        compileGoogleDirectRequest({ ...nano, model, mode: 'text-to-video' }),
+      ).toThrow();
+    },
+  );
   it.each(['unknown', 'gemini-flash-latest'])(
     'fails closed for unreviewed model %s',
     (model) => {

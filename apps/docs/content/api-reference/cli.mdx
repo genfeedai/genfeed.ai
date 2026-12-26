@@ -192,8 +192,8 @@ for a single call.
 ### Generate
 
 ```bash
-gf gen image "A futuristic cityscape at sunset" --model imagen-4 --width 1920 --height 1080
-gf gen video "A drone flying over mountains" --model google-veo-3 --duration 10 --resolution 1080p
+gf gen image "A futuristic cityscape at sunset" --model google/nano-banana-2.1 --width 1920 --height 1080
+gf gen video "A drone flying over mountains" --model minimax/h3 --duration 5 --resolution 768P
 gf gen article "Write about AI marketing trends" --category marketing
 gf gen article-x "Write a founder update thread"
 ```
@@ -303,7 +303,7 @@ arguments opens):
 ```bash
 gf chat
 gf chat --thread <threadId>
-gf chat --model claude-3-7-sonnet
+gf chat --model deepseek/deepseek-v4.1-flash-1017
 ```
 
 Send a single non-interactive turn, which is the entry point for external

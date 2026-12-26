@@ -126,13 +126,57 @@ describe.skipIf(!connectionString)(
         expect(
           await db.model.findUnique({ where: { key: active } }),
         ).toMatchObject({ isDefault: false });
-        expect(await service.retireImageRegistrations()).toBe(2);
+        expect(await service.retireGenerationRegistrations()).toBe(2);
         expect(
           await db.model.findUnique({ where: { key: alias } }),
         ).toMatchObject({ isDefault: false, lifecycle: 'RETIRED' });
         expect(
           await db.model.findUnique({ where: { key: active } }),
         ).toMatchObject({ isDefault: true });
+      });
+    });
+
+    it('moves only a retired video default and preserves its provider receipt on repeated sync', async () => {
+      await inRolledBackDatabase(async (db, seed) => {
+        const service = new ModelCatalogSeedService(
+          seed,
+          createMockLogger(),
+          asConfigService({ get: () => 'production' }),
+        );
+        const key = 'google/veo-3';
+        const active = 'minimax/h3';
+        const previous = await db.model.create({
+          data: {
+            key,
+            endpoint: key,
+            provider: 'replicate',
+            category: 'video',
+            label: key,
+            isActive: false,
+            isDefault: true,
+            isPublic: false,
+            reviewStatus: 'approved',
+            reviewedProviderContractVersion: 'receipt-v1',
+          },
+        });
+        await service.reconcileCatalog(
+          UNIFIED_MODEL_CATALOG.filter((entry) =>
+            [key, active].includes(entry.key),
+          ),
+        );
+        expect(await service.retireGenerationRegistrations()).toBe(2);
+        expect(await service.retireGenerationRegistrations()).toBe(0);
+        expect(await db.model.findUnique({ where: { key } })).toMatchObject({
+          id: previous.id,
+          isActive: false,
+          isDefault: false,
+          lifecycle: 'RETIRED',
+          reviewStatus: 'approved',
+          reviewedProviderContractVersion: 'receipt-v1',
+        });
+        expect(
+          await db.model.findUnique({ where: { key: active } }),
+        ).toMatchObject({ isDefault: true, isPublic: true });
       });
     });
 
@@ -166,7 +210,7 @@ describe.skipIf(!connectionString)(
             },
           });
         }
-        expect(await service.retireImageRegistrations()).toBe(keys.length);
+        expect(await service.retireGenerationRegistrations()).toBe(keys.length);
         for (const key of keys) {
           expect(await db.model.findUnique({ where: { key } })).toMatchObject({
             isPublic: false,
@@ -215,7 +259,7 @@ describe.skipIf(!connectionString)(
             isPublic: false,
           },
         });
-        expect(await service.retireImageRegistrations()).toBe(1);
+        expect(await service.retireGenerationRegistrations()).toBe(1);
         expect(
           await db.model.findUnique({ where: { key: active } }),
         ).toMatchObject({ isDefault: true, isActive: true });
@@ -309,9 +353,9 @@ describe.skipIf(!connectionString)(
             isDefault: true,
             isActive: true,
           });
-          expect(await service.retireImageRegistrations()).toBe(4);
+          expect(await service.retireGenerationRegistrations()).toBe(4);
           await service.reconcileCatalog(catalog);
-          expect(await service.retireImageRegistrations()).toBe(0);
+          expect(await service.retireGenerationRegistrations()).toBe(0);
           const retired = {
             isDefault: false,
             isActive: false,

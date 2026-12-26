@@ -42,14 +42,6 @@ const HOSTED_RUNTIME_OPTIONS: AgentRuntimeOption[] = [
     provider: 'openrouter',
     requestedModel: '',
   },
-  {
-    category: 'hosted',
-    description: 'Replicate open-source models',
-    key: 'hosted/replicate',
-    label: 'Replicate',
-    provider: 'replicate',
-    requestedModel: 'meta/meta-llama-3.1-405b-instruct',
-  },
 ];
 
 /**
