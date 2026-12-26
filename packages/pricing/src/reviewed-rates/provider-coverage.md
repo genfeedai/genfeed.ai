@@ -76,7 +76,7 @@ Image tiers are in ascending size or quality order. MP means megapixel. Token pr
 | `elevenlabs/eleven_v4_turbo` | [elevenlabs $0.04/1k characters](https://elevenlabs.io/pricing/api) | [fal $0.04/1k characters](https://fal.ai/models/elevenlabs/tts/eleven-v4-turbo/api) | The speech executor requires a native voice ID and settings. Public presets cannot substitute for private voices. |
 | `elevenlabs/eleven_multilingual_v2` | [elevenlabs $0.08/1k characters](https://elevenlabs.io/pricing/api) | [fal $0.10/1k characters](https://fal.ai/models/fal-ai/elevenlabs/tts/multilingual-v2/api) | The speech executor requires a native voice ID and settings. Public presets cannot substitute for private voices. |
 | `elevenlabs/eleven_flash_v2_5` | [elevenlabs $0.04/1k characters](https://elevenlabs.io/pricing/api) | — | Flash and Turbo are different models. No matching Flash endpoint verified. |
-| `fal-ai/lyria3/pro` | [fal $0.08/audio](https://fal.ai/models/fal-ai/lyria3/pro/api) | [Replicate $0.08/audio](https://replicate.com/google/lyria-3-pro) | Music jobs use a separate audio executor without provider offer settlement. |
+| `fal-ai/lyria3/pro` | [fal $0.08/audio](https://fal.ai/models/fal-ai/lyria3/pro/api) | [Replicate $0.08/audio](https://replicate.com/google/lyria-3-pro) | `google/lyria-3-pro` Same price per MP3. Both accept the composed text prompt. The music API uses the audio URL only. |
 
 ## Text and vision
 

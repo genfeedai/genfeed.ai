@@ -8,6 +8,7 @@ import type {
 } from '@api/services/content-orchestration/pipeline.interfaces';
 import { usesMeteredCredits } from '@genfeedai/config';
 import { ActivitySource } from '@genfeedai/contracts';
+import type { ModelBillableQuoteSnapshot } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -62,28 +63,25 @@ export class PipelineChargeService {
   async chargeMusic<T>(
     context: StepExecutionContext,
     { duration, model, provider, usesOwnKey }: PipelineMusicCharge,
-    work: () => Promise<T>,
+    work: (quote?: ModelBillableQuoteSnapshot) => Promise<T>,
   ): Promise<T> {
     if (usesOwnKey || !usesMeteredCredits()) return work();
 
-    const { credits } = await this.modelCreditQuoteService.quoteSnapshotByKey(
-      model,
-      {
-        duration,
-        organizationId: context.organizationId,
-        outputs: 1,
-        provider,
-        requests: 1,
-      },
-    );
+    const quote = await this.modelCreditQuoteService.quoteSnapshotByKey(model, {
+      duration,
+      organizationId: context.organizationId,
+      outputs: 1,
+      provider,
+      requests: 1,
+    });
     return this.charge(
       context,
       {
-        credits,
+        credits: quote.credits,
         description: `Music generation: ${model}`,
         source: ActivitySource.MUSIC_GENERATION,
       },
-      work,
+      () => work(quote),
     );
   }
 

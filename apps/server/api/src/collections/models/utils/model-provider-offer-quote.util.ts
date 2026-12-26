@@ -10,6 +10,7 @@ import {
   HEYGEN_VIDEO_OFFER,
   isRetiredGenerationModel,
   KLING_45_OFFER,
+  LYRIA_PRO_OFFER,
   REVIEWED_MEDIA_OFFERS,
 } from '@genfeedai/contracts/constants';
 import type {
@@ -153,7 +154,10 @@ export async function findModelProviderOfferQuote(
     )
       continue;
     const prepared =
-      source.id === requested.id
+      source.id === requested.id ||
+      // Flat per-track estimates have no prompt yet. Dispatch validates
+      // the composed prompt against the active registration before submit.
+      (source.key === LYRIA_PRO_OFFER.executionModelKey && !input.providerInput)
         ? input.providerInput
         : mapProviderOfferInput(source.providerInputSchema, input, {
             endpoint: source.endpoint,

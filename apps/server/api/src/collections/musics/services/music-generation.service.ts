@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
+import type { GenerationBillingRequest } from '@api/collections/credits/services/generation-billing.service';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import type { ModelDocument } from '@api/collections/models/schemas/model.schema';
 import { ModelsService } from '@api/collections/models/services/models.service';
@@ -515,18 +516,24 @@ export class MusicGenerationService {
         (params.request.selectedModel?.category as ModelCategory) ||
         ModelCategory.MUSIC;
 
-      const { externalId: generationId, outputUrl } =
-        await this.musicProviderRegistry.generate({
-          createMusicDto: params.createMusicDto,
-          duration: params.createMusicDto.duration,
-          model: params.model,
-          modelCategory,
-          modelEndpoint: params.modelDocument.endpoint,
-          modelProvider: params.modelDocument.provider,
-          outputs: params.outputs,
-          prompt: params.promptData.original,
-          seed: params.seed,
-        });
+      const {
+        externalId: generationId,
+        outputUrl,
+        provider,
+      } = await this.musicProviderRegistry.generate({
+        organizationId: params.user.organizationId,
+        quote: (params.request as unknown as GenerationBillingRequest)
+          .creditsConfig?.modelQuote,
+        createMusicDto: params.createMusicDto,
+        duration: params.createMusicDto.duration,
+        model: params.model,
+        modelCategory,
+        modelEndpoint: params.modelDocument.endpoint,
+        modelProvider: params.modelDocument.provider,
+        outputs: params.outputs,
+        prompt: params.promptData.original,
+        seed: params.seed,
+      });
       if (!generationId) {
         await this.handleFailedGeneration(
           params.user,
@@ -547,10 +554,12 @@ export class MusicGenerationService {
       await this.metadataService.patch(params.metadataId, {
         externalId: generationId,
         externalProvider:
+          provider ??
           this.musicProviderRegistry.providerFor(
             params.model,
             params.modelDocument.provider,
-          ) ?? undefined,
+          ) ??
+          undefined,
       });
       // Replicate stays async — its webhook finalizes the ingredient later.
       // fal and Mureka poll to completion inside their own adapter and hand
