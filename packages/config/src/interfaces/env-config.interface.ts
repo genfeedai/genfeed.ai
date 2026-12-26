@@ -264,15 +264,7 @@ export interface IEnvConfig {
 
   GIPHY_API_KEY?: string;
 
-  FFMPEG_THREADS?: number;
-  FFMPEG_VIDEO_CODEC?: string;
-  FFMPEG_AUDIO_CODEC?: string;
-  FFMPEG_CRF?: string;
-  FFMPEG_PRESET?: string;
-  FFMPEG_PIXEL_FORMAT?: string;
-  FFMPEG_TIMEOUT?: string;
   FFMPEG_MAX_CONCURRENCY?: string;
-  FFMPEG_TEMP_DIR?: string;
   TEMP_DIR?: string;
   WEBSOCKET_URL?: string;
 
