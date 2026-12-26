@@ -7,6 +7,7 @@ import {
 } from '@app-tests/query-client.harness';
 import {
   ActivityKey,
+  AgentFailureReason,
   CredentialPlatform,
   PageScope,
   ReleaseStatus,
@@ -27,6 +28,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -763,46 +765,37 @@ describe('OperationalHomeContent', () => {
       '[data-slot="workspace-surface-body"]',
     );
     expect(frame).toHaveClass('bg-card');
-    expect(frame).not.toHaveClass('border-warning/50');
-    expect(frame).not.toHaveClass('border-destructive/50');
     expect(
       within(needsYou).queryByTestId('operational-home-needs-you-count'),
     ).not.toBeInTheDocument();
-    expect(
-      within(needsYou).queryByTestId('operational-home-needs-you-alert'),
-    ).not.toBeInTheDocument();
   });
 
-  it('flags a queue with waiting reviews in amber with the full count', () => {
+  it('shows every waiting review as one row', () => {
     mocks.reviewInboxRecentItems = Array.from({ length: 7 }, (_, index) =>
       buildReviewItem(`item_${index + 1}`),
     );
+    mocks.reviewInboxReadyCount = 12;
 
     render(<OperationalHomeContent />);
 
     const needsYou = screen.getByTestId('operational-home-needs-you');
-    expect(
-      needsYou.querySelector('[data-slot="workspace-surface-body"]'),
-    ).toHaveClass('border-warning/50');
-    // The count covers every waiting item, not only the five rows shown.
-    const count = within(needsYou).getByTestId(
-      'operational-home-needs-you-count',
+    const queue = within(needsYou);
+    expect(queue.getAllByTestId('operational-home-needs-you-row')).toHaveLength(
+      1,
     );
-    expect(count).toHaveTextContent('7');
-    expect(count).toHaveAttribute('aria-hidden', 'true');
-    expect(needsYou).toHaveTextContent('7 items need attention');
+    expect(queue.getByText('12 posts are ready to review')).toBeVisible();
+    // The number counts problems, not posts.
     expect(
-      within(needsYou).getByTestId('operational-home-needs-you-alert'),
-    ).toHaveClass('text-warning');
-    const [firstRow] = within(needsYou).getAllByTestId(
-      'operational-home-needs-you-row',
+      queue.getByTestId('operational-home-needs-you-count'),
+    ).toHaveTextContent('1');
+    expect(needsYou).toHaveTextContent('1 item needs attention');
+    expect(queue.getByRole('link', { name: 'Review' })).toHaveAttribute(
+      'href',
+      '/acme/moonrise/publishing/approvals',
     );
-    expect(
-      within(firstRow).getByRole('link', { name: 'Ready to review' }),
-    ).toBeVisible();
   });
 
-  it('marks failed runs and lost accounts as blocking in red', () => {
+  it('puts failed runs and lost accounts before reviews on a neutral frame', () => {
     mocks.reviewInboxRecentItems = [buildReviewItem('item_1')];
     mocks.executions = [
       {
@@ -831,104 +824,109 @@ describe('OperationalHomeContent', () => {
       within(needsYou).getByTestId('operational-home-needs-you-count'),
     ).toHaveTextContent('3');
     expect(
-      within(needsYou).getByTestId('operational-home-needs-you-alert'),
-    ).toHaveClass('text-destructive');
-    expect(
       needsYou.querySelector('[data-slot="workspace-surface-body"]'),
-    ).toHaveClass('border-destructive/50');
-    // Blockers lead, each with its status beside its action.
+    ).toHaveClass('bg-card', 'shadow-border');
     const [failedRow, credentialRow, reviewRow] = within(
       needsYou,
     ).getAllByTestId('operational-home-needs-you-row');
-    expect(failedRow).toHaveTextContent('Daily trends digest');
-    expect(failedRow).toHaveTextContent(/failed/i);
-    expect(credentialRow).toHaveTextContent('Lapsed Account');
-    expect(reviewRow).toHaveTextContent('Ready to review');
+    expect(failedRow).toHaveTextContent('Daily trends digest failed');
+    expect(credentialRow).toHaveTextContent(
+      'Lapsed Account needs reconnecting',
+    );
+    expect(reviewRow).toHaveTextContent('1 post is ready to review');
   });
 
-  it('keeps blockers visible past the row cap and counts every ready review', () => {
-    mocks.reviewInboxRecentItems = Array.from({ length: 6 }, (_, index) =>
-      buildReviewItem(`item_${index + 1}`),
-    );
-    mocks.reviewInboxReadyCount = 12;
+  it('groups the failed runs of one workflow and folds them inside its row', () => {
+    const run = (id: string, day: string, label: string) => ({
+      id,
+      status: WorkflowExecutionStatus.FAILED,
+      createdAt: `2026-12-${day}T12:00:00Z`,
+      workflow: { label },
+      workflowId: label,
+    });
     mocks.executions = [
+      run('swap_3', '24', 'Creator swap'),
+      run('digest_1', '23', 'Daily digest'),
       {
-        id: 'exec_1',
-        status: WorkflowExecutionStatus.FAILED,
-        createdAt: '2026-09-24T12:01:00Z',
-        error: 'Provider rejected the prompt',
-        workflow: { label: 'Daily trends digest' },
+        ...run('swap_2', '20', 'Creator swap'),
+        failureReason: AgentFailureReason.DATA_SAVE_FAILED,
       },
+      run('swap_1', '18', 'Creator swap'),
     ] as IWorkflowExecution[];
 
     render(<OperationalHomeContent />);
 
-    const needsYou = screen.getByTestId('operational-home-needs-you');
-    const rows = within(needsYou).getAllByTestId(
-      'operational-home-needs-you-row',
+    const queue = within(screen.getByTestId('operational-home-needs-you'));
+    const rows = queue.getAllByTestId('operational-home-needs-you-row');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent('Creator swap failed 3 times');
+    expect(rows[1]).toHaveTextContent('Daily digest failed');
+    expect(
+      queue.getByTestId('operational-home-needs-you-count'),
+    ).toHaveTextContent('2');
+
+    const swap = within(rows[0]);
+    expect(swap.getByRole('link', { name: 'Open last run' })).toHaveAttribute(
+      'href',
+      '/acme/moonrise/automation/runs/swap_3',
     );
-    expect(rows).toHaveLength(5);
-    expect(rows[0]).toHaveTextContent('Daily trends digest');
+    expect(swap.queryByRole('list')).toBeNull();
     expect(
-      within(needsYou).getByTestId('operational-home-needs-you-count'),
-    ).toHaveTextContent('13');
-    expect(needsYou).toHaveTextContent('13 items need attention');
-    const queue = within(needsYou);
-    fireEvent.click(queue.getByRole('button', { name: 'Show 2 more' }));
+      within(rows[1]).queryByRole('button', { name: 'Show runs' }),
+    ).toBeNull();
+
+    fireEvent.click(swap.getByRole('button', { name: 'Show runs' }));
     expect(
-      queue.getAllByRole('link', { name: 'Ready to review' }),
-    ).toHaveLength(6);
-    expect(
-      queue.getByRole('link', { name: 'View all reviews' }),
-    ).toHaveAttribute('href', '/acme/moonrise/publishing/approvals');
-    fireEvent.click(queue.getByRole('button', { name: 'Show less' }));
-    expect(queue.getAllByTestId('operational-home-needs-you-row')).toHaveLength(
-      5,
-    );
+      swap
+        .getAllByRole('link', { name: 'Open' })
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/acme/moonrise/automation/runs/swap_3',
+      '/acme/moonrise/automation/runs/swap_2',
+      '/acme/moonrise/automation/runs/swap_1',
+    ]);
+    // Only a run that failed for another reason repeats its reason.
+    expect(swap.getAllByText(/Check the workflow inputs/)).toHaveLength(1);
+    expect(swap.getByText(/The result could not be saved/)).toBeVisible();
+
+    fireEvent.click(swap.getByRole('button', { name: 'Hide runs' }));
+    expect(swap.queryByRole('list')).toBeNull();
   });
 
-  it('caps the attention queue at five rows and links to the rest', () => {
-    mocks.reviewInboxRecentItems = Array.from({ length: 9 }, (_, index) =>
-      buildReviewItem(`item_${index + 1}`),
-    );
+  it('caps the attention queue at five rows and expands to the rest', () => {
+    mocks.executions = Array.from({ length: 7 }, (_, index) => ({
+      id: `exec_${index}`,
+      status: WorkflowExecutionStatus.FAILED,
+      createdAt: '2026-12-24T12:00:00Z',
+      workflow: { label: `Workflow ${index}` },
+      workflowId: `workflow_${index}`,
+    })) as IWorkflowExecution[];
 
     render(<OperationalHomeContent />);
 
-    const needsYou = screen.getByTestId('operational-home-needs-you');
-    expect(
-      within(needsYou).getAllByTestId('operational-home-needs-you-row'),
-    ).toHaveLength(5);
-    expect(
-      within(needsYou).getByRole('link', {
-        name: 'Attention queue',
-      }),
-    ).toHaveAttribute('href', '/acme/moonrise/publishing/approvals');
-    expect(needsYou).not.toHaveTextContent('{count} more waiting');
-    expect(
-      within(needsYou).queryByRole('link', {
-        name: 'Open queue',
-      }),
-    ).not.toBeInTheDocument();
+    const queue = within(screen.getByTestId('operational-home-needs-you'));
+    const rowCount = () =>
+      queue.getAllByTestId('operational-home-needs-you-row').length;
+    expect(rowCount()).toBe(5);
+    fireEvent.click(queue.getByRole('button', { name: 'Show 2 more' }));
+    expect(rowCount()).toBe(7);
+    fireEvent.click(queue.getByRole('button', { name: 'Show less' }));
+    expect(rowCount()).toBe(5);
   });
 
-  it('opens a post from its title and opens review without mutating the item', () => {
+  it('opens a single waiting post directly, without a one-click approval', () => {
     mocks.reviewInboxRecentItems = [buildReviewItem('item_1')];
     render(<OperationalHomeContent />);
     const queue = within(screen.getByTestId('operational-home-needs-you'));
-    expect(
-      queue.getByRole('link', { name: 'Open Review item_1' }),
-    ).toHaveAttribute(
-      'href',
-      '/acme/moonrise/publishing/approvals/turbo_run_1/item_1',
-    );
+    expect(queue.getByText('Review item_1')).toBeVisible();
     expect(queue.queryByRole('button', { name: 'Approve' })).toBeNull();
-    expect(
-      queue.getByRole('link', { name: 'Ready to review' }),
-    ).toHaveAttribute(
+    expect(queue.getByRole('link', { name: 'Review' })).toHaveAttribute(
       'href',
       '/acme/moonrise/publishing/approvals/turbo_run_1/item_1',
     );
-    expect(queue.queryByText('Open')).not.toBeInTheDocument();
+    expect(
+      queue.getByRole('link', { name: 'Attention queue' }),
+    ).toHaveAttribute('href', '/acme/moonrise/publishing/approvals');
   });
 
   it('uses the shared account identity with a handle and one platform badge', () => {
@@ -988,12 +986,6 @@ describe('OperationalHomeContent', () => {
       'href',
       '/acme/moonrise/workspace/overview?connectors=socials',
     );
-
-    // The status badge sits in the same cluster as the action it explains.
-    const reconnect = queue.getByRole('link', { name: 'Reconnect' });
-    expect(reconnect.parentElement).toContainElement(
-      queue.getByText('Disconnected'),
-    );
   });
 
   it('shows only unresolved past runs with their original dates and safe guidance', () => {
@@ -1024,77 +1016,64 @@ describe('OperationalHomeContent', () => {
       queue.getByTestId('operational-home-needs-you-count'),
     ).toHaveTextContent('1');
     expect(
-      queue.getByText('Past run').parentElement?.querySelector('time'),
+      screen.getByTestId('operational-home-needs-you').querySelector('time'),
     ).toHaveAttribute('datetime', '2026-09-24T12:03:00.000Z');
-    expect(queue.queryByRole('button', { name: 'Mark resolved' })).toBeNull();
-    expect(queue.getByRole('link', { name: 'Open' })).toHaveAttribute(
+    expect(queue.queryByRole('button', { name: 'More actions' })).toBeNull();
+    expect(queue.getByRole('link', { name: 'Open run' })).toHaveAttribute(
       'href',
       '/acme/moonrise/automation/runs/exec_1',
     );
   });
 
-  it('keeps a failed resolution visible and refreshes only after an explicit successful resolution', async () => {
+  it('resolves every run of a workflow and keeps the ones that fail', async () => {
+    const user = userEvent.setup();
     mocks.superAdmin = true;
-    mocks.executions = [
-      {
-        id: 'run_1',
-        status: WorkflowExecutionStatus.FAILED,
-        createdAt: '2026-12-10T12:00:00Z',
-        updatedAt: '2026-12-18T12:00:00Z',
-        workflow: { label: 'Old run' },
-      },
-    ] as IWorkflowExecution[];
+    mocks.executions = ['run_2', 'run_1'].map((id) => ({
+      id,
+      status: WorkflowExecutionStatus.FAILED,
+      createdAt: '2026-12-10T12:00:00Z',
+      workflow: { label: 'Old run' },
+      workflowId: 'workflow_1',
+    })) as IWorkflowExecution[];
     mocks.resolveFailure
       .mockRejectedValueOnce(new Error('Forbidden'))
-      .mockResolvedValueOnce({ failureResolvedAt: '2026-12-18T12:00:00Z' });
+      .mockRejectedValueOnce(new Error('Forbidden'))
+      .mockResolvedValue({ failureResolvedAt: '2026-12-18T12:00:00Z' });
     render(<OperationalHomeContent />);
     const queue = within(screen.getByTestId('operational-home-needs-you'));
-    expect(
-      queue.getByText('Past run').parentElement?.querySelector('time'),
-    ).toHaveAttribute('datetime', '2026-12-10T12:00:00.000Z');
-    expect(mocks.resolveFailure).not.toHaveBeenCalled();
-    const resolve = queue.getByRole('button', { name: 'Mark resolved' });
-    fireEvent.click(resolve);
+    const resolveAll = async () => {
+      await user.click(queue.getByRole('button', { name: 'More actions' }));
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'Mark all resolved' }),
+      );
+    };
+
+    await resolveAll();
     await waitFor(() =>
       expect(mocks.notificationsError).toHaveBeenCalledWith(
-        'Could not mark this run as resolved.',
+        'Could not mark every run as resolved.',
       ),
     );
-    expect(queue.getByText('Old run')).toBeInTheDocument();
+    expect(queue.getByText('Old run failed 2 times')).toBeInTheDocument();
     expect(mocks.executionsRefresh).not.toHaveBeenCalled();
-    fireEvent.click(resolve);
+
+    await resolveAll();
     await waitFor(() => expect(mocks.executionsRefresh).toHaveBeenCalled());
-    expect(mocks.resolveFailure).toHaveBeenCalledWith('run_1', true);
+    expect(mocks.resolveFailure.mock.calls.slice(2)).toEqual([
+      ['run_2', true],
+      ['run_1', true],
+    ]);
   });
 
   it('links to all pending reviews even when the sample is empty', () => {
     mocks.reviewInboxReadyCount = 8;
     render(<OperationalHomeContent />);
     const queue = within(screen.getByTestId('operational-home-needs-you'));
-    expect(
-      queue.getByRole('link', { name: 'View all reviews' }),
-    ).toHaveAttribute('href', '/acme/moonrise/publishing/approvals');
-    expect(queue.queryByText('Nothing is waiting for review.')).toBeNull();
-  });
-
-  it('renders review video media with a paused video thumbnail', () => {
-    mocks.reviewInboxRecentItems = [
-      {
-        ...buildReviewItem('item_video'),
-        format: 'video',
-        mediaUrl: 'https://cdn.example.com/review.mp4',
-      },
-    ];
-    render(<OperationalHomeContent />);
-    const row = screen.getByTestId('operational-home-needs-you-row');
-    const video = row.querySelector('video');
-    expect(video).toHaveAttribute(
-      'src',
-      'https://cdn.example.com/review.mp4#t=0.001',
+    expect(queue.getByRole('link', { name: 'Review' })).toHaveAttribute(
+      'href',
+      '/acme/moonrise/publishing/approvals',
     );
-    expect(video).toHaveAttribute('preload', 'metadata');
-    expect(video).not.toHaveAttribute('autoplay');
-    expect(row.querySelector('img')).toBeNull();
+    expect(queue.queryByText('Nothing is waiting for review.')).toBeNull();
   });
 
   it('excludes credentials belonging to another brand from both account and attention surfaces', () => {

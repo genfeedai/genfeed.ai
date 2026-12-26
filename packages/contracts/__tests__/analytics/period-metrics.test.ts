@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   derivedEngagementRate,
   distinctCount,
+  engagementExposure,
   lifetimeMetricValue,
   periodMetricGain,
   sumEngagement,
@@ -97,6 +98,19 @@ describe('derivedEngagementRate', () => {
         views: 100,
       }),
     ).toBe(40);
+  });
+});
+
+describe('engagementExposure', () => {
+  it.each([
+    ['X video', { impressions: 76, platform: 'TWITTER', views: 12 }, 76],
+    ['X text post', { impressions: 15, platform: 'twitter', views: 0 }, 15],
+    ['X without impressions', { platform: 'twitter', views: 12 }, 12],
+    ['YouTube', { impressions: 900, platform: 'YOUTUBE', views: 100 }, 100],
+    ['LinkedIn text', { impressions: 40, platform: 'LINKEDIN', views: 0 }, 40],
+    ['unmeasured', { impressions: null, platform: null, views: 0 }, 0],
+  ])('picks what a %s rate divides by', (_label, options, expected) => {
+    expect(engagementExposure(options)).toBe(expected);
   });
 });
 

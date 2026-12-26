@@ -353,6 +353,34 @@ describe('reviewed Fal workflow provider preparation', () => {
       'Image generation requires a non-empty prompt.',
     );
   });
+  it('sends HeyGen Video 1 with a first frame to its image endpoint', async () => {
+    const f = fixture({
+      endpoint: 'heygen/heygen-video/text-to-video',
+      inputSchema: { type: 'object', properties: {} },
+    });
+    const prepared = await f.prepare({
+      aspect_ratio: '9:16',
+      duration: 15,
+      height: 1344,
+      references: ['https://api.test/images/first-frame-1'],
+      resolution: '768P',
+      width: 768,
+    });
+    const endpoint = 'heygen/heygen-video/image-to-video';
+    expect(prepared.input).toEqual({
+      duration: 15,
+      image_url: 'https://api.test/images/first-frame-1',
+      prompt: 'Continue the scene',
+      prompt_enhancement: 'disabled',
+      resolution: '768p',
+    });
+    if (prepared.provider !== 'fal') throw new Error('Expected Fal plan');
+    expect(prepared.target).toEqual({ endpoint });
+    expect(prepared.reviewedOutput).toMatchObject({
+      endpoint: f.raw.endpoint,
+      target: { endpoint },
+    });
+  });
   it('rejects changed schema bytes even when the approval pointer is retained', async () => {
     const f = fixture();
     f.raw.inputSchema.properties.duration.enum = ['30'];

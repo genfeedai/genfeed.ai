@@ -1895,6 +1895,18 @@ describe('RouterService', () => {
   });
 
   describe('resolveModelKey', () => {
+    it('does not silently replace a saved provider variant missing on a fresh install', async () => {
+      modelsService.findAllActive.mockResolvedValue([
+        createMockModel({ key: 'new-default', isDefault: true }),
+      ]);
+      modelsService.findOne.mockResolvedValue(null);
+      await expect(
+        service.resolveModelKey({
+          candidates: ['fal-ai/nano-banana/edit', 'new-default'],
+          category: ModelCategory.IMAGE,
+        }),
+      ).rejects.toThrow('was retired. Pick a new model');
+    });
     it('restricts candidate and default selection to the supplied eligible keys', async () => {
       modelsService.findAllActive.mockResolvedValue([
         createMockModel({ key: 'ineligible-default', isDefault: true }),

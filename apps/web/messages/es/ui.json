@@ -2044,7 +2044,6 @@
     "agents": "{count, plural, one {agente} other {agentes}}",
     "announcements": "{count, plural, one {anuncio} other {anuncios}}",
     "approvals": "{count, plural, one {aprobación} other {aprobaciones}}",
-    "articles": "{count, plural, one {artículo} other {artículos}}",
     "bots": "{count, plural, one {bot} other {bots}}",
     "brands": "{count, plural, one {marca} other {marcas}}",
     "campaigns": "{count, plural, one {campaña} other {campañas}}",

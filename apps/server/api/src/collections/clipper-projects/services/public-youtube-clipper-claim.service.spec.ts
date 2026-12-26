@@ -1,6 +1,8 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
 import { PublicYoutubeClipperClaimService } from '@api/collections/clipper-projects/services/public-youtube-clipper-claim.service';
+import type { WorkflowArtifactLifecycleService } from '@api/collections/workflows/services/workflow-artifact-lifecycle.service';
+import { PUBLIC_LONG_FORM_ORGANIZATION_ID } from '@api/collections/workflows/services/youtube-long-form-workflow.constants';
 import type { PublicClipperToolStoreService } from '@api/services/public-clipper-tool/public-clipper-tool-store.service';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -45,11 +47,13 @@ const readySession = (): Session => ({
   sourceVideoUrl: 'https://cdn.example/source.mp4',
   status: 'ready',
   transcriptSegments: [{ end: 5, start: 0, text: 'Transcript' }],
+  uploadArtifactId: 'artifact-1',
 });
 
 describe('PublicYoutubeClipperClaimService', () => {
   let brands: Row[];
   let projects: Map<string, Row>;
+  let promoted: Row[];
   let results: Row[];
   let sessionReads: number;
   let sessions: Map<string, Session>;
@@ -61,6 +65,7 @@ describe('PublicYoutubeClipperClaimService', () => {
       { id: 'brand-foreign', isDeleted: false, organizationId: 'org-2' },
     ];
     projects = new Map();
+    promoted = [];
     results = [];
     sessionReads = 0;
     sessions = new Map([[token, readySession()]]);
@@ -120,6 +125,11 @@ describe('PublicYoutubeClipperClaimService', () => {
     };
 
     service = new PublicYoutubeClipperClaimService(
+      {
+        markPromoted: async (input: Row) => {
+          promoted.push(input);
+        },
+      } as unknown as WorkflowArtifactLifecycleService,
       clipperProjects as unknown as ClipperProjectsService,
       asPrismaService(prisma),
       store as unknown as PublicClipperToolStoreService,
@@ -142,6 +152,7 @@ describe('PublicYoutubeClipperClaimService', () => {
             mediaUrl: 'https://cdn.example/source.mp4',
             storageKey: 'clips/sources/source.mp4',
           },
+          kind: 'upload',
           status: 'completed',
         },
         sourceVideoS3Key: 'clips/sources/source.mp4',
@@ -164,6 +175,16 @@ describe('PublicYoutubeClipperClaimService', () => {
       }),
     ]);
     expect(sessions.has(token)).toBe(false);
+    // The claimed upload is kept; an unclaimed one is deleted after a day.
+    expect(promoted).toEqual([
+      {
+        artifactId: 'artifact-1',
+        organizationId: PUBLIC_LONG_FORM_ORGANIZATION_ID,
+        targetId: projectId,
+        targetType: 'clipper-project',
+        userId: 'user-1',
+      },
+    ]);
   });
 
   it('returns the existing project for the same tenant and user without reading the session', async () => {
@@ -206,6 +227,7 @@ describe('PublicYoutubeClipperClaimService', () => {
     await expect(
       service.claim({ brandId: 'brand-foreign', previewToken: token, user }),
     ).rejects.toThrow();
+    expect(promoted).toEqual([]);
     expect(projects.size).toBe(0);
     expect(results).toEqual([]);
     expect(sessions.has(token)).toBe(true);

@@ -1,9 +1,14 @@
 import {
   correctedCategoryForLinkedMedia,
+  filterTargetsByMediaCapability,
   mediaKindForIngredientCategory,
   postCategoryForIngredientCategories,
 } from '@api/collections/posts/services/channel-target-schedule-validation.util';
-import { IngredientCategory, PostCategory } from '@genfeedai/contracts';
+import {
+  CredentialPlatform,
+  IngredientCategory,
+  PostCategory,
+} from '@genfeedai/contracts';
 
 describe('correctedCategoryForLinkedMedia', () => {
   it('corrects a legacy TEXT target whose linked media is a video', () => {
@@ -68,5 +73,28 @@ describe('mediaKindForIngredientCategory', () => {
     expect(
       postCategoryForIngredientCategories([IngredientCategory.AVATAR]),
     ).toBe(PostCategory.VIDEO);
+  });
+});
+
+describe('filterTargetsByMediaCapability', () => {
+  const youtube = { platform: CredentialPlatform.YOUTUBE };
+  const linkedin = { platform: CredentialPlatform.LINKEDIN };
+
+  it('skips YouTube for images, which it would publish to everyone', () => {
+    expect(
+      filterTargetsByMediaCapability(
+        [linkedin, youtube],
+        [{ id: 'image-1', kind: 'image' }],
+      ),
+    ).toEqual({ eligible: [linkedin], skipped: [youtube] });
+  });
+
+  it('keeps YouTube for a video', () => {
+    expect(
+      filterTargetsByMediaCapability(
+        [linkedin, youtube],
+        [{ id: 'video-1', kind: 'video' }],
+      ),
+    ).toEqual({ eligible: [linkedin, youtube], skipped: [] });
   });
 });

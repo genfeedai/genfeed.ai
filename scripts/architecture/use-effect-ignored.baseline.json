@@ -366,7 +366,6 @@
     "apps/web/src/hooks/ui/use-list-parent-bridge/use-list-parent-bridge.ts": 4,
     "apps/web/src/hooks/ui/use-modal-auto-open/use-modal-auto-open.ts": 1,
     "apps/web/src/hooks/ui/use-prompt-enhance/use-prompt-enhance.ts": 1,
-    "apps/web/src/hooks/utils/use-abort-controller/use-abort-controller.ts": 1,
     "apps/web/src/hooks/utils/use-debounce/use-debounce.ts": 4,
     "apps/web/src/hooks/utils/use-form-submit/use-form-submit.ts": 1,
     "apps/web/src/hooks/utils/use-generation-listener/use-generation-listener.ts": 1,

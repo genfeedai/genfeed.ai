@@ -37,6 +37,22 @@ const live = (key: string): Row => ({
 });
 
 describe('assertNoRetiredWorkflowModels', () => {
+  it.each([
+    'fal-ai/nano-banana/edit',
+    'openai/gpt-image-1.5:old',
+    'fal/openai/gpt-image-2/edit',
+  ])(
+    'stops the saved image option %s before the first workflow step even on a fresh install',
+    async (key) => {
+      const { prisma } = prismaWith([]);
+      await expect(
+        assertNoRetiredWorkflowModels(prisma, 'org', [
+          node('live/model'),
+          node(key),
+        ]),
+      ).rejects.toThrow('was retired. Pick a new model');
+    },
+  );
   it('does not query when no node names a model', async () => {
     const { findMany, prisma } = prismaWith([]);
     await assertNoRetiredWorkflowModels(prisma, 'org', [

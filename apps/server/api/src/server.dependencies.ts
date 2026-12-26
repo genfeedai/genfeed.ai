@@ -251,6 +251,7 @@ interface ServerPostAnalyticsRecord {
   date: Date | string | number;
   id: string;
   engagementRate: number | null;
+  impressions: number | null;
   platform: string | null;
   postId: string | null;
   totalComments: number | null;

@@ -13,9 +13,17 @@ import { throwAsPublishError } from '@api/services/integrations/publishers/publi
 import { verifyMediaPublish } from '@api/services/integrations/publishers/publisher-media-verification.util';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
-import { CredentialPlatform, PublishErrorKind } from '@genfeedai/contracts';
+import {
+  CredentialPlatform,
+  PostVisibility,
+  PublishErrorKind,
+} from '@genfeedai/contracts';
 import { readChannelSettingString } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
-import { resolveYouTubeUploadVisibility } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import {
+  isYouTubeImagePostAudiencePublic,
+  resolveYouTubeUploadVisibility,
+  YOUTUBE_IMAGE_POST_PUBLIC_ONLY,
+} from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -65,6 +73,14 @@ export class YouTubePublisherService extends BasePublisherService {
       const carouselError = this.validateCarouselImageCount(mediaInfo);
       if (carouselError) {
         return carouselError;
+      }
+      if (
+        !isYouTubeImagePostAudiencePublic(
+          context.post.visibility,
+          context.settings.privacyStatus,
+        )
+      ) {
+        return { error: YOUTUBE_IMAGE_POST_PUBLIC_ONLY, valid: false };
       }
       return { valid: true };
     }
@@ -190,11 +206,14 @@ export class YouTubePublisherService extends BasePublisherService {
           `${url} YouTube image post published with ID: ${externalId}`,
         );
 
-        return this.createSuccessResult(
-          externalId,
-          this.platform,
-          this.buildCommunityPostUrl(externalId),
-        );
+        return {
+          ...this.createSuccessResult(
+            externalId,
+            this.platform,
+            this.buildCommunityPostUrl(externalId),
+          ),
+          visibility: PostVisibility.PUBLIC,
+        };
       }
 
       const externalId = await this.youtubeService.uploadVideo(

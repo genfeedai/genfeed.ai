@@ -8,18 +8,19 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { CopyButton } from '@ui/buttons/CopyButton';
 import { Button } from '@ui/primitives/button';
-import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
-import { Input } from '@ui/primitives/input';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
-import { useEarlyInput } from '@web-hooks/ui/use-early-input';
 import {
   WEBSITE_ANALYTICS_EVENTS,
   type WebsiteAnalyticsEventProperties,
 } from '@website-src/analytics/analytics-events';
 import { captureWebsiteAnalyticsEvent } from '@website-src/analytics/posthog-client';
+import { uploadToolVideo } from '@website-src/tools/upload-tool-video';
+import VideoFileField, {
+  getVideoFileProblem,
+} from '@website-src/tools/video-file-field';
 import { Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
@@ -67,16 +68,15 @@ function captureLongFormEvent<E extends LongFormEvent>(
 const loadRequests = () => import('./long-form-requests');
 
 export default function YoutubeLongFormContent(): React.ReactElement {
-  const [youtubeUrl, setYoutubeUrl] = useState('');
-  const urlRef = useEarlyInput(setYoutubeUrl);
+  const [file, setFile] = useState<File | null>(null);
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
+  const uploadedRef = useRef<{ file: File; uploadToken: string } | null>(null);
   const [outputType, setOutputType] =
     useState<PublicYoutubeLongFormOutputType>('article');
   const [result, setResult] = useState<IPublicYoutubeLongFormToolResult | null>(
     null,
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSavingSource, setIsSavingSource] = useState(false);
-  const [savedSourceId, setSavedSourceId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const viewedRef = useRef(false);
 
@@ -93,54 +93,53 @@ export default function YoutubeLongFormContent(): React.ReactElement {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isSubmitting || !youtubeUrl.trim()) {
+    if (isSubmitting || !file) {
+      return;
+    }
+    const problem = getVideoFileProblem(file);
+    if (problem) {
+      setError(problem);
       return;
     }
     setIsSubmitting(true);
     setError(null);
     setResult(null);
-    setSavedSourceId(null);
     captureLongFormEvent(WEBSITE_ANALYTICS_EVENTS.YOUTUBE_LONG_FORM_SUBMITTED, {
       outputType,
     });
 
     try {
+      // One upload serves every format the visitor tries for the same file.
+      if (uploadedRef.current?.file !== file) {
+        setUploadPercent(0);
+        uploadedRef.current = {
+          file,
+          uploadToken: await uploadToolVideo(file, setUploadPercent),
+        };
+        setUploadPercent(null);
+      }
       const { createLongForm } = await loadRequests();
-      const generated = await createLongForm(youtubeUrl.trim(), outputType);
+      const generated = await createLongForm(
+        uploadedRef.current.uploadToken,
+        outputType,
+      );
       setResult(generated);
       captureLongFormEvent(
         WEBSITE_ANALYTICS_EVENTS.YOUTUBE_LONG_FORM_COMPLETED,
         { outcome: 'ready', outputType },
       );
     } catch {
+      uploadedRef.current = null;
       setError(
-        'This video could not be transformed. Use a public YouTube video with spoken audio and try again.',
+        'This video could not be transformed. Use a video with spoken audio, up to 60 minutes long, and try again.',
       );
       captureLongFormEvent(
         WEBSITE_ANALYTICS_EVENTS.YOUTUBE_LONG_FORM_COMPLETED,
         { outcome: 'failed', outputType },
       );
     } finally {
+      setUploadPercent(null);
       setIsSubmitting(false);
-    }
-  };
-
-  const saveSourceToLibrary = async () => {
-    if (!result?.sourceArtifactId || isSavingSource) {
-      return;
-    }
-    setIsSavingSource(true);
-    setError(null);
-    try {
-      const { promoteSourceToLibrary } = await loadRequests();
-      const saved = await promoteSourceToLibrary(result.sourceArtifactId);
-      setSavedSourceId(saved.ingredientId);
-    } catch {
-      setError(
-        'The source could not be saved. It remains available temporarily, so please try again.',
-      );
-    } finally {
-      setIsSavingSource(false);
     }
   };
 
@@ -150,23 +149,15 @@ export default function YoutubeLongFormContent(): React.ReactElement {
         <Form
           spacing="section"
           className="bg-background p-5 shadow-border sm:p-6"
-          aria-label="YouTube to long-form text"
+          aria-label="Video to article and newsletter"
           onSubmit={(event) => void handleSubmit(event)}
         >
-          <Field
-            description="Public YouTube videos with spoken audio only. One workflow resolves, transcribes, and transforms your selected format into a copyable preview."
-            label="YouTube URL"
-          >
-            <Input
-              ref={urlRef}
-              autoComplete="url"
-              maxLength={2048}
-              onChange={(event) => setYoutubeUrl(event.target.value)}
-              placeholder="https://www.youtube.com/watch?v=..."
-              type="url"
-              value={youtubeUrl}
-            />
-          </Field>
+          <VideoFileField
+            description="MP4, MOV or WebM with spoken audio, up to 60 minutes and 1 GB."
+            isDisabled={isSubmitting}
+            onChange={setFile}
+            uploadPercent={uploadPercent}
+          />
 
           <fieldset className="grid gap-3">
             <legend className="text-sm font-semibold">Output format</legend>
@@ -194,8 +185,8 @@ export default function YoutubeLongFormContent(): React.ReactElement {
           ) : null}
 
           <Button
-            ariaLabel="Transform YouTube video"
-            isDisabled={!youtubeUrl.trim() || isSubmitting}
+            ariaLabel="Transform video"
+            isDisabled={!file || isSubmitting}
             isLoading={isSubmitting}
             label={isSubmitting ? 'Writing long-form text…' : 'Create text'}
             size={ButtonSize.PUBLIC}
@@ -204,13 +195,13 @@ export default function YoutubeLongFormContent(): React.ReactElement {
           />
         </Form>
 
-        {isSubmitting ? (
+        {isSubmitting && uploadPercent === null ? (
           <div
             aria-live="polite"
             className="grid gap-2 bg-background p-6 shadow-border"
           >
             <Text className="text-sm font-semibold">
-              Resolving, transcribing, and writing…
+              Transcribing and writing…
             </Text>
             <Text className="text-sm text-muted-foreground">
               Long videos take longer. Keep this tab open while the workflow
@@ -245,23 +236,11 @@ export default function YoutubeLongFormContent(): React.ReactElement {
               variant={ButtonVariant.SECONDARY}
               withWrapper={false}
             />
-            {result.sourceArtifactId ? (
-              <Button
-                ariaLabel="Save YouTube source to Library"
-                isDisabled={Boolean(savedSourceId) || isSavingSource}
-                isLoading={isSavingSource}
-                label={
-                  savedSourceId ? 'Source saved' : 'Save source to Library'
-                }
-                onClick={() => void saveSourceToLibrary()}
-                size={ButtonSize.PUBLIC}
-                withWrapper={false}
-              />
-            ) : (
+            {result.contentId ? null : (
               <div className="grid gap-3 bg-gray-100 p-4">
                 <Text className="text-sm leading-6 text-muted-foreground">
-                  Sign in before your next run to save the generated text and
-                  optionally keep the source video in your Library.
+                  Sign in before your next run to save the generated text in
+                  your workspace.
                 </Text>
                 <Button
                   asChild
@@ -286,8 +265,8 @@ export default function YoutubeLongFormContent(): React.ReactElement {
         </Heading>
         <Text className="mt-3 text-sm leading-6 text-muted-foreground">
           Every format uses the same source and transcription actions. Only the
-          selected output is generated. Signed-in results are saved; temporary
-          media expires unless you explicitly keep the source in your Library.
+          selected output is generated. Signed-in results are saved to your
+          workspace. Your video is deleted within a day.
         </Text>
       </aside>
     </section>

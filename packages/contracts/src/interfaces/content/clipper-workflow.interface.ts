@@ -12,7 +12,7 @@ export interface ClipperAnalysisWorkflowInput {
   highlightModel?: string;
   language: string;
   maxClips: number;
-  /** Refuse a YouTube source longer than this, before it is downloaded. */
+  /** Refuse a source longer than this before it is transcribed. */
   maxSourceDurationSeconds?: number;
   minViralityScore: number;
   orgId: string;

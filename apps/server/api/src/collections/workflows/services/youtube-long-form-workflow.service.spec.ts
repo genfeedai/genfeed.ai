@@ -3,28 +3,29 @@ import {
   PUBLIC_LONG_FORM_USER_ID,
   YOUTUBE_LONG_FORM_ACTION_IDS,
   YOUTUBE_LONG_FORM_WORKFLOW_ID,
-  YOUTUBE_SOURCE_LIBRARY_WORKFLOW_ID,
   YoutubeLongFormWorkflowService,
 } from '@api/collections/workflows/services/youtube-long-form-workflow.service';
-import { YOUTUBE_SOURCE_UNAVAILABLE_CODE } from '@api/collections/workflows/services/youtube-url.util';
 import type {
   SystemWorkflowActionExecutor,
   SystemWorkflowActionRequest,
   SystemWorkflowGraphDefinition,
 } from '@api/collections/workflows/system-workflow-runner.service';
-import { testId } from '@helpers/testing/test-id.helper';
-import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const INGREDIENT_ID = testId('ingredient');
+const UPLOAD_TOKEN = 'u'.repeat(43);
+const SOURCE = {
+  contentType: 'video/mp4',
+  mediaUrl: 'https://cdn.example/ingredients/videos/upload-1.mp4',
+  storageKey: 'ingredients/videos/upload-1.mp4',
+  title: 'A talk',
+  uploadArtifactId: 'artifact-1',
+};
 
 const DOCUMENT = {
   content: 'Long-form body',
   outputType: 'newsletter' as const,
   summary: 'Summary',
   title: 'Long-form title',
-  videoId: 'video_123',
-  youtubeUrl: 'https://www.youtube.com/watch?v=video_123',
 };
 
 describe('YoutubeLongFormWorkflowService', () => {
@@ -44,17 +45,14 @@ describe('YoutubeLongFormWorkflowService', () => {
   const config = { isAuthorizedMediaDeliveryEnabled: false };
   const filesClient = { getPresignedDownloadUrlForObjectKey: vi.fn() };
   const whisper = { transcribeUrl: vi.fn() };
-  const http = { get: vi.fn() };
+  const uploads = { requireUploaded: vi.fn() };
   const fileQueue = { processVideo: vi.fn(), waitForJob: vi.fn() };
   const prisma = {
     $transaction: vi.fn(),
     article: { create: vi.fn() },
     brand: { findFirst: vi.fn() },
-    ingredient: { create: vi.fn(), findFirst: vi.fn() },
-    metadata: { create: vi.fn() },
     newsletter: { create: vi.fn() },
     prompt: { create: vi.fn() },
-    workflowArtifact: { findFirst: vi.fn() },
     workflowExecution: { findFirst: vi.fn() },
   };
 
@@ -69,32 +67,33 @@ describe('YoutubeLongFormWorkflowService', () => {
         operation(prisma),
     );
     prisma.brand.findFirst.mockResolvedValue({ id: 'brand-1' });
+    uploads.requireUploaded.mockResolvedValue(SOURCE);
     config.isAuthorizedMediaDeliveryEnabled = false;
     service = new YoutubeLongFormWorkflowService(
       config as never,
       fileQueue as never,
       filesClient as never,
-      http as never,
       { chatCompletion: vi.fn() } as never,
       prisma as never,
       runner as never,
+      uploads as never,
       whisper as never,
     );
     service.onModuleInit();
   });
 
-  it('registers conversion and explicit source-promotion workflow graphs', () => {
+  it('registers the conversion graph on an uploaded video', () => {
     const conversion = workflows.get(YOUTUBE_LONG_FORM_WORKFLOW_ID);
     expect(conversion).toMatchObject({
       resultNodeId: 'persist-output',
-      version: 2,
+      version: 3,
     });
     expect(conversion?.definition.inputVariables).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          key: 'youtubeUrl',
+          key: 'uploadToken',
           required: true,
-          type: 'url',
+          type: 'string',
         }),
         expect.objectContaining({
           defaultValue: 'article',
@@ -113,81 +112,32 @@ describe('YoutubeLongFormWorkflowService', () => {
           source: 'register-audio',
           target: 'transcribe-audio',
         }),
-        expect.objectContaining({
-          source: 'register-source',
-          target: 'transcribe-audio',
-        }),
       ]),
     );
-    const promotion = workflows.get(YOUTUBE_SOURCE_LIBRARY_WORKFLOW_ID);
-    expect(promotion).toMatchObject({
-      resultNodeId: 'create-source-asset',
-    });
-    expect(
-      promotion?.definition.nodes.find(
-        (node) => node.id === 'create-source-asset',
-      ),
-    ).toMatchObject({
-      data: {
-        config: {
-          actionId: YOUTUBE_LONG_FORM_ACTION_IDS.CREATE_SOURCE_LIBRARY_ASSET,
-        },
-      },
-    });
-    expect(
-      promotion?.definition.nodes.find(
-        (node) => node.id === 'plan-source-asset',
-      ),
-    ).toMatchObject({
-      data: {
-        config: {
-          actionId: YOUTUBE_LONG_FORM_ACTION_IDS.PLAN_SOURCE_LIBRARY_ASSET,
-        },
-      },
-    });
   });
 
-  it('canonicalizes an alternate YouTube URL before resolving its source', async () => {
-    http.get.mockReturnValue(of({ data: { title: 'Canonical source title' } }));
-    const resolveSource = actions.get(
-      YOUTUBE_LONG_FORM_ACTION_IDS.RESOLVE_SOURCE,
-    );
-
-    const result = await resolveSource?.(
-      actionRequest({ youtubeUrl: 'https://youtu.be/abc12345?t=10' }),
-    );
-
-    expect(http.get).toHaveBeenCalledWith('https://www.youtube.com/oembed', {
-      params: {
-        format: 'json',
-        url: 'https://www.youtube.com/watch?v=abc12345',
-      },
-      timeout: 5_000,
-    });
-    expect(result).toEqual({
-      title: 'Canonical source title',
-      videoId: 'abc12345',
-      youtubeUrl: 'https://www.youtube.com/watch?v=abc12345',
-    });
-  });
-
-  it('tags unavailable resolved sources with the stable workflow code', async () => {
-    http.get.mockReturnValue(
-      throwError(() => new Error('YouTube source is private')),
-    );
+  it('reads the uploaded video the token names, never a pasted link', async () => {
     const resolveSource = actions.get(
       YOUTUBE_LONG_FORM_ACTION_IDS.RESOLVE_SOURCE,
     );
 
     await expect(
+      resolveSource?.(actionRequest({ uploadToken: UPLOAD_TOKEN })),
+    ).resolves.toEqual(SOURCE);
+    await expect(
       resolveSource?.(
-        actionRequest({
-          youtubeUrl: 'https://www.youtube.com/watch?v=abc12345',
-        }),
+        actionRequest({ youtubeUrl: 'https://youtu.be/abc12345' }),
       ),
-    ).rejects.toThrow(
-      `[${YOUTUBE_SOURCE_UNAVAILABLE_CODE}] The YouTube video is unavailable, private, or unsupported.`,
-    );
+    ).rejects.toThrow('uploadToken');
+  });
+
+  it('refuses an expired upload before starting a paid run', async () => {
+    uploads.requireUploaded.mockRejectedValue(new Error('expired'));
+
+    await expect(
+      service.runPublic(UPLOAD_TOKEN, DOCUMENT.outputType),
+    ).rejects.toThrow('expired');
+    expect(runner.runWorkflow).not.toHaveBeenCalled();
   });
 
   it('runs the public tool as an ephemeral preview under the public workflow principal', async () => {
@@ -196,17 +146,14 @@ describe('YoutubeLongFormWorkflowService', () => {
       result: DOCUMENT,
     });
 
-    const result = await service.runPublic(
-      DOCUMENT.youtubeUrl,
-      DOCUMENT.outputType,
-    );
+    const result = await service.runPublic(UPLOAD_TOKEN, DOCUMENT.outputType);
 
     expect(runner.runWorkflow).toHaveBeenCalledWith(
       expect.objectContaining({
         canonicalId: YOUTUBE_LONG_FORM_WORKFLOW_ID,
         inputValues: expect.objectContaining({
           persistence: 'preview',
-          retentionPolicy: 'terminal',
+          uploadToken: UPLOAD_TOKEN,
         }),
         metadata: expect.objectContaining({
           executionRetention: {
@@ -227,7 +174,6 @@ describe('YoutubeLongFormWorkflowService', () => {
       result: {
         ...DOCUMENT,
         contentId: 'newsletter-1',
-        sourceArtifactId: 'artifact-source',
       },
     });
 
@@ -235,8 +181,8 @@ describe('YoutubeLongFormWorkflowService', () => {
       brandId: 'brand-1',
       organizationId: 'org-1',
       outputType: DOCUMENT.outputType,
+      uploadToken: UPLOAD_TOKEN,
       userId: 'user-1',
-      youtubeUrl: DOCUMENT.youtubeUrl,
     });
 
     expect(runner.runWorkflow).toHaveBeenCalledWith(
@@ -245,7 +191,7 @@ describe('YoutubeLongFormWorkflowService', () => {
         inputValues: expect.objectContaining({
           brandId: 'brand-1',
           persistence: 'account',
-          retentionPolicy: 'ttl',
+          uploadToken: UPLOAD_TOKEN,
         }),
         metadata: expect.objectContaining({
           executionRetention: {
@@ -263,23 +209,14 @@ describe('YoutubeLongFormWorkflowService', () => {
     expect(result).toMatchObject({
       contentId: 'newsletter-1',
       executionId: 'execution-account',
-      sourceArtifactId: 'artifact-source',
     });
   });
 
   describe('extracting audio', () => {
-    const SOURCE = {
-      title: 'A talk',
-      videoId: 'abc123',
-      youtubeUrl: 'https://www.youtube.com/watch?v=abc123',
-    };
-
     async function extract(kind: 'account' | 'preview') {
       fileQueue.processVideo.mockResolvedValue({ jobId: 'job-1' });
       fileQueue.waitForJob.mockResolvedValue({
         s3Key: 'audio.mp3',
-        sourceS3Key: 'source.mp4',
-        sourceUrl: 'https://cdn.example/source.mp4',
         url: 'https://cdn.example/audio.mp3',
       });
       const extract = actions.get(YOUTUBE_LONG_FORM_ACTION_IDS.EXTRACT_AUDIO);
@@ -294,34 +231,22 @@ describe('YoutubeLongFormWorkflowService', () => {
       return fileQueue.processVideo.mock.calls[0]?.[0]?.params;
     }
 
-    it('limits a free public run to one hour of source', async () => {
-      expect(await extract('preview')).toEqual({
-        inputPath: SOURCE.youtubeUrl,
-        maxDurationSeconds: 3600,
-      });
-    });
-
-    it('leaves a signed-in run on the standard source limit', async () => {
-      expect(await extract('account')).toEqual({
-        inputPath: SOURCE.youtubeUrl,
-      });
-    });
+    it.each(['account', 'preview'] as const)(
+      'reads the stored upload and limits an %s run to one hour',
+      async (kind) => {
+        expect(await extract(kind)).toEqual({
+          maxDurationSeconds: 3600,
+          s3Key: SOURCE.storageKey,
+        });
+      },
+    );
   });
 
   describe('transcribing audio', () => {
     const MEDIA = {
       audioStorageKey: 'workflow-audio/audio.mp3',
       audioUrl: 'https://cdn.example/workflow-audio/audio.mp3',
-      sourceArtifactMetadata: {
-        resolvedUrl: 'https://cdn.example/source.mp4',
-        sourceTitle: 'A talk',
-        videoId: 'abc123',
-        youtubeUrl: 'https://www.youtube.com/watch?v=abc123',
-      },
-      sourceStorageKey: 'workflow-source/source.mp4',
       title: 'A talk',
-      videoId: 'abc123',
-      youtubeUrl: 'https://www.youtube.com/watch?v=abc123',
     };
 
     async function transcribe() {
@@ -375,7 +300,7 @@ describe('YoutubeLongFormWorkflowService', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('stores a YouTube article as sanitized HTML', async () => {
+  it('stores an article as sanitized HTML', async () => {
     prisma.article.create.mockResolvedValue({ id: 'article-1' });
     prisma.prompt.create.mockResolvedValue({ id: 'prompt-1' });
     const persist = actions.get(YOUTUBE_LONG_FORM_ACTION_IDS.PERSIST_OUTPUT);
@@ -391,7 +316,6 @@ describe('YoutubeLongFormWorkflowService', () => {
             outputType: 'article',
           },
           persistence: 'account',
-          sourceArtifact: { artifactId: 'artifact-source' },
         },
         { organizationId: 'org-1', userId: 'user-1' },
       ),
@@ -417,7 +341,6 @@ describe('YoutubeLongFormWorkflowService', () => {
           brandId: 'brand-1',
           document: DOCUMENT,
           persistence: 'account',
-          sourceArtifact: { artifactId: 'artifact-source' },
         },
         { organizationId: 'org-1', userId: 'user-1' },
       ),
@@ -431,8 +354,7 @@ describe('YoutubeLongFormWorkflowService', () => {
           sourceRefs: [
             {
               label: DOCUMENT.title,
-              sourceType: 'youtube',
-              url: DOCUMENT.youtubeUrl,
+              sourceType: 'manual',
             },
           ],
           userId: 'user-1',
@@ -441,7 +363,6 @@ describe('YoutubeLongFormWorkflowService', () => {
     );
     expect(result).toMatchObject({
       contentId: 'newsletter-1',
-      sourceArtifactId: 'artifact-source',
     });
   });
 
@@ -460,114 +381,6 @@ describe('YoutubeLongFormWorkflowService', () => {
       ),
     ).rejects.toThrow('Authenticated account ownership is required');
     expect(prisma.newsletter.create).not.toHaveBeenCalled();
-  });
-
-  it('invokes source promotion only through its explicit hidden workflow graph', async () => {
-    runner.runWorkflow.mockResolvedValue({
-      provenance: { executionId: 'promotion-execution' },
-      result: {
-        artifactId: 'artifact-source',
-        ingredientId: INGREDIENT_ID,
-        status: 'linked',
-      },
-    });
-
-    await service.promoteSourceToLibrary({
-      artifactId: 'artifact-source',
-      organizationId: 'org-1',
-      userId: 'user-1',
-    });
-
-    expect(runner.runWorkflow).toHaveBeenCalledWith(
-      expect.objectContaining({
-        canonicalId: YOUTUBE_SOURCE_LIBRARY_WORKFLOW_ID,
-        inputValues: { artifactId: 'artifact-source' },
-        organizationId: 'org-1',
-        userId: 'user-1',
-      }),
-    );
-  });
-
-  it('creates a deterministic tenant Library asset from trusted artifact metadata', async () => {
-    prisma.workflowArtifact.findFirst.mockResolvedValue({
-      execution: { userId: 'user-1' },
-      executionId: 'source-execution',
-      metadata: {
-        resolvedUrl: 'https://cdn.example.com/source.mp4',
-        sourceTitle: DOCUMENT.title,
-        videoId: DOCUMENT.videoId,
-        youtubeUrl: DOCUMENT.youtubeUrl,
-      },
-      promotionTargetId: INGREDIENT_ID,
-      promotionTargetType: 'ingredient',
-      expiresAt: new Date(Date.now() + 60_000),
-      state: 'PROMOTED',
-      storageKey: 'videos/source.mp4',
-    });
-    prisma.ingredient.findFirst.mockResolvedValue(null);
-    prisma.metadata.create.mockResolvedValue({ id: 'metadata-1' });
-    prisma.ingredient.create.mockResolvedValue({
-      id: INGREDIENT_ID,
-    });
-    const createAsset = actions.get(
-      YOUTUBE_LONG_FORM_ACTION_IDS.CREATE_SOURCE_LIBRARY_ASSET,
-    );
-
-    const result = await createAsset?.(
-      actionRequest(
-        {
-          artifactId: 'artifact-source',
-          ingredientId: INGREDIENT_ID,
-        },
-        { organizationId: 'org-1', userId: 'user-1' },
-      ),
-    );
-
-    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-    expect(prisma.ingredient.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        organizationId: 'org-1',
-        s3Key: 'videos/source.mp4',
-        sourceActionId:
-          YOUTUBE_LONG_FORM_ACTION_IDS.CREATE_SOURCE_LIBRARY_ASSET,
-        userId: 'user-1',
-      }),
-    });
-    expect(result).toMatchObject({
-      artifactId: 'artifact-source',
-      status: 'linked',
-    });
-  });
-
-  it('plans a deterministic tenant Library identity before retaining the source', async () => {
-    prisma.workflowArtifact.findFirst.mockResolvedValue({
-      execution: { userId: 'user-1' },
-      metadata: {
-        resolvedUrl: 'https://cdn.example.com/source.mp4',
-        sourceTitle: DOCUMENT.title,
-        videoId: DOCUMENT.videoId,
-        youtubeUrl: DOCUMENT.youtubeUrl,
-      },
-      promotionTargetId: null,
-      promotionTargetType: null,
-      state: 'ACTIVE',
-    });
-    const planAsset = actions.get(
-      YOUTUBE_LONG_FORM_ACTION_IDS.PLAN_SOURCE_LIBRARY_ASSET,
-    );
-
-    const result = await planAsset?.(
-      actionRequest(
-        { artifactId: 'artifact-source' },
-        { organizationId: 'org-1', userId: 'user-1' },
-      ),
-    );
-
-    expect(result).toMatchObject({
-      artifactId: 'artifact-source',
-      ingredientId: expect.any(String),
-    });
-    expect(prisma.ingredient.create).not.toHaveBeenCalled();
   });
 });
 
@@ -590,7 +403,7 @@ function actionRequest(
     provenance: {
       executionId: 'execution-1',
       workflowId: 'workflow-1',
-      workflowLabel: 'YouTube to Long-form Text',
+      workflowLabel: 'Video to Long-form Text',
     },
   } as SystemWorkflowActionRequest;
 }

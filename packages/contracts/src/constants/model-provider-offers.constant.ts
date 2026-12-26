@@ -15,18 +15,6 @@ export const HEYGEN_VIDEO_OFFER = {
 } as const;
 
 export const MEDIA_OFFERS = {
-  NANO_BANANA: {
-    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
-    executionModelKey: 'fal-ai/nano-banana',
-    provider: 'fal',
-    endpoint: 'fal-ai/nano-banana',
-  },
-  NANO_BANANA_EDIT: {
-    modelKey: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
-    executionModelKey: 'fal-ai/nano-banana/edit',
-    provider: 'fal',
-    endpoint: 'fal-ai/nano-banana/edit',
-  },
   KLING_V4_TEXT: {
     modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
     executionModelKey: 'fal/kling/v4/text-to-video',

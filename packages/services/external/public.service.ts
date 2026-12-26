@@ -13,6 +13,7 @@ import type {
   IPublicNewsletterArchive,
   IPublicNewsletterIssue,
   IPublicNewsletterSubscribeRequest,
+  IPublicToolUpload,
   IPublicYoutubeClipperToolSession,
   IPublicYoutubeLongFormToolResult,
   IPublicYoutubeOutliersToolResult,
@@ -260,14 +261,25 @@ export class PublicService extends HTTPBaseService {
       .then((res) => deserializeResource<IBrandOsPreview>(res.data));
   }
 
+  /** Where to send a visitor's video before a free tool runs on it. */
+  public async createPublicToolUpload(file: File): Promise<IPublicToolUpload> {
+    return await this.instance
+      .post<JsonApiResponseDocument>('tool-uploads', {
+        contentType: file.type,
+        filename: file.name.slice(-200),
+        sizeBytes: file.size,
+      })
+      .then((res) => deserializeResource<IPublicToolUpload>(res.data));
+  }
+
   public async createPublicYoutubeClipper(
-    youtubeUrl: string,
+    uploadToken: string,
     idempotencyKey: string,
   ): Promise<IPublicYoutubeClipperToolSession> {
     return await this.instance
       .post<JsonApiResponseDocument>(
         'youtube-clipper',
-        { youtubeUrl },
+        { uploadToken },
         { headers: { 'Idempotency-Key': idempotencyKey } },
       )
       .then((res) =>
@@ -276,13 +288,13 @@ export class PublicService extends HTTPBaseService {
   }
 
   public async createPublicYoutubeLongForm(
-    youtubeUrl: string,
+    uploadToken: string,
     outputType: PublicYoutubeLongFormOutputType,
   ): Promise<IPublicYoutubeLongFormToolResult> {
     return await this.instance
       .post<JsonApiResponseDocument>('youtube-long-form', {
         outputType,
-        youtubeUrl,
+        uploadToken,
       })
       .then((res) =>
         deserializeResource<IPublicYoutubeLongFormToolResult>(res.data),

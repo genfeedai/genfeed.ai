@@ -125,16 +125,21 @@ export default function ClipperInputForm({
         testId="clipper-prompt-bar"
       >
         {sourceKind === 'youtube' ? (
-          <Input
-            aria-label={t('youtubeUrl')}
-            variant="bare"
-            className="px-0"
-            onChange={(event) => onSetYoutubeUrl(event.target.value)}
-            onKeyDown={handleSourceKeyDown}
-            placeholder={t('youtubeUrlPlaceholder')}
-            type="url"
-            value={youtubeUrl}
-          />
+          <div className="grid gap-1.5">
+            <Input
+              aria-label={t('youtubeUrl')}
+              variant="bare"
+              className="px-0"
+              onChange={(event) => onSetYoutubeUrl(event.target.value)}
+              onKeyDown={handleSourceKeyDown}
+              placeholder={t('youtubeUrlPlaceholder')}
+              type="url"
+              value={youtubeUrl}
+            />
+            <p className="text-xs text-muted-foreground">
+              {t('youtubeOwnChannelHint')}
+            </p>
+          </div>
         ) : (
           <div className="grid gap-1.5">
             <Input

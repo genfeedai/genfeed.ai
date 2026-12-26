@@ -1,11 +1,8 @@
 import { isFalDestination } from '@api/collections/models/utils/model-key.util';
 import { findReviewedFalVideoOutputContract } from '@api/collections/models/utils/model-reviewed-fal-video-output-contract.util';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
-import {
-  isMuseVideo2SubEndpoint,
-  MUSE_VIDEO_2_TEXT_ENDPOINT,
-} from '@api/collections/videos/services/muse-video-reference-evidence.util';
 import { prepareFalVideoDispatch } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
+import { isReviewedFalVideoTarget } from '@api/collections/videos/services/providers/fal-video-mode-endpoint.util';
 import { prepareSeedanceNativeOutputQuote } from '@api/collections/videos/services/seedance-native-output-quote.util';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import type {
@@ -713,8 +710,6 @@ export class WorkflowMediaProviderPlanService {
       return url;
     };
     const images = args.referenceAssetIds?.map(resolve) ?? [];
-    const isMuseContract =
-      reviewed.contract.endpoint === MUSE_VIDEO_2_TEXT_ENDPOINT;
     const { measuredReferences, referenceQuoteEvidence } =
       args.pendingGuideSeconds === undefined
         ? await measureFalWorkflowVideoReferences({
@@ -770,11 +765,11 @@ export class WorkflowMediaProviderPlanService {
       height: args.height,
       imageUrl: images[0],
     });
-    const allowedMuseSubEndpoint =
-      isMuseContract && isMuseVideo2SubEndpoint(preparedFalDispatch.endpoint);
     if (
-      preparedFalDispatch.endpoint !== reviewed.contract.endpoint &&
-      !allowedMuseSubEndpoint
+      !isReviewedFalVideoTarget(
+        reviewed.contract.endpoint,
+        preparedFalDispatch.endpoint,
+      )
     )
       throw new Error('Fal workflow dispatch changed its reviewed endpoint');
     assertFalWorkflowReferenceMapping(
@@ -784,12 +779,10 @@ export class WorkflowMediaProviderPlanService {
       args.endFrameId,
       resolve,
     );
-    const reviewedOutput = allowedMuseSubEndpoint
-      ? {
-          ...reviewed.contract,
-          target: { endpoint: preparedFalDispatch.endpoint },
-        }
-      : reviewed.contract;
+    const reviewedOutput = {
+      ...reviewed.contract,
+      target: { endpoint: preparedFalDispatch.endpoint },
+    };
     return {
       provider: 'fal' as const,
       target: { endpoint: preparedFalDispatch.endpoint },

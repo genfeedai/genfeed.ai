@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { hydrateAfterTyping } from '@web-hooks/ui/use-early-input/hydrate-after-typing.testing';
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import YoutubeClipperContent from './youtube-clipper-content';
@@ -9,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   preview: vi.fn(),
   read: vi.fn(),
+  uploads: [] as string[],
 }));
 
 vi.mock('next/link', () => ({
@@ -45,6 +45,13 @@ vi.mock('../../../../src/analytics/posthog-client', () => ({
   captureWebsiteAnalyticsEvent: mocks.capture,
 }));
 
+vi.mock('../../../../src/tools/upload-tool-video', () => ({
+  uploadToolVideo: async (file: File) => {
+    mocks.uploads.push(file.name);
+    return `token-for-${file.name}`;
+  },
+}));
+
 const readySession = {
   expiresAt: '2026-08-26T12:00:00.000Z',
   id: 'session-1',
@@ -67,9 +74,16 @@ const readySession = {
   transcript: [{ end: 5, start: 0, text: 'Transcript content' }],
 } as const;
 
+function chooseVideo(name = 'talk.mp4', type = 'video/mp4'): void {
+  fireEvent.change(screen.getByLabelText('Your video'), {
+    target: { files: [new File(['video'], name, { type })] },
+  });
+}
+
 describe('YoutubeClipperContent', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.uploads.length = 0;
     vi.stubGlobal('crypto', { randomUUID: () => 'request-key-1' });
     mocks.create.mockResolvedValue(readySession);
     mocks.preview.mockResolvedValue({
@@ -84,17 +98,13 @@ describe('YoutubeClipperContent', () => {
 
   it('delivers a useful result before signup and hands off only the token', async () => {
     render(<YoutubeClipperContent />);
-    fireEvent.change(screen.getByLabelText('YouTube URL'), {
-      target: { value: 'https://www.youtube.com/watch?v=abc12345' },
-    });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Analyze YouTube video' }),
-    );
+    chooseVideo();
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze video' }));
 
     expect(await screen.findByText('The strongest moment')).toBeInTheDocument();
     expect(screen.getByText('Transcript content')).toBeInTheDocument();
     expect(mocks.create).toHaveBeenCalledWith(
-      'https://www.youtube.com/watch?v=abc12345',
+      'token-for-talk.mp4',
       'request-key-1',
     );
 
@@ -104,22 +114,18 @@ describe('YoutubeClipperContent', () => {
     expect(signup.getAttribute('href')).toContain(
       `clipToolToken=${readySession.previewToken}`,
     );
-    expect(signup.getAttribute('href')).not.toContain('youtube.com');
+    expect(signup.getAttribute('href')).not.toContain('talk.mp4');
     expect(signup).toHaveAttribute('data-ph-no-capture');
     expect(mocks.capture).not.toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ youtubeUrl: expect.anything() }),
+      expect.objectContaining({ uploadToken: expect.anything() }),
     );
   });
 
   it('enforces one preview choice in the client after the server reserves it', async () => {
     render(<YoutubeClipperContent />);
-    fireEvent.change(screen.getByLabelText('YouTube URL'), {
-      target: { value: 'https://youtu.be/abc12345' },
-    });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Analyze YouTube video' }),
-    );
+    chooseVideo();
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze video' }));
     fireEvent.click(
       await screen.findByRole('button', {
         name: 'Generate free preview for The strongest moment',
@@ -149,12 +155,8 @@ describe('YoutubeClipperContent', () => {
       preview: { recommendationId: 'moment-1', status: 'generating' },
     });
     render(<YoutubeClipperContent />);
-    fireEvent.change(screen.getByLabelText('YouTube URL'), {
-      target: { value: 'https://youtu.be/abc12345' },
-    });
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Analyze YouTube video' }),
-    );
+    chooseVideo();
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze video' }));
     fireEvent.click(
       await screen.findByRole('button', {
         name: 'Generate free preview for The strongest moment',
@@ -169,18 +171,20 @@ describe('YoutubeClipperContent', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('can be submitted with text typed before the page finished loading', async () => {
-    await hydrateAfterTyping(
-      <YoutubeClipperContent />,
-      'YouTube URL',
-      'https://www.youtube.com/watch?v=abc12345',
-    );
+  it('refuses a file that is not a video without uploading it', () => {
+    render(<YoutubeClipperContent />);
+    chooseVideo('notes.pdf', 'application/pdf');
+    fireEvent.click(screen.getByRole('button', { name: 'Analyze video' }));
 
-    expect(screen.getByLabelText('YouTube URL')).toHaveValue(
-      'https://www.youtube.com/watch?v=abc12345',
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Choose an MP4, MOV or WebM video.',
     );
-    expect(
-      screen.getByRole('button', { name: 'Analyze YouTube video' }),
-    ).toBeEnabled();
+    expect(mocks.uploads).toEqual([]);
+  });
+
+  it('offers no field for a pasted link', () => {
+    render(<YoutubeClipperContent />);
+
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 });

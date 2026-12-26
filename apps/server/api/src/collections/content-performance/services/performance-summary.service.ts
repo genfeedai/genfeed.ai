@@ -8,6 +8,7 @@ import { DateRangeUtil } from '@api/helpers/utils/date-range/date-range.util';
 import { SERVER_TOKENS, type ServerPrisma } from '@api/server.dependencies';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { SocialSourceType } from '@genfeedai/contracts';
+import { engagementExposure } from '@genfeedai/contracts/analytics';
 import type { SourcePostMetrics } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
 import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
@@ -910,8 +911,13 @@ function toImportedPerformanceItem(
     readMetric(metrics, 'impressions') ||
     readMetric(metrics, 'reach');
   // Same formula PostAnalyticsService uses for Genfeed posts.
+  const exposure = engagementExposure({
+    impressions: readMetric(metrics, 'impressions'),
+    platform: row.platform,
+    views,
+  });
   const engagementRate =
-    views > 0 ? ((likes + comments + shares) / views) * 100 : 0;
+    exposure > 0 ? ((likes + comments + shares) / exposure) * 100 : 0;
   const text = (row.text ?? '').trim();
   const title = text.split(NEWLINE_PATTERN)[0]?.trim().slice(0, 120) ?? '';
   const publishedAt = row.publishedAt ? new Date(row.publishedAt) : null;

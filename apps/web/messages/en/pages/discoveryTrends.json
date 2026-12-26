@@ -8,34 +8,18 @@
       "remix": "Remix",
       "remixUnavailable": "Remix unavailable",
       "saveAd": "Save ad",
-      "saveBrief": "Save brief",
-      "savingBrief": "Saving brief…",
-      "selectedAsContext": "Selected for context",
       "sendToAgent": "Ask Agent",
       "unsaveAd": "Remove saved ad",
       "useAsContext": "Use as context"
     },
-    "notifications": {
-      "briefSaved": "Brief saved to Content Runs",
-      "copyPromptFailed": "Failed to copy prompt",
-      "promptCopied": "Prompt copied",
-      "saveBriefFailed": "Failed to save brief",
-      "selectBrand": "Select a brand before saving a brief"
-    },
     "select": "Select {title}",
-    "sourceStatus": {
-      "fallback": "Saved fallback",
-      "live": "Live source"
-    },
     "untitled": "Untitled",
     "metrics": {
       "comments": "comments",
       "likes": "likes",
-      "mentions": "{count} mentions",
       "shares": "shares",
       "views": "views"
     },
-    "rank": "Rank #{rank}",
     "velocityPerHour": "{value}/h",
     "paidBadge": "Paid",
     "provenBadge": "Proven",

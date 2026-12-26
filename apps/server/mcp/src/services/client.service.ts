@@ -32,7 +32,6 @@ import type {
 import {
   type AnalyzeClipperProjectParams,
   ClipperClient,
-  type CreateClipperProjectFromYoutubeParams,
 } from '@mcp/services/client/clipper.client';
 import { ContentClient } from '@mcp/services/client/content.client';
 import { LinkedInClient } from '@mcp/services/client/linkedin.client';
@@ -425,18 +424,12 @@ export class ClientService {
     return this.content.getTrendingTopics(params);
   }
 
-  // ── Clip projects (analyze / factory / highlights / generate / read) ──
+  // ── Clip projects (analyze / highlights / generate / read) ──
 
   analyzeClipperProject(
     params: AnalyzeClipperProjectParams,
   ): Promise<Record<string, unknown>> {
     return this.clipper.analyzeClipperProject(params);
-  }
-
-  createClipperProjectFromYoutube(
-    params: CreateClipperProjectFromYoutubeParams,
-  ): Promise<Record<string, unknown>> {
-    return this.clipper.createClipperProjectFromYoutube(params);
   }
 
   getClipperHighlights(projectId: string): Promise<Record<string, unknown>> {

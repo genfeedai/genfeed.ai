@@ -10,8 +10,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   formatActivityClock,
   formatActivityDayHeading,
-  getActivityAssetId,
-  getActivityCreditAmount,
   getActivityCreditsDelta,
   getActivityDayKey,
   getActivityDescription,
@@ -92,7 +90,7 @@ describe('getActivityDescription', () => {
     expect(getActivityDescription(activity)).toBe(
       'AI brand profile generation',
     );
-    expect(getActivityCreditAmount(activity)).toBe(1);
+    expect(getActivityCreditsDelta(activity)).toBe('\u22121');
   });
 
   it('uses known sources for old charges without guessing onboarding', () => {
@@ -197,7 +195,7 @@ describe('getActivityDescription', () => {
     } as IActivity;
 
     expect(getActivitySourceLabel(activity.source)).toBe('Prompt creation');
-    expect(getActivityCreditAmount(activity)).toBe(1);
+    expect(getActivityCreditsDelta(activity)).toBe('\u22121');
   });
 
   it('never derives a preview from the ingredient id', () => {
@@ -208,7 +206,6 @@ describe('getActivityDescription', () => {
       value: JSON.stringify({ ingredientId: 'ing-42', type: 'generation' }),
     } as IActivity;
 
-    expect(getActivityAssetId(activity)).toBe('ing-42');
     expect(getActivityMediaPreviewUrl(activity)).toBeUndefined();
     expect(
       getActivityMediaPreviewUrl(activity, {

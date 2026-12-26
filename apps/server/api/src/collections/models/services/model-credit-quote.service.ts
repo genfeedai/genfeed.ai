@@ -1,8 +1,10 @@
 import { ModelsService } from '@api/collections/models/services/models.service';
 import type { SeedanceNativeOutputQuoteEvidence } from '@api/collections/videos/services/seedance-native-output-quote.util';
+import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import { normalizeModelProviderQuoteRequest } from '@api/helpers/utils/credits/model-provider-quote-request.util';
 import { createPricingUnavailableException } from '@api/helpers/utils/credits/pricing-unavailable.util';
+import { isRetiredImageModel } from '@genfeedai/contracts/constants';
 import type {
   ModelBillablePricingProfile,
   ModelBillableQuoteSnapshot,
@@ -111,6 +113,8 @@ export class ModelCreditQuoteService {
     endpoint: string,
     input: ModelCreditQuoteInput = {},
   ): Promise<ModelBillableQuoteSnapshot> {
+    if (isRetiredImageModel(endpoint))
+      throw new RetiredModelException(endpoint);
     const entry = findReviewedRateSheetEntry(provider, endpoint);
     if (!entry) {
       const snapshot = await this.quoteSnapshotByKey(endpoint, input);

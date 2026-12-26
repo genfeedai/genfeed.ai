@@ -34,16 +34,6 @@ const FORMS = [
     path: '/brand-os',
     value: 'A calm, plain-spoken studio for independent makers.',
   },
-  {
-    field: /YouTube URL/,
-    path: '/tools/youtube-long-form',
-    value: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-  },
-  {
-    field: /YouTube URL/,
-    path: '/tools/youtube-clipper',
-    value: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-  },
   // The paused outlier finder shows a notice and no form.
   ...(IS_YOUTUBE_OUTLIERS_PAUSED
     ? []

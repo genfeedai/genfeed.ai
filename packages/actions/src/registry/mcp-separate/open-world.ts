@@ -15,7 +15,6 @@ import { AGENT_CHAT_MODEL_KEYS } from '@genfeedai/contracts/constants';
 /** Listed tools that are open world although their shared hint is not. */
 const OPEN_WORLD_TOOLS: ReadonlySet<string> = new Set([
   'create_ad_remix_workflow',
-  'create_clip_project_from_youtube',
   'create_instagram_remix_workflow',
   'delete_post',
   'draft_brand_voice_profile',

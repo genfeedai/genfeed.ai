@@ -1270,3 +1270,28 @@ it('activates only a pristine reviewed HeyGen placeholder when first associating
   await seedProviderOfferAssociations(prisma as never);
   expect(direct.isActive).toBe(false);
 });
+
+it('does not reattach an execution model retired by an operator', async () => {
+  const tx = {
+    model: {
+      findFirst: vi
+        .fn()
+        .mockResolvedValueOnce({ id: 'logical' })
+        .mockResolvedValueOnce({
+          id: 'previous',
+          lifecycle: 'RETIRED',
+          isProviderVariant: true,
+        })
+        .mockResolvedValue(null),
+    },
+    modelProviderOffer: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      create: vi.fn(),
+    },
+  };
+  const seed = {
+    $transaction: async (run: (client: typeof tx) => Promise<number>) =>
+      run(tx),
+  };
+  expect(await seedProviderOfferAssociations(seed as never)).toBe(0);
+});

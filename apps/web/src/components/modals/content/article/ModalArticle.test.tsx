@@ -88,7 +88,7 @@ describe('ModalArticle', () => {
     expect(screen.getByTestId('modal')).toBeInTheDocument();
   });
 
-  it('listens on ModalEnum.ARTICLE so list Create can open it', () => {
+  it('listens on ModalEnum.ARTICLE for the publishing calendar', () => {
     render(<ModalArticle {...defaultProps} />);
 
     expect(screen.getByTestId('modal')).toHaveAttribute(

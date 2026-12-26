@@ -678,15 +678,14 @@ export class ClipperAnalysisWorkflowService implements OnModuleInit {
             organizationId,
             // A remote source is stored during extraction so reference frames
             // can later read it by key (provider-hosted Library videos).
-            params: sourceS3Key
-              ? { s3Key: sourceS3Key }
-              : {
-                  inputPath: youtubeUrl,
-                  materializeSource: true,
-                  ...(maxSourceDurationSeconds === undefined
-                    ? {}
-                    : { maxDurationSeconds: maxSourceDurationSeconds }),
-                },
+            params: {
+              ...(sourceS3Key
+                ? { s3Key: sourceS3Key }
+                : { inputPath: youtubeUrl, materializeSource: true }),
+              ...(maxSourceDurationSeconds === undefined
+                ? {}
+                : { maxDurationSeconds: maxSourceDurationSeconds }),
+            },
             type: 'video-to-audio',
             userId,
           },

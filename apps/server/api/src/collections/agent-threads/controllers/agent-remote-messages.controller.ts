@@ -72,7 +72,7 @@ export class AgentRemoteMessagesController {
   ): Promise<IAgentThreadComputer> {
     try {
       return await this.remoteMessages.getComputer(
-        await this.member(user, req),
+        { ...(await this.member(user, req)), sessionId: user.sessionId },
         threadId,
       );
     } catch (error: unknown) {

@@ -38,6 +38,8 @@ interface IAgentPermissionQuestion {
 
 /** A local agent asks before it runs something on the member's computer. */
 export interface IAgentPermissionRequest extends IAgentPermissionQuestion {
+  /** A sign-in is required before the member can allow this request. */
+  requiresSignIn?: boolean;
   /** The member's answer, on its way to the computer. */
   decision: AgentPermissionDecision | null;
 }
@@ -56,6 +58,8 @@ export interface IAgentPermissionAnswer {
 
 /** Whether an answer reached a request that was still waiting for one. */
 export interface IAgentPermissionAnswerResult {
+  /** A sign-in is required before the member can allow this request. */
+  requiresSignIn?: boolean;
   isAccepted: boolean;
 }
 

@@ -94,7 +94,7 @@ export const POSTIZ_SWITCH_STEPS: readonly { detail: string; title: string }[] =
 export const POSTIZ_STAY_REASONS: readonly string[] = [
   'You need networks Genfeed does not publish to over MCP, such as YouTube, Mastodon, Pinterest or Reddit.',
   'You already make the media yourself and only want an open-source scheduler that agents can post through.',
-  'You want to turn long YouTube videos into captioned clips from the agent.',
+  'You want to turn long videos into captioned clips from the agent.',
 ];
 
 export const POSTIZ_ALTERNATIVE_FAQ = [

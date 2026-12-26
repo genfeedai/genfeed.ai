@@ -316,7 +316,7 @@ export default defineConfig({
       '**/*.browser.test.{ts,tsx}',
     ],
     globals: true,
-    include: ['src/**/*.spec.{ts,tsx}'],
+    include: ['src/**/*.spec.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
     setupFiles: ['./tests/setup.ts'],
     testTimeout: 15000,
   },

@@ -96,6 +96,8 @@ export const CURATED_MEDIA_MODELS = [
     description: 'Replicate Nano Banana image generation model',
     isDefault: false,
     isHighlighted: false,
+    isActive: false,
+    lifecycle: ModelLifecycle.RETIRED,
     key: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
     label: 'Nano Banana',
     provider: ModelProvider.REPLICATE,
@@ -835,10 +837,6 @@ export const CURATED_MEDIA_MODELS = [
     },
     providerCostUsd: 0.0405,
   },
-  /**
-   * GPT Image 1.5 — still selectable via the Legacy pill. Seed at `high`
-   * (the model's top OpenAPI quality band) so we never undercharge.
-   */
   {
     category: ModelCategory.IMAGE,
     cost: 18,
@@ -849,16 +847,14 @@ export const CURATED_MEDIA_MODELS = [
       'OpenAI GPT Image 1.5 — previous GPT Image generation and editing model.',
     isDefault: false,
     isHighlighted: false,
+    isActive: false,
+    lifecycle: ModelLifecycle.RETIRED,
     key: MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_1_5,
     label: 'GPT Image 1.5',
-    lifecycle: ModelLifecycle.LEGACY,
     provider: ModelProvider.REPLICATE,
     providerConfig: { name: 'gpt-image-1.5', owner: 'openai' },
     providerCostUsd: 0.053,
   },
-  /**
-   * GPT Image 2 — still in the main picker. Seed at `high`, its top quality band.
-   */
   {
     category: ModelCategory.IMAGE,
     cost: 18,
@@ -869,6 +865,8 @@ export const CURATED_MEDIA_MODELS = [
       'OpenAI GPT Image 2 — instruction-following image generation and editing.',
     isDefault: false,
     isHighlighted: false,
+    isActive: false,
+    lifecycle: ModelLifecycle.RETIRED,
     key: MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_2,
     label: 'GPT Image 2',
     provider: ModelProvider.REPLICATE,

@@ -782,15 +782,9 @@ const ROUTE_CONTRACT: ContractRoute[] = [
   // ── Clip projects ──
   {
     method: 'Post',
-    sub: 'analyze',
+    sub: 'from-ingredient',
     controller: 'clipperProjectIngestion',
     tools: ['analyze_clipper_project'],
-  },
-  {
-    method: 'Post',
-    sub: 'from-youtube',
-    controller: 'clipperProjectIngestion',
-    tools: ['create_clipper_project_from_youtube'],
   },
   {
     method: 'Get',

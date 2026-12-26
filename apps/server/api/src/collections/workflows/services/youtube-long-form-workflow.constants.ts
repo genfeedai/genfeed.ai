@@ -1,13 +1,13 @@
 export const YOUTUBE_LONG_FORM_WORKFLOW_ID = 'youtube-to-long-form-text';
-export const YOUTUBE_SOURCE_LIBRARY_WORKFLOW_ID = 'youtube-source-to-library';
+
+export const PUBLIC_LONG_FORM_ORGANIZATION_ID = 'genfeed-public-tools';
+export const PUBLIC_LONG_FORM_USER_ID = 'genfeed-public-tools';
 
 export const YOUTUBE_LONG_FORM_ACTION_IDS = {
-  CREATE_SOURCE_LIBRARY_ASSET: 'youtube.create-source-library-asset',
-  EXTRACT_AUDIO: 'youtube.extract-audio',
+  EXTRACT_AUDIO: 'uploaded-video.extract-audio',
   PERSIST_OUTPUT: 'long-form.persist-output',
-  PLAN_SOURCE_LIBRARY_ASSET: 'youtube.plan-source-library-asset',
-  RESOLVE_SOURCE: 'youtube.resolve-source',
-  TRANSCRIBE_AUDIO: 'youtube.transcribe-audio',
+  RESOLVE_SOURCE: 'uploaded-video.resolve-source',
+  TRANSCRIBE_AUDIO: 'uploaded-video.transcribe-audio',
   TRANSFORM_TEXT: 'long-form.transform-text',
 } as const;
 

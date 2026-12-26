@@ -1075,7 +1075,7 @@ describe('Library references in agent turns', () => {
 
         await vi.waitFor(() => expect(respond).toHaveBeenCalled());
         expect(JSON.parse(mocks.fetch.mock.calls[0][1].body)).toMatchObject({
-          model: 'gpt-image-1',
+          model: 'google/nano-banana-2-lite',
         });
         expect(respond).toHaveBeenCalledWith({
           mediaDataUrl: expect.stringMatching(/^data:image\/png;base64,/),

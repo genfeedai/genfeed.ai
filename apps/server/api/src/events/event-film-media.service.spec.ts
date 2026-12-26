@@ -32,7 +32,7 @@ async function draw(
     items = stills as object[],
     attempts = 0,
     failure = '',
-    judge = async (): Promise<object> => ({ isSamePeople: true, problem: '' }),
+    judge = async (): Promise<object> => ({ isMatch: true, problem: '' }),
     redrawFailure = '',
   } = {},
 ) {
@@ -202,9 +202,15 @@ describe('the pictures of a story film', () => {
 
   describe('compared with the picture they were drawn from', () => {
     const stranger = async () => ({
-      isSamePeople: false,
+      isMatch: false,
       problem: 'The man has fair skin.',
     });
+    /** Finds a problem in the first pictures only. */
+    const matchesAfter = (wrong: number) => {
+      let checks = 0;
+      return async () =>
+        ++checks > wrong ? { isMatch: true, problem: '' } : stranger();
+    };
     const pictures = (...keys: string[]) =>
       keys.map((key) => ({
         image_url: { url: `https://signed.test/${key}` },
@@ -222,11 +228,15 @@ describe('the pictures of a story film', () => {
       });
     });
 
-    it('redraws a scene once when it shows someone else, and pays for both', async () => {
+    it('redraws a scene that does not match, checks the new one, and pays for both', async () => {
       const kept = await draw('scenes', 'story-film-scenes', 1, []);
       const scene = await draw('scenes', 'story-film-scenes', 1, [], {
-        judge: stranger,
+        judge: matchesAfter(1),
       });
+      expect(scene.compared).toEqual([
+        pictures(POSTER, 'ingredients/images/new-1.jpg'),
+        pictures(POSTER, 'ingredients/images/new-2.jpg'),
+      ]);
       expect(scene.prompts).toHaveLength(2);
       expect(scene.prompts[1]).toMatch(/^Draw it .*The man has fair skin\./);
       expect(scene.stored).toMatchObject({
@@ -235,15 +245,26 @@ describe('the pictures of a story film', () => {
       });
       const { costCents: once } = kept.stored as { costCents: number };
       const { costCents: twice } = scene.stored as { costCents: number };
-      expect(twice).toBe(2 * once - 1);
+      expect(twice).toBe(2 * once);
     });
 
-    it('compares a wide picture with the poster, also when its scene shows only hands', async () => {
-      const wide = await draw('render', 'story-film-widescreen', 2, [], {
+    it('stops after two redraws and keeps the last picture', async () => {
+      const scene = await draw('scenes', 'story-film-scenes', 1, [], {
         judge: stranger,
+      });
+      expect(scene.prompts).toHaveLength(3);
+      expect(scene.stored).toMatchObject({
+        storageKey: 'ingredients/images/new-3.jpg',
+      });
+    });
+
+    it('compares a wide picture with the poster, not with its own scene', async () => {
+      const wide = await draw('render', 'story-film-widescreen', 2, [], {
+        judge: matchesAfter(1),
       });
       expect(wide.compared).toEqual([
         pictures(POSTER, 'ingredients/images/new-1.jpg'),
+        pictures(POSTER, 'ingredients/images/new-2.jpg'),
       ]);
       expect(wide.stored).toMatchObject({
         storageKey: 'ingredients/images/new-2.jpg',
@@ -277,7 +298,7 @@ describe('the pictures of a story film', () => {
 });
 
 describe('the shots of a story film', () => {
-  async function shoot(workflowKey: string, amountCents: number) {
+  async function shoot(workflowKey: string, amountCents: number, position = 2) {
     const generateVideo = vi.fn(async (_job: object) => Buffer.from('shot'));
     const kinds: string[] = [];
     const service = new EventFilmMediaService(
@@ -330,7 +351,7 @@ describe('the shots of a story film', () => {
           prompt: 'Film it',
         },
         nodeId: 'animate',
-        position: 2,
+        position,
         runId: 'order/run',
         values: {},
         workflowKey,
@@ -354,6 +375,11 @@ describe('the shots of a story film', () => {
     expect(tv.job).toMatchObject({
       input: { start_image: 'https://signed.test/ingredients/images/w.jpg' },
     });
+  });
+
+  it('films a longer opening shot, because the title lies over it', async () => {
+    const opening = await shoot('story-film-motion', 100, 0);
+    expect(opening.job).toMatchObject({ input: { duration: 10 } });
   });
 
   it('films a free test order on the cheapest model, in draft', async () => {

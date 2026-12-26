@@ -232,6 +232,17 @@ describe('AnalyticsSyncService action operations', () => {
       }),
     );
 
+    await service.persistItem('org-1', {
+      ...item,
+      impressions: 4000,
+      platform: 'TWITTER',
+    });
+    expect(performanceUpsert.mock.lastCall?.[0].create).toMatchObject({
+      data: { engagementRate: 0.5, views: 1000 },
+      engagementRate: 0.5,
+      views: 1000,
+    });
+
     performanceFindFirst.mockResolvedValueOnce(null);
     performanceUpsert.mockRejectedValueOnce(new Error('write failed'));
     await expect(service.persistItem('org-1', item)).rejects.toThrow(

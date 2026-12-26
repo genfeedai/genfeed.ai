@@ -1,5 +1,6 @@
 import { projectModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import { mapProviderOfferInput } from '@api/collections/models/utils/provider-offer-input.util';
+import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
 import { normalizeModelProviderQuoteRequest } from '@api/helpers/utils/credits/model-provider-quote-request.util';
 import type { ByokService } from '@api/services/byok/byok.service';
@@ -7,6 +8,7 @@ import { resolveModelByokProvider } from '@api/services/byok/byok-provider-map.u
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   HEYGEN_VIDEO_OFFER,
+  isRetiredImageModel,
   KLING_45_OFFER,
   REVIEWED_MEDIA_OFFERS,
 } from '@genfeedai/contracts/constants';
@@ -36,6 +38,7 @@ export async function findModelProviderOfferQuote(
   input: ModelCreditQuoteInput,
   byok?: Pick<ByokService, 'lookupApiKey'>,
 ): Promise<RoutedPricingProfile | undefined> {
+  if (isRetiredImageModel(key)) throw new RetiredModelException(key);
   const lookup = (key: string) =>
     // tenant-scope-ignore: exact catalog key is restricted to this organization or platform rows.
     prisma.model.findFirst({
@@ -124,6 +127,7 @@ export async function findModelProviderOfferQuote(
       ].includes(source.provider) ||
       (ownProvider && source.provider !== ownProvider) ||
       source.lifecycle === 'RETIRED' ||
+      isRetiredImageModel(source.endpoint) ||
       !offer.isActive ||
       disabled.has(source.provider) ||
       !source.isActive ||

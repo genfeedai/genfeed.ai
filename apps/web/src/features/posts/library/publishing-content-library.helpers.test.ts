@@ -19,7 +19,6 @@ import {
   filterPublishingContentLibraryItems,
   formatPublishingContentFormat,
   getInFlightPublishingIds,
-  hasPublishingInFlight,
   MAX_COLLECTED_RELEASE_PAGES,
   type PublishingContentLibraryItem,
   parsePublishingContentSort,
@@ -648,38 +647,7 @@ describe('release targets and their connected account', () => {
   });
 });
 
-describe('hasPublishingInFlight', () => {
-  it.each([
-    [
-      'a publishing release',
-      { releases: [{ status: 'publishing' }], posts: [] },
-    ],
-    ['a processing post', { releases: [], posts: [{ status: 'PROCESSING' }] }],
-  ])('is true for %s', (_name, input) => {
-    expect(
-      hasPublishingInFlight(
-        input as unknown as { posts: IPost[]; releases: IReleaseGroup[] },
-      ),
-    ).toBe(true);
-  });
-
-  it.each([
-    ['nothing', { releases: [], posts: [] }],
-    [
-      'finished and waiting posts',
-      {
-        posts: [{ status: 'DRAFT' }],
-        releases: [{ status: 'published' }, { status: 'scheduled' }],
-      },
-    ],
-  ])('is false for %s', (_name, input) => {
-    expect(
-      hasPublishingInFlight(
-        input as unknown as { posts: IPost[]; releases: IReleaseGroup[] },
-      ),
-    ).toBe(false);
-  });
-
+describe('publishing library refresh', () => {
   it('extracts only in-flight post and release IDs for targeted polling', () => {
     const ids = getInFlightPublishingIds({
       posts: [

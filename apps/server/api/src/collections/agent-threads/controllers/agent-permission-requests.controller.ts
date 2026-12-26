@@ -129,7 +129,7 @@ export class AgentPermissionRequestsController {
       }
       await this.access.requireSession(user);
       return await this.permissionRequests.answer(
-        await this.member(user),
+        { ...(await this.member(user)), sessionId: user.sessionId },
         threadId,
         requestId,
         body.decision,

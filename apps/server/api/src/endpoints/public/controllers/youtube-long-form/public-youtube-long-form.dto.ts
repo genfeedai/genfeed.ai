@@ -1,8 +1,9 @@
+import { PublicToolSourceDto } from '@api/endpoints/public/controllers/tool-uploads/public-tool-uploads.dto';
 import { PUBLIC_YOUTUBE_LONG_FORM_OUTPUT_TYPES } from '@genfeedai/contracts/interfaces';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsString, IsUrl, MaxLength } from 'class-validator';
+import { IsIn, IsString } from 'class-validator';
 
-export class CreatePublicYoutubeLongFormDto {
+export class CreatePublicYoutubeLongFormDto extends PublicToolSourceDto {
   @ApiProperty({
     enum: PUBLIC_YOUTUBE_LONG_FORM_OUTPUT_TYPES,
     example: 'linkedin-article',
@@ -10,14 +11,4 @@ export class CreatePublicYoutubeLongFormDto {
   @IsString()
   @IsIn(PUBLIC_YOUTUBE_LONG_FORM_OUTPUT_TYPES)
   readonly outputType!: (typeof PUBLIC_YOUTUBE_LONG_FORM_OUTPUT_TYPES)[number];
-
-  @ApiProperty({
-    description: 'Public YouTube video URL to transform.',
-    example: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-    maxLength: 2048,
-  })
-  @IsString()
-  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
-  @MaxLength(2048)
-  readonly youtubeUrl!: string;
 }

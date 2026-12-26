@@ -802,6 +802,8 @@
     "notAllowed": "Non autorisé : {title}",
     "remote": {
       "note": "Demandé sur « {computer} ». Votre réponse ne vaut que pour cette demande.",
+      "signInAgain": "Se reconnecter",
+      "signInNote": "Reconnectez-vous pour autoriser cette action sur « {computer} ». Vous reverrez la demande avant son exécution.",
       "onlyAtComputer": "Une partie ne peut pas être affichée ici ; l’autorisation ne peut donc être donnée que sur « {computer} ». Vous pouvez refuser ici.",
       "submitFailed": "Votre réponse n’est pas parvenue à « {computer} ». Réessayez."
     },

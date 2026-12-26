@@ -18,19 +18,19 @@
     },
     {
       "path": "story-film-illustration/prompt.json",
-      "sha256": "282e57fc80b5a446f4e9c8f868a7912899967f0f0621274ac9dc6515584e95f0"
+      "sha256": "f13d1361e9de6aca9a5216808c311d3b29fedac730895dd3174d8537e17a4c2c"
     },
     {
       "path": "story-film-motion/prompt.json",
-      "sha256": "99d0b1d0db658c9b817b78ccba883a8c2fa3b2066d0976ace170403739ba984a"
+      "sha256": "a0df489a0ed1cf76e414bdd2f2b23767f239a7e9fe9834dea010cd4461081048"
     },
     {
       "path": "story-film-script/prompt.json",
-      "sha256": "e0ea57219140c95adf1631519c0830320484eebe63d8d93ca446a3fca4c5cbd3"
+      "sha256": "f2e96bfbb6bcf02ee044676ced9b6dd5ef0495bb068211d8ecc3660019902318"
     },
     {
       "path": "story-film-widescreen/prompt.json",
-      "sha256": "5a6de9e9a19c57f8a93ea3de789af51827314d4a98b5e0db303209a49b361239"
+      "sha256": "2a057f3e78aa42f141a03c606b781dfb65783b3072439272a6500446ad033172"
     },
     {
       "path": "story-radio-play/prompt.json",
@@ -82,7 +82,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "e58f36d57de65ee3959578bb6a5eb54e18f525f3",
-  "sourceCommittedAt": "2026-12-24T09:14:20.000Z",
+  "sourceCommit": "ccc8961785477efe0034e86f3176648f528f1fb2",
+  "sourceCommittedAt": "2026-12-25T22:30:36.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

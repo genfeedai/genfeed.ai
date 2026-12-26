@@ -21,7 +21,6 @@ export const SEPARATE_EXCLUDED_WORKFLOWS: ReadonlySet<string> = new Set([
 export const SEPARATE_TOOL_NAMES: Readonly<Record<string, string>> = {
   analyze_clipper_project: 'find_clip_highlights',
   capture_knowledge: 'save_knowledge_source',
-  create_clipper_project_from_youtube: 'create_clip_project_from_youtube',
   create_ads_meta_draft: 'create_meta_ad_draft',
   create_scheduled_release: 'schedule_post',
   edit_clip: 'recut_clip',

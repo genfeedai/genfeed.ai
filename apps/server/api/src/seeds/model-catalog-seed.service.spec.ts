@@ -385,6 +385,21 @@ describe('ModelCatalogSeedService', () => {
     expect(gemini.cost).toBeGreaterThan(0);
   });
 
+  it('keeps an existing image pin and historical price intact until the atomic retirement', async () => {
+    const key = MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_2;
+    prisma.model.findUnique.mockResolvedValue({
+      id: 'previous',
+      isActive: true,
+      isDefault: true,
+      cost: 57,
+    });
+    const result = await service.reconcileCatalog(
+      UNIFIED_MODEL_CATALOG.filter((entry) => entry.key === key),
+    );
+    expect(result).toEqual({ unchanged: 1, written: 0 });
+    expect(callForKey(key)).toBeUndefined();
+  });
+
   describe('curated legacy selection', () => {
     it('demotes a priced production Schnell row while preserving operator activation', async () => {
       const entry = UNIFIED_MODEL_CATALOG.find(
@@ -406,13 +421,13 @@ describe('ModelCatalogSeedService', () => {
     });
 
     const gptImage = UNIFIED_MODEL_CATALOG.find(
-      (entry) => entry.key === 'openai/gpt-image-1.5',
+      (entry) => entry.key === MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_2_5_FLARE,
     );
     if (!gptImage) {
-      throw new Error('Expected GPT Image 1.5 in the real catalog');
+      throw new Error('Expected GPT Image 2.5 Flare in the real catalog');
     }
 
-    it('creates GPT Image 1.5 as active and public with LEGACY lifecycle', async () => {
+    it('creates GPT Image 2.5 Flare as active and public with LEGACY lifecycle', async () => {
       await service.reconcileCatalog([gptImage]);
 
       expect(callForKey(gptImage.key)?.create).toMatchObject({
@@ -521,13 +536,13 @@ describe('ModelCatalogSeedService', () => {
   });
 
   describe('lifecycle propagation', () => {
-    const gptImage2 = UNIFIED_MODEL_CATALOG.find(
-      (entry) => entry.key === MODEL_KEYS.REPLICATE_OPENAI_GPT_IMAGE_2,
+    const availableImage = UNIFIED_MODEL_CATALOG.find(
+      (entry) => entry.key === MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
     );
-    if (!gptImage2) {
-      throw new Error('Expected GPT Image 2 in the real catalog');
+    if (!availableImage) {
+      throw new Error('Expected Nano Banana 2 in the real catalog');
     }
-    expect(gptImage2.lifecycle).toBe(ModelLifecycle.AVAILABLE);
+    expect(availableImage.lifecycle).toBe(ModelLifecycle.AVAILABLE);
 
     it.each([
       ModelLifecycle.LEGACY,
@@ -536,7 +551,7 @@ describe('ModelCatalogSeedService', () => {
     ])(
       'propagates a catalog flip to %s onto an already-priced row without touching activation',
       async (lifecycle) => {
-        const entry = { ...gptImage2, isDefault: false, lifecycle };
+        const entry = { ...availableImage, isDefault: false, lifecycle };
         prisma.model.findUnique.mockResolvedValue({
           cost: entry.cost,
           id: 'existing',
@@ -554,7 +569,7 @@ describe('ModelCatalogSeedService', () => {
     );
 
     it('keeps an operator hidden row hidden when the catalog says AVAILABLE', async () => {
-      const entry = { ...gptImage2, isDefault: false };
+      const entry = { ...availableImage, isDefault: false };
       prisma.model.findUnique.mockResolvedValue({
         cost: entry.cost,
         id: 'existing',
@@ -575,7 +590,7 @@ describe('ModelCatalogSeedService', () => {
     it.each([
       {
         lifecycle: ModelLifecycle.LEGACY,
-        cost: gptImage2.cost,
+        cost: availableImage.cost,
         isDefault: false,
       },
       { lifecycle: ModelLifecycle.AVAILABLE, cost: 0, isDefault: false },
@@ -583,7 +598,12 @@ describe('ModelCatalogSeedService', () => {
     ])(
       'leaves a retired row unchanged when the catalog offers it as %s',
       async ({ lifecycle, cost, isDefault }) => {
-        const entry = { ...gptImage2, isActive: true, isDefault, lifecycle };
+        const entry = {
+          ...availableImage,
+          isActive: true,
+          isDefault,
+          lifecycle,
+        };
         const stored = {
           id: 'retired',
           lifecycle: ModelLifecycle.RETIRED,
@@ -605,7 +625,7 @@ describe('ModelCatalogSeedService', () => {
 
     it('still moves an operator-demoted row further down when the catalog retires it', async () => {
       const entry = {
-        ...gptImage2,
+        ...availableImage,
         isDefault: false,
         lifecycle: ModelLifecycle.RETIRED,
       };
@@ -625,7 +645,7 @@ describe('ModelCatalogSeedService', () => {
 
     it('propagates lifecycle onto a row without an operator demotion', async () => {
       const entry = {
-        ...gptImage2,
+        ...availableImage,
         isDefault: false,
         lifecycle: ModelLifecycle.LEGACY,
       };

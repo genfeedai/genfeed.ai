@@ -18,6 +18,7 @@ import {
   CredentialPlatform,
   PostCategory,
   PostStatus,
+  PostVisibility,
   PublishErrorKind,
   TargetExecutionState,
 } from '@genfeedai/contracts';
@@ -30,6 +31,8 @@ import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, TestingModule } from '@nestjs/testing';
+
+const PUBLIC_SETTINGS: ChannelTargetSettings = { privacyStatus: 'public' };
 
 describe('YouTubePublisherService', () => {
   let service: YouTubePublisherService;
@@ -244,10 +247,13 @@ describe('YouTubePublisherService', () => {
 
   describe('validatePost', () => {
     it('should pass validation for single image posts without requiring scheduledDate', () => {
-      const context = createPublishContext({
-        ...mockImagePost,
-        scheduledDate: undefined,
-      } as unknown as PostEntity);
+      const context = createPublishContext(
+        {
+          ...mockImagePost,
+          scheduledDate: undefined,
+        } as unknown as PostEntity,
+        PUBLIC_SETTINGS,
+      );
       const mediaInfo: MediaInfo = {
         hasIngredients: true,
         ingredientIds: [mockIngredientId.toString()],
@@ -265,7 +271,7 @@ describe('YouTubePublisherService', () => {
       'should pass validation for a %i-image carousel',
       (count) => {
         const ids = Array.from({ length: count }, (_, i) => `img-${i + 1}`);
-        const context = createPublishContext(mockImagePost);
+        const context = createPublishContext(mockImagePost, PUBLIC_SETTINGS);
         const mediaInfo: MediaInfo = {
           hasIngredients: true,
           ingredientIds: ids,
@@ -284,7 +290,7 @@ describe('YouTubePublisherService', () => {
 
     it('should fail validation for an image carousel exceeding 10 images', () => {
       const ids = Array.from({ length: 11 }, (_, i) => `img-${i + 1}`);
-      const context = createPublishContext(mockImagePost);
+      const context = createPublishContext(mockImagePost, PUBLIC_SETTINGS);
       const mediaInfo: MediaInfo = {
         hasIngredients: true,
         ingredientIds: ids,
@@ -399,14 +405,38 @@ describe('YouTubePublisherService', () => {
     });
 
     describe('image and carousel posts', () => {
+      it.each([
+        ['private settings', undefined, { privacyStatus: 'private' }],
+        ['unlisted settings', undefined, { privacyStatus: 'unlisted' }],
+        ['no privacy setting', undefined, {}],
+        ['an unknown privacy setting', undefined, { privacyStatus: 'friends' }],
+        ['a private post', PostVisibility.PRIVATE, PUBLIC_SETTINGS],
+        ['a post with an unknown audience', 'organization', PUBLIC_SETTINGS],
+      ])(
+        'refuses %s before calling YouTube, which would make it public',
+        async (_label, visibility, settings) => {
+          const result = await service.publish(
+            createPublishContext(
+              { ...mockImagePost, visibility } as unknown as PostEntity,
+              settings,
+            ),
+          );
+
+          expect(result.success).toBe(false);
+          expect(result.error).toContain('always public');
+          expect(youtubeService.publishImagePost).not.toHaveBeenCalled();
+        },
+      );
+
       it('should publish a single image post and return its Community post URL', async () => {
-        const context = createPublishContext(mockImagePost);
+        const context = createPublishContext(mockImagePost, PUBLIC_SETTINGS);
         youtubeService.publishImagePost.mockResolvedValue('UgkxPost123');
 
         const result = await service.publish(context);
 
         expect(result.success).toBe(true);
         expect(result.externalId).toBe('UgkxPost123');
+        expect(result.visibility).toBe(PostVisibility.PUBLIC);
         expect(result.platform).toBe(CredentialPlatform.YOUTUBE);
         expect(result.executionState).toBe(TargetExecutionState.PUBLISHED);
         expect(result.url).toBe('https://www.youtube.com/post/UgkxPost123');
@@ -436,7 +466,7 @@ describe('YouTubePublisherService', () => {
             mediaUrl: `https://authorized.test/ingredients/images/${id}?signature=fixture`,
           })),
         } as unknown as PostEntity;
-        const context = createPublishContext(carouselPost);
+        const context = createPublishContext(carouselPost, PUBLIC_SETTINGS);
         youtubeService.publishImagePost.mockResolvedValue('UgkxCarousel456');
 
         const result = await service.publish(context);
@@ -470,7 +500,7 @@ describe('YouTubePublisherService', () => {
         } as unknown as PostEntity;
 
         const result = await service.publish(
-          createPublishContext(oversizedCarousel),
+          createPublishContext(oversizedCarousel, PUBLIC_SETTINGS),
         );
 
         expect(result.success).toBe(false);
@@ -481,7 +511,7 @@ describe('YouTubePublisherService', () => {
 
       it('should fail when channel externalId is missing for an image post', async () => {
         const context = {
-          ...createPublishContext(mockImagePost),
+          ...createPublishContext(mockImagePost, PUBLIC_SETTINGS),
           credential: {
             ...mockCredential,
             externalId: '',

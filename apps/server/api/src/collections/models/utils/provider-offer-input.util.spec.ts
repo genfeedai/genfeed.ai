@@ -12,6 +12,7 @@ import {
 import { buildFliqVideoBody } from '@api/services/integrations/fliq/fliq.service';
 import { describe, expect, it } from 'vitest';
 import falKlingSchemas from './fixtures/fal-kling-v3-input-schemas.json';
+import { mapMediaOfferInput } from './media-offer-input.util';
 import { mapProviderOfferInput } from './provider-offer-input.util';
 
 const schema = {
@@ -572,35 +573,22 @@ describe('additional media offers', () => {
     if (!row) throw new Error('registration missing');
     return mapProviderOfferInput(row.schema, { providerInput }, row);
   }
-  it('retains the native JPEG request and all edit images, without inventing framing', () => {
-    const request = {
-      prompt: 'Make waves',
-      aspect_ratio: '9:16',
-      output_format: 'jpg',
-    };
-    expect(map('fal-ai/nano-banana', request)).toEqual({
-      ...request,
-      output_format: 'jpeg',
-    });
-    const edit = { ...request, image_input: [frame] };
-    expect(map('fal-ai/nano-banana', edit)).toBeNull();
-    expect(map('fal-ai/nano-banana/edit', edit)).toEqual({
-      ...request,
-      image_urls: [frame],
-      output_format: 'jpeg',
-    });
+  it('registers no text or edit route for the retired image model', () => {
     expect(
-      map('fal-ai/nano-banana/edit', {
-        ...edit,
-        aspect_ratio: 'match_input_image',
+      mapMediaOfferInput('fal-ai/nano-banana', {
+        providerInput: {
+          prompt: 'Make waves',
+          aspect_ratio: '9:16',
+          output_format: 'jpg',
+        },
       }),
     ).toBeNull();
-    expect(
-      map('fal-ai/nano-banana', {
-        ...request,
-        safety_filter_level: 'block_only_high',
-      }),
-    ).toBeNull();
+    expect(MEDIA_OFFER_REGISTRATIONS.map((row) => row.endpoint)).not.toContain(
+      'fal-ai/nano-banana',
+    );
+    expect(MEDIA_OFFER_REGISTRATIONS.map((row) => row.endpoint)).not.toContain(
+      'fal-ai/nano-banana/edit',
+    );
   });
   it.each([
     ['kling/v4', '1080p'],

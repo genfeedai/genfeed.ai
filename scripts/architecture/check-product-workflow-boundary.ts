@@ -179,11 +179,8 @@ export const PRODUCT_WORKFLOW_BOUNDARY_EXCEPTIONS: ProductWorkflowBoundaryExcept
       file: 'apps/server/api/src/collections/workflows/services/youtube-long-form-workflow.service.ts',
       id: 'youtube-long-form-actions',
       reason:
-        'The service registers the atomic YouTube source, transcription, transformation, persistence, and Library-promotion executors used by the hidden graphs.',
-      systemWorkflowIds: [
-        'youtube-to-long-form-text',
-        'youtube-source-to-library',
-      ],
+        'The service registers the atomic source, transcription, transformation, and persistence executors used by the hidden graph.',
+      systemWorkflowIds: ['youtube-to-long-form-text'],
     },
     {
       classification: 'workflow-adapter',

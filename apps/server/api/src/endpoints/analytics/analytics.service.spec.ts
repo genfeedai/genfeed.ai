@@ -244,6 +244,18 @@ describe('AnalyticsService', () => {
       mockPrismaService.$queryRaw.mockResolvedValue([]);
     });
 
+    it('derives the overview rate from exposures, not video plays', async () => {
+      mockPrismaService.$queryRaw.mockResolvedValue([
+        { rate_exposures: '200', total_likes: '18', total_views: '112' },
+      ]);
+
+      const result = typed<Record<string, unknown>>(
+        await service.getOverview('2025-01-01', '2025-01-31'),
+      );
+
+      expect(result).toMatchObject({ avgEngagementRate: 9, totalViews: 112 });
+    });
+
     it('should return overview analytics', async () => {
       mockPrismaService.$queryRaw
         .mockResolvedValueOnce([
