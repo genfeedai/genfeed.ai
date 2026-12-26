@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { MCP_WORKFLOW_REVIEW_PROOF_HEADER } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -57,6 +59,7 @@ function setup() {
     ],
   };
   const writes: unknown[] = [];
+  const proofs: unknown[] = [];
   const library: Record<string, string> = {};
   let reads = 0;
   const http = {
@@ -81,8 +84,13 @@ function setup() {
         },
       };
     },
-    post: async (url: string, body: Record<string, unknown>) => {
+    post: async (
+      url: string,
+      body: Record<string, unknown>,
+      config?: { headers?: Record<string, string> },
+    ) => {
       writes.push({ url, body });
+      proofs.push(config?.headers?.[MCP_WORKFLOW_REVIEW_PROOF_HEADER]);
       attrs.status = body.approved ? 'COMPLETED' : 'FAILED';
       return {
         data: {
@@ -98,7 +106,10 @@ function setup() {
   const client = new ClientService(
     logger,
     { axiosRef: { create: () => http } } as unknown as HttpService,
-    asConfigService({ get: () => undefined }),
+    asConfigService({
+      get: (key: string) =>
+        key === 'GENFEEDAI_API_KEY' ? 'internal-service-key' : undefined,
+    }),
   );
   vi.spyOn(client, 'evaluateMcpToolResult').mockResolvedValue({
     outcome: 'allowed',
@@ -127,7 +138,7 @@ function setup() {
       cardProof: result._meta[CARD_APPROVAL_PROOF_META_KEY],
     };
   }
-  return { attrs, writes, library, card, read, registry, client };
+  return { attrs, writes, proofs, library, card, read, registry, client };
 }
 
 describe('workflow reviews in MCP', () => {
@@ -246,9 +257,9 @@ describe('workflow reviews in MCP', () => {
     });
   });
   it.each(['approve', 'decline'])(
-    'sends %s once for the exact run, node and thread',
+    'sends %s once for the exact run, node and thread, with its proof',
     async (decision) => {
-      const { card, registry, writes, attrs } = setup();
+      const { card, registry, writes, proofs, attrs } = setup();
       const call = {
         name: 'answer_approval',
         arguments: { ...(await card()), decision },
@@ -278,6 +289,14 @@ describe('workflow reviews in MCP', () => {
             expectedContextVersion: 3,
           },
         },
+      ]);
+      // Without this proof the API refuses the answer as the key's own.
+      expect(proofs).toEqual([
+        createHash('sha256')
+          .update(
+            `internal-service-key:workflow-review:["run-1","review",${decision === 'approve'}]`,
+          )
+          .digest('base64url'),
       ]);
     },
   );
