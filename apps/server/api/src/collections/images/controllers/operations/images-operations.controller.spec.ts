@@ -83,7 +83,7 @@ import { ModelsService } from '@api/collections/models/services/models.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { PromptsService } from '@api/collections/prompts/services/prompts.service';
-import type { TagEntity } from '@api/collections/tags/entities/tag.entity';
+import type { TagDocument } from '@api/collections/tags/schemas/tag.schema';
 import { TagsService } from '@api/collections/tags/services/tags.service';
 import { TemplatesService } from '@api/collections/templates/services/templates.service';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
@@ -1261,7 +1261,7 @@ describe('ImagesOperationsController', () => {
 
     it('should create splitted tag if not exists', async () => {
       tagsService.findOne.mockResolvedValue(null);
-      tagsService.create.mockResolvedValue(mockTag as unknown as TagEntity);
+      tagsService.create.mockResolvedValue(mockTag as unknown as TagDocument);
 
       await controller.splitContactSheet(
         mockRequest,
@@ -1280,7 +1280,7 @@ describe('ImagesOperationsController', () => {
     });
 
     it('should use existing splitted tag if exists', async () => {
-      tagsService.findOne.mockResolvedValue(mockTag as unknown as TagEntity);
+      tagsService.findOne.mockResolvedValue(mockTag as unknown as TagDocument);
 
       await controller.splitContactSheet(
         mockRequest,
