@@ -52,7 +52,6 @@ export const SERVER_TOKENS = {
   mastodon: 'SERVER_MASTODON',
   pinterest: 'SERVER_PINTEREST',
   postAnalytics: 'SERVER_POST_ANALYTICS',
-  posts: 'SERVER_POSTS',
   prisma: 'SERVER_PRISMA',
   publisherFactory: 'SERVER_PUBLISHER_FACTORY',
   tiktok: 'SERVER_TIKTOK',
@@ -216,13 +215,6 @@ export interface ServerPostAnalytics {
     context: AnalyticsPersistenceContext,
     authorization?: AnalyticsCollectionAuthorization,
   ): Promise<void>;
-}
-
-export interface ServerPosts {
-  patch(
-    postId: string,
-    data: { isAnalyticsEnabled: boolean },
-  ): Promise<unknown>;
 }
 
 export interface ServerBrandMemorySync {

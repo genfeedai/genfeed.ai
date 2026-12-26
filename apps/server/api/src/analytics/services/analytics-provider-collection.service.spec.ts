@@ -53,7 +53,6 @@ function harness(platform: CredentialPlatform) {
   };
   const log = {
     failed: [] as unknown[],
-    patched: [] as unknown[],
     persisted: [] as {
       context: Record<string, unknown>;
       metrics: Record<string, unknown>;
@@ -82,11 +81,6 @@ function harness(platform: CredentialPlatform) {
       log.failed.push(...targets);
     }),
   };
-  const posts = {
-    patch: vi.fn(async (...args: unknown[]) => {
-      log.patched.push(args);
-    }),
-  };
   const recordProvider = async (...args: unknown[]) => {
     log.providerCalls.push(args);
     return { views: 42 };
@@ -101,7 +95,6 @@ function harness(platform: CredentialPlatform) {
     threads as never,
     analytics as never,
     state as never,
-    posts as never,
     { error: vi.fn() } as never,
     { upsertDailySnapshot: vi.fn() } as never,
   );
@@ -118,7 +111,7 @@ function harness(platform: CredentialPlatform) {
 describe('provider collection resolved account boundaries', () => {
   afterEach(() => vi.restoreAllMocks());
   it.each([CredentialPlatform.FACEBOOK, CredentialPlatform.THREADS])(
-    'propagates native revocation after %s returns instead of disabling analytics',
+    'propagates native revocation after %s returns',
     async (platform) => {
       const h = harness(platform);
       const denied = new Error('key_revoked');
@@ -155,7 +148,6 @@ describe('provider collection resolved account boundaries', () => {
       ).rejects.toBe(denied);
       expect(h.log).toEqual({
         failed: [],
-        patched: [],
         persisted: [],
         providerCalls: [expect.arrayContaining(['external'])],
         ready: 0,
@@ -197,7 +189,6 @@ describe('provider collection resolved account boundaries', () => {
         }),
       }),
     ]);
-    expect(h.log.patched).toEqual([]);
   });
 
   it('uses the selected Page token and video metrics for a published Facebook video', async () => {
@@ -272,7 +263,7 @@ describe('provider collection resolved account boundaries', () => {
       ]);
     },
   );
-  it('propagates persistence failure without disabling valid providers', async () => {
+  it('propagates persistence failure', async () => {
     const h = harness(CredentialPlatform.THREADS);
     h.analytics.processThreadsAnalytics.mockRejectedValueOnce(
       new Error('database unavailable'),
@@ -295,7 +286,6 @@ describe('provider collection resolved account boundaries', () => {
     ).rejects.toThrow('database unavailable');
     expect(h.log.ready).toBe(0);
     expect(h.log.failed).toHaveLength(1);
-    expect(h.log.patched).toEqual([]);
   });
 });
 

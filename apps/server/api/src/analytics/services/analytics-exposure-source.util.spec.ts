@@ -128,7 +128,6 @@ function harness(
     upsertDailySnapshot: vi.fn(async () => {}),
   } as unknown as AccountAnalyticsSnapshotService;
   const logger = { log: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  const posts = { patch: vi.fn(async () => {}) };
   const post = {
     id: source.postId,
     organizationId: source.organizationId,
@@ -198,12 +197,9 @@ function harness(
         state as unknown as ConstructorParameters<
           typeof AnalyticsProviderCollectionService
         >[4],
-        posts as unknown as ConstructorParameters<
-          typeof AnalyticsProviderCollectionService
-        >[5],
         logger as unknown as ConstructorParameters<
           typeof AnalyticsProviderCollectionService
-        >[6],
+        >[5],
         snapshots,
       );
       return platform === Platform.FACEBOOK
@@ -217,7 +213,6 @@ function harness(
       provider,
       provider,
       analytics,
-      posts,
       state,
       credentials,
       logger,
