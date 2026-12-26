@@ -206,6 +206,7 @@ describe('AdsOverviewPage', () => {
     );
     show('currency=USD');
     await screen.findByText(/cover the accounts in USD/);
+    await screen.findByText('Demo shop');
     expect(within(total('Spend')).getByText('$15.00')).toBeInTheDocument();
     expect(screen.getByText('Demo shop').closest('tr')?.textContent).toContain(
       '€30.00',
