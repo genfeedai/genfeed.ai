@@ -116,7 +116,7 @@ export class ContentWritingHandler implements SkillHandler {
       content: rewritten ?? firstDraft.content,
       metadata: {
         hashtags: firstDraft.hashtags,
-        patternId: firstDraft.patternId,
+        ...(firstDraft.patternId ? { patternId: firstDraft.patternId } : {}),
         patternUsed: firstDraft.patternUsed,
       },
       platforms: context.platforms,

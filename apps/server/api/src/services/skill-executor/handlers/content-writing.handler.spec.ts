@@ -8,6 +8,7 @@ import { createSkillChargeLedger } from '@api/services/skill-executor/skill-char
 import { SkillChargeService } from '@api/services/skill-executor/skill-charge.service';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import {
   GENERATE_CONTENT_TEXT_CREDITS,
   LLM_DEFAULTS,
@@ -399,5 +400,20 @@ describe('ContentWritingHandler', () => {
       await handler.execute(baseContext, { ...post, model: 'other/model' });
       expect(ledger.charges).toEqual([GENERATE_CONTENT_TEXT_CREDITS]);
     });
+  });
+
+  it('returns a freeform draft the action contract accepts', async () => {
+    mockContentGeneratorService.generateContentWorkflow.mockResolvedValue([
+      { content: 'Freeform draft', hashtags: [], patternUsed: 'freeform' },
+    ]);
+    mockLlmDispatcherService.chatCompletion.mockResolvedValue({
+      choices: [{ message: { content: 'Rewrite', role: 'assistant' } }],
+    });
+
+    const draft = await handler.execute(baseContext, { topic: 'AI hooks' });
+
+    expect(() =>
+      actionContractFor('skill.content-writing.execute').validateOutput(draft),
+    ).not.toThrow();
   });
 });

@@ -18,6 +18,7 @@ import type {
 } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
 import { SkillWorkflowService } from '@api/services/skill-executor/skill-executor.service';
 import { SKILL_ACTION_IDS } from '@api/services/skill-executor/skill-workflow-definition';
+import { actionContractFor } from '@api/shared/testing/action-contract.fixture';
 import { createStepChargeLedger } from '@api/shared/testing/step-charge-ledger.fixture';
 import { ActivitySource } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -402,5 +403,15 @@ describe('SkillWorkflowService', () => {
         userId: 'user-1',
       }),
     ).rejects.toThrow('Skill workflow organization context mismatch');
+  });
+
+  it('passes an input with a pinned version the action contract accepts', async () => {
+    await service.execute('content-writing', context, {}, 'user-1');
+
+    expect(() =>
+      actionContractFor('skill.content-writing.execute').validateInput(
+        runs[0]?.inputValues,
+      ),
+    ).not.toThrow();
   });
 });
