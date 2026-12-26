@@ -35,6 +35,7 @@ import { PostsAccountGenerationRetryController } from '@api/collections/posts/co
 import { PostsGenerationController } from '@api/collections/posts/controllers/operations/posts-generation.controller';
 import { PostsLinkPreviewController } from '@api/collections/posts/controllers/operations/posts-link-preview.controller';
 import { PostsOperationsController } from '@api/collections/posts/controllers/operations/posts-operations.controller';
+import { PostsLiveCheckController } from '@api/collections/posts/controllers/operations/posts-live-check.controller';
 import { PostsPlatformEditController } from '@api/collections/posts/controllers/operations/posts-platform-edit.controller';
 import { PostsRemovalController } from '@api/collections/posts/controllers/operations/posts-removal.controller';
 import { PostsRetryController } from '@api/collections/posts/controllers/operations/posts-retry.controller';
@@ -102,6 +103,7 @@ import { Module } from '@nestjs/common';
     PostsThreadDraftController,
     PostsTranslationController,
     PostsOperationsController,
+    PostsLiveCheckController,
     PostsPlatformEditController,
     PostsRemovalController,
     PostsRetryController,

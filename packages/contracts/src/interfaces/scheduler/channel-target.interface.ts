@@ -130,6 +130,8 @@ export interface IChannelTarget extends IBaseEntity {
   isProviderDraft?: boolean;
   /** When its network was found to no longer have the post. */
   removedFromPlatformAt?: string | null;
+  /** Failed analytics collections in a row; see `needsLiveCheck`. */
+  analyticsFailureCount?: number;
   /**
    * Whether this target was placed by hand, by a workflow run, or by an agent.
    * Derived from the target's provenance columns — never stored on its own — so

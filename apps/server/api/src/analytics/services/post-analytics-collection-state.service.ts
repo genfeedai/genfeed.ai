@@ -2,7 +2,11 @@ import { CACHE_TAGS } from '@api/common/constants/cache-patterns.constants';
 import { SERVER_TOKENS, type ServerPrisma } from '@api/server.dependencies';
 import { CacheService } from '@api/services/cache/cache.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
-import { TargetAnalyticsCollectionState } from '@genfeedai/contracts';
+import {
+  TargetAnalyticsCollectionState,
+  TargetExecutionState,
+} from '@genfeedai/contracts';
+import { ANALYTICS_FAILURE_LIMIT } from '@genfeedai/contracts/constants';
 import type {
   AnalyticsCollectionAttemptRef,
   AnalyticsCollectionFailedTarget,
@@ -26,6 +30,13 @@ export interface MarkAnalyticsCollectionPendingInput {
   attemptKey: string;
   requestedAt: Date;
   targets: AnalyticsCollectionTargetRef[];
+}
+
+export interface AnswerLiveCheckInput {
+  brandId?: string;
+  isLive: boolean;
+  organizationId: string;
+  postId: string;
 }
 
 export interface ResumeAnalyticsAfterReconnectInput {
@@ -97,6 +108,48 @@ export class PostAnalyticsCollectionStateService
         platform: input.platform,
       }),
     });
+  }
+
+  /**
+   * The owner says whether a post Genfeed could not read for days still exists.
+   * A live post starts over and is collected now. A deleted one leaves the
+   * public pages like a post its network reports missing, and also returns if
+   * the network answers for it. Resolves false when the post is not waiting for
+   * an answer.
+   */
+  async answerLiveCheck({
+    brandId,
+    isLive,
+    organizationId,
+    postId,
+  }: AnswerLiveCheckInput): Promise<boolean> {
+    const answeredAt = new Date();
+    const { count } = await this.prisma.post.updateMany({
+      data: isLive
+        ? {
+            analyticsFailureCount: 0,
+            analyticsNextCollectAt: answeredAt,
+            missingFromPlatformSince: null,
+          }
+        : {
+            analyticsNextCollectAt: new Date(
+              answeredAt.getTime() + ANALYTICS_WEEK_MS,
+            ),
+            missingFromPlatformSince: answeredAt,
+            removedFromPlatformAt: answeredAt,
+          },
+      where: scopedWhere(organizationId, {
+        ...(brandId ? { brandId } : {}),
+        analyticsFailureCount: { gte: ANALYTICS_FAILURE_LIMIT },
+        id: postId,
+        removedFromPlatformAt: null,
+        targetExecutionState: TargetExecutionState.PUBLISHED,
+      }),
+    });
+    if (count > 0 && !isLive) {
+      await this.dropPublicResponses();
+    }
+    return count > 0;
   }
 
   async markPending(input: MarkAnalyticsCollectionPendingInput): Promise<void> {

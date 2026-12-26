@@ -5,6 +5,7 @@ import {
   Platform,
   PostFormat,
 } from '@genfeedai/contracts';
+import { needsLiveCheck } from '@genfeedai/contracts/constants';
 import type {
   ICredential,
   IIngredient,
@@ -36,6 +37,8 @@ export interface PublishingContentLibraryItem {
   isProviderDraft?: boolean;
   /** Set once no network it went out on still has it: when the last one lost it. */
   removedFromPlatformAt?: string | null;
+  /** Its owner has to say whether a post still exists. */
+  needsLiveCheck?: boolean;
   /** First media item of a social post; `null` when the post is text only. */
   media?: PublishingContentMedia | null;
   release?: IReleaseGroup;
@@ -368,6 +371,7 @@ export function createPublishingContentLibraryItems({
       id: release.id,
       isProviderDraft: isProviderDraftOnlyRelease(release),
       removedFromPlatformAt: releaseRemovedAt(release),
+      needsLiveCheck: Boolean(release.targets?.some(needsLiveCheck)),
       media: toReleaseMedia(
         release.media,
         ingredientsByAssetId,
@@ -407,6 +411,7 @@ export function createPublishingContentLibraryItems({
       targetError: post.targetError,
       isProviderDraft: post.isProviderDraft === true,
       removedFromPlatformAt: post.removedFromPlatformAt ?? null,
+      needsLiveCheck: needsLiveCheck(post),
       media: toPostMedia(firstLiveIngredient(post.ingredients)),
       publishedAt: post.publishedAt
         ? new Date(post.publishedAt).toISOString()

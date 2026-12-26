@@ -89,6 +89,65 @@ describe('PostAnalyticsCollectionStateService', () => {
     });
   });
 
+  describe('answerLiveCheck', () => {
+    const invalidateByTags = vi.fn().mockResolvedValue(undefined);
+    const answering = new PostAnalyticsCollectionStateService(prisma, {
+      invalidateByTags,
+    } as unknown as CacheService);
+    const answer = (isLive: boolean) =>
+      answering.answerLiveCheck({
+        isLive,
+        organizationId: 'org-1',
+        postId: 'post-1',
+      });
+
+    beforeEach(() => {
+      vi.useFakeTimers({ now: REQUESTED_AT });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('takes a deleted post off the public pages and keeps asking weekly', async () => {
+      await expect(answer(false)).resolves.toBe(true);
+
+      expect(updateMany.mock.calls[0]?.[0].data).toEqual({
+        analyticsNextCollectAt: new Date('2026-08-08T00:00:00.000Z'),
+        missingFromPlatformSince: REQUESTED_AT,
+        removedFromPlatformAt: REQUESTED_AT,
+      });
+      expect(invalidateByTags).toHaveBeenCalledWith(['public-brand-content']);
+    });
+
+    it('starts a live post over and collects it now', async () => {
+      await expect(answer(true)).resolves.toBe(true);
+
+      expect(updateMany.mock.calls[0]?.[0].data).toEqual({
+        analyticsFailureCount: 0,
+        analyticsNextCollectAt: REQUESTED_AT,
+        missingFromPlatformSince: null,
+      });
+      expect(invalidateByTags).not.toHaveBeenCalled();
+    });
+
+    it('only accepts an answer for a flagged post of the workspace', async () => {
+      updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(answer(false)).resolves.toBe(false);
+
+      expect(updateMany.mock.calls[0]?.[0].where).toEqual({
+        analyticsFailureCount: { gte: 10 },
+        id: 'post-1',
+        isDeleted: false,
+        organizationId: 'org-1',
+        removedFromPlatformAt: null,
+        targetExecutionState: 'published',
+      });
+      expect(invalidateByTags).not.toHaveBeenCalled();
+    });
+  });
+
   describe('markPending', () => {
     it('writes one tenant-scoped update per organization/brand/platform group', async () => {
       await service.markPending({

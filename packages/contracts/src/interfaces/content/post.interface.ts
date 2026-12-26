@@ -118,6 +118,8 @@ export interface IPost extends IBaseEntity {
   isHiddenFromProfile?: boolean;
   /** When its network was found to no longer have the post. */
   removedFromPlatformAt?: string | null;
+  /** Failed analytics collections in a row; see `needsLiveCheck`. */
+  analyticsFailureCount?: number;
   /** Null follows the organization's link tracking setting. */
   isLinkTrackingEnabled?: boolean | null;
   platformUrl?: string | null;

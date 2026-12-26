@@ -51,6 +51,7 @@ export default function PostDetailSidebar({
   isPublishBlocked = false,
   connectChannelHref,
   channelOptions,
+  onAnswerLiveCheck,
   onSelectChannel,
   isSavingSchedule,
   isScheduleDirty,
@@ -322,6 +323,7 @@ export default function PostDetailSidebar({
       post={post}
       credential={credential}
       isPublished={isPublished}
+      onAnswerLiveCheck={onAnswerLiveCheck}
       {...(channelOptions ? { channelOptions } : {})}
       {...(onSelectChannel ? { onSelectChannel } : {})}
     />

@@ -30,6 +30,7 @@ export function usePublishingContentColumns(
           <div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
             <PublishingContentStatus
               isProviderDraft={item.isProviderDraft}
+              needsLiveCheck={item.needsLiveCheck}
               isRemovedFromPlatform={Boolean(item.removedFromPlatformAt)}
               platform={sharedPlatform(item)}
               publishedAt={item.publishedAt}
@@ -51,6 +52,7 @@ export function usePublishingContentColumns(
       render: (item) => (
         <PublishingContentStatus
           isProviderDraft={item.isProviderDraft}
+          needsLiveCheck={item.needsLiveCheck}
           isRemovedFromPlatform={Boolean(item.removedFromPlatformAt)}
           platform={sharedPlatform(item)}
           publishedAt={item.publishedAt}

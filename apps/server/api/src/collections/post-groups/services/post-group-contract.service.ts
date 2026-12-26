@@ -745,6 +745,7 @@ export class PostGroupContractService {
       ),
       releaseId: group.id,
       removedFromPlatformAt: this.toIso(target.removedFromPlatformAt),
+      analyticsFailureCount: target.analyticsFailureCount,
       retryCount: target.retryCount,
       scheduledAt: this.toIso(
         placedAtOrBeforePublish(target.scheduledDate, target.publishedAt),

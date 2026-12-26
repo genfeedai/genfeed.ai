@@ -20,6 +20,7 @@ import {
   createPublishingApprovalsRoute,
   getPostEditCapability,
   isPostTextEditableOnPlatform,
+  needsLiveCheck,
 } from '@genfeedai/contracts/constants';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
@@ -168,6 +169,7 @@ export default function PostDetail({
     handleDraftThread,
     handleSetGrokQuestion,
     handleDeletePost,
+    handleAnswerLiveCheck,
     handleEditOnPlatform,
     handleDeleteChild,
     handleChangeMedia,
@@ -620,6 +622,7 @@ export default function PostDetail({
     return (
       <PostDetailSidebar
         publishedPage={publishedPage}
+        onAnswerLiveCheck={handleAnswerLiveCheck}
         preview={preview}
         {...(presentation === 'sidebar'
           ? {
@@ -668,6 +671,7 @@ export default function PostDetail({
     credential,
     descriptionDraft,
     threadPreview,
+    handleAnswerLiveCheck,
     handleScheduleChange,
     handleScoreSeo,
     publishNow,
@@ -895,6 +899,10 @@ export default function PostDetail({
                     platform={post.platform}
                     post={threadPreview}
                     removedAt={post.removedFromPlatformAt}
+                    onAnswerLiveCheck={
+                      needsLiveCheck(post) ? handleAnswerLiveCheck : undefined
+                    }
+                    url={post.platformUrl}
                   />
                 ) : (
                   <PostDetailContent
