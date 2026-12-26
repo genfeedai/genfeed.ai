@@ -180,11 +180,9 @@ describe('Lyria provider offers', () => {
       ...makeRoute(first),
       fallback: makeRoute(first === 'fal' ? 'replicate' : 'fal'),
     };
-    const run = vi
-      .fn()
-      .mockResolvedValue({
-        audio_file: { url: 'https://example.test/music.mp3' },
-      });
+    const run = vi.fn().mockResolvedValue({
+      audio_file: { url: 'https://example.test/music.mp3' },
+    });
     const runModel = vi.fn().mockResolvedValue('prediction');
     const setting = vi.fn().mockResolvedValue(null);
     const prisma = asPrismaService({
@@ -272,8 +270,10 @@ describe('Lyria provider offers', () => {
     });
     expect(first.run.mock.calls[0][1]).toEqual(first.runModel.mock.calls[0][1]);
     const second = setup('fal');
-    second.request.createMusicDto.instrumental = false;
-    second.request.createMusicDto.lyrics = 'test words';
+    Object.assign(second.request.createMusicDto, {
+      instrumental: false,
+      lyrics: 'test words',
+    });
     second.run.mockRejectedValue(
       new FalOutOfCreditError({ isCustomerKey: false }),
     );
