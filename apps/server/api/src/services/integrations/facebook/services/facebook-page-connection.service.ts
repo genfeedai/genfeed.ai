@@ -71,6 +71,10 @@ export class FacebookPageConnectionService {
     profile: FacebookSignInProfile,
     connection: FacebookSignInConnection,
   ): Promise<CredentialDocument> {
+    const { organizationId } = credential;
+    if (!organizationId) {
+      throw new BadRequestException('This connection has no organization.');
+    }
     const named = await this.findReconnectedCredential(credential, profile);
 
     // An older ads-only login was stored under the person's own id.
@@ -103,14 +107,11 @@ export class FacebookPageConnectionService {
       named?.userId === credential.userId || named?.externalId === profile.id
         ? named
         : null;
-    const settled = await this.credentialsService.patch(
+    const settled = await this.credentialsService.connectWithoutAccount(
       existing?.id ?? credential.id,
-      {
-        ...connection,
-        externalId: null,
-        externalName: profile.name || profile.id,
-        isConnected: true,
-      },
+      organizationId,
+      profile,
+      { ...connection },
     );
     if (settled.id !== credential.id) {
       await this.credentialsService.remove(credential.id);

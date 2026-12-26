@@ -5,7 +5,10 @@ import publishing from '../../messages/en/pages/publishing.json';
 import remixBrief from '../../messages/en/pages/remixBrief.json';
 
 const messages = {
-  brandSocialMedia: { profilePictureAlt: brandSocialMedia.profilePictureAlt },
+  brandSocialMedia: {
+    adsOnly: brandSocialMedia.adsOnly,
+    profilePictureAlt: brandSocialMedia.profilePictureAlt,
+  },
   posts,
   publishing,
   articles,

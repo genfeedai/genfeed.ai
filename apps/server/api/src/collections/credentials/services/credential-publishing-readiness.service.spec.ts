@@ -110,7 +110,7 @@ describe('CredentialPublishingReadinessService', () => {
 
     const rows = await build().resolveForBrand(ORGANIZATION_ID, 'brand-1');
     const single = await build().resolve({
-      credential: { ...buildCredential(), ...adsOnly } as CredentialDocument,
+      credential: Object.assign(buildCredential(), adsOnly),
       organizationId: ORGANIZATION_ID,
       platform: CredentialPlatform.FACEBOOK,
     });

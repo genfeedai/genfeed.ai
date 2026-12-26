@@ -45,6 +45,7 @@ describe('FacebookController', () => {
       platform: CredentialPlatform.FACEBOOK,
     }),
     connectAccount: vi.fn(),
+    connectWithoutAccount: vi.fn(),
     createPendingForBrand: vi.fn(),
     findConnectedAccounts: vi.fn().mockResolvedValue([]),
     patch: vi.fn().mockResolvedValue({ id: 'cred-1' }),
@@ -409,6 +410,7 @@ describe('FacebookController', () => {
       externalName: 'Acme Page',
       id: 'cred-page',
       isConnected: true,
+      isDeleted: false,
       organizationId: 'test-object-id',
       platform: CredentialPlatform.FACEBOOK,
       userId: 'user-1',
@@ -417,6 +419,7 @@ describe('FacebookController', () => {
       brandId: 'brand-1',
       id: 'cred-pending',
       isConnected: false,
+      isDeleted: false,
       organizationId: 'test-object-id',
       platform: CredentialPlatform.FACEBOOK,
       userId: 'user-1',
@@ -487,6 +490,20 @@ describe('FacebookController', () => {
       mockCredentialsService.patch.mockImplementation(
         async (id: string, update: Record<string, unknown>) =>
           write(id, update),
+      );
+      mockCredentialsService.connectWithoutAccount.mockImplementation(
+        async (
+          id: string,
+          _organizationId: string,
+          person: { id: string; name: string },
+          connection: Record<string, unknown>,
+        ) =>
+          write(id, {
+            ...connection,
+            externalId: null,
+            externalName: person.name,
+            isConnected: true,
+          }),
       );
       mockCredentialsService.patchAll.mockImplementation(
         async (

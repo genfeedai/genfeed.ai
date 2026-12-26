@@ -853,7 +853,7 @@ export class CredentialsService
    * storage, and reconcile the row against the accounts this brand already
    * holds on the platform.
    *
-   * This is the only place `externalId` is written, which makes it the only
+   * This is the only place an `externalId` is assigned, which makes it the only
    * safe moment to settle account identity: the provider has just told us
    * *which* account was authorized, something connect could not know. A brand
    * may hold many accounts on one platform, so the answer decides whether this
@@ -868,6 +868,36 @@ export class CredentialsService
     profile: ExternalCredentialProfile,
   ): Promise<CredentialDocument> {
     return this.prepareConnectedAccount(credentialId, organizationId, profile);
+  }
+
+  /**
+   * Persist a login the provider bound to no account: it reads ads as the
+   * person and has no channel, so `externalId` stays empty. A row that already
+   * holds another account is refused, because clearing it would lose a channel.
+   */
+  async connectWithoutAccount(
+    credentialId: string,
+    organizationId: string,
+    person: { id: string; name: string },
+    connection: Record<string, unknown>,
+  ): Promise<CredentialDocument> {
+    const credential = await this.findOne({ id: credentialId, organizationId });
+
+    if (!credential) {
+      throw new Error(`Credential ${credentialId} not found`);
+    }
+    if (credential.externalId && credential.externalId !== person.id) {
+      throw new ValidationException(
+        'This connection already holds an account. Connect again to add another login.',
+      );
+    }
+
+    return this.patch(credential.id, {
+      ...connection,
+      externalId: null,
+      externalName: person.name || person.id,
+      isConnected: true,
+    });
   }
 
   private async prepareConnectedAccount(

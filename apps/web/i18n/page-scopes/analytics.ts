@@ -7,7 +7,10 @@ import remixBrief from '../../messages/en/pages/remixBrief.json';
 import socialIntelligence from '../../messages/en/pages/socialIntelligence.json';
 
 const messages = {
-  brandSocialMedia: { profilePictureAlt: brandSocialMedia.profilePictureAlt },
+  brandSocialMedia: {
+    adsOnly: brandSocialMedia.adsOnly,
+    profilePictureAlt: brandSocialMedia.profilePictureAlt,
+  },
   // Outlier rows open the Discovery remix modal.
   discoveryTrends: { hookRemix: discoveryTrends.hookRemix },
   posts: {

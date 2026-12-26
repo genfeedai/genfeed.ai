@@ -17,7 +17,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdsCampaignsPage from '@/features/ads/AdsCampaignsPage';
 
 const state = vi.hoisted(() => ({
-  brand: {} as Record<string, unknown>,
+  brand: {} as Record<string, unknown> & {
+    selectedBrand: { credentials: unknown[] };
+  },
   connect: vi.fn(),
   gateway: {
     listAccounts: vi.fn(),

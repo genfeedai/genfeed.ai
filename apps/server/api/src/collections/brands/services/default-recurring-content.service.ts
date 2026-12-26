@@ -19,6 +19,7 @@ import { GENFEED_ACTION_NODE_TYPE } from '@genfeedai/actions';
 import { WorkflowStatus } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { sleep } from '@genfeedai/helpers/async/sleep';
+import { CredentialPlatform as PrismaCredentialPlatform } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -397,7 +398,10 @@ export class DefaultRecurringContentService {
                 brandId: params.brandId,
                 isConnected: true,
                 // An ads-only Facebook login cannot publish.
-                NOT: { externalId: null, platform: 'FACEBOOK' },
+                NOT: {
+                  externalId: null,
+                  platform: PrismaCredentialPlatform.FACEBOOK,
+                },
               }),
             })
           )?.id ?? null)
