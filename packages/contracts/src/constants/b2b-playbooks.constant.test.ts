@@ -3,6 +3,7 @@ import {
   b2bPlaybookFormats,
   b2bPlaybookSchema,
 } from '../api-types/contracts/b2b-playbook.contract';
+import { MINIMAX_H3_CAPABILITY_PROFILE } from '../api-types/contracts/video-generation-capability-profile.contract';
 import {
   B2bPlaybookCompileError,
   type B2bPlaybookCompileErrorCode,
@@ -37,6 +38,42 @@ describe('B2B playbook catalog', () => {
       ]);
     }
   });
+  it('compiles all video presets with their original first choice and a compatible H3 option', () => {
+    const videos = B2B_PLAYBOOKS.filter(
+      (playbook) => playbook.mediaType === 'video',
+    );
+    expect(videos).toHaveLength(3);
+    const profile = MINIMAX_H3_CAPABILITY_PROFILE;
+    for (const playbook of videos) {
+      expect(playbook.allowedModels).toEqual([
+        'bytedance/seedance-2.5',
+        profile.modelKey,
+      ]);
+      const result = compileB2bPlaybook({
+        playbook,
+        model: profile.modelKey,
+        topic: 'Show the product in use',
+        attachments: playbook.referenceSlots.map(({ key, kind }) => ({
+          kind,
+          slotKey: key,
+        })),
+      });
+      expect(profile.aspectRatios).toContain(result.aspectRatio);
+      expect(result.durationSeconds).toBeGreaterThanOrEqual(
+        profile.duration.minSeconds,
+      );
+      expect(result.durationSeconds).toBeLessThanOrEqual(
+        profile.duration.maxSeconds,
+      );
+      expect(result.referenceRoles).toHaveLength(
+        playbook.referenceSlots.length,
+      );
+      expect(
+        playbook.referenceSlots.filter((slot) => slot.kind === 'audio').length,
+      ).toBeLessThanOrEqual(profile.maxAudioReferences);
+    }
+  });
+
   it('seeds one valid playbook per B2B format with unique keys', () => {
     expect(B2B_PLAYBOOKS.map((playbook) => playbook.format)).toEqual([
       ...b2bPlaybookFormats,

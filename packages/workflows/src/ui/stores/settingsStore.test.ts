@@ -49,6 +49,25 @@ beforeEach(() => {
   localStorage.clear();
 });
 
+describe('settingsStore — video defaults', () => {
+  it('starts on H3 and keeps a saved choice when syncing', async () => {
+    expect(INITIAL_STATE.defaults).toMatchObject({
+      videoModel: 'minimax/h3',
+      videoProvider: 'replicate',
+    });
+    configureSettingsSync({
+      pull: vi
+        .fn()
+        .mockResolvedValue({ defaults: { videoModel: 'google/veo-3.1' } }),
+      push: vi.fn(),
+    });
+    await useSettingsStore.getState().syncFromServer();
+    expect(useSettingsStore.getState().defaults.videoModel).toBe(
+      'google/veo-3.1',
+    );
+  });
+});
+
 describe('settingsStore — sync not configured', () => {
   it('syncFromServer is a no-op when no adapter is injected', async () => {
     await useSettingsStore.getState().syncFromServer();

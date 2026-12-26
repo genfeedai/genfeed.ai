@@ -15,7 +15,7 @@ export type AspectRatio =
   | '3:2'
   | '21:9';
 export type Resolution = '1K' | '2K' | '4K';
-export type VideoResolution = '720p' | '1080p';
+export type VideoResolution = '720p' | '1080p' | '768P' | '2K';
 export type VideoDuration = 4 | 6 | 8;
 export type OutputFormat = 'jpg' | 'png' | 'webp';
 

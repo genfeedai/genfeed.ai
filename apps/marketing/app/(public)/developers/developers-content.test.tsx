@@ -28,6 +28,13 @@ vi.mock('@web-components/PageLayout', () => ({
 }));
 
 describe('DevelopersContent', () => {
+  it('shows the reviewed eight-second range next to the model and resolutions', () => {
+    render(<DevelopersContent />);
+    expect(
+      screen.getByText('MiniMax H3, 8 seconds (768P–2K)').parentElement,
+    ).toHaveTextContent('96–156 credits');
+  });
+
   it('offers playback for the example output with both video formats', () => {
     const { container } = render(<DevelopersContent />);
     expect(

@@ -509,6 +509,14 @@ describe('PricingContent', () => {
     expect(row).not.toHaveTextContent('400 credits');
   });
 
+  it('quotes the eight-second example at both H3 resolutions', () => {
+    render(<PricingContent />);
+    expect(
+      screen.getByText('Short video (8s)').parentElement,
+    ).toHaveTextContent('96–156 credits');
+    expect(screen.getByText(/MiniMax H3/)).toHaveTextContent(/768P.*2K/);
+  });
+
   it('prices voiceover by characters and leaves articles to the quote', () => {
     render(<PricingContent />);
 

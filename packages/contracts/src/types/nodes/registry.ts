@@ -3,6 +3,7 @@ import {
   MODEL_KEYS,
   workflowModelShortKey,
 } from '../../constants/model-keys.constant';
+import type { VideoGenNodeData } from './ai-nodes';
 import type { NodeCategory, NodeType } from './base';
 import type { HandleDefinition, VisualHandleDefinition } from './handles';
 import type { WorkflowNodeData } from './union';
@@ -31,6 +32,14 @@ export interface VisualNodeDefinition {
   inputs: VisualHandleDefinition[];
   outputs: VisualHandleDefinition[];
 }
+
+export const VIDEO_NODE_DEFAULTS = {
+  aspectRatio: '16:9',
+  duration: 8,
+  generateAudio: true,
+  model: MODEL_KEYS.REPLICATE_MINIMAX_H3,
+  resolution: '2K',
+} as const satisfies Partial<VideoGenNodeData>;
 
 export const NODE_DEFINITIONS: Record<NodeType, NodeDefinition> = {
   animation: {
@@ -566,22 +575,18 @@ export const NODE_DEFINITIONS: Record<NodeType, NodeDefinition> = {
   videoGen: {
     category: 'ai',
     defaultData: {
-      aspectRatio: '16:9',
-      duration: 8,
-      generateAudio: true,
+      ...VIDEO_NODE_DEFAULTS,
       inputImage: null,
       inputPrompt: null,
       jobId: null,
       label: 'Video Generator',
       lastFrame: null,
-      model: workflowModelShortKey(MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_1_FAST),
       negativePrompt: '',
       outputVideo: null,
       referenceImages: [],
-      resolution: '1080p',
       status: 'idle',
     },
-    description: 'Generate videos with veo-3.1 models',
+    description: 'Generate video from a prompt or a starting frame',
     icon: 'Video',
     inputs: [
       { id: 'prompt', label: 'Prompt', required: true, type: 'text' },

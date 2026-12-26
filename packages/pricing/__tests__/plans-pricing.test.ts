@@ -389,10 +389,10 @@ describe('pricing constants', () => {
   });
 
   it('prices the public video and voiceover from the reviewed rates', () => {
-    // Veo 3: $0.20/s silent and $0.40/s with audio, 8 s at the 1.5 margin.
+    // H3 bills $0.08/s at 768P and $0.13/s at 2K, with no reference video.
     expect(VIDEO_CREDIT_COSTS.video8s).toEqual({
-      maxCredits: 480,
-      minCredits: 240,
+      maxCredits: 156,
+      minCredits: 96,
     });
     // ElevenLabs: $0.00004 and $0.00008 per character, at the 1.5 margin.
     expect(VOICE_CREDIT_COSTS.voice1kCharacters).toEqual({
