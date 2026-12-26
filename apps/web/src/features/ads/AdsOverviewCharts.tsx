@@ -13,9 +13,10 @@ import {
   chartPlatformColor,
 } from '@/features/analytics/components/analytics/charts/chart-theme';
 
+/** Brand colours, except where two platforms would share a red or a blue. */
 const PLATFORM_COLORS: Record<AdsPlatform, string> = {
   [AdsPlatform.GOOGLE]: 'hsl(var(--warning))',
-  [AdsPlatform.LINKEDIN]: chartPlatformColor('linkedin'),
+  [AdsPlatform.LINKEDIN]: 'hsl(var(--success))',
   [AdsPlatform.META]: chartPlatformColor('facebook'),
   [AdsPlatform.TIKTOK]: chartPlatformColor('tiktok'),
   [AdsPlatform.X]: chartNeutralSeries[0],
