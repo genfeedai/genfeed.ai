@@ -590,7 +590,7 @@ describe('launch-path contracts (hermetic E2E tier)', () => {
     expect(vocabulary).toContain("'troll'");
     expect(intent).toContain('DEFAULT_REPLY_MAX_AGE_HOURS = 24');
     expect(intent).toContain('MAX_REPLY_MAX_AGE_HOURS = 48');
-    expect(authorLoop).toContain('? 48 : DEFAULT_REPLY_MAX_AGE_HOURS');
+    expect(authorLoop).toContain('defaultReplyMaxAgeHours(platform)');
     expect(authorInbox).toContain('clampReplyMaxAgeHours(params.hours ?? 48)');
     // Non-YouTube inbox path. Leading `:` so this cannot match `?? 48`.
     expect(authorInbox).toContain(': clampReplyMaxAgeHours(params.hours)');

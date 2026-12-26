@@ -13,7 +13,7 @@ import { REPLY_INTENT_VALUES } from '@genfeedai/contracts/interfaces';
 
 const HTTP_URLS_PATTERN = /https?:\/\/\S+/gi;
 
-export const DEFAULT_REPLY_MAX_AGE_HOURS = 24;
+const DEFAULT_REPLY_MAX_AGE_HOURS = 24;
 /** Hard ceiling: never treat multi-day threads as fresh conversation. */
 const MAX_REPLY_MAX_AGE_HOURS = 48;
 
