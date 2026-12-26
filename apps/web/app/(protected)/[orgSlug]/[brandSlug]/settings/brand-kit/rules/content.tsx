@@ -10,7 +10,6 @@ import { HarnessProfilesService } from '@genfeedai/services/ai/harness-profiles.
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useQueryClient } from '@tanstack/react-query';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
@@ -22,6 +21,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { useSettingsHref } from '@/features/settings/modal/use-settings-href';
 import type { SavedProfileRef } from '@/features/settings/props/content-rules.props';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 import ContentRulesDeliveryTab from './content-rules-delivery-tab';
@@ -161,7 +161,7 @@ export default function BrandContentRulesPage() {
   const translate = useTranslations('pages.brandHarnessSettings');
   const receiptTranslate = useTranslations('pages.generationReceipts');
   const { brand, brandId, hasBrandId, isLoading } = useBrandDetail();
-  const { href } = useOrgUrl();
+  const href = useSettingsHref();
   const getHarnessProfilesService = useAuthedService((token: string) =>
     HarnessProfilesService.getInstance(token),
   );

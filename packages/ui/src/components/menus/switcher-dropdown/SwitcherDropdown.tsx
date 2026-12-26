@@ -453,7 +453,7 @@ function SwitcherItem({
       {trailingActions.length > 0 ? (
         <div
           className={cn(
-            'flex shrink-0 items-center gap-0.5 [&>:last-child]:mr-1.5',
+            'flex shrink-0 items-center [&>:last-child]:mr-1.5',
             hoverRevealClassName(),
             // Hidden actions take no room, so the checks of every list line up.
             '[@media(hover:hover)]:w-0 [@media(hover:hover)]:overflow-hidden',
@@ -474,7 +474,7 @@ function SwitcherItem({
 }
 
 const TRAILING_ACTION_CLASSNAME = cn(
-  'flex size-7 flex-shrink-0 items-center justify-center rounded text-muted-foreground transition-colors duration-150',
+  'flex size-6 flex-shrink-0 items-center justify-center rounded text-muted-foreground transition-colors duration-150',
   'group-hover:text-foreground hover:text-foreground',
   SHELL_CHROME_FOCUS_CLASS,
 );

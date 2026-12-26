@@ -96,6 +96,7 @@ vi.mock('next-intl', async () => {
 });
 vi.mock('next/navigation', () => ({
   useParams: () => ({ orgSlug: 'acme', brandSlug: 'moonrise' }),
+  usePathname: () => '/acme/brand/settings/agent/receipts',
   useSearchParams: () => mocks.query,
 }));
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({

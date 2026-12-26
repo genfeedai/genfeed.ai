@@ -16,11 +16,22 @@ describe('settings modal page ids', () => {
     });
   });
 
-  it('rejects anything that is not scope/page', () => {
+  it('round-trips a page inside a page', () => {
+    const id = getSettingsModalPageId('brand', 'agent', 'context');
+    expect(id).toBe('brand/agent/context');
+    expect(parseSettingsModalPageId(id)).toEqual({
+      page: 'agent',
+      scope: 'brand',
+      subpage: 'context',
+    });
+  });
+
+  it('rejects anything that is not scope/page or scope/page/subpage', () => {
     expect(parseSettingsModalPageId(null)).toBeNull();
     expect(parseSettingsModalPageId('general')).toBeNull();
     expect(parseSettingsModalPageId('team/general')).toBeNull();
-    expect(parseSettingsModalPageId('brand/a/b')).toBeNull();
+    expect(parseSettingsModalPageId('brand/a/')).toBeNull();
+    expect(parseSettingsModalPageId('brand/a/b/c')).toBeNull();
   });
 });
 
