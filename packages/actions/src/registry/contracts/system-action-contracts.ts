@@ -43,6 +43,7 @@ const SKILL_EXECUTION_CONTRACT: ActionContractSchemas = {
           brandVoice: STRING_SCHEMA,
           memory: JSON_OBJECT_SCHEMA,
           organizationId: STRING_SCHEMA,
+          pinnedSkills: arraySchema(PINNED_RUNTIME_SKILL),
           platforms: arraySchema(STRING_SCHEMA),
         },
         ['brandId', 'brandVoice', 'organizationId', 'platforms'],
