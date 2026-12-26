@@ -548,7 +548,7 @@ export async function verifyBaselineSources(repo) {
 export const AGENT_PRODUCTION_FILES = [
   {
     path: 'apps/server/api/test/integration/proactive-agent-production-turn.integration.spec.ts',
-    sha256: 'bda75c632f52baff7ef98b2928051bb13be7ef103b7f6158e45fadb077fcf937',
+    sha256: '245079d95b04deb4acfabf547cd1b0747b6b12a99cdd77c6c050a7bf3841086e',
   },
   {
     path: 'apps/server/api/test/integration/proactive-agent-production-turn.fixture.ts',
