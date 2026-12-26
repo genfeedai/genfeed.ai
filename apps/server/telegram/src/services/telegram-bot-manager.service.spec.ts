@@ -99,15 +99,22 @@ const mockIntegration = {
 
 describe('Telegram agent report reviews', () => {
   const token = 'a'.repeat(32);
+  // Records what the Telegram user sees, so tests assert the whole outcome.
   function context(data: string) {
+    const seen = { acknowledgements: 0, replies: [] as string[] };
     return {
-      answerCallbackQuery: vi.fn().mockResolvedValue(undefined),
+      seen,
+      answerCallbackQuery: async () => {
+        seen.acknowledgements += 1;
+      },
       callbackQuery: { data },
       chat: { id: -777 },
       from: { id: 42 },
       organizationId: 'untrusted-org',
       userId: 'untrusted-canonical-user',
-      reply: vi.fn().mockResolvedValue(undefined),
+      reply: async (text: string) => {
+        seen.replies.push(text);
+      },
     };
   }
 
@@ -141,7 +148,6 @@ describe('Telegram agent report reviews', () => {
       const { callback, authorize } = await handlers();
       const ctx = context(`agent-review:${token}:${decision}`);
       await authorize(ctx, () => callback(ctx));
-      expect(ctx.answerCallbackQuery).toHaveBeenCalledOnce();
       expect(resolveReview).toHaveBeenCalledWith({
         organizationId: 'org-1',
         remoteUserId: '42',
@@ -149,7 +155,10 @@ describe('Telegram agent report reviews', () => {
         token,
         decision,
       });
-      expect(ctx.reply).toHaveBeenCalledWith('Review recorded');
+      expect(ctx.seen).toEqual({
+        acknowledgements: 1,
+        replies: ['Review recorded'],
+      });
     },
   );
 
@@ -161,9 +170,9 @@ describe('Telegram agent report reviews', () => {
     };
     await authorize(ctx, () => callback(ctx));
     expect(resolveReview).not.toHaveBeenCalled();
-    expect(ctx.reply).toHaveBeenCalledWith(
+    expect(ctx.seen.replies).toEqual([
       'You are not authorized to use this bot.',
-    );
+    ]);
   });
 
   it('does not resolve callbacks without an authenticated actor', async () => {
@@ -174,10 +183,10 @@ describe('Telegram agent report reviews', () => {
     };
     await callback(ctx);
     expect(resolveReview).not.toHaveBeenCalled();
-    expect(ctx.answerCallbackQuery).toHaveBeenCalledOnce();
-    expect(ctx.reply).toHaveBeenCalledWith(
-      expect.stringContaining('may have expired'),
-    );
+    expect(ctx.seen).toEqual({
+      acknowledgements: 1,
+      replies: [expect.stringContaining('may have expired')],
+    });
   });
 
   it('returns a generic error and acknowledges only once when review resolution fails', async () => {
@@ -187,11 +196,11 @@ describe('Telegram agent report reviews', () => {
     const { callback } = await handlers();
     const ctx = context(`agent-review:${token}:reject`);
     await callback(ctx);
-    expect(ctx.answerCallbackQuery).toHaveBeenCalledOnce();
-    expect(ctx.reply).toHaveBeenCalledWith(
-      expect.stringContaining('may have expired'),
-    );
-    expect(JSON.stringify(ctx.reply.mock.calls)).not.toContain('secret-token');
+    expect(ctx.seen).toEqual({
+      acknowledgements: 1,
+      replies: [expect.stringContaining('may have expired')],
+    });
+    expect(ctx.seen.replies.join()).not.toContain('secret-token');
   });
 
   it.each([
@@ -204,7 +213,7 @@ describe('Telegram agent report reviews', () => {
     const ctx = context(data);
     await callback(ctx);
     expect(resolveReview).not.toHaveBeenCalled();
-    expect(ctx.reply).not.toHaveBeenCalled();
+    expect(ctx.seen.replies).toEqual([]);
   });
 
   it('preserves workflow cancellation callbacks', async () => {
@@ -212,8 +221,8 @@ describe('Telegram agent report reviews', () => {
     const ctx = context('confirm:cancel');
     await callback(ctx);
     expect(resolveReview).not.toHaveBeenCalled();
-    expect(ctx.reply).toHaveBeenCalledWith(
+    expect(ctx.seen.replies).toEqual([
       'Cancelled. Use /workflows to start again.',
-    );
+    ]);
   });
 });
