@@ -82,6 +82,36 @@ export class TagsService extends BaseService<Tag> {
   }
 
   /**
+   * Add a tag to an entity
+   */
+  async addTagToEntity(
+    category: TagCategory,
+    _entityId: string,
+    label: string,
+  ): Promise<Tag> {
+    const url = 'POST /tags';
+    try {
+      // Serialize the data before sending - note: no entity field sent to backend
+      const data = await serializeRequest('TagSerializer', {
+        category,
+        label,
+      });
+
+      return await this.instance
+        .post('', data)
+        .then((res) => res.data)
+        .then((data) => {
+          const tag = new Tag(data);
+          logger.info(`${url} success`, tag);
+          return tag;
+        });
+    } catch (error) {
+      logger.error(`${url} failed`, error);
+      throw error;
+    }
+  }
+
+  /**
    * Remove a tag from an entity
    */
   async removeTag(tagId: string): Promise<void> {

@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`canonical request wire bodies > preserves all 29 service serialization paths byte for byte 1`] = `
+exports[`canonical request wire bodies > preserves all 30 service serialization paths byte for byte 1`] = `
 {
   "ActivityBulkPatchSerializer: activities": "{"method":"patch","url":"/","body":{"data":{"type":"activity-bulk-patch","id":"undefined","attributes":{"ids":["activity-1","activity-2"],"isRead":true}}}}",
   "ImageEditSerializer: reframe": "{"method":"post","url":"/media-1/reframe","body":{"data":{"type":"image-edit","id":"undefined","attributes":{"width":1280,"height":720,"model":"model-1","text":"","metadata":{"label":"","description":null},"outputFormat":"png","outputs":2,"brand":"brand-1","organization":"org-1"}}}}",
@@ -19,6 +19,7 @@ exports[`canonical request wire bodies > preserves all 29 service serialization 
   "SettingSerializer: current user settings": "{"method":"patch","url":"me/settings","body":{"data":{"type":"setting","id":"setting-1","attributes":{"theme":"dark","contentPreferences":{"topics":[]},"favoriteWorkflowIds":["workflow-1","workflow-2"]}}}}",
   "SettingSerializer: user settings": "{"method":"patch","url":"/user-1/settings","body":{"data":{"type":"setting","id":"setting-1","attributes":{"theme":"dark","contentPreferences":{"topics":[]},"favoriteWorkflowIds":["workflow-1","workflow-2"]}}}}",
   "StripeCheckoutSerializer: checkout": "{"method":"post","url":"/checkout","body":{"data":{"type":"stripe-checkout","id":"undefined","attributes":{"stripePriceId":"price-1","quantity":2,"successUrl":"/success","cancelUrl":"/cancel"}}}}",
+  "TagSerializer: create": "{"method":"post","url":"","body":{"data":{"type":"tag","id":"undefined","attributes":{"category":"INGREDIENT","label":""}}}}",
   "TagSerializer: update": "{"method":"patch","url":"tag-1","body":{"data":{"type":"tag","id":"undefined","attributes":{"label":"Updated"}}}}",
   "VideoCaptionSerializer: captions": "{"method":"post","url":"/media-1/captions","body":{"data":{"type":"video-caption","id":"undefined","attributes":{"caption":"caption-1"}}}}",
   "VideoEditSerializer: reframe": "{"method":"post","url":"/media-1/reframe","body":{"data":{"type":"video-edit","id":"undefined","attributes":{"width":1280,"height":720,"model":"model-1","text":"","prompt":"Soft lighting","references":["source-1"],"outputs":2}}}}",

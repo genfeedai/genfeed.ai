@@ -1,4 +1,4 @@
-import { IngredientCategory } from '@genfeedai/contracts';
+import { IngredientCategory, TagCategory } from '@genfeedai/contracts';
 import {
   axiosResponse,
   installMockHttp,
@@ -147,7 +147,7 @@ describe('canonical request wire bodies', () => {
     expect(wire).toMatchSnapshot();
   });
 
-  it('preserves all 29 service serialization paths byte for byte', async () => {
+  it('preserves all 30 service serialization paths byte for byte', async () => {
     const requests: Record<string, string> = {};
     async function capture(
       name: string,
@@ -210,6 +210,9 @@ describe('canonical request wire bodies', () => {
     );
 
     const tags = new TagsService('wire-token');
+    await capture('TagSerializer: create', tags, () =>
+      tags.addTagToEntity(TagCategory.INGREDIENT, 'media-1', ''),
+    );
     await capture('TagSerializer: update', tags, () =>
       tags.updateTag('tag-1', 'Updated'),
     );
@@ -319,7 +322,7 @@ describe('canonical request wire bodies', () => {
         isRead: true,
       }),
     );
-    expect(Object.keys(requests)).toHaveLength(29);
+    expect(Object.keys(requests)).toHaveLength(30);
     expect(requests).toMatchSnapshot();
   });
 });

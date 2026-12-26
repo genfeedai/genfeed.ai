@@ -146,6 +146,61 @@ describe('TagsService', () => {
     });
   });
 
+  describe('addTagToEntity', () => {
+    it('should create a new tag', async () => {
+      mockInstance.post.mockResolvedValue({ data: mockTagData });
+
+      const result = await service.addTagToEntity(
+        TagCategory.INGREDIENT,
+        'entity-123',
+        'New Tag',
+      );
+
+      expect(mockInstance.post).toHaveBeenCalledWith('', expect.any(Object));
+      expect(result).toBeInstanceOf(Tag);
+    });
+
+    it('should serialize tag data before sending', async () => {
+      mockInstance.post.mockResolvedValue({ data: mockTagData });
+
+      await service.addTagToEntity(
+        TagCategory.PROMPT,
+        'entity-123',
+        'Mood Tag',
+      );
+
+      expect(TagSerializer.serialize).toHaveBeenCalledWith({
+        category: TagCategory.PROMPT,
+        label: 'Mood Tag',
+      });
+    });
+
+    it('should log success message', async () => {
+      mockInstance.post.mockResolvedValue({ data: mockTagData });
+
+      await service.addTagToEntity(
+        TagCategory.INGREDIENT,
+        'entity-123',
+        'New Tag',
+      );
+
+      expect(logger.info).toHaveBeenCalledWith(
+        'POST /tags success',
+        expect.any(Tag),
+      );
+    });
+
+    it('should log error and throw on failure', async () => {
+      const error = new Error('Create failed');
+      mockInstance.post.mockRejectedValue(error);
+
+      await expect(
+        service.addTagToEntity(TagCategory.INGREDIENT, 'entity-123', 'New Tag'),
+      ).rejects.toThrow('Create failed');
+      expect(logger.error).toHaveBeenCalledWith('POST /tags failed', error);
+    });
+  });
+
   describe('removeTag', () => {
     it('should delete a tag by id', async () => {
       mockInstance.delete.mockResolvedValue({});
