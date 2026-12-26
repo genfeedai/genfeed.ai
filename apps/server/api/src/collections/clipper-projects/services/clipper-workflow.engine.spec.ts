@@ -249,7 +249,9 @@ describe('Clipper workflow engine execution', () => {
       createMockLogger(),
     );
     new PublicYoutubeClipperService(
+      config,
       files as unknown as FileQueueService,
+      {} as FilesClientService,
       createMockLogger(),
       engine.runner,
       store,
@@ -387,6 +389,15 @@ describe('Clipper workflow engine execution', () => {
       result: { s3Key: 'clip.mp4', url: 'https://cdn.example/clip.mp4' },
       state: 'completed',
     });
+    const framing = await engine.run(
+      'public-youtube-clipper.read',
+      { previewToken },
+      PUBLIC_ACTOR,
+    );
+    expect(framing.output).toMatchObject({ preview: { status: 'generating' } });
+    expect(files.processVideo).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: 'convert-to-portrait' }),
+    );
     const finished = await engine.run(
       'public-youtube-clipper.read',
       { previewToken },

@@ -16,6 +16,7 @@ import {
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
 import { SystemWorkflowRetention } from '@api/collections/workflows/workflow-execution-retention.contract';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import {
   PublicClipperToolStoreService,
@@ -33,6 +34,7 @@ import {
   type IPublicYoutubeClipperRecommendation,
   type IPublicYoutubeClipperToolSession,
 } from '@genfeedai/contracts/interfaces';
+import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -43,6 +45,9 @@ import {
 } from '@nestjs/common';
 
 const MAX_FREE_RECOMMENDATIONS = 3;
+/** The page stops polling once the preview is ready, so its link must last. */
+const PREVIEW_URL_EXPIRES_IN_SECONDS = 3600;
+const PORTRAIT_JOB_SUFFIX = '-portrait';
 const MIN_IDEMPOTENCY_KEY_LENGTH = 8;
 const MAX_IDEMPOTENCY_KEY_LENGTH = 128;
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]+$/;
@@ -94,7 +99,9 @@ type PublicYoutubeClipperPreviewEnvelope = {
 @Injectable()
 export class PublicYoutubeClipperService implements OnModuleInit {
   constructor(
+    private readonly configService: ConfigService,
     private readonly fileQueueService: FileQueueService,
+    private readonly filesClientService: FilesClientService,
     private readonly logger: LoggerService,
     private readonly runner: SystemWorkflowRunnerService,
     private readonly store: PublicClipperToolStoreService,
@@ -604,10 +611,15 @@ export class PublicYoutubeClipperService implements OnModuleInit {
         });
       }
 
+      const s3Key = this.readString(result.s3Key);
+      if (s3Key && !jobId.endsWith(PORTRAIT_JOB_SUFFIX)) {
+        return await this.dispatchPortraitPreview(previewToken, session, s3Key);
+      }
+
       return this.store.patchByToken(previewToken, {
         preview: {
           recommendationId: session.preview.recommendationId,
-          s3Key: this.readString(result.s3Key),
+          s3Key,
           status: 'ready',
           url,
         },
@@ -622,10 +634,75 @@ export class PublicYoutubeClipperService implements OnModuleInit {
     }
   }
 
-  private toResponse(
+  /** The cut keeps the source's shape; the preview is a vertical clip. */
+  private async dispatchPortraitPreview(
     previewToken: string,
     session: StoredPublicYoutubeClipperSession,
-  ): IPublicYoutubeClipperToolSession {
+    s3Key: string,
+  ): Promise<StoredPublicYoutubeClipperSession> {
+    const previewId = `public-youtube-preview-${session.id}`;
+    const portraitJobId = `${previewId}${PORTRAIT_JOB_SUFFIX}`;
+    await this.fileQueueService.processVideo({
+      id: portraitJobId,
+      ingredientId: previewId,
+      organizationId: PUBLIC_LONG_FORM_ORGANIZATION_ID,
+      params: {
+        framingMode: 'contain-blur',
+        height: 1920,
+        isPersistedOutputOnly: true,
+        s3Key,
+        width: 1080,
+      },
+      type: 'convert-to-portrait',
+      userId: PUBLIC_LONG_FORM_USER_ID,
+    });
+    return this.store.patchByToken(previewToken, {
+      preview: {
+        jobId: portraitJobId,
+        recommendationId: session.preview.recommendationId,
+        status: 'generating',
+      },
+    });
+  }
+
+  /** The stored link stays canonical; only the reader gets a signed one. */
+  private async readablePreview(
+    session: StoredPublicYoutubeClipperSession,
+  ): Promise<
+    Pick<IPublicYoutubeClipperToolSession['preview'], 'status' | 'url'>
+  > {
+    const { s3Key, status, url } = session.preview;
+    if (
+      !url ||
+      !s3Key ||
+      !this.configService.isAuthorizedMediaDeliveryEnabled
+    ) {
+      return { status, ...(url ? { url } : {}) };
+    }
+    try {
+      return {
+        status,
+        url: await this.filesClientService.getPresignedDownloadUrlForObjectKey(
+          s3Key,
+          PREVIEW_URL_EXPIRES_IN_SECONDS,
+        ),
+      };
+    } catch (error) {
+      this.logger.warn('Public YouTube preview link unavailable', {
+        code: 'public_youtube_preview_link_unavailable',
+        error,
+        sessionId: session.id,
+      });
+      // Still in progress for the page, so its next poll asks for a link again.
+      return { status: 'generating' };
+    }
+  }
+
+  private async toResponse(
+    previewToken: string,
+    session: StoredPublicYoutubeClipperSession,
+  ): Promise<IPublicYoutubeClipperToolSession> {
+    const preview = await this.readablePreview(session);
     return {
       ...(session.status === 'failed'
         ? { errorCode: 'public_youtube_clipper_processing_failed' }
@@ -636,8 +713,7 @@ export class PublicYoutubeClipperService implements OnModuleInit {
         ...(session.preview.recommendationId
           ? { recommendationId: session.preview.recommendationId }
           : {}),
-        status: session.preview.status,
-        ...(session.preview.url ? { url: session.preview.url } : {}),
+        ...preview,
       },
       previewToken,
       progress: session.progress,
