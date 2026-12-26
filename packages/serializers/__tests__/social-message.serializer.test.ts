@@ -82,6 +82,17 @@ describe('SocialMessageSerializer workflow trigger contract', () => {
     });
   });
 
+  it('serializes where the comment came from and what it answers', () => {
+    const provenance = {
+      isInboxVisible: false,
+      origin: 'NATIVE',
+      parentMessageId: 'social-message-0',
+      publishedAt: ATTEMPTED_AT,
+      sourcePostId: 'source-post-1',
+    };
+    expect(serializeWorkflowTrigger(provenance)).toMatchObject(provenance);
+  });
+
   it('emits only fields declared by the serializer contract', () => {
     const attributes = serializeWorkflowTrigger();
 

@@ -36,6 +36,19 @@ export enum SocialMessageDirection {
   INBOUND = 'inbound',
   OUTBOUND = 'outbound',
   SYSTEM = 'system',
+  /** Seen on someone else's post; never unread and never a workflow trigger. */
+  OBSERVED = 'observed',
+}
+
+/** How a stored comment reached Genfeed. Values match the Prisma enum. */
+export enum SocialMessageOrigin {
+  INBOX = 'INBOX',
+  WORKFLOW = 'WORKFLOW',
+  REPLY_BOT = 'REPLY_BOT',
+  EXTENSION = 'EXTENSION',
+  SYNC = 'SYNC',
+  NATIVE = 'NATIVE',
+  MIGRATION = 'MIGRATION',
 }
 
 export enum SocialMessageType {

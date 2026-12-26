@@ -3,6 +3,7 @@ import type {
   SocialActionProvenance,
   SocialMessage,
   SocialMessageDirection,
+  SocialMessageOrigin,
   SocialMessageType,
   SocialPlatform,
 } from '@genfeedai/contracts/interfaces';
@@ -21,9 +22,14 @@ export class SocialMessageModel implements SocialMessage {
   credentialId?: string | null;
   post?: string | null;
   postId?: string | null;
+  sourcePostId?: string | null;
+  parentMessageId?: string | null;
   platform!: SocialPlatform;
   direction!: SocialMessageDirection;
   messageType!: SocialMessageType;
+  origin?: SocialMessageOrigin | null;
+  isInboxVisible?: boolean;
+  publishedAt?: string | null;
   body!: string;
   externalMessageId?: string | null;
   externalParentMessageId?: string | null;
