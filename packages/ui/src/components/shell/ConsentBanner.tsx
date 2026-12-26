@@ -39,7 +39,7 @@ export default function ConsentBanner({
     <section
       aria-labelledby="consent-banner-title"
       className={cn(
-        'border-border bg-card p-4 text-card-foreground',
+        'border-border bg-card p-3 text-card-foreground sm:p-4',
         isInline
           ? 'border-b sm:flex sm:items-center sm:gap-6 sm:py-3'
           : 'fixed inset-x-3 bottom-3 z-50 rounded-lg border shadow-lg sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-96',
@@ -49,7 +49,7 @@ export default function ConsentBanner({
         <h2 id="consent-banner-title" className="text-sm font-semibold">
           {title}
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-xs leading-4 text-muted-foreground sm:text-sm sm:leading-5">
           {description}{' '}
           <Link
             className="underline underline-offset-2 hover:text-foreground"
@@ -61,7 +61,7 @@ export default function ConsentBanner({
       </div>
       <div
         className={cn(
-          'mt-3 grid grid-cols-2 gap-2',
+          'mt-2 grid grid-cols-2 gap-2 sm:mt-3',
           isInline && 'sm:mt-0 sm:shrink-0',
         )}
       >
