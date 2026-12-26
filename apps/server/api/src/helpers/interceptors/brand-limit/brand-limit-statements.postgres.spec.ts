@@ -22,6 +22,7 @@ import { latestWinnerAnalyticsIds } from '@api/collections/outliers/services/win
 import { buildReleaseListPageSql } from '@api/collections/post-groups/services/post-group-release-list.query';
 import { AnalyticsAggregationService } from '@api/collections/posts/services/analytics-aggregation.service';
 import { listPublicationInsights } from '@api/collections/posts/services/post-publication-insights.read';
+import { PostsService } from '@api/collections/posts/services/posts.service';
 import { WorkspaceInboxReadService } from '@api/collections/tasks/services/workspace-inbox-read.service';
 import { LinkResultsService } from '@api/collections/tracked-links/services/link-results.service';
 import { TrackedLinksService } from '@api/collections/tracked-links/services/tracked-links.service';
@@ -30,6 +31,7 @@ import { readTotalWorkflowExecutionCharges } from '@api/collections/workflow-exe
 import { writeWorkflowPollState } from '@api/collections/workflows/services/workflow-poll-state';
 import { AccountAnalyticsService } from '@api/endpoints/analytics/account-analytics.service';
 import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
+import { AnalyticsExportService } from '@api/endpoints/analytics/analytics-export.service';
 import { EntityLeaderboardService } from '@api/endpoints/analytics/entity-leaderboard.service';
 import { CostReportingService } from '@api/endpoints/cost-reporting/cost-reporting.service';
 import { CreditTransactionCategory } from '@genfeedai/contracts';
@@ -150,6 +152,7 @@ describe.skipIf(!connectionString)(
             publicationDate: day,
             publishedAt: day,
             status: 'PUBLIC',
+            targetExecutionState: 'published',
             userId,
           },
         });
@@ -668,6 +671,25 @@ describe.skipIf(!connectionString)(
       );
     const unlimited = <T>(work: () => PromiseLike<T>) =>
       runWithTenantContext({ organizationId }, async () => await work());
+
+    it('exports only the assigned brand’s posts and gains when no brand is selected', async () => {
+      const service = new AnalyticsExportService(
+        new PostsService(db(), logger, {} as never),
+        db(),
+      );
+      const download = () =>
+        service.exportData('csv', ['id', 'views', 'likes'], {
+          organizationId,
+          startDate,
+          endDate,
+        });
+
+      const all = String(await unlimited(download)).split('\n');
+      expect(all).toContain(`${id('post-b')},700000000,700000000`);
+      expect(await limited(download)).toBe(
+        `id,views,likes\n${id('post-a')},111,111`,
+      );
+    });
 
     it.each(statements)(
       'keeps %s inside the limit',

@@ -224,6 +224,8 @@ export class AnalyticsExportService {
         FROM post_gains g
         WHERE g."postId" = ANY(${postIds}::text[])
       `;
+    // The shared period query applies brandLimitSql to observations even when
+    // no brand was selected. The post IDs also come from a brand-limited read.
     const rows = await runHandledRawSql('brand-filtered', () =>
       this.prisma.$queryRaw<PostGains[]>(query),
     );
