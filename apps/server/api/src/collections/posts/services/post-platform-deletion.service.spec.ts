@@ -91,7 +91,6 @@ function post(
     externalId: 'tweet-1',
     id: 'p1',
     platform: 'twitter',
-    status: 'public',
     ...overrides,
   };
 }
@@ -211,10 +210,7 @@ describe('PostPlatformDeletionService', () => {
     const { service } = build();
 
     await expect(
-      service.deleteOnPlatform(
-        'org-1',
-        post({ externalId: null, status: 'draft' }),
-      ),
+      service.deleteOnPlatform('org-1', post({ externalId: null })),
     ).resolves.toBe('not-published');
   });
 });

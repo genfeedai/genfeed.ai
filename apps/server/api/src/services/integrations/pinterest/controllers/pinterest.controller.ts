@@ -13,7 +13,6 @@ import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.d
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
-import { PinterestCreatePinDto } from '@api/services/integrations/pinterest/dto/pinterest-create-pin.dto';
 import { PinterestService } from '@api/services/integrations/pinterest/services/pinterest.service';
 import { ApiKeyScope, CredentialPlatform } from '@genfeedai/contracts';
 import {
@@ -142,20 +141,5 @@ export class PinterestController {
     );
 
     return serializeSingle(request, CredentialSerializer, updatedCredential);
-  }
-
-  @Post('pins')
-  @RequiredScopes(ApiKeyScope.ADMIN)
-  async createPin(@Body() body: PinterestCreatePinDto) {
-    this.loggerService.log('Pinterest create pin');
-    const id = await this.pinterestService.createPin(
-      body.accessToken,
-      body.boardId,
-      body.imageUrl,
-      body.title,
-      body.description,
-      body.link,
-    );
-    return { data: { id } };
   }
 }

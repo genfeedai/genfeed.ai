@@ -1,4 +1,5 @@
 export enum ImageTaskModel {
+  FLUX_2_KLEIN = 'flux-2-klein-4b',
   NANO_BANANA_2_1 = 'nano-banana-2.1',
   LEONARDO = 'leonardo',
   SDXL = 'sdxl',

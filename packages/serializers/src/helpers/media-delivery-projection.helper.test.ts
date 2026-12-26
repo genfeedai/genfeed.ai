@@ -7,6 +7,8 @@ import {
   projectMediaResponse,
   projectSocialAvatarUrls,
 } from '@serializers/helpers/media-delivery-projection.helper';
+import { ClipperProjectSerializer } from '@serializers/server/content/clipper-project.serializer';
+import { ClipperResultSerializer } from '@serializers/server/content/clipper-result.serializer';
 import {
   PostListSerializer,
   PostSerializer,
@@ -480,5 +482,110 @@ describe('single-pass media inspection and copy-on-write projection', () => {
       data: { attributes: { thumbnailUrl: string | null } };
     };
     expect(anonProjected.data.attributes.thumbnailUrl).toBeNull();
+  });
+});
+
+describe('Clipper media projection', () => {
+  const signedUrl = 'https://cdn.example/protected-preview.png';
+  const sourceUrl = 'https://cdn.example/ingredients/videos/source';
+  const cutUrl = 'https://cdn.example/ingredients/videos/cut';
+  const captionedUrl = 'https://cdn.example/ingredients/videos/captioned';
+  const project = () =>
+    ClipperProjectSerializer.serialize({
+      id: testId('clipper-project', 1),
+      name: 'Recap',
+      source: {
+        artifact: {
+          contentType: 'video/mp4',
+          mediaUrl: sourceUrl,
+          storageKey: 'ingredients/videos/source',
+        },
+        ingredientId: id,
+        kind: 'upload',
+      },
+    });
+  const clip = (fields: Record<string, unknown> = {}) =>
+    ClipperResultSerializer.serialize({
+      captionedVideoUrl: null,
+      id: testId('clipper-result', 1),
+      ingredientId: id,
+      projectId: testId('clipper-project', 1),
+      videoS3Key: 'ingredients/videos/cut',
+      videoUrl: cutUrl,
+      ...fields,
+    });
+  const deliver = (
+    response: unknown,
+    projections: MediaResourceProjection[] = [preview],
+  ) => projectMediaResponse(response, projections, true);
+
+  it('plays a project source through the grant of its Library record', () => {
+    const response = project();
+    const snapshot = JSON.stringify(response);
+
+    expect(inspectMediaResponse(response, true)).toMatchObject({
+      hasMediaNodes: true,
+      ingredientIds: [id],
+    });
+    expect(deliver(response)).toMatchObject({
+      data: {
+        attributes: {
+          source: {
+            artifact: { contentType: 'video/mp4', mediaUrl: signedUrl },
+            ingredientId: id,
+          },
+        },
+      },
+    });
+    expect(JSON.stringify(response)).toBe(snapshot);
+  });
+
+  it('plays a finished clip through the grant of its Library record', () => {
+    const response = clip();
+
+    expect(inspectMediaResponse(response, true).ingredientIds).toEqual([id]);
+    expect(deliver(response)).toMatchObject({
+      data: { attributes: { videoUrl: signedUrl } },
+    });
+  });
+
+  it('signs the captioned cut, which is the one saved in the Library', () => {
+    expect(deliver(clip({ captionedVideoUrl: captionedUrl }))).toMatchObject({
+      data: {
+        attributes: { captionedVideoUrl: signedUrl, videoUrl: cutUrl },
+      },
+    });
+  });
+
+  it('never signs a clip without an authorized Library record', () => {
+    const unlinked = clip({ ingredientId: null });
+
+    expect(inspectMediaResponse(unlinked, true).ingredientIds).toEqual([]);
+    expect(deliver(unlinked)).toBe(unlinked);
+    const foreign = clip({ ingredientId: testId('ingredient', 9) });
+    expect(deliver(foreign)).toBe(foreign);
+  });
+
+  it('does not look up Clipper records for public responses', () => {
+    for (const response of [project(), clip()]) {
+      expect(inspectMediaResponse(response, false).ingredientIds).toEqual([]);
+      expect(projectMediaResponse(response, [preview], false)).toBe(response);
+    }
+  });
+
+  it('says when the stored file of a source or a clip has expired', () => {
+    const storageExpiredAt = '2026-12-27T00:00:00.000Z';
+    const expired: MediaResourceProjection = {
+      ...preview,
+      grant: { ...preview.grant, state: 'FAILED', url: null },
+      storageExpiredAt,
+    };
+
+    expect(deliver(project(), [expired])).toMatchObject({
+      data: { attributes: { source: { storageExpiredAt } } },
+    });
+    expect(deliver(clip(), [expired])).toMatchObject({
+      data: { attributes: { storageExpiredAt, videoUrl: cutUrl } },
+    });
   });
 });

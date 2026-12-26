@@ -114,6 +114,7 @@ export interface PipelineModelCharge extends PipelineChargeLabel {
   model: string;
   provider: ModelProvider;
   /** Output size, for a model priced by it. */
+  providerInput?: Record<string, unknown>;
   size?: GenerationExecutionDimensions;
   usesOwnKey: boolean;
 }

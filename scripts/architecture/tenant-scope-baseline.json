@@ -193,14 +193,6 @@
       "reason": "missing-organization-id"
     },
     {
-      "delegate": "evaluation",
-      "file": "apps/server/api/src/collections/evaluations/services/evaluations.service.ts",
-      "fingerprint": "6ff96105c9c3416e236f",
-      "method": "findMany",
-      "model": "Evaluation",
-      "reason": "unresolved-where"
-    },
-    {
       "delegate": "ingredient",
       "file": "apps/server/api/src/collections/ingredients/services/ingredients.service.ts",
       "fingerprint": "e563cd1dd57772e60c3b",

@@ -5,7 +5,7 @@
  * media does not exist" switched a post's analytics off for good, so it is
  * never collected again and cannot be found removed. This makes those posts due
  * again; the normal collection then decides. One that still fails for another
- * reason is switched off again.
+ * reason is asked less and less often, but never switched off.
  *
  * It runs as the `instagram-recheck` option of the "Seed hosted SaaS" workflow.
  * Dry-run is the default. Workflow inputs and run logs are public, so the

@@ -717,6 +717,48 @@ describe('GenerationQuoteGroupService', () => {
       expect(several.ledger[0]?.metadata).not.toHaveProperty('assetId');
     });
 
+    it('settles one successful Klein prediction against its full reference set', async () => {
+      const key = 'black-forest-labs/flux-2-klein-4b';
+      const state = world(
+        {
+          key,
+          rateVersion: 'rate',
+          reviewedPricing: {
+            currency: 'USD',
+            reviewStatus: 'approved',
+            sourceUrl: `https://replicate.com/${key}`,
+            verifiedAt: '2026-09-29T00:00:00.000Z',
+            version: 'rate',
+            rates: [
+              {
+                component: 'input',
+                unit: 'input-megapixel',
+                unitPriceUsd: 0.001,
+                isPerOutput: true,
+                when: {},
+              },
+              {
+                component: 'output',
+                unit: 'megapixel',
+                unitPriceUsd: 0.001,
+                isPerOutput: true,
+                when: { output_megapixels: '1' },
+              },
+            ],
+          },
+        },
+        3,
+        {
+          modelKey: key,
+          inputMegapixels: 20,
+          selectors: { output_megapixels: '1' },
+        },
+      );
+      expect(state.hold.amount).toBe(7);
+      state.recordComplete(0);
+      await state.service.settleGroup('hold-1', 'org-1');
+      expect(state.ledger).toMatchObject([{ amount: 3, kind: 'settle' }]);
+    });
     it('settles against the frozen quote, never a later model row', async () => {
       const state = world();
       const frozen = structuredClone(state.hold.metadata.modelQuote);

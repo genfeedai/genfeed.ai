@@ -255,6 +255,10 @@ describe('the columns of the post table', () => {
     expect(WRITABLE).not.toContain('missingFromPlatformSince');
     expect(WRITABLE).not.toContain('removedFromPlatformAt');
   });
+
+  it('leave the count of failed collections to the collector', () => {
+    expect(WRITABLE).not.toContain('analyticsFailureCount');
+  });
 });
 
 describe('the learning publication reader', () => {

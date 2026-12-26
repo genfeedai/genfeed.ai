@@ -296,6 +296,60 @@ describe('reviewed rate sheet', () => {
     expect(uncovered).toEqual([]);
   });
 
+  it('prices the exact Klein target and repeats the same measured inputs for each request', () => {
+    const modelKey = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
+    const entry = findReviewedRateSheetEntry('replicate', modelKey);
+    expect(UNPRICED_MODELS[modelKey]).toBeUndefined();
+    if (!entry) throw new Error('Missing Klein rate');
+    const quote = (inputMegapixels?: number, outputs = 1, output = '1') =>
+      quoteModelBillablePricing(
+        profileFor(entry),
+        {
+          provider: 'replicate',
+          modelKey,
+          selectors: { output_megapixels: output },
+          outputs,
+          requests: outputs,
+          inputMegapixels,
+        },
+        1.5,
+        entry.verifiedAt,
+      );
+    expect(quote().status).toBe('unresolved');
+    expect(quote(0, 1, '3').status).toBe('unresolved');
+    expect(quote(0)).toMatchObject({
+      snapshot: { credits: 2, providerCostUsd: 0.001 },
+    });
+    expect(quote(1.048576, 1, '0.5')).toMatchObject({
+      snapshot: { credits: 2, providerCostUsd: 0.001548576 },
+    });
+    for (const [megapixels, credits] of [
+      [12, 2],
+      [16, 3],
+      [20, 4],
+      [24, 4],
+    ] as const) {
+      expect(quote(megapixels)).toMatchObject({ snapshot: { credits } });
+    }
+    const batch = quote(20, 2);
+    expect(batch).toMatchObject({
+      snapshot: { credits: 7, providerCostUsd: 0.042 },
+    });
+    if (batch.status !== 'priced') throw new Error('Batch quote missing');
+    expect(
+      quoteModelBillableCompletion(batch.snapshot, {
+        completedOutputs: 2,
+        successfulRequests: 2,
+      }),
+    ).toMatchObject({ credits: 7 });
+    expect(
+      quoteModelBillableCompletion(batch.snapshot, {
+        completedOutputs: 1,
+        successfulRequests: 1,
+        inputMegapixels: 20,
+      }),
+    ).toMatchObject({ credits: 4 });
+  });
   it('keeps input-megapixel models unresolved until dispatch can meter them', () => {
     for (const endpoint of [
       'black-forest-labs/flux-2-dev',

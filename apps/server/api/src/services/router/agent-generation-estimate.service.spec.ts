@@ -1,5 +1,6 @@
 import { resolveImageGenerationProvider } from '@api/collections/images/services/image-generation-provider.util';
 import { resolveIdeaGenerationParams } from '@api/collections/turbo-projects/services/turbo-project-dispatch.util';
+import { KleinPictureError } from '@api/helpers/utils/credits/klein-reference.util';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { EstimateGenerationCreditsDto } from '@api/services/router/dto/estimate-generation-credits.dto';
@@ -62,6 +63,14 @@ describe('AgentGenerationEstimateService', () => {
       modelDetails: { key: model.key, cost: 999 },
     });
     validateModelForOrg.mockResolvedValue(model);
+  });
+  it('returns an actionable error when a reference cannot be measured', async () => {
+    selectModel.mockRejectedValueOnce(new KleinPictureError(2));
+    expect(await service.estimate(input)).toMatchObject({
+      isAvailable: false,
+      unavailableDetail:
+        "We couldn't measure reference picture 2. Please upload it again or remove it.",
+    });
   });
   it('names the longest clip when no model reaches the length', async () => {
     selectModel.mockRejectedValue(new VideoLengthUnavailableException(60, 45));

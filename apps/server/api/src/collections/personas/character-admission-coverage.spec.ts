@@ -35,6 +35,11 @@ const ENTRY_POINTS: readonly GenerationEntryPoint[] = [
     surface: 'quoted Crun image generation',
   },
   {
+    file: 'services/router/router.controller.ts',
+    path: 'image',
+    surface: 'Klein reference image credit previews',
+  },
+  {
     file: 'collections/videos/services/video-generation-preparation.service.ts',
     path: 'video',
     surface:

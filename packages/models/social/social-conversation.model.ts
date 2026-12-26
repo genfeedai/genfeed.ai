@@ -19,6 +19,7 @@ export class SocialConversationModel implements SocialConversation {
   credentialId?: string | null;
   post?: string | null;
   postId?: string | null;
+  sourcePostId?: string | null;
   platform!: SocialPlatform;
   conversationType!: SocialConversationType;
   externalConversationId?: string | null;
@@ -39,6 +40,7 @@ export class SocialConversationModel implements SocialConversation {
   priority!: string;
   unreadCount!: number;
   inboundSequence!: number;
+  isInboxVisible?: boolean;
   needsReview!: boolean;
   automationState!: SocialAutomationState;
   assignedOwnerId?: string | null;

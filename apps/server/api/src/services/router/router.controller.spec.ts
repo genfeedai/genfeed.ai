@@ -1,3 +1,5 @@
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
@@ -12,6 +14,7 @@ import { RouterController } from '@api/services/router/router.controller';
 import { RouterService } from '@api/services/router/router.service';
 import { ModelCategory, RouterPriority } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
+import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, TestingModule } from '@nestjs/testing';
 
@@ -75,6 +78,9 @@ describe('RouterController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [RouterController],
       providers: [
+        { provide: BrandAccessService, useValue: {} },
+        { provide: PersonasService, useValue: {} },
+        { provide: ConfigService, useValue: {} },
         {
           provide: RouterService,
           useValue: mockRouterService,

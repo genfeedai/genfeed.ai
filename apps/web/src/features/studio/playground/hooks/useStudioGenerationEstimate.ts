@@ -114,5 +114,12 @@ export function useStudioGenerationEstimate(
         ? { maximumCredits: record.quote.maximumCredits }
         : {}),
     };
-  return { credits: null, status: 'unavailable', unavailableReason };
+  return {
+    credits: null,
+    status: 'unavailable',
+    unavailableReason,
+    ...(record.quote.unavailableDetail
+      ? { unavailableDetail: record.quote.unavailableDetail }
+      : {}),
+  };
 }

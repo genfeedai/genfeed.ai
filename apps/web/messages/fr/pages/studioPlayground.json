@@ -134,6 +134,7 @@
       "organization": "{model} · Défini par votre organisation",
       "personal": "{model} · Votre propre choix"
     },
+    "imageCredits": "{count} crédits",
     "estimateUnavailable": "Estimation indisponible",
     "estimatedSeconds": "~{seconds} s",
     "retryCreditBack": "Nouvel essai : 25 % remboursés",

@@ -153,13 +153,25 @@ describe('AccountPublishingContextService', () => {
         id: 'post-1',
         label: 'Recent',
         platform: CredentialPlatform.TWITTER,
-        status: 'DRAFT',
+        status: 'draft',
+        targetExecutionState: 'published',
+        visibility: 'unlisted',
       },
     ]);
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it('shows the published audience in recent posts even when stored as draft', async () => {
+    const context = await service.resolve({
+      brandId,
+      credentialId,
+      organizationId,
+      surface: 'post',
+    });
+    expect(context.recentPosts[0]?.status).toBe('unlisted');
   });
 
   it('maps a Prisma SCREAMING credential platform onto domain limits', async () => {

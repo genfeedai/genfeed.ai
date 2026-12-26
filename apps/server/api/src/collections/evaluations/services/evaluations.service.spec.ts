@@ -587,7 +587,7 @@ describe('EvaluationsService review and comparison workflow', () => {
           isDeleted: false,
           organizationId,
         },
-        select: { data: true },
+        select: { data: true, id: true },
       });
       expect(mocks.prisma.evaluation.update).toHaveBeenCalledWith({
         where: {

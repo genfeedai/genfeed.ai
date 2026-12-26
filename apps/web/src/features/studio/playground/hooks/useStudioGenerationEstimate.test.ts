@@ -118,6 +118,7 @@ describe('useStudioGenerationEstimate', () => {
       credits: null,
       isAvailable: false,
       modelKey: null,
+      unavailableDetail: 'Upload reference picture 2 again or remove it.',
       unavailableReason:
         AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED,
     });
@@ -130,6 +131,7 @@ describe('useStudioGenerationEstimate', () => {
     expect(result.current).toEqual({
       credits: null,
       status: 'unavailable',
+      unavailableDetail: 'Upload reference picture 2 again or remove it.',
       unavailableReason:
         AgentGenerationQuoteUnavailableReason.PRICING_UNRESOLVED,
     });

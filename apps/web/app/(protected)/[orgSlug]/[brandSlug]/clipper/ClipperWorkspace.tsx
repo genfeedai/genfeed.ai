@@ -296,7 +296,9 @@ function ClipperProjectControls({
               ? t('processingSource')
               : project.status === 'failed'
                 ? 'Analysis failed. Please try again.'
-                : `Found ${editedHighlights.length} highlights. Edit scripts, deselect weak clips, then generate.`}
+                : editedHighlights.length > 0
+                  ? `Found ${editedHighlights.length} highlights. Edit scripts, deselect weak clips, then generate.`
+                  : null}
           </p>
         </div>
 
@@ -338,6 +340,8 @@ function ClipperProjectControls({
               </>
             ) : null}
           </div>
+        ) : editedHighlights.length === 0 ? (
+          <Alert variant="warning">{t('noHighlightsFound')}</Alert>
         ) : (
           <>
             <div className="mb-6">

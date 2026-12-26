@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { gunzipSync } from 'node:zlib';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 
 const workflow = (name: string): Promise<string> =>
   Bun.file(`../../../.github/workflows/${name}`).text();
@@ -428,6 +428,7 @@ describe('hosted SaaS on-demand seed contract', () => {
     'backfill-report',
     'linkedin-credential-report',
     'model-usage-report',
+    'legacy-counts-report',
   ];
   const reportBranch = `            ${reportNames.join(' | ')})`;
 
@@ -453,6 +454,57 @@ describe('hosted SaaS on-demand seed contract', () => {
     expect(packageReport(seed, 'constructor').exitCode).not.toBe(0);
   });
 
+  test('legacy counts publish only bands and reject unexpected text', async () => {
+    const seed = await workflow('seed-hosted-saas.yml');
+    const script = packageReport(
+      seed,
+      'legacy-counts-report',
+    ).stdout.toString();
+    const reader = script.slice(
+      0,
+      script.indexOf('(async function readReport'),
+    );
+    const run = (values: string[]) =>
+      Bun.spawnSync([
+        'node',
+        '-e',
+        `${reader}
+        const rows = ${JSON.stringify(values)}.map(total => ({ total }));
+        readCounts({ query: async () => ({rows}) }, 'counts', '-- sample\\nSELECT 1')
+          .catch(() => process.exit(1));`,
+      ]);
+    const result = run(
+      [
+        0, 1, 19, 20, 999, 1000, 99999, 100000, 999999, 1000000, 4999999,
+        5000000,
+      ].map(String),
+    );
+    expect(result.exitCode).toBe(0);
+    expect(
+      result.stdout
+        .toString()
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line.slice('counts '.length)).total),
+    ).toEqual([
+      0,
+      '1-19',
+      '1-19',
+      '20-999',
+      '20-999',
+      '1k-99k',
+      '1k-99k',
+      '100k-999k',
+      '100k-999k',
+      '1M-4.9M',
+      '1M-4.9M',
+      '5M or more',
+    ]);
+    const unexpected = run(['unexpected data']);
+    expect(unexpected.exitCode).toBe(1);
+    expect(unexpected.stdout.toString()).toBe('');
+  });
+
   test.each(reportNames)(
     '%s ships bounded, read-only SQL in an ECS override',
     async (name) => {
@@ -473,11 +525,30 @@ describe('hosted SaaS on-demand seed contract', () => {
         /process\.argv\[1\],'([A-Za-z0-9+/=]+)'/,
       )?.[1];
       if (!packed) throw new Error('Missing fixed SQL');
-      const sql = gunzipSync(Buffer.from(packed, 'base64')).toString();
+      const unpack =
+        name === 'legacy-counts-report' ? brotliDecompressSync : gunzipSync;
+      const sql = unpack(Buffer.from(packed, 'base64')).toString();
       expect(sql).not.toMatch(
         /\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|COMMIT)\b/i,
       );
-      if (name === 'model-usage-report') {
+      if (name === 'legacy-counts-report') {
+        expect(sql).toBe(await Bun.file('legacy-counts.sql').text());
+        expect(sql.match(/^-- \w+$/gm)).toEqual([
+          '-- source_posts',
+          '-- brand',
+          '-- artifacts',
+          '-- grants',
+          '-- runs',
+          '-- posts',
+        ]);
+        expect(script).toContain("SET LOCAL statement_timeout = '12s'");
+        expect(script).toContain('ROLLBACK TO section');
+        expect(script).not.toContain('error.message');
+        expect(seed).toContain("grep -E ' legacy-counts-report");
+        expect(seed).not.toMatch(
+          /HOSTED_(OWNER_EMAIL|ORGANIZATION_LABEL): \$\{\{ vars\./,
+        );
+      } else if (name === 'model-usage-report') {
         expect(script).toContain("SET LOCAL statement_timeout = '12s'");
         expect(script).toContain("SET LOCAL lock_timeout = '1s'");
         expect(script).not.toContain('error.message');

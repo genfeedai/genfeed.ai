@@ -286,7 +286,11 @@ describe('AgentGenerationEstimateService parity with charging', () => {
     },
   );
 
-  it('prices an image-to-video model before its picture is chosen', async () => {
+  /** Seedance 2.6 with the captured 2.5 schema for the same kind of request. */
+  function mockStoredSeedance(
+    kind: 'image-to-video' | 'reference-to-video',
+    providerSchemaFamily: FalSchemaFamily,
+  ): string {
     const fixtures = JSON.parse(
       readFileSync(
         new URL(
@@ -297,10 +301,10 @@ describe('AgentGenerationEstimateService parity with charging', () => {
       ),
     ) as Array<{ endpoint: string; contract: { inputSchema: FalJsonSchema } }>;
     const schema = fixtures.find(
-      (row) => row.endpoint === 'bytedance/seedance-2.5/image-to-video',
+      (row) => row.endpoint === `bytedance/seedance-2.5/${kind}`,
     )?.contract.inputSchema;
     if (!schema) throw new Error('Missing captured provider schema');
-    const endpoint = 'bytedance/seedance-2.6/image-to-video';
+    const endpoint = `bytedance/seedance-2.6/${kind}`;
     const key = `fal/${endpoint}`;
     validateModelForOrg.mockResolvedValue({
       category: 'video',
@@ -308,7 +312,7 @@ describe('AgentGenerationEstimateService parity with charging', () => {
       endpoint,
       provider: 'fal',
       providerInputSchema: schema,
-      providerSchemaFamily: FalSchemaFamily.VIDEO_IMAGE,
+      providerSchemaFamily,
       isActive: true,
       isDeleted: false,
       isFree: false,
@@ -336,6 +340,14 @@ describe('AgentGenerationEstimateService parity with charging', () => {
         ],
       },
     });
+    return key;
+  }
+
+  it('prices an image-to-video model before its picture is chosen', async () => {
+    const key = mockStoredSeedance(
+      'image-to-video',
+      FalSchemaFamily.VIDEO_IMAGE,
+    );
     buildPrompt.mockResolvedValue({ input: {} });
     const request = {
       category: 'video' as const,
@@ -353,5 +365,29 @@ describe('AgentGenerationEstimateService parity with charging', () => {
 
     expect(withPicture.credits).toBeGreaterThan(0);
     expect(beforePicture).toEqual(withPicture);
+  });
+
+  it('names the length limit when a clip is longer than the model makes', async () => {
+    const key = mockStoredSeedance(
+      'reference-to-video',
+      FalSchemaFamily.VIDEO_REFERENCE,
+    );
+    buildPrompt.mockRejectedValue(new Error('Unsupported video duration.'));
+
+    const quote = await service.estimate({
+      category: 'video',
+      modelKey: key,
+      organizationId: 'org-1',
+      prompt: 'A slow pan',
+      duration: 45,
+    });
+
+    expect(quote).toMatchObject({
+      credits: null,
+      isAvailable: false,
+      unavailableReason: AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
+    });
+    expect(quote.unavailableDetail).toContain('45 seconds were requested');
+    expect(quote.unavailableDetail).toMatch(/up to \d+ seconds/);
   });
 });

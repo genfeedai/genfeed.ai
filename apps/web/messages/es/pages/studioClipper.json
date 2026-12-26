@@ -137,6 +137,7 @@
   "title": "Clipper",
   "clipper": "Clipper",
   "reviewHighlights": "Revisar los momentos destacados",
+  "noHighlightsFound": "No se encontraron momentos para clips en este vídeo. Empieza un proyecto nuevo con otro vídeo o una puntuación mínima más baja.",
   "avatarConfiguration": "Configuración del avatar",
   "avatarId": "ID del avatar",
   "voiceId": "ID de la voz",

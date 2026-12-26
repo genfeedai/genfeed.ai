@@ -102,13 +102,17 @@ export class ImageGenerationHandler implements SkillHandler {
     const model =
       typeof params.model === 'string'
         ? (params.model as ImageTaskModel)
-        : ImageTaskModel.FAL;
+        : ImageTaskModel.FLUX_2_KLEIN;
 
     const width = typeof params.width === 'number' ? params.width : 1024;
     const height = typeof params.height === 'number' ? params.height : 1024;
+    const modelKey =
+      model === ImageTaskModel.FLUX_2_KLEIN
+        ? MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B
+        : model;
     const compiled = runImageGenerationBrief({
       height,
-      model,
+      model: modelKey,
       objective: prompt,
       surface: 'agent_skill',
       width,
@@ -123,7 +127,19 @@ export class ImageGenerationHandler implements SkillHandler {
     let fallbackUsed = false;
     let resolvedProvider = model;
 
-    if (model === ImageTaskModel.LEONARDO) {
+    if (modelKey === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B) {
+      const aspectRatio = calculateAspectRatio(width, height);
+      const input = buildFlux2KleinInput(compiledPrompt, [], aspectRatio);
+      await this.modelRegistrationService.assertNotRetired(
+        modelKey,
+        context.organizationId,
+      );
+      imageUrl = await this.generateImage(
+        context,
+        this.replicateImage(modelKey, size, input),
+      );
+      resolvedProvider = ImageTaskModel.REPLICATE;
+    } else if (model === ImageTaskModel.LEONARDO) {
       imageUrl = await this.generateImage(
         context,
         this.leonardoImage(compiledPrompt, size),

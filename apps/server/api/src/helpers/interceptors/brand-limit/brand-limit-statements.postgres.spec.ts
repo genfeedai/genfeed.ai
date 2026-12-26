@@ -15,6 +15,8 @@ import { BrandKitAssetsService } from '@api/collections/brands/services/brand-ki
 import { PerformanceSummaryService } from '@api/collections/content-performance/services/performance-summary.service';
 import { ContextEmbeddingWriteService } from '@api/collections/contexts/services/context-embedding-write.service';
 import { softDeleteContextEntries } from '@api/collections/contexts/utils/knowledge-chunk.util';
+import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
+import { EvaluationsService } from '@api/collections/evaluations/services/evaluations.service';
 import { NewsletterAnalyticsService } from '@api/collections/newsletter-analytics/services/newsletter-analytics.service';
 import { latestWinnerAnalyticsIds } from '@api/collections/outliers/services/winner-latest-analytics.query';
 import { buildReleaseListPageSql } from '@api/collections/post-groups/services/post-group-release-list.query';
@@ -29,6 +31,7 @@ import { writeWorkflowPollState } from '@api/collections/workflows/services/work
 import { AccountAnalyticsService } from '@api/endpoints/analytics/account-analytics.service';
 import { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import { EntityLeaderboardService } from '@api/endpoints/analytics/entity-leaderboard.service';
+import { CostReportingService } from '@api/endpoints/cost-reporting/cost-reporting.service';
 import { CreditTransactionCategory } from '@genfeedai/contracts';
 import { Prisma, PrismaClient } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
@@ -232,6 +235,42 @@ describe.skipIf(!connectionString)(
             source: id(`source-${side}`),
           },
         });
+        await raw.llmVendorCost.create({
+          data: {
+            ...base,
+            id: id(`llm-cost-${side}`),
+            model: id(`llm-model-${side}`),
+            provider: 'fixture',
+            vendorCostMicros: 1,
+          },
+        });
+        // The older ledger row names its brand in its metadata only.
+        for (const [age, brand] of [
+          ['new', { brandId }],
+          ['old', { metadata: { brandId } }],
+        ] as const) {
+          await raw.creditTransaction.create({
+            data: {
+              ...brand,
+              amount: 1,
+              category: CreditTransactionCategory.DEDUCT,
+              id: id(`credit-${age}-${side}`),
+              organizationId,
+              source: id(`source-${age}-${side}`),
+            },
+          });
+        }
+        await raw.evaluation.create({
+          data: {
+            contentId: id(`post-${side}`),
+            contentType: 'post',
+            // Made under brand A, whichever brand's post it is about.
+            data: { brandId: id('brand-a'), overallScore: 50 },
+            id: id(`evaluation-${side}`),
+            organizationId,
+            userId,
+          },
+        });
         await raw.trendRemixLineage.create({
           data: {
             ...base,
@@ -372,6 +411,13 @@ describe.skipIf(!connectionString)(
     const analytics = () =>
       new AnalyticsService(db(), asConfigService({ get: () => '' }), logger);
     const range = () => ({ endDate, startDate });
+    const creditTransactions = () =>
+      new CreditTransactionsService(db(), logger, {} as never, {} as never);
+    const costs = () => new CostReportingService(db());
+    const evaluations = () => {
+      const none = {} as never;
+      return new EvaluationsService(db(), logger, none, none, none, none);
+    };
 
     /** What each statement returns, and the text that shows brand A or B. */
     const statements: Array<
@@ -566,6 +612,49 @@ describe.skipIf(!connectionString)(
         'opportunity-a-',
         'opportunity-b-',
       ],
+      [
+        'cost entries',
+        () => costs().getEntries(organizationId, { limit: 100 }),
+        'llm-model-a-',
+        'llm-model-b-',
+      ],
+      [
+        'cost entries of ledger rows with older brand data',
+        () => costs().getEntries(organizationId, { limit: 100 }),
+        'source-old-a-',
+        'source-old-b-',
+      ],
+      [
+        'cost summary',
+        () => costs().getSummary(organizationId, {}),
+        'brand-a-label',
+        'brand-b-label',
+      ],
+      [
+        'credit transactions',
+        () => creditTransactions().getOrganizationTransactions(organizationId),
+        'credit-new-a-',
+        'credit-new-b-',
+      ],
+      [
+        'credit transactions with older brand data',
+        () => creditTransactions().getOrganizationTransactions(organizationId),
+        'credit-old-a-',
+        'credit-old-b-',
+      ],
+      [
+        'evaluations',
+        () =>
+          evaluations().findAll(
+            {
+              orderBy: { updatedAt: 'desc' },
+              where: { isDeleted: false, organizationId },
+            },
+            { limit: 10, page: 1 },
+          ),
+        'evaluation-a-',
+        'evaluation-b-',
+      ],
     ];
 
     const serialize = (value: unknown) =>
@@ -593,6 +682,24 @@ describe.skipIf(!connectionString)(
         }
       },
     );
+
+    it('finds no evaluation of content outside the limit', async () => {
+      const read = (side: string) => () =>
+        evaluations().findOne({ id: id(`evaluation-${side}`), organizationId });
+
+      expect(await unlimited(read('b'))).not.toBeNull();
+      expect(await limited(read('a'))).not.toBeNull();
+      expect(await limited(read('b'))).toBeNull();
+    });
+
+    it('keeps ledger rows without a brand for a limited caller', async () => {
+      const rows = await limited(() =>
+        creditTransactions().getOrganizationTransactions(organizationId),
+      );
+
+      // The two run charges name no brand.
+      expect(rows.filter((row) => !row.source)).toHaveLength(2);
+    });
 
     it('counts only thread pictures inside the limit', async () => {
       const read = async () =>

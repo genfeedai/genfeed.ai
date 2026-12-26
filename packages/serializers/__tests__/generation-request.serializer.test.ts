@@ -16,6 +16,15 @@ const REQUEST = {
 };
 
 describe('generation request serializers', () => {
+  it('carries the displayed image credit ceiling only in the request', () => {
+    const price = { maximumImageCredits: 4 };
+    expect(ImageGenerationSerializer.serialize(price)).toMatchObject({
+      data: { attributes: price },
+    });
+    expect(ImageSerializer.serialize(price)).not.toHaveProperty(
+      'data.attributes.maximumImageCredits',
+    );
+  });
   it.each([
     ['image', ImageGenerationSerializer],
     ['video', VideoGenerationSerializer],

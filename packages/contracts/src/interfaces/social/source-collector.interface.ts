@@ -4,6 +4,7 @@ import type {
   SocialSourcePlatform,
   SocialSourceType,
   SourcePostActionType,
+  SourcePostKind,
   SourcePostNativeActionStatus,
 } from '../..';
 import type { IBaseEntity } from '../index';
@@ -95,6 +96,10 @@ export interface ISourcePost extends IBaseEntity {
   platform: SocialSourcePlatform | string;
   externalId: string;
   contentType: string;
+  /** Null when the item could not be classified. */
+  kind?: `${SourcePostKind}` | null;
+  inReplyToExternalId?: string | null;
+  quotedExternalId?: string | null;
   text?: string | null;
   authorId?: string | null;
   authorHandle?: string | null;
