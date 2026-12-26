@@ -6,6 +6,7 @@ import {
   enumSchema,
   INTEGER_SCHEMA,
   JSON_DOCUMENT_SCHEMA,
+  NUMBER_SCHEMA,
   STRING_SCHEMA,
 } from './schema-builders';
 
@@ -17,6 +18,7 @@ const REPLY_INTENT = enumSchema([
   'troll',
 ] as const);
 const PLATFORM = enumSchema(['twitter', 'youtube'] as const);
+const REPLY_INTENT_SOURCE = enumSchema(['decision', 'human', 'regex'] as const);
 const AUTHOR_REQUEST = closedObjectSchema(
   {
     brandId: STRING_SCHEMA,
@@ -25,6 +27,9 @@ const AUTHOR_REQUEST = closedObjectSchema(
     commentId: STRING_SCHEMA,
     commentText: STRING_SCHEMA,
     intent: REPLY_INTENT,
+    // Set by the inbound path, which already classified the comment.
+    intentConfidence: NUMBER_SCHEMA,
+    intentSource: REPLY_INTENT_SOURCE,
     organizationId: STRING_SCHEMA,
     parentPostId: STRING_SCHEMA,
     parentPostPreview: STRING_SCHEMA,
@@ -43,7 +48,11 @@ const AUTHOR_REQUEST = closedObjectSchema(
 );
 const AUTHOR_STATE_PROPERTIES = {
   intent: REPLY_INTENT,
+  intentConfidence: NUMBER_SCHEMA,
   intentLabel: STRING_SCHEMA,
+  intentSource: REPLY_INTENT_SOURCE,
+  isIntentAutoSkip: BOOLEAN_SCHEMA,
+  isIntentNeedsReview: BOOLEAN_SCHEMA,
   platform: PLATFORM,
   request: AUTHOR_REQUEST,
 } as const;
@@ -63,7 +72,10 @@ const DRAFT_RESULT = closedObjectSchema(
     draft: STRING_SCHEMA,
     harnessApplied: BOOLEAN_SCHEMA,
     intent: REPLY_INTENT,
+    intentConfidence: NUMBER_SCHEMA,
     intentLabel: STRING_SCHEMA,
+    intentSource: REPLY_INTENT_SOURCE,
+    isIntentNeedsReview: BOOLEAN_SCHEMA,
     notice: STRING_SCHEMA,
   },
   ['commentId', 'draft', 'harnessApplied', 'intent', 'intentLabel'],

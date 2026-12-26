@@ -33,6 +33,8 @@ const CONTENT_REQUEST = closedObjectSchema(
 const DM_REQUEST_PROPERTIES = {
   activityId: STRING_SCHEMA,
   botConfigId: STRING_SCHEMA,
+  // The comment being answered; Instagram sends the DM as a private reply to it.
+  commentId: STRING_SCHEMA,
   credentialId: STRING_SCHEMA,
   dmText: STRING_SCHEMA,
   organizationId: STRING_SCHEMA,

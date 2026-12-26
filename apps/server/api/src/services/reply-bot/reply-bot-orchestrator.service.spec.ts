@@ -14,6 +14,7 @@ import { ReplyCandidatePrefilterService } from '@api/services/reply-bot/reply-ca
 import { ReplyGenerationService } from '@api/services/reply-bot/reply-generation.service';
 import { ReplyIntentClassifierService } from '@api/services/reply-bot/reply-intent-classifier.service';
 import { SocialMonitorService } from '@api/services/reply-bot/social-monitor.service';
+import { getActionDefinition } from '@genfeedai/actions';
 import {
   BotActivitySkipReason,
   BotActivityStatus,
@@ -21,6 +22,7 @@ import {
 } from '@genfeedai/contracts';
 import type { IReplyIntentClassification } from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
+import { compileActionContract } from '@genfeedai/workflows/engine';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test } from '@nestjs/testing';
 
@@ -32,6 +34,22 @@ vi.mock('@api/services/campaign/reply-bot-credential.util', () => ({
     username: 'genfeed',
   })),
 }));
+
+const PROVENANCE = {
+  nodeId: 'node',
+  runId: 'run',
+  workflowId: 'workflow',
+  workflowVersionId: 'version',
+};
+
+function contractFor(actionId: string) {
+  const action = getActionDefinition(actionId);
+  if (!action) throw new Error(`Missing action ${actionId}`);
+  return compileActionContract(actionId, {
+    inputSchema: action.inputSchema as Readonly<Record<string, unknown>>,
+    outputSchema: action.outputSchema as Readonly<Record<string, unknown>>,
+  });
+}
 
 describe('ReplyBotOrchestratorService workflow boundary', () => {
   const workflowRunner = {
@@ -287,6 +305,46 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
       );
     });
 
+    it('queues and sends the DM of a comment reply within the contracts', async () => {
+      replyBotConfigsService.findOneById.mockResolvedValue({
+        actionType: 'reply_and_dm',
+        id: 'bot-1',
+        type: ReplyBotType.REPLY_GUY,
+        userId: 'user-1',
+      });
+      botActionExecutorService.postReply.mockResolvedValue({
+        contentId: 'reply-1',
+        success: true,
+      });
+      botActionExecutorService.sendDm.mockResolvedValue({ success: true });
+
+      const sent = await action(REPLY_BOT_ACTION_IDS.SEND_REPLY)({
+        input: {
+          state: {
+            ...DRAFTED_STATE,
+            content: { ...CONTENT_REQUEST.content, inReplyToId: 'post-1' },
+            dmText: 'hello',
+          },
+        },
+      });
+      contractFor(REPLY_BOT_ACTION_IDS.SEND_REPLY).validateOutput(
+        sent,
+        PROVENANCE,
+      );
+      const [request] = sent.dmItems as Array<Record<string, unknown>>;
+      expect(request).toMatchObject({ commentId: 'comment-1' });
+
+      const dm = await action(REPLY_BOT_ACTION_IDS.SEND_DM)({
+        input: { request },
+      });
+      expect(() =>
+        contractFor(REPLY_BOT_ACTION_IDS.SEND_DM).validateOutput(
+          dm,
+          PROVENANCE,
+        ),
+      ).not.toThrow();
+    });
+
     it('still posts when someone mentioned the brand', async () => {
       replyBotConfigsService.findOneById.mockResolvedValue({
         id: 'bot-1',
@@ -344,6 +402,23 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
   });
 
   describe('comment intent gate', () => {
+    it('hands the next action a claim its contract accepts', async () => {
+      const state = await claimContent({
+        confidence: 0.93,
+        intent: 'question',
+        isAutoSkip: false,
+        isNeedsReview: false,
+        source: 'decision',
+      });
+
+      expect(() =>
+        contractFor(REPLY_BOT_ACTION_IDS.CLAIM_CONTENT).validateOutput(
+          state,
+          PROVENANCE,
+        ),
+      ).not.toThrow();
+    });
+
     it('records the decided intent and its confidence on the activity', async () => {
       await claimContent({
         confidence: 0.93,
