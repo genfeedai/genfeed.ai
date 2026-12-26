@@ -7,7 +7,8 @@ import { getModelCategoryIcon } from '@genfeedai/helpers/ui/icons/model-category
 import type { McpCardModel } from '@mcp/shared/interfaces/mcp-app.interface';
 import type { GenerationSummaryProps } from '@mcp/shared/interfaces/mcp-preview.interface';
 import { isFollowUpLocked } from '@mcp/ui/card-parts';
-import { ReplyHint, replyFor, useReplyMode } from '@mcp/ui/card-replies';
+import { ReplyHint, useReplyMode } from '@mcp/ui/card-replies';
+import { replyFor } from '@mcp/ui/card-tool-calls';
 import { mediaUrl } from '@mcp/ui/card-urls';
 import ModelLogo from '@ui/models/ModelLogo';
 import { Badge } from '@ui/primitives/badge';

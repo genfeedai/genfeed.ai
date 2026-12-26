@@ -67,7 +67,6 @@ import {
 import {
   ReplyHint,
   ReplyModeContext,
-  replyFor,
   useReplyMode,
 } from '@mcp/ui/card-replies';
 import { ScheduleReviewDetails } from '@mcp/ui/card-schedule-review-details';
@@ -77,7 +76,11 @@ import {
   LEADING_AT_SIGN_PATTERN,
   SummaryCard,
 } from '@mcp/ui/card-summary';
-import { cardToolCall, SEPARATE_TOOLS_META_KEY } from '@mcp/ui/card-tool-calls';
+import {
+  cardToolCall,
+  replyFor,
+  SEPARATE_TOOLS_META_KEY,
+} from '@mcp/ui/card-tool-calls';
 import {
   isPlatformCover,
   mediaUrl,

@@ -2,7 +2,7 @@ import {
   resolveMcpCatalogCall,
   separateToolExecutes,
 } from '@genfeedai/actions';
-import { cardToolCall } from '@mcp/ui/card-tool-calls';
+import { cardToolCall, replyFor } from '@mcp/ui/card-tool-calls';
 import { jobStatusCall } from '@mcp/ui/use-card-media';
 
 const calls = [
@@ -44,5 +44,27 @@ describe('cardToolCall', () => {
       name: 'answer_approval',
     };
     expect(cardToolCall(answer, true)).toEqual(answer);
+  });
+});
+
+describe('replyFor', () => {
+  const button = (label: string) =>
+    ({ kind: 'follow_up', label, prompt: 'Tool text with asset-1' }) as const;
+
+  it('gives a short sentence to type, never the tool text of the button', () => {
+    expect(replyFor(button('Generate one'))).toBe(
+      'Yes, make one version with Genfeed',
+    );
+    expect(replyFor(button('Save draft'), 'Version 2')).toBe(
+      'Genfeed: save draft, Version 2',
+    );
+    // A model keeps the spelling of its name.
+    expect(replyFor(button('Use Veo 3'))).toBe('Genfeed: use Veo 3');
+    expect(
+      replyFor(
+        { brandId: 'brand-1', kind: 'select_brand', label: 'Select' },
+        'Acme Labs',
+      ),
+    ).toBe('Use the brand Acme Labs');
   });
 });

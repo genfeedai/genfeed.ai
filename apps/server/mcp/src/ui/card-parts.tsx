@@ -14,7 +14,8 @@ import type {
   StatusBadgeProps,
   StatusCheckLineProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
-import { ReplyHint, replyFor, useReplyMode } from '@mcp/ui/card-replies';
+import { ReplyHint, useReplyMode } from '@mcp/ui/card-replies';
+import { replyFor } from '@mcp/ui/card-tool-calls';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import GenerationPlaceholder from '@ui/feedback/generation-placeholder/GenerationPlaceholder';
 import ModelLogo from '@ui/models/ModelLogo';

@@ -12,7 +12,8 @@ import {
   ReloadPreviewButton,
   StatusText,
 } from '@mcp/ui/card-parts';
-import { ReplyHint, replyFor, useReplyMode } from '@mcp/ui/card-replies';
+import { ReplyHint, useReplyMode } from '@mcp/ui/card-replies';
+import { replyFor } from '@mcp/ui/card-tool-calls';
 import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import {

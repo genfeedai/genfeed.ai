@@ -3277,6 +3277,29 @@ describe('the scheduling review card (#13003)', () => {
     });
   }
 
+  it.each([
+    ['ui/message', {}],
+    ['ui/update-model-context', { [SEPARATE_TOOLS_META_KEY]: true }],
+  ])(
+    'tells the model the outcome of the review with %s',
+    async (method, _meta) => {
+      message('ui/notifications/tool-result', { ...reviewResult(1), _meta });
+      [...document.querySelectorAll('button')]
+        .find((button) => button.textContent?.trim() === 'Reject')
+        ?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      reply(hostCalls('tools/call').at(-1)?.id, { content: [] });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const told = ['ui/message', 'ui/update-model-context'].flatMap((name) =>
+        hostCalls(name).map((call) => [name, JSON.stringify(call.params)]),
+      );
+      expect(told).toEqual([
+        [method, expect.stringContaining('Do not schedule these posts')],
+      ]);
+    },
+  );
+
   it('keeps every post and the Approve of a full batch, past the usual card count', () => {
     message('ui/notifications/tool-result', reviewResult(50));
 
@@ -3716,5 +3739,56 @@ describe('cards where a card cannot send a message', () => {
       '“Genfeed: use as reference, Night shift”',
     );
     expect(labels()).not.toContain('Use as reference');
+  });
+
+  it('offers the next steps of a version, and more versions, as replies', async () => {
+    show(
+      buildCardView('show_versions', {}, [
+        {
+          briefId: 'brief_ab12',
+          id: 'versions-brief_ab12-r1',
+          rounds: 1,
+          title: 'Versions',
+          type: 'versions_card',
+          versions: [
+            {
+              assetId: 'ready-video',
+              assetKind: 'video',
+              id: 'v1',
+              label: 'Version 1',
+              round: 1,
+              status: 'ready',
+              url: 'https://cdn.genfeed.ai/version.mp4',
+            },
+          ],
+        },
+      ]),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.body.textContent).toContain(
+      '“Genfeed: use this, Version 1”',
+    );
+    expect(document.body.textContent).toContain('“Genfeed: generate more”');
+    expect(labels()).not.toContain('Use this');
+    expect(labels()).not.toContain('Generate more');
+  });
+
+  it('names a model to reply with instead of model buttons', async () => {
+    show(
+      buildCardView(
+        'get_generation_options',
+        {
+          models: [
+            { key: 'google/veo-3', label: 'Veo 3', type: 'video' },
+            { key: 'kwaivgi/kling-v4-flash', label: 'Kling 4', type: 'video' },
+          ],
+        },
+        [],
+        { type: 'video' },
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.body.textContent).toContain('“Genfeed: use Veo 3”');
+    expect(document.querySelector('button[aria-label="Use Veo 3"]')).toBeNull();
   });
 });
