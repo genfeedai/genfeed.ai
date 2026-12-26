@@ -1,6 +1,18 @@
 import { CreateMusicDto } from '@api/collections/musics/dto/create-music.dto';
 import { MusicGenerationProviderRegistryService } from '@api/collections/musics/services/music-generation-provider-registry.service';
-import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
+import { FalMusicGenerationProviderAdapter } from '@api/collections/musics/services/providers/fal-music-generation-provider.adapter';
+import { ReplicateMusicGenerationProviderAdapter } from '@api/collections/musics/services/providers/replicate-music-generation-provider.adapter';
+import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
+import {
+  ReplicateProviderError,
+  ReplicateSubmissionRefusedError,
+} from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import {
+  AgentFailureReason,
+  ModelCategory,
+  ModelProvider,
+} from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('MusicGenerationProviderRegistryService', () => {
   const buildRequest = () => ({
@@ -37,6 +49,7 @@ describe('MusicGenerationProviderRegistryService', () => {
       falAdapter as never,
       murekaAdapter as never,
       replicateAdapter as never,
+      asPrismaService({}),
     );
     return { falAdapter, murekaAdapter, registry, replicateAdapter };
   };
@@ -144,5 +157,177 @@ describe('MusicGenerationProviderRegistryService', () => {
     await expect(registry.generate(buildRequest())).rejects.toThrow(
       'No music generation provider adapter for model: meta/musicgen',
     );
+  });
+});
+
+describe('Lyria provider offers', () => {
+  const model = 'fal-ai/lyria3/pro';
+  const remote = 'google/lyria-3-pro';
+  function setup(first = 'replicate') {
+    const makeRoute = (provider: string) => {
+      const key = provider === 'replicate' ? remote : model;
+      return {
+        provider,
+        offerId: provider,
+        endpoint: key,
+        executionModelKey: key,
+        schemaFamily: null,
+        rateVersion: 'reviewed',
+        providerCostUsd: 0.08,
+      };
+    };
+    const route = {
+      ...makeRoute(first),
+      fallback: makeRoute(first === 'fal' ? 'replicate' : 'fal'),
+    };
+    const run = vi
+      .fn()
+      .mockResolvedValue({
+        audio_file: { url: 'https://example.test/music.mp3' },
+      });
+    const runModel = vi.fn().mockResolvedValue('prediction');
+    const setting = vi.fn().mockResolvedValue(null);
+    const prisma = asPrismaService({
+      modelProviderOffer: {
+        findFirst: vi.fn().mockImplementation(async ({ where: { id } }) => {
+          const { endpoint } = makeRoute(id);
+          return {
+            model: { key: model },
+            executionModel: {
+              endpoint,
+              key: endpoint,
+              provider: id,
+              providerInputSchema: {
+                type: 'object',
+                properties: { prompt: { type: 'string' } },
+                required: ['prompt'],
+                additionalProperties: false,
+              },
+              reviewedProviderContractVersion: 'reviewed',
+            },
+          };
+        }),
+      },
+      providerRoutingSetting: { findUnique: setting },
+    });
+    const registry = new MusicGenerationProviderRegistryService(
+      new FalMusicGenerationProviderAdapter({ run } as never),
+      { supports: () => false } as never,
+      new ReplicateMusicGenerationProviderAdapter(
+        {} as never,
+        { runModel } as never,
+      ),
+      prisma,
+    );
+    const request = {
+      model,
+      organizationId: 'org',
+      modelCategory: ModelCategory.MUSIC,
+      modelEndpoint: model,
+      modelProvider: ModelProvider.FAL,
+      createMusicDto: Object.assign(new CreateMusicDto(), {
+        instrumental: true,
+        text: 'test prompt',
+      }),
+      prompt: 'test prompt',
+      outputs: 1,
+      seed: -1,
+      quote: {
+        modelKey: model,
+        rateVersion: 'reviewed',
+        routedDispatch: route,
+      },
+    };
+    return { request, run, runModel, registry, setting };
+  }
+  it('submits the composed prompt to the quoted provider and returns its identity for completion', async () => {
+    const f = setup();
+    expect(await f.registry.generate(f.request)).toEqual({
+      externalId: 'prediction',
+      provider: 'replicate',
+    });
+    expect(f.runModel.mock.calls).toEqual([
+      [
+        remote,
+        { prompt: 'test prompt (instrumental, no vocals or lyrics)' },
+        undefined,
+      ],
+    ]);
+    expect(f.run).not.toHaveBeenCalled();
+  });
+  it('carries the same text through a confirmed refusal in either direction', async () => {
+    const first = setup();
+    first.runModel.mockRejectedValue(
+      new ReplicateSubmissionRefusedError(
+        new ReplicateProviderError(
+          AgentFailureReason.RATE_LIMITED,
+          'throttle',
+          { isRetryable: true, statusCode: 429 },
+        ),
+      ),
+    );
+    expect(await first.registry.generate(first.request)).toMatchObject({
+      provider: 'fal',
+      outputUrl: 'https://example.test/music.mp3',
+    });
+    expect(first.run.mock.calls[0][1]).toEqual(first.runModel.mock.calls[0][1]);
+    const second = setup('fal');
+    second.request.createMusicDto.instrumental = false;
+    second.request.createMusicDto.lyrics = 'test words';
+    second.run.mockRejectedValue(
+      new FalOutOfCreditError({ isCustomerKey: false }),
+    );
+    expect(await second.registry.generate(second.request)).toEqual({
+      externalId: 'prediction',
+      provider: 'replicate',
+    });
+    expect(second.runModel.mock.calls[0][1]).toEqual({
+      prompt: 'test prompt\n\nLyrics:\ntest words',
+    });
+    expect(second.run.mock.calls[0][1]).toEqual(
+      second.runModel.mock.calls[0][1],
+    );
+  });
+  it('never retries an uncertain result or a status error after acceptance', async () => {
+    for (const error of [
+      new Error('connection lost'),
+      new ReplicateProviderError(
+        AgentFailureReason.INSUFFICIENT_CREDITS,
+        'status',
+        { isRetryable: false },
+      ),
+    ]) {
+      const f = setup();
+      f.runModel.mockRejectedValue(error);
+      await expect(f.registry.generate(f.request)).rejects.toBe(error);
+      expect(f.run).not.toHaveBeenCalled();
+    }
+    const f = setup('fal');
+    f.run.mockResolvedValue({});
+    await expect(f.registry.generate(f.request)).rejects.toThrow('no audio');
+    expect(f.runModel).not.toHaveBeenCalled();
+  });
+  it('checks operator controls and the reviewed version before submission', async () => {
+    const f = setup();
+    f.setting.mockResolvedValueOnce({ isActive: false });
+    await expect(f.registry.generate(f.request)).rejects.toThrow(
+      'routing changed',
+    );
+    f.request.quote.rateVersion = 'stale';
+    await expect(f.registry.generate(f.request)).rejects.toThrow(
+      'offer changed',
+    );
+    expect(f.runModel).not.toHaveBeenCalled();
+    expect(f.run).not.toHaveBeenCalled();
+  });
+  it('never hands a customer credential or its refusal to another host', async () => {
+    const f = setup();
+    const error = new FalOutOfCreditError({ isCustomerKey: true });
+    f.run.mockRejectedValue(error);
+    await expect(
+      f.registry.generate({ ...f.request, apiKeyOverride: 'own-key' }),
+    ).rejects.toBe(error);
+    expect(f.run.mock.calls[0][2]).toBe('own-key');
+    expect(f.runModel).not.toHaveBeenCalled();
   });
 });

@@ -246,6 +246,36 @@ const SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
       },
     },
   },
+  'fal-ai/lyria3/pro': {
+    schemaFamily: 'music-text-v1',
+    openapi: {
+      openapi: '3.1.0',
+      components: {
+        schemas: {
+          Input: {
+            type: 'object',
+            properties: {
+              prompt: { type: 'string', minLength: 1 },
+              image_url: { type: 'string', format: 'uri' },
+              enable_safety_checker: { type: 'boolean', default: true },
+            },
+            required: ['prompt'],
+          },
+          Output: {
+            type: 'object',
+            properties: {
+              audio: {
+                type: 'object',
+                properties: { url: { type: 'string', format: 'uri' } },
+                required: ['url'],
+              },
+            },
+            required: ['audio'],
+          },
+        },
+      },
+    },
+  },
   [KLING_45_OFFER.endpoint]: {
     schemaFamily: 'replicate-video-v1',
     openapi: {
