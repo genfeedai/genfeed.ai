@@ -40,6 +40,7 @@ const CAMPAIGN_REQUEST = closedObjectSchema(
 );
 const CAMPAIGN_PROPERTIES = {
   ...OUTBOUND_PROPERTIES,
+  campaignRecipientId: STRING_SCHEMA,
   claimStartedAt: STRING_SCHEMA,
   messageId: STRING_SCHEMA,
   outcome: enumSchema([

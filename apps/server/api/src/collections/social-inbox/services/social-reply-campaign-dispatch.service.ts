@@ -7,6 +7,7 @@
  * restart with nothing but its database rows.
  */
 
+import { assertOutboundSendAllowed } from '@api/collections/social-inbox/services/social-inbox-outbound-guard.util';
 import {
   dayWindowStart,
   decideThrottle,
@@ -38,7 +39,7 @@ import {
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { HttpException, Injectable, type OnModuleInit } from '@nestjs/common';
 
 /**
  * Bounded per-recipient attempts before a transient provider error permanently
@@ -69,11 +70,14 @@ type ClaimResult =
   | { kind: 'lost-race' };
 
 type SocialReplyCampaignDispatchState = {
+  action?: 'post_reply' | 'send_dm';
   body?: string;
+  /** The campaign's own row. The send step reads `recipientId` as a person. */
+  campaignRecipientId?: string;
   claimStartedAt?: string;
   conversationId?: string;
   error?: string;
-  errorKind?: 'bad-request' | 'conflict' | 'provider';
+  errorKind?: 'bad-gateway' | 'bad-request' | 'conflict' | 'provider';
   idempotencyKey?: string;
   messageId?: string;
   messageType?: 'dm' | 'reply';
@@ -81,7 +85,6 @@ type SocialReplyCampaignDispatchState = {
   outboundMessageId?: string;
   outcome?: SocialReplyCampaignDispatchResult['outcome'];
   permanentError?: boolean;
-  recipientId?: string;
   request: SocialReplyCampaignDispatchRequest;
   scheduleDelaySeconds?: number;
   startedAt: string;
@@ -231,8 +234,8 @@ export class SocialReplyCampaignDispatchService implements OnModuleInit {
     }
     return {
       ...state,
+      campaignRecipientId: claim.recipientId,
       claimStartedAt: claim.claimStartedAt.toISOString(),
-      recipientId: claim.recipientId,
     };
   }
 
@@ -242,7 +245,10 @@ export class SocialReplyCampaignDispatchService implements OnModuleInit {
     const state = this.readDispatchState(action.input);
     if (state.outcome) return state;
     const campaign = await this.requireCampaign(state);
-    const recipientId = this.requiredString(state.recipientId, 'recipientId');
+    const recipientId = this.requiredString(
+      state.campaignRecipientId,
+      'campaignRecipientId',
+    );
     const claimStartedAt = new Date(
       this.requiredString(state.claimStartedAt, 'claimStartedAt'),
     );
@@ -265,7 +271,12 @@ export class SocialReplyCampaignDispatchService implements OnModuleInit {
       where: scopedWhere(campaign.organizationId, {
         id: recipient.conversationId,
       }),
-      select: { participantHandle: true, participantName: true },
+      select: {
+        brandId: true,
+        participantHandle: true,
+        participantName: true,
+        platform: true,
+      },
     });
     if (!conversation) {
       await this.markSkipped(
@@ -280,16 +291,42 @@ export class SocialReplyCampaignDispatchService implements OnModuleInit {
         scheduleDelaySeconds: 0,
       };
     }
+    const messageType =
+      campaign.messageType === SocialMessageType.DM ? 'dm' : 'reply';
+    try {
+      await assertOutboundSendAllowed(this.prisma, {
+        conversation,
+        messageType,
+        scope: {
+          organizationId: campaign.organizationId,
+          userId: campaign.userId ?? undefined,
+        },
+      });
+    } catch (error: unknown) {
+      // Only a refusal settles the recipient; anything else is not an answer.
+      if (!(error instanceof HttpException)) throw error;
+      await this.markSkipped(
+        campaign,
+        recipientId,
+        claimStartedAt,
+        error.message,
+      );
+      return {
+        ...state,
+        outcome: 'recipient-skipped',
+        scheduleDelaySeconds: 0,
+      };
+    }
     return {
       ...state,
+      action: messageType === 'dm' ? 'send_dm' : 'post_reply',
       body: renderCampaignBody(campaign.bodyTemplate, {
         handle: conversation.participantHandle,
         name: conversation.participantName,
       }),
       conversationId: recipient.conversationId,
       idempotencyKey: recipient.idempotencyKey,
-      messageType:
-        campaign.messageType === SocialMessageType.DM ? 'dm' : 'reply',
+      messageType,
       organizationId: campaign.organizationId,
       ...(campaign.userId ? { userId: campaign.userId } : {}),
       workflowRunId: action.provenance.executionId,
@@ -316,10 +353,15 @@ export class SocialReplyCampaignDispatchService implements OnModuleInit {
           ? { nextRunInSeconds: state.scheduleDelaySeconds }
           : {}),
         outcome: state.outcome,
-        ...(state.recipientId ? { recipientId: state.recipientId } : {}),
+        ...(state.campaignRecipientId
+          ? { recipientId: state.campaignRecipientId }
+          : {}),
       };
     }
-    const recipientId = this.requiredString(state.recipientId, 'recipientId');
+    const recipientId = this.requiredString(
+      state.campaignRecipientId,
+      'campaignRecipientId',
+    );
     const claimStartedAt = new Date(
       this.requiredString(state.claimStartedAt, 'claimStartedAt'),
     );
