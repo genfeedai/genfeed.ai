@@ -445,7 +445,7 @@ describe('TelegramDistributionService', () => {
   });
 
   it('delivers a scheduled message through the action contracts', async () => {
-    const { distributions, runner, runQueued, service } =
+    const { runner, runQueued, service, telegramRequests } =
       buildService(credentials);
     const checked = enforceOutputContracts(runner);
 
@@ -453,7 +453,9 @@ describe('TelegramDistributionService', () => {
     await runQueued();
 
     expect(checked).toHaveLength(4);
-    expect(distributions[0].status).toBe(PublishStatus.PUBLISHED);
+    expect(telegramRequests).toEqual([
+      delivered('brand-1-token', 'brand-1-chat'),
+    ]);
   });
 
   it('does not deliver a scheduled message once its chat changed', async () => {
