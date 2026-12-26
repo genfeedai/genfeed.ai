@@ -6,6 +6,8 @@ import type {
   AccountSettingsSection,
   AccountSettingsSectionsProps,
 } from '@props/pages/brand-integrations.props';
+import type { CollectionOverflowAction } from '@props/ui/collection/collection.props';
+import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { SegmentedControl } from '@ui/primitives/segmented-control';
@@ -17,6 +19,7 @@ import AccountCell from '@/features/brands/components/integrations/AccountCell';
 import AccountHistoryImportPanel from '@/features/brands/components/integrations/AccountHistoryImportPanel';
 import AccountStatusBadge from '@/features/brands/components/integrations/AccountStatusBadge';
 import {
+  getAccountConnectionStatus,
   getConnectionLabel,
   hasHistoryImport,
   hasWarmupBlueprint,
@@ -90,9 +93,10 @@ function AccountSettingsSections({
 
 /**
  * One connected account as a page inside the Connectors modal, opened from
- * its row: posting times, the import of its existing posts and warm-up
- * health, then Reconnect and Disconnect at the bottom. Disconnect asks once,
- * in place, never in a dialog over the modal.
+ * its row. The header holds the account, its status and its actions: Reconnect
+ * is a visible button only when the account needs it, otherwise it sits in the
+ * menu with Disconnect. Disconnect asks once, under the header, never in a
+ * dialog over the modal.
  */
 export default function AccountSettingsPage({
   connection,
@@ -106,33 +110,58 @@ export default function AccountSettingsPage({
   ...sectionProps
 }: AccountSettingsPageProps) {
   const translate = useTranslations('pages.brandSocialMedia');
+  const needsReconnect =
+    getAccountConnectionStatus(connection) === 'needsReconnect';
+  // The open confirmation owns the next step, so the header actions wait.
+  const isReconnectBlocked = isReconnectDisabled || isConfirmingDisconnect;
+  const overflow: CollectionOverflowAction[] = [
+    ...(needsReconnect
+      ? []
+      : [
+          {
+            icon: <RefreshCw aria-hidden="true" className="size-4" />,
+            id: 'reconnect',
+            isDisabled: isReconnectBlocked,
+            label: translate('reconnect'),
+            onSelect: () => sectionProps.onReconnect(connection),
+          },
+        ]),
+    ...(onRequestDisconnect
+      ? [
+          {
+            icon: <Unlink aria-hidden="true" className="size-4" />,
+            id: 'disconnect',
+            isDestructive: true,
+            isDisabled: isConfirmingDisconnect,
+            label: translate('disconnect'),
+            onSelect: onRequestDisconnect,
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div className="flex flex-col gap-6" data-testid="account-settings-page">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <AccountCell connection={connection} />
-        <AccountStatusBadge connection={connection} health={health} />
+        <div className="flex flex-wrap items-center gap-2">
+          <AccountStatusBadge connection={connection} health={health} />
+          <CollectionItemActions
+            overflow={overflow}
+            primary={
+              needsReconnect ? (
+                <Button
+                  icon={<RefreshCw aria-hidden="true" className="size-3.5" />}
+                  isDisabled={isReconnectBlocked}
+                  label={translate('reconnect')}
+                  onClick={() => sectionProps.onReconnect(connection)}
+                  size={ButtonSize.SM}
+                />
+              ) : undefined
+            }
+          />
+        </div>
       </div>
-
-      {needsDirectMessageReconnect(connection) ? (
-        <DirectMessageReconnectNotice
-          accounts={[
-            {
-              credentialId: connection.credentialId,
-              label: getConnectionLabel(connection),
-            },
-          ]}
-          isDisabled={isReconnectDisabled}
-          onReconnect={() => sectionProps.onReconnect(connection)}
-        />
-      ) : null}
-
-      <AccountSettingsSections
-        key={connection.credentialId}
-        connection={connection}
-        health={health}
-        {...sectionProps}
-      />
 
       {isConfirmingDisconnect ? (
         <Alert variant="destructive">
@@ -160,27 +189,27 @@ export default function AccountSettingsPage({
             </div>
           </div>
         </Alert>
-      ) : (
-        <div className="flex justify-end gap-2 border-t border-border pt-4">
-          <Button
-            icon={<RefreshCw aria-hidden="true" className="size-3.5" />}
-            isDisabled={isReconnectDisabled}
-            label={translate('reconnect')}
-            onClick={() => sectionProps.onReconnect(connection)}
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-          />
-          {onRequestDisconnect ? (
-            <Button
-              icon={<Unlink aria-hidden="true" className="size-3.5" />}
-              label={translate('disconnect')}
-              onClick={onRequestDisconnect}
-              size={ButtonSize.SM}
-              variant={ButtonVariant.DESTRUCTIVE}
-            />
-          ) : null}
-        </div>
-      )}
+      ) : null}
+
+      {needsDirectMessageReconnect(connection) ? (
+        <DirectMessageReconnectNotice
+          accounts={[
+            {
+              credentialId: connection.credentialId,
+              label: getConnectionLabel(connection),
+            },
+          ]}
+          isDisabled={isReconnectDisabled}
+          onReconnect={() => sectionProps.onReconnect(connection)}
+        />
+      ) : null}
+
+      <AccountSettingsSections
+        key={connection.credentialId}
+        connection={connection}
+        health={health}
+        {...sectionProps}
+      />
     </div>
   );
 }
