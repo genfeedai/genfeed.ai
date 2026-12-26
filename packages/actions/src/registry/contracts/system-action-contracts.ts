@@ -70,10 +70,15 @@ const DELIVERY_PROPERTIES = {
   delivered: BOOLEAN_SCHEMA,
   error: STRING_SCHEMA,
 } as const;
-const DISCORD_DELIVERY = closedObjectSchema(DELIVERY_PROPERTIES, [
-  'attempted',
-  'delivered',
-]);
+const DISCORD_DELIVERY = closedObjectSchema(
+  {
+    attempted: DELIVERY_PROPERTIES.attempted,
+    messageUrl: STRING_SCHEMA,
+    reason: STRING_SCHEMA,
+    status: enumSchema(['delivered', 'failed', 'unknown'] as const),
+  },
+  ['attempted'],
+);
 const TWITTER_DELIVERY = closedObjectSchema(
   {
     ...DELIVERY_PROPERTIES,

@@ -4,6 +4,7 @@ import { WorkflowsModule } from '@api/collections/workflows/workflows.module';
 import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { AnnouncementsController } from '@api/endpoints/admin/announcements/announcements.controller';
 import { AdminAnnouncementsService } from '@api/endpoints/admin/announcements/announcements.service';
+import { DiscordAnnouncementSenderService } from '@api/endpoints/admin/announcements/discord-announcement-sender.service';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
 import { Module } from '@nestjs/common';
 
@@ -14,6 +15,11 @@ import { Module } from '@nestjs/common';
     CredentialsCoreModule,
     WorkflowsModule,
   ],
-  providers: [AdminAnnouncementsService, IpWhitelistGuard, SuperAdminGuard],
+  providers: [
+    AdminAnnouncementsService,
+    DiscordAnnouncementSenderService,
+    IpWhitelistGuard,
+    SuperAdminGuard,
+  ],
 })
 export class AdminAnnouncementsModule {}

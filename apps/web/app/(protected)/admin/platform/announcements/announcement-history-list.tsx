@@ -14,6 +14,12 @@ const ANNOUNCEMENT_HISTORY_SKELETON_KEYS = [
   'announcement-history-skeleton-3',
 ] as const;
 
+const DISCORD_STATUS_VARIANTS = {
+  delivered: 'success',
+  failed: 'destructive',
+  unknown: 'warning',
+} as const;
+
 function formatDate(dateString: string): string {
   return formatShortDate(dateString);
 }
@@ -52,10 +58,20 @@ export default function AnnouncementHistoryList({
 
             {/* Meta row */}
             <div className="flex flex-wrap items-center gap-2">
-              {announcement.channels.discord && (
-                <Badge variant="info">{translate('channels.discord')}</Badge>
+              {announcement.channels.includes('discord') && (
+                <Badge
+                  variant={
+                    DISCORD_STATUS_VARIANTS[
+                      announcement.discordStatus ?? 'unknown'
+                    ]
+                  }
+                >
+                  {translate(
+                    `discordStatus.${announcement.discordStatus ?? 'unknown'}`,
+                  )}
+                </Badge>
               )}
-              {announcement.channels.twitter && (
+              {announcement.channels.includes('twitter') && (
                 <Badge variant="outline">{translate('channels.twitter')}</Badge>
               )}
 

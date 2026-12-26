@@ -10,6 +10,11 @@
       "discord": "Discord",
       "twitter": "Twitter/X"
     },
+    "discordStatus": {
+      "delivered": "Discord: delivered",
+      "failed": "Discord: failed",
+      "unknown": "Discord: unknown"
+    },
     "viewOnDiscord": "View on Discord",
     "viewTweet": "View Tweet",
     "compose": {
@@ -32,6 +37,8 @@
       "channelRequired": "Select at least one channel",
       "discordChannelRequired": "Discord channel ID is required when Discord is selected",
       "published": "Announcement published",
+      "discordFailed": "Discord did not post the announcement",
+      "discordUnknown": "Discord did not confirm the announcement. Check the channel before you send it again.",
       "publishFailed": "Failed to publish announcement"
     }
   },
