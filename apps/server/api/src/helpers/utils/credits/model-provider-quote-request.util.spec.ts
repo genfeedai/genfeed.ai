@@ -431,33 +431,45 @@ describe('shared provider billable dimension normalization', () => {
               component: 'input',
               unit: 'input-megapixel',
               unitPriceUsd: 0.001,
+              isPerOutput: true,
               when: {},
             },
             {
               component: 'output',
               unit: 'megapixel',
               unitPriceUsd: 0.001,
-              when: {},
+              when: { output_megapixels: '2' },
               isPerOutput: true,
             },
           ],
         },
       });
     }
-    it('quotes the 9 MP reference allowance when dispatch reports no input size', () => {
-      const request = normalizeModelProviderQuoteRequest(
-        klein(),
-        'black-forest-labs/flux-2-klein-4b',
-        { height: 1000, outputs: 1, width: 1000 },
-      );
-      expect(request.inputMegapixels).toBe(9);
-      const quote = quoteModelBillablePricing(
-        klein(),
-        request,
-        1,
-        '2026-10-18',
-      );
-      expect(quote).toMatchObject({ status: 'priced' });
+    it('uses zero input pixels with no pictures and binds the dispatched MP tier', () => {
+      expect(
+        normalizeModelProviderQuoteRequest(klein(), klein().key, {
+          height: 1000,
+          width: 1000,
+          outputs: 1,
+          providerInput: { images: [], output_megapixels: '2' },
+        }),
+      ).toMatchObject({
+        inputMegapixels: 0,
+        selectors: { output_megapixels: '2' },
+      });
+      expect(() =>
+        normalizeModelProviderQuoteRequest(klein(), klein().key, {
+          providerInput: { images: ['ref'], output_megapixels: '1' },
+          inputMegapixels: 1,
+        }),
+      ).toThrow('reference picture');
+    });
+    it('requires an explicit output target even with no pictures', () => {
+      expect(() =>
+        normalizeModelProviderQuoteRequest(klein(), klein().key, {
+          providerInput: { images: [] },
+        }),
+      ).toThrow(/output size/);
     });
     it('keeps an input size the caller measured', () => {
       expect(

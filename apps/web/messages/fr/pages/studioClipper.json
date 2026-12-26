@@ -137,6 +137,7 @@
   "title": "Clipper",
   "clipper": "Clipper",
   "reviewHighlights": "Vérifier les temps forts",
+  "noHighlightsFound": "Aucun moment à extraire n'a été trouvé dans cette vidéo. Créez un nouveau projet avec une autre vidéo ou un score minimum plus bas.",
   "avatarConfiguration": "Configuration de l’avatar",
   "avatarId": "ID de l’avatar",
   "voiceId": "ID de la voix",

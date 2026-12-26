@@ -551,6 +551,7 @@ export class ImageGenerationAdmissionService {
     request: Request,
     onCreditsPrepared?: () => Promise<void>,
     providerInput?: Record<string, unknown>,
+    kleinGrants?: ImageGenerationContext['kleinGrants'],
   ): Promise<void> {
     await this.creditsService.ensureDeferredCredits(
       dto,
@@ -558,6 +559,7 @@ export class ImageGenerationAdmissionService {
       organizationId,
       request,
       providerInput,
+      kleinGrants,
     );
     await onCreditsPrepared?.();
   }

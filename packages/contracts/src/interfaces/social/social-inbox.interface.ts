@@ -5,6 +5,7 @@ import type {
   SocialConversationType as SocialConversationTypeEnum,
   SocialInboxPlatform,
   SocialMessageDirection as SocialMessageDirectionEnum,
+  SocialMessageOrigin as SocialMessageOriginEnum,
   SocialMessageType as SocialMessageTypeEnum,
   SocialMessageWorkflowTriggerStatus,
   SocialReplyCampaignRecipientStatus as SocialReplyCampaignRecipientStatusEnum,
@@ -16,6 +17,7 @@ export type SocialConversationStatus = `${SocialConversationStatusEnum}`;
 export type SocialAutomationState = `${SocialAutomationStateEnum}`;
 export type SocialConversationType = `${SocialConversationTypeEnum}`;
 export type SocialMessageDirection = `${SocialMessageDirectionEnum}`;
+export type SocialMessageOrigin = `${SocialMessageOriginEnum}`;
 export type SocialMessageType = `${SocialMessageTypeEnum}`;
 export type SocialActionActorType = `${SocialActionActorTypeEnum}`;
 export type SocialReplyCampaignStatus = `${SocialReplyCampaignStatusEnum}`;
@@ -56,6 +58,7 @@ export interface SocialConversation {
   credentialId?: string | null;
   post?: string | null;
   postId?: string | null;
+  sourcePostId?: string | null;
   platform: SocialPlatform;
   conversationType: SocialConversationType;
   externalConversationId?: string | null;
@@ -77,6 +80,8 @@ export interface SocialConversation {
   unreadCount: number;
   /** Monotonic cursor over messages that arrived unread; a read receipt sends the value it rendered. */
   inboundSequence: number;
+  /** False when the thread holds observed comments only. */
+  isInboxVisible?: boolean;
   needsReview: boolean;
   automationState: SocialAutomationState;
   assignedOwnerId?: string | null;
@@ -105,9 +110,17 @@ export interface SocialMessage {
   credentialId?: string | null;
   post?: string | null;
   postId?: string | null;
+  sourcePostId?: string | null;
+  /** The stored comment this one answers. */
+  parentMessageId?: string | null;
   platform: SocialPlatform;
   direction: SocialMessageDirection;
   messageType: SocialMessageType;
+  origin?: SocialMessageOrigin | null;
+  /** False for observed comments, which stay out of the inbox. */
+  isInboxVisible?: boolean;
+  /** When the platform published it. */
+  publishedAt?: string | null;
   body: string;
   externalMessageId?: string | null;
   externalParentMessageId?: string | null;

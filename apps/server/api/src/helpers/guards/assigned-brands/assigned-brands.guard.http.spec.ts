@@ -46,6 +46,7 @@ const membership = { brandIds: [] as string[], role: MemberRole.USER };
 class HeaderAuthGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest();
+    req.context = { brandId: BRAND_3, organizationId: 'org-1' };
     req.user = {
       brandId: BRAND_3,
       id: 'user-1',
@@ -57,9 +58,15 @@ class HeaderAuthGuard implements CanActivate {
   }
 }
 
-function seen(req: { user: { brandId: string } }) {
+type SeenRequest = {
+  context: { brandId: string };
+  user: { brandId: string };
+};
+
+function seen(req: SeenRequest) {
   const limit = getBrandLimit();
   return {
+    contextBrandId: req.context.brandId,
     defaultBrandId: req.user.brandId,
     rows: ALL_BRANDS.filter((brandId) => limit?.includes(brandId) ?? true),
   };
@@ -70,25 +77,25 @@ class RowsController {
   @AssignedBrandsOnly()
   @Get('analytics')
   @Cache({ ttl: 60 })
-  analytics(@Req() req: { user: { brandId: string } }) {
+  analytics(@Req() req: SeenRequest) {
     return seen(req);
   }
 
   @AssignedBrandsOnly()
   @Post('publish')
-  publish(@Req() req: { user: { brandId: string } }) {
+  publish(@Req() req: SeenRequest) {
     return seen(req);
   }
 
   @AssignedBrandsOnly()
   @RefuseBrandLimitedKeys()
-  @Get('organization-totals')
-  totals(@Req() req: { user: { brandId: string } }) {
+  @Get('costs')
+  costs(@Req() req: SeenRequest) {
     return seen(req);
   }
 
   @Get('content')
-  content(@Req() req: { user: { brandId: string } }) {
+  content(@Req() req: SeenRequest) {
     return seen(req);
   }
 }
@@ -167,6 +174,7 @@ describe('assigned brands over HTTP', () => {
       const response = await read().expect(200);
 
       expect(response.body).toEqual({
+        contextBrandId: brandIds[0],
         defaultBrandId: brandIds[0],
         rows: brandIds,
       });
@@ -175,9 +183,11 @@ describe('assigned brands over HTTP', () => {
       await request(app.getHttpServer())
         .get(`/analytics?brandId=${BRAND_3}`)
         .expect(404);
-      await request(app.getHttpServer())
-        .get('/organization-totals')
-        .expect(403);
+      // Closed to brand-limited keys; a member gets their own brands' share.
+      const costs = await request(app.getHttpServer())
+        .get('/costs')
+        .expect(200);
+      expect(costs.body.rows).toEqual(brandIds);
     });
 
     it('hosted: has no brand without an assignment', async () => {
@@ -199,6 +209,7 @@ describe('assigned brands over HTTP', () => {
       const response = await read().expect(200);
 
       expect(response.body).toEqual({
+        contextBrandId: BRAND_3,
         defaultBrandId: BRAND_3,
         rows: ALL_BRANDS,
       });
@@ -216,9 +227,10 @@ describe('assigned brands over HTTP', () => {
 
       expect(response.body.rows).toEqual(ALL_BRANDS);
       await publish(BRAND_3).expect(201);
-      await request(app.getHttpServer())
-        .get('/organization-totals')
+      const costs = await request(app.getHttpServer())
+        .get('/costs')
         .expect(200);
+      expect(costs.body.rows).toEqual(ALL_BRANDS);
     },
   );
 

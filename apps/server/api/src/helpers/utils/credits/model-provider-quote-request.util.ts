@@ -2,25 +2,34 @@ import {
   assertSeedanceNativeOutputQuote,
   type SeedanceNativeOutputQuoteEvidence,
 } from '@api/collections/videos/services/seedance-native-output-quote.util';
+import {
+  KleinPictureError,
+  kleinReferenceHash,
+} from '@api/helpers/utils/credits/klein-reference.util';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
+import { createPricingUnavailableException } from '@api/helpers/utils/credits/pricing-unavailable.util';
 import {
   isSeedanceFalVideoUrl,
   SEEDANCE_FRAMES_PER_SECOND,
   seedanceFalDimensions,
   seedanceFalExtraFrames,
 } from '@api/helpers/utils/credits/seedance-fal-quote.util';
+import {
+  isFlux2KleinOutputMegapixels,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import type {
   ModelBillablePricingProfile,
   ModelBillableQuoteRequest,
 } from '@genfeedai/contracts/interfaces';
-
 import { resolveVariantSelectors, variantRuleFields } from '@genfeedai/pricing';
+import { BadRequestException } from '@nestjs/common';
 
 const DECIMAL_NUMBER_PATTERN = /^\d+(?:\.\d+)?$/;
 const DIGITS_ONLY_PATTERN = /^\d+$/;
 const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
 
-// Providers that bill input megapixels (FLUX.2 klein, dev, flex) are not told
+// Providers that bill input megapixels (FLUX.2 dev, flex) are not told
 // the reference sizes at dispatch. Quote the allowance their catalog flat rows
 // were sized for: up to five references totalling about 9 MP.
 const UNMEASURED_INPUT_MEGAPIXELS = 9;
@@ -121,6 +130,47 @@ export function normalizeModelProviderQuoteRequest(
     if (!hasVideoInput) quantities.inputDuration = 0;
   }
   if (
+    modelKey === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B &&
+    profile.provider === 'replicate'
+  ) {
+    const rates = profile.reviewedPricing?.rates;
+    if (
+      !rates?.some(
+        (rate) => rate.unit === 'input-megapixel' && rate.isPerOutput,
+      ) ||
+      !rates.some(
+        (rate) =>
+          rate.unit === 'megapixel' &&
+          rate.isPerOutput &&
+          rate.when.output_megapixels !== undefined,
+      )
+    )
+      throw createPricingUnavailableException(
+        modelKey,
+        'The reviewed Klein pixel rates are unavailable.',
+      );
+    const images = providerInput?.images;
+    if (!isFlux2KleinOutputMegapixels(providerInput?.output_megapixels))
+      throw new BadRequestException(
+        'Select a supported output size for FLUX.2 Klein.',
+      );
+    if (!Array.isArray(images)) throw new KleinPictureError(1);
+    quantities.selectors = {
+      output_megapixels: providerInput.output_megapixels,
+    };
+    // Output is selected by MP, never by approximate canvas dimensions.
+    delete quantities.width;
+    delete quantities.height;
+    if (images.length === 0) {
+      quantities.inputMegapixels = 0;
+      delete quantities.referenceEvidenceHash;
+    } else if (
+      !quantities.inputMegapixels ||
+      quantities.referenceEvidenceHash !==
+        kleinReferenceHash(images, quantities.inputMegapixels)
+    )
+      throw new KleinPictureError(1);
+  } else if (
     quantities.inputMegapixels === undefined &&
     profile.reviewedPricing?.rates.some(
       (rate) => rate.unit === 'input-megapixel',

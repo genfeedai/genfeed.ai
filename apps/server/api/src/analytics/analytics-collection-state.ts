@@ -3,6 +3,7 @@ import { readRecordOrNull } from '@genfeedai/utils/data/extract.util';
 
 export const ANALYTICS_AUTHENTICATION_FAILED_CODE =
   'analytics.authentication_failed';
+export const ANALYTICS_RATE_LIMITED_CODE = 'analytics.rate_limited';
 
 function readStatus(error: unknown): number | null {
   const record = readRecordOrNull(error);
@@ -48,19 +49,29 @@ function hasAuthorizationProviderReason(error: unknown): boolean {
   );
 }
 
-/** Meta reports an expired login (190) or missing permission as HTTP 400. */
-function hasMetaAuthorizationCode(error: unknown): boolean {
+/** Meta puts its own error code in the body, usually under HTTP 400. */
+function readMetaErrorCode(error: unknown): number | null {
   const body = readRecordOrNull(
     readRecordOrNull(readRecordOrNull(error)?.response)?.data,
   );
   const nested = readRecordOrNull(body?.error);
-  const code = nested?.code;
+  return nested?.type === 'OAuthException' && typeof nested.code === 'number'
+    ? nested.code
+    : null;
+}
+
+/** An expired login (190) or a missing permission. */
+function isMetaAuthorizationCode(code: number | null): boolean {
   return (
-    nested?.type === 'OAuthException' &&
-    typeof code === 'number' &&
+    code !== null &&
     (code === 10 || code === 190 || (code >= 200 && code <= 299))
   );
 }
+
+/** App, user, Page and custom limits, then the Page and Instagram quotas. */
+const META_RATE_LIMIT_CODES: ReadonlySet<number | null> = new Set([
+  4, 17, 32, 613, 80001, 80002,
+]);
 
 export function classifyAnalyticsCollectionError(
   error: unknown,
@@ -83,12 +94,13 @@ export function classifyAnalyticsCollectionError(
 
   const status = readStatus(error);
   const label = platform.trim() || 'Provider';
+  const metaCode = readMetaErrorCode(error);
 
   if (
     status === 401 ||
     status === 403 ||
     hasAuthorizationProviderReason(error) ||
-    hasMetaAuthorizationCode(error)
+    isMetaAuthorizationCode(metaCode)
   ) {
     return {
       code: ANALYTICS_AUTHENTICATION_FAILED_CODE,
@@ -105,19 +117,11 @@ export function classifyAnalyticsCollectionError(
     };
   }
 
-  if (status === 429) {
+  if (status === 429 || META_RATE_LIMIT_CODES.has(metaCode)) {
     return {
-      code: 'analytics.rate_limited',
+      code: ANALYTICS_RATE_LIMITED_CODE,
       isRetryable: true,
       message: `${label} analytics is temporarily rate limited.`,
-    };
-  }
-
-  if (status !== null && status >= 400 && status < 500) {
-    return {
-      code: 'analytics.collection_failed',
-      isRetryable: false,
-      message: `${label} analytics could not be collected.`,
     };
   }
 

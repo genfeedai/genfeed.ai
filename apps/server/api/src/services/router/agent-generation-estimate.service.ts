@@ -9,10 +9,15 @@ import { ModelCreditQuoteService } from '@api/collections/models/services/model-
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { getFalEndpointFromModelKey } from '@api/collections/models/utils/model-key.util';
 import { prepareFalVideoDispatch } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
+import {
+  type KleinGrants,
+  KleinPictureError,
+} from '@api/helpers/utils/credits/klein-reference.util';
 import { replicateUsageBounds } from '@api/helpers/utils/credits/replicate-usage.util';
 import { buildVideoQuoteSelectors } from '@api/helpers/utils/credits/video-quote-selectors.util';
 import { isImageToVideoRequest } from '@api/helpers/utils/generation-defaults/generation-defaults.util';
 import { FalSchemaFamily } from '@api/services/integrations/fal/services/fal-contract';
+import { readDurations } from '@api/services/integrations/provider-schema/provider-model-capabilities.util';
 import {
   hasProviderVideoDurationRule,
   normalizeProviderVideoDuration,
@@ -38,8 +43,8 @@ import {
 } from '@genfeedai/contracts/constants';
 import {
   type AgentGenerationQuote,
-  type AgentGenerationQuoteInput,
   AgentGenerationQuoteUnavailableReason,
+  type AgentGenerationQuoteInput as GenerationInput,
   type ModelBillableQuoteSnapshot,
 } from '@genfeedai/contracts/interfaces';
 import {
@@ -59,8 +64,21 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 
+// The HTTP controller binds these grants after checking the actor and active brand.
+type AgentGenerationQuoteInput = GenerationInput & {
+  kleinGrants?: KleinGrants;
+};
+
 const SEEDANCE_MODEL_PATTERN =
   /^(?:bytedance\/seedance-|fal-ai\/bytedance\/seedance\/)/;
+
+/** The longest clip a stored provider schema lists, or undefined when it lists none. */
+function longestSchemaDuration(schema: unknown): number | undefined {
+  const properties = isRecord(schema) ? schema.properties : undefined;
+  const duration = isRecord(properties) ? properties.duration : undefined;
+  const durations = isRecord(duration) ? readDurations(duration) : [];
+  return durations.length > 0 ? Math.max(...durations) : undefined;
+}
 
 /**
  * Server-side only, never taken from a request body: `isAllowlistSkipped`
@@ -541,6 +559,7 @@ export class AgentGenerationEstimateService {
         fluxSettingError,
       );
     const quote = await this.modelCreditQuote.quoteSnapshotByKey(modelKey, {
+      ...(input.kleinGrants ? { kleinGrants: input.kleinGrants } : {}),
       ...dimensions,
       organizationId: input.organizationId,
       provider,
@@ -640,6 +659,23 @@ export class AgentGenerationEstimateService {
           }),
         };
       const duration = input.duration ?? DEFAULT_AGENT_VIDEO_DURATION_SECONDS;
+      const endpoint = getFalEndpointFromModelKey(model.endpoint ?? modelKey);
+      const isStoredSeedance =
+        provider === 'fal' &&
+        SEEDANCE_MODEL_PATTERN.test(endpoint) &&
+        Boolean(model.providerSchemaFamily) &&
+        isRecord(model.providerInputSchema);
+      // Generation refuses this length, so the answer is the limit, not a
+      // missing price.
+      if (isStoredSeedance) {
+        const longest = longestSchemaDuration(model.providerInputSchema);
+        if (longest !== undefined && duration > longest)
+          throw new VideoLengthUnavailableException(
+            duration,
+            longest,
+            modelKey,
+          );
+      }
       let providerInput = await this.buildVideoProviderInput(modelKey, {
         ...dimensions,
         duration,
@@ -651,18 +687,11 @@ export class AgentGenerationEstimateService {
         references: input.referenceUrls,
         resolution: input.resolution,
       });
-      const endpoint = getFalEndpointFromModelKey(model.endpoint ?? modelKey);
       const prepareNative =
         modelKey === MODEL_KEYS.FAL_KLING_V4_5_PREVIEW ||
         modelKey === MODEL_KEYS.FAL_HEYGEN_VIDEO ||
         modelKey === MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH;
-      if (
-        provider === 'fal' &&
-        (prepareNative ||
-          (SEEDANCE_MODEL_PATTERN.test(endpoint) &&
-            model.providerSchemaFamily &&
-            isRecord(model.providerInputSchema)))
-      ) {
+      if (provider === 'fal' && (prepareNative || isStoredSeedance)) {
         try {
           providerInput = prepareFalVideoDispatch({
             ...dimensions,
@@ -770,7 +799,10 @@ export class AgentGenerationEstimateService {
         modelKey,
       );
     }
-    if (error instanceof VideoLengthUnavailableException) {
+    if (
+      error instanceof VideoLengthUnavailableException ||
+      error instanceof KleinPictureError
+    ) {
       return unavailableQuote(
         AgentGenerationQuoteUnavailableReason.MISSING_SETTING,
         modelKey,

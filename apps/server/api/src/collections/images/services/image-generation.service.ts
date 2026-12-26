@@ -310,11 +310,10 @@ export class ImageGenerationService {
     if (accepted) return accepted;
     const {
       brandReferences,
-      referenceIds,
-      referenceImageUrls,
       generationHarness,
       grantedAvatarOwners,
       personaId,
+      ...references
     } = await this.prepareImageGenerationInputs(
       user,
       createImageDto,
@@ -348,7 +347,7 @@ export class ImageGenerationService {
           generationHarness,
           grantedAvatarOwners,
           organizationId: user.organizationId,
-          referenceIds,
+          referenceIds: references.referenceIds,
           runReferences: runReferences ?? brandReferences,
           style,
           width,
@@ -373,8 +372,8 @@ export class ImageGenerationService {
         user,
         personaId,
         grantedAvatarOwners,
-        referenceIds,
-        referenceImageUrls,
+        referenceIds: references.referenceIds,
+        referenceImageUrls: references.referenceImageUrls,
         placeholderScope,
         style,
         width,
@@ -404,9 +403,8 @@ export class ImageGenerationService {
       personaId,
       promptBuilderBrand,
       promptData,
-      referenceIds,
-      referenceImageUrl: referenceImageUrls[0] || null,
-      referenceImageUrls,
+      ...references,
+      referenceImageUrl: references.referenceImageUrls[0] || null,
       request,
       style,
       user,
@@ -601,6 +599,7 @@ export class ImageGenerationService {
         context.request,
         onCreditsPrepared,
         context.compiledDispatch ?? context.providerInput,
+        context.kleinGrants,
       );
     } catch (error: unknown) {
       return this.imageGenerationProviderDispatchService.failPlaceholderBeforeDispatch(

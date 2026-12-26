@@ -5,9 +5,10 @@ export class VideoLengthUnavailableException extends BadRequestException {
   constructor(
     readonly requestedSeconds: number,
     readonly longestSeconds: number,
+    modelKey?: string,
   ) {
     super(
-      `The longest single clip available is ${longestSeconds} seconds, and ${requestedSeconds} seconds were requested. Ask for ${longestSeconds} seconds or less, or make the video from several clips.`,
+      `${modelKey ? `${modelKey} makes clips of up to` : 'The longest single clip available is'} ${longestSeconds} seconds, and ${requestedSeconds} seconds were requested. Ask for ${longestSeconds} seconds or less, or make the video from several clips.`,
     );
   }
 }

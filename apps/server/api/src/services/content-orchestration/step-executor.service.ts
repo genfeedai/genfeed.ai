@@ -1,3 +1,4 @@
+import { waitForReplicatePrediction } from '@api/collections/images/services/providers/replicate-prediction-waiter.util';
 import { CreateMusicDto } from '@api/collections/musics/dto/create-music.dto';
 import { MusicGenerationService } from '@api/collections/musics/services/music-generation.service';
 import type { MusicGenerationProvider } from '@api/collections/musics/services/music-generation.types';
@@ -21,6 +22,7 @@ import { ManagedInferenceRuntimeService } from '@api/services/integrations/manag
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { authorizeProviderMediaInput } from '@api/services/media-urls/provider-media-input.util';
+import { buildFlux2KleinInput } from '@api/services/prompt-builder/builders/replicate/flux-2-klein.builder';
 import {
   ActivitySource,
   ByokProvider,
@@ -136,6 +138,41 @@ export class StepExecutorService {
     const prompt = step.prompt ?? context.globalPrompt ?? '';
 
     switch (step.model) {
+      case ImageTaskModel.FLUX_2_KLEIN: {
+        const input = buildFlux2KleinInput(prompt, [], step.aspectRatio);
+        const model = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
+        const key = await this.byokService.resolveApiKey(
+          context.organizationId,
+          ByokProvider.REPLICATE,
+        );
+        return this.pipelineChargeService.chargeModel(
+          context,
+          {
+            description: 'Image generation',
+            model,
+            provider: ModelProvider.REPLICATE,
+            providerInput: input,
+            source: ActivitySource.IMAGE_GENERATION,
+            usesOwnKey: Boolean(key?.apiKey),
+          },
+          async () => {
+            const predictionId = await this.replicateService.runModel(
+              model,
+              input,
+              key?.apiKey,
+              undefined,
+              undefined,
+              false,
+            );
+            const [url] = await waitForReplicatePrediction(
+              this.replicateService,
+              { apiKeyOverride: key?.apiKey, predictionId, timeoutMs: 180_000 },
+            );
+            if (!url) throw new Error('Replicate returned no image.');
+            return { contentType: 'image/jpeg', url };
+          },
+        );
+      }
       case ImageTaskModel.FAL: {
         const { height, width } = resolveAgentGenerationDimensions(
           step.aspectRatio,

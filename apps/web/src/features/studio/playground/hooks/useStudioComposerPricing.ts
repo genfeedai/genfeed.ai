@@ -1,7 +1,11 @@
 'use client';
 
+import { useBrandId } from '@contexts/user/brand-context/brand-context';
 import { ModelCategory } from '@genfeedai/contracts';
-import { normalizeMusicSettings } from '@genfeedai/contracts/constants';
+import {
+  MODEL_KEYS,
+  normalizeMusicSettings,
+} from '@genfeedai/contracts/constants';
 import {
   AgentGenerationQuoteUnavailableReason,
   type IModel,
@@ -22,6 +26,7 @@ import type {
   PromptBarAttachedAsset,
   UseCrunGenerationQuoteReturn,
 } from '@genfeedai/props/studio/prompt-bar.props';
+import { EnvironmentService } from '@services/core/environment.service';
 import { useCallback, useState } from 'react';
 import { useStudioAvatarEstimate } from '@/features/studio/playground/hooks/useStudioAvatarEstimate';
 import { useStudioGenerationEstimate } from '@/features/studio/playground/hooks/useStudioGenerationEstimate';
@@ -94,6 +99,7 @@ export function useStudioComposerPricing({
   // Video starts as a draft (#7727); `null` means the user has not chosen yet,
   // so the default survives a model switch until they turn it off or on.
   const [draftChoice, setIsDraftMode] = useState<boolean | null>(null);
+  const brandId = useBrandId();
   const costPromptData = buildStudioPromptData({
     brandId: '',
     models,
@@ -150,7 +156,8 @@ export function useStudioComposerPricing({
           type,
         })
       : costPromptData;
-    return buildStudioGenerationQuoteRequest({
+    const modelKey = draftOverride?.modelKey ?? pinnedModelKey ?? quoteModelKey;
+    const request = buildStudioGenerationQuoteRequest({
       aspectRatio: quoteSettings.aspectRatio,
       duration: isOverridden ? quoteData.duration : quoteDuration,
       editSize: hasEditMask ? 'source' : quoteSettings.editSize,
@@ -160,19 +167,29 @@ export function useStudioComposerPricing({
             asset.role === (type === 'image-edit' ? 'editSource' : 'reference'),
         )
         .flatMap((asset) =>
-          asset.previewUrl &&
-          HTTP_PROTOCOL_PREFIX_PATTERN.test(asset.previewUrl)
-            ? [asset.previewUrl]
-            : [],
+          modelKey === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B &&
+          asset.ingredientId
+            ? [
+                `${EnvironmentService.ingredientsEndpoint}/images/${encodeURIComponent(asset.ingredientId)}`,
+              ]
+            : asset.previewUrl &&
+                HTTP_PROTOCOL_PREFIX_PATTERN.test(asset.previewUrl)
+              ? [asset.previewUrl]
+              : [],
         ),
       height: quoteData.height,
       isAudioEnabled: quoteData.isAudioEnabled,
-      modelKey: draftOverride?.modelKey ?? pinnedModelKey ?? quoteModelKey,
+      modelKey,
       outputs: quoteData.outputs,
       resolution: quoteData.resolution,
       type,
       width: quoteData.width,
     });
+    return request?.referenceUrls?.length &&
+      modelKey === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B &&
+      brandId
+      ? { ...request, brandId }
+      : request;
   };
   // The server quote admission charges; Studio never recalculates it.
   const serverEstimate = useStudioGenerationEstimate(
@@ -243,8 +260,13 @@ export function useStudioComposerPricing({
     refreshToken: retryCreditBackRefresh,
   });
   // Admission refuses these outright, so Generate waits instead of failing after submit.
-  // ERROR, loading, Auto and Crun never block.
+  // Klein needs a price ceiling before submission, even while the quote loads.
+  const isKlein =
+    type === 'image' &&
+    quoteModelKey === MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
   const isEstimateBlocking =
+    (isKlein &&
+      (estimate.status !== 'estimated' || estimate.credits === null)) ||
     (type === 'avatar' &&
       Boolean(settings.avatarSceneUrl) &&
       (estimate.status !== 'estimated' || estimate.credits === null)) ||
@@ -273,7 +295,7 @@ export function useStudioComposerPricing({
             kind: 'known',
           }
         : { kind: 'unpriced' }
-      : type === 'avatar'
+      : type === 'avatar' || isKlein
         ? estimate.status === 'estimated' && estimate.credits !== null
           ? {
               credits: estimate.credits,

@@ -1724,6 +1724,32 @@ describe('FLUX.3 submission and reusable native recipe', () => {
 describe('pinned Auto submission', () => {
   const pinned = 'black-forest-labs/flux-3-image';
 
+  it('sends the displayed Klein price with the actual image request', async () => {
+    const key = MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_2_KLEIN_4B;
+    mockImagesPost.mockResolvedValue({ pendingIngredientIds: ['klein'] });
+    const { result } = renderStudioGeneration({
+      type: 'image',
+      models: [makeModel(key)],
+      settings: {
+        ...getDefaultStudioPlaygroundSettings('image'),
+        modelKey: key,
+      },
+    });
+    await act(async () => {
+      expect(
+        await result.current.submit(
+          'A phone photo',
+          { imageReferenceIds: ['photo'] },
+          { maximumImageCredits: 4 },
+        ),
+      ).toBe(true);
+    });
+    expect(mockImagesPost.mock.calls[0]?.[0]).toMatchObject({
+      model: key,
+      maximumImageCredits: 4,
+      references: ['photo'],
+    });
+  });
   it('submits the model Auto was priced at instead of routing again', async () => {
     mockImagesPost.mockResolvedValue({ pendingIngredientIds: ['pinned'] });
     const { result } = renderStudioGeneration({

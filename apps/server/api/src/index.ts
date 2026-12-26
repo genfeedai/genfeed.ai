@@ -155,7 +155,6 @@ export {
   type ServerLinkedInTrendResolver,
   type ServerLogger,
   type ServerPostAnalytics,
-  type ServerPosts,
   type ServerPrisma,
   type ServerPublisherFactory,
   type ServerSocialAnalytics,

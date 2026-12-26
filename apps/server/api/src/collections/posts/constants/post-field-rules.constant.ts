@@ -37,6 +37,7 @@ export const POST_FIELD_RULES = {
   analyticsCollectionError: { material: false, writable: true },
   analyticsCollectionRequestedAt: { material: false, writable: true },
   analyticsCollectionState: { material: false, writable: true },
+  analyticsFailureCount: { material: false, writable: false },
   analyticsNextCollectAt: { material: false, writable: true },
   brandId: { material: true, writable: true },
   brandedReceiptId: { material: false, writable: true },

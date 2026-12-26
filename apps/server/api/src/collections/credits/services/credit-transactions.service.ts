@@ -7,6 +7,7 @@ import { CreditBalanceService } from '@api/collections/credits/services/credit-b
 import {
   CREDIT_USAGE_AMOUNT_SQL,
   CREDIT_USAGE_FILTER_SQL,
+  creditBrandLimitWhere,
 } from '@api/collections/credits/services/credit-usage.util';
 import { paidCreditGrantWhere } from '@api/collections/credits/services/never-paid-state.util';
 import { strategyBudgetMetadata } from '@api/collections/credits/services/strategy-budget-attribution.context';
@@ -313,6 +314,7 @@ export class CreditTransactionsService extends BaseService<
               ],
             }
           : {}),
+        ...creditBrandLimitWhere(),
       };
       const results = await this.delegate.findMany({
         orderBy: { createdAt: 'desc' },

@@ -1,5 +1,8 @@
 import { BaseEntity } from '@genfeedai/client/models/base/base-entity.model';
-import type { SocialSourcePlatform } from '@genfeedai/contracts';
+import type {
+  SocialSourcePlatform,
+  SourcePostKind,
+} from '@genfeedai/contracts';
 import type {
   ISourcePost,
   SourcePostMetrics,
@@ -13,6 +16,9 @@ export class SourcePost extends BaseEntity implements ISourcePost {
   declare public platform: SocialSourcePlatform | string;
   declare public externalId: string;
   declare public contentType: string;
+  declare public kind?: `${SourcePostKind}` | null;
+  declare public inReplyToExternalId?: string | null;
+  declare public quotedExternalId?: string | null;
   declare public text?: string | null;
   declare public authorId?: string | null;
   declare public authorHandle?: string | null;

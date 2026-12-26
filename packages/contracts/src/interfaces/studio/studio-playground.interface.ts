@@ -399,6 +399,8 @@ export type StudioGenerateDraftSaveStatus =
  * admission charges; `unavailableReason` is that quote's code when it declined.
  */
 export interface StudioSubmitOptions {
+  /** The image price displayed before Generate. Admission rejects a higher charge. */
+  maximumImageCredits?: number;
   /**
    * Submit the cheap preview of a video instead of the full render: the
    * model's draft sibling, lowest resolution, shortest length and no audio.
