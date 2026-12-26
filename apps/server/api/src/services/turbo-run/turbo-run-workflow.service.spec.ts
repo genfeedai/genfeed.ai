@@ -12,7 +12,12 @@ import {
   TURBO_RUN_ACTION_IDS,
   TURBO_RUN_WORKFLOW_ID,
 } from '@api/services/turbo-run/turbo-run-workflow-definition';
+import { getActionDefinition } from '@genfeedai/actions';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
+import {
+  type ActionContractJsonSchema,
+  compileActionContract,
+} from '@genfeedai/workflows/engine';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -241,7 +246,6 @@ describe('TurboRunWorkflowService', () => {
 
   it('rebuilds the thread stream from job data and processes with it', async () => {
     await expect(run(TURBO_RUN_ACTION_IDS.PROCESS)).resolves.toEqual({
-      completed: 2,
       ownedElsewhere: false,
     });
 
@@ -272,6 +276,30 @@ describe('TurboRunWorkflowService', () => {
         turboRunId: 'run-1',
       },
     ]);
+  });
+
+  it('keeps a finished run’s summary out of the action result', async () => {
+    // The shape a real summary carries, including keys no contract declares.
+    processOutcome = {
+      completedCount: 1,
+      id: 'run-1',
+      items: [{ gateReasons: [], id: 'item-1', postTotalSaves: 0 }],
+      learningSignals: undefined,
+    };
+
+    const output = await run(TURBO_RUN_ACTION_IDS.PROCESS);
+
+    const action = getActionDefinition(TURBO_RUN_ACTION_IDS.PROCESS);
+    if (!action) throw new Error('Missing turbo process action');
+    compileActionContract(TURBO_RUN_ACTION_IDS.PROCESS, {
+      inputSchema: action.inputSchema as ActionContractJsonSchema,
+      outputSchema: action.outputSchema as ActionContractJsonSchema,
+    }).validateOutput(output, {
+      nodeId: 'process-run',
+      runId: 'run-1',
+      workflowId: TURBO_RUN_WORKFLOW_ID,
+      workflowVersionId: 'version-1',
+    });
   });
 
   it('yields to the worker that already owns the run instead of failing the run', async () => {
