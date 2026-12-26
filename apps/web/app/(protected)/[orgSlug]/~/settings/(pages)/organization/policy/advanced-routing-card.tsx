@@ -1,12 +1,13 @@
 import { formatCreditCostEstimate } from '@genfeedai/contracts/constants';
+import ModelSelectItem from '@ui/models/ModelSelectItem';
+import ModelSelectValue from '@ui/models/ModelSelectValue';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
-} from '@ui/primitives';
-import { InlineMessage } from '@ui/primitives/inline-message';
+} from '@ui/primitives/select';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { Switch } from '@ui/primitives/switch';
 import SettingsRow from '@ui/settings/SettingsRow';
@@ -73,7 +74,7 @@ function ModelOverridePicker({
         onValueChange={handleValueChange}
       >
         <SelectTrigger className="w-full mt-2">
-          <SelectValue />
+          <ModelSelectValue modelKey={override} />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={AUTO_MODEL_SELECT_VALUE}>
@@ -85,9 +86,9 @@ function ModelOverridePicker({
             </SelectItem>
           ) : null}
           {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
+            <ModelSelectItem key={option.value} value={option.value}>
               {renderOptionLabel ? renderOptionLabel(option) : option.label}
-            </SelectItem>
+            </ModelSelectItem>
           ))}
         </SelectContent>
       </Select>

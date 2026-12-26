@@ -190,6 +190,17 @@ describe('AgentProfilePlatformOverrideFields', () => {
     ).toEqual(['Auto', 'Opus']);
   });
 
+  it('names the saved model beside its logo before the list opens', () => {
+    renderFields({
+      override: { ...override, defaultModel: 'anthropic/claude-opus-5' },
+    });
+
+    const control = screen.getByRole('combobox', { name: /model override/i });
+    expect(control).toHaveTextContent('Opus');
+    // The logo and the chevron.
+    expect(control.querySelectorAll('svg')).toHaveLength(2);
+  });
+
   it('disables the override controls when isDisabled is set', () => {
     renderFields({ isDisabled: true });
 

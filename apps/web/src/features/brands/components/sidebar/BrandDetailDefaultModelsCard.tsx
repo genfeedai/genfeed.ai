@@ -15,7 +15,6 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from '@ui/primitives/select';
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
@@ -24,6 +23,7 @@ import { useCallback, useState } from 'react';
 import { ModelBrowserModal } from '@/components/models/ModelBrowserModal';
 import RetiredModelAlert from '@/components/models/RetiredModelAlert';
 import DefaultModelSelectItems from '@/features/models/components/models/DefaultModelSelectItems';
+import DefaultModelSelectValue from '@/features/models/components/models/DefaultModelSelectValue';
 import {
   MEDIA_MODEL_CATEGORIES,
   MEDIA_MODEL_ROWS,
@@ -170,9 +170,10 @@ export default function BrandDetailDefaultModelsCard({
                 value={brandValue || INHERIT_VALUE}
               >
                 <SelectTrigger id={id} className="w-full">
-                  <SelectValue>
-                    {brandValue ? getSavedLabel(scope, brandValue) : undefined}
-                  </SelectValue>
+                  <DefaultModelSelectValue
+                    {...scope}
+                    savedKey={brandValue ?? ''}
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={INHERIT_VALUE}>

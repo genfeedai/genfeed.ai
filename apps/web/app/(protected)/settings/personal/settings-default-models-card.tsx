@@ -6,7 +6,6 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from '@ui/primitives/select';
 import { Switch } from '@ui/primitives/switch';
 import SettingsRow from '@ui/settings/SettingsRow';
@@ -14,13 +13,13 @@ import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import { PERSONAL_SETTINGS_ANCHOR } from '@/config/personal-settings-anchor';
 import DefaultModelSelectItems from '@/features/models/components/models/DefaultModelSelectItems';
+import DefaultModelSelectValue from '@/features/models/components/models/DefaultModelSelectValue';
 import {
   MEDIA_MODEL_CATEGORIES,
   MEDIA_MODEL_ROWS,
   modelsForDefaultRow,
   WRITING_MODEL_ROWS,
 } from '@/features/models/constants/default-model-rows';
-import { useDefaultModelChoices } from '@/features/models/hooks/useDefaultModelChoices';
 import { useEnabledTextModelOptions } from '@/features/models/hooks/useEnabledTextModelOptions';
 import { useRetiredModels } from '@/features/models/hooks/useRetiredModels';
 import type { SettingsDefaultModelsCardProps } from '@/features/settings/props/settings-default-models-card.props';
@@ -45,7 +44,6 @@ export default function SettingsDefaultModelsCard({
   );
   const { models } = useWorkflowModelCatalog(MEDIA_MODEL_CATEGORIES);
   const { getRetiredModel } = useRetiredModels();
-  const { getSavedLabel } = useDefaultModelChoices();
 
   const rows = [
     ...WRITING_MODEL_ROWS.map((row) => ({
@@ -109,12 +107,12 @@ export default function SettingsDefaultModelsCard({
               value={savedKey || INHERIT_VALUE}
             >
               <SelectTrigger id={id} className="w-full">
-                <SelectValue>
-                  {getSavedLabel(
-                    { field, models: rowModels, options },
-                    savedKey,
-                  )}
-                </SelectValue>
+                <DefaultModelSelectValue
+                  field={field}
+                  models={rowModels}
+                  options={options}
+                  savedKey={savedKey}
+                />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={INHERIT_VALUE}>
