@@ -62,6 +62,7 @@ import {
   isAgentStoryboardTool,
 } from '@api/services/agent-orchestrator/tools/agent-storyboard-tool-handler.service';
 import { AgentThreadToolHandler } from '@api/services/agent-orchestrator/tools/agent-thread-tool-handler.service';
+import { runWithinMemberBrands } from '@api/services/agent-orchestrator/tools/agent-tool-analytics-scope.util';
 import { moveUndeclaredBrandArgument } from '@api/services/agent-orchestrator/tools/agent-tool-brand-argument.util';
 import {
   assertToolBrandAccess,
@@ -75,7 +76,6 @@ import {
   describeToolFailureForLog,
   isDeliberateToolRejection,
 } from '@api/services/agent-orchestrator/tools/agent-tool-failure.util';
-import { runWithinMemberBrands } from '@api/services/agent-orchestrator/tools/agent-tool-member-brands.util';
 import { isMemberConfirmedInThread } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-approval.util';
 import { AgentToolMutationAuthorizationService } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-authorization.service';
 import {

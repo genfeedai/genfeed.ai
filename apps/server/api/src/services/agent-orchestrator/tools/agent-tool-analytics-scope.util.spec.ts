@@ -1,5 +1,5 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
-import { runWithinMemberBrands } from '@api/services/agent-orchestrator/tools/agent-tool-member-brands.util';
+import { runWithinMemberBrands } from '@api/services/agent-orchestrator/tools/agent-tool-analytics-scope.util';
 import type { CuratedActionName } from '@genfeedai/actions';
 import { MemberRole } from '@genfeedai/contracts';
 import {

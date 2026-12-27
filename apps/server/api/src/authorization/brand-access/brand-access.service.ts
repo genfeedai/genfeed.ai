@@ -202,8 +202,8 @@ export class BrandAccessService {
   /**
    * The brands to hold an actor's request to, undefined for no limit. The one
    * place that decides what somebody without a brand gets: analytics and
-   * publishing refuse them, content leaves them as they are. A limited key that
-   * shares no brand with its member is refused everywhere.
+   * publishing refuse them, content holds them only to their key's own limit. A
+   * member who has brands is refused with a key that shares none of them.
    */
   async assignedBrandIds(
     actor: BrandAccessActor,
