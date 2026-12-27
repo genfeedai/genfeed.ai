@@ -192,7 +192,7 @@ describe('resolveGenerationBrandIdForCaller', () => {
             organizationId,
           },
         }),
-      ).rejects.toThrow(new BadRequestException('no api key default brand'));
+      ).rejects.toThrow('Brand not found');
     });
 
     it("falls back to the key owner's member currentBrandId when the key has no valid default brand", async () => {
