@@ -1,9 +1,9 @@
 import type { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import { BillingPayerService } from '@api/collections/billing-accounts/services/billing-payer.service';
 import type { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { CheckoutCustomerService } from '@api/services/integrations/stripe/services/checkout-customer.service';
 import type { OrganizationBillingAccountService } from '@api/services/integrations/stripe/services/organization-billing-account.service';
-import { BillingAccountMemberRole } from '@genfeedai/contracts';
 import type { ISubscriptionsService } from '@genfeedai/contracts/interfaces/billing';
 import { ForbiddenException } from '@nestjs/common';
 
@@ -11,17 +11,20 @@ const ORGANIZATION = { id: 'org-1', label: 'Acme' };
 
 function setup({
   organization = ORGANIZATION,
-  role = BillingAccountMemberRole.ADMINISTRATOR,
+  isBillingAdministrator = true,
+  mayPay = true,
   subscription = null,
 }: {
   organization?: typeof ORGANIZATION | null;
-  role?: BillingAccountMemberRole;
+  isBillingAdministrator?: boolean;
+  mayPay?: boolean;
   subscription?: {
     customerId: string;
     id: string;
     stripeCustomerId: string;
   } | null;
 } = {}) {
+  const billingAccounts: Record<string, unknown>[] = [];
   const provisioned: Record<string, unknown>[] = [];
   const subscriptions: Record<string, unknown>[] = subscription
     ? [subscription]
@@ -59,21 +62,19 @@ function setup({
       },
     } as unknown as OrganizationBillingAccountService,
     {
-      ensureForOrganization: async () => undefined,
-      requireRole: async (
-        _accountId: string,
-        _userId: string,
-        required: BillingAccountMemberRole,
-      ) => {
-        if (role !== required) {
-          throw new ForbiddenException();
-        }
-      },
+      ensureForOrganization: async (input: Record<string, unknown>) =>
+        billingAccounts.push(input),
       resolveForOrganization: async () => ({ id: 'account-1' }),
     } as unknown as BillingAccountsService,
+    {
+      canAdminister: async () => isBillingAdministrator,
+      requirePayer: async () => {
+        if (!mayPay) throw new ForbiddenException();
+      },
+    } as unknown as BillingPayerService,
   );
 
-  return { provisioned, service, subscriptions };
+  return { billingAccounts, provisioned, service, subscriptions };
 }
 
 describe('CheckoutCustomerService', () => {
@@ -81,11 +82,14 @@ describe('CheckoutCustomerService', () => {
     const { provisioned, service, subscriptions } = setup();
 
     await expect(
-      service.resolveStripeCustomerId({
+      service.resolveCustomer({
         organizationId: 'org-1',
         userId: 'user-1',
       }),
-    ).resolves.toBe('cus_1');
+    ).resolves.toEqual({
+      canManageBilling: true,
+      stripeCustomerId: 'cus_1',
+    });
 
     expect(provisioned).toEqual([
       expect.objectContaining({
@@ -111,7 +115,7 @@ describe('CheckoutCustomerService', () => {
       },
     });
 
-    await service.resolveStripeCustomerId({
+    await service.resolveCustomer({
       billingEmail: 'owner@example.com',
       organizationId: 'org-1',
       userId: 'user-1',
@@ -125,17 +129,26 @@ describe('CheckoutCustomerService', () => {
     ]);
   });
 
+  it('leaves the saved cards alone for a payer without a billing role', async () => {
+    const { service } = setup({ isBillingAdministrator: false });
+
+    await expect(
+      service.resolveCustomer({ organizationId: 'org-1', userId: 'admin-1' }),
+    ).resolves.toMatchObject({ canManageBilling: false });
+  });
+
   it('creates nothing for a person who may not pay for the organization', async () => {
-    const { provisioned, service, subscriptions } = setup({
-      role: BillingAccountMemberRole.VIEWER,
+    const { billingAccounts, provisioned, service, subscriptions } = setup({
+      mayPay: false,
     });
 
     await expect(
-      service.resolveStripeCustomerId({
+      service.resolveCustomer({
         organizationId: 'org-1',
         userId: 'user-2',
       }),
     ).rejects.toThrow(ForbiddenException);
+    expect(billingAccounts).toEqual([]);
     expect(provisioned).toEqual([]);
     expect(subscriptions).toEqual([]);
   });
@@ -144,7 +157,7 @@ describe('CheckoutCustomerService', () => {
     const { provisioned, service } = setup({ organization: null });
 
     await expect(
-      service.resolveStripeCustomerId({
+      service.resolveCustomer({
         organizationId: 'org-404',
         userId: 'user-1',
       }),

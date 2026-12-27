@@ -922,7 +922,11 @@
       "updatedAt": "Mis à jour le"
     }
   },
+  "buyerOnly": {
+    "askOwner": "Un propriétaire ou un administrateur peut le faire."
+  },
   "creditsStatus": {
+    "askOwner": "Demandez à un propriétaire ou à un administrateur",
     "buyCredits": "Acheter des crédits",
     "lowLabel": "Utilisation bientôt épuisée",
     "lowMessage": "Rechargez pour que vos générations et automatisations ne soient pas bloquées.",

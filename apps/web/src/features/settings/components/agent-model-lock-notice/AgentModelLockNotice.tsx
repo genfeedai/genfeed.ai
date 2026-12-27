@@ -2,6 +2,7 @@
 
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Lock } from 'lucide-react';
 import Link from 'next/link';
@@ -32,12 +33,14 @@ export default function AgentModelLockNotice({
         {translate.rich('freePlan', {
           model: lockedModelLabel,
           upgrade: (chunks) => (
-            <Link
-              className="font-medium text-foreground underline underline-offset-2"
-              href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}
-            >
-              {chunks}
-            </Link>
+            <BuyerOnly fallback={chunks}>
+              <Link
+                className="font-medium text-foreground underline underline-offset-2"
+                href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}
+              >
+                {chunks}
+              </Link>
+            </BuyerOnly>
           ),
         })}
       </AlertDescription>
