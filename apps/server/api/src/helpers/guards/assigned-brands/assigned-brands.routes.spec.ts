@@ -56,29 +56,56 @@ import { ListeningTopicsController } from '@api/collections/listening-topics/con
 import { McpApprovalsController } from '@api/collections/mcp-approvals/controllers/mcp-approvals.controller';
 import { InvitationsController } from '@api/collections/members/controllers/invitations.controller';
 import { MembersController } from '@api/collections/members/controllers/members.controller';
+import { MonitoredAccountsController } from '@api/collections/monitored-accounts/controllers/monitored-accounts.controller';
 import { MoodBoardsController } from '@api/collections/mood-boards/controllers/mood-boards.controller';
+import { NewsDraftsController } from '@api/collections/news-radar/controllers/news-drafts.controller';
+import { NewsRadarController } from '@api/collections/news-radar/controllers/news-radar.controller';
+import { NewsletterSendsController } from '@api/collections/newsletter-sends/controllers/newsletter-sends.controller';
+import { NewsletterSettingsController } from '@api/collections/newsletter-sends/controllers/newsletter-settings.controller';
+import { OptimizersController } from '@api/collections/optimizers/controllers/optimizers.controller';
 import { OrganizationsController } from '@api/collections/organizations/controllers/organizations.controller';
 import { OrganizationsLogoController } from '@api/collections/organizations/controllers/organizations-logo.controller';
 import { OrganizationsMembersController } from '@api/collections/organizations/controllers/organizations-members.controller';
 import { OrganizationsOperationsController } from '@api/collections/organizations/controllers/organizations-operations.controller';
 import { OrganizationsSettingsController } from '@api/collections/organizations/controllers/organizations-settings.controller';
+import { BreakoutResponsesController } from '@api/collections/outliers/controllers/breakout-responses.controller';
 import { OutreachCampaignTargetsController } from '@api/collections/outreach-campaigns/controllers/outreach-campaign-targets.controller';
+import { ProfilesController } from '@api/collections/profiles/controllers/profiles.controller';
+import { ProjectsController } from '@api/collections/projects/controllers/projects.controller';
+import { PublishApprovalsController } from '@api/collections/publish-approvals/controllers/publish-approvals.controller';
 import { PublishingSetupController } from '@api/collections/publishing-setup/controllers/publishing-setup.controller';
+import { ReplyBotConfigsController } from '@api/collections/reply-bot-configs/controllers/reply-bot-configs.controller';
+import { ReviewInboxController } from '@api/collections/review-inbox/controllers/review-inbox.controller';
+import { RssSourcesController } from '@api/collections/rss-sources/controllers/rss-sources.controller';
+import { ScheduledConversationsController } from '@api/collections/scheduled-conversations/controllers/scheduled-conversations.controller';
 import { SchedulesController } from '@api/collections/schedules/controllers/schedules.controller';
 import { SkillLibraryController } from '@api/collections/skills/controllers/skill-library.controller';
 import { SkillPackageImportController } from '@api/collections/skills/controllers/skill-package-import.controller';
 import { SkillsController } from '@api/collections/skills/controllers/skills.controller';
+import { SocialInboxController } from '@api/collections/social-inbox/controllers/social-inbox.controller';
+import { SocialInboxSyncController } from '@api/collections/social-inbox/controllers/social-inbox-sync.controller';
+import { SocialSourcesController } from '@api/collections/social-sources/controllers/social-sources.controller';
 import { SourcePostsController } from '@api/collections/source-posts/controllers/source-posts.controller';
 import { SpeechController } from '@api/collections/speech/controllers/speech.controller';
+import { StudioGenerateDraftsController } from '@api/collections/studio-generate-drafts/controllers/studio-generate-drafts.controller';
 import { StudioLooksController } from '@api/collections/studio-looks/controllers/studio-looks.controller';
 import { SubscriptionsController } from '@api/collections/subscriptions/controllers/subscriptions.controller';
+import { TaskCommentsController } from '@api/collections/task-comments/controllers/task-comments.controller';
+import { IngredientReviewRequestsController } from '@api/collections/tasks/controllers/ingredient-review-requests.controller';
+import { TasksController } from '@api/collections/tasks/controllers/tasks.controller';
+import { TasksPlanningController } from '@api/collections/tasks/controllers/tasks-planning.controller';
+import { WorkspaceInboxReadController } from '@api/collections/tasks/controllers/workspace-inbox-read.controller';
+import { TemplatesController } from '@api/collections/templates/controllers/templates.controller';
 import { TrendsController } from '@api/collections/trends/controllers/trends.controller';
 import { TrendsAnalyticsController } from '@api/collections/trends/controllers/trends-analytics.controller';
 import { TrendsDiscoveryController } from '@api/collections/trends/controllers/trends-discovery.controller';
+import { TurboProjectsController } from '@api/collections/turbo-projects/controllers/turbo-projects.controller';
 import { UsersController } from '@api/collections/users/controllers/users.controller';
 import { UsersNotificationInboxController } from '@api/collections/users/controllers/users-notification-inbox.controller';
 import { UsersNotificationPreferencesController } from '@api/collections/users/controllers/users-notification-preferences.controller';
 import { UsersRelationshipsController } from '@api/collections/users/controllers/users-relationships.controller';
+import { VisualProjectsController } from '@api/collections/visual-projects/controllers/visual-projects.controller';
+import { VotesController } from '@api/collections/votes/controllers/votes.controller';
 import { WorkflowExecutionOutputsController } from '@api/collections/workflow-executions/controllers/workflow-execution-outputs.controller';
 import { WorkflowExecutionsController } from '@api/collections/workflow-executions/controllers/workflow-executions.controller';
 import { WorkflowBatchController } from '@api/collections/workflows/controllers/workflow-batch.controller';
@@ -88,21 +115,33 @@ import { WorkflowExecutionController } from '@api/collections/workflows/controll
 import { WorkflowMarketplaceController } from '@api/collections/workflows/controllers/workflow-marketplace.controller';
 import { WorkflowWebhookManagementController } from '@api/collections/workflows/controllers/workflow-webhook-management.controller';
 import { AdsResearchController } from '@api/endpoints/ads-research/ads-research.controller';
+import { AiActionsController } from '@api/endpoints/ai-actions/ai-actions.controller';
 import { OnboardingController } from '@api/endpoints/onboarding/onboarding.controller';
 import { ResearchScansController } from '@api/endpoints/research-scans/research-scans.controller';
+import { HookRemixController } from '@api/endpoints/v1/hook-remix/hook-remix.controller';
+import { MarketplaceInstallController } from '@api/marketplace-integration/marketplace-install.controller';
 import { MarketplacePurchaseController } from '@api/marketplace-integration/marketplace-purchase.controller';
+import { AdsGatewayWriteController } from '@api/services/ads-gateway/ads-gateway-write.controller';
 import { AgentBrandContextController } from '@api/services/agent-orchestrator/agent-brand-context.controller';
 import { AgentPublishApprovalController } from '@api/services/agent-orchestrator/agent-publish-approval.controller';
 import { AgentStudioHandoffController } from '@api/services/agent-orchestrator/agent-studio-handoff.controller';
 import { AgentThreadRuntimeController } from '@api/services/agent-threading/controllers/agent-thread-runtime.controller';
 import { BotAccountLinksController } from '@api/services/bot-account-links/bot-account-links.controller';
 import { BrandOsExportController } from '@api/services/brand-os-export/brand-os-export.controller';
+import { ContentGatewayController } from '@api/services/content-gateway/content-gateway.controller';
+import { ExpertPathController } from '@api/services/expert-path/expert-path.controller';
+import { GenerationHarnessController } from '@api/services/harness/generation-harness.controller';
 import { ArgilController } from '@api/services/integrations/argil/controllers/argil.controller';
 import { HedraController } from '@api/services/integrations/hedra/controllers/hedra.controller';
 import { HeyGenController } from '@api/services/integrations/heygen/controllers/heygen.controller';
 import { OpusProController } from '@api/services/integrations/opuspro/controllers/opuspro.controller';
 import { MediaDeliveryController } from '@api/services/media-urls/media-delivery.controller';
 import { RouterController } from '@api/services/router/router.controller';
+import { SyncController } from '@api/services/sync/sync.controller';
+import { TurboContentController } from '@api/services/turbo-content/turbo-content.controller';
+import { TurboRunController } from '@api/services/turbo-run/turbo-run.controller';
+import { PresignedUploadController } from '@api/services/uploads/presigned-upload.controller';
+import { VideoRecipesController } from '@api/services/video-recipes/video-recipes.controller';
 import { SkillDownloadController } from '@api/skills-pro/controllers/skill-download.controller';
 import { AgentWorkflowsController } from '@api/workflows/agent-workflows.controller';
 /**
@@ -941,6 +980,198 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [RouterController, 'selectModel'],
   [RouterController, 'estimateGenerationCredits'],
   [MarketplacePurchaseController, 'payWithCredits'],
+  [MonitoredAccountsController, 'findOne'],
+  [MonitoredAccountsController, 'validateTwitterUsername'],
+  [NewsDraftsController, 'draftPost'],
+  [NewsDraftsController, 'draftArticle'],
+  [NewsDraftsController, 'draftImage'],
+  [NewsRadarController, 'getNewsRadar'],
+  [NewsletterSendsController, 'create'],
+  [NewsletterSendsController, 'preview'],
+  [NewsletterSendsController, 'sendTest'],
+  [NewsletterSendsController, 'list'],
+  [NewsletterSendsController, 'control'],
+  [NewsletterSettingsController, 'get'],
+  [NewsletterSettingsController, 'update'],
+  [NewsletterSettingsController, 'getUsage'],
+  [OptimizersController, 'analyzeContent'],
+  [OptimizersController, 'optimizeContent'],
+  [OptimizersController, 'suggestHashtags'],
+  [OptimizersController, 'generateVariants'],
+  [OptimizersController, 'generatePrompts'],
+  [OptimizersController, 'getBestPostingTimes'],
+  [OptimizersController, 'getOptimizationHistory'],
+  [BreakoutResponsesController, 'list'],
+  [BreakoutResponsesController, 'detail'],
+  [ProfilesController, 'create'],
+  [ProfilesController, 'findAll'],
+  [ProfilesController, 'findOne'],
+  [ProfilesController, 'update'],
+  [ProfilesController, 'remove'],
+  [ProfilesController, 'applyProfile'],
+  [ProfilesController, 'analyzeTone'],
+  [ProfilesController, 'generateFromExamples'],
+  [PublishApprovalsController, 'create'],
+  [ReplyBotConfigsController, 'ensureAuthorResponder'],
+  [ReplyBotConfigsController, 'getAuthorReplyInbox'],
+  [ReplyBotConfigsController, 'draftAuthorReply'],
+  [ReplyBotConfigsController, 'sendAuthorReply'],
+  [ReplyBotConfigsController, 'schedulePostWatch'],
+  [ReplyBotConfigsController, 'discoverReplyTargets'],
+  [ReplyBotConfigsController, 'addReplyTarget'],
+  [ReplyBotConfigsController, 'listReplyTargets'],
+  [ReplyBotConfigsController, 'removeReplyTarget'],
+  [ReplyBotConfigsController, 'testReplyGeneration'],
+  [ReplyBotConfigsController, 'triggerPolling'],
+  [ReplyBotConfigsController, 'findOne'],
+  [ReviewInboxController, 'list'],
+  [ReviewInboxController, 'listHistory'],
+  [ReviewInboxController, 'getBatch'],
+  [ReviewInboxController, 'decide'],
+  [ReviewInboxController, 'decideMany'],
+  [RssSourcesController, 'findAll'],
+  [RssSourcesController, 'create'],
+  [RssSourcesController, 'findOne'],
+  [RssSourcesController, 'update'],
+  [RssSourcesController, 'remove'],
+  [RssSourcesController, 'poll'],
+  [ScheduledConversationsController, 'findAll'],
+  [ScheduledConversationsController, 'findOne'],
+  [ScheduledConversationsController, 'create'],
+  [ScheduledConversationsController, 'update'],
+  [ScheduledConversationsController, 'remove'],
+  [ScheduledConversationsController, 'runNow'],
+  [SocialInboxSyncController, 'syncYoutubeComments'],
+  [SocialInboxSyncController, 'syncFacebookComments'],
+  [SocialInboxSyncController, 'syncThreadsReplies'],
+  [SocialInboxSyncController, 'syncInstagramComments'],
+  [SocialInboxSyncController, 'syncInstagramDms'],
+  [SocialInboxSyncController, 'syncXComments'],
+  [SocialInboxSyncController, 'syncXDms'],
+  [SocialInboxSyncController, 'syncLinkedInComments'],
+  [SocialInboxSyncController, 'syncLinkedInDms'],
+  [SocialInboxController, 'listConversations'],
+  [SocialInboxController, 'countUnreadConversations'],
+  [SocialInboxController, 'markAllConversationsRead'],
+  [SocialInboxController, 'getConversation'],
+  [SocialInboxController, 'listMessages'],
+  [SocialInboxController, 'markConversationRead'],
+  [SocialInboxController, 'suggestedReply'],
+  [SocialInboxController, 'createDraft'],
+  [SocialInboxController, 'updateDraft'],
+  [SocialInboxController, 'postReply'],
+  [SocialInboxController, 'sendDm'],
+  [SocialInboxController, 'updateConversation'],
+  [SocialSourcesController, 'getFeed'],
+  [SocialSourcesController, 'validate'],
+  [SocialSourcesController, 'importPost'],
+  [SocialSourcesController, 'syncBrand'],
+  [SocialSourcesController, 'findAll'],
+  [SocialSourcesController, 'create'],
+  [SocialSourcesController, 'findOne'],
+  [SocialSourcesController, 'update'],
+  [SocialSourcesController, 'remove'],
+  [SocialSourcesController, 'scheduleHistoryImport'],
+  [SocialSourcesController, 'syncOne'],
+  [StudioGenerateDraftsController, 'findCurrent'],
+  [StudioGenerateDraftsController, 'upsertCurrent'],
+  [TaskCommentsController, 'findAll'],
+  [TaskCommentsController, 'create'],
+  [TaskCommentsController, 'remove'],
+  [IngredientReviewRequestsController, 'list'],
+  [IngredientReviewRequestsController, 'candidates'],
+  [IngredientReviewRequestsController, 'create'],
+  [TasksPlanningController, 'openPlanThread'],
+  [TasksPlanningController, 'createChildren'],
+  [TasksController, 'create'],
+  [TasksController, 'findOne'],
+  [TasksController, 'patch'],
+  [TasksController, 'findByIdentifier'],
+  [TasksController, 'findChildren'],
+  [TasksController, 'setOutputKept'],
+  [TasksController, 'trashOutput'],
+  [TasksController, 'checkout'],
+  [TasksController, 'release'],
+  [WorkspaceInboxReadController, 'list'],
+  [WorkspaceInboxReadController, 'read'],
+  [WorkspaceInboxReadController, 'readAll'],
+  [TemplatesController, 'create'],
+  [TemplatesController, 'findAll'],
+  [TemplatesController, 'findOne'],
+  [TemplatesController, 'update'],
+  [TemplatesController, 'remove'],
+  [TemplatesController, 'useTemplate'],
+  [TemplatesController, 'suggestTemplates'],
+  [ProjectsController, 'create'],
+  [ProjectsController, 'patch'],
+  [TurboProjectsController, 'findAll'],
+  [TurboProjectsController, 'create'],
+  [TurboProjectsController, 'findOne'],
+  [TurboProjectsController, 'update'],
+  [TurboProjectsController, 'remove'],
+  [TurboProjectsController, 'addItems'],
+  [TurboProjectsController, 'updateItem'],
+  [TurboProjectsController, 'removeItem'],
+  [TurboProjectsController, 'generateIdeas'],
+  [TurboProjectsController, 'quote'],
+  [TurboProjectsController, 'start'],
+  [TurboProjectsController, 'retryItem'],
+  [TurboProjectsController, 'review'],
+  [TurboProjectsController, 'schedule'],
+  [VisualProjectsController, 'catalog'],
+  [VisualProjectsController, 'quote'],
+  [VisualProjectsController, 'list'],
+  [VisualProjectsController, 'create'],
+  [VisualProjectsController, 'get'],
+  [VisualProjectsController, 'revise'],
+  [VisualProjectsController, 'export'],
+  [VisualProjectsController, 'cancel'],
+  [VisualProjectsController, 'retry'],
+  [VisualProjectsController, 'source'],
+  [VotesController, 'create'],
+  [VotesController, 'remove'],
+  [AiActionsController, 'execute'],
+  [HookRemixController, 'createHookRemix'],
+  [HookRemixController, 'createBatchHookRemix'],
+  [HookRemixController, 'getJob'],
+  [MarketplaceInstallController, 'install'],
+  [AdsGatewayWriteController, 'createCampaign'],
+  [AdsGatewayWriteController, 'updateCampaign'],
+  [AdsGatewayWriteController, 'createAdSet'],
+  [AdsGatewayWriteController, 'createAd'],
+  [AdsGatewayWriteController, 'updateAdSet'],
+  [AdsGatewayWriteController, 'updateAd'],
+  [AdsGatewayWriteController, 'getMetaDraftDefaults'],
+  [AdsGatewayWriteController, 'createMetaDraft'],
+  [ContentGatewayController, 'routeSignal'],
+  [ContentGatewayController, 'executeSkill'],
+  [ExpertPathController, 'getStatus'],
+  [ExpertPathController, 'regeneratePositioning'],
+  [ExpertPathController, 'generateFirstSystem'],
+  [ExpertPathController, 'getFirstSystem'],
+  [ExpertPathController, 'reviewFirstSystemItem'],
+  [GenerationHarnessController, 'get'],
+  [GenerationHarnessController, 'set'],
+  [SyncController, 'getStatus'],
+  [SyncController, 'pushWorkflow'],
+  [SyncController, 'pullWorkflow'],
+  [TurboContentController, 'createTurboRun'],
+  [TurboRunController, 'createTurboRun'],
+  [TurboRunController, 'createManualReviewTurboRun'],
+  [TurboRunController, 'getTurboRuns'],
+  [TurboRunController, 'getTurboRun'],
+  [TurboRunController, 'processTurboRun'],
+  [TurboRunController, 'createRewriteJob'],
+  [TurboRunController, 'getActiveRewriteJob'],
+  [TurboRunController, 'getRewriteJob'],
+  [TurboRunController, 'cancelRewriteJob'],
+  [TurboRunController, 'itemAction'],
+  [TurboRunController, 'assignItem'],
+  [TurboRunController, 'unassignItem'],
+  [TurboRunController, 'patch'],
+  [PresignedUploadController, 'generatePresignedUrl'],
+  [PresignedUploadController, 'confirmUpload'],
+  [VideoRecipesController, 'resolveRouting'],
   [TrendsController, 'getTrends'],
   [TrendsController, 'getTrendIdeas'],
   [TrendsController, 'refreshTrends'],
