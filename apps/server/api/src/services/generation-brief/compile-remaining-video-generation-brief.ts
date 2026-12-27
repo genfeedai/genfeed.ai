@@ -25,7 +25,10 @@ import {
 import type { RemainingVideoCapabilityProfile } from '@genfeedai/contracts/api-types/contracts/video-generation-capability-profile-remaining.contract';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { normalizeAspectRatioForModel } from '@genfeedai/helpers';
-import { getVideoResolutionsByModel } from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
+import {
+  getFixedVideoResolution,
+  getVideoResolutionsByModel,
+} from '@genfeedai/helpers/media/video-resolution/video-resolution.helper';
 
 const KLING_V4_MODEL_KEYS: ReadonlySet<string> = new Set([
   MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
@@ -429,15 +432,22 @@ export function compileRemainingVideoGenerationBrief(
         )
       : undefined;
   const resolutionOptions = getVideoResolutionsByModel(modelKey);
+  const fixedResolution = getFixedVideoResolution(modelKey);
+  // Asking a one-size model for its own size is no choice to dispatch.
+  const isFixedResolutionRequested =
+    fixedResolution !== undefined &&
+    brief.output.resolution?.toLowerCase() === fixedResolution.toLowerCase();
   // The catalog spells a value one way ('768P', '4k'); accept any case and
   // dispatch the catalog's spelling. An unknown value stays as sent so the
   // check below rejects it.
-  const requestedResolution = brief.output.resolution
-    ? (resolutionOptions.find(
-        (option) =>
-          option.value.toLowerCase() === brief.output.resolution?.toLowerCase(),
-      )?.value ?? brief.output.resolution)
-    : undefined;
+  const requestedResolution =
+    brief.output.resolution && !isFixedResolutionRequested
+      ? (resolutionOptions.find(
+          (option) =>
+            option.value.toLowerCase() ===
+            brief.output.resolution?.toLowerCase(),
+        )?.value ?? brief.output.resolution)
+      : undefined;
   const resolution = requestedResolution ?? profile.defaults.resolution;
   const duration = source
     ? source.durationSeconds
@@ -450,7 +460,7 @@ export function compileRemainingVideoGenerationBrief(
     !resolutionOptions.some((option) => option.value === requestedResolution)
   ) {
     throw new GenerationBriefCompileError(
-      `${spec.modelLabel} does not support resolution "${requestedResolution}" for model "${modelKey}".`,
+      `${spec.modelLabel} does not support resolution "${requestedResolution}" for model "${modelKey}".${fixedResolution ? ` It only makes ${fixedResolution}.` : ''}`,
       'invalid_brief',
     );
   }
