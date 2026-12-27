@@ -1,6 +1,7 @@
 'use client';
 
-import { ButtonVariant } from '@genfeedai/contracts';
+import { ButtonVariant, IngredientCategory } from '@genfeedai/contracts';
+import AppTable from '@ui/display/table/Table';
 import { Button } from '@ui/primitives/button';
 import {
   DefinitionDetail,
@@ -17,14 +18,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useLocale, useTranslations } from 'next-intl';
-import { formatAdAge } from '@/features/ads/ads-create.helpers';
+import { getPostMediaUrl } from '@/components/modals/content/post/post-media.helper';
+import AdsEntityName from '@/features/ads/AdsEntityName';
+import { formatAdAge, listDraftAds } from '@/features/ads/ads-create.helpers';
 import { formatAdMoney } from '@/features/ads/ads-manager.helpers';
 import type { AdsCreateReviewProps } from '@/features/ads/props/ads-create.props';
 
 /** Everything Meta is about to be sent, before anything is created. */
 export default function AdsCreateReview({
   accountName,
+  createdCount,
   currency,
   draft,
   isCreating,
@@ -34,13 +39,18 @@ export default function AdsCreateReview({
   const translate = useTranslations('pages.adsManager.create');
   const locale = useLocale();
   const regions = new Intl.DisplayNames([locale], { type: 'region' });
-  const count = draft.media.length;
+  const ads = listDraftAds(draft);
+  const count = ads.length;
   const facts = [
     { label: translate('review.account'), value: accountName },
     { label: translate('review.ads'), value: translate('adCount', { count }) },
     { label: translate('name'), value: draft.name },
-    { label: translate('headline'), value: draft.headline },
-    { label: translate('body'), value: draft.body },
+    ...(count === 1
+      ? [
+          { label: translate('headline'), value: draft.headlines[0] },
+          { label: translate('body'), value: draft.bodies[0] },
+        ]
+      : []),
     { label: translate('linkUrl'), value: draft.linkUrl },
     {
       label: translate('category'),
@@ -66,14 +76,14 @@ export default function AdsCreateReview({
 
   return (
     <Dialog onOpenChange={(isOpen) => !isOpen && !isCreating && onClose()} open>
-      <DialogContent>
+      <DialogContent size={count > 1 ? 'lg' : undefined}>
         <DialogHeader>
-          <DialogTitle>{translate('review.title')}</DialogTitle>
+          <DialogTitle>{translate('review.title', { count })}</DialogTitle>
           <DialogDescription>
             {translate('review.description')}
           </DialogDescription>
         </DialogHeader>
-        <DialogBody>
+        <DialogBody className="space-y-4">
           <DefinitionList variant="properties">
             {facts.map(({ label, value }) => (
               <DefinitionRow key={label}>
@@ -84,6 +94,55 @@ export default function AdsCreateReview({
               </DefinitionRow>
             ))}
           </DefinitionList>
+          {count > 1 ? (
+            <AppTable
+              ariaLabel={translate('adCount', { count })}
+              columns={[
+                {
+                  className: 'min-w-40',
+                  header: translate('name'),
+                  key: 'name',
+                  render: (ad) => (
+                    <AdsEntityName
+                      row={{
+                        creative: {
+                          thumbnailUrl:
+                            ad.media.thumbnailUrl ??
+                            (ad.media.category === IngredientCategory.IMAGE
+                              ? getPostMediaUrl(ad.media)
+                              : undefined),
+                        },
+                        name: ad.name,
+                      }}
+                    />
+                  ),
+                  sortable: false,
+                },
+                {
+                  className: 'min-w-32',
+                  header: translate('headline'),
+                  key: 'headline',
+                  sortable: false,
+                },
+                {
+                  className: 'min-w-48',
+                  header: translate('body'),
+                  key: 'body',
+                  sortable: false,
+                },
+              ]}
+              getRowKey={({ name }) => name}
+              items={ads}
+            />
+          ) : null}
+          {isCreating && createdCount > 0 ? (
+            <InlineMessage tone="muted">
+              {translate('review.progress', {
+                count: createdCount,
+                total: count,
+              })}
+            </InlineMessage>
+          ) : null}
         </DialogBody>
         <DialogFooter>
           <Button

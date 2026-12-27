@@ -19,7 +19,10 @@ export interface MetaDraftDefaults {
   minDailyBudget?: number;
 }
 
-/** A new paused Meta campaign with one ad for each Library asset. */
+/**
+ * A new paused Meta campaign with one ad for each Library asset, or for each
+ * combination of asset, headline and text.
+ */
 export interface MetaLibraryDraftInput {
   /** The same id again resumes this draft instead of creating a second one. */
   requestId: string;
@@ -29,7 +32,11 @@ export interface MetaLibraryDraftInput {
   assetIds: string[];
   name: string;
   headline: string;
+  /** More headlines, each combined with every asset and text. */
+  extraHeadlines?: string[];
   body: string;
+  /** More texts, each combined with every asset and headline. */
+  extraBodies?: string[];
   linkUrl: string;
   /** Left out: the account's own country and Meta's lowest budget. */
   delivery?: MetaDraftDelivery;
@@ -38,6 +45,7 @@ export interface MetaLibraryDraftInput {
 export interface MetaLibraryDraftResult {
   /** `review_required`: Meta gave no clear answer, so nothing is retried. */
   outcome: 'complete' | 'partial' | 'review_required';
+  /** Where it stopped. `time_limit`: nothing failed, there is only more to do. */
   step?: string;
   requestId: string;
   campaignId?: string;

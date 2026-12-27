@@ -4,6 +4,11 @@ import type { AdsGatewayRequestContextService } from '@api/services/ads-gateway/
 import type { MetaLibraryDraftDto } from '@api/services/ads-gateway/dto/meta-library-draft.dto';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
+import {
+  listMetaDraftAds,
+  META_DRAFT_MAX_ADS,
+  META_DRAFT_TIME_LIMIT_STEP,
+} from '@genfeedai/contracts/constants/meta-draft-ads.constant';
 import type {
   MetaDraftDefaults,
   MetaDraftDelivery,
@@ -37,6 +42,11 @@ type Progress = {
   adIds: string[];
   media: ({ imageHash: string } | { videoId: string })[];
 };
+/**
+ * After this no further ad is started, so an answer comes back before the
+ * connection times out. The caller sends the same request again for the rest.
+ */
+const TIME_LIMIT_MS = 45_000;
 const ACCOUNT = /^act_[0-9]+$/;
 const COUNTRY = /^[A-Z]{2}$/;
 
@@ -98,17 +108,30 @@ export class MetaLibraryDraftService {
       headline,
       body,
     } = input;
+    const startedAt = Date.now();
+    const headlines = [headline, ...(input.extraHeadlines ?? [])];
+    const bodies = [body, ...(input.extraBodies ?? [])];
+    const adCount = assetIds.length * headlines.length * bodies.length;
+    if (adCount > META_DRAFT_MAX_ADS)
+      throw new BadRequestException(
+        `One request makes at most ${META_DRAFT_MAX_ADS} ads; this one would make ${adCount}.`,
+      );
     const specialAdCategories = declaredSpecialAdCategories(
       input.specialAdCategories,
     );
     if (input.delivery)
       assertMetaDraftAges(input.delivery, input.specialAdCategories);
     checkUrl(linkUrl);
-    const assets = await this.readAssets(ctx, assetIds);
+    const ads = listMetaDraftAds(
+      name,
+      await this.readAssets(ctx, assetIds),
+      headlines,
+      bodies,
+    );
     const { progress, save } = await this.open(ctx, input);
     const result = draftResult(progress, input.requestId, account);
     if (progress.pending) return result('review_required', progress.pending);
-    if (progress.adIds.length === assetIds.length) return result('complete');
+    if (progress.adIds.length === ads.length) return result('complete');
     let step = 'account';
     // Claim each external write durably. A crash or uncertain reply leaves the claim
     // in place. Never issue a second create to discover whether the first succeeded.
@@ -181,29 +204,34 @@ export class MetaLibraryDraftService {
         );
       }
       const adSetId = this.id(progress.adSetId);
-      for (let i = progress.adIds.length; i < assets.length; i++) {
-        const asset = assets[i];
-        const adName = `${name} (${i + 1})`;
-        if (!progress.media[i]) {
+      const firstAd = progress.adIds.length;
+      for (let i = firstAd; i < ads.length; i++) {
+        // Always at least one ad, so that every request gets further.
+        if (i > firstAd && Date.now() - startedAt > TIME_LIMIT_MS)
+          return result('partial', META_DRAFT_TIME_LIMIT_STEP);
+        const { media: asset, mediaIndex, name: adName, ...copy } = ads[i];
+        if (!progress.media[mediaIndex]) {
           if (asset.isVideo) {
             await perform(
-              `video-${i}`,
+              `video-${mediaIndex}`,
               () => this.meta.uploadAdVideo(token, account, asset.url, adName),
               (video) => {
-                progress.media[i] = { videoId: this.id(video.videoId) };
+                progress.media[mediaIndex] = {
+                  videoId: this.id(video.videoId),
+                };
               },
             );
           } else {
             await perform(
-              `image-${i}`,
+              `image-${mediaIndex}`,
               () => this.meta.uploadAdImage(token, account, asset.url),
               (image) => {
-                progress.media[i] = { imageHash: this.id(image.hash) };
+                progress.media[mediaIndex] = { imageHash: this.id(image.hash) };
               },
             );
           }
         }
-        const media = progress.media[i];
+        const media = progress.media[mediaIndex];
         step = `thumbnail-${i}`;
         const thumbnailUrl =
           'videoId' in media
@@ -219,8 +247,8 @@ export class MetaLibraryDraftService {
                 ...media,
                 thumbnailUrl,
                 pageId: ctx.pageId,
-                body,
-                title: headline,
+                body: copy.body,
+                title: copy.headline,
                 linkUrl,
                 callToAction: 'LEARN_MORE',
               },
@@ -310,6 +338,8 @@ export class MetaLibraryDraftService {
       linkUrl,
       specialAdCategories,
       delivery,
+      extraHeadlines,
+      extraBodies,
     } = input;
     const id = digest([
       'meta-library-draft',
@@ -334,6 +364,9 @@ export class MetaLibraryDraftService {
             delivery.ageMin,
             delivery.ageMax,
           ]
+        : []),
+      ...(extraHeadlines || extraBodies
+        ? [{ extraBodies, extraHeadlines }]
         : []),
     ]);
     const where = scopedWhere(organizationId, { id, brandId, credentialId });

@@ -238,7 +238,7 @@
       "content": "Was Menschen sehen",
       "delivery": "Zielgruppe und Budget"
     },
-    "mediaHelp": "Wähle 1 bis 10 Bilder oder Videos. Aus jedem wird eine eigene Anzeige mit demselben Text.",
+    "mediaHelp": "Wähle 1 bis 10 Bilder oder Videos. Jedes wird mit jeder Überschrift und jedem Text kombiniert.",
     "name": "Name",
     "nameHelp": "Diesen Namen siehst nur du.",
     "headline": "Überschrift",
@@ -281,10 +281,12 @@
       "budget": "Gib einen Betrag über null ein",
       "budgetMinimum": "Gib {minimum} oder mehr ein",
       "countries": "Wähle 1 bis 25 Länder",
-      "ages": "Das Höchstalter darf nicht unter dem Mindestalter liegen"
+      "ages": "Das Höchstalter darf nicht unter dem Mindestalter liegen",
+      "tooMany": "Daraus würden {count} Anzeigen. Möglich sind höchstens {maximum}. Entferne einige Medien, Überschriften oder Texte.",
+      "duplicate": "Das steht schon in der Liste"
     },
     "review": {
-      "title": "Diese Anzeige erstellen?",
+      "title": "{count, plural, one {Diese Anzeige erstellen?} other {Diese # Anzeigen erstellen?}}",
       "description": "Alles wird pausiert erstellt. Es wird nichts ausgegeben, bis du es im Meta Werbeanzeigenmanager aktivierst.",
       "account": "Werbekonto",
       "ads": "Erstellt",
@@ -292,7 +294,8 @@
       "budgetValue": "{amount} pro Tag insgesamt, sobald du sie aktivierst",
       "ages": "Alter",
       "back": "Zurück",
-      "confirm": "{count, plural, one {Pausierte Anzeige erstellen} other {# pausierte Anzeigen erstellen}}"
+      "confirm": "{count, plural, one {Pausierte Anzeige erstellen} other {# pausierte Anzeigen erstellen}}",
+      "progress": "{count} von {total} Anzeigen erstellt. Lass diese Seite geöffnet."
     },
     "result": {
       "complete": {
@@ -300,7 +303,7 @@
         "description": "Prüfe sie im Meta Werbeanzeigenmanager und aktiviere sie dort, wenn du so weit bist."
       },
       "partial": {
-        "title": "Die Anzeige ist nur teilweise erstellt",
+        "title": "Bisher {count} von {total} Anzeigen erstellt",
         "description": "Meta hat unterwegs abgebrochen. Was existiert, ist pausiert. Versuche es erneut, um sie fertigzustellen; nichts wird doppelt erstellt."
       },
       "review_required": {
@@ -315,7 +318,11 @@
       "view": "Kampagnen ansehen",
       "open": "Im Meta Werbeanzeigenmanager öffnen",
       "another": "Weitere Anzeige erstellen"
-    }
+    },
+    "addHeadline": "Überschrift hinzufügen",
+    "addBody": "Text hinzufügen",
+    "removeText": "{name} entfernen",
+    "makes": "Daraus werden {count} Anzeigen: eine für jede Kombination."
   },
   "accounts": {
     "title": "Werbekonten",

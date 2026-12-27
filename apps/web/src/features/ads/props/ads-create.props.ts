@@ -12,8 +12,9 @@ import type { AdsAccountScope } from '@services/ads/ads-gateway.types';
 export interface AdDraft {
   media: IIngredient[];
   name: string;
-  headline: string;
-  body: string;
+  /** At least one of each. Every combination with the media is one ad. */
+  headlines: string[];
+  bodies: string[];
   linkUrl: string;
   /** Empty until a person states it; it is never assumed. */
   category: MetaSpecialAdCategory | '';
@@ -30,12 +31,16 @@ type AdDraftErrorKey =
   | 'budgetMinimum'
   | 'category'
   | 'countries'
+  | 'duplicate'
   | 'headline'
   | 'linkUrl'
   | 'media'
-  | 'name';
+  | 'name'
+  | 'tooMany';
 
-export type AdDraftErrors = Partial<Record<keyof AdDraft, AdDraftErrorKey>>;
+export type AdDraftErrors = Partial<
+  Record<keyof AdDraft | 'total', AdDraftErrorKey>
+>;
 
 /** The reviewed ad, without the id that names one attempt to create it. */
 export type ReviewedAdDraft = Omit<MetaLibraryDraftInput, 'requestId'>;
@@ -48,6 +53,7 @@ export interface AdsCreateFormProps {
 }
 
 export interface AdsDraftFieldsProps {
+  hasSubmitted: boolean;
   currency: string;
   draft: AdDraft;
   errors: AdDraftErrors;
@@ -61,10 +67,19 @@ export interface AdsCountryPickerProps {
   value: string[];
 }
 
+export interface AdsDraftTextListProps {
+  field: 'bodies' | 'headlines';
+  hasSubmitted: boolean;
+  onChange: (values: string[]) => void;
+  values: string[];
+}
+
 export interface AdsCreateReviewProps {
   accountName: string;
   currency: string;
   draft: AdDraft;
+  /** How many of the ads exist by now. */
+  createdCount: number;
   isCreating: boolean;
   onClose: () => void;
   onConfirm: () => void;
@@ -85,4 +100,6 @@ export interface AdsCreateResultProps {
   onStartOver: () => void;
   outcome: Exclude<AdsCreateOutcome, { status: 'refused' }>;
   scope: AdsAccountScope;
+  /** How many ads were asked for. */
+  total: number;
 }

@@ -1,5 +1,6 @@
 import { FORBID_NON_WHITELISTED } from '@api/helpers/pipes/validation.pipe';
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
+import { META_DRAFT_MAX_TEXTS } from '@genfeedai/contracts/constants/meta-draft-ads.constant';
 import {
   META_AD_AGE,
   META_AD_MAX_COUNTRIES,
@@ -96,10 +97,30 @@ export class MetaLibraryDraftDto implements MetaLibraryDraftInput {
   @MaxLength(255)
   readonly headline!: string;
 
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(META_DRAFT_MAX_TEXTS - 1)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @Matches(TEXT, { each: true })
+  @MaxLength(255, { each: true })
+  readonly extraHeadlines?: string[];
+
   @IsString()
   @Matches(TEXT)
   @MaxLength(5000)
   readonly body!: string;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(META_DRAFT_MAX_TEXTS - 1)
+  @ArrayUnique()
+  @IsString({ each: true })
+  @Matches(TEXT, { each: true })
+  @MaxLength(5000, { each: true })
+  readonly extraBodies?: string[];
 
   @IsUrl({ protocols: ['https'], require_protocol: true, disallow_auth: true })
   @MaxLength(2048)

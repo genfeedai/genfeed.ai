@@ -34,7 +34,8 @@ export default function AdsCreateForm({
   const [draft, setDraft] = useState(() => toAdDraft(defaults));
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [isReviewing, setIsReviewing] = useState(false);
-  const { create, isCreating, outcome, retry } = useAdsCreate(scope);
+  const { create, createdCount, isCreating, outcome, retry, total } =
+    useAdsCreate(scope);
   const errors = checkAdDraft(draft, defaults);
   // An empty form is not yet a mistake.
   const shownErrors = hasSubmitted ? errors : {};
@@ -57,6 +58,7 @@ export default function AdsCreateForm({
         onStartOver={onStartOver}
         outcome={outcome}
         scope={scope}
+        total={total}
       />
     );
 
@@ -64,6 +66,7 @@ export default function AdsCreateForm({
     currency: defaults.currency,
     draft,
     errors: shownErrors,
+    hasSubmitted,
     minDailyBudget: defaults.minDailyBudget,
     onChange: change,
   };
@@ -104,6 +107,7 @@ export default function AdsCreateForm({
       {isReviewing ? (
         <AdsCreateReview
           accountName={account.name || account.id}
+          createdCount={createdCount}
           currency={defaults.currency}
           draft={draft}
           isCreating={isCreating}

@@ -63,6 +63,10 @@ describe('ads gateway write bodies', () => {
       linkUrl: 'https://example.com',
     };
     expect(await run(MetaLibraryDraftDto, draft)).toMatchObject(draft);
+    const extra = { extraBodies: ['Text 2'], extraHeadlines: ['Headline 2'] };
+    expect(
+      await run(MetaLibraryDraftDto, { ...draft, ...extra }),
+    ).toMatchObject(extra);
     for (const patch of [
       { status: 'ACTIVE' },
       { dailyBudget: 1 },
@@ -75,6 +79,10 @@ describe('ads gateway write bodies', () => {
       { specialAdCategories: ['CREDIT'] },
       { requestId: 'invalid' },
       { headline: ' ' },
+      { extraHeadlines: [] },
+      { extraHeadlines: [' '] },
+      { extraBodies: ['Same', 'Same'] },
+      { extraBodies: Array.from({ length: 10 }, (_, i) => `Text ${i}`) },
     ])
       await refuses(MetaLibraryDraftDto, { ...draft, ...patch });
   });

@@ -1,3 +1,4 @@
+import { META_DRAFT_TIME_LIMIT_STEP } from '@genfeedai/contracts/constants/meta-draft-ads.constant';
 import {
   AdsPlatform,
   type MetaLibraryDraftInput,
@@ -45,7 +46,7 @@ export function useAdDraftDefaults(scope: AdsAccountScope | undefined) {
 }
 
 /**
- * Creates one reviewed ad. A retry repeats the same request under the same id,
+ * Creates the reviewed ads. A retry repeats the same request under the same id,
  * which resumes it: what Meta already has is never created twice.
  */
 export function useAdsCreate(scope: AdsAccountScope) {
@@ -54,6 +55,7 @@ export function useAdsCreate(scope: AdsAccountScope) {
   const [request, setRequest] = useState<MetaLibraryDraftInput>();
   const [outcome, setOutcome] = useState<AdsCreateOutcome>();
   const [isCreating, setIsCreating] = useState(false);
+  const [createdCount, setCreatedCount] = useState(0);
 
   async function send(
     input: MetaLibraryDraftInput,
@@ -86,15 +88,35 @@ export function useAdsCreate(scope: AdsAccountScope) {
   ): Promise<void> {
     setIsCreating(true);
     setRequest(input);
-    setOutcome(await send(input, isRetry));
+    let next = await send(input, isRetry);
+    let created = 0;
+    // The API answers in time and leaves the rest to the next request. Each
+    // one makes at least one ad; without that, a person decides.
+    while (
+      next.status === 'answered' &&
+      next.result.outcome === 'partial' &&
+      next.result.step === META_DRAFT_TIME_LIMIT_STEP &&
+      next.result.adIds.length > created
+    ) {
+      created = next.result.adIds.length;
+      setCreatedCount(created);
+      next = await send(input, true);
+    }
+    setOutcome(next);
     setIsCreating(false);
   }
 
   return {
     create: (draft: ReviewedAdDraft) =>
       run({ ...draft, requestId: crypto.randomUUID() }, false),
+    createdCount,
     isCreating,
     outcome,
     retry: () => (request ? run(request, true) : Promise.resolve()),
+    total: request
+      ? request.assetIds.length *
+        (1 + (request.extraHeadlines?.length ?? 0)) *
+        (1 + (request.extraBodies?.length ?? 0))
+      : 0,
   };
 }

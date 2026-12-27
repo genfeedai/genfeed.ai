@@ -12,9 +12,9 @@ import type { AdDraft } from '@/features/ads/props/ads-create.props';
 const defaults = { country: 'MT', currency: 'EUR', minDailyBudget: 5 };
 const complete: AdDraft = {
   ...toAdDraft(defaults),
-  body: ' Warm all winter. ',
+  bodies: [' Warm all winter. '],
   category: 'NONE',
-  headline: 'Winter coats',
+  headlines: ['Winter coats'],
   linkUrl: ' https://example.com/coats ',
   media: [{ id: 'image-1' }, { id: 'video-1' }] as IIngredient[],
   name: 'Winter launch',
@@ -67,6 +67,15 @@ describe('a new ad', () => {
   it.each([
     [{ media: [] }, { media: 'media' }],
     [{ name: ' ' }, { name: 'name' }],
+    [{ headlines: ['Coats', ' '] }, { headlines: 'headline' }],
+    [{ bodies: ['Warm', 'Warm '] }, { bodies: 'duplicate' }],
+    [
+      {
+        bodies: ['1', '2', '3', '4', '5'],
+        headlines: ['1', '2', '3', '4', '5', '6'],
+      },
+      { total: 'tooMany' },
+    ],
     [{ linkUrl: 'example.com' }, { linkUrl: 'linkUrl' }],
     [{ linkUrl: 'http://example.com' }, { linkUrl: 'linkUrl' }],
     [{ category: '' }, { category: 'category' }],

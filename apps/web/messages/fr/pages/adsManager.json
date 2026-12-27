@@ -238,7 +238,7 @@
       "content": "Ce que les gens voient",
       "delivery": "Audience et budget"
     },
-    "mediaHelp": "Choisissez de 1 à 10 images ou vidéos. Chacune devient une publicité avec le même texte.",
+    "mediaHelp": "Choisissez de 1 à 10 images ou vidéos. Chacune est combinée avec chaque titre et chaque texte.",
     "name": "Nom",
     "nameHelp": "Vous seul voyez ce nom.",
     "headline": "Titre",
@@ -281,10 +281,12 @@
       "budget": "Saisissez un montant supérieur à zéro",
       "budgetMinimum": "Saisissez {minimum} ou plus",
       "countries": "Choisissez de 1 à 25 pays",
-      "ages": "L'âge maximum ne peut pas être inférieur à l'âge minimum"
+      "ages": "L'âge maximum ne peut pas être inférieur à l'âge minimum",
+      "tooMany": "Cela créerait {count} publicités. Le maximum est de {maximum} : retirez des médias, des titres ou des textes.",
+      "duplicate": "Déjà dans la liste"
     },
     "review": {
-      "title": "Créer cette publicité ?",
+      "title": "{count, plural, one {Créer cette publicité ?} other {Créer ces # publicités ?}}",
       "description": "Tout est créé en pause. Rien n'est dépensé tant que vous ne l'activez pas dans le Gestionnaire de publicités Meta.",
       "account": "Compte publicitaire",
       "ads": "Création de",
@@ -292,7 +294,8 @@
       "budgetValue": "{amount} par jour au total, une fois activée",
       "ages": "Âges",
       "back": "Retour",
-      "confirm": "{count, plural, one {Créer la publicité en pause} other {Créer # publicités en pause}}"
+      "confirm": "{count, plural, one {Créer la publicité en pause} other {Créer # publicités en pause}}",
+      "progress": "{count} publicités créées sur {total}. Gardez cette page ouverte."
     },
     "result": {
       "complete": {
@@ -300,7 +303,7 @@
         "description": "Vérifiez-la dans le Gestionnaire de publicités Meta et activez-la quand vous êtes prêt."
       },
       "partial": {
-        "title": "La publicité n'est créée qu'en partie",
+        "title": "{count} publicités créées sur {total} pour le moment",
         "description": "Meta s'est arrêté en cours de route. Ce qui existe est en pause. Réessayez pour la terminer ; rien n'est créé deux fois."
       },
       "review_required": {
@@ -315,7 +318,11 @@
       "view": "Voir les campagnes",
       "open": "Ouvrir dans le Gestionnaire de publicités Meta",
       "another": "Créer une autre publicité"
-    }
+    },
+    "addHeadline": "Ajouter un titre",
+    "addBody": "Ajouter un texte",
+    "removeText": "Retirer {name}",
+    "makes": "Cela crée {count} publicités : une par combinaison."
   },
   "accounts": {
     "title": "Comptes publicitaires",

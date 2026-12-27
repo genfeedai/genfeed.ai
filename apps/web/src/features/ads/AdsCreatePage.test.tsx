@@ -96,7 +96,7 @@ async function fillIn(): Promise<void> {
   await screen.findByRole('button', { name: 'Review ad' });
   fireEvent.click(screen.getByRole('button', { name: /Library image/i }));
   type(/^Name/, 'Winter launch');
-  type(/^Headline/, 'Winter coats');
+  type(/^Headline\b/, 'Winter coats');
   type(/^Text/, 'Warm all winter.');
   type(/^Link/, 'https://example.com/coats');
   await chooseCategory('None');
@@ -207,6 +207,69 @@ describe('AdsCreatePage', () => {
         },
       ],
     ]);
+  });
+
+  it('lists every combination before it is created, and carries on until all exist', async () => {
+    const partial = { ...complete, outcome: 'partial', step: 'time_limit' };
+    state.gateway.createMetaDraft
+      .mockResolvedValueOnce({ ...partial, adIds: ['1', '2'] })
+      .mockResolvedValueOnce({ ...partial, adIds: ['1', '2', '3'] })
+      .mockResolvedValueOnce({ ...complete, adIds: ['1', '2', '3', '4'] });
+    show();
+    await fillIn();
+    fireEvent.click(screen.getByRole('button', { name: 'Add headline' }));
+    type(/^Headline 2/, 'Ready for snow');
+    fireEvent.click(screen.getByRole('button', { name: 'Add text' }));
+    type(/^Text 2/, 'Free delivery.');
+    expect(screen.getByText(/This makes 4 ads/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Review ad' }));
+
+    const review = within(await screen.findByRole('dialog'));
+    const rows = review.getAllByRole('row').slice(1);
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/\(1\).*Winter coats.*Warm all winter\./),
+      expect.stringMatching(/\(2\).*Winter coats.*Free delivery\./),
+      expect.stringMatching(/\(3\).*Ready for snow.*Warm all winter\./),
+      expect.stringMatching(/\(4\).*Ready for snow.*Free delivery\./),
+    ]);
+    expect(state.gateway.createMetaDraft).not.toHaveBeenCalled();
+
+    fireEvent.click(
+      review.getByRole('button', { name: 'Create 4 paused ads' }),
+    );
+    expect(
+      await screen.findByText('4 ads are created and paused'),
+    ).toBeInTheDocument();
+    const sent = state.gateway.createMetaDraft.mock.calls.map(
+      ([input]) => input,
+    );
+    expect(sent).toHaveLength(3);
+    expect(sent[0]).toMatchObject({
+      extraBodies: ['Free delivery.'],
+      extraHeadlines: ['Ready for snow'],
+    });
+    expect(sent[1]).toEqual(sent[0]);
+    expect(sent[2]).toEqual(sent[0]);
+  });
+
+  it('stops and says how many exist when a further request gets no further', async () => {
+    state.gateway.createMetaDraft.mockResolvedValue({
+      ...complete,
+      outcome: 'partial',
+      step: 'time_limit',
+    });
+    show();
+    await fillIn();
+    fireEvent.click(screen.getByRole('button', { name: 'Add headline' }));
+    type(/^Headline 2/, 'Ready for snow');
+    fireEvent.click(screen.getByRole('button', { name: 'Review ad' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Create 2 paused ads' }),
+    );
+    expect(
+      await screen.findByText('1 of 2 ads created so far'),
+    ).toBeInTheDocument();
+    expect(state.gateway.createMetaDraft).toHaveBeenCalledTimes(2);
   });
 
   it('asks for the special ad category instead of assuming one', async () => {

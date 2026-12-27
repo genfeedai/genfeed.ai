@@ -22,6 +22,7 @@ export default function AdsCreateResult({
   onStartOver,
   outcome,
   scope,
+  total,
 }: AdsCreateResultProps) {
   const translate = useTranslations('pages.adsManager.create.result');
   const { href } = useOrgUrl();
@@ -36,7 +37,7 @@ export default function AdsCreateResult({
 
   return (
     <Alert variant={kind === 'complete' ? 'success' : 'warning'}>
-      <AlertTitle>{translate(`${kind}.title`, { count })}</AlertTitle>
+      <AlertTitle>{translate(`${kind}.title`, { count, total })}</AlertTitle>
       <AlertDescription>
         {translate(`${kind}.description`, { count })}
       </AlertDescription>
