@@ -7,6 +7,9 @@ import { OrganizationsController } from '@api/collections/organizations/controll
 import { OrganizationsMembersController } from '@api/collections/organizations/controllers/organizations-members.controller';
 import { OrganizationsOperationsController } from '@api/collections/organizations/controllers/organizations-operations.controller';
 import { OrganizationsSettingsController } from '@api/collections/organizations/controllers/organizations-settings.controller';
+import { SkillLibraryController } from '@api/collections/skills/controllers/skill-library.controller';
+import { SkillPackageImportController } from '@api/collections/skills/controllers/skill-package-import.controller';
+import { SkillsController } from '@api/collections/skills/controllers/skills.controller';
 import { UsersController } from '@api/collections/users/controllers/users.controller';
 import { UsersNotificationInboxController } from '@api/collections/users/controllers/users-notification-inbox.controller';
 import { UsersNotificationPreferencesController } from '@api/collections/users/controllers/users-notification-preferences.controller';
@@ -251,6 +254,22 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [DraftFeedbackController, 'history'],
   [PostsController, 'findAll'],
   [PostsController, 'findOne'],
+  [SkillsController, 'listSkills'],
+  [SkillsController, 'getSkill'],
+  [SkillsController, 'createSkill'],
+  [SkillsController, 'customizeSkill'],
+  [SkillsController, 'updateSkill'],
+  [SkillLibraryController, 'listVersions'],
+  [SkillLibraryController, 'getVersion'],
+  [SkillLibraryController, 'createScopedSkill'],
+  [SkillLibraryController, 'forkSkill'],
+  [SkillLibraryController, 'grantSkill'],
+  [SkillLibraryController, 'revokeGrant'],
+  [SkillLibraryController, 'publishSkill'],
+  [SkillLibraryController, 'archiveSkill'],
+  [SkillLibraryController, 'exportSkill'],
+  [SkillLibraryController, 'rollbackSkill'],
+  [SkillPackageImportController, 'importSkillPackage'],
   [SavedAdsController, 'list'],
   [SocialReplyCampaignController, 'list'],
   [SocialReplyCampaignController, 'get'],
