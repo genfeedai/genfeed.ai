@@ -7,7 +7,7 @@ import {
   type DiscordSendToChannelEvent,
   REDIS_EVENTS,
 } from '@genfeedai/integrations';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 
 const announcement = {
@@ -42,10 +42,11 @@ function setup(bot?: (event: DiscordSendToChannelEvent) => DiscordSendResult) {
     },
   };
   const sender = new DiscordAnnouncementSenderService(
-    {
-      error: (_message: string, details: Record<string, unknown>) =>
-        logged.push(details),
-    } as unknown as LoggerService,
+    createMockLogger({
+      error: vi.fn((_message: string, details: Record<string, unknown>) => {
+        logged.push(details);
+      }),
+    }),
     redis as unknown as RedisService,
   );
   return {

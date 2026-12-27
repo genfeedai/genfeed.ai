@@ -7,6 +7,7 @@ import {
 } from '@genfeedai/integrations';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
+import { Traced } from '@libs/tracing/traced';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { Injectable } from '@nestjs/common';
 
@@ -17,6 +18,7 @@ export const DISCORD_ANSWER_TIMEOUT_MS = 20_000;
  * Asks the Discord bot service to post an announcement and waits for its
  * answer. Never sends twice: without an answer the result is `unknown`.
  */
+@Traced()
 @Injectable()
 export class DiscordAnnouncementSenderService {
   private readonly waiting = new Map<
