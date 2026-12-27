@@ -1,7 +1,5 @@
 import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import { assertMayPublish } from '@api/authorization/brand-access/assert-may-publish.util';
-import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { CreatePostDto } from '@api/collections/posts/dto/create-post.dto';
@@ -68,7 +66,6 @@ export class PostsOperationsController {
   private readonly serializer = PostSerializer;
   constructor(
     private readonly activityRecorder: ActivityRecorderService,
-    private readonly brandAccess: BrandAccessService,
     private readonly credentialsService: CredentialsService,
     private readonly ingredientsService: IngredientsService,
     private readonly logger: LoggerService,
@@ -311,9 +308,6 @@ export class PostsOperationsController {
       targetExecutionState: createPostDto.targetExecutionState,
     });
     assertApiKeyPostStatusPublishingScope(user, requestedExecutionState);
-    if (requestedExecutionState !== TargetExecutionState.DRAFT) {
-      await assertMayPublish(this.brandAccess, user, request);
-    }
     const parentId = postId;
     try {
       const parentPost = await this.postsService.findOne({ id: parentId });

@@ -40,6 +40,7 @@ import { InstalledAppsProvider } from '@/components/shell/installed-apps.provide
 import { RailPreferencesProvider } from '@/components/shell/rail-preferences.provider';
 import WorkspaceFrameSkeleton from '@/components/shell/workspace-frame-skeleton/WorkspaceFrameSkeleton';
 import WorkspacePagePending from '@/components/shell/workspace-frame-skeleton/WorkspacePagePending';
+import NoAssignedBrandState from '@/components/states/NoAssignedBrandState';
 import { AgentThreadDirectoryProvider } from '@/components/workspace-shell/agent-thread-directory.provider';
 import {
   WorkspaceNavPanelProvider,
@@ -47,6 +48,7 @@ import {
 } from '@/components/workspace-shell/WorkspaceNavPanelContext';
 import { useSettingsCommandsRegistration } from '@/features/settings/search/use-settings-commands-registration';
 import StreakNotificationsBridge from '@/features/streaks/components/StreakNotificationsBridge';
+import { useHasNoAssignedBrand } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
 import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
 import {
   captureWorkspaceShellError,
@@ -68,6 +70,7 @@ import {
   resolveAgentBreadcrumbKey,
 } from './ProtectedShellAgentBridges';
 import {
+  isProtectedBrandContentRoute,
   isProtectedEditorCanvasRoute,
   isProtectedWorkspaceRoute,
 } from './protected-route-kind';
@@ -157,6 +160,7 @@ function AppLayoutWithDynamicMenu({
   const translate = useTranslations('pages.organizationLanding');
   const { brands, organizationId, selectedBrand, isBrandScopeResolved } =
     useBrand();
+  const hasNoAssignedBrand = useHasNoAssignedBrand();
   const sidebarPathname = usePathname();
 
   const {
@@ -465,6 +469,21 @@ function AppLayoutWithDynamicMenu({
     workspaceShellRoute,
   ]);
 
+  let pageContent = children;
+  if (
+    hasNoAssignedBrand &&
+    (brandSlug ||
+      isProtectedBrandContentRoute(normalizeProtectedPathname(rawPathname)))
+  ) {
+    pageContent = <NoAssignedBrandState />;
+  } else if (
+    brandSlug &&
+    isBrandScopeResolved &&
+    !brands.some((brand) => brand.slug === brandSlug)
+  ) {
+    pageContent = <div className="p-6">{translate('brandUnavailable')}</div>;
+  }
+
   // Provided above AppLayout on purpose: the inspector rail and the context
   // sidebar live inside the workspace shell (AppLayout's child) but their
   // toggle renders in the topbar (AppLayout's sibling prop), so the shared
@@ -506,21 +525,11 @@ function AppLayoutWithDynamicMenu({
           {isUniversalWorkspaceShell ? (
             agentApiService ? (
               <LazyUniversalWorkspaceShell agentApiService={agentApiService}>
-                {brandSlug &&
-                isBrandScopeResolved &&
-                !brands.some((brand) => brand.slug === brandSlug) ? (
-                  <div className="p-6">{translate('brandUnavailable')}</div>
-                ) : (
-                  children
-                )}
+                {pageContent}
               </LazyUniversalWorkspaceShell>
             ) : null
-          ) : brandSlug &&
-            isBrandScopeResolved &&
-            !brands.some((brand) => brand.slug === brandSlug) ? (
-            <div className="p-6">{translate('brandUnavailable')}</div>
           ) : (
-            children
+            pageContent
           )}
         </AppLayout>
       </ContextSidebarProvider>

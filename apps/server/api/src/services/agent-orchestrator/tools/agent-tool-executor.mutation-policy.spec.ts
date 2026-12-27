@@ -237,7 +237,7 @@ describe('AgentToolExecutorService mutation policy', () => {
       { ...caller, approvedApprovalId: 'cached-approval' },
     );
     expect(denied.success).toBe(false);
-    expect(denied.error).toContain('Brand access denied');
+    expect(denied.error).toContain('No brand is assigned to you');
     expect(authorize).not.toHaveBeenCalled();
     expect(mcpApprovals.claimExecution).not.toHaveBeenCalled();
     expect(publishHandler.createPost).not.toHaveBeenCalled();
