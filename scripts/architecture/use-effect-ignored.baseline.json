@@ -65,7 +65,6 @@
     "apps/web/app/(onboarding)/onboarding/(wizard)/positioning/positioning-content.tsx": 1,
     "apps/web/app/(onboarding)/onboarding/post-signup/use-post-signup-routing.hook.ts": 2,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/analytics/_surface/analytics-work-surface-adapter.tsx": 2,
-    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/agents/[agentId]/AgentWorkflowBindCard.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/agents/AgentHubPage.tsx": 1,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/automation/workflows/new/WorkflowNewPageClient.tsx": 2,
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/BrandIndexRedirect.tsx": 1,
