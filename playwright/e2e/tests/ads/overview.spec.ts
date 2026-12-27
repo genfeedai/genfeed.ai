@@ -98,7 +98,11 @@ function results(
 }
 
 test.describe('ads overview @core', () => {
-  test.use({ memberRole: 'admin', navigateOnSetup: false });
+  test.use({
+    memberRole: 'admin',
+    navigateOnSetup: false,
+    viewport: { height: 1500, width: 1440 },
+  });
 
   test('adds up the ad accounts of every platform', async ({
     authenticatedPage: page,
@@ -174,8 +178,27 @@ test.describe('ads overview @core', () => {
         name: 'Overview',
       }),
     ).toBeVisible();
-    await expect(page.locator('.recharts-bar-rectangle').first()).toBeVisible();
-    await page.setViewportSize({ height: 1500, width: 1440 });
+    // The bars grow in; the last day ends where the chart does.
+    await expect
+      .poll(() =>
+        page
+          .locator('.recharts-surface:has(.recharts-bar)')
+          .first()
+          .evaluate((chart) => {
+            const right = (selector: string) =>
+              Math.max(
+                ...Array.from(
+                  chart.querySelectorAll(selector),
+                  (part) => part.getBoundingClientRect().right,
+                ),
+              );
+            return (
+              right('.recharts-cartesian-grid') -
+              right('.recharts-bar-rectangle path')
+            );
+          }),
+      )
+      .toBeLessThan(15);
     await attachPageScreenshot(page, testInfo, 'ads-overview');
 
     await page
