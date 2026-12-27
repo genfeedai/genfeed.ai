@@ -54,7 +54,7 @@ import type { AgentDetailPageProps } from '@/features/automation/props/agent-str
 import { useOpenAgentConversation } from '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation';
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';
 import AgentWorkflowRunDialog from '../AgentWorkflowRunDialog';
-import { isPausedForLowCredits } from '../agent-credit-pause';
+import { isPausedForLowCredits, isPausedWithoutBrand } from '../agent-pause';
 import { getAgentTypeLabel } from '../agent-type-display';
 import { buildContentAgentUpdatePrompt } from '../content-agent-prompts';
 import AgentActivitySection from './AgentActivitySection';
@@ -375,9 +375,12 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
   const activeLabel = strategy.isActive
     ? detail('statusActive')
     : detail('statusInactive');
+  const pausedLabel = isPausedWithoutBrand(strategy)
+    ? detail('pausedWithoutBrand')
+    : activeLabel;
   const statusLabel = isLowCreditPause
     ? detail('pausedLowCredits')
-    : activeLabel;
+    : pausedLabel;
 
   return (
     <Container

@@ -11,6 +11,7 @@ import {
 } from '@api/collections/agent-strategies/services/agent-strategy-due.util';
 import { AgentStrategySpendService } from '@api/collections/agent-strategies/services/agent-strategy-spend.service';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import { hasStrategyBrand } from '@api/collections/workflows/services/agent-autopilot-brand.util';
 import { resolveProactiveDispatchBudget } from '@api/collections/workflows/services/agent-autopilot-budget.util';
 import {
   executeDueProactiveStrategy,
@@ -354,6 +355,19 @@ export class AgentAutopilotWorkflowService {
             parseDate: (value) => this.parseDate(value),
             pendingDispatchWhere: (org, ids) =>
               this.pendingDispatchWhere(org, ids),
+            isAllowedToRun: async (item, owner) => {
+              const isAllowed = await hasStrategyBrand(this.brandAccess, item);
+              owner.assertOwned();
+              if (!isAllowed) {
+                await this.schedule.pause(
+                  item,
+                  'brand_access_lost',
+                  item.config.runFrequency,
+                  owner,
+                );
+              }
+              return isAllowed;
+            },
             resolveDispatchBudget: (item, config, owner) =>
               resolveProactiveDispatchBudget(
                 {

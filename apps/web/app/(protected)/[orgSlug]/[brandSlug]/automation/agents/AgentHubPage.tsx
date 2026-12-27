@@ -58,7 +58,7 @@ import type {
 import { useOpenAgentConversation } from '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation';
 import AddAgentDialog from './AddAgentDialog';
 import AgentWorkflowRunDialog from './AgentWorkflowRunDialog';
-import { isPausedForLowCredits } from './agent-credit-pause';
+import { isPausedForLowCredits, isPausedWithoutBrand } from './agent-pause';
 import { getAgentTypeIcon, getAgentTypeLabel } from './agent-type-display';
 import { buildContentAgentSetupPrompt } from './content-agent-prompts';
 
@@ -161,6 +161,12 @@ function AgentHubStatusBadge({ strategy }: AgentHubStatusBadgeProps) {
 
   if (!isNeedingAttention(strategy)) {
     return null;
+  }
+
+  if (isPausedWithoutBrand(strategy)) {
+    return (
+      <Badge status="paused">{translate('status.pausedWithoutBrand')}</Badge>
+    );
   }
 
   if (!strategy.isActive) {
