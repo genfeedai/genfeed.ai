@@ -57,7 +57,7 @@ export function AgentThreadQuote({
       {children}
       {selection && !isReadOnly ? (
         <Button
-          className="absolute z-30 mt-1.5 select-none shadow-dropdown"
+          className="absolute z-30 mt-1.5 select-none"
           data-quote-control
           icon={<Quote className="size-3.5" />}
           label={translate('quote')}
