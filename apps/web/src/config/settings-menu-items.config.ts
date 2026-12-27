@@ -10,7 +10,6 @@ import {
   BriefcaseBusiness,
   Cable,
   CalendarDays,
-  Captions,
   ChartColumnIncreasing,
   CircleCheck,
   CircleQuestionMark,
@@ -354,14 +353,6 @@ function buildBrandMenuItems(): SettingsMenuItem[] {
       label: 'Posting sets',
       outline: Copy,
       solid: Copy,
-    },
-    {
-      group: 'Channels',
-      href: APP_ROUTES.SETTINGS.RSS_SOURCES,
-      hrefScope: 'brand',
-      label: 'RSS sources',
-      outline: Captions,
-      solid: Captions,
     },
     {
       group: 'Agent',

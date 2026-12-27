@@ -24,7 +24,7 @@ import { useDiscoveryNews } from './useDiscoveryNews';
 const LOADING_CARDS = ['first', 'second', 'third', 'fourth', 'fifth'];
 
 export default function DiscoveryNews() {
-  const { href } = useOrgUrl();
+  const { brandSlug, href } = useOrgUrl();
   const discovery = useTranslations('ui.discovery');
   const translate = useTranslations('ui.discovery.news');
   const {
@@ -42,6 +42,14 @@ export default function DiscoveryNews() {
     timeframe,
   } = useDiscoveryNews();
   const nicheTerms = summary?.nicheTerms ?? [];
+  // Feeds belong to one brand, so the organization's News has none to manage.
+  const manageFeeds = brandSlug ? (
+    <Button asChild variant={ButtonVariant.SECONDARY}>
+      <Link href={href(APP_ROUTES.DISCOVERY.NEWS_FEEDS)}>
+        {translate('manageFeeds')}
+      </Link>
+    </Button>
+  ) : undefined;
   const counts = { shown: items.length, total: summary?.totalItems ?? 0 };
 
   return (
@@ -106,6 +114,7 @@ export default function DiscoveryNews() {
                 }}
               />
             }
+            secondaryActions={manageFeeds}
           />
         }
       />
@@ -157,13 +166,6 @@ export default function DiscoveryNews() {
         ) : null}
         {!isLoading && !error && items.length === 0 ? (
           <EmptyState
-            actions={
-              <Button asChild variant={ButtonVariant.SECONDARY}>
-                <Link href={href(APP_ROUTES.SETTINGS.RSS_SOURCES)}>
-                  {translate('manageFeeds')}
-                </Link>
-              </Button>
-            }
             description={translate('emptyDescription')}
             icon={Rss}
             surface="card"

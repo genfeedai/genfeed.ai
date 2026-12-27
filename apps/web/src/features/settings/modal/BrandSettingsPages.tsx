@@ -107,13 +107,6 @@ const PublishingPage = dynamic(
     loading: LOADING,
   },
 );
-const RssSourcesPage = dynamic(
-  () =>
-    import('@app/(protected)/[orgSlug]/[brandSlug]/settings/rss-sources/page'),
-  {
-    loading: LOADING,
-  },
-);
 const SkillsPage = dynamic(
   () => import('@app/(protected)/[orgSlug]/[brandSlug]/settings/skills/page'),
   {
@@ -193,8 +186,6 @@ function renderPage(page: string, subpage?: string): ReactElement | null {
       return <ProfilePage />;
     case 'publishing':
       return <PublishingPage />;
-    case 'rss-sources':
-      return <RssSourcesPage />;
     case 'skills':
       return <SkillsPage />;
     case 'usage':
