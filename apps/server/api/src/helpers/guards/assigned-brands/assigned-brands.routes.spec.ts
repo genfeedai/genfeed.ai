@@ -116,6 +116,7 @@ import { MastodonController } from '@api/services/integrations/mastodon/controll
 import { MediumController } from '@api/services/integrations/medium/controllers/medium.controller';
 import { MetaAdsController } from '@api/services/integrations/meta-ads/controllers/meta-ads.controller';
 import { MetaAdsBulkController } from '@api/services/integrations/meta-ads/controllers/meta-ads-bulk.controller';
+import { MetaAdsOptimizationController } from '@api/services/integrations/meta-ads/controllers/meta-ads-optimization.controller';
 import { PinterestController } from '@api/services/integrations/pinterest/controllers/pinterest.controller';
 import { RedditController } from '@api/services/integrations/reddit/controllers/reddit.controller';
 import { RestreamController } from '@api/services/integrations/restream/controllers/restream.controller';
@@ -131,7 +132,6 @@ import { TwitterController } from '@api/services/integrations/twitter/controller
 import { WordpressController } from '@api/services/integrations/wordpress/controllers/wordpress.controller';
 import { XAdsController } from '@api/services/integrations/x-ads/controllers/x-ads.controller';
 import { YoutubeController } from '@api/services/integrations/youtube/controllers/youtube.controller';
-import { MetaAdsOptimizationController } from '@api/services/integrations/meta-ads/controllers/meta-ads-optimization.controller';
 import { MemberRole } from '@genfeedai/contracts';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { Type } from '@nestjs/common';
