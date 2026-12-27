@@ -45,7 +45,6 @@ function createPorts() {
   } satisfies TriggerTransaction;
   return {
     prisma: {
-      credential: { findMany: vi.fn().mockResolvedValue([]) },
       $transaction: vi.fn(
         async (write: (tx: TriggerTransaction) => Promise<void>) =>
           write(transaction),

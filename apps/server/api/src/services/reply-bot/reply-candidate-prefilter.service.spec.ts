@@ -114,6 +114,26 @@ describe('ReplyCandidatePrefilterService', () => {
     },
   );
 
+  it('offers no candidate when the account lookup fails', async () => {
+    const failing = new ReplyCandidatePrefilterService(
+      asPrismaService({
+        credential: {
+          findMany: vi.fn().mockRejectedValue(new Error('no database')),
+        },
+      }),
+    );
+
+    await expect(
+      failing.prefilter([makeContent()], {
+        botConfig: makeConfig(),
+        botType: ReplyBotType.COMMENT_RESPONDER,
+        credential: { accessToken: 'token', username: 'brand' },
+        organizationId: 'org-1',
+        platform: ReplyBotPlatform.TWITTER,
+      }),
+    ).rejects.toThrow('no database');
+  });
+
   it('applies author, URL, keyword, freshness, and quality exclusions', async () => {
     const result = await service.prefilter(
       [

@@ -77,6 +77,8 @@ describe('ReplyInboundProcessorService workflow boundary', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     credential.findMany.mockResolvedValue([]);
+    // A comment left to a person is never classified; drop its unused answer.
+    replyIntentClassifierService.classify.mockReset();
     processedTweetsService.isProcessed.mockResolvedValue(false);
     botActivitiesService.findIntentReviewHold.mockResolvedValue(null);
     botActivitiesService.create.mockResolvedValue({ id: 'activity-1' });
@@ -107,6 +109,21 @@ describe('ReplyInboundProcessorService workflow boundary', () => {
       outcome: { skipped: true, success: true },
     });
     // Processed comments leave the inbox, where a person can still answer it.
+    expect(processedTweetsService.markAsProcessed).not.toHaveBeenCalled();
+  });
+
+  it('prepares no reply when the account lookup fails', async () => {
+    credential.findMany.mockRejectedValue(new Error('no database'));
+
+    await expect(
+      prepareInbound({
+        confidence: 0.95,
+        intent: 'question',
+        isAutoSkip: false,
+        isNeedsReview: false,
+        source: 'decision',
+      }),
+    ).rejects.toThrow('no database');
     expect(processedTweetsService.markAsProcessed).not.toHaveBeenCalled();
   });
 

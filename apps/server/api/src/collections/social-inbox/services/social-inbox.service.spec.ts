@@ -2904,7 +2904,7 @@ describe('SocialInboxService', () => {
 
       context.prisma.socialConversation.findFirst.mockClear();
       context.prisma.socialMessage.findFirst.mockClear();
-      context.prisma.socialMessage.updateMany.mockClear();
+      context.queueService.queueTriggerEvent.mockClear();
 
       const second = await context.service.ingestYoutubeComments(scope, {
         limit: 50,
@@ -2924,8 +2924,31 @@ describe('SocialInboxService', () => {
         context.prisma.socialConversation.findFirst,
       ).not.toHaveBeenCalled();
       expect(context.prisma.socialMessage.findFirst).not.toHaveBeenCalled();
-      // The workflow trigger retry claim still runs for known messages.
-      expect(context.prisma.socialMessage.updateMany).toHaveBeenCalledTimes(3);
+      // Their triggers are queued already.
+      expect(context.queueService.queueTriggerEvent).not.toHaveBeenCalled();
+    });
+
+    it('tries a failed trigger again on a resweep, and only that one', async () => {
+      const context = createContext();
+      seedSweep(context);
+      const scope = {
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      };
+      await context.service.ingestYoutubeComments(scope, { limit: 50 });
+      context.queueService.queueTriggerEvent.mockClear();
+      const [failed] = context.messages;
+      failed.workflowTriggerStatus = 'failed';
+
+      await context.service.ingestYoutubeComments(scope, { limit: 50 });
+
+      expect(
+        context.queueService.queueTriggerEvent.mock.calls.map(
+          ([event]) => event.data.messageId,
+        ),
+      ).toEqual([failed.id]);
+      expect(failed.workflowTriggerStatus).toBe('queued');
     });
 
     it('records one owned-post failure and continues the sweep', async () => {

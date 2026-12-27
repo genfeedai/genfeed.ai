@@ -272,6 +272,33 @@ describe('ReplyPollingWorkflowService atomic actions', () => {
       });
     });
 
+    it('starts nothing and reads the event again when the account lookup fails', async () => {
+      const store = buildPollStateStore(baseWorkflow.config, [storedWorkflow]);
+      const author = { authorId: 'customer', authorUsername: 'customer' };
+      const { queued, service } = buildPoller(
+        store,
+        { 'node-a': 'evt-a' },
+        author,
+      );
+      const poll = () =>
+        service.processSocialTriggerWorkflow('org-1', {
+          item: { node: nodeA, workflow: baseWorkflow },
+        });
+      const cursorBefore = store.row.config.metadata?.pollState?.['node-a'];
+      store.prisma.credential.findMany.mockRejectedValueOnce(
+        new Error('no database'),
+      );
+
+      expect(await poll()).toMatchObject({ errors: 1, triggered: 0 });
+      expect(queued).toHaveLength(0);
+      expect(store.row.config.metadata?.pollState?.['node-a']).toBe(
+        cursorBefore,
+      );
+
+      expect(await poll()).toMatchObject({ errors: 0, triggered: 1 });
+      expect(queued).toHaveLength(1);
+    });
+
     it('keeps config saved by a user between the read and the write', async () => {
       const store = buildPollStateStore(baseWorkflow.config, [storedWorkflow]);
       const { service } = buildPoller(store, { 'node-a': 'evt-a' });

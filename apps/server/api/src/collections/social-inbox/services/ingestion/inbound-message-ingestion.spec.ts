@@ -29,6 +29,7 @@ const conversation = {
 function createPorts(nowDate = new Date('2026-10-01T10:05:00Z')) {
   return {
     hasWorkflowQueue: vi.fn(() => true),
+    isByOrganizationAccount: vi.fn().mockResolvedValue(false),
     now: () => nowDate,
     prisma: {
       socialConversation: {
