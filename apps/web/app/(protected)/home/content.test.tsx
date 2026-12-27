@@ -1,23 +1,14 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
+import { queryClientWrapper } from '@app-tests/query-client.harness';
 import {
-  createTestQueryClient,
-  queryClientWrapper,
-} from '@app-tests/query-client.harness';
-import {
-  ActivityKey,
   AgentFailureReason,
   CredentialPlatform,
-  PageScope,
-  ReleaseStatus,
-  TargetExecutionState,
   WorkflowExecutionStatus,
 } from '@genfeedai/contracts';
 import type {
-  IActivity,
   ICredential,
-  IReleaseGroup,
   IWorkflowExecution,
 } from '@genfeedai/contracts/interfaces';
 import type { OverviewBootstrapPayload } from '@services/auth/auth.service';
@@ -31,30 +22,22 @@ import {
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BrandPerformanceOverviewProps } from '@/features/home/props/operational-home-sections.props';
 
 type ReviewInboxItem =
   OverviewBootstrapPayload['reviewInbox']['recentItems'][number];
 
 const mocks = vi.hoisted(() => ({
   pathname: '/acme/moonrise/workspace/overview',
-  activities: [] as IActivity[],
-  activityIsError: false,
-  activityOptions: undefined as { scope?: string } | undefined,
   collectionBrandId: 'brand_1' as string | undefined,
   accessState: { organizationId: 'org_1' } as {
     organizationId?: string;
   } | null,
-  activityRefresh: vi.fn(async () => undefined),
-
   cancelExecution: vi.fn(async () => undefined),
   superAdmin: false,
   resolveFailure: vi.fn(),
   executions: [] as IWorkflowExecution[],
   reviewInboxReadyCount: 0,
-  publications: [] as IReleaseGroup[],
-  publicationsIsError: false,
-  publicationsIsLoading: false,
-  publicationsRefresh: vi.fn(async () => undefined),
   executionsRefresh: vi.fn(async () => undefined),
   executionsIsError: false,
   executionsIsLoading: false,
@@ -101,9 +84,6 @@ const mocks = vi.hoisted(() => ({
   overviewIsLoading: false,
   reviewInboxRecentItems: [] as ReviewInboxItem[],
   translate: vi.fn(),
-  // `null` keeps the upcoming-schedule fetch pending so synchronous tests see
-  // a stable loading panel with no post-test state updates.
-  upcomingReleases: null as unknown[] | null,
 }));
 
 vi.mock('next/navigation', () => ({
@@ -125,17 +105,6 @@ vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: (factory: (token: string) => unknown) => async () =>
     factory('token-1'),
-}));
-
-vi.mock('@services/content/release-groups.service', () => ({
-  ReleaseGroupsService: {
-    getInstance: () => ({
-      findAllPages: () =>
-        mocks.upcomingReleases === null
-          ? new Promise(() => {})
-          : Promise.resolve(mocks.upcomingReleases),
-    }),
-  },
 }));
 
 vi.mock('@/hooks/auth/use-is-super-admin/use-is-super-admin', () => ({
@@ -169,27 +138,6 @@ vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
     organizationId: 'org_1',
     pageScope: mocks.collectionBrandId ? 'brand' : 'org',
   }),
-}));
-
-vi.mock('@/hooks/data/activities/use-activities/use-activities', () => ({
-  useActivities: (options: { scope?: string }) => {
-    mocks.activityOptions = options;
-    return {
-      activities: mocks.activities,
-      activityStats: { statusCounts: {}, todayCount: 0, total: 0 },
-      clearCompletedActivities: vi.fn(),
-      error: null,
-      filter: '',
-      filteredActivities: mocks.activities,
-      isError: mocks.activityIsError,
-      isLoading: false,
-      isRefreshing: false,
-      markActivitiesAsRead: vi.fn(),
-      refresh: mocks.activityRefresh,
-      setFilter: vi.fn(),
-      toggleActivityRead: vi.fn(),
-    };
-  },
 }));
 
 vi.mock('next-intl', async () => {
@@ -248,13 +196,21 @@ vi.mock('@/hooks/data/workflow-executions/use-workflow-executions', () => ({
   }),
 }));
 
-vi.mock('./use-home-publications', () => ({
-  useHomePublications: () => ({
-    isError: mocks.publicationsIsError,
-    isLoading: mocks.publicationsIsLoading,
-    publications: mocks.publications,
-    refresh: mocks.publicationsRefresh,
-  }),
+// Its own spec covers what it shows; here only what the page hands it.
+vi.mock('@/features/home/brand-performance-overview', () => ({
+  default: ({
+    brandId,
+    credentials,
+    isCredentialsReady,
+  }: BrandPerformanceOverviewProps) => (
+    <div
+      data-brand={brandId}
+      data-ready={isCredentialsReady}
+      data-testid="performance"
+    >
+      {credentials.map(({ externalName, id }) => externalName ?? id).join(', ')}
+    </div>
+  ),
 }));
 
 const { default: OperationalHomeContent } = await import('./content');
@@ -290,14 +246,8 @@ describe('OperationalHomeContent', () => {
     vi.clearAllMocks();
     window.localStorage.clear();
     mocks.pathname = '/acme/moonrise/workspace/overview';
-    mocks.activities = [];
     mocks.accessState = { organizationId: 'org_1' };
-    mocks.activityIsError = false;
-    mocks.activityOptions = undefined;
     mocks.collectionBrandId = 'brand_1';
-    mocks.publications = [];
-    mocks.publicationsIsError = false;
-    mocks.publicationsIsLoading = false;
     mocks.executions = [];
     mocks.executionsIsError = false;
     mocks.executionsIsLoading = false;
@@ -323,7 +273,6 @@ describe('OperationalHomeContent', () => {
     mocks.reviewInboxRecentItems = [];
     mocks.superAdmin = false;
     mocks.reviewInboxReadyCount = 0;
-    mocks.upcomingReleases = null;
   });
 
   it('renders the operational home without a connection card', async () => {
@@ -363,128 +312,54 @@ describe('OperationalHomeContent', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders all operational control-plane sections when configured', async () => {
-    mocks.upcomingReleases = [];
-
+  it('shows the results of the brand below the attention queue', () => {
     render(<OperationalHomeContent />);
 
-    expect(
-      screen.getByTestId('operational-home-needs-you'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId('operational-home-publishing'),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByTestId('operational-home-upcoming'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId('operational-home-credentials'),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId('operational-home-activity')).toBeInTheDocument();
-    expect(screen.queryByText(/Studio/i)).not.toBeInTheDocument();
-
-    const emptyStates = screen.getAllByTestId('workspace-empty-state');
-    expect(emptyStates).toHaveLength(3);
-    for (const emptyState of emptyStates) {
-      expect(within(emptyState).queryByRole('link')).not.toBeInTheDocument();
-    }
+    const [queue, performance] = screen.getByTestId(
+      'operational-home-sections',
+    ).children;
+    expect(queue).toBe(screen.getByTestId('operational-home-needs-you'));
+    expect(performance).toBe(screen.getByTestId('performance'));
+    expect(performance).toHaveAttribute('data-brand', 'brand_1');
+    expect(performance).toHaveAttribute('data-ready', 'true');
   });
 
-  it('resolves overview activity descriptions through the message catalog', () => {
-    mocks.activities = [
-      {
-        createdAt: '2026-08-08T12:00:00.000Z',
-        id: 'activity-1',
-        isDeleted: false,
-        isRead: false,
-        key: ActivityKey.IMAGE_PROCESSING,
-        source: 'image-generate',
-        updatedAt: '2026-08-08T12:00:00.000Z',
-        value: 'image-1',
-      } as IActivity,
-    ];
+  it.each([
+    ['load', { credentialsLoading: true }],
+    ['fail to load', { credentialsError: new Error('unavailable') }],
+  ])('does not call a brand empty while its accounts %s', (_, state) => {
+    Object.assign(mocks.brandState, state);
 
     render(<OperationalHomeContent />);
 
-    expect(screen.getByText('Generating an image…')).toBeInTheDocument();
-    expect(mocks.translate).toHaveBeenCalledWith(
-      'activity.lifecycle.processing',
-      expect.objectContaining({
-        articleSubject: 'an image',
-        operation: 'generate',
-        subject: 'image',
-      }),
+    expect(screen.getByTestId('performance')).toHaveAttribute(
+      'data-ready',
+      'false',
     );
   });
 
-  it('reads only the selected brand activity on a brand page', () => {
-    render(<OperationalHomeContent />);
-
-    expect(mocks.activityOptions?.scope).toBe(PageScope.BRAND);
-  });
-
-  it('reads the organization activity feed on the org-level home', () => {
-    mocks.collectionBrandId = undefined;
-
-    render(<OperationalHomeContent />);
-
-    expect(mocks.activityOptions?.scope).toBe(PageScope.ORGANIZATION);
-  });
-
-  it('uses organization-level brand setup actions when no brand is available', () => {
+  it('points at brand setup and shows no results when no brand is available', () => {
     mocks.pathname = '/acme/~/workspace/overview';
     mocks.executionsIsLoading = true;
     mocks.brandState.brands = [
-      {
-        organization: { slug: 'acme' },
-        organizationId: 'org_1',
-      },
+      { organization: { slug: 'acme' }, organizationId: 'org_1' },
     ];
     mocks.brandState.selectedBrand = mocks.brandState.brands[0] ?? null;
 
     render(<OperationalHomeContent />);
 
+    const queue = within(screen.getByTestId('operational-home-needs-you'));
+    expect(queue.queryByRole('status')).not.toBeInTheDocument();
     expect(
-      within(screen.getByTestId('operational-home-needs-you')).queryByRole(
-        'status',
-      ),
-    ).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Add a brand' })).toHaveAttribute(
+      queue.getByRole('link', { name: 'Attention queue' }),
+    ).toHaveAttribute(
       'href',
       '/acme/~/workspace/overview?settings=organization%2Fbrands',
     );
-
-    for (const name of ['Attention queue', 'Publishing']) {
-      expect(screen.getByRole('link', { name })).toHaveAttribute(
-        'href',
-        '/acme/~/agent?settings=organization%2Fbrands',
-      );
-    }
-    expect(screen.getByRole('link', { name: 'Accounts' })).toHaveAttribute(
-      'href',
-      '/acme/~/workspace/overview?settings=organization%2Fbrands',
-    );
+    expect(screen.queryByTestId('performance')).not.toBeInTheDocument();
   });
 
-  it('wires the surface retry actions to their refresh handlers', () => {
-    mocks.activityIsError = true;
-    mocks.overviewIsError = true;
-    mocks.brandState.credentialsError = new Error('credentials unavailable');
-
-    render(<OperationalHomeContent />);
-
-    for (const button of screen.getAllByRole('button', {
-      name: 'Retry',
-    })) {
-      fireEvent.click(button);
-    }
-
-    expect(mocks.overviewRefresh).toHaveBeenCalledTimes(1);
-    expect(mocks.activityRefresh).toHaveBeenCalledTimes(1);
-    expect(mocks.brandRefresh).toHaveBeenCalledTimes(2);
-  });
-
-  it('isolates overview failure from credential and activity summaries', () => {
+  it('keeps the results on screen when the queue fails, and retries it', () => {
     mocks.overviewIsError = true;
 
     render(<OperationalHomeContent />);
@@ -492,231 +367,10 @@ describe('OperationalHomeContent', () => {
     expect(
       screen.getByText(/Approval state is temporarily unavailable/),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByText(/Publishing state could not be loaded/),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByTestId('operational-home-credentials'),
-    ).toBeInTheDocument();
-    expect(screen.getByTestId('operational-home-activity')).toBeInTheDocument();
-  });
-
-  it('does not present internal email jobs as publications', () => {
-    mocks.executions = [
-      {
-        id: 'email-1',
-        status: WorkflowExecutionStatus.COMPLETED,
-        createdAt: '2026-09-24T12:00:00Z',
-        workflow: { label: 'Organization System Emails' },
-      },
-      {
-        id: 'email-2',
-        status: WorkflowExecutionStatus.FAILED,
-        createdAt: '2026-09-24T12:01:00Z',
-        workflow: { label: 'Lifecycle Email Delivery' },
-      },
-    ] as IWorkflowExecution[];
-    render(<OperationalHomeContent />);
-    const publishing = screen.getByTestId('operational-home-publishing');
-    expect(
-      within(publishing).queryByText('Organization System Emails'),
-    ).not.toBeInTheDocument();
-    expect(
-      within(publishing).queryByText('Lifecycle Email Delivery'),
-    ).not.toBeInTheDocument();
-  });
-
-  it('offers a connection link in the empty Accounts panel', () => {
-    render(<OperationalHomeContent />);
-    const accounts = screen.getByTestId('operational-home-credentials');
-    expect(
-      within(accounts).getByRole('link', { name: 'Connect account' }),
-    ).toHaveAttribute(
-      'href',
-      '/acme/moonrise/workspace/overview?settings=brand%2Faccounts',
-    );
-  });
-
-  it('opens the post editor from a publishing row and leads it with the account avatar', () => {
-    mocks.publications = [
-      {
-        id: 'release_1',
-        status: ReleaseStatus.PUBLISHED,
-        targets: [
-          {
-            credential: {
-              externalHandle: 'acme_x',
-              id: 'cred_x',
-              brandId: 'brand_1',
-              platform: 'twitter',
-            },
-            id: 'post_1',
-            platform: 'twitter',
-          },
-        ],
-        title: 'Launch announcement',
-        updatedAt: '2026-09-24T12:00:00Z',
-      },
-    ] as unknown as IReleaseGroup[];
-    render(<OperationalHomeContent />);
-    const publishing = screen.getByTestId('operational-home-publishing');
-    expect(
-      within(publishing).getByRole('link', { name: /Launch announcement/ }),
-    ).toHaveAttribute('href', '/acme/moonrise/publishing/posts/post_1');
-    expect(within(publishing).getByTitle('@acme_x')).toBeInTheDocument();
-  });
-
-  it('opens publication details from a publishing row without targets', () => {
-    mocks.publications = [
-      {
-        id: 'release_1',
-        title: 'Launch announcement',
-        status: ReleaseStatus.SCHEDULED,
-        updatedAt: '2026-09-24T12:00:00Z',
-      },
-    ] as IReleaseGroup[];
-    render(<OperationalHomeContent />);
-    const publishing = screen.getByTestId('operational-home-publishing');
-    expect(
-      within(publishing).getByRole('link', { name: /Launch announcement/ }),
-    ).toHaveAttribute(
-      'href',
-      '/acme/moonrise/publishing/posts?release=release_1',
-    );
-    expect(within(publishing).getByText('scheduled')).toBeInTheDocument();
-  });
-
-  it('paints the cached upcoming schedule at once when home is opened again', async () => {
-    const tomorrowNoon = new Date();
-    tomorrowNoon.setDate(tomorrowNoon.getDate() + 1);
-    tomorrowNoon.setHours(12, 0, 0, 0);
-    mocks.publications = [
-      {
-        id: 'release_1',
-        title: 'Launch announcement',
-        status: ReleaseStatus.SCHEDULED,
-        updatedAt: '2026-09-24T12:00:00Z',
-      },
-    ] as IReleaseGroup[];
-    mocks.upcomingReleases = [
-      {
-        id: 'release_1',
-        targets: [
-          {
-            executionState: TargetExecutionState.SCHEDULED,
-            id: 'target_1',
-            scheduledAt: tomorrowNoon.toISOString(),
-          },
-        ],
-      },
-    ];
-    const client = createTestQueryClient();
-    const firstVisit = renderView(<OperationalHomeContent />, {
-      wrapper: queryClientWrapper(client),
-    });
-    expect(
-      await within(screen.getByTestId('operational-home-upcoming')).findByText(
-        'today',
-      ),
-    ).toBeInTheDocument();
-    firstVisit.unmount();
-
-    mocks.upcomingReleases = null;
-    renderView(<OperationalHomeContent />, {
-      wrapper: queryClientWrapper(client),
-    });
-
-    const upcoming = screen.getByTestId('operational-home-upcoming');
-    expect(within(upcoming).getByText('today')).toBeInTheDocument();
-    expect(within(upcoming).getByText('scheduled')).toBeInTheDocument();
-  });
-
-  it('retries a publishing failure through its own query', () => {
-    mocks.publicationsIsError = true;
-    render(<OperationalHomeContent />);
-    const publishing = screen.getByTestId('operational-home-publishing');
-    expect(
-      within(publishing).getByText(/Publishing state could not be loaded/),
-    ).toBeInTheDocument();
-    fireEvent.click(within(publishing).getByRole('button', { name: 'Retry' }));
-    expect(mocks.publicationsRefresh).toHaveBeenCalledTimes(1);
-    expect(mocks.overviewRefresh).not.toHaveBeenCalled();
-  });
-
-  it('keeps ready cards visible while publishing loads', () => {
-    mocks.publicationsIsLoading = true;
-    render(<OperationalHomeContent />);
-    expect(
-      within(screen.getByTestId('operational-home-publishing')).getAllByRole(
-        'status',
-      ),
-    ).toHaveLength(1);
-    expect(
-      within(screen.getByTestId('operational-home-credentials')).queryByRole(
-        'status',
-      ),
-    ).not.toBeInTheDocument();
-    expect(
-      within(screen.getByTestId('operational-home-activity')).queryByRole(
-        'status',
-      ),
-    ).not.toBeInTheDocument();
-  });
-
-  it('isolates activity failure from the other operational summaries', () => {
-    mocks.activityIsError = true;
-
-    render(<OperationalHomeContent />);
-
-    expect(
-      screen.getByText(/Recent activity is temporarily unavailable/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId('operational-home-needs-you'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId('operational-home-publishing'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId('operational-home-credentials'),
-    ).toBeInTheDocument();
-  });
-
-  it('distinguishes credential loading from an empty credential list', () => {
-    mocks.brandState.credentialsLoading = true;
-
-    render(<OperationalHomeContent />);
-
-    const credentials = screen.getByTestId('operational-home-credentials');
-    expect(within(credentials).getByRole('status')).toHaveAccessibleName(
-      'Loading credential health…',
-    );
-    expect(
-      within(credentials).getByTestId('skeleton-card'),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByText('No accounts are connected yet.'),
-    ).not.toBeInTheDocument();
-  });
-
-  it('surfaces credential errors with a working retry', () => {
-    mocks.brandState.credentialsError = new Error('credentials unavailable');
-
-    render(<OperationalHomeContent />);
-
-    expect(
-      screen.getByText(/Credential health is temporarily unavailable/),
-    ).toBeInTheDocument();
-    fireEvent.click(
-      within(screen.getByTestId('operational-home-credentials')).getByRole(
-        'button',
-        { name: 'Retry' },
-      ),
-    );
-    expect(mocks.brandRefresh).toHaveBeenCalledOnce();
-    expect(
-      screen.queryByText('No accounts are connected yet.'),
-    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('performance')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(mocks.overviewRefresh).toHaveBeenCalledTimes(1);
+    expect(mocks.brandRefresh).toHaveBeenCalledTimes(1);
   });
 
   it('shows the needs-you skeleton while overview data is loading', () => {
@@ -933,27 +587,6 @@ describe('OperationalHomeContent', () => {
     ).toHaveAttribute('href', '/acme/moonrise/publishing/approvals');
   });
 
-  it('uses the shared account identity with a handle and one platform badge', () => {
-    mocks.brandState.credentials = [
-      {
-        id: 'cred_1',
-        brandId: 'brand_1',
-        platform: CredentialPlatform.TWITTER,
-        externalName: 'Vincent',
-        externalHandle: '@VincentShipsIt',
-        externalAvatar: 'https://cdn.example.com/profile.jpg',
-        externalId: 'profile_1',
-        isConnected: true,
-      } as ICredential,
-    ];
-    render(<OperationalHomeContent />);
-    const accounts = within(screen.getByTestId('operational-home-credentials'));
-    expect(accounts.getByText('Vincent')).toBeInTheDocument();
-    expect(accounts.getByText('@VincentShipsIt')).toBeInTheDocument();
-    expect(accounts.queryByText('twitter')).not.toBeInTheDocument();
-    expect(accounts.getByText('X')).toHaveClass('sr-only');
-  });
-
   it('hides abandoned OAuth attempts and sends reconnects to integrations', () => {
     mocks.brandState.credentials = [
       {
@@ -973,14 +606,9 @@ describe('OperationalHomeContent', () => {
     ];
     render(<OperationalHomeContent />);
 
-    const accounts = within(screen.getByTestId('operational-home-credentials'));
-    expect(accounts.queryByText('Lapsed Account')).not.toBeInTheDocument();
-    expect(
-      accounts.getByText(
-        'Account problems are listed in the attention queue above.',
-      ),
-    ).toBeInTheDocument();
-    expect(accounts.queryByText('Facebook')).not.toBeInTheDocument();
+    expect(screen.getByTestId('performance')).toHaveTextContent(
+      /^Lapsed Account$/,
+    );
 
     const queue = within(screen.getByTestId('operational-home-needs-you'));
     expect(queue.getAllByTestId('operational-home-needs-you-row')).toHaveLength(

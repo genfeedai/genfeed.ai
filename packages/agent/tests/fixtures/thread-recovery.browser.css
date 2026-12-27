@@ -2,6 +2,10 @@
 @source "../../../ui/src/primitives/status-dot.tsx";
 @source "../../src/components/AgentThreadList*.tsx";
 @source "../../src/components/AgentThreadUpdateNotice.tsx";
+@source "../../src/components/AgentThreadForkNotice.tsx";
+@source "../../src/components/AgentComposerStatusStack.tsx";
+@source "../../src/components/ComposerDrawer.tsx";
+@source "../../../ui/src/primitives/alert.tsx";
 @source "../../../ui/src/primitives/button.tsx";
 @source "../../../ui/src/primitives/button.variants.ts";
 @source "../../../ui/src/primitives/input.tsx";

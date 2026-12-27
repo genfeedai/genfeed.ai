@@ -11,7 +11,6 @@ import {
 import {
   APP_ROUTES,
   createBrandAppRoute,
-  createOrganizationAppRoute,
   createPublishingApprovalsRoute,
 } from '@genfeedai/contracts/constants';
 import type { IWorkflowExecution } from '@genfeedai/contracts/interfaces';
@@ -214,12 +213,13 @@ export default function AttentionQueue({
 }: AttentionQueueProps) {
   const translate = useTranslations('common');
   const [isExpanded, setIsExpanded] = useState(false);
-  const credentialsHref = useSettingsModalHref()('brand/accounts');
+  const settingsModalHref = useSettingsModalHref();
+  const credentialsHref = settingsModalHref('brand/accounts');
 
   const brandHref = (route: string) =>
     brandSlug
       ? createBrandAppRoute(orgSlug, brandSlug, route)
-      : createOrganizationAppRoute(orgSlug, APP_ROUTES.SETTINGS.BRANDS);
+      : settingsModalHref('organization/brands');
   const reviewHref = brandHref(APP_ROUTES.PUBLISHING.APPROVALS);
   const runHref = (executionId: string) =>
     brandHref(

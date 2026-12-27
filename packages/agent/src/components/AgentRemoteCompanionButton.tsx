@@ -58,7 +58,7 @@ interface AgentRemoteCompanionButtonProps {
 }
 
 /**
- * Quiet Desktop toolbar button opening the Remote Companion pairing sheet:
+ * Desktop settings button opening the Remote Companion pairing sheet:
  * generates short-lived one-time pairing codes with narrowing-only scopes
  * (`studio:read`, `studio:decide`, `studio:operate`) and manages active paired
  * companion sessions.
@@ -158,7 +158,7 @@ export function AgentRemoteCompanionButton({
           refreshDesktopStudioGlobal();
         }}
         size={ButtonSize.SM}
-        variant={ButtonVariant.GHOST}
+        variant={ButtonVariant.SECONDARY}
         withWrapper={false}
       >
         <Smartphone aria-hidden="true" className="mr-1 size-3.5" />

@@ -109,6 +109,7 @@ export class StudioDelegationRunnerService {
     const request: IDesktopCliAgentTurnRequest = {
       ...(delegation.brandId ? { brandId: delegation.brandId } : {}),
       ...(delegation.model ? { model: delegation.model } : {}),
+      parentThreadId: delegation.parentThreadId,
       prompt,
       runtimeKey: delegation.runtimeKey,
       specialistRole: delegation.role,

@@ -98,30 +98,6 @@ describe('loadMessages', () => {
     expect(resolveMessageId(english, 'home.approvals.empty')).toBe(
       'Nothing is waiting for review.',
     );
-    expect(resolveMessageId(english, 'home.publishing.open')).toBe(
-      'Open publishing',
-    );
-    expect(resolveMessageId(english, 'home.publishing.empty')).toBe(
-      'No posts yet. Create a post to start publishing.',
-    );
-    expect(resolveMessageId(english, 'home.credentials.empty')).toBe(
-      'No accounts are connected yet.',
-    );
-    expect(resolveMessageId(english, 'home.activity.empty')).toBe(
-      'No recent activity yet.',
-    );
-    expect(resolveMessageId(english, 'home.schedule.open')).toBe(
-      'Open calendar',
-    );
-    expect(resolveMessageId(english, 'home.schedule.empty')).toBe(
-      'Nothing is scheduled for the next 7 days.',
-    );
-    expect(resolveMessageId(english, 'home.credentials.manage')).toBe(
-      'Manage accounts',
-    );
-    expect(resolveMessageId(english, 'home.activity.open')).toBe(
-      'View activity',
-    );
   });
 
   it('serves the post editor copy the publish editor resolves by id', () => {

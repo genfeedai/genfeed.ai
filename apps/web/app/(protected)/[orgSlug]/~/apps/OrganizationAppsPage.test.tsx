@@ -5,10 +5,18 @@ import {
   ContextSidebarProvider,
 } from '@contexts/ui/context-sidebar-context';
 import '@testing-library/jest-dom/vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useSidebarKeptPages } from '@/components/shell/app-sidebar/sidebar-pages.store';
 
 const mocks = vi.hoisted(() => ({
   brand: {
@@ -22,8 +30,6 @@ const mocks = vi.hoisted(() => ({
   },
   flags: {} as Record<string, unknown>,
   orgSlug: 'acme',
-  pinnedAppIds: [] as string[],
-  togglePin: vi.fn(),
   install: vi.fn(),
   installed: {
     installedAppIds: ['turbo'] as string[],
@@ -47,12 +53,6 @@ vi.mock('@/components/shell/installed-apps.provider', () => ({
     ...mocks.installed,
     install: mocks.install,
     uninstall: mocks.uninstall,
-  }),
-}));
-vi.mock('@/components/shell/rail-preferences.provider', () => ({
-  useRailPreferencesContext: () => ({
-    pinnedAppIds: mocks.pinnedAppIds,
-    togglePin: mocks.togglePin,
   }),
 }));
 vi.mock('next/link', () => ({
@@ -131,7 +131,7 @@ describe('OrganizationAppsPage (#7842)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.orgSlug = 'acme';
-    mocks.pinnedAppIds = [];
+    window.localStorage.clear();
     Element.prototype.scrollIntoView = vi.fn();
     Element.prototype.hasPointerCapture = vi.fn(() => false);
     Element.prototype.setPointerCapture = vi.fn();
@@ -439,20 +439,21 @@ describe('OrganizationAppsPage (#7842)', () => {
     expect(mocks.install).not.toHaveBeenCalled();
   });
 
-  it('uses the saved pin/remove actions and reports a failed removal', async () => {
+  it('pins an app into the sidebar and reports a failed removal', async () => {
     const user = userEvent.setup();
     mocks.uninstall.mockResolvedValue(false);
+    const sidebar = renderHook(() => useSidebarKeptPages());
     render(<OrganizationAppsPage />);
     await user.click(screen.getByRole('button', { name: 'Turbo' }));
     await user.click(screen.getByRole('menuitem', { name: /Pin Turbo/ }));
-    expect(mocks.togglePin).toHaveBeenCalledWith('turbo');
+    expect(sidebar.result.current.turbo).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Turbo' }));
     await user.click(screen.getByRole('menuitem', { name: 'Remove' }));
     expect(mocks.uninstall).toHaveBeenCalledWith('turbo');
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "Couldn't remove Turbo. Try again.",
     );
-    expect(appState('turbo')).toBe('installed');
+    expect(appState('turbo')).toBe('pinned');
   });
 
   it('keeps apps out of the chooser while access/installations are loading', () => {

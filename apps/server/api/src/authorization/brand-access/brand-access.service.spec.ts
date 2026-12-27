@@ -267,6 +267,21 @@ describe('live Cloud member brand policy', () => {
       await f.service.assert(keyActor, 'brand-b');
     });
 
+    it('reaches brands in the acting organization when it is a Desktop sign-in', async () => {
+      const f = fixture();
+      f.member.role.key = MemberRole.OWNER;
+      f.findKey.mockResolvedValue({
+        scopes: ['admin'],
+        metadata: { kind: 'desktop-session' },
+        issuedOrganizationId: 'org-home',
+      });
+      await f.service.assert(keyActor, 'brand-b');
+      f.findMember.mockResolvedValue(null);
+      await expect(f.service.assert(keyActor, 'brand-b')).rejects.toThrow(
+        'Brand access denied',
+      );
+    });
+
     it('is denied when the key is not a switchable MCP session', async () => {
       const f = fixture();
       f.member.role.key = MemberRole.OWNER;

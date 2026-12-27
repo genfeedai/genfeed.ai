@@ -1,6 +1,8 @@
+import { AgentComposerStatusStack } from '@genfeedai/agent/components/AgentComposerStatusStack';
 import { AgentThreadList } from '@genfeedai/agent/components/AgentThreadList';
 import { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import { serializeAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -91,5 +93,103 @@ it('retains an unsent rename after a real PATCH 404 and waits for a user retry',
   );
   await page.screenshot({
     path: '../../dist/vitest/screenshots/thread-update-missing.png',
+  });
+});
+
+it('says why a fork failed without marking the conversation as failed', async () => {
+  document.documentElement.dataset.theme = 'dark';
+  useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
+  const thread = {
+    contextVersion: 1,
+    createdAt: '2026-12-26T10:00:00Z',
+    id: 'local-thread',
+    runStatus: 'completed',
+    runtimeKey: 'local/antigravity-cli',
+    status: AgentThreadStatus.ACTIVE,
+    title: 'Launch planning',
+    updatedAt: '2026-12-26T10:00:00Z',
+  };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            data: [{ id: thread.id, type: 'agent-thread', attributes: thread }],
+          }),
+        ),
+    ),
+  );
+  vi.stubGlobal('genfeedDesktop', {
+    studio: {
+      forkThread: async () => {
+        throw new Error(
+          "Error invoking remote method 'desktop:studio:forkThread': Error: Genfeed could not find this conversation. It may have been deleted, or you may have left its organization. Open another conversation or start a new one.",
+        );
+      },
+    },
+  });
+  await render(
+    <NextIntlClientProvider locale="en" messages={{ agent: messages }}>
+      <AgentThreadList
+        apiService={
+          new AgentApiService({
+            baseUrl: 'http://api.test',
+            getToken: async () => 'test-token',
+          })
+        }
+      />
+    </NextIntlClientProvider>,
+  );
+  const actions = page.getByRole('button', {
+    name: 'Thread actions for Launch planning',
+  });
+  await expect.element(actions).toBeVisible();
+  actions.element().focus();
+  await userEvent.keyboard('{Enter}');
+  await page.getByRole('menuitem', { name: messages.threadList.fork }).click();
+
+  const alert = page.getByRole('alert');
+  await expect.element(alert).toMatchTextContent(/Fork failed/);
+  await expect
+    .element(alert)
+    .toMatchTextContent(/Genfeed could not find this conversation\./);
+  await expect.element(alert).not.toMatchTextContent(/Run failed/);
+  await expect.element(alert).not.toMatchTextContent(/remote method/);
+  expect(useAgentChatStore.getState().threads[0]?.runStatus).toBe('completed');
+  await page.screenshot({
+    path: '../../dist/vitest/screenshots/thread-fork-failed.png',
+  });
+});
+
+it('says why a message was not sent', async () => {
+  document.documentElement.dataset.theme = 'dark';
+  await render(
+    <NextIntlClientProvider locale="en" messages={{ agent: messages }}>
+      <AgentComposerStatusStack
+        activeWorkEvent={null}
+        error={serializeAgentError({
+          message:
+            'Genfeed could not be reached. Check your internet connection, then try again.',
+          source: 'unsent',
+        })}
+        isRunActive={false}
+        isSubmittingInputRequest={false}
+        latestProposedPlan={null}
+        onClearError={() => undefined}
+        onSubmitInputRequest={() => undefined}
+        pendingInputRequest={null}
+        socketConnectionState="connected"
+        workEvents={[]}
+      />
+    </NextIntlClientProvider>,
+  );
+  await expect.element(page.getByText('Message not sent')).toBeVisible();
+  await expect
+    .element(page.getByText(/Check your internet connection/))
+    .toBeVisible();
+  await expect.element(page.getByText(/Run failed/)).not.toBeInTheDocument();
+  await page.screenshot({
+    path: '../../dist/vitest/screenshots/message-not-sent.png',
   });
 });

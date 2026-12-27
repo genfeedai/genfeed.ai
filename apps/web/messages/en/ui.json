@@ -1637,7 +1637,6 @@
     "autoDescription": "Genfeed matches each request to the right choice.",
     "autoUsesDefault": "Auto uses your default, {choice}.",
     "brandModels": "Brand models",
-    "changeChoices": "Change choices…",
     "choices": {
       "article": {
         "draft": "Fast and cheap, for trying angles.",
