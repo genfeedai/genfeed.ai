@@ -79,7 +79,11 @@ import {
   buildTwitterSearchWorkflowDefinition,
 } from '@api/services/twitter-pipeline/twitter-pipeline-workflow-definition';
 import { createGenfeedActionNode } from '@genfeedai/actions';
-import { MemberRole } from '@genfeedai/contracts';
+import {
+  MemberRole,
+  WorkflowExecutionTrigger,
+  WorkflowStatus,
+} from '@genfeedai/contracts';
 import {
   ORGANIZATION_MODULES,
   type OrganizationModuleId,
@@ -89,6 +93,8 @@ import { Prisma } from '@genfeedai/prisma';
 import type { NodeExecutor } from '@genfeedai/workflows/engine';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.unmock('@genfeedai/prisma');
 
 const ORG = 'org-1';
 const OTHER_ORG = 'org-2';
@@ -200,6 +206,7 @@ function createTables() {
             String(wanted.string_starts_with),
           );
       }
+      if (wanted.equals === Prisma.DbNull) return value === null;
       if ('in' in wanted) return (wanted.in as unknown[]).includes(value);
       if ('not' in wanted) return value !== wanted.not;
       if ('lte' in wanted)
@@ -727,7 +734,7 @@ describe('SystemWorkflowRunnerService', () => {
         organizationId: ORG,
         retentionPolicy: 'background',
         status: 'COMPLETED',
-        trigger: 'API',
+        trigger: WorkflowExecutionTrigger.API,
         userId: PERSON,
       });
       expect(provenance).toEqual({
@@ -768,7 +775,7 @@ describe('SystemWorkflowRunnerService', () => {
           isScheduleEnabled: false,
           label: 'Label of report',
           organizationId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
-          status: 'ACTIVE',
+          status: WorkflowStatus.ACTIVE,
           userId: SYSTEM_WORKFLOW_PRINCIPAL_ID,
         },
       ]);
@@ -877,9 +884,11 @@ describe('SystemWorkflowRunnerService', () => {
       const world = createWorld();
       world.register(chain('report', [step('write')]));
 
-      await world.run('report', { trigger: 'EVENT' as never });
+      await world.run('report', { trigger: WorkflowExecutionTrigger.EVENT });
 
-      expect(world.runs()).toMatchObject([{ trigger: 'EVENT' }]);
+      expect(world.runs()).toMatchObject([
+        { trigger: WorkflowExecutionTrigger.EVENT },
+      ]);
     });
 
     it('links only the posts of this organization that still exist', async () => {
@@ -1119,7 +1128,7 @@ describe('SystemWorkflowRunnerService', () => {
         organizationId: ORG,
         status: 'PENDING',
         totalNodes: 2,
-        trigger: 'API',
+        trigger: WorkflowExecutionTrigger.API,
         userId: PERSON,
         workflowId: workflow.id,
         workflowVersionId: workflow.currentVersionId,
@@ -1132,7 +1141,7 @@ describe('SystemWorkflowRunnerService', () => {
                 canonicalId: 'report',
                 inputValues: { topic: 'spring' },
                 organizationId: ORG,
-                trigger: 'API',
+                trigger: WorkflowExecutionTrigger.API,
                 userId: PERSON,
               },
               priorExecution: {
@@ -1420,7 +1429,7 @@ describe('SystemWorkflowRunnerService', () => {
             },
             organizationId: ORG,
             status: 'COMPLETED',
-            trigger: 'API',
+            trigger: WorkflowExecutionTrigger.API,
             userId: PERSON,
           })),
         );
@@ -1638,7 +1647,7 @@ describe('SystemWorkflowRunnerService', () => {
                     workflowForEachIndex: index,
                   },
                   organizationId: ORG,
-                  trigger: 'SCHEDULED',
+                  trigger: WorkflowExecutionTrigger.SCHEDULED,
                   userId: PERSON,
                 },
               },
@@ -1746,7 +1755,7 @@ describe('SystemWorkflowRunnerService', () => {
             source: `workflow.run-child:${provenance.executionId}:hand-over`,
           },
           organizationId: ORG,
-          trigger: 'API',
+          trigger: WorkflowExecutionTrigger.API,
           userId: PERSON,
         });
         expect(world.runs()[1].inputValues).not.toHaveProperty(
@@ -1898,7 +1907,7 @@ describe('SystemWorkflowRunnerService', () => {
           label: 'My workflow',
           metadata: {},
           organizationId: ORG,
-          status: 'ACTIVE',
+          status: WorkflowStatus.ACTIVE,
           userId: PERSON,
         });
         for (const [version, nodes] of [
