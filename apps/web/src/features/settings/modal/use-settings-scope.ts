@@ -93,7 +93,10 @@ export function useSettingsScope(
               })),
               onImageError: brand.refreshLogos,
               onSelect: (id) => {
-                setIsMoving(true);
+                // A brand without a slug has no address for the app to go to.
+                setIsMoving(
+                  brands.some((item) => item.id === id && Boolean(item.slug)),
+                );
                 brand.selectBrand(id);
               },
               searchPlaceholder: translateScope('searchBrands'),
