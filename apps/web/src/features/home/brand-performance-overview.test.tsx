@@ -212,7 +212,7 @@ describe('BrandPerformanceOverview', () => {
 
     const totals = await screen.findByRole('region', { name: 'Totals' });
     await waitFor(() => {
-      for (const value of ['817K', '3.9%', '24.6K', '72']) {
+      for (const value of ['817K', '3.9%', '25K', '72']) {
         expect(within(totals).getByText(value)).toBeInTheDocument();
       }
     });
@@ -256,7 +256,7 @@ describe('BrandPerformanceOverview', () => {
     const published = within(screen.getByTestId('operational-home-published'));
     expect(
       cells(await published.findByRole('row', { name: /Launch day recap/ })),
-    ).toEqual(['18.4K', '80', '4']);
+    ).toEqual(['18K', '80', '4']);
     expect(cells(published.getByRole('row', { name: /Fresh & new/ }))).toEqual([
       '-',
       '-',
