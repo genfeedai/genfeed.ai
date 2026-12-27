@@ -24,7 +24,7 @@ test.describe('Brand Identity Defaults', () => {
     const brandsPage = new BrandsPage(authenticatedPage);
 
     // The brand identity defaults card (BrandDetailIdentityCard,
-    // data-testid="brand-identity-card") is on the Agent settings page.
+    // data-testid="brand-identity-card") is on the agent Defaults page.
     // brandPath() uses the
     // explicit E2E org+brand slugs (test-org/brand-1, matching this fixture's
     // mocked brand) rather than a bare path, since bare-path active-workspace

@@ -1,7 +1,14 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render as renderBare,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import CostUsagePage from '@/features/settings/cost-usage/CostUsagePage';
+import UsagePages from '@/features/settings/cost-usage/UsagePages';
+import { UsageFiltersProvider } from '@/features/settings/cost-usage/usage-filters.context';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -54,7 +61,10 @@ vi.mock('@services/core/notifications.service', () => ({
   },
 }));
 
-describe('CostUsagePage', () => {
+const render = (ui: ReactElement) =>
+  renderBare(ui, { wrapper: UsageFiltersProvider });
+
+describe('UsagePages', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     entries.total = 53;
@@ -99,7 +109,7 @@ describe('CostUsagePage', () => {
       return {
         data:
           options.queryKey[0] === 'settings-workflow-runs'
-            ? []
+            ? { docs: [], limit: 25, skip: 0, total: 0 }
             : {
                 total: entries.total,
                 limit: 25,
@@ -132,8 +142,10 @@ describe('CostUsagePage', () => {
 
   it('shows usage shares and charts without credit totals or vendor accounting', async () => {
     const user = userEvent.setup();
-    render(<CostUsagePage />);
-    expect(screen.getByRole('heading', { name: 'Usage' })).toBeInTheDocument();
+    render(<UsagePages />);
+    expect(
+      screen.getByRole('heading', { name: 'Overview' }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('account-usage')).toBeInTheDocument();
     expect(screen.getByText('100%')).toBeInTheDocument();
     expect(screen.queryByText(/18\.5|GEN\b/)).not.toBeInTheDocument();
@@ -191,7 +203,7 @@ describe('CostUsagePage', () => {
 
     it('never renders zero credits as "Free" when generations ran without recorded credits', () => {
       mockSummary(0, 4);
-      render(<CostUsagePage />);
+      render(<UsagePages />);
 
       expect(screen.queryByText('Free')).not.toBeInTheDocument();
       expect(screen.queryByText('0%')).not.toBeInTheDocument();
@@ -200,7 +212,7 @@ describe('CostUsagePage', () => {
 
     it('shows "0%" for a period with no generations and no credits', () => {
       mockSummary(0, 0);
-      render(<CostUsagePage />);
+      render(<UsagePages />);
 
       expect(screen.queryByText('Free')).not.toBeInTheDocument();
       expect(screen.queryByText('Not recorded')).not.toBeInTheDocument();
@@ -208,24 +220,62 @@ describe('CostUsagePage', () => {
     });
   });
 
-  it('lets the header place the usage tabs instead of pinning them left', () => {
-    render(<CostUsagePage />);
+  it('has no tabs: each page is an entry of the settings menu', () => {
+    for (const subpage of [undefined, 'generations', 'workflow-runs']) {
+      const { unmount } = render(<UsagePages subpage={subpage} />);
+      expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+      expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('keeps the picked period when moving to another usage page', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<UsagePages />);
+    await user.click(screen.getByRole('button', { name: /^Filters/ }));
+    screen.getByRole('menuitem', { name: /^Date range/ }).focus();
+    await user.keyboard('{ArrowRight}');
+    await user.click(
+      await screen.findByRole('menuitemradio', { name: 'Last 7 days' }),
+    );
+
+    mockUseQuery.mockClear();
+    rerender(<UsagePages subpage="workflow-runs" />);
+
+    const query = mockUseQuery.mock.calls.findLast(
+      ([options]) => options.queryKey[0] === 'settings-workflow-runs',
+    )?.[0].queryKey[2];
+    expect(Date.parse(query.to) - Date.parse(query.from)).toBe(7 * 86_400_000);
+  });
+
+  it('says a list could not load instead of calling it empty', () => {
+    mockUseQuery.mockReturnValue({
+      data: undefined,
+      error: new Error('down'),
+      isFetching: false,
+      isLoading: false,
+      refetch: vi.fn(),
+    });
+    render(<UsagePages subpage="workflow-runs" />);
     expect(
-      screen.getByRole('radiogroup', { name: 'Sections' }),
-    ).not.toHaveClass('mr-auto');
+      screen.getByText('Could not load usage. Try refreshing.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('No workflow runs in this period'),
+    ).not.toBeInTheDocument();
   });
 
   it('counts one ledger entry in the singular', () => {
     entries.total = 1;
-    render(<CostUsagePage lockedBrandId="brand-1" />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Generations' }));
+    render(<UsagePages subpage="generations" lockedBrandId="brand-1" />);
 
     expect(screen.getByText('1 entry')).toBeInTheDocument();
   });
 
   it('paginates the ledger and resets the page when the brand changes', async () => {
-    const { rerender } = render(<CostUsagePage lockedBrandId="brand-1" />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Generations' }));
+    const { rerender } = render(
+      <UsagePages subpage="generations" lockedBrandId="brand-1" />,
+    );
     expect(screen.getByText('flux-schnell')).toBeInTheDocument();
     expect(screen.getByText('Not recorded')).toBeInTheDocument();
     expect(
@@ -250,7 +300,7 @@ describe('CostUsagePage', () => {
       expect.objectContaining({ brandId: 'brand-1', limit: 25, skip: 25 }),
     );
     mockUseQuery.mockClear();
-    rerender(<CostUsagePage lockedBrandId="brand-2" />);
+    rerender(<UsagePages subpage="generations" lockedBrandId="brand-2" />);
     await waitFor(() =>
       expect(mockUseQuery).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -277,10 +327,8 @@ describe('CostUsagePage', () => {
       value: revokeObjectUrl,
     });
 
-    render(<CostUsagePage lockedBrandId="brand-1" />);
+    render(<UsagePages subpage="generations" lockedBrandId="brand-1" />);
 
-    // A brand page reports that brand, not the account's plan.
-    expect(screen.queryByTestId('account-usage')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^Filters/ }));
     expect(
       await screen.findByRole('menuitem', { name: /^Date range/ }),
@@ -300,5 +348,11 @@ describe('CostUsagePage', () => {
     });
     expect(createObjectUrl).toHaveBeenCalled();
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:cost-export');
+  });
+
+  it("leaves the account's plan off a brand's overview", () => {
+    render(<UsagePages lockedBrandId="brand-1" />);
+    expect(screen.getByRole('heading', { name: 'Overview' })).toBeVisible();
+    expect(screen.queryByTestId('account-usage')).not.toBeInTheDocument();
   });
 });

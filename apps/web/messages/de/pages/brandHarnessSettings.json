@@ -173,11 +173,10 @@
   "promoting": "Wird übernommen…",
   "save": "Inhaltsregeln speichern",
   "saving": "Wird gespeichert…",
-  "tabs": {
+  "sections": {
     "delivery": "Ausdruck",
     "examples": "Beispiele",
     "identity": "Identität",
-    "learning": "Lernen",
     "structure": "Struktur",
     "thesis": "These"
   },

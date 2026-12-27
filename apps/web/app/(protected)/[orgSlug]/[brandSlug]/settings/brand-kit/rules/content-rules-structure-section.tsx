@@ -1,7 +1,8 @@
 import { Label } from '@ui/primitives/label';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import LazyRichTextEditor from '@/components/editors/LazyRichTextEditor';
-import type { HarnessStructureTabProps } from '@/features/settings/props/content-rules.props';
+import type { HarnessStructureSectionProps } from '@/features/settings/props/content-rules.props';
 import {
   harnessEditorHtmlToLines,
   harnessLinesToEditorHtml,
@@ -15,21 +16,21 @@ const STRUCTURE_FIELDS = [
   'endings',
 ] as const;
 
-export default function ContentRulesStructureTab({
+export default function ContentRulesStructureSection({
   draft,
   onListChange,
-}: HarnessStructureTabProps) {
-  const translate = useTranslations('pages.brandHarnessSettings.fields');
+}: HarnessStructureSectionProps) {
+  const translate = useTranslations('pages.brandHarnessSettings');
 
   return (
-    <div className="flex max-w-none flex-col gap-6">
+    <SettingsSection title={translate('sections.structure')}>
       {STRUCTURE_FIELDS.map((key) => (
         <div className="space-y-2" key={key}>
           <Label htmlFor={`harness-structure-${key}`}>
-            {translate(`${key}.label`)}
+            {translate(`fields.${key}.label`)}
           </Label>
           <p className="text-xs leading-5 text-muted-foreground">
-            {translate(`${key}.helper`)}
+            {translate(`fields.${key}.helper`)}
           </p>
           <LazyRichTextEditor
             onChange={(html) =>
@@ -40,6 +41,6 @@ export default function ContentRulesStructureTab({
           />
         </div>
       ))}
-    </div>
+    </SettingsSection>
   );
 }

@@ -103,11 +103,8 @@ const SubscriptionPage = dynamic(
     loading: LOADING,
   },
 );
-const UsagePage = dynamic(
-  () =>
-    import(
-      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/usage/content'
-    ),
+const UsagePages = dynamic(
+  () => import('@/features/settings/cost-usage/UsagePages'),
   {
     loading: LOADING,
   },
@@ -161,7 +158,7 @@ function renderPage(page: string, subpage?: string): ReactElement | null {
     case 'subscription':
       return <SubscriptionPage />;
     case 'usage':
-      return <UsagePage />;
+      return <UsagePages subpage={subpage} />;
     default:
       return null;
   }
