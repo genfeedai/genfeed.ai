@@ -990,19 +990,6 @@ export class WorkflowExecutionsService extends BaseService<
     };
   }
 
-  /** One run of `findCustomerPage`, with the same charges. */
-  async findCustomerRun(
-    organizationId: string,
-    params: Record<string, unknown>,
-  ): Promise<WorkflowExecutionDocument | null> {
-    const run = await this.findOne({ ...params, organizationId });
-    if (!run) return null;
-    const [charged] = await withLedgerCredits(this.prisma, organizationId, [
-      run,
-    ]);
-    return charged ?? null;
-  }
-
   @HandleErrors('get execution stats', 'workflow-executions')
   getExecutionStats(workflowId: string, organizationId: string) {
     return readWorkflowExecutionStats(this.prisma, organizationId, workflowId);

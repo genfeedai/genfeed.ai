@@ -15,6 +15,26 @@ export type WorkflowRunCharges = Pick<
   nodes: Pick<WorkflowNodeAccounting, 'knownActualCredits' | 'nodeId'>[];
 };
 
+/** Adds up ledger rows, one per run and step, into the charges of each run. */
+export const sumWorkflowRunCharges = traced(
+  'sumWorkflowRunCharges',
+  (
+    rows: { credits: number; executionId: string; nodeId: string | null }[],
+  ): Map<string, WorkflowRunCharges> => {
+    const charges = new Map<string, WorkflowRunCharges>();
+    for (const { credits, executionId, nodeId } of rows) {
+      const run = charges.get(executionId) ?? {
+        knownActualCredits: 0,
+        nodes: [],
+      };
+      run.knownActualCredits += credits;
+      if (nodeId) run.nodes.push({ knownActualCredits: credits, nodeId });
+      charges.set(executionId, run);
+    }
+    return charges;
+  },
+);
+
 /**
  * Reports what each step was charged. The number stored with a step is its
  * catalog price, which a media step priced by its model never pays. Media steps

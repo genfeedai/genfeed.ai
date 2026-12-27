@@ -488,7 +488,7 @@ describe('AgentToolExecutorService', () => {
     };
     const workflowExecutionsService = {
       findCustomerPage: vi.fn().mockResolvedValue({ docs: [] }),
-      findCustomerRun: vi.fn().mockResolvedValue(null),
+      findOneWithAccounting: vi.fn().mockResolvedValue(null),
       findOneSelect: delegateFindOneSelect(),
     };
     const trendsService = {
@@ -7796,7 +7796,7 @@ describe('AgentToolExecutorService', () => {
 
   it('get_workflow_run returns one workflow run from the workflow executions service', async () => {
     const { service, workflowExecutionsService } = createService();
-    workflowExecutionsService.findCustomerRun.mockResolvedValue({
+    workflowExecutionsService.findOneWithAccounting.mockResolvedValue({
       id: 'run-1',
       attributes: { progress: 100 },
     });
@@ -7812,10 +7812,9 @@ describe('AgentToolExecutorService', () => {
       id: 'run-1',
       attributes: { progress: 100 },
     });
-    expect(workflowExecutionsService.findCustomerRun).toHaveBeenCalledWith(
-      CTX.organizationId,
-      { id: 'run-1' },
-    );
+    expect(
+      workflowExecutionsService.findOneWithAccounting,
+    ).toHaveBeenCalledWith({ id: 'run-1', organizationId: CTX.organizationId });
   });
 
   it('get_workflow_inputs returns input variable definitions', async () => {

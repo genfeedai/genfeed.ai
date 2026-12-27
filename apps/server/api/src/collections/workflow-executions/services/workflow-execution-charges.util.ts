@@ -4,6 +4,7 @@ import {
 } from '@api/collections/credits/services/credit-usage.util';
 import type { WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
 import {
+  sumWorkflowRunCharges,
   type WorkflowRunCharges,
   withChargedStepCredits,
 } from '@api/collections/workflow-executions/services/workflow-charged-step-credits.util';
@@ -42,17 +43,7 @@ export const readWorkflowExecutionCharges = traced(
       AND ${CREDIT_USAGE_FILTER_SQL}
     GROUP BY "workflowExecutionId", "workflowNodeId"
   `);
-    const charges = new Map<string, WorkflowRunCharges>();
-    for (const { credits, executionId, nodeId } of rows) {
-      const run = charges.get(executionId) ?? {
-        knownActualCredits: 0,
-        nodes: [],
-      };
-      run.knownActualCredits += credits;
-      if (nodeId) run.nodes.push({ knownActualCredits: credits, nodeId });
-      charges.set(executionId, run);
-    }
-    return charges;
+    return sumWorkflowRunCharges(rows);
   },
 );
 

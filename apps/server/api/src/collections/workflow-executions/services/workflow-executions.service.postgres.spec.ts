@@ -1610,8 +1610,9 @@ describe.skipIf(!connectionString)(
           { where: { id, organizationId: owner.organizationId } },
           {},
         );
-        const opened = await service.findCustomerRun(owner.organizationId, {
+        const opened = await service.findOneWithAccounting({
           id,
+          organizationId: owner.organizationId,
         });
 
         for (const run of [page.docs[0], opened]) {

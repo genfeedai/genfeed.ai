@@ -329,21 +329,23 @@ export class AgentWorkflowToolExecuteService {
       };
     }
 
-    const run = await this.workflowExecutionsService.findCustomerRun(
-      ctx.organizationId,
-      {
-        id: runId,
-        ...buildLimitedCallerRunWhere(ctx.organizationId, ctx.userId),
-      },
-    );
+    const found = await this.workflowExecutionsService.findOneWithAccounting({
+      id: runId,
+      organizationId: ctx.organizationId,
+      ...buildLimitedCallerRunWhere(ctx.organizationId, ctx.userId),
+    });
 
-    if (!run) {
+    if (!found) {
       return {
         creditsUsed: 0,
         error: `Workflow run ${runId} not found`,
         success: false,
       };
     }
+
+    // The accounting also holds what the providers cost, which a caller does
+    // not see. The steps already carry what they were charged.
+    const { accounting: _accounting, ...run } = found;
 
     // A run over a list also reports each item, in the order the list was given.
     const batch = await this.batchWorkflowExecutionService.readBatchResults(

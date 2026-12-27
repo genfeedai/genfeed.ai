@@ -78,4 +78,39 @@ describe('withChargedStepCredits', () => {
     });
     expect(opened?.accounting).toBe(ledger);
   });
+
+  it('is what a member reads for each run in the list', async () => {
+    const charge = (
+      executionId: string,
+      nodeId: string | null,
+      credits: number,
+    ) => ({ credits, executionId, nodeId });
+    const listed = (id: string) => ({
+      ...run,
+      generationBilling: null,
+      id,
+    });
+    const page =
+      await WorkflowExecutionsService.prototype.findCustomerPage.call(
+        {
+          findAll: async () => ({ docs: [listed('paid'), listed('free')] }),
+          prisma: {
+            $queryRaw: async () => [
+              charge('paid', 'video', 225),
+              charge('paid', 'voice', 6),
+              charge('paid', null, 4),
+            ],
+          },
+        } as never,
+        'org-a',
+        {},
+        {},
+      );
+
+    expect(page.docs.map(({ creditsUsed }) => creditsUsed)).toEqual([235, 0]);
+    expect(page.docs.map(credits)).toEqual([
+      { image: 0, 'lip-sync': 0, video: 225, voice: 6 },
+      { image: 0, 'lip-sync': 0, video: 0, voice: 0 },
+    ]);
+  });
 });
