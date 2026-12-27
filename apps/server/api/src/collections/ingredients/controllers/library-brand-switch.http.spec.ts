@@ -256,6 +256,18 @@ describe('Library reads around a brand switch', () => {
         expect(read).toEqual([SAVED]);
       });
 
+      it('still refuses a limited key that may use shared characters', async () => {
+        state.keyBrandIds = [SAVED, SWITCHED_TO];
+        vi.spyOn(
+          app.get(BrandAccessService),
+          'assignedBrandLimit',
+        ).mockResolvedValueOnce({
+          brandIds: state.keyBrandIds,
+          sharedCharactersIn: ORG,
+        });
+        await expectRefused(SWITCHED_TO, 403);
+      });
+
       it('reads any live brand of a self-hosted install, no other', async () => {
         runtime.cloud = false;
         await expectRefused(OTHER_ORG_BRAND, 403);

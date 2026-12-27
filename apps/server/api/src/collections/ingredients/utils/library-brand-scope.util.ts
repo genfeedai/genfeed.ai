@@ -39,10 +39,7 @@ export async function assertLibraryBrand(
     return;
   }
 
-  // Only a member's own brand limit carries `sharedCharactersIn`.
-  const isLimitedKey = Boolean(
-    user.allowedBrandIds && !user.sharedCharactersIn,
-  );
+  const isLimitedKey = user.isApiKey === true && user.allowedBrandIds;
   if (isLimitedKey || !brandAccess) {
     throw new ForbiddenException({
       detail: 'Access denied to this brand',
