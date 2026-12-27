@@ -26,7 +26,6 @@ import {
   getActiveAppId,
   isAppRailPathEnabled,
 } from '@/components/shell/app-rail/app-rail.registry';
-import { useHasAppsBeyondDashboard } from '@/components/shell/use-available-rail-apps';
 import {
   ADMIN_MENU_ITEMS,
   withCollapsibleAdminGroups,
@@ -285,8 +284,6 @@ export function useAppProtectedLayout(
   // above, which stays ORGANIZATION for the org-scoped copy on purpose (it
   // drives the sidebar menu, not switcher visibility). See the helper's doc.
   const isPersonalSettingsPage = computeIsPersonalSettingsPage(rawPathname);
-
-  const hasAppsBeyondDashboard = useHasAppsBeyondDashboard();
   const settingsMenuItems = useMemo(
     () =>
       buildSettingsMenuItems({
@@ -294,24 +291,14 @@ export function useAppProtectedLayout(
         showCredits,
         isDesktop: isDesktopClient(),
         isEnterprise: hasOrganizationBillingHint(),
-      })
-        .filter(
-          (item) =>
-            // Accounts and connections are pages of the Settings modal only.
-            Boolean(item.href) &&
-            (isSubscriptionAvailable ||
-              item.href !== APP_ROUTES.SETTINGS.SUBSCRIPTION),
-        )
-        .filter(
-          (item) =>
-            hasAppsBeyondDashboard || item.href !== APP_ROUTES.SETTINGS.MODULES,
-        ),
-    [
-      hasAppsBeyondDashboard,
-      isSubscriptionAvailable,
-      settingsScope,
-      showCredits,
-    ],
+      }).filter(
+        (item) =>
+          // Accounts and connections are pages of the Settings modal only.
+          Boolean(item.href) &&
+          (isSubscriptionAvailable ||
+            item.href !== APP_ROUTES.SETTINGS.SUBSCRIPTION),
+      ),
+    [isSubscriptionAvailable, settingsScope, showCredits],
   );
 
   // The rail picks the admin category; the sidebar lists only its pages.

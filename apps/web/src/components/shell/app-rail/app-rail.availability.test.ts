@@ -3,11 +3,7 @@ import {
   resolveOrganizationModulePreferences,
 } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
-import {
-  hasAppsBeyondDashboard,
-  resolveAvailableRailApps,
-  resolveOrganizationApps,
-} from './app-rail.availability';
+import { resolveAvailableRailApps } from './app-rail.availability';
 
 const ALLOWED = { isAllowed: true, reason: null } as const;
 
@@ -139,39 +135,5 @@ describe('resolveAvailableRailApps dashboard order', () => {
     }).map((app) => app.id);
     expect(ids).toContain('discovery');
     expect(ids).toContain('library');
-  });
-});
-
-describe('hasAppsBeyondDashboard', () => {
-  it('is false while only the core apps are available', () => {
-    const everyLauncherOff = Object.fromEntries(
-      NATIVE_SECONDARY_APP_IDS.map((appId) => [appId, false]),
-    );
-    expect(
-      hasAppsBeyondDashboard({
-        flags: everyLauncherOff,
-        moduleAccess: {},
-        modulePreferences: undefined,
-      }),
-    ).toBe(false);
-  });
-
-  it('is true once a launcher app is available', () => {
-    expect(
-      hasAppsBeyondDashboard({
-        flags: {},
-        moduleAccess: { clipper: ALLOWED },
-        modulePreferences: undefined,
-      }),
-    ).toBe(true);
-  });
-
-  it('counts apps the member has not installed', () => {
-    const ids = resolveOrganizationApps({
-      flags: {},
-      moduleAccess: { clipper: ALLOWED },
-      modulePreferences: undefined,
-    }).map((app) => app.id);
-    expect(ids).toContain('clipper');
   });
 });

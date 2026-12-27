@@ -41,6 +41,7 @@ import {
 import { useInstalledApps } from '@/components/shell/installed-apps.provider';
 import { useFeatureFlagContext } from '@/hooks/feature-flags/provider';
 import type { AppCatalogEntry } from '@/props/apps/organization-apps-page.props';
+import { useAppsTabs } from './use-apps-tabs';
 
 /**
  * Apps at `/:orgSlug/~/apps` (#5502): the native apps a member installs
@@ -70,6 +71,7 @@ function OrganizationAppsCatalog() {
         .filter((appId) => keptPages[appId]),
     [keptPages],
   );
+  const { canManage, tabs } = useAppsTabs();
   const [failedActions, setFailedActions] = useState<
     Partial<Record<NativeSecondaryAppId, 'install' | 'uninstall'>>
   >({});
@@ -225,6 +227,7 @@ function OrganizationAppsCatalog() {
     <AdminPageShell
       title={translate('title')}
       icon={Puzzle}
+      tabs={tabs}
       search={
         <SearchField
           ariaLabel={translate('search')}
@@ -234,6 +237,9 @@ function OrganizationAppsCatalog() {
         />
       }
     >
+      <p className="mb-4 text-sm text-muted-foreground">
+        {translate('mineHint')}
+      </p>
       {installedApps.status === 'error' ? (
         <InlineMessage tone="error">{translate('loadFailed')}</InlineMessage>
       ) : isLoading ? (
@@ -303,10 +309,14 @@ function OrganizationAppsCatalog() {
         accessNote={
           selectedApp ? (
             <AppCatalogAccessNote
-              manageModulesHref={createOrganizationAppRoute(
-                orgSlug,
-                APP_ROUTES.SETTINGS.MODULES,
-              )}
+              manageModulesHref={
+                canManage
+                  ? createOrganizationAppRoute(
+                      orgSlug,
+                      APP_ROUTES.APPS.ORGANIZATION,
+                    )
+                  : undefined
+              }
               state={selectedApp.state}
               subscriptionHref={createOrganizationAppRoute(
                 orgSlug,
