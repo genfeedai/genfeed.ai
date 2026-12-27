@@ -252,7 +252,9 @@ export async function inspectProviderPublishAttempt(
  * Take over an attempt row observed with `observed.attemptToken`. The token
  * changes on every takeover, so exactly one concurrent delivery wins; losers
  * get null and must not call the provider. An `attempting` row is only taken
- * over once its lease expired, so a holder that renewed it keeps it.
+ * over once its lease expired, so a holder that renewed it keeps it. An
+ * unconfirmed send keeps its start until the provider is called again: a run
+ * that stops before that must not make the send look recent.
  */
 export async function claimProviderPublishAttempt(
   prisma: ReceiptClient,
@@ -280,7 +282,9 @@ export async function claimProviderPublishAttempt(
         : {}),
     }),
     data: {
-      attemptStartedAt: now,
+      ...(observed.status === PostProviderPublishReceiptStatus.RELEASED && {
+        attemptStartedAt: now,
+      }),
       attemptToken,
       leaseRenewedAt: now,
       externalId: null,
