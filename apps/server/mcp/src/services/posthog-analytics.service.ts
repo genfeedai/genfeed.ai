@@ -1,7 +1,7 @@
 import type { McpRole } from '@genfeedai/mcp-kit';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ConfigService } from '@mcp/config/config.service';
-import { isWaitingForApproval } from '@mcp/tools/mcp-tool-error';
+import { isWaitingForApproval } from '@mcp/tools/mcp-waiting-approval.util';
 import type { Server } from '@modelcontextprotocol/server';
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { instrument, PostHog } from '@posthog/mcp';

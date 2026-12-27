@@ -3,10 +3,10 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
 import {
-  isWaitingForApproval,
   type McpToolError,
   mcpToolErrorResult,
 } from '@mcp/tools/mcp-tool-error';
+import { isWaitingForApproval } from '@mcp/tools/mcp-waiting-approval.util';
 import { SEPARATE_TOOLS_META_KEY } from '@mcp/ui/card-tool-calls';
 
 /**
