@@ -153,7 +153,7 @@ export const releaseSyncedCopy = traced(
     keepId: string,
   ): Promise<void> => {
     const copy = await db.socialMessage.findFirst({
-      select: { id: true, ...COPIED_DETAILS_SELECT },
+      select: { conversationId: true, id: true, ...COPIED_DETAILS_SELECT },
       where: scopedWhere(identity.organizationId, {
         brandId: identity.brandId,
         externalMessageId: identity.externalMessageId,
@@ -176,11 +176,17 @@ export const releaseSyncedCopy = traced(
       where: scopedWhere(identity.organizationId, { parentMessageId: copy.id }),
     });
     const kept = await db.socialMessage.findFirst({
-      select: COPIED_DETAILS_SELECT,
+      select: { conversationId: true, ...COPIED_DETAILS_SELECT },
       where: scopedWhere(identity.organizationId, { id: keepId }),
     });
     if (kept) {
-      const { id: _copyId, ...details } = copy;
+      await moveOutsideThread(
+        db,
+        identity.organizationId,
+        copy.conversationId,
+        kept.conversationId,
+      );
+      const { conversationId: _thread, id: _copyId, ...details } = copy;
       const missing = Object.fromEntries(
         Object.entries(details).filter(
           ([field, value]) => value && !kept[field as keyof typeof kept],
@@ -270,6 +276,12 @@ async function mergeComment(
         links.parentConversationId ??
         (await findOrCreateThread(db, known, links, threadKey(known)));
       if (threadId && threadId !== conversationId) {
+        await moveOutsideThread(
+          db,
+          input.organizationId,
+          conversationId,
+          threadId,
+        );
         conversationId = threadId;
         data.conversationId = threadId;
       }
@@ -304,6 +316,26 @@ async function mergeComment(
     });
   }
   return { conversationId, id: existing.id, isCreated: false };
+}
+
+/**
+ * Moves everything out of a thread that never was in the inbox. All of it
+ * answers the same comment, so it belongs in the real thread together.
+ */
+async function moveOutsideThread(
+  db: CommentStore,
+  organizationId: string,
+  fromId: string,
+  toId: string,
+): Promise<void> {
+  if (fromId === toId) return;
+  await db.socialMessage.updateMany({
+    data: { conversationId: toId },
+    where: scopedWhere(organizationId, {
+      conversation: { isInboxVisible: false },
+      conversationId: fromId,
+    }),
+  });
 }
 
 /** What the first writer left out; never replaces what is stored. */
