@@ -1,6 +1,5 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { AccountHealthSummary } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { BrandDetailSocialConnection } from '@genfeedai/props/pages/brand-detail.props';
@@ -9,9 +8,8 @@ import type {
   AccountRowStatus,
   AccountsTableProps,
 } from '@props/pages/brand-integrations.props';
-import type { TableColumn } from '@props/ui/display/table.props';
+import type { TableAction, TableColumn } from '@props/ui/display/table.props';
 import AppTable from '@ui/display/table/Table';
-import { Button } from '@ui/primitives/button';
 import { ChevronDown, Link2, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
@@ -125,35 +123,24 @@ export default function AccountsTable({
       ),
       sortable: false,
     },
+  ];
+
+  const detailsLabel = ({ connection }: AccountRow) =>
+    translate('readiness.showDetails', {
+      account: getConnectionLabel(connection),
+    });
+  const actions: TableAction<AccountRow>[] = [
     {
-      className: 'w-px',
-      header: '',
-      key: 'toggle',
-      render: (row) => {
-        const isOpen = openCredentialId === row.connection.credentialId;
-        return (
-          <Button
-            aria-expanded={isOpen}
-            ariaLabel={translate('readiness.showDetails', {
-              account: getConnectionLabel(row.connection),
-            })}
-            icon={
-              <ChevronDown
-                aria-hidden="true"
-                className={cn('size-4', isOpen && 'rotate-180')}
-              />
-            }
-            onClick={(event) => {
-              event.stopPropagation();
-              toggle(row);
-            }}
-            size={ButtonSize.ICON}
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
-          />
-        );
-      },
-      sortable: false,
+      icon: ({ connection }) => (
+        <ChevronDown
+          aria-hidden="true"
+          className={cn(
+            openCredentialId === connection.credentialId && 'rotate-180',
+          )}
+        />
+      ),
+      onClick: toggle,
+      tooltip: detailsLabel,
     },
   ];
 
@@ -168,6 +155,7 @@ export default function AccountsTable({
         </p>
       ) : null}
       <AppTable<AccountRow>
+        actions={actions}
         ariaLabel={translate('connectedAccounts')}
         columns={columns}
         empty={{
