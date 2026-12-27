@@ -19,7 +19,7 @@ import {
   TagMatchMode,
 } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import { RequestMethod } from '@nestjs/common';
+import { ForbiddenException, RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import type { Request } from 'express';
 
@@ -81,6 +81,7 @@ describe('IngredientsController — Library axes', () => {
   };
 
   const brandAccess = {
+    assert: vi.fn(),
     resolve: vi.fn().mockResolvedValue({ brandIds: undefined }),
   };
 
@@ -247,7 +248,9 @@ describe('IngredientsController — Library axes', () => {
       expect(andBranches(aggregate)).toContainEqual({ organizationId });
     });
 
-    it('rejects a member brand override outside the active context', async () => {
+    it('rejects a brand the member may not access', async () => {
+      brandAccess.assert.mockRejectedValueOnce(new ForbiddenException());
+
       await expect(
         controller.findAll(
           mockRequest,
@@ -789,6 +792,7 @@ describe('IngredientsController — Library axes', () => {
     });
 
     it('rejects an explicit foreign-brand override for a member', async () => {
+      brandAccess.assert.mockRejectedValueOnce(new ForbiddenException());
       const otherBrandId = testId('brand', 2);
 
       await expect(

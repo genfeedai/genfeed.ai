@@ -16,7 +16,7 @@ import { patchIngredientWithStatusEdge } from '@api/collections/ingredients/util
 import {
   libraryBrandWhere,
   libraryCacheIdentity,
-  resolveAllBrandsFilter,
+  resolveLibraryBrand,
 } from '@api/collections/ingredients/utils/library-brand-scope.util';
 import { AssetAccessGuard } from '@api/guards/asset-access.guard';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
@@ -111,18 +111,10 @@ export class IngredientsController {
     tenant: ReturnType<typeof CollectionFilterUtil.resolveListOrganizationId>,
     user: User,
     request: Request,
-  ) {
-    if (tenant.isOrganizationOverride) {
-      return tenant.brandId;
-    }
+  ): Promise<string | Record<string, unknown> | undefined> {
     const isSuperAdmin = getIsSuperAdmin(user, request);
-    return query.allBrands && !query.brandId
-      ? resolveAllBrandsFilter(this.brandAccess, tenant, user, isSuperAdmin)
-      : CollectionFilterUtil.buildAuthorizedBrandFilter(
-          query.brandId,
-          user,
-          isSuperAdmin,
-        );
+    const { brandAccess } = this;
+    return resolveLibraryBrand(brandAccess, query, tenant, user, isSuperAdmin);
   }
 
   /**
@@ -263,7 +255,9 @@ export class IngredientsController {
       : await listIngredients();
     const evaluated =
       (await this.evaluationProjection?.attachToPage(data, {
-        brandId: tenant.isOrganizationOverride ? tenant.brandId : user.brandId,
+        brandId: tenant.isOrganizationOverride
+          ? tenant.brandId
+          : (query.brandId ?? user.brandId),
       })) ?? data;
     const reviewed =
       (await this.reviewState?.attachToPage(
