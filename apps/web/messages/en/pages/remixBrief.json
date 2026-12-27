@@ -54,6 +54,8 @@
     "managedByBrand": "Brand default",
     "roleLabel": "Role",
     "title": "References",
+    "viewAsset": "View asset {number}",
+    "removeAsset": "Remove asset {number}",
     "addLibraryAsset": "Add Library asset",
     "referenceRole": "Reference role"
   },

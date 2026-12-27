@@ -1,6 +1,6 @@
-import { getActionDefinition } from '@genfeedai/actions';
 import { getLayoutedNodes } from '@genfeedai/workflows/ui/lib';
 import type { WorkflowCardPreviewProps } from '@/features/workflows/props/workflow-card-preview.props';
+import { resolveWorkflowStep } from '@/features/workflows/utils/workflow-step';
 
 export const PREVIEW_NODE_WIDTH = 180;
 export const PREVIEW_NODE_HEIGHT = 64;
@@ -35,28 +35,12 @@ export function buildWorkflowPreview({
     { direction: 'LR', nodeSpacing: 48, rankSpacing: 72 },
   );
   const positioned = layout.map((node) => {
-    const config =
-      node.data.config &&
-      typeof node.data.config === 'object' &&
-      'actionId' in node.data.config
-        ? node.data.config
-        : undefined;
-    const actionId =
-      typeof node.data.actionId === 'string'
-        ? node.data.actionId
-        : typeof config?.actionId === 'string'
-          ? config.actionId
-          : node.type;
-    const action = actionId ? getActionDefinition(actionId) : undefined;
-    const label =
-      typeof node.data.label === 'string' && node.data.label
-        ? node.data.label
-        : (action?.label ?? node.type ?? 'Step');
+    const { label, category } = resolveWorkflowStep(node.data, node.type);
     return {
       id: node.id,
       ...node.position,
-      label,
-      category: action?.workflowCategory ?? 'processing',
+      label: label ?? node.type ?? 'Step',
+      category,
     };
   });
   const byId = new Map(positioned.map((node) => [node.id, node]));

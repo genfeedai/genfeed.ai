@@ -1,9 +1,11 @@
 'use client';
 
-import { CardPadding } from '@genfeedai/contracts';
+import { CardPadding, Platform } from '@genfeedai/contracts';
 import Card from '@ui/card/Card';
 import { Input } from '@ui/primitives/input';
 import { useTranslations } from 'next-intl';
+
+import LivestreamAccountField from './LivestreamAccountField';
 
 type LivestreamFormState = {
   contextTemplate: string;
@@ -25,6 +27,7 @@ type LivestreamFormState = {
 };
 
 type Props = {
+  allowManual?: boolean;
   form: LivestreamFormState;
   onFormChange: (patch: Partial<LivestreamFormState>) => void;
   youtubeLastPostedAt: string | undefined;
@@ -33,6 +36,7 @@ type Props = {
 
 export default function LivestreamPlatformTargets({
   form,
+  allowManual,
   onFormChange,
   youtubeLastPostedAt,
   twitchLastPostedAt,
@@ -54,12 +58,11 @@ export default function LivestreamPlatformTargets({
               onFormChange({ youtubeChannelId: event.target.value })
             }
           />
-          <Input
-            label={translate('youtubeCredentialId')}
+          <LivestreamAccountField
+            platform={Platform.YOUTUBE}
+            allowManual={allowManual}
             value={form.youtubeCredentialId}
-            onChange={(event) =>
-              onFormChange({ youtubeCredentialId: event.target.value })
-            }
+            onChange={(value) => onFormChange({ youtubeCredentialId: value })}
           />
           <Input
             label={translate('resolvedLiveChatId')}
@@ -88,12 +91,11 @@ export default function LivestreamPlatformTargets({
               onFormChange({ twitchChannelId: event.target.value })
             }
           />
-          <Input
-            label={translate('twitchCredentialId')}
+          <LivestreamAccountField
+            platform={Platform.TWITCH}
+            allowManual={allowManual}
             value={form.twitchCredentialId}
-            onChange={(event) =>
-              onFormChange({ twitchCredentialId: event.target.value })
-            }
+            onChange={(value) => onFormChange({ twitchCredentialId: value })}
           />
           <Input
             label={translate('twitchSenderId')}
