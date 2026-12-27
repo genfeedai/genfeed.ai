@@ -1,3 +1,4 @@
+import { loadOrganizationAccountCheck } from '@api/collections/credentials/utils/organization-account.util';
 import type { ReplyBotConfigDocument } from '@api/collections/reply-bot-configs/schemas/reply-bot-config.schema';
 import { ReplyBotConfigsService } from '@api/collections/reply-bot-configs/services/reply-bot-configs.service';
 import { TwitterSocialAdapter } from '@api/collections/workflows/services/adapters/twitter-social.adapter';
@@ -219,7 +220,14 @@ export class ReplyPollingWorkflowService {
         typeof previousEventId === 'string' ? previousEventId : null,
       );
       if (result) {
-        if (!this.isStaleEvent(result.data)) {
+        if (
+          !this.isStaleEvent(result.data) &&
+          !(await this.isByOrganizationAccount(
+            organizationId,
+            result.platform,
+            result.data,
+          ))
+        ) {
           const triggerEvent: TriggerEvent = {
             data: result.data,
             organizationId,
@@ -269,6 +277,23 @@ export class ReplyPollingWorkflowService {
     return (
       Date.now() - new Date(postedAt).getTime() > SOCIAL_TRIGGER_MAX_AGE_MS
     );
+  }
+
+  /** Mentions, comments and keyword matches name who wrote them. */
+  private async isByOrganizationAccount(
+    organizationId: string,
+    platform: string,
+    data: Record<string, unknown>,
+  ): Promise<boolean> {
+    const externalId = this.optionalString(data.authorId);
+    const handle = this.optionalString(data.authorUsername);
+    if (!externalId && !handle) return false;
+    const isOrganizationAccount = await loadOrganizationAccountCheck(
+      this.prisma,
+      organizationId,
+      platform,
+    );
+    return isOrganizationAccount({ externalId, handle });
   }
 
   async finalizePolling(

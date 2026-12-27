@@ -80,9 +80,6 @@ function expectSameHash(label: string, input: WorkflowDefinitionInput): void {
  */
 const EXPECTED_SYSTEM_WORKFLOW_IDS: readonly string[] = [
   'admin.announcement.broadcast',
-  'ads.bulk-upload',
-  'ads.bulk-upload.create-ad-item',
-  'ads.bulk-upload.upload-media-item',
   'ads.google.sync-credential',
   'ads.meta.sync-credential',
   'ads.tiktok.sync-credential',

@@ -62,7 +62,10 @@ import {
   isAgentStoryboardTool,
 } from '@api/services/agent-orchestrator/tools/agent-storyboard-tool-handler.service';
 import { AgentThreadToolHandler } from '@api/services/agent-orchestrator/tools/agent-thread-tool-handler.service';
-import { runWithinMemberBrands } from '@api/services/agent-orchestrator/tools/agent-tool-analytics-scope.util';
+import {
+  readToolBrandLimit,
+  runWithinMemberBrands,
+} from '@api/services/agent-orchestrator/tools/agent-tool-analytics-scope.util';
 import { moveUndeclaredBrandArgument } from '@api/services/agent-orchestrator/tools/agent-tool-brand-argument.util';
 import {
   assertToolBrandAccess,
@@ -799,6 +802,7 @@ export class AgentToolExecutorService implements OnModuleInit {
     context: ToolExecutionContext,
     hydrateAllowedBrandIds = false,
   ): Promise<void> {
+    await readToolBrandLimit(this.brandAccessService, toolName, context);
     const { allowedBrandIds, isApiKey, parameterBrandId } =
       await assertToolBrandAccess(this.brandAccessService, parameters, context);
     if (hydrateAllowedBrandIds && isApiKey && context.apiKeyContext) {

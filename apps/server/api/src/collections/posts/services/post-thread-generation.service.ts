@@ -322,7 +322,7 @@ export class PostThreadGenerationService {
             result: updatedPost,
             status: Status.COMPLETED,
           },
-          { brandId: child.brandId, organizationId },
+          { brandId: child.brandId, organizationId, startedBy: child.userId },
         );
         completedCount++;
       } catch (error) {
@@ -387,7 +387,7 @@ export class PostThreadGenerationService {
           error: (error as Error)?.message || 'Generation failed',
           status: Status.FAILED,
         },
-        { brandId: child.brandId, organizationId },
+        { brandId: child.brandId, organizationId, startedBy: child.userId },
       );
     } catch (patchError) {
       this.logger.error(

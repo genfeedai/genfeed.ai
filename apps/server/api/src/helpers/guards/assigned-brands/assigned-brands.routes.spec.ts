@@ -1,3 +1,36 @@
+import { AuthBootstrapController } from '@api/auth/controllers/auth-bootstrap.controller';
+import { AgentMemoriesController } from '@api/collections/agent-memories/controllers/agent-memories.controller';
+import { BrandsController } from '@api/collections/brands/controllers/brands.controller';
+import { BrandsSetupController } from '@api/collections/brands/controllers/brands-setup.controller';
+import { ContextsController } from '@api/collections/contexts/controllers/contexts.controller';
+import { KnowledgeSourceGovernanceController } from '@api/collections/contexts/controllers/knowledge-source-governance.controller';
+import { KnowledgeSourceUploadsController } from '@api/collections/contexts/controllers/knowledge-source-uploads.controller';
+import { KnowledgeSourcesController } from '@api/collections/contexts/controllers/knowledge-sources.controller';
+import { KnowledgeSpacesController } from '@api/collections/contexts/controllers/knowledge-spaces.controller';
+import { HarnessProfilesController } from '@api/collections/harness-profiles/controllers/harness-profiles.controller';
+import { InvitationsController } from '@api/collections/members/controllers/invitations.controller';
+import { MembersController } from '@api/collections/members/controllers/members.controller';
+import { MoodBoardsController } from '@api/collections/mood-boards/controllers/mood-boards.controller';
+import { OrganizationsController } from '@api/collections/organizations/controllers/organizations.controller';
+import { OrganizationsMembersController } from '@api/collections/organizations/controllers/organizations-members.controller';
+import { OrganizationsOperationsController } from '@api/collections/organizations/controllers/organizations-operations.controller';
+import { OrganizationsSettingsController } from '@api/collections/organizations/controllers/organizations-settings.controller';
+import { SkillLibraryController } from '@api/collections/skills/controllers/skill-library.controller';
+import { SkillPackageImportController } from '@api/collections/skills/controllers/skill-package-import.controller';
+import { SkillsController } from '@api/collections/skills/controllers/skills.controller';
+import { SourcePostsController } from '@api/collections/source-posts/controllers/source-posts.controller';
+import { StudioLooksController } from '@api/collections/studio-looks/controllers/studio-looks.controller';
+import { TrendsController } from '@api/collections/trends/controllers/trends.controller';
+import { TrendsAnalyticsController } from '@api/collections/trends/controllers/trends-analytics.controller';
+import { TrendsDiscoveryController } from '@api/collections/trends/controllers/trends-discovery.controller';
+import { UsersController } from '@api/collections/users/controllers/users.controller';
+import { UsersNotificationInboxController } from '@api/collections/users/controllers/users-notification-inbox.controller';
+import { UsersNotificationPreferencesController } from '@api/collections/users/controllers/users-notification-preferences.controller';
+import { UsersRelationshipsController } from '@api/collections/users/controllers/users-relationships.controller';
+import { OnboardingController } from '@api/endpoints/onboarding/onboarding.controller';
+import { AgentBrandContextController } from '@api/services/agent-orchestrator/agent-brand-context.controller';
+import { AgentPublishApprovalController } from '@api/services/agent-orchestrator/agent-publish-approval.controller';
+import { AgentStudioHandoffController } from '@api/services/agent-orchestrator/agent-studio-handoff.controller';
 /**
  * The controllers that hold a member to their assigned brands (#14151). Each
  * case runs the real guard against the real handler's metadata. Report and
@@ -128,8 +161,6 @@ import { LinkedInAdsController } from '@api/services/integrations/linkedin-ads/c
 import { MastodonController } from '@api/services/integrations/mastodon/controllers/mastodon.controller';
 import { MediumController } from '@api/services/integrations/medium/controllers/medium.controller';
 import { MetaAdsController } from '@api/services/integrations/meta-ads/controllers/meta-ads.controller';
-import { MetaAdsBulkController } from '@api/services/integrations/meta-ads/controllers/meta-ads-bulk.controller';
-import { MetaAdsOptimizationController } from '@api/services/integrations/meta-ads/controllers/meta-ads-optimization.controller';
 import { PinterestController } from '@api/services/integrations/pinterest/controllers/pinterest.controller';
 import { RedditController } from '@api/services/integrations/reddit/controllers/reddit.controller';
 import { RestreamController } from '@api/services/integrations/restream/controllers/restream.controller';
@@ -148,6 +179,7 @@ import { YoutubeController } from '@api/services/integrations/youtube/controller
 import { MemberRole } from '@genfeedai/contracts';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { Type } from '@nestjs/common';
+import { METHOD_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 
@@ -214,6 +246,61 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [CredentialsPublishingController, 'getVideoConversionSetting'],
   [CredentialsPublishingController, 'findNextPostingSlot'],
   [CredentialsPublishingController, 'getQuotaStatus'],
+  [ContextsController, 'create'],
+  [ContextsController, 'findAll'],
+  [ContextsController, 'findOne'],
+  [ContextsController, 'update'],
+  [ContextsController, 'remove'],
+  [ContextsController, 'addEntry'],
+  [ContextsController, 'backfillEmbeddings'],
+  [ContextsController, 'removeEntry'],
+  [ContextsController, 'autoCreateFromAccount'],
+  [ContextsController, 'enhancePrompt'],
+  [ContextsController, 'queryContext'],
+  [ContextsController, 'getStats'],
+  [KnowledgeSpacesController, 'create'],
+  [KnowledgeSpacesController, 'inbox'],
+  [KnowledgeSpacesController, 'list'],
+  [KnowledgeSpacesController, 'find'],
+  [KnowledgeSpacesController, 'update'],
+  [KnowledgeSpacesController, 'remove'],
+  [KnowledgeSpacesController, 'memberships'],
+  [KnowledgeSpacesController, 'add'],
+  [KnowledgeSpacesController, 'removeMembership'],
+  [KnowledgeSourcesController, 'create'],
+  [KnowledgeSourcesController, 'backfill'],
+  [KnowledgeSourcesController, 'list'],
+  [KnowledgeSourcesController, 'eligible'],
+  [KnowledgeSourcesController, 'find'],
+  [KnowledgeSourcesController, 'update'],
+  [KnowledgeSourcesController, 'remove'],
+  [KnowledgeSourcesController, 'version'],
+  [KnowledgeSourcesController, 'refreshPolicy'],
+  [KnowledgeSourcesController, 'refreshNow'],
+  [KnowledgeSourcesController, 'retry'],
+  [KnowledgeSourcesController, 'versions'],
+  [KnowledgeSourcesController, 'receipt'],
+  [KnowledgeSourcesController, 'processing'],
+  [KnowledgeSourcesController, 'eligibility'],
+  [KnowledgeSourcesController, 'verify'],
+  [KnowledgeSourceUploadsController, 'upload'],
+  [KnowledgeSourceGovernanceController, 'schedule'],
+  [KnowledgeSourceGovernanceController, 'purge'],
+  [KnowledgeSourceGovernanceController, 'legalHold'],
+  [KnowledgeSourceGovernanceController, 'erase'],
+  [AgentMemoriesController, 'list'],
+  [AgentMemoriesController, 'listPersonal'],
+  [AgentMemoriesController, 'listBrand'],
+  [AgentMemoriesController, 'archivePersonal'],
+  [AgentMemoriesController, 'listOrganization'],
+  [AgentMemoriesController, 'create'],
+  [AgentMemoriesController, 'correct'],
+  [AgentMemoriesController, 'listRevisions'],
+  [AgentMemoriesController, 'getRevision'],
+  [AgentMemoriesController, 'archive'],
+  [AgentMemoriesController, 'promote'],
+  [AgentMemoriesController, 'reject'],
+  [AgentMemoriesController, 'remove'],
   [CreditsController, 'listTransactions'],
   [DistributionsController, 'list'],
   [DistributionsController, 'findOne'],
@@ -236,6 +323,22 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [DraftFeedbackController, 'history'],
   [PostsController, 'findAll'],
   [PostsController, 'findOne'],
+  [SkillsController, 'listSkills'],
+  [SkillsController, 'getSkill'],
+  [SkillsController, 'createSkill'],
+  [SkillsController, 'customizeSkill'],
+  [SkillsController, 'updateSkill'],
+  [SkillLibraryController, 'listVersions'],
+  [SkillLibraryController, 'getVersion'],
+  [SkillLibraryController, 'createScopedSkill'],
+  [SkillLibraryController, 'forkSkill'],
+  [SkillLibraryController, 'grantSkill'],
+  [SkillLibraryController, 'revokeGrant'],
+  [SkillLibraryController, 'publishSkill'],
+  [SkillLibraryController, 'archiveSkill'],
+  [SkillLibraryController, 'exportSkill'],
+  [SkillLibraryController, 'rollbackSkill'],
+  [SkillPackageImportController, 'importSkillPackage'],
   [SavedAdsController, 'list'],
   [SocialReplyCampaignController, 'list'],
   [SocialReplyCampaignController, 'get'],
@@ -255,11 +358,6 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [ContentEngineController, 'getPlanSeeds'],
   [ContentEngineController, 'listPlans'],
   [ContentEngineController, 'getPlan'],
-  [MetaAdsBulkController, 'listJobs'],
-  [MetaAdsBulkController, 'getJobStatus'],
-  [MetaAdsOptimizationController, 'listRecommendations'],
-  [MetaAdsOptimizationController, 'getConfig'],
-  [MetaAdsOptimizationController, 'listAuditLogs'],
 ];
 
 const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
@@ -427,6 +525,53 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [TrainingsOperationsController, 'relaunchTraining'],
   [TrainingsOperationsController, 'getTrainingImages'],
   [TrainingsOperationsController, 'getTrainingSources'],
+  [StudioLooksController, 'findAll'],
+  [StudioLooksController, 'create'],
+  [StudioLooksController, 'update'],
+  [StudioLooksController, 'remove'],
+  [MoodBoardsController, 'findByBrand'],
+  [MoodBoardsController, 'update'],
+  [HarnessProfilesController, 'findForBrand'],
+  [HarnessProfilesController, 'create'],
+  [HarnessProfilesController, 'proposeRules'],
+  [HarnessProfilesController, 'saveRules'],
+  [HarnessProfilesController, 'promoteWinners'],
+  [HarnessProfilesController, 'update'],
+  [HarnessProfilesController, 'listRevisions'],
+  [HarnessProfilesController, 'rollback'],
+  [HarnessProfilesController, 'remove'],
+  [SourcePostsController, 'findAll'],
+  [SourcePostsController, 'findOne'],
+  [SourcePostsController, 'createDraft'],
+  [SourcePostsController, 'saveAsPost'],
+  [AgentPublishApprovalController, 'readPublishApproval'],
+  [AgentStudioHandoffController, 'create'],
+  [AgentStudioHandoffController, 'consume'],
+  [AgentBrandContextController, 'getSnapshot'],
+  [TrendsController, 'getTrends'],
+  [TrendsController, 'getTrendIdeas'],
+  [TrendsController, 'refreshTrends'],
+  [TrendsController, 'getPreferences'],
+  [TrendsController, 'savePreferences'],
+  [TrendsController, 'analyzeTrends'],
+  [TrendsController, 'getTrendSources'],
+  [TrendsController, 'getTrendById'],
+  [TrendsDiscoveryController, 'getTrendsDiscovery'],
+  [TrendsDiscoveryController, 'getTrendContent'],
+  [TrendsDiscoveryController, 'getReferenceCorpus'],
+  [TrendsDiscoveryController, 'getPromptReferencePacks'],
+  [TrendsDiscoveryController, 'getTopReferenceAccounts'],
+  [TrendsDiscoveryController, 'getCorpusFreshnessHealth'],
+  [TrendsAnalyticsController, 'getViralVideos'],
+  [TrendsAnalyticsController, 'getVideoPlayback'],
+  [TrendsAnalyticsController, 'getReferencePlayback'],
+  [TrendsAnalyticsController, 'getSourcePostPlayback'],
+  [TrendsAnalyticsController, 'getVideoCover'],
+  [TrendsAnalyticsController, 'getReferenceCover'],
+  [TrendsAnalyticsController, 'getSourcePostCover'],
+  [TrendsAnalyticsController, 'getViralLeaderboard'],
+  [TrendsAnalyticsController, 'getTrendingHashtags'],
+  [TrendsAnalyticsController, 'getTrendingSounds'],
   [CredentialsController, 'findAll'],
   [CredentialsController, 'findOne'],
   [CredentialsController, 'refreshCredentialToken'],
@@ -590,8 +735,9 @@ describe('content routes', () => {
     const limited = await enter(controller, method, [{ id: 'b-1' }]);
     expect(limited).toMatchObject({ allowedBrandIds: ['b-1'], brandId: 'b-1' });
 
-    const unassigned = await enter(controller, method, []);
-    expect(unassigned).not.toHaveProperty('allowedBrandIds');
+    await expect(enter(controller, method, [])).rejects.toThrow(
+      'No brand is assigned to you',
+    );
   });
 });
 
@@ -620,4 +766,44 @@ describe('report and publish routes', () => {
       );
     },
   );
+});
+
+describe('account and setup routes', () => {
+  it.each(
+    (
+      [
+        [AuthBootstrapController],
+        [UsersController],
+        [UsersRelationshipsController],
+        [UsersNotificationInboxController],
+        [UsersNotificationPreferencesController],
+        [MembersController],
+        [InvitationsController],
+        [OrganizationsController],
+        [OrganizationsMembersController],
+        [OrganizationsOperationsController],
+        [OrganizationsSettingsController],
+        [BrandsController],
+        [BrandsSetupController],
+        [OnboardingController],
+      ] satisfies [Type][]
+    ).map(([controller]) => [controller.name, controller] as const),
+  )('%s stays open to a member with no brand', async (_name, controller) => {
+    const handlers = Object.getOwnPropertyNames(controller.prototype)
+      .map((method) => Reflect.get(controller.prototype, method))
+      .filter((handler) => Reflect.hasMetadata(METHOD_METADATA, handler));
+    expect(handlers).not.toHaveLength(0);
+    for (const handler of handlers) {
+      const user = { organizationId: 'org-1', userId: 'user-1' };
+      await expect(
+        guard.canActivate(
+          new ExecutionContextHost(
+            [{ params: {}, user }, {}],
+            controller,
+            handler,
+          ),
+        ),
+      ).resolves.toBe(true);
+    }
+  });
 });

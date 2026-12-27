@@ -32,6 +32,13 @@ function setup(
   threadOwnerUserId = 'user',
 ) {
   const countMessages = vi.fn().mockResolvedValue(priorMessageCount);
+  const getMessagesByRoom = vi.fn().mockResolvedValue([
+    {
+      role: AgentMessageRole.ASSISTANT,
+      content: 'Completed',
+      metadata: {},
+    },
+  ]);
   const prisma = {
     $queryRaw: vi.fn().mockResolvedValue([{ allocated: 0, charged: 0 }]),
     agentThread: {
@@ -95,13 +102,7 @@ function setup(
     {
       addMessage: vi.fn(),
       countMessages,
-      getMessagesByRoom: vi.fn().mockResolvedValue([
-        {
-          role: AgentMessageRole.ASSISTANT,
-          content: 'Completed',
-          metadata: {},
-        },
-      ]),
+      getMessagesByRoom,
     },
     { checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true) },
     {
@@ -130,6 +131,7 @@ function setup(
   ]) as AgentTurnWorkflowExecutionService;
   return {
     countMessages,
+    getMessagesByRoom,
     service,
     prisma,
     plan,
@@ -154,6 +156,44 @@ const request = {
   creditBudget: 5,
   autonomyMode: AgentAutonomyMode.SUPERVISED,
 };
+
+describe('a turn stopped before its reply (#14755)', () => {
+  const chat = { content: 'Hello', source: 'agent', threadId: 'thread' };
+  const earlierReply = {
+    content: 'The previous answer',
+    metadata: { totalCreditsUsed: 3 },
+    role: AgentMessageRole.ASSISTANT,
+  };
+  const runTurn = async (messages: unknown[], isStopped: boolean) => {
+    const { getMessagesByRoom, prisma, service, stream } = setup('agent');
+    getMessagesByRoom.mockResolvedValue(messages);
+    const prepared = await service.prepare(chat, workflowContext);
+    stream.runStreamLoop.mockImplementation(async () => {
+      prisma.workflowExecution.findFirst.mockResolvedValue({
+        status: isStopped ? 'CANCELLED' : 'RUNNING',
+      });
+    });
+    return service.execute(prepared.state);
+  };
+
+  it.each([
+    ['the first message of a chat', []],
+    ['a later message', [earlierReply]],
+  ])('ends without a reply or a failure on %s', async (_label, messages) => {
+    await expect(runTurn(messages, true)).resolves.toMatchObject({
+      content: '',
+      creditsUsed: 0,
+      summary: '',
+      threadId: 'thread',
+    });
+  });
+
+  it('still fails a turn that ran to its end without a reply', async () => {
+    await expect(runTurn([], false)).rejects.toThrow(
+      'Agent turn completed without an assistant message',
+    );
+  });
+});
 
 describe('trusted proactive turn limits and memory routing', () => {
   it('executes configured cadence through the active workflow before paid chat inference', async () => {

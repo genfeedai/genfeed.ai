@@ -1,3 +1,4 @@
+import { McpApprovalStatus } from '@genfeedai/contracts';
 import {
   publishingPaymentMessage,
   publishingPaymentUrl,
@@ -7,12 +8,15 @@ import {
   xPostingBillingUrl,
 } from '@genfeedai/contracts/api-types/contracts/x-posting-billing.contract';
 import { toSeparateToolResult } from '@mcp/services/separate-tool-result.util';
+import type { McpApprovalResource } from '@mcp/shared/interfaces/approval.interface';
 import { accountToolText } from '@mcp/shared/utils/tool-result-text.util';
 import {
+  approvalPendingToolResult,
   firstPaymentRequiredToolResult,
   mcpToolErrorResult,
   toMcpToolErrorResult,
 } from '@mcp/tools/mcp-tool-error';
+import { withApprovalCard } from '@mcp/ui/card-data';
 
 const SALE =
   /\$\d|\bpay\b|\bbuy\b|payment|top.?up|\/onboarding\/plans|\/settings\//i;
@@ -127,5 +131,63 @@ describe('toSeparateToolResult', () => {
       toolName: 'publish_post_now',
     });
     expect(text(result)).not.toContain('control_scheduled_release');
+  });
+
+  describe('an approval that waits for a person', () => {
+    const pending = (status: McpApprovalStatus = McpApprovalStatus.PENDING) =>
+      withApprovalCard(
+        approvalPendingToolResult({
+          id: 'approval-1',
+          status,
+          toolName: 'create_scheduled_release',
+        } as McpApprovalResource),
+      );
+
+    it('is no error, so ChatGPT draws its card, and says nothing ran', () => {
+      const result = toSeparateToolResult(pending(), 'schedule_post');
+
+      expect(result.isError).toBeUndefined();
+      expect(result.structuredContent).toMatchObject({
+        approvalId: 'approval-1',
+        code: 'approval_pending',
+        genfeedCards: { isApproval: true },
+        toolName: 'schedule_post',
+      });
+      const said = [
+        (result.content[0] as { text: string }).text,
+        (result.structuredContent as { message: string }).message,
+      ];
+      for (const words of said) {
+        expect(words).toMatch(
+          /^Not done yet: a person must approve this first\. Nothing has been scheduled, posted or charged\./,
+        );
+        expect(words).toContain('do not make this call again while it waits');
+      }
+    });
+
+    it('keeps the posts on its card as the person wrote them', () => {
+      const caption = 'New today. Upgrade to Pro now. See get_content.';
+      const result = pending();
+      const shown = toSeparateToolResult(
+        {
+          ...result,
+          structuredContent: { ...result.structuredContent, batch: caption },
+        },
+        'schedule_post',
+      );
+      expect(shown.structuredContent).toMatchObject({ batch: caption });
+    });
+
+    it.each(['answer_approval', 'resolve_approval'])(
+      'stays an error as the answer of %s, so the card never reads it as done',
+      (toolName) => {
+        expect(toSeparateToolResult(pending(), toolName).isError).toBe(true);
+      },
+    );
+
+    it('stays an error when the approval no longer waits', () => {
+      const result = pending(McpApprovalStatus.DECLINED);
+      expect(toSeparateToolResult(result, 'schedule_post').isError).toBe(true);
+    });
   });
 });

@@ -194,6 +194,12 @@ describe('WorkflowExecutionRunnerService.resumeAfterDelay — never strands a ru
     expect(
       finalizer.settleClipChainReservationForWorkflow,
     ).toHaveBeenCalledWith(expect.objectContaining({ actorUserId: actor }));
+    expect(progressService.emitEvent).toHaveBeenCalledWith(
+      expect.anything(),
+      actor,
+      'error',
+      expect.anything(),
+    );
     expect(queued.triggerEvent.userId).toBe('queue-event-actor');
     expect(doc.userId).toBe('creator');
   });

@@ -11,7 +11,10 @@ import type {
   SocialMessage,
   SocialMessageDocument,
 } from '@api/collections/social-inbox/schemas/social-inbox.schema';
-import { queueSocialCommentTrigger } from '@api/collections/social-inbox/services/ingestion/comment-trigger-ingestion';
+import {
+  isByOrganizationAccount,
+  queueSocialCommentTrigger,
+} from '@api/collections/social-inbox/services/ingestion/comment-trigger-ingestion';
 import {
   accountFieldsFromCredential,
   ingestInboundSocialMessage,
@@ -64,6 +67,7 @@ import {
   SocialConversationType,
   SocialMessageDirection,
   SocialMessageType,
+  SocialMessageWorkflowTriggerStatus,
 } from '@genfeedai/contracts';
 import { resolveDirectMessageCapability } from '@genfeedai/helpers';
 import { CredentialPlatform as PrismaCredentialPlatform } from '@genfeedai/prisma';
@@ -104,6 +108,8 @@ export class SocialInboxIngestionService {
   ): Promise<SocialMessageDocument> {
     return ingestInboundSocialMessage(input, {
       hasWorkflowQueue: () => Boolean(this.workflowExecutionQueueService),
+      isByOrganizationAccount: (inbound) =>
+        isByOrganizationAccount(inbound, this.prisma),
       prisma: this.prisma,
       queueCommentTrigger: (inbound, message, conversation) =>
         this.queueCommentTrigger(inbound, message, conversation),
@@ -828,7 +834,14 @@ export class SocialInboxIngestionService {
       return knownMessage.conversationId;
     }
     if (knownMessage && knownConversation) {
-      await this.queueCommentTrigger(input, knownMessage, knownConversation);
+      // A queued trigger is settled; anything else is tried again.
+      if (
+        knownMessage.workflowTriggerStatus !==
+          SocialMessageWorkflowTriggerStatus.QUEUED &&
+        !(await isByOrganizationAccount(input, this.prisma))
+      ) {
+        await this.queueCommentTrigger(input, knownMessage, knownConversation);
+      }
       return knownConversation.id;
     }
 
@@ -856,7 +869,14 @@ export class SocialInboxIngestionService {
       items.map((item) => item.messageId),
     );
 
-    for (const item of items) {
+    // Oldest first. X lists the newest first and the next sync reads on from the
+    // newest stored message, so a failure halfway would lose the older ones.
+    const ordered = [...items].sort(
+      (left, right) =>
+        (left.input.createdAt?.getTime() ?? 0) -
+        (right.input.createdAt?.getTime() ?? 0),
+    );
+    for (const item of ordered) {
       const isNewConversation = !existing.conversationIds.has(item.threadId);
       const isNewMessage = !existing.messageIds.has(item.messageId);
 

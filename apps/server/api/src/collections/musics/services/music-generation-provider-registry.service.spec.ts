@@ -72,7 +72,11 @@ describe('MusicGenerationProviderRegistryService', () => {
       assertSupported: vi.fn(),
     });
     const { registry } = buildRegistry({ murekaAdapter });
-    const preflight = { instrumental: false, prompt: 'music' };
+    const preflight = {
+      instrumental: false,
+      modelEndpoint: 'mureka/v9',
+      prompt: 'music',
+    };
 
     registry.assertSupported('mureka/v9', ModelProvider.MUREKA, preflight);
     expect(murekaAdapter.assertSupported).toHaveBeenCalledWith(preflight);

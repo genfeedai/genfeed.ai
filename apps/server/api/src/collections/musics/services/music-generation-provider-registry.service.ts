@@ -63,6 +63,16 @@ export class MusicGenerationProviderRegistryService {
       ?.assertSupported?.(request);
   }
 
+  maxPromptLength(
+    model: string,
+    provider: ModelProvider | string | undefined,
+    request: Omit<MusicGenerationPreflightRequest, 'prompt'>,
+  ): number | undefined {
+    return this.adapters
+      .find((candidate) => candidate.supports(model, provider))
+      ?.maxPromptLength?.(request);
+  }
+
   async generate(
     request: MusicGenerationProviderRequest,
   ): Promise<MusicGenerationProviderResult> {

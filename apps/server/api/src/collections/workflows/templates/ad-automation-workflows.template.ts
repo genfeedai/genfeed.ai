@@ -13,10 +13,6 @@ export const AD_AUTOMATION_ACTION_IDS = {
   GOOGLE_NORMALIZE: 'ads.google.performance.normalize',
   META_FETCH: 'ads.meta.performance.fetch',
   META_NORMALIZE: 'ads.meta.performance.normalize',
-  OPTIMIZATION_ANALYZE: 'ads.optimization.analyze',
-  OPTIMIZATION_FINALIZE: 'ads.optimization.finalize',
-  OPTIMIZATION_LOAD_CONFIG: 'ads.optimization.load-config',
-  OPTIMIZATION_PERSIST: 'ads.optimization.persist-recommendations',
   PERSIST_PERFORMANCE: 'ads.performance.persist',
   TIKTOK_FETCH: 'ads.tiktok.performance.fetch',
   TIKTOK_NORMALIZE: 'ads.tiktok.performance.normalize',
@@ -98,79 +94,7 @@ function providerSyncTemplate(params: {
   };
 }
 
-const AD_OPTIMIZATION_TEMPLATE: AdAutomationWorkflowTemplate = {
-  category: 'ads',
-  changeSummary:
-    'Split optimization configuration, analysis, recommendation persistence, and audit finalization into action-backed workflow nodes.',
-  description:
-    'Daily per-organization ad optimization for enabled optimization configs.',
-  edges: [
-    {
-      id: 'config-to-analysis',
-      source: 'load-config',
-      target: 'analyze-performance',
-      targetHandle: 'optimization',
-    },
-    {
-      id: 'analysis-to-persistence',
-      source: 'analyze-performance',
-      target: 'persist-recommendations',
-      targetHandle: 'analysis',
-    },
-    {
-      id: 'config-to-finalize',
-      source: 'load-config',
-      target: 'finalize-audit',
-      targetHandle: 'optimization',
-    },
-    {
-      id: 'analysis-to-finalize',
-      source: 'analyze-performance',
-      target: 'finalize-audit',
-      targetHandle: 'analysis',
-    },
-    {
-      id: 'persistence-to-finalize',
-      source: 'persist-recommendations',
-      target: 'finalize-audit',
-      targetHandle: 'persistence',
-    },
-  ],
-  icon: 'target',
-  id: 'ad-optimization',
-  name: 'Ad Optimization',
-  nodes: [
-    actionNode(
-      AD_AUTOMATION_ACTION_IDS.OPTIMIZATION_LOAD_CONFIG,
-      'load-config',
-      'Load optimization configuration',
-      0,
-    ),
-    actionNode(
-      AD_AUTOMATION_ACTION_IDS.OPTIMIZATION_ANALYZE,
-      'analyze-performance',
-      'Analyze ad performance',
-      180,
-    ),
-    actionNode(
-      AD_AUTOMATION_ACTION_IDS.OPTIMIZATION_PERSIST,
-      'persist-recommendations',
-      'Persist recommendations',
-      360,
-    ),
-    actionNode(
-      AD_AUTOMATION_ACTION_IDS.OPTIMIZATION_FINALIZE,
-      'finalize-audit',
-      'Finalize optimization audit',
-      540,
-    ),
-  ],
-  schedule: '0 4 * * *',
-  version: 2,
-};
-
 export const AD_AUTOMATION_WORKFLOW_TEMPLATES = [
-  AD_OPTIMIZATION_TEMPLATE,
   providerSyncTemplate({
     description:
       'Daily Google Ads performance synchronization for connected Google Ads credentials.',

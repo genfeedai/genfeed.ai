@@ -38,7 +38,6 @@ describe('assessWorkflowPublishing over the installable catalog', () => {
 
     expect(quiet.sort()).toMatchInlineSnapshot(`
       [
-        "ad-optimization",
         "ad-sync-google",
         "ad-sync-meta",
         "ad-sync-tiktok",

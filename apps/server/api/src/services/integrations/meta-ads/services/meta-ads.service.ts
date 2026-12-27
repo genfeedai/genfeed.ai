@@ -798,18 +798,6 @@ export class MetaAdsService {
     return this.saveEdit(accessToken, campaignId, { status: 'PAUSED' });
   }
 
-  async updateCampaignBudget(
-    accessToken: string,
-    campaignId: string,
-    dailyBudget?: number,
-    lifetimeBudget?: number,
-  ): Promise<void> {
-    await this.updateCampaign(accessToken, campaignId, {
-      dailyBudget,
-      lifetimeBudget,
-    });
-  }
-
   async createAdSet(
     accessToken: string,
     adAccountId: string,

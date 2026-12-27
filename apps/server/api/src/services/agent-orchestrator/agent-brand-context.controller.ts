@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -27,6 +28,7 @@ import type { Request } from 'express';
 @AutoSwagger()
 @ApiTags('agent-brand-context')
 @FeatureFlag('agent')
+@AssignedBrandsOnly('content')
 @Controller('brands/:brandId/agent-context')
 export class AgentBrandContextController {
   constructor(

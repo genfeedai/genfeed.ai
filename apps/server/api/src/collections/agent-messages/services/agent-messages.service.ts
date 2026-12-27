@@ -23,6 +23,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import type { BrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, Injectable } from '@nestjs/common';
 
@@ -214,12 +215,17 @@ export class AgentMessagesService extends BaseService<
     messageId: string,
     organizationId: string,
     telemetry?: AgentArtifactReferenceTelemetryContext,
-    brandIds?: string[],
+    reach: {
+      /** The brands whose messages the reader sees, undefined for all. */
+      historyBrandIds?: string[];
+      /** The brands whose records the reader sees now, undefined for all. */
+      contentLimit?: BrandLimit;
+    } = {},
   ): Promise<ResolvedAgentArtifactReference[]> {
     const message = await this.delegate.findFirst({
       select: { brandId: true, id: true },
       where: scopedWhere(organizationId, {
-        ...buildAgentMessageBrandWhere(brandIds),
+        ...buildAgentMessageBrandWhere(reach.historyBrandIds),
         id: messageId,
         threadId,
       }),
@@ -227,8 +233,13 @@ export class AgentMessagesService extends BaseService<
     if (!message) {
       throw new NotFoundException({ message: 'Agent message not found' });
     }
+    // Somebody without a brand sees no content, whatever the message links to.
+    if (reach.contentLimit?.brandIds.length === 0) {
+      return [];
+    }
 
     return this.agentArtifactReferenceService.resolveMessageReferences({
+      ...(reach.contentLimit ? { contentLimit: reach.contentLimit } : {}),
       messageId,
       readContext: {
         ...(message.brandId ? { brandId: message.brandId } : {}),

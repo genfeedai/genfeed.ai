@@ -247,20 +247,16 @@ describe('assigned brands over HTTP', () => {
       expect(response.body.rows).toEqual([BRAND_1]);
     });
 
-    it('hosted: keeps content as it is without an assignment', async () => {
-      membership.brandIds = [];
-
-      const response = await request(app.getHttpServer())
-        .get('/library')
-        .expect(200);
-
-      expect(response.body.rows).toEqual(ALL_BRANDS);
-    });
-
     it('hosted: has no brand without an assignment', async () => {
       membership.brandIds = [];
 
       await read().expect(403);
+      const library = await request(app.getHttpServer())
+        .get('/library')
+        .expect(403);
+      expect(library.body.message).toBe(
+        'No brand is assigned to you. Ask an owner or admin for access.',
+      );
       await publish(BRAND_1).expect(403);
       await request(app.getHttpServer()).get('/content').expect(200);
     });
@@ -351,14 +347,18 @@ describe('assigned brands over HTTP', () => {
         .expect(404);
     });
 
-    it('stays closed to a brand-limited API key', async () => {
-      apiKey.brandIds = [BRAND_1];
+    it('is the same for a brand-limited API key, within its member', async () => {
+      for (const brandIds of [[BRAND_1], [BRAND_1, BRAND_2]]) {
+        apiKey.brandIds = brandIds;
 
-      await make().expect(404);
-      const other = await request(app.getHttpServer())
-        .post('/library')
-        .expect(201);
-      expect(other.body).toEqual({ limit: [BRAND_1] });
+        expect((await make().expect(201)).body).toEqual({
+          limit: [BRAND_1],
+          sharedCharactersIn: 'org-1',
+        });
+        await request(app.getHttpServer())
+          .get(`/library?id=${SHARED_PICTURE}`)
+          .expect(404);
+      }
     });
   });
 
@@ -369,17 +369,11 @@ describe('assigned brands over HTTP', () => {
       membership.role = MemberRole.CREATOR;
     });
 
-    it('stays limited when its member has no brand', async () => {
+    it('is refused when its member has no brand', async () => {
       membership.brandIds = [];
       apiKey.brandIds = [BRAND_2];
 
-      const response = await library().expect(200);
-
-      expect(response.body).toEqual({
-        contextBrandId: BRAND_3,
-        defaultBrandId: BRAND_2,
-        rows: [BRAND_2],
-      });
+      await library().expect(403);
     });
 
     it('sees only the brands its member has too', async () => {

@@ -5,7 +5,8 @@ export type BrandLimit = {
   readonly brandIds: readonly string[];
   /**
    * The organization whose shared characters and Library elements may be read
-   * and used as well. Set for a member, never for a limited API key.
+   * and used as well. Not set for work a limited API key saved before keys
+   * could use those: it keeps to its brands to the end.
    */
   readonly sharedCharactersIn?: string;
   /** Pictures of shared characters this execution was allowed to use. */
@@ -76,7 +77,7 @@ export function getBrandLimit(): readonly string[] | undefined {
   return storage.getStore()?.brandIds;
 }
 
-/** {@link getBrandLimit} with what a member may read on top of their brands. */
+/** {@link getBrandLimit} with what may be read on top of those brands. */
 export function getFullBrandLimit(): BrandLimit | undefined {
   return storage.getStore();
 }
@@ -107,7 +108,7 @@ export function narrowestLimit(
 /**
  * Runs a check on shared characters that is wrong when it misses a brand: is
  * the handle free, whose picture is this. It must answer yes or no, or refuse,
- * without another brand's rows or names. A limited API key keeps its limit.
+ * without another brand's rows or names. A limit without shared characters stays.
  */
 export function runSharedCharacterCheck<T>(
   work: () => PromiseLike<T>,

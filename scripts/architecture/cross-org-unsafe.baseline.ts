@@ -465,13 +465,13 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // createPreviewLink).
     {
       file: 'apps/server/api/src/collections/articles/controllers/articles.controller.ts',
-      line: 242,
+      line: 225,
     },
     // #6120: published public article slugs are unique across all
     // organizations.
     {
       file: 'apps/server/api/src/collections/articles/utils/article-slug.util.ts',
-      line: 58,
+      line: 37,
     },
     // #6120: a granted persona avatar lives in the owning organization; used
     // only when grantedAvatarOwners.has(id).
@@ -490,12 +490,5 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     {
       file: 'apps/server/api/src/helpers/utils/reference/reference.util.ts',
       line: 139,
-    },
-    // #6120: platform maintenance sweep that expires stale recommendations
-    // across every organization; each write is scoped to the row's own
-    // organization.
-    {
-      file: 'apps/server/api/src/collections/ad-optimization-recommendations/services/ad-optimization-recommendations.service.ts',
-      line: 152,
     },
   ];

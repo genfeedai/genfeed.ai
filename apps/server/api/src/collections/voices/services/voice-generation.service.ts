@@ -48,7 +48,6 @@ import {
   type VoiceSpeechModel,
 } from '@genfeedai/contracts/constants';
 import type { ElevenLabsSpeechReceipt } from '@genfeedai/contracts/interfaces';
-import type { PinnedRuntimeSkill } from '@genfeedai/contracts/interfaces/ai';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -77,8 +76,6 @@ type VoiceGenerationParams = {
   /** A `VOICE_SPEECH_MODELS` key, resolved at admission. */
   model: string;
   organizationId: string;
-  pinnedSkills?: PinnedRuntimeSkill[];
-  requestedSkillSlugs?: string[];
   speed?: number;
   text: string;
   userId: string;
@@ -198,7 +195,6 @@ export class VoiceGenerationService implements OnModuleInit {
               ? String(accepted.modelUsed)
               : await this.speechModels.resolveKey(user, dto),
             organizationId: user.organizationId,
-            requestedSkillSlugs: dto.requestedSkillSlugs,
             text: dto.text,
             userId,
             voiceId: dto.voiceId,
@@ -267,7 +263,6 @@ export class VoiceGenerationService implements OnModuleInit {
       brandId: user.brandId,
       ingredientId,
       model,
-      requestedSkillSlugs: dto.requestedSkillSlugs,
       ...(preparedPrompt.speed !== undefined
         ? { speed: preparedPrompt.speed }
         : {}),
@@ -329,8 +324,8 @@ export class VoiceGenerationService implements OnModuleInit {
     const { organizationId } = scope;
     const model = await this.speechModels.resolveKey(scope, dto);
     const speechModel = requireSpeechModel(model);
-    // The admitted text prices the hold; dispatch re-quotes the exact text
-    // sent, which selected skills may rewrite.
+    // The admitted text prices the hold; dispatch re-quotes the exact script
+    // sent, which enhancement may have polished.
     const characters = this.countBillableCharacters(speechModel, dto.text);
     this.assertWithinTextLimit(speechModel, characters);
     // ElevenLabs binds the voice and the account that owns it before any
@@ -407,7 +402,6 @@ export class VoiceGenerationService implements OnModuleInit {
   private async enqueueGeneration(
     params: VoiceGenerationParams,
   ): Promise<void> {
-    const pinnedSkills = await this.pinsForVoice(params);
     await this.workflowRunner.enqueueWorkflow(
       {
         actionType: 'voice.generate',
@@ -419,13 +413,6 @@ export class VoiceGenerationService implements OnModuleInit {
           text: params.text,
           userId: params.userId,
           voiceId: params.voiceId,
-          ...(params.requestedSkillSlugs?.length
-            ? {
-                ...(params.brandId ? { brandId: params.brandId } : {}),
-                requestedSkillSlugs: params.requestedSkillSlugs,
-              }
-            : {}),
-          ...(pinnedSkills.length > 0 ? { pinnedSkills } : {}),
         },
         metadata: {
           ingredientId: params.ingredientId,
@@ -570,32 +557,6 @@ export class VoiceGenerationService implements OnModuleInit {
     };
   }
 
-  private async spokenText(params: VoiceGenerationParams): Promise<string> {
-    if (!params.requestedSkillSlugs?.length) return params.text;
-    if (!this.voicePromptPreparation) {
-      throw new HttpException(
-        {
-          detail: 'Selected skills are unavailable for this voice generation',
-          title: 'Skill unavailable',
-        },
-        HttpStatus.BAD_REQUEST,
-      );
-    }
-    return this.voicePromptPreparation.applySpokenSkills(params);
-  }
-
-  private async pinsForVoice(
-    params: VoiceGenerationParams,
-  ): Promise<PinnedRuntimeSkill[]> {
-    if (params.pinnedSkills && params.pinnedSkills.length > 0) {
-      return params.pinnedSkills;
-    }
-    if (!this.voicePromptPreparation) {
-      return [];
-    }
-    return this.voicePromptPreparation.collectSkillPins(params);
-  }
-
   private async executeGeneration(
     params: VoiceGenerationParams,
     storedSpeechReceipt: ElevenLabsSpeechReceipt | undefined,
@@ -603,7 +564,7 @@ export class VoiceGenerationService implements OnModuleInit {
     let receipt: SpeechBillingReceipt;
     try {
       const speechModel = requireSpeechModel(params.model);
-      const text = await this.spokenText(params);
+      const { text } = params;
       const characters = this.countBillableCharacters(speechModel, text);
       this.assertWithinTextLimit(speechModel, characters);
       // Dispatch guard: the exact text sent is quoted, and only a reviewed

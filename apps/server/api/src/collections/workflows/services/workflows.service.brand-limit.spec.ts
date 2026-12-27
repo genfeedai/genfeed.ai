@@ -90,11 +90,11 @@ describe('WorkflowsService under a brand-limited API key', () => {
 
     await expect(
       runWithBrandLimit(['brand-1'], () => service.create(dto as never)),
-    ).rejects.toThrow("Choose one of this API key's brands for the workflow.");
+    ).rejects.toThrow('Choose one of your brands for the workflow.');
     expect(workflowCreate).not.toHaveBeenCalled();
   });
 
-  it('keeps that a member may use shared characters on what they save', async () => {
+  it('keeps that the caller may use shared characters on what they save', async () => {
     const { service, versionCreate } = createHarness();
     const stored = {
       brandLimit: ['brand-1'],
@@ -114,13 +114,6 @@ describe('WorkflowsService under a brand-limited API key', () => {
       expect.objectContaining(stored),
       expect.objectContaining(stored),
     ]);
-    await expect(
-      runWithBrandLimit(
-        ['brand-1'],
-        () => service.create(dto as never),
-        'org-1',
-      ),
-    ).rejects.toThrow('Choose one of your brands for the workflow.');
   });
 
   it('keeps the key brands on the version an edit appends', async () => {

@@ -19,13 +19,16 @@ export interface AuthenticatedUser {
   apiKeyId?: string;
   sessionId?: string;
   /**
-   * Set only for an API key limited to some brands (#9130): the live brands
-   * it may reach. Written by the key guard from the key row, never a header.
+   * Set for an API key limited to some brands (#9130) and, on
+   * `@AssignedBrandsOnly()` routes, for a member with some brands: the live
+   * brands they may reach. Written by the guards, never from a header. A
+   * request that signed in with a key also has `isApiKey`; an in-process agent
+   * call for a limited key has this list without it.
    */
   allowedBrandIds?: string[];
   /**
-   * Set next to `allowedBrandIds` when those are a member's brands, not a
-   * key's: the organization whose shared characters they may use as well.
+   * Set next to `allowedBrandIds`: the organization whose characters and
+   * Library elements, shared with those brands, may be used as well.
    */
   sharedCharactersIn?: string;
   /**

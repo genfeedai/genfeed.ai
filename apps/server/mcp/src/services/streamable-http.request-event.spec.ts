@@ -1,10 +1,14 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { McpApprovalStatus } from '@genfeedai/contracts';
 import { createWideEventMiddleware } from '@libs/logger/wide-event/wide-event.http';
 import type { WideEventRecord } from '@libs/logger/wide-event/wide-event.interface';
 import { ClientService } from '@mcp/services/client.service';
 import { StreamableHttpService } from '@mcp/services/streamable-http.service';
+import { ToolRegistryService } from '@mcp/services/tool-registry.service';
+import type { McpApprovalResource } from '@mcp/shared/interfaces/approval.interface';
 import type { McpRequest } from '@mcp/shared/interfaces/mcp-request.interface';
+import { approvalPendingToolResult } from '@mcp/tools/mcp-tool-error';
 import express from 'express';
 
 const SECRET_PROMPT = 'launch-plan-for-the-secret-customer';
@@ -12,9 +16,10 @@ const SECRET_PROMPT = 'launch-plan-for-the-secret-customer';
 /** The real handler behind the real wide event middleware; only the API is stubbed. */
 async function withMcpServer(
   fn: (
-    call: (body: unknown) => Promise<void>,
+    call: (body: unknown) => Promise<string>,
     events: WideEventRecord[],
   ) => Promise<void>,
+  routeEndpoint: McpRequest['routeEndpoint'] = 'standard',
 ): Promise<void> {
   const events: WideEventRecord[] = [];
   const logger = {
@@ -44,7 +49,7 @@ async function withMcpServer(
       organizationId: 'fixture-org',
       hasBrandKitEditAccess: true,
     };
-    req.routeEndpoint = 'standard';
+    req.routeEndpoint = routeEndpoint;
     service.handlePost(req, res).catch(() => res.status(500).end());
   });
   const server = http.createServer(app);
@@ -59,10 +64,11 @@ async function withMcpServer(
       },
       body: JSON.stringify(body),
     });
-    await response.text();
+    const text = await response.text();
     // The event is emitted when the response finishes.
     await new Promise((resolve) => setImmediate(resolve));
     await new Promise((resolve) => setImmediate(resolve));
+    return text;
   };
   try {
     await fn(call, events);
@@ -140,6 +146,41 @@ describe('the request event of a POST /mcp', () => {
       expect(JSON.stringify(events)).not.toContain(SECRET_PROMPT);
     });
   });
+
+  it.each([
+    ['chatgpt', 'schedule_post'],
+    ['standard', 'schedule_release'],
+  ] as const)(
+    'records an approval that waits as not done on the %s endpoint',
+    async (endpoint, name) => {
+      vi.mocked(Math.random).mockReturnValue(0.99);
+      vi.spyOn(
+        ToolRegistryService.prototype,
+        'handleToolCall',
+      ).mockResolvedValue(
+        approvalPendingToolResult({
+          id: 'approval-1',
+          status: McpApprovalStatus.PENDING,
+          toolName: 'create_scheduled_release',
+        } as McpApprovalResource) as never,
+      );
+      await withMcpServer(async (call, events) => {
+        const answer = await call({
+          jsonrpc: '2.0',
+          id: 5,
+          method: 'tools/call',
+          params: { name, arguments: {} },
+        });
+        expect(answer).toContain('approval-1');
+        // Only `/mcp/chatgpt` drops the error mark.
+        expect(answer.includes('"isError":true')).toBe(endpoint === 'standard');
+        expect(events[0]?.mcp).toMatchObject({
+          is_error: true,
+          error_code: 'approval_pending',
+        });
+      }, endpoint);
+    },
+  );
 
   it('records the method alone for tools/list', async () => {
     await withMcpServer(async (call, events) => {

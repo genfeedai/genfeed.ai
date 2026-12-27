@@ -42,9 +42,9 @@ function liveGrant({ brandIds, sharedCharactersIn }: BrandLimit): Where {
 }
 
 /**
- * Rows of other brands that a member may read because they were shared with one
- * of their brands: characters, Library elements, grants, and the pictures
- * attached to those. Empty for a limited API key, which sees its brands only.
+ * Rows of other brands that a limited caller may read because they were shared
+ * with one of their brands: characters, Library elements, grants, and the
+ * pictures attached to those.
  */
 function sharedScopes(model: string, limit: BrandLimit): Where[] {
   const { brandIds, sharedCharactersIn } = limit;
