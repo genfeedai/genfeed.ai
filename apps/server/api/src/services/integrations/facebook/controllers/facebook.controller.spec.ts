@@ -45,7 +45,7 @@ describe('FacebookController', () => {
       platform: CredentialPlatform.FACEBOOK,
     }),
     connectAccount: vi.fn(),
-    connectWithoutAccount: vi.fn(),
+    connectWithoutAccount: vi.fn().mockResolvedValue({ id: 'cred-1' }),
     createPendingForBrand: vi.fn(),
     findConnectedAccounts: vi.fn().mockResolvedValue([]),
     patch: vi.fn().mockResolvedValue({ id: 'cred-1' }),
@@ -149,8 +149,10 @@ describe('FacebookController', () => {
           userId: mockUser.userId,
         }),
       );
-      expect(mockCredentialsService.patch).toHaveBeenCalledWith(
+      expect(mockCredentialsService.connectWithoutAccount).toHaveBeenCalledWith(
         'test-object-id',
+        'test-object-id',
+        expect.objectContaining({ id: 'fb-user-1', name: 'Person' }),
         expect.objectContaining({
           grantedScopes: ['ads_management', 'ads_read'],
           grantedScopesCapturedAt: expect.any(Date),
@@ -337,8 +339,10 @@ describe('FacebookController', () => {
 
       expect(verified).toMatchObject({ data: { type: 'credential' } });
 
-      expect(mockCredentialsService.patch).toHaveBeenCalledWith(
+      expect(mockCredentialsService.connectWithoutAccount).toHaveBeenCalledWith(
         'test-object-id',
+        'test-object-id',
+        expect.objectContaining({ id: 'fb-user-1', name: 'Person' }),
         expect.not.objectContaining({
           grantedScopes: expect.anything(),
           grantedScopesCapturedAt: expect.anything(),
@@ -371,8 +375,10 @@ describe('FacebookController', () => {
       });
 
       expect(verified).toMatchObject({ data: { type: 'credential' } });
-      expect(mockCredentialsService.patch).toHaveBeenCalledWith(
+      expect(mockCredentialsService.connectWithoutAccount).toHaveBeenCalledWith(
         'test-object-id',
+        'test-object-id',
+        expect.objectContaining({ id: 'fb-user-1', name: 'Person' }),
         expect.objectContaining({
           grantedScopes: ['ads_management', 'ads_read'],
         }),
@@ -534,6 +540,9 @@ describe('FacebookController', () => {
     afterEach(() => {
       mockCredentialsService.findOne.mockReset().mockResolvedValue(null);
       mockCredentialsService.patch
+        .mockReset()
+        .mockResolvedValue({ id: 'cred-1' });
+      mockCredentialsService.connectWithoutAccount
         .mockReset()
         .mockResolvedValue({ id: 'cred-1' });
       mockCredentialsService.updateExternalProfile.mockReset();
