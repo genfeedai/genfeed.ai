@@ -150,6 +150,7 @@ type WorkflowExecutionCreateInput = CreateWorkflowExecutionDto & {
 type WorkflowExecutionCompletionFields = {
   creditsUsed?: number;
   failedNodeId?: string | null;
+  isSchedulePause?: boolean;
   isUnqueuedOnly?: boolean;
 };
 type WorkflowExecutionProgressUpdate = {
@@ -667,6 +668,7 @@ export class WorkflowExecutionsService extends BaseService<
                   failure,
                   error,
                   updatedExecution.result,
+                  completion?.isSchedulePause,
                 ),
               ),
             );
