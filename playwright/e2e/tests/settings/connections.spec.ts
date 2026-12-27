@@ -636,7 +636,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
       ).toHaveCount(0);
     });
 
-    test('shows posting sets and RSS sources as their own pages', async ({
+    test('shows posting sets as their own page', async ({
       authenticatedPage,
     }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
@@ -651,17 +651,6 @@ test.describe('Settings Connections & Sub-Pages', () => {
       // pages, so they are looked up on the whole page.
       await expect(
         authenticatedPage.getByRole('textbox', { name: 'Search sets' }),
-      ).toBeVisible();
-      await expect(
-        authenticatedPage.getByRole('button', { name: 'Refresh' }),
-      ).toBeVisible();
-
-      await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.RSS_SOURCES));
-      await expect(
-        authenticatedPage.getByRole('button', { name: 'Add Source' }).first(),
-      ).toBeVisible();
-      await expect(
-        authenticatedPage.getByRole('textbox', { name: 'Search sources' }),
       ).toBeVisible();
       await expect(
         authenticatedPage.getByRole('button', { name: 'Refresh' }),

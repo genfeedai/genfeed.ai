@@ -19,7 +19,6 @@ export const SETTINGS_MODAL_PAGE_IDS: Record<
     'posting-sets',
     'profile',
     'publishing',
-    'rss-sources',
     'skills',
     'usage',
   ],

@@ -89,6 +89,7 @@ describe('workspace shell trusted registry', () => {
     ['/acme/~/settings/agents', 'Settings', 'Agent policies'],
     ['/acme/moonrise/discovery/ads', 'Discovery', 'Ads'],
     ['/acme/moonrise/discovery/news', 'Discovery', 'News'],
+    ['/acme/moonrise/discovery/news/feeds', 'Discovery', 'RSS feeds'],
     ['/acme/moonrise/platforms/instagram', 'Platforms', 'Instagram'],
     ['/acme/moonrise', 'Workspace', 'Overview'],
     ['/acme/moonrise/library', 'Library', 'Overview'],
