@@ -1,8 +1,10 @@
 import type { WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
 import type { WorkflowVisualNode } from '@api/collections/workflows/schemas/workflow.schema';
+import { isCreditShortfallMessage } from '@api/collections/workflows/utils/workflow-retryable-error.util';
 import { workflowExecutionGenerationBillingSchema } from '@api/helpers/utils/credits/workflow-generation-billing.schema';
 import { isWorkflowMediaCompleted } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { getActionDefinition } from '@genfeedai/actions';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
@@ -35,25 +37,36 @@ export function isWorkflowFundingClosed(
   );
 }
 
-/** The refusals of our own wallet. A provider's own billing error is not one. */
-const CREDIT_SHORTFALL = /insufficient (?:organization )?credits[.:]/i;
-
 /**
  * A run that stopped only because the balance ran out, after all its media was
  * delivered and paid for. The step that stopped held nothing and reached no
- * provider, so it can start again once credits are added.
+ * provider, so it can start again once credits are added. Other steps may act
+ * before they charge, so only a provider step qualifies, as in
+ * `reopenRetryableFailedNodes`.
  */
 function isStoppedForCredits(run: WorkflowExecutionDocument): boolean {
-  if (!CREDIT_SHORTFALL.test(run.error ?? '')) return false;
+  if (!isCreditShortfallMessage(run.error ?? '')) return false;
   const plan = workflowExecutionGenerationBillingSchema.safeParse(
     run.generationBilling,
   );
   return (
     plan.success &&
+    isProviderStep(run) &&
     isWorkflowMediaCompleted(plan.data) &&
     !plan.data.manifest.allocations.some(
       ({ nodeId }) => nodeId === run.failedNodeId,
     )
+  );
+}
+
+function isProviderStep(run: WorkflowExecutionDocument): boolean {
+  const stopped = run.nodeResults.find(
+    ({ nodeId }) => nodeId === run.failedNodeId,
+  );
+  return (
+    stopped !== undefined &&
+    getActionDefinition(stopped.nodeType)?.completionMode ===
+      'provider-callback'
   );
 }
 

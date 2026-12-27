@@ -7,12 +7,19 @@ import { KnowledgeSourceGovernanceController } from '@api/collections/contexts/c
 import { KnowledgeSourceUploadsController } from '@api/collections/contexts/controllers/knowledge-source-uploads.controller';
 import { KnowledgeSourcesController } from '@api/collections/contexts/controllers/knowledge-sources.controller';
 import { KnowledgeSpacesController } from '@api/collections/contexts/controllers/knowledge-spaces.controller';
+import { HarnessProfilesController } from '@api/collections/harness-profiles/controllers/harness-profiles.controller';
 import { InvitationsController } from '@api/collections/members/controllers/invitations.controller';
 import { MembersController } from '@api/collections/members/controllers/members.controller';
+import { MoodBoardsController } from '@api/collections/mood-boards/controllers/mood-boards.controller';
 import { OrganizationsController } from '@api/collections/organizations/controllers/organizations.controller';
 import { OrganizationsMembersController } from '@api/collections/organizations/controllers/organizations-members.controller';
 import { OrganizationsOperationsController } from '@api/collections/organizations/controllers/organizations-operations.controller';
 import { OrganizationsSettingsController } from '@api/collections/organizations/controllers/organizations-settings.controller';
+import { SourcePostsController } from '@api/collections/source-posts/controllers/source-posts.controller';
+import { StudioLooksController } from '@api/collections/studio-looks/controllers/studio-looks.controller';
+import { TrendsController } from '@api/collections/trends/controllers/trends.controller';
+import { TrendsAnalyticsController } from '@api/collections/trends/controllers/trends-analytics.controller';
+import { TrendsDiscoveryController } from '@api/collections/trends/controllers/trends-discovery.controller';
 import { UsersController } from '@api/collections/users/controllers/users.controller';
 import { UsersNotificationInboxController } from '@api/collections/users/controllers/users-notification-inbox.controller';
 import { UsersNotificationPreferencesController } from '@api/collections/users/controllers/users-notification-preferences.controller';
@@ -503,6 +510,49 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [TrainingsOperationsController, 'relaunchTraining'],
   [TrainingsOperationsController, 'getTrainingImages'],
   [TrainingsOperationsController, 'getTrainingSources'],
+  [StudioLooksController, 'findAll'],
+  [StudioLooksController, 'create'],
+  [StudioLooksController, 'update'],
+  [StudioLooksController, 'remove'],
+  [MoodBoardsController, 'findByBrand'],
+  [MoodBoardsController, 'update'],
+  [HarnessProfilesController, 'findForBrand'],
+  [HarnessProfilesController, 'create'],
+  [HarnessProfilesController, 'proposeRules'],
+  [HarnessProfilesController, 'saveRules'],
+  [HarnessProfilesController, 'promoteWinners'],
+  [HarnessProfilesController, 'update'],
+  [HarnessProfilesController, 'listRevisions'],
+  [HarnessProfilesController, 'rollback'],
+  [HarnessProfilesController, 'remove'],
+  [SourcePostsController, 'findAll'],
+  [SourcePostsController, 'findOne'],
+  [SourcePostsController, 'createDraft'],
+  [SourcePostsController, 'saveAsPost'],
+  [TrendsController, 'getTrends'],
+  [TrendsController, 'getTrendIdeas'],
+  [TrendsController, 'refreshTrends'],
+  [TrendsController, 'getPreferences'],
+  [TrendsController, 'savePreferences'],
+  [TrendsController, 'analyzeTrends'],
+  [TrendsController, 'getTrendSources'],
+  [TrendsController, 'getTrendById'],
+  [TrendsDiscoveryController, 'getTrendsDiscovery'],
+  [TrendsDiscoveryController, 'getTrendContent'],
+  [TrendsDiscoveryController, 'getReferenceCorpus'],
+  [TrendsDiscoveryController, 'getPromptReferencePacks'],
+  [TrendsDiscoveryController, 'getTopReferenceAccounts'],
+  [TrendsDiscoveryController, 'getCorpusFreshnessHealth'],
+  [TrendsAnalyticsController, 'getViralVideos'],
+  [TrendsAnalyticsController, 'getVideoPlayback'],
+  [TrendsAnalyticsController, 'getReferencePlayback'],
+  [TrendsAnalyticsController, 'getSourcePostPlayback'],
+  [TrendsAnalyticsController, 'getVideoCover'],
+  [TrendsAnalyticsController, 'getReferenceCover'],
+  [TrendsAnalyticsController, 'getSourcePostCover'],
+  [TrendsAnalyticsController, 'getViralLeaderboard'],
+  [TrendsAnalyticsController, 'getTrendingHashtags'],
+  [TrendsAnalyticsController, 'getTrendingSounds'],
   [CredentialsController, 'findAll'],
   [CredentialsController, 'findOne'],
   [CredentialsController, 'refreshCredentialToken'],
