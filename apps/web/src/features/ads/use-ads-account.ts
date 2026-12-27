@@ -1,4 +1,5 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import type { ICredential } from '@genfeedai/contracts/interfaces';
 import type { AdsAccountScope } from '@services/ads/ads-gateway.types';
 import {
   getAdsLogins,
@@ -8,13 +9,15 @@ import {
 } from '@/features/ads/ads-manager.helpers';
 import type {
   AdsAccountSelection,
+  AdsLogins,
   AdsManagerLocation,
 } from '@/features/ads/props/ads-manager.props';
 import { useAdAccounts } from '@/features/ads/use-ads-manager-data';
 
-export function useAdsAccount(
-  location: AdsManagerLocation,
-): AdsAccountSelection {
+const NO_LOGINS: ICredential[] = [];
+
+/** The brand's connected ad logins, of every ad platform. */
+export function useAdsLogins(): AdsLogins {
   const {
     credentials,
     credentialsError,
@@ -24,10 +27,19 @@ export function useAdsAccount(
     refreshBrands,
   } = useBrand();
   const areLoginsReady = isReady && isBrandScopeResolved && !credentialsLoading;
-  const logins = getAdsLogins(credentials);
-  const login = areLoginsReady
-    ? pickAdsLogin(logins, location.credential)
-    : undefined;
+  return {
+    areLoginsReady,
+    hasCredentialsError: Boolean(credentialsError),
+    logins: areLoginsReady ? getAdsLogins(credentials) : NO_LOGINS,
+    refreshBrands,
+  };
+}
+
+export function useAdsAccount(
+  location: AdsManagerLocation,
+): AdsAccountSelection {
+  const adsLogins = useAdsLogins();
+  const login = pickAdsLogin(adsLogins.logins, location.credential);
   const platform = login ? getCredentialAdsPlatform(login) : undefined;
   const accounts = useAdAccounts(login, platform);
   const account = pickAdAccount(accounts.data ?? [], location.account);
@@ -43,15 +55,5 @@ export function useAdsAccount(
         }
       : undefined;
 
-  return {
-    account,
-    accounts,
-    areLoginsReady,
-    hasCredentialsError: Boolean(credentialsError),
-    login,
-    logins,
-    platform,
-    refreshBrands,
-    scope,
-  };
+  return { ...adsLogins, account, accounts, login, platform, scope };
 }

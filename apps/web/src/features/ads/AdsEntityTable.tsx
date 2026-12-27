@@ -7,9 +7,9 @@ import AppTable from '@ui/display/table/Table';
 import { Badge } from '@ui/primitives/badge';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { Megaphone } from 'lucide-react';
-import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
 import AdsBudget from '@/features/ads/AdsBudget';
+import AdsEntityName from '@/features/ads/AdsEntityName';
 import AdsEntitySummary from '@/features/ads/AdsEntitySummary';
 import {
   formatAdMoney,
@@ -66,24 +66,7 @@ export default function AdsEntityTable({
       className: 'min-w-48',
       header: translate('columns.name'),
       key: 'name',
-      render: ({ creative, name }) => {
-        const thumbnail = creative?.thumbnailUrl ?? creative?.imageUrl;
-        return thumbnail ? (
-          <span className="flex items-center gap-3">
-            <Image
-              alt=""
-              className="size-10 shrink-0 rounded object-cover"
-              height={40}
-              src={thumbnail}
-              unoptimized
-              width={40}
-            />
-            {name}
-          </span>
-        ) : (
-          name
-        );
-      },
+      render: (row) => <AdsEntityName row={row} />,
       sortValue: (row) => row.name,
     },
     {

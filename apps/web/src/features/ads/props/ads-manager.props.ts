@@ -50,8 +50,11 @@ export interface AdsResultTotals {
 export interface AdsManagerLocation {
   credential?: string;
   account?: string;
+  /** The accounts Overview adds up, as `platform:id`, comma-separated. */
+  accounts?: string;
   campaign?: string;
   adset?: string;
+  currency?: string;
   page?: string;
   range?: string;
   sort?: string;
@@ -135,19 +138,36 @@ export interface AdsBudgetProps {
 export interface AdsResultTotalsProps {
   currency: string;
   isLoading: boolean;
-  rows: AdsEntityRow[];
+  /** The same rows a period earlier, to compare to. */
+  previousRows?: Pick<AdsEntityRow, 'insights'>[];
+  rows: Pick<AdsEntityRow, 'insights'>[];
+}
+
+export interface AdsEntityNameProps {
+  /** Shown muted under the name. */
+  detail?: string;
+  row: AdsEntityRow;
+}
+
+/** The brand's connected ad logins, of every ad platform. */
+export interface AdsLogins {
+  areLoginsReady: boolean;
+  hasCredentialsError: boolean;
+  logins: ICredential[];
+  refreshBrands: () => Promise<unknown>;
+}
+
+export interface AdsLoginGateProps {
+  children: ReactNode;
+  logins: AdsLogins;
 }
 
 /** The brand's ad logins, and the ad account an ads page is about. */
-export interface AdsAccountSelection {
+export interface AdsAccountSelection extends AdsLogins {
   account?: UnifiedAdAccount;
   accounts: ScopedQueryResult<UnifiedAdAccount[]>;
-  areLoginsReady: boolean;
-  hasCredentialsError: boolean;
   login?: ICredential;
-  logins: ICredential[];
   platform?: AdsPlatform;
-  refreshBrands: () => Promise<unknown>;
   scope?: AdsAccountScope;
 }
 
