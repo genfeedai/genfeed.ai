@@ -1,7 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { OptionalAuth } from '@api/helpers/decorators/optional-auth.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -82,7 +81,6 @@ export class SkillDownloadController {
     );
   }
 
-  @AssignedBrandsOnly('content')
   @Post('install')
   @RequiredScopes(...API_KEY_MCP_ACTION_SCOPES)
   @ApiBearerAuth()
@@ -103,7 +101,6 @@ export class SkillDownloadController {
     return serializeSingle(request, SkillsProInstallationSerializer, installed);
   }
 
-  @AssignedBrandsOnly('content')
   @Post('rollback')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiBearerAuth()

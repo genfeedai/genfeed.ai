@@ -1,4 +1,3 @@
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
@@ -70,7 +69,6 @@ const IN_PROGRESS_TRAINING_STAGES: readonly TrainingStage[] = [
 ];
 
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('trainings')
 @UseGuards(RolesGuard)
 export class TrainingsOperationsController {

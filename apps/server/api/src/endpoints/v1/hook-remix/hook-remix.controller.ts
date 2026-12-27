@@ -7,7 +7,6 @@ import {
 import { HookRemixService } from '@api/endpoints/v1/hook-remix/hook-remix.service';
 import { settleHookRemixCredits } from '@api/endpoints/v1/hook-remix/hook-remix-credit-settlement.util';
 import { HookRemixCreditsGuard } from '@api/endpoints/v1/hook-remix/hook-remix-credits.guard';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -32,7 +31,6 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 @ApiTags('Hook Remix')
 @AutoSwagger()
-@AssignedBrandsOnly('content')
 @Controller('hook-remix')
 export class HookRemixController {
   constructor(

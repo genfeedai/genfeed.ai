@@ -6,7 +6,6 @@ import { CreditsUtilsService } from '@api/collections/credits/services/credits.u
 import { SocialInboxService } from '@api/collections/social-inbox/services/social-inbox.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -314,7 +313,6 @@ export class AgentOrchestratorController {
 
   @TenantReadPolicy('selected')
   @Get('goals')
-  @AssignedBrandsOnly()
   @ApiOperation({ summary: 'List agent goals for the current organization' })
   async listGoals(
     @CurrentUser() user: User,
@@ -332,7 +330,6 @@ export class AgentOrchestratorController {
   }
 
   @Post('goals')
-  @AssignedBrandsOnly()
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({
     summary: 'Create an agent goal for the current organization',
@@ -352,7 +349,6 @@ export class AgentOrchestratorController {
 
   @TenantReadPolicy('mutating')
   @Get('goals/:goalId')
-  @AssignedBrandsOnly()
   @ApiOperation({ summary: 'Get current agent goal progress' })
   async getGoal(@Param('goalId') goalId: string, @CurrentUser() user: User) {
     try {
@@ -364,7 +360,6 @@ export class AgentOrchestratorController {
   }
 
   @Patch('goals/:goalId')
-  @AssignedBrandsOnly()
   @RequiredScopes(ApiKeyScope.ADMIN)
   @ApiOperation({ summary: 'Update an agent goal' })
   async updateGoal(

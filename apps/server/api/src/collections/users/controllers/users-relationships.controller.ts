@@ -379,9 +379,7 @@ export class UsersRelationshipsController {
       throw new ForbiddenException('Cannot update settings for another user');
     }
 
-    const user = await this.usersService.findOne({
-      id: userId,
-    });
+    const user = await this.usersService.findOne({ id: userId });
     const settings = await this.findUserSettings(user);
 
     if (!user || !settings) {

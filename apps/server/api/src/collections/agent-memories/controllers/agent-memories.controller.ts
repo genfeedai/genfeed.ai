@@ -9,7 +9,6 @@ import { buildMemoryListOrderBy } from '@api/collections/agent-memories/utils/me
 import { resolveKnowledgeActor } from '@api/collections/contexts/utils/knowledge-actor.util';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -47,7 +46,6 @@ import type { Request } from 'express';
 
 @ApiTags('Agent Memories')
 @FeatureFlag('agent')
-@AssignedBrandsOnly('content')
 @Controller('agent/memories')
 export class AgentMemoriesController {
   constructor(

@@ -1,3 +1,5 @@
+import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
+import { Public } from '@libs/decorators/public.decorator';
 /**
  * HTTP-level proof that analytics and publish routes hold a member to their
  * assigned brands, on queries and on cached reads (#14151). The guard,
@@ -8,7 +10,6 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { RedisCacheInterceptor } from '@api/cache/redis/redis-cache.interceptor';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RefuseBrandLimitedKeys } from '@api/helpers/decorators/scopes/refuse-brand-limited-keys.decorator';
 import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
 import { BrandLimitInterceptor } from '@api/helpers/interceptors/brand-limit/brand-limit.interceptor';
@@ -95,33 +96,28 @@ function seen(req: SeenRequest) {
 
 @Controller()
 class RowsController {
-  @AssignedBrandsOnly()
   @Get('analytics')
   @Cache({ ttl: 60 })
   analytics(@Req() req: SeenRequest) {
     return seen(req);
   }
 
-  @AssignedBrandsOnly()
   @Post('publish')
   publish(@Req() req: SeenRequest) {
     return seen(req);
   }
 
-  @AssignedBrandsOnly()
   @RefuseBrandLimitedKeys()
   @Get('costs')
   costs(@Req() req: SeenRequest) {
     return seen(req);
   }
 
-  @AssignedBrandsOnly('content')
   @Get('library')
   library(@Req() req: SeenRequest) {
     return seen(req);
   }
 
-  @AssignedBrandsOnly('content')
   @Post('library')
   make() {
     const limit = getFullBrandLimit();
@@ -131,20 +127,25 @@ class RowsController {
     };
   }
 
-  @AssignedBrandsOnly('content')
   @Patch('library/:id')
   change() {
     return { isChanged: true };
   }
 
-  @AssignedBrandsOnly('content')
   @Delete('library')
   discard() {
     return { isDiscarded: true };
   }
 
-  @Get('content')
-  content(@Req() req: SeenRequest) {
+  @WithoutBrandLimit('own-account')
+  @Get('account')
+  account(@Req() req: SeenRequest) {
+    return seen(req);
+  }
+
+  @Public()
+  @Get('public')
+  open(@Req() req: SeenRequest) {
     return seen(req);
   }
 }
@@ -290,7 +291,7 @@ describe('assigned brands over HTTP', () => {
         'No brand is assigned to you. Ask an owner or admin for access.',
       );
       await publish(BRAND_1).expect(403);
-      await request(app.getHttpServer()).get('/content').expect(200);
+      await request(app.getHttpServer()).get('/account').expect(200);
     });
 
     it.each([
@@ -479,14 +480,19 @@ describe('assigned brands over HTTP', () => {
     });
   });
 
-  it('leaves unmarked routes unchanged', async () => {
-    membership.role = MemberRole.CREATOR;
-    membership.brandIds = [BRAND_1];
+  it.each(['account', 'public'])(
+    'leaves the %s route open to a member of some brands or none',
+    async (route) => {
+      membership.role = MemberRole.CREATOR;
+      for (const brandIds of [[BRAND_1], []]) {
+        membership.brandIds = brandIds;
 
-    const response = await request(app.getHttpServer())
-      .get('/content')
-      .expect(200);
+        const response = await request(app.getHttpServer())
+          .get(`/${route}`)
+          .expect(200);
 
-    expect(response.body.rows).toEqual(ALL_BRANDS);
-  });
+        expect(response.body.rows).toEqual(ALL_BRANDS);
+      }
+    },
+  );
 });

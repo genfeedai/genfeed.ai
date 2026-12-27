@@ -89,9 +89,7 @@ export class UsersController {
   private isActiveSubscriptionStatus(value: unknown): boolean {
     return (
       value === SubscriptionStatus.ACTIVE ||
-      value === SubscriptionStatus.TRIALING ||
-      value === 'ACTIVE' ||
-      value === 'TRIALING'
+      value === SubscriptionStatus.TRIALING
     );
   }
 

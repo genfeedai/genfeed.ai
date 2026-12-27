@@ -28,7 +28,6 @@ import {
   AllowTargetOrganizationMembership,
   SkipRoles,
 } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -304,7 +303,6 @@ export class OrganizationsSettingsController {
     return { data };
   }
 
-  @AssignedBrandsOnly('content')
   @Get(':organizationId/brands/:brandId/fleet-capabilities')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getFleetCapabilities(

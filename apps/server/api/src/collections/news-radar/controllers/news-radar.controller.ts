@@ -3,7 +3,6 @@ import type { NewsTimeframe } from '@api/collections/news-radar/interfaces/news-
 import { NewsRadarService } from '@api/collections/news-radar/services/news-radar.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -15,7 +14,6 @@ import { ApiOperation } from '@nestjs/swagger';
 
 @AutoSwagger()
 @OrganizationModule('discovery')
-@AssignedBrandsOnly('content')
 @Controller('news')
 export class NewsRadarController {
   constructor(private readonly newsRadarService: NewsRadarService) {}

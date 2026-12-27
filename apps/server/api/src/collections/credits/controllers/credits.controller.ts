@@ -8,7 +8,6 @@ import {
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RefuseBrandLimitedKeys } from '@api/helpers/decorators/scopes/refuse-brand-limited-keys.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
@@ -81,7 +80,6 @@ export class CreditsController {
    * recorded brandId in transaction metadata (agent/gen call sites).
    */
   @TenantReadPolicy('selected')
-  @AssignedBrandsOnly()
   @Get('transactions')
   @RefuseBrandLimitedKeys()
   @RequiredScopes(ApiKeyScope.CREDITS_READ)

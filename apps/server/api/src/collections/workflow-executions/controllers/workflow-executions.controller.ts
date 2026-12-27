@@ -24,7 +24,6 @@ import { WorkflowExecutorService } from '@api/collections/workflows/services/wor
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -75,7 +74,6 @@ import type { Request } from 'express';
 @ApiBearerAuth()
 @OrganizationModule('automation')
 @UseInterceptors(RunCreditsInterceptor)
-@AssignedBrandsOnly('content')
 @Controller('workflow-executions')
 @UseGuards(RolesGuard)
 export class WorkflowExecutionsController {

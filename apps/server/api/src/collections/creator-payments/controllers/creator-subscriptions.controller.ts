@@ -6,7 +6,6 @@ import {
 } from '@api/collections/creator-payments/dto/creator-subscription.dto';
 import { CreatorSubscriptionsService } from '@api/collections/creator-payments/services/creator-subscriptions.service';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
-import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { WithoutBrandLimit } from '@api/helpers/decorators/scopes/without-brand-limit.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -44,7 +43,6 @@ export class CreatorSubscriptionsController {
 
   /** The organization's public brands with their monthly price and subscribers. */
   @Get('plans')
-  @AssignedBrandsOnly()
   @RequiredScopes(ApiKeyScope.CREDITS_READ)
   async listPlans(
     @CurrentUser() user: User,
