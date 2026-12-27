@@ -219,7 +219,6 @@ describe('buildSettingsMenuItems', () => {
         ['Accounts', 'Channels', 'accounts'],
         ['Publishing', 'Channels', APP_ROUTES.SETTINGS.PUBLISHING],
         ['Posting sets', 'Channels', APP_ROUTES.SETTINGS.POSTING_SETS],
-        ['RSS sources', 'Channels', APP_ROUTES.SETTINGS.RSS_SOURCES],
         ['Agent settings', 'Agent', APP_ROUTES.SETTINGS.AGENT],
         ['Skills', 'Agent', APP_ROUTES.SETTINGS.SKILLS],
         ['Usage', 'Usage', APP_ROUTES.SETTINGS.USAGE],

@@ -18,6 +18,7 @@ import AppTable from '@ui/display/table/Table';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import { Alert } from '@ui/primitives/alert';
+import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -48,16 +49,48 @@ import ConnectedAccountStack from '@/features/settings/components/connected-acco
 import { useRssSources } from '@/hooks/data/content/use-rss-sources';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 
-const IMPORT_POLICY_LABEL_KEYS = {
-  [RssImportPolicy.DRAFT]: 'draft',
-  [RssImportPolicy.PUBLISH_NOW]: 'publishNow',
-  [RssImportPolicy.SCHEDULED]: 'scheduled',
+/**
+ * What a feed does with a new item. The API stores an import policy and an
+ * approval mode, but only these three pairs behave differently: without AUTO
+ * every item becomes a draft.
+ */
+const NEW_ITEM_ACTIONS = {
+  saveDrafts: {
+    approvalMode: RssApprovalMode.APPROVAL,
+    badge: 'secondary',
+    importPolicy: RssImportPolicy.DRAFT,
+  },
+  publishScheduled: {
+    approvalMode: RssApprovalMode.AUTO,
+    badge: 'info',
+    importPolicy: RssImportPolicy.SCHEDULED,
+  },
+  publishNow: {
+    approvalMode: RssApprovalMode.AUTO,
+    badge: 'info',
+    importPolicy: RssImportPolicy.PUBLISH_NOW,
+  },
 } as const;
 
-const APPROVAL_MODE_LABEL_KEYS = {
-  [RssApprovalMode.APPROVAL]: 'approval',
-  [RssApprovalMode.AUTO]: 'auto',
-} as const;
+type NewItemAction = keyof typeof NEW_ITEM_ACTIONS;
+
+const NEW_ITEM_ACTION_KEYS: NewItemAction[] = [
+  'saveDrafts',
+  'publishScheduled',
+  'publishNow',
+];
+
+function newItemActionOf(source: IRssSource): NewItemAction {
+  const approvalMode = parseRssApprovalMode(source.approvalMode);
+  const importPolicy = parseRssImportPolicy(source.importPolicy);
+  return (
+    NEW_ITEM_ACTION_KEYS.find(
+      (key) =>
+        NEW_ITEM_ACTIONS[key].approvalMode === approvalMode &&
+        NEW_ITEM_ACTIONS[key].importPolicy === importPolicy,
+    ) ?? 'saveDrafts'
+  );
+}
 
 const URL_SCHEME_PATTERN = /^https?:\/\//;
 
@@ -75,12 +108,11 @@ function matchesSearch(source: IRssSource, query: string): boolean {
 }
 
 /**
- * A brand's RSS sources as a table: each feed turns new items into posts for
- * the channels it targets. Add Source is the page's main button and opens a
- * dialog; the switch in a row enables or pauses the feed.
+ * The RSS feeds behind a brand's news. Each one also turns its new items into
+ * posts, so every row says whether those publish without a review.
  */
-export default function BrandRssSources() {
-  const t = useTranslations('pages.brandPublishingSettings.rssSources');
+export default function NewsFeeds() {
+  const t = useTranslations('ui.discovery.newsFeeds');
   const notifications = NotificationsService.getInstance();
   const {
     brand,
@@ -133,12 +165,8 @@ export default function BrandRssSources() {
   const [isSaving, setIsSaving] = useState(false);
   const [feedUrl, setFeedUrl] = useState('');
   const [label, setLabel] = useState('');
-  const [importPolicy, setImportPolicy] = useState<RssImportPolicy>(
-    RssImportPolicy.DRAFT,
-  );
-  const [approvalMode, setApprovalMode] = useState<RssApprovalMode>(
-    RssApprovalMode.APPROVAL,
-  );
+  const [newItemAction, setNewItemAction] =
+    useState<NewItemAction>('saveDrafts');
   const [selectedCredentialIds, setSelectedCredentialIds] = useState<string[]>(
     [],
   );
@@ -146,8 +174,7 @@ export default function BrandRssSources() {
   const openAdd = useCallback(() => {
     setFeedUrl('');
     setLabel('');
-    setImportPolicy(RssImportPolicy.DRAFT);
-    setApprovalMode(RssApprovalMode.APPROVAL);
+    setNewItemAction('saveDrafts');
     setSelectedCredentialIds([]);
     setIsAddOpen(true);
   }, []);
@@ -160,6 +187,7 @@ export default function BrandRssSources() {
     const channels = connectedCredentials.filter((credential) =>
       selectedCredentialIds.includes(credential.id),
     );
+    const { approvalMode, importPolicy } = NEW_ITEM_ACTIONS[newItemAction];
     setIsSaving(true);
     try {
       await create({
@@ -183,13 +211,12 @@ export default function BrandRssSources() {
       setIsSaving(false);
     }
   }, [
-    approvalMode,
     brandId,
     connectedCredentials,
     create,
     feedUrl,
-    importPolicy,
     label,
+    newItemAction,
     notifications,
     selectedCredentialIds,
     t,
@@ -248,7 +275,7 @@ export default function BrandRssSources() {
   const columns = useMemo(
     () => [
       {
-        header: t('sourceColumn'),
+        header: t('feedColumn'),
         key: 'label',
         render: (source: IRssSource) => (
           <span className="flex flex-col leading-tight">
@@ -260,30 +287,14 @@ export default function BrandRssSources() {
         ),
       },
       {
-        header: t('importColumn'),
+        header: t('newItems'),
         key: 'importPolicy',
-        render: (source: IRssSource) => (
-          <span className="text-sm">
-            {t(
-              IMPORT_POLICY_LABEL_KEYS[
-                parseRssImportPolicy(source.importPolicy)
-              ],
-            )}
-          </span>
-        ),
-      },
-      {
-        header: t('approvalColumn'),
-        key: 'approvalMode',
-        render: (source: IRssSource) => (
-          <span className="text-sm">
-            {t(
-              APPROVAL_MODE_LABEL_KEYS[
-                parseRssApprovalMode(source.approvalMode)
-              ],
-            )}
-          </span>
-        ),
+        render: (source: IRssSource) => {
+          const action = newItemActionOf(source);
+          return (
+            <Badge variant={NEW_ITEM_ACTIONS[action].badge}>{t(action)}</Badge>
+          );
+        },
       },
       {
         header: t('channelsColumn'),
@@ -293,7 +304,7 @@ export default function BrandRssSources() {
         ),
       },
       {
-        header: t('lastPolledColumn'),
+        header: t('lastCheckedColumn'),
         key: 'lastPolledAt',
         render: (source: IRssSource) => (
           <span className="flex flex-col leading-tight">
@@ -302,7 +313,7 @@ export default function BrandRssSources() {
               items={[
                 source.lastPolledAt
                   ? formatShortDate(source.lastPolledAt) || source.lastPolledAt
-                  : t('neverPolled'),
+                  : t('neverChecked'),
                 source.importedCount > 0
                   ? t('importedCount', { count: source.importedCount })
                   : null,
@@ -321,7 +332,7 @@ export default function BrandRssSources() {
         key: 'isEnabled',
         render: (source: IRssSource) => (
           <Switch
-            aria-label={t('enableSource', { label: source.label })}
+            aria-label={t('enableFeed', { label: source.label })}
             isChecked={source.isEnabled}
             onCheckedChange={(isEnabled) => {
               void handleToggleEnabled(source, isEnabled);
@@ -356,27 +367,27 @@ export default function BrandRssSources() {
 
   if (!hasBrandId) {
     return (
-      <Container fullWidth icon={Rss} label={t('rssSources')}>
+      <Container fullWidth icon={Rss} label={t('rssFeeds')}>
         <Alert variant="destructive">{t('invalidBrandId')}</Alert>
       </Container>
     );
   }
 
-  // A failed brand read is not the same as having no RSS sources.
+  // A failed brand read is not the same as having no feeds.
   const isBrandMissing = !isBrandLoading && !brand;
 
   return (
-    // moduleChrome keeps search, refresh and Add Source in one bar on every
+    // moduleChrome keeps search, refresh and Add feed in one bar on every
     // state, like the other list pages, instead of a padded title row.
     <Container
       fullWidth
       icon={Rss}
-      label={t('rssSources')}
+      label={t('rssFeeds')}
       leading={
         <SearchField
-          ariaLabel={t('searchSources')}
+          ariaLabel={t('searchFeeds')}
           onSearch={setSearch}
-          placeholder={t('searchSources')}
+          placeholder={t('searchFeeds')}
           value={search}
         />
       }
@@ -395,7 +406,7 @@ export default function BrandRssSources() {
             isBrandMissing || isBrandLoading || isLoading ? undefined : (
               <Button
                 icon={<Plus className="size-3.5" />}
-                label={t('addSource')}
+                label={t('addFeed')}
                 onClick={openAdd}
                 variant={ButtonVariant.DEFAULT}
               />
@@ -409,20 +420,20 @@ export default function BrandRssSources() {
       ) : (
         <AppTable<IRssSource>
           actions={actions}
-          ariaLabel={t('rssSources')}
+          ariaLabel={t('rssFeeds')}
           columns={columns}
           empty={
             isFilteredEmpty
-              ? { icon: Rss, title: t('noMatchingSources') }
+              ? { icon: Rss, title: t('noMatches') }
               : {
                   action: {
                     icon: Plus,
-                    label: t('addSource'),
+                    label: t('addFeed'),
                     onClick: openAdd,
                   },
-                  description: t('noRssSourcesDescription'),
+                  description: t('emptyDescription'),
                   icon: Rss,
-                  title: t('noRssSourcesYet'),
+                  title: t('emptyTitle'),
                 }
           }
           getRowKey={(source) => source.id}
@@ -434,78 +445,57 @@ export default function BrandRssSources() {
       <Dialog onOpenChange={setIsAddOpen} open={isAddOpen}>
         <DialogContent size="md">
           <DialogHeader>
-            <DialogTitle>{t('addRssSource')}</DialogTitle>
-            <DialogDescription>
-              {t('addRssSourceDescription')}
-            </DialogDescription>
+            <DialogTitle>{t('addFeedTitle')}</DialogTitle>
+            <DialogDescription>{t('addFeedDescription')}</DialogDescription>
           </DialogHeader>
           <DialogBody>
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="rss-feed-url">{t('rssFeedUrl')}</Label>
+                <Label htmlFor="rss-feed-url">{t('feedUrl')}</Label>
                 <Input
                   id="rss-feed-url"
                   onChange={(event) => setFeedUrl(event.target.value)}
-                  placeholder={t('httpsExampleComFeedXml')}
+                  placeholder={t('feedUrlPlaceholder')}
                   value={feedUrl}
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="rss-source-label">{t('rssSourceLabel')}</Label>
+                <Label htmlFor="rss-feed-name">{t('feedName')}</Label>
                 <Input
-                  id="rss-source-label"
+                  id="rss-feed-name"
                   onChange={(event) => setLabel(event.target.value)}
-                  placeholder={t('sourceLabel')}
+                  placeholder={t('feedNamePlaceholder')}
                   value={label}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <Label>{t('importPolicy')}</Label>
-                  <Select
-                    onValueChange={(value) =>
-                      setImportPolicy(parseRssImportPolicy(value))
-                    }
-                    value={importPolicy}
-                  >
-                    <SelectTrigger aria-label={t('importPolicy')}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.values(RssImportPolicy).map((policy) => (
-                        <SelectItem key={policy} value={policy}>
-                          {t(IMPORT_POLICY_LABEL_KEYS[policy])}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <Label>{t('approvalMode')}</Label>
-                  <Select
-                    onValueChange={(value) =>
-                      setApprovalMode(parseRssApprovalMode(value))
-                    }
-                    value={approvalMode}
-                  >
-                    <SelectTrigger aria-label={t('approvalMode')}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Object.values(RssApprovalMode).map((mode) => (
-                        <SelectItem key={mode} value={mode}>
-                          {t(APPROVAL_MODE_LABEL_KEYS[mode])}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+              <div className="flex flex-col gap-1.5">
+                <Label>{t('newItems')}</Label>
+                <Select
+                  onValueChange={(value) => {
+                    const next = NEW_ITEM_ACTION_KEYS.find(
+                      (key) => key === value,
+                    );
+                    if (next) setNewItemAction(next);
+                  }}
+                  value={newItemAction}
+                >
+                  <SelectTrigger aria-label={t('newItems')}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {NEW_ITEM_ACTION_KEYS.map((key) => (
+                      <SelectItem key={key} value={key}>
+                        {t(key)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label>{t('targetChannels')}</Label>
                 {connectedCredentials.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
-                    {t('connectAnAccountBeforeSaving')}
+                    {t('connectFirst')}
                   </p>
                 ) : (
                   <ConnectedAccountChecklist
@@ -531,7 +521,7 @@ export default function BrandRssSources() {
                 feedUrl.trim().length === 0 ||
                 selectedCredentialIds.length === 0
               }
-              label={t('addSource')}
+              label={t('addFeed')}
               onClick={() => {
                 void handleCreate();
               }}
