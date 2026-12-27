@@ -61,6 +61,10 @@ describe('in-memory tables', () => {
     ['a filter', { status: { contains: 'x' } }],
     ['a nested filter', { status: { not: { contains: 'x' } } }],
     ['a relation filter', { channel: { isNot: { id: 'channel-1' } } }],
+    [
+      'a nested filter on an empty value',
+      { id: 'c', status: { not: { contains: 'x' } } },
+    ],
   ])('refuses %s it does not know', async (_name, where) => {
     await expect(createWorld().ids({ where })).rejects.toThrow('Unsupported');
   });
@@ -108,6 +112,11 @@ describe('in-memory tables', () => {
         data: { status: 'outside' },
         where: { id: 'b' },
       });
+      await tx.post.update({ data: { status: 'inside' }, where: { id: 'c' } });
+      await prisma.post.update({
+        data: { status: 'outside' },
+        where: { id: 'c' },
+      });
       throw new Error('rolled back');
     });
 
@@ -116,7 +125,7 @@ describe('in-memory tables', () => {
     expect(tables.table('post')).toMatchObject([
       { status: 'accepted' },
       { status: 'outside' },
-      { status: null },
+      { status: 'outside' },
       {},
     ]);
   });
