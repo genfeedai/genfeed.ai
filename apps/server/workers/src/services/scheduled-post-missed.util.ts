@@ -31,8 +31,8 @@ export function readMissedTime(
 }
 
 /**
- * Posts whose group never had a release used to be refused without a trace, so
- * some are long overdue. None may go out by itself now: the owner is told and
+ * Posts whose group never had a release were once refused without a trace and
+ * can be long overdue. None may go out by itself now: the owner is told and
  * decides whether to send, reschedule or delete it.
  */
 export const assertScheduledTimeNotMissed = traced(
