@@ -495,6 +495,7 @@
       "emptyFilteredDescription": "No request from the selected sources needs a decision. Try All sources.",
       "organizationWide": "All brands",
       "requestedBy": "By {name}",
+      "notResolvable": "Only an admin can decide this",
       "approve": "Approve",
       "reject": "Refuse",
       "approved": "Approved",
@@ -555,15 +556,19 @@
       }
     },
     "detail": {
+      "noCaption": "No caption generated for this item yet.",
       "preview": "Preview",
       "prompt": "Prompt",
       "assignee": "Assignee",
       "title": "Details",
+      "savedNotes": "Saved notes",
       "created": "Created",
       "scheduled": "Scheduled",
       "postDraft": "Post draft",
       "state": "Review state",
-      "notScheduled": "Not scheduled"
+      "notScheduled": "Not scheduled",
+      "draftLinked": "Draft linked",
+      "noDraftLinked": "No draft linked"
     },
     "approval": {
       "title": "Publish approval",
@@ -643,7 +648,8 @@
       "notLinked": "Not linked",
       "notPublished": "Not published",
       "noAttempts": "No attempts recorded",
-      "notSynced": "Not synced"
+      "notSynced": "Not synced",
+      "openPublished": "Open published URL"
     },
     "queue": {
       "batchOption": "{id} · {count} items",

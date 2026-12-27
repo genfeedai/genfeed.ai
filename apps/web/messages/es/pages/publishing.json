@@ -495,6 +495,7 @@
       "emptyFilteredDescription": "Ninguna solicitud de las fuentes seleccionadas necesita una decisión. Prueba con Todas las fuentes.",
       "organizationWide": "Todas las marcas",
       "requestedBy": "Por {name}",
+      "notResolvable": "Solo un administrador puede decidir esto",
       "approve": "Aprobar",
       "reject": "Rechazar",
       "approved": "Aprobado",
@@ -555,15 +556,19 @@
       }
     },
     "detail": {
+      "noCaption": "Aún no se ha generado texto para este elemento.",
       "preview": "Vista previa",
       "prompt": "Prompt",
       "assignee": "Responsable",
       "title": "Detalles",
+      "savedNotes": "Notas guardadas",
       "created": "Creado",
       "scheduled": "Programado",
       "postDraft": "Borrador de publicación",
       "state": "Estado de revisión",
-      "notScheduled": "Sin programar"
+      "notScheduled": "Sin programar",
+      "draftLinked": "Borrador vinculado",
+      "noDraftLinked": "Sin borrador vinculado"
     },
     "approval": {
       "title": "Aprobación de publicación",
@@ -643,7 +648,8 @@
       "notLinked": "Sin vincular",
       "notPublished": "Sin publicar",
       "noAttempts": "Sin intentos registrados",
-      "notSynced": "Sin sincronizar"
+      "notSynced": "Sin sincronizar",
+      "openPublished": "Abrir la URL publicada"
     },
     "queue": {
       "batchOption": "{id} · {count} elementos",

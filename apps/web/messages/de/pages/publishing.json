@@ -495,6 +495,7 @@
       "emptyFilteredDescription": "Keine Anfrage aus den ausgewählten Quellen erfordert eine Entscheidung. Versuchen Sie Alle Quellen.",
       "organizationWide": "Alle Marken",
       "requestedBy": "Von {name}",
+      "notResolvable": "Nur ein Admin kann dies entscheiden",
       "approve": "Genehmigen",
       "reject": "Ablehnen",
       "approved": "Genehmigt",
@@ -555,15 +556,19 @@
       }
     },
     "detail": {
+      "noCaption": "Für dieses Element wurde noch keine Beschriftung generiert.",
       "preview": "Vorschau",
       "prompt": "Prompt",
       "assignee": "Zuständig",
       "title": "Details",
+      "savedNotes": "Gespeicherte Notizen",
       "created": "Erstellt",
       "scheduled": "Geplant",
       "postDraft": "Beitragsentwurf",
       "state": "Prüfstatus",
-      "notScheduled": "Nicht geplant"
+      "notScheduled": "Nicht geplant",
+      "draftLinked": "Entwurf verknüpft",
+      "noDraftLinked": "Kein Entwurf verknüpft"
     },
     "approval": {
       "title": "Veröffentlichungsfreigabe",
@@ -643,7 +648,8 @@
       "notLinked": "Nicht verknüpft",
       "notPublished": "Nicht veröffentlicht",
       "noAttempts": "Keine Versuche erfasst",
-      "notSynced": "Nicht synchronisiert"
+      "notSynced": "Nicht synchronisiert",
+      "openPublished": "Veröffentlichte URL öffnen"
     },
     "queue": {
       "batchOption": "{id} · {count} Elemente",

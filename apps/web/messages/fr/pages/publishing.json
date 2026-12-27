@@ -495,6 +495,7 @@
       "emptyFilteredDescription": "Aucune demande des sources sélectionnées n’attend de décision. Essayez Toutes les sources.",
       "organizationWide": "Toutes les marques",
       "requestedBy": "Par {name}",
+      "notResolvable": "Seul un administrateur peut en décider",
       "approve": "Approuver",
       "reject": "Refuser",
       "approved": "Approuvé",
@@ -555,15 +556,19 @@
       }
     },
     "detail": {
+      "noCaption": "Aucune légende générée pour cet élément pour l’instant.",
       "preview": "Aperçu",
       "prompt": "Prompt",
       "assignee": "Responsable",
       "title": "Détails",
+      "savedNotes": "Notes enregistrées",
       "created": "Créé",
       "scheduled": "Planifié",
       "postDraft": "Brouillon de publication",
       "state": "État de la relecture",
-      "notScheduled": "Non planifié"
+      "notScheduled": "Non planifié",
+      "draftLinked": "Brouillon lié",
+      "noDraftLinked": "Aucun brouillon lié"
     },
     "approval": {
       "title": "Approbation de publication",
@@ -643,7 +648,8 @@
       "notLinked": "Non liée",
       "notPublished": "Non publiée",
       "noAttempts": "Aucune tentative enregistrée",
-      "notSynced": "Non synchronisé"
+      "notSynced": "Non synchronisé",
+      "openPublished": "Ouvrir l’URL publiée"
     },
     "queue": {
       "batchOption": "{id} · {count} éléments",
