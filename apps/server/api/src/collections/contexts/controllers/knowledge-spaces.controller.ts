@@ -5,6 +5,7 @@ import { KnowledgeScopeDto } from '@api/collections/contexts/dto/knowledge-scope
 import { UpdateKnowledgeSpaceDto } from '@api/collections/contexts/dto/update-knowledge-space.dto';
 import { KnowledgeRecordsService } from '@api/collections/contexts/services/knowledge-records.service';
 import { resolveKnowledgeActor } from '@api/collections/contexts/utils/knowledge-actor.util';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -36,6 +37,7 @@ import type { Request } from 'express';
 
 @AutoSwagger()
 @ApiBearerAuth()
+@AssignedBrandsOnly('content')
 @Controller('knowledge-spaces')
 export class KnowledgeSpacesController {
   constructor(private readonly records: KnowledgeRecordsService) {}

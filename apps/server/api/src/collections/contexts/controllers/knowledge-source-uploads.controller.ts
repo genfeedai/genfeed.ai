@@ -9,6 +9,7 @@ import {
   KNOWLEDGE_UPLOAD_MIME_TYPES,
 } from '@api/collections/contexts/utils/extract-uploaded-document-text.util';
 import { resolveKnowledgeActor } from '@api/collections/contexts/utils/knowledge-actor.util';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -46,6 +47,7 @@ import type { Request } from 'express';
  */
 @AutoSwagger()
 @ApiBearerAuth()
+@AssignedBrandsOnly('content')
 @Controller('knowledge-sources')
 export class KnowledgeSourceUploadsController {
   constructor(private readonly capture: KnowledgeCaptureService) {}
