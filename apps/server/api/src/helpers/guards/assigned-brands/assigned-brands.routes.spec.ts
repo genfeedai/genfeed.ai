@@ -149,8 +149,6 @@ import { LinkedInAdsController } from '@api/services/integrations/linkedin-ads/c
 import { MastodonController } from '@api/services/integrations/mastodon/controllers/mastodon.controller';
 import { MediumController } from '@api/services/integrations/medium/controllers/medium.controller';
 import { MetaAdsController } from '@api/services/integrations/meta-ads/controllers/meta-ads.controller';
-import { MetaAdsBulkController } from '@api/services/integrations/meta-ads/controllers/meta-ads-bulk.controller';
-import { MetaAdsOptimizationController } from '@api/services/integrations/meta-ads/controllers/meta-ads-optimization.controller';
 import { PinterestController } from '@api/services/integrations/pinterest/controllers/pinterest.controller';
 import { RedditController } from '@api/services/integrations/reddit/controllers/reddit.controller';
 import { RestreamController } from '@api/services/integrations/restream/controllers/restream.controller';
@@ -277,11 +275,6 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [ContentEngineController, 'getPlanSeeds'],
   [ContentEngineController, 'listPlans'],
   [ContentEngineController, 'getPlan'],
-  [MetaAdsBulkController, 'listJobs'],
-  [MetaAdsBulkController, 'getJobStatus'],
-  [MetaAdsOptimizationController, 'listRecommendations'],
-  [MetaAdsOptimizationController, 'getConfig'],
-  [MetaAdsOptimizationController, 'listAuditLogs'],
 ];
 
 const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [

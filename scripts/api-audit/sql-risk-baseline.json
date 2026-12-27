@@ -851,20 +851,6 @@
     {
       "category": "unbounded-read",
       "count": 1,
-      "file": "apps/server/api/src/collections/ad-optimization-configs/services/ad-optimization-configs.service.ts",
-      "growth": "config",
-      "target": "adOptimizationConfig"
-    },
-    {
-      "category": "unbounded-read",
-      "count": 1,
-      "file": "apps/server/api/src/collections/ad-optimization-recommendations/services/ad-optimization-recommendations.service.ts",
-      "growth": "growing",
-      "target": "adOptimizationRecommendation"
-    },
-    {
-      "category": "unbounded-read",
-      "count": 1,
       "file": "apps/server/api/src/collections/ad-performance/services/ad-performance.service.ts",
       "growth": "growing",
       "target": "adPerformance"
