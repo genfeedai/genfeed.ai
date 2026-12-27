@@ -6,7 +6,7 @@ import {
   parseReviewFilters,
   searchReviewItems,
   serializeReviewFilters,
-} from './review-grid.helpers';
+} from './review-filters.helpers';
 
 describe('review multi-status filters', () => {
   it('parses comma-separated status filters and all', () => {

@@ -1,6 +1,25 @@
 import type { HarnessReviewFeedbackService } from '@api/services/harness/harness-review-feedback.service';
 import type { TurboRunItemFull } from '@api/services/turbo-run/turbo-run.types';
-import { ReviewDecision } from '@genfeedai/contracts';
+import { ReviewDecision, ReviewRejectionReason } from '@genfeedai/contracts';
+
+/** How each refusal reason reads in the brand's feedback trail. */
+const REJECTION_REASON_TEXT: Readonly<
+  Partial<Record<ReviewRejectionReason, string>>
+> = {
+  [ReviewRejectionReason.OFF_VOICE]: 'Does not sound like the brand',
+  [ReviewRejectionReason.WEAK_IDEA]: 'The idea is weak',
+  [ReviewRejectionReason.WEAK_VISUAL]: 'The visual is weak',
+  [ReviewRejectionReason.WRONG_FACTS]: 'Facts are wrong',
+};
+
+/** The picked reason, then the reviewer's own words when there are any. */
+function describeRejection(
+  rejectionReason: ReviewRejectionReason | undefined,
+  note: string | undefined,
+): string | undefined {
+  const picked = rejectionReason && REJECTION_REASON_TEXT[rejectionReason];
+  return [picked, note?.trim()].filter(Boolean).join(': ') || undefined;
+}
 
 /**
  * Feeds human review decisions on generated Turbo run items back into the
@@ -15,7 +34,11 @@ export function recordTurboReviewFeedback(
   decision: ReviewDecision,
   organizationId: string,
   brandId: string | undefined,
-  options: { reason?: string; userId?: string } = {},
+  options: {
+    reason?: string;
+    rejectionReason?: ReviewRejectionReason;
+    userId?: string;
+  } = {},
 ): void {
   if (!feedbackService) {
     return;
@@ -31,7 +54,7 @@ export function recordTurboReviewFeedback(
       content,
       decision,
       organizationId,
-      reason: options.reason,
+      reason: describeRejection(options.rejectionReason, options.reason),
       sourceId: item.id,
       sourceType: 'turbo_run_item',
       userId: options.userId,

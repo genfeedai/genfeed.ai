@@ -6,23 +6,25 @@ import {
   TurboRunStatus,
 } from '@genfeedai/contracts';
 import type { ITurboRunSummary } from '@genfeedai/contracts/interfaces';
-import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
-import CollectionSection from '@ui/collection/CollectionSection';
 import SearchField from '@ui/content/search-field/SearchField';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { InlineMessage } from '@ui/primitives/inline-message';
+import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { ClipboardCheck, Trash2, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo } from 'react';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
 import type { ReviewQueueViewProps } from '@/features/posts/props/review-queue-view.props';
-import { isAgentSourceVisible } from '../useReviewInboxApprovals';
+import { useReviewAgentContext } from '../useReviewAgentContext';
+import PublishApprovalHistorySection from './PublishApprovalHistorySection';
+import ReviewCards from './ReviewCards';
 import ReviewFilterMenu from './ReviewFilterMenu';
-import ReviewGrid from './ReviewGrid';
-import ReviewInboxApprovalsSection from './ReviewInboxApprovalsSection';
-import ReviewWorkspaceSurfaceAdapter from './ReviewWorkspaceSurfaceAdapter';
+import ReviewFocus from './ReviewFocus';
+import ReviewRewriteProgress from './ReviewRewriteProgress';
+import { getPieceKey } from './review-piece.helpers';
 
 export function getTurboRunOptionLabel(
   turboRun: ITurboRunSummary,
@@ -42,85 +44,47 @@ export function getTurboRunOptionLabel(
 }
 
 /**
- * Review queue body only — publish layout owns Container / New post / refresh.
- * Status filters, batch picker, and Discard batch register into the layout
- * action rail (sub topbar) via PostsLayoutContext.setFiltersNode.
+ * The Approvals page: one piece in full, or every piece as a card. The publish
+ * layout owns the page chrome; search, filters and the view switch register
+ * into it through `PostsLayoutContext`.
  */
 export default function ReviewQueueView({
-  activeFilters,
-  activeItem,
-  activeTurboRun,
-  activeTurboRunError,
-  activeTurboRunId,
-  approvals,
-  turboRunList,
-  turboRunsError,
-  canDiscardTurboRun,
-  filterCounts,
-  hasInvalidTurboRunPayload,
-  isActioning,
-  isTurboRunLoading,
-  isRefreshing = false,
-  search,
-  selectedIds,
-  isRewriteStarting,
-  rewriteProgress,
-  rewritingIds,
-  selectedPostId,
-  visibleItems,
-  onApprove,
-  onAssign,
-  onTurboRunChange,
-  onBulkApprove,
-  onBulkReject,
-  onBulkRewrite,
-  onDiscardTurboRun,
+  history,
   onClosePostDetail,
-  onFilterChange,
   onRefresh,
-  onRequestChanges,
-  onReject,
   onSearchChange,
-  onSelectItem,
-  onToggleSelect,
-  onUnassign,
+  queue,
+  search,
+  selectedPostId,
 }: ReviewQueueViewProps) {
-  const { setFiltersNode, setIsRefreshing, setLeadingNode, setRefresh } =
-    usePostsLayout();
-  const translateReview = useTranslations('pages.publishing.review');
-  const translateInbox = useTranslations('pages.publishing.review.inbox');
-  // Rows the operator tapped, as opposed to the first item the queue picks
-  // for them: only a tap opens the mobile drawer, and every tap reveals it.
-  const [rowTap, setRowTap] = useState<{
-    readonly count: number;
-    readonly itemId: string | null;
-  }>({ count: 0, itemId: null });
-  const handleSelectRow = useCallback(
-    (itemId: string) => {
-      setRowTap((current) => ({ count: current.count + 1, itemId }));
-      onSelectItem(itemId);
-    },
-    [onSelectItem],
+  const {
+    setFiltersNode,
+    setIsRefreshing,
+    setLeadingNode,
+    setRefresh,
+    setViewToggleNode,
+  } = usePostsLayout();
+  const translate = useTranslations('pages.publishing.review');
+  const { activePiece, approvals, batches, turboRunId, filters, pieces, view } =
+    queue;
+  useReviewAgentContext(
+    activePiece?.kind === 'draft' ? activePiece.item : null,
   );
-  // A tap only vouches for the row it selected: once the queue moves to
-  // another row, a later automatic return to the tapped one stays automatic.
-  const activeItemId = activeItem?.id ?? null;
-  useResetOnChange([activeItemId], () => {
-    setRowTap((current) =>
-      current.itemId && current.itemId !== activeItemId
-        ? { count: current.count, itemId: null }
-        : current,
-    );
-  });
 
-  const turboRunOptions = useMemo(
+  const batchOptions = useMemo(
     () =>
-      turboRunList.map((turboRun) => ({
-        label: getTurboRunOptionLabel(turboRun, translateReview),
-        value: turboRun.id,
+      batches.map((run) => ({
+        label: getTurboRunOptionLabel(run, translate),
+        value: run.id,
       })),
-    [turboRunList, translateReview],
+    [batches, translate],
   );
+  const position = activePiece
+    ? pieces.findIndex(
+        (piece) => getPieceKey(piece) === getPieceKey(activePiece),
+      ) + 1
+    : 0;
+  const isSearching = search.trim() !== '';
 
   // use-effect-audit: ignore registers the page refresh handler with the shell
   useEffect(() => {
@@ -132,282 +96,187 @@ export default function ReviewQueueView({
 
   // use-effect-audit: ignore reports the refresh state to the page shell
   useEffect(() => {
-    setIsRefreshing(isRefreshing || isTurboRunLoading);
-  }, [isTurboRunLoading, isRefreshing, setIsRefreshing]);
+    setIsRefreshing(queue.isRefreshing);
+  }, [queue.isRefreshing, setIsRefreshing]);
 
-  const isTurboQueueVisible = isAgentSourceVisible(approvals.sourceFilters);
-  const hasTurboControls = isTurboQueueVisible && turboRunOptions.length > 0;
-  const isSearching = search.trim() !== '';
-  // A search that matches nothing must not take the Filters menu away.
-  const hasSourceFilter =
-    turboRunOptions.length > 0 ||
-    approvals.items.length > 0 ||
-    approvals.sourceFilters.length > 0 ||
-    isSearching;
+  const { filterCounts } = queue;
   const { onSourceFilterChange, sourceFilters } = approvals;
-
-  // The page's one search, with the Filters menu (source, status, batch)
-  // attached inside it — no separate Filters button.
+  const handleBatchChange = useEffectEvent(queue.onBatchChange);
+  const handleFilterChange = useEffectEvent(queue.onFilterChange);
   // use-effect-audit: ignore registers the toolbar nodes with the page shell
   useEffect(() => {
     setLeadingNode(
       <SearchField
-        ariaLabel={translateReview('queue.search')}
+        ariaLabel={translate('queue.search')}
         onSearch={onSearchChange}
-        placeholder={translateReview('queue.search')}
+        placeholder={translate('queue.search')}
         value={search}
       >
-        {hasSourceFilter ? (
-          <ReviewFilterMenu
-            activeFilters={activeFilters}
-            activeSources={sourceFilters}
-            activeTurboRunId={activeTurboRunId}
-            filterCounts={filterCounts}
-            hasTurboControls={hasTurboControls}
-            isAttached
-            onFilterChange={onFilterChange}
-            onSourceChange={onSourceFilterChange}
-            onTurboRunChange={onTurboRunChange}
-            turboRunOptions={turboRunOptions}
-          />
-        ) : null}
+        <ReviewFilterMenu
+          activeFilters={filters}
+          activeSources={sourceFilters}
+          activeTurboRunId={turboRunId}
+          filterCounts={filterCounts}
+          isAttached
+          onFilterChange={(next) => handleFilterChange(next)}
+          onSourceChange={onSourceFilterChange}
+          onTurboRunChange={(next) => handleBatchChange(next)}
+          turboRunOptions={batchOptions}
+        />
       </SearchField>,
     );
-
-    return () => {
-      setLeadingNode(null);
-    };
+    return () => setLeadingNode(null);
   }, [
-    activeFilters,
-    activeTurboRunId,
+    turboRunId,
+    batchOptions,
     filterCounts,
-    hasSourceFilter,
-    hasTurboControls,
-    onFilterChange,
+    filters,
     onSearchChange,
     onSourceFilterChange,
-    onTurboRunChange,
     search,
     setLeadingNode,
     sourceFilters,
-    translateReview,
-    turboRunOptions,
+    translate,
   ]);
 
-  // Discard batch stays in the action rail beside New content / refresh.
-  const hasDiscardAction = hasTurboControls && canDiscardTurboRun;
+  const { canDiscardBatch, isActioning } = queue;
+  const handleDiscard = useEffectEvent(queue.onDiscardBatch);
+  const handleViewChange = useEffectEvent(queue.onViewChange);
   // use-effect-audit: ignore registers the toolbar nodes with the page shell
   useEffect(() => {
-    if (!hasDiscardAction) {
-      setFiltersNode(null);
-      return () => {
-        setFiltersNode(null);
-      };
-    }
-
     setFiltersNode(
-      <Button
-        className="shrink-0"
-        icon={<Trash2 className="size-3.5" />}
-        isDisabled={isActioning}
-        label={translateReview('queue.discardBatch')}
-        onClick={onDiscardTurboRun}
-        size={ButtonSize.SM}
-        variant={ButtonVariant.DESTRUCTIVE}
-        withWrapper={false}
-      />,
+      canDiscardBatch ? (
+        <Button
+          className="shrink-0"
+          icon={<Trash2 className="size-3.5" />}
+          isDisabled={isActioning}
+          label={translate('queue.discardBatch')}
+          onClick={() => handleDiscard()}
+          size={ButtonSize.SM}
+          variant={ButtonVariant.DESTRUCTIVE}
+          withWrapper={false}
+        />
+      ) : null,
     );
-
+    setViewToggleNode(
+      <div className="flex items-center gap-3">
+        {position > 0 ? (
+          <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+            {translate('queue.position', { position, total: pieces.length })}
+          </span>
+        ) : null}
+        {/* ui-guard-allow:view-tabs -- the product owner approved this switch for Approvals */}
+        <SegmentedControl
+          ariaLabel={translate('queue.view')}
+          onValueChange={(next) => handleViewChange(next)}
+          options={[
+            { label: translate('queue.viewOne'), value: 'one' },
+            { label: translate('queue.viewAll'), value: 'all' },
+          ]}
+          value={view}
+        />
+      </div>,
+    );
     return () => {
       setFiltersNode(null);
+      setViewToggleNode(null);
     };
   }, [
-    hasDiscardAction,
+    canDiscardBatch,
     isActioning,
-    onDiscardTurboRun,
+    pieces.length,
+    position,
     setFiltersNode,
-    translateReview,
+    setViewToggleNode,
+    translate,
+    view,
   ]);
 
-  // The requests and the batch drafts only get headings when both are on the
-  // page, so a lone table never carries a title that splits nothing.
-  const hasSplitSections =
-    approvals.items.length > 0 &&
-    isTurboQueueVisible &&
-    turboRunList.length > 0;
-  const approvalsSection = (
-    <ReviewInboxApprovalsSection
-      approvals={approvals}
-      title={hasSplitSections ? translateInbox('needsYou') : undefined}
-    />
-  );
-
-  // An error, a missing deep-linked row or a row to decide all render in the
-  // approvals section; with none of them it would render nothing.
-  const hasApprovalsContent =
-    approvals.items.length > 0 ||
-    approvals.isHighlightedItemMissing ||
-    approvals.error !== null;
-
-  const emptySearchCard = (
-    <EmptyState
-      surface="card"
-      icon={ClipboardCheck}
-      title={translateReview('queue.emptySearchTitle')}
-      description={translateReview('queue.emptySearchDescription')}
-      className="max-w-xl mx-auto"
-    />
-  );
-
-  if (!isTurboQueueVisible) {
-    if (approvals.isLoading) {
-      return <Loading />;
-    }
-    if (!hasApprovalsContent) {
-      if (isSearching) {
-        return emptySearchCard;
-      }
-      return (
-        <EmptyState
-          surface="card"
-          icon={ClipboardCheck}
-          title={translateInbox('emptyFilteredTitle')}
-          description={translateInbox('emptyFilteredDescription')}
-          className="max-w-xl mx-auto"
-        />
-      );
-    }
-    return approvalsSection;
+  if (queue.isLoading) {
+    return <Loading />;
   }
 
-  if (turboRunsError || hasInvalidTurboRunPayload) {
-    return (
-      <>
-        {approvalsSection}
-        <EmptyState
-          surface="card"
-          icon={TriangleAlert}
-          title={translateReview('queue.loadFailed')}
-          description={getJsonApiErrorMessage(
-            turboRunsError,
-            translateReview('queue.invalidResponse'),
-          )}
-          className="max-w-xl mx-auto"
-        />
-      </>
-    );
-  }
-
-  if (turboRunList.length === 0) {
-    if (approvals.isLoading) {
-      return <Loading />;
-    }
-    if (hasApprovalsContent) {
-      return approvalsSection;
-    }
-    if (isSearching) {
-      return emptySearchCard;
-    }
-    return (
+  const hasNarrowedSources = sourceFilters.length > 0;
+  const emptyState =
+    queue.error !== null ? (
       <EmptyState
+        className="mx-auto max-w-xl"
+        description={getJsonApiErrorMessage(
+          queue.error,
+          translate('queue.invalidResponse'),
+        )}
+        icon={TriangleAlert}
         surface="card"
+        title={translate('queue.loadFailed')}
+      />
+    ) : isSearching ? (
+      <EmptyState
+        className="mx-auto max-w-xl"
+        description={translate('queue.emptySearchDescription')}
         icon={ClipboardCheck}
-        title={translateReview('queue.emptyTitle')}
-        description={translateReview('queue.emptyDescription')}
-        className="max-w-xl mx-auto"
+        surface="card"
+        title={translate('queue.emptySearchTitle')}
+      />
+    ) : hasNarrowedSources ? (
+      <EmptyState
+        className="mx-auto max-w-xl"
+        description={translate('inbox.emptyFilteredDescription')}
+        icon={ClipboardCheck}
+        surface="card"
+        title={translate('inbox.emptyFilteredTitle')}
+      />
+    ) : (
+      <EmptyState
+        action={
+          filters.length > 0
+            ? {
+                label: translate('queue.showAllStatuses'),
+                onClick: () => queue.onFilterChange([]),
+                variant: ButtonVariant.SECONDARY,
+              }
+            : undefined
+        }
+        className="mx-auto max-w-xl"
+        description={translate('queue.emptyDescription')}
+        icon={ClipboardCheck}
+        surface="card"
+        title={translate('queue.emptyTitle')}
       />
     );
-  }
-
-  if (
-    isSearching &&
-    visibleItems.length === 0 &&
-    !hasApprovalsContent &&
-    !isTurboRunLoading &&
-    !activeTurboRunError &&
-    activeTurboRun
-  ) {
-    return emptySearchCard;
-  }
-
-  const draftsGrid = (
-    <ReviewGrid
-      activeItem={activeItem}
-      isActioning={isActioning}
-      items={visibleItems}
-      selectedIds={selectedIds}
-      isRewriteStarting={isRewriteStarting}
-      rewriteProgress={rewriteProgress}
-      rewritingIds={rewritingIds}
-      onBulkApprove={onBulkApprove}
-      onBulkReject={onBulkReject}
-      onBulkRewrite={onBulkRewrite}
-      onSelectItem={handleSelectRow}
-      onToggleSelect={onToggleSelect}
-    />
-  );
 
   return (
-    <>
-      {approvalsSection}
-      {isTurboRunLoading && !activeTurboRun ? (
-        <Loading />
-      ) : activeTurboRunError ? (
-        <EmptyState
-          surface="card"
-          icon={TriangleAlert}
-          title={translateReview('queue.batchLoadFailed')}
-          description={translateReview('queue.batchLoadDescription')}
-          className="max-w-xl mx-auto"
-        />
-      ) : activeTurboRun ? (
-        <>
-          {activeTurboRun.learningSignals ? (
-            <p className="text-xs text-foreground/60">
-              {translateReview('queue.learningSignals', {
-                approvals: activeTurboRun.learningSignals.approvalCount,
-              })}
-            </p>
-          ) : null}
-          <ReviewWorkspaceSurfaceAdapter
-            activeItem={activeItem}
-            activeItemOrigin={
-              activeItem && activeItem.id === rowTap.itemId
-                ? 'user'
-                : 'automatic'
-            }
-            revealRequest={rowTap.count}
-            isActioning={isActioning}
-            isSelected={activeItem ? selectedIds.has(activeItem.id) : false}
-            onApprove={onApprove}
-            onAssign={onAssign}
-            onReject={onReject}
-            onRequestChanges={onRequestChanges}
-            onToggleSelect={onToggleSelect}
-            onUnassign={onUnassign}
-          />
-          {hasSplitSections ? (
-            <CollectionSection title={translateReview('queue.draftsTitle')}>
-              {draftsGrid}
-            </CollectionSection>
-          ) : (
-            draftsGrid
-          )}
-        </>
+    <div className="flex min-h-full flex-1 flex-col gap-4">
+      {queue.isLinkedPieceMissing ? (
+        <InlineMessage tone="muted">
+          {translate('inbox.highlightMissing')}
+        </InlineMessage>
+      ) : null}
+      {queue.error !== null && pieces.length > 0 ? (
+        <InlineMessage tone="error">
+          {translate('queue.loadFailed')}
+        </InlineMessage>
+      ) : null}
+      {queue.rewriteProgress ? (
+        <ReviewRewriteProgress {...queue.rewriteProgress} />
+      ) : null}
+
+      {activePiece ? (
+        <ReviewFocus piece={activePiece} queue={queue} />
       ) : (
-        <EmptyState
-          surface="card"
-          icon={TriangleAlert}
-          title={translateReview('queue.noDetails')}
-          description={translateReview('queue.noDetailsDescription')}
-          className="max-w-xl mx-auto"
-        />
+        <>
+          {pieces.length > 0 ? <ReviewCards queue={queue} /> : emptyState}
+          <PublishApprovalHistorySection
+            error={history.error}
+            items={history.items}
+          />
+        </>
       )}
+
       <PostDetailPanel
+        onClose={onClosePostDetail}
         postId={selectedPostId}
         scope={PageScope.PUBLISHING}
-        onClose={onClosePostDetail}
       />
-    </>
+    </div>
   );
 }
