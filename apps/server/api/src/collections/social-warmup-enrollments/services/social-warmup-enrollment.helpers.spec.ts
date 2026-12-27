@@ -2,6 +2,8 @@ import {
   authorizedEvidenceFromWarmupSignals,
   completedItemIdsFromEvents,
   hasPartialSocialWarmupScopes,
+  isEnrollmentUniqueViolation,
+  isSignalUniqueViolation,
   mapTikTokSource,
   mapTikTokStatus,
   resolveSocialWarmupAccountAge,
@@ -10,6 +12,7 @@ import {
   socialWarmupEventRecordFromStorage,
   socialWarmupSignalRecordFromStorage,
 } from '@api/collections/social-warmup-enrollments/services/social-warmup-enrollment.helpers';
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
 import {
   SocialWarmupEnrollmentState,
   SocialWarmupEventAction,
@@ -354,5 +357,21 @@ describe('social-warmup-enrollment helpers', () => {
         refreshToken: 'also-secret',
       }),
     ).toEqual({ createTime: 1_754_000_000 });
+  });
+});
+
+describe('lost races for a unique index', () => {
+  const enrollment = uniqueViolation(
+    'social_warmup_enrollments_org_credential_alive_key',
+  );
+  const signal = uniqueViolation(
+    'social_warmup_signals_enrollment_key_alive_key',
+  );
+
+  it('tells a second enrollment from a repeated signal', () => {
+    expect(isEnrollmentUniqueViolation(enrollment)).toBe(true);
+    expect(isSignalUniqueViolation(enrollment)).toBe(false);
+    expect(isSignalUniqueViolation(signal)).toBe(true);
+    expect(isEnrollmentUniqueViolation(signal)).toBe(false);
   });
 });
