@@ -64,10 +64,7 @@ function CommandList({
   return (
     <CommandPrimitive.List
       ref={ref}
-      className={cn(
-        'max-h-dropdown overflow-y-auto overflow-x-hidden',
-        className,
-      )}
+      className={cn('max-h-64 overflow-y-auto overflow-x-hidden', className)}
       {...props}
     />
   );
