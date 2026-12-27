@@ -72,7 +72,6 @@ export class BrandAccessService {
         hasBrandKitGrantAllBrands: false,
         brandIds: keyBrandIds,
         distributionBrandIds: keyBrandIds,
-        hasNoAssignedBrand: false,
       };
     }
     // A key limited to some brands (#9130) reaches only those, whatever its
