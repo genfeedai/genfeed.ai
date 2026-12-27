@@ -13,7 +13,6 @@ import {
   type ServerCredentialStore,
   type ServerPublisherFactory,
 } from '@api/index';
-import type { RecordActivityInput } from '@api/services/activity-recording/activity-recording.types';
 import { createPublishFailedActivity } from '@api/services/activity-recording/publish-failed-activity.util';
 import { MediaReadinessService } from '@api/services/media-readiness/media-readiness.service';
 import { QuotaService } from '@api/services/quota/quota.service';
@@ -60,6 +59,7 @@ import {
   readScheduledDeliveryResult,
 } from '@workers/services/scheduled-post-delivery-input.util';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
+import { isScheduledTimeMissed } from '@workers/services/scheduled-post-missed.util';
 import { ScheduledPostPreparedUploads } from '@workers/services/scheduled-post-prepared-uploads';
 import { ScheduledPostProviderAttempts } from '@workers/services/scheduled-post-provider-attempts';
 import {
@@ -186,20 +186,18 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
       await this.persistPublishState(post, {
         error: null,
         executionState: TargetExecutionState.PUBLISHING,
-        lastAttemptAt: new Date(),
+        // A missed post is refused below. Dating it as tried would let it go
+        // out by itself if this run stopped before that.
+        lastAttemptAt: (await isScheduledTimeMissed(this.prisma, post))
+          ? undefined
+          : new Date(),
       });
     } catch (error: unknown) {
       // The breakout fence denies the entry into PUBLISHING: nothing is reserved, and the
       // target fails for good instead of being swept again.
       const denial = this.gates.breakoutDispatchDenial(post, error, url);
       if (!denial) throw error;
-      return await this.failChannel(
-        post,
-        denial.platform,
-        denial.code,
-        denial.message,
-        denial.isRetryable,
-      );
+      return await this.failChannel(post, denial);
     }
 
     const ids = readDeliveryIds(post);
@@ -272,15 +270,12 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
       return result;
     };
     const fail = (failure: DeliveryGateFailure): Promise<PublishResult> =>
-      this.failChannel(
-        post,
-        failure.platform,
-        failure.code,
-        failure.message,
-        failure.isRetryable,
-        failure.activity,
-      ).then(release);
+      this.failChannel(post, failure).then(release);
     try {
+      if (held) {
+        const missed = await this.gates.checkNotMissed(post);
+        if (missed) return await fail(missed);
+      }
       const loaded = await this.gates.loadResources(post, ids, url);
       if (!loaded.ok) {
         return await fail(loaded.failure);
@@ -349,7 +344,10 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
             url,
           );
         }
-        const failure = (await checkCredential()) ?? (await checkContent());
+        const failure =
+          (await this.gates.checkNotMissed(post, attempt.attemptStartedAt)) ??
+          (await checkCredential()) ??
+          (await checkContent());
         if (failure) return await fail(failure);
       } else {
         const failure = await checkContent();
@@ -434,6 +432,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
   async failTerminalValidation(
     post: PostEntity,
     error: unknown,
+    errorCode = 'publish_validation_failed',
   ): Promise<PublishResult> {
     const errorMessage = getErrorMessage(error, {
       fallback: () => 'Publish validation failed',
@@ -466,7 +465,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
         post,
         false,
         errorMessage,
-        'publish_validation_failed',
+        errorCode,
         undefined,
         {
           expectedProviderAttempt: toAttemptFence(hold.attempt),
@@ -797,11 +796,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
    */
   private async failChannel(
     post: PostEntity,
-    platform: string,
-    code: string,
-    message: string,
-    isRetryable: boolean,
-    activity: RecordActivityInput = createPublishFailedActivity(post, message),
+    { activity, code, isRetryable, message, platform }: DeliveryGateFailure,
   ): Promise<PublishResult> {
     const persisted = await this.persistPublishState(
       post,
@@ -817,7 +812,10 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
         'parent_failed',
         'Parent post failed',
       );
-      await this.postFailureService.notifyPublishFailed(post, activity);
+      await this.postFailureService.notifyPublishFailed(
+        post,
+        activity ?? createPublishFailedActivity(post, message),
+      );
       this.followUps.emitPublishFailedWebhook(
         post,
         message,

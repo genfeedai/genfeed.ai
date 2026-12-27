@@ -38,7 +38,11 @@ import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { PostRepeatSchedulerService } from '@workers/services/post-repeat-scheduler.service';
-import { SCHEDULED_POST_UNSETTLED_APPROVAL_MESSAGE } from '@workers/services/scheduled-post.constants';
+import {
+  SCHEDULED_POST_MISSED_CODE,
+  SCHEDULED_POST_MISSED_MESSAGE,
+  SCHEDULED_POST_UNSETTLED_APPROVAL_MESSAGE,
+} from '@workers/services/scheduled-post.constants';
 import {
   formatAccountHandle,
   readPostString,
@@ -47,7 +51,7 @@ import { ScheduledPostDeliveryService } from '@workers/services/scheduled-post-d
 import { ScheduledPostDiscoveryService } from '@workers/services/scheduled-post-discovery.service';
 import { ScheduledPostExecutionGuardService } from '@workers/services/scheduled-post-execution-guard.service';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
-import { assertScheduledTimeNotMissed } from '@workers/services/scheduled-post-missed.util';
+import { isScheduledTimeMissed } from '@workers/services/scheduled-post-missed.util';
 import { deferKeptUnsettledApproval } from '@workers/services/scheduled-post-unsettled-approval';
 
 type ScheduledPostClaim = {
@@ -109,7 +113,6 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
   ): Promise<ScheduledPostClaim> {
     const request = this.readRequest(action.input);
     const post = await this.requireEligiblePost(request);
-    await assertScheduledTimeNotMissed(this.prisma, post);
     const { approvalId, operationId, versionPinId } =
       this.requireApprovalIdentity(request);
     let executionStartedAt: string | null = null;
@@ -602,6 +605,15 @@ export class ScheduledPostWorkflowService implements OnModuleInit {
         postId: request.postId,
       });
       return { reason: 'not_eligible', skipped: true };
+    }
+    // An overdue post can stop on something unrelated first, such as an
+    // approval an earlier run still holds. Its owner reads why it is not sent.
+    if (await isScheduledTimeMissed(this.prisma, post)) {
+      return this.deliveryService.failTerminalValidation(
+        post,
+        new Error(SCHEDULED_POST_MISSED_MESSAGE),
+        SCHEDULED_POST_MISSED_CODE,
+      );
     }
     return this.deliveryService.failTerminalValidation(
       post,

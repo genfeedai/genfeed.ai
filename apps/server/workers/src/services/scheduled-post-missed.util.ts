@@ -1,4 +1,6 @@
 import type { PostEntity } from '@api/collections/posts/entities/post.entity';
+import type { RecordActivityInput } from '@api/services/activity-recording/activity-recording.types';
+import { createPublishFailedActivity } from '@api/services/activity-recording/publish-failed-activity.util';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 import { traced } from '@libs/tracing/traced';
 import {
@@ -8,26 +10,25 @@ import {
 import { readPostString } from '@workers/services/scheduled-post.utils';
 
 /**
- * The time a post came due, when it is long past and no delivery was tried
- * since. A post without a date was asked for right now, so it cannot be missed.
+ * Whether a due post is long overdue: too much time passed since it came due
+ * and since it was last tried. A retry or a rate limit dates the last try, so
+ * a post that is still being worked on is not overdue. A post without a date
+ * was asked for right now, so it cannot be overdue.
  */
-export function readMissedTime(
-  post: Pick<
-    PostEntity,
-    'lastAttemptAt' | 'nextScheduledDate' | 'scheduledDate'
-  >,
+export function isLongOverdue(
+  post: Pick<PostEntity, 'nextScheduledDate' | 'scheduledDate'>,
+  lastTriedAt: Date | null | undefined,
   now: Date,
-): Date | null {
+): boolean {
   const due = [post.scheduledDate, post.nextScheduledDate]
-    .flatMap((date) => (date ? [new Date(date)] : []))
-    .filter((date) => date <= now)
-    .sort((a, b) => b.getTime() - a.getTime())[0];
-  if (
-    !due ||
-    now.getTime() - due.getTime() <= SCHEDULED_POST_MISSED_AFTER_SECONDS * 1000
-  )
-    return null;
-  return post.lastAttemptAt && new Date(post.lastAttemptAt) >= due ? null : due;
+    .flatMap((date) => (date ? [new Date(date).getTime()] : []))
+    .filter((time) => time <= now.getTime());
+  if (due.length === 0) return false;
+  const since = Math.max(
+    ...due,
+    lastTriedAt ? new Date(lastTriedAt).getTime() : 0,
+  );
+  return now.getTime() - since > SCHEDULED_POST_MISSED_AFTER_SECONDS * 1000;
 }
 
 /**
@@ -35,20 +36,35 @@ export function readMissedTime(
  * can be long overdue. None may go out by itself now: the owner is told and
  * decides whether to send, reschedule or delete it.
  */
-export const assertScheduledTimeNotMissed = traced(
-  'assertScheduledTimeNotMissed',
+export const isScheduledTimeMissed = traced(
+  'isScheduledTimeMissed',
   async (
     prisma: Pick<PrismaService, 'postGroup'>,
     post: PostEntity,
+    lastTriedAt: Date | null | undefined = post.lastAttemptAt,
     now = new Date(),
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     const groupId = readPostString(post, ['groupId']);
-    if (!groupId || !readMissedTime(post, now)) return;
+    if (!groupId || !isLongOverdue(post, lastTriedAt, now)) return false;
     // tenant-scope-ignore: only asks whether any release has this id; a release of another organization is refused when publishing starts.
     const release = await prisma.postGroup.findUnique({
       select: { id: true },
       where: { id: groupId },
     });
-    if (!release) throw new Error(SCHEDULED_POST_MISSED_MESSAGE);
+    return !release;
   },
 );
+
+/**
+ * Tells the owner in the app only: many missed posts can be found at once, and
+ * each would otherwise send its own email and push.
+ */
+export function createScheduledTimeMissedActivity(
+  post: PostEntity,
+): RecordActivityInput {
+  const activity = createPublishFailedActivity(
+    post,
+    SCHEDULED_POST_MISSED_MESSAGE,
+  );
+  return { ...activity, alert: { ...activity.alert, channels: ['in_app'] } };
+}
