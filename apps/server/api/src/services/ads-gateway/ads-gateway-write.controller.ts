@@ -59,8 +59,6 @@ function savedUpdate<TEntity, TChanges>(
 @Controller('ads')
 @UseGuards(RolesGuard)
 export class AdsGatewayWriteController {
-  private readonly constructorName = 'AdsGatewayController';
-
   constructor(
     private readonly adsGatewayService: AdsGatewayService,
     private readonly requestContextService: AdsGatewayRequestContextService,
@@ -80,9 +78,7 @@ export class AdsGatewayWriteController {
     @Param('platform') platform: string,
     @Body() body: AdsGatewayCreateCampaignDto,
   ) {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.logger.log(`${caller} started for ${platform}`);
-
+    this.logStart(platform);
     const validPlatform = this.requestContextService.validatePlatform(platform);
     this.assertPausedOnlyStatus(body.status);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
@@ -110,9 +106,7 @@ export class AdsGatewayWriteController {
     @Param('campaignId') campaignId: string,
     @Body() body: AdsGatewayUpdateCampaignDto,
   ) {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.logger.log(`${caller} started for ${platform}`);
-
+    this.logStart(platform);
     const validPlatform = this.requestContextService.validatePlatform(platform);
     this.assertPausedOnlyStatus(body.status);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
@@ -148,9 +142,7 @@ export class AdsGatewayWriteController {
     @Param('platform') platform: string,
     @Body() body: AdsGatewayCreateAdSetDto,
   ) {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.logger.log(`${caller} started for ${platform}`);
-
+    this.logStart(platform);
     const validPlatform = this.requestContextService.validatePlatform(platform);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
     const { credentialId, adAccountId, loginCustomerId, ...input } = body;
@@ -176,9 +168,7 @@ export class AdsGatewayWriteController {
     @Param('platform') platform: string,
     @Body() body: AdsGatewayCreateAdDto,
   ) {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    this.logger.log(`${caller} started for ${platform}`);
-
+    this.logStart(platform);
     const validPlatform = this.requestContextService.validatePlatform(platform);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
     const { credentialId, adAccountId, loginCustomerId, ...input } = body;
@@ -294,6 +284,11 @@ export class AdsGatewayWriteController {
       body.credentialId,
     );
     return this.drafts.create(ctx, body);
+  }
+
+  private logStart(platform: string): void {
+    const handler = CallerUtil.getCallerName(1);
+    this.logger.log(`AdsGatewayController ${handler} started for ${platform}`);
   }
 
   private assertPausedOnlyStatus(status: unknown): void {

@@ -128,7 +128,7 @@ describe('Ads Gateway split controllers', () => {
         ),
     );
 
-    expect(routeSignatures).toHaveLength(18);
+    expect(routeSignatures).toHaveLength(19);
     expect(new Set(routeSignatures).size).toBe(routeSignatures.length);
   });
 
