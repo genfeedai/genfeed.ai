@@ -31,6 +31,14 @@ const TRANSIENT_ERROR_PATTERNS = [
 
 const TRANSIENT_HTTP_STATUS = /\b(?:429|500|502|503|504)\b/;
 
+/** The refusals of our own wallet. A provider's own billing error is not one. */
+const CREDIT_SHORTFALL = /insufficient (?:organization )?credits[.:]/i;
+
+/** Whether a step was refused because the organization's balance was too low. */
+export function isCreditShortfallMessage(message: string): boolean {
+  return CREDIT_SHORTFALL.test(message);
+}
+
 /** Prisma connection, pool-timeout and write-conflict codes. */
 const TRANSIENT_PRISMA_CODE = /\bP(?:1001|1002|1008|1017|2024|2034)\b/;
 

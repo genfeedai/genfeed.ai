@@ -790,7 +790,7 @@ describe('the brands a member may publish to and see analytics for', () => {
     ).rejects.toThrow(ForbiddenException);
   });
 
-  it('adds shared characters for a member and not for a limited key', async () => {
+  it('adds shared characters for a member and for a limited key', async () => {
     const f = fixture();
     f.member.brands = [{ id: 'brand-a' }];
     const member = { brandIds: ['brand-a'], sharedCharactersIn: 'org-a' };
@@ -803,9 +803,14 @@ describe('the brands a member may publish to and see analytics for', () => {
       metadata: { allowedBrandIds: ['brand-a'] },
       scopes: ['read', 'write'],
     });
-    expect(await f.service.assignedBrandLimit(keyActor)).toEqual({
-      brandIds: ['brand-a'],
+    expect(await f.service.assignedBrandLimit(keyActor)).toEqual(member);
+
+    // Shared with a brand the key names and its member lacks is not reached.
+    f.findKey.mockResolvedValue({
+      metadata: { allowedBrandIds: ['brand-a', 'brand-b'] },
+      scopes: ['read', 'write'],
     });
+    expect(await f.service.assignedBrandLimit(keyActor)).toEqual(member);
   });
 
   it('ignores assignments when self-hosted', async () => {

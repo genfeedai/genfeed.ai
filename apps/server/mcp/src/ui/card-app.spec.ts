@@ -5,6 +5,7 @@ import type {
   AgentVersionTile,
 } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
+import { toSeparateToolResult } from '@mcp/services/separate-tool-result.util';
 import { cardResource } from '@mcp/ui/card-app';
 import { buildCardView, withApprovalCard } from '@mcp/ui/card-data';
 import { SEPARATE_TOOLS_META_KEY } from '@mcp/ui/card-tool-calls';
@@ -3246,6 +3247,7 @@ describe('the scheduling review card (#13003)', () => {
       isError: true,
       structuredContent: {
         approvalId: 'apr-review',
+        approvalStatus: 'PENDING',
         batch: {
           invalid: [],
           isApprovableHere: true,
@@ -3297,12 +3299,15 @@ describe('the scheduling review card (#13003)', () => {
   }
 
   it.each([
-    ['ui/message', {}],
-    ['ui/update-model-context', { [SEPARATE_TOOLS_META_KEY]: true }],
+    ['ui/message', () => reviewResult(1)],
+    [
+      'ui/update-model-context',
+      () => toSeparateToolResult(reviewResult(1), 'schedule_post'),
+    ],
   ])(
     'tells the model the outcome of the review with %s',
-    async (method, _meta) => {
-      message('ui/notifications/tool-result', { ...reviewResult(1), _meta });
+    async (method, shown) => {
+      message('ui/notifications/tool-result', shown());
       [...document.querySelectorAll('button')]
         .find((button) => button.textContent?.trim() === 'Reject')
         ?.click();

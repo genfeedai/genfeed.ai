@@ -1,8 +1,8 @@
 import {
   assertPublicSlugAvailable,
   isPublicSlugUniqueViolation,
-  PUBLIC_ARTICLE_SLUG_INDEX,
 } from '@api/collections/articles/utils/article-slug.util';
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
 import {
   isCrossOrgUnsafe,
   runWithTenantContext,
@@ -10,22 +10,19 @@ import {
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 
 describe('isPublicSlugUniqueViolation', () => {
-  it.each([
-    [{ code: 'P2002', meta: { target: ['slug'] } }],
-    [{ code: 'P2002', meta: { target: PUBLIC_ARTICLE_SLUG_INDEX } }],
-    [{ code: 'P2002', meta: { target: [PUBLIC_ARTICLE_SLUG_INDEX] } }],
-  ])('recognizes %j', (error) => {
-    expect(isPublicSlugUniqueViolation(error)).toBe(true);
+  it('recognizes the public slug index', () => {
+    expect(
+      isPublicSlugUniqueViolation(uniqueViolation('articles_public_slug_uidx')),
+    ).toBe(true);
   });
 
   it.each([
-    [{ code: 'P2002', meta: { target: ['email'] } }],
-    [{ code: 'P2025', meta: { target: ['slug'] } }],
-    [{ code: 'P2002' }],
+    [uniqueViolation('articles_pkey')],
+    [uniqueViolation()],
     [new Error('boom')],
     [null],
     ['P2002'],
-  ])('ignores %j', (error) => {
+  ])('ignores %s', (error) => {
     expect(isPublicSlugUniqueViolation(error)).toBe(false);
   });
 });

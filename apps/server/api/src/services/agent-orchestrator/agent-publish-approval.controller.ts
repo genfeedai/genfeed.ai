@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { assertApiKeyAgentToolBaselineAccess } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
 import { assertMcpAccessModeAllowsTool } from '@api/helpers/utils/auth/mcp-access-mode.util';
@@ -20,6 +21,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 @ApiTags('Agent Tools')
 @FeatureFlag('agent')
+@AssignedBrandsOnly('content')
 @Controller('agent-tools')
 export class AgentPublishApprovalController {
   constructor(private readonly publishApproval: AgentPublishApprovalService) {}

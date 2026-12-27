@@ -1,4 +1,5 @@
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
 import { describe, expect, it, vi } from 'vitest';
 
 // See articles.service.cache.spec.ts: the generated Prisma client is heavy, so
@@ -252,10 +253,7 @@ describe('ArticlesService public slug uniqueness', () => {
   });
 
   describe('a lost race on the unique index', () => {
-    const violation = Object.assign(new Error('Unique constraint failed'), {
-      code: 'P2002',
-      meta: { target: ['slug'] },
-    });
+    const violation = uniqueViolation('articles_public_slug_uidx');
 
     it('maps to 409 on create', async () => {
       const { failures, service } = buildService([]);

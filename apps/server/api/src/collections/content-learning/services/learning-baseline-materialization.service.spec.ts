@@ -31,6 +31,7 @@ import type {
   LearningPublicationPostRow,
 } from '@api/collections/content-learning/services/learning-publication-source.types';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { uniqueViolation } from '@api/shared/testing/unique-violation.fixture';
 import {
   Platform,
   PostCategory,
@@ -338,12 +339,10 @@ function publication(index: number, cell: LearningCellDescriptor) {
   );
   return { post, pin, approval, finalization, checkpoint, edges };
 }
-function fingerprintError(target: unknown = ['fingerprint']) {
-  return new Prisma.PrismaClientKnownRequestError('unique', {
-    code: 'P2002',
-    clientVersion: 'fixture',
-    meta: { target },
-  });
+function fingerprintError(
+  index = 'content_learning_baselines_fingerprint_key',
+) {
+  return uniqueViolation(index);
 }
 /** `id: { in: [...] }` bulk filter values; any other shape matches nothing. */
 function idsIn(filter: unknown): string[] {
@@ -1799,7 +1798,7 @@ describe('immutable materializer with real selector/publication proof and explic
       const f = await fixture();
       const winner = baseline(f.projection(), f.cell, 'winner');
       f.hooks.beforeCreate = () => {
-        throw fingerprintError('content_learning_baselines_fingerprint_key');
+        throw fingerprintError();
       };
       f.hooks.afterRollback = () => {
         if (kind === 'absent') return;
@@ -1831,7 +1830,7 @@ describe('immutable materializer with real selector/publication proof and explic
     ).rejects.toThrow('Baseline materialization conflict');
     expect(drift.create).toHaveBeenCalledTimes(1);
     for (const error of [
-      fingerprintError(['other_constraint']),
+      fingerprintError('content_learning_baselines_pkey'),
       new Error('database failure'),
     ]) {
       const f = await fixture();

@@ -1,5 +1,4 @@
 import { buildBrandRemixGenerateWorkflowDefinitions } from '@api/collections/content-runs/services/brand-remix-downstream-workflow-definition';
-import { AD_BULK_UPLOAD_CHILD_WORKFLOWS } from '@api/collections/workflows/services/ad-bulk-upload-workflow.service';
 import {
   AUTOMATION_CHILD_WORKFLOWS,
   AUTOMATION_PARENT_WORKFLOWS,
@@ -58,7 +57,6 @@ const SHIPPED_GRAPH_SOURCES: readonly unknown[] = [
   PAID_CREATIVE_RESEARCH_WORKFLOW_TEMPLATES,
   REPLY_POLLING_WORKFLOW_TEMPLATES,
   TREND_NOTIFICATION_WORKFLOW_TEMPLATES,
-  AD_BULK_UPLOAD_CHILD_WORKFLOWS,
   AUTOMATION_CHILD_WORKFLOWS,
   AUTOMATION_PARENT_WORKFLOWS,
   ...buildBrandRemixGenerateWorkflowDefinitions(),

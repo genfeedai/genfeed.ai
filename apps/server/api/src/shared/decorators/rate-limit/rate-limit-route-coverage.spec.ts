@@ -405,12 +405,6 @@ const RATE_LIMITED_ROUTES: readonly (readonly [
     'generationStart',
   ],
   [
-    'services/integrations/meta-ads/controllers/meta-ads-bulk.controller.ts',
-    'Post',
-    "'upload'",
-    'upload',
-  ],
-  [
     'services/integrations/meta-ads/controllers/meta-ads.controller.ts',
     'Post',
     "'media/image'",

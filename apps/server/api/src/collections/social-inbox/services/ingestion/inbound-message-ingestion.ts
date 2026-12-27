@@ -118,6 +118,9 @@ export type InboundMessageIngestPorts = {
   };
   realtime: Pick<SocialInboxRealtimeService, 'emit'>;
   hasWorkflowQueue: () => boolean;
+  isByOrganizationAccount: (
+    input: InboundSocialMessageInput,
+  ) => Promise<boolean>;
   queueCommentTrigger: (
     input: InboundSocialMessageInput,
     message: SocialMessage,
@@ -183,6 +186,11 @@ export async function ingestInboundSocialMessage(
   const ownReply = existing ? null : await claimOwnReply();
   if (ownReply) return ownReply;
 
+  // Asked before anything is stored: if it fails, the comment stays unknown and
+  // the next sync brings it back. Once stored, X would not list it again.
+  const mayTriggerWorkflow =
+    ports.hasWorkflowQueue() && !(await ports.isByOrganizationAccount(input));
+
   const conversation = await findOrCreateConversation(
     {
       ...input,
@@ -221,13 +229,16 @@ export async function ingestInboundSocialMessage(
     status: 'received',
     userId: input.userId,
     workflowTriggerStatus:
-      ports.hasWorkflowQueue() && input.userId
+      mayTriggerWorkflow && input.userId
         ? SocialMessageWorkflowTriggerStatus.PENDING
         : undefined,
   };
 
   const returnStored = async (stored: SocialMessageDocument) => {
-    if (stored.direction !== SocialMessageDirection.OUTBOUND)
+    if (
+      mayTriggerWorkflow &&
+      stored.direction !== SocialMessageDirection.OUTBOUND
+    )
       await ports.queueCommentTrigger(input, stored, conversation);
     return stored;
   };
@@ -319,7 +330,9 @@ export async function ingestInboundSocialMessage(
     });
   }
 
-  await ports.queueCommentTrigger(input, message, conversation);
+  if (mayTriggerWorkflow) {
+    await ports.queueCommentTrigger(input, message, conversation);
+  }
 
   await ports.realtime.emit(conversation, 'message-created');
 

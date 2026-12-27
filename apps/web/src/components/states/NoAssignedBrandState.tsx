@@ -7,9 +7,14 @@ import { useTranslations } from 'next-intl';
 
 /**
  * What a member without a brand sees in place of a brand's content, in every
- * app and on the agent's start screen (`useHasNoAssignedBrand`).
+ * app, on the agent's start screen and in a settings card about brand assets
+ * (`useHasNoAssignedBrand`).
  */
-export default function NoAssignedBrandState() {
+export default function NoAssignedBrandState({
+  size = CardEmptySize.LG,
+}: {
+  size?: CardEmptySize;
+}) {
   const translate = useTranslations('common.noAssignedBrand');
 
   return (
@@ -17,7 +22,7 @@ export default function NoAssignedBrandState() {
       className="mx-auto max-w-2xl"
       description={translate('description')}
       icon={Layers}
-      size={CardEmptySize.LG}
+      size={size}
       title={translate('title')}
     />
   );

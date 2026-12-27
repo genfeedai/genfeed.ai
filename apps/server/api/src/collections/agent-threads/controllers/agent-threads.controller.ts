@@ -214,7 +214,7 @@ export class AgentThreadsController {
           messageId,
           organizationId,
           { client: 'api', deployment: 'server' },
-          access.historyBrandIds,
+          await this.agentThreadAccessService.resolveRecordReach(user, access),
         );
 
       return { data: references };
@@ -488,7 +488,7 @@ export class AgentThreadsController {
         ),
       );
     }
-    return access;
+    return { ...access, userId };
   }
 
   private async resolveDatabaseUserId(user: User): Promise<string> {

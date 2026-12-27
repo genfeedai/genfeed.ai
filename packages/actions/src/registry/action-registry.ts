@@ -801,65 +801,6 @@ const INTERNAL_ACTIONS: readonly GenfeedActionDefinition[] = [
     { isOutbound: false },
   ),
   internalAction(
-    'ads.optimization.load-config',
-    'Load Ads Optimization Config',
-    'Loads the scoped policy for one ads optimization workflow.',
-    { isOutbound: false },
-  ),
-  internalAction(
-    'ads.optimization.analyze',
-    'Analyze Ads Optimization',
-    'Analyzes normalized ad performance against its optimization policy.',
-    { isOutbound: false },
-  ),
-  internalAction(
-    'ads.optimization.persist-recommendations',
-    'Persist Ads Recommendations',
-    'Persists recommendations produced by one ads optimization workflow.',
-    { isOutbound: false },
-  ),
-  internalAction(
-    'ads.optimization.finalize',
-    'Finalize Ads Optimization',
-    'Finalizes one ads optimization workflow and audit record.',
-    { isOutbound: false },
-  ),
-  internalAction(
-    'ads.bulk-upload.claim',
-    'Claim Ad Bulk Upload',
-    'Claims one ad bulk-upload job for workflow execution.',
-  ),
-  internalAction(
-    'ads.bulk-upload.build-media-items',
-    'Build Ad Media Items',
-    'Builds bounded media upload items for one ad bulk-upload job.',
-  ),
-  internalAction(
-    'ads.bulk-upload.upload-media',
-    'Upload Ad Media',
-    'Uploads one ad media item through its scoped provider account.',
-  ),
-  internalAction(
-    'ads.bulk-upload.build-permutations',
-    'Build Ad Permutations',
-    'Builds bounded creative permutations from uploaded ad media.',
-  ),
-  internalAction(
-    'ads.bulk-upload.create-ad',
-    'Create Bulk Ad',
-    'Creates one ad from a validated bulk-upload permutation.',
-  ),
-  internalAction(
-    'ads.bulk-upload.finalize',
-    'Finalize Ad Bulk Upload',
-    'Finalizes one completed ad bulk-upload workflow.',
-  ),
-  internalAction(
-    'ads.bulk-upload.fail',
-    'Fail Ad Bulk Upload',
-    'Projects a terminal workflow failure onto one ad bulk-upload job.',
-  ),
-  internalAction(
     'content-learning.reconcile',
     'Reconcile Content Learning',
     'Queue missing learning checkpoints and authorized operations.',

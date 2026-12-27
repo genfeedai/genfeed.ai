@@ -1,4 +1,5 @@
 import { BotActivitiesService } from '@api/collections/bot-activities/services/bot-activities.service';
+import { loadOrganizationAccountCheck } from '@api/collections/credentials/utils/organization-account.util';
 import { ProcessedTweetsService } from '@api/collections/processed-tweets/services/processed-tweets.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import {
@@ -13,6 +14,7 @@ import {
   type ReplyInboundWorkflowResult,
 } from '@api/services/reply-bot/reply-ingestion-workflow-definition';
 import { ReplyIntentClassifierService } from '@api/services/reply-bot/reply-intent-classifier.service';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   BotActivitySkipReason,
   BotActivityStatus,
@@ -41,6 +43,7 @@ export class ReplyInboundProcessorService implements OnModuleInit {
     private readonly workflowRunner: SystemWorkflowRunnerService,
     private readonly workflowQueue: WorkflowExecutionQueueService,
     private readonly replyIntentClassifierService: ReplyIntentClassifierService,
+    private readonly prisma: PrismaService,
   ) {}
 
   onModuleInit(): void {
@@ -128,6 +131,24 @@ export class ReplyInboundProcessorService implements OnModuleInit {
     }
 
     const platform = this.resolvePlatform(input);
+    // Not marked as processed: a person can still answer it from the inbox.
+    const isOrganizationAccount = await loadOrganizationAccountCheck(
+      this.prisma,
+      input.organizationId,
+      platform,
+    );
+    if (
+      isOrganizationAccount({
+        externalId: input.commentAuthorId,
+        handle: input.commentAuthorUsername,
+      })
+    ) {
+      return {
+        input,
+        items: [],
+        outcome: { ...baseResult, skipped: true, success: true },
+      };
+    }
     const classification = await this.replyIntentClassifierService.classify({
       authorHandle: input.commentAuthorUsername,
       ...(input.brandId === undefined ? {} : { brandId: input.brandId }),

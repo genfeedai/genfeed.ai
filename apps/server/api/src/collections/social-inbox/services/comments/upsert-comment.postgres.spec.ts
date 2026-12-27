@@ -99,6 +99,7 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
       },
       {
         hasWorkflowQueue: () => true,
+        isByOrganizationAccount: async () => false,
         prisma: asPrismaService(prisma),
         queueCommentTrigger,
         realtime: { emit: vi.fn() },
@@ -507,6 +508,7 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
           },
           {
             hasWorkflowQueue: () => true,
+            isByOrganizationAccount: async () => false,
             prisma: asPrismaService(prisma),
             queueCommentTrigger,
             realtime: { emit: vi.fn() },
@@ -565,6 +567,7 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
         },
         {
           hasWorkflowQueue: () => true,
+          isByOrganizationAccount: async () => false,
           prisma: asPrismaService(racing),
           queueCommentTrigger,
           realtime: { emit: vi.fn() },

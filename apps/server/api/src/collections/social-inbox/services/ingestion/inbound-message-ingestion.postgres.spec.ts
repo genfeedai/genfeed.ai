@@ -63,6 +63,7 @@ describe.skipIf(!connectionString)('comment ingestion on PostgreSQL', () => {
       },
       {
         hasWorkflowQueue: () => true,
+        isByOrganizationAccount: async () => false,
         prisma: asPrismaService(prisma),
         queueCommentTrigger,
         realtime: { emit: vi.fn() },

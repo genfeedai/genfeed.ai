@@ -24,6 +24,7 @@ import type { IReplyIntentClassification } from '@genfeedai/contracts/interfaces
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { compileActionContract } from '@genfeedai/workflows/engine';
 import { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { Test } from '@nestjs/testing';
 
 vi.mock('@api/services/campaign/reply-bot-credential.util', () => ({
@@ -63,6 +64,7 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
   const replyBotConfigsService = { findOneById: vi.fn() };
   const rateLimitService = {
     checkRateLimit: vi.fn(),
+    isWithinSchedule: vi.fn(),
     incrementCounter: vi.fn(),
   };
   const botActivitiesService = {
@@ -73,6 +75,11 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
   const processedTweetsService = { markAsProcessed: vi.fn() };
   const botActionExecutorService = { postReply: vi.fn(), sendDm: vi.fn() };
   const credentialsService = { findOne: vi.fn() };
+  const socialMonitorService = {
+    filterUnprocessedContent: vi.fn(async (content: unknown) => content),
+    getUserMentions: vi.fn(),
+  };
+  const credential = { findMany: vi.fn() };
   const replyIntentClassifierService = { classify: vi.fn() };
   const replyGenerationService = { generateReply: vi.fn() };
   let service: ReplyBotOrchestratorService;
@@ -124,14 +131,19 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
       providers: [
         ReplyBotOrchestratorService,
         { provide: LoggerService, useValue: { error: vi.fn() } },
-        { provide: SocialMonitorService, useValue: {} },
+        { provide: SocialMonitorService, useValue: socialMonitorService },
         { provide: ReplyGenerationService, useValue: replyGenerationService },
         {
           provide: BotActionExecutorService,
           useValue: botActionExecutorService,
         },
         { provide: RateLimitService, useValue: rateLimitService },
-        { provide: ReplyCandidatePrefilterService, useValue: {} },
+        {
+          provide: ReplyCandidatePrefilterService,
+          useValue: new ReplyCandidatePrefilterService(
+            asPrismaService({ credential }),
+          ),
+        },
         { provide: ReplyBotConfigsService, useValue: replyBotConfigsService },
         { provide: MonitoredAccountsService, useValue: {} },
         { provide: BotActivitiesService, useValue: botActivitiesService },
@@ -155,6 +167,72 @@ describe('ReplyBotOrchestratorService workflow boundary', () => {
     await expect(
       claimContent({ intent: 'question' } as never, 'org-2'),
     ).rejects.toThrow('own organization');
+  });
+
+  describe('mentions by the accounts of the organization', () => {
+    /** One run of a bot that answers who mentions the brand. */
+    async function fetchCandidates() {
+      replyBotConfigsService.findOneById.mockResolvedValue({
+        id: 'bot-1',
+        type: ReplyBotType.REPLY_GUY,
+        userId: 'user-1',
+      });
+      rateLimitService.isWithinSchedule.mockReturnValue(true);
+      credentialsService.findOne.mockResolvedValue({
+        id: 'credential-1',
+        platform: 'twitter',
+        username: 'brand',
+      });
+      socialMonitorService.getUserMentions.mockResolvedValue(
+        ['sister', 'customer'].map((name) => ({
+          authorId: `id-${name}`,
+          authorUsername: name,
+          contentType: 'tweet',
+          contentUrl: `https://x.com/${name}/status/${name}`,
+          createdAt: new Date(),
+          id: `tweet-${name}`,
+          text: 'How do you plan a release week?',
+        })),
+      );
+      service.onModuleInit();
+      const fetch = workflowRunner.registerAction.mock.calls.find(
+        ([id]) => id === REPLY_BOT_ACTION_IDS.FETCH_CANDIDATES,
+      )?.[1] as (request: unknown) => Promise<{
+        fetchError?: string;
+        items: { content: { authorUsername: string } }[];
+      }>;
+      const { fetchError, items } = await fetch({
+        context: { organizationId: 'org-1' },
+        input: {
+          request: {
+            botConfigId: 'bot-1',
+            credentialId: 'credential-1',
+            organizationId: 'org-1',
+          },
+        },
+      });
+      return {
+        answered: items.map((item) => item.content.authorUsername),
+        fetchError,
+      };
+    }
+
+    it('answers the customer and not the other brand', async () => {
+      credential.findMany.mockResolvedValue([{ externalHandle: '@Sister' }]);
+
+      expect(await fetchCandidates()).toEqual({ answered: ['customer'] });
+    });
+
+    it('answers no one while the accounts cannot be read, then catches up', async () => {
+      credential.findMany.mockRejectedValueOnce(new Error('no database'));
+      expect(await fetchCandidates()).toEqual({
+        answered: [],
+        fetchError: 'no database',
+      });
+
+      credential.findMany.mockResolvedValue([{ externalHandle: '@Sister' }]);
+      expect(await fetchCandidates()).toEqual({ answered: ['customer'] });
+    });
   });
 
   describe('X replies to accounts that never contacted the brand', () => {
