@@ -22,6 +22,7 @@ describe('Organization ads entry', () => {
   it.each([
     { segments: [] },
     { segments: ['campaigns'] },
+    { segments: ['create'] },
     { segments: ['creatives'] },
     { segments: ['overview'] },
   ])('asks for a brand at $segments', async ({ segments }) => {

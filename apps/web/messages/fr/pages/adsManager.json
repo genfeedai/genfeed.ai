@@ -221,5 +221,100 @@
       "title": "Aucun compte publicitaire sur vos connexions",
       "description": "Demandez l’accès à un compte sur la plateforme publicitaire, puis actualisez cette page."
     }
+  },
+  "create": {
+    "title": "Nouvelle publicité",
+    "action": "Nouvelle publicité",
+    "intro": "Une nouvelle publicité Meta dans {account}. Elle est créée en pause : rien n'est dépensé tant que vous ne l'activez pas dans Meta.",
+    "role": {
+      "title": "Seuls les propriétaires et administrateurs peuvent créer des publicités",
+      "description": "Demandez à un propriétaire ou administrateur de votre organisation de créer cette publicité."
+    },
+    "unavailable": {
+      "title": "Impossible de préparer une nouvelle publicité",
+      "description": "Réessayez. Si le problème persiste, reconnectez Facebook."
+    },
+    "sections": {
+      "content": "Ce que les gens voient",
+      "delivery": "Audience et budget"
+    },
+    "mediaHelp": "Choisissez de 1 à 10 images ou vidéos. Chacune devient une publicité avec le même texte.",
+    "name": "Nom",
+    "nameHelp": "Vous seul voyez ce nom.",
+    "headline": "Titre",
+    "body": "Texte",
+    "linkUrl": "Lien",
+    "linkPlaceholder": "https://",
+    "category": "Catégorie publicitaire spéciale",
+    "categoryPlaceholder": "Choisissez",
+    "categoryHelp": "Meta demande d'indiquer si la publicité porte sur l'un de ces sujets. Sinon, choisissez Aucune.",
+    "categories": {
+      "NONE": "Aucune",
+      "EMPLOYMENT": "Emploi",
+      "FINANCIAL_PRODUCTS_SERVICES": "Produits et services financiers",
+      "HOUSING": "Logement",
+      "ISSUES_ELECTIONS_POLITICS": "Enjeux sociaux, élections ou politique"
+    },
+    "dailyBudget": "Budget quotidien ({currency})",
+    "budgetHelp": "Meta accepte {minimum} par jour ou plus pour ce compte publicitaire.",
+    "countries": {
+      "label": "Pays",
+      "add": "Ajouter un pays",
+      "search": "Rechercher un pays",
+      "empty": "Aucun pays ne correspond",
+      "remove": "Retirer {name}"
+    },
+    "ageMin": "Âge minimum",
+    "ageMax": "Âge maximum",
+    "agesLocked": "Meta montre les publicités de cette catégorie à toutes les personnes de 18 à 65+ ans.",
+    "submit": "Vérifier la publicité",
+    "incomplete": "Corrigez les champs signalés, puis vérifiez à nouveau la publicité.",
+    "refused": "Meta n'a pas accepté cette publicité et rien n'a été créé. Vérifiez le formulaire et réessayez.",
+    "adCount": "{count, plural, one {# publicité} other {# publicités}}",
+    "invalid": {
+      "media": "Choisissez au moins une image ou une vidéo.",
+      "name": "Saisissez un nom",
+      "headline": "Saisissez un titre",
+      "body": "Saisissez un texte",
+      "linkUrl": "Saisissez un lien complet qui commence par https://",
+      "category": "Choisissez une catégorie ou Aucune",
+      "budget": "Saisissez un montant supérieur à zéro",
+      "budgetMinimum": "Saisissez {minimum} ou plus",
+      "countries": "Choisissez de 1 à 25 pays",
+      "ages": "L'âge maximum ne peut pas être inférieur à l'âge minimum"
+    },
+    "review": {
+      "title": "Créer cette publicité ?",
+      "description": "Tout est créé en pause. Rien n'est dépensé tant que vous ne l'activez pas dans le Gestionnaire de publicités Meta.",
+      "account": "Compte publicitaire",
+      "ads": "Création de",
+      "budget": "Budget",
+      "budgetValue": "{amount} par jour au total, une fois activée",
+      "ages": "Âges",
+      "back": "Retour",
+      "confirm": "{count, plural, one {Créer la publicité en pause} other {Créer # publicités en pause}}"
+    },
+    "result": {
+      "complete": {
+        "title": "{count, plural, one {La publicité est créée et en pause} other {# publicités sont créées et en pause}}",
+        "description": "Vérifiez-la dans le Gestionnaire de publicités Meta et activez-la quand vous êtes prêt."
+      },
+      "partial": {
+        "title": "La publicité n'est créée qu'en partie",
+        "description": "Meta s'est arrêté en cours de route. Ce qui existe est en pause. Réessayez pour la terminer ; rien n'est créé deux fois."
+      },
+      "review_required": {
+        "title": "Vérifiez cette publicité dans le Gestionnaire de publicités Meta",
+        "description": "Meta n'a pas confirmé clairement la dernière étape. Genfeed s'est arrêté pour ne pas la créer deux fois. Ce qui existe est en pause."
+      },
+      "unknown": {
+        "title": "Impossible de confirmer la création de la publicité",
+        "description": "Ce qui existe est en pause. Réessayez pour la terminer ; rien n'est créé deux fois."
+      },
+      "retry": "Réessayer",
+      "view": "Voir les campagnes",
+      "open": "Ouvrir dans le Gestionnaire de publicités Meta",
+      "another": "Créer une autre publicité"
+    }
   }
 }

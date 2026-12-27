@@ -221,5 +221,100 @@
       "title": "No ad accounts on your connections",
       "description": "Ask for access to an ad account on the ad platform, then refresh this page."
     }
+  },
+  "create": {
+    "title": "New ad",
+    "action": "New ad",
+    "intro": "A new Meta ad in {account}. It is created paused, so nothing is spent until you turn it on in Meta.",
+    "role": {
+      "title": "Only owners and admins can create ads",
+      "description": "Ask an owner or admin of your organization to create this ad."
+    },
+    "unavailable": {
+      "title": "Could not prepare a new ad",
+      "description": "Try again. If it keeps failing, reconnect Facebook."
+    },
+    "sections": {
+      "content": "What people see",
+      "delivery": "Audience and budget"
+    },
+    "mediaHelp": "Choose 1 to 10 images or videos. Each one becomes its own ad with the same text.",
+    "name": "Name",
+    "nameHelp": "Only you see this name.",
+    "headline": "Headline",
+    "body": "Text",
+    "linkUrl": "Link",
+    "linkPlaceholder": "https://",
+    "category": "Special ad category",
+    "categoryPlaceholder": "Choose one",
+    "categoryHelp": "Meta requires you to say if the ad is about one of these. Choose None if it isn't.",
+    "categories": {
+      "NONE": "None",
+      "EMPLOYMENT": "Employment",
+      "FINANCIAL_PRODUCTS_SERVICES": "Financial products and services",
+      "HOUSING": "Housing",
+      "ISSUES_ELECTIONS_POLITICS": "Social issues, elections or politics"
+    },
+    "dailyBudget": "Daily budget ({currency})",
+    "budgetHelp": "Meta accepts {minimum} a day or more for this ad account.",
+    "countries": {
+      "label": "Countries",
+      "add": "Add country",
+      "search": "Search countries",
+      "empty": "No country matches",
+      "remove": "Remove {name}"
+    },
+    "ageMin": "Youngest age",
+    "ageMax": "Oldest age",
+    "agesLocked": "Meta shows ads in this category to everyone from 18 to 65+.",
+    "submit": "Review ad",
+    "incomplete": "Fix the fields marked above, then review the ad again.",
+    "refused": "Meta did not accept this ad, and nothing was created. Check the form and try again.",
+    "adCount": "{count, plural, one {# ad} other {# ads}}",
+    "invalid": {
+      "media": "Choose at least one image or video.",
+      "name": "Enter a name",
+      "headline": "Enter a headline",
+      "body": "Enter a text",
+      "linkUrl": "Enter a full link that starts with https://",
+      "category": "Choose a category, or None",
+      "budget": "Enter an amount above zero",
+      "budgetMinimum": "Enter {minimum} or more",
+      "countries": "Choose 1 to 25 countries",
+      "ages": "The oldest age must not be below the youngest"
+    },
+    "review": {
+      "title": "Create this ad?",
+      "description": "Everything is created paused. Nothing is spent until you turn it on in Meta Ads Manager.",
+      "account": "Ad account",
+      "ads": "Creates",
+      "budget": "Budget",
+      "budgetValue": "{amount} a day in total, once you turn it on",
+      "ages": "Ages",
+      "back": "Back",
+      "confirm": "{count, plural, one {Create paused ad} other {Create # paused ads}}"
+    },
+    "result": {
+      "complete": {
+        "title": "{count, plural, one {The ad is created and paused} other {# ads are created and paused}}",
+        "description": "Check it in Meta Ads Manager and turn it on there when you are ready."
+      },
+      "partial": {
+        "title": "The ad is only partly created",
+        "description": "Meta stopped halfway. What exists is paused. Try again to finish it; nothing is created twice."
+      },
+      "review_required": {
+        "title": "Check this ad in Meta Ads Manager",
+        "description": "Meta gave no clear answer on the last step, so Genfeed stopped to avoid creating it twice. What exists is paused."
+      },
+      "unknown": {
+        "title": "Could not confirm that the ad was created",
+        "description": "What exists is paused. Try again to finish it; nothing is created twice."
+      },
+      "retry": "Try again",
+      "view": "View campaigns",
+      "open": "Open in Meta Ads Manager",
+      "another": "Create another ad"
+    }
   }
 }

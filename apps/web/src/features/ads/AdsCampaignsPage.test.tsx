@@ -90,14 +90,17 @@ vi.mock('@ui/layout/container/Container', () => ({
     children,
     leading,
     refresh,
+    right,
   }: {
     children: ReactNode;
     leading?: ReactNode;
     refresh?: ReactNode;
+    right?: ReactNode;
   }) => (
     <main>
       {leading}
       {refresh}
+      {right}
       {children}
     </main>
   ),
@@ -726,5 +729,20 @@ describe('AdsCampaignsPage', () => {
     expect(
       screen.queryByRole('button', { name: 'Pause' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('starts a new ad in the account on screen', async () => {
+    show();
+    expect(await screen.findByRole('link', { name: 'New ad' })).toHaveAttribute(
+      'href',
+      '/acme/demo/ads/create?account=act_1&credential=login-1',
+    );
+  });
+
+  it('offers no new ad to someone who may only read', async () => {
+    state.role = 'analytics';
+    show();
+    await screen.findByText('Summer');
+    expect(screen.queryByRole('link', { name: 'New ad' })).toBeNull();
   });
 });

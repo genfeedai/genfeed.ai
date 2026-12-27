@@ -278,6 +278,7 @@ export const APP_ROUTES = {
     OVERVIEW: '/ads/overview',
     CAMPAIGNS: '/ads/campaigns',
     CREATIVES: '/ads/creatives',
+    CREATE: '/ads/create',
   },
   NEWSLETTER: {
     ROOT: '/newsletter',

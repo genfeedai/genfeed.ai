@@ -221,5 +221,100 @@
       "title": "Keine Werbekonten in deinen Verbindungen",
       "description": "Bitte auf der Werbeplattform um Zugriff auf ein Werbekonto und lade diese Seite neu."
     }
+  },
+  "create": {
+    "title": "Neue Anzeige",
+    "action": "Neue Anzeige",
+    "intro": "Eine neue Meta-Anzeige in {account}. Sie wird pausiert erstellt, daher wird nichts ausgegeben, bis du sie in Meta aktivierst.",
+    "role": {
+      "title": "Nur Inhaber und Admins können Anzeigen erstellen",
+      "description": "Bitte einen Inhaber oder Admin deiner Organisation, diese Anzeige zu erstellen."
+    },
+    "unavailable": {
+      "title": "Neue Anzeige konnte nicht vorbereitet werden",
+      "description": "Versuche es erneut. Wenn es weiter fehlschlägt, verbinde Facebook neu."
+    },
+    "sections": {
+      "content": "Was Menschen sehen",
+      "delivery": "Zielgruppe und Budget"
+    },
+    "mediaHelp": "Wähle 1 bis 10 Bilder oder Videos. Aus jedem wird eine eigene Anzeige mit demselben Text.",
+    "name": "Name",
+    "nameHelp": "Diesen Namen siehst nur du.",
+    "headline": "Überschrift",
+    "body": "Text",
+    "linkUrl": "Link",
+    "linkPlaceholder": "https://",
+    "category": "Besondere Anzeigenkategorie",
+    "categoryPlaceholder": "Bitte wählen",
+    "categoryHelp": "Meta verlangt die Angabe, ob es in der Anzeige um eines dieser Themen geht. Wähle sonst Keine.",
+    "categories": {
+      "NONE": "Keine",
+      "EMPLOYMENT": "Beschäftigung",
+      "FINANCIAL_PRODUCTS_SERVICES": "Finanzprodukte und -dienstleistungen",
+      "HOUSING": "Wohnen",
+      "ISSUES_ELECTIONS_POLITICS": "Soziale Themen, Wahlen oder Politik"
+    },
+    "dailyBudget": "Tagesbudget ({currency})",
+    "budgetHelp": "Meta akzeptiert für dieses Werbekonto {minimum} pro Tag oder mehr.",
+    "countries": {
+      "label": "Länder",
+      "add": "Land hinzufügen",
+      "search": "Länder suchen",
+      "empty": "Kein passendes Land",
+      "remove": "{name} entfernen"
+    },
+    "ageMin": "Mindestalter",
+    "ageMax": "Höchstalter",
+    "agesLocked": "Meta zeigt Anzeigen dieser Kategorie allen von 18 bis 65+.",
+    "submit": "Anzeige prüfen",
+    "incomplete": "Korrigiere die markierten Felder und prüfe die Anzeige dann erneut.",
+    "refused": "Meta hat diese Anzeige nicht angenommen, und es wurde nichts erstellt. Prüfe das Formular und versuche es erneut.",
+    "adCount": "{count, plural, one {# Anzeige} other {# Anzeigen}}",
+    "invalid": {
+      "media": "Wähle mindestens ein Bild oder Video.",
+      "name": "Gib einen Namen ein",
+      "headline": "Gib eine Überschrift ein",
+      "body": "Gib einen Text ein",
+      "linkUrl": "Gib einen vollständigen Link ein, der mit https:// beginnt",
+      "category": "Wähle eine Kategorie oder Keine",
+      "budget": "Gib einen Betrag über null ein",
+      "budgetMinimum": "Gib {minimum} oder mehr ein",
+      "countries": "Wähle 1 bis 25 Länder",
+      "ages": "Das Höchstalter darf nicht unter dem Mindestalter liegen"
+    },
+    "review": {
+      "title": "Diese Anzeige erstellen?",
+      "description": "Alles wird pausiert erstellt. Es wird nichts ausgegeben, bis du es im Meta Werbeanzeigenmanager aktivierst.",
+      "account": "Werbekonto",
+      "ads": "Erstellt",
+      "budget": "Budget",
+      "budgetValue": "{amount} pro Tag insgesamt, sobald du sie aktivierst",
+      "ages": "Alter",
+      "back": "Zurück",
+      "confirm": "{count, plural, one {Pausierte Anzeige erstellen} other {# pausierte Anzeigen erstellen}}"
+    },
+    "result": {
+      "complete": {
+        "title": "{count, plural, one {Die Anzeige ist erstellt und pausiert} other {# Anzeigen sind erstellt und pausiert}}",
+        "description": "Prüfe sie im Meta Werbeanzeigenmanager und aktiviere sie dort, wenn du so weit bist."
+      },
+      "partial": {
+        "title": "Die Anzeige ist nur teilweise erstellt",
+        "description": "Meta hat unterwegs abgebrochen. Was existiert, ist pausiert. Versuche es erneut, um sie fertigzustellen; nichts wird doppelt erstellt."
+      },
+      "review_required": {
+        "title": "Prüfe diese Anzeige im Meta Werbeanzeigenmanager",
+        "description": "Meta hat den letzten Schritt nicht eindeutig bestätigt. Genfeed hat angehalten, um nichts doppelt zu erstellen. Was existiert, ist pausiert."
+      },
+      "unknown": {
+        "title": "Es ließ sich nicht bestätigen, dass die Anzeige erstellt wurde",
+        "description": "Was existiert, ist pausiert. Versuche es erneut, um sie fertigzustellen; nichts wird doppelt erstellt."
+      },
+      "retry": "Erneut versuchen",
+      "view": "Kampagnen ansehen",
+      "open": "Im Meta Werbeanzeigenmanager öffnen",
+      "another": "Weitere Anzeige erstellen"
+    }
   }
 }
