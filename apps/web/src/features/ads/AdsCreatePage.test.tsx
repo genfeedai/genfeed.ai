@@ -113,24 +113,26 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.role = 'admin';
   state.brand = {
-    credentials: [
-      {
-        adsCapability: 'ok',
-        adsEditCapability: 'ok',
-        id: 'google-login',
-        isConnected: true,
-        isDeleted: false,
-        platform: 'google_ads',
-      },
-      {
-        adsCapability: 'ok',
-        adsEditCapability: 'ok',
-        id: 'login-1',
-        isConnected: true,
-        isDeleted: false,
-        platform: 'facebook',
-      },
-    ],
+    selectedBrand: {
+      credentials: [
+        {
+          adsCapability: 'ok',
+          adsEditCapability: 'ok',
+          id: 'google-login',
+          isConnected: true,
+          isDeleted: false,
+          platform: 'google_ads',
+        },
+        {
+          adsCapability: 'ok',
+          adsEditCapability: 'ok',
+          id: 'login-1',
+          isConnected: true,
+          isDeleted: false,
+          platform: 'facebook',
+        },
+      ],
+    },
     isBrandScopeResolved: true,
     isReady: true,
   };
