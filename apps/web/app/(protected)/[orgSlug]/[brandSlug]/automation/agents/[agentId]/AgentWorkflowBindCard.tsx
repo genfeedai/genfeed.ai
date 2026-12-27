@@ -1,13 +1,12 @@
 import { ButtonSize, ButtonVariant, CardGap } from '@genfeedai/contracts';
-import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useDraft } from '@hooks/utils/use-draft/use-draft';
 import type { AgentStrategy } from '@services/automation/agent-strategies.service';
 import { AgentStrategiesService } from '@services/automation/agent-strategies.service';
-import { WorkflowsService } from '@services/automation/workflows.service';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import Card from '@ui/card/Card';
+import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import {
@@ -18,16 +17,15 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import type {
   OverrideRow,
   Props,
-  WorkflowOption,
 } from '@/features/automation/props/agent-workflow-bind-card.props';
+import { useWorkflowPicker } from '@/features/workflows/workspace/useWorkflowPicker';
 
 const CLEAR_BINDING = '__clear__';
-const EMPTY_OPTIONS: WorkflowOption[] = [];
 
 function newOverrideRow(key = '', value = ''): OverrideRow {
   return {
@@ -63,29 +61,25 @@ export default function AgentWorkflowBindCard({
   // The brand's workflows read through React Query, so coming back to the
   // agent paints the cached choices at once.
   const brandId = strategy.brandId ?? strategy.brand?.id ?? null;
-  const workflowsQuery = useAuthedQuery<WorkflowsService, WorkflowOption[]>({
-    queryFn: async (service, signal) => {
-      const rows = await service.findAll(
-        brandId
-          ? { brandId, isDeleted: false, limit: 50 }
-          : { isDeleted: false, limit: 50 },
-        signal,
-      );
-      return rows.map((workflow) => ({
-        id: workflow.id,
-        label:
-          (typeof workflow.label === 'string' && workflow.label.trim()) ||
-          workflow.id.slice(0, 8),
-      }));
-    },
-    queryKey: ['agent-bind-workflows', brandId],
-    service: (token: string) => WorkflowsService.getInstance(token),
+  const {
+    visibleWorkflows,
+    hasNextPage,
+    page,
+    pages,
+    setPage,
+    isLoading,
+    error,
+    retry,
+  } = useWorkflowPicker({
+    activeBrandId: brandId,
+    organizationWide: !brandId,
   });
-  const options = workflowsQuery.data ?? EMPTY_OPTIONS;
-  const isLoading = workflowsQuery.isPending;
-  const { error: loadError } = workflowsQuery;
-  const reportedLoadErrorRef = useRef<Error | null>(null);
-
+  const options = visibleWorkflows.map((workflow, index) => ({
+    id: workflow.id,
+    label:
+      workflow.label?.trim() || translate('untitled', { number: index + 1 }),
+  }));
+  const pager = useTranslations('pages.automation.workflows');
   // The form loads the saved binding once per agent; a later read of the same
   // agent never rewrites what is being typed.
   const [selectedId, setSelectedId] = useDraft(
@@ -98,16 +92,15 @@ export default function AgentWorkflowBindCard({
   );
   const [isSaving, setIsSaving] = useState(false);
 
-  // Each failed read is reported once, however often the card re-renders.
-  // use-effect-audit: ignore reports a failed load to the logger or a notification
-  useEffect(() => {
-    if (!loadError || reportedLoadErrorRef.current === loadError) {
-      return;
-    }
-    reportedLoadErrorRef.current = loadError;
-    logger.error('Failed to list workflows for agent bind', loadError);
-    toast.error(translate('errors.load'));
-  }, [loadError, translate]);
+  const [picked, setPicked] = useDraft({ id: '', label: '' }, strategy.id);
+  const current = options.find((option) => option.id === selectedId);
+  const selectedLabel =
+    current?.label ||
+    (picked.id === selectedId ? picked.label : translate('current'));
+  function changePage(next: number) {
+    if (current) setPicked(current);
+    setPage(next);
+  }
 
   const handleSave = useCallback(async () => {
     setIsSaving(true);
@@ -167,7 +160,11 @@ export default function AgentWorkflowBindCard({
           ) : null}
           <Select
             value={selectedId || CLEAR_BINDING}
-            onValueChange={setSelectedId}
+            onValueChange={(id) => {
+              setSelectedId(id);
+              const choice = options.find((option) => option.id === id);
+              if (choice) setPicked(choice);
+            }}
             disabled={isLoading || isSaving}
           >
             <SelectTrigger aria-label="Select workflow to bind">
@@ -181,6 +178,9 @@ export default function AgentWorkflowBindCard({
               <SelectItem value={CLEAR_BINDING}>
                 {translate('unbound')}
               </SelectItem>
+              {selectedId && selectedId !== CLEAR_BINDING && !current && (
+                <SelectItem value={selectedId}>{selectedLabel}</SelectItem>
+              )}
               {options.map((option) => (
                 <SelectItem key={option.id} value={option.id}>
                   {option.label}
@@ -188,6 +188,25 @@ export default function AgentWorkflowBindCard({
               ))}
             </SelectContent>
           </Select>
+          {error && (
+            <Button
+              variant={ButtonVariant.GHOST}
+              onClick={retry}
+              label={translate('retry')}
+            />
+          )}
+          {(page > 1 || hasNextPage) && (
+            <PaginationStepper
+              hasNext={hasNextPage}
+              hasPrevious={page > 1}
+              isDisabled={isLoading || isSaving}
+              onNext={() => changePage(page + 1)}
+              onPrevious={() => changePage(page - 1)}
+              previousLabel={translate('previous')}
+              nextLabel={translate('next')}
+              status={pager('library.pageStatus', { page, pages })}
+            />
+          )}
         </div>
       </div>
 

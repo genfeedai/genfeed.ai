@@ -1,7 +1,10 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { ImagesService } from '@services/ingredients/images.service';
+import LibraryGrid from '@ui/content/library-picker/LibraryGrid';
 import InsetSurface from '@ui/display/inset-surface/InsetSurface';
+import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
@@ -22,13 +25,6 @@ import {
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
 import { Workflow } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -42,9 +38,7 @@ import {
   type WorkflowIngredientSelection,
 } from './agent-workflow-run-input.util';
 
-const NONE_INGREDIENT = '__none__';
 const LIBRARY_IMAGE_LIMIT = 40;
-const EMPTY_LIBRARY_IMAGES: WorkflowIngredientSelection[] = [];
 
 function resolveIngredientUrl(row: Record<string, unknown>): string {
   for (const key of [
@@ -75,18 +69,27 @@ function resolveIngredientUrl(row: Record<string, unknown>): string {
 
 function resolveIngredientLabel(
   row: Record<string, unknown>,
-  fallbackId: string,
+  fallbackLabel: string,
 ): string {
-  for (const key of ['label', 'name', 'title', 'prompt'] as const) {
+  for (const key of [
+    'metadataLabel',
+    'label',
+    'name',
+    'title',
+    'prompt',
+  ] as const) {
     const value = row[key];
     if (typeof value === 'string' && value.trim()) {
       return value.trim().slice(0, 80);
     }
   }
-  return fallbackId.slice(0, 12);
+  return fallbackLabel;
 }
 
-function toLibraryImages(rows: unknown): WorkflowIngredientSelection[] {
+function toLibraryImages(
+  rows: unknown,
+  untitled: string,
+): WorkflowIngredientSelection[] {
   return (Array.isArray(rows) ? rows : []).flatMap((row: unknown) => {
     if (!row || typeof row !== 'object') {
       return [];
@@ -100,7 +103,7 @@ function toLibraryImages(rows: unknown): WorkflowIngredientSelection[] {
     return [
       {
         id,
-        label: resolveIngredientLabel(record, id),
+        label: resolveIngredientLabel(record, untitled),
         url,
       } satisfies WorkflowIngredientSelection,
     ];
@@ -122,8 +125,9 @@ export default function AgentWorkflowRunDialog({
   const [referenceImage, setReferenceImage] = useState('');
   const [cta, setCta] = useState('');
   const [extraInputs, setExtraInputs] = useState<Record<string, string>>({});
-  const [selectedIngredientId, setSelectedIngredientId] =
-    useState(NONE_INGREDIENT);
+  const [page, setPage] = useState(1);
+  const untitled = useTranslations('ui.assetLabel')('untitled');
+  const pager = useTranslations('pages.automation.workflows.library');
   // The picked image is kept as chosen, so a background refresh of the
   // library that no longer lists it never drops the workflow's reference.
   const [selectedImage, setSelectedImage] =
@@ -131,42 +135,41 @@ export default function AgentWorkflowRunDialog({
   // The brand's library images are cached per viewer and brand, so reopening
   // the dialog lists them at once and refreshes them in the background.
   const libraryBrandId = strategy?.brandId ?? strategy?.brand?.id ?? null;
-  const libraryQuery = useAuthedQuery<
-    ImagesService,
-    WorkflowIngredientSelection[]
-  >({
-    enabled: isOpen,
-    queryFn: async (service, signal) => {
-      const rows = await service.findAll(
-        libraryBrandId
-          ? { brandId: libraryBrandId, limit: LIBRARY_IMAGE_LIMIT }
-          : { limit: LIBRARY_IMAGE_LIMIT },
+  useResetOnChange([isOpen, libraryBrandId, strategy?.id], () => {
+    setPage(1);
+    setSelectedImage(null);
+  });
+  // Use the Library overlay's shared grid with the original images endpoint.
+  // Run inputs need the image URL too, and organization agents have no brand.
+  const libraryQuery = useAuthedQuery({
+    enabled: isOpen && Boolean(strategy),
+    queryFn: (service, signal) =>
+      service.findAllPage(
+        {
+          ...(libraryBrandId && { brandId: libraryBrandId }),
+          limit: LIBRARY_IMAGE_LIMIT,
+          page,
+        },
         signal,
-      );
-      return toLibraryImages(rows);
-    },
+      ),
     queryKey: [
       'agent-workflow-run-library-images',
       libraryBrandId,
-      { limit: LIBRARY_IMAGE_LIMIT },
+      { limit: LIBRARY_IMAGE_LIMIT, page },
     ],
     service: (token: string) => ImagesService.getInstance(token),
   });
-  const loadedLibraryImages = libraryQuery.data ?? EMPTY_LIBRARY_IMAGES;
-  const libraryImages = useMemo(
-    () =>
-      selectedImage &&
-      !loadedLibraryImages.some((image) => image.id === selectedImage.id)
-        ? [selectedImage, ...loadedLibraryImages]
-        : loadedLibraryImages,
-    [loadedLibraryImages, selectedImage],
+  const loaded = useMemo(
+    () => toLibraryImages(libraryQuery.data?.items, untitled),
+    [libraryQuery.data, untitled],
   );
-
-  function handleSelectIngredient(id: string) {
-    setSelectedIngredientId(id);
-    setSelectedImage(libraryImages.find((image) => image.id === id) ?? null);
-  }
-  const isLoadingLibrary = libraryQuery.isLoading;
+  const images = selectedImage
+    ? [
+        selectedImage,
+        ...loaded.filter((image) => image.id !== selectedImage.id),
+      ]
+    : loaded;
+  const pages = libraryQuery.data?.totalPages ?? page;
 
   // Each time the dialog opens on a strategy, or the binding changes while it
   // is open, the form is seeded again during render, strategy first.
@@ -190,7 +193,7 @@ export default function AgentWorkflowRunDialog({
       setPrompt(strategySeedKey.voice || '');
       setReferenceImage('');
       setCta('');
-      setSelectedIngredientId(NONE_INGREDIENT);
+
       setSelectedImage(null);
       setExtraInputs({});
     }
@@ -214,20 +217,16 @@ export default function AgentWorkflowRunDialog({
       extraInputs,
       prompt,
       referenceImageUrl: referenceImage,
-      selectedIngredient:
-        selectedIngredientId === NONE_INGREDIENT
-          ? null
-          : (libraryImages.find((item) => item.id === selectedIngredientId) ??
-            null),
+      selectedIngredient: selectedImage,
       topic,
     }),
     [
       cta,
       extraInputs,
-      libraryImages,
+
       prompt,
       referenceImage,
-      selectedIngredientId,
+      selectedImage,
       topic,
     ],
   );
@@ -328,41 +327,65 @@ export default function AgentWorkflowRunDialog({
               />
             </Field>
 
-            <Field
-              helpText={
-                libraryImages.length === 0 && !isLoadingLibrary
-                  ? translate('fields.noImages')
-                  : undefined
-              }
-              htmlFor="agent-workflow-library"
-              label={translate('fields.referenceLibrary')}
-            >
-              <Select
-                value={selectedIngredientId}
-                onValueChange={handleSelectIngredient}
-              >
-                <SelectTrigger id="agent-workflow-library">
-                  <SelectValue
-                    placeholder={
-                      isLoadingLibrary
-                        ? 'Loading library…'
-                        : 'Pick a brand library image'
+            <Field label={translate('fields.referenceLibrary')}>
+              {selectedImage && (
+                <Button
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.GHOST}
+                  onClick={() => setSelectedImage(null)}
+                  label={translate('fields.noLibraryImage')}
+                />
+              )}
+              {libraryQuery.isLoading && <p>{translate('fields.loading')}</p>}
+              {libraryQuery.isError && (
+                <Button
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.GHOST}
+                  onClick={() => void libraryQuery.refetch()}
+                  label={translate('fields.retry')}
+                />
+              )}
+              {!libraryQuery.isLoading &&
+                !libraryQuery.isError &&
+                !images.length && (
+                  <p className="text-sm text-muted-foreground">
+                    {translate('fields.noImages')}
+                  </p>
+                )}
+              {images.length > 0 && (
+                <div className="max-h-80 overflow-y-auto" key={page}>
+                  <LibraryGrid
+                    ariaLabel={translate('fields.referenceLibrary')}
+                    items={images.map((image) => ({
+                      id: image.id,
+                      title: image.label || untitled,
+                      thumbnailUrl: image.url,
+                      kind: translate('fields.image'),
+                    }))}
+                    selectedIds={
+                      new Set(selectedImage ? [selectedImage.id] : [])
+                    }
+                    onSelect={(item) =>
+                      setSelectedImage(
+                        images.find((image) => image.id === item.id) ?? null,
+                      )
                     }
                   />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE_INGREDIENT}>
-                    {translate('fields.noLibraryImage')}
-                  </SelectItem>
-                  {libraryImages.map((image) => (
-                    <SelectItem key={image.id} value={image.id}>
-                      {image.label || image.id}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                </div>
+              )}
+              {(page > 1 || pages > 1) && (
+                <PaginationStepper
+                  hasNext={page < pages}
+                  hasPrevious={page > 1}
+                  isDisabled={libraryQuery.isLoading}
+                  nextLabel={pager('next')}
+                  previousLabel={pager('previous')}
+                  status={pager('pageStatus', { page, pages })}
+                  onNext={() => setPage(page + 1)}
+                  onPrevious={() => setPage(page - 1)}
+                />
+              )}
             </Field>
-
             <Field
               htmlFor="agent-workflow-asset"
               label={translate('fields.referenceUrl')}
@@ -371,7 +394,7 @@ export default function AgentWorkflowRunDialog({
                 value={referenceImage}
                 onChange={(event) => setReferenceImage(event.target.value)}
                 placeholder="https://… if not using a library image"
-                disabled={selectedIngredientId !== NONE_INGREDIENT}
+                disabled={Boolean(selectedImage)}
               />
             </Field>
 
