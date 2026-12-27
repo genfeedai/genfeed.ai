@@ -212,11 +212,12 @@ export class BrandAccessService {
   ): Promise<string[]> {
     if (!isCloudDeployment()) return [];
     const userIds: string[] = [];
-    let afterId: string | undefined;
+    let afterId = '';
     for (;;) {
       const members: { id: string; userId: string }[] =
         await this.prisma.member.findMany({
           where: {
+            id: { gt: afterId },
             organizationId,
             isActive: true,
             isDeleted: false,
@@ -227,14 +228,13 @@ export class BrandAccessService {
               some: { organizationId, isDeleted: false },
               none: { id: brandId },
             },
-            ...(afterId ? { id: { gt: afterId } } : {}),
           },
           orderBy: { id: 'asc' },
           select: { id: true, userId: true },
           take: MEMBER_PAGE_SIZE,
         });
       userIds.push(...members.map((member) => member.userId));
-      afterId = members[MEMBER_PAGE_SIZE - 1]?.id;
+      afterId = members[MEMBER_PAGE_SIZE - 1]?.id ?? '';
       if (!afterId) return userIds;
     }
   }
