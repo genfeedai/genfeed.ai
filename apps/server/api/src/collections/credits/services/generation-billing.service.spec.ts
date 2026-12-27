@@ -1343,12 +1343,12 @@ describe('GenerationBillingService', () => {
                 [
                   '/credits/org_1',
                   { balance: 1442 },
-                  { organizationId: 'org_1' },
+                  { brandId: null, organizationId: 'org_1' },
                 ],
                 [
                   '/credits/org_1',
                   { balance: 1442 },
-                  { organizationId: 'org_1' },
+                  { brandId: null, organizationId: 'org_1' },
                 ],
               ]);
               expect(
