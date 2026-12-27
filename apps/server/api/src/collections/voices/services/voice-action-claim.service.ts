@@ -142,29 +142,37 @@ export class VoiceActionClaimService {
         status: IngredientStatus.FAILED,
       }),
     });
+    let isOwner = false;
+    try {
+      isOwner = await this.touch(action);
+    } finally {
+      if (!isOwner && revived.count === 1)
+        await this.prisma.ingredient.updateMany({
+          data: { status: IngredientStatus.FAILED },
+          where: scopedWhere(organizationId, {
+            id: ingredientId,
+            isDeleted: false,
+            s3Key: null,
+          }),
+        });
+    }
+    return isOwner;
+  }
+
+  /** Marks the action as started if this voice owns it, or can take it. */
+  private async touch(action: VoiceAction): Promise<boolean> {
+    const { ingredientId, sourceActionId } = action;
     const touched = await this.prisma.mediaGenerationDispatch.updateMany({
       data: { submission: 'started' },
       where: {
         category: IngredientCategory.VOICE,
         ingredientId,
         organizationId: action.organizationId,
-        sourceActionId: action.sourceActionId,
+        sourceActionId,
       },
     });
-    if (
-      touched.count === 1 ||
-      (await this.resolveOwner(action)) === ingredientId
-    )
-      return true;
-    if (revived.count === 1)
-      await this.prisma.ingredient.updateMany({
-        data: { status: IngredientStatus.FAILED },
-        where: scopedWhere(organizationId, {
-          id: ingredientId,
-          isDeleted: false,
-          s3Key: null,
-        }),
-      });
-    return false;
+    return (
+      touched.count === 1 || (await this.resolveOwner(action)) === ingredientId
+    );
   }
 }

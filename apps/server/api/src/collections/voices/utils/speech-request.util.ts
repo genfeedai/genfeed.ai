@@ -13,10 +13,21 @@ export const speechRequestHash = (
     .update(JSON.stringify([dto.voiceId, dto.text]))
     .digest('hex');
 
-export function readSpeechRequest(providerData: unknown): string | undefined {
+export type SpeechRequest = {
+  hash: string;
+  /** The accepted speed, so a lost job is not made again at another one. */
+  speed?: number;
+};
+
+export function readSpeechRequest(
+  providerData: unknown,
+): SpeechRequest | undefined {
   if (!providerData || typeof providerData !== 'object') return undefined;
   const request = (providerData as Record<string, unknown>)[SPEECH_REQUEST_KEY];
-  return typeof request === 'string' ? request : undefined;
+  if (!request || typeof request !== 'object') return undefined;
+  const { hash, speed } = request as Record<string, unknown>;
+  if (typeof hash !== 'string') return undefined;
+  return typeof speed === 'number' ? { hash, speed } : { hash };
 }
 
 /** Voices saved before requests were recorded have nothing to compare. */
@@ -25,7 +36,7 @@ export function assertSameRequest(
   dto: Pick<GenerateVoiceDto, 'text' | 'voiceId'>,
 ): void {
   const request = readSpeechRequest(voice.providerData);
-  if (request && request !== speechRequestHash(dto))
+  if (request && request.hash !== speechRequestHash(dto))
     throw new ConflictException(
       'This action already belongs to a different voice request.',
     );

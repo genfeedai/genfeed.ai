@@ -6,10 +6,12 @@ import {
   SCRIPT,
   userOf,
 } from '@api/collections/voices/fixtures/voice-speech.fixture';
+import { ElevenLabsSpeechBindingService } from '@api/collections/voices/services/elevenlabs-speech-binding.service';
+import { VoiceActionClaimService } from '@api/collections/voices/services/voice-action-claim.service';
 import { IngredientStatus } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const FLASH = { model: MODEL_KEYS.ELEVENLABS_FLASH_V2_5 };
 const CLICK = { sourceActionId: 'click-1' };
@@ -171,6 +173,101 @@ describe.each(PROVIDERS)(
   },
 );
 
+describe('a repeat that queues the voice before its first request is done', () => {
+  const binding = ElevenLabsSpeechBindingService.prototype;
+  afterEach(() => vi.restoreAllMocks());
+
+  it('does not reopen a provider call that has begun', async () => {
+    const world = createVoiceWorld({ isQueueHeld: true });
+    const save = binding.saveAccepted;
+    vi.spyOn(binding, 'saveAccepted').mockImplementationOnce(async function (
+      this: ElevenLabsSpeechBindingService,
+      ...receipt
+    ) {
+      await world.generate(CLICK);
+      world.isStopping = true;
+      void world.runJobs();
+      await vi.waitFor(() => expect(world.spoken).toHaveLength(1));
+      await save.apply(this, receipt);
+    });
+    await world.generate(CLICK);
+    world.isStopping = false;
+
+    // The queue hands the same job out again.
+    await world.runJobs();
+
+    expect(world.spoken).toEqual([SCRIPT]);
+  });
+
+  it('is still spoken when the receipt lands after the job read the voice', async () => {
+    const world = createVoiceWorld({ isQueueHeld: true });
+    const { claimSubmission, saveAccepted } = binding;
+    vi.spyOn(binding, 'saveAccepted').mockResolvedValueOnce(undefined);
+    vi.spyOn(binding, 'claimSubmission').mockImplementationOnce(async function (
+      this: ElevenLabsSpeechBindingService,
+      ...claim
+    ) {
+      await saveAccepted.call(this, claim[0], claim[1]);
+      return claimSubmission.apply(this, claim);
+    });
+    await world.generate(CLICK);
+
+    await world.runJobs();
+
+    expect(world.voices).toMatchObject([
+      { status: IngredientStatus.GENERATED },
+    ]);
+    expect(world.spoken).toEqual([SCRIPT]);
+  });
+});
+
+it('keeps a failed voice failed when its owner cannot be read', async () => {
+  const voice = { status: IngredientStatus.FAILED };
+  const claims = new VoiceActionClaimService(
+    {
+      ingredient: {
+        updateMany: async ({ data }: { data: typeof voice }) => {
+          Object.assign(voice, data);
+          return { count: 1 };
+        },
+      },
+      mediaGenerationDispatch: {
+        updateMany: async () => {
+          throw new Error('database unavailable');
+        },
+      },
+    } as never,
+    {} as never,
+  );
+
+  await expect(
+    claims.start({
+      ingredientId: 'voice-1',
+      organizationId: ORG,
+      sourceActionId: 'click-1',
+    }),
+  ).rejects.toThrow('database unavailable');
+
+  expect(voice.status).toBe(IngredientStatus.FAILED);
+});
+
+it.each([
+  ['a chosen speed', { ...FLASH, speed: 1.1 }, 0.9, 1.1],
+  ['the normal speed', HEYGEN, 0.7, undefined],
+])(
+  'makes a lost job again at %s it was accepted with',
+  async (_, provider, repeated, spoken) => {
+    const world = createVoiceWorld({ isQueueHeld: true });
+    await world.generate({ ...provider, ...CLICK });
+    world.dropJobs();
+
+    await world.generate({ ...provider, ...CLICK, speed: repeated });
+    await world.runJobs();
+
+    expect(world.speeds).toEqual([spoken]);
+  },
+);
+
 it('speaks the polished script when the repeat is what reaches the queue', async () => {
   const world = createVoiceWorld({ isQueueHeld: true });
   world.polish = () => 'Welcome! Come in.';
@@ -232,7 +329,7 @@ describe('the speed of a voice', () => {
     await world.generate({ speed: 1.1 });
 
     expect(world.speeds).toEqual([1.1]);
-    expect(world.voices[0]?.model).not.toBe(MODEL_KEYS.ELEVENLABS_V4);
+    expect(world.voices[0]?.modelUsed).not.toBe(MODEL_KEYS.ELEVENLABS_V4);
   });
 
   it.each([

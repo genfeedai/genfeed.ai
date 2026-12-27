@@ -1,7 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { ActivitiesService } from '@api/collections/activities/services/activities.service';
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
-import { readGenerationHarness } from '@api/collections/ingredients/utils/generation-harness-update.util';
 import type { GenerateVoiceDto } from '@api/collections/voices/dto/generate-voice.dto';
 import { ElevenLabsSpeechBindingService } from '@api/collections/voices/services/elevenlabs-speech-binding.service';
 import {
@@ -19,6 +18,7 @@ import {
   assertSameRequest,
   readSpeechRequest,
   SPEECH_REQUEST_KEY,
+  type SpeechRequest,
   speechRequestHash,
 } from '@api/collections/voices/utils/speech-request.util';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
@@ -115,7 +115,7 @@ const SPEECH_BILLING_KEY = 'speechBilling';
 function speechProviderData(
   receipt: SpeechBillingReceipt,
   speech: GeneratedSpeech,
-  request: string | undefined,
+  request: SpeechRequest | undefined,
 ) {
   return {
     ...(request ? { [SPEECH_REQUEST_KEY]: request } : {}),
@@ -237,7 +237,14 @@ export class VoiceGenerationService implements OnModuleInit {
           ? { promptId: preparedPrompt.promptId }
           : {}),
         ...(dto.sourceActionId
-          ? { providerData: { [SPEECH_REQUEST_KEY]: speechRequestHash(dto) } }
+          ? {
+              providerData: {
+                [SPEECH_REQUEST_KEY]: {
+                  hash: speechRequestHash(dto),
+                  ...withSpeed(model, preparedPrompt.speed),
+                } satisfies SpeechRequest,
+              },
+            }
           : {}),
         status: IngredientStatus.PROCESSING,
         sourceActionId: dto.sourceActionId,
@@ -254,10 +261,7 @@ export class VoiceGenerationService implements OnModuleInit {
         }),
       );
     if (speechReceipt) {
-      await this.voicesService.patchAll(
-        { id: ingredientId, organizationId: user.organizationId },
-        { generationProvider: toPrismaJson(speechReceipt) },
-      );
+      await this.speechBinding.saveAccepted(ingredientId, speechReceipt);
     }
     await this.recordActivity(
       ingredientId,
@@ -341,10 +345,7 @@ export class VoiceGenerationService implements OnModuleInit {
         ? String(voice.modelUsed)
         : await this.speechModels.resolveKey(user, dto),
       organizationId,
-      speed: chosenVoiceSpeed(
-        dto,
-        readGenerationHarness(voice.generationHarness)?.structuredPrompt,
-      ),
+      speed: readSpeechRequest(voice.providerData)?.speed,
       // The script that was accepted, which enhancement may have polished.
       text: voice.generationPrompt ?? dto.text,
       userId,
@@ -635,7 +636,7 @@ export class VoiceGenerationService implements OnModuleInit {
   private async executeGeneration(
     params: VoiceGenerationParams,
     storedSpeechReceipt: ElevenLabsSpeechReceipt | undefined,
-    request: string | undefined,
+    request: SpeechRequest | undefined,
   ): Promise<IngredientDocument> {
     let receipt: SpeechBillingReceipt;
     try {

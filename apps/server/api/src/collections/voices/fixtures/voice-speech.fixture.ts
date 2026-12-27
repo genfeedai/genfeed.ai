@@ -49,9 +49,13 @@ const VOICE_INPUT_KEYS = AGENT_RUNTIME_WORKFLOW_DEFINITIONS.find(
 /** The filters these services use: equality, `in`, and a JSON path. */
 const matches = (row: Row, where: Row): boolean =>
   Object.entries(where).every(([key, want]) => {
+    if (key === 'OR')
+      return (want as Row[]).some((option) => matches(row, option));
     const value = row[key] ?? null;
     if (want === Prisma.DbNull) return value === null;
-    if (!want || typeof want !== 'object' || want instanceof Date)
+    if (want instanceof Date)
+      return value instanceof Date && value.getTime() === want.getTime();
+    if (!want || typeof want !== 'object')
       return String(value) === String(want);
     const filter = want as {
       equals?: unknown;
@@ -279,7 +283,14 @@ export function createVoiceWorld({
             };
           }
           const id = `voice-${voices.length + 1}`;
-          voices.push({ isDeleted: false, s3Key: null, ...data, id });
+          const { model, ...columns } = data;
+          voices.push({
+            isDeleted: false,
+            s3Key: null,
+            ...columns,
+            id,
+            modelUsed: model,
+          });
           return { ingredientData: { id } };
         },
       } as never,

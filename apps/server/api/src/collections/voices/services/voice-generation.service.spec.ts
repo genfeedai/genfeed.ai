@@ -1122,17 +1122,18 @@ describe('VoiceGenerationService', () => {
         organizationId,
         'saved-voice-1',
       );
-      expect(voices.patchAll).toHaveBeenCalledWith(
-        { id: ingredientId, organizationId },
-        {
-          generationProvider: {
-            ...speechReceipt(elevenLabsPersonalBinding),
-            voice: {
-              externalVoiceId: 'voice-1',
-              internalVoiceId: 'saved-voice-1',
+      expect(voices.prisma.ingredient.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: {
+            generationProvider: {
+              ...speechReceipt(elevenLabsPersonalBinding),
+              voice: {
+                externalVoiceId: 'voice-1',
+                internalVoiceId: 'saved-voice-1',
+              },
             },
           },
-        },
+        }),
       );
       // The connected account pays ElevenLabs, not platform credits.
       expect(credits.assertOrganizationCanAfford).not.toHaveBeenCalled();
