@@ -1,5 +1,4 @@
 import { ModelsService } from '@api/collections/models/services/models.service';
-import { baseModelKey } from '@api/collections/models/utils/model-key.util';
 import { AnalyzeContentDto } from '@api/collections/optimizers/dto/analyze.dto';
 import {
   type GeneratedPromptConfig,
@@ -12,9 +11,12 @@ import type { OptimizerAnalysisContinuation } from '@api/collections/optimizers/
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
 import {
+  calculateDefaultTextCharge,
+  findDefaultTextModel,
+} from '@api/helpers/utils/text-pricing/default-text-charge.util';
+import {
   calculateEstimatedTextCredits,
   calculateSettledTextCredits,
-  type ReportedTextUsage,
 } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import { scopedWhere } from '@api/index';
 import { buildReplicateStructuredPrompt } from '@api/services/integrations/llm/replicate-structured-prompt.util';
@@ -720,7 +722,8 @@ text, format (portrait, landscape or square), style, mood, camera${dto.targetMed
                 output,
                 usage,
               )
-            : await this.calculateDefaultTextCharge(
+            : await calculateDefaultTextCharge(
+                this.modelsService,
                 attemptInput,
                 output,
                 usage,
@@ -738,13 +741,7 @@ text, format (portrait, landscape or square), style, mood, camera${dto.targetMed
   }
 
   private async readPricedDefaultTextModel() {
-    const model = await this.modelsService.findOne({
-      key: baseModelKey(DEFAULT_TEXT_MODEL),
-    });
-    if (!model)
-      throw new Error(
-        `Model pricing is not configured for ${DEFAULT_TEXT_MODEL}`,
-      );
+    const model = await findDefaultTextModel(this.modelsService);
     const rates =
       model.pricingType === 'per-token'
         ? [model.inputCostPerMillionTokens, model.outputCostPerMillionTokens]
@@ -757,23 +754,5 @@ text, format (portrait, landscape or square), style, mood, camera${dto.targetMed
     )
       throw new Error(`Model pricing is incomplete for ${DEFAULT_TEXT_MODEL}`);
     return model;
-  }
-
-  private async calculateDefaultTextCharge(
-    input: Record<string, unknown>,
-    output: string,
-    usage: ReportedTextUsage | undefined,
-  ): Promise<number> {
-    const model = await this.modelsService.findOne({
-      key: baseModelKey(DEFAULT_TEXT_MODEL),
-    });
-
-    if (!model) {
-      throw new Error(
-        `Model pricing is not configured for ${DEFAULT_TEXT_MODEL}`,
-      );
-    }
-
-    return calculateSettledTextCredits(model, input, output, usage);
   }
 }

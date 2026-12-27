@@ -196,14 +196,9 @@ describe('CronIngredientsService', () => {
         const result = { modifiedCount: ids.length, modifiedIds: ids };
         ingredientsService.patchAll.mockResolvedValue(result);
         Object.assign(activitiesService, {
-          findByActionValue: async (
-            _key: string,
-            id: string,
-            userId: string,
-            organizationId: string,
-          ) =>
-            userId === 'user-test' && organizationId === 'org-test'
-              ? { id, value: '{}' }
+          findFailableGeneration: async (id: string, organizationId: string) =>
+            organizationId === 'org-test'
+              ? { id, key: ActivityKey.VIDEO_PROCESSING, value: '{}' }
               : null,
         });
         await service.checkStuckProcessingIngredients();
@@ -255,10 +250,8 @@ describe('CronIngredientsService', () => {
         modifiedIds: ['voice-1'],
       });
       Object.assign(activitiesService, {
-        findByActionValue: async (key: string, id: string) =>
-          activity.key === key && activity.value.includes(id)
-            ? { ...activity }
-            : null,
+        findFailableGeneration: async (id: string) =>
+          activity.value.includes(id) ? { ...activity } : null,
       });
       activitiesService.update.mockImplementation(
         async (_row: unknown, change: Partial<typeof activity>) =>

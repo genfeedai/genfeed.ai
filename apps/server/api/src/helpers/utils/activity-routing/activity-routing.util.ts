@@ -98,48 +98,31 @@ export function getActivityRouting(
   return null;
 }
 
-/**
- * Determines failure ActivityKey, processingKey, and ActivitySource from category.
- * Replaces duplicated inline failure routing logic in webhooks.service.ts.
- */
+const FAILED_KEYS: Partial<Record<ActivityKey, ActivityKey>> = {
+  [ActivityKey.IMAGE_PROCESSING]: ActivityKey.IMAGE_FAILED,
+  [ActivityKey.IMAGE_REFRAME_PROCESSING]: ActivityKey.IMAGE_REFRAME_FAILED,
+  [ActivityKey.IMAGE_UPSCALE_PROCESSING]: ActivityKey.IMAGE_UPSCALE_FAILED,
+  [ActivityKey.MUSIC_PROCESSING]: ActivityKey.MUSIC_FAILED,
+  [ActivityKey.VIDEO_PROCESSING]: ActivityKey.VIDEO_FAILED,
+  [ActivityKey.VIDEO_REFRAME_PROCESSING]: ActivityKey.VIDEO_REFRAME_FAILED,
+  [ActivityKey.VIDEO_UPSCALE_PROCESSING]: ActivityKey.VIDEO_UPSCALE_FAILED,
+  [ActivityKey.VOICE_PROCESSING]: ActivityKey.VOICE_FAILED,
+};
+
+/** The key a generation's row gets when it fails; a failed row keeps its own. */
+export function getFailedActivityKey(key: ActivityKey): ActivityKey {
+  return FAILED_KEYS[key] ?? key;
+}
+
+/** Same as {@link getActivityRouting}, for a generation that failed. */
 export function getFailureActivityRouting(
-  category: IngredientCategory | string,
+  input: ActivityRoutingInput,
 ): ActivityRouting | null {
-  const categoryStr = String(category).toUpperCase();
-
-  if (
-    categoryStr === String(IngredientCategory.VIDEO) ||
-    categoryStr === String(IngredientCategory.AVATAR)
-  ) {
-    return {
-      activityKey: ActivityKey.VIDEO_FAILED,
-      activitySource: ActivitySource.VIDEO_GENERATION,
-      processingKey: ActivityKey.VIDEO_PROCESSING,
-    };
-  }
-
-  if (categoryStr === String(IngredientCategory.IMAGE)) {
-    return {
-      activityKey: ActivityKey.IMAGE_FAILED,
-      activitySource: ActivitySource.IMAGE_GENERATION,
-      processingKey: ActivityKey.IMAGE_PROCESSING,
-    };
-  }
-
-  if (categoryStr === String(IngredientCategory.MUSIC)) {
-    return {
-      activityKey: ActivityKey.MUSIC_FAILED,
-      activitySource: ActivitySource.MUSIC_GENERATION,
-      processingKey: ActivityKey.MUSIC_PROCESSING,
-    };
-  }
-
-  if (categoryStr === String(IngredientCategory.VOICE)) {
-    return {
-      activityKey: ActivityKey.VOICE_FAILED,
-      activitySource: ActivitySource.VOICE_GENERATION,
-      processingKey: ActivityKey.VOICE_PROCESSING,
-    };
-  }
-  return null;
+  const routing = getActivityRouting(input);
+  return (
+    routing && {
+      ...routing,
+      activityKey: getFailedActivityKey(routing.processingKey),
+    }
+  );
 }
