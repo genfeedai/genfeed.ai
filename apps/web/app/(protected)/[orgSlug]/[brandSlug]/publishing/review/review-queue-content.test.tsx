@@ -574,6 +574,32 @@ describe('Approvals page', () => {
       expect(address()).toBe(`${BASE}/run-a/deleted`);
     });
 
+    it.each([
+      ['a batch', '/unknown'],
+      ['a piece of a batch', '/unknown/unknown'],
+    ])('says so when %s in the address does not exist', async (_name, path) => {
+      fixture.turbo.getTurboRun.mockRejectedValue({
+        errors: [
+          { detail: 'Turbo run not found', status: '404', title: 'Not Found' },
+        ],
+      });
+      openPage(path);
+
+      expect(
+        await screen.findByText(/already resolved, or it is not visible/),
+      ).toBeVisible();
+      expect(screen.queryByText('Unable to load the review queue')).toBeNull();
+    });
+
+    it('still reports a linked batch that could not be loaded', async () => {
+      fixture.turbo.getTurboRun.mockRejectedValue(new Error('offline'));
+      openPage('/unknown');
+
+      expect(
+        await screen.findByText('Unable to load the review queue'),
+      ).toBeVisible();
+    });
+
     it('limits an address that names only a batch to that batch', async () => {
       openPage('/run-b');
 
