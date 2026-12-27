@@ -143,12 +143,17 @@ export class WorkflowNodeGraphRuntimeService {
         status: WorkflowExecutionStatus.COMPLETED,
       },
     );
-    await this.progressService.emitEvent(input.workflow, 'delayed', {
-      delayMs: delayMeta.delayMs,
-      delayNodeId: input.nodeId,
-      executionId: input.executionId,
-      resumeAt: delayMeta.resumeAt,
-    });
+    await this.progressService.emitEvent(
+      input.workflow,
+      input.triggerEvent.userId,
+      'delayed',
+      {
+        delayMs: delayMeta.delayMs,
+        delayNodeId: input.nodeId,
+        executionId: input.executionId,
+        resumeAt: delayMeta.resumeAt,
+      },
+    );
     await this.progressService.updateExecutionEta(
       input.executionId,
       input.workflow,

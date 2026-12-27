@@ -1,4 +1,8 @@
 import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
+import {
+  isActiveManager,
+  readActingForOwner,
+} from '@api/collections/workflows/utils/scheduled-run-actor.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 
 const NON_WHITESPACE_CHAR_PATTERN = /\S/;
@@ -62,5 +66,21 @@ export class WorkflowActorMembershipVerifier {
       },
     });
     return member !== null;
+  }
+
+  /**
+   * Whether a recorded run may start or continue as its actor. Somebody
+   * standing in for the owner also needs the role they were picked for.
+   */
+  async mayContinue(
+    organizationId: string,
+    userId: string,
+    result: unknown,
+  ): Promise<boolean> {
+    if (!(await this.isActiveMember(organizationId, userId))) return false;
+    return (
+      readActingForOwner(result) === undefined ||
+      isActiveManager(this.prisma, organizationId, userId)
+    );
   }
 }

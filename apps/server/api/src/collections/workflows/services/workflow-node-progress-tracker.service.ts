@@ -112,11 +112,16 @@ export class WorkflowNodeProgressTrackerService {
       },
     );
 
-    await this.progressService.emitEvent(input.workflow, 'node-started', {
-      executionId: input.executionId,
-      nodeId: input.node.id,
-      nodeType: getExecutableNodeOperationId(input.node),
-    });
+    await this.progressService.emitEvent(
+      input.workflow,
+      input.triggerEvent.userId,
+      'node-started',
+      {
+        executionId: input.executionId,
+        nodeId: input.node.id,
+        nodeType: getExecutableNodeOperationId(input.node),
+      },
+    );
   }
 
   @Traced()
@@ -154,11 +159,16 @@ export class WorkflowNodeProgressTrackerService {
       },
     );
 
-    await this.progressService.emitEvent(input.workflow, 'node-completed', {
-      executionId: input.executionId,
-      nodeId: input.nodeId,
-      nodeType: getExecutableNodeOperationId(input.node),
-    });
+    await this.progressService.emitEvent(
+      input.workflow,
+      input.triggerEvent.userId,
+      'node-completed',
+      {
+        executionId: input.executionId,
+        nodeId: input.nodeId,
+        nodeType: getExecutableNodeOperationId(input.node),
+      },
+    );
   }
 
   @Traced()
@@ -194,11 +204,16 @@ export class WorkflowNodeProgressTrackerService {
       },
     );
 
-    await this.progressService.emitEvent(input.workflow, 'node-failed', {
-      error: input.errorMessage,
-      executionId: input.executionId,
-      nodeId: input.nodeId,
-      nodeType: getExecutableNodeOperationId(input.node),
-    });
+    await this.progressService.emitEvent(
+      input.workflow,
+      input.triggerEvent.userId,
+      'node-failed',
+      {
+        error: input.errorMessage,
+        executionId: input.executionId,
+        nodeId: input.nodeId,
+        nodeType: getExecutableNodeOperationId(input.node),
+      },
+    );
   }
 }

@@ -1209,6 +1209,10 @@
       "title": "Empezar desde una plantilla"
     }
   },
+  "noAssignedBrand": {
+    "description": "Pide a un propietario o administrador de esta organización que te dé acceso a una.",
+    "title": "No tienes ninguna marca asignada"
+  },
   "brandRequired": {
     "description": "Elige una en la barra superior para continuar.",
     "loading": "Cargando la marca seleccionada…",

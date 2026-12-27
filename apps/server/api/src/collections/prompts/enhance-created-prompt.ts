@@ -54,7 +54,11 @@ export async function enhanceCreatedPrompt(
         result,
         status: Status.COMPLETED,
       },
-      { brandId: input.brandId, organizationId: input.organizationId },
+      {
+        brandId: input.brandId,
+        organizationId: input.organizationId,
+        startedBy: input.userId,
+      },
     );
   } catch (error: unknown) {
     deps.loggerService.error(`${input.url} failed`, error);
@@ -90,7 +94,11 @@ export async function enhanceCreatedPrompt(
         error: (error as Error)?.message || 'An error occurred',
         status: Status.FAILED,
       },
-      { brandId: input.brandId, organizationId: input.organizationId },
+      {
+        brandId: input.brandId,
+        organizationId: input.organizationId,
+        startedBy: input.userId,
+      },
     );
   }
 }

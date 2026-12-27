@@ -46,14 +46,23 @@ async function chooseModelCategory(
   settingsPage: SettingsPage,
   name: RegExp,
 ): Promise<void> {
-  await chooseFilterOption(settingsPage.page, 'Category', name);
+  await chooseFilterOption(
+    settingsPage.page,
+    'Category',
+    name,
+    settingsPage.modalPage,
+  );
 }
 
 async function expectModelCategoryChecked(
   settingsPage: SettingsPage,
   name: RegExp,
 ): Promise<void> {
-  const submenu = await openFilterFacet(settingsPage.page, 'Category');
+  const submenu = await openFilterFacet(
+    settingsPage.page,
+    'Category',
+    settingsPage.modalPage,
+  );
   await expect(submenu.getByRole('menuitemradio', { name })).toHaveAttribute(
     'aria-checked',
     'true',
@@ -347,7 +356,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.open(MODELS_ROUTE);
 
       // Model type and category are facets of the one Filters menu.
-      await expect(filtersTrigger(authenticatedPage)).toBeVisible();
+      await expect(filtersTrigger(settingsPage.modalPage)).toBeVisible();
       await expect(settingsPage.modalPage.getByRole('combobox')).toHaveCount(0);
       await expect(settingsPage.modalPage.getByRole('tablist')).toHaveCount(0);
       await expect(
@@ -406,7 +415,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.open(`${MODELS_ROUTE}&modelCategory=videos`);
 
       await expectModelCategoryChecked(settingsPage, /^Video\b/);
-      await expect(filtersTrigger(authenticatedPage)).toBeVisible();
+      await expect(filtersTrigger(settingsPage.modalPage)).toBeVisible();
     });
   });
 

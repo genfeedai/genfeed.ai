@@ -344,9 +344,10 @@ export class WorkflowExecutorService {
       execution.userId,
     );
     if (
-      !(await this.actorMembership.isActiveMember(
+      !(await this.actorMembership.mayContinue(
         event.organizationId,
         actorUserId,
+        execution.result,
       ))
     ) {
       return this.failUnavailablePinnedExecution({

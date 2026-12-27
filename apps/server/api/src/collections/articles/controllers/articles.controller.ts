@@ -1,6 +1,4 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import { assertMayPublish } from '@api/authorization/brand-access/assert-may-publish.util';
-import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { ArticlesQueryDto } from '@api/collections/articles/dto/articles-query.dto';
 import { CreateArticleDto } from '@api/collections/articles/dto/create-article.dto';
 import { UpdateArticleDto } from '@api/collections/articles/dto/update-article.dto';
@@ -69,7 +67,6 @@ export class ArticlesController extends BaseCRUDController<
     public readonly articlesService: ArticlesService,
     private readonly configService: ConfigService,
     public readonly loggerService: LoggerService,
-    private readonly brandAccess: BrandAccessService,
     @Optional()
     private readonly evaluationProjection?: ContentEvaluationProjectionService,
     @Optional()
@@ -134,9 +131,6 @@ export class ArticlesController extends BaseCRUDController<
     @CurrentUser() user: User,
     @Body() createDto: CreateArticleDto,
   ) {
-    if (ArticleFilterUtil.isPublicArticleStatus(createDto.status)) {
-      await assertMayPublish(this.brandAccess, user, request);
-    }
     const brandId = await this.resolveBrand(user, createDto.brandId);
     const document = await super.create(request, user, {
       ...createDto,
@@ -197,17 +191,6 @@ export class ArticlesController extends BaseCRUDController<
     @Param('id') id: string,
   ) {
     return super.remove(request, user, id);
-  }
-
-  /** Saving a published article again is an edit, not a publish. */
-  private async isPublished(
-    articleId: string,
-    organizationId: string,
-  ): Promise<boolean> {
-    const article = await this.articlesService.findOne(
-      scopedWhere(organizationId, { id: articleId }),
-    );
-    return ArticleFilterUtil.isPublicArticleStatus(article?.status);
   }
 
   /**
@@ -411,12 +394,6 @@ export class ArticlesController extends BaseCRUDController<
     // A `restoreFromVersionId` in the patch body reverts the article to a prior
     // version (prompt snapshot). The restore path carries its own
     // ownership/version-exists guards; other update fields are ignored.
-    if (
-      ArticleFilterUtil.isPublicArticleStatus(updateDto.status) &&
-      !(await this.isPublished(articleId, user.organizationId))
-    ) {
-      await assertMayPublish(this.brandAccess, user, request);
-    }
     const brandId = await this.resolveBrand(user, updateDto.brandId);
     const data: ArticleDocument = updateDto.restoreFromVersionId
       ? await this.articlesService.restoreArticleVersion(

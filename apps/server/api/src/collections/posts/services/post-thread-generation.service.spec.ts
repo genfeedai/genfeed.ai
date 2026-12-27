@@ -150,7 +150,7 @@ describe('expanding a thread', () => {
   /** Replies in memory. As in the posts service, only the placeholder method leaves PUBLISHING. */
   async function expand(replies: Record<string, { state: string }>) {
     const texts: Record<string, string> = {};
-    const announced: string[] = [];
+    const announced: { path: string; startedBy?: unknown }[] = [];
     const service = new PostThreadGenerationService(
       {
         record: async () => ({ id: 'activity' }),
@@ -183,14 +183,20 @@ describe('expanding a thread', () => {
       } as never,
       { getRenderedPrompt: async () => 'prompt' } as never,
       {
-        emit: async (path: string) => {
-          announced.push(path);
+        emit: async (
+          path: string,
+          _data: unknown,
+          { startedBy }: { startedBy?: unknown },
+        ) => {
+          announced.push({ path, startedBy });
         },
       } as never,
     );
     await service.expandThread(
       { description: 'Original', id: 'root' } as PostDocument,
-      Object.keys(replies).map((id) => ({ id }) as PostDocument),
+      Object.keys(replies).map(
+        (id) => ({ id, userId: 'starter' }) as PostDocument,
+      ),
       { count: 3 },
       identity,
       { modelKey: 'openai/saved' } as never,
@@ -215,5 +221,11 @@ describe('expanding a thread', () => {
     expect(texts).toEqual({ one: 'Reply one' });
     expect(replies.two.state).toBe(FAILED);
     expect(announced).toHaveLength(1);
+  });
+
+  it('names who asked for the replies in each live event', async () => {
+    const { announced } = await expand({ one: { state: PUBLISHING } });
+
+    expect(announced.map(({ startedBy }) => startedBy)).toEqual(['starter']);
   });
 });

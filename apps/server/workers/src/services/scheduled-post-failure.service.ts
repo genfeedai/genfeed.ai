@@ -21,7 +21,9 @@ import {
   isOwnerActionablePublishCode,
   readPublishCauseCategory,
 } from '@workers/crons/posts/post-publish-error.util';
+import { SCHEDULED_POST_MISSED_CODE } from '@workers/services/scheduled-post.constants';
 import { readPostString } from '@workers/services/scheduled-post.utils';
+import { createScheduledTimeMissedActivity } from '@workers/services/scheduled-post-missed.util';
 import { SchedulerPublishStateService } from '@workers/services/scheduler-publish-state.service';
 
 const PUBLISH_RETRIES_EXHAUSTED_CODE = 'publish_retries_exhausted';
@@ -95,6 +97,13 @@ export class ScheduledPostFailureService {
     errorMessage: string,
   ): Promise<void> {
     const isManualPost = isManualPostErrorCode(errorCode);
+    if (errorCode === SCHEDULED_POST_MISSED_CODE) {
+      await this.notifyPublishFailed(
+        post,
+        createScheduledTimeMissedActivity(post),
+      );
+      return;
+    }
     await this.notifyPublishFailed(
       post,
       isManualPost

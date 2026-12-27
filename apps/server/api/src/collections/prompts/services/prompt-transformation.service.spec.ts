@@ -198,7 +198,7 @@ describe('PromptTransformationService', () => {
     expect(websocketService.emit).toHaveBeenCalledWith(
       WebSocketPaths.prompt(remixId),
       { result: 'Generated prompt', status: Status.COMPLETED },
-      { brandId, organizationId },
+      { brandId, organizationId, startedBy: userId },
     );
     expect(
       creditsUtilsService.refundOrganizationCredits,
@@ -298,7 +298,7 @@ describe('PromptTransformationService', () => {
     expect(websocketService.emit).toHaveBeenCalledWith(
       WebSocketPaths.prompt(remixId),
       { error: 'generation failed', status: Status.FAILED },
-      { brandId, organizationId },
+      { brandId, organizationId, startedBy: userId },
     );
   });
 

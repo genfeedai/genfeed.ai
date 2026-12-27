@@ -529,11 +529,9 @@ export class WorkflowExecutionRunnerService {
     }
     await this.progressService.emitEvent(
       prepared.executableWorkflow,
+      event.userId,
       'started',
-      {
-        executionId: prepared.executionId,
-        status: 'started',
-      },
+      { executionId: prepared.executionId, status: 'started' },
     );
     return true;
   }
@@ -581,11 +579,9 @@ export class WorkflowExecutionRunnerService {
     if (finalStatus === WorkflowExecutionStatus.RUNNING) {
       await this.progressService.emitEvent(
         prepared.executableWorkflow,
+        event.userId,
         'delayed',
-        {
-          executionId: prepared.executionId,
-          status: finalStatus,
-        },
+        { executionId: prepared.executionId, status: finalStatus },
       );
       return;
     }
@@ -618,6 +614,7 @@ export class WorkflowExecutionRunnerService {
     }
     await this.progressService.emitEvent(
       prepared.executableWorkflow,
+      event.userId,
       finalStatus === WorkflowExecutionStatus.COMPLETED
         ? 'completed'
         : 'failed',
@@ -708,10 +705,12 @@ export class WorkflowExecutionRunnerService {
         );
       }
     }
-    await this.progressService.emitEvent(prepared.executableWorkflow, 'error', {
-      error: errorMessage,
-      executionId: prepared.executionId,
-    });
+    await this.progressService.emitEvent(
+      prepared.executableWorkflow,
+      event.userId,
+      'error',
+      { error: errorMessage, executionId: prepared.executionId },
+    );
     await this.progressService.publishWorkflowTaskUpdate({
       error: errorMessage,
       eta: this.progressService.extractEtaFromMetadata(
@@ -894,10 +893,12 @@ export class WorkflowExecutionRunnerService {
       organizationId: input.organizationId,
       workflowId: input.workflowId,
     });
-    await this.progressService.emitEvent(input.executableWorkflow, 'error', {
-      error: errorMessage,
-      executionId: input.executionId,
-    });
+    await this.progressService.emitEvent(
+      input.executableWorkflow,
+      input.userId,
+      'error',
+      { error: errorMessage, executionId: input.executionId },
+    );
     await this.progressService.publishWorkflowTaskUpdate({
       error: errorMessage,
       eta: this.progressService.extractEtaFromMetadata(

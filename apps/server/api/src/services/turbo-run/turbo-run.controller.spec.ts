@@ -214,7 +214,6 @@ describe('TurboRunController', () => {
           brandKitGrantBrandId: undefined,
           distributionBrandIds: ['brand-1', 'brand-2'],
           hasBrandKitGrantAllBrands: false,
-          hasNoAssignedBrand: false,
           membershipRole: MemberRole.CREATOR,
           reachesSharedCharacters: true,
           role: MemberRole.CREATOR,
