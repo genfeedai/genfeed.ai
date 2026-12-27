@@ -457,7 +457,7 @@ describe('OperationalHomeContent', () => {
     for (const name of ['Attention queue', 'Publishing']) {
       expect(screen.getByRole('link', { name })).toHaveAttribute(
         'href',
-        '/acme/~/settings/brands',
+        '/acme/~/agent?settings=organization%2Fbrands',
       );
     }
     expect(screen.getByRole('link', { name: 'Accounts' })).toHaveAttribute(

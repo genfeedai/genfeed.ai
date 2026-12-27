@@ -101,7 +101,9 @@ describe('ContentPreviewCard', () => {
         screen.getByRole('link', { name: 'View receipt' }),
       ).toHaveAttribute(
         'href',
-        expect.stringContaining('/settings/agent/receipts?receiptId=receipt-1'),
+        expect.stringContaining(
+          'settings=brand%2Fagent%2Freceipts&receiptId=receipt-1',
+        ),
       );
     },
   );

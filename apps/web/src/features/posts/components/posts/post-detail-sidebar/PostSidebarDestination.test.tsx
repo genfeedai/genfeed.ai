@@ -45,7 +45,7 @@ describe('PostSidebarDestination account links', () => {
     const destination = screen.getByTestId('post-destination');
     expect(
       within(destination).getByRole('link', { name: 'Genfeed.ai' }),
-    ).toHaveAttribute('href', '/acme/main/settings/profile');
+    ).toHaveAttribute('href', '/acme/main/agent?settings=brand%2Fprofile');
 
     const handle = within(destination).getByRole('link', {
       name: '@GenfeedAI',

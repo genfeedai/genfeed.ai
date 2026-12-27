@@ -38,7 +38,7 @@ import {
 } from './useBrandWritingProfile';
 
 /**
- * Full-page brand writing voice + agent profile editor (`/settings/brand-kit#voice`).
+ * Brand writing voice + agent profile editor, a section of the Brand Kit page.
  * Not speech/TTS — see Agent Defaults identity for default speaking voice.
  */
 export default function BrandWritingVoiceEditor({

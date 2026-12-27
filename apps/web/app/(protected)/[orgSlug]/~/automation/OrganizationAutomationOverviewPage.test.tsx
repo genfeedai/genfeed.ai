@@ -317,7 +317,7 @@ describe('OrganizationAutomationOverviewPage', () => {
     expect(screen.queryByRole('region', { name: 'Brands' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Open Brands' })).toHaveAttribute(
       'href',
-      '/acme/~/settings/brands',
+      expect.stringContaining('settings=organization%2Fbrands'),
     );
   });
 

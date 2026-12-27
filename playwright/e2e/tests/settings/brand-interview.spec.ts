@@ -1,3 +1,7 @@
+import {
+  APP_ROUTES,
+  createBrandAppRoute,
+} from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
@@ -16,7 +20,11 @@ import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 // The session's own brand. Brand-scoped routes only resolve brands in the
 // member's brand list (#6512); any other slug renders "brand unavailable".
 const brand = generateMockBrand();
-const interviewUrl = `/${brand.organization.slug}/${brand.slug}/settings/brand-kit/setup`;
+const interviewUrl = createBrandAppRoute(
+  brand.organization.slug,
+  brand.slug,
+  APP_ROUTES.SETTINGS.BRAND_KIT_SETUP,
+);
 
 const toneQuestion = {
   answerType: 'text',
@@ -55,7 +63,7 @@ function buildSteps(currentFieldKey: string, answered: Record<string, string>) {
 
 async function gotoInterview(page: Page): Promise<void> {
   await page.goto(interviewUrl);
-  await expect(page).toHaveURL(new RegExp(`${interviewUrl}$`));
+  await expect(page).toHaveURL(/[?&]settings=brand%2Fbrand-kit%2Fsetup$/);
   await assertNoErrorBoundaryFallback(page, interviewUrl);
 }
 

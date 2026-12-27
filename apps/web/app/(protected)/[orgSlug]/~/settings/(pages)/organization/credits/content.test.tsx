@@ -241,7 +241,10 @@ describe('SettingsCreditsPage', () => {
 
     expect(
       screen.getByRole('link', { name: 'View affiliates' }),
-    ).toHaveAttribute('href', '/acme/~/settings/referrals');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=organization%2Freferrals'),
+    );
     expect(screen.queryByLabelText('Affiliate link')).not.toBeInTheDocument();
   });
 

@@ -108,7 +108,10 @@ describe('credit-based module creation gate', () => {
     expect(screen.queryByText('Create a project')).not.toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Organization modules' }),
-    ).toHaveAttribute('href', '/acme/~/settings/general');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=organization%2Fgeneral'),
+    );
   });
   it.each(['clipper', 'editor', 'motion'] as const)(
     'shows %s as not released on cloud without release preview',

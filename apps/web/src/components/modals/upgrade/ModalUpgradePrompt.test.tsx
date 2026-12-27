@@ -87,7 +87,7 @@ describe('ModalUpgradePrompt', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Buy credits/ }));
     expect(window.location.href).toBe(
-      'https://app.test/acme/~/settings/credits',
+      'https://app.test/acme/~/agent?settings=organization%2Fcredits',
     );
   });
 
@@ -128,7 +128,7 @@ describe('ModalUpgradePrompt', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Get extra usage/ }));
     expect(window.location.href).toBe(
-      'https://app.test/acme/~/settings/credits',
+      'https://app.test/acme/~/agent?settings=organization%2Fcredits',
     );
   });
 
@@ -157,7 +157,7 @@ describe('ModalUpgradePrompt', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'See plans' }));
     expect(window.location.href).toBe(
-      'https://app.test/acme/~/settings/subscription',
+      'https://app.test/acme/~/agent?settings=organization%2Fsubscription',
     );
   });
 
@@ -215,7 +215,7 @@ describe('ModalUpgradePrompt', () => {
     expect(upgrade).toHaveClass('normal-case');
     fireEvent.click(upgrade);
     expect(window.location.href).toBe(
-      'https://app.test/acme/~/settings/subscription',
+      'https://app.test/acme/~/agent?settings=organization%2Fsubscription',
     );
   });
 });

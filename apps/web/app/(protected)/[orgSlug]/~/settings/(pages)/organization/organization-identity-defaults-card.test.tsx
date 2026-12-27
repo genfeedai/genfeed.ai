@@ -432,7 +432,9 @@ describe('OrganizationIdentityDefaultsCard', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Select a Brand to Browse Avatars' }),
     );
-    expect(mocks.push).toHaveBeenCalledWith('/org/settings/brands');
+    expect(mocks.push).toHaveBeenCalledWith(
+      expect.stringContaining('settings=organization%2Fbrands'),
+    );
   });
 
   it('renders empty/loading states and reports save failures', async () => {

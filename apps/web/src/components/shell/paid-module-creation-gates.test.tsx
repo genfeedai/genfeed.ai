@@ -96,7 +96,10 @@ describe.each(routes)(
       ).toBeNull();
       expect(
         screen.getByRole('link', { name: 'Organization modules' }),
-      ).toHaveAttribute('href', '/acme/~/settings/general');
+      ).toHaveAttribute(
+        'href',
+        expect.stringContaining('settings=organization%2Fgeneral'),
+      );
     });
     it('allows creation even when hasPaidModuleSubscription is false under credit-pack access', () => {
       state.settings = {

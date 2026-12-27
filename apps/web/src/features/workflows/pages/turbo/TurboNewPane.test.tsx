@@ -525,7 +525,10 @@ describe('TurboNewPane', () => {
     );
     expect(
       screen.getByRole('link', { name: 'Manage subscription' }),
-    ).toHaveAttribute('href', '/acme/~/settings/subscription');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=organization%2Fsubscription'),
+    );
     expect(
       screen.queryByRole('textbox', { name: 'Creative angle' }),
     ).not.toBeInTheDocument();

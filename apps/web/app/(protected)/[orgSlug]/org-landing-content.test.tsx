@@ -347,7 +347,7 @@ describe('OrgLandingContent', () => {
     );
     expect(screen.getByRole('link', { name: /new brand/i })).toHaveAttribute(
       'href',
-      '/acme/~/settings/brands',
+      expect.stringContaining('settings=organization%2Fbrands'),
     );
   });
 

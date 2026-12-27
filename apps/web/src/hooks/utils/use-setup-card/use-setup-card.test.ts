@@ -15,7 +15,7 @@ const mockScope = vi.hoisted(() => ({
 }));
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/acme/coffee/settings/profile',
+  usePathname: () => '/acme/coffee/library/assets',
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -148,10 +148,12 @@ describe('useSetupCard', () => {
     );
 
     expect(preferences?.isCompleted).toBe(true);
-    expect(preferences?.href).toBe('/acme/~/settings/brands');
+    expect(preferences?.href).toBe(
+      '/acme/coffee/library/assets?settings=organization%2Fbrands',
+    );
     expect(platforms?.isCompleted).toBe(false);
     expect(platforms?.href).toBe(
-      '/acme/coffee/settings/profile?settings=brand%2Faccounts',
+      '/acme/coffee/library/assets?settings=brand%2Faccounts',
     );
     expect(result.current.completedCount).toBe(1);
   });
@@ -167,7 +169,7 @@ describe('useSetupCard', () => {
     );
 
     expect(platforms?.href).toBe(
-      '/acme/coffee/settings/profile?settings=organization%2Fbrands',
+      '/acme/coffee/library/assets?settings=organization%2Fbrands',
     );
   });
 
@@ -179,24 +181,28 @@ describe('useSetupCard', () => {
       result.current.steps.find((step) => step.key === key)?.href;
 
     expect(hrefFor('platforms')).toBe(
-      '/acme/coffee/settings/profile?settings=brand%2Faccounts',
+      '/acme/coffee/library/assets?settings=brand%2Faccounts',
     );
 
     mockScope.brandSlug = '';
     rerender();
 
     expect(hrefFor('platforms')).toBe(
-      '/acme/coffee/settings/profile?settings=organization%2Fbrands',
+      '/acme/coffee/library/assets?settings=organization%2Fbrands',
     );
-    expect(hrefFor('preferences')).toBe('/acme/~/settings/brands');
+    expect(hrefFor('preferences')).toBe(
+      '/acme/coffee/library/assets?settings=organization%2Fbrands',
+    );
 
     mockScope.orgSlug = 'bravo';
     rerender();
 
     expect(hrefFor('platforms')).toBe(
-      '/acme/coffee/settings/profile?settings=organization%2Fbrands',
+      '/acme/coffee/library/assets?settings=organization%2Fbrands',
     );
-    expect(hrefFor('preferences')).toBe('/bravo/~/settings/brands');
+    expect(hrefFor('preferences')).toBe(
+      '/acme/coffee/library/assets?settings=organization%2Fbrands',
+    );
   });
 
   it('hides when every step is completed', () => {

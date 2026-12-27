@@ -337,7 +337,10 @@ describe('BrandContentRulesPage', () => {
     render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
     expect(
       await screen.findByRole('link', { name: 'Generation receipts' }),
-    ).toHaveAttribute('href', '/acme/moonrise/settings/agent/receipts');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=brand%2Fagent%2Freceipts'),
+    );
   });
   it('keeps the receipts link in the Settings modal when it is open there', async () => {
     mocks.search = 'settings=brand%2Fbrand-kit%2Frules';

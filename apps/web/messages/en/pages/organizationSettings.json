@@ -108,12 +108,6 @@
     "noBrandsYet": "No brands yet",
     "noMatchingBrands": "No brands match your search."
   },
-  "scenes": {
-    "label": "Label",
-    "key": "Key",
-    "scenes": "Scenes",
-    "noScenesFound": "No scenes found"
-  },
   "modelsLayout": {
     "models": "Models",
     "training": "Training",

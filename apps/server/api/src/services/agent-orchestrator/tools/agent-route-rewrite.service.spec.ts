@@ -271,47 +271,27 @@ describe('AgentRouteRewriteService', () => {
         {
           creditsUsed: 0,
           success: true,
-          data: { href: `/settings/${page}?q=1#top` },
+          data: { href: `/agent?settings=brand%2F${page}#top` },
         },
         context,
       );
       expect(scoped.data).toEqual({
-        href: `/genfeed-ai/launch-brand/settings/${page}?q=1#top`,
+        href: `/genfeed-ai/launch-brand/agent?settings=brand%2F${page}#top`,
       });
     },
   );
-
-  it('repairs saved organization-only brand settings, preserves explicit brands and settings roots', async () => {
-    const scoped = await createService().scopeToolResultHrefs(
-      {
-        creditsUsed: 0,
-        success: true,
-        data: {
-          href: '/genfeed-ai/~/settings/skills?platform=x#top',
-          ctaHref: '/genfeed-ai/other/settings/skills',
-          editorUrl: '/genfeed-ai/launch-brand/settings',
-        },
-      },
-      context,
-    );
-    expect(scoped.data).toEqual({
-      href: '/genfeed-ai/launch-brand/settings/skills?platform=x#top',
-      ctaHref: '/genfeed-ai/other/settings/skills',
-      editorUrl: '/genfeed-ai/launch-brand/settings',
-    });
-  });
 
   it('opens the brand Profile on the brand', async () => {
     const scoped = await createService().scopeToolResultHrefs(
       {
         creditsUsed: 0,
         success: true,
-        data: { href: '/settings/profile?platform=x' },
+        data: { href: '/agent?settings=brand%2Fprofile&platform=x' },
       },
       context,
     );
     expect(scoped.data).toEqual({
-      href: '/genfeed-ai/launch-brand/settings/profile?platform=x',
+      href: '/genfeed-ai/launch-brand/agent?settings=brand%2Fprofile&platform=x',
     });
   });
 
@@ -349,11 +329,13 @@ describe('AgentRouteRewriteService', () => {
       {
         creditsUsed: 0,
         success: true,
-        data: { href: '/settings/skills' },
+        data: { href: '/agent?settings=brand%2Fskills' },
       },
       context,
     );
-    expect(scoped.data).toEqual({ href: '/genfeed-ai/~/settings/brands' });
+    expect(scoped.data).toEqual({
+      href: '/genfeed-ai/~/agent?settings=organization%2Fbrands',
+    });
   });
 
   it.each([
@@ -365,19 +347,24 @@ describe('AgentRouteRewriteService', () => {
     'brands',
   ])('keeps organization Settings %s in organization scope', async (page) => {
     const scoped = await createService().scopeToolResultHrefs(
-      { creditsUsed: 0, success: true, data: { href: `/settings/${page}` } },
+      {
+        creditsUsed: 0,
+        success: true,
+        data: { href: `/agent?settings=organization%2F${page}` },
+      },
       context,
     );
-    expect(scoped.data).toEqual({ href: `/genfeed-ai/~/settings/${page}` });
+    expect(scoped.data).toEqual({
+      href: `/genfeed-ai/~/agent?settings=organization%2F${page}`,
+    });
   });
 
-  it('keeps personal Settings unscoped and repairs retired content destinations', async () => {
+  it('repairs retired content destinations', async () => {
     const scoped = await createService().scopeToolResultHrefs(
       {
         creditsUsed: 0,
         success: true,
         data: {
-          href: '/settings/personal',
           ctaHref: '/content/articles?search=launch#top',
           editorUrl: '/genfeed-ai/launch-brand/content/posts',
         },
@@ -385,7 +372,6 @@ describe('AgentRouteRewriteService', () => {
       context,
     );
     expect(scoped.data).toEqual({
-      href: '/settings/personal',
       ctaHref:
         '/genfeed-ai/launch-brand/publishing/posts?platform=web&search=launch#top',
       editorUrl: '/genfeed-ai/launch-brand/publishing/posts',

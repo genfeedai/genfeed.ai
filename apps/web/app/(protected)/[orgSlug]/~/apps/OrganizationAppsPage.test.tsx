@@ -322,7 +322,10 @@ describe('OrganizationAppsPage (#7842)', () => {
       within(detail()).getByRole('link', {
         name: 'Organization settings',
       }),
-    ).toHaveAttribute('href', '/acme/~/settings/modules');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=organization%2Fmodules'),
+    );
     await selectApp(user, 'automation');
     expect(appState('automation')).toBe('not-installed');
     expect(

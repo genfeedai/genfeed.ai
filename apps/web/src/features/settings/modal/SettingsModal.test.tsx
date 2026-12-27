@@ -15,6 +15,7 @@ const modal = vi.hoisted(() => ({
   hasModules: false,
   hasSelectedRow: false,
   hasSubPage: false,
+  runtimeStatus: 'web',
   close: vi.fn(),
   onBack: vi.fn(),
   pageId: 'organization/general' as string | null,
@@ -82,6 +83,20 @@ vi.mock('@/components/shell/use-available-rail-apps', () => ({
   useHasAppsBeyondDashboard: () => modal.hasModules,
 }));
 
+vi.mock(
+  '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context',
+  () => ({
+    useDesktopRuntimeContext: () => ({
+      context: null,
+      status: modal.runtimeStatus,
+    }),
+  }),
+);
+vi.mock('@genfeedai/config/license', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@genfeedai/config/license')>()),
+  hasOrganizationBillingHint: () => true,
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };
@@ -115,8 +130,10 @@ vi.mock('./BrandSettingsPages', async () => {
   };
 });
 vi.mock('./OrganizationSettingsPages', () => ({
-  default: ({ page }: { page: string }) => (
-    <div data-testid="page-stub">{`organization:${page}`}</div>
+  default: ({ page, subpage }: { page: string; subpage?: string }) => (
+    <div data-testid="page-stub">
+      {['organization', page, subpage].filter(Boolean).join(':')}
+    </div>
   ),
 }));
 vi.mock('./ConnectionSettingsPages', () => ({
@@ -165,6 +182,7 @@ describe('SettingsModal', () => {
     modal.hasModules = false;
     modal.hasSelectedRow = false;
     modal.hasSubPage = false;
+    modal.runtimeStatus = 'web';
     modal.onBack.mockReset();
     modal.close.mockReset();
     modal.select.mockReset();
@@ -212,6 +230,32 @@ describe('SettingsModal', () => {
     );
   });
 
+  it('opens the trainings under Models', async () => {
+    modal.pageId = 'organization/models/trainings';
+    render(<SettingsModal />);
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      'organization:models:trainings',
+    );
+    expect(screen.getByTestId('settings-modal-title')).toHaveTextContent(
+      /^Models$/,
+    );
+  });
+
+  it('offers Credits and Subscription only once the server can take a payment', () => {
+    const { rerender } = render(<SettingsModal />);
+    const names = ['Credits', 'Subscription'];
+    for (const name of names) {
+      expect(menu().getByRole('button', { name })).toBeInTheDocument();
+    }
+
+    modal.runtimeStatus = 'loading';
+    rerender(<SettingsModal key="loading" />);
+    for (const name of names) {
+      expect(menu().queryByRole('button', { name })).toBeNull();
+    }
+    expect(menu().getByRole('button', { name: 'Usage' })).toBeInTheDocument();
+  });
+
   it('opens the parent of an unknown page inside a page', async () => {
     modal.pageId = 'brand/agent/nope';
     render(<SettingsModal />);
@@ -241,8 +285,8 @@ describe('SettingsModal', () => {
     for (const name of ['General', 'Members']) {
       expect(menu().getByRole('button', { name })).toBeInTheDocument();
     }
-    // Brand and account pages belong to their own gear; Models and Modules have no page here.
-    for (const name of ['Profile', 'Help', 'Models', 'Modules']) {
+    // Brand and account pages belong to their own gear; Modules needs apps to switch.
+    for (const name of ['Profile', 'Help', 'Modules']) {
       expect(menu().queryByRole('button', { name })).toBeNull();
     }
     expect(screen.getByTestId('modal-context-label')).toHaveTextContent(

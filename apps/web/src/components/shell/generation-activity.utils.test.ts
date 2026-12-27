@@ -132,6 +132,6 @@ describe('generation activity destinations', () => {
         }),
         scope,
       ),
-    ).toBe('/acme/~/settings/brands');
+    ).toBe('/acme/~/agent?settings=organization%2Fbrands');
   });
 });

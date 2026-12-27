@@ -2,13 +2,11 @@ import { queryClientWrapper } from '@app-tests/query-client.harness';
 import { useRegisterBreadcrumbLeaf } from '@contexts/ui/breadcrumb-leaf-context';
 import { useAgentPageContext } from '@genfeedai/agent';
 import { MemberRole } from '@genfeedai/contracts';
-import type { IDesktopRuntimeContext } from '@genfeedai/contracts/desktop';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
 import type { DesktopRuntimeSnapshot } from '@genfeedai/services/core/desktop-runtime.service';
 import type { ProtectedBootstrapData } from '@props/layout/protected-bootstrap.props';
 import {
   fireEvent,
-  renderHook,
   render as renderWithoutQueryClient,
   screen,
 } from '@testing-library/react';
@@ -23,7 +21,6 @@ import { useConsentSlotStore } from '@/components/consent/consent-slot.store';
 import { useUserRole } from '@/hooks/auth/use-user-role';
 import AppProtectedLayoutSidebar from './AppProtectedLayoutSidebar';
 import AppProtectedLayout from './app-protected-layout';
-import { useAppProtectedLayout } from './useAppProtectedLayout';
 
 const SIDEBAR_TRANSLATIONS: Record<string, string> = {
   search: 'Search',
@@ -305,10 +302,7 @@ vi.mock('@/config/menu-items.config', () => ({
   ],
   getAppSecondaryMenuItems: (brandSlug?: string | null) =>
     brandSlug
-      ? [
-          { href: '/workspace/activity', label: 'Activity' },
-          { href: '/settings', hrefScope: 'brand', label: 'Settings' },
-        ]
+      ? [{ href: '/workspace/activity', label: 'Activity' }]
       : [{ href: '/workspace/activity', label: 'Activity' }],
   PUBLISHING_INSERT_AFTER_LABEL: 'Posts',
 }));
@@ -1234,7 +1228,7 @@ describe('AppProtectedLayout', () => {
   it.each([
     '/org-123/brand-123/workspace/overview',
     '/org-123/~/workspace/tasks',
-    '/org-123/~/settings/general',
+    '/org-123/~/publishing/posts',
   ])('keeps the module menu on %s', (pathname) => {
     mockPathname.value = pathname;
 
@@ -1610,7 +1604,6 @@ describe('AppProtectedLayout', () => {
         isLibraryRoute
         isPublishingRoute={false}
         isDiscoveryRoute={false}
-        isSettingsRoute={false}
         isStudioRoute={false}
         isAutomationRoute={false}
         adminMenuItems={[]}
@@ -1622,7 +1615,6 @@ describe('AppProtectedLayout', () => {
         publishingMenuItems={[]}
         discoveryMenuItems={[]}
         secondaryMenuItems={[]}
-        settingsMenuItems={[]}
         studioMenuItems={[]}
         automationMenuItems={[]}
         messagesMenuItems={[]}
@@ -1639,7 +1631,7 @@ describe('AppProtectedLayout', () => {
     );
   });
 
-  it('mounts the same shared command palette search trigger on the settings sidebar in the mobile drawer as everywhere else', () => {
+  it('puts the shared command palette search trigger in the mobile drawer', () => {
     render(
       <AppProtectedLayoutSidebar
         currentApp="workspace"
@@ -1648,7 +1640,6 @@ describe('AppProtectedLayout', () => {
         isLibraryRoute={false}
         isPublishingRoute={false}
         isDiscoveryRoute={false}
-        isSettingsRoute
         onClose={() => undefined}
         isStudioRoute={false}
         isAutomationRoute={false}
@@ -1659,16 +1650,12 @@ describe('AppProtectedLayout', () => {
         publishingMenuItems={[]}
         discoveryMenuItems={[]}
         secondaryMenuItems={[]}
-        settingsMenuItems={[{ href: '/settings', label: 'Personal' }]}
         studioMenuItems={[]}
         automationMenuItems={[]}
         messagesMenuItems={[]}
       />,
     );
 
-    // No settings-only search dropdown (#4660): settings gets the same
-    // shared ⌘K palette trigger as every other surface.
-    expect(screen.queryByTestId('settings-search')).not.toBeInTheDocument();
     expect(screen.getByTestId('sidebar-search-trigger')).toBeInTheDocument();
     expect(appSidebarSpy).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1687,7 +1674,6 @@ describe('AppProtectedLayout', () => {
         isLibraryRoute={false}
         isPublishingRoute={false}
         isDiscoveryRoute={false}
-        isSettingsRoute={false}
         isStudioRoute={false}
         isAutomationRoute={false}
         adminMenuItems={[]}
@@ -1697,7 +1683,6 @@ describe('AppProtectedLayout', () => {
         publishingMenuItems={[]}
         discoveryMenuItems={[]}
         secondaryMenuItems={[]}
-        settingsMenuItems={[]}
         studioMenuItems={[]}
         automationMenuItems={[]}
         messagesMenuItems={[]}
@@ -1718,7 +1703,6 @@ describe('AppProtectedLayout', () => {
         isLibraryRoute
         isPublishingRoute={false}
         isDiscoveryRoute={false}
-        isSettingsRoute={false}
         isStudioRoute={false}
         isAutomationRoute={false}
         adminMenuItems={[]}
@@ -1730,7 +1714,6 @@ describe('AppProtectedLayout', () => {
         publishingMenuItems={[]}
         discoveryMenuItems={[]}
         secondaryMenuItems={[]}
-        settingsMenuItems={[]}
         studioMenuItems={[]}
         automationMenuItems={[]}
         messagesMenuItems={[]}
@@ -2013,306 +1996,3 @@ vi.mock(
     useDesktopRuntimeContext: mockCreditsRuntime,
   }),
 );
-
-const creditsCloudContext: IDesktopRuntimeContext = {
-  version: 1,
-  runtimeId: 'credits-runtime',
-  revision: 1,
-  status: 'ready',
-  selectedServerId: 'credits-cloud',
-  selectedServerKind: 'cloud',
-  selectedApiEndpoint: 'https://example.invalid/v1',
-  generationExecution: 'remote',
-};
-const creditsRuntimeCases = [
-  {
-    name: 'cloud web',
-    runtime: { status: 'web', context: null },
-    allowed: true,
-    selfHosted: false,
-    billing: true,
-    price: undefined,
-  },
-  {
-    name: 'community self-host web',
-    runtime: { status: 'web', context: null },
-    allowed: true,
-    selfHosted: true,
-    billing: false,
-    price: undefined,
-  },
-  {
-    name: 'licensed self-host web',
-    runtime: { status: 'web', context: null },
-    allowed: true,
-    selfHosted: true,
-    billing: true,
-    price: undefined,
-  },
-  {
-    name: 'configured PAYG self-host web',
-    runtime: { status: 'web', context: null },
-    allowed: true,
-    selfHosted: true,
-    billing: false,
-    price: 'price_fixture',
-  },
-  {
-    name: 'confirmed desktop cloud without billing hint',
-    runtime: { status: 'ready', context: creditsCloudContext },
-    allowed: true,
-    selfHosted: false,
-    billing: false,
-    price: undefined,
-  },
-  {
-    name: 'desktop self-host server',
-    runtime: {
-      status: 'ready',
-      context: {
-        ...creditsCloudContext,
-        selectedServerId: 'credits-self-host',
-        selectedServerKind: 'self-hosted',
-      },
-    },
-    allowed: false,
-    selfHosted: true,
-    billing: true,
-    price: undefined,
-  },
-  {
-    name: 'cloud execution unconfirmed',
-    runtime: {
-      status: 'ready',
-      context: { ...creditsCloudContext, generationExecution: 'unknown' },
-    },
-    allowed: false,
-    selfHosted: false,
-    billing: true,
-    price: undefined,
-  },
-  {
-    name: 'loading',
-    runtime: { status: 'loading', context: null },
-    allowed: false,
-    selfHosted: false,
-    billing: true,
-    price: undefined,
-  },
-  {
-    name: 'unavailable',
-    runtime: { status: 'unavailable', context: null },
-    allowed: false,
-    selfHosted: false,
-    billing: true,
-    price: undefined,
-  },
-  {
-    name: 'switching with old cloud context',
-    runtime: { status: 'switching', context: creditsCloudContext },
-    allowed: false,
-    selfHosted: false,
-    billing: true,
-    price: undefined,
-  },
-] satisfies {
-  name: string;
-  runtime: DesktopRuntimeSnapshot;
-  allowed: boolean;
-  selfHosted: boolean;
-  billing: boolean;
-  price: string | undefined;
-}[];
-const creditsRuntimeTransitions: DesktopRuntimeSnapshot[] = [
-  { status: 'loading', context: null },
-  { status: 'unavailable', context: null },
-  { status: 'ready', context: creditsCloudContext },
-  { status: 'switching', context: creditsCloudContext },
-  { status: 'unavailable', context: null },
-  { status: 'ready', context: creditsCloudContext },
-];
-
-describe('desktop Credits navigation', () => {
-  beforeEach(() => {
-    mockPathname.value = '/acme/~/settings/general';
-    mockRouteParams.orgSlug = 'acme';
-    mockRouteParams.brandSlug = undefined;
-  });
-  it.each(creditsRuntimeCases)(
-    '$name',
-    ({ runtime, allowed, selfHosted, billing }) => {
-      mockCreditsBilling.value = billing;
-      vi.stubEnv('GENFEED_CLOUD', selfHosted ? '0' : '1');
-      vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', selfHosted ? '0' : '1');
-      mockCreditsRuntime.mockReturnValue(runtime);
-      const { result, unmount } = renderHook(() => useAppProtectedLayout());
-      expect(
-        result.current.settingsMenuItems.some(
-          (item) => item.href === '/settings/credits',
-        ),
-      ).toBe(allowed);
-      expect(
-        result.current.settingsMenuItems.some(
-          (item) => item.href === '/settings/general',
-        ),
-      ).toBe(true);
-      unmount();
-    },
-  );
-  it('updates the organization menu on the same mounted instance', () => {
-    mockCreditsRuntime.mockReturnValue(creditsRuntimeTransitions[0]);
-    const { result, rerender, unmount } = renderHook(() =>
-      useAppProtectedLayout(),
-    );
-    creditsRuntimeTransitions.forEach((runtime, index) => {
-      mockCreditsRuntime.mockReturnValue(runtime);
-      rerender();
-      expect(
-        result.current.settingsMenuItems.some(
-          (item) => item.href === '/settings/credits',
-        ),
-      ).toBe(index === 2 || index === 5);
-      expect(
-        result.current.settingsMenuItems.some(
-          (item) => item.href === '/settings/general',
-        ),
-      ).toBe(true);
-    });
-    unmount();
-  });
-});
-
-describe('Subscription runtime boundary', () => {
-  beforeEach(() => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => {
-        throw new Error('Unexpected fetch');
-      }),
-    );
-    vi.stubGlobal(
-      'XMLHttpRequest',
-      class {
-        constructor() {
-          throw new Error('Unexpected XHR');
-        }
-      },
-    );
-    vi.stubGlobal(
-      'WebSocket',
-      class {
-        constructor() {
-          throw new Error('Unexpected WebSocket');
-        }
-      },
-    );
-    vi.stubGlobal(
-      'open',
-      vi.fn(() => {
-        throw new Error('Unexpected browser open');
-      }),
-    );
-
-    mockPathname.value = '/acme/~/settings/general';
-    mockRouteParams.orgSlug = 'acme';
-    mockRouteParams.brandSlug = undefined;
-    mockCreditsBilling.value = true;
-    mockCreditsRuntime.mockReturnValue({
-      status: 'ready',
-      context: creditsCloudContext,
-    });
-  });
-  it.each([
-    ['web', { status: 'web', context: null }, true],
-    ['cloud', { status: 'ready', context: creditsCloudContext }, true],
-    [
-      'self-hosted cloud',
-      {
-        status: 'ready',
-        context: { ...creditsCloudContext, selectedServerKind: 'self-hosted' },
-      },
-      true,
-    ],
-    [
-      'unknown execution cloud',
-      {
-        status: 'ready',
-        context: { ...creditsCloudContext, generationExecution: 'unknown' },
-      },
-      true,
-    ],
-    ['loading', { status: 'loading', context: null }, false],
-    ['unavailable', { status: 'unavailable', context: null }, false],
-    [
-      'switching from cloud',
-      { status: 'switching', context: creditsCloudContext },
-      false,
-    ],
-  ] satisfies [string, DesktopRuntimeSnapshot, boolean][])(
-    'keeps Subscription and sibling destinations correct for %s',
-    (_name, snapshot, allowed) => {
-      mockCreditsRuntime.mockReturnValue(snapshot);
-      const { result, unmount } = renderHook(() => useAppProtectedLayout());
-      const hrefs = result.current.settingsMenuItems.map((item) => item.href);
-      expect(hrefs.includes('/settings/subscription')).toBe(allowed);
-      expect(hrefs).toEqual(
-        expect.arrayContaining([
-          '/settings/general',
-          '/settings/memory',
-          '/settings/referrals',
-          '/settings/earnings',
-        ]),
-      );
-      unmount();
-    },
-  );
-  it.each(['cloud', 'self-hosted'] as const)(
-    'updates the same %s sidebar across runtime transitions',
-    (selectedServerKind) => {
-      const cloud: IDesktopRuntimeContext = {
-        ...creditsCloudContext,
-        selectedServerKind,
-      };
-      const transitions: [DesktopRuntimeSnapshot, boolean][] = [
-        [{ status: 'loading', context: null }, false],
-        [{ status: 'web', context: null }, true],
-        [{ status: 'ready', context: cloud }, true],
-        [{ status: 'switching', context: cloud }, false],
-        [{ status: 'ready', context: cloud }, true],
-        [{ status: 'unavailable', context: null }, false],
-        [{ status: 'ready', context: cloud }, true],
-        [{ status: 'ready', context: cloud }, true],
-      ];
-      mockCreditsRuntime.mockReturnValue({ status: 'loading', context: null });
-      const { result, rerender, unmount } = renderHook(() =>
-        useAppProtectedLayout(),
-      );
-      for (const [snapshot, allowed] of transitions) {
-        mockCreditsRuntime.mockReturnValue(snapshot);
-        rerender();
-        const hrefs = result.current.settingsMenuItems.map((item) => item.href);
-        expect(hrefs.includes('/settings/subscription')).toBe(allowed);
-        expect(hrefs).toEqual(
-          expect.arrayContaining([
-            '/settings/general',
-            '/settings/memory',
-            '/settings/referrals',
-            '/settings/earnings',
-          ]),
-        );
-      }
-      unmount();
-    },
-  );
-  it('keeps the existing false-hint denial in web mode', () => {
-    mockCreditsBilling.value = false;
-    mockCreditsRuntime.mockReturnValue({ status: 'web', context: null });
-    const { result, unmount } = renderHook(() => useAppProtectedLayout());
-    expect(
-      result.current.settingsMenuItems.some(
-        (item) => item.href === '/settings/subscription',
-      ),
-    ).toBe(false);
-    unmount();
-  });
-});

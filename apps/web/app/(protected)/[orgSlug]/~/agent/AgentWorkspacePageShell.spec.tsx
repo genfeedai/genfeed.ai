@@ -191,7 +191,9 @@ describe('AgentWorkspacePageShell', () => {
     };
     props.onNavigateToBilling();
 
-    expect(pushMock).toHaveBeenCalledWith('/test-org/~/settings/credits');
+    expect(pushMock).toHaveBeenCalledWith(
+      expect.stringContaining('settings=organization%2Fcredits'),
+    );
   });
 
   it('creates workspace follow-up tasks through the shared workspace service', async () => {

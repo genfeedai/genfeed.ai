@@ -1,10 +1,11 @@
 import { waitRealTime } from '@e2e/utils/real-time';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { brandPath } from '../../utils/app-chrome';
 
-const ROUTE = brandPath('/settings/knowledge');
+const ROUTE = brandPath(APP_ROUTES.SETTINGS.KNOWLEDGE);
 const RELOAD_DELAY_MS = 800;
 
 function source(id: string, title: string) {

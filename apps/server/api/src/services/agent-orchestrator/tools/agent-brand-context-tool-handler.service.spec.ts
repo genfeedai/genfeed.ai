@@ -160,7 +160,7 @@ describe('AgentBrandContextToolHandler', () => {
         brandName: 'Acme',
         gaps: [{ editIn: 'voice', layer: 'voice' }],
         model: { creditsPerRound: 3, key: 'model-a' },
-        settingsPath: '/settings/agent/context',
+        settingsPath: '/agent?settings=brand%2Fagent%2Fcontext',
       },
       success: true,
     });

@@ -18,14 +18,14 @@ import {
 import { assertRouteRenders } from '../../utils/route-assertions';
 
 /**
- * E2E Tests for Organization Settings, API keys, Models, Scenes and Brands
+ * E2E Tests for Organization Settings, API keys, Models and Brands
  *
  * CRITICAL: All tests use mocked API responses.
  * No real backend calls occur during tests.
  *
- * Every route is a live settings route with the explicit E2E org (or
- * org+brand) slug. Bare `/settings/brands/:id/*` paths render the 404 page —
- * so each test asserts the surface's real content, never just the URL.
+ * Every page opens in the Settings window, over the agent of the explicit E2E
+ * org (or org+brand). Each test asserts the page's real content, never just the
+ * URL.
  */
 const API_KEYS_ROUTE = orgPath(getSettingsLandingPath('organization/api-keys'));
 const CONNECTORS_ROUTE = orgPath(
@@ -34,7 +34,6 @@ const CONNECTORS_ROUTE = orgPath(
 const GENERAL_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.GENERAL);
 const AGENTS_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.AGENTS);
 const MODELS_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.MODELS);
-const SCENES_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.ELEMENTS_SCENES);
 const BRANDS_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.BRANDS);
 
 const API_KEYS_PATTERN = createPlaywrightMockApiRoutePattern('api-keys');
@@ -346,10 +345,10 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       // Model type and category are facets of the one Filters menu.
       await expect(filtersTrigger(authenticatedPage)).toBeVisible();
-      await expect(settingsPage.canvas.getByRole('combobox')).toHaveCount(0);
-      await expect(settingsPage.canvas.getByRole('tablist')).toHaveCount(0);
+      await expect(settingsPage.modalPage.getByRole('combobox')).toHaveCount(0);
+      await expect(settingsPage.modalPage.getByRole('tablist')).toHaveCount(0);
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        settingsPage.modalPage.getByRole('heading', {
           exact: true,
           name: 'No models found',
         }),
@@ -368,12 +367,14 @@ test.describe('Settings Connections & Sub-Pages', () => {
       );
       await chooseModelCategory(settingsPage, /^Video\b/);
 
-      await expect(authenticatedPage).toHaveURL(/[?&]type=video(?:&|$)/);
+      await expect(authenticatedPage).toHaveURL(
+        /[?&]modelCategory=video(?:&|$)/,
+      );
       // The option is not just checked: the list asks the API for that group.
       await videoRequest;
       await expectModelCategoryChecked(settingsPage, /^Video\b/);
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        settingsPage.modalPage.getByRole('heading', {
           exact: true,
           name: 'No models found',
         }),
@@ -389,7 +390,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
         authenticatedPage,
         'image',
       );
-      await settingsPage.open(`${MODELS_ROUTE}?type=images`);
+      await settingsPage.open(`${MODELS_ROUTE}&modelCategory=images`);
 
       await expectModelCategoryChecked(settingsPage, /^Image\b/);
       await imageRequest;
@@ -399,55 +400,10 @@ test.describe('Settings Connections & Sub-Pages', () => {
       const settingsPage = new SettingsPage(authenticatedPage);
       await authenticatedPage.setViewportSize({ height: 667, width: 375 });
 
-      await settingsPage.open(`${MODELS_ROUTE}?type=videos`);
+      await settingsPage.open(`${MODELS_ROUTE}&modelCategory=videos`);
 
       await expectModelCategoryChecked(settingsPage, /^Video\b/);
-      // Phones keep the page controls in the shared page header.
-      await expect(
-        authenticatedPage
-          .getByTestId('page-header')
-          .getByRole('button', { name: /^Filters/ }),
-      ).toBeVisible();
-    });
-  });
-
-  test.describe('Elements / Scenes Page', () => {
-    test('shows the scenes library empty state', async ({
-      authenticatedPage,
-    }) => {
-      const settingsPage = new SettingsPage(authenticatedPage);
-
-      await settingsPage.open(SCENES_ROUTE);
-
-      // The page title is in the shared page header.
-      await expect(
-        authenticatedPage.getByTestId('page-header').getByRole('heading', {
-          exact: true,
-          level: 1,
-          name: 'Scenes',
-        }),
-      ).toBeVisible();
-      await expect(
-        settingsPage.canvas.getByRole('heading', {
-          exact: true,
-          name: 'No scenes found',
-        }),
-      ).toBeVisible();
-      await expect(settingsPage.canvas.getByText('0 scenes')).toBeVisible();
-    });
-
-    test('should render on mobile viewport', async ({ authenticatedPage }) => {
-      const settingsPage = new SettingsPage(authenticatedPage);
-      await authenticatedPage.setViewportSize({ height: 667, width: 375 });
-
-      await settingsPage.open(SCENES_ROUTE);
-
-      await expect(
-        settingsPage.canvas.getByRole('heading', {
-          exact: true,
-          name: 'No scenes found',
-        }),
-      ).toBeVisible();
+      await expect(filtersTrigger(authenticatedPage)).toBeVisible();
     });
   });
 
@@ -507,7 +463,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(BRANDS_ROUTE);
 
-      const brandRow = settingsPage.canvas
+      const brandRow = settingsPage.modalPage
         .getByRole('row')
         .filter({ hasText: '@brand-1' });
       await expect(brandRow).toBeVisible();
@@ -522,7 +478,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
           .filter({ hasText: '@brand-1' }),
       ).toBeVisible();
       // Performance columns replace Slug and Created.
-      const headers = settingsPage.canvas.getByRole('columnheader');
+      const headers = settingsPage.modalPage.getByRole('columnheader');
       for (const name of [
         'Posts (30d)',
         'Views (30d)',
@@ -539,9 +495,8 @@ test.describe('Settings Connections & Sub-Pages', () => {
       const stats = new URL(statsRequests[0] ?? '').searchParams;
       expect(stats.get('organizationId')).toBeTruthy();
       expect(stats.get('limit')).toBe('100');
-      // The page's main action sits beside the page title.
       await expect(
-        authenticatedPage.getByTestId('page-header').getByRole('button', {
+        settingsPage.modalPage.getByRole('button', {
           exact: true,
           name: 'Add Brand',
         }),
@@ -566,9 +521,9 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(BRANDS_ROUTE);
 
-      await expect(settingsPage.canvas.getByText('0 brands')).toBeVisible();
+      await expect(settingsPage.modalPage.getByText('0 brands')).toBeVisible();
       await expect(
-        settingsPage.canvas.getByRole('row').filter({ hasText: '@brand-1' }),
+        settingsPage.modalPage.getByRole('row').filter({ hasText: '@brand-1' }),
       ).toHaveCount(0);
     });
 
@@ -578,15 +533,18 @@ test.describe('Settings Connections & Sub-Pages', () => {
       const settingsPage = new SettingsPage(authenticatedPage);
 
       await settingsPage.open(BRANDS_ROUTE);
-      await settingsPage.canvas
+      await settingsPage.modalPage
         .getByRole('link', { name: 'Open Brand 1 settings' })
         .click();
 
       await expect(authenticatedPage).toHaveURL(
-        new RegExp(`${brandPath(APP_ROUTES.SETTINGS.PROFILE)}$`),
+        /\/test-org\/brand-1\/[^?]*\?settings=brand%2Fprofile$/,
       );
       await expect(
-        settingsPage.canvas.getByRole('textbox', { exact: true, name: 'Name' }),
+        settingsPage.modalPage.getByRole('textbox', {
+          exact: true,
+          name: 'Name',
+        }),
       ).toHaveValue('Brand 1');
     });
 
@@ -596,15 +554,9 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(BRANDS_ROUTE);
 
+      await expect(settingsPage.title).toHaveText('Brands');
       await expect(
-        authenticatedPage.getByTestId('page-header').getByRole('heading', {
-          exact: true,
-          level: 1,
-          name: 'Brands',
-        }),
-      ).toBeVisible();
-      await expect(
-        settingsPage.canvas.getByRole('row').filter({ hasText: '@brand-1' }),
+        settingsPage.modalPage.getByRole('row').filter({ hasText: '@brand-1' }),
       ).toBeVisible();
     });
   });
@@ -613,16 +565,16 @@ test.describe('Settings Connections & Sub-Pages', () => {
     test('shows the brand voice settings', async ({ authenticatedPage }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
 
-      await settingsPage.open(brandPath('/settings/brand-kit#voice'));
+      await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.BRAND_KIT_VOICE));
 
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        settingsPage.modalPage.getByRole('heading', {
           exact: true,
           name: 'Brand voice',
         }),
       ).toBeVisible();
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        settingsPage.modalPage.getByRole('heading', {
           exact: true,
           name: 'Voice fields',
         }),
@@ -636,19 +588,12 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.PUBLISHING));
 
-      // The title is the page header's, like every settings page.
+      await expect(settingsPage.title).toHaveText('Publishing');
       await expect(
-        authenticatedPage.getByTestId('page-header').getByRole('heading', {
-          exact: true,
-          level: 1,
-          name: 'Publishing defaults',
-        }),
+        settingsPage.modalPage.getByLabel('Recurring schedule'),
       ).toBeVisible();
       await expect(
-        settingsPage.canvas.getByLabel('Recurring schedule'),
-      ).toBeVisible();
-      await expect(
-        settingsPage.canvas.getByRole('button', { name: /^save/i }),
+        settingsPage.modalPage.getByRole('button', { name: /^save/i }),
       ).toHaveCount(0);
     });
 
@@ -659,12 +604,10 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.POSTING_SETS));
       await expect(
-        settingsPage.canvas
+        settingsPage.modalPage
           .getByRole('table', { name: 'Posting sets' })
-          .or(settingsPage.canvas.getByText('No posting sets yet')),
+          .or(settingsPage.modalPage.getByText('No posting sets yet')),
       ).toBeVisible();
-      // Search and refresh sit in the page header bar, like the other list
-      // pages, so they are looked up on the whole page.
       await expect(
         authenticatedPage.getByRole('textbox', { name: 'Search sets' }),
       ).toBeVisible();
@@ -679,13 +622,13 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.AGENT));
 
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        settingsPage.modalPage.getByRole('heading', {
           exact: true,
           name: 'Agent defaults',
         }),
       ).toBeVisible();
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        settingsPage.modalPage.getByRole('heading', {
           exact: true,
           name: 'Brand identity',
         }),
@@ -708,13 +651,13 @@ test.describe('Organization Settings', () => {
     await settingsPage.open(GENERAL_ROUTE);
 
     await expect(
-      settingsPage.canvas.getByRole('heading', {
+      settingsPage.modalPage.getByRole('heading', {
         exact: true,
         name: 'Organization',
       }),
     ).toBeVisible();
     await expect(
-      settingsPage.canvas.getByText('@test-org', { exact: true }),
+      settingsPage.modalPage.getByText('@test-org', { exact: true }),
     ).toBeVisible();
     // Identity defaults share the page with profile and language.
     await expect(settingsPage.orgIdentityCard).toBeVisible();
@@ -725,17 +668,16 @@ test.describe('Organization Settings', () => {
   }) => {
     const settingsPage = new SettingsPage(authenticatedPage);
 
-    // Agent policy lives at /settings/agents ((organization)/agents/page.tsx).
     await settingsPage.open(AGENTS_ROUTE);
 
     await expect(
-      settingsPage.canvas.getByRole('heading', {
+      settingsPage.modalPage.getByRole('heading', {
         exact: true,
         name: 'Autonomous Agent Policy',
       }),
     ).toBeVisible();
     await expect(
-      settingsPage.canvas.getByRole('heading', {
+      settingsPage.modalPage.getByRole('heading', {
         exact: true,
         name: 'Credit Governance',
       }),

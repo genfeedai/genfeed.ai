@@ -1,12 +1,14 @@
 import { assertHealthy } from '@e2e/utils/interaction-helpers';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
+import { brandPath } from '../../utils/app-chrome';
 import { expectNoErrorOverlay, tryClick } from '../../utils/route-assertions';
 
 /**
  * E2E interaction coverage for BRAND settings surfaces.
  *
- * Routes live under `/test-org/brand-1/settings/...`. Auth, Better Auth and the API
+ * Every page opens in the Settings window over the brand's agent. Auth, Better Auth and the API
  * (including settings PATCH/PUT writes) are fully mocked, so toggling switches,
  * editing fields, changing selects and saving are all safe and resolve as
  * success. Interactions are best-effort: selectors fall back to `tryClick` and
@@ -14,8 +16,11 @@ import { expectNoErrorOverlay, tryClick } from '../../utils/route-assertions';
  * the goal is to exercise interactive code paths for coverage.
  */
 
-const BRAND_PROFILE = '/test-org/brand-1/settings/profile';
-const BRAND_SETTINGS = '/test-org/brand-1/settings';
+const BRAND_PROFILE = brandPath(APP_ROUTES.SETTINGS.PROFILE);
+const BRAND_AGENT = brandPath(APP_ROUTES.SETTINGS.AGENT);
+const BRAND_RULES = brandPath(APP_ROUTES.SETTINGS.BRAND_KIT_RULES);
+const BRAND_PUBLISHING = brandPath(APP_ROUTES.SETTINGS.PUBLISHING);
+const BRAND_VOICE = brandPath(APP_ROUTES.SETTINGS.BRAND_KIT_VOICE);
 
 /** Toggle the first visible Radix switch on the page (best-effort). */
 async function toggleFirstSwitch(page: Page): Promise<void> {
@@ -104,7 +109,7 @@ test.describe('Brand Settings — Interactions', () => {
   test('agent-defaults renders and edits fields', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(`${BRAND_SETTINGS}/agent-defaults`, {
+    await authenticatedPage.goto(BRAND_AGENT, {
       timeout: 30_000,
       waitUntil: 'domcontentloaded',
     });
@@ -119,7 +124,7 @@ test.describe('Brand Settings — Interactions', () => {
   test('agent-defaults changes a select/combobox option', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(`${BRAND_SETTINGS}/agent-defaults`, {
+    await authenticatedPage.goto(BRAND_AGENT, {
       timeout: 30_000,
       waitUntil: 'domcontentloaded',
     });
@@ -140,7 +145,7 @@ test.describe('Brand Settings — Interactions', () => {
   test('harness renders and supports field entry', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(`${BRAND_SETTINGS}/harness`, {
+    await authenticatedPage.goto(BRAND_RULES, {
       timeout: 30_000,
       waitUntil: 'domcontentloaded',
     });
@@ -153,7 +158,7 @@ test.describe('Brand Settings — Interactions', () => {
   });
 
   test('harness exercises action buttons', async ({ authenticatedPage }) => {
-    await authenticatedPage.goto(`${BRAND_SETTINGS}/harness`, {
+    await authenticatedPage.goto(BRAND_RULES, {
       timeout: 30_000,
       waitUntil: 'domcontentloaded',
     });
@@ -172,7 +177,7 @@ test.describe('Brand Settings — Interactions', () => {
   test('publishing renders and toggles switches', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(`${BRAND_SETTINGS}/publishing`, {
+    await authenticatedPage.goto(BRAND_PUBLISHING, {
       timeout: 30_000,
       waitUntil: 'domcontentloaded',
     });
@@ -186,7 +191,7 @@ test.describe('Brand Settings — Interactions', () => {
   test('publishing toggles a second switch and saves', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(`${BRAND_SETTINGS}/publishing`, {
+    await authenticatedPage.goto(BRAND_PUBLISHING, {
       timeout: 30_000,
       waitUntil: 'domcontentloaded',
     });
@@ -212,7 +217,7 @@ test.describe('Brand Settings — Interactions', () => {
   test('voice renders and supports interaction', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(`${BRAND_SETTINGS}/voice`, {
+    await authenticatedPage.goto(BRAND_VOICE, {
       timeout: 30_000,
       waitUntil: 'domcontentloaded',
     });
@@ -227,7 +232,7 @@ test.describe('Brand Settings — Interactions', () => {
   test('voice opens a combobox and selects an option', async ({
     authenticatedPage,
   }) => {
-    await authenticatedPage.goto(`${BRAND_SETTINGS}/voice`, {
+    await authenticatedPage.goto(BRAND_VOICE, {
       timeout: 30_000,
       waitUntil: 'domcontentloaded',
     });
@@ -249,10 +254,10 @@ test.describe('Brand Settings — Interactions', () => {
   }) => {
     const subPages = [
       BRAND_PROFILE,
-      `${BRAND_SETTINGS}/agent-defaults`,
-      `${BRAND_SETTINGS}/harness`,
-      `${BRAND_SETTINGS}/publishing`,
-      `${BRAND_SETTINGS}/voice`,
+      BRAND_AGENT,
+      BRAND_RULES,
+      BRAND_PUBLISHING,
+      BRAND_VOICE,
     ];
 
     for (const route of subPages) {

@@ -30,8 +30,6 @@ describe('resolveAnalyticsApp', () => {
     ['/acme/default/workspace/overview', 'workspace'],
     ['/admin/customers/organizations', 'admin-customers'],
     ['/admin/unclaimed-page', 'admin-overview'],
-    ['/settings/profile', 'settings'],
-    ['/acme/~/settings/brands', 'settings'],
     ['/acme/default/something-new', 'other'],
     ['/', 'other'],
   ])('maps %s to %s', (pathname, app) => {

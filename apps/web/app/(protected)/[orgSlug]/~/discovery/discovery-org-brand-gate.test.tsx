@@ -192,7 +192,7 @@ describe('DiscoveryOrgBrandGate', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Brands' })).toHaveAttribute(
       'href',
-      '/acme/~/settings/brands',
+      expect.stringContaining('settings=organization%2Fbrands'),
     );
   });
 });

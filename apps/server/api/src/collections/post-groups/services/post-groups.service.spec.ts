@@ -1751,7 +1751,8 @@ describe('PostGroupsService', () => {
           code: 'x_posting_insufficient_credits',
           meta: {
             requiredCredits: 30,
-            upgradeUrl: 'https://app.genfeed.ai/settings/credits',
+            upgradeUrl:
+              'https://app.genfeed.ai/agent?settings=organization%2Fcredits',
           },
         }),
       });

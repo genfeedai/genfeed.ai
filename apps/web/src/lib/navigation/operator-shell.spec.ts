@@ -1,3 +1,4 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { testId } from '@genfeedai/helpers/testing/test-id.helper';
 import type { Task } from '@services/management/tasks.service';
 import { describe, expect, it } from 'vitest';
@@ -25,21 +26,14 @@ describe('operator-shell helpers', () => {
     expect(
       normalizeProtectedPathname('/acme/brand-x/platforms/instagram'),
     ).toBe('/platforms/instagram');
-    expect(normalizeProtectedPathname('/acme/~/settings')).toBe('/settings');
-    expect(normalizeProtectedPathname('/acme/~/settings/organization')).toBe(
-      '/settings/organization',
+    expect(normalizeProtectedPathname('/acme/~/library/assets')).toBe(
+      '/library/assets',
     );
     expect(normalizeProtectedPathname('/acme/~/agent/thread-1')).toBe(
       '/agent/thread-1',
     );
     expect(normalizeProtectedPathname('/acme/brand-x/agent/thread-1')).toBe(
       '/agent/thread-1',
-    );
-    expect(normalizeProtectedPathname('/acme/brand-x/settings/profile')).toBe(
-      '/settings/profile',
-    );
-    expect(normalizeProtectedPathname('/acme/~/settings/profile')).toBe(
-      '/settings/profile',
     );
     expect(normalizeProtectedPathname(null)).toBe('');
     expect(normalizeProtectedPathname(undefined)).toBe('');
@@ -133,37 +127,15 @@ describe('operator-shell helpers', () => {
   });
 
   it('maps brand-only settings to the org brands hub when leaving brand scope', () => {
-    expect(resolveOrganizationScopePath('/settings/publishing')).toBe(
-      '/settings/brands',
+    expect(resolveOrganizationScopePath(APP_ROUTES.SETTINGS.PUBLISHING)).toBe(
+      APP_ROUTES.SETTINGS.BRANDS,
     );
-    expect(resolveOrganizationScopePath('/settings/brand-kit#voice')).toBe(
-      '/settings/brands',
-    );
-    expect(resolveOrganizationScopePath('/settings/brand-kit/setup')).toBe(
-      '/settings/brands',
-    );
-    expect(resolveOrganizationScopePath('/settings/brand-kit/rules')).toBe(
-      '/settings/brands',
-    );
-    expect(resolveOrganizationScopePath('/settings/agent')).toBe(
-      '/settings/brands',
-    );
-    expect(resolveOrganizationScopePath('/settings/skills')).toBe(
-      '/settings/brands',
-    );
-    expect(resolveOrganizationScopePath('/settings/brand-kit')).toBe(
-      '/settings/brands',
-    );
-    expect(resolveOrganizationScopePath('/settings/knowledge')).toBe(
-      '/settings/brands',
-    );
+    expect(
+      resolveOrganizationScopePath(APP_ROUTES.SETTINGS.BRAND_KIT_VOICE),
+    ).toBe(APP_ROUTES.SETTINGS.BRANDS);
     // Shared surfaces keep their path under org scope.
     expect(resolveOrganizationScopePath('/library/references')).toBe(
       '/library/references',
-    );
-    expect(resolveOrganizationScopePath('/settings')).toBe('/settings');
-    expect(resolveOrganizationScopePath('/settings/brands')).toBe(
-      '/settings/brands',
     );
     expect(resolveOrganizationScopePath(`/agent/${threadId}`)).toBe(
       '/agent/new',
@@ -187,13 +159,11 @@ describe('operator-shell helpers', () => {
       expect(isAssetGateSectionPath(gated)).toBe(true);
     }
 
-    // Never gated: Agent, Settings, Studio, Discovery, Publishing base, Messages,
+    // Never gated: Agent, Studio, Discovery, Publishing base, Messages,
     // admin — and a look-alike prefix must not false-match.
     for (const open of [
       '/agent',
       '/agent/new',
-      '/settings',
-      '/settings/organization',
       '/storyboard',
       '/discovery/feed',
       '/publishing',
@@ -241,7 +211,7 @@ describe('operator-shell helpers', () => {
     ).toBe('/acme/sunrise/storyboard');
   });
 
-  it.each(['/acme/~/apps', '/acme/~/settings/general', '/acme/~/support'])(
+  it.each(['/acme/~/apps', '/acme/~/support'])(
     'opens the brand Overview from %s, which no brand has',
     (pathname) => {
       expect(

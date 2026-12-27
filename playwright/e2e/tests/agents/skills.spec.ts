@@ -23,7 +23,9 @@ test.describe('Brand Skills settings', () => {
       waitUntil: 'domcontentloaded',
     });
 
-    await expect(authenticatedPage).toHaveURL(/\/settings\/skills(?:$|[?#])/);
+    await expect(authenticatedPage).toHaveURL(
+      /[?&]settings=brand%2Fskills(?:$|[&#])/,
+    );
     await expect(
       authenticatedPage.getByRole('table', { name: 'Catalog', exact: true }),
     ).toBeVisible();
@@ -109,7 +111,7 @@ test.describe('Brand Skills settings', () => {
 });
 
 test.describe('Brand Skills settings — unauthenticated access', () => {
-  test('redirects unauthenticated users from the skills route', async ({
+  test('redirects unauthenticated users from the skills page', async ({
     unauthenticatedPage,
   }) => {
     await unauthenticatedPage.goto(APP_ROUTES.SETTINGS.SKILLS, {

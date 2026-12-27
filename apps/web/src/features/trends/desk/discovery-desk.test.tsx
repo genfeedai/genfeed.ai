@@ -415,7 +415,7 @@ describe('DiscoveryDesk', () => {
     render(<DiscoveryDesk />);
     expect(screen.getByTestId('desk-empty-state')).toHaveAttribute(
       'data-publishing-href',
-      '/org-1/~/settings/brands',
+      expect.stringContaining('settings=organization%2Fbrands'),
     );
   });
 

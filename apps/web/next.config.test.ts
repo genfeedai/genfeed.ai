@@ -442,7 +442,6 @@ describe('app next.config', () => {
 
   it.each([
     '/overview',
-    '/settings/policy',
     '/library/ingredients',
     '/publishing/outreach-campaigns',
     '/automation/outreach-campaigns',
@@ -458,9 +457,10 @@ describe('app next.config', () => {
     '/automation/agents/new',
     '/automation/orchestrator',
     '/automation/skills',
-    '/settings/links',
-    '/settings/organization/credentials',
-  ])('removes deprecated redirects for %s in every scope', async (route) => {
+    '/settings',
+    '/settings/personal',
+    '/settings/general',
+  ])('keeps no redirect for the retired %s in any scope', async (route) => {
     const redirects = await config.redirects?.();
     const sources = (redirects ?? []).map((redirect) => redirect.source);
     for (const prefix of ['', '/:orgSlug/:brandSlug', '/:orgSlug/~']) {
@@ -491,10 +491,6 @@ describe('app next.config', () => {
     expect(rewrites).toContainEqual({
       destination: '/default/default/agent/:path*',
       source: '/agent/:path*',
-    });
-    expect(rewrites).toContainEqual({
-      destination: '/default/~/settings/:path*',
-      source: '/settings/:path*',
     });
   });
 

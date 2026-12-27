@@ -30,7 +30,6 @@ export class DashboardPage {
   readonly navStudio: Locator;
   readonly navActivities: Locator;
   readonly navEditor: Locator;
-  readonly navSettings: Locator;
 
   // User menu
   readonly userMenuButton: Locator;
@@ -89,9 +88,6 @@ export class DashboardPage {
       .first();
     this.navEditor = this.sidebar
       .locator(`a[href*="${APP_ROUTES.STUDIO.EDITOR}"]`)
-      .first();
-    this.navSettings = this.sidebar
-      .locator(`a[href*="${APP_ROUTES.SETTINGS.ROOT}"]`)
       .first();
 
     // User menu
@@ -256,14 +252,6 @@ export class DashboardPage {
       this.navEditor,
       APP_ROUTES.STUDIO.EDITOR,
       /\/editor/,
-    );
-  }
-
-  async navigateToSettings(): Promise<void> {
-    await this.#gotoOrClick(
-      this.navSettings,
-      APP_ROUTES.SETTINGS.PERSONAL,
-      /settings/,
     );
   }
 

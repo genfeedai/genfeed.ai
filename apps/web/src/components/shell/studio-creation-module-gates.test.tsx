@@ -71,7 +71,10 @@ describe('Studio creation routes', () => {
       ).not.toBeInTheDocument();
       expect(
         screen.getByRole('link', { name: 'Organization modules' }),
-      ).toHaveAttribute('href', '/acme/~/settings/general');
+      ).toHaveAttribute(
+        'href',
+        expect.stringContaining('settings=organization%2Fgeneral'),
+      );
       state.settings = {
         hasOrganizationBilling: true,
         isReleasePreviewEnabled: true,

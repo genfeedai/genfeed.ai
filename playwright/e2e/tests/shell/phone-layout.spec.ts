@@ -13,10 +13,10 @@ test.describe('Shell — phone layout', () => {
   test.setTimeout(90_000);
   test.use({ viewport: { height: 844, width: 390 } });
 
-  test('shares a row between the tabs and Filters under the title', async ({
+  test('shares a row between the tabs and Filters on a settings page', async ({
     authenticatedPage: page,
   }) => {
-    await assertRouteRenders(page, brandPath('/settings/usage'));
+    await assertRouteRenders(page, brandPath(APP_ROUTES.SETTINGS.BRAND_USAGE));
 
     const header = page.getByTestId('page-header');
     const title = await header.getByTestId('page-header-title').boundingBox();

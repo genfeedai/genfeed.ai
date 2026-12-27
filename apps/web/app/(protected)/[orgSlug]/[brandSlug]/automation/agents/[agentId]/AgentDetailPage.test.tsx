@@ -488,7 +488,7 @@ describe('AgentDetailPage', () => {
     expect(screen.queryByText(/\b75\b/)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Top up' })).toHaveAttribute(
       'href',
-      expect.stringContaining('/settings/credits'),
+      expect.stringContaining('settings=organization%2Fcredits'),
     );
   });
 

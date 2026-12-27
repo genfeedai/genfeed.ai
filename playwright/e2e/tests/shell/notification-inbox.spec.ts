@@ -193,7 +193,7 @@ for (const fixture of [
         userId: fixture.userId,
         organizationId: fixture.orgId,
       },
-      APP_ROUTES.SETTINGS.NOTIFICATIONS,
+      `/${fixture.slug}/~${APP_ROUTES.APPS.ROOT}`,
     );
     await page.route('**/v1/organizations**', async (route) => {
       if (
@@ -217,7 +217,7 @@ for (const fixture of [
       await route.fallback();
     });
     await mockInbox(page, fixture.label, fixture.slug);
-    await page.goto(APP_ROUTES.SETTINGS.NOTIFICATIONS);
+    await page.goto(`/${fixture.slug}/~${APP_ROUTES.APPS.ROOT}`);
     // The bell opens the inbox in the right drawer (a bottom sheet on a
     // phone), not a dropdown, and is the only control that closes it.
     const trigger = page.getByRole('button', {

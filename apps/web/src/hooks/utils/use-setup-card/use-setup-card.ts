@@ -15,7 +15,6 @@ import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-h
 import { ExpertPathService } from '@genfeedai/services/content/expert-path.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { useMemo } from 'react';
 
@@ -70,7 +69,6 @@ export function useSetupCard(): UseSetupCardReturn {
     getBrandOrganizationAccountType(selectedBrand),
   );
 
-  const { orgHref } = useOrgUrl();
   const settingsHref = useSettingsHref();
   const settingsModalHref = useSettingsModalHref();
 

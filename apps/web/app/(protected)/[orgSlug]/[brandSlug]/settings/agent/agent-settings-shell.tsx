@@ -25,11 +25,10 @@ export default function AgentSettingsShell({
   const t = useTranslations('pages.brandAgentSettings');
   const { brand, hasBrandId, isLoading } = useBrandDetail();
   const href = useSettingsHref();
-  // In the Settings modal every tab shares the app page's path, so the open tab
-  // comes from the modal's page id. On the route it comes from the path.
+  // Every tab shares the path of the page behind the window, so the open tab
+  // comes from the window's page id.
   const { pageId } = useSettingsModal();
-  const modalPage = parseSettingsModalPageId(pageId);
-  const activeTab = modalPage ? (modalPage.subpage ?? 'defaults') : undefined;
+  const activeTab = parseSettingsModalPageId(pageId)?.subpage ?? 'defaults';
   if (!hasBrandId || isLoading) return <Loading isFullSize={false} />;
   if (!brand)
     return (

@@ -164,7 +164,9 @@ describe('PostDraftGenerator', () => {
     const link = await screen.findByRole('link', { name: 'View receipt' });
     expect(link).toHaveAttribute(
       'href',
-      '/acme/main/settings/agent/receipts?receiptId=receipt-1',
+      expect.stringContaining(
+        'settings=brand%2Fagent%2Freceipts&receiptId=receipt-1',
+      ),
     );
     expect(screen.getByText(/provisional style/)).toBeInTheDocument();
   });

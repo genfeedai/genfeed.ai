@@ -826,7 +826,10 @@ describe('DiscoveryTrends', () => {
     const limitAlert = screen.getByTestId('research-scan-limit');
     expect(
       within(limitAlert).getByRole('link', { name: 'See plans' }),
-    ).toHaveAttribute('href', '/org-1/settings/subscription');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=organization%2Fsubscription'),
+    );
     expect(
       within(screen.getByTestId('shared-trends-fallback')).queryByRole('link', {
         name: 'See plans',
@@ -866,7 +869,10 @@ describe('DiscoveryTrends', () => {
     expect(fallback).toHaveTextContent('Showing shared market trends');
     expect(
       within(fallback).getByRole('link', { name: 'Set niche keywords' }),
-    ).toHaveAttribute('href', '/org-1/brand-1/settings/profile');
+    ).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=brand%2Fprofile'),
+    );
     expect(
       screen.queryByRole('link', { name: 'See plans' }),
     ).not.toBeInTheDocument();

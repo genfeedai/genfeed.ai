@@ -1,4 +1,3 @@
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { ISetting } from '@genfeedai/contracts/interfaces';
 import type { Page, Route } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
@@ -69,9 +68,7 @@ test.describe('Personal Settings', () => {
   });
 
   test.describe('Page Load', () => {
-    test('redirects bare /settings to personal settings', async ({
-      authenticatedPage,
-    }) => {
+    test('opens the personal settings', async ({ authenticatedPage }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
 
       await settingsPage.goto();
@@ -88,7 +85,7 @@ test.describe('Personal Settings', () => {
 
       for (const name of ['Personal', 'Notifications', 'Progress', 'Help']) {
         await expect(
-          settingsPage.settingsNav.getByRole('link', { exact: true, name }),
+          settingsPage.menu.getByRole('button', { exact: true, name }),
         ).toBeVisible();
       }
     });
@@ -104,14 +101,14 @@ test.describe('Personal Settings', () => {
 
       await expect(settingsPage.profileSection).toBeVisible();
       await expect(
-        settingsPage.canvas.getByRole('textbox', { name: 'Name' }),
+        settingsPage.modalPage.getByRole('textbox', { name: 'Name' }),
       ).toHaveValue(USER_NAME);
       await expect(
-        settingsPage.canvas.getByText(USER_EMAIL, { exact: true }),
+        settingsPage.modalPage.getByText(USER_EMAIL, { exact: true }),
       ).toBeVisible();
       // The email is owned by the auth provider: the only text field on the
       // page is the account name.
-      await expect(settingsPage.canvas.getByRole('textbox')).toHaveCount(1);
+      await expect(settingsPage.modalPage.getByRole('textbox')).toHaveCount(1);
     });
 
     test('shows the account avatar in the sidebar account menu', async ({
@@ -168,7 +165,7 @@ test.describe('Personal Settings', () => {
 
       await expect.poll(() => patches).toEqual([{ agentMode: 'plan' }]);
       await expect(
-        settingsPage.canvas.getByText(/^Plan — the Agent drafts a plan/),
+        settingsPage.modalPage.getByText(/^Plan — the Agent drafts a plan/),
       ).toBeVisible();
     });
 
@@ -223,25 +220,22 @@ test.describe('Personal Settings', () => {
   });
 
   test.describe('Settings Navigation', () => {
-    test('navigates to notifications settings from the sidebar', async ({
+    test('opens the notification settings from the menu', async ({
       authenticatedPage,
     }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
 
       await settingsPage.goto();
-      await settingsPage.navigateFromSidebar(
-        'Notifications',
-        APP_ROUTES.SETTINGS.NOTIFICATIONS,
-      );
+      await settingsPage.navigateFromMenu('Notifications');
 
       await expect(
-        settingsPage.canvas.getByRole('heading', {
+        settingsPage.modalPage.getByRole('heading', {
           exact: true,
           name: 'Email Notifications',
         }),
       ).toBeVisible();
       await expect(
-        settingsPage.canvas.getByRole('switch', { name: 'Workflow Emails' }),
+        settingsPage.modalPage.getByRole('switch', { name: 'Workflow Emails' }),
       ).toBeVisible();
     });
 
@@ -250,17 +244,9 @@ test.describe('Personal Settings', () => {
     }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
 
-      // Billing lives in the Organization scope, which the Account sidebar
-      // does not link to; goToBilling() switches scope by URL.
       await settingsPage.goToBilling();
 
-      await expect(
-        authenticatedPage.getByTestId('page-header').getByRole('heading', {
-          exact: true,
-          level: 1,
-          name: 'Credits',
-        }),
-      ).toBeVisible();
+      await expect(settingsPage.title).toHaveText('Credits');
     });
   });
 
@@ -282,7 +268,7 @@ test.describe('Personal Settings', () => {
 
         await expect(settingsPage.profileSection).toBeVisible();
         await expect(
-          settingsPage.canvas.getByText(USER_EMAIL, { exact: true }),
+          settingsPage.modalPage.getByText(USER_EMAIL, { exact: true }),
         ).toBeVisible();
         await expect(settingsPage.appearanceTrigger).toBeVisible();
       });

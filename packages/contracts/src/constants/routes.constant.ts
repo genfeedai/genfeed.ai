@@ -521,6 +521,8 @@ export const RESERVED_APP_ROOT_SEGMENTS: ReadonlySet<string> = new Set(
     'request-access',
     'reset-password',
     'serwist',
+    // No page of its own, but links to it were sent: no organization may take it.
+    'settings',
     'sign-in',
     'trpc',
     'v1',
