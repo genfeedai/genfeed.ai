@@ -329,7 +329,7 @@ export class AgentWorkflowToolExecuteService {
       };
     }
 
-    const found = await this.workflowExecutionsService.findOneWithAccounting({
+    const found = await this.workflowExecutionsService.findOne({
       id: runId,
       organizationId: ctx.organizationId,
       ...buildLimitedCallerRunWhere(ctx.organizationId, ctx.userId),
@@ -343,9 +343,10 @@ export class AgentWorkflowToolExecuteService {
       };
     }
 
-    // The accounting also holds what the providers cost, which a caller does
-    // not see. The steps already carry what they were charged.
-    const { accounting: _accounting, ...run } = found;
+    const [run] = await this.workflowExecutionsService.withCharges(
+      ctx.organizationId,
+      [found],
+    );
 
     // A run over a list also reports each item, in the order the list was given.
     const batch = await this.batchWorkflowExecutionService.readBatchResults(

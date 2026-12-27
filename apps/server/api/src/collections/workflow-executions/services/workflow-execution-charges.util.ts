@@ -47,7 +47,11 @@ export const readWorkflowExecutionCharges = traced(
   },
 );
 
-/** The runs, each with what the ledger charged for it and for its steps. */
+/**
+ * The runs, each with what the ledger charged for it and for its steps. The
+ * stored `creditsUsed` misses charges settled by a provider callback, and a
+ * stored step holds its catalog price.
+ */
 export const withLedgerCredits = traced(
   'withLedgerCredits',
   async (

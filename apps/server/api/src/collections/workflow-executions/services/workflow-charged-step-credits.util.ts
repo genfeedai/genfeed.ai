@@ -39,7 +39,8 @@ export const sumWorkflowRunCharges = traced(
  * Reports what each step was charged. The number stored with a step is its
  * catalog price, which a media step priced by its model never pays. Media steps
  * share one charge, split here by the settlement that made it; every other step
- * has its own ledger rows. A step whose credits are still held shows 0.
+ * has its own ledger rows. A step whose credits are still held shows 0, and so
+ * does every step while the ledger has charged nothing for the run.
  */
 export const withChargedStepCredits = traced(
   'withChargedStepCredits',
@@ -57,9 +58,10 @@ export const withChargedStepCredits = traced(
     const plan = workflowExecutionGenerationBillingSchema.safeParse(
       execution.generationBilling,
     );
-    const settlement = plan.success
-      ? calculateWorkflowGenerationSettlement(plan.data)
-      : null;
+    const settlement =
+      plan.success && accounting.knownActualCredits > 0
+        ? calculateWorkflowGenerationSettlement(plan.data)
+        : null;
     for (const { credits, nodeId } of settlement?.operations ?? [])
       charged.set(nodeId, credits);
     return {
