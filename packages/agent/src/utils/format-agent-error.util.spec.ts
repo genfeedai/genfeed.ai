@@ -4,6 +4,8 @@ import {
   formatAgentError,
   formatAgentFailureMessage,
   isRetiredModelError,
+  resolveReloadedAgentError,
+  serializeAgentError,
 } from './format-agent-error.util';
 
 describe('formatAgentError', () => {
@@ -430,6 +432,41 @@ describe('shared failure classification', () => {
     expect(message).toContain('Provider authentication failed');
     expect(message).toContain('Verify the provider API key');
     expect(message).not.toContain('sk-secret');
+  });
+
+  const DESKTOP_FORK_FAILURE =
+    "Error invoking remote method 'desktop:studio:forkThread': Error: Desktop cloud request failed: 404 Not Found";
+
+  it('calls a fork Desktop refused a failed fork, not a failed run', () => {
+    expect(formatAgentError(DESKTOP_FORK_FAILURE)).toMatchObject({
+      recovery: 'The original conversation was not changed.',
+      summary: 'Desktop cloud request failed: 404 Not Found',
+      title: 'Fork failed',
+    });
+  });
+
+  it('shows no credential in the reason of a failed fork', () => {
+    expect(
+      formatAgentError({
+        message: 'refused Bearer abc.def-123',
+        source: 'fork',
+      }).summary,
+    ).not.toContain('abc.def-123');
+  });
+
+  it('keeps a notice about something that never ran when a thread reloads', () => {
+    const unsent = serializeAgentError({
+      message: 'Offline',
+      source: 'unsent',
+    });
+    expect(resolveReloadedAgentError(unsent, null)).toBe(unsent);
+    expect(resolveReloadedAgentError(DESKTOP_FORK_FAILURE, null)).toBe(
+      DESKTOP_FORK_FAILURE,
+    );
+    expect(resolveReloadedAgentError(unsent, 'Run stopped')).toBe(
+      'Run stopped',
+    );
+    expect(resolveReloadedAgentError('Old run failure', null)).toBeNull();
   });
 
   it('removes bearer tokens and provider key shapes from the shown detail', () => {

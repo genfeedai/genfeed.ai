@@ -283,14 +283,15 @@ export class BrandAccessService {
     if (!actor.apiKeyId?.trim()) {
       throw new ForbiddenException('Brand access denied');
     }
-    const key = await tx.apiKey.findFirst({
-      where: {
-        id: actor.apiKeyId,
-        organizationId: actor.organizationId,
-        isRevoked: false,
-      },
-      select: { metadata: true },
-    });
+    const key =
+      (await tx.apiKey.findFirst({
+        where: {
+          id: actor.apiKeyId,
+          organizationId: actor.organizationId,
+          isRevoked: false,
+        },
+        select: { metadata: true },
+      })) ?? (await findActorApiKey(tx, actor));
     if (!key) {
       throw new ForbiddenException('Brand access denied');
     }

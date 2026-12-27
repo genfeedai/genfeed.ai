@@ -7,6 +7,7 @@ import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { DesktopKeyActsIn } from '@api/helpers/guards/api-key/desktop-key-organization.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { ErrorResponse } from '@api/helpers/utils/error-response/error-response.util';
@@ -377,6 +378,7 @@ export class AgentThreadRuntimeController {
   }
 
   @Post(':threadId/branches')
+  @DesktopKeyActsIn('thread')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @ApiOperation({ summary: 'Branch an existing thread' })
   async branchThread(
