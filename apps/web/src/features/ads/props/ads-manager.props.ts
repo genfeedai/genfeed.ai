@@ -146,15 +146,26 @@ export interface AdsResultTotalsProps {
 export interface AdsEntityNameProps {
   /** Shown muted under the name. */
   detail?: string;
-  row: AdsEntityRow;
+  row: Pick<AdsEntityRow, 'creative' | 'name'>;
 }
 
 /** The brand's connected ad logins, of every ad platform. */
 export interface AdsLogins {
   areLoginsReady: boolean;
+  /** The logins below, and the ones that must be connected again. */
+  connections: ICredential[];
   hasCredentialsError: boolean;
   logins: ICredential[];
   refreshBrands: () => Promise<unknown>;
+}
+
+export interface AdsConnectionCardProps {
+  credential: ICredential;
+}
+
+export interface AdsReconnectButtonProps {
+  credential: ICredential;
+  label: string;
 }
 
 export interface AdsLoginGateProps {

@@ -117,6 +117,12 @@ describe('separate tools', () => {
     }
   });
 
+  it('has the person agree to a brief in the chat, not on the card', () => {
+    const brief = byName.get('show_creative_brief')?.description;
+    expect(brief).toContain('The person agrees in the chat');
+    expect(brief).not.toMatch(/arrow|button|press/i);
+  });
+
   it('does not take a yes to a brief as approval of the shots', () => {
     expect(byName.get('show_creative_brief')?.description).toContain(
       'A yes to the brief does not approve shots: a video of more than one clip needs a shot plan first, with create_storyboard_video',

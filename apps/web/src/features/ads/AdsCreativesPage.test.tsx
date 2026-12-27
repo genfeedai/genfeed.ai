@@ -10,7 +10,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdsCreativesPage from '@/features/ads/AdsCreativesPage';
 
 const state = vi.hoisted(() => ({
-  brand: {} as Record<string, unknown>,
+  brand: {} as Record<string, unknown> & {
+    selectedBrand: { credentials: unknown[] };
+  },
   gateway: {
     listAccounts: vi.fn(),
     listAdsByIds: vi.fn(),
@@ -99,20 +101,22 @@ const ad = (id: string, name: string) => ({
 
 function connect(platform: string, adPlatform: string): void {
   state.brand = {
-    credentials: [
-      {
-        adsCapability: 'ok',
-        id: 'login-1',
-        isConnected: true,
-        isDeleted: false,
-        platform,
-      },
-    ],
     credentialsError: null,
     credentialsLoading: false,
     isBrandScopeResolved: true,
     isReady: true,
     refreshBrands: vi.fn(),
+    selectedBrand: {
+      credentials: [
+        {
+          adsCapability: 'ok',
+          id: 'login-1',
+          isConnected: true,
+          isDeleted: false,
+          platform,
+        },
+      ],
+    },
   };
   state.gateway.listAccounts.mockResolvedValue([
     {
@@ -168,6 +172,26 @@ describe('AdsCreativesPage', () => {
       datePreset: 'last_7d',
       level: 'ad',
     });
+  });
+
+  it('offers a Facebook login that has no Page and only reads ads', async () => {
+    // The brand context keeps such a login out of its list of channels.
+    state.brand.credentials = [];
+    state.brand.selectedBrand.credentials = [
+      {
+        adsCapability: 'ok',
+        externalId: null,
+        externalName: 'Sample Person',
+        id: 'login-ads-only',
+        isConnected: true,
+        isDeleted: false,
+        platform: 'facebook',
+      },
+    ];
+    show();
+    expect(
+      await screen.findByAltText('Creative for Ad high'),
+    ).toBeInTheDocument();
   });
 
   it.each([

@@ -1520,52 +1520,68 @@ describe('SocialMessagesPage', () => {
     expect(mocks.syncYoutube).not.toHaveBeenCalled();
   });
 
-  it('makes account connection the first empty state when no social account is connected', async () => {
-    mocks.brandContext.brands = [
-      {
-        credentials: [],
-        id: 'brand-1',
-        label: 'Demo Brand',
-        slug: 'demo',
-      },
-    ];
-    mocks.listPage.mockResolvedValue({
-      hasNext: false,
-      hasPrevious: false,
-      items: [],
-      page: 1,
-      pageSize: 50,
-      total: 0,
-      totalPages: 1,
-    });
+  it.each([
+    ['no social account is connected', []],
+    [
+      'the only login reads ads',
+      [
+        {
+          externalName: 'Person',
+          id: 'credential-ads',
+          isConnected: true,
+          platform: 'facebook',
+        },
+      ],
+    ],
+  ])(
+    'makes account connection the first empty state when %s',
+    async (_case, credentials) => {
+      mocks.brandContext.brands = [
+        {
+          credentials,
+          id: 'brand-1',
+          label: 'Demo Brand',
+          slug: 'demo',
+        },
+      ];
+      mocks.listPage.mockResolvedValue({
+        hasNext: false,
+        hasPrevious: false,
+        items: [],
+        page: 1,
+        pageSize: 50,
+        total: 0,
+        totalPages: 1,
+      });
 
-    render(<SocialMessagesPage />);
+      render(<SocialMessagesPage />);
 
-    const sidebarEmpty = await findSidebarEmpty();
-    expect(
-      within(sidebarEmpty).getByText('Connect your social accounts'),
-    ).toBeInTheDocument();
-    expect(
-      within(sidebarEmpty).queryByText(/^Choose a brand in the conversation/),
-    ).not.toBeInTheDocument();
-    // One connect button, on the page: the list beside it only explains.
-    expect(
-      screen.getAllByRole('button', { name: 'Connect a social channel' }),
-    ).toHaveLength(1);
-    expect(
-      within(screen.getByTestId('messages-empty-state')).getByRole('button', {
-        name: 'Connect a social channel',
-      }),
-    ).toBeInTheDocument();
-    expect(
-      within(sidebarEmpty).queryByRole('button', { name: 'Sync inbox' }),
-    ).not.toBeInTheDocument();
-    expect(
-      within(screen.getByTestId('messages-empty-state')).getByText(
-        'Connect accounts to start your inbox',
-      ),
-    ).toBeInTheDocument();
-  });
+      const sidebarEmpty = await findSidebarEmpty();
+      expect(
+        within(sidebarEmpty).getByText('Connect your social accounts'),
+      ).toBeInTheDocument();
+      expect(
+        within(sidebarEmpty).queryByText(/^Choose a brand in the conversation/),
+      ).not.toBeInTheDocument();
+      // One connect button, on the page: the list beside it only explains.
+      expect(
+        screen.getAllByRole('button', { name: 'Connect a social channel' }),
+      ).toHaveLength(1);
+      expect(
+        within(screen.getByTestId('messages-empty-state')).getByRole('button', {
+          name: 'Connect a social channel',
+        }),
+      ).toBeInTheDocument();
+      expect(
+        within(sidebarEmpty).queryByRole('button', { name: 'Sync inbox' }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(screen.getByTestId('messages-empty-state')).getByText(
+          'Connect accounts to start your inbox',
+        ),
+      ).toBeInTheDocument();
+    },
+  );
 
   it('projects the conversation list into the Messages navigation column', async () => {
     const portalTarget = document.createElement('div');

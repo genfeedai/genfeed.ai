@@ -16,6 +16,7 @@ import {
   IngredientCategory,
   IngredientStatus,
   MemberRole,
+  PersonaAvailabilityMode,
 } from '@genfeedai/contracts';
 import {
   MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY,
@@ -334,6 +335,7 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
       where: { ingredientId: { in: assetIds } },
     });
     await raw.post.deleteMany({ where: { id: postId } });
+    await raw.persona.deleteMany({ where: { organizationId: orgA } });
     await raw.ingredient.deleteMany({ where: { id: { in: assetIds } } });
     await raw.prompt.deleteMany({
       where: { id: { not: promptA2 }, userId: owner },
@@ -460,6 +462,32 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
 
       expect(offered).toEqual([brandA1, brandB1].sort());
       expect(accepted.sort()).toEqual(offered);
+    });
+  });
+
+  it("leaves a shared character's picture with its brand when a limited member moves it", async () => {
+    const id = await asset(brandA2);
+    await raw.persona.create({
+      data: {
+        availabilityMode: PersonaAvailabilityMode.ALL_BRANDS,
+        avatarIngredientId: id,
+        brandId: brandA2,
+        handle: 'shared',
+        label: 'Shared character',
+        organizationId: orgA,
+        userId: owner,
+      },
+    });
+
+    const response = await move('editor', [id], brandA1).expect(200);
+
+    expect(response.body).toMatchObject({
+      moved: [],
+      refused: [{ id, reason: 'not_found' }],
+    });
+    await expect(read(id)).resolves.toMatchObject({
+      brandId: brandA2,
+      organizationId: orgA,
     });
   });
 

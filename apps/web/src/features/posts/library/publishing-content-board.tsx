@@ -14,6 +14,7 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import RemovedPostBadge from '@/features/posts/shared/RemovedPostBadge';
+import UnreachablePostBadge from '@/features/posts/shared/UnreachablePostBadge';
 import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draft-label';
 import { usePublishingContentTime } from '../hooks/use-publishing-content-time/use-publishing-content-time';
 import {
@@ -135,6 +136,8 @@ export default function PublishingContentBoard({
                     platform={sharedPlatform(item)}
                     removedAt={item.removedFromPlatformAt}
                   />
+                ) : item.needsLiveCheck ? (
+                  <UnreachablePostBadge className="self-start" />
                 ) : null}
                 <div className="flex items-center justify-between gap-1">
                   {key === 'attention' ? (

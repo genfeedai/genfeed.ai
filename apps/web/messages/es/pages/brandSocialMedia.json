@@ -1,4 +1,6 @@
 {
+  "adsOnly": "Solo Meta Ads",
+  "adsOnlyDescription": "Facebook no compartió ninguna página con esta cuenta, así que solo sirve para Meta Ads. Para publicar y responder, conecta una cuenta que administre una página.",
   "accountDisconnected": "Cuenta desconectada",
   "accountHealth": "Estado de la cuenta",
   "accountHealthDescription": "Señales de calentamiento y de riesgo.",

@@ -64,6 +64,11 @@ import {
   hasPromptDialogTrigger,
   mediaPromptDetails,
 } from '@mcp/ui/card-preview-dialog';
+import {
+  ReplyHint,
+  ReplyModeContext,
+  useReplyMode,
+} from '@mcp/ui/card-replies';
 import { ScheduleReviewDetails } from '@mcp/ui/card-schedule-review-details';
 import {
   Description,
@@ -72,8 +77,8 @@ import {
   SummaryCard,
 } from '@mcp/ui/card-summary';
 import {
-  cardMessage,
   cardToolCall,
+  replyFor,
   SEPARATE_TOOLS_META_KEY,
 } from '@mcp/ui/card-tool-calls';
 import {
@@ -222,6 +227,7 @@ function BrandList({
   selectedId,
   onAction,
 }: BrandListProps) {
+  const isReplyMode = useReplyMode();
   return (
     <Card padding={CardPadding.SM} className="brands col-span-full min-w-0">
       <ul className="flex flex-col divide-y divide-border">
@@ -260,7 +266,7 @@ function BrandList({
               {item.status && item.status.toLowerCase() !== 'active' ? (
                 <StatusText status={item.status} />
               ) : null}
-              {action && (
+              {action && !isReplyMode && (
                 // ui-guard-allow:selection-button -- action button showing a state, not a choice group
                 <Button
                   size={ButtonSize.SM}
@@ -277,6 +283,14 @@ function BrandList({
           );
         })}
       </ul>
+      {isReplyMode && items[0]?.actions?.[0] ? (
+        <div className="pt-3">
+          <ReplyHint
+            lead="To work in a brand, reply with its name, for example:"
+            replies={[replyFor(items[0].actions[0], items[0].title)]}
+          />
+        </div>
+      ) : null}
     </Card>
   );
 }
@@ -991,6 +1005,8 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     {},
   );
   const [isCheckOpen, setIsCheckOpen] = useState(false);
+  const isSeparate =
+    record(record(result)._meta)[SEPARATE_TOOLS_META_KEY] === true;
   const isSelectingRef = useRef(false);
   const resultView = useMemo(() => readView(result), [result]);
   const view = switched ?? resultView;
@@ -1161,18 +1177,17 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         if (fresh?.cards.length) setSwitched(fresh);
         // The model asked for this review: tell it the outcome, so it neither
         // schedules the posts again nor waits on a card already answered.
-        if (isScheduleReview)
+        if (isScheduleReview) {
+          const content = [
+            { type: 'text', text: reviewOutcomeMessage(action.decision) },
+          ];
           bridge
-            .request('ui/message', {
-              role: 'user',
-              content: [
-                {
-                  type: 'text',
-                  text: reviewOutcomeMessage(action.decision),
-                },
-              ],
-            })
+            .request(
+              isSeparate ? 'ui/update-model-context' : 'ui/message',
+              isSeparate ? { content } : { role: 'user', content },
+            )
             .catch(() => undefined);
+        }
       })
       .catch((error: unknown) =>
         bridge.notify(approvalFailureNotice(error, action, isScheduleReview)),
@@ -1183,7 +1198,6 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         bridge.resize();
       });
   }
-  const isSeparate = record(record(result)._meta)[SEPARATE_TOOLS_META_KEY];
   /** The button speaks for the person: its prompt goes into the conversation. */
   function sendFollowUp(
     action: Extract<McpCardAction, { kind: 'follow_up' }>,
@@ -1205,12 +1219,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     bridge
       .request('ui/message', {
         role: 'user',
-        content: [
-          {
-            type: 'text',
-            text: cardMessage(action.prompt, isSeparate === true),
-          },
-        ],
+        content: [{ type: 'text', text: action.prompt }],
       })
       .then((result) => {
         if (record(result).isError) throw new Error('blocked');
@@ -1328,7 +1337,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
       </div>
     );
   return (
-    <>
+    <ReplyModeContext value={isSeparate}>
       <div className="p-3 sm:p-4">
         <header
           className={isSingleCard ? 'sr-only' : 'mb-3 flex items-center gap-2'}
@@ -1545,7 +1554,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         returnFocus={returnFocus}
         onClose={closeImage}
       />
-    </>
+    </ReplyModeContext>
   );
 }
 

@@ -283,7 +283,7 @@ export class MetaAdsAdapter implements IAdsAdapter {
 
   async listAdSets(
     ctx: AdsAdapterContext,
-    campaignId: string,
+    campaignId?: string,
   ): Promise<UnifiedAdSet[]> {
     const adSets = await this.metaAdsService.listAdSets(
       ctx.accessToken,
@@ -294,7 +294,7 @@ export class MetaAdsAdapter implements IAdsAdapter {
 
     return adSets.map((adSet) => this.toAdSet(adSet, campaignId));
   }
-  private toAdSet(adSet: MetaAdSet, campaignId: string): UnifiedAdSet {
+  private toAdSet(adSet: MetaAdSet, campaignId = ''): UnifiedAdSet {
     return {
       campaignId: adSet.campaignId ?? campaignId,
       dailyBudget: adSet.dailyBudget,

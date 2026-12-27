@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { CreativeSource } from '@api/collections/ad-bulk-upload-jobs/schemas/ad-bulk-upload-job.schema';
 import { AdBulkUploadWorkflowService } from '@api/collections/workflows/services/ad-bulk-upload-workflow.service';
+import { META_DRAFT_MAX_ADS } from '@genfeedai/contracts/constants/meta-draft-ads.constant';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -20,9 +21,6 @@ export interface CreateBulkUploadInput {
   linkUrl: string;
   userId?: string;
 }
-
-/** One ad is made for every media, headline and body combination. */
-const MAX_BULK_UPLOAD_PERMUTATIONS = 1000;
 
 @Traced()
 @Injectable()
@@ -44,9 +42,9 @@ export class AdBulkUploadService {
       );
     }
 
-    if (totalPermutations > MAX_BULK_UPLOAD_PERMUTATIONS) {
+    if (totalPermutations > META_DRAFT_MAX_ADS) {
       throw new BadRequestException(
-        `A bulk upload makes at most ${MAX_BULK_UPLOAD_PERMUTATIONS} ads; this one would make ${totalPermutations}. Use fewer media items, headlines or body copies.`,
+        `A bulk upload makes at most ${META_DRAFT_MAX_ADS} ads; this one would make ${totalPermutations}. Use fewer media items, headlines or body copies.`,
       );
     }
 

@@ -117,6 +117,9 @@
         "owner": "{brand} (propietaria)",
         "save": "Guardar disponibilidad",
         "sharedBadge": "Compartido · {brand} · {count, plural, one {# marca} other {# marcas}}",
+        "sharedBadgeAllBrands": "Compartido por {brand} con todas las marcas",
+        "sharedBadgeAllBrandsUnnamed": "Compartido con todas las marcas",
+        "sharedBadgeUnnamed": "Compartido · {count, plural, one {# marca} other {# marcas}}",
         "success": "Disponibilidad actualizada.",
         "title": "Disponibilidad del personaje"
       },
@@ -382,6 +385,7 @@
     "calendar": "Calendario",
     "campaigns": "Campañas",
     "creatives": "Creatividades",
+    "recommendations": "Recomendaciones",
     "affiliates": "Afiliados",
     "agentSettings": "Ajustes del agente",
     "brandKit": "Kit de marca",

@@ -1,3 +1,4 @@
+import { ANALYTICS_FAILURE_LIMIT } from '@genfeedai/contracts/constants';
 import type { AnalyticsCollectionFailure } from '@genfeedai/contracts/interfaces';
 import { ANALYTICS_RATE_LIMITED_CODE } from './analytics-collection-state';
 
@@ -7,8 +8,6 @@ export const ANALYTICS_DAY_MS = 24 * ANALYTICS_HOUR_MS;
 export const ANALYTICS_WEEK_MS = 7 * ANALYTICS_DAY_MS;
 const ANALYTICS_MONTH_MS = 30 * ANALYTICS_DAY_MS;
 export const ANALYTICS_RETRY_DELAY_MS = 30 * 60 * 1000;
-/** Failures in a row, about four days of them, before a post is asked weekly. */
-export const ANALYTICS_FAILURE_LIMIT = 10;
 
 export interface AnalyticsRetrySchedule {
   analyticsFailureCount: number;

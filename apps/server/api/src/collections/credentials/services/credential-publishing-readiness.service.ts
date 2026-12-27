@@ -19,7 +19,10 @@ import type {
   PermissionScopeReadinessResult,
   PublishingSetupCheckStatus,
 } from '@genfeedai/contracts/interfaces';
-import { resolvePermissionScopeReadiness } from '@genfeedai/helpers';
+import {
+  isAdsOnlyConnection,
+  resolvePermissionScopeReadiness,
+} from '@genfeedai/helpers';
 import { buildCredentialTokenPublishingReadiness } from '@genfeedai/integrations/connections';
 import type { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
@@ -58,6 +61,8 @@ const READINESS_CREDENTIAL_SELECT = {
   accessTokenSecret: true,
   // The Genfeed profile channel is ready only while its brand is public.
   brand: { select: { isDeleted: true, scope: true } },
+  externalId: true,
+  externalName: true,
   grantedScopes: true,
   grantedScopesCapturedAt: true,
   id: true,
@@ -74,6 +79,8 @@ type ReadinessCredentialRow = {
   accessTokenExpiry: Date | null;
   accessTokenSecret: string | null;
   brand?: { isDeleted: boolean; scope: string } | null;
+  externalId: string | null;
+  externalName: string | null;
   grantedScopes: string[];
   grantedScopesCapturedAt: Date | null;
   id: string;
@@ -87,6 +94,39 @@ type ReadinessCredentialRow = {
 
 /** Fraction of the daily limit above which the account is worth flagging. */
 const QUOTA_WARN_RATIO = 0.8;
+
+/**
+ * A Facebook login that shared no Page has a working token, so every token
+ * check passes, yet there is nowhere to publish.
+ */
+function blockAdsOnlyConnection(
+  readiness: IPublishingProviderReadiness,
+  checkedAt: string,
+): IPublishingProviderReadiness {
+  const requiredAction =
+    'Connect Facebook again with an account that manages a Page and select that Page during sign-in.';
+  return {
+    ...readiness,
+    canSchedule: false,
+    diagnostics: [
+      ...readiness.diagnostics,
+      {
+        checkedAt,
+        classification: 'unknown',
+        code: 'facebook_page_not_shared',
+        correctiveAction: requiredAction,
+        isRetryable: false,
+        message:
+          'This Facebook connection has no Page. It works for Meta Ads only.',
+        scope: 'credential',
+        severity: 'error',
+      },
+    ],
+    isRetryable: false,
+    requiredAction,
+    state: 'blocked',
+  };
+}
 
 function requireDomainCredentialPlatform(
   platform: string | null | undefined,
@@ -205,7 +245,12 @@ export class CredentialPublishingReadinessService {
       ],
     });
 
-    return this.applyChannelCapability(readiness, checkedAt);
+    return this.applyChannelCapability(
+      isAdsOnlyConnection({ ...credential, platform })
+        ? blockAdsOnlyConnection(readiness, checkedAt)
+        : readiness,
+      checkedAt,
+    );
   }
 
   /**
@@ -309,28 +354,32 @@ export class CredentialPublishingReadinessService {
           checkedAt,
         );
 
+        const readiness = buildCredentialTokenPublishingReadiness({
+          accessToken: row.accessToken,
+          accessTokenExpiresAt: row.accessTokenExpiry,
+          accessTokenSecret: row.accessTokenSecret,
+          appReviewStatus: signals.appReviewStatus,
+          callbackUrlStatus: signals.callbackUrlStatus,
+          credentialId: row.id,
+          isConnected: row.isConnected,
+          oauthToken: row.oauthToken,
+          oauthTokenSecret: row.oauthTokenSecret,
+          permissionScopeStatus: permissionSignals.status,
+          providerKey: platform,
+          refreshToken: row.refreshToken,
+          refreshTokenExpiresAt: row.refreshTokenExpiry,
+          setupDiagnostics: [
+            ...signals.diagnostics,
+            ...permissionSignals.diagnostics,
+          ],
+        });
+
         return [
           row.id,
           this.applyChannelCapability(
-            buildCredentialTokenPublishingReadiness({
-              accessToken: row.accessToken,
-              accessTokenExpiresAt: row.accessTokenExpiry,
-              accessTokenSecret: row.accessTokenSecret,
-              appReviewStatus: signals.appReviewStatus,
-              callbackUrlStatus: signals.callbackUrlStatus,
-              credentialId: row.id,
-              isConnected: row.isConnected,
-              oauthToken: row.oauthToken,
-              oauthTokenSecret: row.oauthTokenSecret,
-              permissionScopeStatus: permissionSignals.status,
-              providerKey: platform,
-              refreshToken: row.refreshToken,
-              refreshTokenExpiresAt: row.refreshTokenExpiry,
-              setupDiagnostics: [
-                ...signals.diagnostics,
-                ...permissionSignals.diagnostics,
-              ],
-            }),
+            isAdsOnlyConnection(row)
+              ? blockAdsOnlyConnection(readiness, checkedAt)
+              : readiness,
             checkedAt,
           ),
         ];

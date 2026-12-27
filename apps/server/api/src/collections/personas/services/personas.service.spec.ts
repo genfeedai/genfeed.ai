@@ -1107,6 +1107,29 @@ describe('PersonasService', () => {
           path: 'video',
         });
 
+      it('admits a picture of a Library element without linking a character', async () => {
+        prisma.libraryElementReference.findMany.mockResolvedValue([
+          { ingredientId: 'img-2' },
+        ]);
+
+        const admission = await admit(['img-2', 'img-3']);
+
+        expect(admission.availableAvatarIds).toEqual(new Set(['img-2']));
+        expect(admission.personaId).toBeNull();
+      });
+
+      it('admits no picture of an element for a key limited to some brands', async () => {
+        prisma.libraryElementReference.findMany.mockResolvedValue([
+          { ingredientId: 'img-2' },
+        ]);
+
+        const admission = await runWithBrandLimit(['brand-a', 'brand-b'], () =>
+          admit(['img-2']),
+        );
+
+        expect(admission.availableAvatarIds).toEqual(new Set());
+      });
+
       it('returns no character for ordinary references with one indexed query', async () => {
         prisma.persona.findMany.mockResolvedValue([]);
 
@@ -1620,6 +1643,7 @@ describe('PersonasService', () => {
       });
 
       expect(mentions[0]).toMatchObject({
+        availabilityMode: PersonaAvailabilityMode.ALL_BRANDS,
         availableBrandCount: 3,
         // No reference rows yet: the avatar is the only reference.
         avatarIngredientId: 'img-1',
@@ -1705,6 +1729,9 @@ describe('PersonasService', () => {
 
     it('summarizes brand counts for shared characters', async () => {
       prisma.brand.count.mockResolvedValue(4);
+      prisma.brand.findMany.mockResolvedValue([
+        { id: ownedPersona.brandId, label: 'Podcast' },
+      ]);
 
       const docs = await service.withAvailabilitySummary(
         [
@@ -1732,7 +1759,11 @@ describe('PersonasService', () => {
         [true, 2],
         [false, 1],
       ]);
-      expect(docs[1]?.owningBrandName).toBe('Personal');
+      expect(docs.map((doc) => doc.owningBrandName)).toEqual([
+        'Podcast',
+        'Personal',
+        'Podcast',
+      ]);
       expect(prisma.brand.count).toHaveBeenCalledTimes(1);
     });
   });

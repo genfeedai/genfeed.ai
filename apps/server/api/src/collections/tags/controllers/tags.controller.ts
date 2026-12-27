@@ -1,4 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { assertLibraryBrand } from '@api/collections/ingredients/utils/library-brand-scope.util';
 import { MembersService } from '@api/collections/members/services/members.service';
 import { CreateTagDto } from '@api/collections/tags/dto/create-tag.dto';
 import { TagsLibraryQueryDto } from '@api/collections/tags/dto/tags-library-query.dto';
@@ -71,6 +73,7 @@ export class TagsController extends BaseCRUDController<
     public readonly tagsService: TagsService,
     public readonly loggerService: LoggerService,
     private readonly membersService: MembersService,
+    private readonly brandAccess: BrandAccessService,
   ) {
     super(loggerService, tagsService, TagSerializer, 'Tag', [
       'organization',
@@ -101,13 +104,12 @@ export class TagsController extends BaseCRUDController<
       });
     }
 
-    const isSuperAdmin = getIsSuperAdmin(user, request);
-    if (query.brandId && !isSuperAdmin && query.brandId !== user.brandId) {
-      throw new ForbiddenException({
-        detail: 'Access denied to this brand',
-        title: 'Forbidden',
-      });
-    }
+    await assertLibraryBrand(
+      this.brandAccess,
+      query.brandId,
+      user,
+      getIsSuperAdmin(user, request),
+    );
 
     const docs = await this.tagsService.listLibraryTags(
       {

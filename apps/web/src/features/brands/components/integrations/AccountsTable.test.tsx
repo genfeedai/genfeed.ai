@@ -441,6 +441,26 @@ describe('AccountsTable', () => {
     expect(onGoLive).toHaveBeenCalledWith(page);
   });
 
+  it('shows a Facebook login without a Page as Meta Ads only, with nothing to fix and no live video', () => {
+    mocks.isFacebookLiveOffered = true;
+    renderTable({
+      connections: [
+        buildConnection({
+          externalId: null,
+          name: 'Person',
+          platform: CredentialPlatform.FACEBOOK,
+        }),
+      ],
+    });
+
+    expect(rowOf('Person').getByText('Meta Ads only')).toBeVisible();
+    expect(screen.getByText('1 account')).toBeVisible();
+    openRow('Person');
+    expect(screen.getByText(/shared no Page with this login/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Go live' })).toBeNull();
+  });
+
   it('hides Go live while Facebook Live is not offered', () => {
     renderTable({
       connections: [

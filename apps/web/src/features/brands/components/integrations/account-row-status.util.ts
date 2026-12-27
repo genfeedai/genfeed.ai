@@ -10,7 +10,8 @@ import { READINESS_CHECKS } from './publishing-readiness.util';
 
 /**
  * The one thing to know about an account, in a few words. A lost connection
- * wins over everything else, then a failed check that blocks publishing, then an
+ * wins over everything else. A login that only reads ads says so, since it never
+ * publishes. Then comes a failed check that blocks publishing, then an
  * X account without DM access, which is known before any check has run. After
  * those, an account that can publish is "Ready" and any other names the first
  * check that is not passing, failed checks first.
@@ -20,8 +21,12 @@ export function getAccountRowStatus({
   hasReadinessFailed,
   readiness,
 }: AccountRowStatusInput): AccountRowStatus {
-  if (getAccountConnectionStatus(connection) === 'needsReconnect') {
+  const connectionStatus = getAccountConnectionStatus(connection);
+  if (connectionStatus === 'needsReconnect') {
     return { label: 'readiness.status.reconnect', tone: 'attention' };
+  }
+  if (connectionStatus === 'adsOnly') {
+    return { label: 'adsOnly', tone: 'neutral' };
   }
   const isBlocked = readiness?.state === 'blocked';
   if (!isBlocked && needsDirectMessageReconnect(connection)) {

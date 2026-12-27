@@ -588,6 +588,32 @@ describe('BrandDetailSocialMediaCard', () => {
     expect(screen.getByRole('radio', { name: 'Import' })).toBeInTheDocument();
   });
 
+  it('shows no channel settings for an ads-only login that needs reconnecting', () => {
+    render(
+      <BrandDetailSocialMediaCard
+        brandId="brand-1"
+        connections={[
+          {
+            credentialId: 'credential-1',
+            externalId: null,
+            isConnected: false,
+            name: 'Sample Person',
+            platform: CredentialPlatform.FACEBOOK,
+          },
+        ]}
+        connectedPlatformsCount={0}
+        variant="page"
+      />,
+    );
+
+    openAccountSettings('Sample Person');
+
+    const page = within(screen.getByTestId('account-settings-page'));
+    expect(page.getByText(/shared no Page with this login/)).toBeVisible();
+    expect(page.getByRole('button', { name: 'Reconnect' })).toBeEnabled();
+    expect(page.queryByTestId('posting-times-editor')).toBeNull();
+  });
+
   it('shows no section tabs for an account with posting times only', () => {
     render(
       <BrandDetailSocialMediaCard

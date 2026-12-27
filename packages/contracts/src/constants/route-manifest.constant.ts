@@ -950,7 +950,15 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     telemetryClass: 'product',
     fallback: '/ads/overview',
     switcherItems: ['ads'],
-    pages: ['/ads', '/ads/overview', '/ads/campaigns', '/ads/creatives'],
+    pages: [
+      '/ads',
+      '/ads/overview',
+      '/ads/campaigns',
+      '/ads/creatives',
+      '/ads/create',
+      '/ads/recommendations',
+      '/ads/accounts',
+    ],
   },
   {
     scopes: ['organization', 'brand'],

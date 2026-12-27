@@ -221,5 +221,183 @@
       "title": "Keine Werbekonten in deinen Verbindungen",
       "description": "Bitte auf der Werbeplattform um Zugriff auf ein Werbekonto und lade diese Seite neu."
     }
+  },
+  "create": {
+    "title": "Neue Anzeige",
+    "action": "Neue Anzeige",
+    "intro": "Eine neue Meta-Anzeige in {account}. Sie wird pausiert erstellt, daher wird nichts ausgegeben, bis du sie in Meta aktivierst.",
+    "role": {
+      "title": "Nur Inhaber und Admins können Anzeigen erstellen",
+      "description": "Bitte einen Inhaber oder Admin deiner Organisation, diese Anzeige zu erstellen."
+    },
+    "unavailable": {
+      "title": "Neue Anzeige konnte nicht vorbereitet werden",
+      "description": "Versuche es erneut. Wenn es weiter fehlschlägt, verbinde Facebook neu."
+    },
+    "sections": {
+      "content": "Was Menschen sehen",
+      "delivery": "Zielgruppe und Budget"
+    },
+    "mediaHelp": "Wähle 1 bis 10 Bilder oder Videos. Jedes wird mit jeder Überschrift und jedem Text kombiniert.",
+    "name": "Name",
+    "nameHelp": "Diesen Namen siehst nur du.",
+    "headline": "Überschrift",
+    "body": "Text",
+    "linkUrl": "Link",
+    "linkPlaceholder": "https://",
+    "category": "Besondere Anzeigenkategorie",
+    "categoryPlaceholder": "Bitte wählen",
+    "categoryHelp": "Meta verlangt die Angabe, ob es in der Anzeige um eines dieser Themen geht. Wähle sonst Keine.",
+    "categories": {
+      "NONE": "Keine",
+      "EMPLOYMENT": "Beschäftigung",
+      "FINANCIAL_PRODUCTS_SERVICES": "Finanzprodukte und -dienstleistungen",
+      "HOUSING": "Wohnen",
+      "ISSUES_ELECTIONS_POLITICS": "Soziale Themen, Wahlen oder Politik"
+    },
+    "dailyBudget": "Tagesbudget ({currency})",
+    "budgetHelp": "Meta akzeptiert für dieses Werbekonto {minimum} pro Tag oder mehr.",
+    "countries": {
+      "label": "Länder",
+      "add": "Land hinzufügen",
+      "search": "Länder suchen",
+      "empty": "Kein passendes Land",
+      "remove": "{name} entfernen"
+    },
+    "ageMin": "Mindestalter",
+    "ageMax": "Höchstalter",
+    "agesLocked": "Meta zeigt Anzeigen dieser Kategorie allen von 18 bis 65+.",
+    "submit": "Anzeige prüfen",
+    "incomplete": "Korrigiere die markierten Felder und prüfe die Anzeige dann erneut.",
+    "refused": "Meta hat diese Anzeige nicht angenommen, und es wurde nichts erstellt. Prüfe das Formular und versuche es erneut.",
+    "adCount": "{count, plural, one {# Anzeige} other {# Anzeigen}}",
+    "invalid": {
+      "media": "Wähle mindestens ein Bild oder Video.",
+      "name": "Gib einen Namen ein",
+      "headline": "Gib eine Überschrift ein",
+      "body": "Gib einen Text ein",
+      "linkUrl": "Gib einen vollständigen Link ein, der mit https:// beginnt",
+      "category": "Wähle eine Kategorie oder Keine",
+      "budget": "Gib einen Betrag über null ein",
+      "budgetMinimum": "Gib {minimum} oder mehr ein",
+      "countries": "Wähle 1 bis 25 Länder",
+      "ages": "Das Höchstalter darf nicht unter dem Mindestalter liegen",
+      "tooMany": "Daraus würden {count} Anzeigen. Möglich sind höchstens {maximum}. Entferne einige Medien, Überschriften oder Texte.",
+      "duplicate": "Das steht schon in der Liste"
+    },
+    "review": {
+      "title": "{count, plural, one {Diese Anzeige erstellen?} other {Diese # Anzeigen erstellen?}}",
+      "description": "Alles wird pausiert erstellt. Es wird nichts ausgegeben, bis du es im Meta Werbeanzeigenmanager aktivierst.",
+      "account": "Werbekonto",
+      "ads": "Erstellt",
+      "budget": "Budget",
+      "budgetValue": "{amount} pro Tag insgesamt, sobald du sie aktivierst",
+      "ages": "Alter",
+      "back": "Zurück",
+      "confirm": "{count, plural, one {Pausierte Anzeige erstellen} other {# pausierte Anzeigen erstellen}}",
+      "progress": "{count} von {total} Anzeigen erstellt. Lass diese Seite geöffnet."
+    },
+    "result": {
+      "complete": {
+        "title": "{count, plural, one {Die Anzeige ist erstellt und pausiert} other {# Anzeigen sind erstellt und pausiert}}",
+        "description": "Prüfe sie im Meta Werbeanzeigenmanager und aktiviere sie dort, wenn du so weit bist."
+      },
+      "partial": {
+        "title": "Bisher {count} von {total} Anzeigen erstellt",
+        "description": "Meta hat unterwegs abgebrochen. Was existiert, ist pausiert. Versuche es erneut, um sie fertigzustellen; nichts wird doppelt erstellt."
+      },
+      "review_required": {
+        "title": "Prüfe diese Anzeige im Meta Werbeanzeigenmanager",
+        "description": "Meta hat den letzten Schritt nicht eindeutig bestätigt. Genfeed hat angehalten, um nichts doppelt zu erstellen. Was existiert, ist pausiert."
+      },
+      "unknown": {
+        "title": "Es ließ sich nicht bestätigen, dass die Anzeige erstellt wurde",
+        "description": "Was existiert, ist pausiert. Versuche es erneut, um sie fertigzustellen; nichts wird doppelt erstellt."
+      },
+      "retry": "Erneut versuchen",
+      "view": "Kampagnen ansehen",
+      "open": "Im Meta Werbeanzeigenmanager öffnen",
+      "another": "Weitere Anzeige erstellen"
+    },
+    "addHeadline": "Überschrift hinzufügen",
+    "addBody": "Text hinzufügen",
+    "removeText": "{name} entfernen",
+    "makes": "Daraus werden {count} Anzeigen: eine für jede Kombination."
+  },
+  "accounts": {
+    "title": "Werbekonten",
+    "reconnect": "Neu verbinden",
+    "currency": "Währung",
+    "timezone": "Zeitzone",
+    "table": "Werbekonten dieser Verbindung mit {platform}",
+    "states": {
+      "checking": {
+        "label": "Wird geprüft",
+        "description": "Die Werbekonten werden bei {platform} abgefragt…"
+      },
+      "disconnected": {
+        "label": "Getrennt",
+        "description": "Diese Verbindung mit {platform} ist beendet. Verbinde sie neu, um ihre Werbekonten zu sehen."
+      },
+      "failed": {
+        "label": "Funktioniert nicht",
+        "description": "{platform} hat die Werbekonten nicht geliefert. Aktualisiere, um es erneut zu versuchen. Wenn es weiter fehlschlägt, verbinde neu."
+      },
+      "noAccess": {
+        "label": "Kein Anzeigenzugriff",
+        "description": "Diese Verbindung darf keine Anzeigen lesen. Verbinde sie neu und erlaube den Zugriff auf Anzeigen."
+      },
+      "viewOnly": {
+        "label": "Nur ansehen",
+        "description": "Du kannst diese Anzeigen ansehen. Verbinde neu und erlaube die Verwaltung, um sie hier zu bearbeiten oder zu pausieren."
+      },
+      "working": {
+        "label": "Funktioniert"
+      }
+    },
+    "metaStates": {
+      "disabled": "Deaktiviert",
+      "unsettled": "Zahlung fällig",
+      "riskReview": "In Prüfung",
+      "settlement": "Zahlung ausstehend",
+      "gracePeriod": "Zahlung überfällig",
+      "closing": "Wird geschlossen",
+      "closed": "Geschlossen"
+    },
+    "connect": "Verbinden"
+  },
+  "recommendations": {
+    "title": "Empfehlungen",
+    "error": "Empfehlungen konnten nicht ermittelt werden",
+    "basis": "Grundlage sind die letzten 7 vollen Tage. Anzeigen mit weniger als {minimum} Impressionen fehlen hier. Ohne deine Bestätigung ändert sich nichts.",
+    "conflict": "Das Budget von {name} wurde auf der Werbeplattform geändert, daher wurde nichts gespeichert. Prüfe die neue Empfehlung.",
+    "empty": {
+      "title": "Im Moment gibt es nichts zu ändern",
+      "description": "In den letzten 7 vollen Tagen ist keine laufende Anzeige und kein Budget aufgefallen. Anzeigen mit weniger als {minimum} Impressionen fehlen hier."
+    },
+    "columns": {
+      "action": "Was zu tun ist",
+      "reason": "Warum"
+    },
+    "levels": {
+      "ad": "{hasParent, select, true {Anzeige · {parent}} other {Anzeige}}",
+      "adset": "{hasParent, select, true {Anzeigengruppe · {parent}} other {Anzeigengruppe}}",
+      "campaign": "Kampagne"
+    },
+    "lower": {
+      "action": "Auf {amount} pro Tag senken",
+      "title": "Budget von {name} senken?",
+      "confirm": "Budget senken"
+    },
+    "reasons": {
+      "clicks": "Wenige klicken darauf: {ctr}, weniger als die Hälfte der {account} aller Anzeigen in diesem Konto.",
+      "loss": "Sie bringt weniger ein, als sie kostet. Der ROAS liegt bei {roas}.",
+      "strong": "Das Budget wird voll genutzt und der Ertrag ist gut. Der ROAS liegt bei {roas}."
+    },
+    "raise": {
+      "action": "Auf {amount} pro Tag erhöhen",
+      "title": "Budget von {name} erhöhen?",
+      "confirm": "Budget erhöhen"
+    }
   }
 }

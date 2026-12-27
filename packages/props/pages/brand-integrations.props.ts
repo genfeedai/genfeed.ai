@@ -6,7 +6,11 @@ import type {
 import type { IconComponent } from '@genfeedai/contracts/types/icon';
 import type { BrandDetailSocialConnection } from '@genfeedai/props/pages/brand-detail.props';
 
-export type AccountConnectionStatus = 'connected' | 'needsReconnect';
+/** `adsOnly`: a Facebook login that shared no Page, usable for Meta Ads only. */
+export type AccountConnectionStatus =
+  | 'adsOnly'
+  | 'connected'
+  | 'needsReconnect';
 
 export interface AccountCellProps {
   connection: BrandDetailSocialConnection;
@@ -40,6 +44,7 @@ type ReadinessCheckName =
 /** An account's status in its row: a message key and how it reads. */
 export interface AccountRowStatus {
   label:
+    | 'adsOnly'
     | 'dmReconnectBadge'
     | `readiness.status.${
         | ReadinessCheckName

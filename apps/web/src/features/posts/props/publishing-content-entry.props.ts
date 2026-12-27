@@ -19,6 +19,8 @@ export interface PublishingContentStatusProps {
   isProviderDraft?: boolean;
   /** Its networks no longer have it: the badge says so instead of the status. */
   isRemovedFromPlatform?: boolean;
+  /** Genfeed cannot read it: the badge says so instead of the status. */
+  needsLiveCheck?: boolean;
   /** Where the provider draft is; left out when its channels differ. */
   platform?: string;
   status: string;

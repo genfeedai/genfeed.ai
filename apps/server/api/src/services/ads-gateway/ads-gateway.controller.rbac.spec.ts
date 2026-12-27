@@ -47,6 +47,7 @@ const READ_HANDLERS = [
 ] as const;
 
 const WRITE_HANDLERS = [
+  'getMetaDraftDefaults',
   'createMetaDraft',
   'updateAd',
   'updateAdSet',

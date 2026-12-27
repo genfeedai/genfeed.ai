@@ -117,6 +117,9 @@
         "owner": "{brand} (Inhaber)",
         "save": "Verfügbarkeit speichern",
         "sharedBadge": "Geteilt · {brand} · {count, plural, one {# Marke} other {# Marken}}",
+        "sharedBadgeAllBrands": "Von {brand} mit allen Marken geteilt",
+        "sharedBadgeAllBrandsUnnamed": "Mit allen Marken geteilt",
+        "sharedBadgeUnnamed": "Geteilt · {count, plural, one {# Marke} other {# Marken}}",
         "success": "Verfügbarkeit aktualisiert.",
         "title": "Verfügbarkeit der Figur"
       },
@@ -382,6 +385,7 @@
     "calendar": "Kalender",
     "campaigns": "Kampagnen",
     "creatives": "Anzeigenmotive",
+    "recommendations": "Empfehlungen",
     "affiliates": "Partner",
     "agentSettings": "Agent-Einstellungen",
     "brandKit": "Brand Kit",

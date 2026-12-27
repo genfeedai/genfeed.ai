@@ -153,6 +153,7 @@ export function buildPostTargetPreview(
       order: 0,
       platform: post.platform,
       releaseId: post.groupId ?? post.id,
+      analyticsFailureCount: post.analyticsFailureCount,
       removedFromPlatformAt: post.removedFromPlatformAt,
       retryCount: 0,
       settings: buildPreviewSettings(post),

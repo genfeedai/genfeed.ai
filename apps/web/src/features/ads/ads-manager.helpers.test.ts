@@ -10,7 +10,7 @@ import {
   filterEntityRows,
   formatAdMoney,
   formatMetaConstant,
-  getAdsLogins,
+  getAdsConnections,
   getAdsManagerUrl,
   getCredentialAdsPlatform,
   getReviewedValues,
@@ -97,10 +97,10 @@ describe('default choices', () => {
         platform: 'linkedin_ads',
       },
       { id: 'ig', isConnected: true, isDeleted: false, platform: 'instagram' },
-      { id: 'off', isConnected: false, isDeleted: false, platform: 'x_ads' },
+      { id: 'gone', isConnected: true, isDeleted: true, platform: 'x_ads' },
     ] as Logins;
 
-    const logins = getAdsLogins(credentials);
+    const logins = getAdsConnections(credentials);
     expect(logins.map((item) => item.id)).toEqual(['fb', 'g', 't', 'x', 'li']);
     expect(logins.map((item) => getCredentialAdsPlatform(item))).toEqual([
       AdsPlatform.META,

@@ -59,11 +59,11 @@ describe('MCP server instructions', () => {
     expect(instructions).not.toContain('find_tools');
     expect(instructions).toContain('get_brand_context');
     expect(instructions).toContain('needs credits');
-    // The card there has an arrow, and a yes in the chat counts as well.
+    // The card there sends nothing: the person answers in the chat.
     expect(instructions).toContain(
-      'until the person presses the arrow on the card or agrees in the chat.',
+      'until the person agrees in the chat; the card shows what to reply.',
     );
-    expect(instructions).not.toContain('presses Generate versions');
+    expect(instructions).not.toContain('presses');
     expect(instructions).toContain(
       'a plan (create_storyboard_video, then start_storyboard_video_stage)',
     );

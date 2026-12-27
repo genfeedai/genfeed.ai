@@ -52,6 +52,7 @@ import {
   metaInsightsQuery,
   normalizeMetaInsights,
 } from '@api/services/integrations/meta-ads/utils/meta-insights.util';
+import type { MetaDraftDefaults } from '@genfeedai/contracts/interfaces';
 import { sleep } from '@genfeedai/helpers/async/sleep';
 import {
   getIntegrationProviderDefinition,
@@ -217,7 +218,10 @@ export class MetaAdsService {
     return items;
   }
 
-  async draftDefaults(accessToken: string, adAccountId: string) {
+  async draftDefaults(
+    accessToken: string,
+    adAccountId: string,
+  ): Promise<MetaDraftDefaults> {
     const account = await this.makeRequest<{
       id: string;
       currency: string;
@@ -230,7 +234,8 @@ export class MetaAdsService {
       throw new Error('Meta account unavailable.');
     return {
       country: account.business_country_code,
-      dailyBudget: readMetaBudget(
+      currency: account.currency,
+      minDailyBudget: readMetaBudget(
         String(account.min_daily_budget),
         getMetaBudgetOffset(account.currency),
       ),

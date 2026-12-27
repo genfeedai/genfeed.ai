@@ -5,6 +5,7 @@ import type { AccountsReadiness } from '@props/pages/brand-integrations.props';
 import { logger } from '@services/core/logger.service';
 import { CredentialsService } from '@services/organization/credentials.service';
 import { useMemo } from 'react';
+import { getAccountConnectionStatus } from './account-connection-status.util';
 
 function accountsReadinessQueryKey(
   brandId: string,
@@ -14,7 +15,8 @@ function accountsReadinessQueryKey(
 }
 
 /**
- * Whether each connected account can publish. It reads through React Query, so
+ * Whether each connected account can publish. A login that only reads ads never
+ * does, so it is not checked. It reads through React Query, so
  * coming back to the page paints the last answer at once and re-checks it in
  * the background; a failed re-check keeps what is on screen.
  */
@@ -25,7 +27,11 @@ export function useAccountsReadiness(
   const credentialIds = useMemo(
     () =>
       connections
-        .filter((connection) => connection.isConnected)
+        .filter(
+          (connection) =>
+            connection.isConnected &&
+            getAccountConnectionStatus(connection) !== 'adsOnly',
+        )
         .map((connection) => connection.credentialId),
     [connections],
   );

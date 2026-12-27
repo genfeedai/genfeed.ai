@@ -6,6 +6,12 @@
       "retry": "Erneut versuchen",
       "signIn": "Anmelden"
     },
+    "adsOnly": {
+      "connectPage": "Seite verbinden",
+      "description": "Diese Anmeldung funktioniert nur für Meta Ads. Um zu posten und zu antworten, verbinden Sie sich erneut mit einem Facebook-Konto, das eine Seite verwaltet, und wählen Sie diese Seite bei der Anmeldung aus.",
+      "keep": "Für Anzeigen behalten",
+      "title": "Keine Facebook-Seite freigegeben"
+    },
     "auth": {
       "description": "Melden Sie sich an, um die Verbindung Ihres {platform}-Kontos abzuschließen.",
       "title": "Anmeldung erforderlich"
@@ -15,6 +21,9 @@
     "error": {
       "denied": "Die Autorisierung wurde abgelehnt. Sie können erneut versuchen, die Verbindung herzustellen.",
       "description": "Ihr Konto konnte nicht verifiziert werden. Bitte versuchen Sie es erneut.",
+      "facebookPageNotShared": "Facebook hat keine Seite freigegeben, daher wurde nichts verbunden. Verbinden Sie sich erneut mit einem Facebook-Konto, das eine Seite verwaltet, und wählen Sie diese Seite bei der Anmeldung aus.",
+      "facebookPageNotSharedOnReconnect": "Facebook hat Ihre Seite diesmal nicht freigegeben, daher wurde nichts geändert. Verbinden Sie sich erneut mit einem Facebook-Konto, das die Seite verwaltet, und wählen Sie diese Seite bei der Anmeldung aus.",
+      "facebookPageNotSharedTitle": "Keine Facebook-Seite freigegeben",
       "failed": "Der Anbieter hat diese Autorisierung abgelehnt. Bitte versuchen Sie es erneut.",
       "googleBusinessNotReadyTitle": "Google Business ist nicht bereit",
       "instagramMissingScopes": "Meta hat keinen Zugriff auf Ihr professionelles Instagram-Konto gewährt. Starten Sie die Autorisierung neu und erlauben Sie den Zugriff auf das Konto, das Sie verbinden möchten.",
