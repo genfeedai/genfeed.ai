@@ -1643,6 +1643,7 @@ describe('PersonasService', () => {
       });
 
       expect(mentions[0]).toMatchObject({
+        availabilityMode: PersonaAvailabilityMode.ALL_BRANDS,
         availableBrandCount: 3,
         // No reference rows yet: the avatar is the only reference.
         avatarIngredientId: 'img-1',
@@ -1728,6 +1729,9 @@ describe('PersonasService', () => {
 
     it('summarizes brand counts for shared characters', async () => {
       prisma.brand.count.mockResolvedValue(4);
+      prisma.brand.findMany.mockResolvedValue([
+        { id: ownedPersona.brandId, label: 'Podcast' },
+      ]);
 
       const docs = await service.withAvailabilitySummary(
         [
@@ -1755,7 +1759,11 @@ describe('PersonasService', () => {
         [true, 2],
         [false, 1],
       ]);
-      expect(docs[1]?.owningBrandName).toBe('Personal');
+      expect(docs.map((doc) => doc.owningBrandName)).toEqual([
+        'Podcast',
+        'Personal',
+        'Podcast',
+      ]);
       expect(prisma.brand.count).toHaveBeenCalledTimes(1);
     });
   });

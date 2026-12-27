@@ -106,8 +106,7 @@
     "slugPlaceholder": "brand-slug"
   },
   "characterMentions": {
-    "empty": "No characters found",
-    "sharedBadge": "Shared · {brand} · {count, plural, one {# brand} other {# brands}}"
+    "empty": "No characters found"
   },
   "outreachSequence": {
     "defaultLabel": "Outreach sequence",

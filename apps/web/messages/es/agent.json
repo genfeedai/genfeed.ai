@@ -106,8 +106,7 @@
     "slugPlaceholder": "slug-de-la-marca"
   },
   "characterMentions": {
-    "empty": "No se encontraron personajes",
-    "sharedBadge": "Compartido · {brand} · {count, plural, one {# marca} other {# marcas}}"
+    "empty": "No se encontraron personajes"
   },
   "outreachSequence": {
     "defaultLabel": "Secuencia de contacto",
