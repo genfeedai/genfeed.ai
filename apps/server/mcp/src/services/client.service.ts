@@ -180,6 +180,7 @@ export class ClientService {
     this.workspace = new WorkspaceClient(
       this.base,
       sharedLookups?.organizationLists,
+      sharedLookups?.threadOrganizations,
     );
     this.ads = new AdsClient(this.base);
     this.socialMessages = new SocialMessagesClient(this.base);
@@ -621,6 +622,11 @@ export class ClientService {
 
   createChat(): Promise<Record<string, unknown>> {
     return this.workspace.createChat();
+  }
+
+  /** The organization of the caller's own thread. */
+  getThreadOrganizationId(threadId: string): Promise<string> {
+    return this.workspace.getThreadOrganizationId(threadId);
   }
 
   sendChatMessage(threadId: string, message: string) {

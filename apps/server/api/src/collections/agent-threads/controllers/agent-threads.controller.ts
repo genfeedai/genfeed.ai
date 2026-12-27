@@ -34,6 +34,7 @@ import {
   PaginationQueryDto,
   resolvePageWindow,
 } from '@api/helpers/dto/pagination-query.dto';
+import { DesktopKeyActsIn } from '@api/helpers/guards/api-key/desktop-key-organization.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
@@ -102,7 +103,7 @@ export class AgentThreadsController {
     @Query('owner') owner?: string,
   ) {
     try {
-      const organizationId = this.resolveOrganizationId(user);
+      const organizationId = resolveAgentThreadOrganizationId(user);
       const dbUserId = await this.resolveDatabaseUserId(user);
       const listAccess = await this.agentThreadAccessService.resolveListAccess(
         buildAgentThreadActor(user, organizationId, dbUserId),
@@ -144,6 +145,7 @@ export class AgentThreadsController {
   }
 
   @Get(':threadId/messages')
+  @DesktopKeyActsIn('thread')
   @ApiOperation({ summary: 'Get messages for a thread' })
   async getMessages(
     @Req() req: Request,
@@ -197,7 +199,7 @@ export class AgentThreadsController {
   ) {
     try {
       const organizationId = resolveTenantReadScope({
-        organizationId: this.resolveOrganizationId(user),
+        organizationId: resolveAgentThreadOrganizationId(user),
         brandId: user.brandId,
       }).organizationId;
       const access = await this.assertThreadAccess(
@@ -236,7 +238,7 @@ export class AgentThreadsController {
   ) {
     try {
       const organizationId = resolveTenantReadScope({
-        organizationId: this.resolveOrganizationId(user),
+        organizationId: resolveAgentThreadOrganizationId(user),
         brandId: user.brandId,
       }).organizationId;
       const access = await this.assertThreadAccess(
@@ -261,6 +263,7 @@ export class AgentThreadsController {
 
   @TenantReadPolicy('selected')
   @Get(':threadId')
+  @DesktopKeyActsIn('thread')
   @ApiOperation({ summary: 'Get thread by ID' })
   async getThread(
     @Req() req: Request,
@@ -269,7 +272,7 @@ export class AgentThreadsController {
   ) {
     try {
       const organizationId = resolveTenantReadScope({
-        organizationId: this.resolveOrganizationId(user),
+        organizationId: resolveAgentThreadOrganizationId(user),
         brandId: user.brandId,
       }).organizationId;
       const access = await this.assertThreadAccess(
@@ -295,6 +298,7 @@ export class AgentThreadsController {
   }
 
   @Post()
+  @DesktopKeyActsIn('current')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   @ApiOperation({ summary: 'Create a new agent thread' })
@@ -304,7 +308,7 @@ export class AgentThreadsController {
     @CurrentUser() user: User,
   ) {
     try {
-      const organizationId = this.resolveOrganizationId(user);
+      const organizationId = resolveAgentThreadOrganizationId(user);
       const dbUserId = await this.resolveDatabaseUserId(user);
       const preparedScope = await this.agentScopeContextService.prepareForTurn({
         organizationId,
@@ -345,7 +349,7 @@ export class AgentThreadsController {
     @CurrentUser() user: User,
   ) {
     try {
-      const organizationId = this.resolveOrganizationId(user);
+      const organizationId = resolveAgentThreadOrganizationId(user);
       const userId = await this.resolveDatabaseUserId(user);
       const updated = await this.agentScopeContextService.mutateBrandScope({
         brandId: body.brandId,
@@ -391,7 +395,7 @@ export class AgentThreadsController {
         );
       }
 
-      const organizationId = this.resolveOrganizationId(user);
+      const organizationId = resolveAgentThreadOrganizationId(user);
       const dbUserId = await this.resolveDatabaseUserId(user);
       const brandId = body.brandId?.trim() ? body.brandId.trim() : undefined;
 
@@ -421,7 +425,7 @@ export class AgentThreadsController {
     @CurrentUser() user: User,
   ) {
     try {
-      const organizationId = this.resolveOrganizationId(user);
+      const organizationId = resolveAgentThreadOrganizationId(user);
       const userId = await this.resolveDatabaseUserId(user);
       const owned = await this.agentThreadsService.findOne({
         id: threadId,
@@ -459,10 +463,6 @@ export class AgentThreadsController {
     } catch (error: unknown) {
       return ErrorResponse.handle(error, this.loggerService, 'updateThread');
     }
-  }
-
-  private resolveOrganizationId(user: User): string {
-    return resolveAgentThreadOrganizationId(user);
   }
 
   private async assertThreadAccess(

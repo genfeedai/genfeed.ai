@@ -606,6 +606,42 @@ describe('DesktopCloudService agent threads', () => {
     ).toBe('child');
   });
 
+  it('names the organization of a new thread only when it is given one', async () => {
+    const organizations: Array<string | null> = [];
+    globalThis.fetch = (async (
+      _input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      organizations.push(
+        new Headers(init?.headers).get('x-genfeed-organization'),
+      );
+      return new Response(
+        JSON.stringify({
+          data: {
+            attributes: { runtimeKey: 'local/claude-cli' },
+            id: 'thread-1',
+          },
+        }),
+        { headers: { 'content-type': 'application/json' }, status: 200 },
+      );
+    }) as typeof fetch;
+    const service = new DesktopCloudService(environment, () => session);
+    const input = {
+      brandId: null,
+      runtimeKey: 'local/claude-cli',
+      source: 'desktop-cli',
+      title: 'Hooks',
+    } as const;
+
+    await service.createAgentThread(input);
+    await service.createAgentThread({
+      ...input,
+      organizationId: 'org-of-parent',
+    });
+
+    expect(organizations).toEqual([null, 'org-of-parent']);
+  });
+
   it('creates CLI runtime threads and appends external turns', async () => {
     const requests: Array<{ body?: unknown; method?: string; url: string }> =
       [];

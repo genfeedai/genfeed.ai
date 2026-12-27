@@ -689,6 +689,11 @@ export interface IDesktopCliAgentTurnRequest {
   runtimeKey: AgentExternalRuntimeKey;
   /** Optional dedicated content specialist role steering this local turn. */
   specialistRole?: ContentSpecialistRole | null;
+  /**
+   * The thread that asked for this turn. A thread created for the turn goes in
+   * the same organization, wherever the member has switched to since.
+   */
+  parentThreadId?: string | null;
   /** Existing Genfeed thread; omitted to create one for this runtime. */
   threadId?: string | null;
   /** Renderer-generated id used to correlate streamed events. */

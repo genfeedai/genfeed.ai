@@ -64,6 +64,7 @@ import {
 import { unavailableInConnectorMessage } from '@mcp/services/mcp-connector-message.util';
 import { firstPaymentRefusal } from '@mcp/services/mcp-first-payment-refusal.util';
 import type { McpLocalTurn } from '@mcp/services/mcp-local-turn.util';
+import { runInLocalTurnOrganization } from '@mcp/services/mcp-local-turn-organization.util';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
 import { runInNamedOrganization } from '@mcp/services/mcp-organization-call.util';
 import {
@@ -336,17 +337,34 @@ export class ToolRegistryService implements OnModuleInit {
   /**
    * A call names its organization (see requested-organization.util). On a
    * connection that covers several organizations a call that names none is
-   * refused with the list, never answered from a default.
+   * refused with the list, never answered from a default. The call of a local
+   * CLI turn runs in the organization of its thread.
    */
-  handleToolCall(params: ToolCallParams) {
-    return runInNamedOrganization(
-      {
-        canSwitchOrganizations: this.requestCanSwitchOrganizations,
-        client: this.clientService,
-        logger: this.logger,
-      },
-      params,
-      (args) => this.runToolCall({ ...params, arguments: args }),
+  async handleToolCall(params: ToolCallParams) {
+    try {
+      return await this.inThreadOrganization(() =>
+        runInNamedOrganization(
+          {
+            canSwitchOrganizations: this.requestCanSwitchOrganizations,
+            client: this.clientService,
+            logger: this.logger,
+          },
+          params,
+          (args) => this.runToolCall({ ...params, arguments: args }),
+        ),
+      );
+    } catch (error: unknown) {
+      this.logger.warn('MCP tool call stopped before its thread was opened');
+      return mcpToolFailureResult(error);
+    }
+  }
+
+  /** A connection that covers several organizations names one on each call. */
+  private inThreadOrganization<T>(work: () => Promise<T>): Promise<T> {
+    return runInLocalTurnOrganization(
+      this.clientService,
+      this.requestCanSwitchOrganizations ? undefined : this.localTurn,
+      work,
     );
   }
 
@@ -825,7 +843,13 @@ export class ToolRegistryService implements OnModuleInit {
     } as T;
   }
 
-  async handleResourceRead(params: ResourceReadParams) {
+  handleResourceRead(params: ResourceReadParams) {
+    return isContentCardsUri(params.uri)
+      ? this.readResource(params)
+      : this.inThreadOrganization(() => this.readResource(params));
+  }
+
+  private async readResource(params: ResourceReadParams) {
     const { uri } = params;
 
     this.logger.debug(`Reading resource: ${uri}`);

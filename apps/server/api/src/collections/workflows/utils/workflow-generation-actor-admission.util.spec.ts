@@ -1,3 +1,4 @@
+import { organizationIssuerLookup } from '@api/authorization/brand-access/actor-api-key.fixture';
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import {
   assertWorkflowGenerationActorAdmission,
@@ -47,14 +48,14 @@ function fixture() {
     },
   };
   const access = { assert: vi.fn().mockResolvedValue(undefined) };
+  const findKey = vi.fn().mockResolvedValue({ scopes: ['videos:create'] });
   const prisma = {
-    apiKey: {
-      findFirst: vi.fn().mockResolvedValue({ scopes: ['videos:create'] }),
-    },
+    organization: { findFirst: organizationIssuerLookup(findKey, 'org') },
   };
   return {
     source,
     access,
+    findKey,
     prisma,
     run: () =>
       assertWorkflowGenerationActorAdmission(
@@ -68,14 +69,17 @@ describe('workflow generation actor boundary', () => {
   it('refreshes the exact actor key and destination brand grant', async () => {
     const f = fixture();
     await f.run();
-    expect(f.prisma.apiKey.findFirst).toHaveBeenCalledWith(
+    expect(f.findKey).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({
-          id: 'key',
-          organizationId: 'org',
-          userId: 'actor',
-          isRevoked: false,
-        }),
+        where: {
+          apiKeys: {
+            some: expect.objectContaining({
+              id: 'key',
+              userId: 'actor',
+              isRevoked: false,
+            }),
+          },
+        },
       }),
     );
     expect(f.access.assert).toHaveBeenCalledWith(
@@ -87,14 +91,33 @@ describe('workflow generation actor boundary', () => {
       'brand',
     );
   });
+  it.each([
+    ['a Desktop sign-in', 'desktop-session', true],
+    ['an ordinary key', 'custom', false],
+  ])(
+    'for %s issued by another organization of its owner, admits: %s',
+    async (_name, kind, isAdmitted) => {
+      const f = fixture();
+      f.findKey.mockResolvedValue({
+        issuedOrganizationId: 'org-home',
+        metadata: { kind },
+        scopes: ['videos:create'],
+      });
+      if (isAdmitted) {
+        await f.run();
+        expect(f.access.assert).toHaveBeenCalled();
+      } else {
+        await expect(f.run()).rejects.toThrow('key permission');
+      }
+    },
+  );
   it.each(['revoked', 'reduced', 'missing-snapshot', 'newly-widened'])(
     'denies %s before media preparation',
     async (kind) => {
       const f = fixture();
-      if (kind === 'revoked')
-        f.prisma.apiKey.findFirst.mockResolvedValue(null as never);
+      if (kind === 'revoked') f.findKey.mockResolvedValue(null as never);
       if (kind === 'reduced')
-        f.prisma.apiKey.findFirst.mockResolvedValue({
+        f.findKey.mockResolvedValue({
           scopes: ['videos:read'],
         });
       if (kind === 'missing-snapshot' || kind === 'newly-widened')
@@ -111,14 +134,14 @@ describe('workflow generation actor boundary', () => {
         actionId,
         parameters: { brandId: 'brand' },
       };
-      f.prisma.apiKey.findFirst.mockResolvedValue({
+      f.findKey.mockResolvedValue({
         scopes: ['images:create'],
       });
 
       await expect(f.run()).rejects.toThrow('key permission');
       expect(f.access.assert).not.toHaveBeenCalled();
 
-      f.prisma.apiKey.findFirst.mockResolvedValue({
+      f.findKey.mockResolvedValue({
         scopes: ['videos:create'],
       });
       await f.run();
