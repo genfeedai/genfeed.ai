@@ -3,6 +3,7 @@ import { InspectCharacterImageDto } from '@api/collections/personas/dto/inspect-
 import { CharacterImageInspectionService } from '@api/collections/personas/services/character-image-inspection.service';
 import type { RequestWithContext } from '@api/common/middleware/request-context.middleware';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -19,6 +20,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
+@AssignedBrandsOnly('content')
 @Controller('personas/inspect-image')
 @UseGuards(RolesGuard)
 export class CharacterImageInspectionController {

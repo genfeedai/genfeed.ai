@@ -394,6 +394,7 @@ export class PersonasService extends BaseService<
       const referenceIngredientIds = orderedReferenceIdsFromRow(row);
       return [
         {
+          availabilityMode: row.availabilityMode as PersonaAvailabilityMode,
           availableBrandCount:
             row.availabilityMode === PersonaAvailabilityMode.ALL_BRANDS
               ? organizationBrandCount

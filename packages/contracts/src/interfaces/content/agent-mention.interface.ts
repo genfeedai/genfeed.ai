@@ -1,3 +1,5 @@
+import type { PersonaAvailabilityMode } from '../../enums/persona.enum';
+
 export interface AgentBrandMentionItem {
   brandName: string;
   brandSlug: string;
@@ -21,6 +23,7 @@ export interface AgentContentMentionItem {
 }
 
 export interface AgentCharacterMentionItem {
+  availabilityMode?: PersonaAvailabilityMode;
   availableBrandCount?: number;
   /** Primary reference image (position 0 of `referenceIngredientIds`). */
   avatarIngredientId?: string | null;
