@@ -36,7 +36,10 @@ const readyClip: HandoffClip = {
  * Every collaborator touch lands in `touched`, in order; created editor
  * projects, Library links and system workflow runs are kept as rows.
  */
-function createHarness(clip: HandoffClip = readyClip) {
+function createHarness(
+  clip: HandoffClip = readyClip,
+  project: { brandId?: string } = {},
+) {
   const actions = new Map<string, SystemWorkflowActionExecutor>();
   const touched: string[] = [];
   const editorProjects: Record<string, unknown>[] = [];
@@ -69,7 +72,7 @@ function createHarness(clip: HandoffClip = readyClip) {
   const clipperProjects = {
     findOne: async () => {
       touched.push('projects.findOne');
-      return { id: 'project-1' };
+      return { ...project, id: 'project-1' };
     },
     reconcileTerminalState: async () => ({ id: 'project-1' }),
   };
@@ -188,6 +191,20 @@ describe('ClipperHandoffWorkflowService', () => {
     expect(editorProjects).toEqual([
       expect.objectContaining({ organizationId: 'org-1', userId: 'user-1' }),
     ]);
+  });
+
+  it.each([
+    ['the brand of the clip', { brandId: 'clip-brand' }, 'clip-brand'],
+    ['the open brand when the clip has none', {}, 'open-brand'],
+  ])('puts the edit in %s', async (_case, project, brandId) => {
+    const { action, editorProjects } = createHarness(readyClip, project);
+
+    await action('clipper.handoff.create-editor')({
+      ...actionRequest,
+      input: { ...actionRequest.input, brandId: 'open-brand' },
+    });
+
+    expect(editorProjects).toEqual([expect.objectContaining({ brandId })]);
   });
 
   it('builds the publish handoff only inside the publish action', async () => {

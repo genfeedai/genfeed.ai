@@ -123,6 +123,17 @@ describe('AgentAdsResearchToolHandler CTA hrefs', () => {
       expect(adsResearchService.listAds).toHaveBeenCalledTimes(2);
     });
 
+    it('refuses a named brand it cannot find instead of searching without it', async () => {
+      const { adsResearchService, handler } = createHandler({
+        listAds: vi.fn().mockResolvedValue(response(['ad-1'])),
+      });
+
+      await expect(
+        handler.listAdsResearch({ brandId: 'brand-gone' }, BRANDED_CONTEXT),
+      ).rejects.toThrow('Brand was not found in this organization.');
+      expect(adsResearchService.listAds).not.toHaveBeenCalled();
+    });
+
     it('keeps the industry filter when it matches', async () => {
       const { adsResearchService, handler } = createHandler({
         listAds: vi.fn().mockResolvedValue(response(['ad-1'])),
