@@ -566,6 +566,13 @@ describe('DiscordBotManager', () => {
   });
 
   describe('sendToChannel', () => {
+    const launch = {
+      channelId: 'channel-1',
+      message: 'Launch day',
+      orgId: 'org-789',
+      requestId: 'req-1',
+    };
+
     function textChannel(guildId: string, sent: string[]) {
       return Object.assign(Object.create(BaseGuildTextChannel.prototype), {
         guildId,
@@ -586,9 +593,10 @@ describe('DiscordBotManager', () => {
       mockClient.channels.fetch.mockResolvedValue(textChannel('guild-1', sent));
       await service.addIntegration(mockIntegration);
 
-      expect(
-        await service.sendToChannel('org-789', 'channel-1', 'Launch day'),
-      ).toBe('https://discord.com/channels/guild-1/channel-1/message-1');
+      expect(await service.sendToChannel(launch)).toEqual({
+        messageUrl: 'https://discord.com/channels/guild-1/channel-1/message-1',
+        status: 'delivered',
+      });
       expect(sent).toEqual(['Launch day']);
     });
 
@@ -603,9 +611,33 @@ describe('DiscordBotManager', () => {
         id: 'discord-integration-2',
       });
 
-      expect(
-        await service.sendToChannel('org-789', 'channel-1', 'Launch day'),
-      ).toBe('https://discord.com/channels/guild-2/channel-1/message-1');
+      expect(await service.sendToChannel(launch)).toEqual({
+        messageUrl: 'https://discord.com/channels/guild-2/channel-1/message-1',
+        status: 'delivered',
+      });
+      expect(sent).toEqual(['Launch day']);
+    });
+
+    it('does not try the next bot when the first may already have posted', async () => {
+      const sent: string[] = [];
+      const slow = textChannel('guild-1', sent);
+      slow.send = async ({ content }: { content: string }) => {
+        sent.push(content);
+        throw new Error('The operation was aborted');
+      };
+      mockClient.channels.fetch
+        .mockResolvedValueOnce(slow)
+        .mockResolvedValueOnce(textChannel('guild-1', sent));
+      await service.addIntegration(mockIntegration);
+      await service.addIntegration({
+        ...mockIntegration,
+        id: 'discord-integration-2',
+      });
+
+      expect(await service.sendToChannel(launch)).toEqual({
+        reason: 'The operation was aborted',
+        status: 'unknown',
+      });
       expect(sent).toEqual(['Launch day']);
     });
 
@@ -615,8 +647,11 @@ describe('DiscordBotManager', () => {
       await service.addIntegration(mockIntegration);
 
       expect(
-        await service.sendToChannel('org-other', 'channel-1', 'Launch day'),
-      ).toBeNull();
+        await service.sendToChannel({ ...launch, orgId: 'org-other' }),
+      ).toEqual({
+        reason: 'No active bot found for orgId: org-other',
+        status: 'failed',
+      });
       expect(sent).toEqual([]);
     });
   });

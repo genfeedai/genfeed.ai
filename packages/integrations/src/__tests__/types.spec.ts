@@ -27,6 +27,9 @@ describe('Integration Common Types', () => {
       expect(REDIS_EVENTS.INTEGRATION_CREATED).toBe('integration:created');
       expect(REDIS_EVENTS.INTEGRATION_UPDATED).toBe('integration:updated');
       expect(REDIS_EVENTS.INTEGRATION_DELETED).toBe('integration:deleted');
+      expect(REDIS_EVENTS.DISCORD_SEND_TO_CHANNEL_RESULT).toBe(
+        'discord:send-to-channel:result',
+      );
     });
   });
 });
