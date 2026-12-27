@@ -39,7 +39,7 @@ test('shows a long post title on desktop and phone', async ({
   await page.screenshot({ path: testInfo.outputPath('post.png') });
   await current.hover();
   await expect(page.getByRole('tooltip', { name: label })).toBeVisible();
-  await page.mouse.move(0, 0);
+  await page.mouse.move(340, 360, { steps: 20 });
   await expect(page.getByRole('tooltip', { name: label })).toBeHidden();
   await page.setViewportSize({ width: 390, height: 844 });
 
