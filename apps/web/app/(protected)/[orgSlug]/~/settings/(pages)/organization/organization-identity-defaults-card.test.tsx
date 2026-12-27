@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   ],
   brandSlug: 'brand-one',
   getOrganizationsService: vi.fn(),
+  hasNoAssignedBrand: false,
   isLoadingAvatars: false,
   isLoadingCatalog: false,
   loggerError: vi.fn(),
@@ -59,6 +60,11 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
     organizationId: mocks.organizationId,
   }),
 }));
+
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useHasNoAssignedBrand: () => mocks.hasNoAssignedBrand }),
+);
 
 vi.mock('@helpers/voice/default-voice-ref.helper', () => ({
   buildDefaultVoiceRefFromVoice: (
@@ -247,6 +253,7 @@ describe('OrganizationIdentityDefaultsCard', () => {
       },
     ];
     mocks.brandSlug = 'brand-one';
+    mocks.hasNoAssignedBrand = false;
     mocks.isLoadingAvatars = false;
     mocks.isLoadingCatalog = false;
     mocks.organizationId = 'org-1';
@@ -301,6 +308,35 @@ describe('OrganizationIdentityDefaultsCard', () => {
       screen.getByRole('button', { name: 'Browse Voice Library' }),
     );
     expect(mocks.push).toHaveBeenCalledWith('/org/brand/library/voices');
+  });
+
+  it('tells a member without a brand to ask for one and requests no list', async () => {
+    const fetchAvatarPage = vi.fn().mockRejectedValue(new Error('refused'));
+    const fetchVoices = vi.fn().mockRejectedValue(new Error('refused'));
+    mocks.hasNoAssignedBrand = true;
+    mocks.getOrganizationsService.mockResolvedValue({
+      fetchAvatarPage,
+      fetchVoices,
+    });
+    render(<OrganizationIdentityDefaultsCard />, {
+      wrapper: queryClientWrapper(),
+    });
+
+    expect(screen.getByText('Organization Identity')).toBeInTheDocument();
+    expect(
+      await screen.findByText('No brand is assigned to you'),
+    ).toBeInTheDocument();
+    // The small notice: the page-size one is taller than the card it replaces.
+    expect(
+      screen.getByTestId('org-identity-defaults-card').querySelector('svg'),
+    ).toHaveClass('size-6');
+    expect(screen.queryByText(/could not be loaded/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Save Organization Identity' }),
+    ).not.toBeInTheDocument();
+    expect(fetchAvatarPage).not.toHaveBeenCalled();
+    expect(fetchVoices).not.toHaveBeenCalled();
   });
 
   it('reads an unnamed default avatar as untitled, not as missing', () => {

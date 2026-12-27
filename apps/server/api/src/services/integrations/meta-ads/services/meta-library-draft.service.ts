@@ -4,6 +4,11 @@ import type { AdsGatewayRequestContextService } from '@api/services/ads-gateway/
 import type { MetaLibraryDraftDto } from '@api/services/ads-gateway/dto/meta-library-draft.dto';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
+import {
+  listMetaDraftAds,
+  META_DRAFT_MAX_ADS,
+  META_DRAFT_TIME_LIMIT_STEP,
+} from '@genfeedai/contracts/constants/meta-draft-ads.constant';
 import type {
   MetaDraftDefaults,
   MetaDraftDelivery,
@@ -37,6 +42,11 @@ type Progress = {
   adIds: string[];
   media: ({ imageHash: string } | { videoId: string })[];
 };
+/**
+ * After this no further ad is started, so an answer comes back before the
+ * connection times out. The caller sends the same request again for the rest.
+ */
+const TIME_LIMIT_MS = 20_000;
 const ACCOUNT = /^act_[0-9]+$/;
 const COUNTRY = /^[A-Z]{2}$/;
 
@@ -68,9 +78,56 @@ function draftResult(progress: Progress, requestId: string, account: string) {
   });
 }
 
+/**
+ * Claims each external write durably. A crash or uncertain reply leaves the
+ * claim in place: never issue a second create to discover whether the first
+ * succeeded. `position` names the step a failure stopped at.
+ */
+function claimWrites(
+  progress: Progress,
+  save: () => Promise<void>,
+  position: { step: string },
+) {
+  return async <T>(
+    label: string,
+    run: () => Promise<T>,
+    apply: (value: T) => void,
+  ) => {
+    position.step = label;
+    progress.pending = label;
+    await save();
+    try {
+      const value = await run();
+      apply(value);
+    } catch (error: unknown) {
+      if (
+        isAxiosError(error) &&
+        [400, 401, 403, 404, 422, 429].includes(error.response?.status ?? 0)
+      ) {
+        delete progress.pending;
+        await save();
+      }
+      throw error;
+    }
+    delete progress.pending;
+    try {
+      await save();
+    } catch (error: unknown) {
+      progress.pending = label;
+      throw error;
+    }
+  };
+}
+
 @Traced()
 @Injectable()
 export class MetaLibraryDraftService {
+  /**
+   * Longer than one request works, as its last video upload may be slow, and
+   * shorter than the 180 seconds its callers wait.
+   */
+  static readonly REQUEST_TIMEOUT_MS = 170_000;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly meta: MetaAdsService,
@@ -90,57 +147,21 @@ export class MetaLibraryDraftService {
     input: MetaLibraryDraftDto,
   ): Promise<MetaLibraryDraftResult> {
     const { accessToken: token } = ctx;
-    const {
-      adAccountId: account,
-      assetIds,
-      name,
-      linkUrl,
-      headline,
-      body,
-    } = input;
+    const { adAccountId: account, name, linkUrl } = input;
+    const startedAt = Date.now();
     const specialAdCategories = declaredSpecialAdCategories(
       input.specialAdCategories,
     );
     if (input.delivery)
       assertMetaDraftAges(input.delivery, input.specialAdCategories);
     checkUrl(linkUrl);
-    const assets = await this.readAssets(ctx, assetIds);
+    const ads = await this.readAds(ctx, input);
     const { progress, save } = await this.open(ctx, input);
     const result = draftResult(progress, input.requestId, account);
     if (progress.pending) return result('review_required', progress.pending);
-    if (progress.adIds.length === assetIds.length) return result('complete');
-    let step = 'account';
-    // Claim each external write durably. A crash or uncertain reply leaves the claim
-    // in place. Never issue a second create to discover whether the first succeeded.
-    const perform = async <T>(
-      label: string,
-      run: () => Promise<T>,
-      apply: (value: T) => void,
-    ) => {
-      step = label;
-      progress.pending = label;
-      await save();
-      try {
-        const value = await run();
-        apply(value);
-      } catch (error: unknown) {
-        if (
-          isAxiosError(error) &&
-          [400, 401, 403, 404, 422, 429].includes(error.response?.status ?? 0)
-        ) {
-          delete progress.pending;
-          await save();
-        }
-        throw error;
-      }
-      delete progress.pending;
-      try {
-        await save();
-      } catch (error: unknown) {
-        progress.pending = label;
-        throw error;
-      }
-    };
+    if (progress.adIds.length === ads.length) return result('complete');
+    const position = { step: 'account' };
+    const perform = claimWrites(progress, save, position);
     try {
       const { countries, dailyBudget, ageMin, ageMax } = await this.delivery(
         token,
@@ -181,30 +202,35 @@ export class MetaLibraryDraftService {
         );
       }
       const adSetId = this.id(progress.adSetId);
-      for (let i = progress.adIds.length; i < assets.length; i++) {
-        const asset = assets[i];
-        const adName = `${name} (${i + 1})`;
-        if (!progress.media[i]) {
+      const firstAd = progress.adIds.length;
+      for (let i = firstAd; i < ads.length; i++) {
+        // Always at least one ad, so that every request gets further.
+        if (i > firstAd && Date.now() - startedAt > TIME_LIMIT_MS)
+          return result('partial', META_DRAFT_TIME_LIMIT_STEP);
+        const { media: asset, mediaIndex, name: adName, ...copy } = ads[i];
+        if (!progress.media[mediaIndex]) {
           if (asset.isVideo) {
             await perform(
-              `video-${i}`,
+              `video-${mediaIndex}`,
               () => this.meta.uploadAdVideo(token, account, asset.url, adName),
               (video) => {
-                progress.media[i] = { videoId: this.id(video.videoId) };
+                progress.media[mediaIndex] = {
+                  videoId: this.id(video.videoId),
+                };
               },
             );
           } else {
             await perform(
-              `image-${i}`,
+              `image-${mediaIndex}`,
               () => this.meta.uploadAdImage(token, account, asset.url),
               (image) => {
-                progress.media[i] = { imageHash: this.id(image.hash) };
+                progress.media[mediaIndex] = { imageHash: this.id(image.hash) };
               },
             );
           }
         }
-        const media = progress.media[i];
-        step = `thumbnail-${i}`;
+        const media = progress.media[mediaIndex];
+        position.step = `thumbnail-${i}`;
         const thumbnailUrl =
           'videoId' in media
             ? await this.meta.getAdVideoThumbnailUrl(token, media.videoId)
@@ -219,8 +245,8 @@ export class MetaLibraryDraftService {
                 ...media,
                 thumbnailUrl,
                 pageId: ctx.pageId,
-                body,
-                title: headline,
+                body: copy.body,
+                title: copy.headline,
                 linkUrl,
                 callToAction: 'LEARN_MORE',
               },
@@ -230,9 +256,12 @@ export class MetaLibraryDraftService {
       }
       return result('complete');
     } catch (error: unknown) {
-      if (step === 'account' && error instanceof BadRequestException)
+      if (position.step === 'account' && error instanceof BadRequestException)
         throw error;
-      return result(progress.pending ? 'review_required' : 'partial', step);
+      return result(
+        progress.pending ? 'review_required' : 'partial',
+        position.step,
+      );
     }
   }
 
@@ -262,6 +291,34 @@ export class MetaLibraryDraftService {
   private id(value: string | undefined) {
     if (!value) throw new Error('Missing Meta reference.');
     return value;
+  }
+
+  /** Every combination of asset, headline and text, within the limit. */
+  private async readAds(
+    ctx: Context,
+    {
+      assetIds,
+      body,
+      extraBodies,
+      extraHeadlines,
+      headline,
+      name,
+    }: MetaLibraryDraftDto,
+  ) {
+    const headlines = [headline, ...(extraHeadlines ?? [])];
+    const bodies = [body, ...(extraBodies ?? [])];
+    for (const texts of [headlines, bodies])
+      if (new Set(texts.map((text) => text.trim())).size < texts.length)
+        throw new BadRequestException(
+          'Each headline and each text can be used only once.',
+        );
+    const count = assetIds.length * headlines.length * bodies.length;
+    if (count > META_DRAFT_MAX_ADS)
+      throw new BadRequestException(
+        `One request makes at most ${META_DRAFT_MAX_ADS} ads; this one would make ${count}.`,
+      );
+    const assets = await this.readAssets(ctx, assetIds);
+    return listMetaDraftAds(name, assets, headlines, bodies);
   }
 
   private async readAssets(ctx: Context, assetIds: string[]) {
@@ -310,6 +367,8 @@ export class MetaLibraryDraftService {
       linkUrl,
       specialAdCategories,
       delivery,
+      extraHeadlines,
+      extraBodies,
     } = input;
     const id = digest([
       'meta-library-draft',
@@ -334,6 +393,9 @@ export class MetaLibraryDraftService {
             delivery.ageMin,
             delivery.ageMax,
           ]
+        : []),
+      ...(extraHeadlines || extraBodies
+        ? [{ extraBodies, extraHeadlines }]
         : []),
     ]);
     const where = scopedWhere(organizationId, { id, brandId, credentialId });

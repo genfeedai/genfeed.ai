@@ -1,21 +1,27 @@
-import type {
-  AdsEntityResultsParams,
-  AdsInsightsParams,
+import {
+  type AdsEntityResultsParams,
+  type AdsInsightsParams,
   AdsPlatform,
-  AdsUpdateResult,
-  UnifiedAd,
-  UnifiedAdAccount,
-  UnifiedAdSet,
-  UnifiedCampaign,
-  UnifiedEntityResults,
-  UnifiedInsights,
-  UpdateAdInput,
-  UpdateAdSetInput,
-  UpdateCampaignInput,
+  type AdsUpdateResult,
+  type MetaDraftDefaults,
+  type MetaLibraryDraftInput,
+  type MetaLibraryDraftResult,
+  type UnifiedAd,
+  type UnifiedAdAccount,
+  type UnifiedAdSet,
+  type UnifiedCampaign,
+  type UnifiedEntityResults,
+  type UnifiedInsights,
+  type UpdateAdInput,
+  type UpdateAdSetInput,
+  type UpdateCampaignInput,
 } from '@genfeedai/contracts/interfaces';
 import type { AdsAccountScope } from '@services/ads/ads-gateway.types';
 import { EnvironmentService } from '@services/core/environment.service';
 import { HTTPBaseService } from '@services/core/interceptor.service';
+
+/** Meta takes each image and video in turn, so ten of them take a while. */
+const CREATE_DRAFT_TIMEOUT_MS = 180_000;
 
 /** The ad accounts people already run, read and changed live on the ad platform. */
 export class AdsGatewayService extends HTTPBaseService {
@@ -45,9 +51,10 @@ export class AdsGatewayService extends HTTPBaseService {
     return this.read(platform, 'campaigns', account, signal);
   }
 
+  /** The ad sets of one campaign, or on Meta of the whole account. */
   listAdSets(
     { platform, ...account }: AdsAccountScope,
-    campaignId: string,
+    campaignId: string | undefined,
     signal?: AbortSignal,
   ): Promise<UnifiedAdSet[]> {
     return this.read(platform, 'adsets', { ...account, campaignId }, signal);
@@ -101,6 +108,30 @@ export class AdsGatewayService extends HTTPBaseService {
       { ...account, ...params, ...timeRange },
       signal,
     );
+  }
+
+  /** What a new Meta ad in this account starts from. */
+  getMetaDraftDefaults(
+    { adAccountId, credentialId }: AdsAccountScope,
+    signal?: AbortSignal,
+  ): Promise<MetaDraftDefaults> {
+    return this.read(
+      AdsPlatform.META,
+      'library-drafts/defaults',
+      { adAccountId, credentialId },
+      signal,
+    );
+  }
+
+  /** Creates everything paused. The same `requestId` resumes, never repeats. */
+  createMetaDraft(
+    input: MetaLibraryDraftInput,
+  ): Promise<MetaLibraryDraftResult> {
+    return this.instance
+      .post<MetaLibraryDraftResult>('/meta/library-drafts', input, {
+        timeout: CREATE_DRAFT_TIMEOUT_MS,
+      })
+      .then((response) => response.data);
   }
 
   updateCampaign(

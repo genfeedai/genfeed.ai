@@ -5,6 +5,7 @@ import { SourcePostLibraryService } from '@api/collections/source-posts/services
 import { SourcePostsService } from '@api/collections/source-posts/services/source-posts.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BrandScopeQueryDto } from '@api/helpers/dto/brand-scope-query.dto';
@@ -32,6 +33,7 @@ import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
 @ApiTags('Source Posts')
+@AssignedBrandsOnly('content')
 @Controller('source-posts')
 @UseGuards(RolesGuard)
 @OrganizationModule('discovery')

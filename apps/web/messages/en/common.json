@@ -505,6 +505,10 @@
       "title": "Start from a template"
     }
   },
+  "noAssignedBrand": {
+    "description": "Ask an owner or admin of this organization to give you access to one.",
+    "title": "No brand is assigned to you"
+  },
   "brandRequired": {
     "description": "Pick one in the top bar to continue.",
     "loading": "Loading the selected brand…",
@@ -2106,6 +2110,7 @@
     "calendar": "Calendar",
     "campaigns": "Campaigns",
     "creatives": "Creatives",
+    "recommendations": "Recommendations",
     "affiliates": "Affiliates",
     "agentSettings": "Agent settings",
     "brandKit": "Brand Kit",

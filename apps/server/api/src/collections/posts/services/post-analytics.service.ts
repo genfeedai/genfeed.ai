@@ -267,6 +267,7 @@ export class PostAnalyticsService extends BaseService<
             refreshBucket: bucket,
           },
           source: 'content-learning-analytics',
+          canStandInForOwner: true,
         },
         'learning-materialize-' +
           learningHash([

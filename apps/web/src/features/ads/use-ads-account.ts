@@ -1,8 +1,8 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import type { ICredential } from '@genfeedai/contracts/interfaces';
+import type { AdsPlatform, ICredential } from '@genfeedai/contracts/interfaces';
 import type { AdsAccountScope } from '@services/ads/ads-gateway.types';
 import {
-  getAdsLogins,
+  getAdsConnections,
   getCredentialAdsPlatform,
   pickAdAccount,
   pickAdsLogin,
@@ -27,22 +27,29 @@ export function useAdsLogins(): AdsLogins {
     selectedBrand,
   } = useBrand();
   const areLoginsReady = isReady && isBrandScopeResolved && !credentialsLoading;
+  // The brand context's own `credentials` leaves out ads-only logins.
+  const connections = areLoginsReady
+    ? getAdsConnections(selectedBrand?.credentials ?? [])
+    : NO_LOGINS;
   return {
     areLoginsReady,
+    connections,
     hasCredentialsError: Boolean(credentialsError),
-    // The brand context's own `credentials` leaves out ads-only logins.
-    logins: areLoginsReady
-      ? getAdsLogins(selectedBrand?.credentials ?? [])
-      : NO_LOGINS,
+    logins: connections.filter(({ isConnected }) => isConnected),
     refreshBrands,
   };
 }
 
+/** The chosen login and ad account, of one platform when `only` names it. */
 export function useAdsAccount(
   location: AdsManagerLocation,
+  only?: AdsPlatform,
 ): AdsAccountSelection {
   const adsLogins = useAdsLogins();
-  const login = pickAdsLogin(adsLogins.logins, location.credential);
+  const logins = only
+    ? adsLogins.logins.filter((item) => getCredentialAdsPlatform(item) === only)
+    : adsLogins.logins;
+  const login = pickAdsLogin(logins, location.credential);
   const platform = login ? getCredentialAdsPlatform(login) : undefined;
   const accounts = useAdAccounts(login, platform);
   const account = pickAdAccount(accounts.data ?? [], location.account);
@@ -58,5 +65,5 @@ export function useAdsAccount(
         }
       : undefined;
 
-  return { ...adsLogins, account, accounts, login, platform, scope };
+  return { ...adsLogins, logins, account, accounts, login, platform, scope };
 }

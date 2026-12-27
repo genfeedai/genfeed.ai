@@ -467,6 +467,7 @@ export class WorkflowExecutionProgressService {
   @Traced()
   async emitEvent(
     workflow: WorkflowEventScope,
+    startedBy: string,
     event: string,
     data: Record<string, unknown>,
   ): Promise<void> {
@@ -477,7 +478,7 @@ export class WorkflowExecutionProgressService {
       await this.websocketService.emit(
         `workflow:${workflowId}:${event}`,
         { workflowId, ...data },
-        { brandId, organizationId },
+        { brandId, organizationId, startedBy },
       );
     } catch {
       // Ignore websocket errors.

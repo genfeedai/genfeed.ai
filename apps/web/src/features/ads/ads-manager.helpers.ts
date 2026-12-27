@@ -137,10 +137,10 @@ export function getCredentialAdsPlatform(
   return CREDENTIAL_TO_ADS_PLATFORM[String(credential.platform).toLowerCase()];
 }
 
-export function getAdsLogins(credentials: ICredential[]): ICredential[] {
+/** Every ad login of the brand, also the ones that must be connected again. */
+export function getAdsConnections(credentials: ICredential[]): ICredential[] {
   return credentials.filter(
     (credential) =>
-      credential.isConnected &&
       !credential.isDeleted &&
       getCredentialAdsPlatform(credential) !== undefined,
   );
@@ -176,6 +176,10 @@ export function canEditLevel(
   return platform === AdsPlatform.META || level === 'campaign';
 }
 
+export function isActiveAdAccount(status: string): boolean {
+  return ACTIVE_ACCOUNT_STATUSES.has(status.toUpperCase());
+}
+
 /** The chosen ad account, else the first in good standing. */
 export function pickAdAccount(
   accounts: UnifiedAdAccount[],
@@ -183,14 +187,12 @@ export function pickAdAccount(
 ): UnifiedAdAccount | undefined {
   return (
     accounts.find((account) => account.id === chosenId) ??
-    accounts.find((account) =>
-      ACTIVE_ACCOUNT_STATUSES.has(account.status.toUpperCase()),
-    ) ??
+    accounts.find((account) => isActiveAdAccount(account.status)) ??
     accounts[0]
   );
 }
 
-function isActiveStatus(status: string): boolean {
+export function isActiveStatus(status: string): boolean {
   return ACTIVE_STATUSES.has(status.toUpperCase());
 }
 

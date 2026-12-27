@@ -7,7 +7,6 @@
 export const WORKFLOW_PICTURE_SIZES: Readonly<
   Record<string, readonly [width: number, height: number]>
 > = {
-  'ad-optimization': [1200, 900],
   'ad-remix-review': [1122, 1402],
   'ad-sync-google': [1200, 900],
   'ad-sync-meta': [1200, 900],

@@ -385,6 +385,7 @@
     "calendar": "Calendrier",
     "campaigns": "Campagnes",
     "creatives": "Créations",
+    "recommendations": "Recommandations",
     "affiliates": "Affiliés",
     "agentSettings": "Paramètres de l’agent",
     "brandKit": "Kit de marque",
@@ -1207,6 +1208,10 @@
       "selectionRequired": "Sélectionnez au moins un agent pour un Programme vierge.",
       "title": "Partir d'un modèle"
     }
+  },
+  "noAssignedBrand": {
+    "description": "Demandez à un propriétaire ou à un administrateur de cette organisation de vous donner accès à une marque.",
+    "title": "Aucune marque ne vous est attribuée"
   },
   "brandRequired": {
     "description": "Choisissez-en une dans la barre du haut pour continuer.",

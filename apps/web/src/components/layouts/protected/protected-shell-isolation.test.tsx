@@ -86,6 +86,11 @@ vi.mock('@genfeedai/agent', () => ({
   useAgentPageContext: vi.fn(),
 }));
 
+vi.mock(
+  '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand',
+  () => ({ useHasNoAssignedBrand: () => false }),
+);
+
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({
     brandId: 'brand-123',

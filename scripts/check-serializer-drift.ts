@@ -839,11 +839,7 @@ const ANALYTICS_MODEL_REASON =
  * or the schema disappears.
  */
 export const INTENTIONALLY_UNSERIALIZED_SCHEMAS: Record<string, string> = {
-  'ad-bulk-upload-job:AdBulkUploadJob': OPERATIONAL_MODEL_REASON,
   'ad-creative-mapping:AdCreativeMapping': INTERNAL_MODEL_REASON,
-  'ad-optimization-config:AdOptimizationConfig': INTERNAL_MODEL_REASON,
-  'ad-optimization-recommendation:AdOptimizationRecommendation':
-    INTERNAL_MODEL_REASON,
   'ad-performance:AdPerformance': ANALYTICS_MODEL_REASON,
   'agent-goal:AgentGoal': INTERNAL_MODEL_REASON,
   'agent-message:AgentMessage': INTERNAL_MODEL_REASON,

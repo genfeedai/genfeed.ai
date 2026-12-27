@@ -685,7 +685,7 @@ describe('WorkflowApiService', () => {
             version: 1,
           },
           {
-            canonicalId: 'ad-optimization',
+            canonicalId: 'ad-sync-meta',
             category: 'ads',
             changeSummary: 'Ads',
             description: 'Ad optimizer',
@@ -722,7 +722,7 @@ describe('WorkflowApiService', () => {
         version: 1,
       },
       {
-        canonicalId: 'ad-optimization',
+        canonicalId: 'ad-sync-meta',
         category: 'ads',
         changeSummary: 'Ads',
         description: 'Ad optimizer',
@@ -778,7 +778,7 @@ describe('WorkflowApiService', () => {
         data: [
           { canonicalId: 'daily-digest', exampleOutput },
           {
-            canonicalId: 'ad-optimization',
+            canonicalId: 'ad-sync-meta',
             exampleOutput: { mediaType: 'video', url: 'javascript:alert(1)' },
           },
         ],

@@ -35,6 +35,12 @@ export function openPostPublisher(
     world;
   const database = prisma as never;
   const sent: string[] = [];
+  const hooks: {
+    /** Runs while the platform has the post and has not answered yet. */
+    duringSend?: () => Promise<unknown>;
+    /** The platform can tell whether it has a post, and it has none. */
+    isAbsenceKnown?: boolean;
+  } = {};
   const actions = new Map<string, Action>();
   const runner = {
     registerAction: (id: string, action: Action) => actions.set(id, action),
@@ -72,8 +78,10 @@ export function openPostPublisher(
     { checkQuota: async () => ({ allowed: true }) } as never,
     {
       getPublisher: (platform: string) => ({
+        ...(hooks.isAbsenceKnown && { verifyPublished: async () => null }),
         publish: async ({ post }: { post: { description: string } }) => {
           sent.push(post.description);
+          await hooks.duringSend?.();
           return {
             executionState: TargetExecutionState.PUBLISHED,
             externalId: randomUUID(),
@@ -150,9 +158,11 @@ export function openPostPublisher(
       const result = await step(DELIVER, { claim, request });
       return await step(FINALIZE, { claim, delivery: result, request });
     } catch (error: unknown) {
-      return step(FAIL, { request, workflowError: String(error) });
+      const workflowError =
+        error instanceof Error ? error.message : String(error);
+      return step(FAIL, { request, workflowError });
     }
   }
 
-  return { run, sent };
+  return { hooks, run, sent };
 }

@@ -87,7 +87,7 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
     allowedBrandIds?: string[],
   ): AuthenticatedUser => ({
     ...session(userId),
-    ...(allowedBrandIds ? { allowedBrandIds } : {}),
+    ...(allowedBrandIds ? { allowedBrandIds, sharedCharactersIn: orgA } : {}),
     apiKeyId,
     isApiKey: true,
     scopes: [ApiKeyScope.IMAGES_UPDATE],
@@ -116,8 +116,11 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
       req.user = user;
       const allowed = user.allowedBrandIds;
       if (allowed) {
-        await assertRequestWithinKeyBrands(req, allowed, (ids) =>
-          findRecordOutsideBrands(guarded, orgA, allowed, ids),
+        await assertRequestWithinKeyBrands(
+          req,
+          { brandIds: allowed, sharedCharactersIn: orgA },
+          (ids, usable) =>
+            findRecordOutsideBrands(guarded, orgA, allowed, ids, usable),
         );
       }
       return true;
@@ -536,10 +539,14 @@ describe.skipIf(!connectionString)('Library moves over HTTP', () => {
     await move('viewer', [id], brandA1).expect(403);
   });
 
-  it('leaves a member without a brand as they were: no target to move to', async () => {
+  it('tells a member without a brand to ask for one, and moves nothing', async () => {
     const id = await asset(brandA1);
 
-    await expect(targetBrands('unassigned')).resolves.toEqual([]);
+    const targets = await request(app.getHttpServer())
+      .get('/ingredients/moves/targets')
+      .set('x-actor', 'unassigned')
+      .expect(403);
+    expect(targets.body.message).toContain('No brand is assigned to you');
     await move('unassigned', [id], brandA2).expect(403);
     await expect(read(id)).resolves.toMatchObject({ brandId: brandA1 });
   });

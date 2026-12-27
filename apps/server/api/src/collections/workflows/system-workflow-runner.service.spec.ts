@@ -977,6 +977,43 @@ describe('SystemWorkflowRunnerService definitions', () => {
     );
   });
 
+  it.each([WORKFLOW_FOR_EACH_ACTION_ID, WORKFLOW_RUN_CHILD_ACTION_ID])(
+    'tells a %s child whose run a stand-in is doing (#14652)',
+    async (actionId) => {
+      const { executors, runner } = createRunner(undefined, {
+        workflowExecution: {
+          findFirst: vi.fn().mockResolvedValue({
+            result: { metadata: { actingForOwnerUserId: 'owner-1' } },
+          }),
+        },
+      });
+      runner.onModuleInit();
+      runner.registerWorkflow(definition);
+      const runWorkflow = vi.spyOn(runner, 'runWorkflow').mockResolvedValue({
+        provenance: {
+          executionId: 'child-execution',
+          workflowId: 'child-workflow',
+          workflowLabel: 'Child workflow',
+        },
+        result: 'done',
+      });
+
+      await executors.get(actionId)?.(
+        executableForEachNode(
+          { childWorkflowId: definition.canonicalId, itemInputKey: 'item' },
+          actionId,
+        ),
+        new Map([['items', ['a']]]),
+        executionContext(),
+      );
+
+      expect(runWorkflow.mock.calls[0]?.[0].metadata).toMatchObject({
+        actingForOwnerUserId: 'owner-1',
+        parentExecutionId: 'parent-execution',
+      });
+    },
+  );
+
   it('leaves for-each children without retention when the parent carries none (#5634)', async () => {
     const { executors, runner } = createRunner();
     runner.onModuleInit();

@@ -385,6 +385,7 @@
     "calendar": "Kalender",
     "campaigns": "Kampagnen",
     "creatives": "Anzeigenmotive",
+    "recommendations": "Empfehlungen",
     "affiliates": "Partner",
     "agentSettings": "Agent-Einstellungen",
     "brandKit": "Brand Kit",
@@ -1207,6 +1208,10 @@
       "selectionRequired": "Wählen Sie mindestens einen Agenten für ein leeres Programm aus.",
       "title": "Mit einer Vorlage starten"
     }
+  },
+  "noAssignedBrand": {
+    "description": "Bitten Sie einen Inhaber oder Admin dieser Organisation, Ihnen Zugriff auf eine Marke zu geben.",
+    "title": "Ihnen ist keine Marke zugewiesen"
   },
   "brandRequired": {
     "description": "Wählen Sie oben in der Leiste eine aus, um fortzufahren.",

@@ -22,7 +22,11 @@ import { traced } from '@libs/tracing/traced';
  */
 const STORED_BRAND_LIMIT_KEY = 'brandLimit';
 
-/** Next to it for a member's limit: where shared characters are added. */
+/**
+ * Next to it: where shared characters are added. What a limited key saved before
+ * keys could use those has none, and keeps to the key's brands until it is saved
+ * again.
+ */
 const STORED_SHARED_CHARACTERS_KEY = 'brandLimitSharedCharactersIn';
 
 /** Set while the graph of a run that nobody started by hand is executing. */
@@ -100,7 +104,9 @@ const readActorBrandLimit = traced(
       where: { id: apiKeyId, organizationId },
     });
     const brandIds = key && readApiKeyAllowedBrandIds(key.metadata);
-    return brandIds ? { brandIds } : undefined;
+    return brandIds
+      ? { brandIds, sharedCharactersIn: organizationId }
+      : undefined;
   },
 );
 

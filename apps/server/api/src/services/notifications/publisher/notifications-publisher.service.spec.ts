@@ -257,24 +257,20 @@ describe('organization events for a member limited to some brands', () => {
       asPrismaService({
         member: {
           findMany: async ({ where }: Prisma.MemberFindManyArgs) => {
-            const brands = where?.brands as {
-              none: { id: string };
-              some?: object;
-            };
-            const isListed =
-              !member.brandIds.includes(brands.none.id) &&
-              (!brands.some || member.brandIds.length > 0);
-            return isListed ? [{ id: 'm-1', userId: member.userId }] : [];
+            const brands = where?.brands as { none: { id: string } };
+            return !member.brandIds.includes(brands.none.id)
+              ? [{ id: 'm-1', userId: member.userId }]
+              : [];
           },
         },
       }),
     ),
   );
   /** The rooms an event is kept from when the member has these brands. */
-  const emitWith = async (brandIds: string[]) => {
+  const emitWith = async (brandIds: string[], startedBy?: string) => {
     member.brandIds = brandIds;
     leftOut.length = 0;
-    await service.emit('/posts/post-1', {}, target);
+    await service.emit('/posts/post-1', {}, { ...target, startedBy });
     return leftOut;
   };
   const MEMBER_ROOM = ['org:org-1:user:user-a'];
@@ -290,9 +286,12 @@ describe('organization events for a member limited to some brands', () => {
     expect(await emitWith(['brand-a', 'brand-b'])).toEqual([undefined]);
   });
 
-  // Content leaves a member without a brand as they are, see
-  // BrandAccessService.assignedBrandLimit. Losing the only brand is the same.
-  it('still reach a member without any brand, like content does', async () => {
-    expect(await emitWith([])).toEqual([undefined]);
+  it('are kept from a member without any brand', async () => {
+    expect(await emitWith([])).toEqual([MEMBER_ROOM]);
+  });
+
+  it('still reach the member who started the job', async () => {
+    expect(await emitWith([], 'user-a')).toEqual([undefined]);
+    expect(await emitWith([], 'user-b')).toEqual([MEMBER_ROOM]);
   });
 });

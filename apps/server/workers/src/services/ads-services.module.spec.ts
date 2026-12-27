@@ -1,8 +1,4 @@
-import { AdBulkUploadJobsService } from '@api/collections/ad-bulk-upload-jobs/services/ad-bulk-upload-jobs.service';
 import { AdCreativeMappingsService } from '@api/collections/ad-creative-mappings/services/ad-creative-mappings.service';
-import { AdOptimizationAuditLogsService } from '@api/collections/ad-optimization-audit-logs/services/ad-optimization-audit-logs.service';
-import { AdOptimizationConfigsService } from '@api/collections/ad-optimization-configs/services/ad-optimization-configs.service';
-import { AdOptimizationRecommendationsService } from '@api/collections/ad-optimization-recommendations/services/ad-optimization-recommendations.service';
 import { AdPerformanceService } from '@api/collections/ad-performance/services/ad-performance.service';
 import { MetaAdsService } from '@api/services/integrations/meta-ads/services/meta-ads.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -25,11 +21,7 @@ describe('AdsServicesModule', () => {
       .compile();
 
     for (const service of [
-      AdBulkUploadJobsService,
       AdCreativeMappingsService,
-      AdOptimizationAuditLogsService,
-      AdOptimizationConfigsService,
-      AdOptimizationRecommendationsService,
       AdPerformanceService,
       MetaAdsService,
     ]) {

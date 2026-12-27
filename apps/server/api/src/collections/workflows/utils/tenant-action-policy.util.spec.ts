@@ -59,10 +59,6 @@ describe('tenant workflow action policy', () => {
   it('widens what a tenant graph may run only deliberately', () => {
     expect([...listTenantRunnableSystemActionIds()].sort()).toEqual([
       'ads.credentials.discover',
-      'ads.optimization.analyze',
-      'ads.optimization.finalize',
-      'ads.optimization.load-config',
-      'ads.optimization.persist-recommendations',
       'agent-campaign.orchestration.discover-due',
       'agent-campaign.triggers.discover-due',
       'agent.autopilot.begin',

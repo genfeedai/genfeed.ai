@@ -1,14 +1,18 @@
 'use client';
 
 import { ButtonSize, ButtonVariant, MemberRole } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { AdsPlatform } from '@genfeedai/contracts/interfaces';
+import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Alert, AlertActions, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
-import { Megaphone } from 'lucide-react';
+import { Megaphone, Plus } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useAdminSearchParam } from '@/components/content/admin-filters/useAdminSearchParam';
 import AdsAccountGate from '@/features/ads/AdsAccountGate';
@@ -33,6 +37,7 @@ import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 /** The campaigns, ad sets and ads a brand already runs, with their results. */
 export default function AdsCampaignsPage() {
   const translate = useTranslations('pages.adsManager');
+  const { href } = useOrgUrl();
   const { choose, clear, hrefWith, location } = useAdsLocation();
   const { search, setSearch } = useAdminSearchParam();
   const datePreset = getAdsDatePreset(location.range);
@@ -180,6 +185,31 @@ export default function AdsCampaignsPage() {
               accounts.isFetching || list.isFetching || results.isFetching
             }
             onClick={refresh}
+          />
+        )
+      }
+      right={
+        writeScope?.platform === AdsPlatform.META && (
+          <SubbarControls
+            primaryAction={
+              <Button
+                asChild
+                size={ButtonSize.SM}
+                variant={ButtonVariant.DEFAULT}
+              >
+                <Link
+                  href={href(
+                    `${APP_ROUTES.ADS.CREATE}?${new URLSearchParams({
+                      account: writeScope.adAccountId,
+                      credential: writeScope.credentialId,
+                    })}`,
+                  )}
+                >
+                  <Plus aria-hidden="true" className="size-4" />
+                  {translate('create.action')}
+                </Link>
+              </Button>
+            }
           />
         )
       }

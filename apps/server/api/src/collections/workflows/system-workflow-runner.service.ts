@@ -3,8 +3,9 @@ import {
   isPlatformOriginatedSource,
   requiredString,
   resolveDefinition,
+  resolveInheritedActingForOwner,
   resolveInheritedDispatch,
-  resolveInheritedRetentionMetadata,
+  resolveInheritedRunMetadata,
   type SystemWorkflowActionExecutor,
   type SystemWorkflowActionRequest,
   type SystemWorkflowProvenance,
@@ -56,6 +57,10 @@ import {
 } from '@api/collections/workflows/system-workflow-for-each.util';
 import { ensureHiddenSystemWorkflowMirror } from '@api/collections/workflows/system-workflow-mirror.util';
 import { createSystemActionAdmission } from '@api/collections/workflows/utils/reserved-system-action-admission.util';
+import {
+  findOrganizationOwner,
+  resolveRunActor,
+} from '@api/collections/workflows/utils/scheduled-run-actor.util';
 import {
   WORKFLOW_ENGINE_ADAPTER,
   WORKFLOW_EXECUTOR,
@@ -469,7 +474,7 @@ export class SystemWorkflowRunnerService
     options: EnqueueSystemWorkflowOptions,
   ): Promise<{ executionId: string; status: WorkflowExecutionStatus }> {
     const failureWorkflow = this.getRegisteredFailureWorkflow(input);
-    const userId = await this.resolveUserId(input.organizationId, input.userId);
+    const { metadata, userId } = await this.resolveActor(input);
     const workflow = await this.ensureHiddenSystemWorkflowMirror(definition);
     if (!workflow.currentVersion) {
       throw new Error(
@@ -500,7 +505,7 @@ export class SystemWorkflowRunnerService
         inputValues: input.inputValues ?? {},
         isEnqueueing: true,
         metadata: {
-          ...(input.metadata ?? {}),
+          ...metadata,
           actionType: input.actionType,
           canonicalId: input.canonicalId,
           // Persisted so `executeForEach` routes a `scheduled`-mode child by its
@@ -611,7 +616,7 @@ export class SystemWorkflowRunnerService
     provenance: SystemWorkflowProvenance;
     userId: string;
   }> {
-    const userId = await this.resolveUserId(input.organizationId, input.userId);
+    const { metadata, userId } = await this.resolveActor(input);
     const workflowMirror =
       await this.ensureHiddenSystemWorkflowMirror(definition);
     const workflow = {
@@ -633,7 +638,7 @@ export class SystemWorkflowRunnerService
           input.organizationId,
           input.inputValues ?? {},
           {
-            ...(input.metadata ?? {}),
+            ...metadata,
             actionType: input.actionType,
             canonicalId: input.canonicalId,
             ...systemRunMetadata(definition.retention),
@@ -693,10 +698,9 @@ export class SystemWorkflowRunnerService
       request,
       projectTenantContext,
     );
-    const inheritedMetadata = await resolveInheritedRetentionMetadata(
+    const inheritedMetadata = await resolveInheritedRunMetadata(
       this.prisma,
-      request.provenance.executionId,
-      request.context.organizationId,
+      request,
     );
 
     if (options.mode === 'scheduled') {
@@ -852,6 +856,7 @@ export class SystemWorkflowRunnerService
       canonicalId: childWorkflowId,
       inputValues,
       metadata: {
+        ...(await resolveInheritedActingForOwner(this.prisma, request)),
         parentExecutionId: request.provenance.executionId,
         parentNodeId,
         parentWorkflowId: request.provenance.workflowId,
@@ -980,20 +985,16 @@ export class SystemWorkflowRunnerService
     return this.moduleRef.get(WorkflowExecutionsService, { strict: false });
   }
 
+  /** Who a run is recorded and runs as, and its metadata with that. */
+  private async resolveActor(input: Omit<RunSystemWorkflowInput, 'source'>) {
+    const owner = await this.resolveUserId(input.organizationId, input.userId);
+    return resolveRunActor(this.prisma, input, owner);
+  }
+
   private async resolveUserId(
     organizationId: string,
     userId?: string,
   ): Promise<string> {
-    if (userId) return userId;
-    const organization = await this.prisma.organization.findUnique({
-      select: { userId: true },
-      where: { id: organizationId },
-    });
-    if (!organization?.userId) {
-      throw new Error(
-        `Cannot resolve workflow owner for organization ${organizationId}`,
-      );
-    }
-    return organization.userId;
+    return userId || findOrganizationOwner(this.prisma, organizationId);
   }
 }

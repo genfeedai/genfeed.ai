@@ -20,6 +20,7 @@ import {
   computeSessionTag,
   SESSION_TAG_COOKIE_NAME,
 } from '@/lib/auth/session-tag';
+import { isMemberWithoutBrand } from '@/lib/navigation/member-without-brand';
 import {
   getApiNamespacePoisonedProtectedPath,
   getTopLevelSegment,
@@ -693,6 +694,15 @@ async function readOnboardingRedirectState(
   }
 
   if (!bootstrap?.currentUser) {
+    return { completedSteps, shouldRedirect: false };
+  }
+
+  if (
+    isMemberWithoutBrand(
+      bootstrap.access?.memberRole,
+      bootstrap.brands?.length ?? 0,
+    )
+  ) {
     return { completedSteps, shouldRedirect: false };
   }
 

@@ -11,6 +11,7 @@ import {
 import { isRevokedWorkflowActorMessage } from '@api/collections/workflows/services/workflow-resume-actor.util';
 import { WorkflowSchedulerService } from '@api/collections/workflows/services/workflow-scheduler.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { ScheduledRunActorUnavailableError } from '@api/collections/workflows/utils/scheduled-run-actor.util';
 import { runOnWorkflowQueue } from '@api/collections/workflows/utils/workflow-delay-pause.util';
 import { runWithActionOrigin } from '@api/index';
 import { ActionOrigin, WorkflowExecutionStatus } from '@genfeedai/contracts';
@@ -224,6 +225,18 @@ export class WorkflowExecutionProcessor extends WorkerHost {
       // The module gate refused before any node ran: not a workflow failure.
       const denial = hasStarted ? null : readModuleAccessDenial(failure);
       if (denial) return this.skipModuleDeniedRun(job, systemRun, denial);
+      // Nobody left to run it as: nothing started, and a retry changes nothing.
+      if (failure instanceof ScheduledRunActorUnavailableError) {
+        this.logger.warn(
+          `${this.logContext} skipped system workflow without an eligible actor`,
+          {
+            canonicalId: systemRun.input.canonicalId,
+            jobId: job.id,
+            organizationId: systemRun.input.organizationId,
+          },
+        );
+        return { status: WorkflowExecutionStatus.CANCELLED };
+      }
       // Only a transient failure is worth another attempt; anything else fails
       // once instead of multiplying load on a shared queue (#5633).
       const error = isRetryableSystemRunError(failure)

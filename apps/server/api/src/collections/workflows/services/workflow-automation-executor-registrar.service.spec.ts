@@ -280,7 +280,6 @@ describe('WorkflowAutomationExecutorRegistrarService', () => {
       serviceDouble() as never,
       serviceDouble() as never,
       serviceDouble() as never,
-      undefined,
     );
 
     registrar.register(engine as never);
@@ -298,7 +297,6 @@ it('registers scoped durable agent report delivery actions for all supported cha
     .mockResolvedValue({ status: 'delivered', deliveryId: 'delivery' });
   const registerExecutor = vi.fn();
   const registrar = new WorkflowAutomationExecutorRegistrarService(
-    undefined,
     undefined,
     undefined,
     undefined,

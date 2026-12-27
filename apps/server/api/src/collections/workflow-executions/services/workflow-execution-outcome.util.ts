@@ -3,6 +3,7 @@ import {
   getSystemWorkflowMetadata,
   isHiddenSystemWorkflowMetadata,
 } from '@api/collections/workflows/system-workflow.contract';
+import { readActingForOwner } from '@api/collections/workflows/utils/scheduled-run-actor.util';
 import type { RecordWorkflowOutcomeInput } from '@api/services/notifications/workflow-notifications/workflow-outcome-activity';
 import type { FormattedAgentError } from '@genfeedai/agent/server';
 
@@ -81,8 +82,11 @@ export function buildWorkflowOutcomeInput(
     typeof metadata.agentReport === 'object'
       ? (metadata.agentReport as Record<string, unknown>)
       : {};
+  const isHidden = isHiddenSystemWorkflowMetadata(execution.workflow.metadata);
+  const runUserId =
+    (isHidden ? readActingForOwner(result) : undefined) ?? execution.userId;
   return {
-    actorUserId: execution.userId,
+    actorUserId: runUserId,
     ...(typeof report.summary === 'string' ? { summary: report.summary } : {}),
     ...(typeof report.sourcePath === 'string'
       ? { sourcePath: report.sourcePath }
@@ -93,7 +97,7 @@ export function buildWorkflowOutcomeInput(
     failure,
     isAgentRun:
       isProactive ||
-      (isHiddenSystemWorkflowMetadata(execution.workflow.metadata) &&
+      (isHidden &&
         AGENT_CONVERSATION_WORKFLOW_IDS.includes(
           getSystemWorkflowMetadata(execution.workflow.metadata)?.canonicalId ??
             '',
@@ -109,10 +113,6 @@ export function buildWorkflowOutcomeInput(
       typeof report.label === 'string'
         ? report.label
         : (execution.workflow.label ?? 'Untitled workflow'),
-    workflowOwnerUserId: isHiddenSystemWorkflowMetadata(
-      execution.workflow.metadata,
-    )
-      ? execution.userId
-      : execution.workflow.userId,
+    workflowOwnerUserId: isHidden ? runUserId : execution.workflow.userId,
   };
 }

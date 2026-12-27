@@ -13,6 +13,7 @@ import {
   toCreativeRow,
   toEntityRows,
 } from '@/features/ads/ads-manager.helpers';
+import { loadAdsRecommendations } from '@/features/ads/ads-recommendations.helpers';
 import type {
   AdsEntityRow,
   UseAdsCreativesOptions,
@@ -181,4 +182,21 @@ export function useAdsCreatives({
     ),
     totals: { totalDocs: ranked.length, totalPages },
   };
+}
+
+/** What to change in one Meta account, by its last seven days. */
+export function useAdsRecommendations(scope: AdsAccountScope | undefined) {
+  const account = scope ?? {
+    adAccountId: '',
+    credentialId: '',
+    platform: AdsPlatform.META,
+  };
+  return useAuthedQuery({
+    enabled: Boolean(scope),
+    queryFn: (gateway: AdsGatewayService, signal) =>
+      loadAdsRecommendations(gateway, account, signal),
+    queryKey: [...getAccountKey(account), 'recommendations'],
+    service,
+    staleTime: ADS_STALE_TIME_MS,
+  });
 }
