@@ -9,7 +9,6 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type {
   AdminModelDetail,
-  AdminModelProviderOffer,
   UpdateModelProviderRouting,
 } from '@genfeedai/contracts/interfaces';
 import { getRuntimeMarginMultiplier } from '@genfeedai/pricing';
@@ -22,6 +21,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 @Injectable()
 export class ModelProviderOffersService {
   constructor(private readonly prisma: PrismaService) {}
+
   async detail(id: string, periodDays = 30): Promise<AdminModelDetail> {
     return crossOrgUnsafe(async () => {
       // tenant-scope-ignore: superadmin/IP-guarded platform catalog and aggregate reporting.
@@ -52,7 +52,7 @@ export class ModelProviderOffersService {
               priority: 0,
             },
           ];
-      const offers: AdminModelProviderOffer[] = sources.map((offer) => {
+      const offers: AdminModelDetail['offers'] = sources.map((offer) => {
         const source = offer.executionModel;
         const profile = projectModelBillablePricingProfile(
           source,

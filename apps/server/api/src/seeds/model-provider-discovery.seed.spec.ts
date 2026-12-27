@@ -9,6 +9,7 @@ import {
   RATE_SHEET_REVIEWER,
   seedReviewedProviderRates,
 } from '@api/seeds/reviewed-provider-rates-seed';
+import { KLING_45_OFFER } from '@genfeedai/contracts/constants';
 import {
   REVIEWED_RATE_SHEET_ENTRIES,
   setRuntimeMarginMultiplier,
@@ -103,6 +104,150 @@ async function syncRate(key: string, row: Record<string, unknown>) {
   await seedReviewedProviderRates(seed, [entry]);
 }
 
+function registrationFixture(
+  primary: string,
+  alternate: string,
+  missing = false,
+) {
+  const rows = [primary, alternate].map((key) => ({
+    ...draft,
+    id: key,
+    key,
+    endpoint: key,
+    provider: key === primary ? 'fal' : 'replicate',
+    category: key === primary ? 'music' : 'audio',
+    isActive: key === primary,
+    isDeleted: false,
+    isDiscovered: key === alternate,
+    isProviderVariant: false,
+    reviewStatus: key === alternate ? 'pending' : null,
+    providerInputSchema: null,
+    providerContracts: [] as unknown[],
+  }));
+  const offers: Record<string, unknown>[] = [];
+  const prisma = {
+    providerRoutingSetting: {
+      findUnique: async () => ({}),
+      findMany: async () => [],
+    },
+    model: {
+      findUnique: async ({ where }: { where: { key: string; id?: string } }) =>
+        where.id
+          ? rows[1]
+          : where.key === alternate && missing && !rows[1].isProviderVariant
+            ? null
+            : (rows.find((row) => row.key === where.key) ?? {}),
+      create: async ({ data }: { data: object }) =>
+        Object.assign(rows[1], data, {
+          isDiscovered: false,
+          reviewStatus: null,
+        }),
+      findFirst: async ({
+        where,
+        include,
+      }: {
+        where: { key?: string; provider?: string; id?: string };
+        include?: unknown;
+      }) =>
+        include
+          ? { ...rows[0], providerOffers: offers }
+          : where.id
+            ? rows[1]
+            : rows.find((row) =>
+                where.key
+                  ? row.key === where.key
+                  : row.provider === where.provider,
+              ),
+      update: async ({ data }: { data: object }) =>
+        Object.assign(rows[1], data),
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: object;
+      }) => {
+        const row = rows.find((row) => row.id === where.id);
+        if (!row) throw new Error('Unknown registration');
+        if (!matches(row, where)) return { count: 0 };
+        Object.assign(row, data);
+        return { count: 1 };
+      },
+    },
+    modelProviderContract: {
+      upsert: async ({ create }: { create: { modelId: string } }) => {
+        const contracts = rows.find(
+          (row) => row.id === create.modelId,
+        )?.providerContracts;
+        if (!contracts?.length) contracts?.push(create);
+        return contracts?.[0];
+      },
+    },
+    modelProviderOffer: {
+      findUnique: async ({
+        where,
+      }: {
+        where: { modelId_executionModelId: { executionModelId: string } };
+      }) =>
+        offers.find(
+          (offer) =>
+            offer.id === where.modelId_executionModelId.executionModelId,
+        ),
+      create: async ({ data }: { data: { executionModelId: string } }) =>
+        offers.push({
+          id: data.executionModelId,
+          priority: 0,
+          isActive: true,
+          ...data,
+          executionModel: rows.find((row) => row.id === data.executionModelId),
+        }),
+    },
+    $executeRaw: vi.fn(),
+    $transaction: async (run: (tx: unknown) => Promise<number>) => run(prisma),
+  };
+  const seed = asPrismaService(prisma);
+  const rates = REVIEWED_RATE_SHEET_ENTRIES.filter((entry) =>
+    [primary, alternate].includes(entry.endpoint),
+  );
+  const sync = async () => {
+    await seedProviderOfferRegistrations(seed);
+    await seedReviewedProviderRates(seed, rates);
+    await seedProviderOfferAssociations(seed);
+  };
+  return { seed, rows, offers, rates, sync };
+}
+
+it('keeps an untouched Kling discovery inactive through full reference sync', async () => {
+  const { rows, offers, sync } = registrationFixture(
+    KLING_45_OFFER.modelKey,
+    KLING_45_OFFER.executionModelKey,
+  );
+  const fields = {
+    category: 'video',
+    isPublic: true,
+    providerInputSchema: {
+      type: 'object',
+      properties: { prompt: { type: 'string' } },
+    },
+    providerSchemaFamily: 'discovered-video',
+    pricingType: 'flat',
+    hasSpeech: false,
+    hasAudioToggle: true,
+    maxReferences: 3,
+  };
+  Object.assign(rows[0], { category: 'video' });
+  Object.assign(rows[1], fields);
+  await sync();
+  expect(offers).toHaveLength(2);
+  expect(rows[1]).toMatchObject({
+    ...fields,
+    isActive: false,
+    isDiscovered: true,
+    isProviderVariant: true,
+    reviewStatus: 'approved',
+  });
+});
+
 it.each([
   'missing',
   'discovered',
@@ -119,114 +264,10 @@ it.each([
     setRuntimeMarginMultiplier(1.5);
     const primary = 'fal-ai/lyria3/pro';
     const alternate = 'google/lyria-3-pro';
-    const rows = [primary, alternate].map((key) => ({
-      ...draft,
-      id: key,
-      key,
-      endpoint: key,
-      provider: key === primary ? 'fal' : 'replicate',
-      category: key === primary ? 'music' : 'audio',
-      isActive: key === primary,
-      isDeleted: false,
-      isDiscovered: key === alternate,
-      isProviderVariant: false,
-      reviewStatus: key === alternate ? 'pending' : null,
-      providerInputSchema: null,
-      providerContracts: [] as unknown[],
-    }));
-    const offers: Record<string, unknown>[] = [];
-    const prisma = {
-      providerRoutingSetting: {
-        findUnique: async () => ({}),
-        findMany: async () => [],
-      },
-      model: {
-        findUnique: async ({
-          where,
-        }: {
-          where: { key: string; id?: string };
-        }) =>
-          where.id
-            ? rows[1]
-            : where.key === alternate &&
-                initial === 'missing' &&
-                !rows[1].isProviderVariant
-              ? null
-              : (rows.find((row) => row.key === where.key) ?? {}),
-        create: async ({ data }: { data: object }) =>
-          Object.assign(rows[1], data, {
-            isDiscovered: false,
-            reviewStatus: null,
-          }),
-        findFirst: async ({
-          where,
-          include,
-        }: {
-          where: { key?: string; provider?: string; id?: string };
-          include?: unknown;
-        }) =>
-          include
-            ? { ...rows[0], providerOffers: offers }
-            : where.id
-              ? rows[1]
-              : rows.find((row) =>
-                  where.key
-                    ? row.key === where.key
-                    : row.provider === where.provider,
-                ),
-        update: async ({ data }: { data: object }) =>
-          Object.assign(rows[1], data),
-        updateMany: async ({
-          where,
-          data,
-        }: {
-          where: { id: string };
-          data: object;
-        }) => {
-          const row = rows.find((row) => row.id === where.id);
-          if (!row) throw new Error('Unknown registration');
-          if (!matches(row, where)) return { count: 0 };
-          Object.assign(row, data);
-          return { count: 1 };
-        },
-      },
-      modelProviderContract: {
-        upsert: async ({ create }: { create: { modelId: string } }) => {
-          const contracts = rows.find(
-            (row) => row.id === create.modelId,
-          )?.providerContracts;
-          if (!contracts?.length) contracts?.push(create);
-          return contracts?.[0];
-        },
-      },
-      modelProviderOffer: {
-        findUnique: async ({
-          where,
-        }: {
-          where: { modelId_executionModelId: { executionModelId: string } };
-        }) =>
-          offers.find(
-            (offer) =>
-              offer.id === where.modelId_executionModelId.executionModelId,
-          ),
-        create: async ({ data }: { data: { executionModelId: string } }) =>
-          offers.push({
-            id: data.executionModelId,
-            priority: 0,
-            isActive: true,
-            ...data,
-            executionModel: rows.find(
-              (row) => row.id === data.executionModelId,
-            ),
-          }),
-      },
-      $executeRaw: vi.fn(),
-      $transaction: async (run: (tx: unknown) => Promise<number>) =>
-        run(prisma),
-    };
-    const seed = asPrismaService(prisma);
-    const rates = REVIEWED_RATE_SHEET_ENTRIES.filter((entry) =>
-      [primary, alternate].includes(entry.endpoint),
+    const { seed, rows, offers, rates, sync } = registrationFixture(
+      primary,
+      alternate,
+      initial === 'missing',
     );
     if (initial !== 'missing' && initial !== 'discovered') {
       // A previous sync installed the contract and the link. The model
@@ -274,11 +315,6 @@ it.each([
         Object.assign(rows[1], { pendingProviderContractVersion: 'next' });
       expect(offers).toHaveLength(2);
     }
-    const sync = async () => {
-      await seedProviderOfferRegistrations(seed);
-      await seedReviewedProviderRates(seed, rates);
-      await seedProviderOfferAssociations(seed);
-    };
     if (initial === 'model switch' || initial === 'registration switch') {
       const models = new ModelsService(seed, createMockLogger());
       const offersService = new ModelProviderOffersService(seed);
@@ -348,6 +384,7 @@ it.each([
   { organizationId: 'tenant' },
   { isProviderVariant: true, reviewStatus: 'approved' },
   { isDiscovered: false },
+  { key: 'different' },
   { provider: 'different' },
   { endpoint: 'different' },
 ])('leaves a disabled registration untouched with %o', async (override) => {
@@ -355,28 +392,6 @@ it.each([
   const row = { ...draft, ...override };
   await syncRate(key, row);
   expect(row.isActive).toBe(false);
-  if (row.reviewStatus === 'rejected')
+  if (override.reviewStatus === 'rejected')
     expect(row.reviewStatus).toBe('rejected');
 });
-
-it.each([
-  'kwaivgi/kling-v4.5-preview',
-  'fal-ai/flux/schnell',
-  'heygen/heygen-video-1',
-])(
-  'adopts a discovered %s only with its approved sheet contract',
-  async (key) => {
-    const entry = REVIEWED_RATE_SHEET_ENTRIES.find(
-      (rate) => rate.endpoint === key,
-    );
-    if (!entry) throw new Error('Missing execution rate');
-    const row = { ...draft, key, endpoint: key, provider: entry.provider };
-    await syncRate(key, row);
-    expect(row).toMatchObject({
-      isActive: true,
-      isPublic: false,
-      isDiscovered: false,
-      reviewStatus: 'approved',
-    });
-  },
-);

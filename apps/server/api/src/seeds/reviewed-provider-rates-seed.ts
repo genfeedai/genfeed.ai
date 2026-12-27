@@ -19,7 +19,6 @@ import {
   FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
   FAL_SYNC_LIPSYNC_V2_INPUT_SCHEMA,
   MEDIA_OFFER_REGISTRATIONS,
-  providerRegistrationDefaults,
 } from '@api/seeds/model-provider-offers.seed';
 import type { SchemaFixture } from '@api/seeds/reviewed-provider-rates-seed.types';
 import {
@@ -38,7 +37,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelProvider } from '@genfeedai/contracts';
 import {
   KLING_45_OFFER,
-  MODEL_PROVIDER_ASSOCIATIONS,
+  LYRIA_PRO_OFFER,
 } from '@genfeedai/contracts/constants';
 import {
   hashReviewedRateSheetEntry,
@@ -555,7 +554,17 @@ async function seedEntry(
       provider: entry.provider,
     },
   });
-  if (!model || model.reviewStatus === 'rejected') return false;
+  if (!model) return false;
+
+  // Older manual disables can look exactly like untouched discoveries.
+  // Only the reviewed Lyria association is eligible for automatic activation.
+  const isLyriaOffer =
+    model.key === LYRIA_PRO_OFFER.executionModelKey &&
+    model.endpoint === LYRIA_PRO_OFFER.endpoint &&
+    model.provider === LYRIA_PRO_OFFER.provider &&
+    entry.endpoint === model.endpoint &&
+    entry.provider === model.provider;
+  if (isLyriaOffer && model.reviewStatus === 'rejected') return false;
 
   const endpoint = model.endpoint || entry.endpoint;
   const version = hashReviewedRateSheetEntry(entry);
@@ -564,21 +573,12 @@ async function seedEntry(
   // approves its rates. Later, an inactive approval cannot be distinguished
   // from a deliberate operator disable, even if it has no named reviewer.
   const adoptDraft =
+    isLyriaOffer &&
     !isForced &&
     model.isDiscovered &&
     model.reviewStatus === 'pending' &&
     (model.reviewedProviderContractVersion === null ||
-      model.reviewedProviderContractVersion === version) &&
-    model.endpoint === entry.endpoint &&
-    MODEL_PROVIDER_ASSOCIATIONS.some(
-      (offer) =>
-        offer.executionModelKey === model.key &&
-        offer.endpoint === entry.endpoint &&
-        offer.provider === entry.provider,
-    );
-  const registration = adoptDraft
-    ? providerRegistrationDefaults(model.key)
-    : undefined;
+      model.reviewedProviderContractVersion === version);
 
   const fliqSchema =
     entry.provider === 'fliq' ? FLIQ_SCHEMA_FIXTURES[endpoint] : undefined;
@@ -653,9 +653,7 @@ async function seedEntry(
   // Fliq input schemas ship with the rate sheet, so a refresh replaces the
   // stored schema instead of keeping it.
   const hasSchema =
-    !isEmptySchema(model.providerInputSchema) &&
-    !refreshFliq &&
-    !(registration && fixture);
+    !isEmptySchema(model.providerInputSchema) && !refreshFliq && !adoptDraft;
   // A contract is never promoted without an output schema: take it from the
   // shipped fixture, else from the latest provider contract observed for this
   // endpoint. With neither the model stays red.
@@ -823,6 +821,7 @@ async function seedEntry(
     }
   }
   const conditions: Prisma.ModelWhereInput[] = platformTenantProof();
+  if (isLyriaOffer) conditions.push({ reviewStatus: model.reviewStatus });
   if (adoptDraft)
     conditions.push({
       key: model.key,
@@ -861,7 +860,8 @@ async function seedEntry(
             isActive: true,
             isPublic: false,
             isDiscovered: false,
-            ...registration,
+            category: 'music',
+            pricingType: 'conditional',
           }
         : {}),
       ...(hasSchema || !fixture
@@ -892,7 +892,6 @@ async function seedEntry(
       id: model.id,
       isDeleted: false,
       organizationId: null,
-      reviewStatus: model.reviewStatus,
       reviewedProviderContractVersion: model.reviewedProviderContractVersion,
     },
   });
