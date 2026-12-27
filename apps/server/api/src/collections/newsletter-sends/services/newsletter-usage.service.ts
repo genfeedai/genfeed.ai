@@ -8,6 +8,10 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { INewsletterUsage } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
+import {
+  getBrandLimit,
+  runAcrossBrands,
+} from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 
@@ -49,7 +53,8 @@ export class NewsletterUsageService {
     incoming: number,
   ): Promise<boolean> {
     if (incoming <= 0) return true;
-    const usage = await this.getUsage(organizationId);
+    // The plan covers every brand, also those the caller does not work in.
+    const usage = await runAcrossBrands(() => this.getUsage(organizationId));
     return (
       usage.subscriberLimit === null ||
       usage.subscribers + incoming <= usage.subscriberLimit
@@ -82,17 +87,17 @@ export class NewsletterUsageService {
     const plan = await this.resolvePlan(organizationId);
     if (plan === 'unlimited') return null;
     // One snapshot so a concurrent pending -> sent transition can't disappear between counts.
-    const used = await (
-      reservation?.tx ?? this.prisma
-    ).newsletterSendRecipient.count({
-      where: scopedWhere(organizationId, {
-        OR: [
-          { status: 'pending' },
-          { status: 'sent', sentAt: { gte: this.monthStart() } },
-        ],
-        ...(reservation ? { sendId: { not: reservation.sendId } } : {}),
+    const used = await runAcrossBrands(() =>
+      (reservation?.tx ?? this.prisma).newsletterSendRecipient.count({
+        where: scopedWhere(organizationId, {
+          OR: [
+            { status: 'pending' },
+            { status: 'sent', sentAt: { gte: this.monthStart() } },
+          ],
+          ...(reservation ? { sendId: { not: reservation.sendId } } : {}),
+        }),
       }),
-    });
+    );
     return Math.max(0, NEWSLETTER_PLAN_LIMITS[plan].emailsPerMonth - used);
   }
 
@@ -105,7 +110,10 @@ export class NewsletterUsageService {
     if (remaining !== null && recipients > remaining) {
       throw new ForbiddenException({
         code: 'NEWSLETTER_SEND_LIMIT',
-        message: `This send needs ${recipients} emails and your plan has ${remaining} left this month.`,
+        // Somebody held to some brands learns nothing about the other brands.
+        message: getBrandLimit()
+          ? 'This send does not fit the emails your plan has left this month.'
+          : `This send needs ${recipients} emails and your plan has ${remaining} left this month.`,
       });
     }
   }
