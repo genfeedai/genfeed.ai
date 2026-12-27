@@ -147,6 +147,12 @@ describe('music-generation-direction.util', () => {
       expect(fitMusicPrompt(parts, limit).prompt).toBe(prompt);
     });
 
+    it('still adds brand sound when only the enhancement is too long', () => {
+      expect(
+        fitMusicPrompt({ ...parts, enhanced: 'x'.repeat(60) }, 40).prompt,
+      ).toBe(`${parts.own}\n\n${parts.brandSound}`);
+    });
+
     it('reports the brand sound it kept', () => {
       expect(fitMusicPrompt(parts, whole.length - 1).brandSound).toBe(
         'Tone: warm.',

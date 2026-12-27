@@ -781,6 +781,7 @@ describe('MusicGenerationService', () => {
         const studio = createStudio();
         studio.models[model] = musicModel({ endpoint: model, provider });
         studio.enhanceWith({
+          enhancedPrompt: 'Jazz. Instrumental only.',
           slotProvenance: { genre: 'enhanced', vocals: 'user' },
           structuredPrompt: {
             assetType: 'music',
@@ -794,7 +795,7 @@ describe('MusicGenerationService', () => {
         prompts[model] = studio.state.jobs[0]?.input;
       }
 
-      const prompt = `${TEXT}. Instrumental only.`;
+      const prompt = `${TEXT}. Jazz. Instrumental only.`;
       expect(prompts).toEqual({
         [MODEL_KEYS.FAL_ELEVENLABS_MUSIC]: {
           force_instrumental: true,
