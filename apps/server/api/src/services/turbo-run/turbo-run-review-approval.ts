@@ -22,6 +22,19 @@ import type { Prisma } from '@genfeedai/prisma';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { BadRequestException } from '@nestjs/common';
 
+export type ApproveTurboRunItemsContext = {
+  turboRunId: string;
+  turboRunItems: TurboRunItemFull[];
+  turboRunRecord: TurboRunWithConfig;
+  createdByUserId: string;
+  itemIdSet: Set<string>;
+  orgId: string;
+  reviewedAt: string;
+  autonomous: boolean;
+  expectedPostVersions?: Record<string, string>;
+  selectedPostIds: string[];
+};
+
 export function appendApprovedReviewEvent(
   item: TurboRunItemFull,
   reviewedAt: string,

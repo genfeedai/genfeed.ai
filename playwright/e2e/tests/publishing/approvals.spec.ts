@@ -33,13 +33,17 @@ const POSTS = [
   'New: read a whole article before you approve it, on your phone.',
 ];
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysFromNow = (days: number) =>
+  new Date(Date.now() + days * DAY_MS).toISOString();
+
 function buildItem(id: string, overrides: Record<string, unknown>) {
   return {
     createdAt: '2026-12-26T09:00:00.000Z',
     format: 'post',
     id,
     platform: 'twitter',
-    scheduledDate: '2026-12-29T09:00:00.000Z',
+    scheduledDate: daysFromNow(2),
     status: TurboRunItemStatus.COMPLETED,
     ...overrides,
   };
@@ -58,6 +62,8 @@ async function mockApprovals(page: Page) {
       buildItem(`post-${index + 1}`, {
         caption,
         platform: index === 1 ? 'linkedin' : 'twitter',
+        // The first post waited too long for its answer.
+        ...(index === 0 ? { scheduledDate: daysFromNow(-1) } : {}),
       }),
     ),
   ];
@@ -80,12 +86,19 @@ async function mockApprovals(page: Page) {
       const body = request.postDataJSON() as {
         action: string;
         itemIds: string[];
+        scheduledDate?: string;
       };
       actions.push(body);
       const decision = { approve: 'approved', reject: 'rejected' }[body.action];
       items = items.map((item) =>
         body.itemIds.includes(item.id)
-          ? { ...item, reviewDecision: decision }
+          ? {
+              ...item,
+              reviewDecision: decision,
+              ...(body.scheduledDate
+                ? { scheduledDate: body.scheduledDate }
+                : {}),
+            }
           : item,
       );
     }
@@ -125,6 +138,8 @@ async function mockApprovals(page: Page) {
 async function openApprovals(page: Page) {
   await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
   const actions = await mockApprovals(page);
+  // The tests move time on instead of waiting for it.
+  await page.clock.install();
   await page.goto(ROUTE, { waitUntil: 'domcontentloaded' });
   await expect(
     page.getByRole('heading', { name: 'Start from what already worked' }),
@@ -159,7 +174,9 @@ test.describe('Publishing: Approvals', () => {
     await expect(
       page.getByText('We stopped writing posts from scratch').first(),
     ).toBeVisible();
-    await expect(row).toContainText('3');
+    // Sent only once it can no longer be undone.
+    expect(actions).toEqual([]);
+    await expect(row).toContainText('3', { timeout: 15_000 });
     expect(actions).toEqual([
       {
         action: 'reject',
@@ -168,6 +185,57 @@ test.describe('Publishing: Approvals', () => {
       },
     ]);
     await page.screenshot({ path: testInfo.outputPath('next-post.png') });
+    await assertNoErrorBoundaryFallback(page, ROUTE);
+  });
+
+  test('asks a late piece for a new date, and an undone approval is never sent', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    const actions = await openApprovals(page);
+    const late = page.getByText('Late', { exact: true });
+    await page.keyboard.press('j');
+    await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+    await expect(late).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('late.png') });
+
+    // Approving asks when it goes out instead, with a date filled in.
+    await page.keyboard.press('a');
+    await expect(
+      page.getByText(/Its time has passed. When should it go out/),
+    ).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('new-date.png') });
+    // A press this soon would count as the same one.
+    await page.clock.runFor(700);
+    await page.keyboard.press('a');
+
+    const undo = page.getByTestId('review-undo-bar');
+    await expect(undo).toContainText('Approved for');
+    await expect(page.getByText('2 of 3', { exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/post-2$/);
+    await page.screenshot({ path: testInfo.outputPath('undo.png') });
+    await page.keyboard.press('u');
+
+    await expect(late).toBeVisible();
+    await expect(page.getByText('2 of 4', { exact: true })).toBeVisible();
+    await expect(undo).toBeHidden();
+    // Longer than a decision is held.
+    await page.clock.runFor(7_000);
+    expect(actions).toEqual([]);
+
+    await page.keyboard.press('r');
+    await page.screenshot({ path: testInfo.outputPath('why-keys.png') });
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('a');
+    await page.clock.runFor(700);
+    await page.keyboard.press('a');
+    await expect.poll(() => actions.length, { timeout: 15_000 }).toBe(1);
+    expect(Date.parse(String(actions[0]?.scheduledDate))).toBeGreaterThan(
+      Date.now(),
+    );
+    expect(actions[0]).toMatchObject({
+      action: 'approve',
+      itemIds: ['post-1'],
+    });
     await assertNoErrorBoundaryFallback(page, ROUTE);
   });
 
@@ -241,6 +309,17 @@ test.describe('Publishing: Approvals', () => {
         page.getByRole('button', { name: 'Not my voice' }),
       ).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: testInfo.outputPath('phone-why.png') });
+
+      await page.getByRole('button', { name: 'Cancel' }).click();
+      await page.getByRole('button', { exact: true, name: 'Next' }).click();
+      await approve.click();
+      await expect(approve).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: testInfo.outputPath('phone-date.png') });
+      await page.clock.runFor(700);
+      await approve.click();
+      const undo = page.getByRole('button', { exact: true, name: 'Undo' });
+      await expect(undo).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: testInfo.outputPath('phone-undo.png') });
       await assertNoErrorBoundaryFallback(page, ROUTE);
     });
   });

@@ -3,9 +3,11 @@ import { parseReviewInboxItemId } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useTranslations } from 'next-intl';
 import type { ReviewFocusProps } from '@/props/publishing/review-queue.props';
+import { useReviewDraftPost } from '../useReviewDraftPost';
 import ReviewDecisionBar from './ReviewDecisionBar';
 import ReviewDraftContent from './ReviewDraftContent';
 import ReviewRequestContent from './ReviewRequestContent';
+import ReviewUndoBar from './ReviewUndoBar';
 import { getPieceKey } from './review-piece.helpers';
 import {
   isApproved,
@@ -18,17 +20,18 @@ import {
 export default function ReviewFocus({ piece, queue }: ReviewFocusProps) {
   const translate = useTranslations('pages.publishing.review');
   const { href } = useOrgUrl();
-  const { approvals, isActioning, pieces } = queue;
+  const { approvals, held, isActioning, pieces } = queue;
+  const post = useReviewDraftPost(
+    piece.kind === 'draft' ? piece.item.postId : undefined,
+  );
   const key = getPieceKey(piece);
   const index = pieces.findIndex((candidate) => getPieceKey(candidate) === key);
   const previous = pieces[index - 1];
   // A linked piece outside the queue leads to the queue's first one.
   const next = pieces[index + 1];
-  const isBusy =
-    isActioning ||
-    approvals.decidingItemId !== null ||
-    approvals.isBulkDeciding;
+  const isBusy = isActioning || approvals.answeringItemId !== null;
   const navigation = {
+    notice: held ? <ReviewUndoBar held={held} onUndo={queue.onUndo} /> : null,
     onNext: next ? () => queue.onOpenPiece(next) : undefined,
     onPrevious: previous ? () => queue.onOpenPiece(previous) : undefined,
   };
@@ -65,8 +68,8 @@ export default function ReviewFocus({ piece, queue }: ReviewFocusProps) {
           hasFeedback={false}
           isBusy={isBusy}
           key={`bar-${key}`}
-          onApprove={() => void queue.onDecideRequest(piece, 'approve')}
-          onRefuse={() => void queue.onDecideRequest(piece, 'reject')}
+          onApprove={() => queue.onDecideRequest(piece, 'approve')}
+          onRefuse={() => queue.onDecideRequest(piece, 'reject')}
           onRequestChanges={() => undefined}
           status={isQuestion ? undefined : translate('inbox.notResolvable')}
         />
@@ -92,9 +95,10 @@ export default function ReviewFocus({ piece, queue }: ReviewFocusProps) {
         hasFeedback
         isBusy={isBusy || isRewriting}
         key={`bar-${key}`}
-        onApprove={() => void queue.onApprove(piece)}
-        onRefuse={(refusal) => void queue.onRefuse(piece, refusal)}
-        onRequestChanges={(note) => void queue.onRequestChanges(piece, note)}
+        onApprove={(scheduledDate) => queue.onApprove(piece, scheduledDate)}
+        onRefuse={(refusal) => queue.onRefuse(piece, refusal)}
+        onRequestChanges={(note) => queue.onRequestChanges(piece, note)}
+        plannedDate={post?.scheduledDate ?? item.scheduledDate}
         status={translate(
           isApproved(item)
             ? 'decision.alreadyApproved'

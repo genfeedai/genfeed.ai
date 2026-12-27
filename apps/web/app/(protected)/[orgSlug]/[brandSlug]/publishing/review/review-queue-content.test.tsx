@@ -14,7 +14,14 @@ import {
   QueryClient,
   QueryClientProvider,
 } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useMemo, useState, useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -176,6 +183,7 @@ vi.mock('./useTurboRewriteJob', () => ({
 }));
 
 import ReviewQueueContent from './review-queue-content';
+import { UNDO_WINDOW_MS } from './useHeldDecision';
 
 const BASE = '/acme/main/publishing/approvals';
 
@@ -272,6 +280,10 @@ function openPage(path = '') {
 const address = () => window.location.pathname + window.location.search;
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 const tap = (name: string | RegExp) => userEvent.click(button(name));
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+/** Lets the time to undo run out, so the decision is sent. */
+const letUndoEnd = () => pass(UNDO_WINDOW_MS);
+const actions = () => fixture.turbo.itemAction.mock.calls;
 
 describe('Approvals page', () => {
   const nativePush = window.history.pushState;
@@ -279,6 +291,8 @@ describe('Approvals page', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime('2027-01-02T10:00:00.000Z');
     for (const [name, native] of [
       ['pushState', nativePush],
       ['replaceState', nativeReplace],
@@ -336,6 +350,7 @@ describe('Approvals page', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     window.history.pushState = nativePush;
     window.history.replaceState = nativeReplace;
   });
@@ -428,6 +443,7 @@ describe('Approvals page', () => {
       await tap('Refuse');
       expect(fixture.turbo.itemAction).not.toHaveBeenCalled();
       await tap('Not my voice');
+      await letUndoEnd();
 
       expect(fixture.turbo.itemAction).toHaveBeenCalledWith('run-a', {
         action: 'reject',
@@ -454,6 +470,7 @@ describe('Approvals page', () => {
         'Too long',
       );
       await tap('Refuse');
+      await letUndoEnd();
 
       expect(fixture.turbo.itemAction).toHaveBeenCalledWith('run-a', {
         action: 'reject',
@@ -473,6 +490,7 @@ describe('Approvals page', () => {
         'Shorter hook',
       );
       await tap('Send');
+      await letUndoEnd();
 
       expect(fixture.turbo.itemAction).toHaveBeenCalledWith('run-a', {
         action: 'request_changes',
@@ -494,6 +512,7 @@ describe('Approvals page', () => {
 
       await tap('Approve');
       expect(await screen.findByText('Caption of a2')).toBeVisible();
+      await letUndoEnd();
       expect(screen.queryByText(/^Scheduling/)).toBeNull();
 
       await tap('Approve');
@@ -501,16 +520,21 @@ describe('Approvals page', () => {
       expect(screen.getByText('You are all caught up')).toBeVisible();
     });
 
-    it('stays on the piece and says so when a decision is not saved', async () => {
+    it('puts a piece back and offers to open it when its decision is not saved', async () => {
       fixture.turbo.itemAction.mockRejectedValue(new Error('offline'));
       openPage();
       await screen.findByText('Caption of a1');
 
       await tap('Approve');
+      expect(await screen.findByText('1 of 2')).toBeVisible();
+      await letUndoEnd();
 
-      await waitFor(() => expect(fixture.notify.error).toHaveBeenCalled());
-      expect(screen.getByText('Caption of a1')).toBeVisible();
-      expect(button('Approve')).toBeEnabled();
+      expect(await screen.findByText('2 of 3')).toBeVisible();
+      const [, options] = fixture.notify.error.mock.calls[0];
+      expect(options.actionLabel).toBe('Open it');
+      act(() => options.onAction());
+      expect(await screen.findByText('Caption of a1')).toBeVisible();
+      expect(button(/^Approve/)).toBeEnabled();
     });
 
     it('keeps the open piece when newer work arrives above it', async () => {
@@ -541,6 +565,296 @@ describe('Approvals page', () => {
         'a1',
         'user-2',
       );
+    });
+  });
+
+  describe('undo', () => {
+    it('never tells the server about an approval that was undone', async () => {
+      openPage();
+      await screen.findByText('Caption of a1');
+
+      await tap('Approve');
+      expect(await screen.findByText('Caption of a2')).toBeVisible();
+      expect(screen.getByText('Approved.')).toBeVisible();
+      await pass(UNDO_WINDOW_MS - 1_000);
+      await tap('Undo');
+
+      expect(await screen.findByText('Caption of a1')).toBeVisible();
+      expect(screen.getByText('1 of 3')).toBeVisible();
+      await pass(UNDO_WINDOW_MS * 10);
+      expect(actions()).toEqual([]);
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+    });
+
+    it('never calls the piece just decided missing while the address catches up', async () => {
+      openPage('/run-a/a1');
+      await screen.findByText('Caption of a1');
+      // The router applies a new address a moment after the page has moved on.
+      const applyAddress = window.history.replaceState;
+      let catchUp = () => undefined as void;
+      window.history.replaceState = (...args) => {
+        catchUp = () => applyAddress.apply(window.history, args);
+      };
+
+      await tap('Approve');
+
+      expect(await screen.findByText('Caption of a2')).toBeVisible();
+      expect(address()).toBe(`${BASE}/run-a/a1`);
+      expect(screen.queryByText(/already resolved/)).toBeNull();
+      act(() => catchUp());
+      expect(address()).toBe(`${BASE}/run-a/a2`);
+      expect(screen.getByText('Caption of a2')).toBeVisible();
+    });
+
+    it('stays undone when the page is left right after', async () => {
+      const page = openPage();
+      await screen.findByText('Caption of a1');
+      await tap('Approve');
+      await tap('Undo');
+
+      page.unmount();
+      await pass(UNDO_WINDOW_MS);
+
+      expect(actions()).toEqual([]);
+    });
+
+    it('sends one approval, for one piece, on a double press', async () => {
+      openPage();
+      await screen.findByText('Caption of a1');
+
+      await userEvent.dblClick(button('Approve'));
+      await userEvent.click(button('Approve'));
+      expect(screen.getByText('1 of 2')).toBeVisible();
+      await letUndoEnd();
+      await letUndoEnd();
+
+      expect(actions()).toEqual([
+        ['run-a', { action: 'approve', itemIds: ['a1'] }],
+      ]);
+      expect(screen.getByText('Caption of a2')).toBeVisible();
+    });
+
+    it('sends the waiting decision once the next one is taken, and undoes only the last', async () => {
+      openPage();
+      await screen.findByText('Caption of a1');
+      await tap('Approve');
+      await pass(1_000);
+      await tap('Approve');
+
+      expect(actions()).toEqual([
+        ['run-a', { action: 'approve', itemIds: ['a1'] }],
+      ]);
+      await tap('Undo');
+      await letUndoEnd();
+      expect(await screen.findByText('Caption of a2')).toBeVisible();
+      expect(actions()).toHaveLength(1);
+    });
+
+    it.each([
+      [
+        'the page is left',
+        (page: ReturnType<typeof openPage>) => page.unmount(),
+      ],
+      [
+        'a phone hides the page',
+        () => {
+          vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(
+            'hidden',
+          );
+          document.dispatchEvent(new Event('visibilitychange'));
+        },
+      ],
+    ])('sends a waiting approval once when %s', async (_name, leave) => {
+      const page = openPage();
+      await screen.findByText('Caption of a1');
+      await tap('Approve');
+
+      await act(async () => leave(page));
+      vi.restoreAllMocks();
+      await letUndoEnd();
+
+      expect(actions()).toEqual([
+        ['run-a', { action: 'approve', itemIds: ['a1'] }],
+      ]);
+    });
+
+    it('takes back a refused request before it is decided', async () => {
+      fixture.inbox.getPendingItems.mockResolvedValue([request()]);
+      openPage();
+      await screen.findByRole('heading', { name: 'Publish post' });
+
+      await tap('Refuse');
+      await tap('Undo');
+      await letUndoEnd();
+
+      expect(
+        screen.getByRole('heading', { name: 'Publish post' }),
+      ).toBeVisible();
+      expect(fixture.inbox.decide).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('late pieces', () => {
+    const LATE = '2026-12-30T09:15:00.000Z';
+
+    beforeEach(() => {
+      serverRuns = [
+        run('run-a', [draft('a1', { scheduledDate: LATE }), draft('a2')]),
+      ];
+    });
+
+    it('marks a late piece and approves it only with a new date', async () => {
+      openPage();
+      await screen.findByText('Caption of a1');
+      expect(screen.getByText('Late')).toBeVisible();
+
+      await userEvent.dblClick(button('Approve'));
+      await userEvent.click(button('Approve'));
+      expect(
+        screen.getByText(/Its time has passed. When should it go out/),
+      ).toBeVisible();
+      await letUndoEnd();
+      expect(actions()).toEqual([]);
+
+      await tap('Approve');
+      expect(await screen.findByText('Caption of a2')).toBeVisible();
+      expect(screen.queryByText('Late')).toBeNull();
+      await letUndoEnd();
+      expect(actions()).toEqual([
+        [
+          'run-a',
+          {
+            action: 'approve',
+            itemIds: ['a1'],
+            // The same hour, the next time it comes round.
+            scheduledDate: '2027-01-03T09:15:00.000Z',
+          },
+        ],
+      ]);
+    });
+
+    it('notices a piece that came due while it was being read', async () => {
+      serverRuns = [
+        run('run-a', [draft('a1', { scheduledDate: '2027-01-02T10:05:00Z' })]),
+      ];
+      openPage();
+      await screen.findByText('Caption of a1');
+      expect(screen.queryByText('Late')).toBeNull();
+      vi.setSystemTime('2027-01-02T10:06:00.000Z');
+
+      await tap('Approve');
+
+      expect(screen.getByText(/Its time has passed/)).toBeVisible();
+    });
+
+    it('goes by the date the post was moved to', async () => {
+      serverRuns = [
+        run('run-a', [draft('a1', { postId: 'post-1', scheduledDate: LATE })]),
+      ];
+      fixture.posts.findOne.mockResolvedValue({
+        children: [],
+        description: 'Moved',
+        id: 'post-1',
+        platform: 'twitter',
+        scheduledDate: '2027-01-09T09:00:00.000Z',
+      });
+      openPage();
+      await waitFor(() =>
+        expect(screen.getByTestId('post-preview')).toHaveTextContent('Moved'),
+      );
+      expect(screen.queryByText('Late')).toBeNull();
+
+      await tap('Approve');
+      await letUndoEnd();
+
+      expect(actions()).toEqual([
+        ['run-a', { action: 'approve', itemIds: ['a1'] }],
+      ]);
+    });
+
+    it('leaves late pieces selected when a selection is approved', async () => {
+      openPage('?view=all');
+      await screen.findByText('Caption of a1');
+      for (const name of ['a1', 'a2']) {
+        await userEvent.click(
+          screen.getByRole('checkbox', { name: `Select Caption of ${name}` }),
+        );
+      }
+
+      await tap('Approve');
+      await letUndoEnd();
+
+      expect(actions()).toEqual([
+        ['run-a', { action: 'approve', itemIds: ['a2'] }],
+      ]);
+      expect(fixture.notify.warning).toHaveBeenCalledWith(
+        '1 late piece needs a new date. Open it to pick one.',
+      );
+      expect(
+        screen.getByRole('checkbox', { name: 'Select Caption of a1' }),
+      ).toBeChecked();
+    });
+  });
+
+  describe('keys', () => {
+    it('approves, refuses, moves and undoes', async () => {
+      openPage();
+      await screen.findByText('Caption of a1');
+
+      await userEvent.keyboard('j');
+      expect(await screen.findByText('Caption of a2')).toBeVisible();
+      await userEvent.keyboard('k');
+      expect(await screen.findByText('Caption of a1')).toBeVisible();
+
+      await userEvent.keyboard('a');
+      expect(await screen.findByText('Caption of a2')).toBeVisible();
+      await userEvent.keyboard('u');
+      expect(await screen.findByText('Caption of a1')).toBeVisible();
+
+      await pass(1_000);
+      await userEvent.keyboard('r');
+      expect(screen.getByText('Why?')).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+      expect(screen.queryByText('Why?')).toBeNull();
+      await userEvent.keyboard('r2');
+      expect(await screen.findByText('Caption of a2')).toBeVisible();
+      await letUndoEnd();
+
+      expect(actions()).toEqual([
+        [
+          'run-a',
+          { action: 'reject', itemIds: ['a1'], rejectionReason: 'weak_idea' },
+        ],
+      ]);
+    });
+
+    it('decides one piece however long the key is held', async () => {
+      openPage();
+      await screen.findByText('Caption of a1');
+
+      await userEvent.keyboard('{a>40/}');
+      await pass(1_000);
+      fireEvent.keyDown(document.body, { key: 'a', repeat: true });
+      await letUndoEnd();
+
+      expect(actions()).toHaveLength(1);
+      expect(screen.getByText('Caption of a2')).toBeVisible();
+    });
+
+    it('leaves typing and browser shortcuts alone', async () => {
+      openPage();
+      await screen.findByText('Caption of a1');
+
+      await userEvent.keyboard('{Meta>}a{/Meta}{Control>}r{/Control}');
+      expect(screen.queryByText('Why?')).toBeNull();
+      await userEvent.type(
+        screen.getByRole('textbox', { name: 'Search the review queue' }),
+        'a1',
+      );
+      await letUndoEnd();
+
+      expect(screen.getByText('Caption of a1')).toBeVisible();
+      expect(actions()).toEqual([]);
     });
   });
 
@@ -605,6 +919,8 @@ describe('Approvals page', () => {
       await screen.findByRole('heading', { name: 'Publish post' });
 
       await tap('Refuse');
+      expect(await screen.findByText('Caption of a1')).toBeVisible();
+      await letUndoEnd();
 
       expect(fixture.inbox.decide).toHaveBeenCalledWith({
         decision: 'reject',
@@ -706,6 +1022,7 @@ describe('Approvals page', () => {
       expect(screen.queryByRole('button', { name: /Rewrite/ })).toBeNull();
 
       await tap('Approve');
+      await letUndoEnd();
 
       await waitFor(() =>
         expect(fixture.turbo.itemAction.mock.calls).toEqual([
@@ -732,6 +1049,7 @@ describe('Approvals page', () => {
       );
 
       await tap('Refuse');
+      await letUndoEnd();
 
       await waitFor(() =>
         expect(fixture.turbo.itemAction.mock.calls).toEqual([
@@ -759,6 +1077,7 @@ describe('Approvals page', () => {
       const [{ label, onConfirm }] = fixture.confirm.mock.calls[0];
       expect(label).toBe('Approve 4 pieces?');
       await act(async () => onConfirm());
+      await letUndoEnd();
       expect(fixture.inbox.decideMany).toHaveBeenCalledWith({
         decision: 'approve',
         itemIds: ['mcp_approval:apr-1'],

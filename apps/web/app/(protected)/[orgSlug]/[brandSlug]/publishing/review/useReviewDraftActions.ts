@@ -45,10 +45,14 @@ export function useReviewDraftActions() {
   );
 
   const reportFailure = useCallback(
-    (error: unknown, action: string) => {
+    (error: unknown, action: string, onOpenPiece?: () => void) => {
       logger.error(`Review ${action} failed`, error);
       notifications.error(
         getJsonApiErrorMessage(error, translate('inbox.decisionFailed')),
+        onOpenPiece && {
+          actionLabel: translate('undo.openPiece'),
+          onAction: onOpenPiece,
+        },
       );
     },
     [notifications, translate],
@@ -58,7 +62,8 @@ export function useReviewDraftActions() {
     async (
       runId: string,
       request: TurboRunActionRequest,
-      onSettled?: () => void,
+      /** Offered when the save fails: the reviewer has moved on by then. */
+      onOpenPiece?: () => void,
     ): Promise<boolean> => {
       const { action } = request;
       const capture = (outcome: 'failure' | 'success') => {
@@ -69,21 +74,15 @@ export function useReviewDraftActions() {
           outcome,
         });
       };
-      setIsActioning(true);
       try {
         const service = await getTurboRunsService();
-        const run = await service.itemAction(runId, request);
-        // Before the batch changes, so a decided draft is never shown as next.
-        onSettled?.();
-        storeRun(run);
+        storeRun(await service.itemAction(runId, request));
         capture('success');
         return true;
       } catch (error) {
         capture('failure');
-        reportFailure(error, action);
+        reportFailure(error, action, onOpenPiece);
         return false;
-      } finally {
-        setIsActioning(false);
       }
     },
     [getTurboRunsService, reportFailure, storeRun],

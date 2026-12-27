@@ -192,7 +192,6 @@ describe('useReviewInboxApprovals', () => {
       'Approved. The MCP client runs it the next time it asks.',
     );
     expect(fixture.getPendingItems).toHaveBeenCalledTimes(2);
-    expect(result.current.decidingItemId).toBeNull();
   });
 
   it('decides a selection in one batch request and reports one summary', async () => {
@@ -214,7 +213,6 @@ describe('useReviewInboxApprovals', () => {
       'Refused 2 requests',
     );
     expect(fixture.getPendingItems).toHaveBeenCalledTimes(2);
-    expect(result.current.isBulkDeciding).toBe(false);
   });
 
   it('keeps going past a failed row and says how many were saved', async () => {
@@ -247,7 +245,6 @@ describe('useReviewInboxApprovals', () => {
 
     expect(fixture.notificationError).toHaveBeenCalled();
     expect(fixture.getPendingItems).toHaveBeenCalledTimes(2);
-    expect(result.current.decidingItemId).toBeNull();
   });
 
   it('answers an agent question through its thread and drops the row it reloads', async () => {
@@ -295,7 +292,7 @@ describe('useReviewInboxApprovals', () => {
     expect(fixture.notificationSuccess.mock.calls).toEqual([
       ['Answer sent. The agent continues.'],
     ]);
-    expect(result.current.decidingItemId).toBeNull();
+    expect(result.current.answeringItemId).toBeNull();
   });
 
   it('reports a failed answer and shows the server state again', async () => {
@@ -327,6 +324,6 @@ describe('useReviewInboxApprovals', () => {
     await waitFor(() => expect(result.current.items).toEqual([gate, approval]));
     expect(fixture.notificationError.mock.calls).toHaveLength(1);
     expect(fixture.notificationSuccess.mock.calls).toEqual([]);
-    expect(result.current.decidingItemId).toBeNull();
+    expect(result.current.answeringItemId).toBeNull();
   });
 });

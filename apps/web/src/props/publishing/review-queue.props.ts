@@ -5,6 +5,7 @@ import type {
   ITurboRunSummary,
   ReviewInboxDecision,
 } from '@genfeedai/contracts/interfaces';
+import type { ReactNode, RefCallback } from 'react';
 import type {
   ReviewFilterCounts,
   ReviewStatusFilter,
@@ -48,6 +49,18 @@ export interface ReviewRequestPiece {
 /** One thing to decide: a generated draft, or a request that waits for a yes. */
 export type ReviewPiece = ReviewDraftPiece | ReviewRequestPiece;
 
+/** A decision that waits a few seconds, so it can still be taken back. */
+export interface HeldReviewDecision {
+  action: 'approve' | 'reject' | 'request_changes';
+  /** Sent at once: nothing goes out from it, so there is nothing to undo. */
+  isFinal?: boolean;
+  pieces: ReviewPiece[];
+  /** The new date a late piece was approved for. */
+  scheduledDate?: string;
+  /** Saves the decision. Reports its own failure and never rejects. */
+  send: () => Promise<void>;
+}
+
 interface ReviewRefusal {
   note?: string;
   reason?: ReviewRejectionReason;
@@ -64,13 +77,17 @@ export interface ReviewQueueState {
   /** Null while only the batches with waiting drafts are loaded. */
   filterCounts: ReviewFilterCounts | null;
   filters: ReviewStatusFilter[];
+  /** The decision that can still be undone. */
+  held: HeldReviewDecision | null;
   isActioning: boolean;
   /** The address names a piece that is decided, deleted or not visible. */
   isLinkedPieceMissing: boolean;
   isLoading: boolean;
   isRefreshing: boolean;
   isRewriteStarting: boolean;
-  onApprove: (piece: ReviewDraftPiece) => Promise<void>;
+  /** A decision is still on its way to the server. */
+  isSavingDecision: boolean;
+  onApprove: (piece: ReviewDraftPiece, scheduledDate?: string) => void;
   onAssign: (piece: ReviewDraftPiece, assigneeId: string) => Promise<void>;
   onBatchChange: (turboRunId: string | null) => void;
   onBulkDecide: (decision: ReviewInboxDecision) => void;
@@ -79,17 +96,20 @@ export interface ReviewQueueState {
   onDecideRequest: (
     piece: ReviewRequestPiece,
     decision: ReviewInboxDecision,
-  ) => Promise<void>;
+  ) => void;
   onDiscardBatch: () => void;
   onFilterChange: (filters: ReviewStatusFilter[]) => void;
   onOpenPiece: (piece: ReviewPiece) => void;
-  onRefuse: (piece: ReviewDraftPiece, refusal: ReviewRefusal) => Promise<void>;
-  onRequestChanges: (piece: ReviewDraftPiece, note: string) => Promise<void>;
+  onRefuse: (piece: ReviewDraftPiece, refusal: ReviewRefusal) => void;
+  onRequestChanges: (piece: ReviewDraftPiece, note: string) => void;
   onRequestSettled: (piece: ReviewRequestPiece) => void;
   onSelectAll: () => void;
   onToggleSelect: (piece: ReviewPiece) => void;
   onUnassign: (piece: ReviewDraftPiece) => Promise<void>;
+  onUndo: () => void;
   onViewChange: (view: ReviewViewMode) => void;
+  /** Goes on the page itself, so leaving it sends the waiting decision. */
+  pageRef: RefCallback<HTMLElement>;
   pieces: ReviewPiece[];
   refresh: () => Promise<void>;
   rewriteProgress: ReviewRewriteProgressProps | null;
@@ -136,13 +156,34 @@ export interface ReviewDecisionBarProps {
   /** A draft is refused with a reason and can be sent back for changes. */
   hasFeedback: boolean;
   isBusy: boolean;
-  onApprove: () => void;
+  /** Shown above the buttons. */
+  notice?: ReactNode;
+  onApprove: (scheduledDate?: string) => void;
   onNext?: () => void;
   onPrevious?: () => void;
   onRefuse: (refusal: ReviewRefusal) => void;
   onRequestChanges: (note: string) => void;
+  /** When the piece goes out; approving asks for a new date once it passed. */
+  plannedDate?: string;
   /** Takes the place of the buttons when there is nothing to decide. */
   status?: string;
+}
+
+export interface ReviewUndoBarProps {
+  held: HeldReviewDecision;
+  onUndo: () => void;
+}
+
+export interface ReviewKeyHintProps {
+  keyName: string;
+}
+
+export interface ReviewNewDateProps {
+  buttonClassName: string;
+  isDisabled: boolean;
+  onApprove: (scheduledDate: string) => void;
+  onCancel: () => void;
+  plannedDate: string;
 }
 
 export interface ReviewCardsProps {

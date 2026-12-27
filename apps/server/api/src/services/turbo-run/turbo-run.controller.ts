@@ -363,6 +363,7 @@ export class TurboRunController {
           dto.itemIds,
           organization,
           userId,
+          dto.scheduledDate,
         );
       } else if (dto.action === TurboRunAction.REQUEST_CHANGES) {
         data = await this.turboRunService.requestChanges(

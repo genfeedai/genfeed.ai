@@ -24,6 +24,7 @@ import ReviewCards from './ReviewCards';
 import ReviewFilterMenu from './ReviewFilterMenu';
 import ReviewFocus from './ReviewFocus';
 import ReviewRewriteProgress from './ReviewRewriteProgress';
+import ReviewUndoBar from './ReviewUndoBar';
 import { getPieceKey } from './review-piece.helpers';
 
 export function getTurboRunOptionLabel(
@@ -139,7 +140,7 @@ export default function ReviewQueueView({
     translate,
   ]);
 
-  const { canDiscardBatch, isActioning } = queue;
+  const { canDiscardBatch, held, isActioning, isSavingDecision } = queue;
   const handleDiscard = useEffectEvent(queue.onDiscardBatch);
   const handleViewChange = useEffectEvent(queue.onViewChange);
   // use-effect-audit: ignore registers the toolbar nodes with the page shell
@@ -149,7 +150,7 @@ export default function ReviewQueueView({
         <Button
           className="shrink-0"
           icon={<Trash2 className="size-3.5" />}
-          isDisabled={isActioning}
+          isDisabled={isActioning || isSavingDecision}
           label={translate('queue.discardBatch')}
           onClick={() => handleDiscard()}
           size={ButtonSize.SM}
@@ -184,6 +185,7 @@ export default function ReviewQueueView({
   }, [
     canDiscardBatch,
     isActioning,
+    isSavingDecision,
     pieces.length,
     position,
     setFiltersNode,
@@ -245,7 +247,7 @@ export default function ReviewQueueView({
     );
 
   return (
-    <div className="flex min-h-full flex-1 flex-col gap-4">
+    <div className="flex min-h-full flex-1 flex-col gap-4" ref={queue.pageRef}>
       {queue.isLinkedPieceMissing ? (
         <InlineMessage tone="muted">
           {translate('inbox.highlightMissing')}
@@ -269,6 +271,11 @@ export default function ReviewQueueView({
             error={history.error}
             items={history.items}
           />
+          {held ? (
+            <div className="sticky bottom-0 z-30 mt-auto border-t border-border bg-background pt-3">
+              <ReviewUndoBar held={held} onUndo={queue.onUndo} />
+            </div>
+          ) : null}
         </>
       )}
 

@@ -733,6 +733,19 @@
       "done": "Review batch discarded",
       "partial": "Ready drafts were discarded, but unfinished items could not be cancelled. Use Discard batch again to finish.",
       "failed": "Could not discard the review batch"
+    },
+    "late": {
+      "badge": "Late",
+      "newDate": "Its time has passed. When should it go out?",
+      "bulkSkipped": "{count, plural, one {# late piece needs a new date. Open it to pick one.} other {# late pieces need a new date. Open each one to pick it.}}"
+    },
+    "undo": {
+      "undo": "Undo",
+      "openPiece": "Open it",
+      "approvedFor": "Approved for {date}.",
+      "approve": "{count, plural, one {Approved.} other {Approved # pieces.}}",
+      "reject": "{count, plural, one {Refused.} other {Refused # pieces.}}",
+      "request_changes": "Changes requested."
     }
   },
   "newsletter": {
