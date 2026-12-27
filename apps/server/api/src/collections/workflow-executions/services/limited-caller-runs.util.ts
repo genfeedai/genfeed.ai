@@ -14,12 +14,7 @@ export function buildLimitedCallerRunWhere(
   return getBrandLimit()
     ? {
         AND: [
-          {
-            OR: [
-              buildCustomerExecutionWhere(organizationId, { viewerId: userId }),
-              { userId },
-            ],
-          },
+          { OR: [buildCustomerExecutionWhere(organizationId), { userId }] },
         ],
       }
     : {};
