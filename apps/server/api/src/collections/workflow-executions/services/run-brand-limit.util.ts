@@ -1,9 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { parseWorkflowActor } from '@api/authorization/brand-access/workflow-actor.util';
 import { isScheduledFireRequestId } from '@api/collections/scheduled-conversations/utils/scheduled-turn-request-id.util';
 import type { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import { scopedWhere } from '@api/index';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { isCloudDeployment } from '@genfeedai/config';
 import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
 import { readApiKeyAllowedBrandIds } from '@genfeedai/contracts/constants';
 import { Prisma } from '@genfeedai/prisma';
@@ -127,11 +129,36 @@ const readActorBrandLimit = traced(
 );
 
 /**
+ * The brands whoever a schedule runs for has now: a member's own, or those of
+ * their API key that they still have. A workflow Genfeed set up runs for the
+ * platform, and self-hosted has no member brands.
+ */
+const readScheduleActorBrandLimit = traced(
+  'readScheduleActorBrandLimit',
+  async (
+    prisma: PrismaService,
+    organizationId: string,
+    workflow: {
+      platformSeedKey: string | null;
+      scheduleInitiatingActor: unknown;
+    } | null,
+  ): Promise<BrandLimit | undefined> => {
+    const actor = workflow?.scheduleInitiatingActor;
+    return actor && !workflow.platformSeedKey && isCloudDeployment()
+      ? new BrandAccessService(prisma).memberBrandLimit(
+          parseWorkflowActor(actor, organizationId),
+        )
+      : readActorBrandLimit(prisma, organizationId, actor);
+  },
+);
+
+/**
  * The brands a new run is held to: those of the request or run that starts it
  * and of the key a queued turn acts for. A run nobody starts by hand is also
- * held to the key that saved the workflow version, the schedule or the
- * strategy; that includes a manual run started from inside such a run. A run a
- * person starts follows that person. Undefined when none of these is limited.
+ * held to the brands the workflow version was saved with, to those the person
+ * or key behind the schedule has now, and to the key behind the strategy; that
+ * includes a manual run started from inside such a run. A run a person starts
+ * follows that person. Undefined when none of these is limited.
  */
 export const resolveRunBrandLimit = traced(
   'resolveRunBrandLimit',
@@ -169,19 +196,18 @@ export const resolveRunBrandLimit = traced(
       const scheduled =
         run.trigger === WorkflowExecutionTrigger.SCHEDULED
           ? await prisma.workflow.findFirst({
-              select: { scheduleInitiatingActor: true },
+              select: { platformSeedKey: true, scheduleInitiatingActor: true },
               where: scopedWhere(organizationId, { id: run.workflowId }),
             })
           : null;
       return [
         readStoredBrandLimit(version?.graph),
         ...(await Promise.all(
-          [
-            request.initiatingPrincipal,
-            strategy?.scheduleInitiatingActor,
-            scheduled?.scheduleInitiatingActor,
-          ].map((actor) => readActorBrandLimit(prisma, organizationId, actor)),
+          [request.initiatingPrincipal, strategy?.scheduleInitiatingActor].map(
+            (actor) => readActorBrandLimit(prisma, organizationId, actor),
+          ),
         )),
+        await readScheduleActorBrandLimit(prisma, organizationId, scheduled),
       ];
     });
     return narrowestLimit([current, ...stored]);

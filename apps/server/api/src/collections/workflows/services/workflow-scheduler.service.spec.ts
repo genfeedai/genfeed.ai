@@ -1,4 +1,5 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { resolveRunBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { WorkflowSchedulerService } from '@api/collections/workflows/services/workflow-scheduler.service';
 import { ANALYTICS_SYNC_WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/analytics-sync-workflows.template';
@@ -130,6 +131,8 @@ function createWorld() {
   ];
   const crons = new Map<string, Row>();
   const runs: Row[] = [];
+  /** Runs that ended before they started, with the reason. */
+  const failedRuns: Row[] = [];
   const queries: string[] = [];
   const logs: Array<{ level: string; message: string }> = [];
   const world = {
@@ -241,6 +244,16 @@ function createWorld() {
         return { count: found.length };
       },
     },
+    workflowVersion: {
+      // Asked only for a version that was saved by somebody with some brands.
+      findFirst: async ({ where }: { where: Row }) => {
+        query('workflowVersion.findFirst');
+        const version = workflows
+          .map((row) => row.currentVersion as Row)
+          .find((row) => row.id === where.id);
+        return (version?.graph as Row | undefined)?.brandLimit ? version : null;
+      },
+    },
   };
 
   const keep = (level: string) => (message: unknown) => {
@@ -300,6 +313,14 @@ function createWorld() {
         // The context has to survive the engine's own waits.
         await Promise.resolve();
         runs.push({
+          brandIds: (
+            await resolveRunBrandLimit(prisma as never, organizationId, {
+              metadata,
+              trigger,
+              workflowId: workflow.id,
+              workflowVersionId: `${workflow.id}-version-1`,
+            })
+          )?.brandIds,
           context: getOrganizationModuleExecutionContext(),
           inputs,
           metadata,
@@ -315,10 +336,42 @@ function createWorld() {
     queue,
     moduleAccess,
     new BrandAccessService(prisma as never),
+    {
+      completeExecution: async (
+        id: string,
+        organizationId: string,
+        error?: string,
+        completion?: Row,
+      ) => {
+        query('workflowExecution.updateMany');
+        const run = failedRuns.find(
+          (row) => row.id === id && row.organizationId === organizationId,
+        );
+        Object.assign(run ?? {}, { error, ...completion });
+      },
+      createExecution: async (
+        userId: string,
+        organizationId: string,
+        { trigger, workflowId, workflowVersionId }: Row,
+      ) => {
+        query('workflowExecution.create');
+        const run = {
+          id: `run-${failedRuns.length + 1}`,
+          organizationId,
+          trigger,
+          userId,
+          workflowId,
+          workflowVersionId,
+        };
+        failedRuns.push(run);
+        return run;
+      },
+    } as never,
   );
 
   /** A saved, active workflow whose cron is registered. */
   const addWorkflow = ({
+    brandLimit,
     contentHash = 'sha256:v1:own',
     inputVariables = [],
     nodes = [],
@@ -330,7 +383,7 @@ function createWorld() {
       createdAt: new Date('2026-09-01T00:00:00.000Z'),
       currentVersion: {
         contentHash,
-        graph: { edges: [], lockedNodeIds: [], nodes },
+        graph: { brandLimit, edges: [], lockedNodeIds: [], nodes },
         id: `${id}-version-1`,
         inputSchema: inputVariables,
         version: 1,
@@ -340,6 +393,7 @@ function createWorld() {
       id,
       isDeleted: false,
       isScheduleEnabled: true,
+      label: 'Morning post',
       lastExecutedAt: null,
       metadata: {},
       organizationId: ORG,
@@ -365,6 +419,7 @@ function createWorld() {
     apiKeys,
     brands,
     crons,
+    failedRuns,
     /** Lets the cron go off, and waits until every retry has ended. */
     fire: async (jobId = 'fire-1', id = WORKFLOW) => {
       const fire = service.executeScheduledWorkflow(id, jobId);
@@ -419,7 +474,7 @@ const expectRanAs = (world: World, userId: string) => {
 };
 
 /** Paused and tied to nobody; the cron stays readable for whoever resumes it. */
-const expectHeld = (world: World, reason: string) => {
+const expectPaused = (world: World, reason: string) => {
   expect(world.runs).toEqual([]);
   expect(world.workflows[0]).toMatchObject({
     executionCount: 0,
@@ -435,6 +490,21 @@ const expectHeld = (world: World, reason: string) => {
     level: 'warn',
     message: expect.stringContaining(reason),
   });
+};
+
+/** Paused over access, with one failed run that says so to whoever can fix it. */
+const expectHeld = (world: World, reason: string) => {
+  expectPaused(world, reason);
+  expect(world.failedRuns).toEqual([
+    expect.objectContaining({
+      error: expect.stringMatching(
+        /^The schedule of “Morning post” was paused: .*It does not restart by itself: turn the schedule back on/,
+      ),
+      isSchedulePause: true,
+      trigger: WorkflowExecutionTrigger.SCHEDULED,
+      workflowId: WORKFLOW,
+    }),
+  ]);
 };
 
 /** Nothing ran and nothing changed, so the next tick tries again. */
@@ -796,7 +866,8 @@ describe('WorkflowSchedulerService', () => {
 
       await world.fire();
 
-      expectHeld(world, 'titleText');
+      expectPaused(world, 'titleText');
+      expect(world.failedRuns).toEqual([]);
     });
 
     it.each([
@@ -952,7 +1023,7 @@ describe('WorkflowSchedulerService', () => {
       // Only the write is repeated, not the whole preparation.
       expect(
         world.queries.filter((sent) => sent === 'workflow.findFirst'),
-      ).toHaveLength(2);
+      ).toHaveLength(3); // Twice to prepare, once by the run for its brands.
     });
 
     it('fails the fire when the conflicts go on', async () => {
@@ -1123,6 +1194,132 @@ describe('WorkflowSchedulerService', () => {
         expectRanAs(world, 'creator-1');
       },
     );
+  });
+
+  describe('the brands of a member who has some', () => {
+    /** The scheduled workflow of member-1, who has these brands today. */
+    const setup = (
+      brandIds: string[],
+      { role = MemberRole.CREATOR, ...columns }: Row = {},
+    ) => {
+      const world = createWorld();
+      world.brands.push({
+        id: 'brand-2',
+        isDeleted: false,
+        organizationId: ORG,
+      });
+      Object.assign(world.members[1], {
+        brandIds,
+        role: { isDeleted: false, key: role },
+      });
+      world.addWorkflow(columns);
+      return world;
+    };
+
+    it('limit a workflow that was saved without brands', async () => {
+      const world = setup(['brand-1']);
+
+      await world.fire();
+
+      expectRanAs(world, 'member-1');
+      expect(world.runs[0].brandIds).toEqual(['brand-1']);
+    });
+
+    it('limit the API key they scheduled it with', async () => {
+      const world = setup(['brand-1'], {
+        scheduleInitiatingActor: keyOf('member-1'),
+      });
+      world.apiKeys[0].metadata = { allowedBrandIds: ['brand-1', 'brand-2'] };
+
+      await world.fire();
+
+      expect(world.runs[0].brandIds).toEqual(['brand-1']);
+    });
+
+    it('let it run while they have every brand it was saved with', async () => {
+      const world = setup(['brand-1', 'brand-2'], { brandLimit: ['brand-2'] });
+
+      await world.fire();
+
+      expectRanAs(world, 'member-1');
+      expect(world.runs[0].brandIds).toEqual(['brand-2']);
+    });
+
+    it.each([
+      [
+        'one of the brands it was saved with is gone',
+        ['brand-1'],
+        { brandLimit: ['brand-1', 'brand-2'] },
+      ],
+      ['its own brand is gone', ['brand-2'], { brandId: 'brand-1' }],
+      ['no brand is left', [], {}],
+    ])('pause it once %s', async (_when, brandIds, columns) => {
+      const world = setup(brandIds, columns);
+
+      await world.fire();
+
+      expectHeld(world, 'no longer has access to one of its brands');
+      expect(world.failedRuns).toMatchObject([
+        {
+          error: expect.stringContaining(
+            'give the brand back, or save the workflow again with your own brands',
+          ),
+          userId: 'member-1',
+        },
+      ]);
+      // The person reading it may not know the brands that are gone.
+      expect(world.failedRuns[0].error).not.toMatch(/brand-\d/);
+    });
+
+    it.each([
+      [MemberRole.OWNER, 'saved without brands', undefined],
+      [MemberRole.ADMIN, 'saved without brands', undefined],
+      [MemberRole.OWNER, 'saved with brands', ['brand-1', 'brand-2']],
+      [MemberRole.ADMIN, 'saved with brands', ['brand-1', 'brand-2']],
+    ])('never pause it for an %s, %s', async (role, _how, brandLimit) => {
+      const world = setup([], { brandId: 'brand-1', brandLimit, role });
+
+      await world.fire();
+
+      expectRanAs(world, 'member-1');
+      expect(world.failedRuns).toEqual([]);
+      expect(world.runs[0].brandIds).toEqual(brandLimit);
+    });
+
+    it('do not matter when self-hosted', async () => {
+      deployment.isCloud = false;
+      const world = setup([], { brandLimit: ['brand-1'] });
+
+      await world.fire();
+
+      expectRanAs(world, 'creator-1');
+      expect(world.failedRuns).toEqual([]);
+    });
+  });
+
+  describe('the failed run of a paused schedule', () => {
+    it('is left once, however often the cron still goes off', async () => {
+      const world = createWorld();
+      world.addWorkflow({ scheduleInitiatingActor: null });
+
+      await world.fire('fire-1');
+      await world.fire('fire-2');
+
+      expect(world.failedRuns).toHaveLength(1);
+    });
+
+    it('is still left when a connection comes free late', async () => {
+      const world = createWorld();
+      world.addWorkflow({ scheduleInitiatingActor: null });
+      world.onQuery = (statement, position) => {
+        if (statement.startsWith('workflowExecution.') && position === 1)
+          throw new Error('timeout exceeded when trying to connect');
+      };
+
+      await world.fire();
+
+      expectHeld(world, 'no authenticated actor');
+    });
   });
 
   describe('a workflow that Genfeed set up', () => {

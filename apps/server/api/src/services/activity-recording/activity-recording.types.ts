@@ -33,6 +33,8 @@ export interface ActivityAlertOptions {
   occurredAt?: Date;
   /** Narrows the policy's default channels; can never widen them. */
   channels?: readonly AlertChannel[];
+  /** Also raises the policy's `actor` alert, in app, for the organization owner. */
+  isOwnerAlerted?: boolean;
   /** Rendered message for each `operator` channel in the policy. */
   operatorMessages?: Partial<Record<ChannelMessageType, IChannelMessage>>;
   /** Messages for the policy's `explicit` channels. */
