@@ -16,11 +16,14 @@ export const transcribeWithWordTimes = traced(
   async (
     client: Replicate,
     audio: { data: Buffer; filename: string },
+    observe: <T>(operation: Promise<T>) => Promise<T>,
   ): Promise<SpeechWord[]> => {
-    const prediction = await client.predictions.create({
-      input: { align_output: true, audio_file: toAudioDataUri(audio) },
-      version: WHISPERX_VERSION,
-    });
+    const prediction = await observe(
+      client.predictions.create({
+        input: { align_output: true, audio_file: toAudioDataUri(audio) },
+        version: WHISPERX_VERSION,
+      }),
+    );
     const result = await client.wait(prediction);
     if (result.status !== 'succeeded') {
       throw new Error(

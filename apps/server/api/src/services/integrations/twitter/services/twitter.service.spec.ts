@@ -1,4 +1,5 @@
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
 
 const mockSendDm = vi.fn();
 
@@ -45,6 +46,7 @@ function makeTwitterCredential(
 
 describe('TwitterService', () => {
   let service: TwitterService;
+  const outage = new Set<string>();
   let credentialsResolveMock: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
@@ -66,6 +68,13 @@ describe('TwitterService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TwitterService,
+        {
+          provide: ProviderCreditAlerts,
+          useValue: {
+            refused: (provider: string) => outage.add(provider),
+            recovered: (provider: string) => outage.delete(provider),
+          },
+        },
         TwitterResponseMapper,
         { provide: ActivityRecorderService, useValue: {} },
         { provide: ConfigService, useValue: { get: vi.fn() } },
@@ -82,6 +91,22 @@ describe('TwitterService', () => {
     }).compile();
 
     service = module.get<TwitterService>(TwitterService);
+  });
+
+  it('marks X credit depletion and clears it on a successful app request', async () => {
+    const get = vi
+      .fn()
+      .mockRejectedValueOnce({ code: 402, data: { title: 'CreditsDepleted' } })
+      .mockResolvedValueOnce({
+        data: { id: '1', username: 'test', name: 'Test' },
+      });
+    service.twitterClient = { v2: { get } } as unknown as TwitterApi;
+    await expect(service.getUserByUsername('test')).rejects.toMatchObject({
+      statusCode: 402,
+    });
+    expect(outage.has('twitter')).toBe(true);
+    await service.getUserByUsername('test');
+    expect(outage.has('twitter')).toBe(false);
   });
 
   it('should be defined', () => {

@@ -1,4 +1,5 @@
 import type { CacheService } from '@api/services/cache/cache.service';
+import type { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
 import { CrunClient } from '@api/services/integrations/crun/crun-client.service';
 import type { CrunResolvedCredential } from '@api/services/integrations/crun/crun-task.schema';
 
@@ -34,6 +35,33 @@ describe('Crun single-request transport', () => {
       new Response(JSON.stringify(body), { status, headers }),
     );
   }
+  it('reports hosted payment refusals and ignores byok refusals and estimates', async () => {
+    const outage = new Set<string>();
+    const tracked = new CrunClient(
+      { claimCrunRequestSlot: gate } as unknown as CacheService,
+      {
+        refused: (provider: string) => outage.add(provider),
+        recovered: (provider: string) => outage.delete(provider),
+      } as unknown as ProviderCreditAlerts,
+    );
+    respond(402, {});
+    await tracked.createTask(
+      { ...credential, credentialSource: 'byok' },
+      request,
+    );
+    respond(402, {});
+    await tracked.estimate(credential, request);
+    expect(outage.size).toBe(0);
+    respond(200, { code: 402 });
+    expect(await tracked.createTask(credential, request)).toMatchObject({
+      disposition: 'refused',
+    });
+    expect(outage.has('crun')).toBe(true);
+    respond(200, { code: 200, message: 'ok', data: { task_id: 'accepted' } });
+    await tracked.createTask(credential, request);
+    expect(outage.size).toBe(0);
+  });
+
   it('sends exact prepared input with timeout and selected credential once', async () => {
     respond(200, { code: 200, message: 'ok', data: { task_id: 'opaque/ID' } });
     expect(await client.createTask(credential, request)).toEqual({

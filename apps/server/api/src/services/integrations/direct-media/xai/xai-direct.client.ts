@@ -12,7 +12,10 @@ import {
   type DirectMediaTransport,
   type PreparedDirectMediaRequest,
 } from '@api/services/integrations/direct-media/direct-media.types';
-import { requestDirectMediaJson } from '@api/services/integrations/direct-media/direct-media-transport';
+import {
+  requestDirectMediaJson,
+  submitDirectMedia,
+} from '@api/services/integrations/direct-media/direct-media-transport';
 import {
   compileXaiDirectRequest,
   XAI_DIRECT_MODELS,
@@ -229,15 +232,19 @@ export class XaiDirectClient implements DirectMediaClient {
     const body = JSON.stringify(prepared.body);
     await context.onProviderSubmissionStarted?.();
     const response = record(
-      await requestDirectMediaJson(this.transport, prepared.endpoint, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${context.apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body,
-        signal: context.signal,
-      }),
+      await submitDirectMedia(
+        'xai',
+        context,
+        requestDirectMediaJson(this.transport, prepared.endpoint, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${context.apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body,
+          signal: context.signal,
+        }),
+      ),
     );
     if (!response) invalidResponse(true);
     if (prepared.model === 'grok-imagine-video-1.5') {

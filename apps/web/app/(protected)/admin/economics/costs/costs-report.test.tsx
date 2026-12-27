@@ -96,7 +96,8 @@ function providers(refresh: boolean): IProviderBalance[] {
       ...base,
       provider: 'replicate',
       name: 'Replicate',
-      status: 'unavailable',
+      status: refresh ? 'out-of-credit' : 'unavailable',
+      lastRefusalAt: refresh ? base.checkedAt : null,
       reason: 'Balance not available from Replicate',
     },
     {
@@ -190,6 +191,9 @@ describe('EconomicsCostsReport', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Refresh/ }));
     expect(await within(kpis).findByText('$9.00')).toBeInTheDocument();
     expect(await within(table).findByText('$42.00')).toBeInTheDocument();
+    expect(table).toHaveTextContent(
+      'Refused for credit since Nov 2, 10:42 UTC',
+    );
   });
 
   it('orders providers by urgency and keeps unavailable rows collapsed without a second refresh', async () => {

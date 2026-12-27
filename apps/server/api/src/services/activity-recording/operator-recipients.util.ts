@@ -1,6 +1,11 @@
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { traced } from '@libs/tracing/traced';
 
+export const operatorWhere = {
+  isDeleted: false,
+  platformRole: 'SUPERADMIN',
+} as const;
+
 const MAX_OPERATORS = 50;
 
 /** The email address of every platform operator, each once. */
@@ -11,7 +16,7 @@ export const listOperatorEmails = traced(
     const admins = await prisma.user.findMany({
       select: { email: true },
       take: MAX_OPERATORS,
-      where: { isDeleted: false, platformRole: 'SUPERADMIN' },
+      where: operatorWhere,
     });
     return [
       ...new Set(

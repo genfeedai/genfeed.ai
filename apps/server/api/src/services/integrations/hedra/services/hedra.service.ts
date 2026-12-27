@@ -1,11 +1,12 @@
 import { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.service';
+import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
 import { ApiKeyCategory } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { HttpService } from '@nestjs/axios';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 
 @Traced()
@@ -19,6 +20,7 @@ export class HedraService {
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
     private readonly apiKeyHelperService: ApiKeyHelperService,
+    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
   ) {
     this.endpoint =
       this.configService.get('HEDRA_URL') ?? 'https://api.hedra.com/v1';
@@ -88,8 +90,15 @@ export class HedraService {
         throw new Error('Hedra API returned non-success status');
       }
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('hedra');
       return res.data?.job_id || res.data?.id;
     } catch (error: unknown) {
+      if (
+        !apiKeyOverride &&
+        (error as { response?: { status?: number } } | null)?.response
+          ?.status === 402
+      )
+        void this.creditAlerts?.refused('hedra');
       this.loggerService.error(`${url} error`, error);
       throw error;
     }
@@ -216,8 +225,15 @@ export class HedraService {
         throw new Error('Hedra API returned non-success status');
       }
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('hedra');
       return res.data?.avatar_id || res.data?.id;
     } catch (error: unknown) {
+      if (
+        !apiKeyOverride &&
+        (error as { response?: { status?: number } } | null)?.response
+          ?.status === 402
+      )
+        void this.creditAlerts?.refused('hedra');
       this.loggerService.error(`${url} error`, error);
       throw error;
     }

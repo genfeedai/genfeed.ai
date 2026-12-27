@@ -48,6 +48,11 @@ export interface PreparedDirectMediaRequest {
 export interface DirectMediaRequestContext {
   apiKey: string;
   signal?: AbortSignal;
+  /** Set only by a platform credential resolver. Validation and BYOK have no reporter. */
+  platformCreditAlerts?: {
+    refused(provider: DirectMediaProvider): void;
+    recovered(provider: DirectMediaProvider): void;
+  };
   onProviderSubmissionStarted?: () => unknown;
 }
 

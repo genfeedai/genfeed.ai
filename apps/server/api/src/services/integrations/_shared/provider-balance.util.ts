@@ -1,5 +1,3 @@
-import type { CacheService } from '@api/services/cache/cache.service';
-import type { ProviderBalanceFailure } from '@libs/logger/sentry-error-reporter';
 import { traced } from '@libs/tracing/traced';
 import type { HttpService } from '@nestjs/axios';
 import { firstValueFrom, timeout } from 'rxjs';
@@ -10,19 +8,6 @@ export const ACTIVITY_DAYS = 30;
 
 export function refusalKey(provider: string) {
   return `platform:provider:${provider}:last-credit-refusal`;
-}
-
-/** Keep only the platform marker from a real submission, never the upstream error. */
-export function recordCreditRefusal(
-  cache: CacheService | undefined,
-  balance: ProviderBalanceFailure | undefined,
-) {
-  if (balance?.failure !== 'insufficient-credit') return;
-  void cache
-    ?.set(refusalKey(balance.provider), new Date().toISOString(), {
-      ttl: ACTIVITY_DAYS * 86400,
-    })
-    .catch(() => undefined);
 }
 
 // Stateless and uncached. The caller owns the credential and any cache scope.

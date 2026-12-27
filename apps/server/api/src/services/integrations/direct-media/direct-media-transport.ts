@@ -1,7 +1,10 @@
 import {
   DirectMediaProviderError,
+  type DirectMediaRequestContext,
   type DirectMediaTransport,
+  type PreparedDirectMediaRequest,
 } from '@api/services/integrations/direct-media/direct-media.types';
+import { traced } from '@libs/tracing/traced';
 
 /** No automatic POST retries or redirects: either can duplicate spend or disclose keys. */
 async function requestDirectMediaResponse(
@@ -88,3 +91,34 @@ export async function requestDirectMediaJson(
     );
   }
 }
+
+/** Observe paid submissions only. A successful poll or key check proves no funding. */
+export const submitDirectMedia = traced(
+  'submitDirectMedia',
+  async (
+    provider: PreparedDirectMediaRequest['provider'],
+    context: DirectMediaRequestContext,
+    operation: Promise<unknown>,
+  ): Promise<unknown> => {
+    const report = (event: 'recovered' | 'refused') => {
+      const alerts = context.platformCreditAlerts;
+      if (!alerts) return;
+      // The provider outcome alone determines whether the hold is released.
+      void Promise.resolve()
+        .then(() => alerts[event](provider))
+        .catch(() => undefined);
+    };
+    try {
+      const result = await operation;
+      report('recovered');
+      return result;
+    } catch (error) {
+      if (
+        error instanceof DirectMediaProviderError &&
+        error.code === 'PROVIDER_CREDIT_REQUIRED'
+      )
+        report('refused');
+      throw error;
+    }
+  },
+);

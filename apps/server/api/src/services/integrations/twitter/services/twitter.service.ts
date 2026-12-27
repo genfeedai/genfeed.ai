@@ -5,6 +5,7 @@ import {
   type ServerCredentialStore,
 } from '@api/server.dependencies';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
 import type { TwitterMediaSource } from '@api/services/integrations/twitter/services/twitter-media-download.util';
 import type {
   TwitterListTimelineOptions,
@@ -16,6 +17,7 @@ import {
   isTwitterScopeOrTierError,
   toTwitterProviderError,
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
+import { observeXRequest } from '@api/services/integrations/twitter/utils/twitter-credit.util';
 import type { ArticleCreateDraftRequest } from '@api/services/integrations/twitter/utils/x-article-content-state.util';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type { ChannelTargetSettings } from '@genfeedai/contracts/api-types/contracts';
@@ -26,7 +28,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { TwitterApi } from 'twitter-api-v2';
 import { TwitterAnalyticsService } from './twitter-analytics.service';
 import {
@@ -104,6 +106,7 @@ export class TwitterService {
     private readonly credentialsService: ServerCredentialStore &
       ConditionalCredentialWriter,
     private readonly responseMapper: TwitterResponseMapper,
+    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
   ) {
     this.twitterClient = new TwitterApi(
       // @ts-expect-error TS2769
@@ -318,7 +321,10 @@ export class TwitterService {
       sortOrder?: 'relevancy' | 'recency';
     } = {},
   ): Promise<ITwitterSearchResult[]> {
-    return this.readService.searchRecentTweets(query, options);
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.searchRecentTweets(query, options),
+    );
   }
 
   /**
@@ -327,7 +333,10 @@ export class TwitterService {
   public async getUserByUsername(
     username: string,
   ): Promise<TwitterResolvedUser | null> {
-    return this.readService.getUserByUsername(username);
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.getUserByUsername(username),
+    );
   }
 
   /**
@@ -376,18 +385,27 @@ export class TwitterService {
     username: string,
     options: TwitterUserTimelineOptions = {},
   ): Promise<TwitterTimelinePost[]> {
-    return this.readService.getUserTimelineByUsername(username, options);
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.getUserTimelineByUsername(username, options),
+    );
   }
 
   public async getListName(listId: string): Promise<string | null> {
-    return this.readService.getListName(listId);
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.getListName(listId),
+    );
   }
 
   public async getListTimeline(
     listId: string,
     options: TwitterListTimelineOptions = {},
   ): Promise<TwitterTimelinePost[]> {
-    return this.readService.getListTimeline(listId, options);
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.getListTimeline(listId, options),
+    );
   }
 
   /**
@@ -447,9 +465,9 @@ export class TwitterService {
         searchParams.since_id = options.sinceId;
       }
 
-      const result = (await client.v2.get(
-        'tweets/search/recent',
-        searchParams,
+      const result = (await observeXRequest(
+        this.creditAlerts,
+        client.v2.get('tweets/search/recent', searchParams),
       )) as {
         data?: Array<{
           id: string;
@@ -532,9 +550,12 @@ export class TwitterService {
     userId: string,
     options: { maxResults?: number } = {},
   ): Promise<TwitterResolvedUser[]> {
-    return this.readService.getUsers(
-      `users/${userId}/followers`,
-      options.maxResults,
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.getUsers(
+        `users/${userId}/followers`,
+        options.maxResults,
+      ),
     );
   }
 
@@ -545,9 +566,12 @@ export class TwitterService {
     tweetId: string,
     options: { maxResults?: number } = {},
   ): Promise<TwitterResolvedUser[]> {
-    return this.readService.getUsers(
-      `tweets/${tweetId}/liking_users`,
-      options.maxResults,
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.getUsers(
+        `tweets/${tweetId}/liking_users`,
+        options.maxResults,
+      ),
     );
   }
 
@@ -558,9 +582,12 @@ export class TwitterService {
     tweetId: string,
     options: { maxResults?: number } = {},
   ): Promise<TwitterResolvedUser[]> {
-    return this.readService.getUsers(
-      `tweets/${tweetId}/retweeted_by`,
-      options.maxResults,
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.getUsers(
+        `tweets/${tweetId}/retweeted_by`,
+        options.maxResults,
+      ),
     );
   }
 
@@ -569,7 +596,10 @@ export class TwitterService {
     brandId?: string,
     woeid?: number,
   ): Promise<TwitterTrendResult[]> {
-    return this.readService.getTrends(organizationId, brandId, woeid);
+    return observeXRequest(
+      this.creditAlerts,
+      this.readService.getTrends(organizationId, brandId, woeid),
+    );
   }
 
   /**
@@ -582,11 +612,14 @@ export class TwitterService {
     options: { limit?: number; sinceId?: string } = {},
     credentialId?: string,
   ): Promise<TwitterInboxTweet[]> {
-    return this.inboxService.listMentions(
-      organizationId,
-      brandId,
-      options,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.inboxService.listMentions(
+        organizationId,
+        brandId,
+        options,
+        credentialId,
+      ),
     );
   }
 
@@ -604,11 +637,14 @@ export class TwitterService {
     } = {},
     credentialId?: string,
   ): Promise<TwitterMentionsPage> {
-    return this.inboxService.listMentionsPage(
-      organizationId,
-      brandId,
-      options,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.inboxService.listMentionsPage(
+        organizationId,
+        brandId,
+        options,
+        credentialId,
+      ),
     );
   }
 
@@ -622,12 +658,15 @@ export class TwitterService {
     options: { limit?: number; sinceId?: string } = {},
     credentialId?: string,
   ): Promise<TwitterInboxTweet[]> {
-    return this.inboxService.listPostReplies(
-      organizationId,
-      brandId,
-      tweetId,
-      options,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.inboxService.listPostReplies(
+        organizationId,
+        brandId,
+        tweetId,
+        options,
+        credentialId,
+      ),
     );
   }
 
@@ -641,11 +680,14 @@ export class TwitterService {
     options: { limit?: number; paginationToken?: string } = {},
     credentialId?: string,
   ): Promise<TwitterDirectMessageListing> {
-    return this.inboxService.listDirectMessages(
-      organizationId,
-      brandId,
-      options,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.inboxService.listDirectMessages(
+        organizationId,
+        brandId,
+        options,
+        credentialId,
+      ),
     );
   }
 
@@ -663,12 +705,15 @@ export class TwitterService {
     message: string,
     credentialId?: string,
   ): Promise<void> {
-    return this.inboxService.sendCommentReplyDm(
-      organizationId,
-      brandId,
-      recipientId,
-      message,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.inboxService.sendCommentReplyDm(
+        organizationId,
+        brandId,
+        recipientId,
+        message,
+        credentialId,
+      ),
     );
   }
 
@@ -690,17 +735,20 @@ export class TwitterService {
     mediaSource: TwitterMediaSource = 'external',
     inReplyToTweetId?: string,
   ): Promise<string> {
-    return this.publishingService.uploadMedia(
-      organizationId,
-      brandId,
-      mediaUrls,
-      caption,
-      mediaType,
-      quoteTweetId,
-      settings,
-      credentialId,
-      mediaSource,
-      inReplyToTweetId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.uploadMedia(
+        organizationId,
+        brandId,
+        mediaUrls,
+        caption,
+        mediaType,
+        quoteTweetId,
+        settings,
+        credentialId,
+        mediaSource,
+        inReplyToTweetId,
+      ),
     );
   }
 
@@ -720,13 +768,16 @@ export class TwitterService {
     settings: ChannelTargetSettings = {},
     credentialId?: string,
   ): Promise<string> {
-    return this.publishingService.postTweet(
-      organizationId,
-      brandId,
-      text,
-      inReplyToTweetId,
-      settings,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.postTweet(
+        organizationId,
+        brandId,
+        text,
+        inReplyToTweetId,
+        settings,
+        credentialId,
+      ),
     );
   }
 
@@ -769,19 +820,22 @@ export class TwitterService {
         client = new TwitterApi(EncryptionUtil.decrypt(accessToken));
       }
 
-      const response = await client.v2.singleTweet(tweetId, {
-        'tweet.fields': [
-          'created_at',
-          'public_metrics',
-          'author_id',
-          'text',
-          'conversation_id',
-          'referenced_tweets',
-          'note_tweet',
-        ],
-        expansions: ['author_id'],
-        'user.fields': ['username', 'name'],
-      });
+      const response = await observeXRequest(
+        this.creditAlerts,
+        client.v2.singleTweet(tweetId, {
+          'tweet.fields': [
+            'created_at',
+            'public_metrics',
+            'author_id',
+            'text',
+            'conversation_id',
+            'referenced_tweets',
+            'note_tweet',
+          ],
+          expansions: ['author_id'],
+          'user.fields': ['username', 'name'],
+        }),
+      );
 
       const tweet = response.data;
       if (!tweet?.id || !tweet.text) {
@@ -827,13 +881,16 @@ export class TwitterService {
     settings: ChannelTargetSettings = {},
     credentialId?: string,
   ): Promise<string> {
-    return this.publishingService.quoteTweet(
-      organizationId,
-      brandId,
-      text,
-      quoteTweetId,
-      settings,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.quoteTweet(
+        organizationId,
+        brandId,
+        text,
+        quoteTweetId,
+        settings,
+        credentialId,
+      ),
     );
   }
 
@@ -846,11 +903,14 @@ export class TwitterService {
     tweetId: string,
     credentialId?: string,
   ): Promise<{ reposted: boolean; tweetId: string }> {
-    return this.publishingService.repostTweet(
-      organizationId,
-      brandId,
-      tweetId,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.repostTweet(
+        organizationId,
+        brandId,
+        tweetId,
+        credentialId,
+      ),
     );
   }
 
@@ -863,11 +923,14 @@ export class TwitterService {
     tweetId: string,
     credentialId?: string,
   ): Promise<{ deleted: boolean; tweetId: string }> {
-    return this.publishingService.deleteTweet(
-      organizationId,
-      brandId,
-      tweetId,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.deleteTweet(
+        organizationId,
+        brandId,
+        tweetId,
+        credentialId,
+      ),
     );
   }
 
@@ -882,12 +945,15 @@ export class TwitterService {
     credentialId?: string,
     mediaSource: TwitterMediaSource = 'external',
   ): Promise<string> {
-    return this.publishingService.uploadArticleImage(
-      organizationId,
-      brandId,
-      imageUrl,
-      credentialId,
-      mediaSource,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.uploadArticleImage(
+        organizationId,
+        brandId,
+        imageUrl,
+        credentialId,
+        mediaSource,
+      ),
     );
   }
 
@@ -900,11 +966,14 @@ export class TwitterService {
     payload: ArticleCreateDraftRequest,
     credentialId?: string,
   ): Promise<CreateXArticleDraftResult> {
-    return this.publishingService.createArticleDraft(
-      organizationId,
-      brandId,
-      payload,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.createArticleDraft(
+        organizationId,
+        brandId,
+        payload,
+        credentialId,
+      ),
     );
   }
 
@@ -917,11 +986,14 @@ export class TwitterService {
     articleId: string,
     credentialId?: string,
   ): Promise<PublishXArticleResult> {
-    return this.publishingService.publishArticle(
-      organizationId,
-      brandId,
-      articleId,
-      credentialId,
+    return observeXRequest(
+      this.creditAlerts,
+      this.publishingService.publishArticle(
+        organizationId,
+        brandId,
+        articleId,
+        credentialId,
+      ),
     );
   }
 
@@ -936,7 +1008,10 @@ export class TwitterService {
     tweetId: string,
     accessToken?: string,
   ): Promise<TwitterAnalyticsResult> {
-    return this.analyticsService.getMediaAnalytics(tweetId, accessToken);
+    return observeXRequest(
+      this.creditAlerts,
+      this.analyticsService.getMediaAnalytics(tweetId, accessToken),
+    );
   }
 
   /**
@@ -950,6 +1025,12 @@ export class TwitterService {
     tweetIds: string[],
     accessToken?: string,
   ): Promise<Map<string, TwitterAnalyticsResult>> {
-    return this.analyticsService.getMediaAnalyticsBatch(tweetIds, accessToken);
+    const result = this.analyticsService.getMediaAnalyticsBatch(
+      tweetIds,
+      accessToken,
+    );
+    return tweetIds.length
+      ? observeXRequest(this.creditAlerts, result)
+      : result;
   }
 }

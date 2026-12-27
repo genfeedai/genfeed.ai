@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.service';
 import { ByokService } from '@api/services/byok/byok.service';
+import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import {
   buildAvatar6Fields,
@@ -80,7 +81,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { HttpService } from '@nestjs/axios';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { isAxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
 import { z } from 'zod';
@@ -104,7 +105,15 @@ export class HeyGenService {
     private readonly httpService: HttpService,
     private readonly apiKeyHelperService: ApiKeyHelperService,
     private readonly byokService: ByokService,
+    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
   ) {}
+
+  recordSubmissionStatus(apiKey: string, status: number) {
+    if (!this.creditAlerts || !apiKey || apiKey !== this.getApiKey()) return;
+    if (status === 402) void this.creditAlerts.refused('heygen');
+    else if (status >= 200 && status < 300)
+      void this.creditAlerts.recovered('heygen');
+  }
 
   private getApiKey(): string {
     return this.apiKeyHelperService.getApiKey(ApiKeyCategory.HEYGEN);
@@ -321,6 +330,7 @@ export class HeyGenService {
           timeout: 30_000,
         }),
       );
+      this.recordSubmissionStatus(apiKey, response.status);
       if (response.status === 402) throw new HeyGenSubmissionRejectedError();
       if (response.status !== 200)
         throw new Error('HeyGen API returned non-200 status');
@@ -332,8 +342,10 @@ export class HeyGenService {
       this.loggerService.error(`${caller} error`, {
         errorType: error instanceof Error ? error.name : 'Unknown',
       });
-      if (isAxiosError(error) && error.response?.status === 402)
+      if (isAxiosError(error) && error.response?.status === 402) {
+        this.recordSubmissionStatus(apiKey, 402);
         throw new HeyGenSubmissionRejectedError();
+      }
       throw error;
     }
   }
@@ -379,6 +391,7 @@ export class HeyGenService {
             timeout: HEYGEN_SPEECH_TIMEOUT_MS,
           }),
         );
+        this.recordSubmissionStatus(apiKey, response.status);
         if (response.status >= 200 && response.status < 300)
           return readHeyGenSpeech(response.data, characters);
         status = response.status;
@@ -392,6 +405,7 @@ export class HeyGenService {
           throw error;
         }
         status = error.response.status;
+        this.recordSubmissionStatus(apiKey, status);
         data = error.response.data;
         retryAfter = readHeyGenRetryAfter(error.response.headers);
       }
@@ -922,10 +936,12 @@ export class HeyGenService {
       if (!videoId) {
         throw new Error('HeyGen Video submission returned no video id.');
       }
+      this.recordSubmissionStatus(apiKey, response.status);
       this.loggerService.log(`${caller} submitted ${videoId}`);
       return videoId;
     } catch (error: unknown) {
       if (isAxiosError(error) && error.response?.status === 402) {
+        this.recordSubmissionStatus(apiKey, 402);
         throw new HeyGenSubmissionRejectedError();
       }
       if (error instanceof HeyGenSubmissionRejectedError) {

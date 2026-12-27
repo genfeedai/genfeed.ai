@@ -1,7 +1,6 @@
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
-import { CacheService } from '@api/services/cache/cache.service';
-import { recordCreditRefusal } from '@api/services/integrations/_shared/provider-balance.util';
+import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
 import { buildReplicateStructuredPrompt } from '@api/services/integrations/llm/replicate-structured-prompt.util';
 import { runStructuredCompletion } from '@api/services/integrations/llm/structured-output.util';
 import type {
@@ -201,12 +200,33 @@ export class ReplicateService {
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
     @Optional() private readonly openRouterService?: OpenRouterService,
-    @Optional() private readonly cache?: CacheService,
+    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
   ) {
     // Eager initialization - create client in constructor to avoid race conditions
     this.client = new Replicate({
       auth: this.configService.get('REPLICATE_KEY'),
     });
+  }
+
+  private async observeSubmission<T>(
+    operation: Promise<T>,
+    override?: string,
+  ): Promise<T> {
+    if (override) return operation;
+    try {
+      const result = await operation;
+      void this.creditAlerts?.recovered('replicate');
+      return result;
+    } catch (error) {
+      const failure = toReplicateProviderError(error);
+      if (
+        failure instanceof ReplicateProviderError &&
+        !failure.circuitBroken &&
+        failure.providerBalance?.failure === 'insufficient-credit'
+      )
+        void this.creditAlerts?.refused('replicate');
+      throw error;
+    }
   }
 
   private getClientForRequest(apiKeyOverride?: string): Replicate {
@@ -278,29 +298,22 @@ export class ReplicateService {
           : this.resolveCompletionWebhookUrl(workflowContinuationId);
 
       await onProviderSubmissionStarted?.();
-      const res = await createPredictionRetryingThrottle(
-        client,
-        this.loggerService,
-        {
+      const res = await this.observeSubmission(
+        createPredictionRetryingThrottle(client, this.loggerService, {
           input,
           ...target,
           ...(webhookUrl && {
             webhook: webhookUrl,
             webhook_events_filter: ['completed'],
           }),
-        },
+        }),
+        apiKeyOverride,
       );
 
       if (!apiKeyOverride) this.quotaCircuitBreaker.recordSuccess();
       return res.id;
     } catch (error: unknown) {
-      const failure = toReplicateProviderError(error);
-      if (
-        !apiKeyOverride &&
-        failure instanceof ReplicateProviderError &&
-        !failure.circuitBroken
-      )
-        recordCreditRefusal(this.cache, failure.providerBalance);
+      const failure = toReplicateProviderError(error, Boolean(apiKeyOverride));
       throw this.quotaCircuitBreaker.handleError(
         failure,
         !apiKeyOverride,
@@ -360,7 +373,10 @@ export class ReplicateService {
         });
 
       try {
-        const training = await attempt();
+        const training = await this.observeSubmission(
+          attempt(),
+          apiKeyOverride,
+        );
         return training.id;
       } catch (error: unknown) {
         const message = (error as Error)?.message || '';
@@ -392,7 +408,10 @@ export class ReplicateService {
                 .replicateModelVisibility || 'private',
           });
 
-          const training = await attempt();
+          const training = await this.observeSubmission(
+            attempt(),
+            apiKeyOverride,
+          );
           return training.id;
         }
 
@@ -596,10 +615,13 @@ export class ReplicateService {
       });
 
       const client = this.getClientForRequest(apiKeyOverride);
-      const prediction = await client.predictions.create({
-        input,
-        ...target,
-      });
+      const prediction = await this.observeSubmission(
+        client.predictions.create({
+          input,
+          ...target,
+        }),
+        apiKeyOverride,
+      );
 
       // Wait for the prediction to complete
       const result = await client.wait(prediction);
@@ -831,11 +853,14 @@ export class ReplicateService {
     apiKeyOverride?: string,
   ): Promise<{ backgroundUrl: string }> {
     const client = this.getClientForRequest(apiKeyOverride);
-    const prediction = await client.predictions.create({
-      version:
-        '25a173108cff36ef9f80f854c162d01df9e6528be175794b81158fa03836d953',
-      input: { audio: videoUrl, stem: 'vocals', output_format: 'wav' },
-    });
+    const prediction = await this.observeSubmission(
+      client.predictions.create({
+        version:
+          '25a173108cff36ef9f80f854c162d01df9e6528be175794b81158fa03836d953',
+        input: { audio: videoUrl, stem: 'vocals', output_format: 'wav' },
+      }),
+      apiKeyOverride,
+    );
     const result = await client.wait(prediction);
     const output: unknown = result.output;
     if (
@@ -870,6 +895,7 @@ export class ReplicateService {
     return transcribeWithWordTimes(
       this.getClientForRequest(apiKeyOverride),
       audio,
+      (operation) => this.observeSubmission(operation, apiKeyOverride),
     );
   }
 
@@ -945,11 +971,14 @@ export class ReplicateService {
 
       // Community models require a pinned version; the model endpoint is official-only.
       const client = this.getClientForRequest(apiKeyOverride);
-      const prediction = await client.predictions.create({
-        input,
-        version:
-          '8099696689d249cf8b122d833c36ac3f75505c666a395ca40ef26f68e7d3d16e',
-      });
+      const prediction = await this.observeSubmission(
+        client.predictions.create({
+          input,
+          version:
+            '8099696689d249cf8b122d833c36ac3f75505c666a395ca40ef26f68e7d3d16e',
+        }),
+        apiKeyOverride,
+      );
 
       // Wait for the prediction to complete
       const result = await client.wait(prediction);

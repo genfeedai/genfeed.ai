@@ -1,4 +1,5 @@
 import { CacheService } from '@api/services/cache/cache.service';
+import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
 import {
   type CrunEstimateResponse,
   type CrunResponse,
@@ -12,7 +13,7 @@ import type {
   CrunResolvedCredential,
 } from '@api/services/integrations/crun/crun-task.schema';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 
 export type CrunClientResult<T> =
   | { isValid: true; data: T }
@@ -29,7 +30,10 @@ const BASE = 'https://api.crun.ai/api/v1/client/job/';
 @Traced()
 @Injectable()
 export class CrunClient {
-  constructor(private readonly cache: CacheService) {}
+  constructor(
+    private readonly cache: CacheService,
+    @Optional() private readonly creditAlerts?: ProviderCreditAlerts,
+  ) {}
 
   createTask(credential: CrunResolvedCredential, request: CrunProviderRequest) {
     return this.request(
@@ -106,6 +110,12 @@ export class CrunClient {
       const refusal =
         REFUSALS.has(response.status) ||
         (applicationCode !== undefined && REFUSALS.has(applicationCode));
+      if (
+        isCreate &&
+        credential.credentialSource === 'hosted' &&
+        (response.status === 402 || applicationCode === 402)
+      )
+        void this.creditAlerts?.refused('crun');
       if (refusal)
         return {
           isValid: false,
@@ -125,7 +135,11 @@ export class CrunClient {
           retryAfterMs: 30000,
         };
       const parsed = parse(response.status, body);
-      if (parsed.isValid) return parsed;
+      if (parsed.isValid) {
+        if (isCreate && credential.credentialSource === 'hosted')
+          void this.creditAlerts?.recovered('crun');
+        return parsed;
+      }
       return {
         ...parsed,
         disposition: isCreate ? 'ambiguous' : 'recovery',

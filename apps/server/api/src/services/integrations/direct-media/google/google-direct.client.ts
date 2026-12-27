@@ -11,7 +11,10 @@ import {
   type DirectMediaTransport,
   type PreparedDirectMediaRequest,
 } from '@api/services/integrations/direct-media/direct-media.types';
-import { requestDirectMediaJson } from '@api/services/integrations/direct-media/direct-media-transport';
+import {
+  requestDirectMediaJson,
+  submitDirectMedia,
+} from '@api/services/integrations/direct-media/direct-media-transport';
 import {
   GOOGLE_DIRECT_IMAGE_MODEL,
   GOOGLE_DIRECT_ORIGIN,
@@ -172,7 +175,11 @@ export class GoogleDirectClient implements DirectMediaClient {
     const { endpoint, model } = request;
     await context.onProviderSubmissionStarted?.();
     const response = record(
-      await this.request(endpoint, 'POST', context, body),
+      await submitDirectMedia(
+        'google',
+        context,
+        this.request(endpoint, 'POST', context, body),
+      ),
       true,
     );
     // Background media execution is deliberately unsupported: never invent a pollable task.

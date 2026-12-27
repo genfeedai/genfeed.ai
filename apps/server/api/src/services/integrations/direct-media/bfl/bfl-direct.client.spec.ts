@@ -29,6 +29,56 @@ describe('BFL direct client', () => {
     '%2566%2569%2578%2574%2575%2572%2565%252d%2570%2572%2569%2576%2561%2574%2565%252d%256b%2565%2579',
   ];
 
+  it('observes only platform submissions, preserving the definite refusal and recovery', async () => {
+    const events: string[] = [];
+    const hosted = {
+      ...context,
+      platformCreditAlerts: {
+        refused: (provider: string) => events.push(`refused ${provider}`),
+        recovered: (provider: string) => events.push(`accepted ${provider}`),
+      },
+    };
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 402 }))
+      .mockResolvedValueOnce(new Response(null, { status: 402 }))
+      .mockResolvedValueOnce(
+        json({ id: task.externalId, polling_url: pollingUrl }),
+      );
+    const client = new BflDirectClient(transport);
+    await expect(client.submit(request, context)).rejects.toMatchObject({
+      code: 'PROVIDER_CREDIT_REQUIRED',
+    });
+    expect(events).toEqual([]);
+    await expect(client.submit(request, hosted)).rejects.toMatchObject({
+      code: 'PROVIDER_CREDIT_REQUIRED',
+      isSubmissionUncertain: false,
+    });
+    await client.submit(request, hosted);
+    expect(events).toEqual(['refused bfl', 'accepted bfl']);
+  });
+
+  it('keeps the original refundable refusal if alert delivery fails', async () => {
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(new Response(null, { status: 402 }));
+    const platformCreditAlerts = {
+      refused: () => {
+        throw new Error('alert unavailable');
+      },
+      recovered: vi.fn(),
+    };
+    await expect(
+      new BflDirectClient(transport).submit(request, {
+        ...context,
+        platformCreditAlerts,
+      }),
+    ).rejects.toMatchObject({
+      code: 'PROVIDER_CREDIT_REQUIRED',
+      isSubmissionUncertain: false,
+    });
+  });
+
   it.each(credentialForms)(
     'rejects reflected submission identity with uncertainty and redacted error: %s',
     async (credential) => {

@@ -1,4 +1,7 @@
+import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { CacheService } from '@api/services/cache/cache.service';
+import type { CacheClientService } from '@api/services/cache/cache-client.service';
+import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
 import { PLATFORM_BALANCE_PROVIDERS } from '@genfeedai/contracts/interfaces/billing';
 import type { Prisma } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
@@ -34,22 +37,31 @@ function setup(keys: string[]) {
     },
   };
   const query = vi.fn().mockResolvedValue([]);
-  const service = new ProviderBalancesService(
-    asConfigService({
-      get: (key: string) =>
-        key === 'WHATSAPP_TWILIO_ACCOUNT_SID'
-          ? `AC${'a'.repeat(32)}`
-          : keys.includes(key)
-            ? secret
-            : undefined,
-    }),
-    { get } as unknown as HttpService,
-    { getPublisher: () => redis } as unknown as RedisService,
+  const config = asConfigService({
+    get: (key: string) =>
+      key === 'WHATSAPP_TWILIO_ACCOUNT_SID'
+        ? `AC${'a'.repeat(32)}`
+        : keys.includes(key)
+          ? secret
+          : undefined,
+  });
+  const prisma = asPrismaService({ $queryRaw: query });
+  const alerts = new ProviderCreditAlerts(
+    { isReady: false } as CacheClientService,
+    prisma,
+    {} as ActivityRecorderService,
+    config,
     logger,
-    asPrismaService({ $queryRaw: query }),
+    { getPublisher: () => redis } as unknown as RedisService,
+  );
+  const service = new ProviderBalancesService(
+    config,
+    { get } as unknown as HttpService,
+    prisma,
     {
       get: async (key: string) => signals.get(key) ?? null,
     } as unknown as CacheService,
+    alerts,
   );
   return { service, get, signals, query, logger };
 }
@@ -276,6 +288,20 @@ describe('Platform provider balances', () => {
       ),
     );
     expect(get).not.toHaveBeenCalled();
+  });
+
+  it('shows a platform fal refusal even when the key cannot read billing', async () => {
+    const { service, get, signals } = setup(['FAL_API_KEY']);
+    const since = new Date().toISOString();
+    signals.set('platform:provider:fal:last-credit-refusal', since);
+    get.mockReturnValue(throwError(() => ({ response: { status: 403 } })));
+    expect(await service.readConfigured()).toMatchObject([
+      {
+        provider: 'fal',
+        status: 'out-of-credit',
+        lastRefusalAt: since,
+      },
+    ]);
   });
 
   it('distinguishes no successful job from unavailable or expired evidence', async () => {

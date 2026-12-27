@@ -73,7 +73,7 @@ function readInboxFailure(
   payload: Prisma.JsonValue,
 ): INotificationInboxItem['failure'] {
   const failure =
-    topic === 'agent.status' &&
+    (topic === 'agent.status' || topic === 'operator.alerts') &&
     payload &&
     typeof payload === 'object' &&
     !Array.isArray(payload)
@@ -778,7 +778,10 @@ export class NotificationInboxService {
         outcome: readInboxOutcome(row.event.eventKey),
         severity: getActivityAlertPolicy(row.event.eventKey)?.severity ?? null,
         activity,
-        sourceHref: inboxSourceHref(member.organization.slug, brandSlug, path),
+        sourceHref:
+          row.event.sourceType === 'provider_credit'
+            ? APP_ROUTES.ADMIN.ECONOMICS.COSTS
+            : inboxSourceHref(member.organization.slug, brandSlug, path),
         sourceLabel:
           strategy?.label?.slice(0, 300) ??
           thread?.title?.slice(0, 300) ??
