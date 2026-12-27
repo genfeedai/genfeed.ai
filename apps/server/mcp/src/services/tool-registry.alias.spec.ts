@@ -105,10 +105,12 @@ describe('canonical MCP dispatch and immediate retirement', () => {
           },
         },
       });
-      expect(result.structuredContent).toMatchObject({
-        data: {
-          valid: false,
-          errors: [{ message: expect.stringContaining('Add a video') }],
+      expect(result).toMatchObject({
+        structuredContent: {
+          data: {
+            valid: false,
+            errors: [{ message: expect.stringContaining('Add a video') }],
+          },
         },
       });
     } finally {
