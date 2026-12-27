@@ -333,6 +333,30 @@ describe.skipIf(!connectionString)(
         },
       );
 
+      it('sends a finished post whose receipt was never linked', async () => {
+        const id = await createPlaceholder();
+        await finish(id);
+        await addRelease(id);
+        await db.post.update({
+          data: { targetExecutionState: PUBLISHING },
+          where: { id },
+        });
+
+        await publisher.run(requestFor(id, await approve(id)));
+
+        expect(publisher.sent).toEqual(['Generated text']);
+      });
+
+      it('sends a scheduled post with the placeholder text', async () => {
+        const id = await createPlaceholder();
+        await finish(id);
+        await posts.patch(id, { description: GENERATION_PLACEHOLDER_TEXT }, []);
+
+        await publisher.run(await schedule(id));
+
+        expect(publisher.sent).toEqual([GENERATION_PLACEHOLDER_TEXT]);
+      });
+
       it('does not send a retried placeholder whose last try has a receipt', async () => {
         const id = await createPlaceholder();
         await db.post.update({
