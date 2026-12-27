@@ -98,3 +98,14 @@ test('the twin project sets its proxy and CA in the launcher and nowhere in appl
   assert.match(launcher, /\.\.\.twinEnvironment/);
   assert.doesNotMatch(config, /HTTPS_PROXY|NODE_EXTRA_CA_CERTS/);
 });
+
+test('the twin workflow runs the agent browser tests, which no pull request does', () => {
+  const steps = parseYaml(readWorkflow('e2e-twins.yml')).jobs.twins.steps;
+  assert.ok(
+    steps.some(
+      (step) =>
+        step.run === 'bun run test:browser' &&
+        step['working-directory'] === 'packages/agent',
+    ),
+  );
+});
