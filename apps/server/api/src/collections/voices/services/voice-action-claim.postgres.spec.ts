@@ -7,10 +7,14 @@ import {
   SCRIPT,
 } from '@api/collections/voices/fixtures/voice-speech.fixture';
 import { VoiceActionClaimService } from '@api/collections/voices/services/voice-action-claim.service';
+import { VoicesService } from '@api/collections/voices/services/voices.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { testId } from '@helpers/testing/test-id.helper';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
+import { CronIngredientsService } from '@workers/crons/ingredients/cron.ingredients.service';
+import { readIngredientDispatches } from '@workers/crons/ingredients/timed-out-ingredient-dispatch.util';
 
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
@@ -25,6 +29,30 @@ describe.skipIf(!connectionString)('who owns a voice request', () => {
     adapter: new PrismaPg({ connectionString: connectionString ?? '' }),
   });
   const claims = new VoiceActionClaimService(db as never, {} as never);
+  const logger = createMockLogger();
+  const queue = {
+    recover: async () => undefined,
+    schedule: async () => undefined,
+  };
+  /** The workers' clean-up of stuck media, on the same tables. */
+  const cleanUp = new CronIngredientsService(
+    { findByActionValue: async () => null } as never,
+    {} as never,
+    new VoicesService(db as never, logger, { get: () => undefined } as never),
+    {} as never,
+    {} as never,
+    {} as never,
+    {
+      acquireLock: async () => true,
+      releaseLock: async () => undefined,
+    } as never,
+    logger,
+    queue as never,
+    queue as never,
+    queue as never,
+    queue as never,
+    db as never,
+  );
   const [organizationId, userId] = [randomUUID(), randomUUID()];
 
   const voice = async (status = IngredientStatus.PROCESSING) => {
@@ -47,6 +75,19 @@ describe.skipIf(!connectionString)('who owns a voice request', () => {
     (await db.ingredient.findFirst({ where: { id, organizationId } }))?.status;
 
   beforeAll(async () => {
+    await db.user.create({ data: { handle: USER, id: USER } });
+    await db.organization.create({
+      data: { id: ORG, label: ORG, slug: ORG, userId: USER },
+    });
+    await db.brand.create({
+      data: {
+        id: BRAND,
+        label: BRAND,
+        organizationId: ORG,
+        slug: BRAND,
+        userId: USER,
+      },
+    });
     await db.user.create({ data: { handle: userId, id: userId } });
     await db.organization.create({
       data: {
@@ -59,6 +100,13 @@ describe.skipIf(!connectionString)('who owns a voice request', () => {
   });
 
   afterAll(async () => {
+    await db.mediaGenerationDispatch.deleteMany({
+      where: { organizationId: ORG },
+    });
+    await db.ingredient.deleteMany({ where: { organizationId: ORG } });
+    await db.brand.deleteMany({ where: { id: BRAND } });
+    await db.organization.deleteMany({ where: { id: ORG } });
+    await db.user.deleteMany({ where: { id: USER } });
     await db.mediaGenerationDispatch.deleteMany({ where: { organizationId } });
     await db.ingredient.deleteMany({ where: { organizationId } });
     await db.organization.deleteMany({ where: { id: organizationId } });
@@ -95,54 +143,88 @@ describe.skipIf(!connectionString)('who owns a voice request', () => {
   });
 
   it('is one voice, job, provider call and charge for two requests at once', async () => {
-    await db.user.create({ data: { handle: USER, id: USER } });
-    await db.organization.create({
-      data: { id: ORG, label: ORG, slug: ORG, userId: USER },
-    });
-    await db.brand.create({
-      data: {
-        id: BRAND,
-        label: BRAND,
-        organizationId: ORG,
-        slug: BRAND,
-        userId: USER,
-      },
-    });
-    try {
-      for (let round = 0; round < 20; round += 1) {
+    for (let round = 0; round < 20; round += 1) {
+      const world = createVoiceWorld({ db, isQueueHeld: true });
+      const request = { ...HEYGEN, sourceActionId: randomUUID() };
+
+      const [first, second] = await Promise.all([
+        world.generate(request),
+        world.generate(request),
+      ]);
+      await world.runJobs();
+
+      expect(second.id).toBe(first.id);
+      expect(world.jobKeys()).toEqual([`voice-generation:${first.id}`]);
+      expect(world.spoken).toEqual([SCRIPT]);
+      expect(world.charged).toHaveLength(1);
+      expect(
+        await db.ingredient.findMany({
+          select: { id: true, status: true },
+          where: {
+            isDeleted: false,
+            organizationId: ORG,
+            sourceActionId: request.sourceActionId,
+          },
+        }),
+      ).toEqual([{ id: first.id, status: IngredientStatus.GENERATED }]);
+    }
+  });
+
+  describe.each([
+    ['HeyGen Voice', HEYGEN, 1],
+    ['ElevenLabs', {}, 0],
+  ] as const)('a hung voice on %s', (_, provider, charges) => {
+    it.each([
+      ['pending', 'claimed'],
+      ['started', 'outcome-unknown'],
+    ])(
+      'with a %s claim fails uncharged, and a repeat makes a new one',
+      async (submission, reported) => {
         const world = createVoiceWorld({ db, isQueueHeld: true });
-        const request = { ...HEYGEN, sourceActionId: randomUUID() };
-
-        const [first, second] = await Promise.all([
-          world.generate(request),
-          world.generate(request),
-        ]);
-        await world.runJobs();
-
-        expect(second.id).toBe(first.id);
-        expect(world.jobKeys()).toEqual([`voice-generation:${first.id}`]);
-        expect(world.spoken).toEqual([SCRIPT]);
-        expect(world.charged).toHaveLength(1);
+        const request = { ...provider, sourceActionId: randomUUID() };
+        const hung = await world.generate(request);
+        if (submission === 'started') {
+          world.isStopping = true;
+          void world.runJobs();
+          await vi.waitFor(() => expect(world.spoken).toHaveLength(1));
+          world.isStopping = false;
+        }
+        world.dropJobs();
         expect(
-          await db.ingredient.findMany({
-            select: { id: true, status: true },
+          await db.mediaGenerationDispatch.findFirst({
             where: {
-              isDeleted: false,
               organizationId: ORG,
               sourceActionId: request.sourceActionId,
             },
           }),
-        ).toEqual([{ id: first.id, status: IngredientStatus.GENERATED }]);
-      }
-    } finally {
-      await db.mediaGenerationDispatch.deleteMany({
-        where: { organizationId: ORG },
-      });
-      await db.ingredient.deleteMany({ where: { organizationId: ORG } });
-      await db.brand.deleteMany({ where: { id: BRAND } });
-      await db.organization.deleteMany({ where: { id: ORG } });
-      await db.user.deleteMany({ where: { id: USER } });
-    }
+        ).toMatchObject({ ingredientId: hung.id, state: 'active', submission });
+        await db.ingredient.updateMany({
+          data: { createdAt: new Date(Date.now() - 60 * 60 * 1000) },
+          where: { id: hung.id, organizationId: ORG },
+        });
+
+        await cleanUp.checkStuckProcessingIngredients();
+
+        const voiceOf = (id: string) =>
+          db.ingredient.findFirst({ where: { id, organizationId: ORG } });
+        expect((await voiceOf(hung.id))?.status).toBe(IngredientStatus.FAILED);
+        expect(world.charged).toEqual([]);
+        const failed = await voiceOf(hung.id);
+        expect(
+          await readIngredientDispatches(db as never, failed ? [failed] : []),
+        ).toEqual(new Map([[hung.id, { state: reported }]]));
+
+        const repeated = await world.generate(request);
+        await world.runJobs();
+
+        expect(repeated.id).not.toBe(hung.id);
+        expect((await voiceOf(repeated.id))?.status).toBe(
+          IngredientStatus.GENERATED,
+        );
+        expect((await voiceOf(hung.id))?.status).toBe(IngredientStatus.FAILED);
+        expect(world.charged).toHaveLength(charges);
+      },
+    );
   });
 
   it('passes to one new voice after a failure', async () => {

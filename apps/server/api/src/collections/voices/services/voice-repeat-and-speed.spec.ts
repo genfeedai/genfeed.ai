@@ -114,6 +114,18 @@ describe.each(PROVIDERS)(
       },
     );
 
+    it('is not spoken in another voice when its own job was lost', async () => {
+      const world = createVoiceWorld({ isQueueHeld: true });
+      await world.generate(request);
+      world.dropJobs();
+
+      await expect(
+        world.generate({ ...request, voiceId: 'voice-2' }),
+      ).rejects.toThrow('already belongs to a different voice request');
+
+      expect(world.jobKeys()).toEqual([]);
+    });
+
     it('refuses the slower of two different scripts that arrive together', async () => {
       const world = createVoiceWorld({ isQueueHeld: true });
 
