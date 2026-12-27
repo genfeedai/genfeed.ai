@@ -142,6 +142,7 @@ function createWorld(crun?: object) {
   const activities: Array<Record<string, unknown>> = [];
   const tasks: Array<Record<string, unknown>> = [];
   const errors: unknown[][] = [];
+  const warnings: unknown[][] = [];
   const predictions = new Map<string, Job>();
   const abort = new AbortController();
   const offers = new Map<string, Record<string, unknown>>(
@@ -181,6 +182,7 @@ function createWorld(crun?: object) {
     onActivity: () => {},
     onClaimWrite: (_change: Record<string, unknown>) => {},
     onMetadataWrite: (_id: string, _change: Record<string, unknown>) => {},
+    onOfferRead: (_id: string) => {},
     onRecovery: () => {},
     onSettlement: () => {},
     onUpload: (_id: string) => {},
@@ -199,6 +201,9 @@ function createWorld(crun?: object) {
   const logger = Object.assign(createMockLogger(), {
     error: (...entry: unknown[]) => {
       errors.push(entry);
+    },
+    warn: (...entry: unknown[]) => {
+      warnings.push(entry);
     },
   });
   const matches = (row: Row, query: Record<string, unknown>) =>
@@ -475,6 +480,7 @@ function createWorld(crun?: object) {
       prisma: {
         modelProviderOffer: {
           findFirst: async ({ where: { id } }: { where: { id: string } }) => {
+            world.onOfferRead(id);
             const executionModel = offers.get(id);
             return executionModel
               ? { executionModel, model: { pinnedProvider: null } }
@@ -614,6 +620,7 @@ function createWorld(crun?: object) {
     },
     tasks,
     uploads,
+    warnings,
   });
 }
 type World = ReturnType<typeof createWorld>;
@@ -1858,25 +1865,59 @@ describe('ImageGenerationProviderDispatchService', () => {
     });
 
     it.each([
-      ['a new price', { reviewedProviderContractVersion: 'newer' }],
-      ['a new endpoint', { endpoint: 'fal/other' }],
+      ['is gone', undefined, 'Provider routing changed'],
+      [
+        'has a new price',
+        { reviewedProviderContractVersion: 'newer' },
+        'Fallback provider contract changed',
+      ],
+      [
+        'has a new endpoint',
+        { endpoint: 'fal/other' },
+        'Fallback provider contract changed',
+      ],
     ])(
-      'sends the second provider nothing when its offer has %s',
-      async (_how, change) => {
+      'fails and refunds the refused picture when the second offer %s',
+      async (_how, change, reason) => {
         const world = createWorld();
         refuse(world, refusedWith(402));
-        world.offers.set('backup', {
-          ...world.offers.get('backup'),
-          ...change,
-        });
+        const offer = world.offers.get('backup');
+        if (change) world.offers.set('backup', { ...offer, ...change });
+        else world.offers.delete('backup');
 
         await expect(
           world.run(routed, { modelQuote: routedQuote() }),
-        ).rejects.toThrow('Fallback provider contract changed.');
+        ).rejects.toThrow('insufficient credit');
 
         expect(world.jobs).toMatchObject([{ provider: 'replicate' }]);
+        await expectFailed(world, refusedWith(402).message);
+        expect(world.warnings).toEqual([
+          [
+            'Image fallback provider cannot be used',
+            {
+              error: expect.stringContaining(reason),
+              ingredientId: 'image-1',
+              offerId: 'backup',
+              provider: 'fal',
+            },
+          ],
+        ]);
       },
     );
+
+    it('reports a database failure while it reads the second offer', async () => {
+      const world = createWorld();
+      refuse(world, refusedWith(402));
+      world.onOfferRead = (id) => {
+        if (id === 'backup') throw new Error('db down');
+      };
+
+      await expect(
+        world.run(routed, { modelQuote: routedQuote() }),
+      ).rejects.toThrow('db down');
+
+      expect(world.jobs).toMatchObject([{ provider: 'replicate' }]);
+    });
 
     it('notes for each picture which provider really made it', async () => {
       const world = createWorld();
