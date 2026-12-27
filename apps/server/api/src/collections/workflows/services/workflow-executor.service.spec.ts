@@ -2077,6 +2077,31 @@ describe('WorkflowExecutorService', () => {
       },
     );
 
+    it('fails a run whose stand-in no longer has the role, though still a member (#14652)', async () => {
+      prisma.member.findFirst.mockImplementation(async ({ where }) =>
+        where.role ? null : { id: 'member-1' },
+      );
+      executionsService.findOne.mockResolvedValue({
+        id: 'exec-demoted',
+        organizationId: 'org-1',
+        result: { metadata: { actingForOwnerUserId: 'owner-1' } },
+        startedAt: new Date('2026-01-01T00:00:00.000Z'),
+        status: WorkflowExecutionStatus.PENDING,
+        userId: 'demoted-user',
+        workflowId: 'workflow-1',
+        workflowVersionId: WORKFLOW_VERSION_ID,
+      });
+      executionsService.completeExecution.mockResolvedValue({ metadata: {} });
+
+      const result = await service.continueExistingExecution(
+        'exec-demoted',
+        triggerEvent,
+      );
+
+      expect(result.status).toBe(WorkflowExecutionStatus.FAILED);
+      expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    });
+
     it.each([undefined, null, 42, {}, '', '  \t'])(
       'blocks continuation with invalid recorded actor %j before hydration',
       async (actor) => {

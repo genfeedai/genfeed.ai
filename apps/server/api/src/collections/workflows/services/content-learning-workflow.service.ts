@@ -142,6 +142,7 @@ export class ContentLearningWorkflowService implements OnModuleInit {
         inputValues: { postId },
         postIds: [postId],
         source: 'content-learning-finalization',
+        canStandInForOwner: true,
       },
       `learning-checkpoint-${postId}-48h-v1`,
       {
@@ -296,6 +297,7 @@ export class ContentLearningWorkflowService implements OnModuleInit {
       inputValues: { postId },
       postIds: [postId],
       source: 'content-learning-checkpoint',
+      canStandInForOwner: true,
     });
     const receipt = await this.checkpoints.fulfilledWindow(
       organizationId,
@@ -353,6 +355,7 @@ export class ContentLearningWorkflowService implements OnModuleInit {
                 organizationId,
                 inputValues: { credentialId, scopeKey: reward.scopeKey },
                 source: 'content-learning-reward',
+                canStandInForOwner: true,
               },
               `learning-account-rebuild-${reward.rewardId}`,
               {
@@ -653,6 +656,7 @@ export class ContentLearningWorkflowService implements OnModuleInit {
           refreshBucket: bucket,
         },
         source: 'content-learning-reconcile',
+        canStandInForOwner: true,
       },
       'learning-materialize-' +
         learningHash([
@@ -684,6 +688,7 @@ export class ContentLearningWorkflowService implements OnModuleInit {
           ...cursors,
         },
         source: 'content-learning-reconcile',
+        canStandInForOwner: true,
       },
       'learning-materialize-' +
         learningHash([
@@ -799,6 +804,7 @@ export class ContentLearningWorkflowService implements OnModuleInit {
             canonicalId: action,
             actionType: action,
             organizationId,
+            // Training can spend, so it stays with the recorded owner.
             inputValues: { operationId: operation.id },
             source: 'content-learning-reconcile',
           },

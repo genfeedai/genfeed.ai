@@ -45,6 +45,8 @@ describe('PlatformWorkflowSchedulesService', () => {
     prisma.agentStrategy.findMany.mockResolvedValue([
       { id: 'strategy-1', organizationId: 'org-1', config: {} },
     ]);
+    // Every recorded owner is an active member of their organization.
+    prisma.member.findMany.mockImplementation(async ({ where }) => where.OR);
     runner.enqueueWorkflow.mockResolvedValue({ executionId: 'execution-1' });
     // The default organization result also represents a recently active page.
     moduleAccess.canStartWork.mockResolvedValue(true);
@@ -145,7 +147,6 @@ describe('PlatformWorkflowSchedulesService', () => {
         ['org-2', 'discovery'],
       ]);
       expect(runner.enqueueWorkflow).toHaveBeenCalledTimes(2);
-      expect(prisma.member.findMany).not.toHaveBeenCalled();
       expect(prisma.session.findMany).not.toHaveBeenCalled();
     });
 
@@ -391,6 +392,25 @@ describe('PlatformWorkflowSchedulesService', () => {
       );
     },
   );
+
+  it('runs a measuring job as an active admin while the owner is inactive, and proactive agents never (#14652)', async () => {
+    prisma.member.findMany.mockImplementation(async ({ where }) =>
+      where.OR ? [] : [{ organizationId: 'org-1', userId: 'admin-1' }],
+    );
+
+    await service.sweep('analytics-sync', 0);
+    await service.sweep('proactive-agent-strategies', 0);
+
+    expect(
+      runner.enqueueWorkflow.mock.calls.map(([{ metadata, userId }]) => ({
+        metadata,
+        userId,
+      })),
+    ).toEqual([
+      { metadata: { actingForOwnerUserId: 'owner-1' }, userId: 'admin-1' },
+      { metadata: {}, userId: 'owner-1' },
+    ]);
+  });
 
   it('still dispatches once the previous run has left PENDING/RUNNING', async () => {
     prisma.workflowExecution.groupBy.mockResolvedValue([]);
@@ -663,7 +683,6 @@ describe('PlatformWorkflowSchedulesService', () => {
         take: 100,
       }),
     );
-    expect(prisma.member.findMany).not.toHaveBeenCalled();
     expect(prisma.session.findMany).not.toHaveBeenCalled();
   });
 
