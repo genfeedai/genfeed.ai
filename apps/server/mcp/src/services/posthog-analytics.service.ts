@@ -1,6 +1,7 @@
 import type { McpRole } from '@genfeedai/mcp-kit';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ConfigService } from '@mcp/config/config.service';
+import { isWaitingForApproval } from '@mcp/tools/mcp-tool-error';
 import type { Server } from '@modelcontextprotocol/server';
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { instrument, PostHog } from '@posthog/mcp';
@@ -54,6 +55,12 @@ export class PostHogAnalyticsService implements OnModuleDestroy {
 
     instrument(server, this.client, {
       beforeSend: (event) => {
+        // `/mcp/chatgpt` sends an approval that waits without the error mark.
+        // Nothing ran, so it counts as every endpoint's waiting call does.
+        if (isWaitingForApproval(event.properties.$mcp_response)) {
+          event.properties.$mcp_is_error = true;
+          event.properties.mcp_approval_pending = true;
+        }
         for (const property of REDACTED_MCP_PROPERTIES) {
           delete event.properties[property];
         }

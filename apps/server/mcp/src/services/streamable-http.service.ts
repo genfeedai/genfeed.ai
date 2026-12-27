@@ -61,6 +61,7 @@ import type {
 import { resolveApiBaseUrl } from '@mcp/shared/utils/api-url.util';
 import { McpSharedLookups } from '@mcp/shared/utils/mcp-shared-lookups';
 import { filterBrandKitTools } from '@mcp/tools/brand-kit.tool';
+import { isWaitingForApproval } from '@mcp/tools/mcp-tool-error';
 import { CARD_APPROVAL_PROOF_ARGUMENT } from '@mcp/ui/card-approval-proof';
 import {
   CallToolResultSchema,
@@ -321,7 +322,7 @@ export class StreamableHttpService {
         separateTools?.executedTool(request.params.name) ?? request.params.name,
       );
       const parsed = CallToolResultSchema.parse(result);
-      if (parsed.isError)
+      if (parsed.isError || isWaitingForApproval(parsed))
         enrichWideEvent(describeMcpToolFailure(parsed.structuredContent));
       return server.projectCallToolResult(
         withMcpStructuredContent(parsed, tool),

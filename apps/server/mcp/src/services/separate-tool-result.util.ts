@@ -3,6 +3,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
 import {
+  isWaitingForApproval,
   type McpToolError,
   mcpToolErrorResult,
 } from '@mcp/tools/mcp-tool-error';
@@ -97,10 +98,43 @@ function paymentRefusal(result: ToolResult) {
 }
 
 /**
+ * ChatGPT draws no card for an error result, so an approval that waits for a
+ * person goes out without the error mark. The model then has only the words to
+ * know that nothing ran.
+ */
+const WAITING_FOR_APPROVAL =
+  'Not done yet: a person must approve this first. Nothing has been scheduled, posted or charged. Do not say it is done, and do not make this call again while it waits.';
+
+/** The tools that answer an approval: one still waiting was not answered. */
+const APPROVAL_ANSWER_TOOLS: ReadonlySet<string> = new Set([
+  'answer_approval',
+  'resolve_approval',
+]);
+
+function asWaiting(result: ToolResult): ToolResult {
+  const { isError: _isError, ...waiting } = result;
+  const [first, ...rest] = result.content;
+  const { message } = result.structuredContent as { message?: unknown };
+  const lead = (text: unknown) => `${WAITING_FOR_APPROVAL}\n\n${text}`;
+  return {
+    ...waiting,
+    content:
+      isRecord(first) && first.type === 'text'
+        ? [{ ...first, text: lead(first.text) }, ...rest]
+        : [{ text: WAITING_FOR_APPROVAL, type: 'text' }, ...result.content],
+    structuredContent: {
+      ...result.structuredContent,
+      message: message ? lead(message) : WAITING_FOR_APPROVAL,
+    },
+  };
+}
+
+/**
  * A standard result as this endpoint gives it: it names the tools listed here
  * and sells nothing. In a result that worked, only `tool(action=name)` is
  * rewritten, a form saved content does not contain; a refusal is all Genfeed's
- * own text.
+ * own text. An approval that waits shows the person's own posts, so its words
+ * are kept like those of a result that worked.
  */
 export function toSeparateToolResult(
   result: ToolResult,
@@ -109,7 +143,9 @@ export function toSeparateToolResult(
   const refusal = paymentRefusal(result);
   if (refusal) return refusal;
   const purchaseUrl = purchaseUrlPattern();
-  const isError = result.isError === true;
+  const isWaiting =
+    isWaitingForApproval(result) && !APPROVAL_ANSWER_TOOLS.has(toolName);
+  const isError = result.isError === true && !isWaiting;
   const map = (text: string): string => {
     const worded = PURCHASE_SENTENCES.reduce(
       (current, [pattern, replacement]) =>
@@ -121,19 +157,22 @@ export function toSeparateToolResult(
       { onlyCalls: !isError },
     );
   };
-  const structuredContent = mapStrings(result.structuredContent, map);
+  const sent = isWaiting ? asWaiting(result) : result;
+  const structuredContent = mapStrings(sent.structuredContent, map);
   return {
-    ...result,
+    ...sent,
     _meta: {
-      ...(mapStrings(result._meta ?? {}, map) as Record<string, unknown>),
+      ...(mapStrings(sent._meta ?? {}, map) as Record<string, unknown>),
       [SEPARATE_TOOLS_META_KEY]: true,
     },
-    content: mapStrings(result.content, map) as unknown[],
+    content: mapStrings(sent.content, map) as unknown[],
     ...(isRecord(structuredContent)
       ? {
           structuredContent: {
             ...structuredContent,
-            ...(isError && 'toolName' in structuredContent ? { toolName } : {}),
+            ...((isError || isWaiting) && 'toolName' in structuredContent
+              ? { toolName }
+              : {}),
           },
         }
       : {}),
