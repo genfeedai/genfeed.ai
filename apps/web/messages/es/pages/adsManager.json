@@ -244,6 +244,7 @@
     "headline": "Título",
     "body": "Texto",
     "linkUrl": "Enlace",
+    "linkPlaceholder": "https://",
     "category": "Categoría especial de anuncios",
     "categoryPlaceholder": "Elige una",
     "categoryHelp": "Meta exige indicar si el anuncio trata de uno de estos temas. Si no es así, elige Ninguna.",

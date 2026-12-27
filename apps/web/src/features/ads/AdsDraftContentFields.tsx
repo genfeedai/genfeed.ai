@@ -125,7 +125,7 @@ export default function AdsDraftContentFields({
           id="ads-create-link"
           maxLength={AD_DRAFT_LIMITS.linkUrl}
           onChange={(event) => onChange({ linkUrl: event.target.value })}
-          placeholder="https://"
+          placeholder={translate('linkPlaceholder')}
           type="url"
           value={draft.linkUrl}
         />

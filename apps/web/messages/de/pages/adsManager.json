@@ -244,6 +244,7 @@
     "headline": "Überschrift",
     "body": "Text",
     "linkUrl": "Link",
+    "linkPlaceholder": "https://",
     "category": "Besondere Anzeigenkategorie",
     "categoryPlaceholder": "Bitte wählen",
     "categoryHelp": "Meta verlangt die Angabe, ob es in der Anzeige um eines dieser Themen geht. Wähle sonst Keine.",

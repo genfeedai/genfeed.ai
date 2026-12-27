@@ -244,6 +244,7 @@
     "headline": "Titre",
     "body": "Texte",
     "linkUrl": "Lien",
+    "linkPlaceholder": "https://",
     "category": "Catégorie publicitaire spéciale",
     "categoryPlaceholder": "Choisissez",
     "categoryHelp": "Meta demande d'indiquer si la publicité porte sur l'un de ces sujets. Sinon, choisissez Aucune.",
