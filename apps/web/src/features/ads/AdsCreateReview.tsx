@@ -128,6 +128,9 @@ export default function AdsCreateReview({
                   className: 'min-w-48',
                   header: translate('body'),
                   key: 'body',
+                  render: ({ body }) => (
+                    <span className="whitespace-pre-wrap">{body}</span>
+                  ),
                   sortable: false,
                 },
               ]}

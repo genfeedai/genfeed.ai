@@ -207,6 +207,15 @@ describe('Meta Library drafts', () => {
     }
   });
 
+  it.each([{ extraHeadlines: ['Headline '] }, { extraBodies: ['Copy'] }])(
+    'refuses a text that repeats the first one: %o',
+    async (extra) => {
+      const { run, created } = setup();
+      await expect(run({ ...input, ...extra })).rejects.toThrow('only once');
+      expect(created).toEqual([]);
+    },
+  );
+
   it('refuses more than 50 ads, or other texts under the same id, before Meta is asked', async () => {
     const texts = (count: number) =>
       Array.from({ length: count }, (_, index) => `Text ${index}`);

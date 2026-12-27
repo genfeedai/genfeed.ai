@@ -46,7 +46,7 @@ type Progress = {
  * After this no further ad is started, so an answer comes back before the
  * connection times out. The caller sends the same request again for the rest.
  */
-const TIME_LIMIT_MS = 45_000;
+const TIME_LIMIT_MS = 20_000;
 const ACCOUNT = /^act_[0-9]+$/;
 const COUNTRY = /^[A-Z]{2}$/;
 
@@ -122,6 +122,12 @@ function claimWrites(
 @Traced()
 @Injectable()
 export class MetaLibraryDraftService {
+  /**
+   * Longer than one request works, as its last video upload may be slow, and
+   * shorter than the 180 seconds its callers wait.
+   */
+  static readonly REQUEST_TIMEOUT_MS = 170_000;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly meta: MetaAdsService,
@@ -301,6 +307,11 @@ export class MetaLibraryDraftService {
   ) {
     const headlines = [headline, ...(extraHeadlines ?? [])];
     const bodies = [body, ...(extraBodies ?? [])];
+    for (const texts of [headlines, bodies])
+      if (new Set(texts.map((text) => text.trim())).size < texts.length)
+        throw new BadRequestException(
+          'Each headline and each text can be used only once.',
+        );
     const count = assetIds.length * headlines.length * bodies.length;
     if (count > META_DRAFT_MAX_ADS)
       throw new BadRequestException(

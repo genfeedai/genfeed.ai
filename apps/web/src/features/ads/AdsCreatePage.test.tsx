@@ -252,6 +252,37 @@ describe('AdsCreatePage', () => {
     expect(sent[2]).toEqual(sent[0]);
   });
 
+  it('keeps what is confirmed when a further request gets no answer', async () => {
+    state.gateway.createMetaDraft
+      .mockResolvedValueOnce({
+        ...complete,
+        outcome: 'partial',
+        step: 'time_limit',
+      })
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValueOnce({ ...complete, adIds: ['1', '2'] });
+    show();
+    await fillIn();
+    fireEvent.click(screen.getByRole('button', { name: 'Add headline' }));
+    type(/^Headline 2/, 'Ready for snow');
+    fireEvent.click(screen.getByRole('button', { name: 'Review ad' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Create 2 paused ads' }),
+    );
+    expect(
+      await screen.findByText('1 of 2 ads created so far'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'View campaigns' }),
+    ).toHaveAttribute('href', expect.stringContaining('campaign=campaign-1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(
+      await screen.findByText('2 ads are created and paused'),
+    ).toBeInTheDocument();
+    const [[first], , [third]] = state.gateway.createMetaDraft.mock.calls;
+    expect(third).toEqual(first);
+  });
+
   it('stops and says how many exist when a further request gets no further', async () => {
     state.gateway.createMetaDraft.mockResolvedValue({
       ...complete,

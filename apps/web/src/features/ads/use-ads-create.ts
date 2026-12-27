@@ -11,7 +11,7 @@ import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { getErrorStatus } from '@utils/error/json-api-status.util';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   AdsCreateOutcome,
   ReviewedAdDraft,
@@ -57,6 +57,14 @@ export function useAdsCreate(scope: AdsAccountScope) {
   const [isCreating, setIsCreating] = useState(false);
   const [createdCount, setCreatedCount] = useState(0);
 
+  // The rest of a batch is only asked for while this page is open.
+  useEffect(() => {
+    if (!isCreating) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [isCreating]);
+
   async function send(
     input: MetaLibraryDraftInput,
     isRetry: boolean,
@@ -90,6 +98,7 @@ export function useAdsCreate(scope: AdsAccountScope) {
     setRequest(input);
     let next = await send(input, isRetry);
     let created = 0;
+    let confirmed: AdsCreateOutcome | undefined;
     // The API answers in time and leaves the rest to the next request. Each
     // one makes at least one ad; without that, a person decides.
     while (
@@ -100,9 +109,11 @@ export function useAdsCreate(scope: AdsAccountScope) {
     ) {
       created = next.result.adIds.length;
       setCreatedCount(created);
+      confirmed = next;
       next = await send(input, true);
     }
-    setOutcome(next);
+    // A lost answer does not undo what an earlier one confirmed.
+    setOutcome(next.status === 'unknown' && confirmed ? confirmed : next);
     setIsCreating(false);
   }
 
