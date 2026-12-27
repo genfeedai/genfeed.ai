@@ -92,7 +92,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/evaluations/services/evaluations-cache-invalidation.spec.ts',
   'apps/server/api/src/collections/images/controllers/upload/images-uploads.controller.spec.ts',
   'apps/server/api/src/collections/images/services/image-generation-provider-dispatch.service.spec.ts',
-  'apps/server/api/src/collections/images/services/image-generation.service.spec.ts',
   // keep: Funding and dispatch: what is charged, retained or sent to the provider for a generation is the behaviour.
   'apps/server/api/src/collections/images/services/image-reframe.service.spec.ts',
   'apps/server/api/src/collections/images/services/image-upscale.service.spec.ts',
