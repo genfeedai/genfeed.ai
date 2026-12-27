@@ -384,6 +384,32 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
         unreadCount: 1,
       });
     });
+
+    it('takes the answers under a reply along to its real thread', async () => {
+      const [root, inboundId, id, answerId, deeperId] = Array.from(
+        { length: 5 },
+        nextId,
+      );
+      await receive(inboundId, root);
+      await upsertComment(prisma, reply(id));
+      await upsertComment(
+        prisma,
+        reply(answerId, { externalParentMessageId: id }),
+      );
+      await upsertComment(
+        prisma,
+        reply(deeperId, { externalParentMessageId: answerId }),
+      );
+
+      await upsertComment(
+        prisma,
+        reply(id, { externalParentMessageId: inboundId }),
+      );
+
+      const { conversationId } = await row(inboundId);
+      for (const moved of [id, answerId, deeperId])
+        expect((await row(moved)).conversationId).toBe(conversationId);
+    });
   });
 
   describe('extension capture', () => {
@@ -777,6 +803,44 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
       ).toEqual({ parentMessageId: pending.id });
     },
   );
+
+  it('takes the answers under a copy along to the thread of the send', async () => {
+    const [root, inboundId, id, answerId] = Array.from({ length: 4 }, nextId);
+    const inbound = await receive(inboundId, root);
+    await upsertComment(
+      prisma,
+      reply(id, { origin: SocialMessageOrigin.NATIVE }),
+    );
+    await upsertComment(
+      prisma,
+      reply(answerId, { externalParentMessageId: id }),
+    );
+    const pending = await prisma.socialMessage.create({
+      data: {
+        body: 'good point',
+        brandId,
+        conversationId: inbound.conversationId,
+        direction: 'outbound',
+        idempotencyKey: randomUUID(),
+        organizationId,
+        platform: 'twitter',
+        status: 'pending',
+      },
+    });
+
+    await prisma.$transaction((tx) =>
+      releaseSyncedCopy(
+        tx,
+        { brandId, externalMessageId: id, organizationId, platform: 'twitter' },
+        pending.id,
+      ),
+    );
+
+    expect(await row(answerId)).toMatchObject({
+      conversationId: inbound.conversationId,
+      parentMessageId: pending.id,
+    });
+  });
 
   it('keeps what only the copy knew when a send takes its id', async () => {
     const [parentId, id] = [nextId(), nextId()];
