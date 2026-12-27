@@ -437,6 +437,54 @@ describe.skipIf(!connectionString)('comment writers on PostgreSQL', () => {
       expect(queueCommentTrigger).not.toHaveBeenCalled();
     });
 
+    it('keeps the brand’s own LinkedIn reply outbound when only the sync knows the author', async () => {
+      // The page shows a profile name, the connection holds a bare id, and the
+      // sync names the author by URN: the report alone matches no account.
+      const comment = `urn:li:comment:(urn:li:activity:${nextId()},${nextId()})`;
+      await upsertComment(
+        prisma,
+        reply(comment, {
+          direction: SocialMessageDirection.OBSERVED,
+          origin: SocialMessageOrigin.EXTENSION,
+          platform: 'linkedin',
+          sender: { handle: 'profile-name' },
+        }),
+      );
+      const sync = (author: string, externalMessageId: string) =>
+        ingestInboundSocialMessage(
+          {
+            accountExternalId: 'member-id',
+            body: 'good point',
+            brandId,
+            conversationType: SocialConversationType.COMMENT,
+            createdAt: new Date(),
+            externalConversationId: externalMessageId,
+            externalMessageId,
+            externalParentId: externalMessageId,
+            organizationId,
+            participantExternalId: author,
+            platform: 'linkedin',
+            userId,
+          },
+          {
+            hasWorkflowQueue: () => true,
+            prisma: asPrismaService(prisma),
+            queueCommentTrigger,
+            realtime: { emit: vi.fn() },
+          },
+        );
+      await sync('urn:li:person:member-id', comment);
+      await sync('urn:li:person:member-id', comment);
+
+      const stored = await row(comment);
+      expect(stored).toMatchObject({ direction: 'outbound', status: 'sent' });
+      expect(stored.conversation).toMatchObject({
+        isInboxVisible: false,
+        unreadCount: 0,
+      });
+      expect(queueCommentTrigger).not.toHaveBeenCalled();
+    });
+
     it('claims a reported reply once its account is connected', async () => {
       const [parentId, id] = [nextId(), nextId()];
       await capture(id, parentId, 'late');
