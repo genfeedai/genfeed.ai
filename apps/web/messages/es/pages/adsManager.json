@@ -238,7 +238,7 @@
       "content": "Lo que ve la gente",
       "delivery": "Público y presupuesto"
     },
-    "mediaHelp": "Elige de 1 a 10 imágenes o videos. Cada uno se convierte en un anuncio con el mismo texto.",
+    "mediaHelp": "Elige de 1 a 10 imágenes o videos. Cada uno se combina con cada título y cada texto.",
     "name": "Nombre",
     "nameHelp": "Solo tú ves este nombre.",
     "headline": "Título",
@@ -281,10 +281,12 @@
       "budget": "Escribe un importe mayor que cero",
       "budgetMinimum": "Escribe {minimum} o más",
       "countries": "Elige de 1 a 25 países",
-      "ages": "La edad máxima no puede ser menor que la mínima"
+      "ages": "La edad máxima no puede ser menor que la mínima",
+      "tooMany": "Se crearían {count} anuncios. El máximo es {maximum}, así que quita algunos archivos, títulos o textos.",
+      "duplicate": "Ya está en la lista"
     },
     "review": {
-      "title": "¿Crear este anuncio?",
+      "title": "{count, plural, one {¿Crear este anuncio?} other {¿Crear estos # anuncios?}}",
       "description": "Todo se crea en pausa. No se gasta nada hasta que lo actives en el administrador de anuncios de Meta.",
       "account": "Cuenta publicitaria",
       "ads": "Se crea",
@@ -292,7 +294,8 @@
       "budgetValue": "{amount} al día en total, cuando lo actives",
       "ages": "Edades",
       "back": "Volver",
-      "confirm": "{count, plural, one {Crear anuncio en pausa} other {Crear # anuncios en pausa}}"
+      "confirm": "{count, plural, one {Crear anuncio en pausa} other {Crear # anuncios en pausa}}",
+      "progress": "{count} de {total} anuncios creados. No cierres esta página."
     },
     "result": {
       "complete": {
@@ -300,7 +303,7 @@
         "description": "Revísalo en el administrador de anuncios de Meta y actívalo allí cuando quieras."
       },
       "partial": {
-        "title": "El anuncio solo se creó en parte",
+        "title": "{count} de {total} anuncios creados hasta ahora",
         "description": "Meta se detuvo a mitad de camino. Lo que existe está en pausa. Inténtalo de nuevo para terminarlo; nada se crea dos veces."
       },
       "review_required": {
@@ -315,7 +318,11 @@
       "view": "Ver campañas",
       "open": "Abrir en el administrador de anuncios de Meta",
       "another": "Crear otro anuncio"
-    }
+    },
+    "addHeadline": "Añadir título",
+    "addBody": "Añadir texto",
+    "removeText": "Quitar {name}",
+    "makes": "Se crearán {count} anuncios: uno por cada combinación."
   },
   "accounts": {
     "title": "Cuentas publicitarias",

@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { RequestTimeout } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -45,6 +46,9 @@ import { MetaLibraryDraftDto } from './dto/meta-library-draft.dto';
 
 const ADS_WRITE_ROLES = [MemberRole.OWNER, MemberRole.ADMIN] as const;
 const ADS_WRITE_SCOPES = [ApiKeyScope.ADMIN] as const;
+
+const unsupported = (action: string) =>
+  new NotImplementedException(`This platform does not support ${action}.`);
 
 function savedUpdate<TEntity, TChanges>(
   id: string,
@@ -198,10 +202,7 @@ export class AdsGatewayWriteController {
     const validPlatform = this.requestContextService.validatePlatform(platform);
     this.assertPausedOnlyStatus(body.status);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
-    if (!adapter.updateAdSet)
-      throw new NotImplementedException(
-        'This platform does not support updateAdSet.',
-      );
+    if (!adapter.updateAdSet) throw unsupported('updateAdSet');
     const { credentialId, adAccountId, loginCustomerId, ...input } = body;
     const ctx = await this.requestContextService.createAdapterContext(
       user,
@@ -230,10 +231,7 @@ export class AdsGatewayWriteController {
     const validPlatform = this.requestContextService.validatePlatform(platform);
     this.assertPausedOnlyStatus(body.status);
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
-    if (!adapter.updateAd)
-      throw new NotImplementedException(
-        'This platform does not support updateAd.',
-      );
+    if (!adapter.updateAd) throw unsupported('updateAd');
     const { credentialId, adAccountId, loginCustomerId, ...input } = body;
     const ctx = await this.requestContextService.createAdapterContext(
       user,
@@ -268,6 +266,7 @@ export class AdsGatewayWriteController {
     return this.drafts.defaults(ctx, adAccountId);
   }
 
+  @RequestTimeout(MetaLibraryDraftService.REQUEST_TIMEOUT_MS)
   @Post('meta/library-drafts')
   @RolesDecorator(...ADS_WRITE_ROLES)
   @RequiredScopes(...ADS_WRITE_SCOPES)

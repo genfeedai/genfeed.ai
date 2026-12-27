@@ -1,3 +1,4 @@
+import { META_DRAFT_TIME_LIMIT_STEP } from '@genfeedai/contracts/constants/meta-draft-ads.constant';
 import {
   AdsPlatform,
   type MetaLibraryDraftInput,
@@ -44,8 +45,12 @@ export function useAdDraftDefaults(scope: AdsAccountScope | undefined) {
   });
 }
 
+function warnBeforeUnload(event: BeforeUnloadEvent): void {
+  event.preventDefault();
+}
+
 /**
- * Creates one reviewed ad. A retry repeats the same request under the same id,
+ * Creates the reviewed ads. A retry repeats the same request under the same id,
  * which resumes it: what Meta already has is never created twice.
  */
 export function useAdsCreate(scope: AdsAccountScope) {
@@ -54,6 +59,7 @@ export function useAdsCreate(scope: AdsAccountScope) {
   const [request, setRequest] = useState<MetaLibraryDraftInput>();
   const [outcome, setOutcome] = useState<AdsCreateOutcome>();
   const [isCreating, setIsCreating] = useState(false);
+  const [createdCount, setCreatedCount] = useState(0);
 
   async function send(
     input: MetaLibraryDraftInput,
@@ -85,16 +91,43 @@ export function useAdsCreate(scope: AdsAccountScope) {
     isRetry: boolean,
   ): Promise<void> {
     setIsCreating(true);
+    // The rest of a batch is only asked for while the app stays open.
+    window.addEventListener('beforeunload', warnBeforeUnload);
     setRequest(input);
-    setOutcome(await send(input, isRetry));
+    let next = await send(input, isRetry);
+    let created = 0;
+    let confirmed =
+      isRetry && outcome?.status === 'answered' ? outcome : undefined;
+    // The API answers in time and leaves the rest to the next request. Each
+    // one makes at least one ad; without that, a person decides.
+    while (
+      next.status === 'answered' &&
+      next.result.outcome === 'partial' &&
+      next.result.step === META_DRAFT_TIME_LIMIT_STEP &&
+      next.result.adIds.length > created
+    ) {
+      created = next.result.adIds.length;
+      setCreatedCount(created);
+      confirmed = next;
+      next = await send(input, true);
+    }
+    // A lost answer does not undo what an earlier one confirmed.
+    setOutcome(next.status === 'unknown' && confirmed ? confirmed : next);
     setIsCreating(false);
+    window.removeEventListener('beforeunload', warnBeforeUnload);
   }
 
   return {
     create: (draft: ReviewedAdDraft) =>
       run({ ...draft, requestId: crypto.randomUUID() }, false),
+    createdCount,
     isCreating,
     outcome,
     retry: () => (request ? run(request, true) : Promise.resolve()),
+    total: request
+      ? request.assetIds.length *
+        (1 + (request.extraHeadlines?.length ?? 0)) *
+        (1 + (request.extraBodies?.length ?? 0))
+      : 0,
   };
 }

@@ -238,7 +238,7 @@
       "content": "What people see",
       "delivery": "Audience and budget"
     },
-    "mediaHelp": "Choose 1 to 10 images or videos. Each one becomes its own ad with the same text.",
+    "mediaHelp": "Choose 1 to 10 images or videos. Every image or video is combined with every headline and text.",
     "name": "Name",
     "nameHelp": "Only you see this name.",
     "headline": "Headline",
@@ -281,10 +281,12 @@
       "budget": "Enter an amount above zero",
       "budgetMinimum": "Enter {minimum} or more",
       "countries": "Choose 1 to 25 countries",
-      "ages": "The oldest age must not be below the youngest"
+      "ages": "The oldest age must not be below the youngest",
+      "tooMany": "This makes {count} ads. The most is {maximum}, so remove some media, headlines or texts.",
+      "duplicate": "This is already in the list"
     },
     "review": {
-      "title": "Create this ad?",
+      "title": "{count, plural, one {Create this ad?} other {Create these # ads?}}",
       "description": "Everything is created paused. Nothing is spent until you turn it on in Meta Ads Manager.",
       "account": "Ad account",
       "ads": "Creates",
@@ -292,7 +294,8 @@
       "budgetValue": "{amount} a day in total, once you turn it on",
       "ages": "Ages",
       "back": "Back",
-      "confirm": "{count, plural, one {Create paused ad} other {Create # paused ads}}"
+      "confirm": "{count, plural, one {Create paused ad} other {Create # paused ads}}",
+      "progress": "{count} of {total} ads created. Keep this page open."
     },
     "result": {
       "complete": {
@@ -300,7 +303,7 @@
         "description": "Check it in Meta Ads Manager and turn it on there when you are ready."
       },
       "partial": {
-        "title": "The ad is only partly created",
+        "title": "{count} of {total} ads created so far",
         "description": "Meta stopped halfway. What exists is paused. Try again to finish it; nothing is created twice."
       },
       "review_required": {
@@ -315,7 +318,11 @@
       "view": "View campaigns",
       "open": "Open in Meta Ads Manager",
       "another": "Create another ad"
-    }
+    },
+    "addHeadline": "Add headline",
+    "addBody": "Add text",
+    "removeText": "Remove {name}",
+    "makes": "This makes {count} ads: one for every combination."
   },
   "accounts": {
     "title": "Ad accounts",

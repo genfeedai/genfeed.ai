@@ -102,19 +102,19 @@ describe('AdBulkUploadService', () => {
     await expect(
       service.createBulkUpload({
         ...validInput,
-        bodyCopies: copies(10),
-        headlines: copies(10),
-        images: media(10),
+        bodyCopies: copies(5),
+        headlines: copies(2),
+        images: media(5),
       }),
     ).resolves.toMatchObject({ jobId: 'bulk-job-1' });
     await expect(
       service.createBulkUpload({
         ...validInput,
-        bodyCopies: copies(10),
-        headlines: copies(10),
-        images: media(11),
+        bodyCopies: copies(5),
+        headlines: copies(2),
+        images: media(6),
       }),
-    ).rejects.toThrow(/at most 1000 ads/);
+    ).rejects.toThrow(/at most 50 ads/);
     expect(workflow.queue).toHaveBeenCalledTimes(1);
   });
 

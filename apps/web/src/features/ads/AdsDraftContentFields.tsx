@@ -5,18 +5,24 @@ import {
   useUploadModal,
 } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { IngredientCategory } from '@genfeedai/contracts';
+import { META_DRAFT_MAX_ADS } from '@genfeedai/contracts/constants/meta-draft-ads.constant';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type { ModalPostMediaKind } from '@genfeedai/props/modals/modal.props';
+import { Alert } from '@ui/primitives/alert';
 import Field from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
-import { Textarea } from '@ui/primitives/textarea';
 import { useTranslations } from 'next-intl';
 import ModalPostMedia from '@/components/modals/content/post/ModalPostMedia';
 import {
   MAX_POST_MEDIA_ITEMS,
   mergePostMedia,
 } from '@/components/modals/content/post/post-media.helper';
-import { AD_DRAFT_LIMITS } from '@/features/ads/ads-create.helpers';
+import AdsDraftTextList from '@/features/ads/AdsDraftTextList';
+import {
+  AD_DRAFT_LIMITS,
+  countDraftAds,
+} from '@/features/ads/ads-create.helpers';
 import type { AdsDraftFieldsProps } from '@/features/ads/props/ads-create.props';
 
 const MEDIA_CATEGORIES: Record<ModalPostMediaKind, IngredientCategory> = {
@@ -28,11 +34,13 @@ const MEDIA_CATEGORIES: Record<ModalPostMediaKind, IngredientCategory> = {
 export default function AdsDraftContentFields({
   draft,
   errors,
+  hasSubmitted,
   onChange,
 }: AdsDraftFieldsProps) {
   const translate = useTranslations('pages.adsManager.create');
   const { openGallery } = useGalleryModal();
   const { openUpload } = useUploadModal();
+  const total = countDraftAds(draft);
 
   function addMedia(items: IIngredient[]): void {
     onChange({ media: mergePostMedia(draft.media, items) });
@@ -88,33 +96,18 @@ export default function AdsDraftContentFields({
           value={draft.name}
         />
       </Field>
-      <Field
-        error={errorFor('headline')}
-        htmlFor="ads-create-headline"
-        isRequired
-        label={translate('headline')}
-      >
-        <Input
-          id="ads-create-headline"
-          maxLength={AD_DRAFT_LIMITS.headline}
-          onChange={(event) => onChange({ headline: event.target.value })}
-          value={draft.headline}
-        />
-      </Field>
-      <Field
-        error={errorFor('body')}
-        htmlFor="ads-create-body"
-        isRequired
-        label={translate('body')}
-      >
-        <Textarea
-          id="ads-create-body"
-          maxLength={AD_DRAFT_LIMITS.body}
-          onChange={(event) => onChange({ body: event.target.value })}
-          rows={4}
-          value={draft.body}
-        />
-      </Field>
+      <AdsDraftTextList
+        field="headlines"
+        hasSubmitted={hasSubmitted}
+        onChange={(headlines) => onChange({ headlines })}
+        values={draft.headlines}
+      />
+      <AdsDraftTextList
+        field="bodies"
+        hasSubmitted={hasSubmitted}
+        onChange={(bodies) => onChange({ bodies })}
+        values={draft.bodies}
+      />
       <Field
         error={errorFor('linkUrl')}
         htmlFor="ads-create-link"
@@ -130,6 +123,18 @@ export default function AdsDraftContentFields({
           value={draft.linkUrl}
         />
       </Field>
+      {total > META_DRAFT_MAX_ADS ? (
+        <Alert variant="destructive">
+          {translate('invalid.tooMany', {
+            count: total,
+            maximum: META_DRAFT_MAX_ADS,
+          })}
+        </Alert>
+      ) : total > 1 ? (
+        <InlineMessage tone="muted">
+          {translate('makes', { count: total })}
+        </InlineMessage>
+      ) : null}
     </>
   );
 }

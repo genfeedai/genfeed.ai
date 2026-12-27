@@ -5,6 +5,7 @@ import {
   type MetaLibraryDraftInput,
   type MetaLibraryDraftResult,
 } from '@genfeedai/contracts/interfaces';
+import type { Page } from '@playwright/test';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockLibraryData } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
@@ -32,6 +33,89 @@ const RESULT: MetaLibraryDraftResult = {
   requestId: 'request-1',
 };
 
+/** Opens the new-ad form and answers what it sends. */
+async function openForm(
+  page: Page,
+  answer: (input: MetaLibraryDraftInput) => MetaLibraryDraftResult,
+): Promise<void> {
+  await mockAdsLogins(page, [
+    {
+      adsCapability: 'ok',
+      adsEditCapability: 'ok',
+      id: 'facebook-login',
+      isConnected: true,
+      label: 'Demo Facebook',
+      platform: 'facebook',
+    },
+  ]);
+  await mockLibraryData(page);
+  await page.route(IMAGE_URL, (route) =>
+    route.fulfill({ body: IMAGE, contentType: 'image/svg+xml' }),
+  );
+  await page.route(
+    createPlaywrightMockApiRoutePattern('ingredients\\?.*'),
+    (route) =>
+      route.fulfill({
+        json: {
+          data: [
+            {
+              attributes: {
+                category: IngredientCategory.IMAGE,
+                cdnUrl: IMAGE_URL,
+                createdAt: '2026-01-15T10:00:00.000Z',
+                ingredientUrl: IMAGE_URL,
+                metadata: { label: 'Winter coats' },
+                status: 'UPLOADED',
+              },
+              id: 'ingredient-image-1',
+              type: 'ingredients',
+            },
+          ],
+          meta: { page: 1, pageSize: 10, totalCount: 1 },
+        },
+      }),
+  );
+  await page.route(
+    createPlaywrightMockApiRoutePattern('ads/.*'),
+    async (route) => {
+      const request = route.request();
+      const { pathname } = new URL(request.url());
+      if (request.method() === 'POST') {
+        await route.fulfill({ json: answer(request.postDataJSON()) });
+        return;
+      }
+      const answers: Record<string, unknown> = {
+        accounts: [
+          {
+            currency: 'EUR',
+            id: 'act_demo',
+            name: 'Demo shop',
+            platform,
+            status: '1',
+            timezone: 'Europe/Paris',
+          },
+        ],
+        defaults: DEFAULTS,
+      };
+      await route.fulfill({
+        json: answers[pathname.split('/').at(-1) ?? ''] ?? [],
+      });
+    },
+  );
+
+  await assertRouteLoads(page, brandPath('/ads/campaigns'));
+  await page.getByRole('link', { name: 'New ad' }).click();
+  await expect(page).toHaveURL(/\/ads\/create\?/);
+}
+
+async function pickImage(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /Library image/i }).click();
+  const library = page.getByRole('dialog');
+  await library.getByRole('img', { name: 'Image' }).click();
+  await library.getByRole('button', { name: /^Add/ }).click();
+  await expect(library).toHaveCount(0);
+}
+
 test.describe('ads create @core', () => {
   test.use({ memberRole: 'admin', navigateOnSetup: false });
 
@@ -39,75 +123,10 @@ test.describe('ads create @core', () => {
     authenticatedPage: page,
   }, testInfo) => {
     const sent: MetaLibraryDraftInput[] = [];
-    await mockAdsLogins(page, [
-      {
-        adsCapability: 'ok',
-        adsEditCapability: 'ok',
-        id: 'facebook-login',
-        isConnected: true,
-        label: 'Demo Facebook',
-        platform: 'facebook',
-      },
-    ]);
-    await mockLibraryData(page);
-    await page.route(IMAGE_URL, (route) =>
-      route.fulfill({ body: IMAGE, contentType: 'image/svg+xml' }),
-    );
-    await page.route(
-      createPlaywrightMockApiRoutePattern('ingredients\\?.*'),
-      (route) =>
-        route.fulfill({
-          json: {
-            data: [
-              {
-                attributes: {
-                  category: IngredientCategory.IMAGE,
-                  cdnUrl: IMAGE_URL,
-                  createdAt: '2026-01-15T10:00:00.000Z',
-                  ingredientUrl: IMAGE_URL,
-                  metadata: { label: 'Winter coats' },
-                  status: 'UPLOADED',
-                },
-                id: 'ingredient-image-1',
-                type: 'ingredients',
-              },
-            ],
-            meta: { page: 1, pageSize: 10, totalCount: 1 },
-          },
-        }),
-    );
-    await page.route(
-      createPlaywrightMockApiRoutePattern('ads/.*'),
-      async (route) => {
-        const request = route.request();
-        const { pathname } = new URL(request.url());
-        if (request.method() === 'POST') {
-          sent.push(request.postDataJSON());
-          await route.fulfill({ json: RESULT });
-          return;
-        }
-        const answers: Record<string, unknown> = {
-          accounts: [
-            {
-              currency: 'EUR',
-              id: 'act_demo',
-              name: 'Demo shop',
-              platform,
-              status: '1',
-              timezone: 'Europe/Paris',
-            },
-          ],
-          defaults: DEFAULTS,
-        };
-        await route.fulfill({
-          json: answers[pathname.split('/').at(-1) ?? ''] ?? [],
-        });
-      },
-    );
-
-    await assertRouteLoads(page, brandPath('/ads/campaigns'));
-    await page.getByRole('link', { name: 'New ad' }).click();
-    await expect(page).toHaveURL(/\/ads\/create\?/);
+    await openForm(page, (input) => {
+      sent.push(input);
+      return RESULT;
+    });
 
     // Nothing is assumed for the person: an empty form is refused.
     const review = page.getByRole('button', { name: 'Review ad' });
@@ -118,14 +137,10 @@ test.describe('ads create @core', () => {
     ).toHaveAttribute('aria-current', 'page');
     await attachPageScreenshot(page, testInfo, 'ads-create-errors');
 
-    await page.getByRole('button', { name: /Library image/i }).click();
-    const library = page.getByRole('dialog');
-    await library.getByRole('img', { name: 'Image' }).click();
-    await library.getByRole('button', { name: /^Add/ }).click();
-    await expect(library).toHaveCount(0);
+    await pickImage(page);
 
     await page.getByLabel(/^Name/).fill('Winter launch');
-    await page.getByLabel(/^Headline/).fill('Winter coats are here');
+    await page.getByLabel(/^Headline\b/).fill('Winter coats are here');
     await page.getByLabel(/^Text/).fill('Warm all winter. Free delivery.');
     await page.getByLabel(/^Link/).fill('https://example.com/coats');
     await page.getByRole('combobox', { name: /Special ad category/ }).click();
@@ -176,6 +191,43 @@ test.describe('ads create @core', () => {
         specialAdCategories: ['NONE'],
       },
     ]);
+    await expectNoErrorOverlay(page);
+  });
+
+  test('lists every combination and creates them over several requests', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    let requests = 0;
+    await openForm(page, (input) => {
+      requests += 1;
+      const adIds = Array.from({ length: requests * 2 }, (_, i) => `ad-${i}`);
+      return input.extraHeadlines && requests < 2
+        ? { ...RESULT, adIds, outcome: 'partial', step: 'time_limit' }
+        : { ...RESULT, adIds };
+    });
+    await pickImage(page);
+    await page.getByLabel(/^Name/).fill('Winter launch');
+    await page.getByLabel(/^Headline\b/).fill('Winter coats are here');
+    await page.getByRole('button', { name: 'Add headline' }).click();
+    await page.getByLabel(/^Headline 2/).fill('Ready for the snow?');
+    await page.getByLabel(/^Text/).fill('Warm all winter. Free delivery.');
+    await page.getByRole('button', { name: 'Add text' }).click();
+    await page.getByLabel(/^Text 2/).fill('New colours, same warm lining.');
+    await page.getByLabel(/^Link/).fill('https://example.com/coats');
+    await page.getByRole('combobox', { name: /Special ad category/ }).click();
+    await page.getByRole('option', { exact: true, name: 'None' }).click();
+    await page.getByLabel(/^Headline 2/).scrollIntoViewIfNeeded();
+    await attachPageScreenshot(page, testInfo, 'ads-combinations');
+
+    await page.getByRole('button', { name: 'Review ad' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByText('Winter launch (4)').scrollIntoViewIfNeeded();
+    await attachPageScreenshot(page, testInfo, 'ads-combinations-review');
+    expect(requests).toBe(0);
+
+    await dialog.getByRole('button', { name: 'Create 4 paused ads' }).click();
+    await expect(page.getByText('4 ads are created and paused')).toBeVisible();
+    expect(requests).toBe(2);
     await expectNoErrorOverlay(page);
   });
 });

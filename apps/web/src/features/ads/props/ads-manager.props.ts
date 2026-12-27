@@ -146,7 +146,7 @@ export interface AdsResultTotalsProps {
 export interface AdsEntityNameProps {
   /** Shown muted under the name. */
   detail?: string;
-  row: AdsEntityRow;
+  row: Pick<AdsEntityRow, 'creative' | 'name'>;
 }
 
 /** The brand's connected ad logins, of every ad platform. */
