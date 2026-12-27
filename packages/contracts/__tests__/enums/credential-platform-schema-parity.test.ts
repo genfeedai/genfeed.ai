@@ -19,6 +19,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { IntegrationPlatform } from '../../src/enums/integration.enum';
 import { PRISMA_CREDENTIAL_PLATFORM_VALUES } from '../../src/enums/platform-prisma.mapper';
 
 function findSchemaPath(): string {
@@ -37,11 +38,13 @@ function findSchemaPath(): string {
   throw new Error('Could not locate packages/prisma/prisma/schema.prisma');
 }
 
-function readSchemaCredentialPlatformLabels(): string[] {
+function readSchemaLabels(
+  name: 'CredentialPlatform' | 'IntegrationPlatform',
+): string[] {
   const schema = readFileSync(findSchemaPath(), 'utf8');
-  const block = /enum\s+CredentialPlatform\s*\{([^}]*)\}/.exec(schema);
+  const block = new RegExp(`enum\\s+${name}\\s*\\{([^}]*)\\}`).exec(schema);
   if (!block) {
-    throw new Error('enum CredentialPlatform not found in schema.prisma');
+    throw new Error(`enum ${name} not found in schema.prisma`);
   }
 
   return block[1]
@@ -51,7 +54,7 @@ function readSchemaCredentialPlatformLabels(): string[] {
 }
 
 describe('CredentialPlatform schema parity', () => {
-  const schemaLabels = readSchemaCredentialPlatformLabels();
+  const schemaLabels = readSchemaLabels('CredentialPlatform');
 
   it('reads a non-empty enum block from the Prisma schema', () => {
     expect(schemaLabels.length).toBeGreaterThan(0);
@@ -83,4 +86,11 @@ describe('CredentialPlatform schema parity', () => {
     expect(schemaLabels).toContain('DEVTO');
     expect(schemaLabels).not.toContain('DEV_TO');
   });
+});
+
+it('accounts for every integration label, including the retired database value', () => {
+  const labels = readSchemaLabels('IntegrationPlatform');
+  expect(labels.sort()).toEqual(
+    [...Object.values(IntegrationPlatform), 'UNIPILE'].sort(),
+  );
 });

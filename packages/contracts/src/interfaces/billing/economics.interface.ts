@@ -296,7 +296,6 @@ export const PLATFORM_BALANCE_PROVIDERS = [
   'openai',
   'opuspro',
   'typesafe',
-  'unipile',
 ] as const;
 
 /** A current platform account reading. Activity covers the last 30 days. */

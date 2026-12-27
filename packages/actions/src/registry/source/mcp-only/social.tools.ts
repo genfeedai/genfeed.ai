@@ -59,7 +59,7 @@ export const MCP_SOCIAL_TOOLS: SourceTool[] = [
           type: 'number',
         },
         platform: {
-          enum: ['youtube', 'instagram', 'twitter', 'linkedin', 'unipile'],
+          enum: ['youtube', 'instagram', 'twitter', 'linkedin'],
           type: 'string',
         },
         search: {
