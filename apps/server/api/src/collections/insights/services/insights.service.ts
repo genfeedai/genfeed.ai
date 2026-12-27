@@ -16,17 +16,12 @@ import {
   INSIGHT_GENERATION_ACTION_IDS,
 } from '@api/collections/insights/services/insight-generation-workflow-definition';
 import { ModelsService } from '@api/collections/models/services/models.service';
-import { baseModelKey } from '@api/collections/models/utils/model-key.util';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
-import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { insightDraftsTokenLimit } from '@api/constants/text-generation-limits.constant';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
-import {
-  calculateSettledTextCredits,
-  type ReportedTextUsage,
-} from '@api/helpers/utils/text-pricing/text-pricing.util';
+import { calculateDefaultTextCharge } from '@api/helpers/utils/text-pricing/default-text-charge.util';
 import { scopedWhere } from '@api/index';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
@@ -778,7 +773,8 @@ to act on it, and the metrics it relates to.`;
           model: INSIGHTS_TEXT_MODEL,
           onAttempt: async (response) => {
             onBilling?.(
-              await this.calculateDefaultTextCharge(
+              await calculateDefaultTextCharge(
+                this.modelsService,
                 { max_completion_tokens: maxTokens, prompt },
                 response.choices?.[0]?.message?.content ?? '',
                 response.usage,
@@ -804,23 +800,5 @@ to act on it, and the metrics it relates to.`;
         'Analytics insight generation is temporarily unavailable',
       );
     }
-  }
-
-  private async calculateDefaultTextCharge(
-    input: Record<string, unknown>,
-    output: string,
-    usage: ReportedTextUsage | undefined,
-  ): Promise<number> {
-    const model = await this.modelsService.findOne({
-      key: baseModelKey(DEFAULT_TEXT_MODEL),
-    });
-
-    if (!model) {
-      throw new Error(
-        `Model pricing is not configured for ${DEFAULT_TEXT_MODEL}`,
-      );
-    }
-
-    return calculateSettledTextCredits(model, input, output, usage);
   }
 }
