@@ -83,6 +83,14 @@ async function mockBrandWithXAccount(page: Page): Promise<void> {
     createPlaywrightMockApiRoutePattern('brands/brand-1(?:\\?|$)'),
     fulfillBrand,
   );
+  await page.route(createPlaywrightMockApiRoutePattern('brands\\?'), (route) =>
+    route.fulfill({
+      json: {
+        data: [{ attributes: brand, id: brand.id, type: 'brand' }],
+        links: { pagination: { limit: 20, page: 1, pages: 1, total: 1 } },
+      },
+    }),
+  );
   await page.route('**/posting-times', (route) =>
     route.fulfill({
       json: {
