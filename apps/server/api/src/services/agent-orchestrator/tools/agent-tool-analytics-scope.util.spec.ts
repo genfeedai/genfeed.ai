@@ -4,6 +4,7 @@ import type { CuratedActionName } from '@genfeedai/actions';
 import { MemberRole } from '@genfeedai/contracts';
 import {
   getBrandLimit,
+  getFullBrandLimit,
   mayShareCache,
   runWithBrandLimit,
 } from '@libs/prisma/brand-limit.context';
@@ -151,5 +152,26 @@ describe('runWithinMemberBrands', () => {
         ),
       ),
     ).resolves.toMatchObject({ limit: ['brand-b'] });
+  });
+
+  it('adds shared characters for a member, not inside a limited key', async () => {
+    const sharedWith = async () => {
+      let organizationId: string | undefined;
+      await runWithinMemberBrands(
+        brandAccessFor(MemberRole.CREATOR, ['brand-a']),
+        'get_assets',
+        context,
+        async () => {
+          organizationId = getFullBrandLimit()?.sharedCharactersIn;
+          return { creditsUsed: 0, success: true };
+        },
+      );
+      return organizationId;
+    };
+
+    await expect(sharedWith()).resolves.toBe('org-1');
+    await expect(
+      runWithBrandLimit(['brand-a'], sharedWith),
+    ).resolves.toBeUndefined();
   });
 });

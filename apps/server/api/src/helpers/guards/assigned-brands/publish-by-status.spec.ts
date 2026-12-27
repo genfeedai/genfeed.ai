@@ -122,7 +122,8 @@ describe('publishing through a content route', () => {
   });
 
   it.each([
-    ['a member with brands', MemberRole.CREATOR, ['brand-1']],
+    ['a member with a brand', MemberRole.CREATOR, ['brand-1']],
+    ['a member with brands', MemberRole.CREATOR, ['brand-1', 'brand-2']],
     ['an owner', MemberRole.OWNER, []],
     ['an admin', MemberRole.ADMIN, []],
   ])('lets %s publish', async (_who, role, brandIds) => {

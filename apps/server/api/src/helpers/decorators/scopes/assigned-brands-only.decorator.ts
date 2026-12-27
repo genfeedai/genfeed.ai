@@ -8,7 +8,7 @@ export const ASSIGNED_BRANDS_ONLY_KEY = 'assignedBrandsOnly';
  * member who is not an owner or admin is held there to the brands assigned to
  * them, on every query and cached read. See `AssignedBrandsGuard`. Routes that
  * publish or return analytics are the default; `content` only differs for
- * somebody without a brand, see `BrandAccessService.assignedBrandIds`.
+ * somebody without a brand, see `BrandAccessService.assignedBrandLimit`.
  */
 export const AssignedBrandsOnly = (
   surface: AssignedBrandsSurface = 'analytics',

@@ -9,9 +9,15 @@ import {
   relationsOf,
   type Where,
 } from './brand-limit.schema';
+import { isUseRelation } from './brand-limit.shared';
 
 /** A lookup that must find nothing: a record the write names, outside the limit. */
-export type OutsideCheck = { model: string; where: Where };
+export type OutsideCheck = {
+  /** The link uses the record as it is, so one shared with the caller is fine. */
+  isUse: boolean;
+  model: string;
+  where: Where;
+};
 
 type WriteMode = 'create' | 'update';
 
@@ -75,6 +81,7 @@ export class BrandWriteLimit {
         const value = this.scalar(data[key]);
         if (typeof value === 'string') {
           this.checks.push({
+            isUse: isUseRelation(model, field),
             model: target,
             where: { [reference ?? 'id']: value },
           });
@@ -91,6 +98,7 @@ export class BrandWriteLimit {
         data[field] as Where,
         isOwnBrandLink ? rowClauses : undefined,
         key,
+        isUseRelation(model, field),
       );
     }
     return { data: next, rowClauses };
@@ -147,7 +155,7 @@ export class BrandWriteLimit {
   }
 
   /** `where` names one record a nested write links to. */
-  private linked(model: string, where: unknown): void {
+  private linked(model: string, where: unknown, isUse: boolean): void {
     if (!isRecord(where)) {
       return;
     }
@@ -159,6 +167,7 @@ export class BrandWriteLimit {
     }
     if (brandScope(model, this.brandIds)) {
       this.checks.push({
+        isUse,
         model,
         where: withoutCompoundSelectors(model, where),
       });
@@ -184,6 +193,7 @@ export class BrandWriteLimit {
     operations: Where,
     ownRowClauses: Where[] | undefined,
     key: string | undefined,
+    isUse: boolean,
   ): Where {
     const scope = brandScope(target, this.brandIds);
     const next: Where = { ...operations };
@@ -194,7 +204,7 @@ export class BrandWriteLimit {
       switch (operation) {
         case 'connect':
         case 'set':
-          for (const where of each(value)) this.linked(target, where);
+          for (const where of each(value)) this.linked(target, where, isUse);
           break;
         case 'create':
           next.create = mapEach(value, (item) => this.created(target, item));
@@ -210,7 +220,7 @@ export class BrandWriteLimit {
         case 'connectOrCreate':
           next.connectOrCreate = mapEach(value, (item) => {
             if (!isRecord(item)) return item;
-            this.linked(target, item.where);
+            this.linked(target, item.where, isUse);
             return { ...item, create: this.created(target, item.create) };
           });
           break;

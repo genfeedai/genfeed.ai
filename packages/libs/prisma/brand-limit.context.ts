@@ -1,11 +1,24 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
+/** The brands somebody is held to, and whether shared work is added. */
+export type BrandLimit = {
+  readonly brandIds: readonly string[];
+  /**
+   * The organization whose shared characters and Library elements may be read
+   * and used as well. Set for a member, never for a limited API key.
+   */
+  readonly sharedCharactersIn?: string;
+  /** Pictures of shared characters this execution was allowed to use. */
+  readonly admittedImageIds?: ReadonlySet<string>;
+};
+
+type BoundBrandLimit = BrandLimit & { readonly admittedImageIds: Set<string> };
+
 /**
- * The brands the current execution is limited to (an API key limited to some
- * brands, #9130). Undefined for everything else: members, unrestricted keys
- * and background work.
+ * What the current execution is limited to (an API key limited to some brands,
+ * #9130, or a member with some brands). Undefined for everybody else.
  */
-const storage = new AsyncLocalStorage<readonly string[]>();
+const storage = new AsyncLocalStorage<BoundBrandLimit>();
 
 /** Set while a raw statement that handles the limit itself runs. */
 const handledRawSql = new AsyncLocalStorage<RawSqlLimit>();
@@ -47,12 +60,72 @@ export function runAcrossBrands<T>(work: () => PromiseLike<T>): Promise<T> {
 export function runWithBrandLimit<T>(
   brandIds: readonly string[],
   work: () => T,
+  sharedCharactersIn?: string,
 ): T {
-  return storage.run(Object.freeze([...brandIds]), work);
+  return storage.run(
+    {
+      admittedImageIds: new Set(),
+      brandIds: Object.freeze([...brandIds]),
+      sharedCharactersIn,
+    },
+    work,
+  );
 }
 
 export function getBrandLimit(): readonly string[] | undefined {
+  return storage.getStore()?.brandIds;
+}
+
+/** {@link getBrandLimit} with what a member may read on top of their brands. */
+export function getFullBrandLimit(): BrandLimit | undefined {
   return storage.getStore();
+}
+
+/**
+ * What every one of the given limits allows; undefined when none limits. Shared
+ * characters are added only when no limit among them rules them out.
+ */
+export function narrowestLimit(
+  limits: ReadonlyArray<BrandLimit | undefined>,
+): BrandLimit | undefined {
+  const [first, ...others] = limits.filter((limit) => limit !== undefined);
+  if (!first) {
+    return undefined;
+  }
+  const { sharedCharactersIn } = first;
+  return {
+    brandIds: first.brandIds.filter((id) =>
+      others.every((limit) => limit.brandIds.includes(id)),
+    ),
+    ...(sharedCharactersIn &&
+    others.every((limit) => limit.sharedCharactersIn === sharedCharactersIn)
+      ? { sharedCharactersIn }
+      : {}),
+  };
+}
+
+/**
+ * Runs a check on shared characters that is wrong when it misses a brand: is
+ * the handle free, whose picture is this. It must answer yes or no, or refuse,
+ * without another brand's rows or names. A limited API key keeps its limit.
+ */
+export function runSharedCharacterCheck<T>(
+  work: () => PromiseLike<T>,
+): Promise<T> {
+  return storage.getStore()?.sharedCharactersIn
+    ? runAcrossBrands(work)
+    : (async () => await work())();
+}
+
+/** Lets the rest of this execution read pictures the character check allowed. */
+export function admitSharedImages(imageIds: Iterable<string>): void {
+  const limit = storage.getStore();
+  if (!limit?.sharedCharactersIn) {
+    return;
+  }
+  for (const id of imageIds) {
+    limit.admittedImageIds.add(id);
+  }
 }
 
 /** What a cached value holds, for deciding who may share it. */

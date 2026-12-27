@@ -234,7 +234,7 @@ describe.skipIf(!databaseUrl || !redisUrl)(
         providers: [
           {
             provide: BrandAccessService,
-            useValue: { assignedBrandIds: vi.fn() },
+            useValue: { assignedBrandLimit: vi.fn() },
           },
           ContentEvaluationProjectionService,
           RedisCacheInterceptor,

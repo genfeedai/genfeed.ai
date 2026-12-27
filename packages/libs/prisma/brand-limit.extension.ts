@@ -2,28 +2,37 @@ import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import { PRISMA_MODEL_METADATA, Prisma } from '@genfeedai/prisma';
 import { ForbiddenException } from '@nestjs/common';
 import { andWhere, limitSelection } from './brand-limit.args';
-import { getBrandLimit, isRawSqlHandled } from './brand-limit.context';
+import {
+  type BrandLimit,
+  getFullBrandLimit,
+  isRawSqlHandled,
+} from './brand-limit.context';
 import { brandLimitNotFound } from './brand-limit.errors';
 import {
   brandOwnedTablePattern,
   brandScope,
   type Where,
 } from './brand-limit.schema';
+import { readScope } from './brand-limit.shared';
 import { isRowLock } from './brand-limit.sql';
 import { BrandWriteLimit, type OutsideCheck } from './brand-limit.writes';
 import { getTenantContext } from './tenant-context';
 
-const FILTERED_OPERATIONS: ReadonlySet<string> = new Set([
+const READ_OPERATIONS: ReadonlySet<string> = new Set([
   'aggregate',
   'count',
-  'delete',
-  'deleteMany',
   'findFirst',
   'findFirstOrThrow',
   'findMany',
   'findUnique',
   'findUniqueOrThrow',
   'groupBy',
+]);
+
+const FILTERED_OPERATIONS: ReadonlySet<string> = new Set([
+  ...READ_OPERATIONS,
+  'delete',
+  'deleteMany',
   'update',
   'updateMany',
   'updateManyAndReturn',
@@ -40,15 +49,17 @@ export function planBrandLimit(
   model: string,
   operation: string,
   args: unknown,
-  brandIds: readonly string[],
+  limit: BrandLimit,
 ): BrandLimitPlan {
-  const writes = new BrandWriteLimit(brandIds);
-  const selection = limitSelection(model, isRecord(args) ? args : {}, brandIds);
+  const writes = new BrandWriteLimit(limit.brandIds);
+  const selection = limitSelection(model, isRecord(args) ? args : {}, limit);
   const next = selection.args;
   const clauses = [...selection.requirements];
 
   if (FILTERED_OPERATIONS.has(operation)) {
-    const scope = brandScope(model, brandIds);
+    const scope = READ_OPERATIONS.has(operation)
+      ? readScope(model, limit)
+      : brandScope(model, limit.brandIds);
     if (scope) {
       clauses.unshift(scope);
     }
@@ -113,10 +124,12 @@ type LookupClient = Record<
 
 async function assertNoneOutside(
   client: object,
-  { model, where }: OutsideCheck,
-  brandIds: readonly string[],
+  { isUse, model, where }: OutsideCheck,
+  limit: BrandLimit,
 ): Promise<void> {
-  const scope = brandScope(model, brandIds);
+  const scope = isUse
+    ? readScope(model, limit)
+    : brandScope(model, limit.brandIds);
   if (!scope) {
     return;
   }
@@ -152,8 +165,8 @@ export function createBrandLimitExtension() {
       name: 'brandLimit',
       query: {
         async $allOperations({ args, model, operation, query }) {
-          const brandIds = getBrandLimit();
-          if (!brandIds) {
+          const limit = getFullBrandLimit();
+          if (!limit) {
             return query(args);
           }
           if (!model) {
@@ -170,9 +183,9 @@ export function createBrandLimitExtension() {
             return query(args);
           }
 
-          const plan = planBrandLimit(model, operation, args, brandIds);
+          const plan = planBrandLimit(model, operation, args, limit);
           for (const check of plan.checks) {
-            await assertNoneOutside(client, check, brandIds);
+            await assertNoneOutside(client, check, limit);
           }
           try {
             return await query(plan.args as typeof args);

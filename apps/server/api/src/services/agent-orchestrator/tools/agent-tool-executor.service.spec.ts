@@ -3689,7 +3689,7 @@ describe('AgentToolExecutorService', () => {
     const { analyticsService, service } = createService();
     Object.assign(service, {
       brandAccessService: {
-        assignedBrandIds: async () => ['brand-assigned'],
+        assignedBrandLimit: async () => ({ brandIds: ['brand-assigned'] }),
       },
     });
     let limit: readonly string[] | undefined;

@@ -4,7 +4,8 @@ import { apiKeyContextFromPrincipal } from '@api/services/agent-orchestrator/uti
 import type { CuratedActionName } from '@genfeedai/actions';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import {
-  getBrandLimit,
+  getFullBrandLimit,
+  narrowestLimit,
   runWithBrandLimit,
 } from '@libs/prisma/brand-limit.context';
 import { traced } from '@libs/tracing/traced';
@@ -62,7 +63,7 @@ export const runWithinMemberBrands = traced(
   ): Promise<AgentToolResult> => {
     if (BRAND_SETUP_TOOLS.has(toolName)) return work();
     const surface = ANALYTICS_TOOLS.has(toolName) ? 'analytics' : 'content';
-    const allowed = await brandAccess.assignedBrandIds(
+    const allowed = await brandAccess.assignedBrandLimit(
       {
         userId: context.userId,
         organizationId: context.organizationId,
@@ -73,13 +74,10 @@ export const runWithinMemberBrands = traced(
     );
     if (!allowed) return work();
     // A limit already on the request is never widened.
-    const bound = getBrandLimit();
-    const brandIds = bound
-      ? allowed.filter((brandId) => bound.includes(brandId))
-      : allowed;
-    if (brandIds.length === 0 && surface === 'analytics') {
+    const limit = narrowestLimit([allowed, getFullBrandLimit()]) ?? allowed;
+    if (limit.brandIds.length === 0 && surface === 'analytics') {
       throw new ForbiddenException('No brand is assigned to you');
     }
-    return runWithBrandLimit(brandIds, work);
+    return runWithBrandLimit(limit.brandIds, work, limit.sharedCharactersIn);
   },
 );

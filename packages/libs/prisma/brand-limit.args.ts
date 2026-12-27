@@ -1,10 +1,11 @@
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
+import type { BrandLimit } from './brand-limit.context';
 import {
   BRAND_REFERENCE_RELATIONS,
-  brandScope,
   relationsOf,
   type Where,
 } from './brand-limit.schema';
+import { relatedReadScope } from './brand-limit.shared';
 
 /** ANDs filters onto a filter, leaving its own keys (unique ones too) in place. */
 export function andWhere(where: unknown, clauses: readonly Where[]): unknown {
@@ -30,7 +31,7 @@ export type LimitedSelection = {
 export function limitSelection(
   model: string,
   args: Where,
-  brandIds: readonly string[],
+  limit: BrandLimit,
 ): LimitedSelection {
   const limited: Where = { ...args };
   const requirements: Where[] = [];
@@ -47,7 +48,7 @@ export function limitSelection(
         continue;
       }
       if (field === '_count') {
-        next._count = limitCount(model, value, brandIds);
+        next._count = limitCount(model, value, limit);
         continue;
       }
       const relation = relations[field];
@@ -55,7 +56,7 @@ export function limitSelection(
         continue;
       }
       const [target, cardinality] = relation;
-      const scope = brandScope(target, brandIds);
+      const scope = relatedReadScope(model, field, target, limit);
       if (BRAND_REFERENCE_RELATIONS.has(`${model}.${field}`) && scope) {
         if (cardinality === 'required') {
           delete next[field];
@@ -65,7 +66,7 @@ export function limitSelection(
       const nested = limitSelection(
         target,
         isRecord(value) ? value : {},
-        brandIds,
+        limit,
       );
       const clauses = [...(scope ? [scope] : []), ...nested.requirements];
       if (cardinality === 'required') {
@@ -83,11 +84,7 @@ export function limitSelection(
   return { args: limited, requirements };
 }
 
-function limitCount(
-  model: string,
-  value: unknown,
-  brandIds: readonly string[],
-): unknown {
+function limitCount(model: string, value: unknown, limit: BrandLimit): unknown {
   const relations = relationsOf(model);
   const selected =
     isRecord(value) && isRecord(value.select)
@@ -100,7 +97,8 @@ function limitCount(
   const select: Where = {};
   for (const [field, entry] of Object.entries(selected)) {
     const relation = relations[field];
-    const scope = relation && brandScope(relation[0], brandIds);
+    const scope =
+      relation && relatedReadScope(model, field, relation[0], limit);
     if (!entry || !scope) {
       select[field] = entry;
       continue;

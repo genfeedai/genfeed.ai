@@ -27,6 +27,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runSharedCharacterCheck } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -319,18 +320,22 @@ export class PersonaReferencesService {
     if (!organizationId || ids.length === 0) {
       return;
     }
-    const personas = await this.prisma.persona.findMany({
-      select: { id: true },
-      where: scopedWhere(organizationId, {
-        OR: personaReferencesAnyWhere(ids),
-      }),
-    });
-    for (const persona of personas) {
-      await this.prisma.$transaction(async (tx) => {
-        await this.lockPersona(tx, persona.id);
-        await this.syncPrimary(tx, organizationId, persona.id);
+    // The file may be used by a character of a brand the caller does not see.
+    const personas = await runSharedCharacterCheck(async () => {
+      const rows = await this.prisma.persona.findMany({
+        select: { id: true },
+        where: scopedWhere(organizationId, {
+          OR: personaReferencesAnyWhere(ids),
+        }),
       });
-    }
+      for (const persona of rows) {
+        await this.prisma.$transaction(async (tx) => {
+          await this.lockPersona(tx, persona.id);
+          await this.syncPrimary(tx, organizationId, persona.id);
+        });
+      }
+      return rows;
+    });
     if (personas.length > 0) {
       this.logger.debug('Character primary references re-synced', {
         ingredientIds: ids,
