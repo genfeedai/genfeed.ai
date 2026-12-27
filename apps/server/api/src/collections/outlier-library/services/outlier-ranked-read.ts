@@ -14,6 +14,7 @@ import {
   type OutlierPostedBy,
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 
 const DEFAULT_LIST_LIMIT = 50;
 const NICHE_READ_BATCH = 500;
@@ -116,68 +117,67 @@ function creatorWhere(query: OutlierLibraryListQuery) {
   };
 }
 
-export async function readRankedOutliers(
-  prisma: PrismaService,
-  query: OutlierLibraryListQuery,
-  now: Date,
-) {
-  const limit = outlierListLimit(query.limit);
-  const offset = Math.max(0, query.offset ?? 0);
-  const freshSince = new Date(now.getTime() - OUTLIER_FRESH_DAYS * DAY_MS);
-  const where = listedWhere(query, now);
-  const niches = query.niche ?? [];
-  if (niches.length > 0) {
-    // Rank the whole filtered niche, never just the requested page. Read in
-    // batches and keep only the fields needed for ranking and examples.
-    const candidates = await readNicheCandidates(prisma, where);
-    const ranked = rankNichePosts(candidates, niches, freshSince);
-    const selected = ranked.slice(offset, offset + limit);
-    const ids = selected.map(({ row }) => row.id);
-    const rows = ids.length
-      ? await readPosts(prisma, { ...where, id: { in: ids } }, 0, ids.length)
-      : [];
-    const byId = new Map(rows.map((post) => [post.id, post]));
-    return {
-      captionOpenings:
-        niches.length === 1
-          ? { groups: summarizeCaptionOpenings(ranked), niche: niches[0] }
-          : null,
-      docs: selected.flatMap(({ row, matchedNiche, nicheMatch }) => {
-        const post = byId.get(row.id);
-        return post ? [{ ...post, matchedNiche, nicheMatch }] : [];
-      }),
-      totalDocs: ranked.length,
-    };
-  }
+export const readRankedOutliers = traced(
+  'readRankedOutliers',
+  async (prisma: PrismaService, query: OutlierLibraryListQuery, now: Date) => {
+    const limit = outlierListLimit(query.limit);
+    const offset = Math.max(0, query.offset ?? 0);
+    const freshSince = new Date(now.getTime() - OUTLIER_FRESH_DAYS * DAY_MS);
+    const where = listedWhere(query, now);
+    const niches = query.niche ?? [];
+    if (niches.length > 0) {
+      // Rank the whole filtered niche, never just the requested page. Read in
+      // batches and keep only the fields needed for ranking and examples.
+      const candidates = await readNicheCandidates(prisma, where);
+      const ranked = rankNichePosts(candidates, niches, freshSince);
+      const selected = ranked.slice(offset, offset + limit);
+      const ids = selected.map(({ row }) => row.id);
+      const rows = ids.length
+        ? await readPosts(prisma, { ...where, id: { in: ids } }, 0, ids.length)
+        : [];
+      const byId = new Map(rows.map((post) => [post.id, post]));
+      return {
+        captionOpenings:
+          niches.length === 1
+            ? { groups: summarizeCaptionOpenings(ranked), niche: niches[0] }
+            : null,
+        docs: selected.flatMap(({ row, matchedNiche, nicheMatch }) => {
+          const post = byId.get(row.id);
+          return post ? [{ ...post, matchedNiche, nicheMatch }] : [];
+        }),
+        totalDocs: ranked.length,
+      };
+    }
 
-  // Without a niche, page the two time bands directly in the database.
-  const fresh = { ...where, countsReadAt: { gte: freshSince } };
-  const older = {
-    ...where,
-    countsReadAt: { ...where.countsReadAt, lt: freshSince },
-  };
-  const [freshCount, olderCount] = await Promise.all([
-    prisma.outlierPost.count({ where: fresh }),
-    prisma.outlierPost.count({ where: older }),
-  ]);
-  const takeFresh = Math.min(limit, Math.max(0, freshCount - offset));
-  const [recent, previous] = await Promise.all([
-    takeFresh ? readPosts(prisma, fresh, offset, takeFresh) : [],
-    takeFresh < limit && olderCount > 0
-      ? readPosts(
-          prisma,
-          older,
-          Math.max(0, offset - freshCount),
-          limit - takeFresh,
-        )
-      : [],
-  ]);
-  return {
-    captionOpenings: null,
-    docs: [...recent, ...previous],
-    totalDocs: freshCount + olderCount,
-  };
-}
+    // Without a niche, page the two time bands directly in the database.
+    const fresh = { ...where, countsReadAt: { gte: freshSince } };
+    const older = {
+      ...where,
+      countsReadAt: { ...where.countsReadAt, lt: freshSince },
+    };
+    const [freshCount, olderCount] = await Promise.all([
+      prisma.outlierPost.count({ where: fresh }),
+      prisma.outlierPost.count({ where: older }),
+    ]);
+    const takeFresh = Math.min(limit, Math.max(0, freshCount - offset));
+    const [recent, previous] = await Promise.all([
+      takeFresh ? readPosts(prisma, fresh, offset, takeFresh) : [],
+      takeFresh < limit && olderCount > 0
+        ? readPosts(
+            prisma,
+            older,
+            Math.max(0, offset - freshCount),
+            limit - takeFresh,
+          )
+        : [],
+    ]);
+    return {
+      captionOpenings: null,
+      docs: [...recent, ...previous],
+      totalDocs: freshCount + olderCount,
+    };
+  },
+);
 
 async function readNicheCandidates(
   prisma: PrismaService,
