@@ -33,6 +33,8 @@ const SAME_MEANING: Record<string, string> = {
   bots: 'agents',
   // Generations are what the Playground makes.
   generations: 'playground',
+  // Usage lists the same runs, with what they cost.
+  'workflow runs': 'runs',
   members: 'users',
   'affiliate rewards': 'affiliates',
   subscriptions: 'subscription',

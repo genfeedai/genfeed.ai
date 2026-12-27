@@ -132,6 +132,7 @@ export class AgentApiService extends AgentBaseApiService {
     this,
   );
   getTurboRun = workflowsApi.getTurboRun.bind(null, this);
+  decideTurboRunItem = workflowsApi.decideTurboRunItem.bind(null, this);
 
   // Review inbox
   resolveReviewInboxItem = reviewInboxApi.resolveReviewInboxItem.bind(

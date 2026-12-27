@@ -1,4 +1,5 @@
 'use client';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { formatNewsletterStatusLabel } from '@helpers/content/newsletters.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
@@ -36,6 +37,7 @@ export default function NewsletterEditorContent({
     loadingAction,
     newsletter,
   } = useNewsletterEditor(artifactId);
+  useRegisterBreadcrumbLeaf(artifactId ?? '', newsletter?.label);
   const { href } = useOrgUrl();
   const translate = useTranslations('pages.posts.desk');
 

@@ -793,4 +793,34 @@ describe('AcpPermissionBroker', () => {
       });
     }
   });
+
+  it('withdraws a request nobody waits for any more, so a late answer does nothing', async () => {
+    const settled: string[] = [];
+    const broker = new AcpPermissionBroker({
+      onSettled: (requestId) => settled.push(requestId),
+    });
+    const emitted: IDesktopCliAgentPermissionRequestEvent[] = [];
+    const connection = new AbortController();
+    const pending = broker.requestPermission({
+      emitRequest: (event) => emitted.push(event),
+      permissionParams: {
+        options: STD_OPTIONS,
+        toolCall: { kind: 'browser', title: 'Click "Post" on x.com' },
+      },
+      redactSecrets: (value) => value,
+      signal: connection.signal,
+      threadId: 'thread-1',
+      turnId: 'turn-1',
+      workspaceRoot: null,
+    });
+    const [{ requestId }] = emitted;
+
+    connection.abort();
+
+    expect(await pending).toEqual({ outcome: { outcome: 'cancelled' } });
+    expect(settled).toEqual([requestId]);
+    expect(
+      broker.respond({ decision: 'allow-once', requestId, turnId: 'turn-1' }),
+    ).toBe('expired');
+  });
 });

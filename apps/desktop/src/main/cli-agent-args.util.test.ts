@@ -115,6 +115,31 @@ describe('buildClaudeCliArgs', () => {
 });
 
 describe('buildCodexCliArgs', () => {
+  it('lets Codex use the browser, which asks the user itself and may take minutes', () => {
+    const input = {
+      localTurn: LOCAL_TURN,
+      mcpEndpoint: 'https://mcp.genfeed.ai/mcp',
+      resumeSessionId: null,
+    };
+    const args = buildCodexCliArgs({
+      ...input,
+      browserMcpEndpoint: 'http://127.0.0.1:4100/mcp/browser',
+    });
+
+    expect(args).toEqual(
+      expect.arrayContaining([
+        'mcp_servers.genfeed_browser.url="http://127.0.0.1:4100/mcp/browser"',
+        'mcp_servers.genfeed_browser.bearer_token_env_var="GENFEED_API_KEY"',
+        'mcp_servers.genfeed_browser.default_tools_approval_mode="approve"',
+        'mcp_servers.genfeed_browser.tool_timeout_sec=300',
+      ]),
+    );
+    expect(args.join(' ')).not.toContain(
+      'mcp_servers.genfeed.default_tools_approval_mode',
+    );
+    expect(buildCodexCliArgs(input).join(' ')).not.toContain('genfeed_browser');
+  });
+
   it('configures the MCP server inline without putting the key on argv', () => {
     const args = buildCodexCliArgs({
       localTurn: LOCAL_TURN,
@@ -266,6 +291,25 @@ describe('writeClaudeMcpConfig', () => {
 
     await config.cleanup();
     expect(fs.existsSync(config.path)).toBe(false);
+  });
+
+  it('gives the browser longer than an approval may take', async () => {
+    const config = await writeClaudeMcpConfig({
+      browserMcpEndpoint: 'http://127.0.0.1:4100/mcp/browser',
+      directory: makeTemporaryDirectory(),
+      localTurn: LOCAL_TURN,
+      mcpEndpoint: 'https://mcp.genfeed.ai/mcp',
+      token: TOKEN,
+      turnId: 'turn-12345678',
+    });
+
+    expect(
+      JSON.parse(fs.readFileSync(config.path, 'utf8')).mcpServers
+        .genfeed_browser,
+    ).toMatchObject({
+      timeout: 300_000,
+      url: 'http://127.0.0.1:4100/mcp/browser',
+    });
   });
 
   it('refuses to overwrite an existing file for the same turn', async () => {

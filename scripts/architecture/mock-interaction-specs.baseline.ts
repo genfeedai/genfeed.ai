@@ -91,7 +91,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/editor-projects/services/editor-render.service.spec.ts',
   'apps/server/api/src/collections/evaluations/services/evaluations-cache-invalidation.spec.ts',
   'apps/server/api/src/collections/images/controllers/upload/images-uploads.controller.spec.ts',
-  'apps/server/api/src/collections/images/services/image-generation-provider-dispatch.service.spec.ts',
   // keep: Funding and dispatch: what is charged, retained or sent to the provider for a generation is the behaviour.
   'apps/server/api/src/collections/images/services/image-reframe.service.spec.ts',
   'apps/server/api/src/collections/images/services/image-upscale.service.spec.ts',
@@ -145,7 +144,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/workflows/services/workflow-platform-seed-reconcile.scheduled.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-review-gate.service.spec.ts',
   // keep: The call is the behaviour: it registers and removes BullMQ job schedulers and binds the schedule to its principal; no returned value shows either.
-  'apps/server/api/src/collections/workflows/services/workflow-scheduler.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-template-seeder.service.spec.ts',
   'apps/server/api/src/collections/workflows/system-workflow-runner.service.spec.ts',
   'apps/server/api/src/endpoints/admin/warmup-accounts/warmup-preparation.service.spec.ts',

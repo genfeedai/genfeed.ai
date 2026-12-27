@@ -5,6 +5,7 @@ import { UpdateClipperResultDto } from '@api/collections/clipper-results/dto/upd
 import { type ClipperResultDocument } from '@api/collections/clipper-results/schemas/clipper-result.schema';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -41,6 +42,7 @@ const CLIPPER_RESULTS_LIST_LIMIT = 100;
 
 @AutoSwagger()
 @OrganizationModule('clipper')
+@AssignedBrandsOnly('content')
 @Controller('clipper-results')
 @ApiBearerAuth()
 export class ClipperResultsController {

@@ -138,33 +138,15 @@ vi.mock('@/components/editors/LazyRichTextEditor', () => ({
 vi.mock('@ui/layout/container/Container', () => ({
   default: ({
     children,
-    headerTabs,
     label,
     right,
   }: {
     children: ReactNode;
-    headerTabs?: {
-      activeTab: string;
-      onTabChange: (tab: string) => void;
-      tabs: Array<{ id: string; label: string }>;
-    };
     label: string;
     right?: ReactNode;
   }) => (
     <section>
       <h1>{label}</h1>
-      <nav>
-        {headerTabs?.tabs.map((tab) => (
-          <button
-            key={tab.id}
-            aria-pressed={headerTabs.activeTab === tab.id}
-            onClick={() => headerTabs.onTabChange(tab.id)}
-            type="button"
-          >
-            {tab.label}
-          </button>
-        ))}
-      </nav>
       <div data-testid="header-right">{right}</div>
       {children}
     </section>
@@ -185,25 +167,25 @@ describe('BrandContentRulesPage', () => {
     mocks.accounts.mockResolvedValue([]);
   });
 
-  it('renders the five content rule tabs and defaults to Identity', async () => {
+  it('shows the five parts of the rules as sections of one page', async () => {
     render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
 
     await screen.findByLabelText('Label');
-    expect(screen.queryByText('Brand harness')).not.toBeInTheDocument();
-    for (const label of [
-      'Identity',
-      'Structure',
-      'Delivery',
-      'Thesis',
-      'Examples',
-    ]) {
-      expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('region').map((region) => region.textContent),
+    ).toHaveLength(5);
+    const fieldOf: Record<string, string> = {
+      Delivery: 'Tone',
+      Examples: 'Guardrails',
+      Identity: 'Label',
+      Structure: 'Line Rules',
+      Thesis: 'Beliefs',
+    };
+    for (const [section, field] of Object.entries(fieldOf)) {
+      expect(
+        within(screen.getByRole('region', { name: section })).getByText(field),
+      ).toBeInTheDocument();
     }
-    expect(screen.getByRole('button', { name: 'Identity' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(await screen.findByLabelText('Label')).toBeInTheDocument();
   });
 
   it('keeps the page title and says so when the brand is missing', async () => {
@@ -229,19 +211,26 @@ describe('BrandContentRulesPage', () => {
     expect(screen.getByText('active')).toBeInTheDocument();
   });
 
-  it('switches tabs without losing edited draft state', async () => {
+  it('saves edits made in different sections together', async () => {
+    mocks.createForBrand.mockResolvedValue({ id: 'profile-1', label: 'Acme' });
     render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
 
-    await screen.findByLabelText('Label');
-    fireEvent.change(screen.getByLabelText('Label'), {
+    fireEvent.change(await screen.findByLabelText('Label'), {
       target: { value: 'Founder Voice' },
     });
+    fireEvent.change(screen.getByLabelText('Tone'), {
+      target: { value: 'dry' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save content rules' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delivery' }));
-    expect(await screen.findByLabelText('Tone')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Identity' }));
-    expect(await screen.findByLabelText('Label')).toHaveValue('Founder Voice');
+    await waitFor(() =>
+      expect(mocks.createForBrand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          label: 'Founder Voice',
+          voice: expect.objectContaining({ tone: 'dry' }),
+        }),
+      ),
+    );
   });
 
   it('shows the positioning scorecard with the weakest dimension when the profile has been scored', async () => {
@@ -344,7 +333,7 @@ describe('BrandContentRulesPage', () => {
     );
   });
   it('keeps the receipts link in the Settings modal when it is open there', async () => {
-    mocks.search = 'settings=brand%2Fbrand-kit%2Frules';
+    mocks.search = 'settings=brand%2Fcontent-rules';
     render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
     expect(
       await screen.findByRole('link', { name: 'Generation receipts' }),
@@ -353,7 +342,7 @@ describe('BrandContentRulesPage', () => {
       '/acme/moonrise/workspace/overview?settings=brand%2Fagent%2Freceipts',
     );
   });
-  it('preserves explicit winner promotion on profile tabs', async () => {
+  it('preserves explicit winner promotion', async () => {
     mocks.promoteWinners.mockResolvedValue({ promoted: 2, skipped: 1 });
     render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
     await screen.findByLabelText('Label');

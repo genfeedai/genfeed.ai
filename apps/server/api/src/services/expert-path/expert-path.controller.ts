@@ -1,4 +1,5 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -39,6 +40,7 @@ import type { Request } from 'express';
  * first content system with per-item review.
  */
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('brands/:brandId/expert-path')
 export class ExpertPathController {
   constructor(

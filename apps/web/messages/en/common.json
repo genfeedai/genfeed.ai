@@ -1810,7 +1810,8 @@
     "back": "Back",
     "customize": "Customize sidebar",
     "done": "Done",
-    "reorderPage": "Reorder {page}"
+    "reorderPage": "Reorder {page}",
+    "approvalsBadge": "{count, plural, one {# piece waiting for your decision} other {# pieces waiting for your decision}}"
   },
   "appRail": {
     "apps": "Apps",
@@ -2017,6 +2018,10 @@
     "newsletter": {
       "label": "Newsletter",
       "description": "Write issues, manage subscribers and track email delivery."
+    },
+    "approvals": {
+      "label": "Approvals",
+      "description": "Approve or refuse what was made."
     }
   },
   "navigationProgress": {
@@ -2130,7 +2135,13 @@
     "creatives": "Creatives",
     "recommendations": "Recommendations",
     "affiliates": "Affiliates",
-    "agentSettings": "Agent settings",
+    "contentRules": "Content rules",
+    "context": "Context",
+    "defaults": "Defaults",
+    "generations": "Generations",
+    "learning": "Learning",
+    "receipts": "Receipts",
+    "workflowRuns": "Workflow runs",
     "brandKit": "Brand Kit",
     "credits": "Credits",
     "earnings": "Earnings",

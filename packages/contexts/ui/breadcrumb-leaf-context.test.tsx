@@ -37,6 +37,21 @@ describe('breadcrumb leaf context', () => {
     expect(screen.getByTestId('leaf')).toHaveTextContent('run-1:Second title');
   });
 
+  it('does not republish a mounted title on another path with the same id', () => {
+    const view = (pathname: string) => (
+      <BreadcrumbLeafProvider pathname={pathname}>
+        <Page label="Old title" />
+        <Probe />
+      </BreadcrumbLeafProvider>
+    );
+    const { rerender } = render(view('/automation/runs/run-1'));
+    expect(screen.getByTestId('leaf')).toHaveTextContent('run-1:Old title');
+    rerender(view('/automation/runs/run-1/sources'));
+    expect(screen.getByTestId('leaf')).toHaveTextContent('run-1:Old title');
+    rerender(view('/storyboard/run-1'));
+    expect(screen.getByTestId('leaf')).toHaveTextContent('none');
+  });
+
   it('clears the label when the page unmounts', () => {
     const { rerender } = render(
       <BreadcrumbLeafProvider>

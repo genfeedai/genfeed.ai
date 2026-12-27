@@ -1,5 +1,6 @@
 'use client';
 
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import Container from '@ui/layout/container/Container';
 import { EmptyState } from '@ui/primitives/empty-state';
@@ -17,6 +18,7 @@ export default function TaskDetailPage({
   const translate = useTranslations('pages.tasks.detail');
   const model = useTaskDetail({ issueId, useIdentifier });
   const { task } = model;
+  useRegisterBreadcrumbLeaf(issueId, task?.title);
 
   return (
     <Container label={task?.title ?? translate('fallbackTitle')}>

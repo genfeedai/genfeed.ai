@@ -2812,6 +2812,11 @@ export async function setupApiMocks(
     });
   });
 
+  // The Approvals badge in the main menu reads a bare count on every page.
+  await routeApi('/review-inbox/count**', async (route) => {
+    await route.fulfill({ json: { waitingCount: 0 } });
+  });
+
   // Agent-written Studio drafts are an LLM call (StudioProposalsResult, not a
   // JSON:API document). The default is the real shape with no drafts, so the
   // starter ideas show; specs that need drafts register their own handler.

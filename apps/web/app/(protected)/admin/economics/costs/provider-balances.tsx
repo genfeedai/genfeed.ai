@@ -53,7 +53,6 @@ const billingPages: Record<IProviderBalance['provider'], string> = {
   openai: 'https://platform.openai.com/settings/organization/billing/overview',
   opuspro: 'https://www.opus.pro/pricing',
   typesafe: 'https://console.typesafe.ai/settings/billing',
-  unipile: 'https://dashboard.unipile.com/billing',
 };
 
 const tones = {

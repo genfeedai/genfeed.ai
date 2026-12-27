@@ -7,6 +7,9 @@ const USAGE_ROUTES = [
   '/test-org/brand-1/agent?settings=brand%2Fusage',
 ];
 
+const WORKFLOW_RUNS_ROUTE =
+  '/test-org/~/agent?settings=organization%2Fusage%2Fworkflow-runs';
+
 test.describe('Usage with the default API fixtures', () => {
   for (const path of USAGE_ROUTES) {
     test(`renders an empty cost summary at ${path}`, async ({
@@ -25,7 +28,7 @@ test.describe('Usage with the default API fixtures', () => {
 
       await expect(
         authenticatedPage.getByTestId('settings-modal-title'),
-      ).toHaveText('Usage');
+      ).toHaveText('Overview');
       // Usage is a share of the period, never a credit total.
       await expect(authenticatedPage.getByText(/\bGEN\b/)).toHaveCount(0);
       await expect(
@@ -132,10 +135,9 @@ test('pages workflow runs and opens the one that is clicked', async ({
   authenticatedPage,
 }) => {
   await mockWorkflowRuns(authenticatedPage);
-  await authenticatedPage.goto(USAGE_ROUTES[0], {
+  await authenticatedPage.goto(WORKFLOW_RUNS_ROUTE, {
     waitUntil: 'domcontentloaded',
   });
-  await authenticatedPage.getByRole('radio', { name: 'Workflows' }).click();
 
   const table = authenticatedPage.getByRole('table', { name: 'Workflow runs' });
   await expect(table.getByRole('row')).toHaveCount(26);
@@ -170,10 +172,9 @@ test('shows what a workflow run cost without scrolling sideways on a phone, and 
 }) => {
   await authenticatedPage.setViewportSize({ height: 844, width: 390 });
   await mockWorkflowRuns(authenticatedPage);
-  await authenticatedPage.goto(USAGE_ROUTES[0], {
+  await authenticatedPage.goto(WORKFLOW_RUNS_ROUTE, {
     waitUntil: 'domcontentloaded',
   });
-  await authenticatedPage.getByRole('radio', { name: 'Workflows' }).click();
 
   const amount = authenticatedPage
     .getByRole('table', { name: 'Workflow runs' })

@@ -429,7 +429,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 1 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 1 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 1. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 1
@@ -470,7 +470,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 1
@@ -512,7 +512,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 1
@@ -556,7 +556,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 2 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 2 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 2. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 1
@@ -597,7 +597,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 1
@@ -639,7 +639,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 1
@@ -683,7 +683,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 3 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 3 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 3. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 1
@@ -724,7 +724,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 1
@@ -766,7 +766,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 1
@@ -916,7 +916,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 1 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 1 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 1. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 2
@@ -957,7 +957,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 2
@@ -999,7 +999,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 2
@@ -1043,7 +1043,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 2 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 2 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 2. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 2
@@ -1084,7 +1084,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 2
@@ -1126,7 +1126,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 2
@@ -1170,7 +1170,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 3 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 3 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 3. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 2
@@ -1211,7 +1211,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 2
@@ -1253,7 +1253,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 2
@@ -1403,7 +1403,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 1 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 1 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 1. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 3
@@ -1444,7 +1444,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 3
@@ -1486,7 +1486,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 3
@@ -1530,7 +1530,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 2 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 2 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 2. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 3
@@ -1571,7 +1571,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 3
@@ -1613,7 +1613,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 3
@@ -1657,7 +1657,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 3 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 3 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 3. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 3
@@ -1698,7 +1698,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 3
@@ -1740,7 +1740,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 3
@@ -1890,7 +1890,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 1 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 1 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 1. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 4
@@ -1931,7 +1931,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 4
@@ -1973,7 +1973,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 4
@@ -2017,7 +2017,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 2 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 2 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 2. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 4
@@ -2058,7 +2058,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 4
@@ -2100,7 +2100,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 4
@@ -2144,7 +2144,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 3 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 3 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 3. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 4
@@ -2185,7 +2185,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 4
@@ -2227,7 +2227,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 4
@@ -2377,7 +2377,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 1 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 1 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 1. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 5
@@ -2418,7 +2418,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 5
@@ -2460,7 +2460,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 5
@@ -2504,7 +2504,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 2 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 2 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 2. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 5
@@ -2545,7 +2545,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 5
@@ -2587,7 +2587,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 5
@@ -2631,7 +2631,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 3 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 3 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 3. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 5
@@ -2672,7 +2672,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 5
@@ -2714,7 +2714,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 5
@@ -2864,7 +2864,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 1 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 1 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 1. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 6
@@ -2905,7 +2905,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 6
@@ -2947,7 +2947,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 6
@@ -2991,7 +2991,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 2 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 2 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 2. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 6
@@ -3032,7 +3032,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 6
@@ -3074,7 +3074,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 6
@@ -3118,7 +3118,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Below is a script of three shots. Return the paragraph of SHOT 3 exactly as written, without its label and without any change or comment.\n\nScript:\n{{script}}",
+            "template": "Below are a cast list and a script of three shots. Reply with two parts and nothing else.\n\nFirst, the paragraph of SHOT 3 exactly as written, without its label.\n\nThen a line that says Cast and voices:, followed by the paragraphs of the cast list, exactly as written, for only the characters who are on screen in SHOT 3. Leave out everyone else, also if the shot only mentions them.\n\nCast list:\n{{cast}}\n\nScript:\n{{script}}",
             "variables": {}
           },
           "variationIndex": 6
@@ -3159,7 +3159,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nCast:\n{{cast}}\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
+            "template": "Draw the first frame of a vertical drama shot, full-bleed 9:16. {{look}}\n\nImage 1 is the cast sheet. Image 2 is the location sheet. Take faces, hair, build and clothes from image 1 and the place from image 2, exactly. Show only the people named in the shot, each once, in one single scene. Do not reproduce the sheet layout.\n\nShot:\n{{shot}}\n\nShow the moment before anyone speaks, mouths closed, faces readable, eyes off the camera. Keep faces in the upper two thirds of the frame. No text, captions or borders.",
             "variables": {}
           },
           "variationIndex": 6
@@ -3201,7 +3201,7 @@
         "config": {
           "actionId": "promptConstructor",
           "parameters": {
-            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nCast and voices:\n{{cast}}\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
+            "template": "One continuous 15-second vertical drama shot that starts from the supplied first frame. {{look}}\n\n{{shot}}\n\nOnly the people in the first frame appear, from start to end. Nobody else enters or is visible.\n\nDialogue is in {{language}}. Speak only the quoted words, once each, in order. Only the speaker's lips move, and each person keeps the voice described above. Keep faces, hair, clothes, props and the room unchanged for the whole shot. Natural acting with small gestures and held reactions. Clear dialogue over quiet room sound. No music, no narrator, no on-screen text, subtitles, logos or borders.",
             "variables": {}
           },
           "variationIndex": 6
@@ -3462,9 +3462,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-1-shot-1-frame-prompt-cast",
+      "id": "cast-text-episode-1-shot-1-extract-cast",
       "source": "cast-text",
-      "target": "episode-1-shot-1-frame-prompt",
+      "target": "episode-1-shot-1-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -3510,13 +3510,6 @@
       "targetHandle": "shot"
     },
     {
-      "id": "cast-text-episode-1-shot-1-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-1-shot-1-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
-    },
-    {
       "id": "input-language-episode-1-shot-1-clip-prompt-language",
       "source": "input-language",
       "target": "episode-1-shot-1-clip-prompt",
@@ -3557,9 +3550,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-1-shot-2-frame-prompt-cast",
+      "id": "cast-text-episode-1-shot-2-extract-cast",
       "source": "cast-text",
-      "target": "episode-1-shot-2-frame-prompt",
+      "target": "episode-1-shot-2-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -3605,13 +3598,6 @@
       "targetHandle": "shot"
     },
     {
-      "id": "cast-text-episode-1-shot-2-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-1-shot-2-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
-    },
-    {
       "id": "input-language-episode-1-shot-2-clip-prompt-language",
       "source": "input-language",
       "target": "episode-1-shot-2-clip-prompt",
@@ -3652,9 +3638,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-1-shot-3-frame-prompt-cast",
+      "id": "cast-text-episode-1-shot-3-extract-cast",
       "source": "cast-text",
-      "target": "episode-1-shot-3-frame-prompt",
+      "target": "episode-1-shot-3-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -3698,13 +3684,6 @@
       "target": "episode-1-shot-3-clip-prompt",
       "sourceHandle": "text",
       "targetHandle": "shot"
-    },
-    {
-      "id": "cast-text-episode-1-shot-3-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-1-shot-3-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
     },
     {
       "id": "input-language-episode-1-shot-3-clip-prompt-language",
@@ -3802,9 +3781,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-2-shot-1-frame-prompt-cast",
+      "id": "cast-text-episode-2-shot-1-extract-cast",
       "source": "cast-text",
-      "target": "episode-2-shot-1-frame-prompt",
+      "target": "episode-2-shot-1-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -3850,13 +3829,6 @@
       "targetHandle": "shot"
     },
     {
-      "id": "cast-text-episode-2-shot-1-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-2-shot-1-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
-    },
-    {
       "id": "input-language-episode-2-shot-1-clip-prompt-language",
       "source": "input-language",
       "target": "episode-2-shot-1-clip-prompt",
@@ -3897,9 +3869,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-2-shot-2-frame-prompt-cast",
+      "id": "cast-text-episode-2-shot-2-extract-cast",
       "source": "cast-text",
-      "target": "episode-2-shot-2-frame-prompt",
+      "target": "episode-2-shot-2-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -3945,13 +3917,6 @@
       "targetHandle": "shot"
     },
     {
-      "id": "cast-text-episode-2-shot-2-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-2-shot-2-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
-    },
-    {
       "id": "input-language-episode-2-shot-2-clip-prompt-language",
       "source": "input-language",
       "target": "episode-2-shot-2-clip-prompt",
@@ -3992,9 +3957,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-2-shot-3-frame-prompt-cast",
+      "id": "cast-text-episode-2-shot-3-extract-cast",
       "source": "cast-text",
-      "target": "episode-2-shot-3-frame-prompt",
+      "target": "episode-2-shot-3-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -4038,13 +4003,6 @@
       "target": "episode-2-shot-3-clip-prompt",
       "sourceHandle": "text",
       "targetHandle": "shot"
-    },
-    {
-      "id": "cast-text-episode-2-shot-3-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-2-shot-3-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
     },
     {
       "id": "input-language-episode-2-shot-3-clip-prompt-language",
@@ -4142,9 +4100,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-3-shot-1-frame-prompt-cast",
+      "id": "cast-text-episode-3-shot-1-extract-cast",
       "source": "cast-text",
-      "target": "episode-3-shot-1-frame-prompt",
+      "target": "episode-3-shot-1-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -4190,13 +4148,6 @@
       "targetHandle": "shot"
     },
     {
-      "id": "cast-text-episode-3-shot-1-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-3-shot-1-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
-    },
-    {
       "id": "input-language-episode-3-shot-1-clip-prompt-language",
       "source": "input-language",
       "target": "episode-3-shot-1-clip-prompt",
@@ -4237,9 +4188,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-3-shot-2-frame-prompt-cast",
+      "id": "cast-text-episode-3-shot-2-extract-cast",
       "source": "cast-text",
-      "target": "episode-3-shot-2-frame-prompt",
+      "target": "episode-3-shot-2-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -4285,13 +4236,6 @@
       "targetHandle": "shot"
     },
     {
-      "id": "cast-text-episode-3-shot-2-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-3-shot-2-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
-    },
-    {
       "id": "input-language-episode-3-shot-2-clip-prompt-language",
       "source": "input-language",
       "target": "episode-3-shot-2-clip-prompt",
@@ -4332,9 +4276,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-3-shot-3-frame-prompt-cast",
+      "id": "cast-text-episode-3-shot-3-extract-cast",
       "source": "cast-text",
-      "target": "episode-3-shot-3-frame-prompt",
+      "target": "episode-3-shot-3-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -4378,13 +4322,6 @@
       "target": "episode-3-shot-3-clip-prompt",
       "sourceHandle": "text",
       "targetHandle": "shot"
-    },
-    {
-      "id": "cast-text-episode-3-shot-3-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-3-shot-3-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
     },
     {
       "id": "input-language-episode-3-shot-3-clip-prompt-language",
@@ -4482,9 +4419,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-4-shot-1-frame-prompt-cast",
+      "id": "cast-text-episode-4-shot-1-extract-cast",
       "source": "cast-text",
-      "target": "episode-4-shot-1-frame-prompt",
+      "target": "episode-4-shot-1-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -4530,13 +4467,6 @@
       "targetHandle": "shot"
     },
     {
-      "id": "cast-text-episode-4-shot-1-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-4-shot-1-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
-    },
-    {
       "id": "input-language-episode-4-shot-1-clip-prompt-language",
       "source": "input-language",
       "target": "episode-4-shot-1-clip-prompt",
@@ -4577,9 +4507,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-4-shot-2-frame-prompt-cast",
+      "id": "cast-text-episode-4-shot-2-extract-cast",
       "source": "cast-text",
-      "target": "episode-4-shot-2-frame-prompt",
+      "target": "episode-4-shot-2-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -4625,13 +4555,6 @@
       "targetHandle": "shot"
     },
     {
-      "id": "cast-text-episode-4-shot-2-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-4-shot-2-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
-    },
-    {
       "id": "input-language-episode-4-shot-2-clip-prompt-language",
       "source": "input-language",
       "target": "episode-4-shot-2-clip-prompt",
@@ -4672,9 +4595,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-4-shot-3-frame-prompt-cast",
+      "id": "cast-text-episode-4-shot-3-extract-cast",
       "source": "cast-text",
-      "target": "episode-4-shot-3-frame-prompt",
+      "target": "episode-4-shot-3-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -4718,13 +4641,6 @@
       "target": "episode-4-shot-3-clip-prompt",
       "sourceHandle": "text",
       "targetHandle": "shot"
-    },
-    {
-      "id": "cast-text-episode-4-shot-3-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-4-shot-3-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
     },
     {
       "id": "input-language-episode-4-shot-3-clip-prompt-language",
@@ -4822,9 +4738,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-5-shot-1-frame-prompt-cast",
+      "id": "cast-text-episode-5-shot-1-extract-cast",
       "source": "cast-text",
-      "target": "episode-5-shot-1-frame-prompt",
+      "target": "episode-5-shot-1-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -4870,13 +4786,6 @@
       "targetHandle": "shot"
     },
     {
-      "id": "cast-text-episode-5-shot-1-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-5-shot-1-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
-    },
-    {
       "id": "input-language-episode-5-shot-1-clip-prompt-language",
       "source": "input-language",
       "target": "episode-5-shot-1-clip-prompt",
@@ -4917,9 +4826,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-5-shot-2-frame-prompt-cast",
+      "id": "cast-text-episode-5-shot-2-extract-cast",
       "source": "cast-text",
-      "target": "episode-5-shot-2-frame-prompt",
+      "target": "episode-5-shot-2-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -4965,13 +4874,6 @@
       "targetHandle": "shot"
     },
     {
-      "id": "cast-text-episode-5-shot-2-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-5-shot-2-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
-    },
-    {
       "id": "input-language-episode-5-shot-2-clip-prompt-language",
       "source": "input-language",
       "target": "episode-5-shot-2-clip-prompt",
@@ -5012,9 +4914,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-5-shot-3-frame-prompt-cast",
+      "id": "cast-text-episode-5-shot-3-extract-cast",
       "source": "cast-text",
-      "target": "episode-5-shot-3-frame-prompt",
+      "target": "episode-5-shot-3-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -5058,13 +4960,6 @@
       "target": "episode-5-shot-3-clip-prompt",
       "sourceHandle": "text",
       "targetHandle": "shot"
-    },
-    {
-      "id": "cast-text-episode-5-shot-3-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-5-shot-3-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
     },
     {
       "id": "input-language-episode-5-shot-3-clip-prompt-language",
@@ -5162,9 +5057,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-6-shot-1-frame-prompt-cast",
+      "id": "cast-text-episode-6-shot-1-extract-cast",
       "source": "cast-text",
-      "target": "episode-6-shot-1-frame-prompt",
+      "target": "episode-6-shot-1-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -5210,13 +5105,6 @@
       "targetHandle": "shot"
     },
     {
-      "id": "cast-text-episode-6-shot-1-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-6-shot-1-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
-    },
-    {
       "id": "input-language-episode-6-shot-1-clip-prompt-language",
       "source": "input-language",
       "target": "episode-6-shot-1-clip-prompt",
@@ -5257,9 +5145,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-6-shot-2-frame-prompt-cast",
+      "id": "cast-text-episode-6-shot-2-extract-cast",
       "source": "cast-text",
-      "target": "episode-6-shot-2-frame-prompt",
+      "target": "episode-6-shot-2-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -5305,13 +5193,6 @@
       "targetHandle": "shot"
     },
     {
-      "id": "cast-text-episode-6-shot-2-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-6-shot-2-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
-    },
-    {
       "id": "input-language-episode-6-shot-2-clip-prompt-language",
       "source": "input-language",
       "target": "episode-6-shot-2-clip-prompt",
@@ -5352,9 +5233,9 @@
       "targetHandle": "look"
     },
     {
-      "id": "cast-text-episode-6-shot-3-frame-prompt-cast",
+      "id": "cast-text-episode-6-shot-3-extract-cast",
       "source": "cast-text",
-      "target": "episode-6-shot-3-frame-prompt",
+      "target": "episode-6-shot-3-extract",
       "sourceHandle": "text",
       "targetHandle": "cast"
     },
@@ -5398,13 +5279,6 @@
       "target": "episode-6-shot-3-clip-prompt",
       "sourceHandle": "text",
       "targetHandle": "shot"
-    },
-    {
-      "id": "cast-text-episode-6-shot-3-clip-prompt-cast",
-      "source": "cast-text",
-      "target": "episode-6-shot-3-clip-prompt",
-      "sourceHandle": "text",
-      "targetHandle": "cast"
     },
     {
       "id": "input-language-episode-6-shot-3-clip-prompt-language",

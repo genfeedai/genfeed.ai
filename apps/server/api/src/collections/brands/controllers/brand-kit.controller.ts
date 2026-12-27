@@ -12,6 +12,7 @@ import { BrandLogoDownloadService } from '@api/collections/brands/services/brand
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { previewBrandDefaultReferences } from '@api/collections/brands/utils/brand-default-references.util';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -58,6 +59,7 @@ import type { Response } from 'express';
  * plus reading, downloading and importing the full kit (#9710).
  */
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('brands/:brandId/kit')
 @UseGuards(RolesGuard)
 @BrandReadScopes()

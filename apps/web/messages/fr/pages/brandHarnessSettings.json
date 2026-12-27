@@ -173,11 +173,10 @@
   "promoting": "Promotion en cours…",
   "save": "Enregistrer les règles de contenu",
   "saving": "Enregistrement…",
-  "tabs": {
+  "sections": {
     "delivery": "Expression",
     "examples": "Exemples",
     "identity": "Identité",
-    "learning": "Apprentissage",
     "structure": "Structure",
     "thesis": "Thèse"
   },

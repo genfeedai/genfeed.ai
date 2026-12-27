@@ -22,6 +22,7 @@ import type {
   IDesktopRemoteSessionRecord,
   IDesktopStudioStatus,
 } from '@genfeedai/contracts/desktop';
+import type { BrowserMcpHost } from './browser-mcp-router';
 import { listContentSpecialists } from './content-specialist-roster';
 import {
   type EphemeralOutputChunk,
@@ -45,6 +46,10 @@ import {
   writeJson,
 } from './local-control-plane.http';
 import { serveStudioApiRequest } from './local-control-plane.studio-routes';
+import {
+  readTurnMcpCall,
+  serveBrowserMcpRequest,
+} from './local-control-plane.turn-mcp';
 import {
   type CreateCreativeDecisionInput,
   type ListLocalRunsOptions,
@@ -73,6 +78,7 @@ import { handleStudioMcpJsonRpc } from './studio-mcp-router';
 
 export const GENFEED_MCP_GATEWAY_PATH = '/mcp/up/genfeed';
 export const GENFEED_STUDIO_MCP_PATH = '/mcp/studio';
+export const GENFEED_BROWSER_MCP_PATH = '/mcp/browser';
 export const GENFEED_COMPANION_PATH = '/companion';
 
 const LOOPBACK_HOST = '127.0.0.1';
@@ -83,6 +89,8 @@ const SHUTDOWN_GRACE_MS = 1_000;
 export type { LocalControlPlaneFetch };
 
 export interface LocalControlPlaneServerOptions {
+  /** The Desktop browser. Without one there is no `/mcp/browser`. */
+  browserHost?: BrowserMcpHost;
   /** SQLite file path, or `:memory:` for ephemeral/test runs. */
   databasePath: string;
   createBranch?: (input: IDesktopLocalThreadForkRequest) => Promise<string>;
@@ -106,7 +114,7 @@ export interface LocalControlPlaneServerAddress {
  * Standalone loopback control-plane server for Genfeed Desktop and localhost
  * mode. Owns the SQLite WAL run/delegation/decision store, the last-hop
  * Genfeed MCP Gateway (`/mcp/up/genfeed`), the thread-scoped local studio MCP
- * server (`/mcp/studio`), the ephemeral tool output stream hub, and scoped
+ * server (`/mcp/studio`), the Desktop browser's (`/mcp/browser`), the ephemeral tool output stream hub, and scoped
  * remote companion session authentication.
  */
 export class LocalControlPlaneServer {
@@ -268,9 +276,15 @@ export class LocalControlPlaneServer {
       endpoint: this.address.mcpGatewayUrl,
       revoke: () => {
         if (this.gateway.revokeTurn(binding.turnId)) {
+          this.options.browserHost?.releaseTurn(binding.turnId);
           this.emitStateChanged();
         }
       },
+      ...(this.options.browserHost
+        ? {
+            browserEndpoint: `${this.address.baseUrl}${GENFEED_BROWSER_MCP_PATH}`,
+          }
+        : {}),
       studioEndpoint: this.address.studioMcpUrl,
       turnToken: binding.turnToken,
     };
@@ -626,6 +640,17 @@ export class LocalControlPlaneServer {
       return;
     }
 
+    if (pathname === GENFEED_BROWSER_MCP_PATH && this.options.browserHost) {
+      await serveBrowserMcpRequest(
+        this.gateway,
+        this.options.browserHost,
+        method,
+        request,
+        response,
+      );
+      return;
+    }
+
     if (pathname.startsWith('/v1/runs')) {
       this.handleRunsInspectionRequest(method, parsedUrl, request, response);
       return;
@@ -862,40 +887,15 @@ export class LocalControlPlaneServer {
     request: IncomingMessage,
     response: ServerResponse,
   ): Promise<void> {
-    if (method !== 'POST') {
-      writeJson(response, 405, { error: 'Method not allowed.' });
-      return;
-    }
-
-    const presentedToken = readBearerToken(request);
-    if (!presentedToken) {
-      writeJson(response, 401, { error: 'Missing studio MCP bearer token.' });
-      return;
-    }
-
-    if (!this.gateway.resolveByToken(presentedToken)) {
-      writeJson(response, 401, {
-        error: 'Unknown or revoked studio MCP turn token.',
-      });
-      return;
-    }
-
-    let bodyText: string;
-    try {
-      bodyText = await readRequestBody(request);
-    } catch {
-      writeJson(response, 400, { error: 'Invalid request body.' });
-      return;
-    }
-
-    // Re-resolve after the body upload: the turn may have been revoked.
-    const binding = this.gateway.resolveByToken(presentedToken);
-    if (!binding) {
-      writeJson(response, 401, {
-        error: 'Unknown or revoked studio MCP turn token.',
-      });
-      return;
-    }
+    const call = await readTurnMcpCall(
+      this.gateway,
+      'studio',
+      method,
+      request,
+      response,
+    );
+    if (!call) return;
+    const { binding, bodyText } = call;
 
     const result = handleStudioMcpJsonRpc({
       bodyText,

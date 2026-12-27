@@ -6,7 +6,7 @@ Accepted. The surface table and the file access rule are the owner's decisions o
 
 ## Last Updated
 
-2026-11-27
+2026-12-27
 
 ## Canonical Source
 
@@ -45,6 +45,7 @@ The web app keeps everything. Nothing is removed from it for Desktop. Desktop is
 | Workspace folder and projects home | no | yes | |
 | Terminal (shell, Genfeed CLI, Claude Code, Codex) | no | yes | |
 | Workspace agent (file and shell tools inside one folder) | no | yes | Built for Claude Code on macOS and Linux (#11252); no screen offers it until the boundary proof has passed (see Until then) |
+| Browser beside the agent, with imported social logins | no | yes | Owner, 27 December 2026 (#14779). Local agents only: they read and fill in drafts alone, and ask before anything that posts, sends or changes something. Scheduled publishing and analytics stay on the API connections |
 | Local renders and skills tagged `runsOn: 'desktop'` | no | yes | On the web such a skill shows Get Desktop and no run action (decisions-desktop-skills-run-in-terminal) |
 
 The open question of the issue (do Timeline, Clipper and Motion stay on the web or become Desktop only) is answered by the owner's "everything" for the web.
@@ -63,7 +64,7 @@ A Desktop agent turn may read and write **inside its own project folder** and ru
 
 A fixed tool list was rejected: it cannot run a workflow in which the agent writes its own scripts.
 
-Ordinary agent turns (no workspace folder) keep their built-in tools off (`--tools ""` for Claude Code, a read-only sandbox for Codex) and act only through Genfeed MCP tools.
+Ordinary agent turns (no workspace folder) keep their built-in tools off (`--tools ""` for Claude Code, a read-only sandbox for Codex) and act only through Genfeed MCP tools. Since 27 December 2026 these include the Desktop browser (#14779), which gives no file or shell access.
 
 ### How it is built (#11252)
 

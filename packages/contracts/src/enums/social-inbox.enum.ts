@@ -6,7 +6,6 @@ export enum SocialInboxPlatform {
   TIKTOK = 'tiktok',
   TWITTER = 'twitter',
   LINKEDIN = 'linkedin',
-  UNIPILE = 'unipile',
 }
 
 export enum SocialConversationStatus {
