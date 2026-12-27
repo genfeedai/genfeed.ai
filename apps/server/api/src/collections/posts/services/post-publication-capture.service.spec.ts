@@ -7,6 +7,8 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   PostStatus,
   PostVisibility,
+  SocialMessageDirection,
+  SocialMessageOrigin,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type { ExtensionPublicationCaptureInput } from '@genfeedai/contracts/interfaces/content/extension-publication.interface';
@@ -114,6 +116,39 @@ async function makeService() {
       return created;
     }),
   };
+  const comments: Prisma.SocialMessageCreateManyInput[] = [];
+  const threads: Prisma.SocialConversationCreateManyInput[] = [];
+  const socialMessage = {
+    createMany: vi.fn(
+      async ({ data }: { data: Prisma.SocialMessageCreateManyInput }) => {
+        comments.push({ ...data, id: `comment-${comments.length + 1}` });
+        return { count: 1 };
+      },
+    ),
+    findFirst: vi.fn(
+      async ({ where }: { where: { externalMessageId?: string } }) =>
+        comments.find(
+          (comment) => comment.externalMessageId === where.externalMessageId,
+        ) ?? null,
+    ),
+  };
+  const socialConversation = {
+    createMany: vi.fn(
+      async ({ data }: { data: Prisma.SocialConversationCreateManyInput }) => {
+        threads.push({ ...data, id: `thread-${threads.length + 1}` });
+        return { count: 1 };
+      },
+    ),
+    findFirst: vi.fn(
+      async ({ where }: { where: { externalConversationId?: string } }) =>
+        threads.find(
+          (thread) =>
+            thread.externalConversationId === where.externalConversationId,
+        ) ?? null,
+    ),
+    updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+  };
+  const sourcePost = { findMany: vi.fn().mockResolvedValue([]) };
   let lockTail = Promise.resolve();
   const transaction = vi.fn(
     async (callback: (tx: typeof baseTx) => Promise<unknown>) => {
@@ -137,7 +172,15 @@ async function makeService() {
       }
     },
   );
-  const baseTx = { brand, credential, post, $queryRaw: vi.fn() };
+  const baseTx = {
+    brand,
+    credential,
+    post,
+    socialConversation,
+    socialMessage,
+    sourcePost,
+    $queryRaw: vi.fn(),
+  };
   const cache = { invalidateByTags: vi.fn() };
   const approvals = {
     createForCurrentPost: vi.fn(),
@@ -167,6 +210,7 @@ async function makeService() {
   return {
     service: module.get(PostsService),
     brand,
+    comments,
     credential,
     post,
     transaction,
@@ -246,6 +290,7 @@ describe('PostsService reported publication capture', () => {
     expect(f.approvals.assertPostMutable).not.toHaveBeenCalled();
     expect(f.credits.completeMissions).not.toHaveBeenCalled();
     expect(f.queue.enqueue).not.toHaveBeenCalled();
+    expect(f.comments).toEqual([]);
   });
   it.each(['public', 'private', 'unlisted', 'unknown', undefined] as const)(
     'persists reported audience %s honestly',
@@ -571,6 +616,18 @@ describe('PostsService reported publication capture', () => {
           }),
         },
       });
+      expect(f.comments).toEqual([
+        expect.objectContaining({
+          body: input.description,
+          brandId: 'brand-1',
+          direction: SocialMessageDirection.OUTBOUND,
+          externalMessageId: externalId,
+          organizationId: 'org-1',
+          origin: SocialMessageOrigin.EXTENSION,
+          platform,
+          postId: null,
+        }),
+      ]);
     },
   );
   it('does not match deleted records or parent context URLs', async () => {
