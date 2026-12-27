@@ -89,7 +89,6 @@ describe('workspace shell trusted registry', () => {
     ['/acme/~/settings/agents', 'Settings', 'Agent policies'],
     ['/acme/moonrise/discovery/ads', 'Discovery', 'Ads'],
     ['/acme/moonrise/discovery/news', 'Discovery', 'News'],
-    ['/acme/moonrise/discovery/news/feeds', 'Discovery', 'RSS feeds'],
     ['/acme/moonrise/platforms/instagram', 'Platforms', 'Instagram'],
     ['/acme/moonrise', 'Workspace', 'Overview'],
     ['/acme/moonrise/library', 'Library', 'Overview'],
@@ -226,6 +225,12 @@ describe('workspace shell trusted registry', () => {
       'Trend Detail',
       'Trends',
       '/discovery/trends',
+    ],
+    [
+      '/acme/moonrise/discovery/news/feeds',
+      'RSS feeds',
+      'News',
+      '/discovery/news',
     ],
     ['/acme/moonrise/storyboard/run-1', 'Run', 'Runs', '/storyboard'],
     [
