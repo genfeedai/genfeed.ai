@@ -531,10 +531,7 @@ export class WorkflowExecutionRunnerService {
       prepared.executableWorkflow,
       event.userId,
       'started',
-      {
-        executionId: prepared.executionId,
-        status: 'started',
-      },
+      { executionId: prepared.executionId, status: 'started' },
     );
     return true;
   }
@@ -584,10 +581,7 @@ export class WorkflowExecutionRunnerService {
         prepared.executableWorkflow,
         event.userId,
         'delayed',
-        {
-          executionId: prepared.executionId,
-          status: finalStatus,
-        },
+        { executionId: prepared.executionId, status: finalStatus },
       );
       return;
     }
@@ -715,10 +709,7 @@ export class WorkflowExecutionRunnerService {
       prepared.executableWorkflow,
       event.userId,
       'error',
-      {
-        error: errorMessage,
-        executionId: prepared.executionId,
-      },
+      { error: errorMessage, executionId: prepared.executionId },
     );
     await this.progressService.publishWorkflowTaskUpdate({
       error: errorMessage,
@@ -906,10 +897,7 @@ export class WorkflowExecutionRunnerService {
       input.executableWorkflow,
       input.userId,
       'error',
-      {
-        error: errorMessage,
-        executionId: input.executionId,
-      },
+      { error: errorMessage, executionId: input.executionId },
     );
     await this.progressService.publishWorkflowTaskUpdate({
       error: errorMessage,

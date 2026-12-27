@@ -479,6 +479,12 @@ vi.mock('next/dynamic', () => ({
       };
     }
 
+    if (source.includes('SettingsModal')) {
+      return function LazySettingsModalStub() {
+        return <div data-testid="settings-window" />;
+      };
+    }
+
     if (source.includes('CommandPalette')) {
       return function LazyCommandPaletteStub() {
         return <div data-testid="command-palette" />;
@@ -1347,22 +1353,27 @@ describe('AppProtectedLayout', () => {
       ['/org-123/~/automation/workflows'],
       ['/org-123/~/workspace'],
       ['/org-123/brand-9/library/assets', 'brand-9'],
-    ])('says whom to ask on %s and keeps the menus', (path, brandSlug) => {
-      visit(path, brandSlug);
+    ])(
+      'says whom to ask on %s and keeps settings and the organization switcher',
+      (path, brandSlug) => {
+        visit(path, brandSlug);
 
-      expect(
-        screen.getByText('No brand is assigned to you'),
-      ).toBeInTheDocument();
-      expect(screen.getByText(/Ask an owner or admin/)).toBeInTheDocument();
-      expect(screen.queryByText('Page content')).not.toBeInTheDocument();
-      expect(screen.queryByText('Brand unavailable.')).not.toBeInTheDocument();
-      expect(screen.getByTestId('app-layout')).toBeInTheDocument();
-    });
+        expect(
+          screen.getByText('No brand is assigned to you'),
+        ).toBeInTheDocument();
+        expect(screen.getByText(/Ask an owner or admin/)).toBeInTheDocument();
+        expect(screen.queryByText('Page content')).not.toBeInTheDocument();
+        expect(
+          screen.queryByText('Brand unavailable.'),
+        ).not.toBeInTheDocument();
+        expect(screen.getByTestId('settings-window')).toBeInTheDocument();
+        expect(appLayoutSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ sidebarHeader: expect.anything() }),
+        );
+      },
+    );
 
     it.each([
-      '/settings/personal',
-      '/settings/notifications',
-      '/org-123/~/settings/members',
       '/org-123/~/apps',
       '/org-123/~/agent',
       '/org-123/~/agent/threads',

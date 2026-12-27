@@ -659,19 +659,18 @@ describe('account and setup routes', () => {
       ] satisfies [Type][]
     ).map(([controller]) => [controller.name, controller] as const),
   )('%s stays open to a member with no brand', async (_name, controller) => {
-    const methods = Object.getOwnPropertyNames(controller.prototype).filter(
-      (method) =>
-        Reflect.hasMetadata(METHOD_METADATA, controller.prototype[method]),
-    );
-    expect(methods).not.toHaveLength(0);
-    for (const method of methods) {
+    const handlers = Object.getOwnPropertyNames(controller.prototype)
+      .map((method) => Reflect.get(controller.prototype, method))
+      .filter((handler) => Reflect.hasMetadata(METHOD_METADATA, handler));
+    expect(handlers).not.toHaveLength(0);
+    for (const handler of handlers) {
       const user = { organizationId: 'org-1', userId: 'user-1' };
       await expect(
         guard.canActivate(
           new ExecutionContextHost(
             [{ params: {}, user }, {}],
             controller,
-            controller.prototype[method],
+            handler,
           ),
         ),
       ).resolves.toBe(true);

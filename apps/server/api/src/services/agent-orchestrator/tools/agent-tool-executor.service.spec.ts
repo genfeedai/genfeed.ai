@@ -3711,7 +3711,7 @@ describe('AgentToolExecutorService', () => {
   });
 
   it.each([
-    ['generate_music', undefined],
+    ['capture_memory', undefined],
     ['get_posts', undefined],
     ['get_posts', 'brand-lost'],
   ] as const)(

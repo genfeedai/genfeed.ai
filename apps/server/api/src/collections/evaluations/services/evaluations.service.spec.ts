@@ -391,7 +391,7 @@ describe('EvaluationsService review and comparison workflow', () => {
           error: 'provider unavailable',
           status: Status.FAILED,
         },
-        { brandId: 'brand-1', organizationId, startedBy: userId },
+        { brandId: 'brand-1', organizationId, startedBy: reviewerId },
       ]);
       expect(
         mocks.creditsUtilsService.deductCreditsFromOrganization,

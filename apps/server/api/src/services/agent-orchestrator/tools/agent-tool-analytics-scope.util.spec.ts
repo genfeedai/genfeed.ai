@@ -113,7 +113,7 @@ describe('runWithinMemberBrands', () => {
   });
 
   it.each<CuratedActionName>([
-    'generate_image',
+    'generate_media',
     'get_assets',
     'get_editor_projects',
     'get_review_queue',

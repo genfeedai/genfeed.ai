@@ -805,10 +805,11 @@ export class PostAccountGenerationService {
     receipt: BrandedGenerationReceiptV1 | null,
   ): Promise<void> {
     const postId = String(post.id);
+    const { brandId, organizationId, userId: startedBy } = post;
     try {
       const failed = await this.postsService.finishGenerationPlaceholder(
         postId,
-        post.organizationId,
+        organizationId,
         {
           ...generationFailureFields(failure, receipt),
           targetExecutionState: TargetExecutionState.FAILED,
@@ -828,11 +829,7 @@ export class PostAccountGenerationService {
           status: Status.FAILED,
           ...(receipt ? { brandedReceipt: this.summary(receipt) } : {}),
         },
-        {
-          brandId: post.brandId,
-          organizationId: post.organizationId,
-          startedBy: post.userId,
-        },
+        { brandId, organizationId, startedBy },
       );
     } catch (patchError) {
       this.logger.error(
@@ -856,6 +853,7 @@ export class PostAccountGenerationService {
     receipt: BrandedGenerationReceiptV1,
     learningReceipt: LearningGenerationReceipt | undefined,
   ): Promise<void> {
+    const { brandId, organizationId, userId: startedBy } = post;
     await this.websocketService.emit(
       WebSocketPaths.post(String(post.id)),
       {
@@ -864,11 +862,7 @@ export class PostAccountGenerationService {
         status: Status.COMPLETED,
         ...(learningReceipt ? { learningReceipt } : {}),
       },
-      {
-        brandId: post.brandId,
-        organizationId: post.organizationId,
-        startedBy: post.userId,
-      },
+      { brandId, organizationId, startedBy },
     );
   }
 
