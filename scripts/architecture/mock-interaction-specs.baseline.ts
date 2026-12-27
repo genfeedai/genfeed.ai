@@ -151,7 +151,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/workflows/services/workflow-executor.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-lip-sync-executor-registrar.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-media-generation-executor-registrar.service.spec.ts',
-  'apps/server/api/src/collections/workflows/services/workflow-media-generation-executor-registrar.upscale.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-platform-seed-reconcile.scheduled.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-review-gate.service.spec.ts',
   // keep: The call is the behaviour: it registers and removes BullMQ job schedulers and binds the schedule to its principal; no returned value shows either.
