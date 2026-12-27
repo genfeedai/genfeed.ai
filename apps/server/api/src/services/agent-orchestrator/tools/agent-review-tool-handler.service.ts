@@ -19,6 +19,8 @@ import { Injectable, Optional } from '@nestjs/common';
 
 const TURBO_RUN_ID_LABEL_PATTERN = /^turboRun\s*id\s*/i;
 const LEADING_ID_PUNCTUATION_PATTERN = /^[:#\s-]+/;
+/** A gate's card names it; the page shows the whole text. */
+const REVIEW_GATE_TITLE_MAX_LENGTH = 280;
 
 /**
  * Review-queue tools (`get_review_queue`, `review_turbo_items`).
@@ -314,7 +316,10 @@ export class AgentReviewToolHandler {
         items: gates.map((gate) => ({
           id: gate.id,
           previewUrl: gate.preview.mediaUrl ?? undefined,
-          title: gate.preview.caption ?? gate.actionSummary,
+          title: (gate.preview.caption ?? gate.actionSummary).slice(
+            0,
+            REVIEW_GATE_TITLE_MAX_LENGTH,
+          ),
           type: [gate.sourceLabel, gate.brandLabel]
             .filter((value): value is string => Boolean(value))
             .join(' · '),

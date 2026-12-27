@@ -24,6 +24,7 @@ import {
   CalendarDays,
   ChartPie,
   Clapperboard,
+  ClipboardCheck,
   FlaskConical,
   Gauge,
   HandCoins,
@@ -98,6 +99,21 @@ export const APP_RAIL_REGISTRY: readonly AppRailItemConfig[] =
     organizationModule: app.organizationModule,
     visibilityFlagKey: app.flag,
   }));
+
+/**
+ * Approvals is a page of Publishing with its own first row in the sidebar,
+ * because deciding on what was made is the daily job. It is there whenever
+ * Publishing is.
+ */
+export const APPROVALS_SIDEBAR_PAGE: AppRailItemConfig = {
+  activePathRoots: [APP_ROUTES.PUBLISHING.APPROVALS],
+  description: 'approvals.description',
+  group: 'daily',
+  icon: ClipboardCheck,
+  id: 'approvals',
+  label: 'approvals.label',
+  route: createScopedAppRoute({ brandPath: APP_ROUTES.PUBLISHING.APPROVALS }),
+};
 
 /**
  * Where a rail app opens for an organization and, when it has one, a brand.

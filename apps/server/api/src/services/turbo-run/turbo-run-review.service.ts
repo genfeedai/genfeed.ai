@@ -15,6 +15,7 @@ import { runLockedReviewTransaction } from '@api/services/turbo-run/turbo-run-re
 import {
   PersistedReviewDecision,
   ReviewDecision,
+  type ReviewRejectionReason,
   TargetExecutionState,
   TurboRunItemStatus,
   TurboRunStatus,
@@ -41,6 +42,7 @@ import { PublishApprovalsService } from '@api/collections/publish-approvals/serv
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { HarnessReviewFeedbackService } from '@api/services/harness/harness-review-feedback.service';
 import { UpdateTurboRunDto } from '@api/services/turbo-run/dto/update-turbo-run.dto';
+import { READY_FOR_REVIEW_ITEM_FILTER } from '@api/services/turbo-run/turbo-run.constants';
 import {
   type ReviewInboxSummary,
   resolveTurboRunItems,
@@ -212,6 +214,8 @@ export class TurboRunReviewService {
     query?: {
       brandId?: string;
       brandIds?: string[];
+      /** Only runs that still hold a finished draft nobody decided on. */
+      needsReview?: boolean;
       status?: TurboRunStatus;
       limit?: number;
       offset?: number;
@@ -226,6 +230,13 @@ export class TurboRunReviewService {
         : { AND: [{ brandId: { in: query.brandIds } }] }),
       ...(query?.status
         ? { status: toPrismaTurboRunStatus(query.status) }
+        : {}),
+      ...(query?.needsReview
+        ? {
+            turboRunItems: {
+              some: scopedWhere(orgId, READY_FOR_REVIEW_ITEM_FILTER),
+            },
+          }
         : {}),
     };
 
@@ -464,6 +475,7 @@ export class TurboRunReviewService {
     feedback?: string,
     actorUserId?: string,
     expectedPostVersions?: Record<string, string>,
+    rejectionReason?: ReviewRejectionReason,
   ): Promise<ITurboRunSummary> {
     return this.reviewNegative(
       turboRunId,
@@ -473,6 +485,7 @@ export class TurboRunReviewService {
       feedback,
       actorUserId,
       expectedPostVersions,
+      rejectionReason,
     );
   }
 
@@ -505,6 +518,7 @@ export class TurboRunReviewService {
     feedback?: string,
     actorUserId?: string,
     expectedPostVersions?: Record<string, string>,
+    rejectionReason?: ReviewRejectionReason,
   ): Promise<ITurboRunSummary> {
     const changed: TurboRunItemFull[] = [];
     const updated = await this.withLockedTurboRun(
@@ -565,12 +579,14 @@ export class TurboRunReviewService {
             item.status = TurboRunItemStatus.SKIPPED;
           item.reviewDecision = decision;
           item.reviewFeedback = feedback;
+          item.rejectionReason = rejectionReason;
           item.reviewedAt = reviewedAt;
           item.reviewEvents = [
             ...(item.reviewEvents ?? []),
             {
               decision,
               feedback,
+              ...(rejectionReason ? { rejectionReason } : {}),
               reviewedAt,
               ...(actorUserId ? { reviewerId: actorUserId } : {}),
             },
@@ -593,7 +609,7 @@ export class TurboRunReviewService {
       decision,
       orgId,
       updated.brandId ?? undefined,
-      { reason: feedback, userId: actorUserId },
+      { reason: feedback, rejectionReason, userId: actorUserId },
     );
     return this.summaryService.toTurboRunSummary(updated);
   }

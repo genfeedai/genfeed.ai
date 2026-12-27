@@ -1051,9 +1051,11 @@ stays for buttons, links and other non-field controls in content.
 The app's one navigation column (see Shell Layout). Below its header row and the
 brand and organization switcher, from the top:
 
-1. The pages the person keeps, in their order. Library, Calendar and Analytics come
-   first and are kept by default; the rest follow the registry. Opening a page never
-   changes these rows. A kept page shows an unpin button on hover.
+1. The pages the person keeps, in their order. Approvals,
+   Library, Calendar and Analytics come first and are kept by default; the rest
+   follow the registry. Approvals carries the number of pieces waiting for a yes or
+   a no in the open brand, and the menu stays in place while it is open. Opening a
+   page never changes these rows. A kept page shows an unpin button on hover.
 2. More, a popover beside the menu (under it in the phone drawer) with the pages
    that are not kept, by name, each with a pin on hover. It is highlighted while one
    of them is open. Customize sidebar, at its end, replaces 1 and 2 in place with

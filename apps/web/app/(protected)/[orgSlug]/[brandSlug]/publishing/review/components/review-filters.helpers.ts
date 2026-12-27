@@ -145,27 +145,6 @@ export function searchReviewItems(
   );
 }
 
-export function getNextActiveItemId(
-  items: ITurboRunItem[],
-  currentItemId: string | null,
-): string | null {
-  if (items.length === 0) {
-    return null;
-  }
-
-  if (!currentItemId) {
-    return items[0]?.id ?? null;
-  }
-
-  const currentIndex = items.findIndex((item) => item.id === currentItemId);
-
-  if (currentIndex === -1) {
-    return items[0]?.id ?? null;
-  }
-
-  return items[currentIndex + 1]?.id ?? items[currentIndex - 1]?.id ?? null;
-}
-
 function isReviewFilter(value: string): value is ReviewFilter {
   return (
     value === 'ready' ||

@@ -432,11 +432,21 @@ test.describe('Shell — navigation interactions', () => {
     await panel.getByRole('button', { name: 'Done' }).click();
 
     const pages = sidebar.getByTestId('app-sidebar-pages').getByRole('link');
-    await expect(pages).toHaveText(['Analytics', 'Library', 'Messages']);
+    await expect(pages).toHaveText([
+      'Approvals',
+      'Analytics',
+      'Library',
+      'Messages',
+    ]);
 
     await authenticatedPage.reload({ waitUntil: 'domcontentloaded' });
     await openMainMenu(authenticatedPage);
-    await expect(pages).toHaveText(['Analytics', 'Library', 'Messages']);
+    await expect(pages).toHaveText([
+      'Approvals',
+      'Analytics',
+      'Library',
+      'Messages',
+    ]);
 
     await assertHealthy(authenticatedPage);
   });

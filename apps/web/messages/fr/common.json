@@ -437,7 +437,8 @@
     "back": "Retour",
     "customize": "Personnaliser la barre latérale",
     "done": "Terminé",
-    "reorderPage": "Réorganiser {page}"
+    "reorderPage": "Réorganiser {page}",
+    "approvalsBadge": "{count, plural, one {# contenu attend votre décision} other {# contenus attendent votre décision}}"
   },
   "appRail": {
     "apps": "Applications",
@@ -644,6 +645,10 @@
     "newsletter": {
       "label": "Newsletter",
       "description": "Rédigez des éditions, gérez les abonnés et suivez la distribution des e-mails."
+    },
+    "approvals": {
+      "label": "Approbations",
+      "description": "Approuvez ou refusez ce qui a été créé."
     }
   },
   "seatRetention": {

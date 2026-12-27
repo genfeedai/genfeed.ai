@@ -59,6 +59,18 @@ describe('ReviewInboxService', () => {
     );
   });
 
+  it('reads how many pieces wait for a decision in a brand', async () => {
+    mockGet.mockResolvedValue({ data: { waitingCount: 4 } });
+
+    await expect(service.getWaitingCount({ brandId: 'brand-1' })).resolves.toBe(
+      4,
+    );
+    expect(mockGet).toHaveBeenCalledWith(
+      '/count',
+      expect.objectContaining({ params: { brandId: 'brand-1' } }),
+    );
+  });
+
   it('lists pending items with the caller signal', async () => {
     const controller = new AbortController();
     mockGet.mockResolvedValue({

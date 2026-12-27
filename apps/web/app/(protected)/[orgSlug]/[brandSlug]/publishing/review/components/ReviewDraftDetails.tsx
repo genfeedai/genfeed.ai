@@ -1,29 +1,26 @@
-import {
-  readPublishApprovalMethod,
-  TurboRunItemStatus,
-} from '@genfeedai/contracts';
+import { readPublishApprovalMethod } from '@genfeedai/contracts';
 import {
   DefinitionDetail,
   DefinitionList,
   DefinitionTerm,
 } from '@genfeedai/ui';
+import { DATE_FORMATS } from '@helpers/formatting/date/date.helper';
+import {
+  formatDateInTimezone,
+  getBrowserTimezone,
+} from '@helpers/formatting/timezone/timezone.helper';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
-import type { ReviewDetailPanelAsideProps } from '@/features/posts/props/review-detail-panel-aside.props';
+import type { ReactNode } from 'react';
+import type { ReviewPanelItem } from '@/props/publishing/review-panel-item.props';
+import type { ReviewDraftDetailsProps } from '@/props/publishing/review-queue.props';
 import ReviewAssignmentPanel from './ReviewAssignmentPanel';
-import ReviewDecisionPanel from './ReviewDecisionPanel';
 import ReviewHistoryPanel from './ReviewHistoryPanel';
 import ReviewLineagePanel from './ReviewLineagePanel';
 import ReviewPublishOutcomePanel from './ReviewPublishOutcomePanel';
+import { formatReviewItemStatus } from './review-item.helpers';
 
-function Section({
-  children,
-  title,
-}: {
-  children: React.ReactNode;
-  title: string;
-}) {
+function Section({ children, title }: { children: ReactNode; title: string }) {
   return (
     <div className="space-y-3 border-b border-border px-4 py-4 last:border-b-0">
       <h3 className="text-sm font-medium text-foreground">{title}</h3>
@@ -32,48 +29,40 @@ function Section({
   );
 }
 
-export default function ReviewDetailPanelAside({
-  browserTimezone,
-  formattedCreatedDate,
-  formattedScheduledDate,
+/** Everything recorded about a draft beyond what its reader will see. */
+export default function ReviewDraftDetails({
   isActioning,
-  isReady,
-  isSelected,
-  item,
-  onApprove,
   onAssign,
-  onReject,
-  onRequestChanges,
-  onToggleSelect,
   onUnassign,
-  reviewEvents,
-  statusLabel,
-}: ReviewDetailPanelAsideProps) {
+  piece,
+}: ReviewDraftDetailsProps) {
   const translate = useTranslations('pages.publishing.review');
-  const [feedback, setFeedback] = useState(item.reviewFeedback ?? '');
+  const item: ReviewPanelItem = piece.item;
+  const browserTimezone = getBrowserTimezone();
+  const formatDate = (value: string) =>
+    formatDateInTimezone(value, browserTimezone, DATE_FORMATS.DISPLAY_DATETIME);
+  const formattedCreatedDate = formatDate(item.createdAt);
+  const formattedScheduledDate = item.scheduledDate
+    ? formatDate(item.scheduledDate)
+    : null;
+  const statusLabel = formatReviewItemStatus(item, translate);
+  const reviewEvents = (item.reviewEvents ?? []).toSorted((left, right) =>
+    right.reviewedAt.localeCompare(left.reviewedAt),
+  );
+  const approvalCount = piece.run.learningSignals?.approvalCount;
 
   return (
-    <aside className="flex min-h-0 flex-col">
-      <div className="border-b border-border px-4 py-4">
-        <ReviewDecisionPanel
-          feedback={feedback}
-          isActioning={isActioning}
-          isReady={isReady}
-          isSelected={isSelected}
-          item={item}
-          onApprove={onApprove}
-          onReject={onReject}
-          onRequestChanges={onRequestChanges}
-          onToggleSelect={onToggleSelect}
-          setFeedback={setFeedback}
-        />
-      </div>
-
+    <div className="flex min-h-0 flex-col">
+      {approvalCount === undefined ? null : (
+        <p className="px-4 pb-4 text-xs text-muted-foreground">
+          {translate('queue.learningSignals', { approvals: approvalCount })}
+        </p>
+      )}
       <Section title={translate('detail.assignee')}>
         <ReviewAssignmentPanel
           isActioning={isActioning}
           item={item}
-          onAssign={onAssign}
+          onAssign={(_itemId, assigneeId) => onAssign(assigneeId)}
           onUnassign={onUnassign}
         />
       </Section>
@@ -176,6 +165,14 @@ export default function ReviewDetailPanelAside({
         ) : null}
       </Section>
 
+      {item.prompt?.trim() && item.prompt.trim() !== item.caption?.trim() ? (
+        <Section title={translate('detail.prompt')}>
+          <p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
+            {item.prompt}
+          </p>
+        </Section>
+      ) : null}
+
       <ReviewLineagePanel item={item} />
 
       {(item.gateOverallScore !== undefined ||
@@ -221,14 +218,6 @@ export default function ReviewDetailPanelAside({
           </p>
         </Section>
       ) : null}
-
-      {item.status === TurboRunItemStatus.FAILED && item.error ? (
-        <Section title={translate('detail.failure')}>
-          <InlineMessage className="leading-6" role="none" tone="error">
-            {item.error}
-          </InlineMessage>
-        </Section>
-      ) : null}
-    </aside>
+    </div>
   );
 }

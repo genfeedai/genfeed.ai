@@ -3,6 +3,7 @@ import {
   type IPublishApprovalHistoryItem,
   type IReviewInboxBatchDecisionRequest,
   type IReviewInboxBatchDecisionResult,
+  type IReviewInboxCount,
   type IReviewInboxDecisionRequest,
   type IReviewInboxDecisionResult,
   type IReviewInboxItem,
@@ -69,6 +70,23 @@ export class ReviewInboxService extends HTTPBaseService {
       return deserializeCollection<IReviewInboxItem>(response.data);
     } catch (error) {
       logger.error('GET /review-inbox failed', error);
+      throw error;
+    }
+  }
+
+  /** Drafts and requests waiting for the viewer, for the menu badge. */
+  async getWaitingCount(
+    query: IReviewInboxListQuery,
+    signal?: AbortSignal,
+  ): Promise<number> {
+    try {
+      const response = await this.instance.get<IReviewInboxCount>('/count', {
+        params: query,
+        signal,
+      });
+      return response.data.waitingCount;
+    } catch (error) {
+      logger.error('GET /review-inbox/count failed', error);
       throw error;
     }
   }

@@ -199,6 +199,7 @@ export class TurboRunSummaryService {
             ),
             reviewedAt: item.reviewedAt,
             reviewFeedback: item.reviewFeedback,
+            rejectionReason: item.rejectionReason,
             publishApproval,
             scheduledDate: item.scheduledDate,
             sourceActionId: item.sourceActionId,
@@ -407,6 +408,7 @@ export class TurboRunSummaryService {
     return (item.reviewEvents ?? []).map((event) => ({
       decision: event.decision,
       feedback: event.feedback,
+      rejectionReason: event.rejectionReason,
       reviewedAt: event.reviewedAt,
       reviewer: event.reviewerId
         ? this.toReviewEventReviewer(
