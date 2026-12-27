@@ -65,13 +65,13 @@ type ScheduledRunAuthority =
 /** Why a schedule was paused and what to do, after the workflow's name. */
 const PAUSED_SCHEDULE_REASONS = {
   'actor-denied':
-    'the person or API key it runs for no longer has access to the workspace. It does not restart by itself: turn the schedule back on to run it as you.',
+    'the person or API key it runs for no longer has access to the workspace. Turn the schedule back on to run it as you: it stays off until you do.',
   'actor-missing':
-    'it does not say who it runs for. It does not restart by itself: turn the schedule back on to run it as you.',
+    'it does not say who it runs for. Turn the schedule back on to run it as you: it stays off until you do.',
   'brand-lost':
-    'the person it runs for no longer has access to every brand it works in. Ask an owner or admin to give the brand back, or save the workflow again with your own brands. It does not restart by itself: turn the schedule back on after that.',
+    'the person it runs for lost access to a brand it uses. Get the brand back from an owner or admin, or save the workflow with your own brands. Then turn the schedule back on: it stays off until you do.',
   'platform-seed-invalid':
-    'the workflow is no longer the one Genfeed set up. It does not restart by itself: turn the schedule back on to run it as you.',
+    'the workflow is no longer the one Genfeed set up. Turn the schedule back on to run it as you: it stays off until you do.',
 } as const;
 
 type HoldReason = keyof typeof PAUSED_SCHEDULE_REASONS;

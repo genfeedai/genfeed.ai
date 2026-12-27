@@ -498,7 +498,7 @@ const expectHeld = (world: World, reason: string) => {
   expect(world.failedRuns).toEqual([
     expect.objectContaining({
       error: expect.stringMatching(
-        /^The schedule of “Morning post” was paused: .*It does not restart by itself: turn the schedule back on/,
+        /^The schedule of “Morning post” was paused: .*turn the schedule back on.*: it stays off until you do\.$/i,
       ),
       isSchedulePause: true,
       trigger: WorkflowExecutionTrigger.SCHEDULED,
@@ -1262,7 +1262,7 @@ describe('WorkflowSchedulerService', () => {
       expect(world.failedRuns).toMatchObject([
         {
           error: expect.stringContaining(
-            'give the brand back, or save the workflow again with your own brands',
+            'Get the brand back from an owner or admin, or save the workflow with your own brands.',
           ),
           userId: 'member-1',
         },
