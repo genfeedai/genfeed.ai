@@ -59,7 +59,10 @@ import {
   Status,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { ACCOUNT_GENERATION_POST_SOURCE } from '@genfeedai/contracts/constants';
+import {
+  ACCOUNT_GENERATION_POST_SOURCE,
+  GENERATION_PLACEHOLDER_TEXT,
+} from '@genfeedai/contracts/constants';
 import type { AccountPublishingContext } from '@genfeedai/contracts/interfaces';
 import type { LearningGenerationReceipt } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import type { BrandedGenerationReceiptV1 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
@@ -510,26 +513,30 @@ export class PostAccountGenerationService {
     const pageEnd = Math.min(dto.count, offset + ACCOUNT_GENERATION_PAGE_SIZE);
     try {
       for (let i = offset; i < pageEnd; i++) {
-        const post = await this.postsService.create({
-          brandId: run.identity.brandId,
-          category: PostCategory.TEXT,
-          credentialId: dto.credentialId,
-          description: 'Generating...',
-          format: isThread ? PostFormat.THREAD : PostFormat.STANDARD,
-          groupId: run.runId,
-          ingredients: [],
-          label: '',
-          order: i,
-          organizationId: run.identity.organizationId,
-          parentId: isThread && i > 0 ? rootPostId : undefined,
-          platform: run.context.account.platform,
-          promptUsed: isThread
-            ? buildAccountThreadPrompt(input)
-            : buildAccountPostPrompt({ ...input, index: i }),
-          source: ACCOUNT_GENERATION_POST_SOURCE,
-          targetExecutionState: TargetExecutionState.PUBLISHING,
-          userId: run.identity.userId,
-        });
+        const post = await this.postsService.create(
+          {
+            brandId: run.identity.brandId,
+            category: PostCategory.TEXT,
+            credentialId: dto.credentialId,
+            description: GENERATION_PLACEHOLDER_TEXT,
+            format: isThread ? PostFormat.THREAD : PostFormat.STANDARD,
+            groupId: run.runId,
+            ingredients: [],
+            label: '',
+            order: i,
+            organizationId: run.identity.organizationId,
+            parentId: isThread && i > 0 ? rootPostId : undefined,
+            platform: run.context.account.platform,
+            promptUsed: isThread
+              ? buildAccountThreadPrompt(input)
+              : buildAccountPostPrompt({ ...input, index: i }),
+            source: ACCOUNT_GENERATION_POST_SOURCE,
+            targetExecutionState: TargetExecutionState.PUBLISHING,
+            userId: run.identity.userId,
+          },
+          undefined,
+          { isGenerationPlaceholder: true },
+        );
         createdPosts.push(post);
         if (i === 0) rootPostId = String(post.id);
       }
@@ -729,16 +736,21 @@ export class PostAccountGenerationService {
     text: string,
   ): Promise<{ postId: string }> {
     const parts = unit.format === 'thread' ? splitThreadText(text) : [text];
-    for (const [index, post] of unit.posts.entries())
-      await this.postsService.patch(
+    for (const [index, post] of unit.posts.entries()) {
+      const saved = await this.postsService.finishGenerationPlaceholder(
         String(post.id),
+        post.organizationId,
         {
           description: parts[index],
           label: extractPostGenerationLabel(parts[index]),
           targetExecutionState: TargetExecutionState.DRAFT,
         },
-        POPULATE,
       );
+      if (!saved)
+        throw new ConflictException(
+          'account_generation_placeholder_unavailable',
+        );
+    }
     return { postId: String(unit.posts[0].id) };
   }
 
@@ -793,21 +805,31 @@ export class PostAccountGenerationService {
   ): Promise<void> {
     const postId = String(post.id);
     try {
-      await this.postsService.patch(postId, {
-        targetError: {
-          code: failure.code,
-          failedAt: new Date().toISOString(),
-          isRetryable: true,
-          message: failure.message,
+      const failed = await this.postsService.finishGenerationPlaceholder(
+        postId,
+        post.organizationId,
+        {
+          targetError: {
+            code: failure.code,
+            failedAt: new Date().toISOString(),
+            isRetryable: true,
+            message: failure.message,
+          },
+          targetExecutionState: TargetExecutionState.FAILED,
+          ...(receipt
+            ? {
+                brandedReceiptId: receipt.id,
+                brandedReceiptState: receipt.state,
+              }
+            : {}),
         },
-        targetExecutionState: TargetExecutionState.FAILED,
-        ...(receipt
-          ? {
-              brandedReceiptId: receipt.id,
-              brandedReceiptState: receipt.state,
-            }
-          : {}),
-      });
+      );
+      if (!failed) {
+        this.logger.warn(`${this.logContext} post is no longer a placeholder`, {
+          postId,
+        });
+        return;
+      }
       await this.websocketService.emit(
         WebSocketPaths.post(postId),
         {

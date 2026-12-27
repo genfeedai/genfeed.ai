@@ -66,7 +66,10 @@ import {
   parsePlatform,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { TURBO_RUN_CAPTION_BASE_CREDITS } from '@genfeedai/contracts/constants';
+import {
+  GENERATION_PLACEHOLDER_TEXT,
+  TURBO_RUN_CAPTION_BASE_CREDITS,
+} from '@genfeedai/contracts/constants';
 import type {
   JsonApiCollectionResponse,
   JsonApiSingleResponse,
@@ -321,7 +324,7 @@ export class PostsGenerationController {
         brandId: user.brandId,
         category: PostCategory.TEXT,
         credentialId: originalPost.credentialId ?? undefined,
-        description: 'Generating...',
+        description: GENERATION_PLACEHOLDER_TEXT,
         ingredients: [],
         label: '',
         order: i + 1,
