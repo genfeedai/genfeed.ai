@@ -51,7 +51,7 @@ export class IngredientCompletionService {
     signal?: AbortSignal,
   ): Promise<IngredientDocument> {
     const { value } = await this.pollUntilService.poll(
-      () => this.readIngredientOrThrow(ingredientId, populate),
+      () => this.readCurrentIngredient(ingredientId, populate),
       (ingredient) => isTerminalStatus(ingredient.status),
       { intervalMs: pollIntervalMs, signal, timeoutMs },
     );
@@ -115,7 +115,7 @@ export class IngredientCompletionService {
     );
 
     const hydrated = await Promise.all(
-      uniqueIds.map((id) => this.readIngredientOrThrow(id, populate)),
+      uniqueIds.map((id) => this.readCurrentIngredient(id, populate)),
     );
     const hydratedById = new Map(
       hydrated.map((ingredient, index) => [uniqueIds[index], ingredient]),
@@ -129,7 +129,8 @@ export class IngredientCompletionService {
       );
   }
 
-  private async readIngredientOrThrow(
+  /** Read the saved outcome once, even when it is still processing. */
+  async readCurrentIngredient(
     ingredientId: string,
     populate: PopulateOption[],
   ): Promise<IngredientDocument> {
