@@ -7,6 +7,11 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PersonaAvailabilityMode } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
+import {
+  getBrandLimit,
+  getFullBrandLimit,
+  runWithBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import { ForbiddenException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 
@@ -38,6 +43,7 @@ describe('PersonasService', () => {
       findMany: ReturnType<typeof vi.fn>;
     };
     libraryElement: { findMany: ReturnType<typeof vi.fn> };
+    libraryElementReference: { findMany: ReturnType<typeof vi.fn> };
     member: { findFirst: ReturnType<typeof vi.fn> };
     persona: {
       create: ReturnType<typeof vi.fn>;
@@ -69,6 +75,7 @@ describe('PersonasService', () => {
         findMany: vi.fn().mockResolvedValue([]),
       },
       libraryElement: { findMany: vi.fn().mockResolvedValue([]) },
+      libraryElementReference: { findMany: vi.fn().mockResolvedValue([]) },
       member: { findFirst: vi.fn() },
       persona: {
         create: vi.fn(),
@@ -1012,6 +1019,65 @@ describe('PersonasService', () => {
           row.availabilityMode === PersonaAvailabilityMode.SELECTED_BRANDS,
       );
       expect(shared).toHaveLength(1);
+    });
+
+    describe('for a member with some brands', () => {
+      const asMember = <T>(work: () => Promise<T>) =>
+        runWithBrandLimit(['brand-b'], work, orgId);
+      /** A query run under the limit finds nothing of brand A. */
+      const unlessLimited = (row: Record<string, unknown>) => async () =>
+        getBrandLimit() ? [] : [row];
+      const hidden = {
+        availabilityMode: PersonaAvailabilityMode.ALL_BRANDS,
+        availableBrandIds: [],
+        avatarIngredientId: 'img-1',
+        brandId: 'brand-a',
+        id: 'persona-1',
+        ingredients: [],
+        label: 'Anna',
+      };
+
+      it('says a handle is taken without naming the brand or the holder', async () => {
+        prisma.persona.findMany.mockImplementation(unlessLimited(hidden));
+        prisma.brand.findMany.mockImplementation(
+          unlessLimited({ id: 'brand-b', label: 'Podcast' }),
+        );
+
+        const failure = await asMember(() =>
+          service.assertNoHandleCollision({
+            availability: {
+              availabilityMode: PersonaAvailabilityMode.OWNING_BRAND,
+              availableBrandIds: [],
+            },
+            handle: 'anna',
+            organizationId: orgId,
+            owningBrandId: 'brand-b',
+          }),
+        ).catch((error: unknown) => error);
+
+        expect((failure as ValidationException).getResponse()).toMatchObject({
+          detail: 'The handle @anna is already taken',
+        });
+      });
+
+      it('lets the request use the pictures the check allowed', async () => {
+        prisma.persona.findMany.mockImplementation(unlessLimited(hidden));
+        prisma.libraryElementReference.findMany.mockResolvedValue([
+          { ingredientId: 'img-2' },
+        ]);
+
+        const admitted = await asMember(async () => {
+          await service.resolveCharacterReferences({
+            brandId: 'brand-b',
+            ingredientIds: ['img-1', 'img-2', 'img-3'],
+            organizationId: orgId,
+            path: 'image',
+          });
+          return getFullBrandLimit()?.admittedImageIds;
+        });
+
+        expect(admitted).toEqual(new Set(['img-1', 'img-2']));
+      });
     });
 
     describe('resolveCharacterReferences', () => {

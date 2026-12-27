@@ -4,6 +4,10 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import { PersonaAvailabilityMode } from '@genfeedai/contracts';
 import { MAX_CHARACTER_REFERENCES } from '@genfeedai/contracts/constants';
+import {
+  getBrandLimit,
+  runWithBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 
 const ORG = 'org-1';
 const BRAND = 'brand-a';
@@ -704,6 +708,26 @@ describe('PersonaReferencesService', () => {
           organizationId: ORG,
         },
       });
+      expect(state.avatarIngredientId).toBe('img-2');
+    });
+
+    it('reaches a character of a brand the member does not see', async () => {
+      const { client, service, state } = setup({
+        avatarIngredientId: 'img-1',
+        deleted: ['img-1'],
+        references: rows('img-1', 'img-2'),
+      });
+      const [hidden] = await client.persona.findMany();
+      client.persona.findMany.mockImplementation(async () =>
+        getBrandLimit() ? [] : [hidden],
+      );
+
+      await runWithBrandLimit(
+        ['brand-b'],
+        () => service.resyncForIngredients(ORG, ['img-1']),
+        ORG,
+      );
+
       expect(state.avatarIngredientId).toBe('img-2');
     });
 

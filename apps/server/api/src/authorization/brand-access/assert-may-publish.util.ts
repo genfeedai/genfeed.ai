@@ -19,7 +19,7 @@ export const assertMayPublish = traced(
     if (getIsSuperAdmin(user, request)) {
       return;
     }
-    await brandAccess.assignedBrandIds(
+    await brandAccess.assignedBrandLimit(
       toWorkflowSchedulePrincipal(user),
       'analytics',
     );

@@ -15,6 +15,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import type { Prisma } from '@genfeedai/prisma';
+import type { BrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 
@@ -185,6 +186,9 @@ export class BrandAccessService {
       distributionBrandIds:
         !isCloudDeployment() || isMembershipPrivileged ? keyBrandIds : brandIds,
       hasNoAssignedBrand: !isMembershipPrivileged && member.brands.length === 0,
+      // A member uses characters and Library elements shared with their brands.
+      // A key limited to some brands sees those brands only.
+      reachesSharedCharacters: keyBrandIds === undefined,
     };
   }
 
@@ -203,7 +207,7 @@ export class BrandAccessService {
 
   /**
    * The members of an organization who do not see content of one of its brands:
-   * {@link assignedBrandIds} for content, asked from the brand's side. So a
+   * {@link assignedBrandLimit} for content, asked from the brand's side. So a
    * member without any brand is left as they are; change both together.
    */
   async membersOutsideBrand(
@@ -245,14 +249,25 @@ export class BrandAccessService {
    * publishing refuse them, content holds them only to their key's own limit. A
    * member who has brands is refused with a key that shares none of them.
    */
-  async assignedBrandIds(
+  async assignedBrandLimit(
     actor: BrandAccessActor,
     surface: AssignedBrandsSurface,
-  ): Promise<string[] | undefined> {
-    const { distributionBrandIds, hasNoAssignedBrand } =
-      await this.resolve(actor);
-    if (distributionBrandIds?.length !== 0) {
-      return distributionBrandIds;
+  ): Promise<BrandLimit | undefined> {
+    const {
+      distributionBrandIds,
+      hasNoAssignedBrand,
+      reachesSharedCharacters,
+    } = await this.resolve(actor);
+    if (!distributionBrandIds) {
+      return undefined;
+    }
+    if (distributionBrandIds.length > 0) {
+      return {
+        brandIds: distributionBrandIds,
+        ...(reachesSharedCharacters
+          ? { sharedCharactersIn: actor.organizationId }
+          : {}),
+      };
     }
     if (surface === 'content' && hasNoAssignedBrand) {
       return undefined;

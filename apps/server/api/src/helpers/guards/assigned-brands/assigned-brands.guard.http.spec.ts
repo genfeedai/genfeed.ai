@@ -15,7 +15,10 @@ import { BrandLimitInterceptor } from '@api/helpers/interceptors/brand-limit/bra
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
-import { getBrandLimit } from '@libs/prisma/brand-limit.context';
+import {
+  getBrandLimit,
+  getFullBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   type CanActivate,
@@ -40,6 +43,8 @@ const BRAND_1 = 'clh1111111111111111111111';
 const BRAND_2 = 'clh2222222222222222222222';
 const BRAND_3 = 'clh3333333333333333333333';
 const ALL_BRANDS = [BRAND_1, BRAND_2, BRAND_3];
+/** A file of brand 3, attached to a character shared with every brand. */
+const SHARED_PICTURE = 'clh4444444444444444444444';
 
 const membership = { brandIds: [] as string[], role: MemberRole.USER };
 /** The brands the calling API key is limited to; undefined for a browser. */
@@ -108,6 +113,16 @@ class RowsController {
     return seen(req);
   }
 
+  @AssignedBrandsOnly('content')
+  @Post('library')
+  make() {
+    const limit = getFullBrandLimit();
+    return {
+      limit: limit?.brandIds,
+      sharedCharactersIn: limit?.sharedCharactersIn,
+    };
+  }
+
   @Get('content')
   content(@Req() req: SeenRequest) {
     return seen(req);
@@ -121,7 +136,16 @@ describe('assigned brands over HTTP', () => {
   beforeAll(async () => {
     const prisma = asPrismaService({
       brand: { findFirst: async () => null },
-      ingredient: { findFirst: async () => null },
+      ingredient: {
+        findFirst: async ({
+          where,
+        }: {
+          where: { id: { in: string[] }; NOT?: unknown };
+        }) =>
+          where.id.in.includes(SHARED_PICTURE) && !where.NOT
+            ? { id: SHARED_PICTURE }
+            : null,
+      },
       member: {
         findFirst: async () => ({
           brands: membership.brandIds.map((id) => ({ id })),
@@ -304,6 +328,38 @@ describe('assigned brands over HTTP', () => {
     const response = await read().set('x-super-admin', 'true').expect(200);
 
     expect(response.body.rows).toEqual(ALL_BRANDS);
+  });
+
+  describe('a picture of a shared character in a request', () => {
+    const make = () =>
+      request(app.getHttpServer())
+        .post('/library')
+        .send({ references: [SHARED_PICTURE] });
+
+    beforeEach(() => {
+      membership.role = MemberRole.CREATOR;
+      membership.brandIds = [BRAND_1];
+    });
+
+    it('is something a member can make things from, not open or change', async () => {
+      expect((await make().expect(201)).body).toEqual({
+        limit: [BRAND_1],
+        sharedCharactersIn: 'org-1',
+      });
+      await request(app.getHttpServer())
+        .get(`/library?id=${SHARED_PICTURE}`)
+        .expect(404);
+    });
+
+    it('stays closed to a brand-limited API key', async () => {
+      apiKey.brandIds = [BRAND_1];
+
+      await make().expect(404);
+      const other = await request(app.getHttpServer())
+        .post('/library')
+        .expect(201);
+      expect(other.body).toEqual({ limit: [BRAND_1] });
+    });
   });
 
   describe('a brand-limited API key on content', () => {

@@ -57,8 +57,25 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { AggregationOptions } from '@libs/interfaces/query.interface';
 import { LoggerService } from '@libs/logger/logger.service';
+import {
+  admitSharedImages,
+  getFullBrandLimit,
+  runSharedCharacterCheck,
+} from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable } from '@nestjs/common';
+
+interface HandleCollisionParams {
+  availability: PersonaAvailabilityFields;
+  client?: PersonaClient;
+  /** The element being edited, so it does not collide with itself. */
+  excludeElementId?: string;
+  excludePersonaId?: string;
+  handle: string | null | undefined;
+  organizationId: string;
+  /** Null for a grant, which has no owning brand in the target organization. */
+  owningBrandId: string | null;
+}
 
 type ApiKeyRoleContext = Pick<AuthenticatedUser, 'isApiKey' | 'scopes'>;
 export type PersonaClient = Pick<
@@ -550,38 +567,42 @@ export class PersonasService extends BaseService<
     if (ids.length === 0) {
       return noCharacterAdmission();
     }
-    const [rows, grantRows, linkedOutputs] = await Promise.all([
-      this.prisma.persona.findMany({
-        select: {
-          availabilityMode: true,
-          availableBrandIds: true,
-          avatarIngredientId: true,
-          brandId: true,
-          id: true,
-          ingredients: {
-            select: { id: true },
-            where: { id: { in: ids } },
+    // Whose picture this is takes every brand to answer. A caller with some
+    // brands only learns that a picture is allowed or not found.
+    const [rows, grantRows, linkedOutputs] = await runSharedCharacterCheck(() =>
+      Promise.all([
+        this.prisma.persona.findMany({
+          select: {
+            availabilityMode: true,
+            availableBrandIds: true,
+            avatarIngredientId: true,
+            brandId: true,
+            id: true,
+            ingredients: {
+              select: { id: true },
+              where: { id: { in: ids } },
+            },
+            references: {
+              select: { ingredientId: true, position: true },
+              where: { ingredientId: { in: ids } },
+            },
           },
-          references: {
-            select: { ingredientId: true, position: true },
-            where: { ingredientId: { in: ids } },
-          },
-        },
-        where: scopedWhere(params.organizationId, {
-          OR: [
-            ...personaReferencesAnyWhere(ids),
-            { ingredients: { some: { id: { in: ids } } } },
-          ],
+          where: scopedWhere(params.organizationId, {
+            OR: [
+              ...personaReferencesAnyWhere(ids),
+              { ingredients: { some: { id: { in: ids } } } },
+            ],
+          }),
         }),
-      }),
-      // Characters granted to this organization (#6037), keyed by the grant.
-      this.grants.findReferenceGrants({
-        ingredientIds: ids,
-        organizationId: params.organizationId,
-      }),
-      this.grants.findLinkedOutputs(ids, params.organizationId),
-    ]);
-    return evaluateCharacterAdmission({
+        // Characters granted to this organization (#6037), keyed by the grant.
+        this.grants.findReferenceGrants({
+          ingredientIds: ids,
+          organizationId: params.organizationId,
+        }),
+        this.grants.findLinkedOutputs(ids, params.organizationId),
+      ]),
+    );
+    const admission = evaluateCharacterAdmission({
       brandId: params.brandId,
       grantRows,
       ids,
@@ -597,6 +618,37 @@ export class PersonasService extends BaseService<
       },
       rows,
     });
+    admitSharedImages([
+      ...admission.availableAvatarIds,
+      ...(await this.findSharedElementImageIds(
+        params.organizationId,
+        params.brandId,
+        ids,
+      )),
+    ]);
+    return admission;
+  }
+
+  /** Which of the files are pictures of a Library element shared with the brand. */
+  private async findSharedElementImageIds(
+    organizationId: string,
+    brandId: string | null | undefined,
+    ingredientIds: readonly string[],
+  ): Promise<string[]> {
+    if (!brandId || !getFullBrandLimit()?.sharedCharactersIn) {
+      return [];
+    }
+    const references = await this.prisma.libraryElementReference.findMany({
+      select: { ingredientId: true },
+      where: {
+        element: {
+          is: scopedWhere(organizationId, brandAvailabilityWhere(brandId)),
+        },
+        ingredientId: { in: [...ingredientIds] },
+        organizationId,
+      },
+    });
+    return references.map((reference) => reference.ingredientId);
   }
 
   async createFromApprovedSheet(params: {
@@ -768,21 +820,30 @@ export class PersonasService extends BaseService<
    * A handle must stay unique among the characters a brand can see. Rejects
    * when another live character with the same handle is owned by, or shared
    * to, any brand the character will be available to, naming the handle, the
-   * brand and the character or element that holds it.
+   * brand and the character or element that holds it. A member with some brands
+   * is told only that the handle is taken: the holder may be in another brand.
    */
-  async assertNoHandleCollision(params: {
-    availability: PersonaAvailabilityFields;
-    client?: PersonaClient;
-    /** The element being edited, so it does not collide with itself. */
-    excludeElementId?: string;
-    excludePersonaId?: string;
-    handle: string | null | undefined;
-    organizationId: string;
-    /** Null for a grant, which has no owning brand in the target organization. */
-    owningBrandId: string | null;
-  }): Promise<void> {
-    if (!params.handle) {
+  async assertNoHandleCollision(params: HandleCollisionParams): Promise<void> {
+    const conflict = await runSharedCharacterCheck(() =>
+      this.findHandleConflict(params),
+    );
+    if (!conflict) {
       return;
+    }
+    throw new ValidationException(
+      getFullBrandLimit()?.sharedCharactersIn
+        ? `The handle @${params.handle} is already taken`
+        : `A character or element with the handle @${params.handle} already exists in ${conflict.brandLabel ?? 'a target brand'}: "${conflict.holderLabel}"`,
+      'handle',
+      params.handle,
+    );
+  }
+
+  private async findHandleConflict(
+    params: HandleCollisionParams,
+  ): Promise<{ brandLabel?: string; holderLabel?: string } | null> {
+    if (!params.handle) {
+      return null;
     }
     const client = params.client ?? this.prisma;
     const others = await findHandleHolders(client, {
@@ -810,7 +871,7 @@ export class PersonasService extends BaseService<
       },
     });
     if (others.length === 0 && grantedIn.length === 0) {
-      return;
+      return null;
     }
 
     const brands = await client.brand.findMany({
@@ -842,17 +903,13 @@ export class PersonasService extends BaseService<
     const conflictingBrandId = [...targetBrandIds].find((brandId) =>
       holderLabelByBrandId.has(brandId),
     );
-    if (conflictingBrandId) {
-      const brandLabel = brands.find(
-        (brand) => brand.id === conflictingBrandId,
-      )?.label;
-      const holderLabel = holderLabelByBrandId.get(conflictingBrandId);
-      throw new ValidationException(
-        `A character or element with the handle @${params.handle} already exists in ${brandLabel ?? 'a target brand'}: "${holderLabel}"`,
-        'handle',
-        params.handle,
-      );
-    }
+    return conflictingBrandId
+      ? {
+          brandLabel: brands.find((brand) => brand.id === conflictingBrandId)
+            ?.label,
+          holderLabel: holderLabelByBrandId.get(conflictingBrandId),
+        }
+      : null;
   }
 
   /** The persona if the brand can use it, else null (never reveals others). */

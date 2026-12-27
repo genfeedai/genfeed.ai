@@ -8,7 +8,9 @@ import { readApiKeyAllowedBrandIds } from '@genfeedai/contracts/constants';
 import { Prisma } from '@genfeedai/prisma';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import {
-  getBrandLimit,
+  type BrandLimit,
+  getFullBrandLimit,
+  narrowestLimit,
   runAcrossBrands,
   runWithBrandLimit,
 } from '@libs/prisma/brand-limit.context';
@@ -19,6 +21,9 @@ import { traced } from '@libs/tracing/traced';
  * the brands the later work is held to (#9130). Written by the server only.
  */
 const STORED_BRAND_LIMIT_KEY = 'brandLimit';
+
+/** Next to it for a member's limit: where shared characters are added. */
+const STORED_SHARED_CHARACTERS_KEY = 'brandLimitSharedCharactersIn';
 
 /** Set while the graph of a run that nobody started by hand is executing. */
 const unattendedWork = new AsyncLocalStorage<true>();
@@ -45,37 +50,39 @@ function isUnattendedRun(
   );
 }
 
-function readStoredBrandLimit(holder: unknown): string[] | undefined {
-  const value = readRecord(holder)[STORED_BRAND_LIMIT_KEY];
+function readStoredBrandLimit(holder: unknown): BrandLimit | undefined {
+  const {
+    [STORED_BRAND_LIMIT_KEY]: value,
+    [STORED_SHARED_CHARACTERS_KEY]: sharedCharactersIn,
+  } = readRecord(holder);
   if (value === undefined || value === null) return undefined;
-  // A damaged value holds the work to no brand rather than to every brand.
-  return Array.isArray(value)
-    ? value.filter((id): id is string => typeof id === 'string')
-    : [];
+  return {
+    // A damaged value holds the work to no brand rather than to every brand.
+    brandIds: Array.isArray(value)
+      ? value.filter((id): id is string => typeof id === 'string')
+      : [],
+    ...(typeof sharedCharactersIn === 'string' ? { sharedCharactersIn } : {}),
+  };
 }
 
-/** The brands every one of the given limits allows; undefined when none limits. */
-function narrowestLimit(
-  limits: Array<readonly string[] | undefined>,
-): string[] | undefined {
-  const defined = limits.filter((limit) => limit !== undefined);
-  return defined.length === 0
-    ? undefined
-    : defined[0].filter((id) => defined.every((limit) => limit.includes(id)));
-}
-
-/** A copy of the holder carrying `brandIds`, and never a value it came with. */
+/** A copy of the holder carrying `limit`, and never a value it came with. */
 export function withStoredBrandLimit<T extends object>(
   holder: T,
-  brandIds: readonly string[] | undefined,
+  limit: BrandLimit | undefined,
 ): T {
-  const { [STORED_BRAND_LIMIT_KEY]: _carried, ...rest } = holder as Record<
-    string,
-    unknown
-  >;
-  return (
-    brandIds ? { ...rest, [STORED_BRAND_LIMIT_KEY]: [...brandIds] } : rest
-  ) as T;
+  const {
+    [STORED_BRAND_LIMIT_KEY]: _brandIds,
+    [STORED_SHARED_CHARACTERS_KEY]: _sharedCharactersIn,
+    ...rest
+  } = holder as Record<string, unknown>;
+  if (!limit) return rest as T;
+  return {
+    ...rest,
+    [STORED_BRAND_LIMIT_KEY]: [...limit.brandIds],
+    ...(limit.sharedCharactersIn
+      ? { [STORED_SHARED_CHARACTERS_KEY]: limit.sharedCharactersIn }
+      : {}),
+  } as T;
 }
 
 /** The brands of the API key a saved actor or principal stands for. */
@@ -85,14 +92,15 @@ const readActorBrandLimit = traced(
     prisma: PrismaService,
     organizationId: string,
     actor: unknown,
-  ): Promise<string[] | undefined> => {
+  ): Promise<BrandLimit | undefined> => {
     const { apiKeyId } = readRecord(actor);
     if (typeof apiKeyId !== 'string' || !apiKeyId) return undefined;
     const key = await prisma.apiKey.findFirst({
       select: { metadata: true },
       where: { id: apiKeyId, organizationId },
     });
-    return key ? readApiKeyAllowedBrandIds(key.metadata) : undefined;
+    const brandIds = key && readApiKeyAllowedBrandIds(key.metadata);
+    return brandIds ? { brandIds } : undefined;
   },
 );
 
@@ -109,8 +117,8 @@ export const resolveRunBrandLimit = traced(
     prisma: PrismaService,
     organizationId: string,
     run: RunSource,
-  ): Promise<string[] | undefined> => {
-    const current = getBrandLimit();
+  ): Promise<BrandLimit | undefined> => {
+    const current = getFullBrandLimit();
     const isByHand =
       run.trigger === WorkflowExecutionTrigger.MANUAL &&
       !unattendedWork.getStore() &&
@@ -178,10 +186,13 @@ export const runUnderStoredBrandLimit = traced(
         ),
     );
     const limit = narrowestLimit([
-      getBrandLimit(),
+      getFullBrandLimit(),
       readStoredBrandLimit(execution?.metadata),
     ]);
-    const limited = () => (limit ? runWithBrandLimit(limit, work) : work());
+    const limited = () =>
+      limit
+        ? runWithBrandLimit(limit.brandIds, work, limit.sharedCharactersIn)
+        : work();
     return execution && isUnattendedRun(execution)
       ? unattendedWork.run(true, limited)
       : limited();

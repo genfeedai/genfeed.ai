@@ -376,7 +376,7 @@ Tweet 3: Tech innovation is changing the world.`,
       providers: [
         {
           provide: BrandAccessService,
-          useValue: { assignedBrandIds: vi.fn() },
+          useValue: { assignedBrandLimit: vi.fn() },
         },
         {
           provide: TextGenerationCreditsService,

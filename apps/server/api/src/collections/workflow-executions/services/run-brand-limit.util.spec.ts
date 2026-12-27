@@ -1,8 +1,13 @@
 import {
   resolveRunBrandLimit,
   runUnderStoredBrandLimit,
+  withStoredBrandLimit,
 } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
+import {
+  getFullBrandLimit,
+  runWithBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 /** The workflow version was last saved by a key limited to `brand-1`. */
@@ -59,7 +64,9 @@ describe('the brand limit of a manual run started by another run', () => {
       },
     },
   ])('inside $name keeps the saving key to its brands', async ({ outer }) => {
-    await expect(limitOfManualRunInside(outer)).resolves.toEqual(['brand-1']);
+    await expect(limitOfManualRunInside(outer)).resolves.toEqual({
+      brandIds: ['brand-1'],
+    });
   });
 
   it.each([
@@ -83,5 +90,53 @@ describe('the brand limit of a manual run started by another run', () => {
     },
   ])('inside $name follows that person', async ({ outer }) => {
     await expect(limitOfManualRunInside(outer)).resolves.toBeUndefined();
+  });
+});
+
+describe('shared characters in a run', () => {
+  const run = {
+    trigger: WorkflowExecutionTrigger.SCHEDULED,
+    workflowId: 'workflow-1',
+    workflowVersionId: 'version-1',
+  };
+  const savedWith = (limit: Record<string, unknown>) =>
+    asPrismaService({
+      workflow: { findFirst: async () => null },
+      workflowVersion: { findFirst: async () => ({ graph: limit }) },
+    });
+  const byMember = {
+    brandLimit: ['brand-1', 'brand-2'],
+    brandLimitSharedCharactersIn: 'org-1',
+  };
+  /** Stores the limit of a new run and reads it back when the run executes. */
+  const limitInside = async (prismaService: typeof prisma) => {
+    const metadata = withStoredBrandLimit(
+      {},
+      await resolveRunBrandLimit(prismaService, 'org-1', run),
+    );
+    return runUnderStoredBrandLimit(
+      { findOne: async () => ({ metadata }) } as never,
+      { executionId: 'run-1', organizationId: 'org-1' },
+      async () => {
+        const limit = getFullBrandLimit();
+        return [limit?.brandIds, limit?.sharedCharactersIn];
+      },
+    );
+  };
+
+  it('stay with what a member saved', async () => {
+    await expect(limitInside(savedWith(byMember))).resolves.toEqual([
+      ['brand-1', 'brand-2'],
+      'org-1',
+    ]);
+  });
+
+  it('are left out once a limited key is involved', async () => {
+    await expect(
+      limitInside(savedWith({ brandLimit: ['brand-1'] })),
+    ).resolves.toEqual([['brand-1'], undefined]);
+    await expect(
+      runWithBrandLimit(['brand-1'], () => limitInside(savedWith(byMember))),
+    ).resolves.toEqual([['brand-1'], undefined]);
   });
 });
