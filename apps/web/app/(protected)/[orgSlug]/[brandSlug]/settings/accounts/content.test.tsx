@@ -66,7 +66,6 @@ describe('BrandAccounts', () => {
     mocks.brandDetail = {
       brand: { id: 'brand-1' },
       brandId: 'brand-1',
-      connectedPlatformsCount: 2,
       handleRefreshBrand: mocks.handleRefreshBrand,
       hasBrandId: true,
       isLoading: false,

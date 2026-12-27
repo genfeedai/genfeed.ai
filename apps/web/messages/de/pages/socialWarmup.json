@@ -1,5 +1,4 @@
 {
-  "accountHandle": "@{handle}",
   "blueprintMissing": "Dieses Konto ist für einen Aufwärmplan angemeldet, der nicht mehr veröffentlicht wird. Verbinden Sie es erneut oder wenden Sie sich an den Support, falls das Problem bestehen bleibt.",
   "checkEmpty": "Auf {platform} noch nicht erkannt. Wird aktualisiert, wenn die Signale neu geladen werden.",
   "checkFailed": "Die letzte Aktualisierung von {platform} ist fehlgeschlagen. Fehlende oder veraltete Nachweise werden separat verfolgt.",

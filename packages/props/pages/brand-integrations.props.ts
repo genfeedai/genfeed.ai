@@ -80,8 +80,6 @@ export interface AccountRowDetailProps extends Omit<AccountRow, 'status'> {
   onReconnect: (connection: BrandDetailSocialConnection) => void;
 }
 
-export type AccountSettingsSection = 'health' | 'import' | 'postingTimes';
-
 export interface AccountSettingsSectionsProps {
   brandId: string;
   connection: BrandDetailSocialConnection;

@@ -1,5 +1,4 @@
 {
-  "accountHandle": "@{handle}",
   "blueprintMissing": "This account is enrolled in a warm-up plan that is no longer published. Reconnect or contact support if this persists.",
   "checkEmpty": "Not detected on {platform} yet. This updates when signals refresh.",
   "checkFailed": "The latest {platform} refresh failed. Missing or stale evidence is tracked separately.",

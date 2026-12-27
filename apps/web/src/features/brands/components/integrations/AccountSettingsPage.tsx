@@ -4,19 +4,18 @@ import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { isAdsOnlyConnection } from '@genfeedai/helpers/oauth/ads-only-connection.helper';
 import type {
   AccountSettingsPageProps,
-  AccountSettingsSection,
   AccountSettingsSectionsProps,
 } from '@props/pages/brand-integrations.props';
 import type { CollectionOverflowAction } from '@props/ui/collection/collection.props';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
-import { SegmentedControl } from '@ui/primitives/segmented-control';
+import SettingsSection from '@ui/settings/SettingsSection';
 import { RefreshCw, Unlink } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
 import ChannelVideoSettingToggle from '@/components/channel-video/ChannelVideoSettingToggle';
 import AccountCell from '@/features/brands/components/integrations/AccountCell';
+import AccountHealthOverview from '@/features/brands/components/integrations/AccountHealthOverview';
 import AccountHistoryImportPanel from '@/features/brands/components/integrations/AccountHistoryImportPanel';
 import AccountStatusBadge from '@/features/brands/components/integrations/AccountStatusBadge';
 import {
@@ -37,58 +36,39 @@ function AccountSettingsSections({
   onReconnect,
 }: AccountSettingsSectionsProps) {
   const translate = useTranslations('pages.brandSocialMedia');
-  const sections: AccountSettingsSection[] = [
-    'postingTimes',
-    ...(hasHistoryImport(connection.platform)
-      ? (['import'] as const)
-      : ([] as const)),
-    ...(hasWarmupBlueprint(connection.platform)
-      ? (['health'] as const)
-      : ([] as const)),
-  ];
-  const [activeSection, setActiveSection] =
-    useState<AccountSettingsSection>('postingTimes');
+  const hasWarmup = hasWarmupBlueprint(connection.platform);
 
   return (
-    <div className="flex min-h-0 flex-col gap-4">
-      {sections.length > 1 ? (
-        <SegmentedControl
-          ariaLabel={translate('settings')}
-          className="shrink-0"
-          onValueChange={setActiveSection}
-          options={sections.map((section) => ({
-            label: translate(`settingsSections.${section}`),
-            value: section,
-          }))}
-          value={activeSection}
+    <>
+      <SettingsSection title={translate('settingsSections.postingTimes')}>
+        <CredentialPostingTimesEditor
+          credentialId={connection.credentialId}
+          initialTimes={connection.postingTimes}
         />
-      ) : null}
-
-      <div className="min-h-0 overflow-y-auto">
-        {activeSection === 'postingTimes' ? (
-          <div className="flex flex-col gap-4">
-            <CredentialPostingTimesEditor
-              credentialId={connection.credentialId}
-              initialTimes={connection.postingTimes}
-            />
-            <ChannelVideoSettingToggle credentialId={connection.credentialId} />
-          </div>
-        ) : null}
-        {activeSection === 'import' ? (
+        <ChannelVideoSettingToggle credentialId={connection.credentialId} />
+      </SettingsSection>
+      {hasHistoryImport(connection.platform) ? (
+        <SettingsSection title={translate('settingsSections.import')}>
           <AccountHistoryImportPanel
             brandId={brandId}
             connection={connection}
           />
-        ) : null}
-        {activeSection === 'health' ? (
-          <SocialWarmupProgram
-            connection={connection}
-            health={health}
-            onReconnect={() => onReconnect(connection)}
-          />
-        ) : null}
-      </div>
-    </div>
+        </SettingsSection>
+      ) : null}
+      {hasWarmup || health ? (
+        <SettingsSection title={translate('settingsSections.health')}>
+          {hasWarmup ? (
+            <SocialWarmupProgram
+              connection={connection}
+              health={health}
+              onReconnect={() => onReconnect(connection)}
+            />
+          ) : health ? (
+            <AccountHealthOverview health={health} />
+          ) : null}
+        </SettingsSection>
+      ) : null}
+    </>
   );
 }
 
@@ -148,7 +128,7 @@ export default function AccountSettingsPage({
   ];
 
   return (
-    <div className="flex flex-col gap-6" data-testid="account-settings-page">
+    <div className="flex flex-col gap-10" data-testid="account-settings-page">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <AccountCell connection={connection} />
         <div className="flex flex-wrap items-center gap-2">
