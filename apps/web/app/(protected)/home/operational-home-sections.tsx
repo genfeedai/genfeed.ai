@@ -11,6 +11,7 @@ import {
   createOrganizationAppRoute,
 } from '@genfeedai/contracts/constants';
 import type { ICredential } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import {
   getPublishingPostHref,
   getPublishingReleaseHref,
@@ -22,7 +23,6 @@ import { WorkflowExecutionsService } from '@services/automation/workflow-executi
 import { ReleaseGroupsService } from '@services/content/release-groups.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
-
 import { MetricSummary } from '@ui/card/metric-card/MetricCard';
 import { ListRow } from '@ui/lists/list-row/ListRow';
 import {
@@ -55,7 +55,6 @@ import {
   badgeVariantForTone,
   releaseStatusBadge,
 } from '@/features/posts/shared/release-status.helpers';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { useIsSuperAdmin } from '@/hooks/auth/use-is-super-admin/use-is-super-admin';
 import { useOverviewBootstrap } from '@/hooks/data/overview/use-overview-bootstrap';
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';

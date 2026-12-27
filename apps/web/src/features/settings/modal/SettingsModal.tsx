@@ -6,18 +6,24 @@ import {
 } from '@contexts/ui/context-sidebar-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { isDesktopClient } from '@genfeedai/config/deployment';
-import { hasOrganizationBillingHint } from '@genfeedai/config/license';
+import {
+  hasOrganizationBillingHint,
+  shouldShowCreditsNav,
+} from '@genfeedai/config/license';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
 import { CardEmptySize, SettingsSurface } from '@genfeedai/contracts';
 import {
   getSettingsModalPageId,
+  getSettingsModalSubpages,
   MULTI_ORG_SETTINGS_PAGE_IDS,
   parseSettingsModalPageId,
+  type SettingsModalPageId,
   type SettingsModalScope,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useAuthUser } from '@genfeedai/hooks/auth/use-auth-user/use-auth-user';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-runtime.service';
 import { Breadcrumb, BreadcrumbList } from '@ui/primitives/breadcrumb';
 import { DialogInlineProvider } from '@ui/primitives/dialog';
 import { EmptyState } from '@ui/primitives/empty-state';
@@ -39,16 +45,16 @@ import {
 import { useHasAppsBeyondDashboard } from '@/components/shell/use-available-rail-apps';
 import { WorkspaceContextSidebarRail } from '@/components/workspace-shell/WorkspaceContextSidebar';
 import { translateMenuLabel } from '@/config/menu-labels';
-import { buildSettingsMenuItems } from '@/config/settings-menu-items.config';
+import {
+  buildSettingsMenuItems,
+  type SettingsMenuItem,
+} from '@/config/settings-menu-items.config';
+import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
 import SettingsModalFrame, {
   ModalPageCrumb,
   ModalPageToolbar,
   useModalHeaderSlot,
 } from './SettingsModalFrame';
-import {
-  SETTINGS_MODAL_PAGE_IDS,
-  SETTINGS_MODAL_SUBPAGE_IDS,
-} from './settings-modal-page-ids';
 import { SettingsModalTrailProvider } from './settings-modal-trail.context';
 import { useSettingsModal } from './use-settings-modal';
 
@@ -67,15 +73,13 @@ const PersonalSettingsPages = dynamic(() => import('./PersonalSettingsPages'), {
   loading: () => null,
 });
 
-const SETTINGS_PATH_PREFIX = /^\/settings\//;
-
 const SURFACE_BY_SCOPE: Record<SettingsModalScope, SettingsSurface> = {
   brand: SettingsSurface.BRAND,
   organization: SettingsSurface.ORGANIZATION,
   personal: SettingsSurface.PERSONAL,
 };
 
-/** What the organization connects: pages of the modal with no route. */
+/** What the organization connects. */
 const CONNECTION_PAGES: readonly string[] = [
   'agent-connections',
   'api-keys',
@@ -86,79 +90,56 @@ const CONNECTION_PAGES: readonly string[] = [
 const ORGANIZATION_PAGES_WITH_CONTAINER: readonly string[] = [
   'brands',
   'members',
+  'models',
   'usage',
 ];
 
-type MenuIcon = NonNullable<
-  ReturnType<typeof buildSettingsMenuItems>[number]['outline']
->;
-
-/**
- * The pages of one scope, in menu order. A page with no component in the modal
- * (Models) stays on its own route.
- */
+/** The pages of one scope, in menu order. */
 function buildItems({
-  isAllOrganizations,
   hasModules,
+  isAllOrganizations,
+  isSubscriptionAvailable,
   scope,
+  showCredits,
 }: {
   hasModules: boolean;
   isAllOrganizations: boolean;
+  isSubscriptionAvailable: boolean;
   scope: SettingsModalScope;
-}): Array<{
-  group: string;
-  id: string;
-  label: string;
-  outline: MenuIcon;
-  scope: SettingsModalScope;
-}> {
+  showCredits: boolean;
+}): SettingsMenuItem[] {
+  const isHidden: Partial<Record<SettingsModalPageId, boolean>> = {
+    'organization/modules': !hasModules,
+    'organization/subscription': !isSubscriptionAvailable,
+  };
+
   return buildSettingsMenuItems({
     isDesktop: isDesktopClient(),
     isEnterprise: hasOrganizationBillingHint(),
     scope: SURFACE_BY_SCOPE[scope],
-  })
-    .map((item) => ({
-      group: item.group ?? '',
-      label: item.label,
-      outline: item.outline,
-      page:
-        item.modalPage ?? (item.href ?? '').replace(SETTINGS_PATH_PREFIX, ''),
-      scope,
-    }))
-    .filter(
-      (item) =>
-        SETTINGS_MODAL_PAGE_IDS[scope].includes(item.page) &&
-        (!isAllOrganizations ||
-          scope !== 'organization' ||
-          MULTI_ORG_SETTINGS_PAGE_IDS.includes(item.page)) &&
-        (hasModules || !(scope === 'organization' && item.page === 'modules')),
-    )
-    .map(({ page, ...item }) => ({
-      ...item,
-      id: getSettingsModalPageId(scope, page),
-      outline: item.outline as MenuIcon,
-    }));
+    showCredits,
+  }).filter(
+    ({ pageId }) =>
+      !isHidden[pageId] &&
+      (!isAllOrganizations ||
+        scope !== 'organization' ||
+        MULTI_ORG_SETTINGS_PAGE_IDS.includes(
+          parseSettingsModalPageId(pageId)?.page ?? '',
+        )),
+  );
 }
 
 function ScopePage({
   id,
-  orgSlug,
   scope,
   subpage,
 }: {
   id: string;
-  orgSlug: string;
   scope: SettingsModalScope;
   subpage?: string;
 }): ReactElement | null {
-  // One promise per organization: a page that reads it with `use` suspends on
-  // a new one every render.
-  const params = useMemo(() => Promise.resolve({ orgSlug }), [orgSlug]);
   const parsed = parseSettingsModalPageId(id);
   if (!parsed) {
-    return null;
-  }
-  if (!SETTINGS_MODAL_PAGE_IDS[scope].includes(parsed.page)) {
     return null;
   }
 
@@ -170,10 +151,9 @@ function ScopePage({
         return <ConnectionSettingsPages page={parsed.page} />;
       }
       const content = (
-        <OrganizationSettingsPages page={parsed.page} params={params} />
+        <OrganizationSettingsPages page={parsed.page} subpage={subpage} />
       );
-      // These pages bring their own Container. The rest get their inset from
-      // the route's layout, which the modal does not render.
+      // These pages bring their own Container. The rest are inset here.
       return ORGANIZATION_PAGES_WITH_CONTAINER.includes(parsed.page) ? (
         content
       ) : (
@@ -223,7 +203,7 @@ function SettingsModalSidebar(): ReactElement | null {
  * organization's gear its organization pages, a brand's gear its brand pages,
  * the avatar menu the account pages. The modal never switches scope and never
  * changes the app behind it; pick another organization or brand with its own
- * gear. Each page is the component its route renders, with its actions in a toolbar at the top of the page.
+ * gear. A page's actions sit in a toolbar at its top.
  */
 export default function SettingsModal(): ReactElement | null {
   const { close, pageId, select } = useSettingsModal();
@@ -253,6 +233,12 @@ function SettingsModalDialog({
   const { brandSlug, orgSlug } = useOrgUrl();
   const { isAllOrganizations } = useModalOrganizationScope();
   const hasModules = useHasAppsBeyondDashboard();
+  const runtime = useDesktopRuntimeContext();
+  const isSubscriptionAvailable =
+    runtime.status === 'web' || runtime.status === 'ready';
+  const showCredits = shouldShowCreditsNav(
+    getDesktopCreditsVisibility(runtime),
+  );
   const { refs, slot } = useModalHeaderSlot();
   const [query, setQuery] = useState('');
   const [trailElement, setTrailElement] = useState<HTMLElement | null>(null);
@@ -273,14 +259,28 @@ function SettingsModalDialog({
         : 'organization';
 
   const items = useMemo(
-    () => buildItems({ hasModules, isAllOrganizations, scope }),
-    [hasModules, isAllOrganizations, scope],
+    () =>
+      buildItems({
+        hasModules,
+        isAllOrganizations,
+        isSubscriptionAvailable,
+        scope,
+        showCredits,
+      }),
+    [
+      hasModules,
+      isAllOrganizations,
+      isSubscriptionAvailable,
+      scope,
+      showCredits,
+    ],
   );
 
   const requestedItem = requested
     ? items.find(
         (item) =>
-          item.id === getSettingsModalPageId(requested.scope, requested.page),
+          item.pageId ===
+          getSettingsModalPageId(requested.scope, requested.page),
       )
     : undefined;
   const activeItem = requestedItem ?? items[0];
@@ -291,9 +291,7 @@ function SettingsModalDialog({
   const subpage =
     requestedItem &&
     requested?.subpage &&
-    SETTINGS_MODAL_SUBPAGE_IDS[scope]?.[requested.page]?.includes(
-      requested.subpage,
-    )
+    getSettingsModalSubpages(scope, requested.page).includes(requested.subpage)
       ? requested.subpage
       : undefined;
   // The brand or organization the page edits. It is part of the page's key, so
@@ -379,7 +377,7 @@ function SettingsModalDialog({
                       visibleItems[index - 1]?.group !== item.group);
 
                   return (
-                    <Fragment key={item.id}>
+                    <Fragment key={item.pageId}>
                       {startsGroup ? (
                         <li
                           aria-hidden="true"
@@ -389,9 +387,9 @@ function SettingsModalDialog({
                         </li>
                       ) : null}
                       <MenuItem
-                        isActive={item.id === activeItem.id}
+                        isActive={item.pageId === activeItem.pageId}
                         label={translateMenuLabel(item.label, translateMenu)}
-                        onClick={() => select(item.id)}
+                        onClick={() => select(item.pageId)}
                         outline={item.outline}
                         solid={item.outline}
                         variant="icon"
@@ -415,10 +413,9 @@ function SettingsModalDialog({
               <DialogInlineProvider>
                 <Suspense fallback={null}>
                   <ScopePage
-                    id={activeItem.id}
-                    key={`${activeItem.id}@${scopeEntity ?? ''}`}
-                    orgSlug={orgSlug ?? ''}
-                    scope={activeItem.scope}
+                    id={activeItem.pageId}
+                    key={`${activeItem.pageId}@${scopeEntity ?? ''}`}
+                    scope={scope}
                     subpage={subpage}
                   />
                 </Suspense>

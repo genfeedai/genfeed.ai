@@ -1,12 +1,12 @@
 'use client';
 
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Megaphone } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { AdsLoginGateProps } from '@/features/ads/props/ads-manager.props';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 
 /** The page once the brand has an ad login, else how to connect one. */
 export default function AdsLoginGate({

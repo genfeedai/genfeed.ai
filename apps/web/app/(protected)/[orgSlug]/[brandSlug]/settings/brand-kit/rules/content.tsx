@@ -6,6 +6,7 @@ import type {
   ICreateHarnessProfilePayload,
   IHarnessProfile,
 } from '@genfeedai/contracts/interfaces';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { HarnessProfilesService } from '@genfeedai/services/ai/harness-profiles.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
@@ -21,7 +22,6 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { useSettingsHref } from '@/features/settings/modal/use-settings-href';
 import type { SavedProfileRef } from '@/features/settings/props/content-rules.props';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 import ContentRulesDeliveryTab from './content-rules-delivery-tab';

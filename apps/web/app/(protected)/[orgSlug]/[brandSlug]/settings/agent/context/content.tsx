@@ -5,6 +5,7 @@ import type {
   AgentBrandContextEditTarget,
   AgentBrandContextLayerKey,
 } from '@genfeedai/contracts/interfaces';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import Container from '@ui/layout/container/Container';
 import Loading from '@ui/loading/default/Loading';
 import { Badge } from '@ui/primitives/badge';
@@ -13,7 +14,6 @@ import { EmptyState } from '@ui/primitives/empty-state';
 import { BrainCircuit, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
-import { useSettingsHref } from '@/features/settings/modal/use-settings-href';
 import AgentContextInsightsCard from './agent-context-insights-card';
 import AgentContextLayerBody from './agent-context-layer-body';
 import AgentContextLayerCard from './agent-context-layer-card';

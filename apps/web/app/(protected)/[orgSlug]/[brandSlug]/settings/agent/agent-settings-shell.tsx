@@ -5,6 +5,7 @@ import {
   APP_ROUTES,
   parseSettingsModalPageId,
 } from '@genfeedai/contracts/constants';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import Loading from '@ui/loading/default/Loading';
@@ -13,7 +14,6 @@ import { EmptyState } from '@ui/primitives/empty-state';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { useSettingsHref } from '@/features/settings/modal/use-settings-href';
 import { useSettingsModal } from '@/features/settings/modal/use-settings-modal';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 

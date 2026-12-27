@@ -167,7 +167,6 @@ function AppLayoutWithDynamicMenu({
     isLibraryRoute,
     isMessagesRoute,
     isDiscoveryRoute,
-    isSettingsRoute,
     isStudioRoute,
     isAutomationRoute,
     isWorkspaceRoute,
@@ -176,7 +175,6 @@ function AppLayoutWithDynamicMenu({
     brandSlug,
     rawPathname,
     role,
-    settingsScope,
     agentApiService,
     adminMenuItems,
     analyticsMenuItems,
@@ -185,7 +183,6 @@ function AppLayoutWithDynamicMenu({
     publishingMenuItems,
     discoveryMenuItems,
     secondaryMenuItems,
-    settingsMenuItems,
     studioMenuItems,
     automationMenuItems,
     messagesMenuItems,
@@ -264,12 +261,7 @@ function AppLayoutWithDynamicMenu({
   const moduleMenu = useMemo(() => {
     // A page that belongs to no app (Apps, a platform's page) has
     // no menu of its own, so the threads stay instead of another app's menu.
-    if (
-      currentApp === 'workspace' &&
-      !isWorkspaceRoute &&
-      !isAdminRoute &&
-      !isSettingsRoute
-    ) {
+    if (currentApp === 'workspace' && !isWorkspaceRoute && !isAdminRoute) {
       return undefined;
     }
 
@@ -303,10 +295,8 @@ function AppLayoutWithDynamicMenu({
         isMessagesRoute={isMessagesRoute}
         isPublishingRoute={isPublishingRoute}
         isDiscoveryRoute={isDiscoveryRoute}
-        isSettingsRoute={isSettingsRoute}
         isStudioRoute={isStudioRoute}
         isAutomationRoute={isAutomationRoute}
-        settingsScope={settingsScope}
         adminMenuItems={adminMenuItems}
         analyticsMenuItems={analyticsMenuItems}
         libraryMenuItems={libraryMenuItems}
@@ -314,7 +304,6 @@ function AppLayoutWithDynamicMenu({
         publishingMenuItems={publishingMenuItems}
         discoveryMenuItems={discoveryMenuItems}
         secondaryMenuItems={secondaryMenuItems}
-        settingsMenuItems={settingsMenuItems}
         studioMenuItems={studioMenuItems}
         automationMenuItems={automationMenuItems}
         messagesMenuItems={messagesMenuItems}
@@ -334,7 +323,6 @@ function AppLayoutWithDynamicMenu({
     isMessagesRoute,
     isPublishingRoute,
     isDiscoveryRoute,
-    isSettingsRoute,
     isStudioRoute,
     isWorkspaceRoute,
     isAutomationRoute,
@@ -344,8 +332,6 @@ function AppLayoutWithDynamicMenu({
     publishingMenuItems,
     discoveryMenuItems,
     secondaryMenuItems,
-    settingsMenuItems,
-    settingsScope,
     studioMenuItems,
     automationMenuItems,
   ]);
@@ -369,21 +355,19 @@ function AppLayoutWithDynamicMenu({
     : AppProtectedTopbar;
   const navigationMenuItems = isAdminRoute
     ? adminMenuItems
-    : isSettingsRoute
-      ? settingsMenuItems
-      : isLibraryRoute
-        ? libraryMenuItems
-        : isStudioRoute
-          ? studioMenuItems
-          : isAutomationRoute
-            ? automationMenuItems
-            : isMessagesRoute
-              ? messagesMenuItems
-              : isAnalyticsRoute
-                ? analyticsMenuItems
-                : isDiscoveryRoute
-                  ? discoveryMenuItems
-                  : menuItems;
+    : isLibraryRoute
+      ? libraryMenuItems
+      : isStudioRoute
+        ? studioMenuItems
+        : isAutomationRoute
+          ? automationMenuItems
+          : isMessagesRoute
+            ? messagesMenuItems
+            : isAnalyticsRoute
+              ? analyticsMenuItems
+              : isDiscoveryRoute
+                ? discoveryMenuItems
+                : menuItems;
   const shellBanner = (
     <>
       {/* Unconditional: the "Viewing as {user}" state must survive every

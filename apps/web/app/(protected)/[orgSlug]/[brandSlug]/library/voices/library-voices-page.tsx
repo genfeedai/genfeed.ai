@@ -5,6 +5,7 @@ import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { useUploadModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { ButtonVariant, PageScope, VoiceProvider } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import {
   buildDefaultVoiceRefFromVoice,
   type DefaultVoiceRef,
@@ -30,7 +31,6 @@ import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import IngredientsLayout from '@/features/ingredients/layout/ingredients-layout';
 import type { SelectedBrandState } from '@/features/library/props/library-voices-page.props';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import ElevenLabsAccountVoicesDialog from './elevenlabs-account-voices-dialog';
 import VoiceCatalogList from './voice-catalog-list';

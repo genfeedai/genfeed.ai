@@ -14,6 +14,7 @@ import {
 } from '@genfeedai/contracts';
 import { createArtifactEditorRoute } from '@genfeedai/contracts/constants';
 import type { ICalendarSlot } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { getBrowserTimezone } from '@helpers/formatting/timezone/timezone.helper';
 import { openModal } from '@helpers/ui/modal/modal.helper';
@@ -40,7 +41,6 @@ import CalendarRepublishDialog, {
   CALENDAR_REPUBLISH_ACTION,
 } from '@/features/posts/shared/calendar-republish-dialog';
 import { releaseTargets } from '@/features/posts/shared/release-status.helpers';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { useIsDesktopNavigation } from '@/hooks/ui/use-is-desktop-navigation/use-is-desktop-navigation';
 import { useCalendarWeekRange } from '@/hooks/utils/use-calendar-week-range/use-calendar-week-range';
 import type {

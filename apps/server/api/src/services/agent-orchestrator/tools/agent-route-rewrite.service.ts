@@ -7,7 +7,6 @@ import {
   createOrganizationAppRoute,
   createPublishingPostsFilterRoute,
   isBrandSettingsModalHref,
-  isPersonalSettingsPath,
   parseScopedAppPath,
 } from '@genfeedai/contracts/constants';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
@@ -214,21 +213,6 @@ export class AgentRouteRewriteService {
       return `${path}${suffix}`;
     }
 
-    if (
-      isPersonalSettingsPath(path) &&
-      !(isAlreadyScoped && path === APP_ROUTES.SETTINGS.ROOT)
-    ) {
-      return `${path}${suffix}`;
-    }
-    if (isAlreadyScoped && path === APP_ROUTES.SETTINGS.ROOT) return href;
-    if (firstSegment === 'settings') {
-      const organizationRoute = createOrganizationAppRoute(slugs.orgSlug, path);
-      const isBrandOnly = organizationRoute !== `/${slugs.orgSlug}/~${path}`;
-      const brandSlug = isAlreadyScoped
-        ? existingScope.brandSlug || slugs.brandSlug
-        : slugs.brandSlug;
-      return `${isBrandOnly && brandSlug ? createBrandAppRoute(slugs.orgSlug, brandSlug, path) : organizationRoute}${suffix}`;
-    }
     if (isAlreadyScoped) {
       return `${existingScope.brandSlug ? createBrandAppRoute(slugs.orgSlug, existingScope.brandSlug, path) : createOrganizationAppRoute(slugs.orgSlug, path)}${suffix}`;
     }

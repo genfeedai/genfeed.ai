@@ -18,7 +18,7 @@ vi.mock('@/features/campaigns/hooks/use-campaign-accounts', () => ({
     refetch,
   }),
 }));
-vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
   useSettingsModalHref: () => () => '/connect',
 }));
 

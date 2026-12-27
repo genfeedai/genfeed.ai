@@ -11,12 +11,13 @@ import {
   SETUP_CARD_STEPS,
 } from '@genfeedai/contracts/constants';
 import type { IExpertPathStatus } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { ExpertPathService } from '@genfeedai/services/content/expert-path.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { useMemo } from 'react';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 
 export interface SetupCardStep {
   key: string;
@@ -70,6 +71,7 @@ export function useSetupCard(): UseSetupCardReturn {
   );
 
   const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const settingsModalHref = useSettingsModalHref();
 
   // Cached per brand: coming back to Settings shows the Expert Path progress
@@ -100,7 +102,7 @@ export function useSetupCard(): UseSetupCardReturn {
     const stepHrefs: Record<(typeof SETUP_CARD_STEPS)[number]['key'], string> =
       {
         platforms: settingsModalHref('brand/accounts'),
-        preferences: orgHref(APP_ROUTES.SETTINGS.BRANDS),
+        preferences: settingsHref(APP_ROUTES.SETTINGS.BRANDS),
       };
 
     const expertSteps: SetupCardStep[] = isExpert
@@ -141,6 +143,6 @@ export function useSetupCard(): UseSetupCardReturn {
     expertStatus,
     hasPaygCredits,
     isExpert,
-    orgHref,
+    settingsHref,
   ]);
 }

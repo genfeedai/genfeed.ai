@@ -5,6 +5,7 @@ import { clearClientProtectedBootstrapCache } from '@genfeedai/contexts/provider
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
 import { AssetCategory, ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
+  carryModalParams,
   getOrgSwitchHref,
   normalizeBrandHandle,
 } from '@genfeedai/contracts/constants';
@@ -202,7 +203,12 @@ function OrganizationIdentityEditor({
       setNotice(translate('saved'));
       if (updated.slug !== organization.slug) {
         // Route reconciliation reloads the list and confirms the same org ID at its new handle.
-        router.replace(getOrgSwitchHref(updated.slug, pathname));
+        router.replace(
+          carryModalParams(
+            getOrgSwitchHref(updated.slug, pathname),
+            window.location.search,
+          ),
+        );
       } else {
         try {
           await refreshOrganizations();

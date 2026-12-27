@@ -5,6 +5,7 @@ import type {
   OrganicSearchReport,
   SearchMetrics,
 } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { ServicesService } from '@services/external/services.service';
@@ -29,7 +30,6 @@ import { MetaLine } from '@ui/typography/meta-line';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 
 import { CitationReport, SearchArchive } from './SearchFiles';
 

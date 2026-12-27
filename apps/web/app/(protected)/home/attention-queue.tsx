@@ -16,6 +16,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { IWorkflowExecution } from '@genfeedai/contracts/interfaces';
 import { getWorkflowExecutionLabel } from '@genfeedai/helpers/automation/workflow-execution.helper';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { ListRow } from '@ui/lists/list-row/ListRow';
@@ -44,7 +45,6 @@ import {
   ErrorLine,
   SurfaceTitleLink,
 } from '@/features/home/workspace-surface-parts';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import OpenRunButton from './open-run-button';
 import { needsAttentionCredential } from './operational-home.helpers';
 

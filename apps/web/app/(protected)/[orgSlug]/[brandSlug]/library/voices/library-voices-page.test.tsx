@@ -43,7 +43,7 @@ const mockRouterReplace = vi.fn();
 const mockSearchParamsGet = vi.fn((_key: string): string | null => null);
 const mockSearchParamsToString = vi.fn(() => '');
 
-vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
   useSettingsModalHref: () => (pageId: string) =>
     `?settings=${encodeURIComponent(pageId)}`,
 }));

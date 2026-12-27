@@ -4,6 +4,7 @@ import AgentSettingsShell from '@app/(protected)/[orgSlug]/[brandSlug]/settings/
 import AppPageIntlProvider from '@app-i18n/AppPageIntlProvider';
 import brandMessages from '@app-i18n/page-scopes/brand-settings';
 import connectMessages from '@app-i18n/page-scopes/connect';
+import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
 import dynamic from 'next/dynamic';
 import type { ReactElement } from 'react';
 
@@ -17,7 +18,10 @@ const AccountsPage = dynamic(
   },
 );
 const AgentPage = dynamic(
-  () => import('@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/page'),
+  () =>
+    import(
+      '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/agent-defaults'
+    ),
   {
     loading: LOADING,
   },
@@ -25,7 +29,7 @@ const AgentPage = dynamic(
 const AgentContextPage = dynamic(
   () =>
     import(
-      '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/context/page'
+      '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/context/content'
     ),
   {
     loading: LOADING,
@@ -34,7 +38,7 @@ const AgentContextPage = dynamic(
 const AgentLearningPage = dynamic(
   () =>
     import(
-      '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/learning/page'
+      '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/learning/content'
     ),
   {
     loading: LOADING,
@@ -43,7 +47,7 @@ const AgentLearningPage = dynamic(
 const AgentReceiptsPage = dynamic(
   () =>
     import(
-      '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/receipts/page'
+      '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/receipts/content'
     ),
   {
     loading: LOADING,
@@ -51,7 +55,7 @@ const AgentReceiptsPage = dynamic(
 );
 const BrandKitPage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/page'),
+    import('@app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/content'),
   {
     loading: LOADING,
   },
@@ -59,7 +63,7 @@ const BrandKitPage = dynamic(
 const BrandKitRulesPage = dynamic(
   () =>
     import(
-      '@app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/rules/page'
+      '@app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/rules/content'
     ),
   {
     loading: LOADING,
@@ -68,7 +72,7 @@ const BrandKitRulesPage = dynamic(
 const BrandKitSetupPage = dynamic(
   () =>
     import(
-      '@app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/setup/page'
+      '@app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/setup/content'
     ),
   {
     loading: LOADING,
@@ -76,53 +80,61 @@ const BrandKitSetupPage = dynamic(
 );
 const KnowledgePage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/[brandSlug]/settings/knowledge/page'),
+    import('@app/(protected)/[orgSlug]/[brandSlug]/settings/knowledge/content'),
   {
     loading: LOADING,
   },
 );
 const LinksPage = dynamic(
-  () => import('@app/(protected)/[orgSlug]/[brandSlug]/settings/links/page'),
+  () =>
+    import('@app/(protected)/[orgSlug]/[brandSlug]/settings/links/brand-links'),
   {
     loading: LOADING,
   },
 );
 const PostingSetsPage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/[brandSlug]/settings/posting-sets/page'),
+    import(
+      '@app/(protected)/[orgSlug]/[brandSlug]/settings/posting-sets/brand-posting-sets'
+    ),
   {
     loading: LOADING,
   },
 );
 const ProfilePage = dynamic(
-  () => import('@app/(protected)/[orgSlug]/[brandSlug]/settings/profile/page'),
+  () =>
+    import(
+      '@app/(protected)/[orgSlug]/[brandSlug]/settings/profile/brand-detail'
+    ),
   {
     loading: LOADING,
   },
 );
 const PublishingPage = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/[brandSlug]/settings/publishing/page'),
+    import(
+      '@app/(protected)/[orgSlug]/[brandSlug]/settings/publishing/content'
+    ),
   {
     loading: LOADING,
   },
 );
 const SkillsPage = dynamic(
-  () => import('@app/(protected)/[orgSlug]/[brandSlug]/settings/skills/page'),
+  () =>
+    import('@app/(protected)/[orgSlug]/[brandSlug]/settings/skills/content'),
   {
     loading: LOADING,
   },
 );
 const UsagePage = dynamic(
-  () => import('@app/(protected)/[orgSlug]/[brandSlug]/settings/usage/page'),
+  () => import('@app/(protected)/[orgSlug]/[brandSlug]/settings/usage/content'),
   {
     loading: LOADING,
   },
 );
 
 /**
- * The brand pages the Settings modal shows, each the component its route
- * renders, inside the catalogs that route's layout gives it.
+ * The brand pages the Settings modal shows, inside the catalogs they read.
  */
 export default function BrandSettingsPages({
   page,
@@ -187,7 +199,11 @@ function renderPage(page: string, subpage?: string): ReactElement | null {
     case 'publishing':
       return <PublishingPage />;
     case 'skills':
-      return <SkillsPage />;
+      return (
+        <ErrorBoundary>
+          <SkillsPage />
+        </ErrorBoundary>
+      );
     case 'usage':
       return <UsagePage />;
     default:

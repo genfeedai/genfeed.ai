@@ -5,6 +5,7 @@ import {
   formatPlatformLabel,
 } from '@genfeedai/contracts';
 import type { OverviewCard } from '@genfeedai/contracts/interfaces/ui/overview-card.interface';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
@@ -34,7 +35,6 @@ import type {
   PlatformConnectionHealth,
   PlatformHomeContentProps,
 } from '@/features/platforms/props/platform-home.props';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { usePlatformOAuthConnect } from '@/hooks/auth/use-platform-oauth-connect/use-platform-oauth-connect';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 import {

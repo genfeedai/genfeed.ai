@@ -2,6 +2,7 @@
 
 import { ButtonVariant, CardVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import Container from '@ui/layout/container/Container';
@@ -10,7 +11,6 @@ import { Skeleton } from '@ui/primitives/skeleton';
 import { Mic } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { useVoiceStudio } from '@/features/voice-studio/hooks/use-voice-studio';
 import VoiceStudioRecorder from '@/features/voice-studio/voice-studio-recorder';
 

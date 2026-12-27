@@ -17,7 +17,7 @@ import {
   isCollectionFetchReady,
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import type {
   BrandPerformanceData,
   IBrandWithStats,
@@ -178,7 +178,7 @@ export default function AnalyticsOrganizationOverview({
   const { isSignedIn } = useAuthIdentity();
   const router = useRouter();
   const translateCharts = useTranslations('ui.analyticsCharts');
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const scope = useCollectionScope();
   const organizationId = organizationIdProp ?? scope.organizationId;
   // The brand context resolves the org id asynchronously. Fetching before it
@@ -285,7 +285,7 @@ export default function AnalyticsOrganizationOverview({
     ? undefined
     : {
         label: translateCharts('connectAccounts'),
-        onClick: () => router.push(orgHref(APP_ROUTES.SETTINGS.BRANDS)),
+        onClick: () => router.push(settingsHref(APP_ROUTES.SETTINGS.BRANDS)),
       };
 
   const brandChartData: BrandPerformanceData[] = brandsData.map((brand) => ({

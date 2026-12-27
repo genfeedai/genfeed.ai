@@ -12,6 +12,7 @@ import {
   resolveNativeAppAvailability,
   resolveOrganizationModulePresentationAccess,
 } from '@genfeedai/contracts/constants';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import CollectionGrid from '@ui/collection/CollectionGrid';
 import CollectionSection from '@ui/collection/CollectionSection';
@@ -57,6 +58,7 @@ function OrganizationAppsCatalog() {
   const translateRail = useTranslations('common.appRail');
   const { selectedBrand, settings, settingsLoading } = useBrand();
   const { flags } = useFeatureFlagContext();
+  const settingsHref = useSettingsHref();
   const { orgSlug } = useOrgUrl();
   const installedApps = useInstalledApps();
   const { pinnedAppIds, togglePin } = useRailPreferencesContext();
@@ -293,15 +295,9 @@ function OrganizationAppsCatalog() {
         accessNote={
           selectedApp ? (
             <AppCatalogAccessNote
-              manageModulesHref={createOrganizationAppRoute(
-                orgSlug,
-                APP_ROUTES.SETTINGS.MODULES,
-              )}
+              manageModulesHref={settingsHref(APP_ROUTES.SETTINGS.MODULES)}
               state={selectedApp.state}
-              subscriptionHref={createOrganizationAppRoute(
-                orgSlug,
-                APP_ROUTES.SETTINGS.SUBSCRIPTION,
-              )}
+              subscriptionHref={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}
             />
           ) : null
         }

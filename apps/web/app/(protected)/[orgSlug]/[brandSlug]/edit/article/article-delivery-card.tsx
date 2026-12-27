@@ -6,6 +6,7 @@ import {
   stripHtmlTags,
 } from '@genfeedai/contracts/constants';
 import type { ICredential } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { toConnectedAccount } from '@helpers/publisher/connected-account.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { ArticlesService } from '@services/content/articles.service';
@@ -23,7 +24,6 @@ import { PlugZap } from 'lucide-react';
 import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import type { ArticleDeliveryCardProps } from '@/props/edit/long-form-delivery.props';
 import ExternalUrlField from '../long-form-delivery/external-url-field';
 import LongFormDeliveryHistory from '../long-form-delivery/long-form-delivery-history';

@@ -9,7 +9,6 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
   createOrganizationAppRoute,
-  PERSONAL_SETTINGS_CHILD_SEGMENTS,
   STUDIO_APP_ROUTE_PREFIXES,
 } from '@genfeedai/contracts/constants/routes.constant';
 import { createAppNextConfig } from '@genfeedai/next-config';
@@ -123,13 +122,6 @@ const selfHostedRewrites = IS_LOCAL_APP_SHELL
     })
   : [];
 
-const selfHostedOrgRewrites = IS_LOCAL_APP_SHELL
-  ? [APP_ROUTE_PREFIXES.SETTINGS.slice(1)].map((segment) => ({
-      destination: `/${DEFAULT_ORG}/~/${segment}/:path*`,
-      source: `/${segment}/:path*`,
-    }))
-  : [];
-
 /**
  * Complete-path app home: bare `/[app]` permanently redirects to a named child
  * so the home is a complete path that does not prefix-match its siblings (the
@@ -211,7 +203,6 @@ const config = createAppNextConfig({
       source: '/v1/:path*',
     },
     ...selfHostedRewrites,
-    ...selfHostedOrgRewrites,
   ],
   redirects: async () => [
     // Email already delivered still references the original app URLs.
@@ -291,27 +282,6 @@ const config = createAppNextConfig({
         APP_ROUTES.DISCOVERY.ROOT,
       ),
     },
-    {
-      destination: APP_ROUTES.SETTINGS.PERSONAL,
-      permanent: true,
-      source: APP_ROUTES.SETTINGS.ROOT,
-    },
-    {
-      destination: createOrganizationAppRoute(
-        ':orgSlug',
-        APP_ROUTES.SETTINGS.GENERAL,
-      ),
-      permanent: true,
-      source: createOrganizationAppRoute(':orgSlug', APP_ROUTES.SETTINGS.ROOT),
-    },
-    ...PERSONAL_SETTINGS_CHILD_SEGMENTS.map((segment) => ({
-      destination: `${APP_ROUTES.SETTINGS.ROOT}/${segment}`,
-      permanent: false,
-      source: createOrganizationAppRoute(
-        ':orgSlug',
-        `${APP_ROUTES.SETTINGS.ROOT}/${segment}`,
-      ),
-    })),
     // Complete-path homes: bare `/[app]` → the `bareRootRedirect` of its route
     // manifest entry. The former Studio apps have no parent: each is its own
     // app (#5502).

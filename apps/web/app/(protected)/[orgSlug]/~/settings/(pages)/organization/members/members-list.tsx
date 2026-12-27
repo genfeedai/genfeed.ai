@@ -34,7 +34,7 @@ import {
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { usePagedAuthedQuery } from '@hooks/auth/use-paged-authed-query/use-paged-authed-query';
 import { useRefreshScope } from '@hooks/auth/use-refresh-scope/use-refresh-scope';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import type { Member } from '@models/organization/member.model';
 import { Member as MemberModel } from '@models/organization/member.model';
 import type { TableColumn } from '@props/ui/display/table.props';
@@ -135,7 +135,7 @@ function MembersListContent() {
   const notificationsService = NotificationsService.getInstance();
   const { organizationId, settings, brands } = useBrand();
   const userRole = useUserRole();
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const searchParams = useSearchParams();
   const currentPage = Number(searchParams.get('page')) || 1;
   const { search, setSearch } = useAdminSearchParam();
@@ -503,7 +503,7 @@ function MembersListContent() {
           surface="card"
           actions={
             <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
-              <Link href={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+              <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
                 {translateText('getTier', { tier: upgradeTierLabel })}
               </Link>
             </Button>
