@@ -23,7 +23,7 @@ export interface AdDraft {
   ageMax: number;
 }
 
-export type AdDraftErrorKey =
+type AdDraftErrorKey =
   | 'ages'
   | 'body'
   | 'budget'

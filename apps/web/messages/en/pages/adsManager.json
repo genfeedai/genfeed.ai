@@ -244,6 +244,7 @@
     "headline": "Headline",
     "body": "Text",
     "linkUrl": "Link",
+    "linkPlaceholder": "https://",
     "category": "Special ad category",
     "categoryPlaceholder": "Choose one",
     "categoryHelp": "Meta requires you to say if the ad is about one of these. Choose None if it isn't.",
