@@ -2,6 +2,7 @@ import {
   getCaptionCeiling,
   X_CAPTION_LIMITS,
 } from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
+import type { AnnouncementChannel } from '@genfeedai/contracts/interfaces';
 import {
   ArrayMinSize,
   IsArray,
@@ -10,8 +11,6 @@ import {
   IsString,
   MaxLength,
 } from 'class-validator';
-
-export type AnnouncementChannel = 'discord' | 'twitter';
 
 export class BroadcastAnnouncementDto {
   @IsString()

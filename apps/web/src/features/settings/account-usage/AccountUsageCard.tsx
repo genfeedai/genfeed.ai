@@ -97,7 +97,7 @@ function AccountUsageContent() {
           <AlertDescription>{notice.message}</AlertDescription>
         </Alert>
       ) : null}
-      <UsageBar {...usage} size="lg" />
+      <UsageBar {...usage} hasExtraUsage={false} size="lg" />
       {usage.direction === 'left' || usage.hasExtraUsage ? (
         <Text as="p" size="xs" color="muted">
           {translate(usage.direction === 'left' ? 'leftNote' : 'extraNote')}

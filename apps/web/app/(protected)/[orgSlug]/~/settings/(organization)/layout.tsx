@@ -18,7 +18,7 @@ export default function OrganizationSettingsContainerLayout({
   }
 
   return (
-    <Container label={title}>
+    <Container label={title} isTitleInBreadcrumb={segment === 'credits'}>
       <OrganizationSettingsLayout>{children}</OrganizationSettingsLayout>
     </Container>
   );

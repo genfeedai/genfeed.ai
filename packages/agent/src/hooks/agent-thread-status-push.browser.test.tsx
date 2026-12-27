@@ -155,5 +155,7 @@ it('shows a run started by a second client under Working and clears it, within 2
   expect(
     useAgentChatStore.getState().threads.map((thread) => thread.id),
   ).toEqual(['a', 'b']);
-  await page.screenshot({ path: 'thread-status-push.png' });
+  await page.screenshot({
+    path: '../../dist/vitest/screenshots/thread-status-push.png',
+  });
 });
