@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { buildMusicBrandSound } from '../src/contracts';
 import {
   buildMediaEnhancerBrief,
   buildMediaPromptFromHarness,
-  buildMusicBrandSound,
   describeHexColor,
   isVisualContentKind,
   selectMediaKnowledgeSources,
