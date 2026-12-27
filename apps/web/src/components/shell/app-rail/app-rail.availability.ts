@@ -1,5 +1,4 @@
 import {
-  isCoreAppId,
   isNativeAppLaunchable,
   isNativeSecondaryAppId,
   NATIVE_SECONDARY_APP_IDS,
@@ -97,15 +96,4 @@ export function resolveOrganizationApps({
     moduleAccess,
     modulePreferences,
   });
-}
-
-/**
- * Whether the organization has an app beyond the core set (Workspace, Trends,
- * Library, Publishing, Analytics, Agent and Messages). The Apps link and the Modules
- * settings page exist for choosing among those apps, so they show only then.
- */
-export function hasAppsBeyondDashboard(
-  input: Omit<ResolveAvailableRailAppsInput, 'installedAppIds'>,
-): boolean {
-  return resolveOrganizationApps(input).some((app) => !isCoreAppId(app.id));
 }

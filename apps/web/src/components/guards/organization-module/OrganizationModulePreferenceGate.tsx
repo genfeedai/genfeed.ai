@@ -107,7 +107,7 @@ function OrganizationModulePreferenceBody({
             href={orgHref(
               isSubscriptionRequired
                 ? APP_ROUTES.SETTINGS.SUBSCRIPTION
-                : APP_ROUTES.SETTINGS.GENERAL,
+                : APP_ROUTES.APPS.ORGANIZATION,
             )}
           >
             {t(isSubscriptionRequired ? 'manageSubscription' : 'manageModules')}

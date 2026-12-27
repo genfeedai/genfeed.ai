@@ -35,7 +35,6 @@ describe('settings layouts', () => {
 
   it.each([
     ['general', 'General'],
-    ['modules', 'Modules'],
     ['agents', 'Agent policies'],
     ['memory', 'Memory'],
     ['credits', 'Credits'],
