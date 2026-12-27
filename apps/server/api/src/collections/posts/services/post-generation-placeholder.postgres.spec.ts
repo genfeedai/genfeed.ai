@@ -18,7 +18,15 @@ import {
   ACCOUNT_GENERATION_POST_SOURCE,
   GENERATION_PLACEHOLDER_TEXT,
 } from '@genfeedai/contracts/constants';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
 vi.unmock('@prisma/adapter-pg');
@@ -235,6 +243,10 @@ describe.skipIf(!connectionString)(
         versionPinId: approval.artifactVersionPinId,
       });
 
+      beforeEach(() => {
+        publisher.sent.length = 0;
+      });
+
       it('does not send a placeholder an earlier version queued', async () => {
         const id = await createPlaceholder();
         await addRelease(id);
@@ -263,11 +275,8 @@ describe.skipIf(!connectionString)(
         ).toEqual({ status: PublishApprovalStatus.INVALIDATED });
       });
 
-      it('sends a finished post once the customer schedules it', async () => {
-        const id = await createPlaceholder();
-        await finish(id);
+      async function schedule(id: string) {
         await addRelease(id);
-
         await posts.patch(
           id,
           { scheduledDate: new Date(), targetExecutionState: SCHEDULED },
@@ -277,10 +286,64 @@ describe.skipIf(!connectionString)(
         );
         const request = world.publishJobs.find(({ postId }) => postId === id);
         if (!request) throw new Error('Scheduling asked for no publish job');
-        await publisher.run(request);
+        return request;
+      }
+
+      it('sends a finished post once the customer schedules it', async () => {
+        const id = await createPlaceholder();
+        await finish(id);
+
+        await publisher.run(await schedule(id));
 
         expect(publisher.sent).toEqual(['Generated text']);
         expect((await read(id)).targetExecutionState).toBe(PUBLISHED);
+      });
+
+      it.each([
+        { name: 'a customer wrote', data: { source: null } },
+        { name: 'came from another source', data: { source: 'agent' } },
+        {
+          name: 'a run finished',
+          data: { brandedReceiptState: 'ready' },
+        },
+        {
+          name: 'a run finished for review',
+          data: { brandedReceiptState: 'needs_review' },
+        },
+      ])(
+        'sends a post that $name with the placeholder text',
+        async ({ data }) => {
+          const id = await createPlaceholder();
+          await finish(id);
+          await db.post.update({
+            data: { ...data, description: GENERATION_PLACEHOLDER_TEXT },
+            where: { id },
+          });
+
+          // Publish now: the post waits in PUBLISHING, as a placeholder does.
+          await addRelease(id);
+          await db.post.update({
+            data: { targetExecutionState: PUBLISHING },
+            where: { id },
+          });
+          await publisher.run(requestFor(id, await approve(id)));
+
+          expect(publisher.sent).toEqual([GENERATION_PLACEHOLDER_TEXT]);
+          expect((await read(id)).targetExecutionState).toBe(PUBLISHED);
+        },
+      );
+
+      it('does not send a retried placeholder whose last try has a receipt', async () => {
+        const id = await createPlaceholder();
+        await db.post.update({
+          data: { brandedReceiptState: 'failed' },
+          where: { id },
+        });
+        await addRelease(id);
+
+        await publisher.run(requestFor(id, await approve(id)));
+
+        expect(publisher.sent).toEqual([]);
       });
     });
   },

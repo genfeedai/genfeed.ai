@@ -102,15 +102,19 @@ const AWAITING_PROVIDER_STATUS_FILTER: Prisma.PostWhereInput = {
 };
 
 /**
- * A post a generation run has not written yet. It waits in PUBLISHING too, and
- * runs before this filter queued a publish job for it: that job finds nothing.
+ * Anything but a post a generation run has not written yet, which waits in
+ * PUBLISHING too; earlier versions queued a publish job for those. A run's post
+ * is written once its receipt is finished or its text is no longer the
+ * placeholder's: the receipt is linked after the text, so it can be missing.
  */
 const WRITTEN_POST_FILTER: Prisma.PostWhereInput = {
-  NOT: {
-    description: GENERATION_PLACEHOLDER_TEXT,
-    source: ACCOUNT_GENERATION_POST_SOURCE,
-    targetExecutionState: TargetExecutionState.PUBLISHING,
-  },
+  OR: [
+    { source: null },
+    { source: { not: ACCOUNT_GENERATION_POST_SOURCE } },
+    { targetExecutionState: { not: TargetExecutionState.PUBLISHING } },
+    { brandedReceiptState: { in: ['ready', 'needs_review'] } },
+    { description: { not: GENERATION_PLACEHOLDER_TEXT } },
+  ],
 };
 
 @Injectable()
