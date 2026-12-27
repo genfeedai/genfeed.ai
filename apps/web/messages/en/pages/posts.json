@@ -69,6 +69,8 @@
     },
     "loadingLabel": "Loading post",
     "needsYou": {
+      "stoppedTitle": "Posting stopped on {channel}",
+      "openPost": "Open post",
       "failedAction": "Retry publish",
       "failedDescription": "This post failed to publish.",
       "failedTargetDescription": "Publishing to {platform} failed.",

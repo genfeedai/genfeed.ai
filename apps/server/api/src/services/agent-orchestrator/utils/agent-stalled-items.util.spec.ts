@@ -22,6 +22,7 @@ function post(overrides: Partial<StalledCandidatePost>): StalledCandidatePost {
     reviewDecision: null,
     reviewedAt: null,
     scheduledDate: null,
+    targetError: null,
     targetExecutionState: TargetExecutionState.DRAFT,
     userId: 'user-1',
     ...overrides,

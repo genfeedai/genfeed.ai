@@ -7,6 +7,7 @@ import {
   PostStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { isRefusedSchedule } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { IPost } from '@genfeedai/contracts/interfaces';
 import { isPostAwaitingReview } from '@helpers/content/post-review.helper';
 import { publishRecovery } from '@helpers/publisher/publish-recovery.helper';
@@ -29,6 +30,7 @@ export interface PostDetailNeedsYouProps {
   isPublished: boolean;
   /** Approves a post a publish hold paused; the member's yes is the review. */
   onApproveHeld?: () => void;
+  getPostHref?: (id: string) => string;
   onPublishNow?: () => void;
   /** Re-arms a failed post; a failed post cannot be published again as new. */
   onRetryPublish?: () => void;
@@ -43,6 +45,7 @@ export interface PostDetailNeedsYouProps {
 interface PostDetailFailedTarget {
   id: string;
   platform: string;
+  isPaused?: boolean;
   message?: string;
   recovery?: ReturnType<typeof publishRecovery>;
 }
@@ -65,14 +68,14 @@ interface NeedsYouItem {
 
 /**
  * The post's own open work: it failed to publish, it is waiting on review, or
- * its scheduled time has already passed. Reuses the post already loaded for
- * the page — no new query (#5483 non-goal: new data).
+ * its scheduled time has already passed.
  */
 export default function PostDetailNeedsYou({
   post,
   isPublished,
   onApproveHeld,
   onPublishNow,
+  getPostHref,
   onRetryPublish,
   onReviewHref,
   failedTargets,
@@ -85,12 +88,20 @@ export default function PostDetailNeedsYou({
     ? new Date(post.scheduledDate).getTime()
     : Number.NaN;
   const [now, setNow] = useState(() => Date.now());
+  const isRefused = isRefusedSchedule(
+    post.targetExecutionState,
+    post.targetError,
+  );
+  const isWaitingForConversion =
+    post.targetExecutionState === TargetExecutionState.SCHEDULED &&
+    post.isConvertingVideo;
 
   // use-effect-audit: ignore timer outside React
   useEffect(() => {
     if (
       isPublished ||
-      post.targetExecutionState !== TargetExecutionState.SCHEDULED ||
+      (!isRefused &&
+        post.targetExecutionState !== TargetExecutionState.SCHEDULED) ||
       !Number.isFinite(scheduledAt)
     ) {
       return;
@@ -108,12 +119,21 @@ export default function PostDetailNeedsYou({
     };
     refresh();
     return () => clearTimeout(timer);
-  }, [isPublished, post.targetExecutionState, scheduledAt]);
+  }, [isPublished, isRefused, post.targetExecutionState, scheduledAt]);
 
   const items = useMemo<NeedsYouItem[]>(() => {
     const results: NeedsYouItem[] = [];
 
-    if (post.status === PostStatus.FAILED && onRetryPublish) {
+    if (isRefused && !isPublished) {
+      results.push({
+        id: 'stopped',
+        isFailure: true,
+        message: translate('stoppedTitle', {
+          channel: formatPlatformLabel(post.platform) ?? post.platform ?? '',
+        }),
+        detail: post.targetError?.message,
+      });
+    } else if (post.status === PostStatus.FAILED && onRetryPublish) {
       const recovery = publishRecovery(post.targetError);
       results.push({
         action: recovery
@@ -151,12 +171,14 @@ export default function PostDetailNeedsYou({
     if (onRetryTarget) {
       for (const target of failedTargets ?? []) {
         results.push({
-          action: target.recovery
-            ? undefined
-            : {
-                label: translate('failedAction'),
-                onClick: () => onRetryTarget(target.id),
-              },
+          action: target.isPaused
+            ? { label: translate('openPost'), href: getPostHref?.(target.id) }
+            : target.recovery
+              ? undefined
+              : {
+                  label: translate('failedAction'),
+                  onClick: () => onRetryTarget(target.id),
+                },
           detail: target.recovery
             ? [target.message, translate(target.recovery)]
                 .filter(Boolean)
@@ -185,7 +207,7 @@ export default function PostDetailNeedsYou({
       post.targetExecutionState === TargetExecutionState.SCHEDULED &&
       Boolean(post.scheduledDate) &&
       scheduledAt < now;
-    if (isOverdue && onPublishNow) {
+    if (!isWaitingForConversion && isOverdue && onPublishNow) {
       results.push({
         action: { label: translate('overdueAction'), onClick: onPublishNow },
         id: 'overdue',
@@ -196,7 +218,10 @@ export default function PostDetailNeedsYou({
     return results;
   }, [
     failedTargets,
+    isRefused,
+    getPostHref,
     isPublished,
+    isWaitingForConversion,
     now,
     onApproveHeld,
     onPublishNow,

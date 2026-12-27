@@ -329,8 +329,8 @@ describe('evaluateMediaReadiness', () => {
   it('evaluates every asset against every target platform', () => {
     const report = evaluateMediaReadiness({
       assets: [
-        asset('video', { durationSeconds: 1200 }, 'asset-a'),
-        asset('video', { durationSeconds: 1200 }, 'asset-b'),
+        asset('video', { durationSeconds: 1201 }, 'asset-a'),
+        asset('video', { durationSeconds: 1201 }, 'asset-b'),
       ],
       platforms: [CredentialPlatform.TIKTOK, CredentialPlatform.TWITTER],
     });

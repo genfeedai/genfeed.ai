@@ -25,6 +25,7 @@ export interface TopicEmail {
   };
   /** The connected account the email is about. */
   credentialId?: string;
+  postId?: string;
   isEnabledByDefault: boolean;
   sourcePath?: string;
 }
@@ -53,6 +54,7 @@ export function readTopicEmail(recipient: {
     ? {
         build: (href, account) => buildAlertEmail(payload, account, href),
         credentialId: payload.credentialId,
+        postId: payload.event === 'post_failed' ? payload.postId : undefined,
         isEnabledByDefault: true,
       }
     : null;

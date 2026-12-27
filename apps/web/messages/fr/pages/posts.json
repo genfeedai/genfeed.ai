@@ -69,6 +69,8 @@
     },
     "loadingLabel": "Chargement de la publication",
     "needsYou": {
+      "stoppedTitle": "Publication interrompue sur {channel}",
+      "openPost": "Ouvrir la publication",
       "failedAction": "Relancer la publication",
       "failedDescription": "La publication de ce contenu a échoué.",
       "failedTargetDescription": "La publication sur {platform} a échoué.",

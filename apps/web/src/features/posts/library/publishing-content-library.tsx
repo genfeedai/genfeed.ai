@@ -10,6 +10,7 @@ import {
   TargetExecutionState,
   ViewType,
 } from '@genfeedai/contracts';
+import { isRefusedSchedule } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import {
   createArtifactEditorRoute,
   ITEMS_PER_PAGE,
@@ -305,10 +306,12 @@ export default function PublishingContentLibrary() {
   );
   const isItemAttention = (item: PublishingContentLibraryItem) =>
     item.type === 'post' &&
-    (needsPostAttention(item.status) ||
+    (needsPostAttention(item) ||
       Boolean(
         item.release?.targets?.some(
-          (target) => target.executionState === TargetExecutionState.FAILED,
+          (target) =>
+            target.executionState === TargetExecutionState.FAILED ||
+            isRefusedSchedule(target.executionState, target.error),
         ),
       ));
   // A status filter already narrows the list, so it is the only section then.
@@ -316,7 +319,7 @@ export default function PublishingContentLibrary() {
   const attentionItems = isAttentionSectionShown
     ? filteredItems.filter(isItemAttention)
     : [];
-  // A post shows once: failed posts sit in Needs you, everything else below.
+  // A post needing attention appears only in Needs you.
   const listItems = isAttentionSectionShown
     ? filteredItems.filter((item) => !isItemAttention(item))
     : filteredItems;
