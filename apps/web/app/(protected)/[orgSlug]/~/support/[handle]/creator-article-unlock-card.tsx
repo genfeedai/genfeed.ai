@@ -117,6 +117,16 @@ export default function CreatorArticleUnlockCard() {
     );
   }
 
+  if (access.isBrandAccessRequired) {
+    return (
+      <Card
+        padding={CardPadding.LG}
+        label={translate('brandAccessTitle', { article })}
+        description={translate('brandAccessDescription')}
+      />
+    );
+  }
+
   const price = access.unlockPriceCredits;
   if (price === null) {
     return (

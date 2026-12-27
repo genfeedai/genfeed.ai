@@ -1,9 +1,13 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
-import { CreatorArticleAccessService } from '@api/collections/creator-payments/services/creator-article-access.service';
+import {
+  CreatorArticleAccessService,
+  type CreatorArticleReader,
+} from '@api/collections/creator-payments/services/creator-article-access.service';
+import { toWorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
-import { extractRequestContext } from '@api/helpers/utils/auth/auth.util';
+import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import type {
@@ -11,6 +15,14 @@ import type {
   IUnlockCreatorArticleResult,
 } from '@genfeedai/contracts/interfaces/billing';
 import { Controller, Get, Param, Post } from '@nestjs/common';
+
+/** The person reading, with the key they read through. */
+function toReader(user: User): CreatorArticleReader {
+  return {
+    ...toWorkflowSchedulePrincipal(user),
+    isSuperAdmin: getIsSuperAdmin(user),
+  };
+}
 
 /** Paid articles (#9718): a signed-in reader's access, and the unlock. */
 @AutoSwagger()
@@ -27,9 +39,8 @@ export class CreatorArticleAccessController {
     @Param('articleId') articleId: string,
     @CurrentUser() user: User,
   ): Promise<ICreatorArticleAccess> {
-    const { organizationId, userId } = extractRequestContext(user);
     return this.creatorArticleAccessService.getAccess(
-      { organizationId, userId },
+      toReader(user),
       articleId,
     );
   }
@@ -43,10 +54,6 @@ export class CreatorArticleAccessController {
     @Param('articleId') articleId: string,
     @CurrentUser() user: User,
   ): Promise<IUnlockCreatorArticleResult> {
-    const { organizationId, userId } = extractRequestContext(user);
-    return this.creatorArticleAccessService.unlock(
-      { organizationId, userId },
-      articleId,
-    );
+    return this.creatorArticleAccessService.unlock(toReader(user), articleId);
   }
 }
