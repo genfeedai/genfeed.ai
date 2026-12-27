@@ -212,7 +212,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/workers/src/scheduling/platform-workflow-schedules.service.spec.ts',
   'apps/server/workers/src/services/post-repeat-scheduler.service.spec.ts',
   'apps/server/workers/src/services/release-recurrence-materializer.service.spec.ts',
-  'apps/server/workers/src/services/scheduled-post-delivery.service.spec.ts',
   'apps/server/workers/src/services/scheduled-post-workflow.service.spec.ts',
   'apps/server/workers/src/services/thread-comment-delivery.service.spec.ts',
   // keep: Initialization order is the behaviour: the SDK loads after idle and held errors are replayed to it.
