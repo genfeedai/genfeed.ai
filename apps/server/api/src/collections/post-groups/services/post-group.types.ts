@@ -90,6 +90,7 @@ export type SchedulerPostTarget = {
   ingredients?: Pick<Ingredient, 'id' | 'category'>[];
   label?: string | null;
   lastAttemptAt: Date | null;
+  nextScheduledDate?: Date | null;
   order: number;
   platform: string;
   publicationDate: Date | null;

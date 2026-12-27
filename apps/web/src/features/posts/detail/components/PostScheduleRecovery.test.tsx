@@ -40,10 +40,11 @@ const post = {
   },
   ingredients: [{ id: 'video', category: IngredientCategory.VIDEO }],
 } as unknown as IPost;
-const show = (changes: Partial<IPost> = {}) =>
+const show = (changes: Partial<IPost> = {}, scheduleCheckedAt?: number) =>
   render(
     <PostDetailNeedsYou
       post={{ ...post, ...changes }}
+      scheduleCheckedAt={scheduleCheckedAt}
       onReviewHref="/review"
       isPublished={false}
       onDelete={remove}
@@ -72,6 +73,22 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('stopped schedule recovery', () => {
+  it('does not request a paid quote until a fresh read confirms a scheduled post is overdue', async () => {
+    const timing = {
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+      targetError: null,
+      scheduledDate: new Date(Date.now() - 7200000).toISOString(),
+    };
+    const stale = show(timing);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(quote).not.toHaveBeenCalled();
+    stale.unmount();
+    show(timing, Date.now());
+    expect(
+      await screen.findByRole('button', { name: /Make a new post.*2 credits/ }),
+    ).toBeEnabled();
+  });
+
   it('explains the missed slot, quotes and creates exactly one draft without publishing', async () => {
     show();
     expect(

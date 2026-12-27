@@ -104,6 +104,7 @@ export interface UsePostDetailStateReturn {
   post: IPost | null;
   setPost: React.Dispatch<React.SetStateAction<IPost | null>>;
   error: string | null;
+  scheduleCheckedAt: number;
   isLoading: boolean;
   credential: ICredential | undefined;
 
@@ -520,6 +521,11 @@ export function usePostDetailState({
     isExpandingToThread,
     isLastChildGrokTweet,
     isLoading,
+    // A cached read or a failed refresh cannot establish a missed delivery.
+    scheduleCheckedAt:
+      postQuery.isSuccess && postQuery.isFetchedAfterMount
+        ? postQuery.dataUpdatedAt
+        : 0,
     isPublishBlocked:
       isUpdating || isPostDetailPublishBlocked(pendingOperations),
     isPublished,

@@ -334,18 +334,78 @@ describe('PostAccountGenerationService', () => {
         },
       ],
     };
-    it('quotes without generating, then makes one same-channel draft with the original video and no schedule', async () => {
+    beforeEach(() => {
       postsService.prisma.post.findFirst.mockImplementation(
-        async ({ where }) =>
-          where.targetIdempotencyKey
-            ? ([...store.values()].find(
-                (doc) =>
-                  doc.targetIdempotencyKey === where.targetIdempotencyKey,
-              ) ?? null)
-            : source,
+        async ({ where }) => {
+          if (where.id) return source;
+          const key = where.targetIdempotencyKey;
+          return (
+            [...store.values()]
+              .reverse()
+              .find((doc) =>
+                where.isDeleted === true
+                  ? doc.isDeleted &&
+                    String(doc.targetIdempotencyKey).startsWith(key.startsWith)
+                  : doc.targetIdempotencyKey === key,
+              ) ?? null
+          );
+        },
       );
-      seam.generate.mockImplementation(seamAnswers(async () => 'ok'));
       billing.quote.mockResolvedValue(2);
+    });
+
+    it('only a new quote after deletion can buy a replacement draft', async () => {
+      const first = await service.quoteRecovery('old', identity);
+      const old = await service.recoverDraft('old', first, identity);
+      await postsService.patch(old.id, { isDeleted: true });
+      const replacement = await service.quoteRecovery('old', identity);
+      expect(replacement.version).not.toEqual(first.version);
+      await expect(
+        service.recoverDraft('old', first, identity),
+      ).rejects.toThrow();
+      const next = await service.recoverDraft('old', replacement, identity);
+      const replay = await service.recoverDraft('old', replacement, identity);
+      expect(next.id).not.toBe(old.id);
+      expect(replay.id).toBe(next.id);
+      expect(
+        [...store.values()].filter((d) => !d.isDeleted).map((d) => d.id),
+      ).toEqual([next.id]);
+      expect(billing.reserveRun).toHaveBeenCalledTimes(2);
+      expect(queue.enqueue).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects a scheduled post during pickup and after a recent retry before quoting or charging', async () => {
+      const now = Date.now();
+      const scheduled = {
+        ...source,
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+        targetError: null,
+      };
+      for (const timing of [
+        { scheduledDate: new Date(now - 1) },
+        {
+          scheduledDate: new Date(now - 7200000),
+          lastAttemptAt: new Date(now - 1000),
+        },
+        {
+          scheduledDate: new Date(now - 7200000),
+          nextScheduledDate: new Date(now - 1000),
+        },
+      ]) {
+        postsService.prisma.post.findFirst.mockResolvedValueOnce({
+          ...scheduled,
+          ...timing,
+        });
+        await expect(service.quoteRecovery('old', identity)).rejects.toThrow(
+          'no longer needs',
+        );
+      }
+      expect(billing.quote).not.toHaveBeenCalled();
+      expect(store.size).toBe(0);
+    });
+
+    it('quotes without generating, then makes one same-channel draft with the original video and no schedule', async () => {
+      seam.generate.mockImplementation(seamAnswers(async () => 'ok'));
       expect(await service.quoteRecovery('old', identity)).toEqual({
         credits: 2,
         version: source.updatedAt.toISOString(),

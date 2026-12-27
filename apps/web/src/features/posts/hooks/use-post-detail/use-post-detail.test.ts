@@ -162,6 +162,41 @@ describe('usePostDetail', () => {
     expect(mockFindOne).toHaveBeenCalledWith('post-1');
   });
 
+  it('refreshes an open scheduled post after pickup and sees it published', async () => {
+    const scheduled = {
+      ...post,
+      scheduledDate: new Date(Date.now() + 2000).toISOString(),
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+    };
+    mockFindOne.mockResolvedValueOnce(scheduled).mockResolvedValue({
+      ...scheduled,
+      targetExecutionState: TargetExecutionState.PUBLISHED,
+      status: PostStatus.PUBLIC,
+    });
+    vi.useFakeTimers();
+    const { result, unmount } = renderHook(
+      () => usePostDetail({ postId: post.id, scope: PageScope.PUBLISHING }),
+      { wrapper: queryClientWrapper() },
+    );
+    try {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(500);
+      });
+      expect(result.current.post?.targetExecutionState).toBe(
+        TargetExecutionState.SCHEDULED,
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(63000);
+      });
+      expect(result.current.post?.targetExecutionState).toBe(
+        TargetExecutionState.PUBLISHED,
+      );
+    } finally {
+      unmount();
+      vi.useRealTimers();
+    }
+  });
+
   it('opens the completed recovery draft without seeding the editor with placeholder text', async () => {
     const draft = {
       ...post,

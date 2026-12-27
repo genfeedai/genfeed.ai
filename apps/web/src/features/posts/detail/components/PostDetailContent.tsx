@@ -267,12 +267,7 @@ export default function PostDetailContent({
       post.platform &&
       ((post.isConvertingVideo &&
         post.targetExecutionState === TargetExecutionState.SCHEDULED) ||
-        !needsScheduleRecovery(
-          post.targetExecutionState,
-          post.targetError,
-          post.scheduledDate,
-          Date.now(),
-        )) ? (
+        !needsScheduleRecovery(post, Date.now())) ? (
         <ChannelVideoAlerts
           channels={[
             { credentialId: post.credentialId, platform: post.platform },

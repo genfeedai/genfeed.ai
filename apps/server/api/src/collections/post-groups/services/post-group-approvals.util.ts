@@ -333,12 +333,7 @@ export function assertRecoverySchedule(
   if (
     target.targetExecutionState !== expected.state ||
     (target.scheduledDate?.toISOString() ?? null) !== expected.scheduledDate ||
-    !needsScheduleRecovery(
-      target.targetExecutionState,
-      target.targetError,
-      target.scheduledDate,
-      Date.now(),
-    )
+    !needsScheduleRecovery(target, Date.now())
   )
     throw new ConflictException(
       'This schedule changed. Refresh the post before trying again.',

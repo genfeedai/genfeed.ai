@@ -279,15 +279,7 @@ export function usePostDetailActions({
       const releases = await getReleaseGroupsService();
       const groupId = await resolveReleaseGroupId();
       const state = post.targetExecutionState;
-      if (
-        state &&
-        needsScheduleRecovery(
-          state,
-          post.targetError,
-          post.scheduledDate,
-          Date.now(),
-        )
-      ) {
+      if (state && needsScheduleRecovery(post, Date.now())) {
         await releases.publishTargetNow(groupId, requirePostId(post), {
           state,
           scheduledDate: post.scheduledDate

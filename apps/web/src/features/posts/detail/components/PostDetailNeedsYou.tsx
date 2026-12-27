@@ -32,6 +32,7 @@ import PostScheduleRecovery from './PostScheduleRecovery';
 export interface PostDetailNeedsYouProps {
   post: IPost;
   isPublished: boolean;
+  scheduleCheckedAt?: number;
   /** Approves a post a publish hold paused; the member's yes is the review. */
   onApproveHeld?: () => void;
   onOpenDraft?: (id: string) => void;
@@ -80,6 +81,7 @@ interface NeedsYouItem {
 export default function PostDetailNeedsYou({
   post,
   isPublished,
+  scheduleCheckedAt = 0,
   onApproveHeld,
   onPublishNow,
   onOpenDraft,
@@ -111,7 +113,7 @@ export default function PostDetailNeedsYou({
     if (
       isPublished ||
       (!isRefused &&
-        post.targetExecutionState !== TargetExecutionState.SCHEDULED) ||
+        post.targetExecutionState !== TargetExecutionState.FAILED) ||
       !Number.isFinite(scheduledAt)
     ) {
       return;
@@ -131,6 +133,9 @@ export default function PostDetailNeedsYou({
     return () => clearTimeout(timer);
   }, [isPublished, isRefused, post.targetExecutionState, scheduledAt]);
 
+  // For SCHEDULED posts only a successful read after the grace period can
+  // surface recovery. Refusals and failures already confirm a stop.
+  const requiresRecovery = needsScheduleRecovery(post, scheduleCheckedAt);
   const showRecovery =
     !isPublished &&
     !isWaitingForConversion &&
@@ -138,12 +143,7 @@ export default function PostDetailNeedsYou({
     !!post.platform &&
     !!onOpenDraft &&
     !!onDelete &&
-    needsScheduleRecovery(
-      post.targetExecutionState,
-      post.targetError,
-      post.scheduledDate,
-      now,
-    );
+    requiresRecovery;
   const items = useMemo<NeedsYouItem[]>(() => {
     const results: NeedsYouItem[] = [];
 
@@ -232,8 +232,7 @@ export default function PostDetailNeedsYou({
     const isOverdue =
       !isPublished &&
       post.targetExecutionState === TargetExecutionState.SCHEDULED &&
-      Boolean(post.scheduledDate) &&
-      scheduledAt < now;
+      requiresRecovery;
     if (!isWaitingForConversion && !showRecovery && isOverdue && onPublishNow) {
       results.push({
         action: { label: translate('overdueAction'), onClick: onPublishNow },
@@ -250,7 +249,7 @@ export default function PostDetailNeedsYou({
     getPostHref,
     isPublished,
     isWaitingForConversion,
-    now,
+    requiresRecovery,
     onApproveHeld,
     onPublishNow,
     onRetryPublish,
@@ -258,7 +257,6 @@ export default function PostDetailNeedsYou({
     onReviewHref,
     post,
     retryingTargetId,
-    scheduledAt,
     translate,
   ]);
 
@@ -290,7 +288,10 @@ export default function PostDetailNeedsYou({
         <PostScheduleRecovery
           key={post.id}
           post={post}
-          isFuture={scheduledAt > now}
+          isFuture={
+            post.targetExecutionState !== TargetExecutionState.SCHEDULED &&
+            scheduledAt > now
+          }
           isPublishing={isPublishing}
           onOpenDraft={onOpenDraft}
           onDelete={onDelete}

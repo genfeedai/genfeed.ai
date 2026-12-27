@@ -43,6 +43,8 @@ export const readRecoverySource = traced(
         label: true,
         platform: true,
         scheduledDate: true,
+        lastAttemptAt: true,
+        nextScheduledDate: true,
         targetError: true,
         targetExecutionState: true,
         ingredientLinks: orderedPostIngredientLinks({
@@ -54,20 +56,29 @@ export const readRecoverySource = traced(
     if (!post?.credentialId || !platform)
       throw new NotFoundException('Post', postId);
     assertPlatformAvailable(post.platform);
-    const currentVersion = post.updatedAt.toISOString();
+    if (!needsScheduleRecovery(post, Date.now()))
+      throw new ConflictException('This post no longer needs a new draft.');
+    // A soft-deleted draft still owns its unique key. Its id starts a new
+    // quote, so replaying the old request after deletion cannot buy another.
+    const revision = post.updatedAt.toISOString();
+    const prefix = ['recovery', brandId, post.id, revision].join(':');
+    const deleted = await prisma.post.findFirst({
+      where: scopedWhere(organizationId, {
+        brandId,
+        originalPostId: post.id,
+        isDeleted: true,
+        targetIdempotencyKey: { startsWith: prefix },
+      }),
+      select: { id: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+    const currentVersion = deleted
+      ? [revision, deleted.id].join(':')
+      : revision;
     if (version !== undefined && version !== currentVersion)
       throw new ConflictException(
         'This post changed. Check it before making a new draft.',
       );
-    if (
-      !needsScheduleRecovery(
-        post.targetExecutionState,
-        post.targetError,
-        post.scheduledDate,
-        Date.now(),
-      )
-    )
-      throw new ConflictException('This post no longer needs a new draft.');
     const topic =
       htmlToText(post.description ?? '').trim() || post.label?.trim();
     if (!topic)
@@ -77,7 +88,7 @@ export const readRecoverySource = traced(
     return {
       id: post.id,
       version: currentVersion,
-      key: ['recovery', brandId, post.id, currentVersion].join(':'),
+      key: deleted ? [prefix, deleted.id].join(':') : prefix,
       dto: {
         credentialId: post.credentialId,
         topic: topic.slice(0, 10000),

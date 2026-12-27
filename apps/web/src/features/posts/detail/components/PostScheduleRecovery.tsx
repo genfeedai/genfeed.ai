@@ -62,6 +62,7 @@ export default function PostScheduleRecovery({
     ],
     service: posts,
     queryFn: (service, signal) => service.quoteRecovery(post.id, signal),
+    refetchOnMount: 'always',
     retry: false,
   });
   const checks = useAuthedQuery({
@@ -83,6 +84,7 @@ export default function PostScheduleRecovery({
   const draft = async () => {
     if (
       started.current ||
+      quote.isFetching ||
       !quote.data?.version ||
       credits === undefined ||
       quote.isError
@@ -164,6 +166,7 @@ export default function PostScheduleRecovery({
           variant={ButtonVariant.DEFAULT}
           isLoading={creating}
           isDisabled={
+            quote.isFetching ||
             credits === undefined ||
             !quote.data?.version ||
             creating ||
