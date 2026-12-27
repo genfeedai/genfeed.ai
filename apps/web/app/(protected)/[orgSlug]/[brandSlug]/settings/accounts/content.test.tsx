@@ -47,14 +47,12 @@ vi.mock(
     default: ({
       connections,
       isConnectAccountModalOpen,
-      variant,
     }: {
       connections: Array<{ credentialId: string }>;
       isConnectAccountModalOpen?: boolean;
-      variant?: string;
     }) => (
       <section>
-        Accounts {connections.length} {variant}
+        Accounts {connections.length}
         {isConnectAccountModalOpen ? <span>Connect dialog open</span> : null}
       </section>
     ),
@@ -77,7 +75,7 @@ describe('BrandAccounts', () => {
     render(<BrandAccounts />);
 
     expect(screen.getByRole('main', { name: 'Accounts' })).toBeInTheDocument();
-    expect(screen.getByText('Accounts 2 page')).toBeInTheDocument();
+    expect(screen.getByText('Accounts 2')).toBeInTheDocument();
   });
 
   it('opens the connect dialog from the main button in the page header', () => {

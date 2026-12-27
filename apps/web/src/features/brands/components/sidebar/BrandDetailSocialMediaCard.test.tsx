@@ -267,9 +267,9 @@ describe('BrandDetailSocialMediaCard', () => {
       openConnect();
 
       expect(
-        screen.queryByRole('button', { name: 'Threads' }),
+        screen.queryByRole('button', { name: /^Threads/ }),
       ).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'X' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^X/ })).toBeInTheDocument();
       expect(postConnect).not.toHaveBeenCalled();
     },
   );
@@ -278,7 +278,7 @@ describe('BrandDetailSocialMediaCard', () => {
     render(<BrandDetailSocialMediaCard brandId="brand-1" connections={[]} />);
 
     openConnect();
-    fireEvent.click(screen.getByRole('button', { name: 'Threads' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Threads/ }));
 
     await waitFor(() => {
       expect(servicesPlatform).toHaveBeenCalledWith('threads');
@@ -301,7 +301,7 @@ describe('BrandDetailSocialMediaCard', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('renders the accounts table on the page variant with a Connect account action', () => {
+  it('renders the accounts table with a Connect account action', () => {
     render(<BrandDetailSocialMediaCard brandId="brand-1" connections={[]} />);
 
     expect(
@@ -692,7 +692,7 @@ describe('BrandDetailSocialMediaCard', () => {
     render(<BrandDetailSocialMediaCard brandId="brand-1" connections={[]} />);
 
     openConnect();
-    fireEvent.click(screen.getByRole('button', { name: 'Fanvue' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Fanvue/ }));
 
     await waitFor(() => {
       expect(servicesPlatform).toHaveBeenCalledWith('fanvue');
@@ -954,7 +954,7 @@ describe('BrandDetailSocialMediaCard', () => {
         platform: CredentialPlatform.TWITTER,
       },
     ];
-    const page = render(
+    render(
       <BrandDetailSocialMediaCard
         brandId="brand-1"
         connections={connections}
@@ -967,19 +967,6 @@ describe('BrandDetailSocialMediaCard', () => {
     ).toBeInTheDocument();
     expect(
       screen.queryByRole('menuitem', { name: 'Disconnect' }) !== null,
-    ).toBe(isOffered);
-    page.unmount();
-
-    render(
-      <BrandDetailSocialMediaCard
-        brandId="brand-1"
-        connections={connections}
-      />,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Manage' }));
-
-    expect(
-      screen.queryByRole('button', { name: /^Disconnect / }) !== null,
     ).toBe(isOffered);
   });
 });
