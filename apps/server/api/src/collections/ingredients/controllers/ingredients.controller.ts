@@ -14,10 +14,9 @@ import { IngredientStackService } from '@api/collections/ingredients/services/in
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { patchIngredientWithStatusEdge } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
 import {
-  assertLibraryBrand,
   libraryBrandWhere,
   libraryCacheIdentity,
-  resolveAllBrandsFilter,
+  resolveLibraryBrand,
 } from '@api/collections/ingredients/utils/library-brand-scope.util';
 import { AssetAccessGuard } from '@api/guards/asset-access.guard';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
@@ -107,31 +106,15 @@ export class IngredientsController {
    * Brand axis of a Library read. `allBrands` (organization view) spans every
    * brand the caller may access; an explicit `brandId` still narrows it.
    */
-  private async resolveLibraryBrandFilter(
+  private resolveLibraryBrandFilter(
     query: IngredientsQueryDto,
     tenant: ReturnType<typeof CollectionFilterUtil.resolveListOrganizationId>,
     user: User,
     request: Request,
-  ) {
-    if (tenant.isOrganizationOverride) {
-      return tenant.brandId;
-    }
+  ): Promise<string | Record<string, unknown> | undefined> {
     const isSuperAdmin = getIsSuperAdmin(user, request);
-    if (query.allBrands && !query.brandId) {
-      return await resolveAllBrandsFilter(
-        this.brandAccess,
-        tenant,
-        user,
-        isSuperAdmin,
-      );
-    }
-    await assertLibraryBrand(
-      this.brandAccess,
-      query.brandId,
-      user,
-      isSuperAdmin,
-    );
-    return CollectionFilterUtil.buildBrandFilter(query.brandId, user);
+    const { brandAccess } = this;
+    return resolveLibraryBrand(brandAccess, query, tenant, user, isSuperAdmin);
   }
 
   /**
