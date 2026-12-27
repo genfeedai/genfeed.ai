@@ -2077,6 +2077,35 @@ describe('WorkflowExecutorService', () => {
       },
     );
 
+    it('stops a retried run whose actor lost the brand it is held to (#14732)', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '1');
+      prisma.member.findFirst.mockResolvedValue({
+        brands: [{ id: 'brand-kept' }],
+        id: 'member-1',
+        role: { key: 'creator' },
+      });
+      executionsService.findOne.mockResolvedValue({
+        id: 'exec-lost-brand',
+        metadata: { brandLimit: ['brand-lost'] },
+        organizationId: 'org-1',
+        status: WorkflowExecutionStatus.PENDING,
+        userId: 'user-1',
+        workflowId: 'workflow-1',
+        workflowVersionId: WORKFLOW_VERSION_ID,
+      });
+      executionsService.completeExecution.mockResolvedValue({ metadata: {} });
+
+      const result = await service.continueExistingExecution(
+        'exec-lost-brand',
+        triggerEvent,
+      );
+      vi.unstubAllEnvs();
+
+      expect(result.status).toBe(WorkflowExecutionStatus.FAILED);
+      expect(result.error).toContain('no longer has access to a brand');
+      expect(engineAdapter.executeNode).not.toHaveBeenCalled();
+    });
+
     it('fails a run whose stand-in no longer has the role, though still a member (#14652)', async () => {
       prisma.member.findFirst.mockImplementation(async ({ where }) =>
         where.role ? null : { id: 'member-1' },

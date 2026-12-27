@@ -133,3 +133,53 @@ it('aligns the network when selecting an account from another network', () => {
     ['platform', 'twitter'],
   ]);
 });
+
+it('reads every allowed account page and names options without exposing IDs', async () => {
+  render(<AnalyticsReportingFilters />);
+  const account = {
+    identity: {
+      credentialId: 'unavailable-account',
+      platform: 'instagram',
+      label: 'Late account',
+    },
+  };
+  const service = {
+    getAccountAnalytics: async ({
+      page,
+      brandId,
+      organizationId,
+    }: {
+      page: number;
+      brandId: string;
+      organizationId: string;
+    }) => {
+      if (brandId !== 'brand' || organizationId !== 'org')
+        throw new Error('Unscoped account request');
+      return { accounts: page === 2 ? [account] : [], totalPages: 2 };
+    },
+  };
+  const data = await (
+    state.options as {
+      queryFn: (
+        service: unknown,
+      ) => Promise<{ accounts: typeof state.accounts }>;
+    }
+  ).queryFn(service);
+  expect(data.accounts).toEqual([account]);
+  state.accounts = [
+    {
+      identity: {
+        credentialId: 'private-id',
+        label: '',
+        platform: 'instagram',
+      },
+    },
+  ];
+  render(<AnalyticsReportingFilters />);
+  const accountFacet = state.facets.find((item) => item.key === 'credentialId');
+  expect(accountFacet).toMatchObject({
+    options: expect.arrayContaining([
+      expect.objectContaining({ value: 'private-id', label: 'Instagram' }),
+    ]),
+  });
+});

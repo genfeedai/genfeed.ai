@@ -3,6 +3,7 @@ export * from '@serializers/attributes/billing/avatar-generation-quote.attribute
 export * from '@serializers/attributes/billing/billing-account.attributes';
 export * from '@serializers/attributes/billing/cost-report-entry.attributes';
 export * from '@serializers/attributes/billing/cost-report-summary.attributes';
+export * from '@serializers/attributes/billing/cost-report-workflow-run.attributes';
 export * from '@serializers/attributes/billing/credit-transaction.attributes';
 export * from '@serializers/attributes/billing/credit-usage.attributes';
 export * from '@serializers/attributes/billing/economics-cost-report.attributes';

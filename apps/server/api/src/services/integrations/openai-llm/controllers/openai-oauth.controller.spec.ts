@@ -1,16 +1,28 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { MembersService } from '@api/collections/members/services/members.service';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { ByokService } from '@api/services/byok/byok.service';
 import { OpenAiOAuthController } from '@api/services/integrations/openai-llm/controllers/openai-oauth.controller';
 import { OpenAiOAuthService } from '@api/services/integrations/openai-llm/services/openai-oauth.service';
-import { ByokProvider } from '@genfeedai/contracts';
+import { ApiKeyScope, ByokProvider, MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
-import { ForbiddenException, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  type INestApplication,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import type { NextFunction, Request, Response } from 'express';
+import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('OpenAiOAuthController', () => {
+  let app: INestApplication;
   let controller: OpenAiOAuthController;
+  let memberRole: MemberRole;
+  let requestUser: User;
   let openAiOAuthService: {
     buildByokEntry: ReturnType<typeof vi.fn>;
     exchangeCodeForTokens: ReturnType<typeof vi.fn>;
@@ -30,9 +42,20 @@ describe('OpenAiOAuthController', () => {
   } as unknown as User;
 
   beforeEach(async () => {
+    memberRole = MemberRole.OWNER;
+    requestUser = mockUser;
     const module: TestingModule = await Test.createTestingModule({
       controllers: [OpenAiOAuthController],
       providers: [
+        RolesGuard,
+        {
+          provide: MembersService,
+          useValue: {
+            findOne: vi
+              .fn()
+              .mockImplementation(async () => ({ role: { key: memberRole } })),
+          },
+        },
         {
           provide: LoggerService,
           useValue: {
@@ -77,14 +100,69 @@ describe('OpenAiOAuthController', () => {
     controller = module.get(OpenAiOAuthController);
     openAiOAuthService = module.get(OpenAiOAuthService);
     byokService = module.get(ByokService);
+    app = module.createNestApplication();
+    app.use(
+      (req: Request & { user?: User }, _res: Response, next: NextFunction) => {
+        req.user = requestUser;
+        next();
+      },
+    );
+    await app.init();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await app.close();
     vi.clearAllMocks();
   });
 
   it('should be defined', () => {
     expect(controller).toBeDefined();
+  });
+
+  describe('who may connect the workspace account', () => {
+    const connect = () =>
+      request(app.getHttpServer()).post('/services/openai/connect');
+    const verify = () =>
+      request(app.getHttpServer())
+        .post('/services/openai/verify')
+        .send({ code: 'auth-code-123', state: 'some-state' });
+
+    it.each([MemberRole.OWNER, MemberRole.ADMIN])(
+      'lets an %s connect and verify',
+      async (role) => {
+        memberRole = role;
+
+        await connect().expect(HttpStatus.CREATED);
+        await verify().expect(HttpStatus.OK);
+        expect(byokService.saveOAuthKey).toHaveBeenCalledOnce();
+      },
+    );
+
+    it.each([MemberRole.CREATOR, MemberRole.ANALYTICS])(
+      'refuses a member with the %s role',
+      async (role) => {
+        memberRole = role;
+
+        await connect().expect(HttpStatus.FORBIDDEN);
+        await verify().expect(HttpStatus.FORBIDDEN);
+        expect(openAiOAuthService.generateAuthUrl).not.toHaveBeenCalled();
+        expect(openAiOAuthService.exchangeCodeForTokens).not.toHaveBeenCalled();
+        expect(byokService.saveOAuthKey).not.toHaveBeenCalled();
+      },
+    );
+
+    it('refuses an admin-scoped key of an ordinary member', async () => {
+      memberRole = MemberRole.CREATOR;
+      requestUser = {
+        ...mockUser,
+        isApiKey: true,
+        scopes: [ApiKeyScope.ADMIN],
+      };
+
+      await connect().expect(HttpStatus.FORBIDDEN);
+      await verify().expect(HttpStatus.FORBIDDEN);
+      expect(byokService.saveOAuthKey).not.toHaveBeenCalled();
+    });
   });
 
   describe('connect', () => {

@@ -7,6 +7,7 @@ import { PublishApprovalHistoryService } from '@api/collections/review-inbox/ser
 import { ReviewInboxService } from '@api/collections/review-inbox/services/review-inbox.service';
 import { ReviewInboxDecisionService } from '@api/collections/review-inbox/services/review-inbox-decision.service';
 import { ScheduledReleaseBatchApprovalService } from '@api/collections/review-inbox/services/scheduled-release-batch-approval.service';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -20,6 +21,7 @@ import {
 import { ApiKeyScope } from '@genfeedai/contracts';
 import type {
   IReviewInboxBatchDecisionResult,
+  IReviewInboxCount,
   IScheduledReleaseBatchReview,
   JsonApiCollectionResponse,
   JsonApiSingleResponse,
@@ -51,6 +53,7 @@ import type { Request } from 'express';
  */
 @ApiTags('Review inbox')
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('review-inbox')
 @UseGuards(RolesGuard)
 export class ReviewInboxController {
@@ -86,6 +89,28 @@ export class ReviewInboxController {
       docs: items,
       total: items.length,
     });
+  }
+
+  @TenantReadPolicy('selected')
+  @Get('count')
+  @ApiOperation({
+    summary: 'How many drafts and requests wait for a decision',
+  })
+  async count(
+    @Req() req: Request,
+    @CurrentUser() user: User,
+  ): Promise<IReviewInboxCount> {
+    const scope = resolveTenantReadScope(user);
+    const access = await this.reviewInbox.resolveViewerAccess(
+      Object.assign(req, { user }),
+      scope,
+    );
+    return {
+      waitingCount: await this.reviewInbox.countWaiting(
+        { brandId: scope.brandId, organizationId: scope.organizationId },
+        access,
+      ),
+    };
   }
 
   @TenantReadPolicy('selected')

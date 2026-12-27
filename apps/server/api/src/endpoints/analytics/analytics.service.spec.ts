@@ -1,3 +1,5 @@
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
+
 // canonicalPrismaMock()'s Prisma.sql/raw/empty tagged-template implementation
 // is algorithmically equivalent to the hand-rolled version this replaces (both
 // walk `strings`/`values`, flatten nested sql fragments, join with `?`
@@ -541,6 +543,78 @@ describe('AnalyticsService', () => {
         'p."organizationId" IS NOT DISTINCT FROM pa."organizationId" AND p."brandId" IS NOT DISTINCT FROM pa."brandId"',
       );
       expect(queries[0].sql).toContain('p."isDeleted" = false');
+    });
+
+    it('returns numeric ranks and match totals from the paged projection', async () => {
+      captureQueryRawCalls([
+        [
+          {
+            id: 'p',
+            post_id: 'p',
+            platform: 'TWITTER',
+            global_rank: 103n,
+            match_count: 60n,
+          },
+        ],
+      ]);
+      const rows = await service.getTopContent(
+        undefined,
+        undefined,
+        12,
+        AnalyticsMetric.VIEWS,
+        undefined,
+        undefined,
+        'org-1',
+        undefined,
+        { page: 3 },
+      );
+      expect(rows).toEqual([
+        expect.objectContaining({ postId: 'p', rank: 103, matchCount: 60 }),
+      ]);
+    });
+    it('ranks both sources within the assigned brands before search and page slicing', async () => {
+      const queries = captureQueryRawCalls();
+      const request = {
+        page: 6,
+        search: 'launch_100%',
+        credentialId: 'allowed',
+      };
+      await runWithBrandLimit(['brand-1'], () =>
+        service.getTopContent(
+          undefined,
+          undefined,
+          12,
+          AnalyticsMetric.VIEWS,
+          undefined,
+          undefined,
+          'org-1',
+          undefined,
+          request,
+        ),
+      );
+      const { sql, values } = queries[0];
+      expect(sql.indexOf('UNION ALL')).toBeLessThan(
+        sql.indexOf('ROW_NUMBER() OVER'),
+      );
+      expect(sql.indexOf('ROW_NUMBER() OVER')).toBeLessThan(
+        sql.indexOf('COUNT(*) OVER'),
+      );
+      expect(sql).toContain('OFFSET ?');
+      expect(values).toEqual(
+        expect.arrayContaining([
+          60,
+          12,
+          'org-1',
+          'allowed',
+          'launch_100%',
+          ['brand-1'],
+        ]),
+      );
+      expect(
+        values.filter(
+          (value) => Array.isArray(value) && value.includes('brand-1'),
+        ).length,
+      ).toBeGreaterThanOrEqual(2);
     });
 
     it('should enforce max limit of 100', async () => {

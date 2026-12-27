@@ -22,7 +22,6 @@ const fixture = vi.hoisted(() => ({
     organizationId: 'org-1',
     pageScope: 'brand' as 'brand' | 'org',
   },
-  searchParams: new URLSearchParams(),
 }));
 
 vi.mock(
@@ -42,9 +41,6 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
     decideMany: fixture.decideMany,
     getPendingItems: fixture.getPendingItems,
   }),
-}));
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => fixture.searchParams,
 }));
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -132,7 +128,6 @@ describe('review inbox source helpers', () => {
 describe('useReviewInboxApprovals', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    fixture.searchParams = new URLSearchParams();
     fixture.scope = {
       brandId: 'brand-1',
       isReady: true,
@@ -216,7 +211,7 @@ describe('useReviewInboxApprovals', () => {
     expect(fixture.decide).not.toHaveBeenCalled();
     expect(fixture.notificationSuccess).toHaveBeenCalledTimes(1);
     expect(fixture.notificationSuccess).toHaveBeenCalledWith(
-      'Rejected 2 requests',
+      'Refused 2 requests',
     );
     expect(fixture.getPendingItems).toHaveBeenCalledTimes(2);
     expect(result.current.isBulkDeciding).toBe(false);
@@ -333,19 +328,5 @@ describe('useReviewInboxApprovals', () => {
     expect(fixture.notificationError.mock.calls).toHaveLength(1);
     expect(fixture.notificationSuccess.mock.calls).toEqual([]);
     expect(result.current.decidingItemId).toBeNull();
-  });
-
-  it('flags an approval deep link whose row is no longer pending', async () => {
-    fixture.searchParams = new URLSearchParams({
-      approval: 'mcp_approval:gone',
-    });
-    const { result } = renderHook(() => useReviewInboxApprovals(), {
-      wrapper,
-    });
-
-    await waitFor(() =>
-      expect(result.current.isHighlightedItemMissing).toBe(true),
-    );
-    expect(result.current.highlightedItemId).toBe('mcp_approval:gone');
   });
 });

@@ -123,6 +123,7 @@ test.describe('Persisted Turbo projects', () => {
     await expect(
       page.getByText('Saved project output', { exact: true }).first(),
     ).toBeVisible();
+    await page.getByRole('button', { name: 'Details' }).click();
     await expect(
       page.getByText('turbo-project-item:item-1', { exact: true }),
     ).toBeVisible();

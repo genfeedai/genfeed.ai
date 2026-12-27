@@ -6,6 +6,7 @@ import {
 import { UpdateBrandSettingsDto } from '@api/collections/brands/dto/update-brand-settings.dto';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -29,6 +30,7 @@ import type { Request } from 'express';
  * or changed. These routes take no organization from the body.
  */
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('brands/:id/settings')
 export class BrandSettingsController {
   constructor(

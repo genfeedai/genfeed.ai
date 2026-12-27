@@ -1,3 +1,10 @@
+export type {
+  BrowserMcpAction,
+  BrowserMcpCaller,
+  BrowserMcpContent,
+  BrowserMcpHost,
+  BrowserMcpKey,
+} from './browser-mcp-router';
 export {
   CONTENT_SPECIALIST_ROSTER,
   getContentSpecialist,
@@ -9,6 +16,7 @@ export {
   EphemeralOutputHub,
 } from './ephemeral-output-hub';
 export {
+  GENFEED_BROWSER_MCP_PATH,
   GENFEED_MCP_GATEWAY_PATH,
   GENFEED_STUDIO_MCP_PATH,
   type LocalControlPlaneFetch,

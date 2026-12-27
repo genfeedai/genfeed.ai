@@ -8,6 +8,7 @@ import { BrandRelocationJobsService } from '@api/collections/brands/services/bra
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { LinksService } from '@api/collections/links/services/links.service';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
@@ -22,6 +23,7 @@ import { Controller, Get, Param, Req } from '@nestjs/common';
 import type { Request } from 'express';
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('brands')
 @BrandFleetAccess()
 @BrandReadScopes()

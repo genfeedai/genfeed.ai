@@ -17,7 +17,14 @@ export interface AdminMenuItemConfig extends MenuItemConfig {
 
 export type AdminRailExitId = 'admin-back';
 
-export type AppRailItemId = AppContext | AdminRailCategoryId | AdminRailExitId;
+/** A page of Publishing that has its own row in the sidebar. */
+export type AppSidebarPageId = 'approvals';
+
+export type AppRailItemId =
+  | AppContext
+  | AdminRailCategoryId
+  | AdminRailExitId
+  | AppSidebarPageId;
 
 export interface AppRailItemConfig {
   id: AppRailItemId;

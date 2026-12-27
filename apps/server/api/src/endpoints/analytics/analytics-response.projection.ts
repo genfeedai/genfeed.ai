@@ -195,6 +195,12 @@ export class AnalyticsResponseProjection {
     return rows.map((row) => {
       const media = resolveTopContentMedia(row, ingredientsEndpoint);
       return {
+        ...(row.global_rank != null
+          ? {
+              rank: Number(row.global_rank),
+              matchCount: Number(row.match_count),
+            }
+          : {}),
         id: row.id as string,
         brandLogo: row.brand_logo as unknown,
         brandName: row.brand_name as string,

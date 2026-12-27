@@ -134,6 +134,16 @@ export class AccountAnalyticsService {
     const start = (page - 1) * limit;
     return {
       accounts: accounts.slice(start, start + limit),
+      audienceTotal: accounts.reduce<number | null>((total, account) => {
+        const value =
+          account.metrics.find(
+            (item) => item.metric === AnalyticsMetric.FOLLOWERS,
+          )?.lifetime ??
+          account.metrics.find(
+            (item) => item.metric === AnalyticsMetric.SUBSCRIBERS,
+          )?.lifetime;
+        return value == null ? total : (total ?? 0) + value;
+      }, null),
       limit,
       page,
       total: accounts.length,

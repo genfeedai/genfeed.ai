@@ -1,13 +1,8 @@
 {
   "brandMissing": "Brand not found.",
-  "title": "Agent settings",
-  "sectionsLabel": "Agent settings sections",
   "defaults": "Defaults",
   "defaultsTitle": "Agent defaults",
   "defaultsVoiceNote": "Tone, style, audience, and messaging pillars live under Brand voice.",
-  "context": "Context",
-  "learning": "Learning",
-  "receipts": "Generation receipts",
   "writingVoice": "Writing voice",
   "defaultModels": {
     "video": "Video",

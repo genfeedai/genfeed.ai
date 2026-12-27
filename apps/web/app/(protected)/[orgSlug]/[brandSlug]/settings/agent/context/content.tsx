@@ -11,7 +11,7 @@ import Loading from '@ui/loading/default/Loading';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
-import { BrainCircuit, TriangleAlert } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 import AgentContextInsightsCard from './agent-context-insights-card';
@@ -181,5 +181,9 @@ export default function BrandSettingsAgentContextPage() {
     );
   }
 
-  return <Container icon={BrainCircuit}>{body}</Container>;
+  return (
+    <Container fullWidth label={translate('title')}>
+      {body}
+    </Container>
+  );
 }

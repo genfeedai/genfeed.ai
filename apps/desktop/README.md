@@ -251,6 +251,23 @@ turns keep no tools. Prove the boundary with a signed-in Claude Code:
 GENFEED_WORKSPACE_AGENT_INTEGRATION=1 bun test --tsconfig-override ./tsconfig.json src/main/workspace-agent.integration.test.ts
 ```
 
+## Browser
+
+The globe button in the agent composer opens a browser beside the conversation
+(`src/main/browser/`). "Import logins" copies the logins of X, LinkedIn,
+Instagram, Facebook, Threads, TikTok, YouTube, Reddit and Pinterest from
+another browser on the same Mac; that browser may stay open. macOS asks before
+it hands over the key of a Chromium browser, and Safari needs Full Disk Access.
+
+A local agent uses the same page through `/mcp/browser`. It reads, navigates and
+fills in drafts alone. Everything that could post, send or change something
+waits for a card in the conversation, for up to four minutes. Boundaries and
+residual risks:
+[threat model](../../docs/agent-external-operator-threat-model.md#desktop-browser-a-local-agent-on-the-users-own-social-logins).
+
+There is one page for all conversations. Downloads are blocked, content inside
+frames is not read, and the agent cannot upload files yet.
+
 ## Editing tools
 
 `window.genfeedDesktop.app.detectEditingTools()` reports which programs a local

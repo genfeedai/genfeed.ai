@@ -1,762 +1,420 @@
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
 import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { TurboRunStatus } from '@genfeedai/contracts';
-import { parsePublishingApprovalsPath } from '@genfeedai/contracts/constants';
-import type { ITurboRunSummary } from '@genfeedai/contracts/interfaces';
+import type { ReviewInboxDecision } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import {
   isCollectionFetchReady,
+  toBrandListParams,
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
-import { logger } from '@services/core/logger.service';
-import { NotificationsService } from '@services/core/notifications.service';
 import { TurboRunsService } from '@services/turbo/turbo-runs.service';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { captureWorkspaceShellApproval } from '@/lib/workspace-shell/workspace-shell-telemetry';
+import { useTranslations } from 'next-intl';
+import { useCallback, useMemo, useState } from 'react';
+import { useUsageCostText } from '@/hooks/data/billing/use-usage-cost-text/use-usage-cost-text';
+import type { ReviewInboxApprovalsState } from '@/props/publishing/review-inbox-approvals.props';
+import type {
+  ReviewDraftPiece,
+  ReviewPiece,
+  ReviewPieceRef,
+  ReviewQueueState,
+  ReviewRequestPiece,
+} from '@/props/publishing/review-queue.props';
 import {
   areReviewFiltersEqual,
-  getNextActiveItemId,
   getReviewFilterCounts,
   getVisibleReviewItems,
-  parseReviewFilters,
-  type ReviewStatusFilter,
   searchReviewItems,
-  serializeReviewFilters,
-} from './components/review-grid.helpers';
-import { isReadyToReview } from './components/review-state';
+} from './components/review-filters.helpers';
+import {
+  findPiece,
+  getNextPiece,
+  getPieceKey,
+  isPieceSelectable,
+  toDraftPieces,
+  toPieceRef,
+  toRequestPieces,
+} from './components/review-piece.helpers';
+import { DEFAULT_REVIEW_FILTERS, useReviewAddress } from './useReviewAddress';
+import {
+  REVIEW_RUN_QUERY_KEY,
+  REVIEW_RUNS_QUERY_KEY,
+  useReviewDraftActions,
+} from './useReviewDraftActions';
+import { REVIEW_POST_QUERY_KEY } from './useReviewDraftPost';
+import { isAgentSourceVisible } from './useReviewInboxApprovals';
 import { useTurboRewriteJob } from './useTurboRewriteJob';
 
-const DEFAULT_STATUS_FILTERS: ReviewStatusFilter[] = ['ready'];
+/** The most batches the API returns at once. */
+const WAITING_RUNS_LIMIT = 100;
+const RECENT_RUNS_LIMIT = 50;
 
 /**
- * `/publishing/approvals[/<run>[/<item>]]?filter=…`. The run and item are path
- * segments; the filter is omitted at its default so the common URL stays clean.
+ * One queue of everything that needs a yes or a no: the requests that hold up
+ * a workflow, an agent or a connected client, then the drafts of every batch.
  */
-function buildReviewHref(input: {
-  basePath: string;
-  turboRunId: string | null;
-  filters: readonly ReviewStatusFilter[];
-  itemId: string | null;
-  baseParams: URLSearchParams;
-}): string {
-  const params = new URLSearchParams(input.baseParams.toString());
-  let path = input.basePath;
-
-  if (input.turboRunId) {
-    path += `/${encodeURIComponent(input.turboRunId)}`;
-    if (input.itemId) {
-      path += `/${encodeURIComponent(input.itemId)}`;
-    }
-    params.delete('item');
-  } else if (input.itemId) {
-    params.set('item', input.itemId);
-  } else {
-    params.delete('item');
-  }
-
-  if (areReviewFiltersEqual(input.filters, DEFAULT_STATUS_FILTERS)) {
-    params.delete('filter');
-  } else {
-    params.set('filter', serializeReviewFilters(input.filters));
-  }
-
-  const query = params.toString();
-  return query ? `${path}?${query}` : path;
-}
-
-export function useReviewQueueContent(search = '') {
+export function useReviewQueueContent(
+  search: string,
+  approvals: ReviewInboxApprovalsState,
+): ReviewQueueState & {
+  selectedPostId: string | null;
+  setSelectedPostId: (postId: string | null) => void;
+} {
+  const translateInbox = useTranslations('pages.publishing.review.inbox');
   const { openConfirm } = useConfirmModal();
-  const notifications = useMemo(() => NotificationsService.getInstance(), []);
+  const describeCost = useUsageCostText();
   const queryClient = useQueryClient();
   const collectionScope = useCollectionScope();
   const { brandId, organizationId } = collectionScope;
-  const reviewBatchesKey = useMemo(
-    () => ['review-batches', organizationId, brandId] as const,
-    [brandId, organizationId],
-  );
+  const isScopeReady = isCollectionFetchReady(collectionScope);
   const getTurboRunsService = useAuthedService((token: string) =>
     TurboRunsService.getInstance(token),
   );
-  const pathname = usePathname();
-  const { replace } = useRouter();
-  const searchParams = useSearchParams();
-  const searchParamsString = searchParams.toString();
-  const currentHref = searchParamsString
-    ? `${pathname}?${searchParamsString}`
-    : pathname;
-  const approvalsPath = useMemo(
-    () => parsePublishingApprovalsPath(pathname),
-    [pathname],
-  );
-  const requestedTurboRunId = approvalsPath.run;
-  const filterParam = searchParams.get('filter');
-  const requestedFilters = parseReviewFilters(filterParam);
-  const requestedItemId = approvalsPath.item ?? searchParams.get('item');
-
-  const [selectedTurboRunId, setSelectedTurboRunId] = useState<string | null>(
-    requestedTurboRunId,
-  );
-  const [activeFilters, setActiveFilters] = useState<ReviewStatusFilter[]>(
-    () => requestedFilters ?? DEFAULT_STATUS_FILTERS,
-  );
-  // The draft last picked, by a tap or by the address. `activeItemId` below is
-  // the one the page shows: a pick the filters hide falls back to a visible row.
-  const [selectedItemId, setSelectedItemId] = useState<string | null>(
-    requestedItemId,
-  );
+  const { address, changeAddress } = useReviewAddress();
+  const { turboRunId, filters, view } = address;
   const [selectedPostId, setSelectedPostId] = useSelectedIdParam();
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [isActioning, setIsActioning] = useState(false);
-
-  // Last href we wrote — ignore echo updates from our own replace().
-  const [lastWrittenHref, setLastWrittenHref] = useState<string | null>(null);
-  const [adoptedHref, setAdoptedHref] = useState(currentHref);
-  const hasExplainedAutoBroadenRef = useRef(false);
-
-  const {
-    data: turboRuns = [],
-    error: turboRunsError,
-    isFetching: isTurboRunsFetching,
-    isLoading: isTurboRunsLoading,
-    refetch: refetchTurboRuns,
-  } = useQuery({
-    queryKey: reviewBatchesKey,
-    enabled: isCollectionFetchReady(collectionScope),
-    queryFn: async () => {
-      const service = await getTurboRunsService();
-      return service.getTurboRuns({ brandId });
-    },
-  });
-
-  const turboRunList = useMemo(
-    () => (Array.isArray(turboRuns) ? turboRuns : []),
-    [turboRuns],
+  const { assignDraft, confirmDiscard, decideDrafts, isActioning } =
+    useReviewDraftActions();
+  // What an address without a piece shows. Kept, so a new draft that arrives
+  // on top never swaps the piece under the reviewer's finger.
+  const [pinnedRef, setPinnedRef] = useState<ReviewPieceRef | null>(null);
+  const [pickedKeys, setPickedKeys] = useState<ReadonlySet<string>>(new Set());
+  const [startedRewriteRunId, setStartedRewriteRunId] = useState<string | null>(
+    null,
   );
-  const hasInvalidTurboRunPayload = !Array.isArray(turboRuns);
-  const activeTurboRunId =
-    selectedTurboRunId ?? requestedTurboRunId ?? turboRunList[0]?.id ?? null;
 
-  const {
-    data: activeTurboRun = null,
-    error: activeTurboRunError,
-    isFetching: isTurboRunFetching,
-    isLoading: isTurboRunLoading,
-    refetch: refetchTurboRun,
-  } = useQuery({
-    queryKey: ['review-batch', activeTurboRunId],
+  const isWaitingOnly = areReviewFiltersEqual(filters, DEFAULT_REVIEW_FILTERS);
+  const runsQuery = useQuery({
+    enabled: isScopeReady,
     queryFn: async () => {
-      if (!activeTurboRunId) {
-        return null;
+      const runs = await (await getTurboRunsService()).getTurboRuns({
+        ...toBrandListParams({ brandId }),
+        ...(isWaitingOnly
+          ? { limit: WAITING_RUNS_LIMIT, needsReview: true }
+          : { limit: RECENT_RUNS_LIMIT }),
+      });
+      if (!Array.isArray(runs)) {
+        throw new Error('The review batches response is not a list');
       }
-      const service = await getTurboRunsService();
-      return service.getTurboRun(activeTurboRunId);
+      return runs;
     },
-    enabled: !!activeTurboRunId,
+    queryKey: [
+      REVIEW_RUNS_QUERY_KEY,
+      organizationId,
+      brandId,
+      isWaitingOnly ? 'waiting' : 'recent',
+    ],
   });
+  const listedRuns = runsQuery.data;
 
-  const refreshTurboRun = useCallback(async () => {
-    await refetchTurboRun();
-  }, [refetchTurboRun]);
+  // A link or a batch filter can name a batch the list does not hold.
+  const linkedRunId = turboRunId ?? address.piece?.turboRunId ?? null;
+  const isLinkedRunListed = Boolean(
+    listedRuns?.some((run) => run.id === linkedRunId),
+  );
+  const linkedRunQuery = useQuery({
+    enabled: linkedRunId !== null && !runsQuery.isPending && !isLinkedRunListed,
+    queryFn: async () =>
+      (await getTurboRunsService()).getTurboRun(linkedRunId ?? ''),
+    queryKey: [REVIEW_RUN_QUERY_KEY, linkedRunId],
+  });
+  const linkedRun =
+    linkedRunId !== null && !isLinkedRunListed ? linkedRunQuery.data : null;
+
+  const runs = useMemo(
+    () => [...(listedRuns ?? []), ...(linkedRun ? [linkedRun] : [])],
+    [linkedRun, listedRuns],
+  );
+  const batch = runs.find((run) => run.id === turboRunId) ?? null;
+  const drafts = useMemo(() => toDraftPieces(runs), [runs]);
+  const scopedDrafts = useMemo(
+    () =>
+      turboRunId
+        ? drafts.filter((draft) => draft.run.id === turboRunId)
+        : drafts,
+    [turboRunId, drafts],
+  );
+  const filterCounts = useMemo(
+    () =>
+      isWaitingOnly
+        ? null
+        : getReviewFilterCounts(scopedDrafts.map((draft) => draft.item)),
+    [isWaitingOnly, scopedDrafts],
+  );
+
+  const hasDrafts = isAgentSourceVisible(approvals.sourceFilters);
+  // A request always waits, and it belongs to no batch.
+  const hasRequests =
+    !turboRunId && (filters.length === 0 || filters.includes('ready'));
+  const pieces = useMemo<ReviewPiece[]>(() => {
+    const visibleItems = new Set(
+      hasDrafts
+        ? searchReviewItems(
+            getVisibleReviewItems(
+              scopedDrafts.map((draft) => draft.item),
+              filters,
+            ),
+            search,
+          )
+        : [],
+    );
+    return [
+      ...(hasRequests ? toRequestPieces(approvals.items) : []),
+      ...scopedDrafts.filter((draft) => visibleItems.has(draft.item)),
+    ];
+  }, [approvals.items, filters, hasDrafts, hasRequests, scopedDrafts, search]);
+
+  const isLoading =
+    !isScopeReady ||
+    runsQuery.isPending ||
+    linkedRunQuery.isLoading ||
+    approvals.isLoading;
+
+  // A link opens its piece even when the filters would leave it out.
+  const linkedPiece =
+    findPiece(pieces, address.piece) ?? findPiece(drafts, address.piece);
+  const breadcrumbItem = address.piece
+    ? linkedPiece?.kind === 'draft'
+      ? linkedPiece.item
+      : undefined
+    : batch?.items[0];
+  useRegisterBreadcrumbLeaf(
+    address.piece?.id ?? turboRunId ?? '',
+    breadcrumbItem?.caption?.trim() || breadcrumbItem?.prompt,
+  );
+  const defaultPiece = findPiece(pieces, pinnedRef) ?? pieces[0] ?? null;
+  if (
+    !isLoading &&
+    defaultPiece &&
+    (pinnedRef === null || getPieceKey(pinnedRef) !== getPieceKey(defaultPiece))
+  ) {
+    setPinnedRef(toPieceRef(defaultPiece));
+  }
+  const activePiece = view === 'all' ? null : (linkedPiece ?? defaultPiece);
+  const activeRunId = activePiece?.kind === 'draft' ? activePiece.run.id : null;
+
+  const selectablePieces = useMemo(
+    () => pieces.filter(isPieceSelectable),
+    [pieces],
+  );
+  // Only what the reviewer can see is ever decided in bulk: a piece picked
+  // before a search or a filter hid it is left out.
+  const selectedPieces = useMemo(
+    () =>
+      selectablePieces.filter((piece) => pickedKeys.has(getPieceKey(piece))),
+    [pickedKeys, selectablePieces],
+  );
+  const selectedKeys = useMemo(
+    () => new Set(selectedPieces.map(getPieceKey)),
+    [selectedPieces],
+  );
+  const selectedDraftRunIds = new Set(
+    selectedPieces.map((piece) =>
+      piece.kind === 'draft' ? piece.run.id : null,
+    ),
+  );
+  // One background job rewrites the drafts of one batch.
+  const [selectedRunId = null] =
+    selectedDraftRunIds.size === 1 ? selectedDraftRunIds : [];
+
+  const { refetch: refetchRuns } = runsQuery;
+  const { refetch: refetchLinkedRun } = linkedRunQuery;
+  const refresh = useCallback(async () => {
+    await Promise.all([
+      refetchRuns(),
+      linkedRun ? refetchLinkedRun() : undefined,
+      queryClient.invalidateQueries({ queryKey: [REVIEW_POST_QUERY_KEY] }),
+    ]);
+  }, [linkedRun, queryClient, refetchLinkedRun, refetchRuns]);
 
   const { isRewriteStarting, rewriteProgress, rewritingIds, startRewrite } =
     useTurboRewriteJob({
-      turboRunId: activeTurboRunId,
-      onItemsRewritten: refreshTurboRun,
+      onItemsRewritten: refresh,
+      turboRunId:
+        selectedRunId ??
+        startedRewriteRunId ??
+        turboRunId ??
+        activeRunId ??
+        scopedDrafts[0]?.run.id ??
+        null,
     });
 
-  const refreshQueue = useCallback(async () => {
-    await Promise.all([refetchTurboRuns(), refetchTurboRun()]);
-  }, [refetchTurboRun, refetchTurboRuns]);
+  const moveOn = (piece: ReviewPiece) => {
+    const next = getNextPiece(pieces, piece);
+    const nextRef = next ? toPieceRef(next) : null;
+    setPinnedRef(nextRef);
+    changeAddress({ piece: nextRef });
+  };
 
-  const actionableItems = useMemo(
-    () => activeTurboRun?.items?.filter((item) => isReadyToReview(item)) ?? [],
-    [activeTurboRun],
-  );
-
-  const filterCounts = useMemo(
-    () => getReviewFilterCounts(activeTurboRun?.items ?? []),
-    [activeTurboRun?.items],
-  );
-
-  const visibleItems = useMemo(
-    () =>
-      searchReviewItems(
-        getVisibleReviewItems(activeTurboRun?.items ?? [], activeFilters),
-        search,
-      ),
-    [activeTurboRun?.items, activeFilters, search],
-  );
-
-  const canDiscardTurboRun =
-    activeTurboRun !== null &&
-    activeTurboRun.status !== TurboRunStatus.CANCELLED;
-
-  // Derived, not stored: until the run has loaded nothing is known to be hidden,
-  // so the pick stands and a deep link keeps its draft.
-  const activeItemId = useMemo(() => {
-    if (activeTurboRun === null) {
-      return selectedItemId;
+  const onApprove = async (piece: ReviewDraftPiece) => {
+    const { postId, scheduledDate } = piece.item;
+    const isApproved = await decideDrafts(
+      piece.run.id,
+      { action: 'approve', itemIds: [piece.id] },
+      () => moveOn(piece),
+    );
+    // An approved post with no date still needs one before it can go out.
+    if (isApproved && postId && !scheduledDate) {
+      setSelectedPostId(postId);
     }
-    const isVisible = (id: string | null) =>
-      id !== null && visibleItems.some((item) => item.id === id);
-    if (isVisible(selectedItemId)) {
-      return selectedItemId;
-    }
-    if (isVisible(requestedItemId)) {
-      return requestedItemId;
-    }
-    return visibleItems[0]?.id ?? null;
-  }, [activeTurboRun, requestedItemId, selectedItemId, visibleItems]);
+  };
 
-  const activeItem = useMemo(
-    () => visibleItems.find((item) => item.id === activeItemId) ?? null,
-    [activeItemId, visibleItems],
-  );
+  const onRefuse: ReviewQueueState['onRefuse'] = async (
+    piece,
+    { note, reason },
+  ) => {
+    await decideDrafts(
+      piece.run.id,
+      {
+        action: 'reject',
+        feedback: note || undefined,
+        itemIds: [piece.id],
+        rejectionReason: reason,
+      },
+      () => moveOn(piece),
+    );
+  };
 
-  const reviewItem = approvalsPath.item
-    ? activeItem?.id === approvalsPath.item
-      ? activeItem
-      : undefined
-    : activeTurboRun?.items[0];
-  useRegisterBreadcrumbLeaf(
-    approvalsPath.item ?? approvalsPath.run ?? '',
-    activeTurboRun?.id === approvalsPath.run
-      ? reviewItem?.caption?.trim() || reviewItem?.prompt
-      : undefined,
-  );
+  const onRequestChanges = async (piece: ReviewDraftPiece, note: string) => {
+    await decideDrafts(
+      piece.run.id,
+      { action: 'request_changes', feedback: note, itemIds: [piece.id] },
+      () => moveOn(piece),
+    );
+  };
 
-  // Bulk actions only ever touch drafts the reviewer can see: a draft picked
-  // before a search or filter hid it stays selected but is left out.
-  const visibleSelectedIds = useMemo(() => {
-    const visibleIds = new Set(visibleItems.map((item) => item.id));
-    return new Set([...selectedIds].filter((id) => visibleIds.has(id)));
-  }, [selectedIds, visibleItems]);
-
-  if (
-    !selectedTurboRunId &&
-    requestedTurboRunId &&
-    turboRunList.some((turboRun) => turboRun.id === requestedTurboRunId)
-  ) {
-    setSelectedTurboRunId(requestedTurboRunId);
-  }
-
-  // External URL changes only (back/forward / pasted link). Skip our own writes.
-  // Adopted while rendering, so the write below never sees the new address with
-  // the old selection: it would put the old one back, and the two would then
-  // replace each other without end.
-  if (currentHref !== adoptedHref) {
-    setAdoptedHref(currentHref);
-    if (currentHref !== lastWrittenHref) {
-      if (
-        requestedFilters !== null &&
-        !areReviewFiltersEqual(activeFilters, requestedFilters)
-      ) {
-        setActiveFilters(requestedFilters);
-      }
-      if (requestedTurboRunId) {
-        setSelectedTurboRunId(requestedTurboRunId);
-      }
-      // An address without an item keeps the current pick.
-      if (requestedItemId) {
-        setSelectedItemId(requestedItemId);
-      }
-    }
-  }
-
-  // Single URL write path for settled local state — only when the URL would change.
-  // use-effect-audit: ignore writes the review state to the route in the router
-  useEffect(() => {
-    // Wait until the run is known so we don't thrash empty filters.
-    if (!activeTurboRunId || (activeTurboRun === null && isTurboRunLoading)) {
-      return;
-    }
-
-    const nextHref = buildReviewHref({
-      baseParams: new URLSearchParams(searchParamsString),
-      basePath: approvalsPath.basePath,
-      turboRunId: activeTurboRunId,
-      filters: activeFilters,
-      itemId: activeItemId,
-    });
-
-    setLastWrittenHref(nextHref);
-    // Critical: no-op when nothing changed — replace() on an identical URL
-    // still churns the router state in App Router and retriggers effects.
-    if (nextHref !== currentHref) {
-      replace(nextHref, { scroll: false });
-    }
-  }, [
-    activeTurboRun,
-    activeTurboRunId,
-    activeFilters,
-    activeItemId,
-    approvalsPath.basePath,
-    currentHref,
-    isTurboRunLoading,
-    replace,
-    searchParamsString,
-  ]);
-
-  // use-effect-audit: ignore opens all filters when the default ready-only view is empty but the batch has other work
-  useEffect(() => {
-    const shouldAutoBroaden =
-      activeTurboRun &&
-      activeTurboRun.status !== TurboRunStatus.CANCELLED &&
-      activeFilters.length === 1 &&
-      activeFilters[0] === 'ready' &&
-      filterCounts.ready === 0 &&
-      filterCounts.all > 0;
-
-    if (!shouldAutoBroaden) {
-      hasExplainedAutoBroadenRef.current = false;
-      return;
-    }
-
-    if (!hasExplainedAutoBroadenRef.current) {
-      hasExplainedAutoBroadenRef.current = true;
-      notifications.info('No items are ready, so all statuses are shown.');
-    }
-
-    setActiveFilters([]);
-  }, [activeTurboRun, activeFilters, filterCounts, notifications]);
-
-  const prunedSelectedIds = new Set(
-    Array.from(selectedIds).filter((itemId) =>
-      actionableItems.some((item) => item.id === itemId),
-    ),
-  );
-  if (prunedSelectedIds.size !== selectedIds.size) {
-    setSelectedIds(prunedSelectedIds);
-  }
-
-  const handleToggleSelect = useCallback((itemId: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-
-      if (next.has(itemId)) {
-        next.delete(itemId);
+  const decideSelected = async (decision: ReviewInboxDecision) => {
+    const draftIdsByRun = new Map<string, string[]>();
+    const requests: ReviewRequestPiece[] = [];
+    for (const piece of selectedPieces) {
+      if (piece.kind === 'request') {
+        requests.push(piece);
       } else {
-        next.add(itemId);
+        const itemIds = draftIdsByRun.get(piece.run.id) ?? [];
+        draftIdsByRun.set(piece.run.id, [...itemIds, piece.id]);
       }
+    }
+    for (const [runId, itemIds] of draftIdsByRun) {
+      await decideDrafts(runId, { action: decision, itemIds });
+    }
+    if (requests.length > 0) {
+      await approvals.onDecideMany(
+        requests.map(({ request }) => request),
+        decision,
+      );
+    }
+  };
 
-      return next;
+  const onBulkDecide = (decision: ReviewInboxDecision) => {
+    const requests = selectedPieces.filter((piece) => piece.kind === 'request');
+    if (requests.length === 0) {
+      void decideSelected(decision);
+      return;
+    }
+    // A request runs as soon as it is approved, so it asks once more.
+    const count = selectedPieces.length;
+    const credits = requests.reduce(
+      (sum, piece) => sum + (piece.request.estimatedCredits ?? 0),
+      0,
+    );
+    openConfirm({
+      confirmLabel: translateInbox(decision),
+      isError: decision === 'reject',
+      label: translateInbox(
+        decision === 'reject' ? 'bulkRejectTitle' : 'bulkApproveTitle',
+        { count },
+      ),
+      message:
+        decision === 'reject'
+          ? translateInbox('bulkRejectMessage', { count })
+          : [
+              translateInbox(
+                credits > 0 ? 'bulkApproveUsageMessage' : 'bulkApproveMessage',
+              ),
+              describeCost(credits),
+            ]
+              .filter(Boolean)
+              .join(' '),
+      onConfirm: () => decideSelected(decision),
     });
-  }, []);
-
-  const handleSelectItem = useCallback((itemId: string) => {
-    setSelectedItemId(itemId);
-  }, []);
-
-  const handleFilterChange = useCallback(
-    (filters: ReviewStatusFilter[]) => {
-      const nextVisibleItems = searchReviewItems(
-        getVisibleReviewItems(activeTurboRun?.items ?? [], filters),
-        search,
-      );
-      const nextItemId = getNextActiveItemId(nextVisibleItems, activeItemId);
-
-      setActiveFilters(filters);
-      setSelectedItemId(nextItemId);
-    },
-    [activeTurboRun?.items, activeItemId, search],
-  );
-
-  const handleBulkAction = useCallback(
-    async (action: 'approve' | 'reject') => {
-      if (visibleSelectedIds.size === 0 || !activeTurboRunId) {
-        return;
-      }
-
-      const selectedItemIds = Array.from(visibleSelectedIds);
-      const remainingItems = visibleItems.filter(
-        (item) => !visibleSelectedIds.has(item.id),
-      );
-
-      setIsActioning(true);
-      try {
-        const service = await getTurboRunsService();
-        await service.itemAction(activeTurboRunId, {
-          action,
-          itemIds: selectedItemIds,
-        });
-
-        setSelectedIds((prev) => {
-          const next = new Set(prev);
-          for (const id of selectedItemIds) next.delete(id);
-          return next;
-        });
-        await refreshTurboRun();
-        const nextItemId = getNextActiveItemId(remainingItems, activeItemId);
-        setSelectedItemId(nextItemId);
-        captureWorkspaceShellApproval({
-          action,
-          integrity: 'not_applicable',
-          outcome: 'success',
-        });
-      } catch (error) {
-        captureWorkspaceShellApproval({
-          action,
-          integrity: 'not_applicable',
-          outcome: 'failure',
-        });
-        logger.error(`Bulk ${action} failed`, error);
-      } finally {
-        setIsActioning(false);
-      }
-    },
-    [
-      activeTurboRunId,
-      activeItemId,
-      getTurboRunsService,
-      refreshTurboRun,
-      visibleItems,
-      visibleSelectedIds,
-    ],
-  );
+  };
 
   // The rewrite runs in the background: the page stays usable while it does.
-  const handleBulkRewrite = useCallback(async () => {
-    if (visibleSelectedIds.size === 0 || isActioning) return;
-    const rewriteIds = [...visibleSelectedIds];
-    if (await startRewrite(rewriteIds)) {
-      setSelectedIds((prev) => {
-        const next = new Set(prev);
-        for (const id of rewriteIds) next.delete(id);
-        return next;
-      });
+  const onBulkRewrite = async () => {
+    if (!selectedRunId || isActioning) return;
+    setStartedRewriteRunId(selectedRunId);
+    if (await startRewrite(selectedPieces.map((piece) => piece.id))) {
+      setPickedKeys(new Set());
     }
-  }, [isActioning, startRewrite, visibleSelectedIds]);
+  };
 
-  const updateTurboRunCaches = useCallback(
-    (turboRun: ITurboRunSummary) => {
-      queryClient.setQueryData(['review-batch', turboRun.id], turboRun);
-      queryClient.setQueryData<ITurboRunSummary[]>(
-        reviewBatchesKey,
-        (currentTurboRuns) =>
-          currentTurboRuns?.map((currentTurboRun) =>
-            currentTurboRun.id === turboRun.id ? turboRun : currentTurboRun,
-          ) ?? [turboRun],
-      );
-    },
-    [queryClient, reviewBatchesKey],
-  );
-
-  const executeDiscardTurboRun = useCallback(
-    async (turboRunId: string, reviewableItemIds: string[]) => {
-      setIsActioning(true);
-      let rejectedTurboRun: ITurboRunSummary | null = null;
-
-      try {
-        const service = await getTurboRunsService();
-
-        if (reviewableItemIds.length > 0) {
-          rejectedTurboRun = await service.itemAction(turboRunId, {
-            action: 'reject',
-            feedback: 'Review batch discarded.',
-            itemIds: reviewableItemIds,
-          });
-        }
-
-        const cancelledTurboRun = await service.cancelTurboRun(turboRunId);
-        updateTurboRunCaches(cancelledTurboRun);
-        setSelectedIds(new Set());
-        setSelectedItemId(null);
-        setActiveFilters(DEFAULT_STATUS_FILTERS);
-        notifications.success('Review batch discarded');
-      } catch (error) {
-        if (rejectedTurboRun) {
-          updateTurboRunCaches(rejectedTurboRun);
-          setSelectedIds(new Set());
-          notifications.warning(
-            'Ready drafts were discarded, but unfinished items could not be cancelled. Retry Discard batch to finish.',
-          );
-          logger.error(
-            'Discard batch cancellation failed after review items were rejected',
-            error,
-          );
-        } else {
-          notifications.error('Failed to discard review batch');
-          logger.error('Discard batch failed before cancellation', error);
-        }
-      } finally {
-        try {
-          await refreshQueue();
-        } catch (refreshError) {
-          logger.error(
-            'Refresh review queue after discard failed',
-            refreshError,
-          );
-        }
-        setIsActioning(false);
-      }
-    },
-    [getTurboRunsService, notifications, refreshQueue, updateTurboRunCaches],
-  );
-
-  const handleDiscardTurboRun = useCallback(() => {
-    if (!activeTurboRun || !canDiscardTurboRun || isActioning) {
-      return;
-    }
-
-    const reviewableItemIds = (activeTurboRun.items ?? [])
-      .filter((item) => isReadyToReview(item))
-      .map((item) => item.id);
-
-    openConfirm({
-      confirmLabel: 'Discard batch',
-      isError: true,
-      label: 'Discard review batch',
-      message:
-        'Ready drafts will be rejected and unfinished items will be cancelled. Prior review decisions stay unchanged. This action cannot be undone.',
-      onConfirm: () =>
-        executeDiscardTurboRun(activeTurboRun.id, reviewableItemIds),
-    });
-  }, [
-    activeTurboRun,
-    canDiscardTurboRun,
-    executeDiscardTurboRun,
-    isActioning,
-    openConfirm,
-  ]);
-
-  const handleApproveItem = useCallback(
-    async (itemId: string) => {
-      if (!activeTurboRunId) {
-        return;
-      }
-
-      const approvedItem =
-        activeTurboRun?.items?.find((item) => item.id === itemId) ?? null;
-      const remainingItems = visibleItems.filter((item) => item.id !== itemId);
-
-      setIsActioning(true);
-      try {
-        const service = await getTurboRunsService();
-        await service.itemAction(activeTurboRunId, {
-          action: 'approve',
-          itemIds: [itemId],
-        });
-
-        await refreshTurboRun();
-        captureWorkspaceShellApproval({
-          action: 'approve',
-          integrity: 'not_applicable',
-          outcome: 'success',
-        });
-
-        setSelectedIds((prev) => {
-          if (!prev.has(itemId)) {
-            return prev;
-          }
-
-          const next = new Set(prev);
-          next.delete(itemId);
-          return next;
-        });
-
-        if (approvedItem?.postId && !approvedItem.scheduledDate) {
-          setSelectedPostId(approvedItem.postId);
-        }
-
-        const nextItemId = getNextActiveItemId(remainingItems, itemId);
-        setSelectedItemId(nextItemId);
-      } catch (error) {
-        captureWorkspaceShellApproval({
-          action: 'approve',
-          integrity: 'not_applicable',
-          outcome: 'failure',
-        });
-        logger.error('Approve item failed', error);
-      } finally {
-        setIsActioning(false);
-      }
-    },
-    [
-      activeTurboRun,
-      activeTurboRunId,
-      getTurboRunsService,
-      refreshTurboRun,
-      visibleItems,
-      setSelectedPostId,
-    ],
-  );
-
-  const handleRequestChanges = useCallback(
-    async (itemId: string, feedback?: string) => {
-      if (!activeTurboRunId) {
-        return;
-      }
-
-      const remainingItems = visibleItems.filter((item) => item.id !== itemId);
-
-      setIsActioning(true);
-      try {
-        const service = await getTurboRunsService();
-        await service.itemAction(activeTurboRunId, {
-          action: 'request_changes',
-          feedback,
-          itemIds: [itemId],
-        });
-
-        await refreshTurboRun();
-        setSelectedIds((prev) => {
-          if (!prev.has(itemId)) {
-            return prev;
-          }
-
-          const next = new Set(prev);
-          next.delete(itemId);
-          return next;
-        });
-        const nextItemId = getNextActiveItemId(remainingItems, itemId);
-        setSelectedItemId(nextItemId);
-      } catch (error) {
-        logger.error('Request changes failed', error);
-      } finally {
-        setIsActioning(false);
-      }
-    },
-    [activeTurboRunId, getTurboRunsService, refreshTurboRun, visibleItems],
-  );
-
-  const handleAssignItem = useCallback(
-    async (itemId: string, assigneeId: string) => {
-      if (!activeTurboRunId) {
-        return;
-      }
-
-      setIsActioning(true);
-      try {
-        const service = await getTurboRunsService();
-        const turboRun = await service.assignItem(
-          activeTurboRunId,
-          itemId,
-          assigneeId,
-        );
-        updateTurboRunCaches(turboRun);
-      } catch (error) {
-        logger.error('Assign review item failed', error);
-      } finally {
-        setIsActioning(false);
-      }
-    },
-    [activeTurboRunId, getTurboRunsService, updateTurboRunCaches],
-  );
-
-  const handleUnassignItem = useCallback(
-    async (itemId: string) => {
-      if (!activeTurboRunId) {
-        return;
-      }
-
-      setIsActioning(true);
-      try {
-        const service = await getTurboRunsService();
-        const turboRun = await service.unassignItem(activeTurboRunId, itemId);
-        updateTurboRunCaches(turboRun);
-      } catch (error) {
-        logger.error('Unassign review item failed', error);
-      } finally {
-        setIsActioning(false);
-      }
-    },
-    [activeTurboRunId, getTurboRunsService, updateTurboRunCaches],
-  );
-
-  const handleRejectItem = useCallback(
-    async (itemId: string, feedback?: string) => {
-      if (!activeTurboRunId) {
-        return;
-      }
-
-      const remainingItems = visibleItems.filter((item) => item.id !== itemId);
-
-      setIsActioning(true);
-      try {
-        const service = await getTurboRunsService();
-        await service.itemAction(activeTurboRunId, {
-          action: 'reject',
-          feedback,
-          itemIds: [itemId],
-        });
-
-        await refreshTurboRun();
-        captureWorkspaceShellApproval({
-          action: 'reject',
-          integrity: 'not_applicable',
-          outcome: 'success',
-        });
-
-        setSelectedIds((prev) => {
-          if (!prev.has(itemId)) {
-            return prev;
-          }
-
-          const next = new Set(prev);
-          next.delete(itemId);
-          return next;
-        });
-
-        const nextItemId = getNextActiveItemId(remainingItems, itemId);
-        setSelectedItemId(nextItemId);
-      } catch (error) {
-        captureWorkspaceShellApproval({
-          action: 'reject',
-          integrity: 'not_applicable',
-          outcome: 'failure',
-        });
-        logger.error('Reject item failed', error);
-      } finally {
-        setIsActioning(false);
-      }
-    },
-    [activeTurboRunId, getTurboRunsService, refreshTurboRun, visibleItems],
-  );
-
-  const handleTurboRunChange = useCallback((value: string) => {
-    setSelectedTurboRunId(value);
-    setSelectedItemId(null);
-    setSelectedIds(new Set());
-    setActiveFilters(DEFAULT_STATUS_FILTERS);
-  }, []);
+  const canDiscardBatch =
+    batch !== null && batch.status !== TurboRunStatus.CANCELLED;
 
   return {
-    activeFilters,
-    activeItem,
-    activeTurboRun,
-    activeTurboRunError,
-    activeTurboRunId,
-    turboRunList,
-    turboRunsError,
-    canDiscardTurboRun,
+    activePiece,
+    approvals,
+    turboRunId,
+    batches: runs,
+    canDiscardBatch,
+    canRewriteSelection: selectedRunId !== null,
+    error: runsQuery.error ?? approvals.error ?? linkedRunQuery.error,
     filterCounts,
-    hasInvalidTurboRunPayload,
+    filters,
     isActioning,
-    isTurboRunsLoading,
-    isTurboRunLoading,
-    isRefreshing: isTurboRunsFetching || isTurboRunFetching,
-    refreshQueue,
-    selectedIds: visibleSelectedIds,
-    selectedPostId,
-    visibleItems,
-    handleApproveItem,
-    handleAssignItem,
-    handleTurboRunChange,
-    handleBulkAction,
-    handleBulkRewrite,
+    isLinkedPieceMissing:
+      address.piece !== null &&
+      linkedPiece === null &&
+      !isLoading &&
+      linkedRunQuery.error === null &&
+      approvals.error === null,
+    isLoading,
+    isRefreshing: runsQuery.isFetching || linkedRunQuery.isFetching,
     isRewriteStarting,
+    onApprove,
+    onAssign: (piece, assigneeId) =>
+      assignDraft(piece.run.id, piece.id, assigneeId),
+    onBatchChange: (nextRunId) =>
+      changeAddress({ turboRunId: nextRunId, piece: null }),
+    onBulkDecide,
+    onBulkRewrite,
+    onClearSelection: () => setPickedKeys(new Set()),
+    onDecideRequest: (piece, decision) =>
+      approvals.onDecide(piece.request, decision, () => moveOn(piece)),
+    onDiscardBatch: () => {
+      if (batch && canDiscardBatch && !isActioning) {
+        confirmDiscard(batch, () =>
+          changeAddress({ turboRunId: null, piece: null }),
+        );
+      }
+    },
+    onFilterChange: (nextFilters) =>
+      changeAddress({ filters: nextFilters, piece: null }),
+    // From the cards, Back returns to them.
+    onOpenPiece: (piece) =>
+      changeAddress({ piece: toPieceRef(piece), view: 'one' }, view === 'all'),
+    onRefuse,
+    onRequestChanges,
+    onRequestSettled: moveOn,
+    onSelectAll: () =>
+      setPickedKeys(new Set(selectablePieces.map(getPieceKey))),
+    onToggleSelect: (piece) => {
+      const next = new Set(selectedKeys);
+      if (!next.delete(getPieceKey(piece))) next.add(getPieceKey(piece));
+      setPickedKeys(next);
+    },
+    onUnassign: (piece) => assignDraft(piece.run.id, piece.id, null),
+    onViewChange: (nextView) => changeAddress({ piece: null, view: nextView }),
+    pieces,
+    refresh,
     rewriteProgress,
     rewritingIds,
-    handleDiscardTurboRun,
-    handleFilterChange,
-    handleRequestChanges,
-    handleRejectItem,
-    handleSelectItem,
-    handleToggleSelect,
-    handleUnassignItem,
+    selectableCount: selectablePieces.length,
+    selectedKeys,
+    selectedPostId,
     setSelectedPostId,
+    view,
   };
 }

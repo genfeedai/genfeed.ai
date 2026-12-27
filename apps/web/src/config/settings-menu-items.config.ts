@@ -4,29 +4,35 @@ import {
   Bell,
   Blocks,
   BookText,
-  Bot,
   Brain,
   BriefcaseBusiness,
   Cable,
   CalendarDays,
-  ChartColumnIncreasing,
   CircleCheck,
   CircleQuestionMark,
+  Cog,
   Coins,
   Copy,
   Cpu,
   CreditCard,
+  FlaskConical,
   Folder,
+  Gauge,
   Grip,
   HandHeart,
+  History,
   IdCard,
   Key,
   Link,
+  ListChecks,
   LockKeyhole,
   type LucideIcon,
+  NotebookText,
   Palette,
   PlugZap,
+  ReceiptText,
   Settings,
+  SlidersHorizontal,
   Smile,
   User,
   Users,
@@ -61,9 +67,11 @@ export interface BuildSettingsMenuItemsParams {
  * Menu grouping rules (keep meaningful headers per scope):
  * - Never add a top-level "Settings" shell label — the route/scope already says that.
  * - Org: Organization (who/what) · AI (models, agent policies, memory) ·
- *   Connections (agents, providers, keys, webhooks) · Billing (money).
- * - Brand: Brand (public + identity) · Channels (accounts and how they
- *   publish) · Agent · Usage (cost attribution)
+ *   Connections (agents, providers, keys, webhooks) · Billing (money) ·
+ *   Usage (what the credits went to).
+ * - Brand: Brand (public + identity + content rules) · Channels (accounts and
+ *   how they publish) · Agent · Usage.
+ * - Every page has its own entry: a page never holds a second row of tabs.
  * - Personal: Account (Personal, Notifications, Chat, Progress, Help, and
  *   Desktop in the Desktop app).
  *
@@ -237,10 +245,22 @@ function buildOrganizationMenuItems(
         ]
       : []),
     {
-      group: 'Billing',
+      group: 'Usage',
       pageId: 'organization/usage',
-      label: 'Usage',
-      outline: ChartColumnIncreasing,
+      label: 'Overview',
+      outline: Gauge,
+    },
+    {
+      group: 'Usage',
+      pageId: 'organization/usage/generations',
+      label: 'Generations',
+      outline: FlaskConical,
+    },
+    {
+      group: 'Usage',
+      pageId: 'organization/usage/workflow-runs',
+      label: 'Workflow runs',
+      outline: History,
     },
   ];
 }
@@ -264,6 +284,12 @@ function buildBrandMenuItems(): SettingsMenuItem[] {
       pageId: 'brand/brand-kit',
       label: 'Brand Kit',
       outline: Palette,
+    },
+    {
+      group: 'Brand',
+      pageId: 'brand/content-rules',
+      label: 'Content rules',
+      outline: ListChecks,
     },
     {
       group: 'Brand',
@@ -292,8 +318,26 @@ function buildBrandMenuItems(): SettingsMenuItem[] {
     {
       group: 'Agent',
       pageId: 'brand/agent',
-      label: 'Agent settings',
-      outline: Bot,
+      label: 'Defaults',
+      outline: SlidersHorizontal,
+    },
+    {
+      group: 'Agent',
+      pageId: 'brand/agent/context',
+      label: 'Context',
+      outline: NotebookText,
+    },
+    {
+      group: 'Agent',
+      pageId: 'brand/agent/learning',
+      label: 'Learning',
+      outline: Cog,
+    },
+    {
+      group: 'Agent',
+      pageId: 'brand/agent/receipts',
+      label: 'Receipts',
+      outline: ReceiptText,
     },
     {
       group: 'Agent',
@@ -304,8 +348,20 @@ function buildBrandMenuItems(): SettingsMenuItem[] {
     {
       group: 'Usage',
       pageId: 'brand/usage',
-      label: 'Usage',
-      outline: ChartColumnIncreasing,
+      label: 'Overview',
+      outline: Gauge,
+    },
+    {
+      group: 'Usage',
+      pageId: 'brand/usage/generations',
+      label: 'Generations',
+      outline: FlaskConical,
+    },
+    {
+      group: 'Usage',
+      pageId: 'brand/usage/workflow-runs',
+      label: 'Workflow runs',
+      outline: History,
     },
   ];
 }

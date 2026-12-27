@@ -5,6 +5,7 @@ import type {
   IPublicBrandReach,
 } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
+import { runHandledRawSql } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -212,14 +213,19 @@ export class BrandReachService {
     isPublic: boolean;
     organizationId: string;
   }): Promise<IPublicBrandReach> {
-    // sql-risk-audit: ignore raw-sql-review -- Filtered by brandId and organizationId on the (brandId, date) index; one brand's snapshots only, and the public route caches the answer for 30 minutes. Verified against PostgreSQL in public-brand-reach.postgres.spec.ts.
-    const [rows, followersRows] = await Promise.all([
-      this.prisma.$queryRaw<PublicBrandReachRow[]>(brandReachSql(options)),
-      // sql-risk-audit: ignore raw-sql-review -- Same brandId and organizationId filter, on the (brandId, isDeleted, date) index of account_analytics_snapshots; one row per connected account.
-      this.prisma.$queryRaw<PublicBrandFollowersRow[]>(
-        publicBrandFollowersSql(options),
-      ),
-    ]);
+    // Every caller passes a brand it checked, and the SQL reads only that one.
+    const [rows, followersRows] = await runHandledRawSql(
+      'checked-records',
+      () =>
+        Promise.all([
+          // sql-risk-audit: ignore raw-sql-review -- Filtered by brandId and organizationId on the (brandId, date) index; one brand's snapshots only, and the public route caches the answer for 30 minutes. Verified against PostgreSQL in public-brand-reach.postgres.spec.ts.
+          this.prisma.$queryRaw<PublicBrandReachRow[]>(brandReachSql(options)),
+          // sql-risk-audit: ignore raw-sql-review -- Same brandId and organizationId filter, on the (brandId, isDeleted, date) index of account_analytics_snapshots; one row per connected account.
+          this.prisma.$queryRaw<PublicBrandFollowersRow[]>(
+            publicBrandFollowersSql(options),
+          ),
+        ]),
+    );
     return toPublicBrandReach(rows[0], followersRows[0]);
   }
 

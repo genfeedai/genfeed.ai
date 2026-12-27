@@ -1,26 +1,7 @@
 import type { ICostReportDailyTotals } from '@genfeedai/contracts/interfaces/billing';
 
-const FORMULA_PREFIX_PATTERN = /^\s*[=+@-]/;
-
 export function usageModelLabel(model: string | null): string {
   return model?.split('/').filter(Boolean).at(-1) || '—';
-}
-
-export function buildUsageRowsCsv(rows: (string | number)[][]): string {
-  return rows
-    .map((row) =>
-      row
-        .map((value) => {
-          const text = String(value);
-          const safe =
-            typeof value === 'string' && FORMULA_PREFIX_PATTERN.test(text)
-              ? `'${text}`
-              : text;
-          return `"${safe.replaceAll('"', '""')}"`;
-        })
-        .join(','),
-    )
-    .join('\r\n');
 }
 
 /** Share of a period's usage, to one decimal; zero when nothing was used. */

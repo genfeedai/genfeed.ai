@@ -148,8 +148,19 @@ describe('catalog workflow: micro-drama-season', () => {
     );
     const clipPrompt = calls.get('episode-2-shot-3-clip')?.inputs.prompt;
     expect(clipPrompt).toContain('<episode-2-shot-3-text>');
-    expect(clipPrompt).toContain('<cast-text>');
     expect(clipPrompt).toContain('Dialogue is in English.');
+  });
+
+  it('gives a shot only its own characters, never the whole cast', async () => {
+    const { calls, ran } = await runSeason({ premise: PREMISE });
+
+    expect(calls.get('episode-2-shot-3-text')?.inputs.prompt).toContain(
+      '<cast-text>',
+    );
+    for (const { inputs, node } of [...ran('imageGen'), ...ran('videoGen')]) {
+      if (!node.id.includes('-shot-')) continue;
+      expect(inputs.prompt, node.id).not.toContain('<cast-text>');
+    }
   });
 
   it('starts each clip from a frame drawn with the shared cast and location', async () => {
