@@ -204,6 +204,7 @@ describe('QueueMetricsService', () => {
       capturedAt: '2026-08-12T00:00:00.000Z',
       delayed: 6,
       failed: 5,
+      failedEvents: 1,
       oldestWaitingAgeSeconds: 90,
       queueName: 'workflow-execution',
       stalledEvents: 1,

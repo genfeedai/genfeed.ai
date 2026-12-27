@@ -329,7 +329,7 @@ describe('QueueHealthMonitorService', () => {
     await service.processSnapshots(
       [
         snapshot('workflow-execution', {
-          failed: 26,
+          failedEvents: 26,
           oldestWaitingAgeSeconds: 901,
           waiting: 101,
         }),

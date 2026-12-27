@@ -161,6 +161,7 @@ export class QueueHealthMonitorService {
         capturedAt: snapshot.capturedAt,
         delayed: snapshot.delayed,
         failed: snapshot.failed,
+        failedEvents: snapshot.failedEvents,
         oldestWaitingAgeSeconds: snapshot.oldestWaitingAgeSeconds,
         queueName: snapshot.queueName,
         stalledEvents: snapshot.stalledEvents,
