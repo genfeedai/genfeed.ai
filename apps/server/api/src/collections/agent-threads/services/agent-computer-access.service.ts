@@ -1,13 +1,12 @@
+import { findActorApiKey } from '@api/authorization/brand-access/actor-api-key.util';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import { isDesktopSessionKey } from '@api/authorization/brand-access/mcp-session-brand-view.util';
 import type { AgentMember } from '@api/collections/agent-threads/interfaces/agent-device.interface';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { AgentThreadStatus, MemberRole } from '@genfeedai/contracts';
-import {
-  AGENT_DEVICE_ONLINE_MS,
-  DESKTOP_SESSION_API_KEY_KIND,
-} from '@genfeedai/contracts/constants';
+import { AGENT_DEVICE_ONLINE_MS } from '@genfeedai/contracts/constants';
 import type { Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable } from '@nestjs/common';
@@ -51,19 +50,20 @@ export class AgentComputerAccessService {
     apiKeyId: string | null | undefined,
   ): Promise<Prisma.AgentThreadWhereInput | null> {
     if (!apiKeyId) return null;
-    const key = await this.prisma.apiKey.findFirst({
-      where: {
-        id: apiKeyId,
-        organizationId,
-        userId,
-        isRevoked: false,
-        expiresAt: { gt: new Date() },
-        metadata: { path: ['kind'], equals: DESKTOP_SESSION_API_KEY_KIND },
-        scopes: { hasSome: [...API_KEY_CONTENT_GENERATION_SCOPES] },
-      },
-      select: { scopes: true },
+    const key = await findActorApiKey(this.prisma, {
+      apiKeyId,
+      organizationId,
+      userId,
     });
-    if (!key || !(await this.hasSession(userId, { desktopApiKeyId: apiKeyId })))
+    if (
+      !key?.expiresAt ||
+      !isDesktopSessionKey(key.metadata) ||
+      !API_KEY_CONTENT_GENERATION_SCOPES.some((scope) =>
+        key.scopes.includes(scope),
+      )
+    )
+      return null;
+    if (!(await this.hasSession(userId, { desktopApiKeyId: apiKeyId })))
       return null;
     try {
       const { role, where } = await this.brands.resolve({

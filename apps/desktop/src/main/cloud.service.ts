@@ -4,6 +4,7 @@ import {
   type AgentExternalRuntimeKey,
   isAgentExternalRuntimeKey,
 } from '@genfeedai/contracts/constants/agent-external-runtime.constant';
+import { MCP_ORGANIZATION_HEADER } from '@genfeedai/contracts/constants/api-key-presets.constant';
 import type { ModelChoices } from '@genfeedai/contracts/constants/generation-choices.constant';
 import type {
   IDesktopAgent,
@@ -170,6 +171,7 @@ type AgentThreadResponse = {
 
 const CLOUD_REQUEST_TIMEOUT_MS = 30_000;
 const THREAD_HISTORY_LIMIT = 50;
+export const DESKTOP_SESSION_REQUIRED_MESSAGE = 'Desktop session is required';
 
 /** The API answered with an error status. */
 async function readErrorCode(response: Response): Promise<string | null> {
@@ -206,7 +208,7 @@ export class DesktopCloudService implements IDesktopDataService {
 
   private requireSession(session: IDesktopSession | null): IDesktopSession {
     if (!session) {
-      throw new Error('Desktop session is required');
+      throw new Error(DESKTOP_SESSION_REQUIRED_MESSAGE);
     }
 
     return session;
@@ -311,6 +313,8 @@ export class DesktopCloudService implements IDesktopDataService {
   async createAgentThread(input: {
     brandId: string | null;
     modelChoices?: ModelChoices;
+    /** Where to create it; omitted, the organization the member works in. */
+    organizationId?: string | null;
     runtimeKey: AgentExternalRuntimeKey;
     source: string;
     title: string;
@@ -324,6 +328,9 @@ export class DesktopCloudService implements IDesktopDataService {
           source: input.source,
           title: input.title,
         }),
+        ...(input.organizationId
+          ? { headers: { [MCP_ORGANIZATION_HEADER]: input.organizationId } }
+          : {}),
         method: 'POST',
       }),
     );

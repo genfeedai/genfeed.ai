@@ -91,6 +91,10 @@ import { VideosUpscaleController } from '@api/collections/videos/controllers/tra
 import { VideosUpscaleQuoteController } from '@api/collections/videos/controllers/transformations/upscale/videos-upscale-quote.controller';
 import { VideosUploadController } from '@api/collections/videos/controllers/upload/videos-upload.controller';
 import { VideosController } from '@api/collections/videos/controllers/videos.controller';
+import { VoicesController } from '@api/collections/voices/controllers/voices.controller';
+import { VoicesAccountController } from '@api/collections/voices/controllers/voices-account.controller';
+import { VoicesCatalogController } from '@api/collections/voices/controllers/voices-catalog.controller';
+import { VoicesOperationsController } from '@api/collections/voices/controllers/voices-operations.controller';
 import { CostReportingController } from '@api/endpoints/cost-reporting/cost-reporting.controller';
 import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
 import { AdsGatewayController } from '@api/services/ads-gateway/ads-gateway.controller';
@@ -127,6 +131,7 @@ import { TwitterController } from '@api/services/integrations/twitter/controller
 import { WordpressController } from '@api/services/integrations/wordpress/controllers/wordpress.controller';
 import { XAdsController } from '@api/services/integrations/x-ads/controllers/x-ads.controller';
 import { YoutubeController } from '@api/services/integrations/youtube/controllers/youtube.controller';
+import { MetaAdsOptimizationController } from '@api/services/integrations/meta-ads/controllers/meta-ads-optimization.controller';
 import { MemberRole } from '@genfeedai/contracts';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { Type } from '@nestjs/common';
@@ -239,6 +244,9 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [ContentEngineController, 'getPlan'],
   [MetaAdsBulkController, 'listJobs'],
   [MetaAdsBulkController, 'getJobStatus'],
+  [MetaAdsOptimizationController, 'listRecommendations'],
+  [MetaAdsOptimizationController, 'getConfig'],
+  [MetaAdsOptimizationController, 'listAuditLogs'],
 ];
 
 const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
@@ -313,6 +321,18 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [IngredientsController, 'getBatch'],
   [IngredientsController, 'update'],
   [IngredientsController, 'cancelGeneration'],
+  [VoicesController, 'findAll'],
+  [VoicesController, 'findClonedVoices'],
+  [VoicesController, 'deleteClonedVoice'],
+  [VoicesCatalogController, 'findCatalog'],
+  [VoicesCatalogController, 'patchCatalogVoice'],
+  [VoicesCatalogController, 'importCatalogVoices'],
+  [VoicesAccountController, 'findAccountVoices'],
+  [VoicesAccountController, 'importAccountVoice'],
+  [VoicesAccountController, 'unlinkImportedVoice'],
+  [VoicesOperationsController, 'generate'],
+  [VoicesOperationsController, 'quoteSpeech'],
+  [VoicesOperationsController, 'cloneVoice'],
   [AvatarVideoController, 'quoteAvatarVideo'],
   [AvatarVideoController, 'readAvatarSpeech'],
   [AvatarVideoController, 'createAvatarVideo'],

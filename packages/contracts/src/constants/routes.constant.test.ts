@@ -362,21 +362,13 @@ describe('routes.constant', () => {
     ).toBe('/acme/coffee/settings/links');
   });
 
-  it('keeps posting sets and RSS sources on the brand path', () => {
+  it('keeps posting sets on the brand path', () => {
     expect(
       createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.POSTING_SETS),
     ).toBe('/acme/coffee/settings/posting-sets');
     expect(
-      createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.RSS_SOURCES),
-    ).toBe('/acme/coffee/settings/rss-sources');
-    for (const route of [
-      APP_ROUTES.SETTINGS.POSTING_SETS,
-      APP_ROUTES.SETTINGS.RSS_SOURCES,
-    ]) {
-      expect(createOrganizationAppRoute('acme', route)).toBe(
-        createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.PUBLISHING),
-      );
-    }
+      createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.POSTING_SETS),
+    ).toBe(createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.PUBLISHING));
   });
 
   it('keeps brand publishing and brand kit on the brand path', () => {
