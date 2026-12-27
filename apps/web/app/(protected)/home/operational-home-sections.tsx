@@ -39,7 +39,6 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useMemo } from 'react';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
 import AccountCell from '@/features/brands/components/integrations/AccountCell';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import type {
   OperationalHomeSectionsProps,
   PublishingSurfaceProps,
@@ -56,6 +55,7 @@ import {
   badgeVariantForTone,
   releaseStatusBadge,
 } from '@/features/posts/shared/release-status.helpers';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { useIsSuperAdmin } from '@/hooks/auth/use-is-super-admin/use-is-super-admin';
 import { useOverviewBootstrap } from '@/hooks/data/overview/use-overview-bootstrap';
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';
@@ -330,7 +330,7 @@ function CredentialHealthSurface({
 }) {
   const translate = useTranslations('common');
   const translateSocial = useTranslations('pages.brandSocialMedia');
-  const accountsHref = useConnectorsModalHref()('socials');
+  const accountsHref = useSettingsModalHref()('brand/accounts');
 
   return (
     <WorkspaceSurface

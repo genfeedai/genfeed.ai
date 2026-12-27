@@ -33,7 +33,7 @@ import { PlugZap, Send } from 'lucide-react';
 import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import type { NewsletterDeliveryCardProps } from '@/props/edit/long-form-delivery.props';
 import ExternalUrlField from '../long-form-delivery/external-url-field';
 import LongFormDeliveryHistory from '../long-form-delivery/long-form-delivery-history';
@@ -58,7 +58,7 @@ export default function NewsletterDeliveryCard({
 }: NewsletterDeliveryCardProps) {
   const translate = useTranslations('common.longFormDelivery');
   const { credentials } = useBrand();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const notificationsService = useMemo(
     () => NotificationsService.getInstance(),
     [],
@@ -251,7 +251,7 @@ export default function NewsletterDeliveryCard({
             variant={ButtonVariant.SECONDARY}
             withWrapper={false}
           >
-            <NextLink href={connectorsHref('socials')}>
+            <NextLink href={settingsModalHref('brand/accounts')}>
               <PlugZap className="size-4" />
               {translate('connectAccounts')}
             </NextLink>

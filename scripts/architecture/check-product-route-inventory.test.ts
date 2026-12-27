@@ -286,11 +286,12 @@ describe('runCheckProductRouteInventory', () => {
     // A chat app's private link opens its own consent page (/oauth/chat, #8198).
     // The start page gained Library, Calendar and Analytics examples (#14428).
     // Ads gained Creatives and Overview, per brand and per organization (#13403).
+    // The brand readiness page left: Accounts in the settings window replaced it.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 31,
       issues: [],
-      protectedPageCount: 252,
-      protectedRouteCount: 281,
+      protectedPageCount: 251,
+      protectedRouteCount: 280,
       publicRouteCount: 165,
       websitePublicRouteCount: 134,
     });

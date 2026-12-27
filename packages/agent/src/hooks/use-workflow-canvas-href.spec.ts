@@ -38,7 +38,7 @@ describe('useWorkflowCanvasHref', () => {
 
   it('closes the other modals and keeps the rest of the query', () => {
     location.search =
-      'view=all&result=video:v1&settings=models&connectors=open&workflow-canvas=old';
+      'view=all&result=video:v1&settings=models&workflow-canvas=old';
 
     const url = new URL(
       resolve('/automation/workflows/wf-1'),

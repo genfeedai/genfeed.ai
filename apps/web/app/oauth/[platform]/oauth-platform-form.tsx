@@ -4,7 +4,7 @@ import { clearClientProtectedBootstrapCache } from '@contexts/providers/protecte
 import { ButtonVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type { ICredential } from '@genfeedai/contracts/interfaces';
 import type { ConnectionAccount } from '@genfeedai/props/ui/feedback/connection-success.props';
@@ -49,7 +49,7 @@ import { useOAuthCallbackLocation } from './use-oauth-callback-location';
 
 const OAUTH1_PLATFORMS = ['x-ads'];
 
-const DEFAULT_RETURN_PATH = getConnectorsLandingPath('api-keys');
+const DEFAULT_RETURN_PATH = getSettingsLandingPath('organization/api-keys');
 
 /** Each platform with an ambiguous connection lists its own candidates. */
 function AccountSelector({

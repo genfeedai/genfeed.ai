@@ -95,21 +95,5 @@
     "updateFailed": "Impossible de mettre à jour la source RSS.",
     "searchSources": "Rechercher des sources",
     "noMatchingSources": "Aucune source ne correspond à votre recherche."
-  },
-  "readiness": {
-    "title": "Disponibilité",
-    "accountColumn": "Compte",
-    "stateColumn": "État",
-    "nextStepColumn": "Prochaine étape",
-    "unavailable": "Indisponible",
-    "checking": "Vérification",
-    "unknown": "Inconnu",
-    "couldNotBeLoaded": "Impossible de charger la disponibilité. Actualise la page pour réessayer.",
-    "readyToPublish": "Prêt à publier.",
-    "copyDiagnostics": "Copier le diagnostic",
-    "invalidBrandId": "ID de marque invalide.",
-    "brandNotFound": "Marque introuvable.",
-    "noConnectedAccounts": "Aucun compte connecté",
-    "noConnectedAccountsDescription": "Connecte un compte dans Socials pour voir s’il peut publier."
   }
 }

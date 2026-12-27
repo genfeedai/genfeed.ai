@@ -95,21 +95,5 @@
     "updateFailed": "Could not update the RSS source.",
     "searchSources": "Search sources",
     "noMatchingSources": "No sources match your search."
-  },
-  "readiness": {
-    "title": "Readiness",
-    "accountColumn": "Account",
-    "stateColumn": "State",
-    "nextStepColumn": "Next step",
-    "unavailable": "Unavailable",
-    "checking": "Checking",
-    "unknown": "Unknown",
-    "couldNotBeLoaded": "Readiness could not be loaded. Refresh this page to retry.",
-    "readyToPublish": "Ready to publish.",
-    "copyDiagnostics": "Copy diagnostics",
-    "invalidBrandId": "Invalid brand ID.",
-    "brandNotFound": "Brand not found.",
-    "noConnectedAccounts": "No connected accounts",
-    "noConnectedAccountsDescription": "Connect an account in Socials to see whether it can publish."
   }
 }

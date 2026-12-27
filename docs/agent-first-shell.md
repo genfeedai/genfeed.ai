@@ -45,7 +45,7 @@ and in the phone drawer. There is no app rail and no app switcher.
 - Search lists the sidebar's pages as "Go to …" at every width, whether the
   phone drawer is open or closed.
 - The account, by name, sits at the foot, with Settings beside it. Its menu holds
-  Connectors, the Mac app, and Admin for superadmins.
+  the Mac app, and Admin for superadmins.
 - Back, the pages and More are the same row. One row is highlighted at a time: in
   the Library an open folder, otherwise its page.
 - Notifications and Chat keep their places in the top bar while the side panel

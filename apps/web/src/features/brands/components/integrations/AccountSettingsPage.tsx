@@ -92,7 +92,7 @@ function AccountSettingsSections({
 }
 
 /**
- * One connected account as a page inside the Connectors modal, opened from
+ * One connected account as a page inside the Settings modal, opened from
  * its row. The header holds the account, its status and its actions: Reconnect
  * is a visible button only when the account needs it, otherwise it sits in the
  * menu with Disconnect. Disconnect asks once, under the header, never in a
