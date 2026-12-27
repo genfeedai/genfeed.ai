@@ -362,7 +362,7 @@ describe('AccountsTable', () => {
     ['its checks have not come back', undefined],
     [
       'a check is unknown',
-      buildContext({ quotaStatus: 'unknown', state: 'connected_only' }),
+      buildContext({ quotaStatus: 'unknown', state: 'unknown' }),
     ],
   ])('flags an X account with no access to DMs while %s', (_case, context) => {
     renderTable({
