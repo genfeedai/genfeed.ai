@@ -17,6 +17,7 @@ import type {
 import AppTable from '@ui/display/table/Table';
 import TableDateCell from '@ui/display/table/TableDateCell';
 import Pagination from '@ui/navigation/pagination/Pagination';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import { formatUsageCredits } from '@/features/settings/cost-usage/usage-credits.util';
@@ -85,25 +86,30 @@ export default function WorkflowRunsTable({
 
   // On a phone the wide columns fold under the workflow's name, and the
   // credits under the status, so nothing needs sideways scrolling.
+  // The first column carries the row's link, so it is one a phone shows.
   const columns: TableColumn<ICostReportWorkflowRun>[] = [
-    {
-      className: WIDE_COLUMN,
-      header: translate('tables.headers.when'),
-      key: 'createdAt',
-      render: (run) => <TableDateCell value={run.createdAt} />,
-    },
     {
       className: 'md:min-w-44',
       header: translate('runs.headers.workflow'),
       key: 'workflowLabel',
       render: (run) => <span className="font-medium">{workflowName(run)}</span>,
       subtext: (run) => (
-        <span className="md:hidden">
-          <TableDateCell value={run.createdAt} />
-          {isBrandShown ? ` · ${brandName(run)}` : null}
-          {` · ${starter(run)}`}
-        </span>
+        <MetaLine
+          as="span"
+          className="md:hidden"
+          items={[
+            <TableDateCell key="when" value={run.createdAt} />,
+            isBrandShown && brandName(run),
+            starter(run),
+          ]}
+        />
       ),
+    },
+    {
+      className: WIDE_COLUMN,
+      header: translate('tables.headers.when'),
+      key: 'createdAt',
+      render: (run) => <TableDateCell value={run.createdAt} />,
     },
     ...(isBrandShown
       ? [

@@ -236,7 +236,9 @@ describe('UsagePages', () => {
     await user.click(
       await screen.findByRole('menuitem', { name: /^Date range/ }),
     );
-    await user.click(await screen.findByText('Last 7 days'));
+    await user.click(
+      await screen.findByRole('menuitemradio', { name: 'Last 7 days' }),
+    );
 
     mockUseQuery.mockClear();
     rerender(<UsagePages subpage="workflow-runs" />);

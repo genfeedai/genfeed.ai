@@ -6,17 +6,25 @@ import {
   SocialReplyCampaignRecipientStatus,
   SocialReplyCampaignStatus,
 } from '@genfeedai/contracts';
-import { ApiProperty } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import {
+  ApiProperty,
+  IntersectionType,
+  OmitType,
+  PickType,
+} from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsEnum,
+  IsHash,
   IsIn,
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -28,7 +36,7 @@ import {
  * per tick, so a larger set is a scheduling problem, not a payload problem —
  * split it into several campaigns instead of raising this.
  */
-const MAX_CAMPAIGN_RECIPIENTS = 500;
+export const MAX_CAMPAIGN_RECIPIENTS = 500;
 
 export class SocialReplyCampaignCreateDto {
   @ApiProperty({ maxLength: 120, minLength: 1 })
@@ -102,6 +110,37 @@ export class SocialReplyCampaignCreateDto {
   minDelaySeconds?: number;
 }
 
+export class ReplyAudienceChoiceDto extends PickType(
+  SocialReplyCampaignCreateDto,
+  ['platform'],
+) {
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsEntityId()
+  brandId?: string;
+
+  @ApiProperty({ enum: [SocialMessageType.REPLY, SocialMessageType.DM] })
+  @IsIn([SocialMessageType.REPLY, SocialMessageType.DM])
+  messageType!: SocialMessageType.DM | SocialMessageType.REPLY;
+}
+
+export class ConfirmedReplyCampaignDto extends IntersectionType(
+  OmitType(SocialReplyCampaignCreateDto, [
+    'conversationIds',
+    'platform',
+    'messageType',
+  ]),
+  ReplyAudienceChoiceDto,
+) {
+  @ApiProperty()
+  @IsHash('sha256')
+  audienceToken!: string;
+
+  @ApiProperty()
+  @IsUUID('4')
+  requestId!: string;
+}
+
 export class SocialReplyCampaignUpdateDto {
   @ApiProperty({ maxLength: 120, minLength: 1, required: false })
   @IsOptional()
@@ -164,6 +203,12 @@ export class SocialReplyCampaignStatusDto {
 }
 
 export class SocialReplyCampaignQueryDto extends BaseQueryDto {
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  allBrands?: boolean;
+
   @ApiProperty({ enum: SocialInboxPlatform, required: false })
   @IsOptional()
   @IsEnum(SocialInboxPlatform)

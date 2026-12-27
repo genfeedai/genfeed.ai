@@ -34,7 +34,7 @@ import { traced } from '@libs/tracing/traced';
 /** Runs whose ledgers are read together, so a large export stays bounded. */
 const ACCOUNTING_BATCH_SIZE = 250;
 
-export interface WorkflowRunsScope {
+interface WorkflowRunsScope {
   brandId?: string;
   organizationId: string;
   range: CostReportRange;
@@ -192,7 +192,7 @@ function resolveStarter(row: WorkflowRunRow): CostReportRunStarter {
 }
 
 /** What a run is known to have cost, without ever turning a gap into zero. */
-export function resolveRunCredits(
+function resolveRunCredits(
   status: string,
   accounting: WorkflowAccounting | null,
 ): { credits: number | null; creditState: CostReportRunCreditState } {

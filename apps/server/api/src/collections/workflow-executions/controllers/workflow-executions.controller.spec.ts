@@ -265,6 +265,7 @@ describe('WorkflowExecutionsController', () => {
     expect(mockService.getCustomerSummary).toHaveBeenCalledWith(
       organizationId,
       query,
+      'user-123',
       new Date(query.dayStart),
       new Date(query.dayEnd),
     );

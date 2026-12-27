@@ -8,6 +8,8 @@ import { useCallback, useMemo } from 'react';
 import { createWorkspaceLocalStorageCache } from '@/lib/device-stores/device-store-scope';
 
 export interface TopPostData {
+  rank?: number;
+  matchCount?: number;
   postId: string;
   credentialId?: string;
   contentPostId?: string;
@@ -36,6 +38,8 @@ export interface TopPostData {
 }
 
 export interface UseTopPostsOptions {
+  page?: number;
+  query?: string;
   postId?: string;
   limit?: number;
   metric?:
@@ -72,6 +76,8 @@ interface TopPostsRead {
 export function useTopPosts(options: UseTopPostsOptions = {}) {
   const {
     limit = 10,
+    page,
+    query: search,
     postId,
     metric = AnalyticsMetric.VIEWS,
     brandId,
@@ -99,6 +105,8 @@ export function useTopPosts(options: UseTopPostsOptions = {}) {
     postId ?? 'all',
     startDateKey ?? 'none',
     endDateKey ?? 'none',
+    page,
+    search,
   );
 
   const query = useAuthedQuery({
@@ -109,6 +117,8 @@ export function useTopPosts(options: UseTopPostsOptions = {}) {
           ((await service.getTopContent({
             endDate: endDateKey ?? undefined,
             limit,
+            ...(page && { page }),
+            ...(search && { search }),
             metric,
             startDate: startDateKey ?? undefined,
             ...(brandId && { brandId }),
@@ -148,6 +158,8 @@ export function useTopPosts(options: UseTopPostsOptions = {}) {
       source ?? null,
       credentialId ?? null,
       postId ?? null,
+      page ?? null,
+      search ?? null,
     ],
     refreshKey: refreshTrigger,
     service: (token: string) => AnalyticsService.getInstance(token),

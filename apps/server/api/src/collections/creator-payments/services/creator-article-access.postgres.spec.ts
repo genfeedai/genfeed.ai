@@ -351,6 +351,19 @@ describe.skipIf(!connectionString)(
       ).toMatchObject({ content: FULL_BODY, reason: 'unlocked' });
     });
 
+    it('opens the article for the reader who unlocked it, not for a colleague', async () => {
+      const articleId = await publishArticle({
+        accessLevel: 'paid',
+        unlockPriceCredits: 25,
+      });
+      await asReader(() => access.unlock(readerContext(), articleId));
+
+      const colleague = { ...readerContext(), userId: `colleague-${suffix}` };
+      expect(
+        await asReader(() => access.getAccess(colleague, articleId)),
+      ).toMatchObject({ content: null, hasAccess: false, reason: null });
+    });
+
     it('charges one workspace when the reader unlocks from two at once', async () => {
       const articleId = await publishArticle({
         accessLevel: 'paid',

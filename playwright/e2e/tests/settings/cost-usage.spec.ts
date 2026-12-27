@@ -167,7 +167,7 @@ test('pages workflow runs and opens the one that is clicked', async ({
   );
 });
 
-test('shows what a workflow run cost without scrolling sideways on a phone', async ({
+test('shows what a workflow run cost without scrolling sideways on a phone, and opens it', async ({
   authenticatedPage,
 }) => {
   await authenticatedPage.setViewportSize({ height: 844, width: 390 });
@@ -181,8 +181,16 @@ test('shows what a workflow run cost without scrolling sideways on a phone', asy
     .getByText('296 GEN')
     .filter({ visible: true })
     .first();
-  await amount.scrollIntoViewIfNeeded();
   const box = await amount.boundingBox();
   expect(box).not.toBeNull();
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(374);
+
+  await authenticatedPage
+    .getByRole('table', { name: 'Workflow runs' })
+    .getByRole('link')
+    .first()
+    .click();
+  await expect(authenticatedPage).toHaveURL(
+    /\/test-org\/brand-1\/automation\/runs\/run-0$/,
+  );
 });
