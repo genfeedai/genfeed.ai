@@ -89,6 +89,10 @@ import { VideosUpscaleController } from '@api/collections/videos/controllers/tra
 import { VideosUpscaleQuoteController } from '@api/collections/videos/controllers/transformations/upscale/videos-upscale-quote.controller';
 import { VideosUploadController } from '@api/collections/videos/controllers/upload/videos-upload.controller';
 import { VideosController } from '@api/collections/videos/controllers/videos.controller';
+import { VoicesController } from '@api/collections/voices/controllers/voices.controller';
+import { VoicesAccountController } from '@api/collections/voices/controllers/voices-account.controller';
+import { VoicesCatalogController } from '@api/collections/voices/controllers/voices-catalog.controller';
+import { VoicesOperationsController } from '@api/collections/voices/controllers/voices-operations.controller';
 import { CostReportingController } from '@api/endpoints/cost-reporting/cost-reporting.controller';
 import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
 import { AdsGatewayController } from '@api/services/ads-gateway/ads-gateway.controller';
@@ -284,6 +288,18 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [IngredientsController, 'getBatch'],
   [IngredientsController, 'update'],
   [IngredientsController, 'cancelGeneration'],
+  [VoicesController, 'findAll'],
+  [VoicesController, 'findClonedVoices'],
+  [VoicesController, 'deleteClonedVoice'],
+  [VoicesCatalogController, 'findCatalog'],
+  [VoicesCatalogController, 'patchCatalogVoice'],
+  [VoicesCatalogController, 'importCatalogVoices'],
+  [VoicesAccountController, 'findAccountVoices'],
+  [VoicesAccountController, 'importAccountVoice'],
+  [VoicesAccountController, 'unlinkImportedVoice'],
+  [VoicesOperationsController, 'generate'],
+  [VoicesOperationsController, 'quoteSpeech'],
+  [VoicesOperationsController, 'cloneVoice'],
   [AvatarVideoController, 'quoteAvatarVideo'],
   [AvatarVideoController, 'readAvatarSpeech'],
   [AvatarVideoController, 'createAvatarVideo'],
