@@ -9,7 +9,10 @@ import type {
 import { TurboRunCreationService } from '@api/services/turbo-run/turbo-run-creation.service';
 import { TurboRunProcessingService } from '@api/services/turbo-run/turbo-run-processing.service';
 import { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
-import { TurboRunStatus } from '@genfeedai/contracts';
+import type {
+  ReviewRejectionReason,
+  TurboRunStatus,
+} from '@genfeedai/contracts';
 import type { ITurboRunSummary } from '@genfeedai/contracts/interfaces';
 import { Injectable } from '@nestjs/common';
 
@@ -118,6 +121,7 @@ export class TurboRunService {
     query?: {
       brandId?: string;
       brandIds?: string[];
+      needsReview?: boolean;
       status?: TurboRunStatus;
       limit?: number;
       offset?: number;
@@ -148,6 +152,7 @@ export class TurboRunService {
     orgId: string,
     feedback?: string,
     actorUserId?: string,
+    rejectionReason?: ReviewRejectionReason,
   ): Promise<ITurboRunSummary> {
     return this.reviewService.rejectItems(
       turboRunId,
@@ -155,6 +160,8 @@ export class TurboRunService {
       orgId,
       feedback,
       actorUserId,
+      undefined,
+      rejectionReason,
     );
   }
 

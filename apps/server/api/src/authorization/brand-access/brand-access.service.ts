@@ -271,6 +271,7 @@ export class BrandAccessService {
     }
     return {
       brandIds,
+      heldByUserId: actor.userId,
       // Work shared with one of these brands, for a limited key as well.
       ...(brandIds.length > 0
         ? { sharedCharactersIn: actor.organizationId }

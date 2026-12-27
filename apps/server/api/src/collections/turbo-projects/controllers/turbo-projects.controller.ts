@@ -14,6 +14,7 @@ import { OrganizationModule } from '@api/common/organization-modules/organizatio
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -55,6 +56,7 @@ const TURBO_PROJECT_WRITE_SCOPES = [ApiKeyScope.POSTS_DRAFT] as const;
 
 @AutoSwagger()
 @ApiTags('TurboProjects')
+@AssignedBrandsOnly('content')
 @Controller('turbo-projects')
 @UseGuards(RolesGuard)
 @OrganizationModule('turbo')

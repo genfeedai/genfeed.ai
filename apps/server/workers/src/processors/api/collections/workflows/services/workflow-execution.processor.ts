@@ -1,6 +1,8 @@
 import { ScheduledConversationRunnerService } from '@api/collections/scheduled-conversations/services/scheduled-conversation-runner.service';
+import { readStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import {
+  type SkippedDelayResume,
   WorkflowExecutionJobData,
   WorkflowExecutionQueueService,
 } from '@api/collections/workflows/services/workflow-execution-queue.service';
@@ -8,24 +10,25 @@ import {
   DelayResumeJobData,
   WorkflowExecutorService,
 } from '@api/collections/workflows/services/workflow-executor.service';
-import { isRevokedWorkflowActorMessage } from '@api/collections/workflows/services/workflow-resume-actor.util';
+import { isResumeRefusalMessage } from '@api/collections/workflows/services/workflow-resume-actor.util';
 import { WorkflowSchedulerService } from '@api/collections/workflows/services/workflow-scheduler.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { ScheduledRunActorUnavailableError } from '@api/collections/workflows/utils/scheduled-run-actor.util';
 import { runOnWorkflowQueue } from '@api/collections/workflows/utils/workflow-delay-pause.util';
+import {
+  type ModuleAccessDenial,
+  readModuleAccessDenial,
+} from '@api/common/organization-modules/module-access-denial.util';
 import { runWithActionOrigin } from '@api/index';
 import { ActionOrigin, WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { WORKFLOW_EXECUTION_QUEUE } from '@genfeedai/contracts/queue';
 import { withLongJobWorkerOptions } from '@libs/jobs/bullmq-worker-lock.options';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runUnderBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { isExpectedPublishRefusal } from '@workers/monitoring/workflow-failure-fingerprint';
 import { agentTurnStopReason } from '@workers/processors/api/collections/workflows/services/agent-turn-stop-reason.util';
 import { isLostPublishClaim } from '@workers/processors/api/collections/workflows/services/lost-publish-claim.util';
-import {
-  type ModuleAccessDenial,
-  readModuleAccessDenial,
-} from '@workers/processors/api/collections/workflows/services/module-access-denial.util';
 import {
   isRetryableSystemRunError,
   toTerminalSystemRunError,
@@ -113,7 +116,8 @@ export class WorkflowExecutionProcessor extends WorkerHost {
       systemRun?.input.organizationId ??
       triggerEvent?.organizationId ??
       delayResumeData?.organizationId;
-    if (!organizationId) return;
+    // A skipped trigger has no result: nothing ran, so nothing is held.
+    if (!organizationId || !result) return;
 
     const outcome = result as {
       executionId?: string;
@@ -170,10 +174,7 @@ export class WorkflowExecutionProcessor extends WorkerHost {
           );
 
         case 'delay-resume':
-          return await this.queueService.runWithQueuedOrganizationModule(
-            job.data,
-            () => this.processDelayResume(job),
-          );
+          return await this.processDelayResume(job);
 
         case 'scheduled-fire':
           return await this.queueService.runWithQueuedOrganizationModule(
@@ -217,14 +218,21 @@ export class WorkflowExecutionProcessor extends WorkerHost {
             systemRun.input,
             () => {
               hasStarted = true;
-              return this.executeSystemRun(job, systemRun);
+              // Only the run: what settles its failure must reach a brand the
+              // person has lost since.
+              return runUnderBrandLimit(readStoredBrandLimit(job.data), () =>
+                this.executeSystemRun(job, systemRun),
+              );
             },
           ),
       );
     } catch (failure: unknown) {
       // The module gate refused before any node ran: not a workflow failure.
       const denial = hasStarted ? null : readModuleAccessDenial(failure);
-      if (denial) return this.skipModuleDeniedRun(job, systemRun, denial);
+      // A run with a failure workflow owns a record that must still be settled.
+      if (denial && !this.findFailureWorkflow(systemRun)) {
+        return this.skipModuleDeniedRun(job, systemRun, denial);
+      }
       // Nobody left to run it as: nothing started, and a retry changes nothing.
       if (failure instanceof ScheduledRunActorUnavailableError) {
         this.logger.warn(
@@ -251,12 +259,7 @@ export class WorkflowExecutionProcessor extends WorkerHost {
       if (!isTerminalAttempt) {
         throw error;
       }
-      // Old jobs may predate a fixed failure payload. Registered code-owned
-      // compensation also takes precedence over an editable queued payload.
-      const failureWorkflow =
-        this.systemWorkflowRunner.getRegisteredFailureWorkflow(
-          systemRun.input,
-        ) ?? systemRun.failureWorkflow;
+      const failureWorkflow = this.findFailureWorkflow(systemRun);
       if (!failureWorkflow) throw error;
       try {
         await this.systemWorkflowRunner.runWorkflow({
@@ -315,10 +318,23 @@ export class WorkflowExecutionProcessor extends WorkerHost {
   }
 
   /**
-   * An organization without the module (no subscription, or not released) is
-   * refused by the gate before the graph starts. Retrying cannot change that,
-   * and compensation would report a failure that did not happen, so the run is
-   * recorded as skipped with its classification and its pending row cancelled.
+   * Old jobs may predate a fixed failure payload. Registered code-owned
+   * compensation also takes precedence over an editable queued payload.
+   */
+  private findFailureWorkflow(
+    systemRun: NonNullable<WorkflowExecutionJobData['systemRun']>,
+  ) {
+    return (
+      this.systemWorkflowRunner.getRegisteredFailureWorkflow(systemRun.input) ??
+      systemRun.failureWorkflow
+    );
+  }
+
+  /**
+   * A module that is switched off, or that the organization has no subscription
+   * for, is refused by the gate before the graph starts. Retrying cannot change
+   * that, so the run is recorded as skipped with its classification and its
+   * pending row cancelled.
    */
   private async skipModuleDeniedRun(
     job: Job<WorkflowExecutionJobData>,
@@ -475,13 +491,13 @@ export class WorkflowExecutionProcessor extends WorkerHost {
     }
     if (
       result.execution.status === WorkflowExecutionStatus.FAILED &&
-      isRevokedWorkflowActorMessage(result.execution.error)
+      isResumeRefusalMessage(result.execution.error)
     ) {
       // The executor refused on purpose and already recorded the reason on the
-      // execution row. Retrying cannot restore the member, and compensation
+      // execution row. Retrying cannot restore the access, and compensation
       // would report a failure that did not happen.
       this.logger.warn(
-        `${this.logContext} skipped system workflow whose recorded actor lost organization access`,
+        `${this.logContext} skipped system workflow whose recorded actor lost access`,
         {
           canonicalId: systemRun.input.canonicalId,
           executionId: result.provenance.executionId,
@@ -714,19 +730,42 @@ export class WorkflowExecutionProcessor extends WorkerHost {
 
   /**
    * Process a delay resume: continue workflow execution from where it paused.
+   * A module refused before anything ran leaves the run waiting: the recovery
+   * sweep resumes it once the module is back (#14819).
    */
   private async processDelayResume(
     job: Job<WorkflowExecutionJobData>,
   ): Promise<unknown> {
     const { delayResumeData } = job.data;
-    if (!delayResumeData) {
-      throw new Error('Delay resume job missing delayResumeData');
+    let hasStarted = false;
+    try {
+      return await this.queueService.runWithQueuedOrganizationModule(
+        job.data,
+        async () => {
+          if (!delayResumeData) {
+            throw new Error('Delay resume job missing delayResumeData');
+          }
+          return this.systemWorkflowRunner.runWithStoredWorkflowModule(
+            delayResumeData,
+            () => {
+              hasStarted = true;
+              return this.resumeAdmittedDelay(job, delayResumeData);
+            },
+          );
+        },
+      );
+    } catch (error: unknown) {
+      const denial = hasStarted ? null : readModuleAccessDenial(error);
+      if (!denial) throw error;
+      this.logger.warn(`${this.logContext} left a module-denied run waiting`, {
+        denialCode: denial.code,
+        executionId: delayResumeData?.executionId,
+        jobId: job.id,
+        moduleId: denial.moduleId,
+        organizationId: delayResumeData?.organizationId,
+      });
+      return { skippedModuleId: denial.moduleId } satisfies SkippedDelayResume;
     }
-
-    return this.systemWorkflowRunner.runWithStoredWorkflowModule(
-      delayResumeData,
-      () => this.resumeAdmittedDelay(job, delayResumeData),
-    );
   }
 
   private async resumeAdmittedDelay(

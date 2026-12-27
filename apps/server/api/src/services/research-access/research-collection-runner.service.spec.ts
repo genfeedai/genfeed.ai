@@ -137,6 +137,31 @@ describe('ResearchCollectionRunner', () => {
     expect(http.post).not.toHaveBeenCalled();
   });
 
+  it('distinguishes a refused actor start from admission and polling errors', async () => {
+    jobs.claim.mockResolvedValue({
+      ...job,
+      isRecovered: false,
+      startAttemptedAt: null,
+      status: RESEARCH_COLLECTION_JOB_STATUS.REQUESTED,
+      upstreamRunId: null,
+    });
+    baseService.resolveCollectionToken.mockResolvedValue({
+      source: 'hosted',
+      token: 'token',
+    });
+    const error = { response: { status: 403 } };
+    http.post.mockReturnValue(throwError(() => error));
+    await expect(
+      runner.run('org-1', job.actorId, { query: 'acme' }),
+    ).rejects.toBeDefined();
+    expect(baseService.recordCollectionFailure).toHaveBeenCalledWith(
+      'hosted',
+      expect.any(String),
+      error,
+      'submission',
+    );
+  });
+
   it('keeps the recorded attempt when a delayed list shows the run after the lease', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-24T12:16:00.000Z'));

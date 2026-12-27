@@ -53,7 +53,6 @@ const billingPages: Record<IProviderBalance['provider'], string> = {
   openai: 'https://platform.openai.com/settings/organization/billing/overview',
   opuspro: 'https://www.opus.pro/pricing',
   typesafe: 'https://console.typesafe.ai/settings/billing',
-  unipile: 'https://dashboard.unipile.com/billing',
 };
 
 const tones = {
@@ -177,9 +176,15 @@ export default function ProviderBalances({
       className: `${cell} text-right sm:w-56`,
       sortable: false,
       render: (row) => {
-        const badge = (
-          <Badge variant={tones[row.status]}>{t(`states.${row.status}`)}</Badge>
-        );
+        const statusLabel =
+          row.status === 'out-of-credit' && row.lastRefusalAt
+            ? t('refusedSince', {
+                time: stamp.format(
+                  new Date(row.refusalSince ?? row.lastRefusalAt),
+                ),
+              })
+            : t(`states.${row.status}`);
+        const badge = <Badge variant={tones[row.status]}>{statusLabel}</Badge>;
         const reason =
           row.status === 'ok'
             ? row.reason.replace(healthyStatusSuffix, '') || null
@@ -197,7 +202,7 @@ export default function ProviderBalances({
             <PopoverTrigger asChild>
               <Button
                 variant={ButtonVariant.UNSTYLED}
-                ariaLabel={`${label}, ${t(`states.${row.status}`)}`}
+                ariaLabel={`${label}, ${statusLabel}`}
                 className="inline-flex items-center gap-1"
                 withWrapper={false}
               >

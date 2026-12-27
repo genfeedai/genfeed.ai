@@ -18,7 +18,7 @@ import { expectNoErrorOverlay, tryClick } from '../../utils/route-assertions';
 
 const BRAND_PROFILE = brandPath(APP_ROUTES.SETTINGS.PROFILE);
 const BRAND_AGENT = brandPath(APP_ROUTES.SETTINGS.AGENT);
-const BRAND_RULES = brandPath(APP_ROUTES.SETTINGS.BRAND_KIT_RULES);
+const BRAND_RULES = brandPath(APP_ROUTES.SETTINGS.CONTENT_RULES);
 const BRAND_PUBLISHING = brandPath(APP_ROUTES.SETTINGS.PUBLISHING);
 const BRAND_VOICE = brandPath(APP_ROUTES.SETTINGS.BRAND_KIT_VOICE);
 

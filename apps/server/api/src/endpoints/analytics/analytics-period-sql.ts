@@ -3,6 +3,7 @@ import {
   hiddenYoutubePostRowSql,
   hiddenYoutubeSql,
 } from '@api/action-origin/youtube-app-only.policy';
+import { AnalyticsMetric } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
 import { brandLimitSql } from '@libs/prisma/brand-limit.sql';
 
@@ -470,4 +471,62 @@ export function analyticsAccountTopPostsSql(options: {
       AND p."credentialId" = ${options.credentialId} AND p."publishedAt" IS NOT NULL
     ORDER BY pa."totalViews" DESC NULLS LAST, p.id ASC LIMIT ${options.limit}
   `;
+}
+
+function postAnalyticsTopContentSortExpression(
+  metric:
+    | AnalyticsMetric.VIEWS
+    | AnalyticsMetric.ENGAGEMENT
+    | AnalyticsMetric.LIKES,
+): Prisma.Sql {
+  switch (metric) {
+    case AnalyticsMetric.ENGAGEMENT:
+      return Prisma.sql`(pa."totalLikes" + pa."totalComments" + pa."totalShares" + pa."totalSaves") DESC`;
+    case AnalyticsMetric.LIKES:
+      return Prisma.sql`pa."totalLikes" DESC`;
+    default:
+      return Prisma.sql`pa.effective_views DESC NULLS LAST`;
+  }
+}
+
+export function analyticsTopContentPageSql(
+  metric:
+    | AnalyticsMetric.VIEWS
+    | AnalyticsMetric.ENGAGEMENT
+    | AnalyticsMetric.LIKES,
+  safeLimit: number,
+  selection: { page?: number; search?: string },
+) {
+  const search = selection.search?.trim().toLowerCase();
+  const paged = selection.page !== undefined || !!search;
+  const offset = ((selection.page ?? 1) - 1) * safeLimit;
+  // Keep the small top-N preview and export plans. A searched page needs
+  // both branches in full to rank before filtering and count before paging.
+  const previewLimit = paged
+    ? Prisma.empty
+    : Prisma.sql`ORDER BY ${postAnalyticsTopContentSortExpression(metric)}, post_id LIMIT ${safeLimit}`;
+  const column =
+    metric === AnalyticsMetric.ENGAGEMENT
+      ? Prisma.sql`total_engagement`
+      : metric === AnalyticsMetric.LIKES
+        ? Prisma.sql`total_likes`
+        : Prisma.sql`total_views`;
+  const order = Prisma.sql`${column} DESC NULLS LAST, post_id, platform`;
+  const matches = search
+    ? Prisma.sql`WHERE LOWER(post_id::text) = ${search}
+      OR LOWER(content_post_id::text) = ${search}
+      OR STRPOS(LOWER(REGEXP_REPLACE(label, '<[^>]*>', '', 'g')), ${search}) > 0
+      OR STRPOS(LOWER(REGEXP_REPLACE(description, '<[^>]*>', '', 'g')), ${search}) > 0
+      OR STRPOS(LOWER(brand_name), ${search}) > 0
+      OR STRPOS(LOWER(platform), ${search}) > 0`
+    : Prisma.empty;
+  const resultPage = paged
+    ? Prisma.sql`, ranked AS (
+        SELECT combined.*, ROW_NUMBER() OVER (ORDER BY ${order}) AS global_rank FROM combined
+      )
+      SELECT ranked.*, COUNT(*) OVER () AS match_count FROM ranked
+      ${matches}
+      ORDER BY global_rank LIMIT ${safeLimit} OFFSET ${offset}`
+    : Prisma.sql`SELECT * FROM combined ORDER BY ${order} LIMIT ${safeLimit}`;
+  return { previewLimit, resultPage };
 }

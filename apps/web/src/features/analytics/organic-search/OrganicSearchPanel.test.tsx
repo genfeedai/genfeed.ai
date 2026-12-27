@@ -1,5 +1,6 @@
 import { queryClientWrapper } from '@app-tests/query-client.harness';
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import OrganicSearchPanel from './OrganicSearchPanel';
 
@@ -18,11 +19,13 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => ({
     searchReport: async ({
       brandId,
+      days,
       propertiesOnly,
       archive,
       siteUrl,
     }: {
       brandId: string;
+      days?: number;
       propertiesOnly?: boolean;
       archive?: boolean;
       siteUrl?: string;
@@ -44,6 +47,15 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
             previous: null,
           },
           queries: [],
+          daily: [
+            {
+              keys: [`Day of ${days}-day report`],
+              clicks: 4,
+              impressions: 25,
+              ctr: 0.16,
+              position: 2,
+            },
+          ],
           sitemaps: [],
           audits: [],
           startDate: '2026-10-01',
@@ -65,7 +77,8 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   }),
 }));
 vi.mock('next-intl', () => ({
-  useTranslations: () => (key: string) => key,
+  useTranslations: () => (key: string, values?: { days: number }) =>
+    key === 'days' ? `${values?.days} days` : key,
   useLocale: () => 'en',
 }));
 it('turns the selected brand opportunity into an editable brief only on request', async () => {
@@ -104,4 +117,20 @@ it('keeps archive downloads available when the first live report fails', async (
   } finally {
     outage.active = false;
   }
+});
+
+it('selects the independent report period and all five breakdowns from menus', async () => {
+  const user = userEvent.setup();
+  render(<OrganicSearchPanel />, { wrapper: queryClientWrapper() });
+  await user.click(screen.getByText('title'));
+  await user.click(await screen.findByRole('button', { name: /28 days/ }));
+  expect(screen.getByRole('menuitemradio', { name: '7 days' })).toBeVisible();
+  await user.click(screen.getByRole('menuitemradio', { name: '90 days' }));
+  expect(await screen.findByRole('button', { name: /90 days/ })).toBeVisible();
+  await user.click(await screen.findByRole('button', { name: /queries/ }));
+  for (const name of ['queries', 'pages', 'countries', 'devices', 'daily'])
+    expect(screen.getByRole('menuitemradio', { name })).toBeVisible();
+  await user.click(screen.getByRole('menuitemradio', { name: 'daily' }));
+  expect(screen.getByRole('button', { name: 'label: daily' })).toBeVisible();
+  expect(await screen.findByText('Day of 90-day report')).toBeVisible();
 });

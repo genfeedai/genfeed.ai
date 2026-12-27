@@ -18,6 +18,7 @@ import { withNextRunAt } from '@api/collections/workflows/utils/workflow-next-ru
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
@@ -130,6 +131,7 @@ export class WorkflowMarketplaceController {
    */
   @TenantReadPolicy('selected')
   @Get('most-used')
+  @AssignedBrandsOnly('content')
   @UseGuards(RolesGuard)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async getMostUsed(

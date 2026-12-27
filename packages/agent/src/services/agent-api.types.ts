@@ -1,4 +1,7 @@
-import type { ModelCategory } from '@genfeedai/contracts';
+import type {
+  ModelCategory,
+  ReviewRejectionReason,
+} from '@genfeedai/contracts';
 import type {
   AgentGenerationQuote,
   AgentGenerationQuoteRequest,
@@ -122,6 +125,12 @@ export interface WorkflowInterfaceSchema {
 export interface WorkflowTriggerScope {
   expectedContextVersion: number;
   threadId: string;
+}
+
+export interface TurboRunItemDecision {
+  action: 'approve' | 'reject';
+  feedback?: string;
+  rejectionReason?: ReviewRejectionReason;
 }
 
 export interface ManualReviewTurboRunPayload {

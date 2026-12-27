@@ -476,6 +476,22 @@ describe('AgentHubPage', () => {
     );
   });
 
+  it('says that an agent lost its brand, and offers to turn it back on', () => {
+    mocks.strategies = [
+      { ...IDLE_AGENT, isActive: false, pauseReason: 'brand_access_lost' },
+    ];
+
+    render(<AgentHubPage />);
+
+    const row = screen.getByTestId('agent-row-needsYou-agent-4');
+    expect(
+      within(row).getByText(/Paused: its person lost this brand/),
+    ).toBeInTheDocument();
+    expect(
+      within(row).getByRole('button', { name: 'Activate' }),
+    ).toBeInTheDocument();
+  });
+
   it('shows exactly one visible action per row, resolving Needs you inline', () => {
     mocks.strategies = [HEALTHY_AGENT, PAUSED_AGENT, FAILING_AGENT, IDLE_AGENT];
 

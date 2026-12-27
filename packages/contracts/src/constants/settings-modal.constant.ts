@@ -65,6 +65,7 @@ export const SETTINGS_MODAL_PAGE_IDS = {
     'accounts',
     'agent',
     'brand-kit',
+    'content-rules',
     'knowledge',
     'links',
     'posting-sets',
@@ -101,14 +102,20 @@ export const SETTINGS_MODAL_PAGE_IDS = {
   ],
 } as const satisfies Record<SettingsModalScope, readonly string[]>;
 
-/** The pages inside a page, which the menu shows as their parent. */
+/**
+ * The pages inside a page. The menu lists some of them as entries of their own
+ * (`brand/agent/context`) and shows the others as their parent
+ * (`brand/brand-kit/setup`).
+ */
 export const SETTINGS_MODAL_SUBPAGE_IDS = {
   brand: {
     agent: ['context', 'learning', 'receipts'],
-    'brand-kit': ['rules', 'setup'],
+    'brand-kit': ['setup'],
+    usage: ['generations', 'workflow-runs'],
   },
   organization: {
     models: ['custom', 'trainings'],
+    usage: ['generations', 'workflow-runs'],
   },
 } as const;
 

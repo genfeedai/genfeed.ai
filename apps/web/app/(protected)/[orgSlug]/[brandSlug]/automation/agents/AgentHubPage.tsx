@@ -21,6 +21,7 @@ import {
 import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import BuyerOnly from '@ui/billing/buyer-only/BuyerOnly';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import CollectionList from '@ui/collection/CollectionList';
@@ -58,7 +59,7 @@ import type {
 import { useOpenAgentConversation } from '@/hooks/agent/use-open-agent-conversation/use-open-agent-conversation';
 import AddAgentDialog from './AddAgentDialog';
 import AgentWorkflowRunDialog from './AgentWorkflowRunDialog';
-import { isPausedForLowCredits } from './agent-credit-pause';
+import { isPausedForLowCredits, isPausedWithoutBrand } from './agent-pause';
 import { getAgentTypeIcon, getAgentTypeLabel } from './agent-type-display';
 import { buildContentAgentSetupPrompt } from './content-agent-prompts';
 
@@ -163,6 +164,12 @@ function AgentHubStatusBadge({ strategy }: AgentHubStatusBadgeProps) {
     return null;
   }
 
+  if (isPausedWithoutBrand(strategy)) {
+    return (
+      <Badge status="paused">{translate('status.pausedWithoutBrand')}</Badge>
+    );
+  }
+
   if (!strategy.isActive) {
     return (
       <Badge status="paused">
@@ -236,15 +243,17 @@ function AgentHubActions({
       <CollectionItemActions
         overflow={[runNowAction, runWorkflowAction, toggleAction]}
         primary={
-          <Button
-            asChild
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
-          >
-            <Link href={settingsHref(APP_ROUTES.SETTINGS.CREDITS)}>
-              {translate('topUp')}
-            </Link>
-          </Button>
+          <BuyerOnly>
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+            >
+              <Link href={settingsHref(APP_ROUTES.SETTINGS.CREDITS)}>
+                {translate('topUp')}
+              </Link>
+            </Button>
+          </BuyerOnly>
         }
       />
     );

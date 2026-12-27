@@ -3,7 +3,10 @@
 import TrendingTopicsSection from '@app/(protected)/[orgSlug]/[brandSlug]/discovery/trends/TrendingTopicsSection';
 import { useDiscoveryTrends } from '@app/(protected)/[orgSlug]/[brandSlug]/discovery/trends/useDiscoveryTrends';
 import { AppDiscoveryCatalogBoundary } from '@app-i18n/AppGlobalModalIntlBoundary';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  DISCOVERY_TOPICS_HREF,
+} from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { ErrorBoundary } from '@ui/display/error-boundary/ErrorBoundary';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
@@ -75,7 +78,7 @@ export default function TrendsResultDetails({
     <ResultDetailsFrame
       onClose={onClose}
       page={{
-        href: href(APP_ROUTES.DISCOVERY.TRENDS),
+        href: href(DISCOVERY_TOPICS_HREF),
         label: translate('openTrends'),
       }}
       size="xl"

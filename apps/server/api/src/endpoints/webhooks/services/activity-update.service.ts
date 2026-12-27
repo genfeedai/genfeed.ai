@@ -7,6 +7,7 @@ import {
 import {
   ActivityRoutingInput,
   getActivityRouting,
+  getFailedActivityKey,
   getFailureActivityRouting,
 } from '@api/helpers/utils/activity-routing/activity-routing.util';
 import {
@@ -176,20 +177,20 @@ export class ActivityUpdateService {
       organizationId,
     } = params;
 
-    const routing = getFailureActivityRouting(category);
+    const routing = getFailureActivityRouting({ category });
     if (!routing) {
       return;
     }
 
-    const { activityKey, processingKey, activitySource } = routing;
-
-    const existingActivity = await this.findLifecycleActivity(
-      ingredientId,
-      processingKey,
-      dbUserId,
-      activityKey,
-      organizationId,
-    );
+    const existingActivity =
+      await this.activitiesService.findFailableGeneration(
+        ingredientId,
+        organizationId ?? null,
+      );
+    // The row knows whether this was an upscale or a reframe.
+    const activityKey = existingActivity?.key
+      ? getFailedActivityKey(existingActivity.key as ActivityKey)
+      : routing.activityKey;
 
     let activity: ActivityDocument;
     if (existingActivity) {
@@ -226,7 +227,7 @@ export class ActivityUpdateService {
         entityModel: ActivityEntityModel.INGREDIENT,
         key: activityKey,
         organizationId: organizationId ? String(organizationId) : null,
-        source: activitySource,
+        source: routing.activitySource,
         userId: dbUserId,
         value: buildFailureValue({
           activityKey,

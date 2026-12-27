@@ -1,6 +1,7 @@
 'use client';
 
 import ModelPricingDetails from '@app/(protected)/admin/automation/models/model-pricing-details';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES, modelSlugFromKey } from '@genfeedai/contracts/constants';
 import type {
@@ -85,6 +86,7 @@ export default function ModelDetailContent() {
     enabled: modelId.length > 0,
     retry: false,
   });
+  useRegisterBreadcrumbLeaf(modelId, model?.label);
   const update = useMutation({
     mutationFn: async (patch: UpdateModelProviderRouting) =>
       (await getService()).update(modelId, patch),

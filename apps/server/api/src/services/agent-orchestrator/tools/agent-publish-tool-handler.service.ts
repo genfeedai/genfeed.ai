@@ -19,7 +19,7 @@ import {
   findAgentCardRelease,
   resolveAgentPublishCardId,
 } from '@api/services/agent-orchestrator/tools/agent-publish-card-release.util';
-import { resolveConfirmedPublishTargets } from '@api/services/agent-orchestrator/tools/agent-publish-confirmed-targets.util';
+import { resolveConfirmedAccounts } from '@api/services/agent-orchestrator/tools/agent-publish-confirmed-targets.util';
 import {
   authorizeAgentTextDraft,
   blockMcpCreatePost,
@@ -52,12 +52,15 @@ import {
   formatTargetBlockersError,
   normalizePublishPlatforms,
   parseAgentPublishTargetPayloads,
-  readCredentialId,
   resolvePublishMediaKind,
   resolvePublishValidationMedia,
   toCanonicalChannelTarget,
 } from '@api/services/agent-orchestrator/tools/agent-publish-target.util';
 import { saveUnconnectedPublishDraft } from '@api/services/agent-orchestrator/tools/agent-publish-unconnected-draft.util';
+import {
+  createAgentRelease,
+  writeAgentPublishAudit,
+} from '@api/services/agent-orchestrator/tools/agent-release-outcome.util';
 import { AgentRepurposeToolHandler } from '@api/services/agent-orchestrator/tools/agent-repurpose-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { isMemberConfirmedInThread } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-approval.util';
@@ -178,60 +181,19 @@ export class AgentPublishToolHandler {
     const {
       caption,
       contentId,
-      credentials,
       ctx,
       ingredient,
       platforms,
       postingSetId,
       scheduledAt,
       sourceActionId,
-      targets: requestedTargets,
       timezone,
       visibility,
     } = input;
 
-    if (credentials.length === 0) {
-      return {
-        creditsUsed: 0,
-        error:
-          'No connected social accounts are available for the selected platforms.',
-        success: false,
-      };
-    }
-    const credentialsById = new Map(
-      credentials.flatMap((credential) => {
-        const credentialId = readCredentialId(credential.id);
-        return credentialId ? [[credentialId, credential] as const] : [];
-      }),
-    );
-    const resolvedTargets = resolveConfirmedPublishTargets({
-      credentials,
-      credentialsById,
-      requestedTargets,
-      visibility,
-    });
-    if ('error' in resolvedTargets) {
-      return resolvedTargets.error;
-    }
-
-    const createdPlatforms = Array.from(
-      new Set(resolvedTargets.targets.map((target) => String(target.platform))),
-    );
-    const missingPlatforms = platforms.filter(
-      (platform) => !createdPlatforms.includes(platform),
-    );
-    if (missingPlatforms.length > 0) {
-      return {
-        creditsUsed: 0,
-        data: {
-          availablePlatforms: createdPlatforms,
-          contentId,
-          missingPlatforms,
-        },
-        error: `Missing connected accounts for: ${missingPlatforms.join(', ')}.`,
-        success: false,
-      };
-    }
+    const accounts = resolveConfirmedAccounts(input);
+    if ('error' in accounts) return accounts.error;
+    const { credentialsById, createdPlatforms, resolvedTargets } = accounts;
 
     const baseContent = this.resolvePublishBaseContent(caption, ingredient);
     const media = resolvePublishValidationMedia(ingredient, contentId);
@@ -325,50 +287,65 @@ export class AgentPublishToolHandler {
     const shouldPublishNow =
       !scheduledAt &&
       publishPolicy.result.decision === AgentPublishDecision.PERMITTED;
-    const release = await this.postGroupsService.create(
-      ctx.organizationId,
-      ctx.userId,
-      {
-        baseContent,
-        brandId: ingredientBrandId,
-        idempotencyKey,
-        media: [
+    const outcome = await createAgentRelease({
+      create: () =>
+        this.postGroupsService.create(
+          ctx.organizationId,
+          ctx.userId,
           {
-            assetId: contentId,
-            ...(mediaKind ? { kind: mediaKind } : {}),
+            baseContent,
+            brandId: ingredientBrandId,
+            idempotencyKey,
+            media: [
+              {
+                assetId: contentId,
+                ...(mediaKind ? { kind: mediaKind } : {}),
+              },
+            ],
+            ...(postingSetId ? { postingSetId } : {}),
+            ...(effectiveScheduledAt
+              ? {
+                  scheduledDate: effectiveScheduledAt,
+                  status: ReleaseStatus.SCHEDULED,
+                }
+              : { status: ReleaseStatus.DRAFT }),
+            targets: canonicalTargets,
+            timezone: timezone ?? 'UTC',
+            title: baseContent.slice(0, 100),
           },
-        ],
-        ...(postingSetId ? { postingSetId } : {}),
-        ...(effectiveScheduledAt
-          ? {
-              scheduledDate: effectiveScheduledAt,
-              status: ReleaseStatus.SCHEDULED,
-            }
-          : { status: ReleaseStatus.DRAFT }),
-        targets: canonicalTargets,
-        timezone: timezone ?? 'UTC',
-        title: baseContent.slice(0, 100),
-      },
-      idempotencyKey,
-      {
-        agentContextSource: ctx.validatedScope?.source,
-        agentContextVersion: ctx.validatedScope?.contextVersion,
-        workflowExecutionId: ctx.runId,
-        agentStrategyId: ctx.strategyId,
-        agentThreadId: ctx.validatedScope?.threadId,
-        autoPublishPolicyId: autoPublishPolicy.policyId,
-        ...(postingSetId ? { postingSetId } : {}),
-        source: 'agent',
-        sourceActionId,
-      },
-    );
-    await this.writePublishAudit({
-      brandId: ingredientBrandId ?? null,
+          idempotencyKey,
+          {
+            agentContextSource: ctx.validatedScope?.source,
+            agentContextVersion: ctx.validatedScope?.contextVersion,
+            workflowExecutionId: ctx.runId,
+            agentStrategyId: ctx.strategyId,
+            agentThreadId: ctx.validatedScope?.threadId,
+            autoPublishPolicyId: autoPublishPolicy.policyId,
+            ...(postingSetId ? { postingSetId } : {}),
+            source: 'agent',
+            sourceActionId,
+          },
+        ),
       channels: createdPlatforms,
-      ctx,
-      policy: publishPolicy,
-      postGroupId: release.id,
+      publishNow: shouldPublishNow
+        ? (id) =>
+            this.postGroupsService.publishNow(
+              ctx.organizationId,
+              ctx.userId,
+              id,
+            )
+        : undefined,
+      audit: (postGroupId, channels) =>
+        writeAgentPublishAudit(this.agentPublishAuditsService, {
+          brandId: ingredientBrandId ?? null,
+          channels,
+          ctx,
+          policy: publishPolicy,
+          postGroupId,
+        }),
     });
+    if ('failure' in outcome) return outcome.failure;
+    const { release } = outcome;
     return finishConfirmedPublish({
       autoPublishPolicy,
       baseContent,
@@ -380,13 +357,11 @@ export class AgentPublishToolHandler {
       idempotencyKey,
       ingredientBrandId,
       mediaGate,
-      postGroupsService: this.postGroupsService,
       postingSetId,
       publishPolicy,
       release,
       requiresApproval,
       scheduledAt,
-      shouldPublishNow,
     });
   }
 
@@ -450,35 +425,6 @@ export class AgentPublishToolHandler {
       if (resolved) return resolved;
     }
     return resolveConfirmedFallbackPolicy(params, service);
-  }
-
-  private async writePublishAudit(params: {
-    brandId: string | null;
-    channels: string[];
-    ctx: ToolExecutionContext;
-    policy: {
-      autonomyMode: AgentAutonomyMode;
-      result: AgentPublishPolicyResult;
-    };
-    postGroupId: string;
-  }): Promise<void> {
-    if (!this.agentPublishAuditsService) {
-      return;
-    }
-    await this.agentPublishAuditsService.createAudit({
-      workflowExecutionId: params.ctx.runId ?? null,
-      agentStrategyId: params.ctx.strategyId ?? null,
-      agentThreadId: params.ctx.validatedScope?.threadId ?? null,
-      autonomyMode: params.policy.autonomyMode,
-      brandId: params.brandId,
-      channel: params.channels.join(',') || null,
-      decision: params.policy.result.decision,
-      organizationId: params.ctx.organizationId,
-      policyName: params.policy.result.policyName,
-      postGroupId: params.postGroupId,
-      reason: params.policy.result.reason,
-      userId: params.ctx.userId,
-    });
   }
 
   private resolvePublishBaseContent(
@@ -974,6 +920,14 @@ export class AgentPublishToolHandler {
       });
     }
 
+    return this.createTextPost(params, ctx, visibility);
+  }
+
+  private async createTextPost(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+    visibility: PostVisibility,
+  ): Promise<AgentToolResult> {
     await authorizeAgentTextDraft(this.agentScopeContextService, params, ctx);
 
     if (ctx.isProactive && !Object.hasOwn(params, 'postId'))
@@ -983,7 +937,8 @@ export class AgentPublishToolHandler {
         readPublishRequest: (value) => this.readPublishRequest(value),
         resolveBrandCredentials: (value) => this.resolveBrandCredentials(value),
         resolvePublishPolicy: (value) => this.resolvePublishPolicy(value),
-        writePublishAudit: (value) => this.writePublishAudit(value),
+        writePublishAudit: (value) =>
+          writeAgentPublishAudit(this.agentPublishAuditsService, value),
       });
 
     return createAgentTextDraft(

@@ -1,5 +1,6 @@
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import type {
+  NicheCaptionOpenings,
   OutlierLibraryListParams,
   OutlierLibraryPostResponse,
 } from '@genfeedai/contracts/interfaces';
@@ -11,6 +12,7 @@ import {
 } from '@services/core/json-api';
 
 export interface OutlierLibraryPage {
+  captionOpenings: NicheCaptionOpenings | null;
   docs: OutlierLibraryPostResponse[];
   limit: number;
   page: number;
@@ -39,7 +41,11 @@ export class OutlierLibraryService extends HTTPBaseService {
   ): Promise<OutlierLibraryPage> {
     // A list is sent as `niche=pets,food`: the API reads one comma list.
     const { accountSize, niche, type, ...rest } = params;
-    const response = await this.instance.get<JsonApiResponseDocument>('', {
+    const response = await this.instance.get<
+      JsonApiResponseDocument & {
+        meta: { captionOpenings: NicheCaptionOpenings | null };
+      }
+    >('', {
       params: {
         ...rest,
         ...(accountSize?.length ? { accountSize: accountSize.join(',') } : {}),
@@ -53,6 +59,7 @@ export class OutlierLibraryService extends HTTPBaseService {
     );
     const pagination = response.data.links?.pagination;
     return {
+      captionOpenings: response.data.meta.captionOpenings,
       docs,
       limit: pagination?.limit ?? params.limit ?? 50,
       page: pagination?.page ?? params.page ?? 1,

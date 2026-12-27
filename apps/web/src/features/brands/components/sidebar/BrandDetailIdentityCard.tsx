@@ -37,6 +37,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import AvatarScenes from '@/features/avatar-scenes/AvatarScenes';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import { useAvatarImages } from '@/hooks/data/ingredients/use-avatar-images/use-avatar-images';
 import { useHeyGenCatalog } from '@/hooks/data/integrations/use-heygen-catalog';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
@@ -322,6 +323,12 @@ export default function BrandDetailIdentityCard({
       title={translate('brandLabel')}
     >
       <div className="flex flex-col gap-3">
+        <UnsavedChanges
+          isDirty={
+            selectedAvatarId !== defaultAvatarValue ||
+            selectedVoiceId !== defaultVoiceValue
+          }
+        />
         <BrandIdentityAvatarField
           avatars={avatars}
           providerAvatars={heygen.avatars}

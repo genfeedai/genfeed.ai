@@ -150,6 +150,7 @@ type WorkflowExecutionCreateInput = CreateWorkflowExecutionDto & {
 type WorkflowExecutionCompletionFields = {
   creditsUsed?: number;
   failedNodeId?: string | null;
+  isSchedulePause?: boolean;
   isUnqueuedOnly?: boolean;
 };
 type WorkflowExecutionProgressUpdate = {
@@ -667,6 +668,7 @@ export class WorkflowExecutionsService extends BaseService<
                   failure,
                   error,
                   updatedExecution.result,
+                  completion?.isSchedulePause,
                 ),
               ),
             );
@@ -934,11 +936,12 @@ export class WorkflowExecutionsService extends BaseService<
   async buildCustomerListWhere(
     organizationId: string,
     query: WorkflowExecutionQueryDto,
+    viewerId: string,
   ) {
     const scope = await resolveCustomerExecutionScope(
       this.prisma,
       organizationId,
-      query,
+      { ...query, viewerId },
     );
     return scope.where;
   }
@@ -956,22 +959,28 @@ export class WorkflowExecutionsService extends BaseService<
   async getCustomerSummary(
     organizationId: string,
     query: WorkflowExecutionQueryDto,
+    viewerId: string,
     dayStart: Date,
     dayEnd: Date,
   ) {
     return readWorkflowExecutionSummary(
       this.prisma,
       organizationId,
-      await resolveCustomerExecutionScope(this.prisma, organizationId, query),
+      await resolveCustomerExecutionScope(this.prisma, organizationId, {
+        ...query,
+        viewerId,
+      }),
       dayStart,
       dayEnd,
     );
   }
 
-  /**
-   * A page of customer activity. Each run reports what the ledger charged for
-   * it: the stored `creditsUsed` misses charges settled by a provider callback.
-   */
+  /** The runs, each with what the ledger charged for it and for its steps. */
+  withCharges(organizationId: string, runs: WorkflowExecutionDocument[]) {
+    return withLedgerCredits(this.prisma, organizationId, runs);
+  }
+
+  /** A page of customer activity, with charges. */
   async findCustomerPage(
     organizationId: string,
     input: unknown,
@@ -980,7 +989,7 @@ export class WorkflowExecutionsService extends BaseService<
     const page = await this.findAll(input, options);
     return {
       ...page,
-      docs: await withLedgerCredits(this.prisma, organizationId, page.docs),
+      docs: await this.withCharges(organizationId, page.docs),
     };
   }
 

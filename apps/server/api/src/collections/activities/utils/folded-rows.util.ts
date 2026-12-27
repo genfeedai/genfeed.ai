@@ -28,6 +28,20 @@ const FAILED_GENERATION_KEYS = MEDIA_GENERATION_KEYS.filter(
   (key) => parseActivityKey(key).lifecycle === 'failed',
 );
 
+/** The keys a generation's row can hold when it fails. */
+export const FAILABLE_GENERATION_KEYS = MEDIA_GENERATION_KEYS.filter((key) =>
+  ['failed', 'processing'].includes(parseActivityKey(key).lifecycle),
+);
+
+export const TRANSFORM_PROCESSING_KEYS = MEDIA_GENERATION_KEYS.filter((key) => {
+  const { lifecycle, operation } = parseActivityKey(key);
+  return lifecycle === 'processing' && operation !== 'generate';
+});
+
+export const PLAIN_FAILED_KEYS = FAILED_GENERATION_KEYS.filter(
+  (key) => parseActivityKey(key).operation === 'generate',
+);
+
 /** Every way a row can be unread: marked so, or never opened. */
 export const UNREAD_WHERE: Prisma.ActivityWhereInput = {
   OR: [

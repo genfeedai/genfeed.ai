@@ -297,6 +297,13 @@ export class PostsController extends BaseCRUDController<
     if (query.visibility) {
       axisFilters.push(postVisibilityReadFilter(query.visibility));
     }
+    if (query.reviewState === 'pending') {
+      // Matches isPostAwaitingReview. Unset decisions are persisted as null.
+      axisFilters.push({
+        reviewDecision: null,
+        OR: [{ reviewItemId: { not: '' } }, { reviewTurboRunId: { not: '' } }],
+      });
+    }
     if (axisFilters.length > 0) {
       matchFilter.AND = axisFilters;
     }

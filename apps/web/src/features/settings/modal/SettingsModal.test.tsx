@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -39,6 +40,27 @@ const scope = vi.hoisted(() => ({
   setAllOrganizations: vi.fn(),
 }));
 
+const switching = vi.hoisted(() => ({
+  brands: [] as object[],
+  isSwitching: false,
+  openConfirm: vi.fn(),
+  organizations: [] as object[],
+  selectBrand: vi.fn(),
+  selectOrganization: vi.fn(),
+}));
+
+const ACME = { id: 'org-1', label: 'Acme Studio', logoUrl: null, slug: 'acme' };
+const NORTH = { id: 'org-2', label: 'North', logoUrl: null, slug: 'north' };
+const brandOf = (id: string, label: string, organizationId = 'org-1') => ({
+  id,
+  label,
+  logoUrl: null,
+  organization: { id: organizationId },
+  slug: label.toLowerCase(),
+});
+const MOONRISE = brandOf('brand-1', 'Moonrise');
+const SUNSET = brandOf('brand-2', 'Sunset');
+
 vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ brandSlug: scope.brandSlug, orgSlug: scope.orgSlug }),
 }));
@@ -47,15 +69,28 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ selectedBrand: { label: 'Moonrise', logoUrl: null } }),
 }));
 
-vi.mock(
-  '@genfeedai/contexts/user/organization-context/organization-context',
-  () => ({
-    useRoutedOrganization: () => ({
-      confirmedOrganizationId: 'org-1',
-      organizations: [{ id: 'org-1', label: 'Acme Studio', logoUrl: null }],
-      pendingOrganizationId: null,
-    }),
+vi.mock('@/components/menus/scope-switcher/use-organization-switch', () => ({
+  useOrganizationSwitch: () => ({
+    activeOrganization: switching.organizations[0],
+    isLoading: false,
+    isSwitching: switching.isSwitching,
+    organizations: switching.organizations,
+    selectOrganization: switching.selectOrganization,
   }),
+}));
+
+vi.mock('@/components/menus/scope-switcher/use-brand-switch', () => ({
+  useBrandSwitch: () => ({
+    activeBrand: switching.brands[0],
+    brands: switching.brands,
+    refreshLogos: vi.fn(),
+    selectBrand: switching.selectBrand,
+  }),
+}));
+
+vi.mock(
+  '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
+  () => ({ useConfirmModal: () => ({ openConfirm: switching.openConfirm }) }),
 );
 
 vi.mock('@genfeedai/hooks/auth/use-auth-user/use-auth-user', () => ({
@@ -103,6 +138,9 @@ vi.mock('next-intl', async () => {
 // The brand stub keeps a draft, as a brand's profile form does.
 vi.mock('./BrandSettingsPages', async () => {
   const { useState } = await import('react');
+  const { UnsavedChanges } = await import(
+    '@/features/settings/components/UnsavedChanges'
+  );
   return {
     default: function BrandPagesStub({
       page,
@@ -120,6 +158,7 @@ vi.mock('./BrandSettingsPages', async () => {
             onChange={(event) => setDraft(event.target.value)}
             value={draft}
           />
+          <UnsavedChanges isDirty={draft !== ''} />
         </div>
       );
     },
@@ -187,6 +226,13 @@ describe('SettingsModal', () => {
     scope.isAllOrganizations = false;
     scope.orgSlug = 'acme';
     scope.setAllOrganizations.mockReset();
+    Element.prototype.scrollIntoView = vi.fn();
+    switching.brands = [MOONRISE];
+    switching.isSwitching = false;
+    switching.openConfirm.mockReset();
+    switching.organizations = [ACME];
+    switching.selectBrand.mockReset();
+    switching.selectOrganization.mockReset().mockResolvedValue(true);
   });
 
   const menu = () => within(screen.getByTestId('settings-modal-menu'));
@@ -219,14 +265,47 @@ describe('SettingsModal', () => {
     expect(stub.parentElement).not.toHaveClass('p-5');
   });
 
-  it('opens a page inside a page under its parent row', async () => {
+  it('opens a page inside a page under its own row', async () => {
     modal.pageId = 'brand/agent/context';
     render(<SettingsModal />);
     expect(await screen.findByTestId('page-stub')).toHaveTextContent(
       'brand:agent:context',
     );
     expect(screen.getByTestId('settings-modal-title')).toHaveTextContent(
-      /^Agent settings$/i,
+      /^Context$/,
+    );
+  });
+
+  it.each([
+    ['organization/usage/workflow-runs', 'Workflow runs'],
+    ['brand/usage/generations', 'Generations'],
+    ['brand/agent/receipts', 'Receipts'],
+    ['brand/content-rules', 'Content rules'],
+  ])('opens %s from its menu row', async (pageId, name) => {
+    modal.pageId = pageId.startsWith('brand')
+      ? 'brand/profile'
+      : 'organization/general';
+    render(<SettingsModal />);
+    fireEvent.click(menu().getByRole('button', { name }));
+    expect(modal.select).toHaveBeenCalledWith(pageId);
+
+    cleanup();
+    modal.pageId = pageId;
+    render(<SettingsModal />);
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      pageId.replaceAll('/', ':'),
+    );
+    expect(screen.getByTestId('settings-modal-title')).toHaveTextContent(name);
+  });
+
+  it('opens a page inside a page without a row under its parent', async () => {
+    modal.pageId = 'brand/brand-kit/setup';
+    render(<SettingsModal />);
+    expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+      'brand:brand-kit:setup',
+    );
+    expect(screen.getByTestId('settings-modal-title')).toHaveTextContent(
+      'Brand Kit',
     );
   });
 
@@ -253,7 +332,9 @@ describe('SettingsModal', () => {
     for (const name of names) {
       expect(menu().queryByRole('button', { name })).toBeNull();
     }
-    expect(menu().getByRole('button', { name: 'Usage' })).toBeInTheDocument();
+    expect(
+      menu().getByRole('button', { name: 'Overview' }),
+    ).toBeInTheDocument();
   });
 
   it('opens the parent of an unknown page inside a page', async () => {
@@ -564,22 +645,143 @@ describe('SettingsModal', () => {
     );
   });
 
-  it('offers All organizations on the organization pages only for members of several', () => {
-    render(<SettingsModal />);
-    expect(screen.queryByRole('switch')).toBeNull();
+  describe('switching from the top of the menu', () => {
+    const openSwitcher = () =>
+      fireEvent.click(screen.getByTestId('settings-scope-switcher'));
+    // A row's name starts with its avatar's initials.
+    const option = (label: string) =>
+      screen.findByRole('option', { name: (name) => name.endsWith(label) });
 
-    cleanup();
-    scope.canUseAllOrganizations = true;
-    render(<SettingsModal />);
-    fireEvent.click(
-      screen.getByRole('switch', { name: 'All organizations (2)' }),
-    );
-    expect(scope.setAllOrganizations).toHaveBeenCalledWith(true);
+    it.each([
+      ['organization/general', 'Acme Studio'],
+      ['brand/profile', 'Moonrise'],
+      ['personal/help', 'Sam Doe'],
+    ])('is a plain label on %s with nowhere else to go', (pageId, label) => {
+      modal.pageId = pageId;
+      render(<SettingsModal />);
 
-    cleanup();
-    modal.pageId = 'brand/profile';
-    render(<SettingsModal />);
-    expect(screen.queryByRole('switch')).toBeNull();
+      expect(screen.getByTestId('modal-context-label')).toHaveTextContent(
+        label,
+      );
+      expect(screen.queryByTestId('settings-scope-switcher')).toBeNull();
+    });
+
+    it('keeps the account a label for a member of several organizations', () => {
+      switching.organizations = [ACME, NORTH];
+      switching.brands = [MOONRISE, SUNSET];
+      modal.pageId = 'personal/help';
+      render(<SettingsModal />);
+
+      expect(screen.queryByTestId('settings-scope-switcher')).toBeNull();
+    });
+
+    it('moves to another organization and shows no page until it arrives', async () => {
+      switching.organizations = [ACME, NORTH];
+      scope.canUseAllOrganizations = true;
+      modal.pageId = 'organization/members';
+      const { rerender } = render(<SettingsModal />);
+      await screen.findByTestId('page-stub');
+
+      openSwitcher();
+      expect(await option('Acme Studio')).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
+      fireEvent.click(await option('North'));
+
+      expect(switching.selectOrganization).toHaveBeenCalledWith('org-2');
+      expect(scope.setAllOrganizations).toHaveBeenCalledWith(false);
+      await waitFor(() => expect(screen.queryByTestId('page-stub')).toBeNull());
+      expect(screen.getByTestId('settings-scope-switcher')).toBeDisabled();
+
+      scope.orgSlug = 'north';
+      switching.organizations = [NORTH, ACME];
+      rerender(<SettingsModal />);
+      expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+        /^organization:members$/,
+      );
+      expect(screen.getByTestId('modal-context-label')).toHaveTextContent(
+        'North',
+      );
+    });
+
+    it('brings the page back when the switch fails', async () => {
+      switching.organizations = [ACME, NORTH];
+      switching.selectOrganization.mockResolvedValue(false);
+      render(<SettingsModal />);
+      openSwitcher();
+      fireEvent.click(await option('North'));
+
+      expect(await screen.findByTestId('page-stub')).toHaveTextContent(
+        /^organization:general$/,
+      );
+      expect(screen.getByTestId('settings-scope-switcher')).toBeEnabled();
+    });
+
+    it('offers All organizations beside them, never beside brands', async () => {
+      switching.organizations = [ACME, NORTH];
+      switching.brands = [MOONRISE, SUNSET];
+      scope.canUseAllOrganizations = true;
+      render(<SettingsModal />);
+      openSwitcher();
+      fireEvent.click(await option('All organizations (2)'));
+      expect(scope.setAllOrganizations).toHaveBeenCalledWith(true);
+      expect(switching.selectOrganization).not.toHaveBeenCalled();
+
+      cleanup();
+      modal.pageId = 'brand/profile';
+      render(<SettingsModal />);
+      openSwitcher();
+      await option('Sunset');
+      expect(screen.queryByRole('option', { name: /^All/ })).toBeNull();
+    });
+
+    it("lists only this organization's brands the member can open", async () => {
+      switching.brands = [
+        MOONRISE,
+        SUNSET,
+        brandOf('brand-9', 'Comet', 'org-2'),
+      ];
+      modal.pageId = 'brand/profile';
+      render(<SettingsModal />);
+      openSwitcher();
+
+      await option('Sunset');
+      expect(
+        screen.getAllByRole('option').map((row) => row.textContent),
+      ).toEqual([
+        expect.stringContaining('Moonrise'),
+        expect.stringContaining('Sunset'),
+      ]);
+      fireEvent.click(await option('Sunset'));
+      expect(switching.selectBrand).toHaveBeenCalledWith('brand-2');
+      await waitFor(() => expect(screen.queryByTestId('page-stub')).toBeNull());
+    });
+
+    it('asks before a switch, a menu row or closing loses an unsaved edit', async () => {
+      switching.brands = [MOONRISE, SUNSET];
+      modal.pageId = 'brand/profile';
+      render(<SettingsModal />);
+      fireEvent.change(await screen.findByRole('textbox', { name: 'Draft' }), {
+        target: { value: 'Moonrise tagline' },
+      });
+
+      openSwitcher();
+      fireEvent.click(await option('Sunset'));
+      fireEvent.click(menu().getByRole('button', { name: 'Links' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+      expect(switching.openConfirm).toHaveBeenCalledTimes(3);
+      expect(switching.selectBrand).not.toHaveBeenCalled();
+      expect(modal.select).not.toHaveBeenCalled();
+      expect(modal.close).not.toHaveBeenCalled();
+      expect(screen.getByRole('textbox', { name: 'Draft' })).toHaveValue(
+        'Moonrise tagline',
+      );
+
+      act(() => switching.openConfirm.mock.calls[0][0].onConfirm());
+      expect(switching.selectBrand).toHaveBeenCalledWith('brand-2');
+    });
   });
 
   it('hides single-org pages in All organizations mode and falls back to General', async () => {

@@ -383,7 +383,13 @@ describe('DiscoveryDesk', () => {
     render(<DiscoveryDesk />);
     expect(screen.getByTestId('desk-empty-state')).toHaveAttribute(
       'data-source-health-href',
-      '/org-1/brand-1/discovery/trends',
+      '/org-1/brand-1/discovery/trends?source=trends',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Browse market trends' }),
+    ).toHaveAttribute(
+      'href',
+      '/org-1/brand-1/discovery/trends?source=trends&relevance=market',
     );
     expect(screen.getByTestId('discovery-readiness-cards')).toBeInTheDocument();
   });

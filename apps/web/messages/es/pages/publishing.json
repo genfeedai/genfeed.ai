@@ -262,6 +262,7 @@
     "queueTitle": "Próximas 24 horas"
   },
   "release": {
+    "openScheduledPost": "Abrir publicación programada",
     "actions": {
       "openDraft": "Abrir borrador",
       "openDraftOnPlatform": "Abrir borrador en {platform}",
@@ -483,29 +484,9 @@
       "workflow": "Flujo de trabajo",
       "workflowRun": "Ejecución del flujo de trabajo"
     },
-    "preview": {
-      "empty": "No hay vista previa disponible para este borrador.",
-      "aria": "Vista previa de la publicación",
-      "context": "Contexto",
-      "openPost": "Abrir la publicación"
-    },
-    "approvalQueue": {
-      "title": "Cola de aprobación"
-    },
     "inbox": {
-      "needsYou": "Te necesita",
-      "ariaLabel": "Aprobaciones pendientes",
-      "noPreview": "Sin vista previa",
-      "previewImage": "Vista previa del medio que usaría esta solicitud",
-      "previewVideo": "Vista previa del vídeo que usaría esta solicitud",
       "loadFailed": "No se pudieron cargar las aprobaciones de flujos de trabajo y MCP",
       "highlightMissing": "Esa solicitud ya se resolvió o no es visible para ti.",
-      "columns": {
-        "brand": "Marca",
-        "request": "Qué va a pasar",
-        "preview": "Vista previa",
-        "requested": "Solicitado"
-      },
       "sources": {
         "agent": "Agente",
         "workflow": "Flujo de trabajo",
@@ -525,11 +506,11 @@
       "selected": "seleccionados",
       "selectAll": "Seleccionar los {count}",
       "clearSelection": "Quitar",
-      "bulkApproveTitle": "{count, plural, one {¿Aprobar # solicitud?} other {¿Aprobar # solicitudes?}}",
-      "bulkRejectTitle": "{count, plural, one {¿Rechazar # solicitud?} other {¿Rechazar # solicitudes?}}",
-      "bulkApproveMessage": "Estas solicitudes se ejecutan tal como se pidió la próxima vez que su cliente o flujo de trabajo continúe.",
-      "bulkApproveUsageMessage": "Estas solicitudes se ejecutan tal como se pidió y cuentan para tu uso.",
-      "bulkRejectMessage": "{count, plural, one {Esta solicitud se rechaza y no se ejecutará.} other {Estas solicitudes se rechazan y no se ejecutarán.}}",
+      "bulkApproveTitle": "{count, plural, one {¿Aprobar # pieza?} other {¿Aprobar # piezas?}}",
+      "bulkRejectTitle": "{count, plural, one {¿Rechazar # pieza?} other {¿Rechazar # piezas?}}",
+      "bulkApproveMessage": "Los borradores se aprueban y las solicitudes se ejecutan tal como se pidieron.",
+      "bulkApproveUsageMessage": "Los borradores se aprueban y las solicitudes se ejecutan tal como se pidieron y cuentan para tu uso.",
+      "bulkRejectMessage": "{count, plural, one {Esta pieza se rechaza.} other {Estas piezas se rechazan.}} Una solicitud rechazada no se ejecuta.",
       "bulkApproved": "{count, plural, one {# solicitud aprobada} other {# solicitudes aprobadas}}",
       "bulkRejected": "{count, plural, one {# solicitud rechazada} other {# solicitudes rechazadas}}",
       "bulkPartial": "{count} resueltas, {failed} no se pudieron guardar",
@@ -542,7 +523,8 @@
       "questionAnswered": "Respuesta enviada. El agente continúa.",
       "questionAnswerFailed": "No se pudo enviar esta respuesta.",
       "questionNotAnswerable": "Puedes ver esta pregunta. Solo el propietario del hilo o un colaborador puede responder.",
-      "questionMultiSelect": "Esta pregunta admite varias respuestas. Abre el hilo para responderla."
+      "questionMultiSelect": "Esta pregunta admite varias respuestas. Abre el hilo para responderla.",
+      "previewMedia": "Lo que publicaría esta solicitud"
     },
     "assignment": {
       "unavailable": "Miembro no disponible",
@@ -554,40 +536,40 @@
       "placeholder": "Elige a un compañero"
     },
     "decision": {
-      "approveDraft": "Aprobar y abrir el borrador",
-      "approveSchedule": "Aprobar y programar",
       "alreadyApproved": "Este elemento ya está aprobado.",
       "changesRequested": "Se solicitaron cambios para este elemento.",
       "alreadyRejected": "Este elemento fue rechazado.",
       "notActionable": "Este elemento no se puede tramitar ahora mismo.",
-      "removeSelection": "Quitar de la selección múltiple",
-      "addSelection": "Añadir a la selección múltiple",
-      "title": "Decisión",
-      "description": "Aprueba esta publicación, solicita cambios o recházala.",
       "requestChanges": "Solicitar cambios",
       "reject": "Rechazar",
-      "placeholder": "Indicaciones de revisión o motivo del rechazo",
-      "notes": "Notas de revisión",
-      "approve": "Aprobar"
+      "approve": "Aprobar",
+      "why": "¿Por qué?",
+      "cancel": "Cancelar",
+      "refuseNote": "¿Qué está mal?",
+      "changesNote": "¿Qué debería cambiar?",
+      "sendChanges": "Enviar",
+      "reasons": {
+        "off_voice": "No es mi voz",
+        "weak_idea": "Idea floja",
+        "wrong_facts": "Datos incorrectos",
+        "weak_visual": "Mala imagen",
+        "other": "Otra cosa"
+      }
     },
     "detail": {
       "noCaption": "Aún no se ha generado texto para este elemento.",
       "preview": "Vista previa",
-      "noMedia": "Aún no hay medios en este borrador",
       "prompt": "Prompt",
       "assignee": "Responsable",
       "title": "Detalles",
       "savedNotes": "Notas guardadas",
-      "failure": "Fallo",
       "created": "Creado",
       "scheduled": "Programado",
       "postDraft": "Borrador de publicación",
       "state": "Estado de revisión",
       "notScheduled": "Sin programar",
       "draftLinked": "Borrador vinculado",
-      "noDraftLinked": "Sin borrador vinculado",
-      "emptyTitle": "Selecciona una fila o habla con el agente",
-      "emptyDescription": "Haz clic en una publicación de la tabla para cargar aquí su contexto de revisión. Sin selección, usa Conversación para clasificar la cola."
+      "noDraftLinked": "Sin borrador vinculado"
     },
     "approval": {
       "title": "Aprobación de publicación",
@@ -638,11 +620,7 @@
     },
     "titles": {
       "draftPost": "Borrador de publicación",
-      "reviewItem": "Elemento de revisión",
       "untitledPost": "Publicación sin título"
-    },
-    "selection": {
-      "selected": "seleccionados"
     },
     "history": {
       "title": "Historial de revisión",
@@ -654,20 +632,6 @@
         "unset": "Sin revisar"
       },
       "avatarAlt": "Foto de perfil de {name}"
-    },
-    "table": {
-      "openContext": "Abrir en el contexto",
-      "openPost": "Abrir el detalle de la publicación",
-      "openPublished": "Abrir la URL publicada",
-      "deselect": "Deseleccionar elemento",
-      "select": "Seleccionar elemento",
-      "media": "Medio",
-      "post": "Publicación",
-      "platform": "Plataforma",
-      "status": "Estado",
-      "schedule": "Programación",
-      "emptyDescription": "Prueba con Todos los estados o elige otro lote.",
-      "emptyTitle": "Ningún elemento coincide con estos filtros"
     },
     "outcome": {
       "title": "Resultado de la publicación",
@@ -685,10 +649,10 @@
       "notLinked": "Sin vincular",
       "notPublished": "Sin publicar",
       "noAttempts": "Sin intentos registrados",
-      "notSynced": "Sin sincronizar"
+      "notSynced": "Sin sincronizar",
+      "openPublished": "Abrir la URL publicada"
     },
     "queue": {
-      "draftsTitle": "Borradores del lote",
       "batchOption": "{id} · {count} elementos",
       "batchOptionWithStatus": "{id} · {count} elementos · {status}",
       "batchStatus": {
@@ -700,19 +664,24 @@
         "CANCELLED": "cancelado"
       },
       "discardBatch": "Descartar el lote",
-      "learningSignals": "Redactado con {approvals, plural, one {# borrador aprobado} other {# borradores aprobados}} de revisiones anteriores.",
+      "learningSignals": "Redactado con {approvals, plural, =0 {} one {# borrador aprobado} other {# borradores aprobados}}{refusals, plural, =0 {} other {{approvals, plural, =0 {} other { y }}}}{refusals, plural, =0 {} one {# rechazo} other {# rechazos}} de revisiones anteriores.",
       "loadFailed": "No se pudo cargar la cola de revisión",
-      "emptyTitle": "No hay revisiones pendientes",
-      "emptyDescription": "Los lotes generados aparecen aquí cuando hay borradores listos para revisar.",
-      "batchLoadFailed": "No se pudo cargar el lote seleccionado",
-      "batchLoadDescription": "La lista de lotes se cargó, pero no se pudieron obtener los detalles del lote seleccionado. Elige otro lote o actualiza.",
-      "noDetails": "No hay detalles del lote disponibles",
-      "noDetailsDescription": "Elige otro lote o recarga la cola.",
+      "emptyTitle": "Está todo al día",
+      "emptyDescription": "Los nuevos borradores y solicitudes aparecen aquí cuando necesitan un sí o un no.",
       "invalidResponse": "La respuesta de los lotes de revisión no era válida o no se pudo cargar. Actualiza la página y comprueba la API de lotes.",
       "batchLabel": "Lote",
       "search": "Buscar en la cola de revisión",
       "emptySearchTitle": "Nada en la cola coincide con tu búsqueda",
-      "emptySearchDescription": "Prueba con otra palabra o borra la búsqueda para ver todo lo que espera revisión."
+      "emptySearchDescription": "Prueba con otra palabra o borra la búsqueda para ver todo lo que espera revisión.",
+      "previous": "Anterior",
+      "next": "Siguiente",
+      "view": "Vista",
+      "viewOne": "Uno a uno",
+      "viewAll": "Todo",
+      "position": "{position} de {total}",
+      "allBatches": "Todos los lotes",
+      "showAllStatuses": "Mostrar todos los estados",
+      "selectPiece": "Seleccionar {title}"
     },
     "filters": {
       "label": "Estado",
@@ -729,7 +698,6 @@
       "rewrite": "Reescribir",
       "emptyCaption": "(vacío)",
       "selectedPlaceholder": "Pide al agente que limpie esta publicación o decida sobre ella…",
-      "placeholder": "Pregunta sobre la revisión de contenido…",
       "approvePrompt": "Aprueba y programa este elemento de revisión ({id}): «{title}».",
       "changesPrompt": "Solicita cambios en el elemento de revisión {id} («{title}»). Sugiere un texto más afilado e indica qué corregir.",
       "rejectPrompt": "Rechaza el elemento de revisión {id} («{title}») y explica por qué no debería publicarse.",
@@ -748,6 +716,23 @@
       "awaiting": "Esperando analíticas",
       "underperforming": "Rinde por debajo",
       "winning": "Va ganando"
+    },
+    "formats": {
+      "article": "Artículo",
+      "carousel": "Carrusel",
+      "image": "Imagen",
+      "newsletter": "Newsletter",
+      "post": "Publicación",
+      "reel": "Reel",
+      "story": "Historia",
+      "video": "Vídeo"
+    },
+    "discard": {
+      "title": "Descartar lote de revisión",
+      "message": "Los borradores listos se rechazarán y los elementos sin terminar se cancelarán. Las decisiones anteriores no cambian. Esta acción no se puede deshacer.",
+      "done": "Lote de revisión descartado",
+      "partial": "Los borradores listos se descartaron, pero no se pudieron cancelar los elementos sin terminar. Vuelve a usar Descartar lote para acabar.",
+      "failed": "No se pudo descartar el lote de revisión"
     }
   },
   "newsletter": {

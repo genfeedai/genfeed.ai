@@ -392,6 +392,7 @@
     "on": "An",
     "organization": "Organisation",
     "organizationHint": "Gilt für jede Marke, sofern eine Marke es nicht überschreibt.",
+    "organizationManagersOnly": "Nur Inhaber und Admins können dies für den gesamten Workspace ändern.",
     "organizationLabel": "Prompt-Verbesserung der Organisation",
     "palette": {
       "absent": "Nicht gefunden",
@@ -921,7 +922,11 @@
       "updatedAt": "Aktualisiert am"
     }
   },
+  "buyerOnly": {
+    "askOwner": "Das kann ein Inhaber oder Admin tun."
+  },
   "creditsStatus": {
+    "askOwner": "Fragen Sie einen Inhaber oder Admin",
     "buyCredits": "Credits kaufen",
     "lowLabel": "Nutzung fast aufgebraucht",
     "lowMessage": "Laden Sie auf, damit Generierungen und Automatisierungen nicht blockiert werden.",
@@ -2050,8 +2055,6 @@
     "unsupported": "{property}: {channel} akzeptiert {limit}. Dieses Video: {actual}.",
     "convert": "Für {channel} konvertieren",
     "convertAgain": "Erneut konvertieren",
-    "always": "Für {channel} immer automatisch konvertieren",
-    "copyNote": "Erstellt eine Kopie nur für diesen Kanal. Das Original bleibt unverändert.",
     "autoNote": "Beim Planen des Beitrags wird eine Kopie für diesen Kanal erstellt. Das Original bleibt unverändert.",
     "notConvertible": "Das lässt sich nicht konvertieren, ohne den Inhalt zu ändern. Wähle oder exportiere eine andere Version.",
     "unavailable": "Videos können für diesen Kanal noch nicht konvertiert werden. Wähle oder exportiere eine andere Version.",
@@ -2066,9 +2069,6 @@
     "failed": "Der Beitrag wird nicht mit dem Original gesendet.",
     "failedAttached": "Der Beitrag wird nicht mit dem Original gesendet. Konvertiere erneut und plane den Beitrag dann neu.",
     "convertError": "Die Konvertierung konnte nicht gestartet werden. Versuche es erneut.",
-    "settingError": "Die Einstellung konnte nicht gespeichert werden. Versuche es erneut.",
-    "settingLabel": "Videos automatisch konvertieren",
-    "settingDescription": "Wenn ein Video die Grenzen dieses Kanals überschreitet, wird beim Planen des Beitrags eine passende Kopie erstellt. Das Original bleibt unverändert.",
     "properties": {
       "aspectRatio": "Seitenverhältnis",
       "audioCodec": "Audioformat",

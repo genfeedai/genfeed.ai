@@ -15,6 +15,7 @@ import RetiredModelAlert from '@/components/models/RetiredModelAlert';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
 import { useEnabledTextModelOptions } from '@/features/models/hooks/useEnabledTextModelOptions';
 import { useRetiredModels } from '@/features/models/hooks/useRetiredModels';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
 import {
   type ExtendedOrganizationSettings,
@@ -261,6 +262,7 @@ export default function OrganizationGenerationDefaultsCard() {
   return (
     <SettingsSection title={translate('generationDefaults')}>
       <div className="flex flex-col gap-10">
+        <UnsavedChanges isDirty={dirtyFields.size > 0} />
         {isAllOrganizations
           ? null
           : retiredDefaults.map((model) => (

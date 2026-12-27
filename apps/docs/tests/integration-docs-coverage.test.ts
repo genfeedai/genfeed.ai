@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { Platform } from '../../../packages/contracts/src/enums/platform.enum';
+import { toPrismaCredentialPlatform } from '../../../packages/contracts/src/enums/platform-prisma.mapper';
 
 const repositoryRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const integrationsContentDirectory = path.join(
@@ -14,12 +16,6 @@ function readIntegrationDoc(fileName: string): string {
     path.join(integrationsContentDirectory, fileName),
     'utf8',
   );
-}
-
-function readEnumBlock(source: string, enumName: string): string {
-  const match = source.match(new RegExp(`enum ${enumName} \\{([\\s\\S]*?)\\}`));
-  expect(match, `${enumName} enum`).not.toBeNull();
-  return match?.[1] ?? '';
 }
 
 describe('integration documentation coverage', () => {
@@ -58,21 +54,16 @@ describe('integration documentation coverage', () => {
     }
   });
 
-  it('documents every credential-platform registry key', () => {
-    const prismaSchema = fs.readFileSync(
-      path.join(repositoryRoot, 'packages/prisma/prisma/schema.prisma'),
-      'utf8',
-    );
-    const credentialPlatforms = readEnumBlock(
-      prismaSchema,
-      'CredentialPlatform',
-    )
-      .split(/\s+/)
+  it('lists exactly the credential platforms offered by the product', () => {
+    // Prisma retains retired labels for historical rows. Only product platforms
+    // with a credential mapping belong in the connection guide.
+    const credentialPlatforms = Object.values(Platform)
+      .map(toPrismaCredentialPlatform)
       .filter(Boolean);
     const platformGuide = readIntegrationDoc('publishing-and-channels.mdx');
-
-    for (const platform of credentialPlatforms) {
-      expect(platformGuide, platform).toContain(`\`${platform}\``);
-    }
+    const documentedKeys = [
+      ...platformGuide.matchAll(/^\|\s*`([A-Z0-9_]+)`\s*\|/gm),
+    ].map((match) => match[1]);
+    expect(documentedKeys.sort()).toEqual(credentialPlatforms.sort());
   });
 });

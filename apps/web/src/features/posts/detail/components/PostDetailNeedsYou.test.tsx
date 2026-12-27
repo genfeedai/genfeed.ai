@@ -90,6 +90,29 @@ function buildPost(overrides: Partial<IPost> = {}): IPost {
 }
 
 describe('PostDetailNeedsYou', () => {
+  it('explains a system pause and never retries it as a failed delivery', () => {
+    render(
+      <PostDetailNeedsYou
+        isPublished={false}
+        onReviewHref="/review"
+        onRetryPublish={vi.fn()}
+        post={buildPost({
+          platform: CredentialPlatform.TWITTER,
+          targetExecutionState: TargetExecutionState.PAUSED,
+          targetError: {
+            code: 'schedule_approval_refused',
+            message: 'Needs approval.',
+            isRetryable: false,
+          },
+        })}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('Needs approval.');
+    expect(
+      screen.queryByRole('button', { name: 'Retry publish' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('renders nothing when the post needs nothing from the viewer', () => {
     const { container } = render(
       <PostDetailNeedsYou
@@ -105,7 +128,7 @@ describe('PostDetailNeedsYou', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('surfaces Publish now when the scheduled time passes without another render', () => {
+  it('waits for a post read after the missed window before offering to publish', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-30T10:00:00Z'));
     const view = render(
@@ -127,6 +150,34 @@ describe('PostDetailNeedsYou', () => {
       act(() => {
         vi.advanceTimersByTime(5_001);
       });
+      expect(
+        screen.queryByRole('button', { name: 'Publish now' }),
+      ).not.toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(3600000);
+      });
+      expect(
+        screen.queryByRole('button', { name: 'Publish now' }),
+      ).not.toBeInTheDocument();
+      const scheduled = buildPost({
+        reviewDecision: ReviewDecision.APPROVED,
+        scheduledDate: '2026-09-30T10:00:05Z',
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+      });
+      const renderSchedule = (checkedAt: number) => (
+        <PostDetailNeedsYou
+          isPublished={false}
+          onReviewHref="/review"
+          onPublishNow={vi.fn()}
+          post={scheduled}
+          scheduleCheckedAt={checkedAt}
+        />
+      );
+      view.rerender(renderSchedule(Date.now() - 1));
+      expect(
+        screen.queryByRole('button', { name: 'Publish now' }),
+      ).not.toBeInTheDocument();
+      view.rerender(renderSchedule(Date.now()));
       expect(
         screen.getByRole('button', { name: 'Publish now' }),
       ).toBeInTheDocument();
@@ -315,6 +366,7 @@ describe('PostDetailNeedsYou', () => {
       <PostDetailNeedsYou
         isPublished={false}
         onPublishNow={onPublishNow}
+        scheduleCheckedAt={Date.now()}
         onReviewHref="/review"
         post={buildPost({
           reviewDecision: ReviewDecision.APPROVED,

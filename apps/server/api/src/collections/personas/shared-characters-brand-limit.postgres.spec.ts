@@ -917,9 +917,9 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
         expect(result).toEqual(Array.from({ length: 4 }, () => ({ count: 0 })));
       });
 
-      // The request may name a shared picture on every POST route, so these
+      // A POST, or the content of an update, may name a shared picture, so these
       // actions have only the limit on the queries to stop them.
-      describe('a POST that names a shared picture', () => {
+      describe('a request that names a shared picture', () => {
         const shared = ['everyone', 'el-everyone'];
         const names = () => shared.map((name) => image[name]);
         const editor = () => ({
@@ -1096,6 +1096,60 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
             );
             expect(status).toBe(400);
             expect(refusal(failure)).toContain(`Ingredient ${id}`);
+          }
+        });
+
+        it('changes only its own file when an update names one inside a list', async () => {
+          const own = await createImage(`updated-by-${caller}`, brandB);
+          await raw.ingredient.update({
+            data: { sources: { connect: names().map((id) => ({ id })) } },
+            where: { id: own },
+          });
+          const before = await state();
+          const change = { isDeleted: true };
+
+          for (const id of names()) {
+            const attempts: Array<[string, () => Promise<unknown>]> = [
+              [
+                'by id',
+                () =>
+                  db.ingredient.update({
+                    data: change,
+                    where: { id, organizationId: org },
+                  }),
+              ],
+              [
+                'through its own file',
+                () =>
+                  db.ingredient.update({
+                    data: {
+                      sources: { update: { data: change, where: { id } } },
+                    },
+                    where: { id: own, organizationId: org },
+                  }),
+              ],
+            ];
+            for (const [name, attempt] of attempts) {
+              let failure: unknown;
+              route.work = async () =>
+                await runWithTenantContext(
+                  { organizationId: org },
+                  async () => {
+                    await attempt().catch((error: unknown) => {
+                      failure = error;
+                    });
+                    return 'reached';
+                  },
+                );
+              const response = await request(app.getHttpServer())
+                .patch(`/work/${own}`)
+                .set('x-actor', caller)
+                .send({ references: [{ id }] });
+
+              expect(response.body, name).toEqual({ result: 'reached' });
+              expect(failure, name).toMatchObject({ code: 'P2025' });
+              expect(await state(), name).toEqual(before);
+            }
           }
         });
       });

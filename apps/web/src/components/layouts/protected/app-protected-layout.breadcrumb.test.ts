@@ -2,7 +2,6 @@ import { testId } from '@genfeedai/helpers/testing/test-id.helper';
 import { describe, expect, it } from 'vitest';
 import {
   extractAgentConversationId,
-  extractRunId,
   truncateBreadcrumbLabel,
 } from './app-protected-layout.breadcrumb';
 
@@ -36,25 +35,6 @@ describe('extractAgentConversationId', () => {
     expect(
       extractAgentConversationId('/default/default/agent/journey'),
     ).toBeNull();
-  });
-});
-
-describe('extractRunId', () => {
-  it('reads the run id of a storyboard detail route', () => {
-    expect(extractRunId('/default/default/storyboard/run-1')).toBe('run-1');
-  });
-
-  it('reads the run id of an automation run detail route', () => {
-    expect(extractRunId('/default/default/automation/runs/run-1')).toBe(
-      'run-1',
-    );
-  });
-
-  it('ignores the run lists', () => {
-    expect(extractRunId('/default/default/automation/runs')).toBeNull();
-    expect(extractRunId('/default/default/storyboard')).toBeNull();
-    expect(extractRunId('/default/default/agent/run-1')).toBeNull();
-    expect(extractRunId(null)).toBeNull();
   });
 });
 

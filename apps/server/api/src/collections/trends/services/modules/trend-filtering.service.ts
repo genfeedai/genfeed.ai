@@ -13,7 +13,6 @@ import { Injectable } from '@nestjs/common';
 
 const NON_WORD_CHARS_PATTERN = /[^\w\s]/g;
 const WHITESPACE_RUN_PATTERN = /\s+/;
-const AI_WORD_PATTERN = /\bai\b/;
 
 @Traced()
 @Injectable()
@@ -55,115 +54,6 @@ export class TrendFilteringService {
       normalizedMentions * 0.5 + growthRate * 0.3 + recency * 0.2;
 
     return Math.round(Math.min(viralityScore, 100));
-  }
-
-  /**
-   * Filter trends by brand description keywords
-   */
-  filterTrendsByBrandDescription<
-    T extends Pick<TrendEntity, 'topic' | 'viralityScore'>,
-  >(trends: T[], brandDescription: string, isMatchRequired = false): T[] {
-    if (!brandDescription?.trim()) {
-      return isMatchRequired ? [] : trends;
-    }
-
-    // Extract keywords from brand description (remove common words)
-    const commonWords = new Set([
-      'the',
-      'a',
-      'an',
-      'and',
-      'or',
-      'but',
-      'in',
-      'on',
-      'at',
-      'to',
-      'for',
-      'of',
-      'with',
-      'by',
-      'from',
-      'as',
-      'is',
-      'was',
-      'are',
-      'were',
-      'be',
-      'been',
-      'being',
-      'have',
-      'has',
-      'had',
-      'do',
-      'does',
-      'did',
-      'will',
-      'would',
-      'should',
-      'could',
-      'may',
-      'might',
-      'must',
-      'can',
-      'this',
-      'that',
-      'these',
-      'those',
-      'it',
-      'its',
-    ]);
-
-    const keywords = brandDescription
-      .toLowerCase()
-      .replace(NON_WORD_CHARS_PATTERN, ' ')
-      .split(WHITESPACE_RUN_PATTERN)
-      .filter(
-        (word) => (word.length > 2 || word === 'ai') && !commonWords.has(word),
-      );
-
-    if (keywords.length === 0) {
-      return isMatchRequired ? [] : trends;
-    }
-
-    // Score trends by keyword matches
-    const scoredTrends = trends.map((trend) => {
-      const trendText = trend.topic.toLowerCase();
-      let score = 0;
-
-      for (const keyword of keywords) {
-        if (
-          keyword === 'ai'
-            ? AI_WORD_PATTERN.test(trendText)
-            : trendText.includes(keyword)
-        ) {
-          score += 1;
-        }
-      }
-
-      return { score, trend };
-    });
-
-    // Sort by score (highest first), then by virality score
-    scoredTrends.sort((a, b) => {
-      if (b.score !== a.score) {
-        return b.score - a.score;
-      }
-      return b.trend.viralityScore - a.trend.viralityScore;
-    });
-
-    // Return top-scored trends (at least show top 5 even if no matches)
-    const matchingTrends = scoredTrends
-      .filter((item) => item.score > 0)
-      .map((item) => item.trend);
-
-    // If we have matches, return them (up to original limit)
-    // Otherwise return original trends sorted by virality
-    if (matchingTrends.length > 0) {
-      return matchingTrends.slice(0, trends.length);
-    }
-
-    return isMatchRequired ? [] : trends;
   }
 
   /**

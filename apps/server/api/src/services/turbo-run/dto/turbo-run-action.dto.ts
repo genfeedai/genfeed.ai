@@ -1,7 +1,9 @@
+import { ReviewRejectionReason } from '@genfeedai/contracts';
 import {
   ArrayMaxSize,
   IsArray,
   IsEnum,
+  IsIn,
   IsOptional,
   IsString,
 } from 'class-validator';
@@ -28,6 +30,11 @@ export class TurboRunActionDto {
   @IsOptional()
   @IsString()
   feedback?: string;
+
+  /** Read for `reject` only. */
+  @IsOptional()
+  @IsIn(Object.values(ReviewRejectionReason))
+  rejectionReason?: ReviewRejectionReason;
 
   @IsEnum(TurboRunAction)
   action!: TurboRunAction;

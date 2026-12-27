@@ -1146,6 +1146,45 @@ describe('SystemWorkflowRunnerService definitions', () => {
     });
   });
 
+  it('does not fail a batch whose items are still rendering at the provider', async () => {
+    const executePinnedManualWorkflow = vi.fn().mockResolvedValue({
+      execution: {
+        executionId: 'rendering-child-execution',
+        nodeResults: [],
+        status: 'RUNNING',
+        workflowId: 'tenant-workflow',
+      },
+      workflowLabel: 'Tenant workflow',
+    });
+    const { executors, runner } = createRunner(
+      undefined,
+      { workflowExecution: { findFirst: vi.fn().mockResolvedValue(null) } },
+      { executePinnedManualWorkflow },
+    );
+    runner.onModuleInit();
+
+    await expect(
+      executors.get(WORKFLOW_FOR_EACH_ACTION_ID)?.(
+        executableForEachNode({
+          childWorkflowId: 'tenant-workflow',
+          childWorkflowVersionId: 'tenant-version',
+          failureMode: 'collect-unless-all-failed',
+        }),
+        new Map([['items', ['ingredient-1']]]),
+        executionContext(),
+      ),
+    ).resolves.toMatchObject({
+      count: 1,
+      results: [
+        {
+          index: 0,
+          provenance: { executionId: 'rendering-child-execution' },
+          result: { status: 'running' },
+        },
+      ],
+    });
+  });
+
   it('durably schedules paced children with deterministic delays', async () => {
     const queueSystemWorkflow = vi
       .fn()

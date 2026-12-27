@@ -248,6 +248,7 @@ function createStudio() {
         state.activities.push(activity);
         Object.assign(trackWith('id', id), {
           error,
+          generationError: error,
           status: IngredientStatus.FAILED,
         });
       },
@@ -291,6 +292,7 @@ function createStudio() {
     } as never,
     logger as never,
     {
+      readCurrentIngredient: async (id: string) => trackWith('id', id),
       waitForMultipleIngredientsCompletion: async (
         ids: string[],
         timeoutMs: number,
@@ -1323,6 +1325,45 @@ describe('MusicGenerationService', () => {
   });
 
   describe('waiting for the result', () => {
+    it.each([false, true])(
+      'reports the first refusal with its reason (wait=%s)',
+      async (waitForCompletion) => {
+        const studio = createStudio();
+        studio.provider.replicate = async () => {
+          throw new BadRequestException({
+            detail: 'Provider refused the request',
+          });
+        };
+        const response = await studio.generate(
+          buildDto({ outputs: 3, waitForCompletion }),
+        );
+        expect(response.data).toMatchObject({
+          id: 'music-1',
+          attributes: {
+            status: IngredientStatus.FAILED,
+            generationError: 'Provider refused the request',
+          },
+        });
+        expect(studio.state.tracks).toHaveLength(1);
+      },
+    );
+
+    it('returns the saved result when the provider finished during submission', async () => {
+      const studio = createStudio();
+      const model = MODEL_KEYS.FAL_ELEVENLABS_MUSIC;
+      studio.models[model] = musicModel({
+        endpoint: model,
+        provider: ModelProvider.FAL,
+      });
+      const response = await studio.generate(
+        buildDto({ model, waitForCompletion: false }),
+      );
+      expect(response.data).toMatchObject({
+        id: 'music-1',
+        attributes: { status: IngredientStatus.GENERATED },
+      });
+    });
+
     it('answers with the finished track', async () => {
       const studio = createStudio();
       const model = MODEL_KEYS.FAL_ELEVENLABS_MUSIC;

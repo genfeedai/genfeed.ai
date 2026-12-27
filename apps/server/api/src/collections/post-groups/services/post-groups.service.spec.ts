@@ -1177,6 +1177,52 @@ describe('PostGroupsService', () => {
     expect(targets.map(({ id }) => id)).toEqual(['target-1']);
   });
 
+  it('keeps an approved sibling scheduled and identifies each refused target', async () => {
+    const targets = ['ok', 'held', 'video'].map((id) =>
+      makeTarget({ id, targetExecutionState: TargetExecutionState.PAUSED }),
+    );
+    prisma.postGroup.findFirst.mockResolvedValue(makeGroup({ id: 'group-1' }));
+    prisma.post.findMany.mockImplementation(async () => targets);
+    postLifecycleService.transition.mockImplementation(
+      async ({ postId, nextState, error }) => {
+        const target = targets.find((t) => t.id === postId);
+        if (target) {
+          target.targetExecutionState = nextState;
+          target.targetError = error;
+        }
+        return { kind: 'transitioned', target };
+      },
+    );
+    publishApprovalsService.createForCurrentPost.mockImplementation(
+      async ({ postId }) => {
+        if (postId !== 'ok')
+          throw new BadRequestException(
+            postId === 'held'
+              ? 'A member must approve this post.'
+              : 'The video is too long.',
+          );
+        return { id: 'approved' };
+      },
+    );
+    await expect(
+      service.resume('org-1', 'user-1', 'group-1'),
+    ).rejects.toMatchObject({
+      refusedTargets: [
+        { targetId: 'held', reason: 'A member must approve this post.' },
+        { targetId: 'video', reason: 'The video is too long.' },
+      ],
+    });
+    expect(targets.map((t) => t.targetExecutionState)).toEqual([
+      TargetExecutionState.SCHEDULED,
+      TargetExecutionState.PAUSED,
+      TargetExecutionState.PAUSED,
+    ]);
+    expect(targets[1].targetError).toMatchObject({
+      code: 'schedule_approval_refused',
+      message: 'A member must approve this post.',
+    });
+  });
+
   it('resumes and approves only the named target, and leaves a held sibling paused', async () => {
     const group = makeGroup({ id: 'group-1' });
     const targets = ['target-1', 'target-2'].map((id) =>
@@ -1677,6 +1723,35 @@ describe('PostGroupsService', () => {
 
     expect(prisma.postGroup.create).not.toHaveBeenCalled();
     expect(prisma.post.create).not.toHaveBeenCalled();
+  });
+
+  it('queues only the approved target even if another immediate approval fails', async () => {
+    prisma.postGroup.findFirst.mockResolvedValue(
+      makeGroup({ id: 'group-1', status: ReleaseStatus.DRAFT }),
+    );
+    prisma.post.findMany.mockResolvedValue(
+      ['ok', 'held'].map((id) =>
+        makeTarget({
+          groupId: 'group-1',
+          id,
+          targetExecutionState: TargetExecutionState.SCHEDULED,
+        }),
+      ),
+    );
+    publishApprovalsService.createForCurrentPost.mockImplementation(
+      async ({ postId }) => {
+        if (postId === 'held') throw new BadRequestException('Needs approval.');
+        return { id: 'approval-1' };
+      },
+    );
+    await expect(
+      service.publishNow('org-1', 'user-1', 'group-1'),
+    ).rejects.toMatchObject({
+      refusedTargets: [{ targetId: 'held', reason: 'Needs approval.' }],
+    });
+    expect(
+      postPublishQueueService.enqueue.mock.calls.map(([job]) => job.postId),
+    ).toEqual(['ok']);
   });
 
   it('queues publish-now targets after scheduler state is committed', async () => {

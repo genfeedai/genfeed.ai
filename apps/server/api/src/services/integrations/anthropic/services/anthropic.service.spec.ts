@@ -1,3 +1,5 @@
+import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import type { OpenRouterChatCompletionParams } from '@api/services/integrations/openrouter/dto/openrouter.dto';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -6,6 +8,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AnthropicService } from './anthropic.service';
 
+let lastRefusal = 0;
+const outages = new Set<string>();
 const mockFinalMessage = vi.fn();
 const mockStream = vi.fn();
 
@@ -125,12 +129,54 @@ describe('AnthropicService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AnthropicService,
+        {
+          provide: ProviderCreditReporter,
+          useValue: {
+            refused: (name: string) => outages.add(name),
+            recovered: (name: string, started?: number) => {
+              if (started === undefined || started > lastRefusal)
+                outages.delete(name);
+            },
+            llmFailure: ProviderCreditAlerts.prototype.llmFailure,
+          },
+        },
         { provide: ConfigService, useValue: configService },
         { provide: LoggerService, useValue: loggerService },
       ],
     }).compile();
 
     service = module.get<AnthropicService>(AnthropicService);
+  });
+
+  it('orders a completed message by submission time when another request fails mid-stream', async () => {
+    mockFinalMessage.mockImplementationOnce(async () => {
+      lastRefusal = Date.now();
+      outages.add('anthropic');
+      return mockAnthropicResponse;
+    });
+    try {
+      await service.chatCompletion(defaultParams);
+      expect(outages.has('anthropic')).toBe(true);
+    } finally {
+      lastRefusal = 0;
+      outages.clear();
+    }
+  });
+
+  it('only treats a low balance on the platform key as an outage', async () => {
+    outages.clear();
+    const refusal = Object.assign(new Error('Your credit balance is too low'), {
+      status: 400,
+    });
+    mockFinalMessage
+      .mockRejectedValueOnce(refusal)
+      .mockRejectedValueOnce(refusal);
+    await expect(
+      service.chatCompletion(defaultParams, 'own-key'),
+    ).rejects.toThrow();
+    expect(outages.size).toBe(0);
+    await expect(service.chatCompletion(defaultParams)).rejects.toThrow();
+    expect([...outages]).toEqual(['anthropic']);
   });
 
   it('should be defined', () => {

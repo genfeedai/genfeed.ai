@@ -11,6 +11,7 @@ import { readConfirmExclusions } from '@api/collections/mcp-approvals/utils/mcp-
 import { canRequesterAnswerOwnApproval } from '@api/collections/mcp-approvals/utils/mcp-approval-self-confirm.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -105,6 +106,7 @@ export class McpApprovalsController {
     };
   }
 
+  @AssignedBrandsOnly('content')
   @Post()
   @RequiredScopes(...API_KEY_MCP_ACTION_SCOPES)
   @HttpCode(HttpStatus.CREATED)
@@ -130,15 +132,21 @@ export class McpApprovalsController {
   @TenantReadPolicy('selected')
   @Get()
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'List MCP approval requests for the organization' })
+  @ApiOperation({
+    summary:
+      'List the MCP approval requests you made; owners and admins see all',
+  })
   @ApiResponse({ description: 'Approvals returned', status: HttpStatus.OK })
   async findAll(
     @CurrentUser() user: User,
     @Query() query: McpApprovalsQueryDto,
   ): Promise<McpApprovalListResponse> {
-    const readScope = resolveTenantReadScope(user);
-    const organization = readScope.organizationId;
-    const list = await this.service.findByOrganization(organization, query);
+    const { organizationId } = resolveTenantReadScope(user);
+    const list = await this.service.findPageReadable(
+      organizationId,
+      user,
+      query,
+    );
     const { links } = transformPaginationFormat(list);
     return { data: list.docs.map((a) => this.toResponse(a)), links };
   }
@@ -201,16 +209,8 @@ export class McpApprovalsController {
     @CurrentUser() user: User,
     @Param('id') id: string,
   ): Promise<{ data: McpApprovalResponse }> {
-    const readScope = resolveTenantReadScope(user);
-    const organization = readScope.organizationId;
-    const approval = await this.service.findOne(
-      scopedWhere(organization, { id }),
-    );
-
-    if (!approval) {
-      throw new NotFoundException('MCP approval');
-    }
-
+    const { organizationId } = resolveTenantReadScope(user);
+    const approval = await this.service.findReadable(id, organizationId, user);
     return { data: await this.toScopedResponse(approval) };
   }
 

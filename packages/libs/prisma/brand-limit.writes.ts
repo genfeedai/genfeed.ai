@@ -40,6 +40,10 @@ function mapEach(value: unknown, map: (item: unknown) => unknown): unknown {
   return Array.isArray(value) ? value.map(map) : map(value);
 }
 
+function isBrand(where: unknown, id: string): boolean {
+  return isRecord(where) && where.id === id;
+}
+
 /** `{ a_b: { a, b } }` reads as `{ a, b }` outside a unique filter. */
 function withoutCompoundSelectors(model: string, where: Where): Where {
   const meta = PRISMA_MODEL_METADATA[model];
@@ -205,6 +209,15 @@ export class BrandWriteLimit {
         case 'connect':
         case 'set':
           for (const where of each(value)) this.linked(target, where, isUse);
+          if (operation === 'set' && target === 'Brand') {
+            // `set` drops every other brand, also the ones the caller cannot
+            // see. Replace only the caller's own part of the list.
+            delete next.set;
+            next.connect = [...each(operations.connect ?? []), ...each(value)];
+            next.disconnect = this.brandIds
+              .filter((id) => !each(value).some((brand) => isBrand(brand, id)))
+              .map((id) => ({ id }));
+          }
           break;
         case 'create':
           next.create = mapEach(value, (item) => this.created(target, item));

@@ -8,7 +8,10 @@ import {
   NotificationsService,
   PushDeliveryError,
 } from '@api/services/notifications/notifications.service';
-import { readAlertEmailAccount } from '@api/services/notifications/workflow-notifications/alert-email-account.util';
+import {
+  readAlertEmailAccount,
+  readAlertPostPath,
+} from '@api/services/notifications/workflow-notifications/alert-email-account.util';
 import { PushDeliveryService } from '@api/services/notifications/workflow-notifications/push-delivery.service';
 import { readTopicEmail } from '@api/services/notifications/workflow-notifications/topic-email.util';
 import {
@@ -451,7 +454,13 @@ export class WorkflowNotificationDeliveryService {
       const email = topicEmail.build(
         this.agentReportHref(
           this.configService?.get('GENFEEDAI_APP_URL'),
-          topicEmail.sourcePath ?? account?.reconnectPath ?? undefined,
+          topicEmail.postId
+            ? await readAlertPostPath(this.prisma, {
+                postId: topicEmail.postId,
+                organizationId: recipient.organizationId,
+                userId: recipient.userId,
+              })
+            : (topicEmail.sourcePath ?? account?.reconnectPath ?? undefined),
         ),
         account,
       );

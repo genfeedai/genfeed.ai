@@ -2,6 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { resolveKnowledgeActor } from '@api/collections/contexts/utils/knowledge-actor.util';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -55,6 +56,7 @@ import type { Request } from 'express';
 @ApiTags('Turbo runs')
 @AutoSwagger()
 @OrganizationModule('turbo')
+@AssignedBrandsOnly('content')
 @Controller('turbo-runs')
 @UseGuards(RolesGuard)
 export class TurboRunController {
@@ -134,6 +136,12 @@ export class TurboRunController {
     name: 'brandId',
     required: false,
   })
+  @ApiQuery({
+    description: 'Only runs that still hold a draft waiting for a decision',
+    name: 'needsReview',
+    required: false,
+    type: Boolean,
+  })
   async getTurboRuns(
     @Req() req: Request,
     @CurrentUser() user: User,
@@ -141,6 +149,7 @@ export class TurboRunController {
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
     @Query('brandId') brandId?: string,
+    @Query('needsReview') needsReview?: string,
   ) {
     try {
       const scope = resolveTenantReadScope(user);
@@ -155,6 +164,7 @@ export class TurboRunController {
         {
           brandIds,
           limit: limit ? parseInt(limit, 10) : undefined,
+          ...(needsReview === 'true' ? { needsReview: true } : {}),
           offset: offset ? parseInt(offset, 10) : undefined,
           status,
         },
@@ -369,6 +379,7 @@ export class TurboRunController {
           organization,
           dto.feedback,
           userId,
+          dto.rejectionReason,
         );
       }
       return serializeSingle(req, TurboRunSerializer, data);

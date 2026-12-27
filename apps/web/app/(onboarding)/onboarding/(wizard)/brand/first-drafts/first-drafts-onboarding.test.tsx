@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
+import { MemberRole } from '@genfeedai/contracts';
 import { ONBOARDING_CAMPAIGN_IMAGE_SLOTS } from '@genfeedai/contracts/constants';
 import type {
   IOnboardingCampaignImage,
@@ -174,6 +175,8 @@ vi.mock('@contexts/user/user-context/user-context', () => ({
     },
     isLoading: false,
   }),
+  // Whoever signs up owns the workspace they set up.
+  useOptionalUser: () => ({ memberRole: MemberRole.OWNER }),
 }));
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', () => ({
   useAuthIdentity: () => ({ getToken: vi.fn(), isSignedIn: true }),

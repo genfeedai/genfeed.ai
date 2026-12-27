@@ -87,6 +87,18 @@ describe('ActivityUpdateService', () => {
             row.userId === userId &&
             row.organizationId === (organizationId ?? null),
         ) ?? null,
+      findFailableGeneration: async (
+        entityId: string,
+        organizationId: string | null,
+      ) =>
+        activities.find(
+          (row) =>
+            ['failed', 'processing'].includes(
+              parseActivityKey(row.key).lifecycle,
+            ) &&
+            row.entityId === entityId &&
+            row.organizationId === organizationId,
+        ) ?? null,
       record: async (input: Omit<Activity, 'id'>) => {
         const row = { ...input, id: `activity-${activities.length + 1}` };
         activities.push(row);
@@ -242,6 +254,17 @@ describe('ActivityUpdateService', () => {
           key: ActivityKey.VIDEO_FAILED,
         }),
       ]);
+    });
+
+    it('fails an upscale on its own row and names it', async () => {
+      seed(ActivityKey.VIDEO_UPSCALE_PROCESSING);
+
+      await service.updateFailureActivity(failure);
+
+      expect(activities.map(({ id, key }) => [id, key])).toEqual([
+        ['activity-1', ActivityKey.VIDEO_UPSCALE_FAILED],
+      ]);
+      expect(storedValue(activities[0]).label).toBe('Video Upscale');
     });
 
     it.each([

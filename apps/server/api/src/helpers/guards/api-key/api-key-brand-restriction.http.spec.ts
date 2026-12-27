@@ -80,6 +80,8 @@ const OWN_POST = record('ownpost', OWN_BRAND);
 const SIBLING_POST = record('siblingpost', SIBLING_BRAND);
 const SIBLING_INGREDIENT = record('siblingingredient', SIBLING_BRAND);
 const SHARED_INGREDIENT = record('sharedingredient', null);
+const SIBLING_ACCOUNT = record('siblingaccount', SIBLING_BRAND);
+const UNBRANDED_ACCOUNT = record('unbrandedaccount', null);
 const TRASHED_INGREDIENT = record('trashedingredient', SIBLING_BRAND, true);
 
 /** The other brand's picture of a character it shares. */
@@ -145,6 +147,7 @@ const fakePrisma = {
       return id ? { id } : null;
     },
   },
+  credential: table([SIBLING_ACCOUNT, UNBRANDED_ACCOUNT]),
   ingredient: table([
     SIBLING_INGREDIENT,
     SHARED_INGREDIENT,
@@ -429,6 +432,20 @@ describe('API keys limited to some brands', () => {
       { ids: [TRASHED_INGREDIENT.id] },
       'Ingredient',
     ],
+    [
+      'an account field',
+      'post',
+      '/images',
+      { credentialId: SIBLING_ACCOUNT.id },
+      'Credential',
+    ],
+    [
+      'an account filter',
+      'get',
+      `/images?credentialId=${SIBLING_ACCOUNT.id}`,
+      undefined,
+      'Credential',
+    ],
   ] as const)(
     'answers 404 for a sibling brand record named in %s',
     async (_where, method, path, body, kind) => {
@@ -495,7 +512,7 @@ describe('API keys limited to some brands', () => {
       .send({
         brandId: OWN_BRAND,
         folderId: testId('somefolder'),
-        credentialId: testId('somecredential'),
+        accountIds: [testId('somecredential'), UNBRANDED_ACCOUNT.id],
         parentId: OWN_POST.id,
         references: [SHARED_INGREDIENT.id],
         text: 'compare, contrast and celebrate',

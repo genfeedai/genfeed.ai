@@ -174,7 +174,7 @@ describe('AgentGenerationSettingsToolHandler', () => {
       },
       ctx,
     );
-    expect(settings.set).toHaveBeenCalledWith('trusted-org', {
+    expect(settings.set).toHaveBeenCalledWith('trusted-org', 'user', {
       scope: 'brand',
       brandId: 'explicit-brand',
       isEnabled: null,

@@ -7,6 +7,7 @@ import {
 } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import { getFailedActivityKey } from '@api/helpers/utils/activity-routing/activity-routing.util';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
 import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-poll-queue.service';
 import { VideoProviderPollQueueService } from '@api/queues/video-provider-poll/video-provider-poll-queue.service';
@@ -127,25 +128,6 @@ export class CronIngredientsService {
     status: IngredientStatus.FAILED,
   } as const;
 
-  // Category → processing/failed activity key mapping
-  private static readonly CATEGORY_ACTIVITY_KEYS: Record<
-    string,
-    { processing: ActivityKey; failed: ActivityKey }
-  > = {
-    [IngredientCategory.IMAGE]: {
-      failed: ActivityKey.IMAGE_FAILED,
-      processing: ActivityKey.IMAGE_PROCESSING,
-    },
-    [IngredientCategory.MUSIC]: {
-      failed: ActivityKey.MUSIC_FAILED,
-      processing: ActivityKey.MUSIC_PROCESSING,
-    },
-    [IngredientCategory.VIDEO]: {
-      failed: ActivityKey.VIDEO_FAILED,
-      processing: ActivityKey.VIDEO_PROCESSING,
-    },
-  };
-
   constructor(
     private readonly activitiesService: ActivitiesService,
     private readonly activityRecorder: ActivityRecorderService,
@@ -231,24 +213,16 @@ export class CronIngredientsService {
       let activitiesUpdated = 0;
       for (const ingredient of timedOut) {
         try {
-          const {
-            id: ingredientId,
-            category,
-            userId,
-            organizationId,
-          } = ingredient;
-          const keys = CronIngredientsService.CATEGORY_ACTIVITY_KEYS[category];
-          if (!keys || !userId || !organizationId) continue;
+          const { id: ingredientId, organizationId } = ingredient;
+          if (!organizationId) continue;
 
           const existingActivity =
-            await this.activitiesService.findByActionValue(
-              keys.processing,
+            await this.activitiesService.findFailableGeneration(
               ingredientId,
-              userId,
               organizationId,
             );
 
-          if (!existingActivity) {
+          if (!existingActivity?.key) {
             continue;
           }
 
@@ -263,7 +237,7 @@ export class CronIngredientsService {
           }
 
           await this.activityRecorder.update(existingActivity, {
-            key: keys.failed,
+            key: getFailedActivityKey(existingActivity.key as ActivityKey),
             value: JSON.stringify({
               ...parsedValue,
               error: INGREDIENT_PROCESSING_TIMEOUT_ERROR,

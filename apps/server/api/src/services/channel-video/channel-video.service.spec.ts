@@ -93,9 +93,7 @@ function matches(value: object, where: Where): boolean {
 }
 
 /** An in-memory organization with an Instagram, a LinkedIn and an X account. */
-function makeHarness(
-  options: { isAutoConvertEnabled?: boolean; source?: Partial<Row> } = {},
-) {
+function makeHarness(options: { source?: Partial<Row> } = {}) {
   const rows: Row[] = [row(options.source)];
   const credentials = [
     { id: 'instagram-1', platform: 'INSTAGRAM' },
@@ -106,7 +104,6 @@ function makeHarness(
     ...credential,
     brandId: 'brand-1',
     isDeleted: false,
-    isVideoAutoConvertEnabled: options.isAutoConvertEnabled ?? false,
     organizationId: ORG,
   }));
   const postMedia = new Map<string, string[]>();
@@ -166,7 +163,6 @@ function makeHarness(
     credential: {
       findFirst: async ({ where }: { where: Where }) =>
         credentials.find((item) => matches(item, where)) ?? null,
-      updateMany: updateMany(credentials),
     },
     ingredient: {
       // Newest first, as the service orders its copies.
@@ -230,10 +226,7 @@ function makeHarness(
       actorUserId: 'user-1',
       assetIds: [SOURCE],
       brandId: 'brand-1',
-      credentialId:
-        platform === CredentialPlatform.INSTAGRAM
-          ? 'instagram-1'
-          : 'linkedin-1',
+      credentialId: `${platform}-1`,
       organizationId: ORG,
       platform,
       postId: `post-${platform}`,
@@ -262,51 +255,11 @@ const REQUEST = {
 };
 
 describe('ChannelVideoService', () => {
-  describe('setting', () => {
-    it('is off by default and stores what the person chose', async () => {
-      const { service } = makeHarness();
-
-      await expect(service.getSetting(ORG, 'instagram-1')).resolves.toEqual({
-        isAutoConvertEnabled: false,
-        isAvailable: true,
-      });
-      await service.updateSetting(ORG, 'instagram-1', true);
-      await expect(service.getStatus(REQUEST)).resolves.toMatchObject({
-        isAutoConvertEnabled: true,
-      });
-      await service.updateSetting(ORG, 'instagram-1', false);
-      await expect(service.getSetting(ORG, 'instagram-1')).resolves.toEqual({
-        isAutoConvertEnabled: false,
-        isAvailable: true,
-      });
-    });
-
-    it('cannot be turned on for a channel without conversion', async () => {
-      const { service } = makeHarness();
-
-      await expect(
-        service.updateSetting(ORG, 'twitter-1', true),
-      ).rejects.toThrow('cannot be converted for this channel yet');
-      await expect(service.getSetting(ORG, 'twitter-1')).resolves.toEqual({
-        isAutoConvertEnabled: false,
-        isAvailable: false,
-      });
-    });
-
-    it('is out of reach of another organization', async () => {
-      const { service } = makeHarness();
-
-      await expect(
-        service.updateSetting('org-2', 'instagram-1', true),
-      ).rejects.toThrow();
-      await expect(
-        service.convert({ ...REQUEST, organizationId: 'org-2' }),
-      ).rejects.toThrow();
-      await expect(service.getSetting(ORG, 'instagram-1')).resolves.toEqual({
-        isAutoConvertEnabled: false,
-        isAvailable: true,
-      });
-    });
+  it('keeps videos outside the organization out of reach', async () => {
+    const { service } = makeHarness();
+    await expect(
+      service.getStatus({ ...REQUEST, organizationId: 'org-2' }),
+    ).rejects.toThrow();
   });
 
   describe('a key limited to some brands', () => {
@@ -317,18 +270,12 @@ describe('ChannelVideoService', () => {
       const { copies, rows, service } = makeHarness();
 
       await expect(
-        service.getSetting(ORG, 'instagram-1', other),
-      ).rejects.toThrow();
-      await expect(
-        service.updateSetting(ORG, 'instagram-1', true, other),
-      ).rejects.toThrow();
-      await expect(
         service.getStatus({ ...REQUEST, ...other }),
       ).rejects.toThrow();
       await expect(service.convert({ ...REQUEST, ...other })).rejects.toThrow();
       await expect(
-        service.getSetting(ORG, 'instagram-1', allowed),
-      ).resolves.toMatchObject({ isAutoConvertEnabled: false });
+        service.getStatus({ ...REQUEST, ...allowed }),
+      ).resolves.toMatchObject({ isAvailable: true });
 
       // Its own account, but another brand's video.
       rows[0].brandId = 'brand-2';
@@ -452,19 +399,8 @@ describe('ChannelVideoService', () => {
   });
 
   describe('preparePostMedia', () => {
-    it('keeps the original while the setting is off', async () => {
-      const { copies, postMedia, prepare, service } = makeHarness();
-
-      await expect(service.usesConvertedCopy(REQUEST)).resolves.toBe(false);
-      await expect(prepare()).resolves.toBe(false);
-      expect(copies()).toEqual([]);
-      expect(postMedia.size).toBe(0);
-    });
-
     it('converts for the one channel that needs a copy', async () => {
-      const { copies, postMedia, prepare, service } = makeHarness({
-        isAutoConvertEnabled: true,
-      });
+      const { copies, postMedia, prepare, service } = makeHarness({});
 
       await expect(service.usesConvertedCopy(REQUEST)).resolves.toBe(true);
       expect(copies()).toEqual([]);
@@ -481,9 +417,32 @@ describe('ChannelVideoService', () => {
       ]);
     });
 
+    it('pins a portrait copy for X during approval only when the original exceeds its limits', async () => {
+      const portrait = makeHarness({ source: { mediaProbe: videoProbe() } });
+      await portrait.prepare(CredentialPlatform.TWITTER);
+      const [copy] = portrait.copies();
+      expect(copy.parentId).toBe(SOURCE);
+      expect(portrait.postMedia.get('post-twitter')).toEqual([copy.id]);
+      expect(portrait.processVideo.mock.calls[0]?.[0]).toMatchObject({
+        type: 'convert-for-channel',
+        params: {
+          channelVideoTarget: {
+            maxHeight: 1280,
+            maxWidth: 1024,
+            platform: CredentialPlatform.TWITTER,
+          },
+        },
+      });
+      const compliant = makeHarness({
+        source: { mediaProbe: videoProbe({ width: 720, height: 1280 }) },
+      });
+      expect(await compliant.prepare(CredentialPlatform.TWITTER)).toBe(false);
+      expect(compliant.copies()).toEqual([]);
+      expect(compliant.postMedia.size).toBe(0);
+    });
+
     it('never converts a compliant video', async () => {
       const { copies, prepare, service } = makeHarness({
-        isAutoConvertEnabled: true,
         source: { mediaProbe: videoProbe() },
       });
 
@@ -492,7 +451,7 @@ describe('ChannelVideoService', () => {
       expect(copies()).toEqual([]);
     });
 
-    it('uses a copy someone asked for, even with the setting off', async () => {
+    it('uses a copy someone asked for', async () => {
       const { copies, postMedia, prepare, service } = makeHarness();
       await service.convert(REQUEST);
       const [copy] = copies();
@@ -509,9 +468,7 @@ describe('ChannelVideoService', () => {
     });
 
     it('replaces a failed copy instead of reusing it', async () => {
-      const { copies, postMedia, prepare } = makeHarness({
-        isAutoConvertEnabled: true,
-      });
+      const { copies, postMedia, prepare } = makeHarness({});
       await prepare();
       const [failed] = copies();
       failed.status = IngredientStatus.FAILED;
@@ -523,9 +480,7 @@ describe('ChannelVideoService', () => {
     });
 
     it('attaches the failed copy, not the original, when the encode cannot start', async () => {
-      const { copies, postMedia, prepare, processVideo } = makeHarness({
-        isAutoConvertEnabled: true,
-      });
+      const { copies, postMedia, prepare, processVideo } = makeHarness({});
       processVideo.mockRejectedValue(new Error('queue down'));
 
       await prepare();
@@ -535,9 +490,7 @@ describe('ChannelVideoService', () => {
     });
 
     it('writes the post inside the approval transaction', async () => {
-      const { makePostClient, post, prepare } = makeHarness({
-        isAutoConvertEnabled: true,
-      });
+      const { makePostClient, post, prepare } = makeHarness({});
       const transaction = { post: makePostClient() };
 
       await prepare(CredentialPlatform.INSTAGRAM, {
@@ -550,29 +503,29 @@ describe('ChannelVideoService', () => {
   });
 
   it.each(OUTSIDE_CALLERS)(
-    'keeps the YouTube channel settings closed for %s',
+    'keeps the YouTube video status closed for %s',
     async (_name, caller) => {
       const { service } = makeHarness();
       await runWithActionOrigin(caller, async () => {
         await expect(
-          service.getSetting(ORG, 'youtube-1'),
+          service.getStatus({ ...REQUEST, credentialId: 'youtube-1' }),
         ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
         await expect(
-          service.updateSetting(ORG, 'youtube-1', false),
+          service.convert({ ...REQUEST, credentialId: 'youtube-1' }),
         ).rejects.toMatchObject({ response: { code: 'youtube_app_only' } });
-        await expect(
-          service.getSetting(ORG, 'instagram-1'),
-        ).resolves.toBeDefined();
+        await expect(service.getStatus(REQUEST)).resolves.toBeDefined();
       });
     },
   );
 
   it.each(IN_APP_CALLERS)(
-    'reads the YouTube channel settings for %s',
+    'reads the YouTube video status for %s',
     async (_name, caller) => {
       const { service } = makeHarness();
       await expect(
-        runWithActionOrigin(caller, () => service.getSetting(ORG, 'youtube-1')),
+        runWithActionOrigin(caller, () =>
+          service.getStatus({ ...REQUEST, credentialId: 'youtube-1' }),
+        ),
       ).resolves.toBeDefined();
     },
   );

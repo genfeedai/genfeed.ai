@@ -1,4 +1,5 @@
 import { readRecordOrEmpty as readRecord } from '@api/shared/utils/object/read-record-or-empty.util';
+import { ReviewRejectionReason } from '@genfeedai/contracts';
 import type {
   ExpertPositioningDimensionKey,
   ExpertPositioningRating,
@@ -70,12 +71,16 @@ function readAvoidFeedbackEntry(
   if (!content || !source || !addedAt) {
     return undefined;
   }
+  const rejectionReason = Object.values(ReviewRejectionReason).find(
+    (reason) => reason === record.rejectionReason,
+  );
 
   return {
     addedAt,
     content,
     isAutoAdded: Boolean(record.isAutoAdded),
     reason: readString(record.reason),
+    ...(rejectionReason ? { rejectionReason } : {}),
     source,
   };
 }

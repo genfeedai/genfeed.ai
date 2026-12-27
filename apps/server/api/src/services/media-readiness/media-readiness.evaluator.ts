@@ -11,6 +11,7 @@ import type {
 import {
   getPlatformMediaSpec,
   getPlatformMediaSpecs,
+  orientVideoSpec,
 } from '@genfeedai/contracts/constants';
 import type {
   IMediaReadinessAsset,
@@ -144,15 +145,26 @@ function checkAspectRatio(
   spec: PlatformMediaSpec,
   probe: MediaProbe,
 ): DiagnosticDraft[] {
-  if (
-    spec.aspectRatios.length === 0 ||
-    probe.width === null ||
-    probe.height === null
-  ) {
+  if (probe.width === null || probe.height === null) {
     return [];
   }
 
   const actualRatio = probe.width / probe.height;
+  const range = spec.aspectRatioRange;
+  if (range) {
+    if (actualRatio >= range.min && actualRatio <= range.max) return [];
+    const actual = formatRatio(probe.width, probe.height);
+    return [
+      {
+        actual,
+        code: 'media_aspect_ratio_out_of_tolerance',
+        limit: range.label,
+        message: `Aspect ratio ${actual} is outside the accepted range ${range.label}.`,
+        property: 'aspectRatio',
+      },
+    ];
+  }
+  if (!spec.aspectRatios.length) return [];
   const deviations = spec.aspectRatios.map((ratio) => {
     const target = ratio.width / ratio.height;
     return {
@@ -352,7 +364,8 @@ function buildChecks(
         }),
     },
     {
-      isConstrained: spec.aspectRatios.length > 0,
+      isConstrained:
+        Boolean(spec.aspectRatioRange) || spec.aspectRatios.length > 0,
       isMeasured: probe.width !== null && probe.height !== null,
       noun: 'Aspect ratio',
       property: 'aspectRatio',
@@ -365,7 +378,7 @@ function collectDrafts(
   spec: PlatformMediaSpec,
   probe: MediaProbe,
 ): DiagnosticDraft[] {
-  return buildChecks(spec, probe).flatMap((check) => {
+  return buildChecks(orientVideoSpec(spec, probe), probe).flatMap((check) => {
     if (!check.isConstrained) {
       return [];
     }

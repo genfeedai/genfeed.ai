@@ -17,6 +17,7 @@ import { Button } from '@ui/primitives/button';
 import { Text } from '@ui/typography/text';
 import { Undo2, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
+import ScheduledPostLink from '@/features/posts/release/ScheduledPostLink';
 import {
   formatBatchPostTime,
   toBatchPreviewTarget,
@@ -85,12 +86,10 @@ export default function ScheduledReleaseBatchPostRow({
               </Badge>
             ) : null}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             {post.releaseId ? (
               <>
-                <span className="font-mono text-xs text-muted-foreground">
-                  {post.releaseId}
-                </span>
+                <ScheduledPostLink releaseId={post.releaseId} />
                 <Badge status="scheduled">{translate('rowScheduled')}</Badge>
               </>
             ) : null}

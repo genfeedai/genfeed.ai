@@ -38,7 +38,6 @@ import { WorkflowNodeContinuationService } from '@api/collections/workflows/serv
 import { WorkflowNodeGraphRunnerService } from '@api/collections/workflows/services/workflow-node-graph-runner.service';
 import { WorkflowNodeProgressTrackerService } from '@api/collections/workflows/services/workflow-node-progress-tracker.service';
 import {
-  buildRevokedWorkflowActorMessage,
   requireRecordedWorkflowActor,
   WorkflowActorMembershipVerifier,
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
@@ -343,15 +342,14 @@ export class WorkflowExecutorService {
       executionId,
       execution.userId,
     );
-    if (
-      !(await this.actorMembership.mayContinue(
-        event.organizationId,
-        actorUserId,
-        execution.result,
-      ))
-    ) {
-      return this.failUnavailablePinnedExecution({
-        errorMessage: buildRevokedWorkflowActorMessage(executionId),
+    const refusal = await this.actorMembership.findResumeRefusal(
+      execution,
+      event.organizationId,
+      actorUserId,
+    );
+    if (refusal) {
+      return this.failUnresumableExecution({
+        errorMessage: refusal,
         executionId,
         organizationId: event.organizationId,
         startedAt: execution.startedAt ?? new Date(),
@@ -370,7 +368,7 @@ export class WorkflowExecutorService {
       );
     } catch (error) {
       if (error instanceof RetiredWorkflowExecutionError) {
-        return this.failUnavailablePinnedExecution({
+        return this.failUnresumableExecution({
           errorMessage: error.message,
           executionId,
           organizationId: event.organizationId,
@@ -382,7 +380,7 @@ export class WorkflowExecutorService {
       throw error;
     }
     if (!normalizedWorkflow) {
-      return this.failUnavailablePinnedExecution({
+      return this.failUnresumableExecution({
         errorMessage: `Workflow version ${execution.workflowVersionId} not found for execution ${executionId}`,
         executionId,
         organizationId: event.organizationId,
@@ -898,7 +896,8 @@ export class WorkflowExecutorService {
     );
   }
 
-  private failUnavailablePinnedExecution(input: {
+  /** Ends a run that can never go on, with the reason its owner reads. */
+  failUnresumableExecution(input: {
     errorMessage: string;
     executionId: string;
     organizationId: string;

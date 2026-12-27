@@ -60,6 +60,42 @@ describe('generation activity lifecycle', () => {
       completedAt: finishedAt.toISOString(),
     });
   });
+  it.each([
+    [
+      IngredientCategory.IMAGE,
+      ActivityKey.IMAGE_REFRAME_PROCESSING,
+      ActivityKey.IMAGE_REFRAME_FAILED,
+      'Image Reframe',
+    ],
+    [
+      IngredientCategory.IMAGE,
+      ActivityKey.IMAGE_UPSCALE_PROCESSING,
+      ActivityKey.IMAGE_UPSCALE_FAILED,
+      'Image Upscale',
+    ],
+    [
+      IngredientCategory.VIDEO,
+      ActivityKey.VIDEO_REFRAME_PROCESSING,
+      ActivityKey.VIDEO_REFRAME_FAILED,
+      'Video Reframe',
+    ],
+    [
+      IngredientCategory.VIDEO,
+      ActivityKey.VIDEO_UPSCALE_PROCESSING,
+      ActivityKey.VIDEO_UPSCALE_FAILED,
+      'Video Upscale',
+    ],
+  ])(
+    'shows a failed %s left on %s as failed',
+    (category, processing, failed, label) => {
+      const hydrated = hydrateGenerationActivity(
+        { ...activity, key: processing },
+        { ...ingredient, category, status: IngredientStatus.FAILED },
+      );
+      expect(hydrated.key).toBe(failed);
+      expect(JSON.parse(hydrated.value ?? '{}').label).toBe(label);
+    },
+  );
   it('preserves the recorded finish when metadata is edited later', () => {
     const hydrated = hydrateGenerationActivity(
       { ...activity, key: ActivityKey.IMAGE_GENERATED, updatedAt: finishedAt },

@@ -26,6 +26,7 @@ export interface McpGatewayTurnBinding {
 }
 
 export interface McpGatewayTurnHandle {
+  readonly browserEndpoint?: string;
   readonly endpoint: string;
   readonly revoke: () => void;
   readonly studioEndpoint?: string;

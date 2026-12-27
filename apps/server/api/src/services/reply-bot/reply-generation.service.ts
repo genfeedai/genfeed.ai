@@ -1,6 +1,5 @@
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { ModelsService } from '@api/collections/models/services/models.service';
-import { baseModelKey } from '@api/collections/models/utils/model-key.util';
 import { TemplatesService } from '@api/collections/templates/services/templates.service';
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import {
@@ -14,6 +13,7 @@ import {
   type TextCreditHold,
 } from '@api/helpers/utils/credits/text-credit-hold.util';
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
+import { findDefaultTextModel } from '@api/helpers/utils/text-pricing/default-text-charge.util';
 import {
   calculateSettledTextCredits,
   getMinimumTextCredits,
@@ -403,7 +403,7 @@ DM text:`;
   async assertCreditsAvailable(organizationId: string): Promise<void> {
     if (await this.resolveByok(organizationId)) return;
     const requiredCredits = getMinimumTextCredits(
-      await this.getDefaultTextModel(),
+      await findDefaultTextModel(this.modelsService),
     );
     if (requiredCredits <= 0) return;
 
@@ -445,7 +445,7 @@ DM text:`;
       return { byok };
     }
     const requiredCredits = getMinimumTextCredits(
-      await this.getDefaultTextModel(),
+      await findDefaultTextModel(this.modelsService),
     );
     if (requiredCredits <= 0) {
       return {};
@@ -493,7 +493,7 @@ DM text:`;
     }
     await settleTextCredits(this.creditsUtilsService, admission.hold, {
       actualCredits: calculateSettledTextCredits(
-        await this.getDefaultTextModel(),
+        await findDefaultTextModel(this.modelsService),
         input,
         output,
         usage,
@@ -504,19 +504,5 @@ DM text:`;
       source: ActivitySource.SCRIPT,
       userId,
     });
-  }
-
-  private async getDefaultTextModel() {
-    const model = await this.modelsService.findOne({
-      key: baseModelKey(DEFAULT_TEXT_MODEL),
-    });
-
-    if (!model) {
-      throw new Error(
-        `Model pricing is not configured for ${DEFAULT_TEXT_MODEL}`,
-      );
-    }
-
-    return model;
   }
 }

@@ -264,7 +264,12 @@ export class ResearchCollectionRunner {
     try {
       return await this.postRun(actorId, input, token);
     } catch (error: unknown) {
-      this.baseService.recordCollectionFailure(scope, actorId, error);
+      this.baseService.recordCollectionFailure(
+        scope,
+        actorId,
+        error,
+        'submission',
+      );
       if (!isAmbiguousApifyStartError(error)) {
         await this.stopUnsubmitted(job, 'start_rejected');
         throw error;

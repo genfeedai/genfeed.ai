@@ -1,3 +1,5 @@
+import type { WorkflowExecutionStatus } from '../..';
+
 export interface ICostReportQuery {
   brandId?: string;
   from?: string;
@@ -61,6 +63,51 @@ export interface ICostReportEntry {
 
 export interface ICostReportEntries {
   docs: ICostReportEntry[];
+  limit: number;
+  skip: number;
+  total: number;
+}
+
+/** Who or what started a run. Only `member` carries a name. */
+export type CostReportRunStarter =
+  | 'agent'
+  | 'api'
+  | 'event'
+  | 'member'
+  | 'schedule'
+  | 'system';
+
+/**
+ * How much of a run's charge is known. `partial` has charges but may get more,
+ * `pending` can still be charged, and `unknown` ended without a full record.
+ */
+export type CostReportRunCreditState =
+  | 'final'
+  | 'partial'
+  | 'pending'
+  | 'unknown';
+
+export interface ICostReportWorkflowRun {
+  id: string;
+  createdAt: string;
+  /** Null when the workflow has no name; never an internal id. */
+  workflowLabel: string | null;
+  brandId: string | null;
+  brandLabel: string | null;
+  startedBy: CostReportRunStarter;
+  startedByName: string | null;
+  status: WorkflowExecutionStatus;
+  /** The run is paused until a person approves a step. */
+  isAwaitingApproval: boolean;
+  /** Null unless credits were charged or the run is known to be free. */
+  credits: number | null;
+  creditState: CostReportRunCreditState;
+  /** Whether this caller may open the run's own page. */
+  canOpen: boolean;
+}
+
+export interface ICostReportWorkflowRuns {
+  docs: ICostReportWorkflowRun[];
   limit: number;
   skip: number;
   total: number;

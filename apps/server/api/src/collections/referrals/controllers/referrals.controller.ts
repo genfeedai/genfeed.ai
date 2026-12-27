@@ -11,6 +11,7 @@ import {
   AnyMemberWrite,
   RolesDecorator,
 } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -88,6 +89,7 @@ export class ReferralsController {
   }
 
   @Post('me/codes')
+  @AssignedBrandsOnly('content')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 20, scope: 'user', windowMs: 60_000 })
   async createCode(
@@ -99,6 +101,7 @@ export class ReferralsController {
   }
 
   @Patch('me/codes/:codeId')
+  @AssignedBrandsOnly('content')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 30, scope: 'user', windowMs: 60_000 })
   async updateCode(

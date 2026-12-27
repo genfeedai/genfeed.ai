@@ -2,12 +2,15 @@ import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.prop
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { useTranslations } from 'next-intl';
 import type { ReviewFilterMenuProps } from '@/features/posts/props/review-filter-menu.props';
-import type { ReviewStatusFilter } from './review-grid.helpers';
-import { REVIEW_STATUS_FILTER_VALUES } from './review-grid.helpers';
+import { isAgentSourceVisible } from '../useReviewInboxApprovals';
+import type { ReviewStatusFilter } from './review-filters.helpers';
+import { REVIEW_STATUS_FILTER_VALUES } from './review-filters.helpers';
 import {
   REVIEW_INBOX_SOURCE_MESSAGE_KEYS,
   REVIEW_INBOX_SOURCES,
 } from './review-inbox.helpers';
+
+const ALL_BATCHES = 'all';
 
 /**
  * Source (who is asking), status and batch behind the one Filters menu in the
@@ -17,7 +20,6 @@ export default function ReviewFilterMenu({
   activeFilters,
   activeSources,
   activeTurboRunId,
-  hasTurboControls,
   isAttached,
   filterCounts,
   turboRunOptions,
@@ -45,34 +47,35 @@ export default function ReviewFilterMenu({
     },
   ];
 
-  if (hasTurboControls) {
-    facets.push(
-      {
-        key: 'status',
-        label: translate('filters.label'),
-        onChange: (values) => onFilterChange(values as ReviewStatusFilter[]),
-        options: REVIEW_STATUS_FILTER_VALUES.map((filter) => ({
-          count: filterCounts[filter],
-          label: translate(`filters.status.${filter}`),
-          value: filter,
-        })),
-        selection: 'multiple',
-        values: activeFilters,
-      },
-      {
-        // A batch is always picked, so it chooses a view instead of narrowing.
-        isCounted: false,
+  // Status and batch describe drafts, which are agent work.
+  if (isAgentSourceVisible(activeSources)) {
+    facets.push({
+      key: 'status',
+      label: translate('filters.label'),
+      onChange: (values) => onFilterChange(values as ReviewStatusFilter[]),
+      options: REVIEW_STATUS_FILTER_VALUES.map((filter) => ({
+        count: filterCounts?.[filter],
+        label: translate(`filters.status.${filter}`),
+        value: filter,
+      })),
+      selection: 'multiple',
+      values: activeFilters,
+    });
+    if (turboRunOptions.length > 0) {
+      facets.push({
+        isCounted: activeTurboRunId !== null,
         key: 'batch',
         label: translate('queue.batchLabel'),
-        onChange: onTurboRunChange,
-        options: turboRunOptions.map((option) => ({
-          ...option,
-          isLiteral: true,
-        })),
+        onChange: (value) =>
+          onTurboRunChange(value === ALL_BATCHES ? null : value),
+        options: [
+          { label: translate('queue.allBatches'), value: ALL_BATCHES },
+          ...turboRunOptions.map((option) => ({ ...option, isLiteral: true })),
+        ],
         selection: 'single',
-        value: activeTurboRunId ?? '',
-      },
-    );
+        value: activeTurboRunId ?? ALL_BATCHES,
+      });
+    }
   }
 
   return (
@@ -82,6 +85,7 @@ export default function ReviewFilterMenu({
       onClear={() => {
         onSourceChange([]);
         onFilterChange([]);
+        onTurboRunChange(null);
       }}
     />
   );

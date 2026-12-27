@@ -18,6 +18,10 @@ export const electronMockState = {
     quitCalls: 0,
     userDataPath: '',
   },
+  browser: {
+    createView: (_options: unknown): unknown => ({}),
+    openSession: (_partition: string): unknown => ({}),
+  },
   dialog: {
     openResult: {
       canceled: false,
@@ -210,5 +214,15 @@ mock.module('electron', () => ({
       electronMockState.shell.revealedPaths.push(targetPath);
     },
   },
+  session: {
+    fromPartition: (partition: string) =>
+      electronMockState.browser.openSession(partition),
+  },
   Tray: FakeTray,
+  WebContentsView: class {
+    constructor(options: unknown) {
+      // biome-ignore lint/correctness/noConstructorReturn: the test supplies the view
+      return electronMockState.browser.createView(options);
+    }
+  },
 }));

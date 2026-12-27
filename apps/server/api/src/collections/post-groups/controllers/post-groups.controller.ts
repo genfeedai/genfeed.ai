@@ -29,6 +29,7 @@ import {
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
 import { ApiKeyScope } from '@genfeedai/contracts';
+import { scheduleRecoveryFromSchema } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { ReleaseGroupSerializer } from '@genfeedai/serializers';
 import {
   BadRequestException,
@@ -411,12 +412,18 @@ export class PostGroupsController {
     }
     if (action === 'publish-now') {
       assertApiKeyPublishingScope(user, 'publish');
+      const recovery = scheduleRecoveryFromSchema
+        .optional()
+        .safeParse((body as Record<string, unknown>).recoveryFrom);
+      if (!recovery.success)
+        throw new BadRequestException('Invalid schedule to recover.');
       const data = await this.postGroupsService.publishTargetNow(
         metadata.organizationId,
         user.id,
         id,
         targetId,
         { source: 'post-desk' },
+        ...(recovery.data ? [recovery.data] : []),
       );
       return serializeSingle(req, ReleaseGroupSerializer, data);
     }

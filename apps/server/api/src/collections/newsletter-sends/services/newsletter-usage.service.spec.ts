@@ -1,6 +1,10 @@
 import { NewsletterUsageService } from '@api/collections/newsletter-sends/services/newsletter-usage.service';
 import { OrganizationPaidAccessService } from '@api/common/subscriptions/organization-paid-access.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import {
+  getBrandLimit,
+  runWithBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -44,4 +48,32 @@ describe('NewsletterUsageService', () => {
       });
     },
   );
+
+  it('counts every brand toward the plan for a member held to one', async () => {
+    // Under a brand limit the database answers for that brand only.
+    const count = (all: number) => async () => (getBrandLimit() ? 0 : all);
+    const prisma = asPrismaService({
+      brandSubscriber: { count: count(1000) },
+      newsletterSendRecipient: { count: count(5000) },
+    });
+    const paidAccess = new OrganizationPaidAccessService(
+      prisma,
+      createMockLogger(),
+    );
+    vi.spyOn(paidAccess, 'hasPaidSubscription').mockResolvedValue(false);
+    const usage = new NewsletterUsageService(prisma, paidAccess);
+
+    await runWithBrandLimit(['brand-1'], async () => {
+      await expect(usage.hasSubscriberCapacity('org-1', 1)).resolves.toBe(
+        false,
+      );
+      await expect(usage.assertSendCapacity('org-1', 1)).rejects.toMatchObject({
+        response: {
+          code: 'NEWSLETTER_SEND_LIMIT',
+          message:
+            'This send does not fit the emails your plan has left this month.',
+        },
+      });
+    });
+  });
 });

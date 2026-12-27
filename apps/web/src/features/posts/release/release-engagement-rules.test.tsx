@@ -43,7 +43,7 @@ vi.mock('@/features/posts/hooks/use-engagement-rules', () => ({
   }),
 }));
 
-vi.mock('@hooks/navigation/use-org-url/use-org-url', () => ({
+vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: mocks.href }),
 }));
 
@@ -206,10 +206,9 @@ describe('ReleaseEngagementRules', () => {
     expect(screen.getByText(EngagementRuleState.TRIGGERED)).toBeVisible();
     expect(screen.getByText('Credential cannot write reposts.')).toBeVisible();
     expect(screen.getByText(/120 likes/)).toBeVisible();
-    expect(screen.getByRole('link', { name: 'release-2' })).toHaveAttribute(
-      'href',
-      '/acme/publishing/calendar?release=release-2',
-    );
+    expect(
+      screen.getByRole('link', { name: 'Open scheduled post' }),
+    ).toHaveAttribute('href', '/acme/publishing/calendar?release=release-2');
   });
 
   it('creates a rule for the target', async () => {

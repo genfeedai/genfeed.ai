@@ -186,7 +186,7 @@ export const APP_ROUTES = {
     /** The brand's RSS feeds and what each does with a new item. */
     NEWS_FEEDS: '/discovery/news/feeds',
     ROOT: '/discovery',
-    /** Market trends: topics, viral videos, hashtags, sounds, source health. */
+    /** Caption openings and outliers by default, with public trends under Source. */
     TRENDS: '/discovery/trends',
   },
   /**
@@ -345,12 +345,13 @@ export const APP_ROUTES = {
     /** Org agent/automation defaults. Menu label is Agent policies. */
     AGENTS: getSettingsLandingPath('organization/agents'),
     BRAND_KIT: getSettingsLandingPath('brand/brand-kit'),
-    BRAND_KIT_RULES: getSettingsLandingPath('brand/brand-kit/rules'),
     BRAND_KIT_SETUP: getSettingsLandingPath('brand/brand-kit/setup'),
     BRAND_KIT_STRATEGY: `${getSettingsLandingPath('brand/brand-kit')}#strategy`,
     BRAND_KIT_VOICE: `${getSettingsLandingPath('brand/brand-kit')}#voice`,
     BRAND_USAGE: getSettingsLandingPath('brand/usage'),
     BRANDS: getSettingsLandingPath('organization/brands'),
+    /** The brand's own rules for every piece it writes. */
+    CONTENT_RULES: getSettingsLandingPath('brand/content-rules'),
     CREDITS: getSettingsLandingPath('organization/credits'),
     /** Desktop only: the workspace folder and the editing tools on this computer. */
     DESKTOP: getSettingsLandingPath('personal/desktop'),
@@ -430,6 +431,11 @@ export const APP_ROUTES = {
     TASKS: '/workspace/tasks',
   },
 } as const;
+
+// The bare Trends page opens on outliers. Topic links must select their source.
+export const DISCOVERY_TOPICS_HREF = `${APP_ROUTES.DISCOVERY.TRENDS}?source=trends`;
+
+export const DISCOVERY_MARKET_TRENDS_HREF = `${DISCOVERY_TOPICS_HREF}&relevance=market`;
 
 export const APP_ROUTE_PREFIXES = {
   ADMIN: APP_ROUTES.ADMIN.ROOT,

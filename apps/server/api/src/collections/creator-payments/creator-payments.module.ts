@@ -3,6 +3,7 @@
  * transfer ledger: tips, creator subscriptions and paid article unlocks.
  */
 
+import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
 import { CreatorArticleAccessController } from '@api/collections/creator-payments/controllers/creator-article-access.controller';
 import { CreatorEarningsController } from '@api/collections/creator-payments/controllers/creator-earnings.controller';
 import { CreatorSubscriptionsController } from '@api/collections/creator-payments/controllers/creator-subscriptions.controller';
@@ -29,7 +30,7 @@ import { Module } from '@nestjs/common';
     CreatorSubscriptionsService,
     CreatorTipsService,
   ],
-  imports: [CreditsModule],
+  imports: [BrandAccessModule, CreditsModule],
   providers: [
     CreatorArticleAccessService,
     CreatorDirectoryService,
