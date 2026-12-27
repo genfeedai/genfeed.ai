@@ -52,7 +52,6 @@ import { MarketplacePurchaseController } from '@api/marketplace-integration/mark
 import { AgentBrandContextController } from '@api/services/agent-orchestrator/agent-brand-context.controller';
 import { AgentPublishApprovalController } from '@api/services/agent-orchestrator/agent-publish-approval.controller';
 import { AgentStudioHandoffController } from '@api/services/agent-orchestrator/agent-studio-handoff.controller';
-import { AgentToolsController } from '@api/services/agent-orchestrator/agent-tools.controller';
 import { AgentThreadRuntimeController } from '@api/services/agent-threading/controllers/agent-thread-runtime.controller';
 import { BotAccountLinksController } from '@api/services/bot-account-links/bot-account-links.controller';
 import { BrandOsExportController } from '@api/services/brand-os-export/brand-os-export.controller';
@@ -652,8 +651,6 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [OnboardingController, 'generateDrafts'],
   [OnboardingController, 'retryDraftMedia'],
   [OnboardingController, 'rewriteDraft'],
-  [AgentToolsController, 'execute'],
-  [AgentToolsController, 'resultGate'],
   [AgentThreadRuntimeController, 'getWorkObjects'],
   [AgentThreadRuntimeController, 'actOnWorkObject'],
   [AgentThreadRuntimeController, 'respondToUiAction'],

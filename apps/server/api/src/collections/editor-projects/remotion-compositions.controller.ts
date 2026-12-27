@@ -47,8 +47,8 @@ export class RemotionCompositionsController {
     });
   }
 
-  @RateLimit(RateLimitPresets.generationStart)
   @AssignedBrandsOnly('content')
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('render')
   @RequiredScopes(ApiKeyScope.ADMIN)
   async render(

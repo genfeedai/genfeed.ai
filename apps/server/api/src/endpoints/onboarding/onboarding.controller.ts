@@ -180,8 +180,8 @@ export class OnboardingController {
   }
 
   /** Draft one post each for X, Instagram and LinkedIn with shared media. */
-  @RateLimit(RateLimitPresets.generationStart)
   @AssignedBrandsOnly('content')
+  @RateLimit(RateLimitPresets.generationStart)
   @Post('brands/:brandId/drafts')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @HttpCode(200)
