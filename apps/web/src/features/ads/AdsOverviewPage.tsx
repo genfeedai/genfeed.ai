@@ -4,6 +4,7 @@ import type { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import type { FilterMenuFacet } from '@props/ui/forms/filter-menu.props';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -281,14 +282,6 @@ export default function AdsOverviewPage() {
     <Container
       icon={ChartColumn}
       label={translate('overview.title')}
-      leading={
-        logins.length > 0 && (
-          <FilterMenu
-            facets={facets}
-            onClear={() => clear(['accounts', 'range'])}
-          />
-        )
-      }
       refresh={
         logins.length > 0 && (
           <ButtonRefresh
@@ -296,6 +289,18 @@ export default function AdsOverviewPage() {
               found.isFetching || reports.isFetching || ads.isFetching
             }
             onClick={refresh}
+          />
+        )
+      }
+      right={
+        logins.length > 0 && (
+          <SubbarControls
+            filters={
+              <FilterMenu
+                facets={facets}
+                onClear={() => clear(['accounts', 'range'])}
+              />
+            }
           />
         )
       }
