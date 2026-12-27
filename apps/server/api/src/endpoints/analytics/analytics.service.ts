@@ -426,7 +426,10 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
     platform?: CredentialPlatform,
     organizationId?: string,
     source?: 'extension',
-    selection: AnalyticsPeriodSelection = {},
+    selection: AnalyticsPeriodSelection & {
+      page?: number;
+      search?: string;
+    } = {},
   ): Promise<unknown[]> {
     // Enforce maximum limit to prevent excessive data fetching
     const safeLimit = Math.min(Math.max(1, limit), 100);
@@ -499,10 +502,26 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
       | AnalyticsMetric.ENGAGEMENT
       | AnalyticsMetric.LIKES;
     source?: 'extension';
-    selection?: AnalyticsPeriodSelection;
+    selection?: AnalyticsPeriodSelection & { page?: number; search?: string };
     destinations?: ReadonlyMap<string, string>;
   }): Promise<RawAnalyticsRow[]> {
-    const sortExpr = this.postAnalyticsTopContentSortExpression(metric);
+    const search = selection.search?.trim().toLowerCase();
+    const paged = selection.page !== undefined || !!search;
+    const offset = ((selection.page ?? 1) - 1) * safeLimit;
+    // Keep the small top-N preview and export plans. A searched page needs
+    // both branches in full to rank before filtering and count before paging.
+    const previewLimit = paged
+      ? Prisma.empty
+      : Prisma.sql`ORDER BY ${this.postAnalyticsTopContentSortExpression(metric)}, post_id LIMIT ${safeLimit}`;
+    const order = Prisma.sql`${metric === AnalyticsMetric.ENGAGEMENT ? Prisma.sql`total_engagement` : metric === AnalyticsMetric.LIKES ? Prisma.sql`total_likes` : Prisma.sql`total_views`} DESC NULLS LAST, post_id, platform`;
+    const matches = search
+      ? Prisma.sql`WHERE LOWER(post_id::text) = ${search}
+      OR LOWER(content_post_id::text) = ${search}
+      OR STRPOS(LOWER(REGEXP_REPLACE(label, '<[^>]*>', '', 'g')), ${search}) > 0
+      OR STRPOS(LOWER(REGEXP_REPLACE(description, '<[^>]*>', '', 'g')), ${search}) > 0
+      OR STRPOS(LOWER(brand_name), ${search}) > 0
+      OR STRPOS(LOWER(platform), ${search}) > 0`
+      : Prisma.empty;
     const brandFilter = this.postAnalyticsOptionalTextFilter(
       'brandId',
       brandId,
@@ -578,9 +597,8 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         AND i."isDeleted" = false
       WHERE true
         ${source ? Prisma.sql`AND p.source = ${source}` : Prisma.empty}
-      ORDER BY ${sortExpr}
-      LIMIT ${safeLimit})
-      SELECT * FROM collected
+      ${previewLimit}),
+      combined AS (SELECT * FROM collected
       UNION ALL
       SELECT p.id, p.id AS post_id, p.platform::text, p."publishedAt" AS date,
         NULL AS total_views, NULL AS total_impressions, 0 AS total_likes, 0 AS total_comments, 0 AS total_saves,
@@ -606,14 +624,17 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
             AND uncollected."brandId" = p."brandId" AND uncollected."isDeleted" = false
             AND uncollected."date" >= ${startDate} AND uncollected."date" <= ${endDate}
         )
-      ORDER BY ${
-        metric === AnalyticsMetric.ENGAGEMENT
-          ? Prisma.sql`total_engagement`
-          : metric === AnalyticsMetric.LIKES
-            ? Prisma.sql`total_likes`
-            : Prisma.sql`total_views`
-      } DESC NULLS LAST, post_id
-      LIMIT ${safeLimit}
+      )
+      ${
+        paged
+          ? Prisma.sql`, ranked AS (
+        SELECT combined.*, ROW_NUMBER() OVER (ORDER BY ${order}) AS global_rank FROM combined
+      )
+      SELECT ranked.*, COUNT(*) OVER () AS match_count FROM ranked
+      ${matches}
+      ORDER BY global_rank LIMIT ${safeLimit} OFFSET ${offset}`
+          : Prisma.sql`SELECT * FROM combined ORDER BY ${order} LIMIT ${safeLimit}`
+      }
     `,
     );
 

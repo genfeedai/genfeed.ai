@@ -42,6 +42,8 @@ export interface IAccountAnalytics {
 }
 
 export interface IAccountAnalyticsList {
+  /** Latest known followers or subscribers across every matching account, before paging. */
+  audienceTotal?: number | null;
   accounts: IAccountAnalytics[];
   page: number;
   limit: number;
