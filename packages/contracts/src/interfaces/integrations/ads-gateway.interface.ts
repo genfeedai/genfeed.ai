@@ -92,6 +92,11 @@ export interface UnifiedInsights {
   platform: AdsPlatform;
   spend: number;
   impressions: number;
+  /**
+   * People who saw it, as Meta counts them. The same person can be in several
+   * rows, so never add this up. Absent when the platform sent none.
+   */
+  reach?: number;
   clicks: number;
   ctr: number;
   cpc: number;
