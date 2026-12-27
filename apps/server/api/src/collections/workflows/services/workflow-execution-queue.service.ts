@@ -6,6 +6,7 @@ import type {
 } from '@api/collections/workflows/services/workflow-executor.types';
 import { isProtectedSystemWorkflowMetadata } from '@api/collections/workflows/system-workflow.contract';
 import type { RunSystemWorkflowInput } from '@api/collections/workflows/system-workflow-definition';
+import { readModuleAccessDenial } from '@api/common/organization-modules/module-access-denial.util';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import {
   getOrganizationModuleExecutionContext,
@@ -36,7 +37,7 @@ import {
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { InjectQueue } from '@nestjs/bullmq';
-import { HttpException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Queue } from 'bullmq';
 
 export interface WorkflowExecutionJobData {
@@ -334,11 +335,7 @@ export class WorkflowExecutionQueueService {
     } catch (error: unknown) {
       // An optional trigger must not fail the Publishing/Library operation
       // that emitted it. Unavailable policy (503) still fails closed visibly.
-      if (
-        data.type === 'trigger' &&
-        error instanceof HttpException &&
-        error.getStatus() === 403
-      ) {
+      if (data.type === 'trigger' && readModuleAccessDenial(error)) {
         this.logger.debug(
           `${this.logContext} skipped unavailable automation trigger`,
           {

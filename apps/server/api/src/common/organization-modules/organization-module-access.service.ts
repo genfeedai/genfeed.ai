@@ -1,6 +1,6 @@
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
+import { ModuleSwitchedOffException } from '@api/common/organization-modules/module-access-denial.util';
 import { OrganizationPaidAccessService } from '@api/common/subscriptions/organization-paid-access.service';
-import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { hasOrganizationBilling } from '@genfeedai/config';
 import {
@@ -97,7 +97,7 @@ export class OrganizationModuleAccessService {
       !isSuperAdmin &&
       isOrganizationModuleSwitchedOff(moduleId, platformState.settings.flags)
     ) {
-      throw new NotFoundException('Route');
+      throw new ModuleSwitchedOffException(moduleId);
     }
     // Read/export callers still perform their normal authentication and tenant checks.
     if (operation !== 'write') return;
