@@ -21,41 +21,47 @@ export default function AgentDefaults() {
   const href = useSettingsHref();
   if (!brand) return null;
   return (
-    <Container fullWidth label={t('defaults')}><div className="flex flex-col gap-10">
-      <SettingsSection
-        action={
-          <Button asChild variant={ButtonVariant.SECONDARY} withWrapper={false}>
-            <Link href={href(APP_ROUTES.SETTINGS.BRAND_KIT_VOICE)}>
-              {t('writingVoice')}
-            </Link>
-          </Button>
-        }
-        description={t('defaultsVoiceNote')}
-        title={t('defaultsTitle')}
-      />
-      <BrandDetailIdentityCard
-        brand={brand}
-        brandId={brandId}
-        onRefreshBrand={() => handleRefreshBrand()}
-      />
-      <BrandDetailDefaultModelsCard
-        brand={brand}
-        onRefreshBrand={() => handleRefreshBrand()}
-      />
-      <BrandWritingModelsSection
-        brand={brand}
-        onRefreshBrand={() => handleRefreshBrand()}
-      />
-      <BrandWritingVoiceEditor
-        key={brandId}
-        brand={brand}
-        brandId={brandId}
-        section="agent"
-        onRefreshBrand={() => handleRefreshBrand()}
-      />
-      {brand.text ? (
-        <BrandDetailSystemPrompt text={brand.text} onCopy={handleCopy} />
-      ) : null}
-    </div></Container>
+    <Container fullWidth label={t('defaults')}>
+      <div className="flex flex-col gap-10">
+        <SettingsSection
+          action={
+            <Button
+              asChild
+              variant={ButtonVariant.SECONDARY}
+              withWrapper={false}
+            >
+              <Link href={href(APP_ROUTES.SETTINGS.BRAND_KIT_VOICE)}>
+                {t('writingVoice')}
+              </Link>
+            </Button>
+          }
+          description={t('defaultsVoiceNote')}
+          title={t('defaultsTitle')}
+        />
+        <BrandDetailIdentityCard
+          brand={brand}
+          brandId={brandId}
+          onRefreshBrand={() => handleRefreshBrand()}
+        />
+        <BrandDetailDefaultModelsCard
+          brand={brand}
+          onRefreshBrand={() => handleRefreshBrand()}
+        />
+        <BrandWritingModelsSection
+          brand={brand}
+          onRefreshBrand={() => handleRefreshBrand()}
+        />
+        <BrandWritingVoiceEditor
+          key={brandId}
+          brand={brand}
+          brandId={brandId}
+          section="agent"
+          onRefreshBrand={() => handleRefreshBrand()}
+        />
+        {brand.text ? (
+          <BrandDetailSystemPrompt text={brand.text} onCopy={handleCopy} />
+        ) : null}
+      </div>
+    </Container>
   );
 }

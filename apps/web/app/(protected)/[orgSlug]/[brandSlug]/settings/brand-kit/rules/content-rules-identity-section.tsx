@@ -72,7 +72,9 @@ export default function ContentRulesIdentitySection({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="harness-audience">{translate('fields.audience.label')}</Label>
+        <Label htmlFor="harness-audience">
+          {translate('fields.audience.label')}
+        </Label>
         <p className="text-xs leading-5 text-muted-foreground">
           {translate('fields.audience.helper')}
         </p>

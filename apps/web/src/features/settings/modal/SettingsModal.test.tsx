@@ -236,7 +236,9 @@ describe('SettingsModal', () => {
     ['brand/agent/receipts', 'Receipts'],
     ['brand/content-rules', 'Content rules'],
   ])('opens %s from its menu row', async (pageId, name) => {
-    modal.pageId = pageId.startsWith('brand') ? 'brand/profile' : 'organization/general';
+    modal.pageId = pageId.startsWith('brand')
+      ? 'brand/profile'
+      : 'organization/general';
     render(<SettingsModal />);
     fireEvent.click(menu().getByRole('button', { name }));
     expect(modal.select).toHaveBeenCalledWith(pageId);
@@ -284,7 +286,9 @@ describe('SettingsModal', () => {
     for (const name of names) {
       expect(menu().queryByRole('button', { name })).toBeNull();
     }
-    expect(menu().getByRole('button', { name: 'Overview' })).toBeInTheDocument();
+    expect(
+      menu().getByRole('button', { name: 'Overview' }),
+    ).toBeInTheDocument();
   });
 
   it('opens the parent of an unknown page inside a page', async () => {

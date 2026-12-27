@@ -143,7 +143,9 @@ describe('UsagePages', () => {
   it('shows usage shares and charts without credit totals or vendor accounting', async () => {
     const user = userEvent.setup();
     render(<UsagePages />);
-    expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Overview' }),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('account-usage')).toBeInTheDocument();
     expect(screen.getByText('100%')).toBeInTheDocument();
     expect(screen.queryByText(/18\.5|GEN\b/)).not.toBeInTheDocument();
@@ -270,7 +272,9 @@ describe('UsagePages', () => {
   });
 
   it('paginates the ledger and resets the page when the brand changes', async () => {
-    const { rerender } = render(<UsagePages subpage="generations" lockedBrandId="brand-1" />);
+    const { rerender } = render(
+      <UsagePages subpage="generations" lockedBrandId="brand-1" />,
+    );
     expect(screen.getByText('flux-schnell')).toBeInTheDocument();
     expect(screen.getByText('Not recorded')).toBeInTheDocument();
     expect(

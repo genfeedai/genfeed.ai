@@ -181,5 +181,9 @@ export default function BrandSettingsAgentContextPage() {
     );
   }
 
-  return <Container fullWidth label={translate('title')}>{body}</Container>;
+  return (
+    <Container fullWidth label={translate('title')}>
+      {body}
+    </Container>
+  );
 }

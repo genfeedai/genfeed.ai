@@ -10,14 +10,14 @@ import { Text } from '@ui/typography/text';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import UsagePageLayout from '@/features/settings/cost-usage/UsagePageLayout';
+import { formatUsageCredits } from '@/features/settings/cost-usage/usage-credits.util';
+import { usageModelLabel } from '@/features/settings/cost-usage/usage-report.util';
 import {
   USAGE_PAGE_SIZE,
   type UsagePageProps,
   useUsageListPage,
   useUsageReport,
 } from '@/features/settings/cost-usage/use-usage-report';
-import { formatUsageCredits } from '@/features/settings/cost-usage/usage-credits.util';
-import { usageModelLabel } from '@/features/settings/cost-usage/usage-report.util';
 
 export default function UsageGenerationsPage({
   lockedBrandId,

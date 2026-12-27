@@ -11,11 +11,11 @@ import { Button } from '@ui/primitives/button';
 import { Download } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, type ReactNode, useState } from 'react';
-import type { UsagePageProps } from '@/features/settings/cost-usage/use-usage-report';
 import {
   DEFAULT_USAGE_RANGE_DAYS,
   useUsageFilters,
 } from '@/features/settings/cost-usage/usage-filters.context';
+import type { UsagePageProps } from '@/features/settings/cost-usage/use-usage-report';
 
 const ALL_BRANDS_VALUE = '__all_brands__';
 const RANGE_DAYS = [7, 30, 90, 366];

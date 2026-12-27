@@ -15,13 +15,13 @@ import { type ReactElement, useMemo } from 'react';
 import AccountUsageCard from '@/features/settings/account-usage/AccountUsageCard';
 import UsagePageLayout from '@/features/settings/cost-usage/UsagePageLayout';
 import {
-  type UsagePageProps,
-  useUsageReport,
-} from '@/features/settings/cost-usage/use-usage-report';
-import {
   usageDailySeries,
   usageSharePercent,
 } from '@/features/settings/cost-usage/usage-report.util';
+import {
+  type UsagePageProps,
+  useUsageReport,
+} from '@/features/settings/cost-usage/use-usage-report';
 
 const CostUsageChart = dynamic(
   () => import('./CostUsageChart').then((m) => m.CostUsageChart),
