@@ -27,7 +27,7 @@ export class AgentClient {
     timeoutMs?: number,
   ): Promise<AgentToolResult> {
     return this.base.request(
-      'executing agent tool',
+      `executing agent tool ${name}`,
       async (http) => {
         const url = `/agent-tools/${encodeURIComponent(name)}/execute`;
         const body = { context, parameters };
@@ -65,7 +65,7 @@ export class AgentClient {
     parameters: Record<string, unknown>,
   ): Promise<McpPublishApproval> {
     return this.base.request(
-      'checking publish approval',
+      `checking whether ${name} publishes`,
       async (http) => {
         const response = await http.post(
           `/agent-tools/${encodeURIComponent(name)}/publish-approval`,
@@ -88,7 +88,7 @@ export class AgentClient {
     isPartial = false,
   ): Promise<AgentUntrustedContentGateResult> {
     return this.base.request(
-      'classifying MCP result',
+      `classifying MCP result ${name}`,
       async (http) => {
         try {
           const response = await http.post(
@@ -126,7 +126,7 @@ export class AgentClient {
     options: McpApprovalCreateOptions = {},
   ): Promise<McpApprovalResource> {
     return this.base.request(
-      'creating approval',
+      `creating approval for ${toolName}`,
       async (http) => {
         const response = await http.post('/mcp-approvals', {
           arguments: args,
@@ -181,7 +181,7 @@ export class AgentClient {
 
   getApproval(approvalId: string): Promise<McpApprovalResource | null> {
     return this.base.request(
-      'fetching approval',
+      `fetching approval ${approvalId}`,
       async (http) => {
         const response = await http.get(
           `/mcp-approvals/${encodeURIComponent(approvalId)}`,
@@ -205,7 +205,7 @@ export class AgentClient {
     result?: Record<string, unknown>,
   ): Promise<McpApprovalResource> {
     return this.base.request(
-      'resolving approval',
+      `resolving approval ${approvalId}`,
       async (http) => {
         const response = await http.post(
           `/mcp-approvals/${encodeURIComponent(approvalId)}/resolve`,
@@ -228,7 +228,7 @@ export class AgentClient {
     excludedIndexes: readonly number[] = [],
   ): Promise<McpApprovalResource> {
     return this.base.request(
-      'confirming approval',
+      `confirming approval ${approvalId}`,
       async (http) => {
         const response = await http.post(
           `/mcp-approvals/${encodeURIComponent(approvalId)}/confirm`,
@@ -251,7 +251,7 @@ export class AgentClient {
    */
   claimApprovalExecution(approvalId: string): Promise<boolean> {
     return this.base.request(
-      'claiming approval',
+      `claiming approval ${approvalId}`,
       async (http) => {
         const response = await http.post(
           `/mcp-approvals/${encodeURIComponent(approvalId)}/claim`,
@@ -272,7 +272,7 @@ export class AgentClient {
     result: Record<string, unknown>,
   ): Promise<McpApprovalResource> {
     return this.base.request(
-      'attaching result to approval',
+      `attaching result to approval ${approvalId}`,
       async (http) => {
         const response = await http.post(
           `/mcp-approvals/${encodeURIComponent(approvalId)}/result`,

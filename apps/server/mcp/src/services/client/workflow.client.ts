@@ -235,7 +235,7 @@ export class WorkflowClient {
         };
       },
       this.base.failWithDetail('Failed to create workflow'),
-      params,
+      { debugArguments: params },
     );
   }
 
@@ -334,7 +334,7 @@ export class WorkflowClient {
         };
       },
       this.base.failWithDetail('Failed to update workflow schedule'),
-      params,
+      { debugArguments: params },
     );
   }
 
@@ -362,7 +362,7 @@ export class WorkflowClient {
         );
       },
       this.base.failWith('Failed to list workflows'),
-      params,
+      { debugArguments: params },
     );
   }
 
@@ -390,7 +390,7 @@ export class WorkflowClient {
           .map(mapWorkflowRunResource);
       },
       this.base.failWithDetail('Failed to list workflow runs'),
-      params,
+      { debugArguments: params },
     );
   }
 
@@ -495,7 +495,7 @@ export class WorkflowClient {
           .filter((entry) => !params.installedOnly || entry.installed);
       },
       this.base.failWithDetail('Failed to list system workflow catalog'),
-      params,
+      { debugArguments: params },
     );
   }
 
@@ -519,7 +519,7 @@ export class WorkflowClient {
         );
       },
       this.base.failWithDetail('Failed to install system workflow'),
-      params,
+      { debugArguments: params },
     );
   }
 

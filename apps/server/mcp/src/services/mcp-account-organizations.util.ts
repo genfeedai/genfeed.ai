@@ -31,8 +31,8 @@ export async function withAccountOrganizations(
         })),
       },
     };
-  } catch {
-    logger.warn('Could not list organizations for get_account');
+  } catch (error: unknown) {
+    logger.warn('Could not list organizations for get_account', error);
     return result;
   }
 }

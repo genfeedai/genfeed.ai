@@ -59,7 +59,7 @@ export class SocialMessagesClient {
         };
       },
       this.base.failWithDetail('Failed to list social conversations'),
-      params,
+      { debugArguments: params },
     );
   }
 
@@ -90,7 +90,7 @@ export class SocialMessagesClient {
         return this.mapCollection(response.data?.data);
       },
       this.base.failWithDetail('Failed to list social messages'),
-      params,
+      { debugArguments: params },
     );
   }
 
@@ -175,7 +175,7 @@ export class SocialMessagesClient {
     payload: unknown,
   ): Promise<Record<string, unknown>> {
     return this.base.request(
-      'posting social message action',
+      `posting social message action ${action}`,
       async (http) => {
         const response = await http.post(
           `/messages/${conversationId}/${action}`,

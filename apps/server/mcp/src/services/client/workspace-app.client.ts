@@ -63,7 +63,7 @@ export class WorkspaceAppClient {
         return this.base.unwrapList<Record<string, unknown>>(response);
       },
       this.base.failWith('Failed to list workspace tasks'),
-      params,
+      { debugArguments: params },
     );
   }
 
@@ -93,7 +93,7 @@ export class WorkspaceAppClient {
         return this.base.unwrapObject(response);
       },
       this.base.failWithDetail('Failed to create workspace task'),
-      params,
+      { debugArguments: params },
     );
   }
 
@@ -183,7 +183,7 @@ export class WorkspaceAppClient {
         return this.base.unwrapList<Record<string, unknown>>(response);
       },
       this.base.failWith('Failed to list activity'),
-      params,
+      { debugArguments: params },
     );
   }
 }

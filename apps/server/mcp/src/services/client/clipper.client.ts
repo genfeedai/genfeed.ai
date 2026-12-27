@@ -36,7 +36,7 @@ export class ClipperClient {
         return this.base.unwrapObject(response);
       },
       this.base.failWithDetail('Failed to analyze clip project'),
-      params,
+      { debugArguments: params },
     );
   }
 

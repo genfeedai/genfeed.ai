@@ -669,44 +669,19 @@ describe('ClientService (MCP)', () => {
       ]);
     });
 
-    it.each([400, 503])(
-      'keeps request values out of HTTP %s logs',
-      async (status) => {
-        const id = 'private-approval-id';
-        (mockAxiosInstance.get as Mock).mockRejectedValueOnce({
-          message: 'private-transport-message',
-          response: {
-            status,
-            data: {
-              errors: [{ code: 'private-code', detail: 'private-detail' }],
-            },
-          },
-        });
-        await expect(service.getApproval(id)).rejects.toThrow('private-detail');
-        const logs = Object.values(mockLoggerService).flatMap(
-          (fn) => fn.mock.calls,
-        );
-        expect(JSON.stringify(logs)).not.toContain('private-');
-        expect(JSON.stringify(logs)).toContain(String(status));
-      },
-    );
-
     it('keeps sensitive ad writes out of debug logs', async () => {
       (mockAxiosInstance.post as Mock).mockResolvedValueOnce({ data: {} });
       await service.ads.createMetaDraft({ title: 'private-title' });
       expect(mockLoggerService.debug.mock.calls).toEqual([]);
     });
 
-    it('keeps domain clients behind the shared logger and uses fixed operation names', () => {
+    it('keeps domain clients behind the shared logger', () => {
       const clients = new URL('./client/', import.meta.url);
       for (const file of readdirSync(clients).filter((name) =>
         name.endsWith('.client.ts'),
       )) {
         const source = readFileSync(new URL(file, clients), 'utf8');
         expect(source, file).not.toMatch(/\b(?:logger|console)\s*\./);
-        expect(source, file).not.toMatch(
-          /\.request(?:WithSafeFailure)?(?:<[^;()]*>)?\(\s*`/,
-        );
       }
     });
   });

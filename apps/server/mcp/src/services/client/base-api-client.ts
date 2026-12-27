@@ -1,8 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import {
-  AgentFailureReason,
-  ErrorCode,
   MCP_ACTION_ORIGIN_PROOF_HEADER,
   MCP_CONFIRMATION_PROOF_HEADER,
   MCP_WORKFLOW_REVIEW_PROOF_HEADER,
@@ -27,10 +25,7 @@ import {
   createMcpWorkflowReviewProof,
   createMcpYoutubeApprovalProof,
 } from '@mcp/shared/utils/mcp-origin-proof.util';
-import {
-  MCP_TOOL_ERROR_CODES,
-  McpUpstreamError,
-} from '@mcp/tools/mcp-tool-error';
+import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 import type { HttpService } from '@nestjs/axios';
 import type { AxiosInstance, AxiosResponse } from 'axios';
 
@@ -42,16 +37,12 @@ function isHeaderRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-const KNOWN_CAUSES = new Set<string>([
-  ...Object.values(AgentFailureReason),
-  ...Object.values(ErrorCode),
-  ...MCP_TOOL_ERROR_CODES,
-]);
+const CAUSE_CODE_PATTERN = /^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/;
 
 /**
  * The API's own error code for a failure (`INSUFFICIENT_CREDITS`,
- * `VALIDATION_FAILED`), kept as evidence. Accept only known codes because
- * the upstream may echo user input even in a field named code.
+ * `VALIDATION_FAILED`), kept as evidence. Only a short code-shaped token
+ * passes, so no message, id or user text travels with it.
  */
 function readCauseCode(error: ApiError): string | undefined {
   const data: unknown = error.response?.data;
@@ -63,7 +54,9 @@ function readCauseCode(error: ApiError): string | undefined {
       : isHeaderRecord(first) && typeof first.code === 'string'
         ? first.code
         : undefined;
-  return candidate && KNOWN_CAUSES.has(candidate) ? candidate : undefined;
+  return candidate && CAUSE_CODE_PATTERN.test(candidate)
+    ? candidate
+    : undefined;
 }
 
 export function readRetryAfterSeconds(error: ApiError): number | undefined {
@@ -247,22 +240,35 @@ export class BaseApiClient {
     operation: string,
     call: (http: AxiosInstance) => Promise<T>,
     onError: (error: ApiError) => T,
-    requestArguments?: object,
+    {
+      debugArguments,
+      hasSensitiveErrorDetails = false,
+    }: { debugArguments?: object; hasSensitiveErrorDetails?: boolean } = {},
   ): Promise<T> {
-    // Clients never receive a logger. Only the operation and top-level keys
-    // are useful here, even when the request contains nested user content.
-    if (requestArguments) {
-      this.logger.debug(operation, describeToolArguments(requestArguments));
+    if (debugArguments) {
+      this.logger.debug(operation, describeToolArguments(debugArguments));
     }
     try {
       return await call(this.http);
     } catch (error: unknown) {
       const upstream = error as ApiError;
+      const status = upstream.response?.status;
       const report = {
         causeCode: readCauseCode(upstream),
         invocationId: randomUUID(),
       };
-      this.logError(operation, upstream, report);
+      this.logError(
+        operation,
+        hasSensitiveErrorDetails
+          ? {
+              message: status
+                ? `Upstream HTTP ${status}`
+                : 'Upstream lookup failed',
+              response: { status },
+            }
+          : upstream,
+        report,
+      );
       try {
         return onError(upstream);
       } catch (failure: unknown) {
@@ -281,13 +287,18 @@ export class BaseApiClient {
     call: (http: AxiosInstance) => Promise<T>,
     failureMessage: (status: number | undefined) => string,
   ): Promise<T> {
-    return this.request(operation, call, (error) => {
-      const status = error.response?.status;
-      throw new McpUpstreamError(failureMessage(status), {
-        retryAfterSeconds: readRetryAfterSeconds(error),
-        status,
-      });
-    });
+    return this.request(
+      operation,
+      call,
+      (error) => {
+        const status = error.response?.status;
+        throw new McpUpstreamError(failureMessage(status), {
+          retryAfterSeconds: readRetryAfterSeconds(error),
+          status,
+        });
+      },
+      { hasSensitiveErrorDetails: true },
+    );
   }
 
   /** `onError` factory: throw a fixed message (the bare-throw methods). */
@@ -338,12 +349,14 @@ export class BaseApiClient {
     const status = error.response?.status;
     // A 4xx is the API refusing the call (a held post, a conflict). The caller
     // gets the refusal, so only server faults and transport failures are errors.
-    const context = { ...report, status };
-    if (typeof status === 'number' && status >= 400 && status < 500) {
-      this.logger.warn(`Error ${operation}`, context);
-    } else {
-      this.logger.error(`Error ${operation}`, undefined, context);
-    }
+    const log =
+      typeof status === 'number' && status >= 400 && status < 500
+        ? this.logger.warn.bind(this.logger)
+        : this.logger.error.bind(this.logger);
+    log(`Error ${operation}`, error.message, {
+      data: error.response?.data,
+      ...(report ?? {}),
+    });
   }
 
   // ── Response unwrap helpers (JSON:API `{ data: { ... } }` envelope) ──

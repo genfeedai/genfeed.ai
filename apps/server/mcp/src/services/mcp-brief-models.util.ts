@@ -52,8 +52,8 @@ export async function withBriefModels<T extends McpAppResult>(
         },
       },
     };
-  } catch {
-    logger.warn('Could not read the models for a brief card');
+  } catch (error: unknown) {
+    logger.warn('Could not read the models for a brief card', error);
     return result;
   }
 }

@@ -121,8 +121,8 @@ async function main(): Promise<void> {
     mcpAccessModeMiddleware,
     mcpAuthMiddleware,
     (req: Request, res: Response) => {
-      streamableHttpService.handlePost(req, res).catch(() => {
-        logger.error('Failed to handle MCP POST request');
+      streamableHttpService.handlePost(req, res).catch((err) => {
+        logger.error('Failed to handle MCP POST request', err);
         if (!res.headersSent) {
           res.status(500).json({
             jsonrpc: '2.0',
@@ -146,8 +146,8 @@ async function main(): Promise<void> {
     mcpAccessModeMiddleware,
     mcpAuthMiddleware,
     (req: Request, res: Response) => {
-      streamableHttpService.handleGet(req, res).catch(() => {
-        logger.error('Failed to handle MCP GET request');
+      streamableHttpService.handleGet(req, res).catch((err) => {
+        logger.error('Failed to handle MCP GET request', err);
         if (!res.headersSent) {
           res.status(500).json({ error: 'Internal server error' });
         }
@@ -160,8 +160,8 @@ async function main(): Promise<void> {
     mcpAccessModeMiddleware,
     mcpAuthMiddleware,
     (req: Request, res: Response) => {
-      streamableHttpService.handleDelete(req, res).catch(() => {
-        logger.error('Failed to handle MCP DELETE request');
+      streamableHttpService.handleDelete(req, res).catch((err) => {
+        logger.error('Failed to handle MCP DELETE request', err);
         if (!res.headersSent) {
           res.status(500).json({ error: 'Internal server error' });
         }
@@ -184,8 +184,8 @@ async function main(): Promise<void> {
         .then(({ body, status }) => {
           res.status(status).json(body);
         })
-        .catch(() => {
-          logger.error('Failed to handle an approval card answer');
+        .catch((err) => {
+          logger.error('Failed to handle an approval card answer', err);
           if (!res.headersSent) {
             res.status(500).json({ error: 'Internal server error' });
           }

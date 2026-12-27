@@ -1570,6 +1570,9 @@ describe('ToolRegistryService', () => {
       uri: 'genfeed://analytics/videos',
     });
 
+    expect(JSON.stringify(logger.debug.mock.calls)).not.toContain(
+      'genfeed://analytics/videos',
+    );
     expect(clientService.getVideoAnalytics).toHaveBeenCalled();
     expect((result as { contents: { uri: string }[] }).contents[0].uri).toBe(
       'genfeed://analytics/videos',
@@ -1653,6 +1656,7 @@ describe('ToolRegistryService', () => {
 
     expect(logger.error).toHaveBeenCalledWith(
       expect.stringContaining('get_account'),
+      expect.any(Error),
     );
   });
 
@@ -1672,7 +1676,7 @@ describe('ToolRegistryService', () => {
     expect(result).toMatchObject({ isError: true });
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('get_account'),
-      { status: 409 },
+      expect.any(McpUpstreamError),
     );
     expect(logger.error).not.toHaveBeenCalled();
   });

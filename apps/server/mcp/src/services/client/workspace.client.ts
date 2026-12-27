@@ -124,7 +124,7 @@ export class WorkspaceClient {
         );
       },
       this.base.failWith('Failed to list personas'),
-      params,
+      { debugArguments: params },
     );
   }
 
@@ -144,7 +144,7 @@ export class WorkspaceClient {
         return this.base.unwrapAttributes(response);
       },
       this.base.failWithDetail('Failed to create batch'),
-      params,
+      { debugArguments: params },
     );
   }
 
@@ -173,7 +173,7 @@ export class WorkspaceClient {
         }));
       },
       this.base.failWith('Failed to list batches'),
-      params,
+      { debugArguments: params },
     );
   }
 

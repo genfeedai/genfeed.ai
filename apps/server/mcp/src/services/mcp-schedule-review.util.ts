@@ -242,8 +242,8 @@ export async function scheduleReviewFor(
       digest: reviewDigest(batch.posts),
       isBatch: Array.isArray(approval.arguments?.releases),
     };
-  } catch {
-    logger.warn('Could not preview the posts to review');
+  } catch (error: unknown) {
+    logger.warn('Could not preview the posts to review', error);
     return undefined;
   }
 }

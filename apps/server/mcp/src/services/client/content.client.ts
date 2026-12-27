@@ -410,7 +410,7 @@ export class ContentClient {
         );
       },
       this.base.failWith('Failed to search articles'),
-      params,
+      { debugArguments: params },
     );
   }
 
@@ -506,7 +506,7 @@ export class ContentClient {
         ];
       },
       this.base.failWithDetail('Failed to publish content'),
-      params,
+      { debugArguments: params },
     );
   }
 
@@ -543,7 +543,7 @@ export class ContentClient {
         );
       },
       this.base.failWith('Failed to list posts'),
-      params,
+      { debugArguments: params },
     );
   }
 
@@ -571,7 +571,7 @@ export class ContentClient {
         );
       },
       this.base.failWith('Failed to get trending topics'),
-      params,
+      { debugArguments: params },
     );
   }
 }

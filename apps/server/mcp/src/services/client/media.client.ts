@@ -41,7 +41,7 @@ export class MediaClient {
         };
       },
       this.base.failWithDetail('Failed to create image'),
-      params,
+      { debugArguments: params },
     );
   }
 
@@ -74,7 +74,7 @@ export class MediaClient {
         };
       },
       this.base.failWithDetail('Failed to create music'),
-      params,
+      { debugArguments: params },
     );
   }
 }
