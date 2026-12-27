@@ -121,14 +121,15 @@ export class WorkflowExecutionRunnerService {
       id: executionId,
       organizationId,
     });
+    const run = {
+      executionId,
+      organizationId,
+      startedAt: delayedExecution?.startedAt ?? new Date(),
+      workflowId,
+    };
     if (isSettled(delayedExecution?.status)) {
       // Settled while it waited, for instance by a cancel: nothing to resume.
-      return this.buildSettledExecutionResult({
-        executionId,
-        organizationId,
-        startedAt: delayedExecution?.startedAt ?? new Date(),
-        workflowId,
-      });
+      return this.buildSettledExecutionResult(run);
     }
     const actorUserId = requireRecordedWorkflowActor(
       executionId,
@@ -141,12 +142,9 @@ export class WorkflowExecutionRunnerService {
     );
     if (refusal) {
       return this.failUnavailablePinnedExecution({
+        ...run,
         errorMessage: refusal,
-        executionId,
-        organizationId,
-        startedAt: delayedExecution?.startedAt ?? new Date(),
         userId: actorUserId,
-        workflowId,
       });
     }
     const triggerEvent: TriggerEvent = {
@@ -157,12 +155,9 @@ export class WorkflowExecutionRunnerService {
       await this.loadDelayedWorkflow(jobData, delayedExecution);
     if (!pinnedWorkflowDoc) {
       return this.failUnavailablePinnedExecution({
+        ...run,
         errorMessage: unavailableMessage,
-        executionId,
-        organizationId,
-        startedAt: delayedExecution?.startedAt ?? new Date(),
-        userId: triggerEvent.userId,
-        workflowId,
+        userId: actorUserId,
       });
     }
 
