@@ -1356,6 +1356,216 @@ describe('ScheduledPostDeliveryService', () => {
     });
   });
 
+  describe('a check before the send that cannot run', () => {
+    const NOT_SENT =
+      'The checks before publishing could not be completed, so this post was not sent.';
+    const breaks: Array<[string, (world: World) => void]> = [
+      [
+        'the quota settings cannot be read',
+        (world) => world.breakQuery('organizationSetting store'),
+      ],
+      [
+        'the post cannot be read once its attempt is reserved',
+        (world) => {
+          let isReserved = false;
+          let isBroken = false;
+          world.onQuery = (statement) => {
+            if (statement === 'postProviderPublishReceipt.create')
+              isReserved = true;
+            if (isBroken || !isReserved || statement !== 'post.findFirst')
+              return;
+            isBroken = true;
+            throw new Error('post.findFirst unavailable');
+          };
+        },
+      ],
+    ];
+
+    it.each(breaks)(
+      'is tried again and then sent once when %s',
+      async (_name, breakCheck) => {
+        const world = createWorld();
+        const post = world.addPost();
+        breakCheck(world);
+
+        const result = await world.deliver();
+
+        expect(result).toMatchObject({
+          executionState: SCHEDULED,
+          success: false,
+        });
+        expect(world.sent).toEqual([]);
+        expect(post).toMatchObject({
+          retryCount: 1,
+          targetError: {
+            code: 'provider_unavailable',
+            isRetryable: true,
+            message: NOT_SENT,
+          },
+          targetExecutionState: SCHEDULED,
+        });
+        expect(world.receipt().status).toBe('released');
+        expectUntold(world);
+
+        world.onQuery = () => {};
+        await world.deliver('scheduled_sweep', 'execution-2');
+
+        expect(world.sent).toHaveLength(1);
+        expect(post).toMatchObject({
+          targetError: null,
+          targetExecutionState: PUBLISHED,
+        });
+      },
+    );
+
+    it('gives the team the original error the first time', async () => {
+      const world = createWorld();
+      world.addPost();
+      const cause = new TypeError('settings.quota is undefined');
+      world.onQuery = (statement) => {
+        if (statement === 'organizationSetting store') throw cause;
+      };
+
+      await world.deliver();
+
+      const logged = vi
+        .mocked(world.logger.error)
+        .mock.calls.filter(([, trace]) => trace === cause);
+      expect(logged).toEqual([
+        [expect.any(String), cause, { postId: 'post-1', retryCount: 0 }],
+      ]);
+    });
+
+    it('fails after the third retry and tells its owner once, in plain words', async () => {
+      const world = createWorld();
+      const post = world.addPost();
+      world.breakQuery('organizationSetting store');
+
+      for (const run of [1, 2, 3]) {
+        await world.deliver('scheduled_sweep', `execution-${run}`);
+        expect(post).toMatchObject({
+          retryCount: run,
+          targetExecutionState: SCHEDULED,
+        });
+        expectUntold(world);
+      }
+      await world.deliver('scheduled_sweep', 'execution-4');
+
+      expect(world.sent).toEqual([]);
+      expectFailed(world, 'provider_unavailable', NOT_SENT);
+      expect(world.notices).toMatchObject([{ key: ActivityKey.POST_FAILED }]);
+      expect(JSON.stringify([world.notices, world.webhooks])).not.toContain(
+        'organizationSetting',
+      );
+    });
+
+    it.each([
+      [
+        'its kind',
+        providerError(PublishErrorKind.CONTENT_REJECTED),
+        'content_rejected',
+      ],
+      [
+        'isRetryable: false',
+        Object.assign(new Error('Provider said no'), {
+          code: 'said_no',
+          isRetryable: false,
+        }),
+        'said_no',
+      ],
+    ])(
+      'stays final when the error says so by %s',
+      async (_name, error, code) => {
+        const world = createWorld();
+        world.addPost();
+        world.onQuery = (statement) => {
+          if (statement === 'organizationSetting store') throw error;
+        };
+
+        await world.deliver();
+
+        expect(world.sent).toEqual([]);
+        expectFailed(world, code, 'Provider said no');
+      },
+    );
+
+    it('does not bring back a post that was refused when a later step breaks', async () => {
+      const world = createWorld();
+      const post = world.addPost();
+      world.channel.isDeleted = true;
+      const failChildren = vi
+        .spyOn(ScheduledPostFailureService.prototype, 'failChildren')
+        .mockRejectedValueOnce(new Error('connection lost'));
+
+      await expect(world.deliver()).rejects.toThrow(UNAVAILABLE);
+      failChildren.mockRestore();
+
+      expect(post).toMatchObject({
+        retryCount: 0,
+        targetError: { code: 'credential_not_found' },
+        targetExecutionState: FAILED,
+      });
+      expect(world.history()).toEqual([PUBLISHING, FAILED]);
+      expect(world.sent).toEqual([]);
+    });
+
+    it('meets the same check again when its refusal could not be stored', async () => {
+      const world = createWorld();
+      const post = world.addPost();
+      world.channel.isDeleted = true;
+      world.before(
+        'activity.create',
+        () => {
+          throw new Error('connection lost');
+        },
+        ({ data }) => JSON.stringify(data).includes(FAILED),
+      );
+
+      await world.deliver();
+
+      expect(post).toMatchObject({
+        retryCount: 1,
+        targetExecutionState: SCHEDULED,
+      });
+      expectUntold(world);
+
+      await world.deliver('scheduled_sweep', 'execution-2');
+
+      expect(world.sent).toEqual([]);
+      expectFailed(world, 'credential_not_found', 'Credential not found');
+      expect(world.notices).toHaveLength(1);
+    });
+
+    it('is left for the next sweep when the retry cannot be stored either', async () => {
+      const world = createWorld();
+      const post = world.addPost();
+      let isDown = false;
+      let refusedWrites = 0;
+      world.onQuery = (statement) => {
+        if (statement === 'organizationSetting store') isDown = true;
+        else if (!isDown || statement !== 'activity.create' || refusedWrites++)
+          return;
+        throw new Error('connection lost');
+      };
+
+      await expect(world.deliver()).rejects.toThrow(UNAVAILABLE);
+
+      expect(refusedWrites).toBe(1);
+      expect(post).toMatchObject({
+        targetError: null,
+        targetExecutionState: PUBLISHING,
+      });
+      expect(world.receipt().status).toBe('released');
+      expectUntold(world);
+
+      world.onQuery = () => {};
+      await world.deliver('scheduled_sweep', 'execution-2');
+
+      expect(world.sent).toHaveLength(1);
+      expect(post.targetExecutionState).toBe(PUBLISHED);
+    });
+  });
+
   describe('media', () => {
     const videoPost = (world: World, columns: Row = {}) =>
       world.addPost({ category: PostCategory.VIDEO, ...columns });
