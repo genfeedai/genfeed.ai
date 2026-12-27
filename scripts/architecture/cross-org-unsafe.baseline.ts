@@ -364,7 +364,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #6120: superadmin platform-wide announcement history.
     {
       file: 'apps/server/api/src/endpoints/admin/announcements/announcements.service.ts',
-      line: 167,
+      line: 168,
     },
     // #6120: runAsPlatformAdmin for the superadmin-guarded warm-up
     // provisioning in the target customer organization.

@@ -19,7 +19,7 @@ import { Label } from '@ui/primitives/label';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { CreditCard, Minus, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { useMemo, useState } from 'react';
 import type { CreditTopUpPanelProps } from '@/features/settings/props/credit-top-up-panel.props';
 
@@ -44,12 +44,16 @@ function formatUsd(value: number): string {
 
 const CUSTOM_AMOUNT = 'custom';
 
+function AmountLabel({ children }: { children: ReactNode }): ReactElement {
+  return (
+    <span className="text-base font-semibold tabular-nums">{children}</span>
+  );
+}
+
 export default function CreditTopUpPanel({
   helperContent,
   isSubmitDisabled = false,
   isStartingCheckout,
-  secondaryAction,
-  submitLabel,
   title,
   onSubmit,
 }: CreditTopUpPanelProps): ReactElement {
@@ -64,7 +68,6 @@ export default function CreditTopUpPanel({
   const isBelowMin = usd !== null && usd < PAYG_MIN_PURCHASE_USD;
   const isAboveMax = usd !== null && usd > PAYG_MAX_PURCHASE_USD;
   const isValid = usd !== null && !isBelowMin && !isAboveMax;
-  const credits = usd !== null ? usd * PAYG_CREDITS_PER_USD : 0;
 
   const customError = (() => {
     if (!isCustom || customValue.trim() === '') {
@@ -104,7 +107,7 @@ export default function CreditTopUpPanel({
       return;
     }
 
-    void onSubmit({ credits, usd });
+    void onSubmit({ credits: usd * PAYG_CREDITS_PER_USD, usd });
   };
 
   return (
@@ -112,56 +115,41 @@ export default function CreditTopUpPanel({
       label={title ?? translate('title')}
       description={translate('description')}
     >
-      <div className="space-y-3">
-        <div className="space-y-2">
-          <p className="text-sm font-medium text-foreground">
-            {translate('amountLabel')}
-          </p>
-          <OptionTileGroup
-            ariaLabel={selectionLabels('creditAmount')}
-            columns="auto"
-            onValueChange={(value) => {
-              if (value === CUSTOM_AMOUNT) {
-                setIsCustom(true);
-                return;
-              }
-              setIsCustom(false);
-              setSelectedUsd(Number(value));
-            }}
-            value={
-              isCustom
-                ? CUSTOM_AMOUNT
-                : selectedUsd === null
-                  ? undefined
-                  : String(selectedUsd)
+      <div className="space-y-4">
+        <OptionTileGroup
+          ariaLabel={selectionLabels('creditAmount')}
+          columns={6}
+          onValueChange={(value) => {
+            if (value === CUSTOM_AMOUNT) {
+              setIsCustom(true);
+              return;
             }
-          >
-            {PAYG_CREDIT_PACKS.map((pack) => (
-              <OptionTile
-                ariaLabel={`${pack.label}, ${pack.credits.toLocaleString('en-US')} credits`}
-                className="w-auto"
-                description={`${pack.credits.toLocaleString('en-US')} credits`}
-                key={pack.label}
-                layout="stack"
-                size="sm"
-                title={pack.label}
-                value={String(pack.credits / PAYG_CREDITS_PER_USD)}
-              />
-            ))}
+            setIsCustom(false);
+            setSelectedUsd(Number(value));
+          }}
+          value={
+            isCustom
+              ? CUSTOM_AMOUNT
+              : selectedUsd === null
+                ? undefined
+                : String(selectedUsd)
+          }
+        >
+          {PAYG_CREDIT_PACKS.map((pack) => (
             <OptionTile
-              ariaLabel={translate('customTileLabel')}
-              className="w-auto"
-              description={translate('customTileRange', {
-                max: formatUsd(PAYG_MAX_PURCHASE_USD),
-                min: formatUsd(PAYG_MIN_PURCHASE_USD),
-              })}
-              layout="stack"
-              size="sm"
-              title={translate('customTileTitle')}
-              value={CUSTOM_AMOUNT}
+              className="text-center"
+              key={pack.label}
+              title={<AmountLabel>{pack.label}</AmountLabel>}
+              value={String(pack.credits / PAYG_CREDITS_PER_USD)}
             />
-          </OptionTileGroup>
-        </div>
+          ))}
+          <OptionTile
+            ariaLabel={translate('customTileLabel')}
+            className="text-center"
+            title={<AmountLabel>{translate('customTileTitle')}</AmountLabel>}
+            value={CUSTOM_AMOUNT}
+          />
+        </OptionTileGroup>
 
         {isCustom ? (
           <div className="flex max-w-sm flex-col gap-1.5">
@@ -209,13 +197,6 @@ export default function CreditTopUpPanel({
                 size="lg"
                 value={customValue}
               />
-              <InputGroupAddon className="text-xs font-normal tabular-nums text-muted-foreground">
-                {isValid
-                  ? translate('creditsCount', {
-                      count: credits.toLocaleString('en-US'),
-                    })
-                  : translate('creditsUnit')}
-              </InputGroupAddon>
               <Button
                 ariaLabel={translate('increaseAmount', {
                   amount: formatUsd(CUSTOM_STEP_USD),
@@ -239,7 +220,6 @@ export default function CreditTopUpPanel({
                 translate('customAmountRange', {
                   max: formatUsd(PAYG_MAX_PURCHASE_USD),
                   min: formatUsd(PAYG_MIN_PURCHASE_USD),
-                  rate: PAYG_CREDITS_PER_USD,
                 })}
             </InlineMessage>
           </div>
@@ -247,47 +227,34 @@ export default function CreditTopUpPanel({
 
         {helperContent}
 
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-foreground">
-            {translate('paymentLabel')}
-          </p>
-          <p className="text-xs leading-5 text-muted-foreground">
-            {translate('paymentBody')}
-          </p>
-        </div>
-
         <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-muted-foreground">
-            {isValid ? (
-              <>
-                <span className="font-medium text-foreground">
-                  {translate('creditsCount', {
-                    count: credits.toLocaleString('en-US'),
-                  })}
-                </span>{' '}
-                {translate('forAmount', { amount: formatUsd(usd ?? 0) })}
-              </>
-            ) : isCustom ? (
-              translate('enterAmountPrompt')
-            ) : (
-              translate('chooseAmountPrompt')
-            )}
-          </p>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {secondaryAction}
-            <Button
-              variant={ButtonVariant.DEFAULT}
-              onClick={handleSubmit}
-              isDisabled={!isValid || isSubmitDisabled || isStartingCheckout}
-              isLoading={isStartingCheckout}
-              icon={<CreditCard className="size-4" />}
-            >
-              {isStartingCheckout
-                ? translate('openingCheckout')
-                : (submitLabel ?? translate('submitLabel'))}
-            </Button>
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-foreground">
+              {isValid
+                ? translate('oneTimePayment', { amount: formatUsd(usd) })
+                : translate(
+                    isCustom ? 'enterAmountPrompt' : 'chooseAmountPrompt',
+                  )}
+            </p>
+            <p className="text-xs leading-5 text-muted-foreground">
+              {translate('paymentBody')}
+            </p>
           </div>
+
+          <Button
+            className="w-full shrink-0 sm:w-auto"
+            variant={ButtonVariant.DEFAULT}
+            onClick={handleSubmit}
+            isDisabled={!isValid || isSubmitDisabled || isStartingCheckout}
+            isLoading={isStartingCheckout}
+            icon={<CreditCard className="size-4" />}
+          >
+            {isStartingCheckout
+              ? translate('openingCheckout')
+              : isValid
+                ? translate('submitAmount', { amount: formatUsd(usd) })
+                : translate('submitLabel')}
+          </Button>
         </div>
       </div>
     </Card>

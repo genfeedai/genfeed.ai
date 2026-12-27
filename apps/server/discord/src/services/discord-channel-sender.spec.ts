@@ -21,150 +21,108 @@ function createLogger() {
   };
 }
 
+type SentMessage = { content: string; enforceNonce: boolean; nonce: string };
+
 /** A guild text channel that records what was posted to it. */
 function createTextChannel(sendError?: Error) {
-  const channel = Object.create(BaseGuildTextChannel.prototype) as {
-    guildId: string;
-    send: (message: { content: string }) => Promise<{ id: string }>;
-    sent: { content: string }[];
-  };
-  channel.guildId = 'guild-1';
-  channel.sent = [];
-  channel.send = async (message) => {
-    if (sendError) throw sendError;
-    channel.sent.push(message);
-    return { id: `msg-${channel.sent.length}` };
-  };
-  return channel;
+  const sent: SentMessage[] = [];
+  const channel = Object.assign(Object.create(BaseGuildTextChannel.prototype), {
+    guildId: 'guild-1',
+    send: async (message: SentMessage) => {
+      if (sendError) throw sendError;
+      sent.push(message);
+      return { id: `msg-${sent.length}` };
+    },
+  });
+  return { channel, sent };
 }
 
-function createClient(fetchChannel: () => Promise<unknown>): Client {
-  return { channels: { fetch: fetchChannel } } as unknown as Client;
-}
+const event = {
+  channelId: 'ch-1',
+  message: 'hello',
+  orgId: 'org-1',
+  requestId: '0f8fad5b-d9cb-469f-a165-70867728950e',
+};
 
-const FAILED_LINE =
-  '[DiscordBotManager] Failed to send message to channel ch-1 for orgId: org-1';
+async function send(fetchChannel: () => Promise<unknown>) {
+  const { lines, logger } = createLogger();
+  const client = { channels: { fetch: fetchChannel } } as unknown as Client;
+  const result = await sendDiscordChannelMessage(client, event, logger);
+  return { lines, result };
+}
 
 describe('sendDiscordChannelMessage', () => {
-  it('should warn and return null when there is no active bot client', async () => {
-    const { lines, logger } = createLogger();
+  it('reports a delivered message with its link', async () => {
+    const { channel, sent } = createTextChannel();
 
-    const result = await sendDiscordChannelMessage(
-      undefined,
-      'org-1',
-      'ch-1',
-      'hello',
-      logger,
-    );
+    const { lines, result } = await send(async () => channel);
 
-    expect(result).toBeNull();
-    expect(lines).toEqual([
-      {
-        args: ['[DiscordBotManager] No active bot found for orgId: org-1'],
-        level: 'warn',
-      },
-    ]);
+    expect(result).toEqual({
+      messageUrl: 'https://discord.com/channels/guild-1/ch-1/msg-1',
+      status: 'delivered',
+    });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.content).toBe('hello');
+    expect(lines).toEqual([expect.objectContaining({ level: 'log' })]);
   });
 
-  it('should warn and return null when the channel is not found', async () => {
-    const { lines, logger } = createLogger();
-    const client = createClient(async () => null);
+  it('marks the message so Discord drops a repeat of the same request', async () => {
+    const { channel, sent } = createTextChannel();
 
-    const result = await sendDiscordChannelMessage(
-      client,
-      'org-1',
-      'ch-1',
-      'hello',
-      logger,
-    );
+    await send(async () => channel);
+    await send(async () => channel);
 
-    expect(result).toBeNull();
-    expect(lines).toEqual([
-      {
-        args: [
-          '[DiscordBotManager] Channel ch-1 not found or not a text channel for orgId: org-1',
-        ],
-        level: 'warn',
-      },
-    ]);
+    expect(sent[0]?.enforceNonce).toBe(true);
+    // Discord refuses a longer nonce.
+    expect(sent[0]?.nonce).toHaveLength(25);
+    expect(sent[1]?.nonce).toBe(sent[0]?.nonce);
   });
 
-  it('should warn and return null when the channel is not a guild text channel', async () => {
-    const { lines, logger } = createLogger();
-    const client = createClient(async () => ({ id: 'ch-1', type: 2 }));
+  it.each([
+    ['does not exist', null],
+    ['is not a guild text channel', { id: 'ch-1', type: 2 }],
+  ])('fails without posting when the channel %s', async (_case, channel) => {
+    const { lines, result } = await send(async () => channel);
 
-    const result = await sendDiscordChannelMessage(
-      client,
-      'org-1',
-      'ch-1',
-      'hello',
-      logger,
-    );
-
-    expect(result).toBeNull();
+    expect(result).toEqual({
+      reason: 'Channel ch-1 not found or not a text channel',
+      status: 'failed',
+    });
     expect(lines).toEqual([expect.objectContaining({ level: 'warn' })]);
   });
 
-  it('should send the message and return the message url', async () => {
-    const { lines, logger } = createLogger();
-    const channel = createTextChannel();
-    const client = createClient(async () => channel);
+  it('fails when the bot cannot open the channel', async () => {
+    const error = new Error('Missing Access');
 
-    const result = await sendDiscordChannelMessage(
-      client,
-      'org-1',
-      'ch-1',
-      'hello',
-      logger,
-    );
+    const { lines, result } = await send(async () => {
+      throw error;
+    });
 
-    expect(channel.sent).toEqual([{ content: 'hello' }]);
-    expect(result).toBe('https://discord.com/channels/guild-1/ch-1/msg-1');
+    expect(result).toEqual({ reason: 'Missing Access', status: 'failed' });
     expect(lines).toEqual([
       {
-        args: [
-          '[DiscordBotManager] Message sent to channel ch-1 for orgId: org-1',
-        ],
-        level: 'log',
+        args: [expect.stringContaining('channel ch-1'), error],
+        level: 'error',
       },
     ]);
   });
 
-  it('should log and return null when fetching the channel throws', async () => {
-    const { lines, logger } = createLogger();
-    const error = new Error('Missing Access');
-    const client = createClient(async () => {
-      throw error;
-    });
+  it.each([
+    ['refuses the message', { status: 403 }, 'failed'],
+    ['has a server error', { status: 502 }, 'unknown'],
+    ['does not answer in time', { name: 'AbortError' }, 'unknown'],
+  ])('when Discord %s', async (_case, details, status) => {
+    const error = Object.assign(new Error('Cannot send'), details);
+    const { channel } = createTextChannel(error);
 
-    const result = await sendDiscordChannelMessage(
-      client,
-      'org-1',
-      'ch-1',
-      'hello',
-      logger,
-    );
+    const { lines, result } = await send(async () => channel);
 
-    expect(result).toBeNull();
-    expect(lines).toEqual([{ args: [FAILED_LINE, error], level: 'error' }]);
-  });
-
-  it('should log and return null when sending fails', async () => {
-    const { lines, logger } = createLogger();
-    const error = new Error('Cannot send');
-    const channel = createTextChannel(error);
-    const client = createClient(async () => channel);
-
-    const result = await sendDiscordChannelMessage(
-      client,
-      'org-1',
-      'ch-1',
-      'hello',
-      logger,
-    );
-
-    expect(result).toBeNull();
-    expect(channel.sent).toEqual([]);
-    expect(lines).toEqual([{ args: [FAILED_LINE, error], level: 'error' }]);
+    expect(result).toEqual({ reason: 'Cannot send', status });
+    expect(lines).toEqual([
+      {
+        args: [expect.stringContaining('channel ch-1'), error],
+        level: 'error',
+      },
+    ]);
   });
 });

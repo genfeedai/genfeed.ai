@@ -48,7 +48,7 @@ it('fades the last lines above a footer and leaves the end of the scroll clear',
 
   const scroll = page.getByTestId('scroll').element();
   const fade = getComputedStyle(scroll).maskImage.match(
-    /^linear-gradient\(to top, rgba\(0, 0, 0, 0\), rgb\(0, 0, 0\) (\d+)px\)$/,
+    /rgb\(0, 0, 0\) calc\(100% - (\d+)px\), rgba\(0, 0, 0, 0\)\)/,
   );
   expect(fade).not.toBeNull();
   const fadeHeight = Number(fade?.[1]);

@@ -55,7 +55,7 @@ describe('AgentOrchestratorController', () => {
           ASSIGNED_BRANDS_ONLY_KEY,
           AgentOrchestratorController.prototype[handler],
         ),
-      ).toBe(true);
+      ).toBe('analytics');
     },
   );
 

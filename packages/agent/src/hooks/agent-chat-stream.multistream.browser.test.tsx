@@ -235,7 +235,9 @@ it('keeps A and B live through navigation and drains B once after completion in 
   await expect
     .element(page.getByText('Working…', { exact: true }))
     .toBeVisible();
-  await page.screenshot({ path: 'multistream-b-progress.png' });
+  await page.screenshot({
+    path: '../../dist/vitest/screenshots/multistream-b-progress.png',
+  });
   emit('agent:done', 'b', 'b-2', {
     fullContent: 'Beta complete',
     toolCalls: [],
@@ -278,7 +280,9 @@ it('keeps A and B live through navigation and drains B once after completion in 
   await expect
     .element(page.getByText('Working…', { exact: true }))
     .not.toBeInTheDocument();
-  await page.screenshot({ path: 'multistream-b-completed.png' });
+  await page.screenshot({
+    path: '../../dist/vitest/screenshots/multistream-b-completed.png',
+  });
   await page.getByRole('button', { name: 'Send message' }).click();
   emit('agent:input_request', 'b', 'b-4', {
     inputRequestId: 'choice',
@@ -310,5 +314,7 @@ it('keeps A and B live through navigation and drains B once after completion in 
   await expect
     .element(page.getByRole('button', { name: 'Stop agent' }))
     .not.toBeInTheDocument();
-  await page.screenshot({ path: 'multistream-input-completed.png' });
+  await page.screenshot({
+    path: '../../dist/vitest/screenshots/multistream-input-completed.png',
+  });
 });

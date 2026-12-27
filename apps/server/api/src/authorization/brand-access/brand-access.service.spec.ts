@@ -729,6 +729,29 @@ describe('the brands a member may publish to and see analytics for', () => {
     await f.service.assertDistribution(keyActor, 'brand-b');
   });
 
+  it('refuses a member without a brand analytics and leaves content as it is', async () => {
+    const f = fixture();
+    f.member.brands = [];
+    await expect(
+      f.service.assignedBrandIds(actor, 'analytics'),
+    ).rejects.toThrow('No brand is assigned to you');
+    expect(await f.service.assignedBrandIds(actor, 'content')).toBeUndefined();
+  });
+
+  it('refuses a limited key that shares no brand with its member everywhere', async () => {
+    const f = fixture();
+    f.member.brands = [{ id: 'brand-a' }];
+    f.findKey.mockResolvedValue({
+      metadata: { allowedBrandIds: ['brand-b'] },
+      scopes: ['read', 'write'],
+    });
+    for (const surface of ['analytics', 'content'] as const) {
+      await expect(
+        f.service.assignedBrandIds(keyActor, surface),
+      ).rejects.toThrow('No brand is assigned to you');
+    }
+  });
+
   it("keeps a limited key to its own brands within its owner's reach", async () => {
     const f = fixture();
     f.member.role.key = MemberRole.OWNER;

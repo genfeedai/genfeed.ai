@@ -112,6 +112,26 @@ test.describe('Settings page header', () => {
     );
   });
 
+  test('Credits leaves its title to the breadcrumb, and shows it on phones, which have none', async ({
+    authenticatedPage,
+  }) => {
+    const settingsPage = new SettingsPage(authenticatedPage);
+    await settingsPage.goToBilling();
+
+    const header = authenticatedPage.getByTestId('page-header');
+    const title = header.getByRole('heading', { level: 1, name: 'Credits' });
+    await expect(title).toBeAttached();
+    await expect
+      .poll(async () => (await header.boundingBox())?.height)
+      .toBeLessThanOrEqual(1);
+
+    await authenticatedPage.setViewportSize({ height: 667, width: 375 });
+    await expect
+      .poll(async () => (await header.boundingBox())?.height)
+      .toBeGreaterThan(24);
+    await expect(title).toBeInViewport();
+  });
+
   test('Publishing is a titled page like the rest of settings', async ({
     authenticatedPage,
   }) => {

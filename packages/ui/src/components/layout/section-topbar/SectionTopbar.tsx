@@ -49,6 +49,7 @@ export default function SectionTopbar({
   leading,
   tabs,
   titleVisibility = 'auto',
+  isTitleInBreadcrumb = false,
   forceVisible = false,
   className,
 }: SectionTopbarProps) {
@@ -125,6 +126,7 @@ export default function SectionTopbar({
           <ParentPageLink />
           <h1
             className="break-words text-2xl font-semibold tracking-tight text-foreground"
+            data-in-breadcrumb={isTitleInBreadcrumb || undefined}
             data-testid="page-header-title"
           >
             {title}

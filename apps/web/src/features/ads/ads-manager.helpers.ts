@@ -2,6 +2,7 @@ import {
   AdsPlatform,
   type AdsReviewedValues,
   type ICredential,
+  type UnifiedAd,
   type UnifiedAdAccount,
   type UnifiedEntityResults,
   type UpdateAdSetInput,
@@ -12,6 +13,7 @@ import {
   toDateTimeLocalInput,
 } from '@helpers/formatting/timezone/timezone.helper';
 import type {
+  AdsCreativeSort,
   AdsDraftReview,
   AdsEditableBudget,
   AdsEntityDraft,
@@ -50,6 +52,18 @@ const FINAL_STATUSES = new Set([
 
 export const DEFAULT_ADS_DATE_RANGE = 'last_30d';
 
+/** The results ads can be ranked by, the default first. */
+export const ADS_CREATIVE_SORTS = [
+  'spend',
+  'roas',
+  'conversions',
+  'ctr',
+  'clicks',
+] as const satisfies AdsCreativeSort[];
+
+/** With fewer views a click rate is chance, so it doesn't rank an ad. */
+export const MIN_RANKED_IMPRESSIONS = 1000;
+
 export const ADS_STATUS_FILTERS = ['all', 'active', 'paused'] as const;
 
 /** Credential platforms that back an ad platform in the Ads manager. */
@@ -81,12 +95,14 @@ const META_MANAGER_SECTIONS = {
  * Everything below a choice belongs to it: another ad account has other
  * campaigns, and a search or open sidebar belongs to the list it was made on.
  */
-const LIST_PARAMS = ['q', 'selected', 'status'];
+const LIST_PARAMS = ['page', 'q', 'selected', 'status'];
 const PARAMS_BELOW: Partial<Record<keyof AdsManagerLocation, string[]>> = {
   account: ['campaign', 'adset', ...LIST_PARAMS],
   adset: LIST_PARAMS,
   campaign: ['adset', ...LIST_PARAMS],
   credential: ['account', 'campaign', 'adset', ...LIST_PARAMS],
+  range: ['page'],
+  sort: ['page'],
 };
 
 export function buildAdsManagerQuery(
@@ -99,6 +115,12 @@ export function buildAdsManagerQuery(
   if (value) params.set(key, value);
   else params.delete(key);
   return params.toString();
+}
+
+export function getAdsDatePreset(chosen?: string): string {
+  return (
+    ADS_DATE_RANGES.find((range) => range === chosen) ?? DEFAULT_ADS_DATE_RANGE
+  );
 }
 
 export function getAdsLevel({
@@ -334,6 +356,34 @@ export function filterEntityRows(
       (status !== 'active' || isActiveStatus(row.status)) &&
       (status !== 'paused' || isPausedStatus(row.status)),
   );
+}
+
+/** Best first. Ads the platform gave no usable number for come last. */
+export function rankAdResults(
+  results: UnifiedEntityResults[],
+  sort: AdsCreativeSort,
+): UnifiedEntityResults[] {
+  const read = ({ insights }: UnifiedEntityResults) =>
+    (sort === 'ctr' && insights.impressions < MIN_RANKED_IMPRESSIONS
+      ? undefined
+      : insights[sort]) ?? -1;
+  return results.toSorted(
+    (a, b) => read(b) - read(a) || b.insights.spend - a.insights.spend,
+  );
+}
+
+/** A result with its ad. The platform may no longer return the ad itself. */
+export function toCreativeRow(
+  { entityId, insights }: UnifiedEntityResults,
+  ad: UnifiedAd | undefined,
+): AdsEntityRow {
+  return {
+    creative: ad?.creative,
+    id: entityId,
+    insights,
+    name: ad?.name || entityId,
+    status: ad?.status ?? 'UNKNOWN',
+  };
 }
 
 function sumKnown(values: (number | undefined)[]): number | undefined {

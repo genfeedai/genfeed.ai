@@ -94,6 +94,12 @@ class RowsController {
     return seen(req);
   }
 
+  @AssignedBrandsOnly('content')
+  @Get('library')
+  library(@Req() req: SeenRequest) {
+    return seen(req);
+  }
+
   @Get('content')
   content(@Req() req: SeenRequest) {
     return seen(req);
@@ -188,6 +194,26 @@ describe('assigned brands over HTTP', () => {
         .get('/costs')
         .expect(200);
       expect(costs.body.rows).toEqual(brandIds);
+    });
+
+    it('hosted: is held to assigned brands on content', async () => {
+      membership.brandIds = [BRAND_1];
+
+      const response = await request(app.getHttpServer())
+        .get('/library')
+        .expect(200);
+
+      expect(response.body.rows).toEqual([BRAND_1]);
+    });
+
+    it('hosted: keeps content as it is without an assignment', async () => {
+      membership.brandIds = [];
+
+      const response = await request(app.getHttpServer())
+        .get('/library')
+        .expect(200);
+
+      expect(response.body.rows).toEqual(ALL_BRANDS);
     });
 
     it('hosted: has no brand without an assignment', async () => {

@@ -157,5 +157,24 @@
     "list": "Impossible de charger cette liste",
     "results": "Impossible de charger les résultats. Vos publicités restent listées ci-dessous.",
     "retry": "Réessayer"
+  },
+  "creatives": {
+    "title": "Créations publicitaires",
+    "sort": "Classer par",
+    "open": "Ouvrir {name}",
+    "remix": "Remixer",
+    "video": "Vidéo",
+    "total": "publicités",
+    "noPreview": "La plateforme publicitaire n’a renvoyé aucune image pour cette publicité.",
+    "rankedBy": "Toutes les publicités diffusées à ces dates, {metric} : de la plus haute à la plus basse valeur.",
+    "rankedByCtr": "Toutes les publicités diffusées à ces dates, du CTR le plus élevé au plus bas. Celles de moins de {minimum} impressions sont à la fin, car leur taux relève surtout du hasard.",
+    "empty": {
+      "title": "Aucune publicité diffusée à ces dates",
+      "description": "Choisissez une période plus longue ou un autre compte publicitaire."
+    },
+    "errors": {
+      "results": "Impossible de charger les résultats de ces publicités",
+      "previews": "Impossible de charger les images des publicités. Les résultats restent affichés ci-dessous."
+    }
   }
 }

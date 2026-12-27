@@ -27,7 +27,8 @@ describe('creator subscription routes (#9793)', () => {
 
   it('holds a member to their brands on earnings and prices, not on what they read', () => {
     const isHeld = (target: unknown) =>
-      Reflect.getMetadata(ASSIGNED_BRANDS_ONLY_KEY, target as object) === true;
+      Reflect.getMetadata(ASSIGNED_BRANDS_ONLY_KEY, target as object) ===
+      'analytics';
     const { listMine, listPlans, subscribe } =
       CreatorSubscriptionsController.prototype;
 

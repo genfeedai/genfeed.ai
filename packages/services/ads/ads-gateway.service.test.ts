@@ -46,6 +46,22 @@ describe('AdsGatewayService client', () => {
     ]);
   });
 
+  it('asks for named ads in one request', async () => {
+    await expect(
+      gatewayApi().listAdsByIds(account, ['1', '2']),
+    ).resolves.toEqual([
+      {
+        method: 'get',
+        path: '/ads/meta/ads',
+        query: {
+          adAccountId: 'act_1',
+          adIds: '1,2',
+          credentialId: 'credential-1',
+        },
+      },
+    ]);
+  });
+
   it('asks for ad sets and ads by their parent', async () => {
     const service = gatewayApi();
     const scope = { adAccountId: 'act_1', credentialId: 'credential-1' };

@@ -1,5 +1,8 @@
 import { DiscordBotSubscriptions } from '@discord/services/discord-bot-subscriptions';
-import { REDIS_EVENTS } from '@genfeedai/integrations';
+import {
+  type DiscordSendToChannelEvent,
+  REDIS_EVENTS,
+} from '@genfeedai/integrations';
 import type { RedisService } from '@libs/redis/redis.service';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -16,6 +19,13 @@ const INTEGRATION_EVENTS = [
   REDIS_EVENTS.INTEGRATION_DELETED,
 ];
 
+const sendEvent: DiscordSendToChannelEvent = {
+  channelId: 'ch-1',
+  message: 'hello',
+  orgId: 'org-1',
+  requestId: 'req-1',
+};
+
 // The handlers run detached from the Redis callback; let them finish.
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -23,7 +33,8 @@ describe('DiscordBotSubscriptions', () => {
   let channels: Map<string, RedisHandler[]>;
   let brokenChannels: Set<string>;
   let integrationEvents: [string, unknown][];
-  let sentMessages: [string, string, string][];
+  let sentMessages: DiscordSendToChannelEvent[];
+  let answers: unknown[];
   let isBotFailing: boolean;
   let logged: Logged[];
   let subscriptions: DiscordBotSubscriptions;
@@ -42,11 +53,15 @@ describe('DiscordBotSubscriptions', () => {
     brokenChannels = new Set();
     integrationEvents = [];
     sentMessages = [];
+    answers = [];
     isBotFailing = false;
     logged = [];
 
     // Redis pub/sub: one handler list per channel.
     const redis = {
+      publish: async (event: string, data: unknown) => {
+        answers.push([event, data]);
+      },
       subscribe: async (event: string, handler: RedisHandler) => {
         channels.set(event, [...(channels.get(event) ?? []), handler]);
       },
@@ -67,13 +82,10 @@ describe('DiscordBotSubscriptions', () => {
           if (isBotFailing) throw new Error('handler failed');
           integrationEvents.push([event, data]);
         },
-        sendToChannel: async (
-          orgId: string,
-          channelId: string,
-          message: string,
-        ) => {
+        sendToChannel: async (event) => {
           if (isBotFailing) throw new Error('send failed');
-          sentMessages.push([orgId, channelId, message]);
+          sentMessages.push(event);
+          return { reason: 'Missing Access', status: 'failed' };
         },
       },
     );
@@ -123,22 +135,25 @@ describe('DiscordBotSubscriptions', () => {
     expect(integrationEvents).toEqual([]);
   });
 
-  it('sends a channel message for a send-to-channel event', async () => {
+  it('sends a channel message and answers with what became of it', async () => {
     await subscriptions.subscribe();
 
-    await publish(REDIS_EVENTS.DISCORD_SEND_TO_CHANNEL, {
-      channelId: 'ch-1',
-      message: 'hello',
-      orgId: 'org-1',
-    });
+    await publish(REDIS_EVENTS.DISCORD_SEND_TO_CHANNEL, sendEvent);
 
-    expect(sentMessages).toEqual([['org-1', 'ch-1', 'hello']]);
+    expect(sentMessages).toEqual([sendEvent]);
+    expect(answers).toEqual([
+      [
+        REDIS_EVENTS.DISCORD_SEND_TO_CHANNEL_RESULT,
+        { reason: 'Missing Access', requestId: 'req-1', status: 'failed' },
+      ],
+    ]);
   });
 
   it.each([
     ['no payload', null],
-    ['no message', { channelId: 'ch-1', orgId: 'org-1' }],
-    ['a numeric message', { channelId: 'ch-1', message: 7, orgId: 'org-1' }],
+    ['no message', { ...sendEvent, message: undefined }],
+    ['a numeric message', { ...sendEvent, message: 7 }],
+    ['no request id', { ...sendEvent, requestId: undefined }],
   ])('ignores a send-to-channel event with %s', async (_case, data) => {
     await subscriptions.subscribe();
 
@@ -155,7 +170,7 @@ describe('DiscordBotSubscriptions', () => {
     ],
     [
       REDIS_EVENTS.DISCORD_SEND_TO_CHANNEL,
-      { channelId: 'ch-1', message: 'hello', orgId: 'org-1' },
+      sendEvent,
       'Failed to handle discord:send-to-channel event',
     ],
   ])(

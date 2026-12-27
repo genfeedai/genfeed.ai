@@ -16,6 +16,7 @@ import {
   getReviewedValues,
   pickAdAccount,
   pickAdsLogin,
+  rankAdResults,
   rebaseEntityDraft,
   reviewEntityDraft,
   sumResults,
@@ -60,6 +61,15 @@ describe('buildAdsManagerQuery', () => {
       ),
     ).toBe('account=a1');
   });
+
+  it.each(['range', 'sort'] as const)(
+    'returns to the first page when the %s changes',
+    (key) => {
+      expect(buildAdsManagerQuery('account=a1&page=3', key, 'x')).toBe(
+        `account=a1&${key}=x`,
+      );
+    },
+  );
 
   it('keeps the place when only the dates change', () => {
     expect(buildAdsManagerQuery('campaign=x&q=sun', 'range', 'today')).toBe(
@@ -361,5 +371,28 @@ describe('a draft of an item that changed meanwhile', () => {
     expect(reviewEntityDraft(newer, rebased, timezone).changes).toEqual({
       lifetimeBudget: 120,
     });
+  });
+});
+
+describe('rankAdResults', () => {
+  const ranked = (sort: Parameters<typeof rankAdResults>[1]) =>
+    rankAdResults(
+      [
+        { entityId: 'few views', insights: { ...insights(9, 10, 5), ctr: 50 } },
+        { entityId: 'fair', insights: { ...insights(1, 2000, 20), ctr: 1 } },
+        {
+          entityId: 'good',
+          insights: { ...insights(2, 1000, 30), ctr: 3, roas: 0 },
+        },
+      ],
+      sort,
+    ).map(({ entityId }) => entityId);
+
+  it('does not let a click rate on a handful of views win', () => {
+    expect(ranked('ctr')).toEqual(['good', 'fair', 'few views']);
+  });
+
+  it('ranks a reported zero above a missing result, then by spend', () => {
+    expect(ranked('roas')).toEqual(['good', 'few views', 'fair']);
   });
 });
