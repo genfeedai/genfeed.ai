@@ -330,42 +330,6 @@ export class UsersRelationshipsController {
   }
 
   @AnyMemberWrite()
-  @Patch('me/organizations/:organizationId')
-  @RequiredScopes(ApiKeyScope.ADMIN)
-  @LogMethod({ logEnd: false, logError: true, logStart: true })
-  @ApiOperation({
-    operationId: 'UsersController.updateOrganizationSelection',
-    summary: 'updateOrganizationSelection',
-  })
-  async updateOrganizationSelection(
-    @Req() request: Request,
-    @CurrentUser() user: User,
-    @Param('organizationId') organizationId: string,
-  ) {
-    const organization = await this.organizationsService.findOneSelect(
-      { id: organizationId, userId: user.userId ?? user.id },
-      { id: true },
-    );
-
-    if (!organization) {
-      return returnNotFound('Organization', organizationId);
-    }
-
-    const data = await this.organizationsService.patch(organizationId, {
-      isSelected: true,
-    });
-
-    if (user.userId ?? user.id) {
-      await this.usersService.patch(user.userId ?? user.id, {
-        lastUsedOrganizationId: String(data.id),
-      });
-      await this.userAccessCacheService.invalidateAll(user.userId ?? user.id);
-    }
-
-    return serializeSingle(request, OrganizationSerializer, data);
-  }
-
-  @AnyMemberWrite()
   @Patch('me/brands/:brandId')
   @RequiredScopes(ApiKeyScope.ADMIN)
   @LogMethod({ logEnd: false, logError: true, logStart: true })

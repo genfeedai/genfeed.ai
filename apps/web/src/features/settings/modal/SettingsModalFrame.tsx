@@ -2,7 +2,6 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import SearchField from '@ui/content/search-field/SearchField';
-import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -16,11 +15,9 @@ import {
   PageHeaderSlotContext,
   type PageHeaderSlotValue,
 } from '@ui/primitives/page-header-slot.context';
-import { Switch } from '@ui/primitives/switch';
 import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react';
-import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
 
 const EMPTY_SLOT: PageHeaderSlotValue = {
   controlsElement: null,
@@ -66,8 +63,8 @@ export function useModalHeaderSlot(): {
 interface SettingsModalFrameProps {
   /** A panel to the right of the page area: the detail of a selected row. */
   aside?: ReactNode;
-  /** The one scope the modal was opened for: its name, a caption, its picture. */
-  context: ModalContextProps;
+  /** What the window is about: the top of the menu, a `SettingsScopeSwitcher`. */
+  context: ReactNode;
   /** The page crumb after the window title: a `ModalPageCrumb`. */
   headerContent: ReactNode;
   /** Fills the page area. */
@@ -81,67 +78,6 @@ interface SettingsModalFrameProps {
   slot: PageHeaderSlotValue;
   /** The window title: "Settings". */
   title: string;
-}
-
-interface ModalContextProps {
-  caption: string;
-  imageUrl?: string | null;
-  label: string;
-  /** Offer the client-side "All organizations" view (organization scope only). */
-  offersAllOrganizations?: boolean;
-}
-
-/**
- * The context row at the top of the menu: what the modal is about, such as
- * "Shayla Monroe, Brand settings". It is a label, never a switcher: the gear
- * that opened the modal chose the scope, and the app behind the modal
- * never changes. Only "All organizations" is offered here, because it reads
- * every organization without moving the app.
- */
-function ModalContext({
-  caption,
-  imageUrl,
-  label,
-  offersAllOrganizations = false,
-}: ModalContextProps): ReactElement {
-  const translate = useTranslations('common.settings.multiOrg');
-  const scope = useOptionalModalOrganizationScope();
-  const canOfferAll =
-    offersAllOrganizations && Boolean(scope?.canUseAllOrganizations);
-
-  return (
-    <div className="flex flex-col gap-1" data-testid="modal-context">
-      <div className="flex h-10 min-w-0 items-center gap-2.5 px-2">
-        <BrandAvatar alt={label} name={label} size="xs" src={imageUrl} />
-        <span className="min-w-0 flex-1">
-          <span
-            className="block truncate text-sm font-medium leading-4 text-foreground"
-            data-testid="modal-context-label"
-          >
-            {label}
-          </span>
-          <span className="block truncate text-xs leading-4 text-muted-foreground">
-            {caption}
-          </span>
-        </span>
-      </div>
-      {canOfferAll && scope ? (
-        <div className="px-2">
-          <Switch
-            aria-label={translate('allOrganizationsLabel', {
-              count: scope.organizations.length,
-            })}
-            isChecked={scope.isAllOrganizations}
-            label={translate('allOrganizationsLabel', {
-              count: scope.organizations.length,
-            })}
-            onCheckedChange={scope.setAllOrganizations}
-            size="sm"
-          />
-        </div>
-      ) : null}
-    </div>
-  );
 }
 
 /**
@@ -213,7 +149,7 @@ export default function SettingsModalFrame({
           data-testid="settings-modal-menu"
         >
           <div className="flex flex-col gap-2 p-2">
-            <ModalContext {...context} />
+            {context}
             <SearchField
               ariaLabel={translate('searchSettings')}
               className="w-full"

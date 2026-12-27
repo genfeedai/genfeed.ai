@@ -44,12 +44,12 @@ export class VisualProjectAuthorizationService {
         'This brand is not available to the current actor.',
       );
   }
+  /** A project of any brand the person has, not only the selected one. */
   async project(user: AuthenticatedUser, id: string) {
     const project = await this.prisma.visualProject.findFirst({
       where: {
         id,
         organizationId: user.organizationId,
-        brandId: user.brandId || undefined,
         isDeleted: false,
       },
     });

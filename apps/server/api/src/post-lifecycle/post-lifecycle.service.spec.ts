@@ -118,6 +118,130 @@ describe('PostLifecycleService', () => {
     ).toBe(false);
   });
 
+  it('commits a refusal alert for the owner with the pause, and leaves manual pauses quiet', async () => {
+    const alerts: unknown[] = [];
+    const commit = { activities: [], inbox: [], pendingDeliveryIds: ['email'] };
+    const delivered: string[] = [];
+    const recorder = {
+      recordInTransaction: vi.fn(async (_tx, input) => {
+        alerts.push(input);
+        return { activity: {} as never, commit };
+      }),
+      afterCommit: vi.fn(async () => {
+        delivered.push(...commit.pendingDeliveryIds);
+      }),
+    };
+    const transaction = createTransaction();
+    const owner = {
+      ...target,
+      userId: 'owner',
+      platform: CredentialPlatform.TWITTER,
+    };
+    transaction.post.findFirst.mockReset().mockResolvedValue(owner);
+    const service = new PostLifecycleService(
+      {
+        $transaction: async (callback: (tx: unknown) => Promise<unknown>) =>
+          callback(transaction),
+      } as never,
+      { warn: vi.fn() } as never,
+      recorder,
+    );
+    const input = {
+      actorId: 'editor',
+      nextState: TargetExecutionState.PAUSED,
+      postId: owner.id,
+      organizationId: owner.organizationId,
+    };
+    await service.transition(input);
+    expect(alerts).toEqual([]);
+    await service.transition({
+      ...input,
+      notifyFailure: true,
+      error: {
+        code: 'schedule_approval_refused',
+        message: 'Video too long',
+        isRetryable: false,
+      },
+    });
+    expect(alerts).toEqual([
+      expect.objectContaining({
+        userId: 'owner',
+        entityId: 'post-1',
+        value: 'Video too long',
+        alert: expect.objectContaining({
+          payload: expect.objectContaining({
+            event: 'post_failed',
+            postId: 'post-1',
+          }),
+        }),
+      }),
+    ]);
+    expect(delivered).toEqual(['email']);
+  });
+
+  it('notifies once per stopped attempt even when the new schedule reuses its date and reason', async () => {
+    const transaction = createTransaction();
+    const row = {
+      ...target,
+      userId: 'owner',
+      scheduledDate: new Date('2027-01-03T10:00:00Z'),
+    };
+    transaction.post.findFirst
+      .mockReset()
+      .mockImplementation(async () => ({ ...row }));
+    transaction.post.updateMany.mockImplementation(async ({ data }) => {
+      Object.assign(row, data);
+      return { count: 1 };
+    });
+    let sequence = 0;
+    transaction.activity.create.mockImplementation(async () => ({
+      id: `pause-${++sequence}`,
+    }));
+    const keys = new Set<string>();
+    const service = new PostLifecycleService(
+      {
+        $transaction: async (cb: (tx: unknown) => Promise<unknown>) =>
+          cb(transaction),
+      } as never,
+      { warn: vi.fn() } as never,
+      {
+        recordInTransaction: vi.fn(async (_tx, input) => {
+          keys.add(input.alert.deduplicationKey);
+          return {
+            activity: {} as never,
+            commit: { activities: [], inbox: [], pendingDeliveryIds: [] },
+          };
+        }),
+        afterCommit: vi.fn(),
+      },
+    );
+    const pause = () =>
+      service.transition({
+        organizationId: row.organizationId,
+        postId: row.id,
+        guard: { priorExecutionStates: [TargetExecutionState.SCHEDULED] },
+        nextState: TargetExecutionState.PAUSED,
+        notifyFailure: true,
+        error: {
+          code: 'schedule_approval_refused',
+          message: 'Video too long',
+          isRetryable: false,
+        },
+      });
+    await pause();
+    await pause();
+    expect([...keys]).toEqual(['post-refused/org-1/post-1/pause-1']);
+    Object.assign(row, {
+      targetExecutionState: TargetExecutionState.SCHEDULED,
+      targetError: null,
+    });
+    await pause();
+    expect([...keys]).toEqual([
+      'post-refused/org-1/post-1/pause-1',
+      'post-refused/org-1/post-1/pause-2',
+    ]);
+  });
+
   it('persists the state and audit entry through the same transaction client', async () => {
     const transaction = createTransaction();
     const prisma = {

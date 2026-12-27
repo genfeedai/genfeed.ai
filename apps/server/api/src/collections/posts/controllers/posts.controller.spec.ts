@@ -31,7 +31,8 @@ import {
 import { ingredientResponseIds } from '@genfeedai/serializers/helpers/media-delivery-projection.helper';
 import { PostListSerializer } from '@genfeedai/serializers/server/content/post.serializer';
 import { BadRequestException } from '@nestjs/common';
-import type { PostsQueryDto } from '../dto/posts-query.dto';
+import { validate } from 'class-validator';
+import { PostsQueryDto } from '../dto/posts-query.dto';
 
 const evaluationProjection = {
   attachToItem: vi.fn(async (item: object) => ({ ...item, evaluation: null })),
@@ -133,6 +134,42 @@ describe('PostsController.buildFindAllQuery', () => {
     ).toBe(true);
   });
 
+  it('counts undecided review items for the requested agent only in assigned brands', () => {
+    const { where } = controller.buildFindAllQuery(
+      makeUser({ allowedBrandIds: ['brand-1'] }),
+      { agentStrategyId: 'agent-1', reviewState: 'pending' } as PostsQueryDto,
+    );
+    expect(where).toMatchObject({
+      organizationId: 'org-1',
+      brandId: { in: ['brand-1'] },
+      agentStrategyId: 'agent-1',
+      isDeleted: false,
+      parentId: null,
+      AND: expect.arrayContaining([
+        {
+          reviewDecision: null,
+          OR: [
+            { reviewItemId: { not: '' } },
+            { reviewTurboRunId: { not: '' } },
+          ],
+        },
+      ]),
+    });
+  });
+  it('accepts pending review in validated list queries and rejects other review filters', async () => {
+    const query = Object.assign(new PostsQueryDto(), {
+      reviewState: 'pending',
+    });
+    const options = { whitelist: true, forbidNonWhitelisted: true };
+    expect(await validate(query, options)).toEqual([]);
+    expect(
+      await validate(Object.assign(query, { reviewState: 'invalid' }), options),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ property: 'reviewState' }),
+      ]),
+    );
+  });
   it('filters an agent without dropping tenant and brand scope', () => {
     const result = controller.buildFindAllQuery(makeUser(), {
       agentStrategyId: 'agent-1',

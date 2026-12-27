@@ -664,7 +664,7 @@
         "CANCELLED": "cancelled"
       },
       "discardBatch": "Discard batch",
-      "learningSignals": "Written with {approvals, plural, one {# approved draft} other {# approved drafts}} from earlier reviews.",
+      "learningSignals": "Written with {approvals, plural, =0 {} one {# approved draft} other {# approved drafts}}{refusals, plural, =0 {} other {{approvals, plural, =0 {} other { and }}}}{refusals, plural, =0 {} one {# refusal} other {# refusals}} from earlier reviews.",
       "loadFailed": "Unable to load the review queue",
       "emptyTitle": "You are all caught up",
       "emptyDescription": "New drafts and requests show up here when they need a yes or a no.",

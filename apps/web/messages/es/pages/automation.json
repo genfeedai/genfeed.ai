@@ -156,6 +156,7 @@
     }
   },
   "agentDetail": {
+    "loadOlder": "Cargar actividad anterior",
     "dailyVideos": {
       "budget": "Presupuesto diario",
       "count": "Vídeos al día",
@@ -222,7 +223,7 @@
     "platformNotSet": "Plataforma sin definir",
     "postMeta": "{platform} · {state}",
     "postMetaPending": "{platform} · {state} · Pendiente de revisión",
-    "recentExecutions": "Ejecuciones recientes",
+    "executions": "Ejecuciones",
     "recommendations": "Recomendaciones",
     "reportError": "No se pudo cargar el informe diario.",
     "reviewContent": "Revisar contenido",
@@ -421,6 +422,11 @@
     }
   },
   "workflowBinding": {
+    "current": "Flujo actual",
+    "next": "Siguiente página de flujos",
+    "previous": "Página anterior de flujos",
+    "retry": "Reintentar cargar los flujos",
+    "untitled": "Flujo sin título {number}",
     "description": "El flujo de trabajo de ejecución determinista usa este grafo. Los preajustes de contratación siembran una plantilla cuando está vacío; elige un flujo de trabajo para fijar uno de forma permanente.",
     "errors": {
       "load": "No se pudieron cargar los flujos de trabajo",
@@ -473,6 +479,9 @@
     "bindingPreview": "La vista previa de la vinculación aún lista: {slots}; los valores del formulario las rellenarán al enviar.",
     "defaultWorkflow": "Flujo de trabajo de contenido predeterminado",
     "fields": {
+      "image": "Imagen",
+      "loading": "Cargando biblioteca…",
+      "retry": "Reintentar cargar las imágenes",
       "additionalSlots": "Ranuras adicionales del flujo de trabajo",
       "cta": "CTA (opcional)",
       "noImages": "No se encontraron imágenes en la biblioteca: pega una URL abajo o sube una antes en la Biblioteca.",

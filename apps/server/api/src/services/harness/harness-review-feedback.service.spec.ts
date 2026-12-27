@@ -1,6 +1,6 @@
 import { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import { HarnessReviewFeedbackService } from '@api/services/harness/harness-review-feedback.service';
-import { ReviewDecision } from '@genfeedai/contracts';
+import { ReviewDecision, ReviewRejectionReason } from '@genfeedai/contracts';
 import type { IHarnessAvoidFeedbackEntry } from '@genfeedai/contracts/interfaces';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 
@@ -36,7 +36,7 @@ describe('HarnessReviewFeedbackService', () => {
     );
   });
 
-  it('records a rejected excerpt in the audit trail without touching what generation reads', async () => {
+  it("records a rejected excerpt in the audit trail without touching the brand's own rules", async () => {
     const profile = createProfile();
     harnessProfilesService.getActiveForBrand.mockResolvedValue(profile);
     harnessProfilesService.update.mockResolvedValue(profile);
@@ -47,6 +47,7 @@ describe('HarnessReviewFeedbackService', () => {
       decision: ReviewDecision.REJECTED,
       organizationId: 'org-1',
       reason: 'Too salesy',
+      rejectionReason: ReviewRejectionReason.OFF_VOICE,
       sourceId: 'item-1',
       sourceType: 'turbo_run_item',
     });
@@ -56,13 +57,14 @@ describe('HarnessReviewFeedbackService', () => {
       harnessProfilesService.update.mock.calls[0];
     expect(profileId).toBe('profile-1');
     expect(organizationId).toBe('org-1');
-    // Generation reads examples.avoid; a rejection must not edit it.
+    // The refused text must never become an example.
     expect(dto).not.toHaveProperty('examples');
     expect(dto.avoidFeedback).toHaveLength(1);
     expect(dto.avoidFeedback[0]).toMatchObject({
       content: 'This post says something off-brand.',
       isAutoAdded: true,
       reason: 'Too salesy',
+      rejectionReason: 'off_voice',
       source: 'turbo_run_item:item-1',
     });
     expect(typeof dto.avoidFeedback[0].addedAt).toBe('string');

@@ -47,6 +47,7 @@ function makeHarness(
     status: IngredientStatus.PROCESSING,
     ...options.copy,
   };
+  let attempt = 0;
   const transition = vi.fn(
     async ({
       postId,
@@ -54,6 +55,7 @@ function makeHarness(
       postId: string;
     }): Promise<PostLifecycleTransitionResult> => ({
       kind: 'transitioned',
+      transitionId: `pause-${++attempt}`,
       target: {
         brandId: 'brand-1',
         description: '<p>Race recap</p>',
@@ -191,6 +193,9 @@ describe('ChannelVideoCompletionService', () => {
     expect(activities).toEqual([
       expect.objectContaining({
         alert: {
+          deduplicationKey: expect.stringContaining(
+            'post-refused/org-1/post-1/',
+          ),
           payload: expect.objectContaining({
             event: 'post_failed',
             label: 'Race recap',
@@ -210,6 +215,13 @@ describe('ChannelVideoCompletionService', () => {
     transition.mockResolvedValueOnce({ kind: 'stale' });
     await complete(Status.FAILED);
     expect(activities).toHaveLength(1);
+
+    // Re-scheduling the same post can fail again, even for the same reason.
+    await complete(Status.FAILED);
+    expect(activities.map((item) => item.alert?.deduplicationKey)).toEqual([
+      'post-refused/org-1/post-1/pause-1',
+      'post-refused/org-1/post-1/pause-2',
+    ]);
   });
 
   it('still pauses the other posts when an alert cannot be recorded', async () => {

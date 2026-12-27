@@ -22,6 +22,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import type { SavedProfileRef } from '@/features/settings/props/content-rules.props';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 import ContentRulesDeliverySection from './content-rules-delivery-section';
@@ -395,6 +396,7 @@ export default function BrandContentRulesPage() {
       }
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
+        <UnsavedChanges isDirty={hasEdits} />
         <Badge variant="outline">
           {translate('badges.scopePrefix', {
             scope: draft.scope ?? 'brand',

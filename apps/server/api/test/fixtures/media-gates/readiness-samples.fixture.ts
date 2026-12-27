@@ -1,5 +1,5 @@
 import { evaluateMediaReadiness } from '@api/services/media-readiness/media-readiness.evaluator';
-import type { CredentialPlatform } from '@genfeedai/contracts';
+import { CredentialPlatform } from '@genfeedai/contracts';
 import type {
   MediaAspectRatio,
   MediaProbe,
@@ -211,12 +211,30 @@ export function buildReadinessSamplesForSpec(
     const min = range.min && readLimit(spec, range.min);
     const round = range.isInteger ? Math.ceil : (value: number) => value;
     if (max !== undefined) {
+      const probe = { ...compliant, [range.field]: round(max * 1.25) };
+      if (
+        spec.platform === CredentialPlatform.TWITTER &&
+        spec.kind === 'video' &&
+        range.property === 'height' &&
+        spec.maxWidth !== undefined
+      ) {
+        // The tall sample is portrait, so its height is the long edge.
+        // Also exceed the short edge with a landscape frame.
+        probe.height = spec.maxWidth + 1;
+        samples.push(
+          sample(
+            'height-above-max-landscape',
+            {
+              ...compliant,
+              width: spec.maxWidth,
+              height: max + 1,
+            },
+            'height',
+          ),
+        );
+      }
       samples.push(
-        sample(
-          `${range.property}-above-max`,
-          { ...compliant, [range.field]: round(max * 1.25) },
-          range.property,
-        ),
+        sample(`${range.property}-above-max`, probe, range.property),
       );
     }
     if (min !== undefined) {

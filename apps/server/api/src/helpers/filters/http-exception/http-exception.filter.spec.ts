@@ -1,3 +1,4 @@
+import { reportScheduleRefusals } from '@api/collections/posts/services/post-schedule-refusal.util';
 import { PublishingPaymentRequiredException } from '@api/exceptions/business-logic.exception';
 import { BrandedGenerationBlockedException } from '@api/helpers/exceptions/branded-generation-blocked/branded-generation-blocked.exception';
 import { ClientClosedRequestException } from '@api/helpers/exceptions/client-closed-request/client-closed-request.exception';
@@ -6,6 +7,7 @@ import { ResearchScanLimitReachedException } from '@api/helpers/exceptions/resea
 import { WorkflowMissingInputException } from '@api/helpers/exceptions/workflow-missing-input/workflow-missing-input.exception';
 import { HttpExceptionFilter } from '@api/helpers/filters/http-exception/http-exception.filter';
 import { FalOutOfCreditError } from '@api/services/integrations/fal/errors/fal-out-of-credit.error';
+import { CredentialPlatform } from '@genfeedai/contracts';
 import { runWithWideEvent } from '@libs/logger/wide-event/wide-event.context';
 import { startWideEvent } from '@libs/logger/wide-event/wide-event.lifecycle';
 import { type ArgumentsHost, HttpException, HttpStatus } from '@nestjs/common';
@@ -72,6 +74,72 @@ function answer(
 }
 
 describe('HttpExceptionFilter', () => {
+  it('names the refused and scheduled channels in the JSON:API detail, preserving the approval rule', () => {
+    const error = new HttpException(
+      {
+        code: 'youtube_member_approval_required',
+        message: 'A member must approve this post.',
+      },
+      403,
+    );
+    expect(() =>
+      reportScheduleRefusals([{ targetId: 'a', error }], {
+        release: {
+          id: 'r',
+          targets: [
+            {
+              id: 'a',
+              platform: CredentialPlatform.YOUTUBE,
+              credentialId: 'yt',
+            },
+            {
+              id: 'b',
+              platform: CredentialPlatform.TWITTER,
+              credentialId: 'x',
+            },
+          ],
+        },
+        mode: 'scheduled',
+        approvedIds: ['b'],
+      }),
+    ).toThrow(/YouTube.*member.*X is still scheduled.*Do not send/);
+    expect(answer(error)).toMatchObject({
+      status: 403,
+      error: {
+        code: 'youtube_member_approval_required',
+        detail: expect.stringMatching(
+          /YouTube.*member.*X is still scheduled.*Do not send/,
+        ),
+        meta: {
+          approvedTargetIds: ['b'],
+          refusedTargets: [
+            { targetId: 'a', reason: 'A member must approve this post.' },
+          ],
+        },
+      },
+    });
+  });
+  it('keeps individual schedule refusals on the wire without changing the first status', () => {
+    const error = new HttpException('Needs member approval.', 403);
+    expect(() =>
+      reportScheduleRefusals([
+        { targetId: 'a', error },
+        { targetId: 'b', error: new HttpException('Video too long.', 422) },
+      ]),
+    ).toThrow(error);
+    expect(answer(error)).toMatchObject({
+      status: 403,
+      error: {
+        meta: {
+          refusedTargets: [
+            { targetId: 'a', reason: 'Needs member approval.' },
+            { targetId: 'b', reason: 'Video too long.' },
+          ],
+        },
+      },
+    });
+  });
+
   beforeEach(() => {
     reported.length = 0;
   });

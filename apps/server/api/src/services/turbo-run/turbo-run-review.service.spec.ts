@@ -498,6 +498,7 @@ describe('TurboRunReviewService harness review feedback', () => {
     ).toHaveBeenCalledWith(
       expect.objectContaining({
         reason: 'Does not sound like the brand: Nobody talks like this',
+        rejectionReason: 'off_voice',
       }),
     );
   });

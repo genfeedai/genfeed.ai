@@ -1,3 +1,4 @@
+import type { ReviewRejectionReason } from '../..';
 import type { IBaseEntity } from '../core/base.interface';
 import type { IExpertPositioningScore } from './expert-positioning.interface';
 
@@ -77,6 +78,8 @@ export interface IHarnessAvoidFeedbackEntry {
   content: string;
   /** Reviewer-supplied rejection feedback, when present. */
   reason?: string;
+  /** The reason picked when the draft was refused; the next drafts learn from it. */
+  rejectionReason?: ReviewRejectionReason;
   /** `${sourceType}:${sourceId}` stamp of the review decision, for audit + dedupe. */
   source: string;
   /** ISO timestamp the entry was recorded. */

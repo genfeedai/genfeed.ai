@@ -1422,7 +1422,16 @@ describe('channel message delivery (#5197)', () => {
             : Promise.resolve(credential),
         );
         const service = new WorkflowNotificationDeliveryService(
-          { ...prisma, credential: { findFirst } } as never,
+          {
+            ...prisma,
+            credential: { findFirst },
+            post: {
+              findFirst: vi.fn().mockResolvedValue({
+                brand: { id: 'brand-1', slug: 'genfeed', isDeleted: false },
+                organization: { slug: 'acme' },
+              }),
+            },
+          } as never,
           notifications as never,
           { enqueue: vi.fn() } as never,
           { warn: vi.fn() } as never,
@@ -1503,15 +1512,40 @@ describe('channel message delivery (#5197)', () => {
         expect(moved.email.subject).toBe('Channel disconnected: @genfeedai');
       });
 
+      it('keeps the post link after disconnect only while the brand is accessible', async () => {
+        const failed = {
+          ...payload,
+          event: 'post_failed',
+          postId: 'post-1',
+          headline: 'This post won’t go out on X',
+          label: 'Weekly batch',
+        };
+        const { email } = await send(null, failed);
+        expect(email.subject).toContain(failed.headline);
+        expect(email.text).toContain('/acme/genfeed/publishing/posts/post-1');
+        const moved = await send(null, failed, {
+          brands: [{ id: 'brand-2' }],
+          role: { key: 'member' },
+        });
+        expect(moved.email.text).not.toContain('publishing/posts');
+      });
+
       it('shows the account and the post, without a reconnect button, for a failed post', async () => {
         const { email } = await send(credential, {
           ...payload,
           event: 'post_failed',
+          postId: 'post-1',
           label: 'Shipped the weekly batch',
         });
 
         expect(email.html).toContain('/v1/email-media/avatar');
         expect(email.html).toContain('Shipped the weekly batch');
+        expect(email.html).toContain(
+          'href="https://app.genfeed.ai/acme/genfeed/publishing/posts/post-1"',
+        );
+        expect(email.text).toContain(
+          'https://app.genfeed.ai/acme/genfeed/publishing/posts/post-1',
+        );
         expect(email.html).not.toContain('Reconnect X');
       });
     });

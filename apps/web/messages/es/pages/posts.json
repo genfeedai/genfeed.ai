@@ -69,6 +69,8 @@
     },
     "loadingLabel": "Cargando la publicación",
     "needsYou": {
+      "stoppedTitle": "Publicación detenida en {channel}",
+      "openPost": "Abrir publicación",
       "failedAction": "Reintentar la publicación",
       "failedDescription": "Esta publicación no se pudo publicar.",
       "failedTargetDescription": "La publicación en {platform} falló.",
