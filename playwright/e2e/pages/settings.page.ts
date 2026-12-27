@@ -13,29 +13,28 @@ import {
 /**
  * Page Object Model for the Settings surfaces.
  *
- * Settings navigation is the shared app sidebar (settings-menu-items.config.ts),
- * not an in-page tab bar, and page content renders inside the workspace
- * canvas region. Every navigation helper here asserts the destination
+ * Settings is a window over the page on screen (`?settings=<scope>/<page>`)
+ * with its own menu (settings-menu-items.config.ts). Every navigation helper here asserts the destination
  * rendered without an HTTP error, framework overlay or ErrorBoundary fallback.
  *
  * @module settings.page
  */
 export class SettingsPage {
   readonly page: Page;
-  readonly url = APP_ROUTES.SETTINGS.ROOT;
+  readonly url = APP_ROUTES.SETTINGS.PERSONAL;
 
-  // Layout
-  readonly canvas: Locator;
-  // The Settings modal page area. The modal is a dialog portal outside the
-  // workspace canvas region.
+  // The window: its page area, the open page's name and the menu. It is a
+  // dialog portal outside the workspace canvas region.
   readonly modalPage: Locator;
-  readonly settingsNav: Locator;
+  readonly title: Locator;
+  readonly menu: Locator;
 
   // Personal settings (settings-profile-page.tsx)
   readonly profileSection: Locator;
   readonly localeTrigger: Locator;
   readonly appearanceTrigger: Locator;
   readonly agentModeTrigger: Locator;
+  readonly accountMenuTrigger: Locator;
   readonly accountMenuAvatar: Locator;
 
   // API keys (connectors/api-keys/content.tsx)
@@ -50,32 +49,22 @@ export class SettingsPage {
   constructor(page: Page) {
     this.page = page;
 
-    this.canvas = page.getByRole('region', {
-      name: 'Primary workspace canvas',
-    });
-    // The same sidebar tree is mounted twice (desktop rail + pre-mounted
-    // mobile drawer, see AppLayout.tsx); only DesktopSidebar renders the
-    // `aria-label="Navigation"` landmark, so scoping to it avoids strict-mode
-    // duplicates.
     this.modalPage = page.getByTestId('settings-modal-page');
-    this.settingsNav = page.getByRole('complementary', {
-      exact: true,
-      name: 'Navigation',
-    });
+    this.title = page.getByTestId('settings-modal-title');
+    this.menu = page.getByTestId('settings-modal-menu');
 
-    this.profileSection = this.canvas.getByRole('heading', {
+    this.profileSection = this.modalPage.getByRole('heading', {
       exact: true,
       name: 'Profile',
     });
     this.localeTrigger = page.getByTestId('personal-locale-trigger');
     this.appearanceTrigger = page.getByTestId('personal-appearance-trigger');
     this.agentModeTrigger = page.getByTestId('personal-agent-mode-trigger');
-    // The user's account menu lives in the app rail, outside the settings
-    // navigation sidebar. Scope to its owner to avoid the mobile drawer copy.
-    this.accountMenuAvatar = page
-      .getByTestId('app-rail-account')
-      .getByRole('button', { name: 'Open account menu' })
-      .locator('img');
+    // In the sidebar, behind the window: only reachable while it is closed.
+    this.accountMenuTrigger = page
+      .getByRole('button', { name: /Open account menu$/ })
+      .first();
+    this.accountMenuAvatar = this.accountMenuTrigger.locator('img');
 
     // The empty list repeats the action, so take the first.
     this.generateApiKeyButton = this.modalPage
@@ -97,27 +86,21 @@ export class SettingsPage {
     await assertRouteRenders(this.page, route, { timeout: 60000 });
   }
 
-  /**
-   * Bare `/settings` redirects to Personal, the settings home.
-   */
+  /** The signed-in person's own settings. */
   async goto(): Promise<void> {
     await this.open(this.url);
-    await expect(this.page).toHaveURL(
-      new RegExp(`${APP_ROUTES.SETTINGS.PERSONAL}$`),
-    );
+    await expect(this.title).toHaveText('Personal');
   }
 
   // Organization-scoped routes use the explicit E2E org slug
   // (orgSettingsRoute), not the bare path: the proxy's active-workspace
-  // resolution for a bare `/settings/*` path is cached server-side per
+  // resolution for a path without a workspace is cached server-side per
   // session and is not deterministic across parallel workers sharing one dev
   // server.
   async goToBilling(): Promise<void> {
     await this.open(orgSettingsRoute(APP_ROUTES.SETTINGS.CREDITS));
   }
 
-  // The organization settings home is /settings/general: profile, language,
-  // identity, generation and publishing defaults.
   async goToOrganization(): Promise<void> {
     await this.open(orgSettingsRoute(APP_ROUTES.SETTINGS.GENERAL));
   }
@@ -126,18 +109,10 @@ export class SettingsPage {
     await this.open(orgPath(getSettingsLandingPath('organization/api-keys')));
   }
 
-  /**
-   * Follow a settings sidebar link (a client transition) and assert the
-   * destination without re-navigating.
-   */
-  async navigateFromSidebar(
-    linkName: string,
-    expectedPath: string,
-  ): Promise<void> {
-    await this.settingsNav
-      .getByRole('link', { exact: true, name: linkName })
-      .click();
-    await expect(this.page).toHaveURL(new RegExp(`${expectedPath}$`));
+  /** Pick a page from the window's menu. */
+  async navigateFromMenu(name: string): Promise<void> {
+    await this.menu.getByRole('button', { exact: true, name }).click();
+    await expect(this.title).toHaveText(name);
     await expectNoErrorOverlay(this.page);
   }
 }

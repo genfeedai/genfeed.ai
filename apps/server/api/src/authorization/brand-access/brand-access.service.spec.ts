@@ -267,6 +267,21 @@ describe('live Cloud member brand policy', () => {
       await f.service.assert(keyActor, 'brand-b');
     });
 
+    it('reaches brands in the acting organization when it is a Desktop sign-in', async () => {
+      const f = fixture();
+      f.member.role.key = MemberRole.OWNER;
+      f.findKey.mockResolvedValue({
+        scopes: ['admin'],
+        metadata: { kind: 'desktop-session' },
+        issuedOrganizationId: 'org-home',
+      });
+      await f.service.assert(keyActor, 'brand-b');
+      f.findMember.mockResolvedValue(null);
+      await expect(f.service.assert(keyActor, 'brand-b')).rejects.toThrow(
+        'Brand access denied',
+      );
+    });
+
     it('is denied when the key is not a switchable MCP session', async () => {
       const f = fixture();
       f.member.role.key = MemberRole.OWNER;
@@ -733,9 +748,11 @@ describe('the brands a member may publish to and see analytics for', () => {
     const f = fixture();
     f.member.brands = [];
     await expect(
-      f.service.assignedBrandIds(actor, 'analytics'),
+      f.service.assignedBrandLimit(actor, 'analytics'),
     ).rejects.toThrow('No brand is assigned to you');
-    expect(await f.service.assignedBrandIds(actor, 'content')).toBeUndefined();
+    expect(
+      await f.service.assignedBrandLimit(actor, 'content'),
+    ).toBeUndefined();
   });
 
   it('refuses a limited key that shares no brand with its member everywhere', async () => {
@@ -747,7 +764,7 @@ describe('the brands a member may publish to and see analytics for', () => {
     });
     for (const surface of ['analytics', 'content'] as const) {
       await expect(
-        f.service.assignedBrandIds(keyActor, surface),
+        f.service.assignedBrandLimit(keyActor, surface),
       ).rejects.toThrow('No brand is assigned to you');
     }
   });
@@ -763,6 +780,28 @@ describe('the brands a member may publish to and see analytics for', () => {
     await expect(
       f.service.assertDistribution(keyActor, 'brand-b'),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('adds shared characters for a member and not for a limited key', async () => {
+    const f = fixture();
+    f.member.brands = [{ id: 'brand-a' }];
+    const member = { brandIds: ['brand-a'], sharedCharactersIn: 'org-a' };
+    expect(await f.service.assignedBrandLimit(actor, 'content')).toEqual(
+      member,
+    );
+
+    f.findKey.mockResolvedValue({ metadata: {}, scopes: ['read', 'write'] });
+    expect(await f.service.assignedBrandLimit(keyActor, 'content')).toEqual(
+      member,
+    );
+
+    f.findKey.mockResolvedValue({
+      metadata: { allowedBrandIds: ['brand-a'] },
+      scopes: ['read', 'write'],
+    });
+    expect(await f.service.assignedBrandLimit(keyActor, 'content')).toEqual({
+      brandIds: ['brand-a'],
+    });
   });
 
   it('ignores assignments when self-hosted', async () => {

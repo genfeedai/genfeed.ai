@@ -9,7 +9,7 @@ import type { PublishingOverviewHealthRow } from '@/features/posts/props/publish
 import AccountHealthSection from './AccountHealthSection';
 import CadenceGapsSection from './CadenceGapsSection';
 
-vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
   useSettingsModalHref: () => (pageId: string) =>
     `?settings=${encodeURIComponent(pageId)}`,
 }));

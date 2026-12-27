@@ -6,6 +6,7 @@ import {
   BRAND_KIT_LOGO_SLOTS,
 } from '@genfeedai/contracts/constants';
 import type { IBrandKitDraft } from '@genfeedai/contracts/interfaces';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { BrandsService } from '@services/social/brands.service';
 import BrandCompletenessCard from '@ui/card/brand-completeness-card/BrandCompletenessCard';
@@ -42,7 +43,6 @@ import { finishingFromBrand } from '@/features/brands/components/brand-kit/brand
 import BrandWritingVoiceEditor from '@/features/brands/components/brand-kit/writing-voice/BrandWritingVoiceEditor';
 import BrandDetailManualKitCard from '@/features/brands/components/sidebar/BrandDetailManualKitCard';
 import BrandDetailReferencesCard from '@/features/brands/components/sidebar/BrandDetailReferencesCard';
-import { useSettingsHref } from '@/features/settings/modal/use-settings-href';
 import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 import { captureBrandOsFunnelStage } from '@/lib/analytics';

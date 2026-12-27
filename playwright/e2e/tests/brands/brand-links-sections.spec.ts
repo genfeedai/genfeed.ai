@@ -1,4 +1,7 @@
-import { getSettingsLandingPath } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  getSettingsLandingPath,
+} from '@genfeedai/contracts/constants';
 import {
   mockActiveSubscription,
   mockBrandWithMedia,
@@ -44,7 +47,7 @@ test.describe('Brand profile, accounts and links', () => {
   test('reaches the accounts from the open settings window, with no Connectors door', async ({
     authenticatedPage,
   }) => {
-    const route = brandPath('/settings/profile?settings=brand%2Fprofile');
+    const route = brandPath(APP_ROUTES.SETTINGS.PROFILE);
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',
@@ -55,16 +58,14 @@ test.describe('Brand profile, accounts and links', () => {
     await expect(modal).toBeVisible({ timeout: 30000 });
     await modal.getByRole('button', { exact: true, name: 'Accounts' }).click();
 
-    await expect(authenticatedPage).toHaveURL(
-      /\/settings\/profile\?settings=brand%2Faccounts$/,
-    );
+    await expect(authenticatedPage).toHaveURL(/\?settings=brand%2Faccounts$/);
     await expect(
       modal.getByRole('button', { name: 'Connect account' }).first(),
     ).toBeVisible();
 
     await authenticatedPage.keyboard.press('Escape');
     await expect(modal).toBeHidden();
-    await expect(authenticatedPage).toHaveURL(/\/settings\/profile$/);
+    await expect(authenticatedPage).not.toHaveURL(/settings=/);
     await expect(
       authenticatedPage.getByRole('button', { name: 'Connectors' }),
     ).toHaveCount(0);
@@ -73,7 +74,7 @@ test.describe('Brand profile, accounts and links', () => {
   test('adds website links from the Links page header, in a table', async ({
     authenticatedPage,
   }) => {
-    const route = brandPath('/settings/links');
+    const route = brandPath(APP_ROUTES.SETTINGS.LINKS);
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',
@@ -83,8 +84,6 @@ test.describe('Brand profile, accounts and links', () => {
     await expect(
       authenticatedPage.getByRole('button', { name: 'Add link' }).first(),
     ).toBeVisible({ timeout: 30000 });
-    // Search and refresh share the header bar with Add link, like the other
-    // list pages.
     await expect(
       authenticatedPage.getByRole('textbox', { name: 'Search links' }),
     ).toBeVisible();
@@ -100,7 +99,7 @@ test.describe('Brand profile, accounts and links', () => {
   test('shows the profile as one settings page with no tabs', async ({
     authenticatedPage,
   }) => {
-    const route = brandPath('/settings/profile');
+    const route = brandPath(APP_ROUTES.SETTINGS.PROFILE);
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',
@@ -139,7 +138,7 @@ test.describe('Brand profile, accounts and links', () => {
   test('turns Public analytics off from the profile', async ({
     authenticatedPage,
   }) => {
-    const route = brandPath('/settings/profile');
+    const route = brandPath(APP_ROUTES.SETTINGS.PROFILE);
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',

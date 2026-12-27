@@ -1,7 +1,3 @@
-import {
-  APP_ROUTES,
-  createBrandAppRoute,
-} from '@genfeedai/contracts/constants';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { matchesMenuSearchParams } from '@helpers/navigation/menu-route-match.helper';
@@ -31,10 +27,6 @@ export function useMenuRouteResolution() {
 
     if (parts[0] === 'admin') {
       return 'global' as const;
-    }
-
-    if (parts[0] === 'settings') {
-      return 'personal' as const;
     }
 
     if (parts[1] === '~') {
@@ -74,26 +66,6 @@ export function useMenuRouteResolution() {
     [brandSlug, orgSlug],
   );
 
-  const resolveSettingsHref = useCallback(
-    (path: string) => {
-      if (path.startsWith(`${APP_ROUTES.SETTINGS.BRANDS}/`)) {
-        const [, , , routeBrandSlug, ...rest] = path.split('/');
-
-        if (routeBrandSlug) {
-          const suffix = rest.length > 0 ? `/${rest.join('/')}` : '';
-          return createBrandAppRoute(
-            orgSlug,
-            routeBrandSlug,
-            `${APP_ROUTES.SETTINGS.ROOT}${suffix}`,
-          );
-        }
-      }
-
-      return orgHref(path);
-    },
-    [orgHref, orgSlug],
-  );
-
   const prefixHref = useCallback(
     (item: MenuHrefConfig) => {
       const path = item.href;
@@ -118,13 +90,9 @@ export function useMenuRouteResolution() {
         return brandHref(path);
       }
 
-      if (path.startsWith(APP_ROUTES.SETTINGS.ROOT)) {
-        return resolveSettingsHref(path);
-      }
-
       return brandHref(path);
     },
-    [brandHref, isAlreadyScopedHref, orgHref, resolveSettingsHref],
+    [brandHref, isAlreadyScopedHref, orgHref],
   );
 
   const isActive = useCallback(

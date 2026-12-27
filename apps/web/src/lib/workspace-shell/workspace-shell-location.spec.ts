@@ -37,7 +37,6 @@ describe('workspace shell URL restoration', () => {
     '/acme/moonrise/messages',
     '/acme/~/messages',
     '/acme/~/discovery/feed',
-    '/acme/moonrise/settings/skills',
     '/acme/moonrise/storyboard',
     '/acme/moonrise/workspace/tasks/task-1',
     '/acme/moonrise/automation/workflows',
@@ -190,7 +189,7 @@ describe('workspace shell URL restoration', () => {
     });
   });
 
-  it.each(['/acme/~/agent/journey', '/acme/~/settings/subscription'])(
+  it.each(['/acme/~/agent/journey', '/acme/~/library/assets'])(
     'restores the permanent canvas route %s',
     (pathname) => {
       expect(

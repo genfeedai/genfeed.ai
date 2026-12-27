@@ -810,9 +810,17 @@
     "submitFailed": "Ihre Antwort konnte vom lokalen Agenten nicht bestätigt werden. Versuchen Sie es erneut.",
     "title": "Lokalen Befehl erlauben?"
   },
-  "desktopRuntimeBar": {
+  "composerPicker": {
+    "open": "Womit diese Unterhaltung läuft",
+    "runtimes": "Läuft mit",
+    "sections": "Angezeigte Einstellungen",
+    "results": "Ergebnisse",
+    "models": "Modelle",
+    "searchModels": "{runtime}-Modelle suchen…",
+    "noModels": "Keine Modelle gefunden",
     "defaultModel": "Standardmodell",
-    "localModelAria": "Lokales Modell"
+    "planNote": "Über dein {runtime}-Abo, ohne Credits",
+    "genfeedNote": "Genfeed wählt für jede Anfrage das beste Modell. Das verbraucht Genfeed-Credits."
   },
   "decisionInbox": {
     "ariaLabel": "Kreativer Entscheidungs-Posteingang",
@@ -841,7 +849,7 @@
     "variantMeta": "{kind} · {count, plural, one {# Variante} other {# Varianten}}"
   },
   "remoteCompanion": {
-    "button": "Begleiter",
+    "button": "Gerät koppeln",
     "buttonAria": "Remote-Begleitgerät koppeln",
     "copied": "Kopiert",
     "copyCode": "Code kopieren",
@@ -880,20 +888,11 @@
     "statusWaitingDecision": "Wartet auf dich",
     "statusWorking": "Arbeitet"
   },
-  "studioSpecialists": {
-    "autoLead": "Auto (Leitung)",
-    "selectAria": "Content-Spezialistenrolle"
-  },
   "studioThread": {
-    "fork": "Abzweigen",
-    "forkFailed": "Dieser Thread konnte nicht verzweigt werden.",
-    "forkTitle": "{title} (Abzweig)",
-    "forkWithCount": "Abzweigen ({count})",
-    "parentThread": "Übergeordnet",
+    "openParent": "Ursprüngliche Unterhaltung öffnen",
     "phaseConfiguring": "Konfiguriert…",
     "phaseConnecting": "Verbindet…",
-    "phaseLaunching": "Runtime startet…",
-    "phaseReady": "Runtime bereit"
+    "phaseLaunching": "Runtime startet…"
   },
   "variations": {
     "versionAndCount": "v{version} · {count}"

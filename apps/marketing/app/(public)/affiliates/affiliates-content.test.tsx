@@ -37,7 +37,7 @@ describe('AffiliatesContent', () => {
     for (const link of links) {
       expect(link).toHaveAttribute(
         'href',
-        'https://app.genfeed.ai/settings/referrals',
+        'https://app.genfeed.ai/agent?settings=organization%2Freferrals',
       );
     }
   });

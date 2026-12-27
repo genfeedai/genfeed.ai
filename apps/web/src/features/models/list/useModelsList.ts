@@ -9,6 +9,7 @@ import {
 import {
   EMPTY_PAGE_TOTALS,
   ITEMS_PER_PAGE,
+  MODEL_CATEGORY_PARAM,
   SYSTEM_PINNED_MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
 import type {
@@ -441,18 +442,19 @@ export function useModelsList({
   const handleCategorySelect = useCallback(
     (key: ModelCategoryGroupKey | 'all') => {
       const params = new URLSearchParams(searchParamsString);
+      const categoryParam = isAdminScope ? 'type' : MODEL_CATEGORY_PARAM;
       params.delete('page');
       if (key === 'all') {
-        params.delete('type');
+        params.delete(categoryParam);
       } else {
-        params.set('type', key);
+        params.set(categoryParam, key);
       }
       const queryString = params.toString();
       replace(queryString ? `${pathname}?${queryString}` : pathname, {
         scroll: false,
       });
     },
-    [pathname, replace, searchParamsString],
+    [isAdminScope, pathname, replace, searchParamsString],
   );
 
   const handleSearchChange = useCallback(

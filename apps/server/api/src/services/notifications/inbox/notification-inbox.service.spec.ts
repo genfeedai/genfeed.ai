@@ -447,7 +447,7 @@ describe('NotificationInboxService', () => {
     ]);
 
     expect((await service.list('org', 'recipient')).docs[0]).toMatchObject({
-      sourceHref: '/acme/~/settings/credits',
+      sourceHref: '/acme/~/agent?settings=organization%2Fcredits',
     });
   });
   it('does not use a revoked strategy or payload route to reveal its home', async () => {

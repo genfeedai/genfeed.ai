@@ -1,13 +1,8 @@
 import {
   resolveMcpCatalogCall,
-  rewriteSeparateToolReferences,
   separateToolExecutes,
 } from '@genfeedai/actions';
-import {
-  buildBriefGenerateOnePrompt,
-  buildBriefGenerateVersionsPrompt,
-} from '@genfeedai/contracts/constants';
-import { cardMessage, cardToolCall } from '@mcp/ui/card-tool-calls';
+import { cardToolCall, replyFor } from '@mcp/ui/card-tool-calls';
 import { jobStatusCall } from '@mcp/ui/use-card-media';
 
 const calls = [
@@ -52,16 +47,24 @@ describe('cardToolCall', () => {
   });
 });
 
-describe('cardMessage', () => {
-  it.each([
-    buildBriefGenerateOnePrompt('brief_ab12'),
-    buildBriefGenerateVersionsPrompt('brief_ab12', 3),
-  ])('names the listed tools, as the server words it', (prompt) => {
-    const message = cardMessage(prompt, true);
+describe('replyFor', () => {
+  const button = (label: string) =>
+    ({ kind: 'follow_up', label, prompt: 'Tool text with asset-1' }) as const;
 
-    expect(prompt).toContain('generate_media(');
-    expect(message).not.toContain('generate_media');
-    expect(message).toBe(rewriteSeparateToolReferences(prompt));
-    expect(cardMessage(prompt, false)).toBe(prompt);
+  it('gives a short sentence to type, never the tool text of the button', () => {
+    expect(replyFor(button('Generate one'))).toBe(
+      'Yes, make one version with Genfeed',
+    );
+    expect(replyFor(button('Save draft'), 'Version 2')).toBe(
+      'Genfeed: save draft, Version 2',
+    );
+    // A model keeps the spelling of its name.
+    expect(replyFor(button('Use Veo 3'))).toBe('Genfeed: use Veo 3');
+    expect(
+      replyFor(
+        { brandId: 'brand-1', kind: 'select_brand', label: 'Select' },
+        'Acme Labs',
+      ),
+    ).toBe('Use the brand Acme Labs');
   });
 });

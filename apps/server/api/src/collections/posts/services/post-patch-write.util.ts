@@ -66,6 +66,8 @@ export type PostPatchServiceContext = {
   transaction?: Prisma.TransactionClient;
   organizationId: string;
   childIds?: readonly string[];
+  /** The caller fences the move itself; see `generationPlaceholderWhere`. */
+  isGenerationPlaceholder?: boolean;
   publishApprovalsService?: Pick<PublishApprovalsService, 'assertPostMutable'>;
 };
 
@@ -178,7 +180,11 @@ export async function preparePostPatchWrite(
     touchesScheduleRevalidationFields
   ) {
     currentPost = await context.findOne({ id });
-    if (currentPost && requestedExecutionState !== undefined) {
+    if (
+      currentPost &&
+      requestedExecutionState !== undefined &&
+      !context.isGenerationPlaceholder
+    ) {
       assertPostExecutionTransition(
         storedExecutionState(currentPost.targetExecutionState),
         requestedExecutionState,

@@ -3,6 +3,7 @@
 import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { IPerformanceContentItem } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { getDateRangeWithDefaults } from '@helpers/utils/date-range.util';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import {
@@ -20,7 +21,6 @@ import PerformanceDatasetBadge, {
   LOW_CONFIDENCE_STATES,
 } from '@/components/analytics/performance-dataset-badge/PerformanceDatasetBadge';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 
 export default function AnalyticsOverviewPerformanceDataset() {
   const translate = useTranslations('pages.analytics.performanceDataset');

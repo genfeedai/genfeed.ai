@@ -234,8 +234,10 @@ export default function SettingsModalFrame({
           scrollable={false}
         >
           <PageHeaderSlotContext.Provider value={slot}>
+            {/* Isolated, so no control of the page paints over the row detail
+                that covers it on a phone. */}
             <div
-              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+              className="isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
               data-testid="settings-modal-page"
             >
               {children}

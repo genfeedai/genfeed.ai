@@ -2,6 +2,7 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/primitives/button';
@@ -20,7 +21,6 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import AppsMenuCliRow from '@/components/shell/apps-menu/AppsMenuCliRow';
 import AppsMenuConnectorRow from '@/components/shell/apps-menu/AppsMenuConnectorRow';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import { useIsMacBrowser } from '@/hooks/ui/use-is-mac-browser/use-is-mac-browser';
 import { getDesktopBridge } from '@/lib/desktop/runtime';

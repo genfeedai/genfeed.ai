@@ -5,6 +5,24 @@
  */
 export const SETTINGS_MODAL_PARAM = 'settings';
 
+/** The parameter the agent connections page keeps its selected agent in. */
+export const CONNECTORS_AGENT_PARAM = 'client';
+
+/**
+ * The parameter the organization's model catalog keeps its category in. Not
+ * `type`: the page behind the window may filter by that name.
+ */
+export const MODEL_CATEGORY_PARAM = 'modelCategory';
+
+/** The parameters a Settings page keeps its own selection in. */
+export const SETTINGS_PAGE_SELECTION_PARAMS: readonly string[] = [
+  CONNECTORS_AGENT_PARAM,
+  MODEL_CATEGORY_PARAM,
+  'receiptId',
+  'revision',
+  'sourceId',
+];
+
 /**
  * The agent conversation: where a Settings link built outside a page lands.
  * Spelled out here, not read from `APP_ROUTES.AGENT.ROOT`, because
@@ -41,15 +59,110 @@ export const SETTINGS_MODAL_SCOPES = [
 
 export type SettingsModalScope = (typeof SETTINGS_MODAL_SCOPES)[number];
 
-/** A Settings page: `brand/accounts`, `organization/api-keys`. */
-export type SettingsModalPageId = `${SettingsModalScope}/${string}`;
+/** The pages the Settings window shows, per scope. */
+export const SETTINGS_MODAL_PAGE_IDS = {
+  brand: [
+    'accounts',
+    'agent',
+    'brand-kit',
+    'knowledge',
+    'links',
+    'posting-sets',
+    'profile',
+    'publishing',
+    'skills',
+    'usage',
+  ],
+  organization: [
+    'agent-connections',
+    'agents',
+    'api-keys',
+    'brands',
+    'credits',
+    'earnings',
+    'general',
+    'integrations',
+    'members',
+    'memory',
+    'models',
+    'modules',
+    'referrals',
+    'subscription',
+    'usage',
+    'webhooks',
+  ],
+  personal: [
+    'about',
+    'desktop',
+    'help',
+    'notifications',
+    'personal',
+    'progress',
+  ],
+} as const satisfies Record<SettingsModalScope, readonly string[]>;
+
+/** The pages inside a page, which the menu shows as their parent. */
+export const SETTINGS_MODAL_SUBPAGE_IDS = {
+  brand: {
+    agent: ['context', 'learning', 'receipts'],
+    'brand-kit': ['rules', 'setup'],
+  },
+  organization: {
+    models: ['custom', 'trainings'],
+  },
+} as const;
+
+type SettingsModalSubpages = typeof SETTINGS_MODAL_SUBPAGE_IDS;
+
+/** A Settings page: `brand/accounts`, `brand/agent/context`. */
+export type SettingsModalPageId =
+  | {
+      [Scope in SettingsModalScope]: `${Scope}/${(typeof SETTINGS_MODAL_PAGE_IDS)[Scope][number]}`;
+    }[SettingsModalScope]
+  | {
+      [Scope in keyof SettingsModalSubpages]: {
+        [Page in keyof SettingsModalSubpages[Scope] &
+          string]: SettingsModalSubpages[Scope][Page] extends readonly (infer Subpage extends
+          string)[]
+          ? `${Scope}/${Page}/${Subpage}`
+          : never;
+      }[keyof SettingsModalSubpages[Scope] & string];
+    }[keyof SettingsModalSubpages];
+
+/** Whether the window has a page (and the page inside it) by that name. */
+export function isSettingsModalPageId(
+  value: string | null | undefined,
+): value is SettingsModalPageId {
+  const parsed = parseSettingsModalPageId(value);
+  if (!parsed) {
+    return false;
+  }
+  const { page, scope, subpage } = parsed;
+  if (!(SETTINGS_MODAL_PAGE_IDS[scope] as readonly string[]).includes(page)) {
+    return false;
+  }
+
+  return !subpage || getSettingsModalSubpages(scope, page).includes(subpage);
+}
+
+/** The pages inside `page`; empty for a page without any. */
+export function getSettingsModalSubpages(
+  scope: SettingsModalScope,
+  page: string,
+): readonly string[] {
+  const subpages: Partial<
+    Record<SettingsModalScope, Readonly<Record<string, readonly string[]>>>
+  > = SETTINGS_MODAL_SUBPAGE_IDS;
+
+  return subpages[scope]?.[page] ?? [];
+}
 
 /** The id of a Settings page: its scope and its path below `/settings`. */
 export function getSettingsModalPageId(
   scope: SettingsModalScope,
   page: string,
   subpage?: string,
-): SettingsModalPageId {
+): string {
   return subpage ? `${scope}/${page}/${subpage}` : `${scope}/${page}`;
 }
 
@@ -87,9 +200,12 @@ export function withModalParam(
   param: string,
   value: string,
 ): string {
-  const separator = path.includes('?') ? '&' : '?';
+  const hashStart = path.indexOf('#');
+  const base = hashStart === -1 ? path : path.slice(0, hashStart);
+  const hash = hashStart === -1 ? '' : path.slice(hashStart);
+  const separator = base.includes('?') ? '&' : '?';
 
-  return `${path}${separator}${new URLSearchParams({ [param]: value }).toString()}`;
+  return `${base}${separator}${new URLSearchParams({ [param]: value }).toString()}${hash}`;
 }
 
 /**
@@ -107,9 +223,18 @@ export function carryModalParams(href: string, searchString: string): string {
  * server, the docs) lands: the agent conversation with Settings open on
  * `pageId`.
  */
-export function getSettingsLandingPath(pageId: SettingsModalPageId): string {
-  return withModalParam(SETTINGS_LANDING_ROOT, SETTINGS_MODAL_PARAM, pageId);
+export function getSettingsLandingPath(
+  pageId: SettingsModalPageId,
+): SettingsLandingPath {
+  return withModalParam(
+    SETTINGS_LANDING_ROOT,
+    SETTINGS_MODAL_PARAM,
+    pageId,
+  ) as SettingsLandingPath;
 }
+
+type SettingsLandingPath =
+  `${typeof SETTINGS_LANDING_ROOT}?${typeof SETTINGS_MODAL_PARAM}=${string}`;
 
 /** The landing path that opens the Connect account dialog alone. */
 export function getConnectAccountLandingPath(): string {

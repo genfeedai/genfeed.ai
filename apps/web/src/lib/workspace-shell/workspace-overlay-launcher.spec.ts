@@ -141,13 +141,13 @@ describe('workspace overlay launcher', () => {
   it('opens overlays on canvas routes and rejects external locations', () => {
     expect(
       resolveWorkspaceOverlayLaunch({
-        currentHref: '/acme/~/settings/subscription',
+        currentHref: '/acme/~/library/assets',
         invocation: 'user',
         overlay: NOTIFICATIONS_OVERLAY,
       }),
     ).toMatchObject({
       history: 'push',
-      href: '/acme/~/settings/subscription?overlay=notifications',
+      href: '/acme/~/library/assets?overlay=notifications',
       overlay: NOTIFICATIONS_OVERLAY,
     });
     expect(

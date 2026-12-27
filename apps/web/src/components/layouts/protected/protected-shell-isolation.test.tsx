@@ -251,10 +251,6 @@ vi.mock(
   }),
 );
 
-vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => true,
-}));
-
 vi.mock('next/dynamic', () => ({
   default: () =>
     function DynamicStub({ children }: { children?: ReactNode }) {

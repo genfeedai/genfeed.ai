@@ -31,7 +31,7 @@ const {
   mockEnterNestedGroup: vi.fn(),
   mockExitNestedGroup: vi.fn(),
   mockLogoUrl: { value: '' },
-  mockPathname: { value: '/settings/personal' },
+  mockPathname: { value: '/library/assets' },
   mockUnreadActivityCount: { value: 0 },
   mockSearchParams: { value: '' },
   mockPrefetch: vi.fn(),
@@ -186,7 +186,7 @@ describe('MenuShared', () => {
     mockPrefetch.mockClear();
     mockBrandState.selectedBrand = null;
     mockLogoUrl.value = '';
-    mockPathname.value = '/settings/personal';
+    mockPathname.value = '/library/assets';
     mockUnreadActivityCount.value = 0;
     mockSearchParams.value = '';
     process.env.NEXT_PUBLIC_GENFEED_CLOUD = 'true';
@@ -343,7 +343,7 @@ describe('MenuShared', () => {
     mockPathname.value = '/acme/moonrise-studio/workspace/overview';
     render(
       <MenuShared
-        backHref="/settings/personal"
+        backHref="/acme/~/library/assets"
         config={{
           logoHref: '/',
           items: [{ href: '/workspace/overview', label: 'Dashboard' }],
@@ -354,7 +354,7 @@ describe('MenuShared', () => {
 
     await vi.waitFor(() =>
       expect(mockPrefetch.mock.calls.map(([href]) => href)).toEqual([
-        '/acme/~/settings/personal',
+        '/acme/~/library/assets',
         '/acme/moonrise-studio/workspace/overview',
         '/acme/moonrise-studio/workspace/tasks',
       ]),
@@ -672,25 +672,25 @@ describe('MenuShared', () => {
     expect(screen.getByText('Posts')).toHaveAttribute('data-active', 'true');
   });
 
-  it('does not reuse raw href keys for settings items with different scopes', () => {
-    mockPathname.value = '/acme/~/settings/brands';
+  it('does not reuse raw href keys for items with different scopes', () => {
+    mockPathname.value = '/acme/~/library/assets';
     const consoleError = vi
       .spyOn(console, 'error')
       .mockImplementation(() => undefined);
-    const settingsConfig: MenuConfig = {
+    const scopedConfig: MenuConfig = {
       items: [
         {
-          href: '/settings',
+          href: '/library',
           hrefScope: 'personal',
           label: 'Personal',
         },
         {
-          href: '/settings',
+          href: '/library',
           hrefScope: 'organization',
           label: 'Organization',
         },
         {
-          href: '/settings/brands',
+          href: '/library/assets',
           hrefScope: 'organization',
           label: 'Brands',
         },
@@ -699,7 +699,7 @@ describe('MenuShared', () => {
     };
 
     try {
-      render(<MenuShared config={settingsConfig} sectionLabel="Settings" />);
+      render(<MenuShared config={scopedConfig} sectionLabel="Settings" />);
 
       expect(
         consoleError.mock.calls.some((call) =>
@@ -853,77 +853,48 @@ describe('MenuShared', () => {
     expect(activeLabels).toEqual(['Templates']);
   });
 
-  describe('settings exact-match active state', () => {
-    // Mirrors the nested settings sidebar (#1231/#1264 follow-up): scope-scoped
-    // items sharing the /settings root must only light up on an exact route.
-    const settingsConfig: MenuConfig = {
+  describe('exact-match active state', () => {
+    // Items of different scopes can share a root, which must only light up on
+    // its exact route.
+    const scopedConfig: MenuConfig = {
       items: [
         {
-          href: '/settings/personal',
-          hrefScope: 'personal',
-          isExactMatch: true,
-          label: 'Personal',
-        },
-        {
-          href: '/settings/general',
+          href: '/library',
           hrefScope: 'organization',
           isExactMatch: true,
-          label: 'General',
+          label: 'All brands',
         },
         {
-          href: '/settings/members',
+          href: '/library/assets',
           hrefScope: 'organization',
-          label: 'Members',
+          label: 'Shared assets',
         },
         {
-          href: '/settings',
+          href: '/library',
           hrefScope: 'brand',
           isExactMatch: true,
           label: 'Overview',
         },
-        {
-          href: '/settings/brand-kit/voice',
-          hrefScope: 'brand',
-          label: 'Voice',
-        },
+        { href: '/library/assets', hrefScope: 'brand', label: 'Assets' },
       ],
       logoHref: '/',
     };
 
-    const activeLabels = () =>
-      screen
-        .getAllByTestId('menu-item')
-        .filter((node) => node.getAttribute('data-active') === 'true')
-        .map((node) => node.textContent);
+    it.each([
+      ['/acme/~/library', 'All brands'],
+      ['/acme/~/library/assets', 'Shared assets'],
+      ['/acme/moonrise-studio/library', 'Overview'],
+      ['/acme/moonrise-studio/library/assets', 'Assets'],
+    ])('activates only the entry for %s', (pathname, label) => {
+      mockPathname.value = pathname;
+      render(<MenuShared config={scopedConfig} sectionLabel="Library" />);
 
-    it('activates only the personal root on /settings/personal', () => {
-      mockPathname.value = '/settings/personal';
-      render(<MenuShared config={settingsConfig} sectionLabel="Settings" />);
-      expect(activeLabels()).toEqual(['Personal']);
-    });
-
-    it('activates General (not Members) on the org settings general route', () => {
-      mockPathname.value = '/acme/~/settings/general';
-      render(<MenuShared config={settingsConfig} sectionLabel="Settings" />);
-      expect(activeLabels()).toEqual(['General']);
-    });
-
-    it('activates Members only — not the General root — on an org sub-route', () => {
-      mockPathname.value = '/acme/~/settings/members';
-      render(<MenuShared config={settingsConfig} sectionLabel="Settings" />);
-      expect(activeLabels()).toEqual(['Members']);
-    });
-
-    it('activates the brand Overview root on the brand settings root', () => {
-      mockPathname.value = '/acme/moonrise-studio/settings';
-      render(<MenuShared config={settingsConfig} sectionLabel="Settings" />);
-      expect(activeLabels()).toEqual(['Overview']);
-    });
-
-    it('activates Voice only — not the Overview root — on a brand sub-route', () => {
-      mockPathname.value = '/acme/moonrise-studio/settings/brand-kit/voice';
-      render(<MenuShared config={settingsConfig} sectionLabel="Settings" />);
-      expect(activeLabels()).toEqual(['Voice']);
+      expect(
+        screen
+          .getAllByTestId('menu-item')
+          .filter((node) => node.getAttribute('data-active') === 'true')
+          .map((node) => node.textContent),
+      ).toEqual([label]);
     });
   });
 
@@ -1031,7 +1002,7 @@ describe('MenuShared', () => {
   });
 
   it.each([
-    { group: 'Settings', href: '/settings/models/all', label: 'Models' },
+    { group: 'Library', href: '/library/assets/all', label: 'Assets' },
     { group: 'Insights', href: '/insights/overview', label: 'Overview' },
     { group: 'Content', href: '/content/posts', label: 'Posts' },
   ])(

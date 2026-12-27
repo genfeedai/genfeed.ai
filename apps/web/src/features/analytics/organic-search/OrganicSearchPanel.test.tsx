@@ -10,7 +10,7 @@ vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
 vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
   useCollectionScope: () => ({ brandId: 'brand', organizationId: 'org' }),
 }));
-vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
   useSettingsModalHref: () => () => '/connect',
 }));
 const outage = vi.hoisted(() => ({ active: false }));

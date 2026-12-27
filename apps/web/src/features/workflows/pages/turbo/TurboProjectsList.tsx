@@ -7,6 +7,7 @@ import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity
 import { viewerKeyPart } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import {
   getJsonApiErrorMember,
@@ -49,7 +50,8 @@ export default function TurboProjectsList() {
   const t = useTranslations('pages.turboProjects');
   const locale = useLocale();
   const { brandId } = useBrand();
-  const { href, orgHref } = useOrgUrl();
+  const { href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const service = useAuthedService(createTurboProjectsApi);
   const { orgId, userId } = useAuthIdentity();
   const queryClient = useQueryClient();
@@ -149,7 +151,7 @@ export default function TurboProjectsList() {
       <Container label={t('title')} moduleChrome>
         <SubscriptionRequiredState
           message={error ?? t('loadFailed')}
-          manageHref={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}
+          manageHref={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}
           manageLabel={t('manageSubscription')}
         />
       </Container>

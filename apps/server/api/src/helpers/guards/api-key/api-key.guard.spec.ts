@@ -173,6 +173,9 @@ describe('ApiKeyAuthGuard', () => {
         vi.mocked(mockContext.getHandler).mockReturnValue(
           AgentLocalTurnsController.prototype[handler],
         );
+        vi.mocked(mockContext.getClass).mockReturnValue(
+          AgentLocalTurnsController,
+        );
         vi.spyOn(apiKeysService, 'findByKey').mockResolvedValue(mockApiKey);
         vi.spyOn(apiKeysService, 'isIpAllowed').mockReturnValue(true);
         const checkRateLimit = vi

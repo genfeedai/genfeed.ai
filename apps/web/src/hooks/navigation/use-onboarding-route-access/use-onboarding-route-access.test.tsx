@@ -108,10 +108,8 @@ describe('onboarding route access', () => {
     });
     const readablePaths = [
       '/acme/brand/library/assets',
-      '/acme/brand/settings/brand-kit',
       '/acme/brand/studio/generate',
-      '/acme/~/settings/members',
-      '/acme/~/settings/credits',
+      '/acme/~/library/assets',
     ];
     it('keeps every route reachable on the single-step surface', () => {
       for (const path of readablePaths) {
@@ -135,7 +133,7 @@ describe('onboarding route access', () => {
     it('keeps every route reachable for an org without brands', () => {
       state.hasBrand = false;
       const { result } = renderHook(() =>
-        useOnboardingRouteAccess('/acme/~/settings/members'),
+        useOnboardingRouteAccess('/acme/~/library/assets'),
       );
       expect(result.current.redirectTarget).toBeNull();
     });

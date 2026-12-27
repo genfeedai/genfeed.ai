@@ -115,10 +115,6 @@
     "title": "Papelera",
     "body": "Los recursos eliminados permanecen aquí hasta que se purgan. Restaura lo que aún necesites."
   },
-  "settingsModules": {
-    "title": "Módulos",
-    "body": "Ocultar un módulo quita su app para todos en tu organización. El trabajo a través de la API y MCP sigue funcionando, y los proyectos existentes siguen siendo legibles y exportables."
-  },
   "studioPlayground": {
     "title": "Playground",
     "body": "Crea imágenes, vídeo, audio y texto a partir de un prompt. Los resultados llegan a la Biblioteca y pueden pasar directamente a una publicación."

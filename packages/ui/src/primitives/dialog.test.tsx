@@ -196,6 +196,28 @@ describe('Dialog in place (DialogInlineProvider)', () => {
     expect(screen.queryByRole('region', { name: 'Rotate key' })).toBeNull();
   });
 
+  it('closes on Escape before the modal around it does', async () => {
+    const user = userEvent.setup();
+    const onInlineChange = vi.fn();
+    const onModalChange = vi.fn();
+    render(
+      <Dialog onOpenChange={onModalChange} open>
+        <DialogContent>
+          <DialogTitle>Settings</DialogTitle>
+          <Rotate onOpenChange={onInlineChange} />
+        </DialogContent>
+      </Dialog>,
+    );
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('region', { name: 'Rotate key' })).toBeNull();
+    expect(onInlineChange).toHaveBeenCalledExactlyOnceWith(false);
+    expect(onModalChange).not.toHaveBeenCalled();
+
+    await user.keyboard('{Escape}');
+    expect(onModalChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
   it('leaves the default close control out when the caller opts out', () => {
     render(<Rotate onOpenChange={vi.fn()} showCloseButton={false} />);
 

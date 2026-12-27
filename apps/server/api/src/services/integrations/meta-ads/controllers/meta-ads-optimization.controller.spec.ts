@@ -1,20 +1,32 @@
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 
+vi.mock('@genfeedai/config', async (original) => ({
+  ...(await original<typeof import('@genfeedai/config')>()),
+  isCloudDeployment: () => true,
+}));
+
 vi.mock('@libs/utils/encryption/encryption.util', () => ({
   EncryptionUtil: { decrypt: vi.fn((val: string) => `decrypted:${val}`) },
 }));
 
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AdOptimizationAuditLogsService } from '@api/collections/ad-optimization-audit-logs/services/ad-optimization-audit-logs.service';
 import { AdOptimizationConfigsService } from '@api/collections/ad-optimization-configs/services/ad-optimization-configs.service';
 import { AdOptimizationRecommendationsService } from '@api/collections/ad-optimization-recommendations/services/ad-optimization-recommendations.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { MetaAdsOptimizationController } from '@api/services/integrations/meta-ads/controllers/meta-ads-optimization.controller';
 import { MetaAdsService } from '@api/services/integrations/meta-ads/services/meta-ads.service';
+import { MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { Reflector } from '@nestjs/core';
+import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host';
 import { Test } from '@nestjs/testing';
 
 describe('MetaAdsOptimizationController executeRecommendation', () => {
@@ -109,4 +121,79 @@ describe('MetaAdsOptimizationController executeRecommendation', () => {
     expect(campaigns).toEqual({ campaign_1: 'ACTIVE', campaign_2: 'ACTIVE' });
     expect(recommendation.status).toBe('approved');
   });
+});
+
+describe('MetaAdsOptimizationController reads', () => {
+  const organizationId = testId('org');
+  const saved = {
+    findByOrganization: async (id: string) => ({ savedFor: id }),
+  };
+
+  /** Answers a read the way the route does: the real guard, then the handler. */
+  async function read(
+    method: 'getConfig' | 'listAuditLogs' | 'listRecommendations',
+    member: { brands: { id: string }[]; role: MemberRole },
+    key?: { allowedBrandIds: string[] },
+  ) {
+    const prisma = asPrismaService({
+      member: {
+        findFirst: vi.fn().mockResolvedValue({
+          brands: member.brands,
+          role: { key: member.role },
+        }),
+      },
+    });
+    const request = {
+      params: {},
+      user: { organizationId, userId: testId('user'), ...key },
+    };
+    const controller = new MetaAdsOptimizationController(
+      createMockLogger(),
+      saved as unknown as AdOptimizationRecommendationsService,
+      saved as unknown as AdOptimizationConfigsService,
+      saved as unknown as AdOptimizationAuditLogsService,
+      {} as MetaAdsService,
+      {} as CredentialsService,
+    );
+    await new AssignedBrandsGuard(
+      new Reflector(),
+      new BrandAccessService(prisma),
+      prisma,
+    ).canActivate(
+      new ExecutionContextHost(
+        [request, {}],
+        MetaAdsOptimizationController,
+        controller[method],
+      ),
+    );
+    return await controller[method](request.user as unknown as User);
+  }
+
+  const brands = [{ id: testId('brand') }];
+
+  it.each(['listRecommendations', 'getConfig', 'listAuditLogs'] as const)(
+    '%s answers an owner or admin and refuses anybody limited to some brands',
+    async (method) => {
+      for (const role of [MemberRole.OWNER, MemberRole.ADMIN]) {
+        await expect(read(method, { brands: [], role })).resolves.toEqual({
+          savedFor: organizationId,
+        });
+      }
+
+      const limited = 'Ad optimization covers the whole organization';
+      await expect(
+        read(method, { brands, role: MemberRole.ANALYTICS }),
+      ).rejects.toThrow(limited);
+      await expect(
+        read(
+          method,
+          { brands: [], role: MemberRole.OWNER },
+          { allowedBrandIds: [brands[0].id] },
+        ),
+      ).rejects.toThrow(limited);
+      await expect(
+        read(method, { brands: [], role: MemberRole.ANALYTICS }),
+      ).rejects.toThrow('No brand is assigned to you');
+    },
+  );
 });

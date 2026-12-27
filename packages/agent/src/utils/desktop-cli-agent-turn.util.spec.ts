@@ -5,6 +5,7 @@ import {
   runDesktopCliAgentTurn,
 } from '@genfeedai/agent/utils/desktop-cli-agent-turn.util';
 import { writeDesktopWorkspaceFolder } from '@genfeedai/agent/utils/desktop-workspace-folder.util';
+import { formatAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import type {
   DesktopCliAgentEvent,
@@ -601,9 +602,52 @@ describe('runDesktopCliAgentTurn', () => {
       runtimeKey: 'local/claude-cli',
     });
 
-    expect(useAgentChatStore.getState().error).toBe(
-      'Sign in to Genfeed in Desktop first.',
+    expect(formatAgentError(useAgentChatStore.getState().error)).toMatchObject({
+      summary: 'Sign in to Genfeed in Desktop first.',
+      title: 'Message not sent',
+    });
+  });
+
+  it('gives a message that never started back, and leaves its thread as it was', async () => {
+    useAgentChatStore.setState({
+      activeThreadId: 'thread-1',
+      threads: [
+        {
+          contextVersion: 1,
+          createdAt: '2026-12-26T00:00:00.000Z',
+          id: 'thread-1',
+          runStatus: 'completed',
+          runtimeKey: 'local/antigravity-cli',
+          status: AgentThreadStatus.ACTIVE,
+          updatedAt: '2026-12-26T00:00:00.000Z',
+        },
+      ],
+    });
+    const { bridge } = createBridge();
+    vi.mocked(bridge.agentRuntime.startTurn).mockRejectedValueOnce(
+      new Error(
+        "Error invoking remote method 'desktop:agentRuntime:startTurn': Error: Genfeed could not find this conversation.",
+      ),
     );
+
+    await runDesktopCliAgentTurn({
+      activeTurnRef,
+      apiService,
+      bridge,
+      content: 'who are you?',
+      runtimeKey: 'local/antigravity-cli',
+    });
+
+    const state = useAgentChatStore.getState();
+    expect(formatAgentError(state.error)).toMatchObject({
+      summary: 'Genfeed could not find this conversation.',
+      title: 'Message not sent',
+    });
+    expect(state.composerSeed).toMatchObject({ content: 'who are you?' });
+    expect(state.messages).toEqual([]);
+    expect(state.threads[0]?.runStatus).toBe('completed');
+    expect(selectActiveRun(state)).toMatchObject({ isGenerating: false });
+    expect(selectActiveRun(state).status).not.toBe('failed');
   });
 
   it('refuses attachments instead of silently dropping them', async () => {
@@ -695,10 +739,9 @@ describe('runDesktopCliAgentTurn', () => {
     }
   });
 
-  it('tracks startup-phase events and forwards selectedSpecialistRole to startTurn', async () => {
+  it('tracks startup-phase events and leaves the specialist to Genfeed', async () => {
     useAgentChatStore.setState({
       activeThreadId: 'thread-1',
-      selectedSpecialistRole: 'visual_thumbnail',
     });
     const { bridge, emit } = createBridge();
 
@@ -712,10 +755,7 @@ describe('runDesktopCliAgentTurn', () => {
     await flush();
 
     expect(bridge.agentRuntime.startTurn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        runtimeKey: 'local/claude-cli',
-        specialistRole: 'visual_thumbnail',
-      }),
+      expect.not.objectContaining({ specialistRole: expect.anything() }),
     );
 
     emit({ phase: 'launching', type: 'startup-phase' });

@@ -12,15 +12,9 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  orgSlug: 'acme',
   organizationId: 'org-1',
-  pathname: '/acme/brand/library',
 }));
 
-vi.mock('next/navigation', () => ({ usePathname: () => state.pathname }));
-vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ orgSlug: state.orgSlug }),
-}));
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ brands: [], organizationId: state.organizationId }),
 }));
@@ -60,58 +54,22 @@ function renderDirectory() {
 
 describe('AgentThreadDirectoryProvider', () => {
   beforeEach(() => {
-    Object.assign(state, {
-      orgSlug: 'acme',
-      organizationId: 'org-1',
-      pathname: '/acme/brand/library',
-    });
+    state.organizationId = 'org-1';
     getThreads.mockReset().mockResolvedValue([]);
     useAgentChatStore.setState({ threads: [] });
   });
 
-  it.each([
-    '/acme/brand/agent',
-    '/acme/brand/agent/new',
-    '/acme/brand/agent/thread-9',
-  ])('leads back to %s from another page', (pathname) => {
-    state.pathname = pathname;
-    const { result, rerender } = renderDirectory();
+  it('loads the threads', async () => {
+    const threads = [{ id: 'thread-1' }];
+    getThreads.mockResolvedValue(threads);
+    const { result } = renderDirectory();
 
-    state.pathname = '/acme/brand/messages';
-    rerender();
-
-    expect(result.current.lastConversationHref).toBe(pathname);
+    expect(result.current.isLoading).toBe(true);
+    await waitFor(() =>
+      expect(useAgentChatStore.getState().threads).toEqual(threads),
+    );
+    expect(result.current.isLoading).toBe(false);
   });
-
-  it('forgets the conversation in another organization', () => {
-    state.pathname = '/acme/brand/agent/thread-9';
-    const { result, rerender } = renderDirectory();
-
-    Object.assign(state, {
-      orgSlug: 'other',
-      organizationId: 'org-2',
-      pathname: '/other/brand/messages',
-    });
-    rerender();
-
-    expect(result.current.lastConversationHref).toBeNull();
-  });
-
-  it.each(['/acme/brand/library', '/acme/brand/agent', '/acme/~/settings'])(
-    'loads the threads on %s',
-    async (pathname) => {
-      state.pathname = pathname;
-      const threads = [{ id: 'thread-1' }];
-      getThreads.mockResolvedValue(threads);
-      const { result } = renderDirectory();
-
-      expect(result.current.isLoading).toBe(true);
-      await waitFor(() =>
-        expect(useAgentChatStore.getState().threads).toEqual(threads),
-      );
-      expect(result.current.isLoading).toBe(false);
-    },
-  );
 
   it('reports threads it cannot read, and reads them on retry', async () => {
     getThreads.mockRejectedValueOnce(new Error('offline'));

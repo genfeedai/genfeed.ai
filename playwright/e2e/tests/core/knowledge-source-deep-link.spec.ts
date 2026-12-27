@@ -1,10 +1,11 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { brandPath } from '../../utils/app-chrome';
 
 const SOURCE_ID = 'offpage-source';
-const ROUTE = brandPath('/settings/knowledge');
+const ROUTE = brandPath(APP_ROUTES.SETTINGS.KNOWLEDGE);
 const SOURCE = {
   attributes: {
     brandId: 'brand-1',
@@ -134,7 +135,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
         colorScheme,
       );
       const { reads, writes } = await mockKnowledge(page);
-      await page.goto(`${ROUTE}?page=3&view=all&sourceId=${SOURCE_ID}`);
+      await page.goto(`${ROUTE}&page=3&view=all&sourceId=${SOURCE_ID}`);
       const detail = page.getByTestId('knowledge-source-detail');
       await expect(detail).toBeVisible();
       await expect(detail).toContainText('Authorized recovery evidence.');
@@ -204,13 +205,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
         body: await page.screenshot({ animations: 'disabled', fullPage: true }),
         contentType: 'image/png',
       });
-      if (width === 390) await page.keyboard.press('Escape');
-      else {
-        const close = page.getByTestId('topbar-context-toggle');
-        await close.focus();
-        await expect(close).toBeFocused();
-        await page.keyboard.press('Enter');
-      }
+      const close = page
+        .getByTestId('settings-modal-sidebar')
+        .getByTestId('context-sidebar-close');
+      await close.focus();
+      await expect(close).toBeFocused();
+      await page.keyboard.press('Enter');
       await expect(detail).not.toBeVisible();
       await expect
         .poll(() => new URL(page.url()).searchParams.has('sourceId'))
@@ -218,7 +218,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(new URL(page.url()).searchParams.get('page')).toBe('3');
       expect(new URL(page.url()).searchParams.get('view')).toBe('all');
       // Navigating to the same source after close opens the current panel again.
-      await page.goto(`${ROUTE}?page=3&view=all&sourceId=${SOURCE_ID}`);
+      await page.goto(`${ROUTE}&page=3&view=all&sourceId=${SOURCE_ID}`);
       await expect(page.getByTestId('knowledge-source-detail')).toBeVisible();
     });
   }
@@ -228,13 +228,13 @@ test('denied and unknown Knowledge deep links expose no source evidence', async 
   authenticatedPage: page,
 }) => {
   const { writes } = await mockKnowledge(page, true);
-  await page.goto(`${ROUTE}?sourceId=${SOURCE_ID}`);
+  await page.goto(`${ROUTE}&sourceId=${SOURCE_ID}`);
   await expect(page.getByText('Knowledge could not be loaded.')).toBeVisible();
   await expect(page.getByTestId('knowledge-source-detail')).toHaveCount(0);
   // Next development diagnostics retain console text in a hidden overlay; it must never be presented as source evidence.
   await expect(page.getByText('PRIVATE_DENIED_SOURCE')).not.toBeVisible();
   await expect(page.getByText('Authorized recovery evidence.')).toHaveCount(0);
-  await page.goto(`${ROUTE}?sourceId=unknown-source`);
+  await page.goto(`${ROUTE}&sourceId=unknown-source`);
   await expect(page.getByText('Knowledge could not be loaded.')).toBeVisible();
   await expect(page.getByTestId('knowledge-source-detail')).toHaveCount(0);
   expect(writes).toHaveLength(0);

@@ -67,7 +67,7 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ brandId: 'brand-1', credentials: mocks.credentials }),
 }));
 
-vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
   useSettingsModalHref: () => (pageId: string) =>
     `?settings=${encodeURIComponent(pageId)}`,
 }));

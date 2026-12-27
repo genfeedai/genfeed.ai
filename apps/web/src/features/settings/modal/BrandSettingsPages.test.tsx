@@ -14,31 +14,34 @@ vi.mock(
     ),
   }),
 );
-vi.mock('@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/page', () => ({
-  default: () => <p>Agent defaults</p>,
-}));
 vi.mock(
-  '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/context/page',
+  '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/agent-defaults',
+  () => ({
+    default: () => <p>Agent defaults</p>,
+  }),
+);
+vi.mock(
+  '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/context/content',
   () => ({ default: () => <p>Agent context</p> }),
 );
 vi.mock(
-  '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/learning/page',
+  '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/learning/content',
   () => ({ default: () => <p>Agent learning</p> }),
 );
 vi.mock(
-  '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/receipts/page',
+  '@app/(protected)/[orgSlug]/[brandSlug]/settings/agent/receipts/content',
   () => ({ default: () => <p>Agent receipts</p> }),
 );
 vi.mock(
-  '@app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/page',
+  '@app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/content',
   () => ({ default: () => <p>Brand Kit</p> }),
 );
 vi.mock(
-  '@app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/rules/page',
+  '@app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/rules/content',
   () => ({ default: () => <p>Brand Kit rules</p> }),
 );
 vi.mock(
-  '@app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/setup/page',
+  '@app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/setup/content',
   () => ({ default: () => <p>Brand Kit setup</p> }),
 );
 

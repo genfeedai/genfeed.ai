@@ -322,7 +322,7 @@ describe('SettingsIntegrationsPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Get Pro' })).toHaveAttribute(
       'href',
-      '/acme/~/settings/subscription',
+      expect.stringContaining('settings=organization%2Fsubscription'),
     );
     expect(
       screen.queryByRole('button', { name: 'Add OpenAI key' }),

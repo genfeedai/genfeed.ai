@@ -105,7 +105,7 @@ describe('toSeparateToolResult', () => {
   it('never changes what a person wrote', () => {
     const data = {
       caption: 'Pay $5 and buy credits. Upgrade to Pro. See get_content.',
-      url: 'https://example.com/settings/credits',
+      url: 'https://example.com/agent?settings=organization%2Fcredits',
     };
     const result = toSeparateToolResult(
       { content: [], structuredContent: { data } },

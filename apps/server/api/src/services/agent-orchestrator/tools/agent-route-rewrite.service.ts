@@ -7,7 +7,6 @@ import {
   createOrganizationAppRoute,
   createPublishingPostsFilterRoute,
   isBrandSettingsModalHref,
-  isPersonalSettingsPath,
   parseScopedAppPath,
 } from '@genfeedai/contracts/constants';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
@@ -214,23 +213,10 @@ export class AgentRouteRewriteService {
       return `${path}${suffix}`;
     }
 
-    if (
-      isPersonalSettingsPath(path) &&
-      !(isAlreadyScoped && path === APP_ROUTES.SETTINGS.ROOT)
-    ) {
-      return `${path}${suffix}`;
-    }
-    if (isAlreadyScoped && path === APP_ROUTES.SETTINGS.ROOT) return href;
-    if (firstSegment === 'settings') {
-      const organizationRoute = createOrganizationAppRoute(slugs.orgSlug, path);
-      const isBrandOnly = organizationRoute !== `/${slugs.orgSlug}/~${path}`;
-      const brandSlug = isAlreadyScoped
-        ? existingScope.brandSlug || slugs.brandSlug
-        : slugs.brandSlug;
-      return `${isBrandOnly && brandSlug ? createBrandAppRoute(slugs.orgSlug, brandSlug, path) : organizationRoute}${suffix}`;
-    }
     if (isAlreadyScoped) {
-      return `${existingScope.brandSlug ? createBrandAppRoute(slugs.orgSlug, existingScope.brandSlug, path) : createOrganizationAppRoute(slugs.orgSlug, path)}${suffix}`;
+      return existingScope.brandSlug
+        ? `${createBrandAppRoute(slugs.orgSlug, existingScope.brandSlug, path)}${suffix}`
+        : createOrganizationAppRoute(slugs.orgSlug, `${path}${suffix}`);
     }
 
     // Socials is one brand's accounts; the Settings modal lists it only
@@ -240,14 +226,14 @@ export class AgentRouteRewriteService {
     }
 
     if (ORG_LEVEL_ROUTE_PREFIXES.has(firstSegment)) {
-      return `${createOrganizationAppRoute(slugs.orgSlug, path)}${suffix}`;
+      return createOrganizationAppRoute(slugs.orgSlug, `${path}${suffix}`);
     }
 
     if (slugs.brandSlug) {
       return `${createBrandAppRoute(slugs.orgSlug, slugs.brandSlug, path)}${suffix}`;
     }
 
-    return `${createOrganizationAppRoute(slugs.orgSlug, path)}${suffix}`;
+    return createOrganizationAppRoute(slugs.orgSlug, `${path}${suffix}`);
   }
 
   private isScopeableInternalHref(href: string): boolean {

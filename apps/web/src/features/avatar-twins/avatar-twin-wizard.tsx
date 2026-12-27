@@ -2,6 +2,7 @@
 
 import { AvatarTwinStatus, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Container from '@ui/layout/container/Container';
 import { Alert, AlertDescription } from '@ui/primitives/alert';
@@ -18,7 +19,6 @@ import AvatarTwinConnectStep from '@/features/avatar-twins/avatar-twin-connect-s
 import AvatarTwinProgress from '@/features/avatar-twins/avatar-twin-progress';
 import AvatarTwinRecorder from '@/features/avatar-twins/avatar-twin-recorder';
 import { useAvatarTwinEnrollment } from '@/features/avatar-twins/hooks/use-avatar-twin-enrollment';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import AvatarTwinInvite from './avatar-twin-invite';
 
 const STEP = { CONNECT: 0, CONSENT: 2, DONE: 3, RECORD: 1 } as const;

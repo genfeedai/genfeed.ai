@@ -9,7 +9,7 @@ import {
 import type { ITraining } from '@genfeedai/contracts/interfaces';
 import { hasTrainingAccess } from '@genfeedai/pricing';
 import { openModal } from '@helpers/ui/modal/modal.helper';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import type { ContentProps } from '@props/layout/content.props';
 import { createSummaryRowSidebar } from '@ui/display/table/summary-row-sidebar';
 import AppTable from '@ui/display/table/Table';
@@ -51,7 +51,7 @@ export default function TrainingsList({
 }: ContentProps & {
   onRefreshRegister?: (fn: (() => Promise<void>) | null) => void;
 }) {
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const rowSidebarT = useTranslations('ui.rowSidebar');
   const fieldsT = useTranslations('ui.rowSidebar.fields');
   const trainingT = useTranslations('ui.rowSidebar.training');
@@ -207,7 +207,7 @@ export default function TrainingsList({
         surface="card"
         actions={
           <Button asChild variant={ButtonVariant.DEFAULT} withWrapper={false}>
-            <Link href={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+            <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
               Get {TRAINING_UPGRADE_TIER_LABEL}
             </Link>
           </Button>

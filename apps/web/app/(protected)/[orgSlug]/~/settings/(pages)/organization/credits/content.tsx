@@ -8,7 +8,7 @@ import {
 import { ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-runtime.service';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { EnvironmentService } from '@services/core/environment.service';
 import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
@@ -52,7 +52,7 @@ export default function SettingsCreditsPage() {
 }
 
 function SettingsCreditsContent() {
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const translate = useTranslations('common.settings.creditsBalance');
   const isBillingEnabled = hasOrganizationBillingHint();
   const hasLocalPaygPrice = Boolean(EnvironmentService.plans.payg);
@@ -84,7 +84,7 @@ function SettingsCreditsContent() {
               </div>
             </div>
             <Button asChild variant={ButtonVariant.SECONDARY}>
-              <Link href={orgHref(APP_ROUTES.SETTINGS.REFERRALS)}>
+              <Link href={settingsHref(APP_ROUTES.SETTINGS.REFERRALS)}>
                 {translate('viewReferrals')}
               </Link>
             </Button>

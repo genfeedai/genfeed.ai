@@ -53,7 +53,7 @@ function getBrandOrganizationSlug(brand: IBrand | null | undefined): string {
  * const { href, orgHref } = useOrgUrl();
  *
  * <Link href={href('/workspace')}>Workspace</Link>
- * <Link href={orgHref('/settings')}>Org Settings</Link>
+ * <Link href={orgHref('/apps')}>Apps</Link>
  * ```
  */
 export function useOrgUrl(): OrgUrlContext {

@@ -5,8 +5,8 @@ import AgentSettingsShell from './agent-settings-shell';
 
 const mocks = vi.hoisted(() => ({
   brand: { id: 'brand-1', label: 'Acme', slug: 'acme' } as object | null,
-  pathname: '/acme/acme/settings/agent',
-  search: '',
+  pathname: '/acme/acme/workspace/overview',
+  search: 'settings=brand/agent',
 }));
 
 vi.mock('next/navigation', () => ({
@@ -15,7 +15,10 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(mocks.search),
 }));
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/acme${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: 'acme',
+    href: (path: string) => `/acme/acme${path}`,
+  }),
 }));
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -33,11 +36,10 @@ vi.mock('@/hooks/pages/use-brand-detail/use-brand-detail', () => ({
 describe('AgentSettingsShell', () => {
   beforeEach(() => {
     mocks.brand = { id: 'brand-1', label: 'Acme', slug: 'acme' };
-    mocks.pathname = '/acme/acme/settings/agent';
-    mocks.search = '';
+    mocks.search = 'settings=brand/agent';
   });
 
-  it('links every section to its own path, not a query param', () => {
+  it('opens every section in the window, over the same page', () => {
     render(
       <AgentSettingsShell>
         <p>Section body</p>
@@ -46,22 +48,25 @@ describe('AgentSettingsShell', () => {
 
     expect(screen.getByRole('link', { name: 'Defaults' })).toHaveAttribute(
       'href',
-      '/acme/acme/settings/agent',
+      '/acme/acme/workspace/overview?settings=brand%2Fagent',
     );
     expect(screen.getByRole('link', { name: 'Context' })).toHaveAttribute(
       'href',
-      '/acme/acme/settings/agent/context',
+      '/acme/acme/workspace/overview?settings=brand%2Fagent%2Fcontext',
     );
     expect(screen.getByRole('link', { name: 'Learning' })).toHaveAttribute(
       'href',
-      '/acme/acme/settings/agent/learning',
+      '/acme/acme/workspace/overview?settings=brand%2Fagent%2Flearning',
     );
     expect(
       screen.getByRole('link', { name: 'Generation receipts' }),
-    ).toHaveAttribute('href', '/acme/acme/settings/agent/receipts');
+    ).toHaveAttribute(
+      'href',
+      '/acme/acme/workspace/overview?settings=brand%2Fagent%2Freceipts',
+    );
     expect(screen.getByRole('link', { name: 'Writing voice' })).toHaveAttribute(
       'href',
-      '/acme/acme/settings/brand-kit#voice',
+      '/acme/acme/workspace/overview?settings=brand%2Fbrand-kit#voice',
     );
     expect(screen.getByText('Section body')).toBeInTheDocument();
   });
@@ -77,25 +82,7 @@ describe('AgentSettingsShell', () => {
     expect(screen.queryByText('Page')).not.toBeInTheDocument();
   });
 
-  it('lights only the section the path is on', () => {
-    mocks.pathname = '/acme/acme/settings/agent/learning';
-    render(
-      <AgentSettingsShell>
-        <p>Section body</p>
-      </AgentSettingsShell>,
-    );
-
-    expect(screen.getByRole('link', { name: 'Learning' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(screen.getByRole('link', { name: 'Defaults' })).not.toHaveAttribute(
-      'aria-current',
-    );
-  });
-
-  it('switches section inside the Settings modal without leaving the page', () => {
-    mocks.pathname = '/acme/acme/workspace/overview';
+  it('lights only the section that is open', () => {
     mocks.search = 'settings=brand/agent/learning';
     render(
       <AgentSettingsShell>
@@ -103,10 +90,6 @@ describe('AgentSettingsShell', () => {
       </AgentSettingsShell>,
     );
 
-    expect(screen.getByRole('link', { name: 'Context' })).toHaveAttribute(
-      'href',
-      '/acme/acme/workspace/overview?settings=brand%2Fagent%2Fcontext',
-    );
     expect(screen.getByRole('link', { name: 'Learning' })).toHaveAttribute(
       'aria-current',
       'page',

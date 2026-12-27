@@ -9,7 +9,7 @@ import type { IByokProviderStatus } from '@genfeedai/contracts/interfaces';
 import { hasByokAccess } from '@genfeedai/pricing';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
@@ -113,7 +113,7 @@ export default function SettingsIntegrationsPage() {
   const targetOrganizations = modalScope?.organizations ?? organizations;
   const organization =
     organizations.find((entry) => entry.id === organizationId) ?? null;
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const desktop = useIsDesktopClient();
   // Cosmetic mirror of the server gate in ByokService: billed deployments
   // include BYOK from Pro upward; self-hosted and desktop are never gated.
@@ -395,7 +395,7 @@ export default function SettingsIntegrationsPage() {
                 variant={ButtonVariant.DEFAULT}
                 withWrapper={false}
               >
-                <Link href={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+                <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
                   {translate('byokUpgrade.action')}
                 </Link>
               </Button>

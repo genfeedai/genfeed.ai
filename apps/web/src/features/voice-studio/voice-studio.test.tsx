@@ -17,7 +17,7 @@ const api = vi.hoisted(() => ({
   sample: { durationSeconds: 90, isTooQuiet: false },
 }));
 
-vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
   useSettingsModalHref: () => (pageId: string) =>
     `?settings=${encodeURIComponent(pageId)}`,
 }));

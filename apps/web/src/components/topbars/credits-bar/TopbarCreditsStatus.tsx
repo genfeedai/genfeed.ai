@@ -8,7 +8,7 @@ import { useAccessState } from '@genfeedai/contexts/providers/access-state/acces
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
-import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-runtime.service';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
@@ -36,7 +36,7 @@ function TopbarCreditsStatusContent({
   isLowBalanceWarningEnabled,
 }: TopbarCreditsStatusContentProps) {
   const translate = useTranslations('ui.creditsStatus');
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const { accessState, isTrialUsedUp } = useAccessState();
   // Server-computed and relative to the organization's plan or pack (see
   // `LowCreditThresholdService`). Unknown means no ordinary low warning.
@@ -88,7 +88,7 @@ function TopbarCreditsStatusContent({
     >
       <Link
         data-testid="topbar-credits-status"
-        href={orgHref(APP_ROUTES.SETTINGS.CREDITS)}
+        href={settingsHref(APP_ROUTES.SETTINGS.CREDITS)}
       >
         <span
           aria-hidden="true"

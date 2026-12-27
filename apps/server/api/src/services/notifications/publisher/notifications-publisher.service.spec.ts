@@ -291,7 +291,7 @@ describe('organization events for a member limited to some brands', () => {
   });
 
   // Content leaves a member without a brand as they are, see
-  // BrandAccessService.assignedBrandIds. Losing the only brand is the same.
+  // BrandAccessService.assignedBrandLimit. Losing the only brand is the same.
   it('still reach a member without any brand, like content does', async () => {
     expect(await emitWith([])).toEqual([undefined]);
   });

@@ -75,7 +75,9 @@ vi.mock('@ui/primitives/input', () => ({
 }));
 
 describe('AddCreditsCard', () => {
-  let locationState: { href: string; origin: string; pathname: string };
+  const PAGE =
+    'http://localhost/acme/~/library/assets?settings=organization%2Fcredits';
+  let locationState: { href: string };
 
   beforeEach(() => {
     createCheckoutSessionMock.mockReset();
@@ -86,9 +88,7 @@ describe('AddCreditsCard', () => {
     });
 
     locationState = {
-      href: 'http://localhost/settings/credits',
-      origin: 'http://localhost',
-      pathname: '/settings/credits',
+      href: PAGE,
     };
     Object.defineProperty(window, 'location', {
       configurable: true,
@@ -163,10 +163,10 @@ describe('AddCreditsCard', () => {
 
     await waitFor(() => {
       expect(createCheckoutSessionMock).toHaveBeenCalledWith({
-        cancelUrl: 'http://localhost/settings/credits',
+        cancelUrl: PAGE,
         quantity: 25_000,
         stripePriceId: 'price_payg_test',
-        successUrl: 'http://localhost/settings/credits?credits=success',
+        successUrl: `${PAGE}&credits=success`,
       });
     });
 

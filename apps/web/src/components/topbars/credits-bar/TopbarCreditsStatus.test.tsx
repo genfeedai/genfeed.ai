@@ -135,6 +135,7 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/',
   useParams: () => ({
     brandSlug: 'brand-1',
@@ -208,7 +209,10 @@ describe('TopbarCreditsStatus', () => {
     expect(link).toHaveTextContent('Usage running low');
     expect(link).not.toHaveTextContent(/\d/);
     expect(link).toHaveTextContent('Top up');
-    expect(link).toHaveAttribute('href', '/test-org/~/settings/credits');
+    expect(link).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=organization%2Fcredits'),
+    );
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 
@@ -306,7 +310,10 @@ describe('TopbarCreditsStatus', () => {
     expect(link).toHaveTextContent('Not enough usage left');
     expect(link).not.toHaveTextContent(/\d/);
     expect(link).toHaveTextContent('Buy credits');
-    expect(link).toHaveAttribute('href', '/test-org/~/settings/credits');
+    expect(link).toHaveAttribute(
+      'href',
+      expect.stringContaining('settings=organization%2Fcredits'),
+    );
     expect(screen.getAllByRole('link')).toHaveLength(1);
   });
 

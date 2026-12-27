@@ -8,12 +8,6 @@ function currentUrl(): URL {
   return new URL(history.entries.at(-1) ?? '/', 'https://app.test');
 }
 
-const scope = vi.hoisted(() => ({ brandSlug: 'moonrise' }));
-
-vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => scope,
-}));
-
 vi.mock('next/navigation', () => ({
   usePathname: () => currentUrl().pathname,
   useRouter: () => ({
@@ -27,7 +21,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => currentUrl().searchParams,
 }));
 
-import { useSettingsModal, useSettingsModalHref } from './use-settings-modal';
+import { useSettingsModal } from './use-settings-modal';
 
 describe('useSettingsModal', () => {
   beforeEach(() => {
@@ -68,33 +62,6 @@ describe('useSettingsModal', () => {
     expect(history.entries).toHaveLength(2);
     expect(currentUrl().searchParams.get('settings')).toBe(
       'organization/members',
-    );
-  });
-});
-
-describe('useSettingsModalHref', () => {
-  const resolve = (
-    pageId: Parameters<ReturnType<typeof useSettingsModalHref>>[0],
-  ) => renderHook(() => useSettingsModalHref()).result.current(pageId);
-
-  beforeEach(() => {
-    history.entries = ['/acme/moonrise/posts?q=1'];
-    scope.brandSlug = 'moonrise';
-  });
-
-  it('opens a page over the current one', () => {
-    expect(resolve('brand/accounts')).toBe(
-      '/acme/moonrise/posts?q=1&settings=brand%2Faccounts',
-    );
-  });
-
-  it('asks for a brand first when none is in scope', () => {
-    scope.brandSlug = '';
-    expect(resolve('brand/accounts')).toBe(
-      '/acme/moonrise/posts?q=1&settings=organization%2Fbrands',
-    );
-    expect(resolve('organization/api-keys')).toBe(
-      '/acme/moonrise/posts?q=1&settings=organization%2Fapi-keys',
     );
   });
 });

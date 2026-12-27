@@ -62,7 +62,8 @@ function buildItem(
 const ITEM_ONE = buildItem({ key: 'trend:one', title: 'First signal' });
 const ITEM_TWO = buildItem({ key: 'trend:two', title: 'Second signal' });
 
-vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsHref: () => (path: string) => path.slice(path.indexOf('?')),
   useSettingsModalHref: () => (pageId: string) =>
     `?settings=${encodeURIComponent(pageId)}`,
 }));
@@ -415,7 +416,7 @@ describe('DiscoveryDesk', () => {
     render(<DiscoveryDesk />);
     expect(screen.getByTestId('desk-empty-state')).toHaveAttribute(
       'data-publishing-href',
-      '/org-1/~/settings/brands',
+      expect.stringContaining('settings=organization%2Fbrands'),
     );
   });
 

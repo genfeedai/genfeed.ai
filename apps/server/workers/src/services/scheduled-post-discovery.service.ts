@@ -7,6 +7,10 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { postExecutionStateReadFilter } from '@genfeedai/contracts/api-types/contracts';
+import {
+  ACCOUNT_GENERATION_POST_SOURCE,
+  GENERATION_PLACEHOLDER_TEXT,
+} from '@genfeedai/contracts/constants';
 import type { Prisma } from '@genfeedai/prisma';
 import { Injectable } from '@nestjs/common';
 import { campaignDispatchAllowedFilter } from '@workers/services/campaign-dispatch.filter';
@@ -97,6 +101,22 @@ const AWAITING_PROVIDER_STATUS_FILTER: Prisma.PostWhereInput = {
   ],
 };
 
+/**
+ * Anything but a post a generation run has not written yet, which waits in
+ * PUBLISHING too; earlier versions queued a publish job for those. A run's post
+ * is written once its receipt is finished or its text is no longer the
+ * placeholder's: the receipt is linked after the text, so it can be missing.
+ */
+const WRITTEN_POST_FILTER: Prisma.PostWhereInput = {
+  OR: [
+    { source: null },
+    { source: { not: ACCOUNT_GENERATION_POST_SOURCE } },
+    { targetExecutionState: { not: TargetExecutionState.PUBLISHING } },
+    { brandedReceiptState: { in: ['ready', 'needs_review'] } },
+    { description: { not: GENERATION_PLACEHOLDER_TEXT } },
+  ],
+};
+
 @Injectable()
 export class ScheduledPostDiscoveryService {
   constructor(private readonly postsService: PostsService) {}
@@ -184,7 +204,7 @@ export class ScheduledPostDiscoveryService {
           TargetExecutionState.SCHEDULED,
           TargetExecutionState.PUBLISHING,
         ]),
-        AND: [campaignDispatchAllowedFilter()],
+        AND: [campaignDispatchAllowedFilter(), WRITTEN_POST_FILTER],
       },
       1,
     );

@@ -131,7 +131,7 @@ describe('ArticlesController', () => {
       providers: [
         {
           provide: BrandAccessService,
-          useValue: { assignedBrandIds: vi.fn() },
+          useValue: { assignedBrandLimit: vi.fn() },
         },
         {
           provide: ArticlesService,

@@ -19,28 +19,16 @@ export const ANALYTICS_APP_PATH_ROOTS: readonly AppRailPathRoots[] = [
   })),
 ];
 
-const ANALYTICS_APP_SETTINGS = 'settings';
 const ANALYTICS_APP_OTHER = 'other';
 export const ANALYTICS_APP_PUBLIC = 'public';
 
-/** `/settings/*` (personal) or `/:org/~/settings/*` and `/:org/:brand/settings/*`. */
-function isSettingsPath(pathname: string): boolean {
-  const segments = pathname.split('?')[0].split('/').filter(Boolean);
-  return segments[0] === 'settings' || segments[2] === 'settings';
-}
-
 /**
  * The product app that owns a pathname, as a bounded slug (`agent`, `clipper`,
- * `admin-customers`, `settings`, …). Uses the same path roots as the app rail,
+ * `admin-customers`, …). Uses the same path roots as the app rail,
  * so "most used app" in PostHog and Sentry matches what the rail highlights.
  */
 export function resolveAnalyticsApp(pathname: string): string {
-  const appId = getActiveAppId(ANALYTICS_APP_PATH_ROOTS, pathname);
-  if (appId) {
-    return appId;
-  }
-
-  return isSettingsPath(pathname)
-    ? ANALYTICS_APP_SETTINGS
-    : ANALYTICS_APP_OTHER;
+  return (
+    getActiveAppId(ANALYTICS_APP_PATH_ROOTS, pathname) ?? ANALYTICS_APP_OTHER
+  );
 }

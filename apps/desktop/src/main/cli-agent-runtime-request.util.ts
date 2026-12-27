@@ -170,6 +170,11 @@ export function parseDesktopCliAgentTurnRequest(
             );
           })();
 
+  const parentThreadId = readOptionalEntityId(
+    value.parentThreadId,
+    'parent thread id',
+  );
+
   if (value.modelChoices !== undefined && !isModelChoices(value.modelChoices)) {
     throw new DesktopCliAgentRequestError('Invalid model choices.');
   }
@@ -180,6 +185,7 @@ export function parseDesktopCliAgentTurnRequest(
     ...(model ? { model } : {}),
     ...(value.modelChoices ? { modelChoices: value.modelChoices } : {}),
     ...(pageContext ? { pageContext } : {}),
+    ...(parentThreadId ? { parentThreadId } : {}),
     prompt,
     runtimeKey: value.runtimeKey,
     ...(specialistRole ? { specialistRole } : {}),

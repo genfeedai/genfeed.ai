@@ -7,6 +7,7 @@ import {
   APP_ROUTES,
   createBrandAppRoute,
 } from '@genfeedai/contracts/constants';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
 import CollectionGrid from '@ui/collection/CollectionGrid';
@@ -67,6 +68,7 @@ export default function OrganizationAutomationOverviewPage() {
   const translate = useTranslations('pages.automation.organizationOverview');
   const { brands, isReady } = useBrand();
   const { orgSlug } = useOrgUrl();
+  const settingsModalHref = useSettingsModalHref();
 
   const brandCards: OrganizationAutomationBrand[] = useMemo(
     () =>
@@ -113,7 +115,7 @@ export default function OrganizationAutomationOverviewPage() {
               size={ButtonSize.SM}
               variant={ButtonVariant.SECONDARY}
             >
-              <Link href={`/${orgSlug}/~/settings/brands`}>
+              <Link href={settingsModalHref('organization/brands')}>
                 {translate('emptyAction')}
               </Link>
             </Button>

@@ -13,30 +13,21 @@ test.describe('Shell — phone layout', () => {
   test.setTimeout(90_000);
   test.use({ viewport: { height: 844, width: 390 } });
 
-  test('shares a row between the tabs and Filters under the title', async ({
+  test('shows the tabs and Filters whole on a settings page', async ({
     authenticatedPage: page,
   }) => {
-    await assertRouteRenders(page, brandPath('/settings/usage'));
+    await assertRouteRenders(page, brandPath(APP_ROUTES.SETTINGS.BRAND_USAGE));
 
-    const header = page.getByTestId('page-header');
-    const title = await header.getByTestId('page-header-title').boundingBox();
-    const save = await header
-      .getByRole('button', { name: 'Export Credits' })
-      .boundingBox();
-    const tabs = await header.getByTestId('section-topbar-tabs').boundingBox();
-    const filters = await header
-      .getByRole('button', { name: /^Filters/ })
-      .boundingBox();
-    if (!title || !save || !tabs || !filters) {
-      throw new Error('Expected the title, button, tabs and Filters to show');
-    }
-
-    const middle = (box: { height: number; y: number }) =>
-      box.y + box.height / 2;
-    expect(Math.abs(middle(save) - middle(title))).toBeLessThan(6);
-    expect(tabs.y).toBeGreaterThanOrEqual(title.y + title.height);
-    expect(Math.abs(middle(filters) - middle(tabs))).toBeLessThan(6);
-    expect(filters.x + filters.width).toBeLessThanOrEqual(390);
+    // The window is narrower than the phone, so its toolbar wraps: the tabs
+    // and Filters may take a row each, but neither is cut off.
+    const window = page.getByTestId('settings-modal-page');
+    const tabs = window.getByTestId('section-topbar-tabs');
+    const filters = window.getByRole('button', { name: /^Filters/ });
+    await expect(tabs).toBeInViewport({ ratio: 1 });
+    await expect(filters).toBeInViewport({ ratio: 1 });
+    expect(await window.evaluate((node) => node.scrollWidth)).toBe(
+      await window.evaluate((node) => node.clientWidth),
+    );
   });
 
   test('opens a page with its tab in view', async ({ adminPage: page }) => {

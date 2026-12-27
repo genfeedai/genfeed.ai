@@ -8,42 +8,53 @@ import type { ReactElement } from 'react';
 const LOADING = () => null;
 
 const AboutPage = dynamic(
-  () => import('@app/(protected)/settings/about/page'),
+  () => import('@app/(protected)/settings/about/content'),
   {
     loading: LOADING,
   },
 );
 const DesktopPage = dynamic(
-  () => import('@app/(protected)/settings/desktop/page'),
+  () => import('@app/(protected)/settings/desktop/content'),
   {
     loading: LOADING,
   },
 );
-const HelpPage = dynamic(() => import('@app/(protected)/settings/help/page'), {
-  loading: LOADING,
-});
+const HelpPage = dynamic(
+  () => import('@app/(protected)/settings/help/content'),
+  {
+    loading: LOADING,
+  },
+);
 const NotificationsPage = dynamic(
-  () => import('@app/(protected)/settings/notifications/page'),
+  () =>
+    import(
+      '@app/(protected)/settings/notifications/settings-notifications-page'
+    ),
   {
     loading: LOADING,
   },
 );
 const PersonalPage = dynamic(
-  () => import('@app/(protected)/settings/personal/page'),
+  () => import('@app/(protected)/settings/personal/settings-profile-page'),
   {
     loading: LOADING,
   },
 );
 const ProgressPage = dynamic(
-  () => import('@app/(protected)/settings/progress/page'),
+  () => import('@app/(protected)/settings/personal/settings-progress-page'),
   {
     loading: LOADING,
   },
 );
 
+const TopicChannelPreferences = dynamic(
+  () =>
+    import('@app/(protected)/settings/notifications/topic-channel-preferences'),
+  { loading: LOADING },
+);
+
 /**
- * The personal pages the Settings modal shows, each the component its route
- * renders, inside the catalogs that route's layout gives it.
+ * The personal pages the Settings modal shows, inside the catalogs they read.
  */
 export default function PersonalSettingsPages({
   page,
@@ -66,7 +77,12 @@ function renderPage(page: string): ReactElement | null {
     case 'help':
       return <HelpPage />;
     case 'notifications':
-      return <NotificationsPage />;
+      return (
+        <div className="flex flex-col gap-6">
+          <TopicChannelPreferences />
+          <NotificationsPage />
+        </div>
+      );
     case 'personal':
       return <PersonalPage />;
     case 'progress':

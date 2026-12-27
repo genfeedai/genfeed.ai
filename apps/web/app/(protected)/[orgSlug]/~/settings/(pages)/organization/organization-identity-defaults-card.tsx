@@ -3,6 +3,7 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { ButtonSize, ButtonVariant, VoiceProvider } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import {
   buildDefaultVoiceRefFromVoice,
   type DefaultVoiceRef,
@@ -16,6 +17,7 @@ import {
 import { getVoiceName } from '@helpers/voice/voice-name.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import { useResetOnChange } from '@hooks/utils/use-reset-on-change/use-reset-on-change';
 import { useSyncedState } from '@hooks/utils/use-synced-state/use-synced-state';
 import { EnvironmentService } from '@services/core/environment.service';
@@ -41,7 +43,6 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { useAvatarImages } from '@/hooks/data/ingredients/use-avatar-images/use-avatar-images';
 import { useHeyGenCatalog } from '@/hooks/data/integrations/use-heygen-catalog';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
@@ -50,7 +51,8 @@ export default function OrganizationIdentityDefaultsCard() {
   const translate = useTranslations('pages.identityDefaults');
   const translateAsset = useTranslations('ui.assetLabel');
   const { push } = useRouter();
-  const { brandSlug, href, orgHref } = useOrgUrl();
+  const { brandSlug, href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const settingsModalHref = useSettingsModalHref();
   const notifications = NotificationsService.getInstance();
   const { organizationId } = useBrand();
@@ -97,10 +99,10 @@ export default function OrganizationIdentityDefaultsCard() {
   const [isSaving, setIsSaving] = useState(false);
   const avatarLibraryHref = brandSlug
     ? href(APP_ROUTES.LIBRARY.AVATARS)
-    : orgHref(APP_ROUTES.SETTINGS.BRANDS);
+    : settingsHref(APP_ROUTES.SETTINGS.BRANDS);
   const voiceLibraryHref = brandSlug
     ? href(APP_ROUTES.LIBRARY.VOICES)
-    : orgHref(APP_ROUTES.SETTINGS.BRANDS);
+    : settingsHref(APP_ROUTES.SETTINGS.BRANDS);
 
   useResetOnChange(
     [settings?.defaultAvatarIngredientId, settings?.defaultAvatarRef],

@@ -15,7 +15,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
   useSettingsModalHref: () => (pageId: string) =>
     `?settings=${encodeURIComponent(pageId)}`,
 }));
@@ -513,7 +513,6 @@ function getSourceSelect() {
 
 // Every app is on offer unless a test turns the agent off.
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => true,
   useIsAppAvailable: (appId: string) =>
     appId !== 'agent' || agentApp.isAvailable,
   useIsHrefAvailable: () => () => true,

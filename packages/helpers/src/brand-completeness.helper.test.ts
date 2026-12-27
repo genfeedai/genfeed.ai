@@ -100,10 +100,10 @@ describe('computeBrandCompleteness', () => {
     const result = computeBrandCompleteness({ id: 'abc-123' });
 
     const expectedHrefs = {
-      identity: '/settings/profile',
-      strategy: '/settings/brand-kit#strategy',
-      visual: '/settings/brand-kit#visual',
-      voice: '/settings/brand-kit#voice',
+      identity: '/agent?settings=brand%2Fprofile',
+      strategy: '/agent?settings=brand%2Fbrand-kit#strategy',
+      visual: '/agent?settings=brand%2Fbrand-kit#visual',
+      voice: '/agent?settings=brand%2Fbrand-kit#voice',
     } as const;
 
     for (const [key, href] of Object.entries(expectedHrefs)) {

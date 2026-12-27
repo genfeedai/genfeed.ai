@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonVariant, CardEmptySize } from '@genfeedai/contracts';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { toConnectedAccount } from '@helpers/publisher/connected-account.helper';
 import Card from '@ui/card/Card';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
@@ -11,7 +12,6 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCampaignAccounts } from '@/features/campaigns/hooks/use-campaign-accounts';
 import type { CampaignAccountsProps } from '@/features/campaigns/props/campaign-setup.props';
-import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 
 export default function CampaignAccounts({ brandId }: CampaignAccountsProps) {
   const t = useTranslations('pages.publishing.campaigns');

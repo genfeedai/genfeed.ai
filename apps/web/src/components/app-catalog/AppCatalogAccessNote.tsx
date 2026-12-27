@@ -17,9 +17,11 @@ export default function AppCatalogAccessNote({
       return (
         <p className="text-xs text-muted-foreground">
           {translate('organizationDisabled')}
-          <Link className={LINK_CLASS_NAME} href={manageModulesHref}>
-            {translate('manageModules')}
-          </Link>
+          {manageModulesHref ? (
+            <Link className={LINK_CLASS_NAME} href={manageModulesHref}>
+              {translate('manageModules')}
+            </Link>
+          ) : null}
         </p>
       );
     case 'subscription-required':

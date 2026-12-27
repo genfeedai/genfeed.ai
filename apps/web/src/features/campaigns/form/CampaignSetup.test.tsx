@@ -30,7 +30,7 @@ vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
   }),
   isBrandResourceReady: () => true,
 }));
-vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
   useSettingsModalHref: () => (pageId: string) =>
     `?settings=${encodeURIComponent(pageId)}`,
 }));

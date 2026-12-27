@@ -48,7 +48,8 @@ const mocks = vi.hoisted(() => ({
   ],
 }));
 
-vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsHref: () => (path: string) => path.slice(path.indexOf('?')),
   useSettingsModalHref: () => (pageId: string) =>
     `?settings=${encodeURIComponent(pageId)}`,
 }));
@@ -224,6 +225,7 @@ vi.mock('@utils/media/ingredient-type.util', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/',
   useRouter: () => ({
     push: mocks.push,
@@ -432,7 +434,9 @@ describe('OrganizationIdentityDefaultsCard', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Select a Brand to Browse Avatars' }),
     );
-    expect(mocks.push).toHaveBeenCalledWith('/org/settings/brands');
+    expect(mocks.push).toHaveBeenCalledWith(
+      expect.stringContaining('settings=organization%2Fbrands'),
+    );
   });
 
   it('renders empty/loading states and reports save failures', async () => {

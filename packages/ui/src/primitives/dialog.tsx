@@ -13,6 +13,7 @@ import {
   type ReactNode,
   use,
   useId,
+  useState,
 } from 'react';
 import { useModalContentGlobalSideEffectCleanup } from '../utils/modal-global-side-effects';
 import { Button } from './button';
@@ -32,6 +33,16 @@ const InlineDialogContext = createContext<{
   close: () => void;
   titleId: string;
 } | null>(null);
+
+/**
+ * The inline dialogs open inside a modal, each with its close handler. Escape
+ * in the modal closes the last one on the page, and the modal itself only once
+ * none is open.
+ */
+const OpenInlineDialogsContext = createContext<Map<
+  HTMLElement,
+  () => void
+> | null>(null);
 
 function DialogInlineProvider({
   children,
@@ -179,6 +190,7 @@ function DialogContent({
         aria-labelledby={inline.titleId}
         className={className}
         data-testid={(props as { 'data-testid'?: string })['data-testid']}
+        onClose={inline.close}
       >
         {children}
         {showCloseButton ? (
@@ -220,11 +232,24 @@ function CloseButtonLabel() {
 
 function InlineDialogContent({
   children,
+  onClose,
   ...props
-}: HTMLAttributes<HTMLElement> & { 'data-testid'?: string }) {
+}: HTMLAttributes<HTMLElement> & {
+  'data-testid'?: string;
+  onClose: () => void;
+}) {
+  const openDialogs = use(OpenInlineDialogsContext);
+
   return (
     <section
       {...props}
+      ref={(element) => {
+        if (!element || !openDialogs) return;
+        openDialogs.set(element, onClose);
+        return () => {
+          openDialogs.delete(element);
+        };
+      }}
       className="relative flex flex-col gap-4"
       data-dialog-inline=""
     >
@@ -243,6 +268,7 @@ function ModalDialogContent({
   ...props
 }: DialogContentProps) {
   useModalContentGlobalSideEffectCleanup();
+  const [inlineDialogs] = useState(() => new Map<HTMLElement, () => void>());
 
   return (
     <DialogPortal>
@@ -260,8 +286,25 @@ function ModalDialogContent({
             className,
           )}
           {...props}
+          onEscapeKeyDown={(event) => {
+            props.onEscapeKeyDown?.(event);
+            // A dialog opened from another one comes later in the document.
+            const last = [...inlineDialogs.keys()]
+              .sort((a, b) =>
+                a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+                  ? -1
+                  : 1,
+              )
+              .at(-1);
+            if (last && !event.defaultPrevented) {
+              event.preventDefault();
+              inlineDialogs.get(last)?.();
+            }
+          }}
         >
-          {children}
+          <OpenInlineDialogsContext value={inlineDialogs}>
+            {children}
+          </OpenInlineDialogsContext>
           {showCloseButton ? (
             <DialogPrimitive.Close
               className={cn(CLOSE_BUTTON_CLASS_NAME, 'right-4 top-4')}

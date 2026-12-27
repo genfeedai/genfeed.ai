@@ -4,7 +4,6 @@ import {
   createBrandAppRoute,
   createOrganizationAppRoute,
   isBrandSettingsModalHref,
-  isPersonalSettingsPath,
   LIBRARY_ASSET_QUERY_KEY,
   parseScopedAppPath,
   STUDIO_APP_ROUTE_PREFIXES,
@@ -30,32 +29,6 @@ export function normalizeAgentAppHref(
 
   if (path.startsWith('/') && !path.startsWith('//')) {
     const explicitScope = parseScopedAppPath(path);
-    const appPath = explicitScope.orgSlug
-      ? `/${path.split('/').filter(Boolean).slice(2).join('/')}`
-      : path;
-    const orgSlug = explicitScope.orgSlug || routeScope?.orgSlug;
-    if (
-      appPath === APP_ROUTES.SETTINGS.ROOT ||
-      appPath.startsWith(`${APP_ROUTES.SETTINGS.ROOT}/`)
-    ) {
-      if (
-        isPersonalSettingsPath(appPath) &&
-        !(explicitScope.orgSlug && appPath === APP_ROUTES.SETTINGS.ROOT)
-      ) {
-        return `${appPath}${suffix}`;
-      }
-      if (explicitScope.orgSlug && appPath === APP_ROUTES.SETTINGS.ROOT) {
-        return trimmed;
-      }
-      if (orgSlug) {
-        const orgRoute = createOrganizationAppRoute(orgSlug, appPath);
-        const isBrandOnly = orgRoute !== `/${orgSlug}/~${appPath}`;
-        const brandSlug =
-          explicitScope.brandSlug ||
-          (routeScope?.orgSlug === orgSlug ? routeScope.brandSlug : undefined);
-        return `${isBrandOnly && brandSlug ? createBrandAppRoute(orgSlug, brandSlug, appPath) : orgRoute}${suffix}`;
-      }
-    }
     const firstSegment = path.split('/').filter(Boolean)[0];
     const scopedRoots = [
       APP_ROUTE_PREFIXES.AGENT,

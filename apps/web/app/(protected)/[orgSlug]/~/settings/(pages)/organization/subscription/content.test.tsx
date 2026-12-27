@@ -1,4 +1,3 @@
-import Route from '@app/(protected)/[orgSlug]/~/settings/(organization)/subscription/subscription-route-content';
 import { Subscription } from '@genfeedai/client/models/billing/subscription.model';
 import { SubscriptionStatus, SubscriptionTier } from '@genfeedai/contracts';
 import type { IDesktopRuntimeContext } from '@genfeedai/contracts/desktop';
@@ -780,21 +779,18 @@ describe('SettingsSubscriptionPage', () => {
         },
       ],
     ] satisfies [string, string, string, string, DesktopRuntimeSnapshot][])(
-      'preserves the admitted route for %s',
-      async (_name, cloud, desktop, license, snapshot) => {
+      'shows the plan for %s',
+      (_name, cloud, desktop, license, snapshot) => {
         vi.stubEnv('GENFEED_CLOUD', cloud);
         vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', cloud);
         vi.stubEnv('NEXT_PUBLIC_DESKTOP_SHELL', desktop);
         vi.stubEnv('NEXT_PUBLIC_GENFEED_LICENSE_KEY', license);
         runtime.mockReturnValue(snapshot);
-        const element = await Route({
-          params: Promise.resolve({ orgSlug: 'acme' }),
-        });
         if (snapshot.status !== 'web')
           vi.stubGlobal('__GENFEED_RUNTIME_CONFIG__', {
             clientSurface: 'desktop',
           });
-        render(element);
+        render(<SettingsSubscriptionPage />);
         expect(
           screen.getByRole('button', { name: 'Open Billing Portal' }),
         ).toBeVisible();
@@ -807,10 +803,10 @@ describe('SettingsSubscriptionPage', () => {
       ['unavailable', { status: 'unavailable', context: null }],
     ] satisfies [string, DesktopRuntimeSnapshot][])(
       'renders a neutral unavailable state for %s even with a cosmetic license hint',
-      async (_name, snapshot) => {
+      (_name, snapshot) => {
         vi.stubEnv('NEXT_PUBLIC_GENFEED_LICENSE_KEY', 'cosmetic-test-only');
         runtime.mockReturnValue(snapshot);
-        render(await Route({ params: Promise.resolve({ orgSlug: 'acme' }) }));
+        render(<SettingsSubscriptionPage />);
         expect(
           screen.queryByRole('heading', { level: 1 }),
         ).not.toBeInTheDocument();
@@ -826,22 +822,6 @@ describe('SettingsSubscriptionPage', () => {
           screen.queryByRole('button', { name: 'Get Scale' }),
         ).not.toBeInTheDocument();
         expect(screen.queryByText('Billing account')).not.toBeInTheDocument();
-        expect(useSubscriptionMock).not.toHaveBeenCalled();
-        expect(useBillingAccountMock).not.toHaveBeenCalled();
-      },
-    );
-    it.each(['community web', 'unlicensed bundled desktop'])(
-      'keeps the server redirect for %s before any billing hook',
-      async (name) => {
-        vi.stubEnv('GENFEED_CLOUD', 'false');
-        vi.stubEnv('NEXT_PUBLIC_GENFEED_CLOUD', 'false');
-        vi.stubEnv(
-          'NEXT_PUBLIC_DESKTOP_SHELL',
-          name === 'unlicensed bundled desktop' ? 'true' : 'false',
-        );
-        await expect(
-          Route({ params: Promise.resolve({ orgSlug: 'acme' }) }),
-        ).rejects.toThrow('redirect:/acme/~/settings/credits');
         expect(useSubscriptionMock).not.toHaveBeenCalled();
         expect(useBillingAccountMock).not.toHaveBeenCalled();
       },

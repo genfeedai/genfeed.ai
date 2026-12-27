@@ -19,6 +19,7 @@ import {
   readSnapshotRunError,
 } from '@genfeedai/agent/utils/agent-thread-snapshot.util';
 import { isDesktopCliTurnRunningHere } from '@genfeedai/agent/utils/desktop-cli-agent-turn.util';
+import { resolveReloadedAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 
 export type RestoreThreadFromSnapshotDeps = {
   apiService: AgentApiService;
@@ -135,5 +136,10 @@ export async function restoreThreadFromSnapshot(
     deps.clearPendingInputRequest();
   }
 
-  deps.setError(readSnapshotRunError(snapshot));
+  deps.setError(
+    resolveReloadedAgentError(
+      useAgentChatStore.getState().error,
+      readSnapshotRunError(snapshot),
+    ),
+  );
 }
