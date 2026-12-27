@@ -221,7 +221,7 @@ describe('ModelsController', () => {
         provider: ModelProvider.OPENROUTER,
       };
 
-      const result = controller.enrichCreateDto(dto);
+      const result = controller.enrichCreateDto(dto, mockSuperAdminUser);
 
       expect(result).toEqual(dto);
       expect(result).not.toHaveProperty('user');

@@ -37,7 +37,6 @@ import {
   Get,
   Param,
   Patch,
-  Post,
   Query,
   Req,
 } from '@nestjs/common';
@@ -75,10 +74,14 @@ export class ModelsController extends BaseCRUDController<
   }
 
   /**
-   * Override enrichCreateDto to not add user field (admin-only system entities)
+   * Models are system entities, shared by every organization: only superadmins
+   * add them, and they carry no user, brand or organization.
    */
-  public enrichCreateDto(createDto: CreateModelDto): CreateModelDto {
-    // Models are system entities - don't add user, brand, or organization
+  public enrichCreateDto(
+    createDto: CreateModelDto,
+    user: User,
+  ): CreateModelDto {
+    this.assertCanManageRegistry(user);
     return { ...createDto };
   }
 
@@ -201,7 +204,7 @@ export class ModelsController extends BaseCRUDController<
     }
   }
 
-  private assertCanManageRegistry(user: User, request: Request): void {
+  private assertCanManageRegistry(user: User, request?: Request): void {
     if (!getIsSuperAdmin(user, request)) {
       ErrorResponse.forbidden('Only superadmins can manage the model registry');
     }
@@ -332,18 +335,6 @@ export class ModelsController extends BaseCRUDController<
       ErrorResponse.notFound(this.entityName, modelId);
     }
     return contracts;
-  }
-
-  /** The registry is shared by every organization, so only superadmins add to it. */
-  @Post()
-  @RequiredScopes(ApiKeyScope.ADMIN)
-  override async create(
-    @Req() request: Request,
-    @CurrentUser() user: User,
-    @Body() createDto: CreateModelDto,
-  ): Promise<JsonApiSingleResponse> {
-    this.assertCanManageRegistry(user, request);
-    return super.create(request, user, createDto);
   }
 
   /**
