@@ -1,4 +1,5 @@
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import { BillingPayerService } from '@api/collections/billing-accounts/services/billing-payer.service';
 import { PlanLimitExceededException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
@@ -254,6 +255,8 @@ function world() {
     createMockLogger(),
   );
 
+  const payer = new BillingPayerService(asPrismaService(prisma));
+
   const seed = (name: string, row: Row) => {
     tables[name]?.push({ isDeleted: false, ...row });
   };
@@ -323,6 +326,7 @@ function world() {
     races,
     rows: (name: string) => structuredClone(tables[name] ?? []),
     seed,
+    payer,
     service,
     transactions,
     wallet: (id: string, overrides: Row = {}) =>
@@ -455,7 +459,7 @@ describe('BillingAccountsService', () => {
         w.orgRole('org_1', 'buyer', role);
 
         await expect(
-          w.service.requirePurchaser('org_1', 'buyer'),
+          w.payer.requirePurchaser('org_1', 'buyer'),
         ).resolves.toBeUndefined();
       },
     );
@@ -475,7 +479,7 @@ describe('BillingAccountsService', () => {
       w.orgRole('org_1', 'buyer', MemberRole.CREATOR);
       arrange(w);
 
-      const refused = w.service.requirePurchaser('org_1', 'buyer');
+      const refused = w.payer.requirePurchaser('org_1', 'buyer');
 
       await expect(refused).rejects.toBeInstanceOf(ForbiddenException);
       await expect(refused).rejects.toThrow(
@@ -485,14 +489,14 @@ describe('BillingAccountsService', () => {
 
     it('refuses a person who is not a member', async () => {
       await expect(
-        sharedAccount().service.requirePurchaser('org_1', 'stranger'),
+        sharedAccount().payer.requirePurchaser('org_1', 'stranger'),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });
 
   describe('requirePayer', () => {
     const pay = (w: World, billingAccountId: string | null = 'ba_1') =>
-      w.service.requirePayer({
+      w.payer.requirePayer({
         billingAccountId,
         organizationId: 'org_1',
         userId: 'payer',
@@ -850,7 +854,7 @@ describe('BillingAccountsService', () => {
         ),
       ).resolves.toBe(BillingAccountMemberRole.OWNER);
       await expect(
-        w.service.requirePurchaser('org_9', 'user_9'),
+        w.payer.requirePurchaser('org_9', 'user_9'),
       ).resolves.toBeUndefined();
       const snapshot = await w.service.getSnapshot('org_9', 'user_9');
       expect(snapshot.capabilities.canCheckout).toBe(true);

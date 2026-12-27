@@ -1,6 +1,6 @@
 import type { BetterAuthService } from '@api/auth/better-auth/better-auth.service';
 import { BillingAccountsModule } from '@api/collections/billing-accounts/billing-accounts.module';
-import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import { BillingPayerService } from '@api/collections/billing-accounts/services/billing-payer.service';
 import type { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { MarketplaceApiClient } from '@api/marketplace-integration/marketplace-api-client';
@@ -39,11 +39,10 @@ function setup(role: MemberRole) {
     } as unknown as CreditsUtilsService,
     { findOne: async () => null } as unknown as CreditTransactionsService,
     { signServiceToken: async () => 'token' } as unknown as BetterAuthService,
-    new BillingAccountsService(
+    new BillingPayerService(
       asPrismaService({
         member: { findFirst: async () => ({ role: { key: role } }) },
       }),
-      createMockLogger(),
     ),
   );
   const pay = () =>

@@ -1,4 +1,5 @@
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import { BillingPayerService } from '@api/collections/billing-accounts/services/billing-payer.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { OrganizationBillingAccountService } from '@api/services/integrations/stripe/services/organization-billing-account.service';
@@ -36,6 +37,7 @@ export class CheckoutCustomerService {
     private readonly organizationsService: OrganizationsService,
     private readonly billingAccountService: OrganizationBillingAccountService,
     private readonly billingAccountsService: BillingAccountsService,
+    private readonly billingPayer: BillingPayerService,
   ) {}
 
   async resolveCustomer({
@@ -55,7 +57,7 @@ export class CheckoutCustomerService {
     }
 
     // Checked first: whoever creates the billing account becomes its owner.
-    await this.billingAccountsService.requirePayer({
+    await this.billingPayer.requirePayer({
       billingAccountId: organization.billingAccountId,
       organizationId,
       userId,
@@ -90,10 +92,7 @@ export class CheckoutCustomerService {
     }
 
     return {
-      canRemoveCards: await this.billingAccountsService.canAdminister(
-        account.id,
-        userId,
-      ),
+      canRemoveCards: await this.billingPayer.canAdminister(account.id, userId),
       stripeCustomerId,
     };
   }

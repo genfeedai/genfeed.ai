@@ -38,6 +38,7 @@ vi.mock('@api/helpers/utils/response/response.util', async (importOriginal) => {
 
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import { BillingPayerService } from '@api/collections/billing-accounts/services/billing-payer.service';
 import { CustomersService } from '@api/collections/customers/services/customers.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { UsersService } from '@api/collections/users/services/users.service';
@@ -97,10 +98,12 @@ describe('StripeController', () => {
     resolveExisting: ReturnType<typeof vi.fn>;
     resolveOrProvision: ReturnType<typeof vi.fn>;
   };
-  let billingAccountsService: {
+  let billingPayer: {
     canAdminister: ReturnType<typeof vi.fn>;
-    ensureForOrganization: ReturnType<typeof vi.fn>;
     requirePayer: ReturnType<typeof vi.fn>;
+  };
+  let billingAccountsService: {
+    ensureForOrganization: ReturnType<typeof vi.fn>;
     requireRole: ReturnType<typeof vi.fn>;
     resolveForOrganization: ReturnType<typeof vi.fn>;
   };
@@ -252,13 +255,15 @@ describe('StripeController', () => {
         stripeCustomerId: 'cus_test123',
       }),
     };
-    billingAccountsService = {
+    billingPayer = {
       canAdminister: vi.fn().mockResolvedValue(true),
+      requirePayer: vi.fn().mockResolvedValue(undefined),
+    };
+    billingAccountsService = {
       ensureForOrganization: vi.fn(async (input: unknown) => {
         ensuredAccounts.push(input);
         return { id: 'ba_1' };
       }),
-      requirePayer: vi.fn().mockResolvedValue(undefined),
       requireRole: vi.fn().mockResolvedValue('OWNER'),
       resolveForOrganization: vi.fn().mockResolvedValue({ id: 'ba_1' }),
     };
@@ -294,6 +299,7 @@ describe('StripeController', () => {
           provide: BillingAccountsService,
           useValue: billingAccountsService,
         },
+        { provide: BillingPayerService, useValue: billingPayer },
       ],
     })
       .overrideGuard(RolesGuard)
@@ -358,7 +364,7 @@ describe('StripeController', () => {
     });
 
     it('leaves the saved cards alone for an admin without a billing role', async () => {
-      billingAccountsService.canAdminister.mockResolvedValue(false);
+      billingPayer.canAdminister.mockResolvedValue(false);
 
       await controller.createCheckoutSession(mockUser, dto, mockRequest);
 

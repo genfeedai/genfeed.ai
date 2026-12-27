@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { BetterAuthService } from '@api/auth/better-auth/better-auth.service';
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import { BillingPayerService } from '@api/collections/billing-accounts/services/billing-payer.service';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import type { CreditReservationService } from '@api/collections/credits/services/credit-reservation.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
@@ -314,7 +315,7 @@ describe.skipIf(!connectionString)(
         credits,
         transactions,
         { signServiceToken } as unknown as BetterAuthService,
-        new BillingAccountsService(prisma, logger),
+        new BillingPayerService(prisma),
       );
     });
 

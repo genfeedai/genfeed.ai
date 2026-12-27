@@ -1,3 +1,8 @@
+import {
+  billingAccountCapabilities,
+  findBillingRole,
+  isOwnerOrAdmin,
+} from '@api/collections/billing-accounts/services/billing-role.util';
 import { walletMergeUpdate } from '@api/collections/billing-accounts/services/wallet-merge.util';
 import {
   creditUsageSignBuckets,
@@ -22,13 +27,11 @@ import {
   billingAccountRoleSatisfies,
   CreditReservationStatus,
   MemberRole,
-  parseBillingAccountMemberRole,
   parseBillingAccountOrganizationStatus,
   parseBillingAccountStatus,
   SubscriptionTier,
 } from '@genfeedai/contracts';
 import type {
-  IBillingAccountCapabilities,
   IBillingAccountOrganizationLink,
   IBillingAccountOwnOrganizationView,
   IBillingAccountSnapshot,
@@ -53,8 +56,6 @@ import {
 
 const MUTATING_ROLE = BillingAccountMemberRole.ADMINISTRATOR;
 const OWNER_ROLE = BillingAccountMemberRole.OWNER;
-const OWNER_OR_ADMIN_MESSAGE =
-  'An owner or admin of this workspace can do this.';
 
 @Traced()
 @Injectable()
@@ -186,7 +187,7 @@ export class BillingAccountsService {
       organizationId,
       this.prisma,
     );
-    const callerRole = await this.findRole(account.id, userId);
+    const callerRole = await findBillingRole(this.prisma, account.id, userId);
     if (!callerRole) {
       return this.getOwnOrganizationView(
         scope,
@@ -223,10 +224,10 @@ export class BillingAccountsService {
         usage: usageByOrg.get(link.organizationId) ?? 0,
       }),
     );
-    const capabilities = this.capabilitiesFor(
+    const capabilities = billingAccountCapabilities(
       callerRole,
       status,
-      await this.isOwnerOrAdmin(organizationId, userId),
+      await isOwnerOrAdmin(this.prisma, organizationId, userId),
     );
 
     return {
@@ -277,10 +278,10 @@ export class BillingAccountsService {
     });
     const usage = await this.usageForOrganization(scope, organizationId);
     const status = parseBillingAccountStatus(account.status);
-    const capabilities = this.capabilitiesFor(
+    const capabilities = billingAccountCapabilities(
       null,
       status,
-      await this.isOwnerOrAdmin(organizationId, userId),
+      await isOwnerOrAdmin(this.prisma, organizationId, userId),
     );
 
     return {
@@ -303,66 +304,11 @@ export class BillingAccountsService {
     userId: string,
     required: BillingAccountMemberRole,
   ): Promise<BillingAccountMemberRole> {
-    const role = await this.findRole(billingAccountId, userId);
+    const role = await findBillingRole(this.prisma, billingAccountId, userId);
     if (!role || !billingAccountRoleSatisfies(role, required)) {
       throw new ForbiddenException('Billing permission required');
     }
     return role;
-  }
-
-  /**
-   * Who may spend an organization's credits on the marketplace: its owners and
-   * admins. A key is checked as the member it belongs to.
-   */
-  async requirePurchaser(
-    organizationId: string,
-    userId: string,
-  ): Promise<void> {
-    if (!(await this.isOwnerOrAdmin(organizationId, userId))) {
-      throw new ForbiddenException(OWNER_OR_ADMIN_MESSAGE);
-    }
-  }
-
-  /**
-   * Who may pay for an organization's plan and credits: its owners and admins,
-   * and whoever administers its billing account. Paying gives no billing role,
-   * so the portal and invoices stay with those who have one.
-   */
-  async requirePayer(input: {
-    billingAccountId: string | null | undefined;
-    organizationId: string;
-    userId: string;
-  }): Promise<void> {
-    if (await this.isOwnerOrAdmin(input.organizationId, input.userId)) return;
-    if (
-      !input.billingAccountId ||
-      !(await this.canAdminister(input.billingAccountId, input.userId))
-    ) {
-      throw new ForbiddenException(OWNER_OR_ADMIN_MESSAGE);
-    }
-  }
-
-  /** Whether somebody may change how an account pays, not only pay for it. */
-  async canAdminister(
-    billingAccountId: string,
-    userId: string,
-  ): Promise<boolean> {
-    return billingAccountRoleSatisfies(
-      await this.findRole(billingAccountId, userId),
-      MUTATING_ROLE,
-    );
-  }
-
-  private async isOwnerOrAdmin(
-    organizationId: string,
-    userId: string,
-  ): Promise<boolean> {
-    const member = await this.prisma.member.findFirst({
-      select: { role: { select: { key: true } } },
-      where: scopedWhere(organizationId, { isActive: true, userId }),
-    });
-    const roleKey = member?.role.key;
-    return roleKey === MemberRole.OWNER || roleKey === MemberRole.ADMIN;
   }
 
   async linkOrganization(input: {
@@ -941,37 +887,6 @@ export class BillingAccountsService {
         'Billing account is already attached to another Stripe customer',
       );
     }
-  }
-
-  private async findRole(
-    billingAccountId: string,
-    userId: string,
-  ): Promise<BillingAccountMemberRole | null> {
-    const member = await this.prisma.billingAccountMember.findFirst({
-      where: { billingAccountId, isDeleted: false, userId },
-      select: { role: true },
-    });
-    return parseBillingAccountMemberRole(member?.role);
-  }
-
-  private capabilitiesFor(
-    role: BillingAccountMemberRole | null,
-    status: BillingAccountStatus,
-    isOwnerOrAdmin: boolean,
-  ): IBillingAccountCapabilities {
-    const canAdmin = billingAccountRoleSatisfies(role, MUTATING_ROLE);
-    const canOwn = billingAccountRoleSatisfies(role, OWNER_ROLE);
-    const isUsable =
-      status === BillingAccountStatus.ACTIVE ||
-      status === BillingAccountStatus.UNPROVISIONED;
-    return {
-      canCheckout: (canAdmin || isOwnerOrAdmin) && isUsable,
-      canDetachOrganization: canOwn,
-      canLinkOrganization: canOwn,
-      canManageBudgets: canAdmin,
-      canManageMembers: canOwn,
-      canOpenPortal: canAdmin && status === BillingAccountStatus.ACTIVE,
-    };
   }
 
   /**

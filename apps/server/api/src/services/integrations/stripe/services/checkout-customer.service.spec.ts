@@ -1,4 +1,5 @@
 import type { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
+import { BillingPayerService } from '@api/collections/billing-accounts/services/billing-payer.service';
 import type { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { CheckoutCustomerService } from '@api/services/integrations/stripe/services/checkout-customer.service';
@@ -61,14 +62,16 @@ function setup({
       },
     } as unknown as OrganizationBillingAccountService,
     {
-      canAdminister: async () => isBillingAdministrator,
       ensureForOrganization: async (input: Record<string, unknown>) =>
         billingAccounts.push(input),
+      resolveForOrganization: async () => ({ id: 'account-1' }),
+    } as unknown as BillingAccountsService,
+    {
+      canAdminister: async () => isBillingAdministrator,
       requirePayer: async () => {
         if (!mayPay) throw new ForbiddenException();
       },
-      resolveForOrganization: async () => ({ id: 'account-1' }),
-    } as unknown as BillingAccountsService,
+    } as unknown as BillingPayerService,
   );
 
   return { billingAccounts, provisioned, service, subscriptions };
