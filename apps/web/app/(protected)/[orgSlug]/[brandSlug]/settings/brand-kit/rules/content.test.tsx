@@ -178,7 +178,7 @@ describe('BrandContentRulesPage', () => {
       Delivery: 'Tone',
       Examples: 'Guardrails',
       Identity: 'Label',
-      Structure: 'Line rules',
+      Structure: 'Line Rules',
       Thesis: 'Beliefs',
     };
     for (const [section, field] of Object.entries(fieldOf)) {
