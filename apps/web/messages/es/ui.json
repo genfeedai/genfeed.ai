@@ -2050,8 +2050,6 @@
     "unsupported": "{property}: {channel} acepta {limit}. Este vídeo: {actual}.",
     "convert": "Convertir para {channel}",
     "convertAgain": "Convertir de nuevo",
-    "always": "Convertir siempre automáticamente para {channel}",
-    "copyNote": "Crea una copia solo para este canal. El original no cambia.",
     "autoNote": "Se creará una copia para este canal cuando programes la publicación. El original no cambia.",
     "notConvertible": "La conversión no puede corregir esto sin cambiar el contenido. Elige o exporta otra versión.",
     "unavailable": "Todavía no se pueden convertir vídeos para este canal. Elige o exporta otra versión.",
@@ -2066,9 +2064,6 @@
     "failed": "La publicación no se enviará con el original.",
     "failedAttached": "La publicación no se enviará con el original. Convierte de nuevo y vuelve a programar la publicación.",
     "convertError": "No se pudo iniciar la conversión. Inténtalo de nuevo.",
-    "settingError": "No se pudo guardar el ajuste. Inténtalo de nuevo.",
-    "settingLabel": "Convertir vídeos automáticamente",
-    "settingDescription": "Cuando un vídeo supera los límites de este canal, se crea una copia válida al programar la publicación. El original no cambia.",
     "properties": {
       "aspectRatio": "Proporción",
       "audioCodec": "Formato de audio",

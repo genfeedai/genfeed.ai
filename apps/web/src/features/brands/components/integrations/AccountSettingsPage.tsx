@@ -13,7 +13,6 @@ import { Button } from '@ui/primitives/button';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { RefreshCw, Unlink } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import ChannelVideoSettingToggle from '@/components/channel-video/ChannelVideoSettingToggle';
 import AccountCell from '@/features/brands/components/integrations/AccountCell';
 import AccountHealthOverview from '@/features/brands/components/integrations/AccountHealthOverview';
 import AccountHistoryImportPanel from '@/features/brands/components/integrations/AccountHistoryImportPanel';
@@ -45,7 +44,6 @@ function AccountSettingsSections({
           credentialId={connection.credentialId}
           initialTimes={connection.postingTimes}
         />
-        <ChannelVideoSettingToggle credentialId={connection.credentialId} />
       </SettingsSection>
       {hasHistoryImport(connection.platform) ? (
         <SettingsSection title={translate('settingsSections.import')}>

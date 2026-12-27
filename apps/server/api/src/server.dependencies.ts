@@ -40,6 +40,7 @@ export type {
 } from './services/integrations/youtube/youtube-uploads.port';
 
 export const SERVER_TOKENS = {
+  activityRecorder: 'SERVER_ACTIVITY_RECORDER',
   analyticsCollectionState: 'SERVER_ANALYTICS_COLLECTION_STATE',
   byok: 'SERVER_BYOK',
   config: 'SERVER_CONFIG',

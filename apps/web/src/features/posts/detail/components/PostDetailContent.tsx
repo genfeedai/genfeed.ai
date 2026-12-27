@@ -5,6 +5,7 @@ import {
   PageScope,
   type Platform,
 } from '@genfeedai/contracts';
+import { isRefusedSchedule } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type {
   IIngredient,
   IPost,
@@ -261,7 +262,9 @@ export default function PostDetailContent({
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      {post.credentialId && post.platform ? (
+      {post.credentialId &&
+      post.platform &&
+      !isRefusedSchedule(post.targetExecutionState, post.targetError) ? (
         <ChannelVideoAlerts
           channels={[
             { credentialId: post.credentialId, platform: post.platform },

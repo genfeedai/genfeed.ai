@@ -49,6 +49,7 @@ export interface PostBatchScheduleResult {
  * file, which is at its runtime-complexity ceiling.
  */
 export interface PostBatchScheduleContext {
+  postLifecycleService?: PostLifecycleService;
   actorUserId: string;
   cacheService?: Pick<CacheService, 'invalidateByTags'>;
   cacheTags: readonly string[];
@@ -380,10 +381,9 @@ export async function batchSchedulePosts(
     await bindScheduledPublishApprovals({
       actorUserId: context.actorUserId,
       logger: context.logger,
-      postLifecycleService: new PostLifecycleService(
-        context.prisma,
-        context.logger,
-      ),
+      postLifecycleService:
+        context.postLifecycleService ??
+        new PostLifecycleService(context.prisma, context.logger),
       posts,
       scheduledPostWorkflowQueue: context.scheduledPostWorkflowQueue,
       provenanceSurface: 'posts-batch-schedule',

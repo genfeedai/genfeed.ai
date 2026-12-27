@@ -128,6 +128,18 @@ export const releaseAttachmentInputSchema = z.object({
   platform: z.nativeEnum(CredentialPlatform).optional(),
 });
 
+/** Only automatic scheduling refusals belong in lists of posts needing attention. */
+export function isRefusedSchedule(state: unknown, error: unknown): boolean {
+  return (
+    state === TargetExecutionState.PAUSED &&
+    !!error &&
+    typeof error === 'object' &&
+    'code' in error &&
+    (error.code === 'schedule_approval_refused' ||
+      error.code === 'media_conversion_failed')
+  );
+}
+
 /** Structured provider failure detail recorded against a channel target. */
 export const channelTargetErrorSchema = z.object({
   code: z.string().min(1),

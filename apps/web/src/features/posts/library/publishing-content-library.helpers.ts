@@ -43,6 +43,7 @@ export interface PublishingContentLibraryItem {
   media?: PublishingContentMedia | null;
   release?: IReleaseGroup;
   targetError?: IPost['targetError'];
+  targetExecutionState?: IPost['targetExecutionState'];
   publishedAt?: string | null;
   scheduledAt?: string | null;
   channel: string;
@@ -412,6 +413,7 @@ export function createPublishingContentLibraryItems({
       format: resolvePostFormat(post),
       id: post.id,
       targetError: post.targetError,
+      targetExecutionState: post.targetExecutionState,
       isProviderDraft: post.isProviderDraft === true,
       removedFromPlatformAt: post.removedFromPlatformAt ?? null,
       needsLiveCheck: needsLiveCheck(post),

@@ -554,7 +554,46 @@ describe('PublishingContentLibrary', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('lists only failed posts under Needs you and every post once', () => {
+  it('shows refusals under Needs you once without offering a failed-delivery retry', () => {
+    const paused = {
+      ...collections.posts[0],
+      status: PostStatus.DRAFT,
+      targetExecutionState: TargetExecutionState.PAUSED,
+    };
+    mocks.queryData = {
+      articles: [],
+      newsletters: [],
+      posts: [
+        {
+          ...paused,
+          id: 'stopped',
+          description: 'Stopped post',
+          targetError: {
+            code: 'schedule_approval_refused',
+            isRetryable: false,
+            message: 'Needs approval.',
+          },
+        },
+        { ...paused, id: 'manual', description: 'Manually paused' },
+      ],
+    };
+    render(<PublishingContentLibrary />);
+    const section = within(screen.getByRole('region', { name: 'needsYou' }));
+    expect(
+      section.getByRole('link', { name: 'Open Stopped post' }),
+    ).toBeVisible();
+    expect(
+      section.queryByRole('link', { name: 'Open Manually paused' }),
+    ).not.toBeInTheDocument();
+    expect(
+      section.queryByRole('button', { name: 'retry' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole('link', { name: 'Open Stopped post' }),
+    ).toHaveLength(1);
+  });
+
+  it('lists failed posts under Needs you and every post once', () => {
     mocks.queryData = {
       articles: [],
       newsletters: [],

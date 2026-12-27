@@ -432,8 +432,18 @@ export async function createIsolatedPublishHarness(): Promise<IsolatedPublishHar
         inject: [PrismaService],
       },
       {
+        provide: SERVER_TOKENS.activityRecorder,
+        useExisting: ActivityRecorderService,
+      },
+      {
         provide: ActivityRecorderService,
-        useValue: { record: vi.fn().mockResolvedValue(undefined) },
+        useValue: {
+          record: vi.fn().mockResolvedValue(undefined),
+          recordInTransaction: vi.fn().mockResolvedValue({
+            commit: { activities: [], inbox: [], pendingDeliveryIds: [] },
+          }),
+          afterCommit: vi.fn(),
+        },
       },
       {
         provide: ScheduledPostFailureService,

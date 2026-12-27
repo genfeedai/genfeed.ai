@@ -3,6 +3,7 @@ import {
   ReviewDecision,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { isRefusedSchedule } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type {
   AgentStalledItem,
   AgentStalledItemsResult,
@@ -28,6 +29,7 @@ export type StalledCandidatePost = Pick<
   | 'reviewDecision'
   | 'reviewedAt'
   | 'scheduledDate'
+  | 'targetError'
   | 'targetExecutionState'
   | 'userId'
 >;
@@ -72,6 +74,27 @@ function classify(post: StalledCandidatePost): Classification | null {
             lastEvent: { at: post.scheduledDate, type: 'scheduled_for' },
           }
         : null;
+    case TargetExecutionState.PAUSED: {
+      const error = post.targetError;
+      if (
+        !error ||
+        typeof error !== 'object' ||
+        Array.isArray(error) ||
+        !isRefusedSchedule(post.targetExecutionState, error)
+      )
+        return null;
+      const at =
+        typeof error.failedAt === 'string' ? new Date(error.failedAt) : null;
+      return {
+        kind: 'publish_failed',
+        lastEvent:
+          at && Number.isFinite(at.getTime())
+            ? { at, type: 'publish_attempt' }
+            : post.scheduledDate
+              ? { at: post.scheduledDate, type: 'scheduled_for' }
+              : { at: post.createdAt, type: 'created' },
+      };
+    }
     case TargetExecutionState.FAILED:
       return {
         kind: 'publish_failed',

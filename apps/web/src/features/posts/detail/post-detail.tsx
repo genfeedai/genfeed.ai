@@ -739,6 +739,7 @@ export default function PostDetail({
             onRetryTarget={(targetId) => void retryTarget(targetId)}
             retryingTargetId={retryingTargetId}
             onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
+            getPostHref={(id) => href(getPublishingPostHref(id))}
             post={post}
           />
           {sidebar}
@@ -866,6 +867,7 @@ export default function PostDetail({
               onRetryTarget={(targetId) => void retryTarget(targetId)}
               retryingTargetId={retryingTargetId}
               onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
+              getPostHref={(id) => href(getPublishingPostHref(id))}
               post={post}
             />
           </>

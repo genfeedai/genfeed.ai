@@ -4,6 +4,7 @@ import type { SchedulerPostGroup } from '@api/collections/post-groups/services/p
 import { getActionableRelease } from '@api/collections/post-groups/services/post-group-actionable-release.util';
 import {
   approveScheduledReleaseTargets,
+  enqueueReleaseTargets,
   invalidateReleaseApprovals,
 } from '@api/collections/post-groups/services/post-group-approvals.util';
 import { assertReleaseLinksNotRepeated } from '@api/collections/post-groups/services/post-group-attachment-links.util';
@@ -52,6 +53,10 @@ import {
   flattenPostIngredients,
   orderedPostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
+import {
+  reportScheduleRefusals,
+  scheduleRefusalError,
+} from '@api/collections/posts/services/post-schedule-refusal.util';
 import type { ScheduledPostWorkflowSource } from '@api/collections/posts/services/scheduled-post-workflow-definition';
 import { ScheduledPostWorkflowQueueService } from '@api/collections/posts/services/scheduled-post-workflow-queue.service';
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
@@ -65,6 +70,7 @@ import {
   PostLifecycleService,
   scopedWhere,
 } from '@api/index';
+import type { RecordingCommit } from '@api/services/activity-recording/activity-recording.types';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CredentialPlatform,
@@ -79,11 +85,7 @@ import type {
 import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-} from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 
 @Traced()
 @Injectable()
@@ -776,7 +778,6 @@ export class PostGroupsService {
     });
 
     await this.approveReleaseTargets(release, userId, 'immediate');
-    await this.enqueueReleaseTargets(release, userId);
     return release;
   }
 
@@ -786,7 +787,14 @@ export class PostGroupsService {
       ensureReleaseForPost: (organizationId, userId, postId) =>
         this.ensureReleaseForPost(organizationId, userId, postId),
       enqueueReleaseTargets: (release, userId, targetIds, source) =>
-        this.enqueueReleaseTargets(release, userId, targetIds, source),
+        enqueueReleaseTargets(
+          this.prisma,
+          this.scheduledPostWorkflowQueue,
+          release,
+          userId,
+          targetIds,
+          source,
+        ),
       persistenceService: this.persistenceService,
       postLifecycleService: this.postLifecycleService,
       prisma: this.prisma,
@@ -796,88 +804,53 @@ export class PostGroupsService {
     };
   }
 
-  private async enqueueReleaseTargets(
-    release: IReleaseGroup,
-    userId: string,
-    targetIds?: string[],
-    source: ScheduledPostWorkflowSource = 'publish_now',
-  ): Promise<void> {
-    const allowedIds = targetIds ? new Set(targetIds) : null;
-    const targets = (release.targets ?? []).filter(
-      (target) =>
-        target.executionState === TargetExecutionState.SCHEDULED &&
-        (allowedIds ? allowedIds.has(target.id) : true),
-    );
-    if (targets.length === 0) {
-      return;
-    }
-
-    const durableTargets = await this.prisma.post.findMany({
-      select: {
-        id: true,
-        publishApproval: {
-          select: {
-            artifactVersionPinId: true,
-            id: true,
-            operationId: true,
-          },
-        },
-      },
-      where: scopedWhere(release.organizationId, {
-        id: { in: targets.map((target) => target.id) },
-      }),
-    });
-    const approvals = new Map(
-      durableTargets.map((target) => [target.id, target.publishApproval]),
-    );
-
-    await Promise.all(
-      targets.map(async (target) => {
-        const approval = approvals.get(target.id);
-        if (!approval) {
-          throw new ConflictException(
-            `Target ${target.id} has no version-bound publish approval.`,
-          );
-        }
-        return this.scheduledPostWorkflowQueue.enqueue({
-          approvalId: approval.id,
-          operationId: approval.operationId,
-          organizationId: release.organizationId,
-          postId: target.id,
-          source,
-          userId,
-          versionPinId: approval.artifactVersionPinId,
-        });
-      }),
-    );
-  }
-
   private async approveReleaseTargets(
     release: IReleaseGroup,
     userId: string,
     mode: 'immediate' | 'scheduled',
     targetIds?: readonly string[],
   ): Promise<void> {
-    try {
-      await approveScheduledReleaseTargets(
+    const { approvedIds, refused } = await approveScheduledReleaseTargets(
+      release,
+      userId,
+      mode,
+      this.publishApprovalsService,
+      targetIds,
+    );
+    for (const { targetId, error } of refused) {
+      try {
+        await this.transitionGroupTargets(
+          release.organizationId,
+          userId,
+          release.id,
+          TargetExecutionState.PAUSED,
+          [TargetExecutionState.SCHEDULED],
+          approvalFailureReason(error),
+          [targetId],
+          scheduleRefusalError(error),
+        );
+      } catch (pauseError: unknown) {
+        this.logger.error(
+          'Could not pause a refused release target',
+          pauseError,
+          {
+            targetId,
+            releaseId: release.id,
+            organizationId: release.organizationId,
+          },
+        );
+      }
+    }
+    if (mode === 'immediate') {
+      await enqueueReleaseTargets(
+        this.prisma,
+        this.scheduledPostWorkflowQueue,
         release,
         userId,
-        mode,
-        this.publishApprovalsService,
-        targetIds,
+        approvedIds,
       );
-    } catch (error: unknown) {
-      await this.transitionGroupTargets(
-        release.organizationId,
-        userId,
-        release.id,
-        TargetExecutionState.PAUSED,
-        undefined,
-        approvalFailureReason(error),
-        targetIds,
-      );
-      throw error;
     }
+    reportScheduleRefusals(refused, { release, approvedIds, mode });
   }
 
   async transitionGroupTargets(
@@ -891,7 +864,9 @@ export class PostGroupsService {
     reason = `Release targets moved to ${nextState}`,
     /** Move only these targets; an id that is not in the release is refused. */
     targetIds?: readonly string[],
+    refusal?: ReturnType<typeof scheduleRefusalError>,
   ): Promise<IReleaseGroup> {
+    const commits: RecordingCommit[] = [];
     const release = await this.prisma.$transaction(async (tx) => {
       const { group, targets } = await getActionableRelease(
         this.persistenceService,
@@ -917,9 +892,20 @@ export class PostGroupsService {
           continue;
         }
         try {
-          await this.postLifecycleService.transition(
+          const result = await this.postLifecycleService.transition(
             {
               actorId: userId,
+              ...(refusal
+                ? {
+                    error: refusal,
+                    notifyFailure: true,
+                    guard: {
+                      priorExecutionStates: [TargetExecutionState.SCHEDULED],
+                    },
+                  }
+                : nextState === TargetExecutionState.SCHEDULED
+                  ? { error: null }
+                  : {}),
               groupId: group.id,
               nextState,
               organizationId,
@@ -928,6 +914,8 @@ export class PostGroupsService {
             },
             tx,
           );
+          if (result.kind === 'stale') continue;
+          if (result.alertCommit) commits.push(result.alertCommit);
           await moveCommentRows(tx, {
             fromStates,
             nextState,
@@ -964,10 +952,14 @@ export class PostGroupsService {
           )
             ? TargetExecutionState.FAILED
             : currentTargetState;
-          await this.postLifecycleService.transition(
+          const failed = await this.postLifecycleService.transition(
             {
               actorId: userId,
-              error: toChannelTargetError(error.validation),
+              notifyFailure: true,
+              error:
+                recoveryState === TargetExecutionState.PAUSED
+                  ? scheduleRefusalError(error)
+                  : toChannelTargetError(error.validation),
               groupId: group.id,
               nextState: recoveryState,
               organizationId,
@@ -976,6 +968,8 @@ export class PostGroupsService {
             },
             tx,
           );
+          if (failed.kind !== 'stale' && failed.alertCommit)
+            commits.push(failed.alertCommit);
         }
       }
 
@@ -986,6 +980,8 @@ export class PostGroupsService {
       );
       return settle(moved, { actorId: userId, reason });
     });
+    for (const commit of commits)
+      await this.postLifecycleService.afterCommit(commit);
     if (nextState === TargetExecutionState.CANCELLED) {
       await invalidateReleaseApprovals(
         this.publishApprovalsService,
