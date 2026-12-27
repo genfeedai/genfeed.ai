@@ -9,6 +9,7 @@ import {
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
+import { normalizeOperationError } from '@services/core/operation-error';
 import { TurboRunsService } from '@services/turbo/turbo-runs.service';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
@@ -116,8 +117,19 @@ export function useReviewQueueContent(
   );
   const linkedRunQuery = useQuery({
     enabled: linkedRunId !== null && !runsQuery.isPending && !isLinkedRunListed,
-    queryFn: async () =>
-      (await getTurboRunsService()).getTurboRun(linkedRunId ?? ''),
+    queryFn: async () => {
+      const service = await getTurboRunsService();
+      try {
+        return await service.getTurboRun(linkedRunId ?? '');
+      } catch (error) {
+        // An old or mistyped link names a batch that is not there, which says
+        // nothing about the rest of the queue.
+        if (normalizeOperationError('review-batch', error).status === 404) {
+          return null;
+        }
+        throw error;
+      }
+    },
     queryKey: [REVIEW_RUN_QUERY_KEY, linkedRunId],
   });
   const linkedRun =
@@ -365,8 +377,7 @@ export function useReviewQueueContent(
     filters,
     isActioning,
     isLinkedPieceMissing:
-      address.piece !== null &&
-      linkedPiece === null &&
+      (address.piece ? linkedPiece === null : turboRunId !== null && !batch) &&
       !isLoading &&
       linkedRunQuery.error === null &&
       approvals.error === null,
