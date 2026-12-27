@@ -5,6 +5,7 @@ import { Platform } from '@genfeedai/contracts';
 import type { IReplyIntentClassification } from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { compileActionContract } from '@genfeedai/workflows/engine';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const INBOUND_INPUT = {
@@ -55,6 +56,7 @@ describe('ReplyInboundProcessorService workflow boundary', () => {
     findResponderOwnerUserId: vi.fn().mockResolvedValue('user-1'),
   };
   const replyIntentClassifierService = { classify: vi.fn() };
+  const credential = { findMany: vi.fn() };
   let service: ReplyInboundProcessorService;
 
   /** The prepare action as the workflow runner would invoke it. */
@@ -74,6 +76,7 @@ describe('ReplyInboundProcessorService workflow boundary', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    credential.findMany.mockResolvedValue([]);
     processedTweetsService.isProcessed.mockResolvedValue(false);
     botActivitiesService.findIntentReviewHold.mockResolvedValue(null);
     botActivitiesService.create.mockResolvedValue({ id: 'activity-1' });
@@ -85,7 +88,26 @@ describe('ReplyInboundProcessorService workflow boundary', () => {
       workflowRunner as never,
       workflowQueue as never,
       replyIntentClassifierService as never,
+      asPrismaService({ credential }),
     );
+  });
+
+  it('leaves a comment by another brand of the organization to a person', async () => {
+    credential.findMany.mockResolvedValue([{ externalHandle: '@Viewer' }]);
+    const preparation = await prepareInbound({
+      confidence: 0.95,
+      intent: 'question',
+      isAutoSkip: false,
+      isNeedsReview: false,
+      source: 'decision',
+    });
+
+    expect(preparation).toMatchObject({
+      items: [],
+      outcome: { skipped: true, success: true },
+    });
+    // Processed comments leave the inbox, where a person can still answer it.
+    expect(processedTweetsService.markAsProcessed).not.toHaveBeenCalled();
   });
 
   describe('confidence gate', () => {

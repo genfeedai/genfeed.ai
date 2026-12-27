@@ -22,9 +22,18 @@ function buildPollStateStore(
     organizationId: string;
     [key: string]: unknown;
   }[] = [],
+  accounts: Record<string, unknown>[] = [],
 ) {
   const row = { config: structuredClone(initial) };
   const prisma = {
+    credential: {
+      findMany: vi.fn(
+        async ({ where }: { where: { organizationId: string } }) =>
+          accounts.filter(
+            (account) => account.organizationId === where.organizationId,
+          ),
+      ),
+    },
     workflow: {
       findMany: vi.fn(
         async ({ where }: { where: { id?: string; organizationId: string } }) =>
@@ -223,6 +232,45 @@ describe('ReplyPollingWorkflowService atomic actions', () => {
         });
       },
     );
+
+    it('never lets two brands with reply workflows answer each other', async () => {
+      const accounts = ['brand-a', 'brand-b'].map((brandId) => ({
+        brandId,
+        externalHandle: `@${brandId}`,
+        externalId: `id-${brandId}`,
+        organizationId: 'org-1',
+        username: null,
+      }));
+      /** The brand's mention workflow finds a post by this author. */
+      const mentionedBy = async (brandId: string, author: string) => {
+        const store = buildPollStateStore(
+          baseWorkflow.config,
+          [{ ...storedWorkflow, brandId }],
+          accounts,
+        );
+        const { queued, service } = buildPoller(
+          store,
+          { 'node-a': 'evt-a' },
+          { authorId: author, authorUsername: author },
+        );
+        await service.processSocialTriggerWorkflow('org-1', {
+          item: { node: nodeA, workflow: baseWorkflow },
+        });
+        return {
+          cursor: store.row.config.metadata?.pollState?.['node-a'],
+          queued: queued.length,
+        };
+      };
+
+      // Past the event, but no run: the next poll reads on.
+      const skipped = { cursor: 'evt-a', queued: 0 };
+      expect(await mentionedBy('brand-a', 'Brand-B')).toEqual(skipped);
+      expect(await mentionedBy('brand-b', 'Brand-A')).toEqual(skipped);
+      expect(await mentionedBy('brand-b', 'customer')).toEqual({
+        cursor: 'evt-a',
+        queued: 1,
+      });
+    });
 
     it('keeps config saved by a user between the read and the write', async () => {
       const store = buildPollStateStore(baseWorkflow.config, [storedWorkflow]);
