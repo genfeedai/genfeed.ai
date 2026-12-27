@@ -62,14 +62,14 @@ describe('TopbarBreadcrumbs', () => {
     mockNavigationState.breadcrumbParentHref = '/campaigns/one';
     render(<TopbarBreadcrumbs />);
     expect(screen.getByRole('link', { name: title })).toHaveAttribute(
-      'title',
-      title,
+      'href',
+      '/acme/moonrise/campaigns/one',
     );
     expect(screen.getAllByText('Winter collection launch …')).toHaveLength(2);
     expect(screen.getByText(title)).toHaveClass('sr-only');
     expect(screen.getByText(title).parentElement).toHaveAttribute(
-      'title',
-      title,
+      'aria-current',
+      'page',
     );
   });
 

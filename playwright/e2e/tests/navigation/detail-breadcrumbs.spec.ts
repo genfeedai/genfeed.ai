@@ -32,13 +32,18 @@ test('shows a long post title on desktop and phone', async ({
     waitUntil: 'domcontentloaded',
     timeout: 120000,
   });
-  await expect(nav.getByTitle(label)).toBeVisible({ timeout: 45000 });
+  const current = nav.locator('[aria-current="page"]');
+  await expect(current).toContainText(label, { timeout: 45000 });
   await expect(nav.getByText('Winter collection launch …')).toBeVisible();
   await expect(page.locator('.ProseMirror').first()).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('post.png') });
+  await current.hover();
+  await expect(page.getByRole('tooltip', { name: label })).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip', { name: label })).toBeHidden();
   await page.setViewportSize({ width: 390, height: 844 });
 
-  await expect(nav.getByTitle(label)).toBeVisible();
+  await expect(current).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Posts' })).toBeHidden();
   await page.screenshot({ path: testInfo.outputPath('mobile.png') });
 });
@@ -80,9 +85,8 @@ test('links the calendar to the named campaign', async ({
   });
   await page.screenshot({ path: testInfo.outputPath('calendar.png') });
   await nav.getByRole('link', { name: 'Winter collection' }).click();
-  await expect(nav.getByTitle('Winter collection')).toHaveAttribute(
-    'aria-current',
-    'page',
+  await expect(nav.locator('[aria-current="page"]')).toHaveText(
+    'Winter collection',
     { timeout: 30000 },
   );
   await expect(

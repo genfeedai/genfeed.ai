@@ -85,7 +85,7 @@ export function useRegisterBreadcrumbLeaf(
   const setLeaf = context?.setLeaf;
   const clearLeaf = context?.clearLeaf;
 
-  // use-effect-audit: ignore registers a breadcrumb leaf and clears it on unmount
+  // Register and clear before paint so navigation never flashes the old label.
   useLayoutEffect(() => {
     const title = label?.trim();
     if (!setLeaf || !clearLeaf || !key || !title || title === key) {

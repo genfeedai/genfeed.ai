@@ -428,7 +428,6 @@
     "packages/contexts/providers/theme-sync/theme-preference-sync.tsx": 1,
     "packages/contexts/ui/agent-dock-context.tsx": 3,
     "packages/contexts/ui/background-task-context.tsx": 2,
-    "packages/contexts/ui/breadcrumb-leaf-context.tsx": 1,
     "packages/contexts/ui/context-sidebar-context.tsx": 1,
     "packages/contexts/user/brand-context/useBrandProviderState.ts": 4,
     "packages/contexts/user/internal/context-authed-service.ts": 1,

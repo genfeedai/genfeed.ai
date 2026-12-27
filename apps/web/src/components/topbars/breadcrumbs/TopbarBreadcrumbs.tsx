@@ -5,6 +5,7 @@ import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useCrumbHref } from '@genfeedai/hooks/navigation/use-crumb-href';
 import { Button } from '@ui/primitives/button';
+import { SimpleTooltip } from '@ui/primitives/tooltip';
 import Link from 'next/link';
 import { truncateBreadcrumbLabel } from '@/components/layouts/protected/app-protected-layout.breadcrumb';
 
@@ -112,20 +113,25 @@ export default function TopbarBreadcrumbs({
 
       {breadcrumbParentLabel ? (
         <>
-          {parentLinkHref ? (
-            <Link
-              href={parentLinkHref}
-              title={breadcrumbParentLabel}
-              aria-label={breadcrumbParentLabel}
-              className={linkClass}
-            >
-              {truncateBreadcrumbLabel(breadcrumbParentLabel)}
-            </Link>
-          ) : (
-            <span title={breadcrumbParentLabel} className={segmentClass}>
-              {breadcrumbText(breadcrumbParentLabel)}
-            </span>
-          )}
+          <SimpleTooltip
+            label={breadcrumbParentLabel}
+            position="bottom"
+            contentClassName="max-w-xs break-words"
+          >
+            {parentLinkHref ? (
+              <Link
+                href={parentLinkHref}
+                aria-label={breadcrumbParentLabel}
+                className={linkClass}
+              >
+                {truncateBreadcrumbLabel(breadcrumbParentLabel)}
+              </Link>
+            ) : (
+              <span className={segmentClass}>
+                {breadcrumbText(breadcrumbParentLabel)}
+              </span>
+            )}
+          </SimpleTooltip>
           {breadcrumbPageLabel ? (
             <span
               aria-hidden="true"
@@ -138,13 +144,18 @@ export default function TopbarBreadcrumbs({
       ) : null}
 
       {breadcrumbPageLabel ? (
-        <span
-          aria-current="page"
-          title={breadcrumbPageLabel}
-          className="max-w-truncate-lg truncate font-semibold text-foreground"
+        <SimpleTooltip
+          label={breadcrumbPageLabel}
+          position="bottom"
+          contentClassName="max-w-xs break-words"
         >
-          {breadcrumbText(breadcrumbPageLabel)}
-        </span>
+          <span
+            aria-current="page"
+            className="max-w-truncate-lg truncate font-semibold text-foreground"
+          >
+            {breadcrumbText(breadcrumbPageLabel)}
+          </span>
+        </SimpleTooltip>
       ) : null}
     </nav>
   );
