@@ -2,9 +2,9 @@ import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { connect, createServer } from 'node:net';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { CacheClientService } from '@api/services/cache/cache-client.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import Redis from 'ioredis';
 import { refusalKey } from './provider-balance.util';
@@ -109,10 +109,10 @@ describe.skipIf(!hasRedisServer)(
           members: [{ organizationId: 'old' }, { organizationId: 'current' }],
         },
       ]);
-      const prisma = {
+      const prisma = asPrismaService({
         user: { findMany: operators },
         $transaction: (fn: (value: typeof tx) => Promise<unknown>) => fn(tx),
-      } as unknown as PrismaService;
+      });
       const recorder = {
         dispatchInTransaction:
           ActivityRecorderService.prototype.dispatchInTransaction,
