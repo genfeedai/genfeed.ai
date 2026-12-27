@@ -58,8 +58,13 @@ function passes(value: unknown, operator: string, operand: unknown): boolean {
   const actual = comparable(value ?? null);
   const wanted = comparable(isNullMarker(operand) ? null : operand);
   if (operator === 'equals') return actual === wanted;
-  if (actual === null && !SCALAR_OPERATORS.has(operator))
-    throw new Error(`Unsupported filter operator ${operator}`);
+  const operators = [
+    operator,
+    ...(operator === 'not' && isRow(wanted) ? Object.keys(wanted) : []),
+  ];
+  for (const name of operators)
+    if (name !== 'equals' && !SCALAR_OPERATORS.has(name))
+      throw new Error(`Unsupported filter operator ${name}`);
   if (actual === null) return false;
   switch (operator) {
     case 'not':
@@ -228,13 +233,15 @@ export function createInMemoryTables({
     for (const [field, value] of Object.entries(data)) {
       if (value === undefined) continue;
       const { [field]: before } = row;
-      log.push(() => {
-        row[field] = before;
-      });
       if (isNullMarker(value)) row[field] = null;
       else if (isRow(value) && 'increment' in value)
         row[field] = Number(row[field] ?? 0) + Number(value.increment);
       else row[field] = structuredClone(value);
+      const { [field]: after } = row;
+      log.push(() => {
+        // Someone else's later write stays.
+        if (row[field] === after) row[field] = before;
+      });
     }
     return row;
   };
