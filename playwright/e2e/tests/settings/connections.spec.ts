@@ -1,9 +1,10 @@
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type { IApiKeyAttributes } from '@genfeedai/contracts/interfaces';
 import type { Page, Route } from '@playwright/test';
+import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { SettingsPage } from '../../pages/settings.page';
@@ -26,17 +27,21 @@ import { assertRouteRenders } from '../../utils/route-assertions';
  * org+brand) slug. Bare `/settings/brands/:id/*` paths render the 404 page —
  * so each test asserts the surface's real content, never just the URL.
  */
-const API_KEYS_ROUTE = orgPath(getConnectorsLandingPath('api-keys'));
-const CONNECTORS_ROUTE = orgPath(getConnectorsLandingPath('agents'));
+const API_KEYS_ROUTE = orgPath(getSettingsLandingPath('organization/api-keys'));
+const CONNECTORS_ROUTE = orgPath(
+  getSettingsLandingPath('organization/agent-connections'),
+);
 const GENERAL_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.GENERAL);
 const AGENTS_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.AGENTS);
 const MODELS_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.MODELS);
 const SCENES_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.ELEMENTS_SCENES);
 const BRANDS_ROUTE = orgSettingsRoute(APP_ROUTES.SETTINGS.BRANDS);
 
-const API_KEYS_PATTERN = '**/api.genfeed.ai/v1/api-keys**';
-const BRANDS_LIST_PATTERN = '**/api.genfeed.ai/v1/brands?**';
-const BRAND_STATS_PATTERN = '**/api.genfeed.ai/v1/analytics/brands?**';
+const API_KEYS_PATTERN = createPlaywrightMockApiRoutePattern('api-keys');
+const BRANDS_LIST_PATTERN = createPlaywrightMockApiRoutePattern('brands\\?');
+const BRAND_STATS_PATTERN = createPlaywrightMockApiRoutePattern(
+  'analytics/brands\\?',
+);
 
 async function chooseModelCategory(
   settingsPage: SettingsPage,
@@ -117,11 +122,11 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.goToApiKeys();
 
       await expect(
-        settingsPage.connectorsPage.getByText('No keys yet'),
+        settingsPage.modalPage.getByText('No keys yet'),
       ).toBeVisible();
       await expect(settingsPage.generateApiKeyButton).toBeVisible();
       await expect(
-        settingsPage.connectorsPage.getByText('0 of 10 keys', { exact: true }),
+        settingsPage.modalPage.getByText('0 of 10 keys', { exact: true }),
       ).toBeVisible();
     });
 
@@ -144,15 +149,15 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.goToApiKeys();
 
-      const row = settingsPage.connectorsPage.getByRole('row', {
+      const row = settingsPage.modalPage.getByRole('row', {
         name: /Test API Key/,
       });
       await expect(row).toBeVisible();
       await expect(row.getByText('gf_••••x9Lm')).toBeVisible();
       await expect(row.getByText('Never', { exact: true })).toBeVisible();
-      await expect(
-        settingsPage.connectorsPage.getByText('No keys yet'),
-      ).toHaveCount(0);
+      await expect(settingsPage.modalPage.getByText('No keys yet')).toHaveCount(
+        0,
+      );
     });
 
     test('opens a key as a page in place of the table, with Rotate and Revoke', async ({
@@ -173,20 +178,18 @@ test.describe('Settings Connections & Sub-Pages', () => {
       });
 
       await settingsPage.goToApiKeys();
-      await settingsPage.connectorsPage
+      await settingsPage.modalPage
         .getByText('Test API Key', { exact: true })
         .click();
 
       const panel = authenticatedPage.getByTestId('api-key-panel');
       await expect(panel.getByTestId('api-key-tail')).toHaveText('gf_••••x9Lm');
-      // A page of the Connectors modal: the table steps aside and the
+      // A page of the Settings modal: the table steps aside and the
       // breadcrumb names the key; nothing opens on top of the modal.
-      await expect(settingsPage.connectorsPage.getByRole('table')).toHaveCount(
-        0,
-      );
+      await expect(settingsPage.modalPage.getByRole('table')).toHaveCount(0);
       await expect(
         authenticatedPage
-          .getByTestId('connectors-modal-trail')
+          .getByTestId('settings-modal-trail')
           .getByText('Test API Key'),
       ).toBeVisible();
       await expect(authenticatedPage.getByRole('dialog')).toHaveCount(1);
@@ -208,6 +211,19 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await mockApiKeyList(authenticatedPage, { status: 500 });
 
       await settingsPage.goToApiKeys();
+
+      // The message comes after the last retry. Closed any earlier, the error
+      // details would open again over the page.
+      await expect(
+        authenticatedPage.getByText('Failed to load API keys'),
+      ).toBeAttached();
+      const errorDetails = authenticatedPage.getByRole('dialog', {
+        name: 'Request failed',
+      });
+      await errorDetails
+        .getByRole('button', { exact: true, name: 'Close' })
+        .click();
+      await expect(errorDetails).toHaveCount(0);
 
       // Creating a key stays available after a failed load.
       await expect(settingsPage.generateApiKeyButton).toBeVisible();
@@ -247,7 +263,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
       await settingsPage.goToApiKeys();
       await settingsPage.generateApiKeyButton.click();
 
-      // Create key opens in place inside the Connectors modal.
+      // Create key opens in place inside the Settings modal.
       const dialog = authenticatedPage.getByRole('region', {
         name: 'Create Genfeed key',
       });
@@ -301,7 +317,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
       );
     });
 
-    test('is reachable from the Connectors modal menu', async ({
+    test('is reachable from the Settings modal menu', async ({
       authenticatedPage,
     }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
@@ -309,11 +325,13 @@ test.describe('Settings Connections & Sub-Pages', () => {
 
       await settingsPage.open(CONNECTORS_ROUTE);
       await authenticatedPage
-        .getByTestId('connectors-modal-menu')
+        .getByTestId('settings-modal-menu')
         .getByRole('button', { exact: true, name: 'API keys' })
         .click();
 
-      await expect(authenticatedPage).toHaveURL(/\?connectors=api-keys$/);
+      await expect(authenticatedPage).toHaveURL(
+        /\?settings=organization%2Fapi-keys$/,
+      );
       await expect(settingsPage.generateApiKeyButton).toBeVisible();
     });
   });
@@ -634,7 +652,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
       ).toHaveCount(0);
     });
 
-    test('shows posting sets, RSS sources and readiness as their own pages', async ({
+    test('shows posting sets and RSS sources as their own pages', async ({
       authenticatedPage,
     }) => {
       const settingsPage = new SettingsPage(authenticatedPage);
@@ -663,15 +681,6 @@ test.describe('Settings Connections & Sub-Pages', () => {
       ).toBeVisible();
       await expect(
         authenticatedPage.getByRole('button', { name: 'Refresh' }),
-      ).toBeVisible();
-
-      await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.READINESS));
-      await expect(
-        settingsPage.canvas.getByRole('table', { name: 'Readiness' }).or(
-          settingsPage.canvas.getByText('No connected accounts', {
-            exact: true,
-          }),
-        ),
       ).toBeVisible();
     });
 

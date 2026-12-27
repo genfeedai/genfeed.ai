@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { getConnectorsLandingPath } from './connectors-modal.constant';
 import { createPublishingPostsFilterRoute } from './publishing-posts-routes.constant';
 import {
   APP_ROUTE_PREFIXES,
@@ -18,6 +17,7 @@ import {
   RESERVED_APP_ROOT_SEGMENTS,
   withPlatformQuery,
 } from './routes.constant';
+import { getSettingsLandingPath } from './settings-modal.constant';
 
 function collectRouteValues(value: unknown): string[] {
   if (typeof value === 'string') {
@@ -341,13 +341,19 @@ describe('routes.constant', () => {
     ).toBe('/acme/~/publishing/posts');
   });
 
-  it("keeps Socials, a brand's own accounts, off the organization scope", () => {
+  it("keeps a brand's own accounts off the organization scope", () => {
     expect(
-      createOrganizationAppRoute('acme', getConnectorsLandingPath('socials')),
+      createOrganizationAppRoute(
+        'acme',
+        getSettingsLandingPath('brand/accounts'),
+      ),
     ).toBe(createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.PUBLISHING));
     expect(
-      createOrganizationAppRoute('acme', getConnectorsLandingPath('agents')),
-    ).toBe('/acme/~/agent?connectors=agents');
+      createOrganizationAppRoute(
+        'acme',
+        getSettingsLandingPath('organization/agent-connections'),
+      ),
+    ).toBe('/acme/~/agent?settings=organization%2Fagent-connections');
   });
 
   it('keeps the brand links page on the brand path', () => {
@@ -356,20 +362,16 @@ describe('routes.constant', () => {
     ).toBe('/acme/coffee/settings/links');
   });
 
-  it('keeps posting sets, RSS sources and readiness on the brand path', () => {
+  it('keeps posting sets and RSS sources on the brand path', () => {
     expect(
       createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.POSTING_SETS),
     ).toBe('/acme/coffee/settings/posting-sets');
     expect(
       createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.RSS_SOURCES),
     ).toBe('/acme/coffee/settings/rss-sources');
-    expect(
-      createBrandAppRoute('acme', 'coffee', APP_ROUTES.SETTINGS.READINESS),
-    ).toBe('/acme/coffee/settings/readiness');
     for (const route of [
       APP_ROUTES.SETTINGS.POSTING_SETS,
       APP_ROUTES.SETTINGS.RSS_SOURCES,
-      APP_ROUTES.SETTINGS.READINESS,
     ]) {
       expect(createOrganizationAppRoute('acme', route)).toBe(
         createOrganizationAppRoute('acme', APP_ROUTES.SETTINGS.PUBLISHING),
@@ -408,7 +410,7 @@ describe('routes.constant', () => {
       }
     });
 
-    it('does not reserve a Connectors root, since Connectors has no pages', () => {
+    it('does not reserve a Connectors root, since connections are Settings pages', () => {
       expect(isReservedAppRootSegment('connectors')).toBe(false);
     });
 

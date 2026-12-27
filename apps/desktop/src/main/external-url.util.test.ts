@@ -6,8 +6,11 @@ describe('buildExternalAppUrl', () => {
 
   it('builds same-origin app URLs from relative paths', () => {
     expect(
-      buildExternalAppUrl('/agent?connectors=api-keys', authEndpoint),
-    ).toBe('https://app.genfeed.ai/agent?connectors=api-keys');
+      buildExternalAppUrl(
+        '/agent?settings=organization%2Fapi-keys',
+        authEndpoint,
+      ),
+    ).toBe('https://app.genfeed.ai/agent?settings=organization%2Fapi-keys');
   });
 
   it('rejects absolute and protocol-relative URLs', () => {

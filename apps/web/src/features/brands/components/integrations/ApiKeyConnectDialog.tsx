@@ -230,7 +230,7 @@ export default function ApiKeyConnectDialog({
     </Form>
   );
 
-  // Inside the Connectors modal the form is a page of its own, never a
+  // Inside the Settings modal the form is a page of its own, never a
   // dialog over the modal: the inline provider renders the dialog in place.
   if (inline) {
     return (

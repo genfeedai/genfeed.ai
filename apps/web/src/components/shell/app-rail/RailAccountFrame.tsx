@@ -25,7 +25,7 @@ interface RailLinkProps {
 }
 
 /** One icon button in the rail's bottom group, with its label as the tooltip. */
-export function RailLink({
+function RailLink({
   icon: Icon,
   isActive = false,
   isDisabled = false,
@@ -78,7 +78,7 @@ interface RailAccountFrameProps {
   /** `row`: side by side, for the foot of a full-width sidebar. */
   orientation: 'column' | 'row';
   /** Before Settings. */
-  start: ReactNode;
+  start?: ReactNode;
 }
 
 /**

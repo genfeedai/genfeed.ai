@@ -86,7 +86,7 @@ function GenericOAuthConnectCard({
     action.description ??
     'Connect Instagram, X, LinkedIn, TikTok, YouTube, or another supported platform to continue.';
   // The card asks for one action, so it opens that action's dialog over the
-  // conversation and nothing else: no Connectors modal, no page change.
+  // conversation and nothing else: no Settings modal, no page change.
   const openConnectAccountDialog = useCallback(() => {
     const params = new URLSearchParams(searchParams?.toString() ?? '');
     params.set(CONNECT_ACCOUNT_DIALOG_PARAM, '1');

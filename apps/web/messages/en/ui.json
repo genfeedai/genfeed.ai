@@ -700,7 +700,6 @@
     "search": "Search brands and organizations",
     "clearBrand": "Clear brand selection",
     "openSettings": "Open {name} settings",
-    "openConnectors": "Open {name} connectors",
     "openPublicProfile": "Open {name} public profile"
   },
   "agentModelLockNotice": {

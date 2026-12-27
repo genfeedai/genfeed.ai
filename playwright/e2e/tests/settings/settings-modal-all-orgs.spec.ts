@@ -1,6 +1,6 @@
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
   SETTINGS_MODAL_PARAM,
 } from '@genfeedai/contracts/constants';
 import type { IByokProviderStatus } from '@genfeedai/contracts/interfaces';
@@ -26,7 +26,7 @@ function wrapOrganizationSettings(
 }
 
 /**
- * "All organizations" scope in the Settings and Connectors modals (#12762):
+ * "All organizations" scope in the Settings modal (#12762):
  * offered as a switch under the organization's name in the modal menu, only to members of more than one organization, fans out one normal
  * `/organizations/:organizationId/settings` request per organization, marks
  * differing fields with a Mixed badge, confirms with "Apply to N organizations"
@@ -36,7 +36,9 @@ function wrapOrganizationSettings(
  * CRITICAL: All tests use mocked API responses.
  */
 const SETTINGS_ROUTE = `${orgPath(APP_ROUTES.WORKSPACE.OVERVIEW)}?${SETTINGS_MODAL_PARAM}=organization%2Fgeneral`;
-const PROVIDERS_ROUTE = orgPath(getConnectorsLandingPath('providers'));
+const PROVIDERS_ROUTE = orgPath(
+  getSettingsLandingPath('organization/integrations'),
+);
 
 const FIRST_ORG = {
   brand: { id: 'brand-1', label: 'Brand 1' },
@@ -74,7 +76,7 @@ async function mockMultiOrgMembership(page: Page): Promise<void> {
   );
 }
 
-test.describe('Settings and Connectors modals: All organizations scope (#12762)', () => {
+test.describe('Settings modal: All organizations scope (#12762)', () => {
   test.beforeEach(async ({ authenticatedPage }) => {
     await mockActiveSubscription(authenticatedPage, {
       credits: 1000,
@@ -242,7 +244,7 @@ test.describe('Settings and Connectors modals: All organizations scope (#12762)'
     await expect(failureReport).not.toContainText('Test Organization');
   });
 
-  test('Connectors modal: shows Mixed provider status and bulk-edits webhooks across organizations', async ({
+  test('Connections: shows Mixed provider status and bulk-edits webhooks across organizations', async ({
     authenticatedPage,
   }) => {
     await mockMultiOrgMembership(authenticatedPage);
@@ -365,7 +367,7 @@ test.describe('Settings and Connectors modals: All organizations scope (#12762)'
     await settingsPage.open(PROVIDERS_ROUTE);
 
     await authenticatedPage
-      .getByTestId('connectors-modal-menu')
+      .getByTestId('settings-modal-menu')
       .getByRole('switch', { name: /All organizations/ })
       .click();
 
@@ -373,13 +375,13 @@ test.describe('Settings and Connectors modals: All organizations scope (#12762)'
       authenticatedPage.getByTestId('mixed-badge-provider-replicate'),
     ).toHaveText('Mixed');
 
-    // Switch to Webhooks inside the Connectors modal while staying in All organizations scope.
+    // Switch to Webhooks inside the modal while staying in All organizations scope.
     await authenticatedPage
-      .getByTestId('connectors-modal-menu')
+      .getByTestId('settings-modal-menu')
       .getByRole('button', { name: 'Webhooks' })
       .click();
 
-    const table = settingsPage.connectorsPage.getByRole('table', {
+    const table = settingsPage.modalPage.getByRole('table', {
       name: 'Endpoints',
     });
     await expect(table).toContainText('Test Organization');

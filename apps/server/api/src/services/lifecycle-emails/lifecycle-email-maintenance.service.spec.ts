@@ -221,7 +221,7 @@ describe('system recap policy', () => {
     expect(html).not.toContain('67.206');
   });
   it.each([
-    [false, 'studio/brand/agent?connectors=socials', 'connect_account'],
+    [false, 'studio/brand/agent?settings=brand%2Faccounts', 'connect_account'],
     [true, 'studio/brand/playground', 'publish_content'],
   ] as const)(
     'links the recap to the canonical next step when connected=%s',

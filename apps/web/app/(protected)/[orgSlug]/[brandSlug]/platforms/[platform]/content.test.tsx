@@ -41,8 +41,9 @@ vi.mock('@/hooks/pages/use-brand-detail/use-brand-detail', () => ({
   }),
 }));
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -223,7 +224,7 @@ describe('PlatformHomePage', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Open Social settings' }),
-    ).toHaveAttribute('href', '?connectors=socials');
+    ).toHaveAttribute('href', '?settings=brand%2Faccounts');
   });
 
   it('keeps both ways to connect together in the empty state', () => {
@@ -256,7 +257,7 @@ describe('PlatformHomePage', () => {
     );
     expect(
       screen.getByRole('link', { name: 'Open Connection' }),
-    ).toHaveAttribute('href', '?connectors=socials');
+    ).toHaveAttribute('href', '?settings=brand%2Faccounts');
     expect(
       screen.getByRole('link', { name: 'Open Top posts' }),
     ).toHaveAttribute(

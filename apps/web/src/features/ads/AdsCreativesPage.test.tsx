@@ -45,8 +45,8 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => state.gateway,
 }));
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (tab: string) => `/connectors/${tab}`,
+vi.mock('@/features/settings/modal/use-settings-modal', () => ({
+  useSettingsModalHref: () => (tab: string) => `/settings-modal/${tab}`,
 }));
 
 vi.mock('@/features/research/remix/DiscoveryRemixProvider', () => ({

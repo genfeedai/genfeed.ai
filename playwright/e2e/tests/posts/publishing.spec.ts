@@ -336,7 +336,7 @@ test.describe('Posts — Publishing', () => {
       whenDock.getByRole('link', { name: 'Connect a channel', exact: true }),
     ).toHaveAttribute(
       'href',
-      /\/publishing\/posts\/pub-nochannel-001\?connectors=socials$/,
+      /\/publishing\/posts\/pub-nochannel-001\?settings=brand%2Faccounts$/,
     );
 
     await whenDock

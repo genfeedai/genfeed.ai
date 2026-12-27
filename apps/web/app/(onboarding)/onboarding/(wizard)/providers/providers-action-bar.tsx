@@ -7,7 +7,7 @@ import {
   CardGap,
   CardPadding,
 } from '@genfeedai/contracts';
-import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
+import { getSettingsLandingPath } from '@genfeedai/contracts/constants';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -52,7 +52,7 @@ export default function ProvidersActionBar({
               wrapperClassName="w-full md:w-auto"
             >
               <Link
-                href={getConnectorsLandingPath('api-keys')}
+                href={getSettingsLandingPath('organization/api-keys')}
                 onClick={(event) => {
                   onByokClick(event);
                 }}

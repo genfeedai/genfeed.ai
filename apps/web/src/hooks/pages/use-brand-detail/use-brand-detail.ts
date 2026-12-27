@@ -85,7 +85,7 @@ export function useBrandDetail(): UseBrandDetailReturn {
   const routeBrandParam = Array.isArray(brandParam)
     ? brandParam[0]
     : (brandParam ?? '');
-  // A page with no org in its URL (/settings/help, with the Connectors modal
+  // A page with no org in its URL (/settings/help, with the Settings modal
   // open over it) has no route brand either, so the selected brand is the
   // scope. A page that does carry an org but no brand stays brandless.
   const hasRouteOrg = typeof params?.orgSlug === 'string' && params.orgSlug;

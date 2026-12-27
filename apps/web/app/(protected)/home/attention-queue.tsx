@@ -29,7 +29,6 @@ import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
 import { getConnectionLabel } from '@/features/brands/components/integrations/account-connection-status.util';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import type {
   AttentionQueueProps,
   FailedWorkflowGroup,
@@ -45,6 +44,7 @@ import {
   ErrorLine,
   SurfaceTitleLink,
 } from '@/features/home/workspace-surface-parts';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import OpenRunButton from './open-run-button';
 import { needsAttentionCredential } from './operational-home.helpers';
 
@@ -214,7 +214,7 @@ export default function AttentionQueue({
 }: AttentionQueueProps) {
   const translate = useTranslations('common');
   const [isExpanded, setIsExpanded] = useState(false);
-  const credentialsHref = useConnectorsModalHref()('socials');
+  const credentialsHref = useSettingsModalHref()('brand/accounts');
 
   const brandHref = (route: string) =>
     brandSlug

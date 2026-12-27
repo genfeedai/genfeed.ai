@@ -27,10 +27,10 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import IngredientsLayout from '@/features/ingredients/layout/ingredients-layout';
 import type { SelectedBrandState } from '@/features/library/props/library-voices-page.props';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import ElevenLabsAccountVoicesDialog from './elevenlabs-account-voices-dialog';
 import VoiceCatalogList from './voice-catalog-list';
@@ -57,7 +57,7 @@ function LibraryVoicesContent() {
   const searchParamsString = searchParams.toString();
   const { closeUpload, openUpload } = useUploadModal();
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const isAgentAvailable = useIsAppAvailable('agent');
   const translateAccountVoices = useTranslations('pages.library.accountVoices');
   const translateTotal = useTranslations('ui.listTotals');
@@ -345,7 +345,7 @@ function LibraryVoicesContent() {
       </div>
 
       <VoiceCreateCallout
-        connectHref={connectorsHref('providers')}
+        connectHref={settingsModalHref('organization/integrations')}
         onUploadSample={handleOpenCloneModal}
         recordHref={href(APP_ROUTES.LIBRARY.VOICE_STUDIO)}
         twinHref={href(APP_ROUTES.LIBRARY.AVATAR_TWIN)}
@@ -353,7 +353,7 @@ function LibraryVoicesContent() {
 
       {isAccountImportOpen ? (
         <ElevenLabsAccountVoicesDialog
-          connectHref={connectorsHref('providers')}
+          connectHref={settingsModalHref('organization/integrations')}
           onClose={() => setIsAccountImportOpen(false)}
           onImported={handleAccountVoiceImported}
         />

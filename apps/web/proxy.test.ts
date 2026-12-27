@@ -2853,16 +2853,16 @@ describe('proxy', () => {
     );
   });
 
-  it('opens the Connectors modal over the active brand conversation from a flat link', async () => {
+  it('opens the Settings modal over the active brand conversation from a flat link', async () => {
     const { default: proxy } = await import('./proxy');
 
     const response = await proxy(
-      makeSignedInRequest('/agent', { search: '?connectors=socials' }),
+      makeSignedInRequest('/agent', { search: '?settings=brand%2Faccounts' }),
     );
 
     expect(response.status).toBe(307);
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/acme/moonrise-studio/agent?connectors=socials',
+      'http://localhost:3000/acme/moonrise-studio/agent?settings=brand%2Faccounts',
     );
   });
 

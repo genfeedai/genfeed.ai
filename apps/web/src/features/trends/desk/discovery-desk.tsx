@@ -26,7 +26,6 @@ import { MetaLine } from '@ui/typography/meta-line';
 import { LayoutGrid, TableProperties, TrendingUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useReducer, useState } from 'react';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import AdsCompetitorSuggestions from '@/features/research/ads/AdsCompetitorSuggestions';
 import { DetailSidebar } from '@/features/research/ads/AdsResearchDetailSidebar';
 import { useAdsResearchWatchlist } from '@/features/research/ads/useAdsResearchWatchlist';
@@ -47,6 +46,7 @@ import {
   toTrendContentFinding,
   toTrendVideoFinding,
 } from '@/features/research/work-surface/research-work-surface.types';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 import {
   DeskEmptyState,
   DiscoveryReadinessCards,
@@ -146,7 +146,7 @@ function SignalDesk() {
   const brandId = useBrandId();
   const [isFollowOpen, setIsFollowOpen] = useState(false);
   const { brandSlug, href, orgHref } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const surface = useOptionalResearchWorkSurface();
   const [search, setSearch] = useResearchQueryState();
   const [view, setView] = useResearchSearchParamState<
@@ -429,7 +429,7 @@ function SignalDesk() {
   });
 
   const publishingHref = brandSlug
-    ? connectorsHref('socials')
+    ? settingsModalHref('brand/accounts')
     : orgHref(APP_ROUTES.SETTINGS.BRANDS);
   const sourceHealthHref = href(APP_ROUTES.DISCOVERY.TRENDS);
 

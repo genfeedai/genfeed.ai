@@ -314,7 +314,7 @@ describe('ScopeSwitcher', () => {
       expect(state.push).toHaveBeenCalledWith('/alpha/sunset/library/assets');
     });
 
-    it('links each row to its settings, connectors and public profile', () => {
+    it('links each row to its settings and public profile', () => {
       render(switcher());
       openMenu();
 
@@ -327,12 +327,8 @@ describe('ScopeSwitcher', () => {
           ]),
       );
       expect(links).toMatchObject({
-        'Open Bravo connectors':
-          '/bravo/~/workspace/overview?connectors=agents',
         'Open Bravo settings':
           '/bravo/~/workspace/overview?settings=organization%2Fgeneral',
-        'Open Sunset connectors':
-          '/alpha/sunset/workspace/overview?connectors=socials',
         'Open Sunset public profile': expect.stringMatching(/sunset$/),
         'Open Sunset settings':
           '/alpha/sunset/workspace/overview?settings=brand%2Fprofile',

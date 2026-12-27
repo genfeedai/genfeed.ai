@@ -22,7 +22,6 @@ import {
   Download,
   LogIn,
   LogOut,
-  Plug,
   ShieldCheck,
   Tag,
   User,
@@ -57,8 +56,6 @@ interface UserDropdownProps {
    * wallet and no pages to open yet, so the menu is only the way to sign out.
    */
   isOnboarding?: boolean;
-  /** Opens Connectors. Leave out where Connectors has a button of its own. */
-  onOpenConnectors?: () => void;
   settingsScope?: 'all' | 'user';
   /** Nobody is signed in: the menu holds the ways into an account. */
   signedOut?: SignedOutAccount;
@@ -72,7 +69,6 @@ export default function UserDropdown({
   credits,
   imageUrl,
   isOnboarding = false,
-  onOpenConnectors,
   settingsScope = 'all',
   signedOut,
   showName = false,
@@ -80,7 +76,6 @@ export default function UserDropdown({
   userName,
 }: UserDropdownProps) {
   const { orgHref } = useOrgUrl();
-  const translate = useTranslations('common.appRail');
   const translateStart = useTranslations('common.signedOutStart');
   const isDesktopClient = useIsDesktopClient();
   const isMacBrowser = useIsMacBrowser();
@@ -191,12 +186,6 @@ export default function UserDropdown({
             </Link>
           </DropdownMenuItem>
         ))}
-        {onOpenConnectors && !isOnboarding ? (
-          <DropdownMenuItem onSelect={onOpenConnectors}>
-            <Plug className="size-4" />
-            {translate('connectors')}
-          </DropdownMenuItem>
-        ) : null}
         {offersMacApp ? (
           <DropdownMenuItem asChild>
             <a

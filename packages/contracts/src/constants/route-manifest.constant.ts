@@ -1322,7 +1322,6 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       '/settings/publishing',
       { path: '/settings/posting-sets', title: 'Posting sets' },
       { path: '/settings/rss-sources', title: 'RSS sources' },
-      { path: '/settings/readiness', title: 'Readiness' },
       { path: '/settings/agent', title: 'Agent settings' },
       '/settings/skills',
       '/settings/usage',

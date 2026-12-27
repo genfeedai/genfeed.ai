@@ -32,6 +32,7 @@ import { Controller, Get, Param, Query, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('videos')
 @UseGuards(RolesGuard)
 export class VideosRelationshipsController {

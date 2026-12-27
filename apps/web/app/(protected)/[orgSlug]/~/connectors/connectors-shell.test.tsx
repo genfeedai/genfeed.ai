@@ -38,20 +38,20 @@ describe('ConnectorsShell', () => {
 
     expect(screen.getByText('This section could not load')).toBeInTheDocument();
     expect(
-      screen.getByText('Your other Connectors sections still work.'),
+      screen.getByText('The other settings pages still work.'),
     ).toBeInTheDocument();
   });
 });
 
 describe('ConnectorsSection', () => {
-  it('renders the section under the Connectors heading', () => {
+  it('renders the section under the Connections heading', () => {
     render(
       <ConnectorsSection>
         <p>Section body</p>
       </ConnectorsSection>,
     );
 
-    expect(screen.getByText('Connectors')).toBeInTheDocument();
+    expect(screen.getByText('Connections')).toBeInTheDocument();
     expect(screen.getByText('Section body')).toBeInTheDocument();
   });
 

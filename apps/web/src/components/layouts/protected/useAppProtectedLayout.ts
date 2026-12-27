@@ -297,8 +297,10 @@ export function useAppProtectedLayout(
       })
         .filter(
           (item) =>
-            isSubscriptionAvailable ||
-            item.href !== APP_ROUTES.SETTINGS.SUBSCRIPTION,
+            // Accounts and connections are pages of the Settings modal only.
+            Boolean(item.href) &&
+            (isSubscriptionAvailable ||
+              item.href !== APP_ROUTES.SETTINGS.SUBSCRIPTION),
         )
         .filter(
           (item) =>

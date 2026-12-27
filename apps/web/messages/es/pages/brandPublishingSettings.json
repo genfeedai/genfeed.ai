@@ -95,21 +95,5 @@
     "updateFailed": "No se pudo actualizar la fuente RSS.",
     "searchSources": "Buscar fuentes",
     "noMatchingSources": "Ninguna fuente coincide con tu búsqueda."
-  },
-  "readiness": {
-    "title": "Preparación",
-    "accountColumn": "Cuenta",
-    "stateColumn": "Estado",
-    "nextStepColumn": "Siguiente paso",
-    "unavailable": "No disponible",
-    "checking": "Comprobando",
-    "unknown": "Desconocido",
-    "couldNotBeLoaded": "No se pudo cargar la preparación. Actualiza la página para reintentarlo.",
-    "readyToPublish": "Lista para publicar.",
-    "copyDiagnostics": "Copiar diagnóstico",
-    "invalidBrandId": "ID de marca no válido.",
-    "brandNotFound": "Marca no encontrada.",
-    "noConnectedAccounts": "No hay cuentas conectadas",
-    "noConnectedAccountsDescription": "Conecta una cuenta en Socials para ver si puede publicar."
   }
 }

@@ -35,8 +35,8 @@ import { useMemo } from 'react';
 import AnalyticsAccountXGrowth from '@/features/analytics/accounts/analytics-account-x-growth';
 import { useAccountAnalyticsDetail } from '@/features/analytics/accounts/use-account-analytics-detail';
 import { buildAnalyticsPerformanceQuery } from '@/features/analytics/reporting-selection';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
+import { useSettingsModalHref } from '@/features/settings/modal/use-settings-modal';
 
 export default function AnalyticsAccountDetail() {
   const translateText = useTranslations('pages.analytics.accounts');
@@ -45,7 +45,7 @@ export default function AnalyticsAccountDetail() {
   const translate = useTranslations('pages.analytics.accounts');
   const router = useRouter();
   const { href } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const params = useRouteParams<{ id: string }>();
   const credentialId = params.id ?? '';
   const { triggerRefresh, dateRange, filters } = useAnalyticsContext();
@@ -137,7 +137,7 @@ export default function AnalyticsAccountDetail() {
             <Button
               label={translateText('manageAccount')}
               variant={ButtonVariant.SECONDARY}
-              onClick={() => router.push(connectorsHref('socials'))}
+              onClick={() => router.push(settingsModalHref('brand/accounts'))}
             />
           }
         />

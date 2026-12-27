@@ -138,6 +138,41 @@
     "risky": "Arriesgada",
     "warming": "Calentándose"
   },
-  "socialsTitle": "Redes sociales",
-  "invalidBrandId": "ID de marca no válido."
+  "invalidBrandId": "ID de marca no válido.",
+  "accountsTitle": "Cuentas",
+  "readiness": {
+    "summary": "{count, plural, one {# cuenta} other {# cuentas}}",
+    "needsAttention": "{count, plural, one {# requiere atención} other {# requieren atención}}",
+    "showDetails": "Detalles de {account}",
+    "accountSettings": "Ajustes de la cuenta",
+    "copyDiagnostics": "Copiar diagnóstico",
+    "couldNotBeLoaded": "No se pudo comprobar esta cuenta. Recarga la página para reintentarlo.",
+    "readyToPublish": "Lista para publicar.",
+    "status": {
+      "ready": "Lista",
+      "reconnect": "Reconectar",
+      "checking": "Comprobando",
+      "unavailable": "Sin comprobar",
+      "blocked": "No puede publicar",
+      "setup": "Revisar configuración",
+      "token": "Revisar acceso",
+      "callback": "Revisar callback",
+      "permissions": "Revisar permisos",
+      "appReview": "Revisar aprobación",
+      "quota": "Revisar cuota"
+    },
+    "checks": {
+      "token": "Token",
+      "callback": "Callback",
+      "permissions": "Permisos",
+      "appReview": "Aprobación de la app",
+      "quota": "Cuota"
+    },
+    "checkStatus": {
+      "pass": "correcto",
+      "warn": "aviso",
+      "fail": "fallido",
+      "unknown": "sin comprobar"
+    }
+  }
 }

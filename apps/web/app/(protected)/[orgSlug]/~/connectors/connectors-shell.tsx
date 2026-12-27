@@ -9,7 +9,7 @@ import { useTranslations } from 'next-intl';
 
 /**
  * What an organization connects (#9905): agents, AI providers, API keys and
- * webhooks. The sections live in the Connectors modal, over whatever page the
+ * webhooks. The sections live in the Settings modal, over whatever page the
  * person is on, and are rows in its menu, never a tab strip or a menu in the
  * page. A section that fails to load shows its own error and leaves the menu,
  * and so the other sections, usable.

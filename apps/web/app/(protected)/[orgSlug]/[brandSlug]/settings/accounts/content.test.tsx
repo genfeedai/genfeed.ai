@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import BrandSocials from './brand-socials';
+import BrandAccounts from './content';
 
 const mocks = vi.hoisted(() => ({
   brandDetail: {} as Record<string, unknown>,
@@ -61,7 +61,7 @@ vi.mock(
   }),
 );
 
-describe('BrandSocials', () => {
+describe('BrandAccounts', () => {
   beforeEach(() => {
     mocks.brandDetail = {
       brand: { id: 'brand-1' },
@@ -75,14 +75,14 @@ describe('BrandSocials', () => {
   });
 
   it('lists the accounts as the page table', () => {
-    render(<BrandSocials />);
+    render(<BrandAccounts />);
 
-    expect(screen.getByRole('main', { name: 'Socials' })).toBeInTheDocument();
+    expect(screen.getByRole('main', { name: 'Accounts' })).toBeInTheDocument();
     expect(screen.getByText('Accounts 2 page')).toBeInTheDocument();
   });
 
   it('opens the connect dialog from the main button in the page header', () => {
-    render(<BrandSocials />);
+    render(<BrandAccounts />);
     expect(screen.queryByText('Connect dialog open')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Connect account' }));
@@ -92,15 +92,15 @@ describe('BrandSocials', () => {
 
   it('shows an error for an invalid brand', () => {
     mocks.brandDetail = { ...mocks.brandDetail, hasBrandId: false };
-    render(<BrandSocials />);
+    render(<BrandAccounts />);
 
     expect(screen.getByRole('alert')).toHaveTextContent('Invalid brand ID.');
-    expect(screen.getByRole('main', { name: 'Socials' })).toBeInTheDocument();
+    expect(screen.getByRole('main', { name: 'Accounts' })).toBeInTheDocument();
   });
 
   it('offers no Connect account button while there is no brand to connect to', () => {
     mocks.brandDetail = { ...mocks.brandDetail, brand: null };
-    render(<BrandSocials />);
+    render(<BrandAccounts />);
 
     expect(screen.getByRole('alert')).toHaveTextContent('Brand not found.');
     expect(
