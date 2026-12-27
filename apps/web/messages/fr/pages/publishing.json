@@ -262,6 +262,7 @@
     "queueTitle": "Prochaines 24 heures"
   },
   "release": {
+    "openScheduledPost": "Ouvrir la publication planifiée",
     "actions": {
       "openDraft": "Ouvrir le brouillon",
       "openDraftOnPlatform": "Ouvrir le brouillon sur {platform}",

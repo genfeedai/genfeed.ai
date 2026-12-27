@@ -54,7 +54,8 @@ function isUnattendedRun(
   );
 }
 
-function readStoredBrandLimit(holder: unknown): BrandLimit | undefined {
+/** The brands stored on a run or a workflow version, undefined for no limit. */
+export function readStoredBrandLimit(holder: unknown): BrandLimit | undefined {
   const {
     [STORED_BRAND_LIMIT_KEY]: value,
     [STORED_SHARED_CHARACTERS_KEY]: sharedCharactersIn,

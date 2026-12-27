@@ -1061,8 +1061,10 @@ brand and organization switcher, from the top:
    of them is open. Customize sidebar, at its end, replaces 1 and 2 in place with
    every page: a round checkbox, its name and a drag handle, until Done.
 3. The body: the threads, under a header with Search, Filters and New thread as icons. The
-   assistant is the first row, then the threads by what they need, with idle ones
-   under Earlier. Snoozed and Resolved hold the bottom, closed, each a full-width
+   assistant stays above one scrolling list ordered by Needs you, Working, Ready
+   for review, then the rest. Each row names its own status. Filters also holds
+   Row size, either Large (default) or Compact, saved on this device.
+   Snoozed and Resolved hold the bottom, closed, each a full-width
    row with its count and chevron, while the rest scrolls.
 4. The foot: the account, with its avatar and name, then Settings. The account
    menu carries credits, the settings scopes, Connectors, the Mac app, Admin for

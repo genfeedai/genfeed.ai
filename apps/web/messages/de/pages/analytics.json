@@ -510,6 +510,8 @@
     "retry": "Erneut versuchen"
   },
   "winners": {
+    "rankingScope": "Die Suche umfasst die 50 besten Beiträge.",
+    "searchAllPosts": "Alle Beiträge durchsuchen",
     "allPosts": "Alle Beiträge",
     "columns": {
       "evidence": "Warum er gewonnen hat",

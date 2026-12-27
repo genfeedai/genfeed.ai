@@ -5,8 +5,7 @@ export type IntegrationProviderKey =
   | 'google_search_console'
   | 'linkedin'
   | 'meta_ads'
-  | 'twitter'
-  | 'unipile';
+  | 'twitter';
 
 export type IntegrationProviderAuthMode = 'api_key' | 'oauth1' | 'oauth2';
 

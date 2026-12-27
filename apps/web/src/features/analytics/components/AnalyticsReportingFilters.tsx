@@ -8,10 +8,12 @@ import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { AnalyticsService } from '@services/analytics/analytics.service';
+import { accountFilterOption } from '@ui/display/connected-account/account-filter-option';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { toAccountConnection } from '@/features/analytics/accounts/account-analytics-connection';
 import { buildAnalyticsPerformanceQuery } from '@/features/analytics/reporting-selection';
 
 /** The same URL-backed selection feeds totals, charts and destination rankings. */
@@ -20,6 +22,7 @@ export default function AnalyticsReportingFilters({
   onClear,
 }: Partial<Pick<FilterMenuProps, 'facets' | 'onClear'>> = {}) {
   const translate = useTranslations('pages.analytics.reporting');
+  const accountsT = useTranslations('pages.analytics.accounts');
   const { dateRange, filters, setFilter } = useAnalyticsContext();
   const { organizationId, brandId } = useCollectionScope();
   const { href } = useOrgUrl();
@@ -38,15 +41,24 @@ export default function AnalyticsReportingFilters({
       endDate,
     ],
     service: (token: string) => AnalyticsService.getInstance(token),
-    queryFn: (service) =>
-      service.getAccountAnalytics({
+    queryFn: async (service, signal) => {
+      const scope = {
         organizationId,
         brandId,
         startDate,
         endDate,
         limit: 100,
         status: 'all',
-      }),
+      };
+      const first = await service.getAccountAnalytics({ ...scope, page: 1 });
+      const rows = [...first.accounts];
+      for (let page = 2; page <= first.totalPages; page++) {
+        signal?.throwIfAborted();
+        const next = await service.getAccountAnalytics({ ...scope, page });
+        rows.push(...next.accounts);
+      }
+      return { ...first, accounts: rows };
+    },
   });
   const selectionQuery = buildAnalyticsPerformanceQuery({
     startDate,
@@ -112,6 +124,7 @@ export default function AnalyticsReportingFilters({
           },
           {
             key: 'credentialId',
+            searchPlaceholder: accountsT('searchAccounts'),
             label: translate('account'),
             selection: 'single',
             defaultValue: 'all',
@@ -131,10 +144,15 @@ export default function AnalyticsReportingFilters({
             },
             options: [
               { value: 'all', label: translate('allAccounts') },
-              ...identities.map((account) => ({
-                value: account.credentialId,
-                label: `${account.label || account.externalHandle || account.credentialId} · ${account.platform}`,
-              })),
+              ...identities.map((account) =>
+                accountFilterOption(
+                  {
+                    ...toAccountConnection(account),
+                    name: account.label || account.externalName,
+                  },
+                  account.credentialId,
+                ),
+              ),
               ...(filters.credentialId && !selectedAccount
                 ? [
                     {
@@ -155,6 +173,8 @@ export default function AnalyticsReportingFilters({
           account: filters.credentialId
             ? selectedAccount?.label ||
               selectedAccount?.externalHandle ||
+              selectedAccount?.externalName ||
+              selectedAccount?.platform ||
               translate('accountUnavailable')
             : translate('allAccounts'),
         })}

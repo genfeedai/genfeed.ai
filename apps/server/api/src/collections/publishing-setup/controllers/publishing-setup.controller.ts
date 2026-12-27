@@ -1,6 +1,7 @@
 import { PublishingSetupService } from '@api/collections/publishing-setup/services/publishing-setup.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -23,6 +24,7 @@ import { ApiTags } from '@nestjs/swagger';
 @AutoSwagger()
 @ApiTags('PublishingSetup')
 @OrganizationModule('publishing')
+@AssignedBrandsOnly('content')
 @Controller('publishing-setup')
 @UseGuards(RolesGuard)
 export class PublishingSetupController {

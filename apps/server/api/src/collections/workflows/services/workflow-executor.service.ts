@@ -38,7 +38,6 @@ import { WorkflowNodeContinuationService } from '@api/collections/workflows/serv
 import { WorkflowNodeGraphRunnerService } from '@api/collections/workflows/services/workflow-node-graph-runner.service';
 import { WorkflowNodeProgressTrackerService } from '@api/collections/workflows/services/workflow-node-progress-tracker.service';
 import {
-  buildRevokedWorkflowActorMessage,
   requireRecordedWorkflowActor,
   WorkflowActorMembershipVerifier,
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
@@ -343,15 +342,14 @@ export class WorkflowExecutorService {
       executionId,
       execution.userId,
     );
-    if (
-      !(await this.actorMembership.mayContinue(
-        event.organizationId,
-        actorUserId,
-        execution.result,
-      ))
-    ) {
+    const refusal = await this.actorMembership.findResumeRefusal(
+      execution,
+      event.organizationId,
+      actorUserId,
+    );
+    if (refusal) {
       return this.failUnavailablePinnedExecution({
-        errorMessage: buildRevokedWorkflowActorMessage(executionId),
+        errorMessage: refusal,
         executionId,
         organizationId: event.organizationId,
         startedAt: execution.startedAt ?? new Date(),

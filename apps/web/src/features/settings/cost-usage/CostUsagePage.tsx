@@ -2,8 +2,6 @@
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { formatCreditCost } from '@genfeedai/contracts/constants';
-import type { WorkflowCostReportExecution } from '@genfeedai/contracts/interfaces';
 import type {
   ICostReportBrandTotals,
   ICostReportEntry,
@@ -32,12 +30,13 @@ import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import AccountUsageCard from '@/features/settings/account-usage/AccountUsageCard';
+import { formatUsageCredits } from '@/features/settings/cost-usage/usage-credits.util';
 import {
-  buildUsageRowsCsv,
   usageDailySeries,
   usageModelLabel,
   usageSharePercent,
 } from '@/features/settings/cost-usage/usage-report.util';
+import WorkflowRunsTable from '@/features/settings/cost-usage/WorkflowRunsTable';
 
 const CostUsageChart = dynamic(
   () => import('./CostUsageChart').then((m) => m.CostUsageChart),
@@ -52,12 +51,7 @@ interface CostUsagePageProps {
   lockedBrandId?: string;
 }
 
-/** Usage is a measured amount: zero is `0 GEN`, never the "Free" price label. */
-function formatUsageCredits(value: number): string {
-  return value === 0 ? '0 GEN' : formatCreditCost(value, { unit: 'GEN' });
-}
-
-function downloadCsv(csv: string | ArrayBuffer, filename: string): void {
+function downloadCsv(csv: ArrayBuffer, filename: string): void {
   const url = window.URL.createObjectURL(
     new Blob([csv], { type: 'text/csv;charset=utf-8' }),
   );
@@ -88,7 +82,7 @@ export default function CostUsagePage({ lockedBrandId }: CostUsagePageProps) {
       ...(effectiveBrandId ? { brandId: effectiveBrandId } : {}),
     };
   }, [rangeDays, effectiveBrandId]);
-  const scope = `${organizationId}:${effectiveBrandId}:${rangeDays}`;
+  const scope = `${organizationId}:${effectiveBrandId}:${rangeDays}:${activeTab}`;
   const page = pageState.scope === scope ? pageState.page : 1;
   const getCostsService = useAuthedService(
     useCallback((token: string) => CostsService.getInstance(token), []),
@@ -111,8 +105,13 @@ export default function CostUsagePage({ lockedBrandId }: CostUsagePageProps) {
   });
   const workflowsQuery = useQuery({
     enabled: canLoad && activeTab === 'workflows',
-    queryKey: ['settings-workflow-costs', organizationId, reportQuery],
-    queryFn: async () => (await getCostsService()).getWorkflows(reportQuery),
+    queryKey: ['settings-workflow-runs', organizationId, reportQuery, page],
+    queryFn: async () =>
+      (await getCostsService()).getWorkflowRunsPage({
+        ...reportQuery,
+        limit: PAGE_SIZE,
+        skip: (page - 1) * PAGE_SIZE,
+      }),
   });
   const summary = summaryQuery.data;
   const daily = useMemo(
@@ -137,13 +136,9 @@ export default function CostUsagePage({ lockedBrandId }: CostUsagePageProps) {
     try {
       const service = await getCostsService();
       if (activeTab === 'workflows') {
-        const rows = await service.getWorkflows(reportQuery);
         downloadCsv(
-          buildUsageRowsCsv([
-            ['Execution', 'Credits used'],
-            ...rows.map((row) => [row.id, row.accounting?.actualCredits ?? '']),
-          ]),
-          'workflow-credits.csv',
+          await service.exportWorkflowRunsCsv(reportQuery),
+          'workflow-runs.csv',
         );
       } else {
         downloadCsv(
@@ -200,17 +195,6 @@ export default function CostUsagePage({ lockedBrandId }: CostUsagePageProps) {
           : `${usageSharePercent(row.creditsUsed, summary?.total.creditsUsed ?? 0)}%`,
     },
     { header: translate('tables.headers.generations'), key: 'generationCount' },
-  ];
-  const workflowColumns: TableColumn<WorkflowCostReportExecution>[] = [
-    { header: translate('workflowAccounting.execution'), key: 'id' },
-    {
-      header: translate('tables.headers.creditsUsed'),
-      key: 'actualCredits',
-      render: (row) =>
-        row.accounting?.actualCredits == null
-          ? translate('notRecorded')
-          : formatUsageCredits(row.accounting.actualCredits),
-    },
   ];
   const totalEntries = entriesQuery.data?.total ?? 0;
 
@@ -393,19 +377,14 @@ export default function CostUsagePage({ lockedBrandId }: CostUsagePageProps) {
           </>
         ) : null}
         {activeTab === 'workflows' ? (
-          <>
-            <AppTable
-              label={translate('workflowAccounting.title')}
-              columns={workflowColumns}
-              items={workflowsQuery.data ?? []}
-              isLoading={workflowsQuery.isLoading}
-              getRowKey={(row) => row.id}
-              emptyLabel={translate('workflowAccounting.empty')}
-            />
-            <Text size="xs" color="muted">
-              {translate('workflowAccounting.limit')}
-            </Text>
-          </>
+          <WorkflowRunsTable
+            isBrandShown={!lockedBrandId}
+            isLoading={workflowsQuery.isLoading}
+            onPageChange={(nextPage) => setPageState({ scope, page: nextPage })}
+            page={page}
+            pageSize={PAGE_SIZE}
+            runs={workflowsQuery.data}
+          />
         ) : null}
       </div>
     </Container>

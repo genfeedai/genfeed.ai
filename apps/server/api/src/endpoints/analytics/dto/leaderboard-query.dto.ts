@@ -12,6 +12,7 @@ import {
   IsDateString,
   IsEnum,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
@@ -333,6 +334,18 @@ export class AnalyticsExportQueryDto extends AnalyticsFilterQueryDto {
 }
 
 export class TopContentQueryDto extends AnalyticsDateRangeDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  page?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  search?: string;
+
   @IsOptional()
   @IsIn(['extension'])
   source?: 'extension';

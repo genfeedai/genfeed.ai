@@ -49,7 +49,7 @@ export default function LivestreamChatBotPage({
     manualTopic,
     promotionAngle,
     recentDeliveries,
-    restreamCredentials,
+    isUnbrandedBot,
     selectedPlatform,
     sendNowMessage,
     session,
@@ -89,7 +89,7 @@ export default function LivestreamChatBotPage({
           form={form}
           isConnectingRestream={isConnectingRestream}
           isSaving={isSaving || isLoading}
-          restreamCredentials={restreamCredentials}
+          allowManual={isUnbrandedBot}
           onConnectRestream={() => void handleConnectRestream()}
           onFormChange={(patch) =>
             setForm((current) => ({ ...current, ...patch }))
@@ -98,6 +98,7 @@ export default function LivestreamChatBotPage({
         />
 
         <LivestreamPlatformTargets
+          allowManual={isUnbrandedBot}
           form={form}
           onFormChange={(patch) =>
             setForm((current) => ({ ...current, ...patch }))

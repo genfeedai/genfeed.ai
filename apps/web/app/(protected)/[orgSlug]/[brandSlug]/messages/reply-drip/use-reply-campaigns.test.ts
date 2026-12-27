@@ -9,12 +9,18 @@ import { useReplyCampaigns } from './use-reply-campaigns';
 const mocks = vi.hoisted(() => ({
   brandId: 'brand-1',
   listCampaigns: vi.fn(),
-  listConversations: vi.fn(),
+  createCampaign: vi.fn(),
+  page: 1,
+  previewAudience: vi.fn(),
   transition: vi.fn(),
 }));
 
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
-  useBrand: () => ({ selectedBrand: { id: mocks.brandId } }),
+  useBrand: () => ({
+    brandId: mocks.brandId,
+    isReady: true,
+    organizationId: 'org-1',
+  }),
 }));
 
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
@@ -22,8 +28,9 @@ vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
     .useTestViewer,
 }));
 
-vi.mock('@genfeedai/contexts/user/brand-context/brand-context.helpers', () => ({
-  getBrandEntityId: (brand: { id: string } | null) => brand?.id ?? '',
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/org/brand/messages/reply-drip',
+  useSearchParams: () => new URLSearchParams({ page: String(mocks.page) }),
 }));
 
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
@@ -36,22 +43,19 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
 vi.mock('@services/social/reply-campaigns.service', () => ({
   SocialReplyCampaignsService: {
     getInstance: () => ({
-      listPage: () => mocks.listCampaigns(),
+      listPage: mocks.listCampaigns,
+      previewAudience: mocks.previewAudience,
+      createFromAudience: mocks.createCampaign,
       transition: mocks.transition,
     }),
   },
 }));
 
-vi.mock('@services/social/messages.service', () => ({
-  SocialMessagesService: {
-    getInstance: () => ({
-      listPage: () => mocks.listConversations(),
-    }),
-  },
-}));
+const choice = { platform: 'instagram', messageType: 'reply' } as const;
+const preview = { audienceToken: 'token', count: 500, total: 620 };
 
 function renderCampaigns(client = createTestQueryClient()) {
-  return renderHook(() => useReplyCampaigns(), {
+  return renderHook(() => useReplyCampaigns(choice), {
     wrapper: queryClientWrapper(client),
   });
 }
@@ -59,13 +63,12 @@ function renderCampaigns(client = createTestQueryClient()) {
 describe('useReplyCampaigns', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.page = 1;
     mocks.brandId = 'brand-1';
     mocks.listCampaigns.mockResolvedValue({
       items: [{ id: 'campaign-1', status: 'draft' }],
     });
-    mocks.listConversations.mockResolvedValue({
-      items: [{ id: 'conversation-1', platform: 'x' }],
-    });
+    mocks.previewAudience.mockResolvedValue(preview);
   });
 
   it('is loading on the very first render, before any effect has run', () => {
@@ -75,7 +78,7 @@ describe('useReplyCampaigns', () => {
 
     renderHook(
       () => {
-        const state = useReplyCampaigns();
+        const state = useReplyCampaigns(choice);
         firstRender.push({
           campaigns: state.campaigns,
           isLoading: state.isLoading,
@@ -96,9 +99,7 @@ describe('useReplyCampaigns', () => {
     expect(result.current.campaigns).toEqual([
       { id: 'campaign-1', status: 'draft' },
     ]);
-    expect(result.current.enrollableConversations).toEqual([
-      { id: 'conversation-1', platform: 'x' },
-    ]);
+    expect(result.current.audience).toEqual(preview);
   });
 
   it('paints the cached campaigns at once when Reply drip is reopened', async () => {
@@ -110,16 +111,14 @@ describe('useReplyCampaigns', () => {
     firstVisit.unmount();
 
     mocks.listCampaigns.mockReturnValue(new Promise(() => {}));
-    mocks.listConversations.mockReturnValue(new Promise(() => {}));
+    mocks.previewAudience.mockReturnValue(new Promise(() => {}));
     const { result } = renderCampaigns(client);
 
     expect(result.current.isLoading).toBe(false);
     expect(result.current.campaigns).toEqual([
       { id: 'campaign-1', status: 'draft' },
     ]);
-    expect(result.current.enrollableConversations).toEqual([
-      { id: 'conversation-1', platform: 'x' },
-    ]);
+    expect(result.current.audience).toEqual(preview);
   });
 
   it('never shows one brand campaigns under another brand', async () => {
@@ -132,12 +131,12 @@ describe('useReplyCampaigns', () => {
 
     mocks.brandId = 'brand-2';
     mocks.listCampaigns.mockReturnValue(new Promise(() => {}));
-    mocks.listConversations.mockReturnValue(new Promise(() => {}));
+    mocks.previewAudience.mockReturnValue(new Promise(() => {}));
     const { result } = renderCampaigns(client);
 
     expect(result.current.isLoading).toBe(true);
     expect(result.current.campaigns).toEqual([]);
-    expect(result.current.enrollableConversations).toEqual([]);
+    expect(result.current.audience).toBeUndefined();
   });
 
   it('keeps the campaigns without an error when a background refresh fails', async () => {
@@ -172,5 +171,41 @@ describe('useReplyCampaigns', () => {
         { id: 'campaign-1', status: 'paused' },
       ]),
     );
+  });
+
+  it('shows later campaigns with totals from the same page', async () => {
+    mocks.page = 2;
+    mocks.listCampaigns.mockImplementation(async ({ page }) => ({
+      items: [{ id: page === 2 ? 'older' : 'latest' }],
+      total: 51,
+      totalPages: 2,
+    }));
+    const { result } = renderCampaigns();
+    await waitFor(() => expect(result.current.campaigns[0]?.id).toBe('older'));
+    expect(result.current.totals).toEqual({ totalDocs: 51, totalPages: 2 });
+  });
+  it('refuses a stale confirmation and refreshes the count', async () => {
+    mocks.previewAudience.mockResolvedValue(preview);
+    mocks.createCampaign.mockRejectedValue({ status: 409 });
+    const { result } = renderCampaigns();
+    await waitFor(() => expect(result.current.audience?.count).toBe(500));
+    mocks.previewAudience.mockResolvedValue({
+      count: 125,
+      total: 125,
+      audienceToken: 'new',
+    });
+    await act(async () => {
+      expect(
+        await result.current.createCampaign({
+          ...choice,
+          name: 'Launch',
+          bodyTemplate: 'Hi',
+          audienceToken: 'token',
+          requestId: 'test',
+        }),
+      ).toBe(false);
+    });
+    await waitFor(() => expect(result.current.audience?.count).toBe(125));
+    expect(result.current.audienceChanged).toBe(true);
   });
 });

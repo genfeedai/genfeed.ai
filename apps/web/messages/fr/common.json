@@ -1,4 +1,18 @@
 {
+  "connectionPicker": {
+    "account": "Compte {platform}",
+    "adAccount": "Compte publicitaire",
+    "advanced": "Avancé",
+    "connect": "Connectez un compte {platform} dans les paramètres de la marque.",
+    "credential": "Identifiant de connexion {platform}",
+    "loading": "Chargement des comptes…",
+    "login": "Compte connecté",
+    "noAccounts": "Aucun compte publicitaire trouvé. Vérifiez la connexion ou utilisez le mode avancé.",
+    "noLogin": "Connectez un compte publicitaire pour cette marque.",
+    "none": "Aucun compte sélectionné",
+    "retry": "Réessayer de charger les comptes",
+    "saved": "Compte enregistré indisponible"
+  },
   "avatarScenes": {
     "change": "Changer de scène",
     "title": "Scènes de présentation",
@@ -1282,13 +1296,15 @@
     "actions": "Actions pour {title}",
     "empty": "Aucun fil actif",
     "filters": {
+      "rowSize": "Taille des lignes",
+      "large": "Grande",
+      "compact": "Compacte",
       "owner": "Propriétaire",
       "ownerAll": "Tous",
       "ownerMine": "Les miens",
       "ownerShared": "Partagés avec moi"
     },
     "groups": {
-      "earlier": "Plus tôt",
       "needsYou": "Besoin de vous",
       "readyForReview": "Prêts à relire",
       "resolved": "Résolus",
@@ -1313,7 +1329,6 @@
     "loadMoreResolved": "Charger plus de fils résolus",
     "loading": "Chargement des fils",
     "noMatches": "Aucun fil ne correspond.",
-    "nothingNeedsYou": "Rien ne nécessite votre attention.",
     "reopen": "Rouvrir",
     "resolve": "Résoudre",
     "resolved": "Résolu",
@@ -1383,6 +1398,9 @@
     "title": "Fils"
   },
   "contextSidebar": {
+    "copyStepId": "Copier l’identifiant de l’étape {name}",
+    "removedStep": "Cette étape ne fait plus partie du workflow",
+    "stepNumber": "Étape {number}",
     "close": "Fermer les détails",
     "collapse": "Réduire les détails",
     "drawerDescription": "Détails de l'élément sélectionné.",

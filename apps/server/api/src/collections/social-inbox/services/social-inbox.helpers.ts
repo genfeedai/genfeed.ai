@@ -284,7 +284,15 @@ export function getAvailability(params: {
 }
 
 export function readAvailability(
-  conversation: SocialConversationDocument,
+  conversation: Pick<
+    SocialConversationDocument,
+    | 'platform'
+    | 'conversationType'
+    | 'lastInboundAt'
+    | 'externalParentId'
+    | 'participantExternalId'
+    | 'availability'
+  >,
 ): SocialConversationAvailability {
   const stored = readRecord(conversation.availability);
   const derived = getAvailability(conversation);

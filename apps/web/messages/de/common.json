@@ -1,4 +1,18 @@
 {
+  "connectionPicker": {
+    "account": "{platform}-Konto",
+    "adAccount": "Werbekonto",
+    "advanced": "Erweitert",
+    "connect": "Verbinde ein {platform}-Konto in den Markeneinstellungen.",
+    "credential": "{platform}-Anmelde-ID",
+    "loading": "Konten werden geladen…",
+    "login": "Verbundenes Konto",
+    "noAccounts": "Keine Werbekonten gefunden. Prüfe die Verbindung oder nutze die erweiterten Optionen.",
+    "noLogin": "Verbinde ein Werbekonto für diese Marke.",
+    "none": "Kein Konto ausgewählt",
+    "retry": "Konten erneut laden",
+    "saved": "Gespeichertes Konto nicht verfügbar"
+  },
   "avatarScenes": {
     "change": "Szene wechseln",
     "title": "Szenen der Person",
@@ -1282,13 +1296,15 @@
     "actions": "Aktionen für {title}",
     "empty": "Keine aktiven Threads",
     "filters": {
+      "rowSize": "Zeilengröße",
+      "large": "Groß",
+      "compact": "Kompakt",
       "owner": "Inhaber",
       "ownerAll": "Alle",
       "ownerMine": "Meine",
       "ownerShared": "Mit mir geteilt"
     },
     "groups": {
-      "earlier": "Früher",
       "needsYou": "Braucht Sie",
       "readyForReview": "Bereit zur Prüfung",
       "resolved": "Erledigt",
@@ -1313,7 +1329,6 @@
     "loadMoreResolved": "Weitere erledigte laden",
     "loading": "Threads werden geladen",
     "noMatches": "Keine passenden Threads.",
-    "nothingNeedsYou": "Nichts braucht Sie.",
     "reopen": "Wieder öffnen",
     "resolve": "Erledigen",
     "resolved": "Erledigt",
@@ -1383,6 +1398,9 @@
     "title": "Threads"
   },
   "contextSidebar": {
+    "copyStepId": "Schritt-ID für {name} kopieren",
+    "removedStep": "Nicht mehr in diesem Workflow",
+    "stepNumber": "Schritt {number}",
     "close": "Details schließen",
     "collapse": "Details einklappen",
     "drawerDescription": "Details zum ausgewählten Element.",

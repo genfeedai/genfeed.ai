@@ -34,7 +34,6 @@ describe('platform.enum', () => {
         'SHOPIFY',
         'BEEHIIV',
         'BLUESKY',
-        'UNIPILE',
         'DEV_TO',
         'PRODUCT_HUNT',
         'HACKER_NEWS',
@@ -70,7 +69,6 @@ describe('platform.enum', () => {
       expect(Platform.GHOST).toBe('ghost');
       expect(Platform.SHOPIFY).toBe('shopify');
       expect(Platform.BEEHIIV).toBe('beehiiv');
-      expect(Platform.UNIPILE).toBe('unipile');
       expect(Platform.DEV_TO).toBe('devto');
       expect(Platform.PRODUCT_HUNT).toBe('product_hunt');
       expect(Platform.HACKER_NEWS).toBe('hacker_news');
