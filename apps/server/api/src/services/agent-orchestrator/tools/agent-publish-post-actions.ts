@@ -23,6 +23,7 @@ import {
   readCredentialId,
   toCanonicalChannelTarget,
 } from '@api/services/agent-orchestrator/tools/agent-publish-target.util';
+import { createAgentRelease } from '@api/services/agent-orchestrator/tools/agent-release-outcome.util';
 import {
   readAgentScheduleValidationError,
   SAFE_AGENT_SCHEDULE_ERROR,
@@ -214,52 +215,56 @@ export async function createProactiveAgentTextPost(
       ]),
     )
     .digest('hex');
-  const release = await deps.postGroupsService.create(
-    ctx.organizationId,
-    ctx.userId,
-    {
-      brandId,
-      baseContent: caption,
-      title: readOptionalString(params.title) ?? caption.slice(0, 100),
-      media: [],
-      idempotencyKey,
-      status: scheduledAt ? ReleaseStatus.SCHEDULED : ReleaseStatus.DRAFT,
-      ...(scheduledAt ? { scheduledDate: scheduledAt } : {}),
-      timezone: 'UTC',
-      targets: resolved.targets.map((target, order) =>
-        toCanonicalChannelTarget({
-          ...target,
-          order,
-          caption,
-          scheduledAt,
-          visibility,
-        }),
+  const outcome = await createAgentRelease({
+    create: () =>
+      deps.postGroupsService.create(
+        ctx.organizationId,
+        ctx.userId,
+        {
+          brandId,
+          baseContent: caption,
+          title: readOptionalString(params.title) ?? caption.slice(0, 100),
+          media: [],
+          idempotencyKey,
+          status: scheduledAt ? ReleaseStatus.SCHEDULED : ReleaseStatus.DRAFT,
+          ...(scheduledAt ? { scheduledDate: scheduledAt } : {}),
+          timezone: 'UTC',
+          targets: resolved.targets.map((target, order) =>
+            toCanonicalChannelTarget({
+              ...target,
+              order,
+              caption,
+              scheduledAt,
+              visibility,
+            }),
+          ),
+        },
+        idempotencyKey,
+        {
+          source: 'agent',
+          agentStrategyId: ctx.strategyId,
+          workflowExecutionId: ctx.runId,
+          agentThreadId: ctx.threadId,
+          agentContextSource: ctx.validatedScope?.source,
+          agentContextVersion: ctx.validatedScope?.contextVersion,
+        },
       ),
-    },
-    idempotencyKey,
-    {
-      source: 'agent',
-      agentStrategyId: ctx.strategyId,
-      workflowExecutionId: ctx.runId,
-      agentThreadId: ctx.threadId,
-      agentContextSource: ctx.validatedScope?.source,
-      agentContextVersion: ctx.validatedScope?.contextVersion,
-    },
-  );
-  if (ctx.proactiveTextDraftOnly && release.status !== ReleaseStatus.DRAFT) {
-    return {
-      success: false,
-      creditsUsed: 0,
-      error: 'The existing release is not an unscheduled draft.',
-    };
-  }
-  await deps.writePublishAudit({
-    brandId,
+    draftOnly: ctx.proactiveTextDraftOnly,
     channels: platforms,
-    ctx,
-    policy,
-    postGroupId: release.id,
+    publishNow:
+      !requiresApproval && !scheduledAt
+        ? (id) =>
+            deps.postGroupsService.publishNow(
+              ctx.organizationId,
+              ctx.userId,
+              id,
+            )
+        : undefined,
+    audit: (postGroupId, channels) =>
+      deps.writePublishAudit({ brandId, channels, ctx, policy, postGroupId }),
   });
+  if ('failure' in outcome) return outcome.failure;
+  const { release } = outcome;
   if (requiresApproval)
     await deps.turboRunService.createManualReviewTurboRun(
       {
@@ -277,12 +282,6 @@ export async function createProactiveAgentTextPost(
       ctx.userId,
       ctx.organizationId,
       `agent-review:${idempotencyKey}`,
-    );
-  else if (!scheduledAt)
-    await deps.postGroupsService.publishNow(
-      ctx.organizationId,
-      ctx.userId,
-      release.id,
     );
   return {
     creditsUsed: 0,
@@ -777,7 +776,6 @@ export async function finishConfirmedPublish(input: {
       ReturnType<typeof resolveAgentPublishMediaGate>
     >['cardData'];
   };
-  postGroupsService: PostGroupsService;
   postingSetId?: string;
   publishPolicy: {
     result: { mediaAssessmentReasons?: string[]; reason: string };
@@ -785,7 +783,6 @@ export async function finishConfirmedPublish(input: {
   release: IReleaseGroup;
   requiresApproval: boolean;
   scheduledAt: string | undefined;
-  shouldPublishNow: boolean;
 }): Promise<AgentToolResult> {
   const {
     autoPublishPolicy,
@@ -802,31 +799,9 @@ export async function finishConfirmedPublish(input: {
     release,
     requiresApproval,
     scheduledAt,
-    shouldPublishNow,
   } = input;
-  let canonicalRelease = release;
-  if (shouldPublishNow) {
-    try {
-      canonicalRelease = await input.postGroupsService.publishNow(
-        ctx.organizationId,
-        ctx.userId,
-        release.id,
-      );
-    } catch (error) {
-      return {
-        creditsUsed: 0,
-        error:
-          error instanceof Error
-            ? error.message
-            : 'The release could not be published.',
-        success: false,
-      };
-    }
-  }
-  const groupId = canonicalRelease.id;
-  const postIds = (canonicalRelease.targets ?? []).map((target) =>
-    String(target.id),
-  );
+  const groupId = release.id;
+  const postIds = (release.targets ?? []).map((target) => String(target.id));
   if (requiresApproval && ctx.isProactive) {
     if (!input.turboRunService || !ingredientBrandId) {
       throw new Error(
@@ -837,7 +812,7 @@ export async function finishConfirmedPublish(input: {
       {
         brandId: ingredientBrandId,
         agentStrategyId: ctx.strategyId,
-        items: (canonicalRelease.targets ?? []).map((target) => ({
+        items: (release.targets ?? []).map((target) => ({
           format: 'post',
           postId: String(target.id),
           platform: String(target.platform),

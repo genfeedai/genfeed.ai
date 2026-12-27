@@ -850,7 +850,7 @@ export class PostGroupsService {
         approvedIds,
       );
     }
-    reportScheduleRefusals(refused);
+    reportScheduleRefusals(refused, { release, approvedIds, mode });
   }
 
   async transitionGroupTargets(

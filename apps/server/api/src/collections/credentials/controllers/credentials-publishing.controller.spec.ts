@@ -9,12 +9,34 @@ import type { BrandRestrictedCaller } from '@api/helpers/utils/auth/api-key-bran
 import type { ChannelVideoService } from '@api/services/channel-video/channel-video.service';
 import { testId } from '@helpers/testing/test-id.helper';
 
+import { getMetadataStorage } from 'class-validator';
+
+const credentialDtos = import.meta.glob<Record<string, unknown>>(
+  '../dto/*.dto.ts',
+  { eager: true },
+);
+
 interface PostingTime {
   hour: number;
   minute: number;
 }
 
 describe('CredentialsPublishingController', () => {
+  it('no credential write contract accepts an automatic conversion override', () => {
+    const fields = Object.values(credentialDtos).flatMap((module) =>
+      Object.values(module).flatMap((dto) =>
+        typeof dto === 'function'
+          ? getMetadataStorage()
+              .getTargetValidationMetadatas(dto, '', false, false)
+              .map((field) => field.propertyName)
+          : [],
+      ),
+    );
+    expect(fields).toContain('brandId');
+    expect(fields).not.toContain('isAutoConvertEnabled');
+    expect(fields).not.toContain('isVideoAutoConvertEnabled');
+  });
+
   const organizationId = testId('org');
   const otherOrganizationId = testId('org', 2);
   const brandId = testId('brand');

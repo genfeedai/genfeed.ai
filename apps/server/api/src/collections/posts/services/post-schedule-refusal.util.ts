@@ -1,5 +1,9 @@
-import type { IChannelTargetError } from '@genfeedai/contracts/interfaces';
-import { HttpException } from '@nestjs/common';
+import { formatPlatformLabel } from '@genfeedai/contracts';
+import type {
+  IChannelTarget,
+  IChannelTargetError,
+} from '@genfeedai/contracts/interfaces';
+import { HttpException, InternalServerErrorException } from '@nestjs/common';
 
 export interface ScheduleRefusal {
   targetId: string;
@@ -56,14 +60,72 @@ export function scheduleRefusalError(error: unknown): IChannelTargetError {
   };
 }
 
+type Destination = Pick<IChannelTarget, 'id' | 'credentialId' | 'platform'>;
+interface ReleaseApproval {
+  release: { id: string; targets?: readonly Destination[] };
+  approvedIds: readonly string[];
+  mode: 'scheduled' | 'immediate';
+}
+
+const outcomeKey = Symbol('releaseApproval');
+interface ReleaseOutcome {
+  releaseId: string;
+  message: string;
+  approved: Destination[];
+}
+
+export function readReleaseOutcome(error: unknown): ReleaseOutcome | undefined {
+  return error instanceof Error
+    ? (error as Error & { [outcomeKey]?: ReleaseOutcome })[outcomeKey]
+    : undefined;
+}
+
+function describePartialApproval(
+  { release, approvedIds, mode }: ReleaseApproval,
+  refused: readonly { targetId: string; reason: string }[],
+): ReleaseOutcome | undefined {
+  const targets = release.targets ?? [];
+  const approved = targets.filter((t) => approvedIds.includes(t.id));
+  if (!approved.length) return;
+  const label = (target: Destination) => {
+    const channel = formatPlatformLabel(target.platform) ?? target.platform;
+    return targets.some(
+      (t) => t.id !== target.id && t.platform === target.platform,
+    )
+      ? `${channel} (${target.credentialId})`
+      : channel;
+  };
+  const stopped = refused.map(({ targetId, reason }) => {
+    const target = targets.find((t) => t.id === targetId);
+    return `${target ? label(target) : targetId} was refused. ${reason}`;
+  });
+  const state =
+    mode === 'scheduled' ? 'still scheduled' : 'queued for publishing';
+  const verb = approved.length === 1 ? 'is' : 'are';
+  const message = [
+    ...stopped,
+    `${approved.map(label).join(', ')} ${verb} ${state}. Do not send to ${approved.length === 1 ? 'that channel' : 'those channels'} again.`,
+  ].join(' ');
+  return { releaseId: release.id, message, approved };
+}
+
 /** Preserve typed holds and their HTTP status, including YouTube member approval. */
-export function reportScheduleRefusals(refusals: ScheduleRefusal[]): void {
+export function reportScheduleRefusals(
+  refusals: ScheduleRefusal[],
+  approval?: ReleaseApproval,
+): void {
   if (!refusals.length) return;
   const first = refusals[0].error;
   const refusedTargets = refusals.map(({ targetId, error }) => ({
     targetId,
     reason: scheduleRefusalError(error).message,
   }));
-  if (first instanceof Error) Object.assign(first, { refusedTargets });
-  throw first;
+  const outcome = approval && describePartialApproval(approval, refusedTargets);
+  const error =
+    first instanceof Error ? first : new InternalServerErrorException();
+  Object.assign(error, {
+    refusedTargets,
+    ...(outcome ? { message: outcome.message, [outcomeKey]: outcome } : {}),
+  });
+  throw error;
 }

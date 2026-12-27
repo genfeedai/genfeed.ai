@@ -69,6 +69,8 @@
     },
     "loadingLabel": "Beitrag wird geladen",
     "needsYou": {
+      "stoppedTitle": "Veröffentlichung auf {channel} gestoppt",
+      "openPost": "Beitrag öffnen",
       "failedAction": "Veröffentlichung wiederholen",
       "failedDescription": "Die Veröffentlichung dieses Beitrags ist fehlgeschlagen.",
       "failedTargetDescription": "Die Veröffentlichung auf {platform} ist fehlgeschlagen.",

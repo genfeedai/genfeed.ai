@@ -161,7 +161,12 @@ export interface PostLifecycleTransitionInput {
 export type PostLifecycleTransitionResult =
   | { kind: 'idempotent'; target: Post; alertCommit?: RecordingCommit }
   | { kind: 'stale' }
-  | { kind: 'transitioned'; target: Post; alertCommit?: RecordingCommit };
+  | {
+      kind: 'transitioned';
+      target: Post;
+      transitionId?: string;
+      alertCommit?: RecordingCommit;
+    };
 
 export type PostLifecycleTransaction = Prisma.TransactionClient;
 
@@ -217,7 +222,12 @@ export class PostLifecycleService {
     const alert = await this.recorder.recordInTransaction(
       transaction,
       createPublishFailedActivity(result.target, input.error.message, {
-        isRefusal: true,
+        // A replay cannot transition the same scheduled row twice. Rescheduling
+        // produces a new transition even for the same date and failure.
+        attemptId:
+          result.kind === 'transitioned'
+            ? result.transitionId
+            : input.error.failedAt,
       }),
     );
     return { ...result, alertCommit: alert.commit };
@@ -392,7 +402,7 @@ export class PostLifecycleService {
     }
 
     // Audit history only: the key raises no alert, so nothing runs after commit.
-    await recordActivityInTransaction(transaction, {
+    const { activity } = await recordActivityInTransaction(transaction, {
       brandId: target.brandId,
       data: {
         actorId: input.actorId ?? null,
@@ -418,7 +428,11 @@ export class PostLifecycleService {
     if (!persisted) {
       throw new PostLifecycleTargetNotFoundException(input.postId);
     }
-    return { kind: 'transitioned', target: persisted };
+    return {
+      kind: 'transitioned',
+      target: persisted,
+      ...(input.error ? { transitionId: activity.id } : {}),
+    };
   }
 
   /**

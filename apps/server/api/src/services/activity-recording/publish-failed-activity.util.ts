@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import type {
   ActivityPostSubject,
   RecordActivityInput,
@@ -36,7 +35,7 @@ export function describePostForAlert(
 export function createPublishFailedActivity(
   post: ActivityPostSubject,
   reason: string,
-  options?: { isRefusal: boolean },
+  options?: { attemptId: string | null | undefined },
 ): RecordActivityInput {
   const channel = formatPlatformLabel(post.platform) ?? 'its channel';
   const date = post.scheduledDate ? new Date(post.scheduledDate) : null;
@@ -73,9 +72,9 @@ export function createPublishFailedActivity(
   };
   return {
     alert: {
-      ...(options?.isRefusal
+      ...(options?.attemptId
         ? {
-            deduplicationKey: `post-refused/${post.organizationId}/${post.id}/${createHash('sha256').update(reason).digest('hex')}`,
+            deduplicationKey: `post-refused/${post.organizationId}/${post.id}/${options.attemptId}`,
           }
         : {}),
       payload,

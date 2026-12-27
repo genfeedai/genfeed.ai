@@ -226,7 +226,7 @@ export class ChannelVideoCompletionService {
     try {
       await this.activityRecorder.record(
         createPublishFailedActivity(result.target, message, {
-          isRefusal: true,
+          attemptId: result.transitionId,
         }),
       );
     } catch (error: unknown) {

@@ -46,19 +46,19 @@ describe('createPublishFailedActivity', () => {
     });
   });
 
-  it('deduplicates automatic refusals by post and reason, including across retries', () => {
+  it('deduplicates replays but alerts again for a new attempt at the same time', () => {
     const post = {
       id: 'p1',
       organizationId: 'org',
       userId: 'owner',
       scheduledDate: new Date('2027-01-03T10:00:00Z'),
     };
-    const key = (reason: string) =>
-      createPublishFailedActivity(post, reason, { isRefusal: true }).alert
+    const key = (reason: string, attemptId = 'pause-1') =>
+      createPublishFailedActivity(post, reason, { attemptId }).alert
         ?.deduplicationKey;
     expect(key('Needs review')).toBeTruthy();
     expect(key('Needs review')).toBe(key('Needs review'));
-    expect(key('Needs review')).not.toBe(key('Too long'));
+    expect(key('Needs review')).not.toBe(key('Needs review', 'pause-2'));
   });
 
   it('shortens a long post and a long reason in the failure email', () => {
