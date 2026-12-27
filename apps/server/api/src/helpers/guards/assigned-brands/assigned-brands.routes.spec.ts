@@ -19,6 +19,9 @@ import { UsersNotificationInboxController } from '@api/collections/users/control
 import { UsersNotificationPreferencesController } from '@api/collections/users/controllers/users-notification-preferences.controller';
 import { UsersRelationshipsController } from '@api/collections/users/controllers/users-relationships.controller';
 import { OnboardingController } from '@api/endpoints/onboarding/onboarding.controller';
+import { AgentBrandContextController } from '@api/services/agent-orchestrator/agent-brand-context.controller';
+import { AgentPublishApprovalController } from '@api/services/agent-orchestrator/agent-publish-approval.controller';
+import { AgentStudioHandoffController } from '@api/services/agent-orchestrator/agent-studio-handoff.controller';
 /**
  * The controllers that hold a member to their assigned brands (#14151). Each
  * case runs the real guard against the real handler's metadata. Report and
@@ -461,6 +464,10 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [SourcePostsController, 'findOne'],
   [SourcePostsController, 'createDraft'],
   [SourcePostsController, 'saveAsPost'],
+  [AgentPublishApprovalController, 'readPublishApproval'],
+  [AgentStudioHandoffController, 'create'],
+  [AgentStudioHandoffController, 'consume'],
+  [AgentBrandContextController, 'getSnapshot'],
   [TrendsController, 'getTrends'],
   [TrendsController, 'getTrendIdeas'],
   [TrendsController, 'refreshTrends'],

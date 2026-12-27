@@ -8,6 +8,7 @@ import type {
   AgentArtifactRecordKind,
   AgentArtifactReference,
 } from '@genfeedai/contracts/interfaces';
+import { getBrandLimit } from '@libs/prisma/brand-limit.context';
 import {
   ConflictException,
   ForbiddenException,
@@ -572,6 +573,106 @@ describe('AgentArtifactReferenceService', () => {
     expect(JSON.stringify(logger.log.mock.calls)).not.toMatch(
       /brandId|messageId|ingredient-1|Copied presentation text/,
     );
+  });
+
+  describe('for a reader held to some brands', () => {
+    const lostBrandId = 'brand-lost';
+    const recordBrands: Record<string, string> = {
+      'post-kept': brandId,
+      'post-lost': lostBrandId,
+    };
+    let messageLimits: Array<readonly string[] | undefined>;
+
+    beforeEach(() => {
+      messageLimits = [];
+      // The database client hides rows outside the limit in force.
+      prisma.post.findFirst.mockImplementation(
+        async ({ where }: { where: { id: string } }) => {
+          const recordBrandId = recordBrands[where.id];
+          const limit = getBrandLimit();
+          if (!recordBrandId || (limit && !limit.includes(recordBrandId))) {
+            return null;
+          }
+          return {
+            brandId: recordBrandId,
+            description: `Text of ${where.id}`,
+            id: where.id,
+            ingredients: [],
+            organizationId: orgId,
+          };
+        },
+      );
+      prisma.agentMessage.updateMany.mockImplementation(async () => {
+        messageLimits.push(getBrandLimit());
+        return { count: 1 };
+      });
+    });
+
+    function storeMessage(message: Record<string, unknown>) {
+      prisma.agentMessage.findFirst.mockImplementation(async () => {
+        messageLimits.push(getBrandLimit());
+        return {
+          artifactReferences: [],
+          id: 'message-1',
+          isLegacyArtifactReferenceEligible: false,
+          legacyArtifactReferenceReadCount: 0,
+          metadata: {},
+          ...message,
+        };
+      });
+    }
+
+    async function readIds(brandIds?: string[]) {
+      const resolved = await service.resolveMessageReferences({
+        ...(brandIds ? { contentLimit: { brandIds } } : {}),
+        messageId: 'message-1',
+        readContext: { organizationId: orgId },
+      });
+      return resolved.map((item) => item.reference.recordId);
+    }
+
+    it.each([
+      [
+        'typed references',
+        {
+          artifactReferences: [
+            reference('post', 'post-kept'),
+            { ...reference('post', 'post-lost'), brandId: lostBrandId },
+          ],
+        },
+      ],
+      [
+        'legacy references',
+        {
+          isLegacyArtifactReferenceEligible: true,
+          metadata: {
+            uiActions: [{ contentId: 'post-kept' }, { contentId: 'post-lost' }],
+          },
+        },
+      ],
+    ])('leaves out records of a brand they lost: %s', async (kind, message) => {
+      if (kind === 'legacy references') {
+        // A legacy id is looked up as an ingredient.
+        prisma.ingredient.findFirst.mockImplementation(
+          prisma.post.findFirst.getMockImplementation(),
+        );
+      }
+      storeMessage(message);
+
+      await expect(readIds()).resolves.toEqual(['post-kept', 'post-lost']);
+      await expect(readIds([brandId])).resolves.toEqual(['post-kept']);
+      // The message is the reader's own, so it is read without the limit.
+      expect(messageLimits.every((limit) => limit === undefined)).toBe(true);
+    });
+
+    it('still reports a missing record to a reader who sees every brand', async () => {
+      storeMessage({ artifactReferences: [reference('post', 'post-gone')] });
+
+      await expect(readIds()).rejects.toMatchObject({
+        status: HttpStatus.NOT_FOUND,
+      });
+      await expect(readIds([brandId])).resolves.toEqual([]);
+    });
   });
 
   it('stops legacy compatibility after the bounded read limit', async () => {

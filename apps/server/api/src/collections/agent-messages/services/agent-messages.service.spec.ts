@@ -259,6 +259,29 @@ describe('AgentMessagesService', () => {
     });
   });
 
+  it('resolves no linked record for a reader without a brand', async () => {
+    agentMessage.findFirst.mockResolvedValue({
+      brandId: 'brand-1',
+      id: 'message-1',
+    });
+    artifactReferenceService.resolveMessageReferences.mockResolvedValue([
+      { source: 'canonical' },
+    ]);
+    const resolve = (brandIds: string[]) =>
+      service.resolveMessageArtifactReferences(
+        'thread-1',
+        'message-1',
+        'org-1',
+        undefined,
+        { contentLimit: { brandIds } },
+      );
+
+    await expect(resolve([])).resolves.toEqual([]);
+    await expect(resolve(['brand-1'])).resolves.toEqual([
+      { source: 'canonical' },
+    ]);
+  });
+
   it('upgrades allowlisted structured output ids to authorized references on write', async () => {
     artifactReferenceService.resolveReferencesFromMetadata.mockResolvedValue([
       {
