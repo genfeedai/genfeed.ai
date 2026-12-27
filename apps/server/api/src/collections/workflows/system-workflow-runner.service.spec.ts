@@ -675,6 +675,7 @@ function chain(
       inputVariables: [...keys].map((key) => ({
         key,
         label: key,
+        required: false,
         type: 'json',
       })),
       nodes,
