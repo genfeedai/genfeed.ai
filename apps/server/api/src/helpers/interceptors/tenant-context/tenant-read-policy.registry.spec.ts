@@ -278,7 +278,6 @@ const observedTemplates = [
   '/v1/services/meta-ads/creatives',
   '/v1/services/meta-ads/top-performers',
   '/v1/skills/{slug}',
-  '/v1/sync/status',
   '/v1/tags/library',
   '/v1/tasks/by-identifier/{identifier}',
   '/v1/tasks/inbox/read-state',
