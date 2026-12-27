@@ -1,6 +1,6 @@
 {
   "actions": {
-    "exportCsv": "Export credits",
+    "exportCsv": "Export",
     "refresh": "Refresh"
   },
   "errors": {
@@ -22,7 +22,7 @@
     }
   },
   "notifications": {
-    "exported": "Credit report exported"
+    "exported": "Report exported"
   },
   "title": "Usage",
   "tabs": {
@@ -60,10 +60,27 @@
       "creditNotice": "Credit charges are recorded separately. “Not recorded” means a generation has no linked credit amount. Exports include up to 10,000 entries."
     }
   },
-  "workflowAccounting": {
-    "execution": "Execution",
-    "title": "Workflow usage",
-    "empty": "No workflows in this period",
-    "limit": "Latest 100 workflows in this period. These totals are a separate view of usage; do not add them to generation totals."
+  "runs": {
+    "title": "Workflow runs",
+    "empty": "No workflow runs in this period",
+    "unavailableWorkflow": "Workflow unavailable",
+    "noBrand": "No brand",
+    "creditsPending": "Not final yet",
+    "creditsSoFar": "{amount} so far",
+    "headers": {
+      "workflow": "Workflow",
+      "startedBy": "Started by",
+      "status": "Status",
+      "credits": "Credits"
+    },
+    "startedBy": {
+      "agent": "Agent",
+      "api": "API",
+      "event": "Event",
+      "member": "Team member",
+      "schedule": "Schedule",
+      "system": "Genfeed"
+    },
+    "notice": "Automatic background runs that cost nothing are not listed. “So far” means more credits may still be charged or part of the record is missing. “Not recorded” means we have no credit record for the run. Exports include the newest 5,000 runs in the period."
   }
 }
