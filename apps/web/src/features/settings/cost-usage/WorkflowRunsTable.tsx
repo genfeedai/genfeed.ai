@@ -86,13 +86,8 @@ export default function WorkflowRunsTable({
 
   // On a phone the wide columns fold under the workflow's name, and the
   // credits under the status, so nothing needs sideways scrolling.
+  // The first column carries the row's link, so it is one a phone shows.
   const columns: TableColumn<ICostReportWorkflowRun>[] = [
-    {
-      className: WIDE_COLUMN,
-      header: translate('tables.headers.when'),
-      key: 'createdAt',
-      render: (run) => <TableDateCell value={run.createdAt} />,
-    },
     {
       className: 'md:min-w-44',
       header: translate('runs.headers.workflow'),
@@ -109,6 +104,12 @@ export default function WorkflowRunsTable({
           ]}
         />
       ),
+    },
+    {
+      className: WIDE_COLUMN,
+      header: translate('tables.headers.when'),
+      key: 'createdAt',
+      render: (run) => <TableDateCell value={run.createdAt} />,
     },
     ...(isBrandShown
       ? [
