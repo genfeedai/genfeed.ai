@@ -231,20 +231,13 @@ export class ModelRegistrationService {
     const rows = await this.listEnabledModelRows(organizationId, [
       ModelCategory.TEXT,
     ]);
-    return rows.filter(canWriteText).map(({ key, label }) => ({ key, label }));
+    return rows.map(({ key, label }) => ({ key, label }));
   }
 
   private async listEnabledModelRows(
     organizationId: string,
     categories: readonly string[],
-  ): Promise<
-    Array<{
-      capabilities: string[];
-      category: string;
-      key: string;
-      label: string;
-    }>
-  > {
+  ): Promise<Array<{ category: string; key: string; label: string }>> {
     const enabledModelIds =
       await this.orgSettingsService.resolveEnabledModelIds(organizationId);
     if (enabledModelIds.length === 0) {
@@ -284,7 +277,8 @@ export class ModelRegistrationService {
     const models: Array<{ category: string; key: string; label: string }> = [];
     for (const row of rows) {
       const key = row.key.trim();
-      if (!key) {
+      // Image readers share the text category and cannot write.
+      if (!key || (row.category === ModelCategory.TEXT && !canWriteText(row))) {
         continue;
       }
       models.push({

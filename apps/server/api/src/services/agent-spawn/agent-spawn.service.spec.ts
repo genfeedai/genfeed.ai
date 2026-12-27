@@ -126,6 +126,7 @@ describe('AgentSpawnService', () => {
           `${base}\n[brand:${context.brandName}]`,
       } as unknown as AgentContextAssemblyService,
       {
+        findNonWritingModelKeys: async () => new Set<string>(),
         getDefaultModelKey: async () => DEFAULT_AGENT_CHAT_MODEL_KEY,
         getMaximumRoundCredits: async () => 3,
       } as unknown as AgentChatModelRegistryService,
