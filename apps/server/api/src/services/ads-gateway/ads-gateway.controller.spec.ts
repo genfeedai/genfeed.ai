@@ -18,6 +18,7 @@ vi.mock('@libs/utils/caller/caller.util', () => ({
 
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { AdsGatewayController } from '@api/services/ads-gateway/ads-gateway.controller';
 import { AdsGatewayService } from '@api/services/ads-gateway/ads-gateway.service';
@@ -33,11 +34,7 @@ import {
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
-import {
-  BadRequestException,
-  NotImplementedException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { BadRequestException, NotImplementedException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 const FIXED_NOW = new Date('2026-08-19T12:00:00.000Z');
@@ -315,15 +312,15 @@ describe('AdsGatewayController', () => {
       },
     );
 
-    it('should throw UnauthorizedException when credential not found', async () => {
+    it('should throw NotFoundException when credential not found', async () => {
       credentialsService.findOne.mockResolvedValue(null);
 
       await expect(
         controller.getAdAccounts(mockUser, 'meta', validCredentialId),
-      ).rejects.toThrow(UnauthorizedException);
+      ).rejects.toThrow(NotFoundException);
     });
 
-    it('should throw UnauthorizedException when credential has no accessToken', async () => {
+    it('should throw NotFoundException when credential has no accessToken', async () => {
       credentialsService.findOne.mockResolvedValue({ accessToken: null });
 
       await expect(
@@ -333,7 +330,7 @@ describe('AdsGatewayController', () => {
           validCredentialId,
           validAdAccountId,
         ),
-      ).rejects.toThrow(UnauthorizedException);
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('decrypts the stored access token before passing it to the adapter', async () => {
@@ -373,7 +370,7 @@ describe('AdsGatewayController', () => {
 
       await expect(
         controller.getAdAccounts(mockUser, 'x', validCredentialId),
-      ).rejects.toThrow(UnauthorizedException);
+      ).rejects.toThrow(NotFoundException);
       expect(mockAdapter.getAdAccounts).not.toHaveBeenCalled();
     });
   });

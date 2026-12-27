@@ -106,8 +106,7 @@
     "slugPlaceholder": "slug-de-la-marque"
   },
   "characterMentions": {
-    "empty": "Aucun personnage trouvé",
-    "sharedBadge": "Partagé · {brand} · {count, plural, one {# marque} other {# marques}}"
+    "empty": "Aucun personnage trouvé"
   },
   "outreachSequence": {
     "defaultLabel": "Séquence de prospection",
