@@ -110,7 +110,7 @@
     },
     {
       "path": "micro-drama-season/workflow.json",
-      "sha256": "ee2de84d4a8f633b16686a987a3acb3c0ca4b8e55aa49c86e0deddaca2581daf"
+      "sha256": "0ad74b2fd9bbda10c006f369083ec03d95f0bae6aa43ce4b3448552d2eff2f94"
     },
     {
       "path": "model-comparison/workflow.json",
@@ -254,7 +254,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "ccc8961785477efe0034e86f3176648f528f1fb2",
-  "sourceCommittedAt": "2026-12-25T22:30:36.000Z",
+  "sourceCommit": "3e57b1f673edcb60216d0c32139a664e8d97a9a1",
+  "sourceCommittedAt": "2026-12-27T12:02:54.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }
