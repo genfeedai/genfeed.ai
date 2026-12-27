@@ -1,6 +1,9 @@
 import type { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
 import { resolveFailedGraphNode } from '@api/collections/workflows/utils/workflow-graph-run-result.util';
-import { isRetryableWorkflowErrorMessage } from '@api/collections/workflows/utils/workflow-retryable-error.util';
+import {
+  isCreditShortfallMessage,
+  isRetryableWorkflowErrorMessage,
+} from '@api/collections/workflows/utils/workflow-retryable-error.util';
 import { getActionDefinition } from '@genfeedai/actions';
 import {
   type ExecutableEdge,
@@ -63,6 +66,9 @@ export interface WorkflowNodeContinuationLookup {
  * - Provider-callback nodes stay terminal if any `WorkflowNodeContinuation` row
  *   exists for `(executionId, nodeId)` (provider already accepted or received
  *   an ambiguous submission), or if continuation lookup is unavailable.
+ * - A step refused for lack of credits reopens only when a person resumes the
+ *   run, and only as a provider-callback node: those take their hold before the
+ *   continuation row, while a synchronous step may act before it charges.
  * - Synchronous and unknown/unclassified actions fail closed unless explicitly
  *   listed in `SAFE_RETRYABLE_SYNCHRONOUS_ACTION_IDS`.
  */
@@ -72,6 +78,7 @@ export const reopenRetryableFailedNodes = traced(
     completedNodes: ReadonlySet<string>;
     edges: readonly ExecutableEdge[];
     executionId: string;
+    isResumedByPerson: boolean;
     nodeContinuationService?: WorkflowNodeContinuationLookup;
     nodeResults: Map<string, NodeExecutionResult>;
     nodes: readonly ExecutableNode[];
@@ -82,7 +89,10 @@ export const reopenRetryableFailedNodes = traced(
     for (const [nodeId, result] of [...input.nodeResults.entries()]) {
       if (result.status !== 'failed') continue;
       if (result.creditsUsed > 0) continue;
-      if (!isRetryableWorkflowErrorMessage(result.error ?? '')) continue;
+      const error = result.error ?? '';
+      const isTopUpRetry =
+        input.isResumedByPerson && isCreditShortfallMessage(error);
+      if (!isTopUpRetry && !isRetryableWorkflowErrorMessage(error)) continue;
       if (
         hasCompletedFailureBranchTarget(
           nodeId,
@@ -114,7 +124,10 @@ export const reopenRetryableFailedNodes = traced(
             organizationId: input.organizationId,
           });
         if (hasContinuation) continue;
-      } else if (!SAFE_RETRYABLE_SYNCHRONOUS_ACTION_IDS.has(actionId)) {
+      } else if (
+        isTopUpRetry ||
+        !SAFE_RETRYABLE_SYNCHRONOUS_ACTION_IDS.has(actionId)
+      ) {
         // Fail closed for all synchronous actions not explicitly proven safe
         // to repeat (including publish, TTS, messaging, DB inserts, unknown).
         continue;
