@@ -30,7 +30,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   // keep: Scheduling a drop issues findNextSlot and update per release, and cancel never issues a hard delete; those calls are the behaviour.
   'apps/web/src/features/posts/board/release-board.test.tsx',
   'apps/web/src/features/studio/playground/hooks/useStudioPendingPreviews.test.ts',
-  'apps/web/src/features/studio/playground/hooks/useStudioPlaygroundAssetActions.test.ts',
   'apps/web/src/features/studio/playground/hooks/useStudioPlaygroundDraft.test.ts',
   'apps/web/src/features/studio/storyboard/components/StoryboardLongFormBoard.test.tsx',
   // keep: The modal requests nothing while closed and queries the videos service for the brand when opened; the requests are the behaviour.
@@ -67,8 +66,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/bots/services/bots-livestream-delivery.service.spec.ts',
   'apps/server/api/src/collections/brands/services/brand-from-url.service.spec.ts',
   'apps/server/api/src/collections/brands/services/brand-lifecycle.service.spec.ts',
-  // convert: The patches and links that reach persistence, scoped to the brand and organization, belong in a real-database test; target: brand-persistence.service.postgres.spec.ts.
-  'apps/server/api/src/collections/brands/services/brand-persistence.service.spec.ts',
   'apps/server/api/src/collections/brands/services/brand-relocation.service.spec.ts',
   'apps/server/api/src/collections/campaigns/services/campaign-planning.service.spec.ts',
   'apps/server/api/src/collections/clipper-projects/clipper-projects.service.spec.ts',
@@ -200,8 +197,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/services/uploads/presigned-upload.service.spec.ts',
   'apps/server/api/src/services/video-completion/video-completion.service.spec.ts',
   'apps/server/api/src/shared/services/base/base.service.spec.ts',
-  // convert: The documents written for a generation, with their canonical ownership ids and the soft delete on failure, are persistence, so they need a real-database test; target: shared.service.postgres.spec.ts.
-  'apps/server/api/src/shared/services/shared/shared.service.spec.ts',
   'apps/server/discord/src/services/__tests__/discord-bot-manager.service.spec.ts',
   'apps/server/discord/src/services/discord-bot-manager.commands.spec.ts',
   'apps/server/files/src/processors/video.processor.spec.ts',
