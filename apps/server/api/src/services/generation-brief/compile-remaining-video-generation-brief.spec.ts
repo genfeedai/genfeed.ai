@@ -1592,6 +1592,36 @@ describe('compileRemainingVideoGenerationBrief', () => {
     expect(result.dispatch).toMatchObject({ resolution: '480p' });
   });
 
+  it.each([
+    [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH, '720p', '1080p'],
+    [MODEL_KEYS.REPLICATE_MINIMAX_H3_HIGHSPEED, '768p', '2K'],
+  ])(
+    'accepts the one size %s makes, sends no resolution, and refuses another',
+    (modelKey, ownSize, otherSize) => {
+      const compile = (resolution: string) =>
+        compileRemainingVideoGenerationBrief({
+          brief: videoGenerationBriefSchema.parse({
+            constraints: [],
+            fidelityMode: 'guided',
+            intent: { objective: 'a street' },
+            mediaKind: 'video',
+            output: { aspectRatio: '16:9', durationSeconds: 5, resolution },
+            references: [],
+            version: 1,
+          }),
+          family: familyFor(modelKey),
+          modelKey,
+        });
+
+      const { dispatch } = compile(ownSize);
+      expect(dispatch.duration).toBe(5);
+      expect(dispatch).not.toHaveProperty('resolution');
+      expect(() => compile(otherSize)).toThrow(
+        `does not support resolution "${otherSize}"`,
+      );
+    },
+  );
+
   it('rejects an unsupported Cinema Studio resolution instead of dropping it', () => {
     const brief = videoGenerationBriefSchema.parse({
       constraints: [],
