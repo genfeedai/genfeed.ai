@@ -1231,6 +1231,65 @@ describe('SocialInboxService', () => {
       ]);
     });
 
+    it('tells only the people of its brand about work on a thread', async () => {
+      const context = createContext();
+      const { conversationId } = await context.service.ingestInboundMessage({
+        body: 'Inbound',
+        brandId: 'brand-2',
+        conversationType: 'comment',
+        externalConversationId: 'thread-brand-2',
+        externalMessageId: 'comment-brand-2',
+        externalParentId: 'comment-brand-2',
+        organizationId: 'org-1',
+        platform: 'youtube',
+        sourceContentUrl: 'https://youtube.com/watch?v=video-1',
+      });
+      const draft = (text: string) =>
+        context.service.createDraft(scope, conversationId, { text });
+      const { emit } = context.notificationsPublisher;
+      /** What each step told people, without repeats. */
+      const heardAfter = async (step: () => Promise<unknown>) => {
+        emit.mockClear();
+        await step();
+        return [
+          ...new Set(
+            emit.mock.calls.map(([, event, audience]) =>
+              JSON.stringify([event.kind, event.conversationId, audience]),
+            ),
+          ),
+        ];
+      };
+      const toBrand = (kind: string) =>
+        JSON.stringify([
+          kind,
+          conversationId,
+          { brandId: 'brand-2', organizationId: 'org-1' },
+        ]);
+
+      const approved = await draft('Approve me');
+      const rejected = await draft('Reject me');
+      expect(await heardAfter(() => draft('Another'))).toEqual([
+        toBrand('message-created'),
+      ]);
+      expect(
+        await heardAfter(() =>
+          context.service.approveDraft(scope, conversationId, approved.id),
+        ),
+      ).toContain(toBrand('message-updated'));
+      expect(
+        await heardAfter(() =>
+          context.service.rejectDraft(scope, conversationId, rejected.id),
+        ),
+      ).toEqual([toBrand('message-updated')]);
+      expect(
+        await heardAfter(() =>
+          context.service.updateConversation(scope, conversationId, {
+            tags: ['vip'],
+          }),
+        ),
+      ).toEqual([toBrand('conversation-updated')]);
+    });
+
     it('marks every unread thread read, past ten thousand of them', async () => {
       const context = createContext();
       await seedThread(context.service, { brandId: 'brand-1', id: 'bulk' });
