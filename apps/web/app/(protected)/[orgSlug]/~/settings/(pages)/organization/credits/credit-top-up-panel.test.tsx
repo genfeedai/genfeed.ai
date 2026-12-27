@@ -9,19 +9,23 @@ vi.mock('next-intl', async () => {
 });
 
 describe('CreditTopUpPanel', () => {
-  it('names each credit pack with what it buys', () => {
+  it('shows each amount as a price, never as a number of credits', () => {
     render(<CreditTopUpPanel isStartingCheckout={false} onSubmit={vi.fn()} />);
 
     for (const pack of PAYG_CREDIT_PACKS) {
       expect(
-        screen.getByRole('radio', {
-          name: `${pack.label}, ${pack.credits.toLocaleString('en-US')} credits`,
-        }),
+        screen.getByRole('radio', { name: pack.label }),
       ).toBeInTheDocument();
     }
     expect(
       screen.getByRole('radio', { name: 'Custom credit amount' }),
     ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('radio', { name: '$50' }));
+
+    expect(screen.getByText('One-time payment of $50')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add $50' })).toBeEnabled();
+    expect(screen.queryByText(/\d credits/)).not.toBeInTheDocument();
   });
 
   describe('custom amount', () => {
@@ -37,28 +41,37 @@ describe('CreditTopUpPanel', () => {
       );
     }
 
-    it('shows the allowed range on the Custom tile and no field until it is picked', () => {
+    it('shows the field and its allowed range only once Custom is picked', () => {
       render(
         <CreditTopUpPanel isStartingCheckout={false} onSubmit={vi.fn()} />,
       );
 
-      expect(screen.getByText('$10 to $10,000')).toBeInTheDocument();
       expect(screen.queryByLabelText('Custom amount')).not.toBeInTheDocument();
+
+      fireEvent.click(
+        screen.getByRole('radio', { name: 'Custom credit amount' }),
+      );
+
+      expect(
+        screen.getByText('Whole dollars from $10 to $10,000.'),
+      ).toBeVisible();
     });
 
-    it('shows the credits for a valid amount inside the field and in the summary', () => {
+    it('shows the price for a valid amount in the summary and on the button', () => {
       renderCustom();
       fireEvent.change(amountField(), { target: { value: '25' } });
 
-      expect(screen.getAllByText('2,500 credits')).toHaveLength(2);
-      expect(screen.getByRole('button', { name: 'Add credit' })).toBeEnabled();
+      expect(screen.getByText('One-time payment of $25')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Add $25' })).toBeEnabled();
     });
 
     it('asks for an amount while the custom field is empty', () => {
       renderCustom();
 
       expect(screen.getByText('Enter an amount to continue.')).toBeVisible();
-      expect(screen.getByRole('button', { name: 'Add credit' })).toBeDisabled();
+      expect(
+        screen.getByRole('button', { name: 'Add credits' }),
+      ).toBeDisabled();
     });
 
     it('replaces the range hint with the error for an invalid amount', () => {
@@ -100,7 +113,7 @@ describe('CreditTopUpPanel', () => {
       renderCustom();
       fireEvent.change(amountField(), { target: { value: '1,500' } });
 
-      expect(screen.getAllByText('150,000 credits')).toHaveLength(2);
+      expect(screen.getByRole('button', { name: 'Add $1,500' })).toBeEnabled();
     });
   });
 });
