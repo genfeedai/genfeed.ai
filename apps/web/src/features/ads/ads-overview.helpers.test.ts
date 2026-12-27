@@ -162,6 +162,35 @@ describe('loadOverviewAds', () => {
     expect(names(ads.weakest)).toEqual(['a2', 'b2']);
   });
 
+  it.each([
+    [1, ['ad1'], []],
+    [2, ['ad1'], ['ad2']],
+    [5, ['ad1', 'ad2', 'ad3'], ['ad5', 'ad4']],
+  ])(
+    'never lists an ad twice when %i ads were seen enough',
+    async (count, strongest, weakest) => {
+      const ads = await loadOverviewAds(
+        {
+          listAdsByIds: vi.fn().mockResolvedValue([]),
+          listResults: vi
+            .fn()
+            .mockResolvedValue(
+              results(
+                Array.from({ length: count }, (_, index) => [
+                  `ad${index + 1}`,
+                  10 - index,
+                ]),
+              ),
+            ),
+        },
+        [entry('a')],
+        PERIODS,
+      );
+      expect(names(ads.strongest)).toEqual(strongest);
+      expect(names(ads.weakest)).toEqual(weakest);
+    },
+  );
+
   it('names an account whose ads could not be read', async () => {
     const ads = await loadOverviewAds(
       {

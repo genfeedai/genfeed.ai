@@ -189,6 +189,7 @@
     "currency": "Currency",
     "compared": "Compared with the {days} days before.",
     "notCompared": "No comparison: the results of the period before could not be read for every account.",
+    "nothingBefore": "No ads ran in the {days} days before, so there is nothing to compare with.",
     "openCampaigns": "Open the campaigns of {name}",
     "openCreatives": "Open {name} in Creatives",
     "perDay": {

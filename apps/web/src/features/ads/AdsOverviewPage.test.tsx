@@ -101,6 +101,7 @@ function connect(...credentials: ReturnType<typeof login>[]): void {
 /** Campaign results per account: this period first, then the one before. */
 function report(
   spends: Record<string, [number | undefined, number | undefined]>,
+  revenues: Record<string, number> = {},
 ): void {
   const seen = new Map<string, string>();
   state.gateway.listResults.mockImplementation(
@@ -113,7 +114,10 @@ function report(
       seen.set(adAccountId, first);
       const spend = spends[adAccountId]?.[timeRange.since === first ? 0 : 1];
       if (spend === undefined) throw new Error('refused');
-      return [result('campaign', { spend })];
+      // Nothing ran, so the platform has no row to send.
+      if (spend === 0) return [];
+      const revenue = revenues[adAccountId];
+      return [result('campaign', { spend, ...(revenue ? { revenue } : {}) })];
     },
   );
 }
@@ -198,19 +202,75 @@ describe('AdsOverviewPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('never adds up different currencies', async () => {
+  it('never adds up spend, revenue or return across currencies', async () => {
     state.gateway.listAccounts.mockImplementation(async (platform: string) =>
       platform === 'meta'
         ? [account('act_1', 'Demo shop', 'meta')]
         : [account('x1', 'Demo on X', 'x', 'USD')],
     );
+    report({ act_1: [30, 20], x1: [15, 10] }, { act_1: 300, x1: 30 });
     show('currency=USD');
-    await screen.findByText(/cover the accounts in USD/);
     await screen.findByText('Demo shop');
+    expect(screen.getByText(/cover the accounts in USD/)).toBeInTheDocument();
     expect(within(total('Spend')).getByText('$15.00')).toBeInTheDocument();
+    // 30 / 15. Both accounts together would give 7.3x.
+    expect(within(total('ROAS')).getByText('2x')).toBeInTheDocument();
     expect(screen.getByText('Demo shop').closest('tr')?.textContent).toContain(
       '€30.00',
     );
+  });
+
+  it('names a platform whose accounts could not be read, above the totals', async () => {
+    state.gateway.listAccounts.mockImplementation(async (platform: string) => {
+      if (platform === 'x') throw new Error('refused');
+      return [account('act_1', 'Demo shop', 'meta')];
+    });
+    show();
+    await screen.findByText('Demo shop');
+    const note = screen.getByText(
+      'Some ad accounts are missing: X Ads could not be read.',
+    );
+    expect(
+      note.compareDocumentPosition(total('Spend')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('shows no zero totals when no account of the currency could be read', async () => {
+    state.gateway.listAccounts.mockImplementation(async (platform: string) =>
+      platform === 'meta'
+        ? [account('act_1', 'Demo shop', 'meta')]
+        : [account('x1', 'Demo on X', 'x', 'USD')],
+    );
+    report({ act_1: [30, 20], x1: [undefined, undefined] });
+    show('currency=USD');
+    await screen.findByText('Demo shop');
+    expect(
+      screen.getByText(/could not be loaded for Demo on X/),
+    ).toBeInTheDocument();
+    expect(screen.queryAllByTestId('metric-card')).toEqual([]);
+  });
+
+  it('gives no percentage when nothing ran in the period before', async () => {
+    report({ act_1: [30, 0], x1: [15, 0] });
+    show();
+    await screen.findByText('Demo shop');
+    expect(
+      screen.getByText(/^No ads ran in the 30 days before/),
+    ).toBeInTheDocument();
+    for (const label of ['Spend', 'Impressions', 'Clicks', 'Conversions'])
+      expect(total(label).textContent).not.toContain('%');
+    // CTR is a percentage itself, so only a change would add a second one.
+    expect(total('CTR').textContent?.match(/%/g)).toHaveLength(1);
+  });
+
+  it('does not call failed daily results a period without ads', async () => {
+    state.gateway.listDailyResults.mockRejectedValue(new Error('refused'));
+    show();
+    expect(
+      await screen.findByText(/daily results could not be loaded: Demo shop/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Spend per day/)).toBeNull();
   });
 
   it('counts only the chosen accounts', async () => {

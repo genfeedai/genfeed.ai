@@ -69,11 +69,11 @@ export default function AdsOverviewAccountsTable({
         resultColumn('spend', (value, { account }) =>
           formatAdMoney(value, account.currency, locale),
         ),
+        resultColumn('conversions', formatFullNumber),
+        resultColumn('roas', (value) => formatAdRoas(value, locale)),
         resultColumn('impressions', formatFullNumber),
         resultColumn('clicks', formatFullNumber),
         resultColumn('ctr', (value) => formatAdRate(value, locale)),
-        resultColumn('conversions', formatFullNumber),
-        resultColumn('roas', (value) => formatAdRoas(value, locale)),
       ]}
       emptyLabel={translate('overview.noAccounts.title')}
       getRowKey={(row) => row.key}

@@ -45,9 +45,13 @@ export default function AdsOverviewHighlights({
                 className: 'min-w-40',
                 header: translate('columns.name'),
                 key: 'name',
-                render: ({ row }) => <AdsEntityName row={row} />,
+                render: ({ entry, row }) => (
+                  <AdsEntityName
+                    detail={entry.account.name || entry.account.id}
+                    row={row}
+                  />
+                ),
                 sortable: false,
-                subtext: ({ entry }) => entry.account.name || entry.account.id,
               },
               {
                 className: 'text-right tabular-nums',
