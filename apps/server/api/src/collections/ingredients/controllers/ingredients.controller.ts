@@ -21,6 +21,7 @@ import {
 import { AssetAccessGuard } from '@api/guards/asset-access.guard';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -77,6 +78,7 @@ import type { Request } from 'express';
 const INGREDIENTS_PATH_SUFFIX_PATTERN = /\/ingredients\/?$/;
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('ingredients')
 @UseGuards(RolesGuard)
 export class IngredientsController {
@@ -383,7 +385,7 @@ export class IngredientsController {
     );
     // The computed `cdnUrl` already covers `s3Key`; resolving here adds the
     // `metadata.result` fallback for provider-hosted and external media.
-    const renderableIngredients = ingredients.map((ingredient) => {
+    const docs = ingredients.map((ingredient) => {
       const resolvedUrl = resolveIngredientMediaUrl(ingredient, cdnOrigin);
       // `findByIds` loads only `metadata.result` to resolve the URL; it is not
       // part of the batch response.
@@ -397,9 +399,7 @@ export class IngredientsController {
       };
     });
 
-    return serializeCollection(request, IngredientSerializer, {
-      docs: renderableIngredients,
-    });
+    return serializeCollection(request, IngredientSerializer, { docs });
   }
 
   @Patch(':ingredientId')

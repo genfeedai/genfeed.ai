@@ -6,6 +6,7 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { AssetAccessGuard } from '@api/guards/asset-access.guard';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -47,7 +48,17 @@ import {
 import { ModuleRef } from '@nestjs/core';
 import type { Request } from 'express';
 
+const metadataMissing = () =>
+  new HttpException(
+    {
+      detail: 'This ingredient does not have metadata',
+      title: 'Metadata not found',
+    },
+    HttpStatus.NOT_FOUND,
+  );
+
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('ingredients')
 @RequiredScopes(...API_KEY_MEDIA_WRITE_SCOPES)
 @UseGuards(RolesGuard)
@@ -270,13 +281,7 @@ export class IngredientsOperationsController {
     }
 
     if (!ingredient.metadataId) {
-      throw new HttpException(
-        {
-          detail: 'This ingredient does not have metadata',
-          title: 'Metadata not found',
-        },
-        HttpStatus.NOT_FOUND,
-      );
+      throw metadataMissing();
     }
 
     try {
@@ -365,13 +370,7 @@ export class IngredientsOperationsController {
     }
 
     if (!ingredient.metadataId) {
-      throw new HttpException(
-        {
-          detail: 'This ingredient does not have metadata',
-          title: 'Metadata not found',
-        },
-        HttpStatus.NOT_FOUND,
-      );
+      throw metadataMissing();
     }
 
     // Update the metadata

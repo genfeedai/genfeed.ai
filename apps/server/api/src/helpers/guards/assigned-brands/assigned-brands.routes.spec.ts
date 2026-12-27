@@ -28,6 +28,14 @@ import { ImagesReframeController } from '@api/collections/images/controllers/tra
 import { ImagesResizeController } from '@api/collections/images/controllers/transformations/images-resize.controller';
 import { ImagesUpscaleController } from '@api/collections/images/controllers/transformations/images-upscale.controller';
 import { ImagesUploadsController } from '@api/collections/images/controllers/upload/images-uploads.controller';
+import { IngredientExportsController } from '@api/collections/ingredients/controllers/ingredient-exports.controller';
+import { IngredientGenerationCostController } from '@api/collections/ingredients/controllers/ingredient-generation-cost.controller';
+import { IngredientPerceptionController } from '@api/collections/ingredients/controllers/ingredient-perception.controller';
+import { IngredientsController } from '@api/collections/ingredients/controllers/ingredients.controller';
+import { IngredientsOperationsController } from '@api/collections/ingredients/controllers/ingredients-operations.controller';
+import { IngredientsRelationshipsController } from '@api/collections/ingredients/controllers/ingredients-relationships.controller';
+import { IngredientsRestoreController } from '@api/collections/ingredients/controllers/ingredients-restore.controller';
+import { IngredientsTagsController } from '@api/collections/ingredients/controllers/ingredients-tags.controller';
 import { InsightsController } from '@api/collections/insights/controllers/insights.controller';
 import { ArticleDeliveriesController } from '@api/collections/long-form-deliveries/controllers/article-deliveries.controller';
 import { NewsletterDeliveriesController } from '@api/collections/long-form-deliveries/controllers/newsletter-deliveries.controller';
@@ -101,6 +109,7 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [BrandMemoryController, 'getInsights'],
   [CampaignsController, 'compare'],
   [CreativePatternsController, 'findAll'],
+  [IngredientsRelationshipsController, 'findPosts'],
   [InsightsController, 'getForecast'],
   [InsightsController, 'updateInsight'],
   [OutliersController, 'list'],
@@ -222,6 +231,30 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [ImagesUploadsController, 'uploadNFT'],
   [ImagesUploadsController, 'generatePresignedUrl'],
   [ImagesUploadsController, 'confirmUpload'],
+  [IngredientExportsController, 'export'],
+  [IngredientGenerationCostController, 'findGenerationCost'],
+  [IngredientPerceptionController, 'findPerception'],
+  [IngredientPerceptionController, 'findModeration'],
+  [IngredientsOperationsController, 'cloneIngredient'],
+  [IngredientsOperationsController, 'refreshMetadata'],
+  [IngredientsOperationsController, 'updateMetadata'],
+  [IngredientsOperationsController, 'deleteIngredient'],
+  [IngredientsOperationsController, 'bulkDelete'],
+  [IngredientsRelationshipsController, 'findStack'],
+  [IngredientsRelationshipsController, 'findChildren'],
+  [IngredientsRelationshipsController, 'findMetadata'],
+  [IngredientsRelationshipsController, 'findMadeFrom'],
+  [IngredientsRelationshipsController, 'findUsedIn'],
+  [IngredientsRelationshipsController, 'findVersions'],
+  [IngredientsRelationshipsController, 'setActiveVersion'],
+  [IngredientsRestoreController, 'bulkRestore'],
+  [IngredientsTagsController, 'updateTags'],
+  [IngredientsTagsController, 'bulkTag'],
+  [IngredientsController, 'findAll'],
+  [IngredientsController, 'getSummary'],
+  [IngredientsController, 'getBatch'],
+  [IngredientsController, 'update'],
+  [IngredientsController, 'cancelGeneration'],
 ];
 
 describe('content routes', () => {
