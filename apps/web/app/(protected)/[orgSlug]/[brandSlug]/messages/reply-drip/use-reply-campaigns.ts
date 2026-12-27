@@ -1,100 +1,86 @@
-import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
-import { getBrandEntityId } from '@genfeedai/contexts/user/brand-context/brand-context.helpers';
 import type {
-  SocialPlatform,
-  SocialReplyCampaignInput,
-  SocialReplyCampaignQuery,
+  ConfirmedReplyCampaign,
+  IPaginatedResponse,
+  ReplyAudienceChoice,
+  ReplyAudiencePreview,
 } from '@genfeedai/contracts/interfaces';
 import type { SocialReplyCampaignModel } from '@genfeedai/models/social/social-reply-campaign.model';
 import { getApiErrorMessage } from '@genfeedai/utils/error/error-handler.util';
+import { getErrorStatus } from '@genfeedai/utils/error/json-api-status.util';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { SocialMessagesService } from '@services/social/messages.service';
+import {
+  isCollectionFetchReady,
+  useCollectionScope,
+} from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import {
   SocialReplyCampaignsService,
   type SocialReplyCampaignTransition,
 } from '@services/social/reply-campaigns.service';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
-import type { ReplyCampaignEnrollableConversation } from '@/features/messages/props/reply-campaigns-panel.props';
+import { useSearchParams } from 'next/navigation';
+import { useCallback, useRef, useState } from 'react';
 
 const REPLY_CAMPAIGNS_KEY = 'reply-campaigns';
-const ENROLLABLE_CONVERSATIONS_KEY = 'reply-campaign-enrollable-conversations';
-const CONVERSATION_LIMIT = 100;
+type CampaignPage = IPaginatedResponse<SocialReplyCampaignModel>;
 const EMPTY_CAMPAIGNS: SocialReplyCampaignModel[] = [];
-const EMPTY_CONVERSATIONS: ReplyCampaignEnrollableConversation[] = [];
+const getService = (token: string) =>
+  SocialReplyCampaignsService.getInstance(token);
 
-export function useReplyCampaigns() {
-  const { selectedBrand } = useBrand();
-  const brandId = getBrandEntityId(selectedBrand) || undefined;
-
+export function useReplyCampaigns({
+  platform,
+  messageType,
+}: ReplyAudienceChoice) {
+  const scope = useCollectionScope();
+  const { brandId, organizationId } = scope;
+  const enabled = isCollectionFetchReady(scope);
+  const requestedPage = Number(useSearchParams().get('page'));
+  const page =
+    Number.isSafeInteger(requestedPage) && requestedPage > 0
+      ? requestedPage
+      : 1;
+  const [audienceChanged, setAudienceChanged] = useState(false);
+  const pending = useRef(false);
   const [isCreating, setIsCreating] = useState(false);
   const [busyCampaignId, setBusyCampaignId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const getCampaignsService = useAuthedService((token) =>
-    SocialReplyCampaignsService.getInstance(token),
-  );
+  const getCampaignsService = useAuthedService(getService);
   const queryClient = useQueryClient();
 
-  const campaignQuery = useMemo((): SocialReplyCampaignQuery => {
-    return {
-      limit: 50,
-      page: 1,
-      ...(brandId ? { brandId } : {}),
-    };
-  }, [brandId]);
-
-  // Both lists are cached per viewer and brand, so coming back to Reply drip
-  // paints them at once and refreshes them in the background.
-  const campaignsScopeKey = useMemo(
-    () => [REPLY_CAMPAIGNS_KEY, brandId ?? null],
-    [brandId],
-  );
+  const campaignsScopeKey = [
+    REPLY_CAMPAIGNS_KEY,
+    organizationId,
+    brandId ?? null,
+  ];
   const campaignsQuery = useAuthedQuery<
     SocialReplyCampaignsService,
-    SocialReplyCampaignModel[]
+    CampaignPage
   >({
-    queryFn: async (service, signal) =>
-      (await service.listPage(campaignQuery, signal)).items,
-    queryKey: [...campaignsScopeKey, campaignQuery],
-    service: (token: string) => SocialReplyCampaignsService.getInstance(token),
-  });
-  const conversationsQuery = useAuthedQuery<
-    SocialMessagesService,
-    ReplyCampaignEnrollableConversation[]
-  >({
-    queryFn: async (service, signal) => {
-      const conversationPage = await service.listPage(
-        {
-          limit: CONVERSATION_LIMIT,
-          page: 1,
-          ...(brandId ? { brandId } : {}),
-        },
+    enabled,
+    queryFn: (service, signal) =>
+      service.listPage(
+        { brandId, allBrands: scope.pageScope === 'org', page, limit: 50 },
         signal,
-      );
-      return conversationPage.items.map((conversation) => ({
-        id: conversation.id,
-        platform: conversation.platform as SocialPlatform,
-      }));
-    },
-    queryKey: [
-      ENROLLABLE_CONVERSATIONS_KEY,
-      brandId ?? null,
-      { limit: CONVERSATION_LIMIT },
-    ],
-    service: (token: string) => SocialMessagesService.getInstance(token),
+      ),
+    queryKey: [...campaignsScopeKey, page],
+    service: getService,
   });
-
-  const campaigns = campaignsQuery.data ?? EMPTY_CAMPAIGNS;
-  const enrollableConversations =
-    conversationsQuery.data ?? EMPTY_CONVERSATIONS;
-  const isLoading = campaignsQuery.isPending || conversationsQuery.isPending;
-  // A failed background refresh keeps the lists on screen without an alert;
-  // a load error shows only while there is nothing to show.
+  const choice = { brandId, platform, messageType };
+  const audienceQuery = useAuthedQuery<
+    SocialReplyCampaignsService,
+    ReplyAudiencePreview
+  >({
+    enabled,
+    queryFn: (service, signal) => service.previewAudience(choice, signal),
+    queryKey: ['reply-audience', organizationId, choice],
+    service: getService,
+  });
+  const campaigns = campaignsQuery.data?.items ?? EMPTY_CAMPAIGNS;
+  const isLoading = campaignsQuery.isPending || audienceQuery.isPending;
   const loadError =
     (campaignsQuery.data === undefined ? campaignsQuery.error : null) ??
-    (conversationsQuery.data === undefined ? conversationsQuery.error : null);
+    audienceQuery.error;
   const error =
     actionError ??
     (loadError
@@ -102,50 +88,38 @@ export function useReplyCampaigns() {
       : null);
 
   const { refetch: refetchCampaigns } = campaignsQuery;
-  const { refetch: refetchConversations } = conversationsQuery;
+  const { refetch: refetchAudience } = audienceQuery;
   const refresh = useCallback(() => {
     setActionError(null);
     void refetchCampaigns();
-    void refetchConversations();
-  }, [refetchCampaigns, refetchConversations]);
+    void refetchAudience();
+  }, [refetchCampaigns, refetchAudience]);
 
-  const updateCampaigns = useCallback(
-    async (
-      queryKey: readonly unknown[],
-      update: (
-        current: SocialReplyCampaignModel[],
-      ) => SocialReplyCampaignModel[],
-    ) => {
-      // A read still in flight would land its older list after this write.
-      await queryClient.cancelQueries({ queryKey });
-      queryClient.setQueriesData<SocialReplyCampaignModel[]>(
-        { queryKey },
-        (current) => update(current ?? EMPTY_CAMPAIGNS),
-      );
-    },
-    [queryClient],
-  );
-
-  const createCampaign = useCallback(
-    async (input: SocialReplyCampaignInput) => {
-      setIsCreating(true);
-      setActionError(null);
-
-      try {
-        const service = await getCampaignsService();
-        const campaign = await service.createCampaign(input);
-        await updateCampaigns(campaignsScopeKey, (current) => [
-          campaign,
-          ...current,
-        ]);
-      } catch (err: unknown) {
+  async function createCampaign(input: ConfirmedReplyCampaign) {
+    if (pending.current) return false;
+    pending.current = true;
+    setIsCreating(true);
+    setAudienceChanged(false);
+    setActionError(null);
+    try {
+      const service = await getCampaignsService();
+      await service.createFromAudience(input);
+      await queryClient.invalidateQueries({
+        queryKey: [REPLY_CAMPAIGNS_KEY, organizationId],
+      });
+      return true;
+    } catch (err) {
+      if (getErrorStatus(err) === 409) {
+        setAudienceChanged(true);
+        await refetchAudience();
+      } else
         setActionError(getApiErrorMessage(err, 'An unexpected error occurred'));
-      } finally {
-        setIsCreating(false);
-      }
-    },
-    [campaignsScopeKey, getCampaignsService, updateCampaigns],
-  );
+      return false;
+    } finally {
+      pending.current = false;
+      setIsCreating(false);
+    }
+  }
 
   const transitionCampaign = useCallback(
     async (campaignId: string, transition: SocialReplyCampaignTransition) => {
@@ -155,8 +129,17 @@ export function useReplyCampaigns() {
       try {
         const service = await getCampaignsService();
         const campaign = await service.transition(campaignId, transition);
-        await updateCampaigns([REPLY_CAMPAIGNS_KEY], (current) =>
-          current.map((item) => (item.id === campaign.id ? campaign : item)),
+        const filter = { queryKey: [REPLY_CAMPAIGNS_KEY, organizationId] };
+        await queryClient.cancelQueries(filter);
+        queryClient.setQueriesData<CampaignPage>(
+          filter,
+          (current) =>
+            current && {
+              ...current,
+              items: current.items.map((item) =>
+                item.id === campaign.id ? campaign : item,
+              ),
+            },
         );
       } catch (err: unknown) {
         setActionError(getApiErrorMessage(err, 'An unexpected error occurred'));
@@ -164,14 +147,20 @@ export function useReplyCampaigns() {
         setBusyCampaignId(null);
       }
     },
-    [getCampaignsService, updateCampaigns],
+    [getCampaignsService, queryClient, organizationId],
   );
 
   return {
     busyCampaignId,
     campaigns,
     createCampaign,
-    enrollableConversations,
+    audience: enabled && !audienceQuery.error ? audienceQuery.data : undefined,
+    audienceChanged,
+    choice,
+    totals: {
+      totalDocs: campaignsQuery.data?.total ?? 0,
+      totalPages: campaignsQuery.data?.totalPages ?? 1,
+    },
     error,
     isCreating,
     isLoading,
