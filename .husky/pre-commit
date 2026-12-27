@@ -1,6 +1,6 @@
 #!/usr/bin/env sh
 
-# Run lint-staged (Biome check + format on staged files only)
+set -e
 export PATH="$HOME/.bun/bin:$PATH"
 
 if ! command -v bun >/dev/null 2>&1; then
@@ -8,7 +8,8 @@ if ! command -v bun >/dev/null 2>&1; then
   exit 127
 fi
 
-bun x lint-staged
+# Guards match and read files relative to the repository root.
+bun x lint-staged --relative
 
 # Prose that is about to be committed carries no private address, number, chat
 # link or console detail (the same scan runs on the pull request in CI).
