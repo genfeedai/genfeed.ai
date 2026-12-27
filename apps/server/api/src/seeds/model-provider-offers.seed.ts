@@ -476,6 +476,24 @@ const PROVIDER_REGISTRATIONS = [
   },
 ] as const;
 
+export function providerRegistrationDefaults(key: string) {
+  const registration = PROVIDER_REGISTRATIONS.find((item) => item.key === key);
+  return registration && registrationFields(registration);
+}
+
+function registrationFields({
+  category,
+  key,
+}: (typeof PROVIDER_REGISTRATIONS)[number]) {
+  return {
+    category,
+    pricingType: 'conditional',
+    ...(key === KLING_45_OFFER.executionModelKey
+      ? { hasSpeech: true, hasAudioToggle: false, maxReferences: 1 }
+      : {}),
+  };
+}
+
 export async function seedProviderOfferRegistrations(
   prisma: PrismaService,
 ): Promise<number> {
@@ -500,18 +518,14 @@ export async function seedProviderOfferRegistrations(
     await prisma.model.create({
       data: {
         key: registration.key,
-        ...(registration.key === KLING_45_OFFER.executionModelKey
-          ? { hasSpeech: true, hasAudioToggle: false, maxReferences: 1 }
-          : {}),
         endpoint: registration.endpoint,
         label: registration.label,
-        category: registration.category,
+        ...registrationFields(registration),
         provider: registration.provider,
         isActive: true,
         isPublic: false,
         isProviderVariant: true,
         cost: 0,
-        pricingType: 'conditional',
         providerSchemaFamily: registration.schemaFamily,
         providerInputSchema: toPrismaJson(registration.schema),
       },

@@ -1,5 +1,6 @@
 import { associateProviderVariant } from '@api/collections/models/utils/associate-provider-variant.util';
 import { projectModelBillablePricingProfile } from '@api/collections/models/utils/model-billable-pricing-profile.util';
+import { mergeOperatorOverriddenFields } from '@api/collections/models/utils/model-operator-overrides.util';
 import {
   buildModelPriceHistory,
   normalizePriceObservationRow,
@@ -21,7 +22,6 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 @Injectable()
 export class ModelProviderOffersService {
   constructor(private readonly prisma: PrismaService) {}
-
   async detail(id: string, periodDays = 30): Promise<AdminModelDetail> {
     return crossOrgUnsafe(async () => {
       // tenant-scope-ignore: superadmin/IP-guarded platform catalog and aggregate reporting.
@@ -155,19 +155,19 @@ export class ModelProviderOffersService {
           where: { id, isDeleted: false, organizationId: null },
         });
         if (!model) throw new NotFoundException('Platform model not found');
-        if (
-          patch.label !== undefined ||
-          patch.description !== undefined ||
-          patch.isModelActive !== undefined
-        )
+        const edits = {
+          label: patch.label,
+          description: patch.description,
+          isActive: patch.isModelActive,
+        };
+        if (Object.values(edits).some((value) => value !== undefined)) {
+          const overrides = mergeOperatorOverriddenFields(model, edits);
           await tx.model.update({
             where: { id, organizationId: null, isDeleted: false },
-            data: {
-              label: patch.label,
-              description: patch.description,
-              isActive: patch.isModelActive,
-            },
+            data: { ...edits, operatorOverriddenFields: overrides },
           });
+        }
+
         if (patch.executionModelId) {
           const source = await tx.model.findFirst({
             where: {
