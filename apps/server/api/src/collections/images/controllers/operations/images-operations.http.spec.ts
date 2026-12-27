@@ -89,6 +89,7 @@ const apiKeysService = {
   findRecordOutsideBrands: ApiKeysService.prototype.findRecordOutsideBrands,
   prisma: {
     brand: { findFirst: async () => null },
+    credential: { findFirst: async () => null },
     ingredient: {
       findFirst: async ({
         where,

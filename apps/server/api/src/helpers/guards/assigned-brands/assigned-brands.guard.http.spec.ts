@@ -50,6 +50,8 @@ const SHARED_PICTURE = 'clh4444444444444444444444';
 
 /** A file of brand 3 that is shared with nobody. */
 const OTHER_PICTURE = 'clh5555555555555555555555';
+/** A social account connected to a brand the member does not have. */
+const OTHER_ACCOUNT = 'clh7777777777777777777777';
 const OWN_RECORD = 'clh6666666666666666666666';
 
 const membership = { brandIds: [] as string[], role: MemberRole.USER };
@@ -154,6 +156,17 @@ describe('assigned brands over HTTP', () => {
   beforeAll(async () => {
     const prisma = asPrismaService({
       brand: { findFirst: async () => null },
+      credential: {
+        findFirst: async ({
+          where,
+        }: {
+          where: { brandId: { notIn: string[] }; id: { in: string[] } };
+        }) =>
+          where.id.in.includes(OTHER_ACCOUNT) &&
+          !where.brandId.notIn.includes(BRAND_3)
+            ? { id: OTHER_ACCOUNT }
+            : null,
+      },
       ingredient: {
         findFirst: async ({
           where,
@@ -343,6 +356,22 @@ describe('assigned brands over HTTP', () => {
     const response = await read().set('x-super-admin', 'true').expect(200);
 
     expect(response.body.rows).toEqual(ALL_BRANDS);
+  });
+
+  it("refuses a request that names another brand's social account", async () => {
+    membership.role = MemberRole.CREATOR;
+    const make = () =>
+      request(app.getHttpServer())
+        .post('/library')
+        .send({ credentialId: OTHER_ACCOUNT });
+
+    membership.brandIds = [BRAND_1];
+    await make().expect(404);
+    membership.brandIds = [BRAND_1, BRAND_3];
+    await make().expect(201);
+    membership.role = MemberRole.OWNER;
+    membership.brandIds = [];
+    await make().expect(201);
   });
 
   describe('a picture of a shared character in a request', () => {

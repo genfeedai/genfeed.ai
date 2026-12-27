@@ -11,6 +11,7 @@ import { SocialSourcesService } from '@api/collections/social-sources/services/s
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { AnyMemberWrite } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { BrandScopeQueryDto } from '@api/helpers/dto/brand-scope-query.dto';
@@ -42,6 +43,7 @@ import type { Request } from 'express';
 @ApiTags('Social Sources')
 @FeatureFlag('automation')
 @OrganizationModule('discovery')
+@AssignedBrandsOnly('content')
 @Controller('social-sources')
 @UseGuards(RolesGuard)
 export class SocialSourcesController {
