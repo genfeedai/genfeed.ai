@@ -1,4 +1,18 @@
 {
+  "connectionPicker": {
+    "account": "Compte {platform}",
+    "adAccount": "Compte publicitaire",
+    "advanced": "Avancé",
+    "connect": "Connectez un compte {platform} dans les paramètres de la marque.",
+    "credential": "Identifiant de connexion {platform}",
+    "loading": "Chargement des comptes…",
+    "login": "Compte connecté",
+    "noAccounts": "Aucun compte publicitaire trouvé. Vérifiez la connexion ou utilisez le mode avancé.",
+    "noLogin": "Connectez un compte publicitaire pour cette marque.",
+    "none": "Aucun compte sélectionné",
+    "retry": "Réessayer de charger les comptes",
+    "saved": "Compte enregistré indisponible"
+  },
   "avatarScenes": {
     "change": "Changer de scène",
     "title": "Scènes de présentation",

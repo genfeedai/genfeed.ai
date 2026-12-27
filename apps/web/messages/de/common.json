@@ -1,4 +1,18 @@
 {
+  "connectionPicker": {
+    "account": "{platform}-Konto",
+    "adAccount": "Werbekonto",
+    "advanced": "Erweitert",
+    "connect": "Verbinde ein {platform}-Konto in den Markeneinstellungen.",
+    "credential": "{platform}-Anmelde-ID",
+    "loading": "Konten werden geladen…",
+    "login": "Verbundenes Konto",
+    "noAccounts": "Keine Werbekonten gefunden. Prüfe die Verbindung oder nutze die erweiterten Optionen.",
+    "noLogin": "Verbinde ein Werbekonto für diese Marke.",
+    "none": "Kein Konto ausgewählt",
+    "retry": "Konten erneut laden",
+    "saved": "Gespeichertes Konto nicht verfügbar"
+  },
   "avatarScenes": {
     "change": "Szene wechseln",
     "title": "Szenen der Person",
