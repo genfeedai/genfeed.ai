@@ -34,6 +34,7 @@ import type { Request } from 'express';
 const WHOLE_NUMBER_PATTERN = /^\d+$/;
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('services/devto')
 export class DevtoController {
   private readonly constructorName: string = String(this.constructor.name);
