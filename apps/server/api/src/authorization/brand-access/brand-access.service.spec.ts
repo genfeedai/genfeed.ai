@@ -774,3 +774,67 @@ describe('the brands a member may publish to and see analytics for', () => {
     expect(f.findMember).not.toHaveBeenCalled();
   });
 });
+
+describe('listing the members who do not see a brand', () => {
+  const people = [
+    { brands: [], role: MemberRole.OWNER, userId: 'owner' },
+    { brands: [], role: MemberRole.ADMIN, userId: 'admin' },
+    { brands: ['brand-a'], role: MemberRole.USER, userId: 'assigned' },
+    { brands: ['brand-b'], role: MemberRole.USER, userId: 'elsewhere' },
+    { brands: [], role: MemberRole.ANALYTICS, userId: 'unassigned' },
+    {
+      brands: ['brand-deleted'],
+      role: MemberRole.USER,
+      userId: 'was-assigned',
+    },
+  ];
+  const crowd = Array.from({ length: 1200 }, (_, index) => ({
+    brands: ['brand-b'],
+    role: MemberRole.USER,
+    userId: `crowd-${String(index).padStart(4, '0')}`,
+  }));
+  const service = new BrandAccessService(
+    asPrismaService({
+      member: {
+        findMany: async ({ take, where }: Prisma.MemberFindManyArgs) => {
+          const role = where?.role as { is: { key: { notIn: string[] } } };
+          const brands = where?.brands as {
+            none: { id: string };
+            some?: { isDeleted: false };
+          };
+          const after = (where?.id as { gt: string } | undefined)?.gt ?? '';
+          return (where?.organizationId === 'org-a' ? people : crowd)
+            .filter(
+              (person) =>
+                person.userId > after &&
+                !role.is.key.notIn.includes(person.role) &&
+                !person.brands.includes(brands.none.id) &&
+                (!brands.some ||
+                  person.brands.some((id) => id !== 'brand-deleted')),
+            )
+            .slice(0, take)
+            .map(({ userId }) => ({ id: userId, userId }));
+        },
+      },
+    }),
+  );
+
+  it('names the members who only have other brands', async () => {
+    runtime.cloud = true;
+    expect(await service.membersOutsideBrand('org-a', 'brand-a')).toEqual([
+      'elsewhere',
+    ]);
+  });
+
+  it('names every one of them in a large organization', async () => {
+    runtime.cloud = true;
+    expect(await service.membersOutsideBrand('org-large', 'brand-a')).toEqual(
+      crowd.map(({ userId }) => userId),
+    );
+  });
+
+  it('names nobody when self-hosted, where assignments are ignored', async () => {
+    runtime.cloud = false;
+    expect(await service.membersOutsideBrand('org-a', 'brand-a')).toEqual([]);
+  });
+});

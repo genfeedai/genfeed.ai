@@ -20,7 +20,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('WorkflowNodeGraphRunnerService — lost-lease catch path (#4307)', () => {
   const engineAdapter = { executeNode: vi.fn(), executeWorkflow: vi.fn() };
-  const progressService = { trackNodeResult: vi.fn() };
+  const progressService = { emitEvent: vi.fn(), trackNodeResult: vi.fn() };
   const nodeProgressTracker = {
     injectTriggerNode: vi.fn(),
     trackNodeFailed: vi.fn(),
@@ -1273,6 +1273,7 @@ describe('WorkflowNodeGraphRunnerService — lost-lease catch path (#4307)', () 
 describe('WorkflowNodeGraphRunnerService — re-entering a parked run (#14153)', () => {
   const engineAdapter = { executeNode: vi.fn(), executeWorkflow: vi.fn() };
   const progressService = {
+    emitEvent: vi.fn(),
     trackNodeResult: vi.fn(),
     updateExecutionEta: vi.fn(),
   };

@@ -600,7 +600,7 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
 
     this.evaluatePostAsync(
       evaluation.id,
-      post as unknown as PostEvaluationContent,
+      post as unknown as PostEvaluationContent & { brandId: string },
       organizationId,
       userId,
       byok,
@@ -622,7 +622,7 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
 
   private async evaluatePostAsync(
     evaluationId: string,
-    post: PostEvaluationContent,
+    post: PostEvaluationContent & { brandId: string },
     organizationId: string,
     userId: string,
     byok?: TextByokDispatch,
@@ -705,7 +705,7 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
       await this.websocketService.emit(
         WebSocketPaths.evaluation(evaluationId),
         { result: updatedEvaluation, status: Status.COMPLETED },
-        { organizationId },
+        { brandId: post.brandId, organizationId },
       );
 
       this.logger.log(
@@ -762,7 +762,7 @@ export class EvaluationsService extends BaseService<EvaluationDocument> {
           error: (error as Error)?.message ?? 'Evaluation failed',
           status: Status.FAILED,
         },
-        { organizationId },
+        { brandId: post.brandId, organizationId },
       );
     }
   }

@@ -29,6 +29,9 @@ export interface BrandAccessActor {
   scopes?: string[];
 }
 
+/** Members per query when a whole organization is listed, page after page. */
+const MEMBER_PAGE_SIZE = 500;
+
 @Traced()
 @Injectable()
 export class BrandAccessService {
@@ -196,6 +199,44 @@ export class BrandAccessService {
     tx: Prisma.TransactionClient = this.prisma,
   ): Promise<string[] | undefined> {
     return (await this.resolve(actor, tx)).distributionBrandIds;
+  }
+
+  /**
+   * The members of an organization who do not see content of one of its brands:
+   * {@link assignedBrandIds} for content, asked from the brand's side. So a
+   * member without any brand is left as they are; change both together.
+   */
+  async membersOutsideBrand(
+    organizationId: string,
+    brandId: string,
+  ): Promise<string[]> {
+    if (!isCloudDeployment()) return [];
+    const userIds: string[] = [];
+    let afterId = '';
+    for (;;) {
+      const members: { id: string; userId: string }[] =
+        await this.prisma.member.findMany({
+          where: {
+            id: { gt: afterId },
+            organizationId,
+            isActive: true,
+            isDeleted: false,
+            role: {
+              is: { key: { notIn: [MemberRole.OWNER, MemberRole.ADMIN] } },
+            },
+            brands: {
+              some: { organizationId, isDeleted: false },
+              none: { id: brandId },
+            },
+          },
+          orderBy: { id: 'asc' },
+          select: { id: true, userId: true },
+          take: MEMBER_PAGE_SIZE,
+        });
+      userIds.push(...members.map((member) => member.userId));
+      afterId = members[MEMBER_PAGE_SIZE - 1]?.id ?? '';
+      if (!afterId) return userIds;
+    }
   }
 
   /**

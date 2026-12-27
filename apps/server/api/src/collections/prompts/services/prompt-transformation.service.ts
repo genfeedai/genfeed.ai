@@ -420,7 +420,7 @@ export class PromptTransformationService {
           result,
           status: Status.COMPLETED,
         },
-        { organizationId },
+        { brandId, organizationId },
       );
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
@@ -448,7 +448,7 @@ export class PromptTransformationService {
           error: errorMessage(error),
           status: Status.FAILED,
         },
-        { organizationId },
+        { brandId, organizationId },
       );
     }
   }
