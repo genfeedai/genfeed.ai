@@ -15,6 +15,14 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
+vi.mock('@/features/workflows/hooks/useWorkflowModelCatalog', () => ({
+  useWorkflowModelCatalog: () => ({
+    models: [
+      { capabilities: ['brand-ocr'], category: 'text', key: 'vendor/ocr' },
+    ],
+  }),
+}));
+
 const TEXT_MODELS = [
   ['Claude Haiku 5.5', 'anthropic/claude-haiku-5.5', 'anthropic'],
   ['Claude Opus 5.5', 'anthropic/claude-opus-5.5', 'anthropic'],
@@ -126,6 +134,20 @@ describe('generation default model logos', () => {
       screen.getByRole('combobox', { name: /^default video model/i }),
       'kling',
     );
+  });
+
+  it('shows a saved image-reading model as unset', () => {
+    render(
+      <OrganizationGenerationDefaultsTextSection
+        onChange={vi.fn()}
+        textModelOptions={TEXT_OPTIONS}
+        values={{ ...NO_TEXT_DEFAULTS, defaultModel: 'vendor/ocr' }}
+      />,
+    );
+
+    expect(
+      screen.getByRole('combobox', { name: /agent text model/i }),
+    ).not.toHaveTextContent('vendor/ocr');
   });
 
   it('shows no logo for the system default', async () => {

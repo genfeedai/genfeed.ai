@@ -59,6 +59,26 @@ describe('VideoQaContinuityResolverService', () => {
     expect(llm.chatCompletion).not.toHaveBeenCalled();
   });
 
+  it('never sends the review to an image-reading model', async () => {
+    const { llm, prisma, service } = createHarness();
+    prisma.organizationSetting.findUnique.mockResolvedValue({
+      defaultModel: 'openai/brand-reader',
+      disabledModelKeys: [],
+      enabledModelKeys: [],
+    });
+    prisma.model.findMany.mockResolvedValue([
+      {
+        ...visionModel('model-1', 'openai/brand-reader'),
+        capabilities: ['vision', 'brand-ocr'],
+      },
+    ]);
+
+    await expect(service.resolve(input)).resolves.toEqual({
+      skipReason: 'vision_model_unavailable',
+    });
+    expect(llm.chatCompletion).not.toHaveBeenCalled();
+  });
+
   it('returns an observable skip when no enabled vision model exists', async () => {
     const { llm, prisma, service } = createHarness();
     prisma.organizationSetting.findUnique.mockResolvedValue({

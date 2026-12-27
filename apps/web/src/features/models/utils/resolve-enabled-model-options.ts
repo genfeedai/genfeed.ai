@@ -1,8 +1,9 @@
-import type { ModelCategory } from '@genfeedai/contracts';
+import { ModelCategory } from '@genfeedai/contracts';
 import {
   AGENT_GENERATION_OVERRIDE_CATEGORIES,
   AGENT_REVIEW_OVERRIDE_CATEGORIES,
   AGENT_THINKING_OVERRIDE_CATEGORIES,
+  canWriteText,
 } from '@genfeedai/contracts/constants';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import type { EnabledModelOption } from '@/props/settings/model-routing.props';
@@ -26,7 +27,7 @@ export const AGENT_GENERATION_MODEL_CATEGORIES =
  * key enabled only for a different category or selector must not resolve.
  */
 export function resolveEnabledModelsForCategory<
-  T extends Pick<IModel, 'category' | 'id' | 'key'>,
+  T extends Pick<IModel, 'capabilities' | 'category' | 'id' | 'key'>,
 >(
   enabledModelIds: string[],
   models: T[],
@@ -41,7 +42,11 @@ export function resolveEnabledModelsForCategory<
 
   return models.filter((model) => {
     const key = model.key?.trim();
-    if (!key || !categorySet.has(model.category)) {
+    if (
+      !key ||
+      !categorySet.has(model.category) ||
+      (model.category === ModelCategory.TEXT && !canWriteText(model))
+    ) {
       return false;
     }
     return allowlist.has(model.id) || allowlist.has(key);
@@ -57,7 +62,9 @@ export function resolveEnabledModelsForCategory<
  */
 export function resolveEnabledModelOptions(
   enabledModelIds: string[],
-  models: Array<Pick<IModel, 'category' | 'id' | 'key' | 'label'>>,
+  models: Array<
+    Pick<IModel, 'capabilities' | 'category' | 'id' | 'key' | 'label'>
+  >,
   categories: readonly ModelCategory[],
 ): EnabledModelOption[] {
   const seenKeys = new Set<string>();

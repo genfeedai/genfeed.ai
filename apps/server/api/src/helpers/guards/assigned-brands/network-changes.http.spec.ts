@@ -358,14 +358,16 @@ describe('changes on a network over HTTP', () => {
     });
   });
 
-  it('still lets a member delete from Genfeed only, as content is not limited', async () => {
-    await request(app.getHttpServer())
-      .post(`/posts/${OTHER.postId}/deletions`)
-      .send({})
-      .expect(201);
+  it('lets a member delete from Genfeed only the posts of their brands', async () => {
+    const remove = (postId: string) =>
+      request(app.getHttpServer()).post(`/posts/${postId}/deletions`).send({});
 
+    await remove(OTHER.postId).expect(404);
+    expect(posts.every((post) => !post.isDeleted)).toBe(true);
+
+    await remove(OWN.postId).expect(201);
     expect(network).toEqual([]);
-    expect(posts.map((post) => post.isDeleted)).toEqual([false, true]);
+    expect(posts.map((post) => post.isDeleted)).toEqual([true, false]);
   });
 
   it.each(['twitter', 'facebook'])(

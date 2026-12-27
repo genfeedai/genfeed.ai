@@ -46,6 +46,39 @@ describe('resolveEnabledModelOptions', () => {
     ]);
   });
 
+  it('never offers an image reader as a text model', () => {
+    const models = [
+      {
+        category: ModelCategory.TEXT,
+        id: 'writer-id',
+        key: 'vendor/writer',
+        label: 'Writer',
+      },
+      {
+        capabilities: ['brand-ocr'],
+        category: ModelCategory.TEXT,
+        id: 'ocr-id',
+        key: 'vendor/ocr',
+        label: 'Reader',
+      },
+      {
+        capabilities: ['brand-detection'],
+        category: ModelCategory.TEXT,
+        id: 'detect-id',
+        key: 'vendor/detect',
+        label: 'Finder',
+      },
+    ];
+
+    expect(
+      resolveEnabledModelOptions(
+        ['writer-id', 'ocr-id', 'detect-id'],
+        models,
+        AGENT_THINKING_MODEL_CATEGORIES,
+      ),
+    ).toEqual([{ label: 'Writer', value: 'vendor/writer' }]);
+  });
+
   it('drops unmatched allowlist ids instead of showing CUIDs', () => {
     expect(
       resolveEnabledModelOptions(
