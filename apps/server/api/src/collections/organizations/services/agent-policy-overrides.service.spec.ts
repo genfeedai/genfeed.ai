@@ -110,6 +110,27 @@ describe('AgentPolicyOverridesService', () => {
       ).rejects.toMatchObject({ status: 400 });
     });
 
+    it('rejects an image-reading model as a text override', async () => {
+      modelsService.findAvailableModels.mockResolvedValue([
+        {
+          capabilities: ['brand-detection'],
+          category: 'text',
+          id: textModelId,
+          key: 'provider/owl-vit',
+        },
+      ]);
+
+      await expect(
+        service.validateOverrides(
+          settingsWithAllowlist,
+          {
+            agentPolicy: { thinkingModelOverride: 'provider/owl-vit' },
+          } as UpdateOrganizationSettingDto,
+          enabledModelIds,
+        ),
+      ).rejects.toMatchObject({ status: 400 });
+    });
+
     it('accepts an override key that matches an enabled model for its category', async () => {
       modelsService.findAvailableModels.mockResolvedValue([
         { category: 'text', id: textModelId, key: 'provider/text-model' },

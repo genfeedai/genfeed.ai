@@ -20,7 +20,10 @@ import {
   modelsForDefaultRow,
   WRITING_MODEL_ROWS,
 } from '@/features/models/constants/default-model-rows';
-import { useEnabledTextModelOptions } from '@/features/models/hooks/useEnabledTextModelOptions';
+import {
+  useEnabledTextModelOptions,
+  useWritingModelValue,
+} from '@/features/models/hooks/useEnabledTextModelOptions';
 import { useRetiredModels } from '@/features/models/hooks/useRetiredModels';
 import type { SettingsDefaultModelsCardProps } from '@/features/settings/props/settings-default-models-card.props';
 import { useWorkflowModelCatalog } from '@/features/workflows/hooks/useWorkflowModelCatalog';
@@ -44,6 +47,7 @@ export default function SettingsDefaultModelsCard({
   );
   const { models } = useWorkflowModelCatalog(MEDIA_MODEL_CATEGORIES);
   const { getRetiredModel } = useRetiredModels();
+  const readWritingModel = useWritingModelValue();
 
   const rows = [
     ...WRITING_MODEL_ROWS.map((row) => ({
@@ -52,6 +56,7 @@ export default function SettingsDefaultModelsCard({
       label: translate(row.labelKey),
       models: undefined,
       options: textOptions,
+      readSaved: readWritingModel,
     })),
     ...MEDIA_MODEL_ROWS.map((row) => {
       const rowModels = modelsForDefaultRow(models, row.category);
@@ -60,6 +65,7 @@ export default function SettingsDefaultModelsCard({
         field: row.field,
         label: translate(row.labelKey),
         models: rowModels,
+        readSaved: (savedKey: string) => savedKey,
         options: rowModels.map(({ key, label }) => ({ label, value: key })),
       };
     }),
@@ -82,9 +88,10 @@ export default function SettingsDefaultModelsCard({
           onCheckedChange={(isAdvancedMode) => onChange({ isAdvancedMode })}
         />
       </SettingsRow>
-      {rows.map(({ description, field, label, models: rowModels, options }) => {
+      {rows.map((row) => {
+        const { description, field, label, models: rowModels, options } = row;
         const id = `personal-${field}`;
-        const savedKey = settings?.[field] ?? '';
+        const savedKey = row.readSaved(settings?.[field] ?? '');
         const isRetired = getRetiredModel(savedKey) !== null;
 
         return (

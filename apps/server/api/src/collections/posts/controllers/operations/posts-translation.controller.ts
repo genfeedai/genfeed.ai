@@ -8,6 +8,7 @@ import {
 } from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -32,6 +33,7 @@ import {
 import type { Request } from 'express';
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @OrganizationModule('publishing')
 @RequiredScopes(...API_KEY_POST_DRAFTING_SCOPES)
 @Controller('posts')

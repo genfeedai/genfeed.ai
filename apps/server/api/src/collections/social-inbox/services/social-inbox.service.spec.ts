@@ -1150,7 +1150,7 @@ describe('SocialInboxService', () => {
       expect(context.notificationsPublisher.emit).toHaveBeenLastCalledWith(
         expect.anything(),
         expect.objectContaining({ kind: 'conversation-updated' }),
-        { organizationId: 'org-1' },
+        { brandId: 'brand-1', organizationId: 'org-1' },
       );
     });
 
@@ -1209,6 +1209,85 @@ describe('SocialInboxService', () => {
       );
 
       expect(read.unreadCount).toBe(0);
+    });
+
+    it('tells the people of each brand that its threads were read', async () => {
+      const context = createContext();
+      await seedThread(context.service, { brandId: 'brand-1', id: 'a' });
+      await seedThread(context.service, { brandId: 'brand-1', id: 'b' });
+      await seedThread(context.service, { brandId: 'brand-2', id: 'c' });
+      context.notificationsPublisher.emit.mockClear();
+
+      await context.service.markAllConversationsRead(scope, {
+        allBrands: true,
+      });
+
+      const audiences = context.notificationsPublisher.emit.mock.calls
+        .filter(([path]) => path === '/social-inbox/org-1')
+        .map(([, , audience]) => audience);
+      expect(audiences).toEqual([
+        { brandId: 'brand-1', organizationId: 'org-1' },
+        { brandId: 'brand-2', organizationId: 'org-1' },
+      ]);
+    });
+
+    it('tells only the people of its brand about work on a thread', async () => {
+      const context = createContext();
+      const { conversationId } = await context.service.ingestInboundMessage({
+        body: 'Inbound',
+        brandId: 'brand-2',
+        conversationType: 'comment',
+        externalConversationId: 'thread-brand-2',
+        externalMessageId: 'comment-brand-2',
+        externalParentId: 'comment-brand-2',
+        organizationId: 'org-1',
+        platform: 'youtube',
+        sourceContentUrl: 'https://youtube.com/watch?v=video-1',
+      });
+      const draft = (text: string) =>
+        context.service.createDraft(scope, conversationId, { text });
+      const { emit } = context.notificationsPublisher;
+      /** What each step told people, without repeats. */
+      const heardAfter = async (step: () => Promise<unknown>) => {
+        emit.mockClear();
+        await step();
+        return [
+          ...new Set(
+            emit.mock.calls.map(([, event, audience]) =>
+              JSON.stringify([event.kind, event.conversationId, audience]),
+            ),
+          ),
+        ];
+      };
+      const toBrand = (kind: string) =>
+        JSON.stringify([
+          kind,
+          conversationId,
+          { brandId: 'brand-2', organizationId: 'org-1' },
+        ]);
+
+      const approved = await draft('Approve me');
+      const rejected = await draft('Reject me');
+      expect(await heardAfter(() => draft('Another'))).toEqual([
+        toBrand('message-created'),
+      ]);
+      expect(
+        await heardAfter(() =>
+          context.service.approveDraft(scope, conversationId, approved.id),
+        ),
+      ).toContain(toBrand('message-updated'));
+      expect(
+        await heardAfter(() =>
+          context.service.rejectDraft(scope, conversationId, rejected.id),
+        ),
+      ).toEqual([toBrand('message-updated')]);
+      expect(
+        await heardAfter(() =>
+          context.service.updateConversation(scope, conversationId, {
+            tags: ['vip'],
+          }),
+        ),
+      ).toEqual([toBrand('conversation-updated')]);
     });
 
     it('marks every unread thread read, past ten thousand of them', async () => {
@@ -1802,7 +1881,7 @@ describe('SocialInboxService', () => {
         conversationId: message.conversationId,
         kind: 'message-created',
       },
-      { organizationId: 'org-1' },
+      { brandId: 'brand-1', organizationId: 'org-1' },
     );
     expect(notificationsPublisher.emit).toHaveBeenCalledWith(
       `/social-inbox/conversations/${message.conversationId}`,
@@ -1810,7 +1889,7 @@ describe('SocialInboxService', () => {
         conversationId: message.conversationId,
         kind: 'message-created',
       },
-      { organizationId: 'org-1' },
+      { brandId: 'brand-1', organizationId: 'org-1' },
     );
     expect(JSON.stringify(notificationsPublisher.emit.mock.calls)).not.toMatch(
       /Sensitive customer text|Sensitive identity/,

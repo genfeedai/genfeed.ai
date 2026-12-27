@@ -816,7 +816,7 @@ export class PostAccountGenerationService {
           status: Status.FAILED,
           ...(receipt ? { brandedReceipt: this.summary(receipt) } : {}),
         },
-        { organizationId: post.organizationId },
+        { brandId: post.brandId, organizationId: post.organizationId },
       );
     } catch (patchError) {
       this.logger.error(
@@ -848,7 +848,7 @@ export class PostAccountGenerationService {
         status: Status.COMPLETED,
         ...(learningReceipt ? { learningReceipt } : {}),
       },
-      { organizationId: post.organizationId },
+      { brandId: post.brandId, organizationId: post.organizationId },
     );
   }
 

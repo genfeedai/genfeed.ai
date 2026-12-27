@@ -1,5 +1,7 @@
 import { assertPlatformAvailable } from '@api/action-origin/youtube-app-only.policy';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { assertMayPublish } from '@api/authorization/brand-access/assert-may-publish.util';
+import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { CreatePostDto } from '@api/collections/posts/dto/create-post.dto';
@@ -11,6 +13,7 @@ import { resolveThreadReplyTarget } from '@api/collections/posts/services/post-t
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -57,6 +60,7 @@ import {
 import type { Request } from 'express';
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @OrganizationModule('publishing')
 @Controller('posts')
 @UseGuards(RolesGuard)
@@ -64,6 +68,7 @@ export class PostsOperationsController {
   private readonly serializer = PostSerializer;
   constructor(
     private readonly activityRecorder: ActivityRecorderService,
+    private readonly brandAccess: BrandAccessService,
     private readonly credentialsService: CredentialsService,
     private readonly ingredientsService: IngredientsService,
     private readonly logger: LoggerService,
@@ -138,6 +143,7 @@ export class PostsOperationsController {
     return { firstIngredient, ingredientIds: resolvedIds };
   }
 
+  @AssignedBrandsOnly()
   @Patch('batch')
   @RequiredScopes(ApiKeyScope.POSTS_SCHEDULE)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -305,6 +311,9 @@ export class PostsOperationsController {
       targetExecutionState: createPostDto.targetExecutionState,
     });
     assertApiKeyPostStatusPublishingScope(user, requestedExecutionState);
+    if (requestedExecutionState !== TargetExecutionState.DRAFT) {
+      await assertMayPublish(this.brandAccess, user, request);
+    }
     const parentId = postId;
     try {
       const parentPost = await this.postsService.findOne({ id: parentId });

@@ -1,1 +1,1 @@
-export { default, generateMetadata } from './campaigns/page';
+export { default, generateMetadata } from './overview/page';

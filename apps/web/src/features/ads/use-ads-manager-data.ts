@@ -20,7 +20,7 @@ import type {
 } from '@/features/ads/props/ads-manager.props';
 
 /** Ad platforms are slow and rate limited; Refresh always asks again. */
-const ADS_STALE_TIME_MS = 60_000;
+export const ADS_STALE_TIME_MS = 60_000;
 const NO_ROWS: AdsEntityRow[] = [];
 const NO_RESULTS: UnifiedEntityResults[] = [];
 
