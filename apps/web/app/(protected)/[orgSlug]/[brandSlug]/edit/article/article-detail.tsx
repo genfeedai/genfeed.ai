@@ -4,6 +4,7 @@ import {
   useAgentDraftContext,
 } from '@genfeedai/agent';
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
   ArticleCategory,
   ArticleStatus,
@@ -139,6 +140,7 @@ export default function ArticleDetail({
     handleSaveAccess,
     isSavingAccess,
   } = useArticleDetail({ articleId });
+  useRegisterBreadcrumbLeaf(articleId ?? '', article?.label);
 
   const hasXArticleSections =
     !!article?.xArticleMetadata?.sections &&

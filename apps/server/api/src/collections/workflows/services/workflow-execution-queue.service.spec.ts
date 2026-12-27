@@ -8,10 +8,12 @@ import type {
   TriggerEvent,
 } from '@api/collections/workflows/services/workflow-executor.service';
 import { buildSystemWorkflowMetadata } from '@api/collections/workflows/system-workflow.contract';
+import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import {
   getOrganizationModuleExecutionContext,
   runWithOrganizationModule,
 } from '@api/common/organization-modules/organization-module-execution.context';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { runWithActionOrigin } from '@api/index';
 import {
   ActionOrigin,
@@ -272,26 +274,51 @@ describe('WorkflowExecutionQueueService', () => {
       );
     });
 
-    it.each(['disabled', 'subscription-required'])(
-      'completes an optional %s trigger without matching or creating workflows',
-      async (reason) => {
-        mockModuleAccess.assertAccess.mockRejectedValueOnce(
-          new HttpException({ reason }, 403),
+    it('skips a trigger for good while Automation is switched off', async () => {
+      const flags = { automation: false };
+      const access = new OrganizationModuleAccessService(
+        {
+          organization: {
+            findFirst: async () => ({ id: 'org-1', settings: { id: 's-1' } }),
+          },
+        } as never,
+        {} as never,
+        {
+          getFeatureSettingsState: async () => ({
+            isResolved: true,
+            settings: { flags },
+          }),
+        } as never,
+      );
+      mockModuleAccess.assertAccess.mockImplementation(
+        access.assertAccess.bind(access),
+      );
+      const ran: string[] = [];
+      const deliver = (event: string) =>
+        service.runWithQueuedOrganizationModule(
+          { type: 'trigger', triggerEvent: createTriggerEvent() },
+          async () => ran.push(event),
         );
-        const work = vi.fn(async () => 'executed');
-        expect(
-          await service.runWithQueuedOrganizationModule(
-            { type: 'trigger', triggerEvent: createTriggerEvent() },
-            work,
-          ),
-        ).toBeUndefined();
-        expect(work).not.toHaveBeenCalled();
-        expect(mockLogger.debug).toHaveBeenCalledWith(
-          expect.stringContaining('skipped'),
-          expect.objectContaining({ organizationId: 'org-1' }),
-        );
-      },
-    );
+
+      expect(await deliver('while off')).toBeUndefined();
+      flags.automation = true;
+      await deliver('back on');
+
+      expect(ran).toEqual(['back on']);
+    });
+
+    it('still fails a trigger when something else is missing', async () => {
+      mockModuleAccess.assertAccess.mockRejectedValueOnce(
+        new NotFoundException('Organization', 'org-1'),
+      );
+
+      await expect(
+        service.runWithQueuedOrganizationModule(
+          { type: 'trigger', triggerEvent: createTriggerEvent() },
+          async () => 'executed',
+        ),
+      ).rejects.toThrow("Organization with identifier 'org-1' not found");
+    });
 
     it('does not silently discard a trigger when access policy is unavailable', async () => {
       mockModuleAccess.assertAccess.mockRejectedValueOnce(

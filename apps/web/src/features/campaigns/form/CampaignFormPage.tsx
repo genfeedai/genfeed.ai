@@ -1,6 +1,7 @@
 'use client';
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { ButtonVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
@@ -105,6 +106,7 @@ export default function CampaignFormPage({
   );
   const isEdit = Boolean(campaignId);
   const { campaign, isLoading, isUnavailable } = useCampaign(campaignId);
+  useRegisterBreadcrumbLeaf(campaignId ?? '', campaign?.name);
   const defaultBrandId = collectionScope.brandId ?? '';
   // Loads the saved campaign once; later reads never rewrite the form.
   const [form, setForm] = useDraft<CampaignFormState>(

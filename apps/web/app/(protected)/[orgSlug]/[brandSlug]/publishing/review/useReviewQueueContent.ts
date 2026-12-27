@@ -1,4 +1,5 @@
 import { useConfirmModal } from '@genfeedai/contexts/providers/global-modals/global-modals.hooks';
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import { TurboRunStatus } from '@genfeedai/contracts';
 import type { ReviewInboxDecision } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -174,6 +175,15 @@ export function useReviewQueueContent(
   // A link opens its piece even when the filters would leave it out.
   const linkedPiece =
     findPiece(pieces, address.piece) ?? findPiece(drafts, address.piece);
+  const breadcrumbItem = address.piece
+    ? linkedPiece?.kind === 'draft'
+      ? linkedPiece.item
+      : undefined
+    : batch?.items[0];
+  useRegisterBreadcrumbLeaf(
+    address.piece?.id ?? turboRunId ?? '',
+    breadcrumbItem?.caption?.trim() || breadcrumbItem?.prompt,
+  );
   const defaultPiece = findPiece(pieces, pinnedRef) ?? pieces[0] ?? null;
   if (
     !isLoading &&

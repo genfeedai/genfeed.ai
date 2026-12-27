@@ -5,6 +5,7 @@ import {
 } from '@agent-tests/json-api-fetch.mock';
 import {
   createManualReviewTurboRun,
+  decideTurboRunItem,
   getTurboRun,
   getWorkflowInterface,
   triggerWorkflow,
@@ -133,5 +134,23 @@ describe('agent-api.workflows', () => {
       'http://api.test/turbo-runs/run-1',
       expect.any(Object),
     );
+  });
+
+  it('decideTurboRunItem posts the decision for that one draft', async () => {
+    mockJsonApiResource({ id: 'run-1', items: [] }, 'turbo-run');
+
+    await decideTurboRunItem(makeApi(), 'run-1', 'item-1', {
+      action: 'reject',
+      rejectionReason: 'weak_idea',
+    });
+
+    const [url, request] = mockFetch.mock.calls[0];
+    expect(url).toBe('http://api.test/turbo-runs/run-1/items/action');
+    expect(request.method).toBe('POST');
+    expect(JSON.parse(request.body)).toEqual({
+      action: 'reject',
+      itemIds: ['item-1'],
+      rejectionReason: 'weak_idea',
+    });
   });
 });

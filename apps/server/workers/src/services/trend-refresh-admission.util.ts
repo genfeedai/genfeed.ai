@@ -1,6 +1,6 @@
+import { readModuleAccessDenial } from '@api/common/organization-modules/module-access-denial.util';
 import type { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
-import { HttpException, HttpStatus } from '@nestjs/common';
-import { readModuleAccessDenial } from '@workers/processors/api/collections/workflows/services/module-access-denial.util';
+import { HttpException } from '@nestjs/common';
 
 /**
  * The organizations whose scoped trend refresh the workflow runner refuses: no
@@ -18,11 +18,8 @@ export async function findOrganizationsRefusedTrendRefresh(
     try {
       await moduleAccess.assertAccess(organizationId, 'discovery');
     } catch (error: unknown) {
-      if (!(error instanceof HttpException)) throw error;
-      const isSwitchedOff = error.getStatus() === HttpStatus.NOT_FOUND;
-      if (isSwitchedOff || readModuleAccessDenial(error)) {
-        refused.add(organizationId);
-      }
+      if (readModuleAccessDenial(error)) refused.add(organizationId);
+      else if (!(error instanceof HttpException)) throw error;
     }
   }
   return refused;
