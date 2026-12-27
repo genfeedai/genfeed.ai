@@ -733,7 +733,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     productClass: 'control-plane',
     telemetryClass: 'product',
     fallback: '/apps',
-    pages: ['/apps'],
+    pages: ['/apps', { path: '/apps/organization', title: 'Apps' }],
   },
   {
     scopes: ['organization', 'brand'],
@@ -938,7 +938,6 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       '/settings',
       '/settings/general',
       '/settings/members',
-      { path: '/settings/modules', help: 'settingsModules' },
       '/settings/credits',
       '/settings/subscription',
       { path: '/settings/referrals', title: 'Affiliates' },

@@ -36,10 +36,12 @@ import {
   MultiOrgScopeBanner,
   useModalOrganizationScope,
 } from '@/components/shell/modal-organization-scope.context';
-import { useHasAppsBeyondDashboard } from '@/components/shell/use-available-rail-apps';
 import { WorkspaceContextSidebarRail } from '@/components/workspace-shell/WorkspaceContextSidebar';
 import { translateMenuLabel } from '@/config/menu-labels';
-import { buildSettingsMenuItems } from '@/config/settings-menu-items.config';
+import {
+  ALL_ORGANIZATIONS_APPS_MENU_ITEM,
+  buildSettingsMenuItems,
+} from '@/config/settings-menu-items.config';
 import SettingsModalFrame, {
   ModalPageCrumb,
   ModalPageToolbar,
@@ -99,10 +101,8 @@ type MenuIcon = NonNullable<
  */
 function buildItems({
   isAllOrganizations,
-  hasModules,
   scope,
 }: {
-  hasModules: boolean;
   isAllOrganizations: boolean;
   scope: SettingsModalScope;
 }): Array<{
@@ -112,7 +112,7 @@ function buildItems({
   outline: MenuIcon;
   scope: SettingsModalScope;
 }> {
-  return buildSettingsMenuItems({
+  const items = buildSettingsMenuItems({
     isDesktop: isDesktopClient(),
     isEnterprise: hasOrganizationBillingHint(),
     scope: SURFACE_BY_SCOPE[scope],
@@ -130,14 +130,25 @@ function buildItems({
         SETTINGS_MODAL_PAGE_IDS[scope].includes(item.page) &&
         (!isAllOrganizations ||
           scope !== 'organization' ||
-          MULTI_ORG_SETTINGS_PAGE_IDS.includes(item.page)) &&
-        (hasModules || !(scope === 'organization' && item.page === 'modules')),
+          MULTI_ORG_SETTINGS_PAGE_IDS.includes(item.page)),
     )
     .map(({ page, ...item }) => ({
       ...item,
       id: getSettingsModalPageId(scope, page),
       outline: item.outline as MenuIcon,
     }));
+
+  // One organization manages its apps on the Apps page. Changing several at
+  // once only exists here, so the modal lists them for "All organizations".
+  if (scope === 'organization' && isAllOrganizations) {
+    items.splice(1, 0, {
+      ...ALL_ORGANIZATIONS_APPS_MENU_ITEM,
+      id: getSettingsModalPageId(scope, 'modules'),
+      scope,
+    });
+  }
+
+  return items;
 }
 
 function ScopePage({
@@ -252,7 +263,6 @@ function SettingsModalDialog({
   const translateMenu = useTranslations('common.menu');
   const { brandSlug, orgSlug } = useOrgUrl();
   const { isAllOrganizations } = useModalOrganizationScope();
-  const hasModules = useHasAppsBeyondDashboard();
   const { refs, slot } = useModalHeaderSlot();
   const [query, setQuery] = useState('');
   const [trailElement, setTrailElement] = useState<HTMLElement | null>(null);
@@ -273,8 +283,8 @@ function SettingsModalDialog({
         : 'organization';
 
   const items = useMemo(
-    () => buildItems({ hasModules, isAllOrganizations, scope }),
-    [hasModules, isAllOrganizations, scope],
+    () => buildItems({ isAllOrganizations, scope }),
+    [isAllOrganizations, scope],
   );
 
   const requestedItem = requested

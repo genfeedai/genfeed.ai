@@ -60,9 +60,11 @@ const MemoryPage = dynamic(
     loading: LOADING,
   },
 );
-const ModulesPage = dynamic(
+const ModulesCard = dynamic(
   () =>
-    import('@app/(protected)/[orgSlug]/~/settings/(organization)/modules/page'),
+    import(
+      '@app/(protected)/[orgSlug]/~/settings/(pages)/organization/organization-modules-card'
+    ),
   {
     loading: LOADING,
   },
@@ -137,7 +139,7 @@ function renderPage(
     case 'memory':
       return <MemoryPage />;
     case 'modules':
-      return <ModulesPage />;
+      return <ModulesCard />;
     case 'referrals':
       return <ReferralsPage params={params} />;
     case 'subscription':

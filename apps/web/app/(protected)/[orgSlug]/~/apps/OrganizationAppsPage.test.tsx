@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   },
   flags: {} as Record<string, unknown>,
   orgSlug: 'acme',
+  role: 'owner' as string | undefined,
   install: vi.fn(),
   installed: {
     installedAppIds: ['turbo'] as string[],
@@ -46,7 +47,13 @@ vi.mock('@/hooks/feature-flags/provider', () => ({
   useFeatureFlagContext: () => ({ flags: mocks.flags, isConfigured: false }),
 }));
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ orgSlug: mocks.orgSlug }),
+  useOrgUrl: () => ({
+    orgHref: (path: string) => `/${mocks.orgSlug}/~${path}`,
+    orgSlug: mocks.orgSlug,
+  }),
+}));
+vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
+  useUserRole: () => mocks.role,
 }));
 vi.mock('@/components/shell/installed-apps.provider', () => ({
   useInstalledApps: () => ({
@@ -132,6 +139,7 @@ describe('OrganizationAppsPage (#7842)', () => {
     vi.clearAllMocks();
     mocks.orgSlug = 'acme';
     window.localStorage.clear();
+    mocks.role = 'owner';
     Element.prototype.scrollIntoView = vi.fn();
     Element.prototype.hasPointerCapture = vi.fn(() => false);
     Element.prototype.setPointerCapture = vi.fn();
@@ -166,9 +174,44 @@ describe('OrganizationAppsPage (#7842)', () => {
     ]);
   });
 
+  it.each(['owner', 'admin'])('offers an %s both tabs', (role) => {
+    mocks.role = role;
+    render(<OrganizationAppsPage />);
+
+    expect(screen.getByRole('link', { name: 'My apps' })).toHaveAttribute(
+      'href',
+      '/acme/~/apps',
+    );
+    expect(screen.getByRole('link', { name: 'Organization' })).toHaveAttribute(
+      'href',
+      '/acme/~/apps/organization',
+    );
+  });
+
+  it('keeps a member on their own apps, with no tabs or settings link', async () => {
+    mocks.role = 'user';
+    mocks.brand.settings = {
+      hasOrganizationBilling: true,
+      hasPaidModuleSubscription: true,
+      isReleasePreviewEnabled: true,
+      moduleOverrides: { turbo: false },
+    };
+    const user = userEvent.setup();
+    render(<OrganizationAppsPage />);
+
+    expect(screen.queryByRole('link', { name: 'Organization' })).toBeNull();
+    expect(
+      screen.getByText('Choose which apps show in your own sidebar.'),
+    ).toBeInTheDocument();
+    await selectApp(user, 'turbo');
+    expect(detail()).toHaveTextContent('Hidden by your organization.');
+    expect(
+      within(detail()).queryByRole('link', { name: 'Organization apps' }),
+    ).toBeNull();
+  });
+
   it('shows the search and the grid without filters or a view toggle', () => {
     render(<OrganizationAppsPage />);
-    expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Filters/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^View: / })).toBeNull();
@@ -320,9 +363,9 @@ describe('OrganizationAppsPage (#7842)', () => {
     ).toBeDisabled();
     expect(
       within(detail()).getByRole('link', {
-        name: 'Organization settings',
+        name: 'Organization apps',
       }),
-    ).toHaveAttribute('href', '/acme/~/settings/modules');
+    ).toHaveAttribute('href', '/acme/~/apps/organization');
     await selectApp(user, 'automation');
     expect(appState('automation')).toBe('not-installed');
     expect(
@@ -502,13 +545,6 @@ describe('OrganizationAppsPage (#7842)', () => {
       if (row.dataset.testid === 'apps-app-ads') {
         expect(
           within(detail()).getByText('Review campaign performance'),
-        ).toBeVisible();
-      } else if (row.dataset.testid === 'apps-app-newsletter') {
-        expect(within(detail()).queryByRole('img')).toBeNull();
-        expect(
-          within(detail()).getByText(
-            'Compose, save and reopen newsletter issues',
-          ),
         ).toBeVisible();
       } else {
         expect(

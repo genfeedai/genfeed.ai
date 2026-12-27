@@ -304,6 +304,18 @@ const config = createAppNextConfig({
       permanent: true,
       source: createOrganizationAppRoute(':orgSlug', APP_ROUTES.SETTINGS.ROOT),
     },
+    // Settings → Modules became the Organization tab of Apps.
+    {
+      destination: createOrganizationAppRoute(
+        ':orgSlug',
+        APP_ROUTES.APPS.ORGANIZATION,
+      ),
+      permanent: true,
+      source: createOrganizationAppRoute(
+        ':orgSlug',
+        `${APP_ROUTES.SETTINGS.ROOT}/modules`,
+      ),
+    },
     ...PERSONAL_SETTINGS_CHILD_SEGMENTS.map((segment) => ({
       destination: `${APP_ROUTES.SETTINGS.ROOT}/${segment}`,
       permanent: false,

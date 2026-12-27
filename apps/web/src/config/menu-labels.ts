@@ -67,7 +67,7 @@ const MENU_LABEL_KEYS: Readonly<Record<string, string>> = {
   Members: 'members',
   Memory: 'memory',
   Models: 'models',
-  Modules: 'modules',
+  Apps: 'apps',
   'Posting sets': 'postingSets',
   Profile: 'profile',
   Publishing: 'publishing',

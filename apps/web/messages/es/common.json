@@ -243,13 +243,12 @@
       }
     },
     "organizationModules": {
-      "adminOnly": "Solo los propietarios y administradores pueden cambiar los ajustes de los módulos.",
-      "manageApps": "Gestionar aplicaciones",
       "paidPlan": "Plan de pago",
       "subscriptionRequired": "Requiere una suscripción mensual. No aparece en la barra lateral hasta que te suscribas.",
       "subscriptionAction": "Suscribirse",
-      "shown": "Mostrado",
-      "hidden": "Oculto",
+      "availableToMembers": "Disponible para los miembros",
+      "hiddenFromMembers": "Oculta para los miembros",
+      "availabilityToggle": "{app} disponible para los miembros",
       "loading": "Cargando los ajustes de los módulos…",
       "saving": "Guardando los ajustes de los módulos…",
       "saveFailed": "No se pudieron guardar los ajustes de los módulos. Inténtalo de nuevo.",
@@ -308,8 +307,8 @@
         }
       },
       "disabledTitle": "{module} está oculto para tu organización",
-      "disabledHelp": "Un propietario o administrador puede volver a mostrarlo en los ajustes de la organización. Los proyectos existentes siguen siendo legibles y exportables.",
-      "manageModules": "Módulos de la organización",
+      "disabledHelp": "Un propietario o administrador puede volver a mostrarla en la página Aplicaciones. Los proyectos existentes siguen siendo legibles y exportables.",
+      "manageModules": "Aplicaciones de la organización",
       "subscriptionTitle": "{module} requiere una suscripción de pago activa",
       "subscriptionHelp": "Los datos existentes siguen siendo legibles y exportables. Se necesita un plan de pago para empezar trabajo nuevo.",
       "manageSubscription": "Gestionar suscripción",
@@ -394,7 +393,7 @@
     "members": "Miembros",
     "memory": "Memoria",
     "models": "Modelos",
-    "modules": "Módulos",
+    "apps": "Aplicaciones",
     "postingSets": "Conjuntos de publicación",
     "profile": "Perfil",
     "publishing": "Publicación",
@@ -693,10 +692,17 @@
     "loadFailed": "No se pudieron cargar tus aplicaciones. Recarga la página para intentarlo de nuevo.",
     "loadingApp": "Cargando la aplicación",
     "organizationDisabled": "Oculta por tu organización.",
-    "manageModules": "Ajustes de la organización",
+    "manageModules": "Aplicaciones de la organización",
     "subscriptionRequired": "Requiere un plan de pago.",
     "viewPlans": "Ver planes",
-    "unavailable": "No disponible en este momento."
+    "unavailable": "No disponible en este momento.",
+    "tabs": {
+      "label": "Secciones de aplicaciones",
+      "mine": "Mis aplicaciones",
+      "organization": "Organización"
+    },
+    "mineHint": "Elige qué aplicaciones aparecen en tu barra lateral.",
+    "organizationHint": "Desactivar una aplicación la oculta para todos en {organization}."
   },
   "appsMenu": {
     "trigger": "CLI y conector MCP",
