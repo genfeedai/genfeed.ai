@@ -1,7 +1,10 @@
 import type { WorkflowExecutionDocument } from '@api/collections/workflow-executions/schemas/workflow-execution.schema';
+import { settledMediaFunding } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { isWorkflowExecutionResumable } from './workflow-claim-reconciliation.util';
+
+vi.unmock('@genfeedai/prisma');
 
 const CLAIM_ABORT =
   'Invalid `prisma.workflowNodeClaim.findFirst()` invocation: current transaction is aborted';
@@ -55,5 +58,39 @@ describe('isWorkflowExecutionResumable', () => {
     ],
   ])('%s', (_name, overrides, expected) => {
     expect(isWorkflowExecutionResumable(run(overrides))).toBe(expected);
+  });
+
+  describe('of a run whose media was delivered and settled', () => {
+    const shortfall = {
+      error:
+        'Insufficient organization credits. Available: 29.86763799999426, Required: 30, Max overdraft: 0',
+      failedNodeId: 'lip-sync',
+      generationBilling: settledMediaFunding(),
+    };
+
+    it.each([
+      ['a step stopped for lack of credits', {}, true],
+      // It may have reached a provider, which must never be asked twice.
+      ['a step failed for another reason', { error: 'Provider failed' }, false],
+      [
+        "a provider's own billing error",
+        { error: 'Insufficient credit. Visit replicate.com' },
+        false,
+      ],
+      ['a media step', { failedNodeId: 'video' }, false],
+      [
+        'a run with media that was not delivered',
+        {
+          generationBilling: settledMediaFunding(['completed', 'unsubmitted']),
+        },
+        false,
+      ],
+    ])('%s', (_name, overrides, expected) => {
+      expect(
+        isWorkflowExecutionResumable(
+          run({ ...shortfall, ...overrides } as never),
+        ),
+      ).toBe(expected);
+    });
   });
 });

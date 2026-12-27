@@ -143,6 +143,15 @@ export class BatchWorkflowExecutionService implements OnModuleInit {
         workflowId: prepared.workflow.id,
         workflowVersionId: prepared.workflow.versionId,
       });
+      const unpriced = quote.breakdown.find(({ credits }) => credits === null);
+      if (unpriced) {
+        return {
+          itemCount: prepared.items.length,
+          oneItemCredits: null,
+          reason: `The price of step ${unpriced.nodeId} cannot be known before the run.`,
+          totalCredits: null,
+        };
+      }
       return {
         itemCount: prepared.items.length,
         oneItemCredits: quote.totalCredits,

@@ -2,8 +2,11 @@ import { generateKeyPairSync } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { MediaDeliveryResponseInterceptor } from '@api/services/media-urls/media-delivery-response.interceptor';
+import type { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { setRequestMediaScope } from '@api/services/media-urls/request-media-scope';
 import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { lastValueFrom, of } from 'rxjs';
 
@@ -376,5 +379,120 @@ describe('MediaDeliveryResponseInterceptor on an unauthenticated response with n
     );
     expect(projected.s3Key).toBeNull();
     expect(projected.thumbnailKey).toBeNull();
+  });
+});
+
+describe('MediaDeliveryResponseInterceptor claimed Clipper projects', () => {
+  const libraryRow = (id: string) => ({
+    brandId: null,
+    category: 'VIDEO',
+    fileSize: null,
+    generationCompletedAt: null,
+    id,
+    isPublic: false,
+    metadataId: null,
+    mimeType: 'video/mp4',
+    organizationId: 'org-1',
+    s3Key: `ingredients/videos/${id}`,
+    scope: 'USER',
+    status: 'UPLOADED',
+    storageExpiredAt: null,
+    thumbnailKey: null,
+    userId: 'user-1',
+    version: 1,
+  });
+  const rows = [libraryRow('claimed-source'), libraryRow('claimed-clip')];
+  const response = {
+    clip: {
+      ingredientId: 'claimed-clip',
+      projectId: 'project-1',
+      videoUrl: 'https://cdn.genfeed.ai/ingredients/videos/claimed-clip',
+    },
+    project: {
+      source: {
+        artifact: {
+          mediaUrl: 'https://cdn.genfeed.ai/ingredients/videos/claimed-source',
+        },
+        ingredientId: 'claimed-source',
+      },
+    },
+  };
+
+  /** Reads through the real signing service, over an in-memory Library. */
+  async function readAs(
+    user: Partial<AuthenticatedUser>,
+    storageExpiredAt: Date | null = null,
+  ) {
+    const config = asConfigService({
+      isAuthorizedMediaDeliveryEnabled: true,
+      isCdnSigningEnabled: true,
+      mediaUrlConfig: {
+        cdnUrl: 'https://cdn.genfeed.ai',
+        signing: { keyPairId: 'KEYPAIR', privateKey, ttlSeconds: 900 },
+      },
+    });
+    const prisma = asPrismaService({
+      ingredient: {
+        findMany: async ({
+          where,
+        }: {
+          where: { id: { in: string[] }; organizationId: string };
+        }) =>
+          rows
+            .filter(
+              (row) =>
+                where.id.in.includes(row.id) &&
+                row.organizationId === where.organizationId,
+            )
+            .map((row) => ({ ...row, storageExpiredAt })),
+      },
+      personaGrant: { findMany: async () => [] },
+      post: { findFirst: async () => null },
+    });
+    const issuer = new AuthorizedMediaUrlService(
+      prisma,
+      config,
+      {
+        buildUrl: (key: string) => `https://cdn.genfeed.ai/${key}?Signature=s`,
+      } as unknown as MediaUrlService,
+      createMockLogger(),
+    );
+    const context = {
+      switchToHttp: () => ({ getRequest: () => ({ user }) }),
+    } as unknown as ExecutionContext;
+    return (await lastValueFrom(
+      new MediaDeliveryResponseInterceptor(issuer, config).intercept(context, {
+        handle: () => of(response),
+      }),
+    )) as typeof response;
+  }
+
+  it('gives the claiming member playable links for the source and the clip', async () => {
+    const result = await readAs({ id: 'user-1', organizationId: 'org-1' });
+
+    expect(result.clip.videoUrl).toBe(`${response.clip.videoUrl}?Signature=s`);
+    expect(result.project.source.artifact.mediaUrl).toBe(
+      `${response.project.source.artifact.mediaUrl}?Signature=s`,
+    );
+  });
+
+  it('never signs either link for a member of another organization', async () => {
+    expect(await readAs({ id: 'user-2', organizationId: 'org-2' })).toEqual(
+      response,
+    );
+  });
+
+  it('tells the member that a file has expired instead of signing a dead link', async () => {
+    const result = await readAs(
+      { id: 'user-1', organizationId: 'org-1' },
+      new Date('2026-12-27T00:00:00.000Z'),
+    );
+
+    const storageExpiredAt = '2026-12-27T00:00:00.000Z';
+    expect(result.clip).toEqual({ ...response.clip, storageExpiredAt });
+    expect(result.project.source).toEqual({
+      ...response.project.source,
+      storageExpiredAt,
+    });
   });
 });

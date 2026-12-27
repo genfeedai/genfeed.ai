@@ -38,6 +38,95 @@ test('fails destructive SQL without a contract marker', () => {
   assert.match(failures[0].message, /genfeed-contract-after/);
 });
 
+const messages = (sql) =>
+  check({ [`${dir}/20260101_tx/migration.sql`]: sql }).map(
+    ({ message }) => message,
+  );
+
+for (const [name, sql] of [
+  ['with no transaction', "SET LOCAL lock_timeout = '5s'; SELECT 1;"],
+  ['before BEGIN', "SET LOCAL lock_timeout = '5s'; BEGIN; SELECT 1; COMMIT;"],
+  ['after COMMIT', "BEGIN; SELECT 1; COMMIT; SET LOCAL lock_timeout = '5s';"],
+  ['without a COMMIT', "BEGIN; SET LOCAL lock_timeout = '5s'; SELECT 1;"],
+  [
+    'in a rolled back transaction',
+    "BEGIN; SET LOCAL lock_timeout = '5s'; ROLLBACK;",
+  ],
+  [
+    'between two transactions',
+    "BEGIN; SELECT 1; COMMIT; SET LOCAL lock_timeout = '5s'; BEGIN; SELECT 2; COMMIT;",
+  ],
+  [
+    'after a DO block, whose BEGIN opens no transaction',
+    "DO $$ BEGIN PERFORM 1; END $$; set local lock_timeout = '5s';",
+  ],
+  [
+    'after a commented out BEGIN',
+    "-- BEGIN;\n/* BEGIN; */ SET LOCAL lock_timeout = '5s'; COMMIT;",
+  ],
+]) {
+  test(`refuses SET LOCAL ${name} and shows what to write`, () => {
+    const found = messages(sql);
+    assert.equal(found.length, 1);
+    assert.match(found[0], /SET LOCAL lock_timeout is outside BEGIN … COMMIT/);
+    assert.match(found[0], /BEGIN;\n\s+SET LOCAL [^\n]+\n[^\n]+\n\s+COMMIT;/);
+  });
+}
+
+for (const [name, sql] of [
+  [
+    'inside BEGIN and COMMIT',
+    "BEGIN; SET LOCAL lock_timeout = '5s'; SELECT 1; COMMIT;",
+  ],
+  [
+    'inside START TRANSACTION and END',
+    "start transaction; set local lock_timeout = '5s'; SELECT 1; end;",
+  ],
+  [
+    'inside every one of several transactions',
+    "BEGIN; SET LOCAL lock_timeout = '5s'; COMMIT; SELECT 1; BEGIN; SET LOCAL lock_timeout = '1s'; COMMIT;",
+  ],
+  [
+    'after ROLLBACK TO SAVEPOINT, which keeps the transaction open',
+    "BEGIN; SAVEPOINT a; ROLLBACK TO SAVEPOINT a; SET LOCAL lock_timeout = '5s'; COMMIT;",
+  ],
+  [
+    'after a DO block in the transaction',
+    "BEGIN; DO $$ BEGIN PERFORM 1; END; $$; SET LOCAL lock_timeout = '5s'; COMMIT;",
+  ],
+  [
+    'only in comments and strings',
+    '-- SET LOCAL a = 1;\n/* SET LOCAL b = 1; */ SELECT \'; SET LOCAL c = 1;\', "SET LOCAL", $$; SET LOCAL d = 1;$$;',
+  ],
+]) {
+  test(`accepts SET LOCAL ${name}`, () => {
+    assert.deepEqual(messages(sql), []);
+  });
+}
+
+test('refuses CREATE INDEX CONCURRENTLY inside a transaction and shows what to write', () => {
+  for (const kind of ['INDEX', 'UNIQUE INDEX']) {
+    const found = messages(
+      `BEGIN; SELECT 1; COMMIT; BEGIN; CREATE ${kind} CONCURRENTLY "i" ON "x" ("a"); COMMIT;`,
+    );
+    assert.equal(found.length, 1);
+    assert.match(
+      found[0],
+      /CREATE INDEX CONCURRENTLY is inside BEGIN … COMMIT/,
+    );
+    assert.match(found[0], /\n\s+CREATE INDEX CONCURRENTLY IF NOT EXISTS/);
+  }
+});
+
+test('accepts concurrent index builds outside and plain ones inside a transaction', () => {
+  assert.deepEqual(
+    messages(
+      'BEGIN; CREATE INDEX "i" ON "x" ("a"); -- CREATE INDEX CONCURRENTLY\nCOMMIT; CREATE INDEX CONCURRENTLY "j" ON "x" ("b");',
+    ),
+    [],
+  );
+});
+
 test('scans only migrations changed against the base', () => {
   const calls = [];
   const git = (args) => {

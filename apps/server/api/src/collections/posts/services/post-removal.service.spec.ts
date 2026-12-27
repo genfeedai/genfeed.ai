@@ -221,7 +221,13 @@ describe('PostRemovalService', () => {
         shared: { editable: true },
       },
       posts: [
-        post({ id: 'p1', media: ['a1', 'a2', 'shared'] }),
+        post({
+          id: 'p1',
+          media: ['a1', 'a2', 'shared'],
+          status: 'draft',
+          targetExecutionState: 'published',
+          publishedAt: new Date(),
+        }),
         post({ id: 'p2', media: ['shared'], status: 'draft' }),
       ],
     });

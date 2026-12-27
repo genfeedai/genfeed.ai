@@ -4,7 +4,10 @@ export interface OperationalQueueHealthSnapshot {
   active: number;
   capturedAt: string;
   delayed: number;
+  /** Failed jobs BullMQ still keeps, whenever they failed. */
   failed: number;
+  /** Jobs that failed within the last collection window. */
+  failedEvents: number;
   oldestWaitingAgeSeconds: number;
   queueName: string;
   stalledEvents: number;

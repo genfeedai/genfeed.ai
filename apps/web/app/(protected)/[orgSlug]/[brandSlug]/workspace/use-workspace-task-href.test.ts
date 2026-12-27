@@ -82,11 +82,17 @@ describe('task owner navigation', () => {
   it.each(['owner', null])(
     'opens the planning conversation for the task owner %s',
     async (brandId) => {
-      const onTaskUpdated = vi.fn();
-      const onError = vi.fn();
-      const setBusyTaskId = vi.fn();
+      const errors: unknown[] = [];
+      const updated: Task[] = [];
+      let busyTaskId: string | null = 'not-set';
       const { result } = renderHook(() =>
-        usePlanningConversation({ onError, onTaskUpdated, setBusyTaskId }),
+        usePlanningConversation({
+          onError: (error) => errors.push(error),
+          onTaskUpdated: (next) => updated.push(next),
+          setBusyTaskId: (id) => {
+            busyTaskId = id;
+          },
+        }),
       );
       await act(async () => {
         await result.current.openPlanningConversation(task(brandId));
@@ -94,11 +100,9 @@ describe('task owner navigation', () => {
       expect(mocks.push).toHaveBeenCalledWith(
         `/acme/${brandId ? 'owner-brand' : '~'}/agent/plan-1`,
       );
-      expect(onError).not.toHaveBeenCalled();
-      expect(onTaskUpdated).toHaveBeenCalledWith(
-        expect.objectContaining({ planningThreadId: 'plan-1' }),
-      );
-      expect(setBusyTaskId).toHaveBeenLastCalledWith(null);
+      expect(errors).toEqual([]);
+      expect(updated.map((next) => next.planningThreadId)).toEqual(['plan-1']);
+      expect(busyTaskId).toBeNull();
     },
   );
 });

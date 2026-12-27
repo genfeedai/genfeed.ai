@@ -4,7 +4,7 @@ import {
   IN_APP_CALLERS,
   OUTSIDE_CALLERS,
 } from '@api/action-origin/youtube-app-only.testing';
-import { PostStatus } from '@genfeedai/contracts';
+import { TargetExecutionState } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CredentialPostingTimesService } from './credential-posting-times.service';
 
@@ -143,6 +143,38 @@ describe('CredentialPostingTimesService', () => {
     });
   });
 
+  it.each([
+    ['failed', 'draft', 24],
+    ['cancelled', 'scheduled', 24],
+    ['skipped', 'public', 24],
+    ['paused', 'failed', 25],
+    ['draft', 'draft', 25],
+    ['scheduled', 'draft', 25],
+    ['publishing', 'draft', 25],
+    ['published', 'draft', 25],
+  ] as const)(
+    'uses the %s execution state when stored status is %s',
+    async (state, status, day) => {
+      postFindMany.mockImplementationOnce(({ where }) => {
+        if (where.status && !where.status.in.includes(status)) return [];
+        if (where.targetExecutionState?.notIn.includes(state)) return [];
+        return [
+          {
+            publishedAt: null,
+            scheduledDate: new Date('2026-08-24T09:00:00.000Z'),
+          },
+        ];
+      });
+
+      await expect(
+        service.findNextSlot(ORG_ID, CREDENTIAL_ID, '2026-08-24T08:00:00.000Z'),
+      ).resolves.toMatchObject({
+        found: true,
+        instant: `2026-08-${day}T09:00:00.000Z`,
+      });
+    },
+  );
+
   it('returns the later preferred time after the earlier one is occupied', async () => {
     credentialFindFirst.mockResolvedValueOnce({
       brandId: BRAND_ID,
@@ -175,16 +207,12 @@ describe('CredentialPostingTimesService', () => {
           credentialId: CREDENTIAL_ID,
           isDeleted: false,
           organizationId: ORG_ID,
-          status: {
-            in: [
-              PostStatus.DRAFT,
-              PostStatus.PENDING,
-              PostStatus.PRIVATE,
-              PostStatus.PROCESSING,
-              PostStatus.PUBLIC,
-              PostStatus.SCHEDULED,
-              PostStatus.UNLISTED,
-            ],
+          targetExecutionState: {
+            notIn: expect.arrayContaining([
+              TargetExecutionState.FAILED,
+              TargetExecutionState.CANCELLED,
+              TargetExecutionState.SKIPPED,
+            ]),
           },
         }),
       }),

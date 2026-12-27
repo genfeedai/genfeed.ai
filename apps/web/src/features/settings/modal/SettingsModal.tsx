@@ -12,6 +12,7 @@ import {
   parseSettingsModalPageId,
   type SettingsModalScope,
 } from '@genfeedai/contracts/constants';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { useAuthUser } from '@genfeedai/hooks/auth/use-auth-user/use-auth-user';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { DialogInlineProvider } from '@ui/primitives/dialog';
@@ -39,7 +40,10 @@ import SettingsModalFrame, {
   ModalPageToolbar,
   useModalHeaderSlot,
 } from './SettingsModalFrame';
-import { SETTINGS_MODAL_PAGE_IDS } from './settings-modal-page-ids';
+import {
+  SETTINGS_MODAL_PAGE_IDS,
+  SETTINGS_MODAL_SUBPAGE_IDS,
+} from './settings-modal-page-ids';
 import { useSettingsModal } from './use-settings-modal';
 
 const BrandSettingsPages = dynamic(() => import('./BrandSettingsPages'), {
@@ -60,6 +64,12 @@ const SURFACE_BY_SCOPE: Record<SettingsModalScope, SettingsSurface> = {
   organization: SettingsSurface.ORGANIZATION,
   personal: SettingsSurface.PERSONAL,
 };
+
+const ORGANIZATION_PAGES_WITH_CONTAINER: readonly string[] = [
+  'brands',
+  'members',
+  'usage',
+];
 
 type MenuIcon = NonNullable<
   ReturnType<typeof buildSettingsMenuItems>[number]['outline']
@@ -91,10 +101,7 @@ function buildItems({
   })
     .filter((item) => Boolean(item.href))
     .map((item) => ({
-      group:
-        scope === 'brand' && item.group === 'Usage'
-          ? 'Brand'
-          : (item.group ?? ''),
+      group: item.group ?? '',
       label: item.label,
       outline: item.outline,
       page: (item.href ?? '').replace(SETTINGS_PATH_PREFIX, ''),
@@ -119,10 +126,12 @@ function ScopePage({
   id,
   orgSlug,
   scope,
+  subpage,
 }: {
   id: string;
   orgSlug: string;
   scope: SettingsModalScope;
+  subpage?: string;
 }): ReactElement | null {
   // One promise per organization: a page that reads it with `use` suspends on
   // a new one every render.
@@ -137,19 +146,24 @@ function ScopePage({
 
   switch (scope) {
     case 'brand':
-      return <BrandSettingsPages page={parsed.page} />;
+      return <BrandSettingsPages page={parsed.page} subpage={subpage} />;
     case 'organization': {
       const content = (
         <OrganizationSettingsPages page={parsed.page} params={params} />
       );
-      // Bare pages have no Container to inset their content.
-      if (parsed.page === 'modules' || parsed.page === 'subscription') {
-        return <div className="p-5 sm:p-6">{content}</div>;
-      }
-      return parsed.page === 'general' ? (
-        <div className="mx-auto max-w-4xl p-5 sm:p-6">{content}</div>
-      ) : (
+      // These pages bring their own Container. The rest get their inset from
+      // the route's layout, which the modal does not render.
+      return ORGANIZATION_PAGES_WITH_CONTAINER.includes(parsed.page) ? (
         content
+      ) : (
+        <div
+          className={cn(
+            'p-5 sm:p-6',
+            parsed.page === 'general' && 'mx-auto max-w-4xl',
+          )}
+        >
+          {content}
+        </div>
       );
     }
     case 'personal':
@@ -201,7 +215,8 @@ function SettingsModalDialog({
 
   // The scope the link asked for; one this workspace has no page for (a brand
   // page with no brand in scope) opens on the organization, or the account.
-  const requestedScope = parseSettingsModalPageId(pageId)?.scope;
+  const requested = parseSettingsModalPageId(pageId);
+  const requestedScope = requested?.scope;
   const scope: SettingsModalScope =
     requestedScope === 'brand' && brandSlug
       ? 'brand'
@@ -214,10 +229,25 @@ function SettingsModalDialog({
     [hasModules, isAllOrganizations, scope],
   );
 
-  const activeItem = items.find((item) => item.id === pageId) ?? items[0];
+  const requestedItem = requested
+    ? items.find(
+        (item) =>
+          item.id === getSettingsModalPageId(requested.scope, requested.page),
+      )
+    : undefined;
+  const activeItem = requestedItem ?? items[0];
   if (!activeItem) {
     return null;
   }
+  // An unknown page inside a page opens its parent.
+  const subpage =
+    requestedItem &&
+    requested?.subpage &&
+    SETTINGS_MODAL_SUBPAGE_IDS[scope]?.[requested.page]?.includes(
+      requested.subpage,
+    )
+      ? requested.subpage
+      : undefined;
   // The brand or organization the page edits. It is part of the page's key, so
   // a draft typed for one brand never carries over to the next.
   const scopeEntity =
@@ -325,6 +355,7 @@ function SettingsModalDialog({
                   key={`${activeItem.id}@${scopeEntity ?? ''}`}
                   orgSlug={orgSlug ?? ''}
                   scope={activeItem.scope}
+                  subpage={subpage}
                 />
               </Suspense>
             </DialogInlineProvider>

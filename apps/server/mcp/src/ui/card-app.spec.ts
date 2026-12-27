@@ -116,7 +116,10 @@ it('shows a meaningful loading card immediately and while waiting for the tool r
 });
 
 describe('generation summary', () => {
-  function showOptions(samples: unknown[] = []) {
+  function showOptions(
+    samples: unknown[] = [],
+    modelKey = 'fal/kling/v4.5-preview/text-to-video',
+  ) {
     message('ui/notifications/tool-result', {
       structuredContent: {
         genfeedCards: buildCardView(
@@ -126,7 +129,7 @@ describe('generation summary', () => {
               balance: 678.87,
               estimate: {
                 credits: 148,
-                modelKey: 'fal/kling/v4.5-preview/text-to-video',
+                modelKey,
                 status: 'estimated',
               },
             },
@@ -137,6 +140,7 @@ describe('generation summary', () => {
                 type: 'video',
               },
               { key: 'google/veo-3', label: 'Veo 3', type: 'video' },
+              { key: 'kwaivgi/kling-v4.0', label: 'Kling 4.0', type: 'video' },
             ],
             samples,
           },
@@ -159,13 +163,28 @@ describe('generation summary', () => {
     expect(document.body.textContent).not.toContain('Read-only');
   });
 
-  it('holds the frame with the logo when no example may load', () => {
+  it('holds the frame with the cover, never called an example', async () => {
     showOptions([
       { id: 's1', kind: 'video', url: 'https://elsewhere.test/s1.mp4' },
     ]);
     expect(stage()?.querySelector('video')).toBeNull();
-    expect(stage()?.querySelector('svg')).not.toBeNull();
+    const cover = stage()?.querySelector('img');
+    expect(cover?.getAttribute('src')).toBe(
+      'https://cdn.genfeed.ai/assets/models/fal-kling-v4-5-preview-text-to-video.webp',
+    );
     expect(stage()?.textContent).not.toContain('Example');
+
+    cover?.dispatchEvent(new Event('error'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(stage()?.querySelector('img')).toBeNull();
+    expect(stage()?.querySelector('svg')).not.toBeNull();
+
+    // Another model in the same card still gets to try its own cover.
+    showOptions([], 'kwaivgi/kling-v4.0');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(stage()?.querySelector('img')?.getAttribute('src')).toBe(
+      'https://cdn.genfeed.ai/assets/models/kwaivgi-kling-v4-0.webp',
+    );
   });
 
   it('asks for the picked model in the conversation', async () => {

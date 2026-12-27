@@ -7,7 +7,6 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { IBrandKitDraft } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { BrandsService } from '@services/social/brands.service';
 import BrandCompletenessCard from '@ui/card/brand-completeness-card/BrandCompletenessCard';
 import Container from '@ui/layout/container/Container';
@@ -43,6 +42,7 @@ import { finishingFromBrand } from '@/features/brands/components/brand-kit/brand
 import BrandWritingVoiceEditor from '@/features/brands/components/brand-kit/writing-voice/BrandWritingVoiceEditor';
 import BrandDetailManualKitCard from '@/features/brands/components/sidebar/BrandDetailManualKitCard';
 import BrandDetailReferencesCard from '@/features/brands/components/sidebar/BrandDetailReferencesCard';
+import { useSettingsHref } from '@/features/settings/modal/use-settings-href';
 import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 import { useBrandDetail } from '@/hooks/pages/use-brand-detail/use-brand-detail';
 import { captureBrandOsFunnelStage } from '@/lib/analytics';
@@ -53,7 +53,7 @@ export default function BrandKitPage() {
   const canManage = role === MemberRole.OWNER || role === MemberRole.ADMIN;
   const [refreshKey, setRefreshKey] = useState(0);
   const [workflow, setWorkflow] = useState<'scan' | 'manual' | null>(null);
-  const { href } = useOrgUrl();
+  const href = useSettingsHref();
   const getBrandsService = useAuthedService((token: string) =>
     BrandsService.getInstance(token),
   );

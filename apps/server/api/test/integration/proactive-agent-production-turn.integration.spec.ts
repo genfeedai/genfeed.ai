@@ -6,6 +6,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { startMiddayClock } from '../helpers/midday-clock';
 import {
   createProactiveProductionTurnFixture,
   PRODUCTION_TURN_COST_USD,
@@ -25,10 +26,12 @@ type Fixture = Awaited<ReturnType<typeof createProactiveProductionTurnFixture>>;
 describe('proactive production turn acceptance', () => {
   let fixture: Fixture;
   beforeAll(async () => {
+    startMiddayClock();
     fixture = await createProactiveProductionTurnFixture();
   }, 45_000);
   afterAll(async () => {
     await fixture?.close();
+    vi.unstubAllGlobals();
   }, 15_000);
 
   it('runs a paid text turn through the real worker and settles its actual reservation once', async () => {
