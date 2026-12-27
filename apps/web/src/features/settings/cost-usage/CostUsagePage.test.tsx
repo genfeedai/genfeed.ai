@@ -98,7 +98,7 @@ describe('CostUsagePage', () => {
 
       return {
         data:
-          options.queryKey[0] === 'settings-workflow-costs'
+          options.queryKey[0] === 'settings-workflow-runs'
             ? []
             : {
                 total: entries.total,
@@ -291,7 +291,7 @@ describe('CostUsagePage', () => {
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByText('Provider cost')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Export credits/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
 
     await waitFor(() => {
       expect(mockExportUsageCsv).toHaveBeenCalledWith(

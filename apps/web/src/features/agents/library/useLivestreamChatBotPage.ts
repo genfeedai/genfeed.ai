@@ -4,10 +4,7 @@ import {
   BotLivestreamTargetAudience,
   BotPlatform,
   LivestreamTranscriptSource,
-  Platform,
 } from '@genfeedai/contracts';
-import type { ConnectedAccountStackItem } from '@genfeedai/props/ui/display/connected-account.props';
-import { toConnectedAccount } from '@helpers/publisher/connected-account.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
@@ -15,7 +12,6 @@ import type { Bot, BotLivestreamSettings } from '@models/automation/bot.model';
 import type { LivestreamSession } from '@models/automation/livestream-session.model';
 import { BotsService } from '@services/automation/bots.service';
 import { NotificationsService } from '@services/core/notifications.service';
-import { CredentialsService } from '@services/organization/credentials.service';
 import { type Query, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -223,8 +219,6 @@ function isSameLivestreamForm(
   );
 }
 
-export type RestreamCredentialOption = ConnectedAccountStackItem;
-
 function isLivestreamBotFor(
   candidate: Bot,
   brandId: string | undefined,
@@ -259,12 +253,6 @@ function livestreamSessionQueryKey(botId: string) {
   return ['livestream-session', botId] as const;
 }
 
-function restreamCredentialsQueryKey(brandId: string) {
-  return ['livestream-restream-credentials', brandId] as const;
-}
-
-const EMPTY_RESTREAM_CREDENTIALS: RestreamCredentialOption[] = [];
-
 export function useLivestreamChatBotPage(
   defaultPlatform: LivestreamPagePlatform,
 ) {
@@ -275,7 +263,7 @@ export function useLivestreamChatBotPage(
   );
   const notificationsService = NotificationsService.getInstance();
 
-  // The bot, its session and the Restream picker read through React Query, so
+  // The bot and its session read through React Query, so
   // coming back to the page paints the saved configuration at once and
   // refreshes it in the background.
   const botQuery = useAuthedQuery<BotsService, Bot | null>({
@@ -299,35 +287,6 @@ export function useLivestreamChatBotPage(
     service: (token: string) => BotsService.getInstance(token),
   });
   const session = botId ? (sessionQuery.data ?? null) : null;
-
-  const restreamCredentialsQuery = useAuthedQuery<
-    CredentialsService,
-    RestreamCredentialOption[]
-  >({
-    enabled: Boolean(brandId),
-    queryFn: async (service, signal) => {
-      const credentials = await service.findAll(
-        {
-          brandId,
-          isConnected: true,
-          isDeleted: false,
-          limit: 20,
-          platform: Platform.RESTREAM,
-        },
-        signal,
-      );
-      return credentials.map((credential) => ({
-        ...toConnectedAccount(credential),
-        id: credential.id,
-      }));
-    },
-    queryKey: restreamCredentialsQueryKey(brandId ?? ''),
-    service: (token: string) => CredentialsService.getInstance(token),
-  });
-  // Optional picker — on a failed read the free-text id remains available.
-  const restreamCredentials =
-    (brandId ? restreamCredentialsQuery.data : undefined) ??
-    EMPTY_RESTREAM_CREDENTIALS;
 
   const isLoading =
     botQuery.isLoading || (Boolean(botId) && sessionQuery.isLoading);
@@ -591,7 +550,7 @@ export function useLivestreamChatBotPage(
     manualTopic,
     promotionAngle,
     recentDeliveries,
-    restreamCredentials,
+    isUnbrandedBot: Boolean(bot && !bot.brandId),
     selectedPlatform,
     sendNowMessage,
     session,

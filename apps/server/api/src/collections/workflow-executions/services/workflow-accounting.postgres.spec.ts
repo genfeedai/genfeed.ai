@@ -1,5 +1,4 @@
 import { readWorkflowAccounting } from '@api/collections/workflow-executions/services/workflow-accounting';
-import { buildWorkflowCostCsv } from '@api/endpoints/cost-reporting/cost-reporting-export.util';
 import { PrismaClient } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -25,7 +24,7 @@ describe.skipIf(!connectionString)(
     afterAll(async () => {
       await prisma?.$disconnect();
     });
-    it('reconciles exact node, execution, currency and CSV totals without foreign charges', async () => {
+    it('reconciles exact node, execution, and currency totals without foreign charges', async () => {
       const accounting = await readWorkflowAccounting(
         asPrismaService(database()),
         'accounting-org-72',
@@ -38,16 +37,7 @@ describe.skipIf(!connectionString)(
       expect(
         accounting?.nodes.map((node) => node.knownActualCredits).sort(),
       ).toEqual([0.07, 0.2]);
-      const csv = buildWorkflowCostCsv([
-        {
-          id: 'accounting-run-72',
-          workflowId: 'accounting-workflow-72',
-          createdAt: '2026-09-05T09:00:00Z',
-          accounting,
-        },
-      ]);
-      expect(csv).toContain('0.3,0.27,0.27,');
-      expect(csv).toContain('3000,3000');
+      expect(accounting?.knownProviderCostMicros).toBe(3000);
       expect(
         await readWorkflowAccounting(
           asPrismaService(database()),

@@ -199,7 +199,7 @@ export default function BrandPerformanceOverview({
   });
 
   const accounts = accountsQuery.data?.accounts ?? NO_ACCOUNTS;
-  const audiences = accounts.flatMap((account) => audienceSize(account) ?? []);
+  const audience = accountsQuery.data?.audienceTotal;
   const platforms = useMemo(
     () => [
       ...new Set(
@@ -364,10 +364,8 @@ export default function BrandPerformanceOverview({
           <MetricCard
             isLoading={accountsQuery.isLoading}
             label={translate('followers')}
-            unavailableLabel={audiences.length === 0 ? unavailable : undefined}
-            value={formatCompactNumberIntl(
-              audiences.reduce((total, audience) => total + audience, 0),
-            )}
+            unavailableLabel={audience == null ? unavailable : undefined}
+            value={formatCompactNumberIntl(audience ?? 0)}
           />
           <MetricCard
             analyticsMetric="posts"
@@ -389,10 +387,29 @@ export default function BrandPerformanceOverview({
       </WorkspaceSurface>
 
       <WorkspaceSurface
+        actions={
+          <Button
+            asChild
+            size={ButtonSize.SM}
+            variant={ButtonVariant.GHOST}
+            withWrapper={false}
+          >
+            <Link href={brandHref(APP_ROUTES.ANALYTICS.ACCOUNTS)}>
+              {translate('seeAll')}
+            </Link>
+          </Button>
+        }
         data-testid="operational-home-accounts"
         density="compact"
         flush
-        title={translate('accounts')}
+        title={
+          accountsQuery.data && accountsQuery.data.total > accounts.length
+            ? translate('accountPreview', {
+                count: accounts.length,
+                total: accountsQuery.data.total,
+              })
+            : translate('accounts')
+        }
       >
         <Table
           ariaLabel={translate('accounts')}

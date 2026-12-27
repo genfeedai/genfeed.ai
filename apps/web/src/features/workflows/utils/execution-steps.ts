@@ -7,7 +7,7 @@ const ACRONYM_TO_WORD_PATTERN = /([A-Z]+)([A-Z][a-z])/g;
 const DIGIT_PATTERN = /\d/;
 
 /** `workflow.collect-output` → `Collect Output`, `aiAvatarVideo` → `AI Avatar Video`. */
-function humanizeIdentifier(identifier: string): string | null {
+export function humanizeIdentifier(identifier: string): string | null {
   const name = identifier.slice(identifier.lastIndexOf('.') + 1);
   return formatEnumLabel(
     name
