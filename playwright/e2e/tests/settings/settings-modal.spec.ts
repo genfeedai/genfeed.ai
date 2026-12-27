@@ -70,7 +70,7 @@ test.describe('Settings modal', () => {
     await expect(page.getByTestId('metric-card-grid')).toBeVisible();
     const toolbar = page.getByTestId('page-toolbar');
     await expect(
-      toolbar.getByRole('button', { name: /export credits/i }),
+      toolbar.getByRole('button', { name: 'Export', exact: true }),
     ).toBeVisible();
     await expect(
       toolbar.getByRole('radiogroup', { name: 'Sections' }),

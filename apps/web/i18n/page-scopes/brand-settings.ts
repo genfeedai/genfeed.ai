@@ -1,3 +1,4 @@
+import automation from '../../messages/en/pages/automation.json';
 import brandAgentContext from '../../messages/en/pages/brandAgentContext.json';
 import brandAgentProfile from '../../messages/en/pages/brandAgentProfile.json';
 import brandAgentSettings from '../../messages/en/pages/brandAgentSettings.json';
@@ -18,6 +19,8 @@ import settings from '../../messages/en/pages/settings.json';
 import workflows from '../../messages/en/pages/workflows.json';
 
 const messages = {
+  // The status of a run on the usage pages.
+  automation: { workflowExecutions: automation.workflowExecutions },
   settings: {
     skills: settings.skills,
   },
