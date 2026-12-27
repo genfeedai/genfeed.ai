@@ -33,7 +33,6 @@ export interface MarkAnalyticsCollectionPendingInput {
 }
 
 export interface AnswerLiveCheckInput {
-  brandId?: string;
   isLive: boolean;
   organizationId: string;
   postId: string;
@@ -118,7 +117,6 @@ export class PostAnalyticsCollectionStateService
    * an answer.
    */
   async answerLiveCheck({
-    brandId,
     isLive,
     organizationId,
     postId,
@@ -139,7 +137,6 @@ export class PostAnalyticsCollectionStateService
             removedFromPlatformAt: answeredAt,
           },
       where: scopedWhere(organizationId, {
-        ...(brandId ? { brandId } : {}),
         analyticsFailureCount: { gte: ANALYTICS_FAILURE_LIMIT },
         id: postId,
         removedFromPlatformAt: null,

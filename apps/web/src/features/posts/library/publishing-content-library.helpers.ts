@@ -371,7 +371,10 @@ export function createPublishingContentLibraryItems({
       id: release.id,
       isProviderDraft: isProviderDraftOnlyRelease(release),
       removedFromPlatformAt: releaseRemovedAt(release),
-      needsLiveCheck: Boolean(release.targets?.some(needsLiveCheck)),
+      needsLiveCheck: (Array.isArray(release.targets)
+        ? release.targets
+        : []
+      ).some(needsLiveCheck),
       media: toReleaseMedia(
         release.media,
         ingredientsByAssetId,

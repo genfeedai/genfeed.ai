@@ -31,7 +31,6 @@ describe('PostsLiveCheckController', () => {
 
     expect(received).toEqual([
       {
-        brandId: undefined,
         isLive: false,
         organizationId: 'org-1',
         postId: 'post-1',
