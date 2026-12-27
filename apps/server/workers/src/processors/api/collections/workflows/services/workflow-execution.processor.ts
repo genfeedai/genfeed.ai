@@ -13,6 +13,10 @@ import { WorkflowSchedulerService } from '@api/collections/workflows/services/wo
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { ScheduledRunActorUnavailableError } from '@api/collections/workflows/utils/scheduled-run-actor.util';
 import { runOnWorkflowQueue } from '@api/collections/workflows/utils/workflow-delay-pause.util';
+import {
+  type ModuleAccessDenial,
+  readModuleAccessDenial,
+} from '@api/common/organization-modules/module-access-denial.util';
 import { runWithActionOrigin } from '@api/index';
 import { ActionOrigin, WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { WORKFLOW_EXECUTION_QUEUE } from '@genfeedai/contracts/queue';
@@ -22,10 +26,6 @@ import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { isExpectedPublishRefusal } from '@workers/monitoring/workflow-failure-fingerprint';
 import { agentTurnStopReason } from '@workers/processors/api/collections/workflows/services/agent-turn-stop-reason.util';
 import { isLostPublishClaim } from '@workers/processors/api/collections/workflows/services/lost-publish-claim.util';
-import {
-  type ModuleAccessDenial,
-  readModuleAccessDenial,
-} from '@workers/processors/api/collections/workflows/services/module-access-denial.util';
 import {
   isRetryableSystemRunError,
   toTerminalSystemRunError,
@@ -224,7 +224,10 @@ export class WorkflowExecutionProcessor extends WorkerHost {
     } catch (failure: unknown) {
       // The module gate refused before any node ran: not a workflow failure.
       const denial = hasStarted ? null : readModuleAccessDenial(failure);
-      if (denial) return this.skipModuleDeniedRun(job, systemRun, denial);
+      // A run with a failure workflow owns a record that must still be settled.
+      if (denial && !this.findFailureWorkflow(systemRun)) {
+        return this.skipModuleDeniedRun(job, systemRun, denial);
+      }
       // Nobody left to run it as: nothing started, and a retry changes nothing.
       if (failure instanceof ScheduledRunActorUnavailableError) {
         this.logger.warn(
@@ -251,12 +254,7 @@ export class WorkflowExecutionProcessor extends WorkerHost {
       if (!isTerminalAttempt) {
         throw error;
       }
-      // Old jobs may predate a fixed failure payload. Registered code-owned
-      // compensation also takes precedence over an editable queued payload.
-      const failureWorkflow =
-        this.systemWorkflowRunner.getRegisteredFailureWorkflow(
-          systemRun.input,
-        ) ?? systemRun.failureWorkflow;
+      const failureWorkflow = this.findFailureWorkflow(systemRun);
       if (!failureWorkflow) throw error;
       try {
         await this.systemWorkflowRunner.runWorkflow({
@@ -315,10 +313,23 @@ export class WorkflowExecutionProcessor extends WorkerHost {
   }
 
   /**
-   * An organization without the module (no subscription, or not released) is
-   * refused by the gate before the graph starts. Retrying cannot change that,
-   * and compensation would report a failure that did not happen, so the run is
-   * recorded as skipped with its classification and its pending row cancelled.
+   * Old jobs may predate a fixed failure payload. Registered code-owned
+   * compensation also takes precedence over an editable queued payload.
+   */
+  private findFailureWorkflow(
+    systemRun: NonNullable<WorkflowExecutionJobData['systemRun']>,
+  ) {
+    return (
+      this.systemWorkflowRunner.getRegisteredFailureWorkflow(systemRun.input) ??
+      systemRun.failureWorkflow
+    );
+  }
+
+  /**
+   * A module that is switched off, or that the organization has no subscription
+   * for, is refused by the gate before the graph starts. Retrying cannot change
+   * that, so the run is recorded as skipped with its classification and its
+   * pending row cancelled.
    */
   private async skipModuleDeniedRun(
     job: Job<WorkflowExecutionJobData>,
