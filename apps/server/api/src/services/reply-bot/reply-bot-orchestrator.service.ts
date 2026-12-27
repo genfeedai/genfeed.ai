@@ -290,13 +290,16 @@ export class ReplyBotOrchestratorService implements OnModuleInit {
         request.organizationId,
         platform,
       );
-      const prefilter = this.replyCandidatePrefilterService.prefilter(content, {
-        botConfig,
-        botType: (botConfig.type ?? ReplyBotType.REPLY_GUY) as ReplyBotType,
-        credential: normalizedCredential,
-        organizationId: request.organizationId,
-        platform,
-      });
+      const prefilter = await this.replyCandidatePrefilterService.prefilter(
+        content,
+        {
+          botConfig,
+          botType: (botConfig.type ?? ReplyBotType.REPLY_GUY) as ReplyBotType,
+          credential: normalizedCredential,
+          organizationId: request.organizationId,
+          platform,
+        },
+      );
       if (prefilter.candidates.length > 0) {
         requireBotOwnerUserId(botConfig, request.botConfigId);
       }

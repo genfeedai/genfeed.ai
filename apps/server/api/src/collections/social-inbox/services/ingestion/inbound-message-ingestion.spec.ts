@@ -29,6 +29,7 @@ const conversation = {
 function createPorts(nowDate = new Date('2026-10-01T10:05:00Z')) {
   return {
     hasWorkflowQueue: vi.fn(() => true),
+    isByOrganizationAccount: vi.fn().mockResolvedValue(false),
     now: () => nowDate,
     prisma: {
       socialConversation: {
@@ -96,6 +97,33 @@ describe('ingestInboundSocialMessage', () => {
       ingestInboundSocialMessage({ ...input, body: '<p> </p>' }, ports),
     ).rejects.toThrow(BadRequestException);
     expect(ports.prisma.socialConversation.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('stores nothing when it cannot tell who wrote the comment', async () => {
+    const ports = createPorts();
+    ports.isByOrganizationAccount.mockRejectedValue(new Error('no database'));
+
+    await expect(ingestInboundSocialMessage(input, ports)).rejects.toThrow(
+      'no database',
+    );
+    // Still unknown, so the next sync brings it back.
+    expect(ports.prisma.socialMessage.create).not.toHaveBeenCalled();
+    expect(ports.queueCommentTrigger).not.toHaveBeenCalled();
+  });
+
+  it("stores another brand's comment without starting a workflow", async () => {
+    const ports = createPorts();
+    ports.isByOrganizationAccount.mockResolvedValue(true);
+
+    await ingestInboundSocialMessage(input, ports);
+
+    expect(ports.prisma.socialMessage.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        direction: 'inbound',
+        workflowTriggerStatus: undefined,
+      }),
+    });
+    expect(ports.queueCommentTrigger).not.toHaveBeenCalled();
   });
 
   it('retries a duplicate trigger without changing counters or emitting realtime', async () => {
