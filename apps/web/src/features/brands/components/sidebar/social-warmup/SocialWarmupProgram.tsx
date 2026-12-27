@@ -26,6 +26,7 @@ import { Progress } from '@ui/primitives/progress';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
+import { CalendarCheck, ListChecks } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSocialWarmupEnrollment } from '@/features/brands/hooks/use-social-warmup-enrollment/use-social-warmup-enrollment';
@@ -404,8 +405,16 @@ export default function SocialWarmupProgram({
         activeView={view}
         onChange={setView}
         options={[
-          { label: translate('today'), type: 'today' },
-          { label: translate('fullBlueprint'), type: 'full' },
+          {
+            icon: <CalendarCheck />,
+            label: translate('today'),
+            type: 'today',
+          },
+          {
+            icon: <ListChecks />,
+            label: translate('fullBlueprint'),
+            type: 'full',
+          },
         ]}
         trigger="label"
       />
