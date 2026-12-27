@@ -242,39 +242,57 @@ describe('NotificationsPublisherService', () => {
   });
 });
 
-describe('organization events after a brand is taken from a member', () => {
-  it('stops at the next event, without a new connection', async () => {
-    const member = {
-      brandIds: ['brand-b'],
-      userId: 'user-a',
-    };
-    const leftOut: unknown[] = [];
-    const service = new NotificationsPublisherService(
-      {
-        publish: async (_channel: string, payload: unknown) => {
-          leftOut.push((payload as { exceptRooms?: string[] }).exceptRooms);
-          return 1;
-        },
-      } as unknown as RedisService,
-      new BrandAccessService(
-        asPrismaService({
-          member: {
-            findMany: async ({ where }: Prisma.MemberFindManyArgs) => {
-              const brands = where?.brands as { none: { id: string } };
-              return member.brandIds.includes(brands.none.id)
-                ? []
-                : [{ userId: member.userId }];
-            },
+describe('organization events for a member limited to some brands', () => {
+  const target = { brandId: 'brand-b', organizationId: 'org-1' };
+  const leftOut: unknown[] = [];
+  const member = { brandIds: [] as string[], userId: 'user-a' };
+  const service = new NotificationsPublisherService(
+    {
+      publish: async (_channel: string, payload: unknown) => {
+        leftOut.push((payload as { exceptRooms?: string[] }).exceptRooms);
+        return 1;
+      },
+    } as unknown as RedisService,
+    new BrandAccessService(
+      asPrismaService({
+        member: {
+          findMany: async ({ where }: Prisma.MemberFindManyArgs) => {
+            const brands = where?.brands as {
+              none: { id: string };
+              some?: object;
+            };
+            const isListed =
+              !member.brandIds.includes(brands.none.id) &&
+              (!brands.some || member.brandIds.length > 0);
+            return isListed ? [{ id: 'm-1', userId: member.userId }] : [];
           },
-        }),
-      ),
-    );
-    const target = { brandId: 'brand-b', organizationId: 'org-1' };
-
+        },
+      }),
+    ),
+  );
+  /** The rooms an event is kept from when the member has these brands. */
+  const emitWith = async (brandIds: string[]) => {
+    member.brandIds = brandIds;
+    leftOut.length = 0;
     await service.emit('/posts/post-1', {}, target);
-    member.brandIds = ['brand-a'];
-    await service.emit('/posts/post-1', {}, target);
+    return leftOut;
+  };
+  const MEMBER_ROOM = ['org:org-1:user:user-a'];
 
-    expect(leftOut).toEqual([undefined, ['org:org-1:user:user-a']]);
+  it('stop at the next event once the member is moved to another brand', async () => {
+    expect(await emitWith(['brand-b'])).toEqual([undefined]);
+    // No new connection: the brands are read when the event is sent.
+    expect(await emitWith(['brand-a'])).toEqual([MEMBER_ROOM]);
+  });
+
+  it('are kept from a member of another brand only', async () => {
+    expect(await emitWith(['brand-a'])).toEqual([MEMBER_ROOM]);
+    expect(await emitWith(['brand-a', 'brand-b'])).toEqual([undefined]);
+  });
+
+  // Content leaves a member without a brand as they are, see
+  // BrandAccessService.assignedBrandIds. Losing the only brand is the same.
+  it('still reach a member without any brand, like content does', async () => {
+    expect(await emitWith([])).toEqual([undefined]);
   });
 });

@@ -782,9 +782,14 @@ describe('listing the members who do not see a brand', () => {
     { brands: ['brand-a'], role: MemberRole.USER, userId: 'assigned' },
     { brands: ['brand-b'], role: MemberRole.USER, userId: 'elsewhere' },
     { brands: [], role: MemberRole.ANALYTICS, userId: 'unassigned' },
+    {
+      brands: ['brand-deleted'],
+      role: MemberRole.USER,
+      userId: 'was-assigned',
+    },
   ];
   const crowd = Array.from({ length: 1200 }, (_, index) => ({
-    brands: [] as string[],
+    brands: ['brand-b'],
     role: MemberRole.USER,
     userId: `crowd-${String(index).padStart(4, '0')}`,
   }));
@@ -793,14 +798,19 @@ describe('listing the members who do not see a brand', () => {
       member: {
         findMany: async ({ take, where }: Prisma.MemberFindManyArgs) => {
           const role = where?.role as { is: { key: { notIn: string[] } } };
-          const brands = where?.brands as { none: { id: string } };
+          const brands = where?.brands as {
+            none: { id: string };
+            some?: { isDeleted: false };
+          };
           const after = (where?.id as { gt: string } | undefined)?.gt ?? '';
           return (where?.organizationId === 'org-a' ? people : crowd)
             .filter(
               (person) =>
                 person.userId > after &&
                 !role.is.key.notIn.includes(person.role) &&
-                !person.brands.includes(brands.none.id),
+                !person.brands.includes(brands.none.id) &&
+                (!brands.some ||
+                  person.brands.some((id) => id !== 'brand-deleted')),
             )
             .slice(0, take)
             .map(({ userId }) => ({ id: userId, userId }));
@@ -809,11 +819,10 @@ describe('listing the members who do not see a brand', () => {
     }),
   );
 
-  it('names everybody but owners, admins and the members assigned to it', async () => {
+  it('names the members who only have other brands', async () => {
     runtime.cloud = true;
     expect(await service.membersOutsideBrand('org-a', 'brand-a')).toEqual([
       'elsewhere',
-      'unassigned',
     ]);
   });
 

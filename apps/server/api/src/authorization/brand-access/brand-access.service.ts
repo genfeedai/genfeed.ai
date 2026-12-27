@@ -202,8 +202,9 @@ export class BrandAccessService {
   }
 
   /**
-   * The members of an organization who do not see one of its brands: the same
-   * rule as {@link distributionBrandIds}, asked from the brand's side.
+   * The members of an organization who do not see content of one of its brands:
+   * {@link assignedBrandIds} for content, asked from the brand's side. So a
+   * member without any brand is left as they are; change both together.
    */
   async membersOutsideBrand(
     organizationId: string,
@@ -222,7 +223,10 @@ export class BrandAccessService {
             role: {
               is: { key: { notIn: [MemberRole.OWNER, MemberRole.ADMIN] } },
             },
-            brands: { none: { id: brandId } },
+            brands: {
+              some: { organizationId, isDeleted: false },
+              none: { id: brandId },
+            },
             ...(afterId ? { id: { gt: afterId } } : {}),
           },
           orderBy: { id: 'asc' },
