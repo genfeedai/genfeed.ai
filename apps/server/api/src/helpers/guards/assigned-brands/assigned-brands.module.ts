@@ -4,7 +4,8 @@ import { PrismaModule } from '@api/shared/modules/prisma/prisma.module';
 import { Module } from '@nestjs/common';
 
 @Module({
-  exports: [AssignedBrandsGuard],
+  // Nest builds a guard named in @UseGuards inside the module that uses it.
+  exports: [AssignedBrandsGuard, BrandAccessModule, PrismaModule],
   imports: [BrandAccessModule, PrismaModule],
   providers: [AssignedBrandsGuard],
 })

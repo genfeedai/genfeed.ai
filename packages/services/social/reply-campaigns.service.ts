@@ -1,6 +1,9 @@
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import type {
+  ConfirmedReplyCampaign,
   IPaginatedResponse,
+  ReplyAudienceChoice,
+  ReplyAudiencePreview,
   SocialReplyCampaignInput,
   SocialReplyCampaignPatch,
   SocialReplyCampaignQuery,
@@ -60,10 +63,33 @@ export class SocialReplyCampaignsService extends BaseService<
     return this.findOne(campaignId, {}, signal);
   }
 
+  previewAudience(
+    choice: ReplyAudienceChoice,
+    signal?: AbortSignal,
+  ): Promise<ReplyAudiencePreview> {
+    return this.executeWithErrorHandling(
+      `POST ${this.baseURL}/audience`,
+      this.instance
+        .post<{ data: ReplyAudiencePreview }>('/audience', choice, { signal })
+        .then((response) => response.data.data),
+    );
+  }
+
   createCampaign(
     input: SocialReplyCampaignInput,
   ): Promise<SocialReplyCampaignModel> {
     return this.post(input);
+  }
+
+  createFromAudience(
+    input: ConfirmedReplyCampaign,
+  ): Promise<SocialReplyCampaignModel> {
+    return this.executeWithErrorHandling(
+      `POST ${this.baseURL}/confirmed`,
+      this.instance
+        .post<JsonApiResponseDocument>('/confirmed', input)
+        .then((response) => this.mapOne(response.data)),
+    );
   }
 
   patchCampaign(

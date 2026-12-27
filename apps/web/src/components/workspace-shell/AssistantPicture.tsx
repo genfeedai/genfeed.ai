@@ -3,7 +3,11 @@ import { Avatar } from '@ui/primitives/avatar';
 import Image from 'next/image';
 
 /** The assistant's picture: the app's own mark, sized like a thread's picture. */
-export default function AssistantPicture() {
+export default function AssistantPicture({
+  isCompact = false,
+}: {
+  isCompact?: boolean;
+}) {
   const logoUrl = useThemeLogo();
 
   return (
@@ -14,7 +18,11 @@ export default function AssistantPicture() {
         logoUrl ? (
           <Image
             alt=""
-            className="size-8 object-contain dark:invert"
+            className={
+              isCompact
+                ? 'size-4 object-contain dark:invert'
+                : 'size-8 object-contain dark:invert'
+            }
             height={32}
             src={logoUrl}
             width={32}
@@ -22,7 +30,7 @@ export default function AssistantPicture() {
         ) : null
       }
       shape="square"
-      size="xl"
+      size={isCompact ? 'sm' : 'xl'}
     />
   );
 }

@@ -54,6 +54,8 @@
     "managedByBrand": "Predeterminado de la marca",
     "roleLabel": "Rol",
     "title": "Referencias",
+    "viewAsset": "Ver el recurso {number}",
+    "removeAsset": "Quitar el recurso {number}",
     "addLibraryAsset": "Añadir recurso de la Biblioteca",
     "referenceRole": "Rol de la referencia"
   },
