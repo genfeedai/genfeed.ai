@@ -4,6 +4,7 @@ import type { RecordActivityInput } from '@api/services/activity-recording/activ
 import { TargetExecutionState } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import * as Sentry from '@sentry/nestjs';
+import { SCHEDULED_POST_MISSED_MESSAGE } from '@workers/services/scheduled-post.constants';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
 import type { SchedulerPublishStateService } from '@workers/services/scheduler-publish-state.service';
 
@@ -119,6 +120,25 @@ describe('ScheduledPostFailureService', () => {
 
       expect(state.activities).toHaveLength(1);
       expect(Sentry.captureException).not.toHaveBeenCalled();
+    });
+
+    it('shows a missed post in the app only, and any other failure everywhere', async () => {
+      const { service, state } = createHarness();
+
+      for (const message of [SCHEDULED_POST_MISSED_MESSAGE, 'Text too long']) {
+        await service.notifyTerminalFailure(
+          post(),
+          'publish_validation_failed',
+          message,
+        );
+      }
+
+      expect(
+        state.activities.map(({ alert, value }) => [value, alert?.channels]),
+      ).toEqual([
+        [SCHEDULED_POST_MISSED_MESSAGE, ['in_app']],
+        ['Text too long', undefined],
+      ]);
     });
 
     it('reports an exhausted provider balance once, under one fingerprint', async () => {

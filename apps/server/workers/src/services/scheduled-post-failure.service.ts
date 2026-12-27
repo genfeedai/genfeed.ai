@@ -21,6 +21,7 @@ import {
   isOwnerActionablePublishCode,
   readPublishCauseCategory,
 } from '@workers/crons/posts/post-publish-error.util';
+import { SCHEDULED_POST_MISSED_MESSAGE } from '@workers/services/scheduled-post.constants';
 import { readPostString } from '@workers/services/scheduled-post.utils';
 import { SchedulerPublishStateService } from '@workers/services/scheduler-publish-state.service';
 
@@ -87,7 +88,8 @@ export class ScheduledPostFailureService {
   /**
    * Tells the owner a target FAILED for good. A refused X quote (an Enterprise
    * API plan feature) asks them to post it by hand; anything else is the
-   * generic failure alert.
+   * generic failure alert. A missed post only shows in the app: many can be
+   * found at once, and each would otherwise send its own email and push.
    */
   async notifyTerminalFailure(
     post: PostEntity,
@@ -95,12 +97,13 @@ export class ScheduledPostFailureService {
     errorMessage: string,
   ): Promise<void> {
     const isManualPost = isManualPostErrorCode(errorCode);
-    await this.notifyPublishFailed(
-      post,
-      isManualPost
-        ? createManualPostActivity(toManualPostSubject(post), 0)
-        : createPublishFailedActivity(post, errorMessage),
-    );
+    const activity = isManualPost
+      ? createManualPostActivity(toManualPostSubject(post), 0)
+      : createPublishFailedActivity(post, errorMessage);
+    if (errorMessage === SCHEDULED_POST_MISSED_MESSAGE) {
+      activity.alert = { ...activity.alert, channels: ['in_app'] };
+    }
+    await this.notifyPublishFailed(post, activity);
     // A publish that ended FAILED is persisted on the post, so nothing rethrows
     // it to Sentry's global handlers: report it once here. Content the owner
     // must fix (validation, a duplicate X post) and a quote X refused (the
