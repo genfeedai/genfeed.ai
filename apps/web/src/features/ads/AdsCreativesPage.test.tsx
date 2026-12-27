@@ -170,6 +170,16 @@ describe('AdsCreativesPage', () => {
     });
   });
 
+  it.each([
+    ['spend', 'highest spend first'],
+    ['roas', 'highest ROAS first'],
+  ])('says how ads are ranked by %s', async (sort, order) => {
+    show(`sort=${sort}`);
+    expect(
+      await screen.findByText(`Every ad that ran in these dates, ${order}.`),
+    ).toBeInTheDocument();
+  });
+
   it('puts ads without the chosen result last and shows it as missing', async () => {
     show('sort=roas');
     await screen.findByAltText('Creative for Ad low');

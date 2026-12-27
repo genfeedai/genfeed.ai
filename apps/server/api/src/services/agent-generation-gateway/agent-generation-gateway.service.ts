@@ -44,7 +44,7 @@ import {
   MemberRole,
   ModelCategory,
 } from '@genfeedai/contracts';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { canWriteText, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type {
   JsonApiResult,
   JsonApiSingleResponse,
@@ -579,7 +579,7 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
       key: baseModelKey(modelKey),
     });
 
-    if (model?.category === ModelCategory.TEXT) {
+    if (model && canWriteText(model)) {
       return;
     }
 

@@ -819,8 +819,14 @@ export class ArticlesService
         explicit: generationModelOverride,
         organizationId,
       }),
-      reviewModel: settings?.defaultModelReview || DEFAULT_MINI_TEXT_MODEL,
-      updateModel: settings?.defaultModelUpdate || DEFAULT_MINI_TEXT_MODEL,
+      reviewModel:
+        (await this.textTaskModel.writingModelKey(
+          settings?.defaultModelReview,
+        )) || DEFAULT_MINI_TEXT_MODEL,
+      updateModel:
+        (await this.textTaskModel.writingModelKey(
+          settings?.defaultModelUpdate,
+        )) || DEFAULT_MINI_TEXT_MODEL,
     };
   }
 

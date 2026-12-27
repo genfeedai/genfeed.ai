@@ -159,6 +159,9 @@ const BYPASSES: Record<string, Partial<Record<Mark, number>>> = {
   'collections/referrals/services/referrals.service.ts': { 'across-brands': 1 },
   'collections/posts/handlers/post-create.handler.ts': { 'across-brands': 1 },
   'services/x-mention-agent/x-mention-agent.service.ts': { 'across-brands': 1 },
+  // Whether any live post still uses a media file or a release before either is
+  // deleted. Only the yes or no comes back.
+  'collections/posts/services/post-removal.service.ts': { 'across-brands': 2 },
 };
 
 const sourceFiles = (dir: string): string[] =>

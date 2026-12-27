@@ -839,10 +839,12 @@ export class WebSocketGateway
   /**
    * Delivery is decided by the message's `room`, which the publisher derives
    * from server-side records. The payload never chooses its own recipients.
+   * `exceptRooms` are the members of the room who do not see the event's brand.
    */
   private handleGenericEvent(message: {
     path: string;
     data: unknown;
+    exceptRooms?: string[];
     room?: string;
   }): void {
     if (!this.isServerOperational()) {
@@ -850,7 +852,7 @@ export class WebSocketGateway
       return;
     }
 
-    const { path, data: eventData, room } = message;
+    const { path, data: eventData, exceptRooms = [], room } = message;
     if (!room) {
       this.logger.error(`Dropped generic event without a target: ${path}`);
       return;
@@ -861,10 +863,13 @@ export class WebSocketGateway
         ? (eventData as Record<string, unknown>)
         : {};
 
-    this.emitLocal(room, path, {
-      ...eventDataObj,
-      timestamp: new Date().toISOString(),
-    });
+    this.server.local
+      .to(room)
+      .except(exceptRooms)
+      .emit(path, {
+        ...eventDataObj,
+        timestamp: new Date().toISOString(),
+      });
     this.logger.debug(`Sent generic event to room ${room}: ${path}`);
   }
 }

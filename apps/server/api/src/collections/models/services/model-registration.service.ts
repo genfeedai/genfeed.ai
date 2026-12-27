@@ -2,6 +2,7 @@ import { RetiredModelException } from '@api/helpers/exceptions/retired-model/ret
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
+  canWriteText,
   isRetiredGenerationModel,
   KLING_45_OFFER,
 } from '@genfeedai/contracts/constants';
@@ -250,7 +251,13 @@ export class ModelRegistrationService {
     // tenant-scope-ignore: platform catalog plus this organization via platformOrTenantScope, with isDeleted:false; other tenants never match
     const rows = await this.prisma.model.findMany({
       orderBy: [{ category: 'asc' }, { label: 'asc' }],
-      select: { category: true, id: true, key: true, label: true },
+      select: {
+        capabilities: true,
+        category: true,
+        id: true,
+        key: true,
+        label: true,
+      },
       where: {
         ...platformOrTenantScope(organizationId),
         AND: [
@@ -270,7 +277,8 @@ export class ModelRegistrationService {
     const models: Array<{ category: string; key: string; label: string }> = [];
     for (const row of rows) {
       const key = row.key.trim();
-      if (!key) {
+      // Image readers share the text category and cannot write.
+      if (!key || (row.category === ModelCategory.TEXT && !canWriteText(row))) {
         continue;
       }
       models.push({

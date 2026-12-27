@@ -556,12 +556,16 @@ describe('WebSocketGateway redis message dispatch', () => {
     roomEmit = vi.fn<(event: string, payload: unknown) => void>();
     localEmits = [];
     clusterEmits = [];
-    serverTo = vi.fn((room: string | string[]) => ({
-      emit: (event: string, payload: unknown) => {
-        roomEmit(event, payload);
-        localEmits.push({ event, payload, room });
-      },
-    }));
+    serverTo = vi.fn((room: string | string[]) => {
+      const destination = {
+        emit: (event: string, payload: unknown) => {
+          roomEmit(event, payload);
+          localEmits.push({ event, payload, room });
+        },
+        except: () => destination,
+      };
+      return destination;
+    });
     serverEmit = vi.fn();
     const server = {
       // `local` skips the Redis adapter relay; `to`/`emit` fan out cluster-wide.
@@ -965,6 +969,7 @@ describe('WebSocketGateway generic event isolation', () => {
   let dispatch: (channel: string, message: string) => void;
   let firstOrganization: RoomSocket;
   let secondOrganization: RoomSocket;
+  let colleague: RoomSocket;
 
   /** Delivers like socket.io: to a room's members, or to every socket. */
   const server = {
@@ -972,13 +977,19 @@ describe('WebSocketGateway generic event isolation', () => {
       emit: (event: string) => {
         for (const member of sockets) member.received.push(event);
       },
-      to: (room: string) => ({
-        emit: (event: string) => {
-          for (const member of rooms.get(room) ?? []) {
-            member.received.push(event);
-          }
-        },
-      }),
+      to: (room: string) => {
+        const deliver = (exceptRooms: string[]) => ({
+          emit: (event: string) => {
+            const left = new Set(
+              exceptRooms.flatMap((name) => [...(rooms.get(name) ?? [])]),
+            );
+            for (const member of rooms.get(room) ?? []) {
+              if (!left.has(member)) member.received.push(event);
+            }
+          },
+        });
+        return { ...deliver([]), except: deliver };
+      },
     },
     to: () => ({ emit: vi.fn() }),
   } as unknown as Server;
@@ -1023,6 +1034,7 @@ describe('WebSocketGateway generic event isolation', () => {
 
     firstOrganization = await connect(gateway, 'user-a', 'org-a');
     secondOrganization = await connect(gateway, 'user-b', 'org-b');
+    colleague = await connect(gateway, 'user-c', 'org-a');
   });
 
   afterEach(() => {
@@ -1045,6 +1057,21 @@ describe('WebSocketGateway generic event isolation', () => {
       expect(secondOrganization.received).toEqual([]);
     },
   );
+
+  it('leaves out the members an organization event names', () => {
+    dispatch(
+      'scoped-events',
+      JSON.stringify({
+        data: {},
+        exceptRooms: ['org:org-a:user:user-c'],
+        path: '/posts/post-1',
+        room: 'org-org-a',
+      }),
+    );
+
+    expect(firstOrganization.received).toEqual(['/posts/post-1']);
+    expect(colleague.received).toEqual([]);
+  });
 
   it('delivers an event without a target to no socket at all', () => {
     dispatch(

@@ -65,7 +65,7 @@ describe.skipIf(!connectionString)(
           }),
         } as never,
         new WorkflowExecutionGraphService(),
-        { trackNodeResult: vi.fn() } as never,
+        { emitEvent: vi.fn(), trackNodeResult: vi.fn() } as never,
         {
           injectTriggerNode: vi.fn(),
           trackNodeCompleted: vi.fn(),

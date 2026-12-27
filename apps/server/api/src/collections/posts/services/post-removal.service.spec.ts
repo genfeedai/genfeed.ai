@@ -9,6 +9,10 @@ import type { PostPlatformDeletionService } from '@api/collections/posts/service
 import { PostRemovalService } from '@api/collections/posts/services/post-removal.service';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import {
+  getBrandLimit,
+  runWithBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -61,7 +65,9 @@ function build(options: {
       .map((ingredientId) => ({ ingredientId }));
   const inScope = (where: Record<string, unknown>, post: PostRow) =>
     post.organizationId === where.organizationId &&
-    post.isDeleted === where.isDeleted;
+    post.isDeleted === where.isDeleted &&
+    // The real client adds the caller's brand limit to every query.
+    (getBrandLimit()?.includes(post.brandId) ?? true);
 
   const prisma = {
     postGroup: {
@@ -308,6 +314,36 @@ describe('PostRemovalService', () => {
     ]);
     expect(releases.get('release-1')?.isDeleted).toBe(true);
     expect(releases.get('release-2')?.isDeleted).toBe(false);
+  });
+
+  it('counts the posts of brands the caller is not limited to as use', async () => {
+    const { assets, posts, releases, service } = build({
+      assets: { own: { editable: true }, shared: { editable: true } },
+      posts: [
+        post({ groupId: 'release-1', id: 'p1', media: ['own', 'shared'] }),
+        post({
+          brandId: 'brand-2',
+          groupId: 'release-1',
+          id: 'p2',
+          media: ['shared'],
+        }),
+      ],
+    });
+
+    const remove = (postId: string) =>
+      runWithBrandLimit(['brand-1'], () =>
+        service.removePost({ ...params, includeMedia: true, postId }),
+      );
+    const result = await remove('p1');
+
+    expect(result?.media).toEqual({
+      deleted: ['own'],
+      kept: [{ id: 'shared', reason: 'used-by-another-post' }],
+    });
+    expect(assets.get('shared')?.isDeleted).toBe(false);
+    expect(releases.get('release-1')?.isDeleted).toBe(false);
+    expect(await remove('p2')).toBeNull();
+    expect(posts.map((row) => row.isDeleted)).toEqual([true, false]);
   });
 
   it('keeps every asset unless the caller asks for the media', async () => {

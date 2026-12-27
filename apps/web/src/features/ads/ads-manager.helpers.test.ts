@@ -23,6 +23,7 @@ import {
   toEntityDraft,
   toEntityRows,
 } from '@/features/ads/ads-manager.helpers';
+import type { AdsEntityRow } from '@/features/ads/props/ads-manager.props';
 
 type Logins = Parameters<typeof pickAdsLogin>[0];
 type Accounts = Parameters<typeof pickAdAccount>[0];
@@ -39,7 +40,11 @@ const insights = (spend: number, impressions: number, clicks: number) => ({
   spend,
 });
 
-const row = (id: string, status: string) => ({ id, name: `Ad ${id}`, status });
+const row = (id: string, status: string): AdsEntityRow => ({
+  id,
+  name: `Ad ${id}`,
+  status,
+});
 
 describe('buildAdsManagerQuery', () => {
   it('drops everything that belonged to the previous ad account', () => {
