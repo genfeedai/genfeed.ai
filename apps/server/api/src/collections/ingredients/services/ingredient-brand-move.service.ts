@@ -112,7 +112,11 @@ export class IngredientBrandMoveService {
   async listTargets(
     actor: BrandAccessActor,
   ): Promise<ILibraryAssetMoveTargets> {
-    if (!(await this.isSourceEditor(actor.organizationId, actor.userId))) {
+    const isSourceEditor = await runWithTenantContext(
+      { organizationId: actor.organizationId },
+      () => this.isSourceEditor(actor.organizationId, actor.userId),
+    );
+    if (!isSourceEditor) {
       return { organizations: [] };
     }
     const memberships = await this.members.findActiveForUserAccess(

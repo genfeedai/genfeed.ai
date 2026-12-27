@@ -592,6 +592,17 @@ describe.skipIf(!connectionString)(
       ).toMatchObject({ label: orgB, slug: orgB });
     });
 
+    it('lists the caller’s targets while the request reads another organization', async () => {
+      // A superadmin can select an organization they are no member of.
+      const targets = await runWithTenantContext({ organizationId: orgC }, () =>
+        service.listTargets({ organizationId: orgA, userId }),
+      );
+
+      expect(targets.organizations.map(({ id }) => id).sort()).toEqual(
+        [orgA, orgB].sort(),
+      );
+    });
+
     it('refuses an unknown target brand', async () => {
       const assetId = await asset('unknown-target');
 
