@@ -228,6 +228,12 @@ export function buildTopContentAnalyticsCacheKey(
     request.query?.source || '',
     request.query?.credentialId || '',
     request.query?.postId || '',
+    ...(request.query?.page || request.query?.search
+      ? [
+          request.query.page ?? 1,
+          encodeURIComponent(String(request.query.search ?? '')),
+        ]
+      : []),
   ]);
 }
 

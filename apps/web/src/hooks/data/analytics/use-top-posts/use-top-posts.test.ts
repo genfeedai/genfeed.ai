@@ -50,6 +50,29 @@ describe('useTopPosts', () => {
     });
   });
 
+  it('loads the requested page for each literal query under the selected brand', async () => {
+    mockGetTopContent.mockImplementation(async ({ page, search, brandId }) => [
+      { postId: [brandId, search, page].join('/') },
+    ]);
+    const { result, rerender } = renderHook(
+      ({ page, query }) => useTopPosts({ brandId: 'brand-1', page, query }),
+      {
+        initialProps: { page: 1, query: 'launch' },
+        wrapper: createQueryWrapper(),
+      },
+    );
+    await waitFor(() =>
+      expect(result.current.topPosts[0]?.postId).toBe('brand-1/launch/1'),
+    );
+    rerender({ page: 2, query: 'launch' });
+    await waitFor(() =>
+      expect(result.current.topPosts[0]?.postId).toBe('brand-1/launch/2'),
+    );
+    rerender({ page: 2, query: 'release' });
+    await waitFor(() =>
+      expect(result.current.topPosts[0]?.postId).toBe('brand-1/release/2'),
+    );
+  });
   it('returns top posts data from the service', async () => {
     const mockPosts = [{ platform: 'x', postId: 'post-1', totalViews: 10 }];
     mockGetTopContent.mockResolvedValue(mockPosts);
