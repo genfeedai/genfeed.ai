@@ -1104,8 +1104,12 @@ while a page that is not kept has something unread. Zero counts stay hidden, and
 locked page shows a lock in place of its icon.
 
 Empty chat actions use shared Card controls in a compact grid, with the same icons
-as their matching features. Composer controls use labeled Attach, mode, and
-Settings triggers.
+as their matching features.
+
+The Agent composer keeps one row at every width: `+` on the left; the picker, mic
+and Send on the right. The picker is the only setup control. It shows the logo of
+what runs the conversation, the model, and the thinking level, and its panel holds
+the rest. Never add another chip to the row.
 
 **Shortcuts.** On the web, `G` followed by `1`–`9` within one second; in the
 desktop client, `⌘1`–`⌘9`. Numbers follow the daily pages in registry order,

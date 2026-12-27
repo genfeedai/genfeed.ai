@@ -1637,7 +1637,6 @@
     "autoDescription": "Genfeed associe chaque demande au bon choix.",
     "autoUsesDefault": "Auto utilise votre choix par défaut, {choice}.",
     "brandModels": "Modèles de marque",
-    "changeChoices": "Modifier les choix…",
     "choices": {
       "article": {
         "draft": "Rapide et économique, pour tester des angles.",

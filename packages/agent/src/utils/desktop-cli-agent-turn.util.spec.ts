@@ -739,10 +739,9 @@ describe('runDesktopCliAgentTurn', () => {
     }
   });
 
-  it('tracks startup-phase events and forwards selectedSpecialistRole to startTurn', async () => {
+  it('tracks startup-phase events and leaves the specialist to Genfeed', async () => {
     useAgentChatStore.setState({
       activeThreadId: 'thread-1',
-      selectedSpecialistRole: 'visual_thumbnail',
     });
     const { bridge, emit } = createBridge();
 
@@ -756,10 +755,7 @@ describe('runDesktopCliAgentTurn', () => {
     await flush();
 
     expect(bridge.agentRuntime.startTurn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        runtimeKey: 'local/claude-cli',
-        specialistRole: 'visual_thumbnail',
-      }),
+      expect.not.objectContaining({ specialistRole: expect.anything() }),
     );
 
     emit({ phase: 'launching', type: 'startup-phase' });
