@@ -68,7 +68,14 @@ export type RunSystemWorkflowInput = {
   postIds?: string[];
   source: string;
   trigger?: WorkflowExecutionTrigger;
+  /** Without it the run is the organization owner's, active or not. */
   userId?: string;
+  /**
+   * Without `userId`, pick the person when the run starts and let an active
+   * owner or admin stand in for an inactive owner. Only for work that cannot
+   * spend credits, publish or message somebody: see `resolveScheduledRunActors`.
+   */
+  canStandInForOwner?: boolean;
   apiKeyId?: string;
   actorScopes?: string[];
   runtimeContext?: unknown;
