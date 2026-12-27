@@ -18,6 +18,7 @@ import { collectThreadAssets } from './agent-thread-assets.util';
  */
 export default function AgentThreadPicture({
   brand,
+  isCompact = false,
   status,
   thread,
   title,
@@ -46,21 +47,23 @@ export default function AgentThreadPicture({
         }
         name={title}
         shape="square"
-        size="xl"
+        size={isCompact ? 'sm' : 'xl'}
         src={asset?.kind === 'image' ? (thumbnailUrl ?? asset.url) : brandLogo}
       >
         {asset?.kind === 'video' ? (
           <AgentThreadVideoStill
             durationSeconds={
-              status === 'running' ? undefined : latest?.durationSeconds
+              isCompact || status === 'running'
+                ? undefined
+                : latest?.durationSeconds
             }
             url={asset.url}
           />
         ) : null}
-        {generated && pictures.length > 1 ? (
+        {!isCompact && generated && pictures.length > 1 ? (
           <AgentThreadMosaic assets={pictures} count={generated.count} />
         ) : null}
-        {status === 'running' ? (
+        {!isCompact && status === 'running' ? (
           <span
             className="absolute inset-0 flex items-center justify-center bg-background/50"
             data-testid="agent-thread-picture-running"
@@ -69,7 +72,7 @@ export default function AgentThreadPicture({
           </span>
         ) : null}
       </Avatar>
-      {status === 'attention' || status === 'failed' ? (
+      {(!isCompact && status === 'attention') || status === 'failed' ? (
         <span
           className={cn(
             'absolute -right-0.5 -top-0.5 size-2.5 rounded-full ring-2 ring-menu',

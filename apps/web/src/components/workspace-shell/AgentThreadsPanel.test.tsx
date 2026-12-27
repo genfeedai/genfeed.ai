@@ -145,7 +145,65 @@ const section = (name: string) =>
 
 describe('AgentThreadsPanel', () => {
   beforeEach(() => {
+    window.localStorage.removeItem('genfeed:sidebar:thread-row-size');
     useAgentChatStore.setState({ snoozedThreadIds: new Set<string>() });
+  });
+
+  it('shows the API page dates in order even when previews are older or a later page has a pin', () => {
+    const first = [
+      makeThread('z', 'Newest', {
+        updatedAt: '2025-12-21T12:00:00Z',
+        lastActivityAt: '2025-11-06T12:00:00Z',
+      }),
+      makeThread('b', 'Second', { updatedAt: '2025-11-22T12:00:00Z' }),
+    ];
+    const next = [
+      makeThread('a', 'Third', {
+        updatedAt: '2025-11-22T12:00:00Z',
+        isPinned: true,
+      }),
+      makeThread('c', 'Fourth', {
+        updatedAt: '2025-10-25T12:00:00Z',
+        lastActivityAt: '2025-12-21T12:00:00Z',
+      }),
+    ];
+    const { rerenderPanel } = renderPanel({ threads: first });
+    expect(row('z').getByRole('link')).toHaveTextContent('Dec 21');
+    rerenderPanel({ threads: [...next, ...first] });
+    expect(
+      screen
+        .getAllByRole('link')
+        .slice(1)
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['z', 'b', 'a', 'c'].map(getThreadHref));
+    expect(row('c').getByRole('link')).toHaveTextContent('Oct 25');
+  });
+
+  it('remembers compact rows and keeps the status accessible alongside a date', async () => {
+    const user = userEvent.setup();
+    const panel = renderPanel();
+    expect(screen.getByText('Runs all your threads')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    (await screen.findByRole('menuitem', { name: /Row size/ })).focus();
+    await user.keyboard('{ArrowRight}');
+    await user.click(
+      await screen.findByRole('menuitemradio', { name: 'Compact' }),
+    );
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeVisible();
+    expect(screen.queryByText('Runs all your threads')).toBeNull();
+    panel.unmount();
+    renderPanel();
+    expect(screen.queryByText('Parked last week')).toBeNull();
+    expect(row('old').getByRole('link')).toHaveAccessibleName(
+      /Old idea.*Idle.*Oct 29/,
+    );
+    expect(row('needs').getByRole('link')).toHaveAccessibleName(
+      /Pick a hook.*Needs you/,
+    );
+    expect(row('running').getByRole('link')).not.toHaveTextContent('Oct 29');
+    expect(row('ready').getByText('Ready for review')).toBeVisible();
+    await user.click(row('ready').getByRole('checkbox'));
+    expect(row('ready').getByRole('checkbox')).toBeChecked();
   });
 
   it('says how long ago a thread moved today, and keeps counting', () => {
@@ -155,7 +213,7 @@ describe('AgentThreadsPanel', () => {
       renderPanel({
         threads: [
           makeThread('running', 'Cut the trailer', {
-            lastActivityAt: new Date(2026, 10, 5, 9, 5).toISOString(),
+            updatedAt: new Date(2026, 10, 5, 9, 5).toISOString(),
             runStatus: 'running',
           }),
         ],
@@ -198,19 +256,18 @@ describe('AgentThreadsPanel', () => {
     renderPanel();
 
     expect(screen.queryByText('Master')).toBeNull();
-    expect(section('Needs you')).toHaveAttribute('aria-expanded', 'true');
-    expect(section('Working')).toHaveAttribute('aria-expanded', 'true');
-    expect(section('Ready for review')).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
+    const list = within(screen.getByTestId('agent-threads-panel-list'));
+    expect(list.queryByRole('heading')).toBeNull();
+    expect(
+      list.getAllByRole('link').map((link) => link.getAttribute('href')),
+    ).toEqual(['needs', 'running', 'child', 'ready', 'old'].map(getThreadHref));
     expect(screen.getByRole('link', { name: /Pick a hook/ })).toBeVisible();
     expect(row('needs').getByText('Needs input')).toBeVisible();
     expect(screen.getByRole('link', { name: /Cut the trailer/ })).toBeVisible();
     expect(screen.getByRole('link', { name: /Spring captions/ })).toBeVisible();
   });
 
-  it('lists idle threads under Earlier, and folds snoozed and resolved ones, each with its count', () => {
+  it('folds only snoozed and resolved ones, each with its count', () => {
     useAgentChatStore.getState().setThreadSnoozed('running', true);
     renderPanel();
 
@@ -218,15 +275,7 @@ describe('AgentThreadsPanel', () => {
       screen
         .getAllByRole('heading', { level: 3 })
         .map((heading) => heading.textContent),
-    ).toEqual([
-      'Needs you· 1',
-      'Working· 1',
-      'Ready for review· 1',
-      'Earlier· 1',
-      'Snoozed1',
-      'Resolved1',
-    ]);
-    expect(section('Earlier')).toHaveAttribute('aria-expanded', 'true');
+    ).toEqual(['Snoozed1', 'Resolved1']);
     expect(screen.getByRole('link', { name: /Old idea/ })).toBeVisible();
     for (const name of ['Snoozed', 'Resolved']) {
       expect(section(name)).toHaveAttribute('aria-expanded', 'false');
@@ -242,8 +291,8 @@ describe('AgentThreadsPanel', () => {
 
     expect(foot).toContainElement(section('Snoozed'));
     expect(foot).toContainElement(section('Resolved'));
-    expect(foot).not.toContainElement(section('Needs you'));
-    expect(foot).not.toContainElement(section('Earlier'));
+    expect(foot).not.toContainElement(row('needs').getByRole('link'));
+    expect(foot).not.toContainElement(row('old').getByRole('link'));
 
     await user.click(section('Resolved'));
     expect(foot).toContainElement(
@@ -269,8 +318,7 @@ describe('AgentThreadsPanel', () => {
     const user = userEvent.setup();
     renderPanel();
 
-    await user.click(section('Earlier'));
-    expect(screen.queryByRole('link', { name: /Old idea/ })).toBeNull();
+    expect(row('old').getByRole('link')).toBeVisible();
     expect(screen.getByRole('link', { name: /Spring captions/ })).toBeVisible();
 
     await user.click(section('Resolved'));
@@ -313,13 +361,15 @@ describe('AgentThreadsPanel', () => {
     expect(screen.getByRole('button', { name: 'New thread' })).toBeVisible();
   });
 
-  it('says nothing needs the operator when only older threads are left', () => {
+  it('starts with the first thread even when all work is done', () => {
     renderPanel({
       threads: [makeThread('old', 'Old idea', { runStatus: 'completed' })],
     });
 
-    expect(screen.getByText('Nothing needs you.')).toBeVisible();
-    expect(section('Earlier')).toHaveTextContent('Earlier· 1');
+    const list = screen.getByTestId('agent-threads-panel-list');
+    expect(list.firstElementChild?.tagName).toBe('UL');
+    expect(within(list).queryByRole('heading')).toBeNull();
+    expect(row('old').getByText('Done')).toBeVisible();
   });
 
   it('has no brand filter of its own and lists only the topbar brand', async () => {
@@ -396,7 +446,7 @@ describe('AgentThreadsPanel', () => {
     expect(assistant).toHaveAttribute('aria-current', 'page');
     expect(assistant).not.toHaveTextContent('Idle');
     expect(
-      assistant.compareDocumentPosition(section('Needs you')) &
+      assistant.compareDocumentPosition(row('needs').getByRole('link')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
@@ -890,11 +940,7 @@ describe('AgentThreadsPanel', () => {
         store.settleUiActionRun('video', 'take', { status: 'completed' }),
       );
       renderPanel({ threads: useAgentChatStore.getState().threads });
-      expect(
-        within(
-          screen.getByTestId('agent-threads-panel-group-readyForReview'),
-        ).getByText('Video take'),
-      ).toBeVisible();
+      expect(row('video').getByText('Ready for review')).toBeVisible();
       expect(screen.queryByText('Snoozed')).toBeNull();
     });
 
@@ -932,11 +978,7 @@ describe('AgentThreadsPanel', () => {
         await screen.findByRole('menuitem', { name: 'Unsnooze' }),
       );
       expect(screen.queryByText('Snoozed')).toBeNull();
-      expect(
-        within(
-          screen.getByTestId('agent-threads-panel-group-working'),
-        ).getByText('Cut the trailer'),
-      ).toBeVisible();
+      expect(row('running').getByText('Working')).toBeVisible();
     });
 
     it('lists resolved threads the store never loaded', async () => {
@@ -1012,11 +1054,14 @@ describe('AgentThreadsPanel', () => {
     });
     const search = () => screen.getByLabelText('Search threads');
 
-    it('offers Load more at the end of Earlier, for the brand on screen', async () => {
+    it('offers Load more at the end of the list, for the brand on screen', async () => {
       const paging = makePaging();
       const user = userEvent.setup();
       renderPanel({ brandId: 'brand-b', paging });
-      expect(section('Earlier')).toHaveTextContent('Earlier· 1+');
+      expect(
+        screen.getByTestId('agent-threads-panel-list').lastElementChild
+          ?.lastElementChild,
+      ).toHaveTextContent('Load more');
 
       await user.click(screen.getByRole('button', { name: 'Load more' }));
 
@@ -1102,9 +1147,9 @@ describe('AgentThreadsPanel', () => {
       rerenderPanel({ hasLoadFailed: true, paging: makePaging() });
 
       expect(
-        within(
-          screen.getByTestId('agent-threads-panel-group-recent'),
-        ).getByRole('alert'),
+        within(screen.getByTestId('agent-threads-panel-list')).getByRole(
+          'alert',
+        ),
       ).toBeVisible();
       expect(screen.getAllByRole('alert')).toHaveLength(1);
       expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
@@ -1176,9 +1221,13 @@ describe('AgentThreadsPanel', () => {
       expect(screen.getByRole('toolbar')).toHaveTextContent('4 selected');
 
       await user.click(
-        screen.getByRole('checkbox', { name: 'Select all in Working' }),
+        screen.getByRole('checkbox', { name: 'Select all in Threads' }),
       );
-      expect(screen.getByRole('toolbar')).toHaveTextContent('2 selected');
+      expect(screen.getByRole('toolbar')).toHaveTextContent('5 selected');
+      await user.click(
+        screen.getByRole('checkbox', { name: 'Select all in Resolved' }),
+      );
+      expect(screen.getByRole('toolbar')).toHaveTextContent('6 selected');
     });
 
     it('keeps a thread selected when its resolve fails, so it can be retried', async () => {

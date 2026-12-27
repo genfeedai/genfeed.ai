@@ -1277,13 +1277,15 @@
     "actions": "Actions pour {title}",
     "empty": "Aucun fil actif",
     "filters": {
+      "rowSize": "Taille des lignes",
+      "large": "Grande",
+      "compact": "Compacte",
       "owner": "Propriétaire",
       "ownerAll": "Tous",
       "ownerMine": "Les miens",
       "ownerShared": "Partagés avec moi"
     },
     "groups": {
-      "earlier": "Plus tôt",
       "needsYou": "Besoin de vous",
       "readyForReview": "Prêts à relire",
       "resolved": "Résolus",
@@ -1308,7 +1310,6 @@
     "loadMoreResolved": "Charger plus de fils résolus",
     "loading": "Chargement des fils",
     "noMatches": "Aucun fil ne correspond.",
-    "nothingNeedsYou": "Rien ne nécessite votre attention.",
     "reopen": "Rouvrir",
     "resolve": "Résoudre",
     "resolved": "Résolu",

@@ -397,6 +397,10 @@ describe('SignedOutShell', () => {
   });
 
   it('opens the same menu in the phone drawer and closes it on a new thread', async () => {
+    localStorage.setItem(
+      'genfeed:sidebar:thread-row-size',
+      JSON.stringify('compact'),
+    );
     renderStart({ isWide: false });
     await act(async () => {});
     await userEvent.click(
@@ -406,6 +410,9 @@ describe('SignedOutShell', () => {
     const drawer = within(
       await screen.findByRole('dialog', { name: 'Navigation' }),
     );
+    expect(drawer.getByRole('link', { name: 'Assistant' })).toBeVisible();
+    expect(drawer.getByText('No active threads')).toBeVisible();
+    expect(drawer.queryByText('Runs all your threads')).toBeNull();
     expect(drawer.getByRole('link', { name: 'Library' })).toHaveAttribute(
       'href',
       '/login/start/examples/library',

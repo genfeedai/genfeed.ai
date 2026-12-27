@@ -840,13 +840,15 @@
     "actions": "Actions for {title}",
     "empty": "No active threads",
     "filters": {
+      "rowSize": "Row size",
+      "large": "Large",
+      "compact": "Compact",
       "owner": "Owner",
       "ownerAll": "All",
       "ownerMine": "Mine",
       "ownerShared": "Shared with me"
     },
     "groups": {
-      "earlier": "Earlier",
       "needsYou": "Needs you",
       "readyForReview": "Ready for review",
       "resolved": "Resolved",
@@ -871,7 +873,6 @@
     "loadMoreResolved": "Load more resolved",
     "loading": "Loading threads",
     "noMatches": "No threads match.",
-    "nothingNeedsYou": "Nothing needs you.",
     "reopen": "Reopen",
     "resolve": "Resolve",
     "resolved": "Resolved",
