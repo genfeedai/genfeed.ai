@@ -14,6 +14,7 @@ import {
   assertOrganizationSettingsPatchAllowed,
   assertPublishingQuotaPatchAllowed,
   patchesPublishingQuota,
+  validateDefaultAvatarIngredient,
 } from '@api/collections/organizations/utils/organization-settings-patch.util';
 import {
   resolveOrganizationId,
@@ -41,7 +42,7 @@ import {
   returnNotFound,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
-import { marketplaceAccess } from '@api/marketplace-integration/marketplace-access';
+import { requireMarketplaceManager } from '@api/marketplace-integration/marketplace-access';
 import { ByokService } from '@api/services/byok/byok.service';
 import { WebhookDispatchService } from '@api/services/webhook-client/webhook-client.module';
 import { ApiKeyScope, ByokProvider, MemberRole } from '@genfeedai/contracts';
@@ -64,7 +65,6 @@ import {
   Body,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -117,26 +117,6 @@ export class OrganizationsSettingsController {
     await this.accessBootstrapCacheService.invalidateForOrganization(
       organizationId,
     );
-  }
-
-  private async validateDefaultAvatarIngredient(
-    organizationId: string,
-    defaultAvatarIngredientId?: string | null,
-  ): Promise<void> {
-    if (defaultAvatarIngredientId == null) {
-      return;
-    }
-
-    const avatarIngredient = await this.ingredientsService.findAvatarImageById(
-      defaultAvatarIngredientId,
-      organizationId,
-    );
-
-    if (!avatarIngredient) {
-      throw new BadRequestException(
-        'Default avatar must reference an avatar image ingredient in this organization',
-      );
-    }
   }
 
   @Get(':organizationId/settings')
@@ -211,16 +191,12 @@ export class OrganizationsSettingsController {
     const data = await runForOrganization(
       resolvedOrganizationId,
       async (orgId) => {
-        // The general settings guard also admits platform administrators.
-        // Spending permission always needs a live role in this workspace.
         if (settingsDto.isMarketplaceMemberPurchaseEnabled !== undefined) {
-          const access = await marketplaceAccess(
+          await requireMarketplaceManager(
             this.organizationSettingsService.prisma,
             orgId,
             req.user?.userId || req.user?.id || '',
           );
-          if (!access.canManage)
-            throw new ForbiddenException('Workspace owner or admin required');
         }
         if (patchesPublishingQuota(settingsDto)) {
           assertPublishingQuotaPatchAllowed(
@@ -230,7 +206,8 @@ export class OrganizationsSettingsController {
           );
         }
 
-        await this.validateDefaultAvatarIngredient(
+        await validateDefaultAvatarIngredient(
+          this.ingredientsService,
           orgId,
           settingsDto.defaultAvatarIngredientId?.toString(),
         );

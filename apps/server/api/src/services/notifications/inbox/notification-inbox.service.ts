@@ -1,6 +1,5 @@
 import { isHeldToAssignedBrands } from '@api/authorization/brand-access/held-to-assigned-brands.util';
 import { summarizeMcpApproval } from '@api/collections/mcp-approvals/utils/mcp-approval-summary.util';
-import { managesMarketplace } from '@api/marketplace-integration/marketplace-access';
 import {
   readInboxActivity,
   readInboxFailure,
@@ -20,6 +19,7 @@ import { withoutHiddenYoutubeAlerts } from '@api/services/notifications/inbox/in
 import {
   loadMarketplaceRequests,
   marketplaceInboxItem,
+  visibleInboxEvent,
 } from '@api/services/notifications/inbox/inbox-marketplace.util';
 import { readAlertEmailPayload } from '@api/services/notifications/workflow-notifications/alert-email.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -591,13 +591,7 @@ export class NotificationInboxService {
         userId,
         isDeleted: false,
         readAt: null,
-        event: {
-          organizationId,
-          isDeleted: false,
-          ...(managesMarketplace(member.role.key)
-            ? {}
-            : { sourceType: { not: 'marketplace_request' } }),
-        },
+        event: visibleInboxEvent(organizationId, member.role.key),
       }),
     });
     return { id: organizationId, unreadCount };
@@ -623,21 +617,16 @@ export class NotificationInboxService {
     return this.count(organizationId, userId);
   }
 
-  async list(organizationId: string, userId: string, cursor?: string) {
-    const member = await this.member(organizationId, userId);
-    await this.settleResolvedApprovalAlerts(organizationId, userId);
-    const rows = await this.prisma.notificationInboxItem.findMany({
+  private inboxRows(
+    organizationId: string,
+    userId: string,
+    role: string,
+    cursor?: string,
+  ) {
+    return this.prisma.notificationInboxItem.findMany({
       where: scopedWhere(organizationId, {
         ...this.scope(organizationId, userId),
-        ...(managesMarketplace(member.role.key)
-          ? {}
-          : {
-              event: {
-                organizationId,
-                isDeleted: false,
-                sourceType: { not: 'marketplace_request' },
-              },
-            }),
+        event: visibleInboxEvent(organizationId, role),
         ...parseInboxCursor(cursor),
       }),
       orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
@@ -659,6 +648,17 @@ export class NotificationInboxService {
         event: true,
       },
     });
+  }
+
+  async list(organizationId: string, userId: string, cursor?: string) {
+    const member = await this.member(organizationId, userId);
+    await this.settleResolvedApprovalAlerts(organizationId, userId);
+    const rows = await this.inboxRows(
+      organizationId,
+      userId,
+      member.role.key,
+      cursor,
+    );
     const page = await withoutHiddenYoutubeAlerts(
       this.prisma,
       organizationId,

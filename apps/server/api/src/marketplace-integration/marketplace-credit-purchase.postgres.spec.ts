@@ -62,6 +62,14 @@ const schema = readFileSync(
   'utf8',
 );
 
+function deferred() {
+  let resolve: () => void = () => undefined;
+  const promise = new Promise<void>((settle) => {
+    resolve = settle;
+  });
+  return { promise, resolve };
+}
+
 const LISTING_ID = 'listing-workflow-1';
 const GEN_PRICE = 2175;
 
@@ -343,6 +351,7 @@ describe.skipIf(!connectionString)(
       const db = database();
       const scoped = { organizationId };
       await db.notificationInboxItem.deleteMany({ where: scoped });
+      await db.notificationDelivery.deleteMany({ where: scoped });
       await db.notificationEvent.deleteMany({ where: scoped });
       await db.marketplacePurchaseRequest.deleteMany({ where: scoped });
       await db.organizationSetting.deleteMany({ where: scoped });
@@ -442,10 +451,17 @@ describe.skipIf(!connectionString)(
         expect(first).toBe(second);
         expect(await ledger()).toEqual([]);
         expect(
-          await database().notificationDelivery.count({
+          await database().notificationDelivery.findMany({
             where: { organizationId },
+            select: { channel: true, provider: true, status: true },
           }),
-        ).toBe(0);
+        ).toEqual(
+          Array(2).fill({
+            channel: 'in_app',
+            provider: 'inbox',
+            status: 'delivered',
+          }),
+        );
         for (const actor of [owner(), admin()]) {
           expect((await readInbox(actor.userId)).docs).toMatchObject([
             {
@@ -650,6 +666,126 @@ describe.skipIf(!connectionString)(
           ]);
         },
       );
+
+      async function pauseDebit(id: string) {
+        const entered = deferred();
+        const release = deferred();
+        const debit = credits.deductCreditsFromOrganization.bind(credits);
+        vi.spyOn(
+          credits,
+          'deductCreditsFromOrganization',
+        ).mockImplementationOnce(async (...args) => {
+          entered.resolve();
+          await release.promise;
+          return debit(...args);
+        });
+        const delayed = buy(id);
+        await Promise.race([entered.promise, delayed]);
+
+        return { delayed, release: release.resolve };
+      }
+
+      async function checkAfterTimeout(id: string) {
+        const clock = vi
+          .spyOn(Date, 'now')
+          .mockReturnValue(Date.now() + 61_000);
+        try {
+          return await buy(id, admin());
+        } finally {
+          clock.mockRestore();
+        }
+      }
+
+      it('keeps processing when the debit commits between the first ledger read and reopening', async () => {
+        await seed();
+        const id = await requestId();
+        const { delayed, release } = await pauseDebit(id);
+        const stored = deferred();
+        const answer = deferred();
+        marketplace.beforeAnswer = () => {
+          stored.resolve();
+          return answer.promise;
+        };
+        const settle = service.settleRequest.bind(service);
+        vi.spyOn(service, 'settleRequest').mockImplementationOnce(
+          async (request) => {
+            const result = await settle(request);
+            release();
+            await Promise.race([stored.promise, delayed]);
+            return result;
+          },
+        );
+        try {
+          await expect(checkAfterTimeout(id)).rejects.toMatchObject({
+            status: 409,
+          });
+          await expect(
+            scoped(() => requests.decide(admin(), id, 'decline')),
+          ).rejects.toMatchObject({ status: 409 });
+        } finally {
+          release();
+          answer.resolve();
+          await Promise.allSettled([delayed]);
+        }
+        await expect(delayed).resolves.toEqual({ status: 'bought' });
+        expect(await ledger()).toEqual([`deduct:${GEN_PRICE}`]);
+        expect((await readInbox(requester().userId)).docs).toMatchObject([
+          { marketplaceRequest: { status: 'bought' } },
+        ]);
+      });
+
+      it.each(['before', 'after'])(
+        'fences a delayed debit %s decline after Check payment reopened the request',
+        async (order) => {
+          await seed();
+          const id = await requestId();
+          const { delayed, release } = await pauseDebit(id);
+          try {
+            await expect(checkAfterTimeout(id)).resolves.toEqual({
+              status: 'pending',
+            });
+            if (order === 'before') {
+              release();
+              await expect(delayed).rejects.toMatchObject({ status: 409 });
+            }
+            await expect(
+              scoped(() => requests.decide(admin(), id, 'decline')),
+            ).resolves.toEqual({ status: 'declined' });
+          } finally {
+            release();
+            await Promise.allSettled([delayed]);
+          }
+          await expect(delayed).rejects.toMatchObject({ status: 409 });
+          expect(await balance()).toBe(5000);
+          expect(await ledger()).toEqual([]);
+          expect(marketplace.purchases.size).toBe(0);
+          expect((await readInbox(requester().userId)).docs).toMatchObject([
+            { marketplaceRequest: { status: 'declined' } },
+          ]);
+        },
+      );
+
+      it('settles an existing payment instead of reporting a false decline', async () => {
+        await seed();
+        const id = await requestId();
+        marketplace.recordMode = 'down';
+        marketplace.refundMode = 'down';
+        marketplace.storeWhenDown = true;
+        await expect(buy(id)).rejects.toMatchObject({ status: 503 });
+        // Recreate the inconsistent pending row a timed-out checkout used to leave.
+        await database().marketplacePurchaseRequest.updateMany({
+          where: { id, organizationId },
+          data: { status: 'pending', decidedByUserId: null },
+        });
+        marketplace.refundMode = 'ok';
+        await expect(
+          scoped(() => requests.decide(admin(), id, 'decline')),
+        ).resolves.toEqual({ status: 'bought' });
+        expect(await ledger()).toEqual([`deduct:${GEN_PRICE}`]);
+        expect((await readInbox(requester().userId)).docs).toMatchObject([
+          { marketplaceRequest: { status: 'bought' } },
+        ]);
+      });
 
       it('keeps the original request when credits are short', async () => {
         await seed(100);

@@ -4,6 +4,7 @@ import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { INotificationInboxItem } from '@genfeedai/contracts/interfaces';
 import type { MarketplacePurchaseRequest, Prisma } from '@genfeedai/prisma';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
+import { traced } from '@libs/tracing/traced';
 
 type Request = Pick<
   MarketplacePurchaseRequest,
@@ -22,33 +23,46 @@ type Row = {
   event: { sourceId: string; sourceType: string; payload: Prisma.JsonValue };
 };
 
-export async function loadMarketplaceRequests(
-  prisma: PrismaService,
-  organizationId: string,
-  userId: string,
-  role: string,
-  page: Row[],
-): Promise<Map<string, Request>> {
-  const ids = page
-    .filter((row) => row.topic === 'marketplace.purchase')
-    .map((row) => row.event.sourceId);
-  if (!ids.length) return new Map();
-  const requests = await prisma.marketplacePurchaseRequest.findMany({
-    where: scopedWhere(organizationId, {
-      id: { in: ids },
-      ...(managesMarketplace(role) ? {} : { requesterId: userId }),
-    }),
-    select: {
-      id: true,
-      listingSlug: true,
-      listingTitle: true,
-      creditPrice: true,
-      status: true,
-      requesterId: true,
-    },
-  });
-  return new Map(requests.map((request) => [request.id, request]));
+// A former admin's inbox copies must disappear as soon as the role changes.
+export function visibleInboxEvent(organizationId: string, role: string) {
+  return scopedWhere(
+    organizationId,
+    managesMarketplace(role)
+      ? {}
+      : { sourceType: { not: 'marketplace_request' } },
+  );
 }
+
+export const loadMarketplaceRequests = traced(
+  'loadMarketplaceRequests',
+  async (
+    prisma: PrismaService,
+    organizationId: string,
+    userId: string,
+    role: string,
+    page: Row[],
+  ): Promise<Map<string, Request>> => {
+    const ids = page
+      .filter((row) => row.topic === 'marketplace.purchase')
+      .map((row) => row.event.sourceId);
+    if (!ids.length) return new Map();
+    const requests = await prisma.marketplacePurchaseRequest.findMany({
+      where: scopedWhere(organizationId, {
+        id: { in: ids },
+        ...(managesMarketplace(role) ? {} : { requesterId: userId }),
+      }),
+      select: {
+        id: true,
+        listingSlug: true,
+        listingTitle: true,
+        creditPrice: true,
+        status: true,
+        requesterId: true,
+      },
+    });
+    return new Map(requests.map((request) => [request.id, request]));
+  },
+);
 
 export function marketplaceInboxItem(
   row: Row,

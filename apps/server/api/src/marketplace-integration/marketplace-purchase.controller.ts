@@ -1,8 +1,10 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { extractRequestContext } from '@api/helpers/utils/auth/auth.util';
 import {
   MarketplaceCreditPurchaseDto,
@@ -12,7 +14,7 @@ import {
 import { MarketplaceCreditPurchaseService } from '@api/marketplace-integration/marketplace-credit-purchase.service';
 import { MarketplacePurchaseRequestsService } from '@api/marketplace-integration/marketplace-purchase-requests.service';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
-import { ApiKeyScope } from '@genfeedai/contracts';
+import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import type { IMarketplaceCreditPurchaseResult } from '@genfeedai/contracts/interfaces/billing';
 import {
   Body,
@@ -22,9 +24,11 @@ import {
   Param,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 
 @AutoSwagger()
+@UseGuards(RolesGuard)
 @AssignedBrandsOnly('content')
 @Controller('marketplace-purchases')
 export class MarketplacePurchaseController {
@@ -53,6 +57,12 @@ export class MarketplacePurchaseController {
   }
 
   @Post(':listingId/requests')
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })
   ask(
@@ -69,6 +79,12 @@ export class MarketplacePurchaseController {
   }
 
   @Post('requests/:id/cancel')
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
   @RequiredScopes(ApiKeyScope.ADMIN)
   cancel(
     @Param('id') id: string,
@@ -79,6 +95,7 @@ export class MarketplacePurchaseController {
   }
 
   @Post('requests/:id/decision')
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })
   decide(
@@ -96,6 +113,12 @@ export class MarketplacePurchaseController {
 
   /** Pay for a listing with the signed-in buyer's organization credits. */
   @Post(':listingId/credits')
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
   // Spends the organization's credits: a person's session, or an admin key.
   @RequiredScopes(ApiKeyScope.ADMIN)
   @RateLimit({ limit: 10, scope: 'user', windowMs: 60_000 })

@@ -25,7 +25,7 @@ import {
 } from '@genfeedai/contracts';
 import type { IMarketplaceCreditPurchaseResult } from '@genfeedai/contracts/interfaces/billing';
 import { sleep } from '@genfeedai/helpers/async/sleep';
-import type { MarketplacePurchaseRequest } from '@genfeedai/prisma';
+import type { MarketplacePurchaseRequest, Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -148,6 +148,7 @@ export class MarketplaceCreditPurchaseService {
     }
 
     await this.takeCredits({
+      approval,
       callKey,
       credits,
       listingId,
@@ -165,6 +166,21 @@ export class MarketplaceCreditPurchaseService {
       listingId,
       organizationId,
     };
+    return this.recordPayment(purchase, userId, recordToken, refundToken);
+  }
+
+  private async recordPayment(
+    purchase: MarketplaceCreditPurchaseInput,
+    userId: string,
+    recordToken: string,
+    refundToken: string,
+  ): Promise<IMarketplaceCreditPurchaseResult> {
+    const {
+      idempotencyKey: callKey,
+      creditsPaid: credits,
+      listingId,
+      organizationId,
+    } = purchase;
     const recorded = await this.marketplaceApiClient.recordCreditPurchase(
       purchase,
       recordToken,
@@ -280,7 +296,8 @@ export class MarketplaceCreditPurchaseService {
 
     // An attempt that already took credits may finish, whatever happened to the
     // buyer's role since: stopping it would leave the credits taken for nothing.
-    const charged = await this.chargedCredits(organizationId, callKey);
+    const charge = await this.charge(organizationId, callKey);
+    const charged = charge ? Math.abs(charge.amount) : null;
     if (charged === null) {
       await this.billingPayer.requirePurchaser(
         organizationId,
@@ -366,10 +383,11 @@ export class MarketplaceCreditPurchaseService {
     const callKey = requestKey(request);
     if (await this.wasReturned(organizationId, callKey))
       return { status: 'refunded' } as const;
-    const credits = await this.chargedCredits(organizationId, callKey);
-    if (credits === null) return { status: 'pending' } as const;
-    if (!decidedByUserId)
-      throw new ConflictException('Missing purchase decision.');
+    const charge = await this.charge(organizationId, callKey);
+    if (!charge) return { status: 'pending' } as const;
+    const credits = Math.abs(charge.amount);
+    const actor = charge.actorUserId ?? decidedByUserId;
+    if (!actor) throw new ConflictException('Missing purchase decision.');
     const settled = await this.marketplaceApiClient.refundCreditPurchase(
       {
         buyerId: requesterId,
@@ -394,24 +412,74 @@ export class MarketplaceCreditPurchaseService {
       credits,
       listingId,
       organizationId,
-      userId: decidedByUserId,
+      userId: actor,
     });
     return { status: 'refunded' } as const;
   }
 
-  /** The credits an earlier request of this attempt took, if any. */
-  private async chargedCredits(
-    organizationId: string,
-    callKey: string,
-  ): Promise<number | null> {
-    const charge = await this.creditTransactionsService.findOne(
-      scopedWhere(organizationId, {
-        category: CreditTransactionCategory.DEDUCT,
-        referenceId: callKey,
-        referenceType: PURCHASE_REFERENCE_TYPE,
-      }),
+  private charge(organizationId: string, callKey: string) {
+    return this.creditTransactionsService.findOne(
+      scopedWhere(organizationId, this.chargeReference(callKey)),
     );
-    return charge ? Math.abs(charge.amount) : null;
+  }
+
+  private chargeReference(callKey: string) {
+    return {
+      category: CreditTransactionCategory.DEDUCT,
+      referenceId: callKey,
+      referenceType: PURCHASE_REFERENCE_TYPE,
+    };
+  }
+
+  // The debit and timeout recovery both take the same row lock. Retain the
+  // claim version so the successful buyer can still finalize that exact claim.
+  private async lockApproval(
+    tx: Prisma.TransactionClient,
+    request: MarketplacePurchaseRequest,
+  ) {
+    const { id, organizationId, updatedAt, decidedByUserId } = request;
+    const { count } = await tx.marketplacePurchaseRequest.updateMany({
+      where: scopedWhere(organizationId, {
+        id,
+        status: 'processing',
+        updatedAt,
+        decidedByUserId,
+      }),
+      data: { updatedAt },
+    });
+    if (!count)
+      throw new ConflictException(
+        'This purchase is no longer being processed.',
+      );
+  }
+
+  /** Under READ COMMITTED, a debit which won the lock is visible to the second
+   * statement. A debit which lost can no longer match the processing claim. */
+  async reopenUncharged(
+    tx: Prisma.TransactionClient,
+    request: MarketplacePurchaseRequest,
+  ) {
+    const { organizationId } = request;
+    await this.lockApproval(tx, request);
+    const charge = await tx.creditTransaction.findFirst({
+      where: scopedWhere(
+        organizationId,
+        this.chargeReference(requestKey(request)),
+      ),
+      select: { id: true },
+    });
+    if (charge)
+      throw new ConflictException(
+        'Payment is being confirmed. Check again shortly.',
+      );
+    await tx.marketplacePurchaseRequest.updateMany({
+      where: scopedWhere(organizationId, {
+        id: request.id,
+        status: 'processing',
+        updatedAt: request.updatedAt,
+      }),
+      data: { status: 'pending', decidedByUserId: null },
+    });
   }
 
   /** Whether the credits taken for this attempt have already gone back. */
@@ -431,12 +499,14 @@ export class MarketplaceCreditPurchaseService {
 
   /** Take the credits once for this attempt; a low balance takes nothing. */
   private async takeCredits(input: {
+    approval?: MarketplacePurchaseRequest;
     callKey: string;
     credits: number;
     listingId: string;
     organizationId: string;
     userId: string;
   }): Promise<void> {
+    const { approval } = input;
     try {
       await this.retryOnLedgerConflict(() =>
         this.creditsUtilsService.deductCreditsFromOrganization(
@@ -451,6 +521,7 @@ export class MarketplaceCreditPurchaseService {
             referenceId: input.callKey,
             referenceType: PURCHASE_REFERENCE_TYPE,
           },
+          approval ? (tx) => this.lockApproval(tx, approval) : undefined,
         ),
       );
     } catch (error: unknown) {

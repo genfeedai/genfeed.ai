@@ -1,10 +1,14 @@
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { marketplaceAccess } from '@api/marketplace-integration/marketplace-access';
+import {
+  marketplaceAccess,
+  requireMarketplaceManager,
+} from '@api/marketplace-integration/marketplace-access';
 import { MarketplaceApiClient } from '@api/marketplace-integration/marketplace-api-client';
 import {
   MarketplaceCreditPurchaseService,
   MarketplaceOfferChanged,
 } from '@api/marketplace-integration/marketplace-credit-purchase.service';
+import { recordInboxInTransaction } from '@api/services/activity-recording/inbox-recording';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -15,7 +19,6 @@ import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -74,18 +77,7 @@ export class MarketplacePurchaseRequestsService {
       const member = await marketplaceAccess(tx, organizationId, userId);
       if (member.canBuy)
         throw new ConflictException('You can buy this item directly.');
-      const admins = await tx.member.findMany({
-        where: scopedWhere(organizationId, {
-          isActive: true,
-          role: {
-            key: { in: [MemberRole.OWNER, MemberRole.ADMIN] },
-            isDeleted: false,
-          },
-          user: { banned: false, isDeleted: false },
-        }),
-        select: { userId: true },
-      });
-      const ids = [...new Set(admins.map((admin) => admin.userId))];
+      const ids = await this.approvers(tx, organizationId);
       if (!ids.length)
         throw new ConflictException('No workspace administrator is available.');
       const [request] = await tx.marketplacePurchaseRequest.createManyAndReturn(
@@ -105,8 +97,7 @@ export class MarketplacePurchaseRequestsService {
         },
       );
       if (!request) return [];
-      await this.notify(tx, request, 'pending', ids, member.name);
-      return ids;
+      return this.notify(tx, request, 'pending', ids, member.name);
     });
     await this.refresh(organizationId, recipients);
     return this.access(actor, listingId);
@@ -123,7 +114,7 @@ export class MarketplacePurchaseRequestsService {
       }),
     });
     if (!request) throw new NotFoundException('Pending request');
-    return this.finish(request, 'cancelled', userId);
+    return this.reconcile(request, { status: 'cancelled', userId });
   }
 
   async decide(
@@ -133,9 +124,7 @@ export class MarketplacePurchaseRequestsService {
   ) {
     if (decision !== 'buy' && decision !== 'decline')
       throw new BadRequestException('Unknown decision.');
-    const admin = await marketplaceAccess(this.prisma, organizationId, userId);
-    if (!admin.canManage)
-      throw new ForbiddenException('Workspace owner or admin required.');
+    await requireMarketplaceManager(this.prisma, organizationId, userId);
     const request = await this.prisma.marketplacePurchaseRequest.findFirst({
       where: scopedWhere(organizationId, { id }),
     });
@@ -152,7 +141,8 @@ export class MarketplacePurchaseRequestsService {
     }
     if (request.status !== 'pending')
       throw new ConflictException('This request is no longer pending.');
-    if (decision === 'decline') return this.finish(request, 'declined', userId);
+    if (decision === 'decline')
+      return this.reconcile(request, { status: 'declined', userId });
     const member = await marketplaceAccess(
       this.prisma,
       organizationId,
@@ -191,18 +181,24 @@ export class MarketplacePurchaseRequestsService {
     return this.finish(claimed, 'bought', userId, purchaseId);
   }
 
-  private async reconcile(request: MarketplacePurchaseRequest) {
+  private async reconcile(
+    request: MarketplacePurchaseRequest,
+    unpaidDecision?: { status: 'declined' | 'cancelled'; userId: string },
+  ) {
     const result = await this.purchases.settleRequest(request);
     if (result.status === 'pending') {
-      // No debit exists, e.g. insufficient credits. Keep the original quote.
-      await this.prisma.marketplacePurchaseRequest.updateMany({
-        where: scopedWhere(request.organizationId, {
-          id: request.id,
-          status: 'processing',
-          updatedAt: request.updatedAt,
-        }),
-        data: { status: 'pending', decidedByUserId: null },
-      });
+      // Only a processing claim can debit. A decline/cancel must still win
+      // the pending-row comparison in finish before notifying the requester.
+      if (unpaidDecision)
+        return this.finish(
+          request,
+          unpaidDecision.status,
+          unpaidDecision.userId,
+        );
+      await this.prisma.$transaction(
+        (tx) => this.purchases.reopenUncharged(tx, request),
+        { isolationLevel: 'ReadCommitted' },
+      );
       return result;
     }
     return this.finish(
@@ -252,8 +248,35 @@ export class MarketplacePurchaseRequestsService {
     return { status };
   }
 
-  /** Materialize only the in-app inbox. No delivery jobs, email or push. */
-  private async notify(
+  private async approvers(
+    tx: Prisma.TransactionClient,
+    organizationId: string,
+  ) {
+    const ids = new Set<string>();
+    const pageSize = 100;
+    let after: string | undefined;
+    while (true) {
+      const admins = await tx.member.findMany({
+        where: scopedWhere(organizationId, {
+          ...(after ? { id: { gt: after } } : {}),
+          isActive: true,
+          role: {
+            key: { in: [MemberRole.OWNER, MemberRole.ADMIN] },
+            isDeleted: false,
+          },
+          user: { banned: false, isDeleted: false },
+        }),
+        select: { id: true, userId: true },
+        orderBy: { id: 'asc' },
+        take: pageSize,
+      });
+      for (const admin of admins) ids.add(admin.userId);
+      if (admins.length < pageSize) return [...ids];
+      after = admins.at(-1)?.id;
+    }
+  }
+
+  private notify(
     tx: Prisma.TransactionClient,
     request: MarketplacePurchaseRequest,
     status: Outcome | 'pending',
@@ -261,30 +284,21 @@ export class MarketplacePurchaseRequestsService {
     requesterName?: string,
   ) {
     const { id, organizationId } = request;
-    const occurredAt = new Date();
     const sourceType =
       status === 'pending' ? 'marketplace_request' : 'marketplace_decision';
-    const topic = 'marketplace.purchase';
-    const event = await tx.notificationEvent.create({
-      data: {
+    return recordInboxInTransaction(
+      tx,
+      {
         organizationId,
         sourceType,
         sourceId: id,
-        occurredAt,
-        eventKey: topic,
+        occurredAt: new Date(),
+        eventKey: 'marketplace.purchase',
         deduplicationKey: `${sourceType}:${organizationId}:${id}`,
         payload: { requesterName: requesterName ?? null },
       },
-    });
-    await tx.notificationInboxItem.createMany({
-      data: recipients.map((userId) => ({
-        eventId: event.id,
-        organizationId,
-        userId,
-        topic,
-        occurredAt,
-      })),
-    });
+      recipients,
+    );
   }
 
   private async refresh(organizationId: string, recipients: string[]) {
