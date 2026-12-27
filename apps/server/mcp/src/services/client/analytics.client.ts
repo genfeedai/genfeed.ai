@@ -16,10 +16,6 @@ export class AnalyticsClient {
     videoId?: string,
     timeRange: string = '7d',
   ): Promise<Analytics> {
-    this.base.logger.debug(
-      `Getting video analytics: videoId=${videoId}, timeRange=${timeRange}`,
-    );
-
     const emptyAnalytics: Analytics = {
       averageWatchTime: 0,
       comments: 0,
@@ -63,8 +59,6 @@ export class AnalyticsClient {
   }
 
   getOrganizationAnalytics(): Promise<OrganizationAnalytics> {
-    this.base.logger.debug('Getting organization analytics');
-
     const emptyOrgAnalytics: OrganizationAnalytics = {
       activeUsers: 0,
       averageVideoLength: 0,

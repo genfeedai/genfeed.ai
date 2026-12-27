@@ -852,8 +852,6 @@ export class ToolRegistryService implements OnModuleInit {
   private async readResource(params: ResourceReadParams) {
     const { uri } = params;
 
-    this.logger.debug(`Reading resource: ${uri}`);
-
     try {
       if (isContentCardsUri(uri)) {
         return {
