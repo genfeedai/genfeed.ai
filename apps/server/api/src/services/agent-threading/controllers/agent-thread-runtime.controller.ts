@@ -5,6 +5,7 @@ import { AgentThreadAccessService } from '@api/collections/agent-threads/service
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { DesktopKeyActsIn } from '@api/helpers/guards/api-key/desktop-key-organization.decorator';
@@ -114,6 +115,7 @@ export class AgentThreadRuntimeController {
   }
 
   @TenantReadPolicy('mutating')
+  @AssignedBrandsOnly('content')
   @Get(':threadId/work-objects')
   async getWorkObjects(
     @Param('threadId') threadId: string,
@@ -124,6 +126,7 @@ export class AgentThreadRuntimeController {
     return this.workObjects.list(scope, sessionId);
   }
 
+  @AssignedBrandsOnly('content')
   @Post(':threadId/work-objects/:objectId/actions')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   async actOnWorkObject(
@@ -329,6 +332,7 @@ export class AgentThreadRuntimeController {
     }
   }
 
+  @AssignedBrandsOnly('content')
   @Post(':threadId/ui-actions')
   @RequiredScopes(...API_KEY_CONTENT_GENERATION_SCOPES)
   @ApiOperation({ summary: 'Execute a thread UI action' })

@@ -267,7 +267,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #7016: unchanged relocation preview, after extracting the async status controller; assertCanRelocate authorizes both tenants.
     {
       file: 'apps/server/api/src/collections/brands/controllers/brands.controller.ts',
-      line: 310,
+      line: 314,
     },
     // #7016: unchanged superadmin brand list filtered across organizations; retained after extracting async status reads.
     {
@@ -277,7 +277,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // #7016: unchanged relation hydration for already authorized brands, pinned to each row organization.
     {
       file: 'apps/server/api/src/collections/brands/controllers/brands.controller.ts',
-      line: 419,
+      line: 416,
     },
     // #7016: relocation admission retains the original source-tenant receipt; discovery is bound to initiator/request id and assertCanRelocate authorizes both organizations before creation or response.
     {
@@ -483,7 +483,7 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // and wallets.
     {
       file: 'apps/server/api/src/collections/subscriptions/controllers/subscriptions.controller.ts',
-      line: 338,
+      line: 340,
     },
     // #6120: a granted reference lives in the owning organization; used only
     // when grantedOwners.has(id).

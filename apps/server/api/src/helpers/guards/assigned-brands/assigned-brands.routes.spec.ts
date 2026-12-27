@@ -1,5 +1,7 @@
 import { AuthBootstrapController } from '@api/auth/controllers/auth-bootstrap.controller';
 import { AgentMemoriesController } from '@api/collections/agent-memories/controllers/agent-memories.controller';
+import { AvatarTwinsController } from '@api/collections/avatar-twins/controllers/avatar-twins.controller';
+import { BrandRelocationsController } from '@api/collections/brands/controllers/brand-relocations.controller';
 import { BrandsController } from '@api/collections/brands/controllers/brands.controller';
 import { BrandsSetupController } from '@api/collections/brands/controllers/brands-setup.controller';
 import { ContextsController } from '@api/collections/contexts/controllers/contexts.controller';
@@ -7,19 +9,27 @@ import { KnowledgeSourceGovernanceController } from '@api/collections/contexts/c
 import { KnowledgeSourceUploadsController } from '@api/collections/contexts/controllers/knowledge-source-uploads.controller';
 import { KnowledgeSourcesController } from '@api/collections/contexts/controllers/knowledge-sources.controller';
 import { KnowledgeSpacesController } from '@api/collections/contexts/controllers/knowledge-spaces.controller';
+import { RemotionCompositionsController } from '@api/collections/editor-projects/remotion-compositions.controller';
 import { HarnessProfilesController } from '@api/collections/harness-profiles/controllers/harness-profiles.controller';
+import { McpApprovalsController } from '@api/collections/mcp-approvals/controllers/mcp-approvals.controller';
 import { InvitationsController } from '@api/collections/members/controllers/invitations.controller';
 import { MembersController } from '@api/collections/members/controllers/members.controller';
 import { MoodBoardsController } from '@api/collections/mood-boards/controllers/mood-boards.controller';
 import { OrganizationsController } from '@api/collections/organizations/controllers/organizations.controller';
+import { OrganizationsLogoController } from '@api/collections/organizations/controllers/organizations-logo.controller';
 import { OrganizationsMembersController } from '@api/collections/organizations/controllers/organizations-members.controller';
 import { OrganizationsOperationsController } from '@api/collections/organizations/controllers/organizations-operations.controller';
 import { OrganizationsSettingsController } from '@api/collections/organizations/controllers/organizations-settings.controller';
+import { OutreachCampaignTargetsController } from '@api/collections/outreach-campaigns/controllers/outreach-campaign-targets.controller';
+import { PublishingSetupController } from '@api/collections/publishing-setup/controllers/publishing-setup.controller';
+import { SchedulesController } from '@api/collections/schedules/controllers/schedules.controller';
 import { SkillLibraryController } from '@api/collections/skills/controllers/skill-library.controller';
 import { SkillPackageImportController } from '@api/collections/skills/controllers/skill-package-import.controller';
 import { SkillsController } from '@api/collections/skills/controllers/skills.controller';
 import { SourcePostsController } from '@api/collections/source-posts/controllers/source-posts.controller';
+import { SpeechController } from '@api/collections/speech/controllers/speech.controller';
 import { StudioLooksController } from '@api/collections/studio-looks/controllers/studio-looks.controller';
+import { SubscriptionsController } from '@api/collections/subscriptions/controllers/subscriptions.controller';
 import { TrendsController } from '@api/collections/trends/controllers/trends.controller';
 import { TrendsAnalyticsController } from '@api/collections/trends/controllers/trends-analytics.controller';
 import { TrendsDiscoveryController } from '@api/collections/trends/controllers/trends-discovery.controller';
@@ -35,10 +45,24 @@ import { WorkflowCrudController } from '@api/collections/workflows/controllers/w
 import { WorkflowExecutionController } from '@api/collections/workflows/controllers/workflow-execution.controller';
 import { WorkflowMarketplaceController } from '@api/collections/workflows/controllers/workflow-marketplace.controller';
 import { WorkflowWebhookManagementController } from '@api/collections/workflows/controllers/workflow-webhook-management.controller';
+import { AdsResearchController } from '@api/endpoints/ads-research/ads-research.controller';
 import { OnboardingController } from '@api/endpoints/onboarding/onboarding.controller';
+import { ResearchScansController } from '@api/endpoints/research-scans/research-scans.controller';
+import { MarketplacePurchaseController } from '@api/marketplace-integration/marketplace-purchase.controller';
 import { AgentBrandContextController } from '@api/services/agent-orchestrator/agent-brand-context.controller';
 import { AgentPublishApprovalController } from '@api/services/agent-orchestrator/agent-publish-approval.controller';
 import { AgentStudioHandoffController } from '@api/services/agent-orchestrator/agent-studio-handoff.controller';
+import { AgentToolsController } from '@api/services/agent-orchestrator/agent-tools.controller';
+import { AgentThreadRuntimeController } from '@api/services/agent-threading/controllers/agent-thread-runtime.controller';
+import { BotAccountLinksController } from '@api/services/bot-account-links/bot-account-links.controller';
+import { BrandOsExportController } from '@api/services/brand-os-export/brand-os-export.controller';
+import { ArgilController } from '@api/services/integrations/argil/controllers/argil.controller';
+import { HedraController } from '@api/services/integrations/hedra/controllers/hedra.controller';
+import { HeyGenController } from '@api/services/integrations/heygen/controllers/heygen.controller';
+import { OpusProController } from '@api/services/integrations/opuspro/controllers/opuspro.controller';
+import { MediaDeliveryController } from '@api/services/media-urls/media-delivery.controller';
+import { RouterController } from '@api/services/router/router.controller';
+import { SkillDownloadController } from '@api/skills-pro/controllers/skill-download.controller';
 import { AgentWorkflowsController } from '@api/workflows/agent-workflows.controller';
 /**
  * The controllers that hold a member to their assigned brands (#14151). Each
@@ -599,6 +623,79 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [AgentWorkflowsController, 'createWorkflow'],
   [AgentWorkflowsController, 'getWorkflow'],
   [AgentWorkflowsController, 'applyEvent'],
+  [AvatarTwinsController, 'start'],
+  [BrandsSetupController, 'scrapeBrand'],
+  [BrandsSetupController, 'addReferenceImages'],
+  [BrandsController, 'patch'],
+  [BrandsController, 'previewRelocation'],
+  [BrandsController, 'findOneBySlug'],
+  [BrandsController, 'findOne'],
+  [BrandsController, 'remove'],
+  [RemotionCompositionsController, 'render'],
+  [RemotionCompositionsController, 'status'],
+  [RemotionCompositionsController, 'cancel'],
+  [RemotionCompositionsController, 'retry'],
+  [McpApprovalsController, 'create'],
+  [OrganizationsSettingsController, 'getFleetCapabilities'],
+  [OutreachCampaignTargetsController, 'addTargets'],
+  [OutreachCampaignTargetsController, 'getTargets'],
+  [OutreachCampaignTargetsController, 'discoverTargets'],
+  [OutreachCampaignTargetsController, 'previewReply'],
+  [SchedulesController, 'validateChannelTargetSettings'],
+  [SchedulesController, 'releaseSpacing'],
+  [SchedulesController, 'readSpacing'],
+  [SchedulesController, 'updateSpacing'],
+  [SchedulesController, 'getOptimalTime'],
+  [SubscriptionsController, 'getCreditsBreakdown'],
+  [OnboardingController, 'scanBrand'],
+  [OnboardingController, 'readDrafts'],
+  [OnboardingController, 'generateDrafts'],
+  [OnboardingController, 'retryDraftMedia'],
+  [OnboardingController, 'rewriteDraft'],
+  [AgentToolsController, 'execute'],
+  [AgentToolsController, 'resultGate'],
+  [AgentThreadRuntimeController, 'getWorkObjects'],
+  [AgentThreadRuntimeController, 'actOnWorkObject'],
+  [AgentThreadRuntimeController, 'respondToUiAction'],
+  [BotAccountLinksController, 'connectXAccount'],
+  [BrandOsExportController, 'state'],
+  [BrandOsExportController, 'download'],
+  [BrandOsExportController, 'publish'],
+  [BrandOsExportController, 'revoke'],
+  [ArgilController, 'getAvatars'],
+  [ArgilController, 'getVoices'],
+  [HedraController, 'getJobStatus'],
+  [HeyGenController, 'getVoices'],
+  [HeyGenController, 'getSpeechVoices'],
+  [HeyGenController, 'getAvatarPage'],
+  [OpusProController, 'getTemplates'],
+  [OpusProController, 'generateVideo'],
+  [MediaDeliveryController, 'original'],
+  [MediaDeliveryController, 'downloadOriginal'],
+  [MediaDeliveryController, 'preparePublic'],
+  [SkillDownloadController, 'installSkill'],
+  [SkillDownloadController, 'rollbackSkill'],
+  [SpeechController, 'transcribeAudio'],
+  [SpeechController, 'transcribeUrl'],
+  [PublishingSetupController, 'getChecklist'],
+  [PublishingSetupController, 'getDiagnostics'],
+  [OrganizationsLogoController, 'generateLogo'],
+  [BrandRelocationsController, 'getRelocation'],
+  [ResearchScansController, 'list'],
+  [AdsResearchController, 'discover'],
+  [AdsResearchController, 'searchAds'],
+  [AdsResearchController, 'listWatchlistReadiness'],
+  [AdsResearchController, 'pollWatchedAdvertiser'],
+  [AdsResearchController, 'listIndustries'],
+  [AdsResearchController, 'listAds'],
+  [AdsResearchController, 'getAdDetail'],
+  [AdsResearchController, 'generateAdPack'],
+  [AdsResearchController, 'createRemixWorkflow'],
+  [AdsResearchController, 'importPublicAd'],
+  [AdsResearchController, 'prepareCampaignForReview'],
+  [RouterController, 'selectModel'],
+  [RouterController, 'estimateGenerationCredits'],
+  [MarketplacePurchaseController, 'payWithCredits'],
   [TrendsController, 'getTrends'],
   [TrendsController, 'getTrendIdeas'],
   [TrendsController, 'refreshTrends'],
@@ -839,22 +936,31 @@ describe('account and setup routes', () => {
         [OnboardingController],
       ] satisfies [Type][]
     ).map(([controller]) => [controller.name, controller] as const),
-  )('%s stays open to a member with no brand', async (_name, controller) => {
-    const handlers = Object.getOwnPropertyNames(controller.prototype)
-      .map((method) => Reflect.get(controller.prototype, method))
-      .filter((handler) => Reflect.hasMetadata(METHOD_METADATA, handler));
-    expect(handlers).not.toHaveLength(0);
-    for (const handler of handlers) {
-      const user = { organizationId: 'org-1', userId: 'user-1' };
-      await expect(
-        guard.canActivate(
-          new ExecutionContextHost(
-            [{ params: {}, user }, {}],
-            controller,
-            handler,
+  )(
+    '%s stays open to a member with no brand outside the content routes',
+    async (_name, controller) => {
+      const handlers = Object.getOwnPropertyNames(controller.prototype)
+        .filter(
+          (method) =>
+            !CONTENT_ROUTES.some(
+              ([limited, name]) => limited === controller && name === method,
+            ),
+        )
+        .map((method) => Reflect.get(controller.prototype, method))
+        .filter((handler) => Reflect.hasMetadata(METHOD_METADATA, handler));
+      expect(handlers).not.toHaveLength(0);
+      for (const handler of handlers) {
+        const user = { organizationId: 'org-1', userId: 'user-1' };
+        await expect(
+          guard.canActivate(
+            new ExecutionContextHost(
+              [{ params: {}, user }, {}],
+              controller,
+              handler,
+            ),
           ),
-        ),
-      ).resolves.toBe(true);
-    }
-  });
+        ).resolves.toBe(true);
+      }
+    },
+  );
 });
