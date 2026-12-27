@@ -380,6 +380,9 @@ describe('AppProtectedSidebar', () => {
       const rowCount = panel.getAllByRole('listitem').length;
       const setPointerCapture = vi.fn();
       Object.assign(list, { setPointerCapture });
+      for (const row of panel.getAllByRole('listitem')) {
+        Object.assign(row, { scrollIntoView: vi.fn() });
+      }
       vi.spyOn(list, 'getBoundingClientRect').mockReturnValue(
         new DOMRect(0, 100, 200, rowCount * 32),
       );

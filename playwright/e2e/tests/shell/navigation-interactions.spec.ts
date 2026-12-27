@@ -416,6 +416,18 @@ test.describe('Shell — navigation interactions', () => {
     await mouse.down();
     await mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
     await mouse.up();
+
+    // A row from below the fold reaches the top: the list scrolls with it.
+    const rows = panel.getByRole('listitem');
+    const ads = panel.getByRole('button', { name: 'Reorder Ads' });
+    await expect(ads).not.toBeInViewport();
+    await ads.hover();
+    await mouse.down();
+    await mouse.move(from.x, 70, { steps: 40 });
+    await expect(rows.first()).toHaveText('Ads');
+    await expect(ads).toBeInViewport();
+    await mouse.up();
+
     await panel.getByRole('button', { name: 'Done' }).click();
 
     const pages = sidebar.getByTestId('app-sidebar-pages').getByRole('link');

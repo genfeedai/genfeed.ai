@@ -54,8 +54,11 @@ export default function AppSidebarCustomize({
     if (!draggingId) return;
     const { height, top } = event.currentTarget.getBoundingClientRect();
     const slot = Math.floor(((event.clientY - top) / height) * pageIds.length);
-    const target =
-      pageIds[Math.min(Math.max(slot, 0), pageIds.length - 1)] ?? draggingId;
+    const index = Math.min(Math.max(slot, 0), pageIds.length - 1);
+    const target = pageIds[index] ?? draggingId;
+    if (target === draggingId) return;
+    // A short window scrolls the list along with the row.
+    event.currentTarget.children[index]?.scrollIntoView({ block: 'nearest' });
     reorder(draggingId, moveRailAppBefore(pageIds, draggingId, target));
   };
   const endDrag = () => setDraggingId(null);
@@ -104,7 +107,7 @@ export default function AppSidebarCustomize({
           >
             <div className="min-w-0 flex-1">
               <Checkbox
-                className="rounded-full"
+                className="rounded-full not-data-checked:border-muted-foreground"
                 isChecked={page.isKept}
                 label={
                   <span className="flex items-center gap-2 text-sm font-medium">
@@ -122,7 +125,7 @@ export default function AppSidebarCustomize({
             </div>
             <Button
               ariaLabel={translate('reorderPage', { page: page.label })}
-              className="size-8 shrink-0 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
+              className="shrink-0 cursor-grab touch-none"
               icon={<GripVertical aria-hidden="true" className="size-4" />}
               onKeyDown={(event) => {
                 const delta =
@@ -138,7 +141,7 @@ export default function AppSidebarCustomize({
               onPointerDown={(event) => startDrag(event, page.id)}
               size={ButtonSize.ICON}
               type="button"
-              variant={ButtonVariant.UNSTYLED}
+              variant={ButtonVariant.GHOST}
               withWrapper={false}
             />
           </li>

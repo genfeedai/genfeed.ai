@@ -179,24 +179,29 @@ export default function AppSidebarMore({
         {onCustomize ? (
           <>
             {hiddenPages.length > 0 ? <Separator className="my-1" /> : null}
-            <Button
-              className="w-full justify-start gap-2 px-2 font-normal"
-              onClick={() => {
-                setIsOpen(false);
-                onCustomize();
-              }}
-              size={ButtonSize.SM}
-              textTransform="none"
-              type="button"
-              variant={ButtonVariant.GHOST}
-              withWrapper={false}
-            >
-              <SlidersHorizontal
-                aria-hidden="true"
-                className="size-4 text-muted-foreground"
-              />
-              {translate('customize')}
-            </Button>
+            {/* Laid out as the pages above it, so icons and names line up. */}
+            <div className="rounded-md hover:bg-foreground/5">
+              <Button
+                className={cn(
+                  'flex w-full items-center gap-2 px-2 py-1.5 text-sm',
+                  SHELL_CHROME_FOCUS_CLASS,
+                )}
+                onClick={() => {
+                  setIsOpen(false);
+                  onCustomize();
+                }}
+                textTransform="none"
+                type="button"
+                variant={ButtonVariant.UNSTYLED}
+                withWrapper={false}
+              >
+                <SlidersHorizontal
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+                {translate('customize')}
+              </Button>
+            </div>
           </>
         ) : null}
       </PopoverContent>
