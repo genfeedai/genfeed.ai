@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   classifyOutlierNiche,
   matchOutlierNiches,
+  postMatchesOutlierNiche,
 } from './outlier-niche.helper';
 
 describe('classifyOutlierNiche', () => {
@@ -72,5 +73,25 @@ describe('classifyOutlierNiche', () => {
         niche,
       );
     }
+  });
+});
+
+describe('postMatchesOutlierNiche', () => {
+  it('requires evidence in the post itself and ignores mentions, URLs and cut words', () => {
+    for (const caption of [
+      'Paid help',
+      '@ai free help',
+      'https://x.test/ai',
+      'ai…',
+      'Bantuan gratis',
+    ]) {
+      expect(postMatchesOutlierNiche('ai', caption, ['#fyp'])).toBe(false);
+    }
+    expect(postMatchesOutlierNiche('ai', 'My AI setup', [])).toBe(true);
+    expect(
+      postMatchesOutlierNiche('ai', 'Machine learning for beginners', []),
+    ).toBe(true);
+    expect(postMatchesOutlierNiche('ai', null, ['#ChatGPT'])).toBe(true);
+    expect(postMatchesOutlierNiche('pets', 'A new category', [])).toBe(false);
   });
 });

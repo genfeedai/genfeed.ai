@@ -13,6 +13,7 @@ import { MetaLine } from '@ui/typography/meta-line';
 import { Repeat2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
+import { tierVariant } from '@/features/analytics/outliers/outlier-badges';
 import type { AnalyticsWinnersTableProps } from '@/features/analytics/props/analytics-winners-table.props';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
 import { useClientPagination } from '@/hooks/data/pagination/use-client-pagination/use-client-pagination';
@@ -92,9 +93,7 @@ export default function AnalyticsWinnersTable({
                 key={evidence.signal}
                 className="flex flex-wrap items-center gap-2 text-xs"
               >
-                <Badge
-                  variant={evidence.tier === 'breakout' ? 'success' : 'info'}
-                >
+                <Badge variant={tierVariant(evidence.tier)}>
                   {translate(`tiers.${evidence.tier}`)}
                 </Badge>
                 <span>
