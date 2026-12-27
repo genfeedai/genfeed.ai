@@ -53,6 +53,8 @@ import {
 
 const MUTATING_ROLE = BillingAccountMemberRole.ADMINISTRATOR;
 const OWNER_ROLE = BillingAccountMemberRole.OWNER;
+const OWNER_OR_ADMIN_MESSAGE =
+  'An owner or admin of this workspace can do this.';
 
 @Traced()
 @Injectable()
@@ -186,7 +188,12 @@ export class BillingAccountsService {
     );
     const callerRole = await this.findRole(account.id, userId);
     if (!callerRole) {
-      return this.getOwnOrganizationView(scope, account, organizationId);
+      return this.getOwnOrganizationView(
+        scope,
+        account,
+        organizationId,
+        userId,
+      );
     }
     const [links, wallet, usageByOrg, subscription] = await Promise.all([
       this.prisma.billingAccountOrganization.findMany({
@@ -216,7 +223,11 @@ export class BillingAccountsService {
         usage: usageByOrg.get(link.organizationId) ?? 0,
       }),
     );
-    const capabilities = this.capabilitiesFor(callerRole, status);
+    const capabilities = this.capabilitiesFor(
+      callerRole,
+      status,
+      await this.isOwnerOrAdmin(organizationId, userId),
+    );
 
     return {
       callerRole,
@@ -254,6 +265,7 @@ export class BillingAccountsService {
     scope: BillingAccountScope,
     account: { status: string },
     organizationId: string,
+    userId: string,
   ): Promise<IBillingAccountOwnOrganizationView> {
     // A detach-then-relink-to-the-same-account cycle can leave more than one
     // non-deleted row for this (billingAccountId, organizationId) pair — the
@@ -265,7 +277,11 @@ export class BillingAccountsService {
     });
     const usage = await this.usageForOrganization(scope, organizationId);
     const status = parseBillingAccountStatus(account.status);
-    const capabilities = this.capabilitiesFor(null, status);
+    const capabilities = this.capabilitiesFor(
+      null,
+      status,
+      await this.isOwnerOrAdmin(organizationId, userId),
+    );
 
     return {
       budgetPolicy: this.parseBudgetPolicy(link?.budgetPolicy ?? null),
@@ -302,16 +318,40 @@ export class BillingAccountsService {
     organizationId: string,
     userId: string,
   ): Promise<void> {
+    if (!(await this.isOwnerOrAdmin(organizationId, userId))) {
+      throw new ForbiddenException(OWNER_OR_ADMIN_MESSAGE);
+    }
+  }
+
+  /**
+   * Who may pay for an organization's plan and credits: its owners and admins,
+   * and whoever administers its billing account. Paying gives no billing role,
+   * so the portal and invoices stay with those who have one.
+   */
+  async requirePayer(input: {
+    billingAccountId: string | null | undefined;
+    organizationId: string;
+    userId: string;
+  }): Promise<void> {
+    if (await this.isOwnerOrAdmin(input.organizationId, input.userId)) return;
+    const billingRole = input.billingAccountId
+      ? await this.findRole(input.billingAccountId, input.userId)
+      : null;
+    if (!billingAccountRoleSatisfies(billingRole, MUTATING_ROLE)) {
+      throw new ForbiddenException(OWNER_OR_ADMIN_MESSAGE);
+    }
+  }
+
+  private async isOwnerOrAdmin(
+    organizationId: string,
+    userId: string,
+  ): Promise<boolean> {
     const member = await this.prisma.member.findFirst({
       select: { role: { select: { key: true } } },
       where: scopedWhere(organizationId, { isActive: true, userId }),
     });
     const roleKey = member?.role.key;
-    if (roleKey !== MemberRole.OWNER && roleKey !== MemberRole.ADMIN) {
-      throw new ForbiddenException(
-        'An owner or admin of this workspace can do this.',
-      );
-    }
+    return roleKey === MemberRole.OWNER || roleKey === MemberRole.ADMIN;
   }
 
   async linkOrganization(input: {
@@ -906,6 +946,7 @@ export class BillingAccountsService {
   private capabilitiesFor(
     role: BillingAccountMemberRole | null,
     status: BillingAccountStatus,
+    isOwnerOrAdmin: boolean,
   ): IBillingAccountCapabilities {
     const canAdmin = billingAccountRoleSatisfies(role, MUTATING_ROLE);
     const canOwn = billingAccountRoleSatisfies(role, OWNER_ROLE);
@@ -913,7 +954,7 @@ export class BillingAccountsService {
       status === BillingAccountStatus.ACTIVE ||
       status === BillingAccountStatus.UNPROVISIONED;
     return {
-      canCheckout: canAdmin && isUsable,
+      canCheckout: (canAdmin || isOwnerOrAdmin) && isUsable,
       canDetachOrganization: canOwn,
       canLinkOrganization: canOwn,
       canManageBudgets: canAdmin,

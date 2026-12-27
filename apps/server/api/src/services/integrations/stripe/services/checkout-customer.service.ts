@@ -2,7 +2,6 @@ import { BillingAccountsService } from '@api/collections/billing-accounts/servic
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { OrganizationBillingAccountService } from '@api/services/integrations/stripe/services/organization-billing-account.service';
-import { BillingAccountMemberRole } from '@genfeedai/contracts';
 import {
   type ISubscriptionsService,
   SUBSCRIPTIONS_SERVICE,
@@ -19,8 +18,8 @@ type CheckoutCustomerInput = {
 
 /**
  * Finds the one Stripe customer an organization pays with, creating what is
- * missing: billing account, customer and subscription record. Only an
- * administrator of the billing account may pay for it.
+ * missing: billing account, customer and subscription record. Only somebody who
+ * may pay for the organization gets that far.
  */
 @Traced()
 @Injectable()
@@ -49,6 +48,12 @@ export class CheckoutCustomerService {
       throw new NotFoundException('Organization', organizationId);
     }
 
+    // Checked first: whoever creates the billing account becomes its owner.
+    await this.billingAccountsService.requirePayer({
+      billingAccountId: organization.billingAccountId,
+      organizationId,
+      userId,
+    });
     await this.billingAccountsService.ensureForOrganization({
       label: organization.label,
       organizationId,
@@ -56,11 +61,6 @@ export class CheckoutCustomerService {
     });
     const account =
       await this.billingAccountsService.resolveForOrganization(organizationId);
-    await this.billingAccountsService.requireRole(
-      account.id,
-      userId,
-      BillingAccountMemberRole.ADMINISTRATOR,
-    );
 
     const { customerId, stripeCustomerId } =
       await this.billingAccountService.resolveOrProvision({

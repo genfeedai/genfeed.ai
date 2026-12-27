@@ -490,6 +490,67 @@ describe('BillingAccountsService', () => {
     });
   });
 
+  describe('requirePayer', () => {
+    const pay = (w: World, billingAccountId: string | null = 'ba_1') =>
+      w.service.requirePayer({
+        billingAccountId,
+        organizationId: 'org_1',
+        userId: 'payer',
+      });
+
+    it.each([MemberRole.OWNER, MemberRole.ADMIN])(
+      'lets a workspace %s without a billing role pay, and gives none',
+      async (role) => {
+        const w = sharedAccount();
+        w.orgRole('org_1', 'payer', role);
+
+        await expect(pay(w)).resolves.toBeUndefined();
+        await expect(
+          w.service.requireRole(
+            'ba_1',
+            'payer',
+            BillingAccountMemberRole.VIEWER,
+          ),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+      },
+    );
+
+    it('lets a member who administers billing pay', async () => {
+      const w = sharedAccount();
+      w.orgRole('org_1', 'payer', MemberRole.CREATOR);
+      w.billingRole('ba_1', 'payer', BillingAccountMemberRole.ADMINISTRATOR);
+
+      await expect(pay(w)).resolves.toBeUndefined();
+    });
+
+    it.each<[string, string | null, (w: World) => void]>([
+      ['a plain member', 'ba_1', () => undefined],
+      [
+        'a plain member before there is a billing account',
+        null,
+        () => undefined,
+      ],
+      [
+        'a member who may only view billing',
+        'ba_1',
+        (w) => w.billingRole('ba_1', 'payer', BillingAccountMemberRole.VIEWER),
+      ],
+      [
+        'an owner of another workspace',
+        'ba_1',
+        (w) => w.orgRole('org_2', 'payer', MemberRole.OWNER),
+      ],
+    ])('refuses %s', async (_name, billingAccountId, arrange) => {
+      const w = sharedAccount();
+      w.orgRole('org_1', 'payer', MemberRole.CREATOR);
+      arrange(w);
+
+      await expect(pay(w, billingAccountId)).rejects.toThrow(
+        'An owner or admin of this workspace can do this.',
+      );
+    });
+  });
+
   describe('linkOrganization', () => {
     it('merges the organization wallet into the shared wallet and repoints its billing records, under the target organization tenant', async () => {
       const w = sharedAccount();
@@ -1397,6 +1458,26 @@ describe('BillingAccountsService', () => {
         });
       },
     );
+
+    it('lets a workspace admin without a billing role check out, and nothing else', async () => {
+      const w = reporting();
+      w.orgRole('org_1', 'user_admin', MemberRole.ADMIN);
+
+      const snapshot = await w.service.getSnapshot('org_1', 'user_admin');
+
+      expect(snapshot).toMatchObject({
+        callerRole: null,
+        capabilities: {
+          canCheckout: true,
+          canDetachOrganization: false,
+          canLinkOrganization: false,
+          canManageBudgets: false,
+          canManageMembers: false,
+          canOpenPortal: false,
+        },
+        kind: 'organization',
+      });
+    });
 
     it('returns only its own organization usage, budget and link status to a caller with no billing role, reading no other organization', async () => {
       const w = reporting();

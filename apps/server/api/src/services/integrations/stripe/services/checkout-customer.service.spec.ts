@@ -3,7 +3,6 @@ import type { OrganizationsService } from '@api/collections/organizations/servic
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { CheckoutCustomerService } from '@api/services/integrations/stripe/services/checkout-customer.service';
 import type { OrganizationBillingAccountService } from '@api/services/integrations/stripe/services/organization-billing-account.service';
-import { BillingAccountMemberRole } from '@genfeedai/contracts';
 import type { ISubscriptionsService } from '@genfeedai/contracts/interfaces/billing';
 import { ForbiddenException } from '@nestjs/common';
 
@@ -11,17 +10,18 @@ const ORGANIZATION = { id: 'org-1', label: 'Acme' };
 
 function setup({
   organization = ORGANIZATION,
-  role = BillingAccountMemberRole.ADMINISTRATOR,
+  mayPay = true,
   subscription = null,
 }: {
   organization?: typeof ORGANIZATION | null;
-  role?: BillingAccountMemberRole;
+  mayPay?: boolean;
   subscription?: {
     customerId: string;
     id: string;
     stripeCustomerId: string;
   } | null;
 } = {}) {
+  const billingAccounts: Record<string, unknown>[] = [];
   const provisioned: Record<string, unknown>[] = [];
   const subscriptions: Record<string, unknown>[] = subscription
     ? [subscription]
@@ -59,21 +59,16 @@ function setup({
       },
     } as unknown as OrganizationBillingAccountService,
     {
-      ensureForOrganization: async () => undefined,
-      requireRole: async (
-        _accountId: string,
-        _userId: string,
-        required: BillingAccountMemberRole,
-      ) => {
-        if (role !== required) {
-          throw new ForbiddenException();
-        }
+      ensureForOrganization: async (input: Record<string, unknown>) =>
+        billingAccounts.push(input),
+      requirePayer: async () => {
+        if (!mayPay) throw new ForbiddenException();
       },
       resolveForOrganization: async () => ({ id: 'account-1' }),
     } as unknown as BillingAccountsService,
   );
 
-  return { provisioned, service, subscriptions };
+  return { billingAccounts, provisioned, service, subscriptions };
 }
 
 describe('CheckoutCustomerService', () => {
@@ -126,8 +121,8 @@ describe('CheckoutCustomerService', () => {
   });
 
   it('creates nothing for a person who may not pay for the organization', async () => {
-    const { provisioned, service, subscriptions } = setup({
-      role: BillingAccountMemberRole.VIEWER,
+    const { billingAccounts, provisioned, service, subscriptions } = setup({
+      mayPay: false,
     });
 
     await expect(
@@ -136,6 +131,7 @@ describe('CheckoutCustomerService', () => {
         userId: 'user-2',
       }),
     ).rejects.toThrow(ForbiddenException);
+    expect(billingAccounts).toEqual([]);
     expect(provisioned).toEqual([]);
     expect(subscriptions).toEqual([]);
   });
