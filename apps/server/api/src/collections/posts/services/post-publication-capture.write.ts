@@ -147,7 +147,8 @@ export async function recordExternalPublicationWrite(
 /**
  * Keeps a captured reply as the brand's comment, next to its post row. On X a
  * reply to the brand's own post is a thread segment and stays a post. A pasted
- * link proves no authorship by itself, so it needs a matching account.
+ * link proves no authorship by itself, so it needs a matching account. An
+ * extension report without one is kept as observed, outside the inbox.
  */
 async function recordCapturedComment(
   tx: Prisma.TransactionClient,
@@ -197,7 +198,11 @@ async function recordCapturedComment(
     brandId: scope.brandId,
     conversationExternalId: options?.thread?.conversationExternalId,
     credentialId,
-    direction: SocialMessageDirection.OUTBOUND,
+    // Without a matching account nothing proves the brand wrote it, so a comment
+    // the platform delivers to the inbox must still arrive.
+    direction: credentialId
+      ? SocialMessageDirection.OUTBOUND
+      : SocialMessageDirection.OBSERVED,
     externalMessageId: externalId,
     externalParentMessageId: repliedToExternalId ?? parent?.externalId,
     organizationId: scope.organizationId,
