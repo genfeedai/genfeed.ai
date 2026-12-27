@@ -55,6 +55,33 @@ async function setup() {
 }
 
 describe('NotificationInboxService', () => {
+  it('links operator credit failures to the provider balances page', async () => {
+    const { service, prisma } = await setup();
+    const failure = {
+      title: 'Replicate is out of credit',
+      summary: 'Generations on Replicate are failing.',
+      recovery: null,
+    };
+    prisma.notificationInboxItem.findMany.mockResolvedValue([
+      fixture(1, {
+        topic: 'operator.alerts',
+        event: {
+          sourceId: 'replicate',
+          sourceType: 'provider_credit',
+          eventKey: 'provider.credit.refused',
+          payload: { failure },
+        },
+      }),
+    ]);
+    expect((await service.list('org', 'operator')).docs).toMatchObject([
+      {
+        outcome: 'failed',
+        sourceHref: '/admin/economics/costs',
+        failure,
+      },
+    ]);
+  });
+
   it('rejects revoked membership for history, count, and both mutations', async () => {
     const { service, prisma } = await setup();
     prisma.member.findFirst.mockResolvedValue(null);

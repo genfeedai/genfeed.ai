@@ -1,4 +1,5 @@
 import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
+import { ProviderCreditAlertsModule } from '@api/services/integrations/_shared/provider-credit-alerts.module';
 /**
  * Reply Bot Module
  *
@@ -74,6 +75,7 @@ import { Module } from '@nestjs/common';
     SocialMonitorService,
   ],
   imports: [
+    ProviderCreditAlertsModule,
     OrganizationModuleAccessModule,
     PlatformSettingsModule,
     // Configuration

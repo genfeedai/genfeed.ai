@@ -9,7 +9,7 @@ export function readInboxFailure(
   payload: Prisma.JsonValue,
 ): INotificationInboxItem['failure'] {
   const failure =
-    topic === 'agent.status' &&
+    (topic === 'agent.status' || topic === 'operator.alerts') &&
     payload &&
     typeof payload === 'object' &&
     !Array.isArray(payload)

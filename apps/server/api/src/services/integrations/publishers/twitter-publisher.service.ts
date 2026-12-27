@@ -1,6 +1,7 @@
 import { type CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { BasePublisherService } from '@api/services/integrations/publishers/base-publisher.service';
 import type {
   FollowUpPublishContext,
@@ -42,16 +43,14 @@ import {
   isTwitterScopeOrTierError,
   readTwitterHttpStatus,
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
+import { observeXRequest } from '@api/services/integrations/twitter/utils/twitter-credit.util';
 import {
   convertToXArticleDraft,
   extractArticleImageUrls,
   XArticleValidationError,
 } from '@api/services/integrations/twitter/utils/x-article-content-state.util';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
-import {
-  requireRelationId,
-  resolveEntityId,
-} from '@api/shared/utils/relation-id/relation-id.util';
+import { requireRelationId } from '@api/shared/utils/relation-id/relation-id.util';
 import {
   CredentialPlatform,
   PostCategory,
@@ -80,29 +79,14 @@ import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
-
-type TwitterClient = {
-  v2: {
-    tweet: (
-      text: string,
-      options?: Record<string, unknown>,
-    ) => Promise<{ data?: { id?: string } }>;
-    singleTweet: (
-      id: string,
-    ) => Promise<{ data?: { id?: string }; errors?: unknown[] }>;
-    uploadMedia: (
-      media: Buffer,
-      options: { media_type: string },
-    ) => Promise<string>;
-  };
-};
-
-type TwitterQuoteOptions = {
-  quote_tweet_id?: string;
-  reply_settings?: string;
-};
+import {
+  requireIngredientId,
+  requireThreadChildId,
+  type TwitterClient,
+  type TwitterQuoteOptions,
+} from './twitter-thread.util';
 
 const X_NUMERIC_ID_PATTERN = /^[0-9]{1,19}$/;
 const X_ARTICLE_DRAFT_COMPOSER_URL = 'https://x.com/compose/articles';
@@ -130,26 +114,6 @@ function isTwitterDraftNotFoundError(error: unknown): boolean {
   return readTwitterHttpStatus(error) === 404 || isTwitterPostNotFound(error);
 }
 
-function requireThreadChildId(child: ThreadChild): string | undefined {
-  return typeof child.id === 'string' && child.id.length > 0
-    ? child.id
-    : undefined;
-}
-
-function requireIngredientId(
-  ingredient: NonNullable<ThreadChild['ingredients']>[number],
-): string | undefined {
-  if (typeof ingredient === 'string' && ingredient.length > 0) {
-    return ingredient;
-  }
-
-  if (ingredient && typeof ingredient === 'object') {
-    return resolveEntityId(ingredient.id);
-  }
-
-  return undefined;
-}
-
 @Traced()
 @Injectable()
 export class TwitterPublisherService extends BasePublisherService {
@@ -167,6 +131,7 @@ export class TwitterPublisherService extends BasePublisherService {
     private readonly twitterService: TwitterService,
     private readonly credentialsService: CredentialsService,
     private readonly postsService: PostsService,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {
     super(configService, logger);
   }
@@ -445,7 +410,10 @@ export class TwitterPublisherService extends BasePublisherService {
     let lookup: unknown;
     try {
       const client = await this.getTwitterClient(context);
-      lookup = await client.v2.singleTweet(quotedId);
+      lookup = await observeXRequest(
+        this.creditAlerts,
+        client.v2.singleTweet(quotedId),
+      );
     } catch (lookupError: unknown) {
       lookup = lookupError;
     }
@@ -742,8 +710,14 @@ export class TwitterPublisherService extends BasePublisherService {
 
     const tweetRes =
       Object.keys(tweetOptions).length > 0
-        ? await userClient.v2.tweet(plainTextDescription, tweetOptions)
-        : await userClient.v2.tweet(plainTextDescription);
+        ? await observeXRequest(
+            this.creditAlerts,
+            userClient.v2.tweet(plainTextDescription, tweetOptions),
+          )
+        : await observeXRequest(
+            this.creditAlerts,
+            userClient.v2.tweet(plainTextDescription),
+          );
 
     return tweetRes?.data?.id || null;
   }
@@ -906,31 +880,40 @@ export class TwitterPublisherService extends BasePublisherService {
           this.configService.ingredientsEndpoint,
           'publisher',
         );
-        const mediaId = await userClient.v2.uploadMedia(media, {
-          media_type: mediaType,
-        });
+        const mediaId = await observeXRequest(
+          this.creditAlerts,
+          userClient.v2.uploadMedia(media, {
+            media_type: mediaType,
+          }),
+        );
 
         mediaIds.push(mediaId);
       }
 
       // Post reply tweet with media
-      const tweetRes = await userClient.v2.tweet(plainTextDescription, {
-        media: {
-          media_ids: mediaIds as
-            | [string]
-            | [string, string]
-            | [string, string, string]
-            | [string, string, string, string],
-        },
-        reply: { in_reply_to_tweet_id: replyToId },
-      });
+      const tweetRes = await observeXRequest(
+        this.creditAlerts,
+        userClient.v2.tweet(plainTextDescription, {
+          media: {
+            media_ids: mediaIds as
+              | [string]
+              | [string, string]
+              | [string, string, string]
+              | [string, string, string, string],
+          },
+          reply: { in_reply_to_tweet_id: replyToId },
+        }),
+      );
 
       return tweetRes?.data?.id || null;
     } else {
       // Child is text-only - post as reply without media
-      const tweetRes = await userClient.v2.tweet(plainTextDescription, {
-        reply: { in_reply_to_tweet_id: replyToId },
-      });
+      const tweetRes = await observeXRequest(
+        this.creditAlerts,
+        userClient.v2.tweet(plainTextDescription, {
+          reply: { in_reply_to_tweet_id: replyToId },
+        }),
+      );
 
       return tweetRes?.data?.id || null;
     }

@@ -1,5 +1,4 @@
-import { CacheService } from '@api/services/cache/cache.service';
-import { recordCreditRefusal } from '@api/services/integrations/_shared/provider-balance.util';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import {
   FalOutOfCreditError,
   isFalExhaustedBalance,
@@ -132,7 +131,7 @@ export class FalService {
     private readonly loggerService: LoggerService,
     private readonly httpService: HttpService,
     private readonly pollUntilService: PollUntilService,
-    @Optional() private readonly cache?: CacheService,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {
     const apiKey = this.configService.get('FAL_API_KEY') as string | undefined;
     if (apiKey) {
@@ -237,6 +236,7 @@ export class FalService {
     const data = z
       .object({ request_id: z.string().min(1) })
       .parse(response.data);
+    if (!apiKeyOverride) void this.creditAlerts?.recovered('fal');
     return encodeFalRequestRef({
       endpoint: modelId,
       requestId: data.request_id,
@@ -625,7 +625,7 @@ export class FalService {
     if (!isFalExhaustedBalance(error)) throw error;
     const refusal = new FalOutOfCreditError({ isCustomerKey });
     if (!isCustomerKey) {
-      recordCreditRefusal(this.cache, refusal.providerBalance);
+      void this.creditAlerts?.refused('fal');
       this.loggerService.error(
         `${this.logContext} platform account is out of credit`,
         refusal,
@@ -641,13 +641,14 @@ export class FalService {
     onEnqueue?: (requestId: string) => void,
   ) {
     let isAccepted = false;
-    return this.withSubscribeTimeout(
+    const result = await this.withSubscribeTimeout(
       modelId,
       fal.subscribe(modelId, {
         input,
         logs: false,
         onEnqueue: (requestId) => {
           isAccepted = true;
+          void this.creditAlerts?.recovered('fal');
           onEnqueue?.(requestId);
         },
       }),
@@ -656,6 +657,8 @@ export class FalService {
       if (isAccepted) throw error;
       return this.rejectSubmission(error, false);
     });
+    if (!isAccepted) void this.creditAlerts?.recovered('fal');
+    return result;
   }
 
   private async withSubscribeTimeout<T>(

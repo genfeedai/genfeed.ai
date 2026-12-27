@@ -1,4 +1,4 @@
-import type { CacheService } from '@api/services/cache/cache.service';
+import type { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import type { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { asConfigService } from '@libs/config/config.mock';
@@ -30,9 +30,10 @@ function createHarness(apiKey: string | null = 'env-key') {
   });
   const loggerService = createMockLogger();
   const signals = new Map<string, string>();
-  const cache = {
-    set: async (key: string, value: string) => signals.set(key, value),
-  } as unknown as CacheService;
+  const alerts = {
+    refused: (provider: string) => signals.set(provider, 'refused'),
+    recovered: (provider: string) => signals.delete(provider),
+  } as unknown as ProviderCreditReporter;
   const get = vi.fn();
   const post = vi.fn();
   const put = vi.fn();
@@ -56,7 +57,7 @@ function createHarness(apiKey: string | null = 'env-key') {
       loggerService,
       httpService,
       pollUntilService,
-      cache,
+      alerts,
     ),
   };
 }
@@ -926,6 +927,17 @@ describe('FalService without account credit', () => {
 
   beforeEach(() => vi.clearAllMocks());
 
+  it.each([400, 429, 504])(
+    'does not open an outage for ordinary failure %i',
+    async (status) => {
+      const { service, signals } = createHarness();
+      const failure = Object.assign(new Error('request failed'), { status });
+      falSubscribe.mockRejectedValueOnce(failure);
+      await expect(service.run('fal-ai/music', {})).rejects.toBe(failure);
+      expect(signals.size).toBe(0);
+    },
+  );
+
   it.each(['image', 'video', 'run', 'queue'] as const)(
     'names the refusal and flags our own account (%s)',
     async (kind) => {
@@ -942,9 +954,7 @@ describe('FalService without account credit', () => {
         }[kind](),
       );
 
-      expect(signals.get('platform:provider:fal:last-credit-refusal')).toMatch(
-        /^\d{4}-/,
-      );
+      expect(signals.get('fal')).toBe('refused');
       expect(error).toBeInstanceOf(FalOutOfCreditError);
       expect(error).toMatchObject({
         providerBalance: { failure: 'insufficient-credit', provider: 'fal' },
