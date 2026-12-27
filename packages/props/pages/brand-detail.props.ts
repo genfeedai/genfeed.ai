@@ -32,16 +32,10 @@ export interface BrandDetailOverviewProps {
     field: 'label' | 'description',
     value: string,
   ) => Promise<void>;
-  /** Omit to show the handle read-only. */
-  onUpdateHandle?: (value: string) => Promise<void>;
   onUploadLogo: () => void;
   onGenerateLogo: () => void;
-  /** Pulls the picture up over the banner above it, as on the public profile. */
-  isAvatarOverlapping?: boolean;
-  /** The visibility control, under the description. */
+  /** The visibility control, on its own row under the picture. */
   visibility?: ReactNode;
-  /** A row under the actions: what the profile holds and where it lives. */
-  footer?: ReactNode;
 }
 
 export interface BrandDetailSystemPromptProps {

@@ -22,13 +22,11 @@ const brand = {
 
 function renderOverview({
   onUpdateBrand = vi.fn(),
-  onUpdateHandle,
 }: {
   onUpdateBrand?: (
     field: 'label' | 'description',
     value: string,
   ) => Promise<void>;
-  onUpdateHandle?: (value: string) => Promise<void>;
 } = {}) {
   return render(
     <BrandDetailOverview
@@ -36,14 +34,13 @@ function renderOverview({
       isGeneratingLogo={false}
       onGenerateLogo={vi.fn()}
       onUpdateBrand={onUpdateBrand}
-      onUpdateHandle={onUpdateHandle}
       onUploadLogo={vi.fn()}
     />,
   );
 }
 
 describe('BrandDetailOverview', () => {
-  it('renders the brand identity with a read-only handle when it cannot be edited', () => {
+  it('renders the brand identity with a read-only handle', () => {
     renderOverview();
 
     expect(
@@ -51,43 +48,24 @@ describe('BrandDetailOverview', () => {
     ).toHaveTextContent('Acme');
     expect(screen.getByText('@acme')).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Edit brand handle' }),
-    ).not.toBeInTheDocument();
-    expect(
       screen.getByRole('button', { name: 'Edit brand description' }),
     ).toHaveTextContent('Content for ambitious teams');
   });
 
-  it('saves an edited handle', async () => {
+  it('reverts the name when the save is rejected', async () => {
     const user = userEvent.setup();
-    const onUpdateHandle = vi.fn().mockResolvedValue(undefined);
-    renderOverview({ onUpdateHandle });
+    const onUpdateBrand = vi.fn().mockRejectedValue(new Error('taken'));
+    renderOverview({ onUpdateBrand });
 
-    await user.click(screen.getByRole('button', { name: 'Edit brand handle' }));
-    const editor = screen.getByRole('textbox', { name: 'Edit brand handle' });
-    await user.clear(editor);
-    await user.type(editor, '@acme-labs');
-    await user.keyboard('{Enter}');
-
-    await waitFor(() =>
-      expect(onUpdateHandle).toHaveBeenCalledWith('@acme-labs'),
-    );
-  });
-
-  it('reverts the handle when the save is rejected', async () => {
-    const user = userEvent.setup();
-    const onUpdateHandle = vi.fn().mockRejectedValue(new Error('taken'));
-    renderOverview({ onUpdateHandle });
-
-    await user.click(screen.getByRole('button', { name: 'Edit brand handle' }));
-    const editor = screen.getByRole('textbox', { name: 'Edit brand handle' });
+    await user.click(screen.getByRole('button', { name: 'Edit brand name' }));
+    const editor = screen.getByRole('textbox', { name: 'Edit brand name' });
     await user.clear(editor);
     await user.type(editor, 'taken');
     await user.keyboard('{Enter}');
 
     expect(
-      await screen.findByRole('button', { name: 'Edit brand handle' }),
-    ).toHaveTextContent('@acme');
+      await screen.findByRole('button', { name: 'Edit brand name' }),
+    ).toHaveTextContent('Acme');
   });
 
   it('saves an edited brand name', async () => {
