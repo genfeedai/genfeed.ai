@@ -318,6 +318,18 @@
       "unreleasedTitle": "{module} aún no se ha lanzado",
       "unreleasedHelp": "Los proyectos existentes siguen siendo legibles y exportables. El trabajo nuevo se abre cuando se lance el módulo."
     },
+    "leave": {
+      "title": "¿Salir sin guardar?",
+      "message": "Los cambios de esta página no se han guardado. Se perderán.",
+      "stay": "Seguir editando",
+      "discard": "Salir sin guardar"
+    },
+    "scope": {
+      "switchOrganization": "Cambiar de organización, {name}",
+      "switchBrand": "Cambiar de marca, {name}",
+      "searchOrganizations": "Buscar organizaciones",
+      "searchBrands": "Buscar marcas"
+    },
     "multiOrg": {
       "allOrganizationsLabel": "Todas las organizaciones ({count})",
       "appliedAll": "Aplicado a {count} organizaciones",

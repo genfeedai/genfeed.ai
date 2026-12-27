@@ -27,7 +27,7 @@ function wrapOrganizationSettings(
 
 /**
  * "All organizations" scope in the Settings modal (#12762):
- * offered as a switch under the organization's name in the modal menu, only to members of more than one organization, fans out one normal
+ * offered in the dropdown at the top of the modal menu, only to members of more than one organization, fans out one normal
  * `/organizations/:organizationId/settings` request per organization, marks
  * differing fields with a Mixed badge, confirms with "Apply to N organizations"
  * listing their names before writing, and reports per-organization failures
@@ -76,6 +76,12 @@ async function mockMultiOrgMembership(page: Page): Promise<void> {
   );
 }
 
+/** Opens the dropdown at the top of the menu and picks an entry. */
+async function pickInSettingsHeader(page: Page, name: RegExp): Promise<void> {
+  await page.getByTestId('settings-scope-switcher').click();
+  await page.getByRole('option', { name }).click();
+}
+
 test.describe('Settings modal: All organizations scope (#12762)', () => {
   test.beforeEach(async ({ authenticatedPage }) => {
     await mockActiveSubscription(authenticatedPage, {
@@ -97,7 +103,7 @@ test.describe('Settings modal: All organizations scope (#12762)', () => {
     await expect(
       authenticatedPage
         .getByTestId('settings-modal-menu')
-        .getByRole('switch', { name: /All organizations/ }),
+        .getByTestId('settings-scope-switcher'),
     ).toHaveCount(0);
   });
 
@@ -191,10 +197,7 @@ test.describe('Settings modal: All organizations scope (#12762)', () => {
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.open(SETTINGS_ROUTE);
 
-    await authenticatedPage
-      .getByTestId('settings-modal-menu')
-      .getByRole('switch', { name: /All organizations/ })
-      .click();
+    await pickInSettingsHeader(authenticatedPage, /^All organizations/);
 
     // Both organizations are read independently via the existing single-org settings route.
     await expect
@@ -366,10 +369,7 @@ test.describe('Settings modal: All organizations scope (#12762)', () => {
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.open(PROVIDERS_ROUTE);
 
-    await authenticatedPage
-      .getByTestId('settings-modal-menu')
-      .getByRole('switch', { name: /All organizations/ })
-      .click();
+    await pickInSettingsHeader(authenticatedPage, /^All organizations/);
 
     await expect(
       authenticatedPage.getByTestId('mixed-badge-provider-replicate'),

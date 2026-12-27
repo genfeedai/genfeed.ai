@@ -41,6 +41,7 @@ import type {
   WebhookFormState,
   WebhookRow,
 } from '@/features/settings/props/webhooks-content.props';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 
 /** The edit page groups the events by what they are about. */
 const WEBHOOK_EVENT_GROUPS: {
@@ -579,6 +580,13 @@ export default function SettingsWebhooksPage() {
           data-agent-confirm="Changes where publish events are sent and how they are signed"
           data-testid="webhook-edit-page"
         >
+          <UnsavedChanges
+            isDirty={
+              isEditingAll
+                ? editedMultiOrgFields.size > 0
+                : !isSameForm(form, toForm(settings))
+            }
+          />
           <SettingsSection title={translate('endpoint')}>
             <SettingsRow
               badge={

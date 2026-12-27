@@ -53,6 +53,7 @@ import { useAvatarImages } from '@/hooks/data/ingredients/use-avatar-images/use-
 import { useHeyGenCatalog } from '@/hooks/data/integrations/use-heygen-catalog';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import { useHasNoAssignedBrand } from '@/hooks/navigation/use-has-no-assigned-brand/use-has-no-assigned-brand';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 
 /**
  * Avatars and voices belong to brands, so a member without one gets the notice
@@ -404,6 +405,12 @@ function OrganizationIdentityDefaultsForm() {
       </p>
 
       <div className="flex flex-wrap gap-2">
+        <UnsavedChanges
+          isDirty={
+            selectedAvatarId !== defaultAvatarValue ||
+            selectedVoiceId !== defaultVoiceValue
+          }
+        />
         <Button
           type="button"
           data-testid="save-org-identity"

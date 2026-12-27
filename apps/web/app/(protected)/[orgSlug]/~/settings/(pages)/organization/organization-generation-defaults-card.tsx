@@ -25,6 +25,7 @@ import {
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 import OrganizationGenerationDefaultsMediaSection from './organization-generation-defaults-media-section';
 import OrganizationGenerationDefaultsTextSection from './organization-generation-defaults-text-section';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 
 const GENERATION_DEFAULT_KEYS: ReadonlyArray<keyof GenerationDefaultsState> = [
   ...TEXT_DEFAULT_FIELDS,
@@ -261,6 +262,7 @@ export default function OrganizationGenerationDefaultsCard() {
   return (
     <SettingsSection title={translate('generationDefaults')}>
       <div className="flex flex-col gap-10">
+        <UnsavedChanges isDirty={dirtyFields.size > 0} />
         {isAllOrganizations
           ? null
           : retiredDefaults.map((model) => (

@@ -30,6 +30,7 @@ import ContentRulesIdentitySection from './content-rules-identity-section';
 import ContentRulesPositioningScorecard from './content-rules-positioning-scorecard';
 import ContentRulesStructureSection from './content-rules-structure-section';
 import ContentRulesThesisSection from './content-rules-thesis-section';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 
 const DEFAULT_PLATFORMS = ['x', 'linkedin', 'instagram', 'tiktok'];
 const DEFAULT_SHORT_FORM = [
@@ -395,6 +396,7 @@ export default function BrandContentRulesPage() {
       }
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
+        <UnsavedChanges isDirty={hasEdits} />
         <Badge variant="outline">
           {translate('badges.scopePrefix', {
             scope: draft.scope ?? 'brand',

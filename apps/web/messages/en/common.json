@@ -773,6 +773,18 @@
       "unreleasedTitle": "{module} is not released yet",
       "unreleasedHelp": "Existing projects remain readable and exportable. New work opens when the module is released."
     },
+    "leave": {
+      "title": "Leave without saving?",
+      "message": "Your changes on this page are not saved. They will be lost.",
+      "stay": "Keep editing",
+      "discard": "Leave without saving"
+    },
+    "scope": {
+      "switchOrganization": "Switch organization, {name}",
+      "switchBrand": "Switch brand, {name}",
+      "searchOrganizations": "Search organizations",
+      "searchBrands": "Search brands"
+    },
     "multiOrg": {
       "allOrganizationsLabel": "All organizations ({count})",
       "appliedAll": "Applied to {count} organizations",

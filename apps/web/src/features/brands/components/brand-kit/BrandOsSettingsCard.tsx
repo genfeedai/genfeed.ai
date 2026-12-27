@@ -46,6 +46,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useBrandOsDirtyNavigation } from '@/features/brands/hooks/use-brand-os-dirty-navigation';
 import type { BrandOsSettingsCardProps } from '@/features/brands/props/brand-os-settings.props';
+import { UnsavedChanges } from '@/features/settings/components/UnsavedChanges';
 import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 import { useDebouncedCallback } from '@/hooks/utils/use-debounce/use-debounce';
 import BrandOsExportPanel from './BrandOsExportPanel';
@@ -809,6 +810,7 @@ export default function BrandOsSettingsCard({
         </div>
       )}
       {dirty && <InlineMessage tone="muted">{t('unsaved')}</InlineMessage>}
+      <UnsavedChanges isDirty={dirty} />
     </>
   );
   const identityPreview = (
