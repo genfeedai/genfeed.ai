@@ -61,7 +61,27 @@ import { SavedAdsController } from '@api/collections/saved-ads/controllers/saved
 import { SocialReplyCampaignController } from '@api/collections/social-inbox/controllers/social-reply-campaign.controller';
 import { SocialWarmupEnrollmentsController } from '@api/collections/social-warmup-enrollments/controllers/social-warmup-enrollments.controller';
 import { TrackedLinksController } from '@api/collections/tracked-links/controllers/tracked-links.controller';
+import { AvatarVideoController } from '@api/collections/videos/controllers/avatar-video.controller';
+import { BatchInterpolationController } from '@api/collections/videos/controllers/batch-interpolation.controller';
+import { VideosCaptionsController } from '@api/collections/videos/controllers/captions/videos-captions.controller';
+import { CrunVideoQuoteController } from '@api/collections/videos/controllers/crun-video-quote.controller';
+import { VideosLiveSessionsController } from '@api/collections/videos/controllers/live-sessions/videos-live-sessions.controller';
+import { VideosProvenanceController } from '@api/collections/videos/controllers/provenance/videos-provenance.controller';
+import { VideosMergeController } from '@api/collections/videos/controllers/relationships/videos-merge.controller';
 import { VideosRelationshipsController } from '@api/collections/videos/controllers/relationships/videos-relationships.controller';
+import { VideosClipChainController } from '@api/collections/videos/controllers/transformations/clip-chain/videos-clip-chain.controller';
+import { VideosEditsController } from '@api/collections/videos/controllers/transformations/edits/videos-edits.controller';
+import { VideosEffectsController } from '@api/collections/videos/controllers/transformations/effects/videos-effects.controller';
+import { VideosExtendController } from '@api/collections/videos/controllers/transformations/extend/videos-extend.controller';
+import { VideosGifController } from '@api/collections/videos/controllers/transformations/gif/videos-gif.controller';
+import { VideosLipSyncController } from '@api/collections/videos/controllers/transformations/lip-sync/videos-lip-sync.controller';
+import { VideosReframeController } from '@api/collections/videos/controllers/transformations/reframe/videos-reframe.controller';
+import { VideosResizeController } from '@api/collections/videos/controllers/transformations/resize/videos-resize.controller';
+import { VideosTranslateController } from '@api/collections/videos/controllers/transformations/translate/videos-translate.controller';
+import { VideosUpscaleController } from '@api/collections/videos/controllers/transformations/upscale/videos-upscale.controller';
+import { VideosUpscaleQuoteController } from '@api/collections/videos/controllers/transformations/upscale/videos-upscale-quote.controller';
+import { VideosUploadController } from '@api/collections/videos/controllers/upload/videos-upload.controller';
+import { VideosController } from '@api/collections/videos/controllers/videos.controller';
 import { CostReportingController } from '@api/endpoints/cost-reporting/cost-reporting.controller';
 import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
 import { AdsGatewayController } from '@api/services/ads-gateway/ads-gateway.controller';
@@ -255,6 +275,41 @@ const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
   [IngredientsController, 'getBatch'],
   [IngredientsController, 'update'],
   [IngredientsController, 'cancelGeneration'],
+  [AvatarVideoController, 'quoteAvatarVideo'],
+  [AvatarVideoController, 'readAvatarSpeech'],
+  [AvatarVideoController, 'createAvatarVideo'],
+  [BatchInterpolationController, 'createBatchInterpolation'],
+  [VideosCaptionsController, 'getCaptions'],
+  [VideosCaptionsController, 'createVideoWithCaptions'],
+  [VideosLiveSessionsController, 'openSession'],
+  [VideosLiveSessionsController, 'getSession'],
+  [VideosLiveSessionsController, 'terminateSession'],
+  [VideosProvenanceController, 'getProvenance'],
+  [VideosProvenanceController, 'getWatermarkEvaluation'],
+  [VideosMergeController, 'mergeVideos'],
+  [VideosClipChainController, 'createClipChain'],
+  [VideosEditsController, 'trimVideo'],
+  [VideosEditsController, 'addTextOverlay'],
+  [VideosEffectsController, 'reverseVideo'],
+  [VideosEffectsController, 'mirrorVideo'],
+  [VideosEffectsController, 'repostVariant'],
+  [VideosExtendController, 'extendVideo'],
+  [VideosGifController, 'createGif'],
+  [VideosLipSyncController, 'createLipSyncVideo'],
+  [VideosReframeController, 'reframeVideo'],
+  [VideosResizeController, 'resizeVideo'],
+  [VideosResizeController, 'resizeToPortrait'],
+  [VideosTranslateController, 'translateVideo'],
+  [VideosUpscaleQuoteController, 'findUpscaleQuote'],
+  [VideosUpscaleController, 'upscaleVideo'],
+  [VideosUploadController, 'createUpload'],
+  [VideosController, 'findAll'],
+  [VideosController, 'findOne'],
+  [VideosController, 'getThumbnail'],
+  [VideosController, 'remove'],
+  [VideosController, 'create'],
+  [VideosRelationshipsController, 'findChildren'],
+  [CrunVideoQuoteController, 'quote'],
 ];
 
 describe('content routes', () => {
