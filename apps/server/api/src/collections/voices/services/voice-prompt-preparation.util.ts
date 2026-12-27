@@ -5,6 +5,7 @@ import {
   canonicalPromptSlotColumns,
   promptRenderRecord,
 } from '@api/collections/prompts/utils/prompt-slots.util';
+import { unavailableRequestedSkill } from '@api/collections/skills/utils/requested-skill-slugs.util';
 import type { GenerateVoiceDto } from '@api/collections/voices/dto/generate-voice.dto';
 import type { MediaPromptEnhancementService } from '@api/services/harness/media-prompt-enhancement.service';
 import type { MediaCreativeDirection } from '@api/services/prompt-enhancement/media-prompt-output.util';
@@ -83,6 +84,7 @@ export interface PreparedVoicePrompt {
 
 /**
  * Run the unified structured prompt pipeline for Voice (TTS):
+ * - A selected skill only steers enhancement; its text is never spoken.
  * - Preserves `dto.text` byte-for-byte whenever `isVerbatim !== false`.
  * - Resolves provider speed from explicit `dto.speed` or structured `pacing`.
  * - Persists a canonical `Prompt` row (`assetType: 'voice'`) when
@@ -101,6 +103,8 @@ export const prepareVoiceStructuredPrompt = traced(
     const { enhancer, isVerbatim, lockedSlots } = buildVoiceDirection(dto);
     const brandId = user.brandId;
 
+    if (dto.requestedSkillSlugs?.length && !(enhancementService && brandId))
+      throw unavailableRequestedSkill();
     let generationHarness: GenerationHarnessReceipt | undefined;
     if (enhancementService && brandId) {
       generationHarness = await enhancementService.enhance({
