@@ -48,6 +48,10 @@ const MONITORED_QUEUE_NAMES = [
   ...FILE_QUEUE_NAMES,
 ] as const;
 
+interface OperationalQueueSnapshot extends OperationalQueueHealthSnapshot {
+  failedEvents: number;
+}
+
 interface AggregateQueueSnapshot {
   failedEvents: number;
   oldestWaitingAgeSeconds: number;
@@ -170,7 +174,7 @@ export class QueueMetricsService implements OnModuleDestroy {
   private async collectQueue(
     queue: Queue,
     redis: Redis,
-  ): Promise<OperationalQueueHealthSnapshot> {
+  ): Promise<OperationalQueueSnapshot> {
     const now = Date.now();
     // `prioritized` is BullMQ's own state for a job added with `priority > 0`
     // (e.g. the files runtime's FILE_JOB_PRIORITY queues) — a distinct Redis
@@ -230,7 +234,7 @@ export class QueueMetricsService implements OnModuleDestroy {
   }
 
   private async publishAggregateMetrics(
-    snapshots: OperationalQueueHealthSnapshot[],
+    snapshots: OperationalQueueSnapshot[],
   ): Promise<void> {
     // A queue nobody drains is a missing consumer, not an incident. Feeding one
     // into the aggregate MAX pins `OldestWaitingAgeSeconds` at the age of its
@@ -323,7 +327,7 @@ export class QueueMetricsService implements OnModuleDestroy {
    * work so the offender is named on the dashboard.
    */
   private buildPerQueueBacklogMetrics(
-    snapshots: OperationalQueueHealthSnapshot[],
+    snapshots: OperationalQueueSnapshot[],
   ): MetricDatum[] {
     return snapshots
       .filter((snapshot) => snapshot.waiting > 0)
@@ -399,7 +403,7 @@ export class QueueMetricsService implements OnModuleDestroy {
   }
 
   private buildPerQueueStalledMetrics(
-    snapshots: OperationalQueueHealthSnapshot[],
+    snapshots: OperationalQueueSnapshot[],
   ): MetricDatum[] {
     return snapshots
       .filter((snapshot) => snapshot.stalledEvents > 0)
