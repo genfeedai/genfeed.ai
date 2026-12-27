@@ -37,6 +37,7 @@ import {
   Get,
   Param,
   Patch,
+  Post,
   Query,
   Req,
 } from '@nestjs/common';
@@ -202,9 +203,7 @@ export class ModelsController extends BaseCRUDController<
 
   private assertCanManageRegistry(user: User, request: Request): void {
     if (!getIsSuperAdmin(user, request)) {
-      ErrorResponse.forbidden(
-        'Only superadmins can manage model registry review',
-      );
+      ErrorResponse.forbidden('Only superadmins can manage the model registry');
     }
   }
 
@@ -335,6 +334,18 @@ export class ModelsController extends BaseCRUDController<
     return contracts;
   }
 
+  /** The registry is shared by every organization, so only superadmins add to it. */
+  @Post()
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  override async create(
+    @Req() request: Request,
+    @CurrentUser() user: User,
+    @Body() createDto: CreateModelDto,
+  ): Promise<JsonApiSingleResponse> {
+    this.assertCanManageRegistry(user, request);
+    return super.create(request, user, createDto);
+  }
+
   /**
    * Override patch to enforce mutual exclusivity of isDefault within category.
    * - Only one model per category can be isDefault: true
@@ -348,8 +359,9 @@ export class ModelsController extends BaseCRUDController<
     @Param('modelId') modelId: string,
     @Body() updateDto: UpdateModelDto,
   ): Promise<JsonApiSingleResponse> {
+    this.assertCanManageRegistry(user, request as unknown as Request);
+
     if (updateDto.lifecycle) {
-      this.assertCanManageRegistry(user, request as unknown as Request);
       if (updateDto.lifecycle !== ModelLifecycle.RECOMMENDED) {
         await this.assertCanDisableModel(modelId);
       }
@@ -400,7 +412,6 @@ export class ModelsController extends BaseCRUDController<
       }
     }
 
-    // If setting isDefault to true, clear other defaults in same category
     if (updateDto.isDefault === true) {
       if (model.lifecycle !== ModelLifecycle.RECOMMENDED || !model.isActive) {
         ErrorResponse.validationFailed([
@@ -411,15 +422,20 @@ export class ModelsController extends BaseCRUDController<
           },
         ]);
       }
+    }
+
+    // Call parent patch method
+    const response = await super.patch(request, user, modelId, updateDto);
+
+    // After the write, so a failed one never leaves the category without a default.
+    if (updateDto.isDefault === true) {
       await this.modelsService.clearOtherDefaults(
         model.category,
         model.organizationId ?? null,
         modelId,
       );
     }
-
-    // Call parent patch method
-    return super.patch(request, user, modelId, updateDto);
+    return response;
   }
 
   /**
@@ -434,8 +450,6 @@ export class ModelsController extends BaseCRUDController<
     modelId: string,
     updateDto: UpdateModelDto,
   ): Promise<JsonApiSingleResponse> {
-    this.assertCanManageRegistry(user, request as unknown as Request);
-
     const { reviewStatus, reason, ...updates } = updateDto;
     const reviewedBy = this.getReviewerId(user);
 

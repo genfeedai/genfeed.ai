@@ -738,7 +738,7 @@ describe('ModelsController', () => {
       modelsService.create.mockResolvedValue(mockCreatedModel);
 
       const result = await controller.create(
-        mockRequest,
+        mockSuperAdminRequest,
         mockSuperAdminUser,
         createDto,
       );
@@ -768,7 +768,7 @@ describe('ModelsController', () => {
       modelsService.patch.mockResolvedValue(mockUpdatedModel);
 
       const result = await controller.patch(
-        mockRequest,
+        mockSuperAdminRequest,
         mockSuperAdminUser,
         id,
         updateDto,
@@ -794,6 +794,80 @@ describe('ModelsController', () => {
 
       expect(modelsService.patch).not.toHaveBeenCalled();
     });
+  });
+
+  describe('changing the default model of a category', () => {
+    const target = createModelDocumentFixture({
+      category: ModelCategory.TEXT,
+      id: testId('model'),
+      isActive: true,
+      isDefault: false,
+      key: 'model-next',
+      label: 'Next default',
+      lifecycle: ModelLifecycle.RECOMMENDED,
+      provider: ModelProvider.OPENROUTER,
+    });
+    let defaults: string[];
+
+    beforeEach(() => {
+      defaults = ['model-current'];
+      modelsService.findOne.mockResolvedValue(target);
+      modelsService.patch.mockImplementation(async () => {
+        defaults.push(target.id);
+        return target;
+      });
+      modelsService.clearOtherDefaults.mockImplementation(
+        async (_category, _organizationId, exceptModelId) => {
+          defaults = defaults.filter((id) => id === exceptModelId);
+        },
+      );
+    });
+
+    it('moves the default for a superadmin', async () => {
+      await controller.patch(
+        mockSuperAdminRequest,
+        mockSuperAdminUser,
+        target.id,
+        { isDefault: true },
+      );
+
+      expect(defaults).toEqual([target.id]);
+    });
+
+    it('leaves the current default alone when somebody else asks', async () => {
+      await expect(
+        controller.patch(mockRequest, mockRegularUser, target.id, {
+          isDefault: true,
+        }),
+      ).rejects.toMatchObject({ status: 403 });
+
+      expect(defaults).toEqual(['model-current']);
+    });
+
+    it('keeps the current default when the new one cannot be saved', async () => {
+      modelsService.patch.mockRejectedValue(new Error('not saved'));
+
+      await expect(
+        controller.patch(mockSuperAdminRequest, mockSuperAdminUser, target.id, {
+          isDefault: true,
+        }),
+      ).rejects.toThrow('not saved');
+
+      expect(defaults).toEqual(['model-current']);
+    });
+  });
+
+  it('lets only a superadmin add a model', async () => {
+    await expect(
+      controller.create(mockRequest, mockRegularUser, {
+        category: ModelCategory.TEXT,
+        cost: 0,
+        key: 'new-model',
+        label: 'New Model',
+        provider: ModelProvider.OPENROUTER,
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(modelsService.create).not.toHaveBeenCalled();
   });
 
   describe('registry review actions', () => {
