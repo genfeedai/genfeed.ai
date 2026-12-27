@@ -1,5 +1,5 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import type { ICredential } from '@genfeedai/contracts/interfaces';
+import type { AdsPlatform, ICredential } from '@genfeedai/contracts/interfaces';
 import type { AdsAccountScope } from '@services/ads/ads-gateway.types';
 import {
   getAdsLogins,
@@ -35,11 +35,16 @@ export function useAdsLogins(): AdsLogins {
   };
 }
 
+/** The chosen login and ad account, of one platform when `only` names it. */
 export function useAdsAccount(
   location: AdsManagerLocation,
+  only?: AdsPlatform,
 ): AdsAccountSelection {
   const adsLogins = useAdsLogins();
-  const login = pickAdsLogin(adsLogins.logins, location.credential);
+  const logins = only
+    ? adsLogins.logins.filter((item) => getCredentialAdsPlatform(item) === only)
+    : adsLogins.logins;
+  const login = pickAdsLogin(logins, location.credential);
   const platform = login ? getCredentialAdsPlatform(login) : undefined;
   const accounts = useAdAccounts(login, platform);
   const account = pickAdAccount(accounts.data ?? [], location.account);
@@ -55,5 +60,5 @@ export function useAdsAccount(
         }
       : undefined;
 
-  return { ...adsLogins, account, accounts, login, platform, scope };
+  return { ...adsLogins, logins, account, accounts, login, platform, scope };
 }
