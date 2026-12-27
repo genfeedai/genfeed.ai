@@ -823,16 +823,16 @@ export class SocialInboxIngestionService {
     input: InboundSocialMessageInput,
     knownMessage: SocialMessageDocument | undefined,
     knownConversation: SocialConversationDocument | undefined,
-  ): Promise<string> {
+  ): Promise<Pick<SocialMessageDocument, 'conversationId' | 'direction'>> {
     if (knownMessage?.direction === SocialMessageDirection.OUTBOUND) {
-      return knownMessage.conversationId;
+      return knownMessage;
     }
     if (knownMessage && knownConversation) {
       await this.queueCommentTrigger(input, knownMessage, knownConversation);
-      return knownConversation.id;
+      return knownMessage;
     }
 
-    return (await this.ingestInboundMessage(input)).conversationId;
+    return this.ingestInboundMessage(input);
   }
 
   private async ingestBatch(
@@ -858,15 +858,17 @@ export class SocialInboxIngestionService {
 
     for (const item of items) {
       const isNewConversation = !existing.conversationIds.has(item.threadId);
-      const isNewMessage = !existing.messageIds.has(item.messageId);
 
-      const conversationId = await this.ingestSyncedMessage(
+      const { conversationId, direction } = await this.ingestSyncedMessage(
         item.input,
         existing.messagesByExternalId.get(item.messageId),
         existing.conversationsByExternalId.get(item.threadId),
       );
 
-      if (isNewMessage) {
+      // The brand's own reply, recognised only now, is not a new comment: a
+      // sync that reads on until it finds one must not stop at it.
+      if (direction === SocialMessageDirection.OUTBOUND) continue;
+      if (!existing.messageIds.has(item.messageId)) {
         counts.messagesCreated++;
         existing.messageIds.add(item.messageId);
         createdMessages?.push({

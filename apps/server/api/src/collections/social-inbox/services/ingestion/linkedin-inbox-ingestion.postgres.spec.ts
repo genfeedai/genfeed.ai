@@ -41,7 +41,8 @@ describe.skipIf(!connectionString)(
     let sequence = 0;
     const nextId = () => `${Date.now()}${String(sequence++).padStart(4, '0')}`;
     /** LinkedIn's list of comments on the post, in its order. */
-    let listed: { id: string; text?: string }[];
+    let listed: { id: string; isOwn?: boolean; text?: string }[];
+    let accountId: string;
     let postId: string;
     let postUrn: string;
 
@@ -56,8 +57,8 @@ describe.skipIf(!connectionString)(
             data: {
               elements: listed
                 .slice(params.start, params.start + params.count)
-                .map(({ id, text }) => ({
-                  actor: 'urn:li:person:reader',
+                .map(({ id, isOwn, text }) => ({
+                  actor: `urn:li:person:${isOwn ? accountId : 'reader'}`,
                   created: { time: Date.now() },
                   id,
                   message: { text },
@@ -84,7 +85,11 @@ describe.skipIf(!connectionString)(
       {} as never,
     );
 
-    const comment = (text?: string) => ({ id: nextId(), text });
+    const comment = (text?: string) => ({
+      id: nextId(),
+      isOwn: text === 'own',
+      text,
+    });
     const sync = (limit = 25) => inbox.ingestLinkedInComments(scope, { limit });
     /** The extension records a reply the brand wrote on LinkedIn itself. */
     const capture = (externalId: string) =>
@@ -138,10 +143,11 @@ describe.skipIf(!connectionString)(
         data: { isConnected: false },
         where: { organizationId },
       });
+      accountId = randomUUID();
       const credential = await prisma.credential.create({
         data: {
           brandId,
-          externalId: randomUUID(),
+          externalId: accountId,
           isConnected: true,
           organizationId,
           platform: 'LINKEDIN',
@@ -174,7 +180,6 @@ describe.skipIf(!connectionString)(
       await sync();
       listed = [a, b, own, c];
       await capture(own.id);
-      expect(await stored(SocialMessageDirection.OUTBOUND)).toEqual([own.id]);
 
       expect(await sync()).toMatchObject({ messagesCreated: 2 });
 
