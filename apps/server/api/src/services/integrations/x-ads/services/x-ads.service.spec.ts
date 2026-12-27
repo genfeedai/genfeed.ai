@@ -240,7 +240,7 @@ describe('XAdsService', () => {
       const result = await service.listPromotedTweets(
         oauthCredentials,
         'account-1',
-        'line-item-1',
+        { lineItemId: 'line-item-1' },
       );
 
       expect(result.map(({ id }) => id)).toEqual(['promoted-1', 'promoted-2']);

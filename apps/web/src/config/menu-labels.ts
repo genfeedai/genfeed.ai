@@ -56,6 +56,7 @@ const MENU_LABEL_KEYS: Readonly<Record<string, string>> = {
   Approvals: 'approvals',
   Calendar: 'calendar',
   Campaigns: 'campaigns',
+  Creatives: 'creatives',
   Affiliates: 'affiliates',
   'Agent settings': 'agentSettings',
   'Brand Kit': 'brandKit',

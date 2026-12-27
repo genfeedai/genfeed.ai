@@ -6,12 +6,13 @@ import AgentSettingsShell from './agent-settings-shell';
 const mocks = vi.hoisted(() => ({
   brand: { id: 'brand-1', label: 'Acme', slug: 'acme' } as object | null,
   pathname: '/acme/acme/settings/agent',
+  search: '',
 }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => mocks.pathname,
   useRouter: () => ({ prefetch: vi.fn(), push: vi.fn(), replace: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mocks.search),
 }));
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => `/acme/acme${path}` }),
@@ -33,6 +34,7 @@ describe('AgentSettingsShell', () => {
   beforeEach(() => {
     mocks.brand = { id: 'brand-1', label: 'Acme', slug: 'acme' };
     mocks.pathname = '/acme/acme/settings/agent';
+    mocks.search = '';
   });
 
   it('links every section to its own path, not a query param', () => {
@@ -83,6 +85,28 @@ describe('AgentSettingsShell', () => {
       </AgentSettingsShell>,
     );
 
+    expect(screen.getByRole('link', { name: 'Learning' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('link', { name: 'Defaults' })).not.toHaveAttribute(
+      'aria-current',
+    );
+  });
+
+  it('switches section inside the Settings modal without leaving the page', () => {
+    mocks.pathname = '/acme/acme/workspace/overview';
+    mocks.search = 'settings=brand/agent/learning';
+    render(
+      <AgentSettingsShell>
+        <p>Section body</p>
+      </AgentSettingsShell>,
+    );
+
+    expect(screen.getByRole('link', { name: 'Context' })).toHaveAttribute(
+      'href',
+      '/acme/acme/workspace/overview?settings=brand%2Fagent%2Fcontext',
+    );
     expect(screen.getByRole('link', { name: 'Learning' })).toHaveAttribute(
       'aria-current',
       'page',

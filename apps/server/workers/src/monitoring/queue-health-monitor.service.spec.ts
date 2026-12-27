@@ -24,6 +24,7 @@ function snapshot(
     capturedAt: new Date(NOW).toISOString(),
     delayed: 2,
     failed: 0,
+    failedEvents: 0,
     oldestWaitingAgeSeconds: 0,
     queueName,
     stalledEvents: 0,
@@ -154,6 +155,39 @@ describe('QueueHealthMonitorService', () => {
     expect(redis.expire).toHaveBeenCalledWith(
       `${INCIDENT_PREFIX}:workflow-execution`,
       7 * 24 * 60 * 60,
+    );
+  });
+
+  it('recovers a queue that still keeps old failed jobs but has no new failures', async () => {
+    states.set(`${INCIDENT_PREFIX}:workflow-execution`, [
+      '1',
+      String(NOW - 120000),
+      String(NOW - 120000),
+      'breached',
+    ]);
+    await service.processSnapshots(
+      [snapshot('workflow-execution', { failed: 100, failedEvents: 0 })],
+      client,
+    );
+    expect(notifier.notify).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ breaches: [], kind: 'recovery' }),
+    );
+  });
+
+  it('reports a wave of new failures even when few failed jobs are kept', async () => {
+    await service.processSnapshots(
+      [
+        snapshot('workflow-execution', { failed: 1, failedEvents: 26 }),
+        snapshot('notification-delivery', { failed: 100, failedEvents: 25 }),
+      ],
+      client,
+    );
+    expect(notifier.notify).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        breaches: [{ actual: 26, kind: 'failed', threshold: 25 }],
+        kind: 'breach',
+        snapshot: expect.objectContaining({ queueName: 'workflow-execution' }),
+      }),
     );
   });
 
@@ -295,7 +329,7 @@ describe('QueueHealthMonitorService', () => {
     await service.processSnapshots(
       [
         snapshot('workflow-execution', {
-          failed: 26,
+          failedEvents: 26,
           oldestWaitingAgeSeconds: 901,
           waiting: 101,
         }),

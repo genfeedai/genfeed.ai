@@ -1,5 +1,7 @@
+import { CreatorEarningsController } from '@api/collections/creator-payments/controllers/creator-earnings.controller';
 import { CreatorSubscriptionsController } from '@api/collections/creator-payments/controllers/creator-subscriptions.controller';
 import { ROLES_KEY } from '@api/helpers/decorators/roles/roles.decorator';
+import { ASSIGNED_BRANDS_ONLY_KEY } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { MemberRole } from '@genfeedai/contracts';
 import { describe, expect, it } from 'vitest';
 
@@ -21,5 +23,19 @@ describe('creator subscription routes (#9793)', () => {
     expect(
       rolesOf(CreatorSubscriptionsController.prototype.setCancelAtPeriodEnd),
     ).toBeUndefined();
+  });
+
+  it('holds a member to their brands on earnings and prices, not on what they read', () => {
+    const isHeld = (target: unknown) =>
+      Reflect.getMetadata(ASSIGNED_BRANDS_ONLY_KEY, target as object) === true;
+    const { listMine, listPlans, subscribe } =
+      CreatorSubscriptionsController.prototype;
+
+    expect(isHeld(CreatorEarningsController)).toBe(true);
+    expect(isHeld(listPlans)).toBe(true);
+    // These name other organizations' brands, which no assignment covers.
+    expect(isHeld(CreatorSubscriptionsController)).toBe(false);
+    expect(isHeld(listMine)).toBe(false);
+    expect(isHeld(subscribe)).toBe(false);
   });
 });

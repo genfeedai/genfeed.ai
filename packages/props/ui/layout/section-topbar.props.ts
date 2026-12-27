@@ -41,6 +41,8 @@ export interface SectionTopbarProps {
    * - `visible`: always show the title row
    */
   titleVisibility?: 'auto' | 'visible' | 'sr-only';
+  /** See `ContainerProps.isTitleInBreadcrumb`. */
+  isTitleInBreadcrumb?: boolean;
   /**
    * Keep the bordered bar mounted even when title/leading/tabs/actions are
    * all empty on this render. `Container` sets this when a page has declared

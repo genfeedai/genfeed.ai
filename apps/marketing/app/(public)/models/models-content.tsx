@@ -1,6 +1,7 @@
 import { getAppSignUpUrl } from '@data/app-links';
 import { modelAnchorId, modelDetailHref } from '@data/model-credits';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { modelCoverUrl } from '@genfeedai/helpers/media/model-cover/model-cover.helper';
 import type { PublicModelCatalogItem } from '@public/models/models-loader';
 import { Badge } from '@ui/primitives/badge';
 import { Heading } from '@ui/typography/heading';
@@ -9,6 +10,7 @@ import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
 import MarketingEntrance from '@web-components/MarketingEntrance';
 import PageLayout from '@web-components/PageLayout';
 import { ArrowRight, RefreshCw } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 
 const SEPARATOR_CHAR_PATTERN = /[-_]/;
@@ -63,6 +65,20 @@ function groupModels(models: PublicModelCatalogItem[]) {
     }
     return leftIndex - rightIndex;
   });
+}
+
+function ModelCover({ modelKey }: { modelKey: string }) {
+  const coverUrl = modelCoverUrl(modelKey);
+  return coverUrl ? (
+    <Image
+      alt=""
+      className="aspect-video w-full rounded-lg object-cover outline-media sm:w-44"
+      height={270}
+      loading="lazy"
+      src={coverUrl}
+      width={480}
+    />
+  ) : null;
 }
 
 function CatalogSignal({ models }: ModelsContentProps) {
@@ -218,11 +234,12 @@ export default function ModelsContent({ models }: ModelsContentProps) {
                   <ol className="border-t border-border">
                     {categoryModels.map((model) => (
                       <li
-                        className="grid scroll-mt-24 gap-5 border-b border-border py-7 sm:grid-cols-[minmax(0,1fr)_auto] sm:py-8"
+                        className="flex scroll-mt-24 flex-col gap-5 border-b border-border py-7 sm:flex-row sm:py-8"
                         id={modelAnchorId(model.key)}
                         key={model.id}
                       >
-                        <div className="min-w-0">
+                        <ModelCover modelKey={model.key} />
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <Heading
                               as="h3"

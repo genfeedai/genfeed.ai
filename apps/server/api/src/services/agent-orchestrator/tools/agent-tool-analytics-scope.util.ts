@@ -36,10 +36,21 @@ const ANALYTICS_TOOLS: ReadonlySet<CuratedActionName> = new Set([
 ]);
 
 /**
- * Runs an analytics tool for the brands of the person it acts for, the same
- * limit `@AssignedBrandsOnly()` puts on an HTTP route: every query is filtered,
- * named brand or not, and caches other people read are left alone. Other tools,
- * and people who see every brand, run unchanged.
+ * Tools that set up the organization's brands. They have to see every brand,
+ * for a taken name or an unfinished setup, and return none of its content.
+ */
+const BRAND_SETUP_TOOLS: ReadonlySet<CuratedActionName> = new Set([
+  'check_onboarding_status',
+  'create_brand',
+  'create_brand_from_url',
+  'get_brand_scan_status',
+]);
+
+/**
+ * Runs a tool for the brands of the person it acts for, the same limit
+ * `@AssignedBrandsOnly()` puts on an HTTP route: every query is filtered, named
+ * brand or not, and caches other people read are left alone. People who see
+ * every brand run unchanged. Somebody with no brand is refused analytics only.
  */
 export const runWithinAnalyticsBrands = traced(
   'runWithinAnalyticsBrands',
@@ -49,7 +60,7 @@ export const runWithinAnalyticsBrands = traced(
     context: ToolBrandAccessContext,
     work: () => Promise<AgentToolResult>,
   ): Promise<AgentToolResult> => {
-    if (!ANALYTICS_TOOLS.has(toolName)) return work();
+    if (BRAND_SETUP_TOOLS.has(toolName)) return work();
     const allowed = await brandAccess.distributionBrandIds({
       userId: context.userId,
       organizationId: context.organizationId,
@@ -62,9 +73,10 @@ export const runWithinAnalyticsBrands = traced(
     const brandIds = bound
       ? allowed.filter((brandId) => bound.includes(brandId))
       : allowed;
-    if (brandIds.length === 0) {
+    if (brandIds.length === 0 && ANALYTICS_TOOLS.has(toolName)) {
       throw new ForbiddenException('No brand is assigned to you');
     }
+    if (allowed.length === 0) return work();
     return runWithBrandLimit(brandIds, work);
   },
 );

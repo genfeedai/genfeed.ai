@@ -107,6 +107,19 @@ export class MetaAdsAdapter implements IAdsAdapter {
     }));
   }
 
+  async listDailyResults(
+    ctx: AdsAdapterContext,
+    params: AdsInsightsParams,
+  ): Promise<UnifiedInsights[]> {
+    this.assertAccountId(ctx);
+    const rows = await this.metaAdsService.listDailyInsights(
+      ctx.accessToken,
+      ctx.adAccountId,
+      this.toMetaInsightsParams(params),
+    );
+    return rows.map((row) => this.toUnifiedInsights([row]));
+  }
+
   async getCampaignInsights(
     ctx: AdsAdapterContext,
     campaignId: string,
@@ -356,6 +369,25 @@ export class MetaAdsAdapter implements IAdsAdapter {
 
     return ads.map((ad) => this.toAd(ad, adSetId));
   }
+
+  async listAdsByIds(
+    ctx: AdsAdapterContext,
+    adIds: string[],
+  ): Promise<UnifiedAd[]> {
+    this.assertAccountId(ctx);
+    const ads = await this.metaAdsService.listAdsByIds(
+      ctx.accessToken,
+      ctx.adAccountId,
+      adIds,
+    );
+    return ads.map((ad) => this.toAd(ad));
+  }
+
+  private assertAccountId({ adAccountId }: AdsAdapterContext): void {
+    if (!META_ACCOUNT_ID.test(adAccountId))
+      throw new BadRequestException('Invalid Meta ad account ID.');
+  }
+
   private toAd(ad: MetaAd, adSetId?: string): UnifiedAd {
     return {
       adSetId: ad.adSetId ?? adSetId ?? '',

@@ -4,6 +4,7 @@ import { queueHoldSettlement } from '@api/collections/credits/services/generatio
 import type { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
 import type { AvatarVideoModelService } from '@api/collections/videos/services/avatar-video-model.service';
+import type { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowLipSyncFundingService } from '@api/collections/workflows/services/workflow-lip-sync-funding.service';
 import { photoAnimationSnapshot } from '@api/helpers/utils/credits/avatar-duration-quote.fixture';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
@@ -171,7 +172,54 @@ describe('WorkflowLipSyncFundingService', () => {
       byok,
       prisma,
       logger,
+      {
+        extractIngredientId: (value: unknown) =>
+          (value as { id?: string } | null)?.id,
+      } as unknown as WorkflowEngineExecutorHelperService,
     );
+  });
+
+  describe('estimateCredits', () => {
+    const video = { isVideo: true, model: 'sync/lipsync-2' };
+
+    it('prices the estimated length like the hold, and holds nothing', async () => {
+      await expect(
+        service.estimateCredits({ ...video, seconds: 4 }, 'org-1'),
+      ).resolves.toBe(lipSyncSnapshot(4).credits);
+      await expect(
+        service.estimateCredits(
+          { isVideo: false, model: MODEL_KEYS.HEYGEN_AVATAR, seconds: 5 },
+          'org-1',
+        ),
+      ).resolves.toBe(65);
+      expect(pools).toEqual([]);
+    });
+
+    it('measures saved media of the same organization only', async () => {
+      for (const source of ['voice-1', { id: 'voice-1' }])
+        await expect(
+          service.estimateCredits({ ...video, source }, 'org-1'),
+        ).resolves.toBe(lipSyncSnapshot(5).credits);
+      await expect(
+        service.estimateCredits({ ...video, source: 'voice-1' }, 'org-2'),
+      ).resolves.toBeNull();
+    });
+
+    it('is free on the organization key that dispatches', async () => {
+      replicateKeys = { [ByokProvider.REPLICATE]: { apiKey: 'own' } };
+      const photo = { isVideo: false, model: MODEL_KEYS.HEYGEN_AVATAR };
+      await expect(
+        service.estimateCredits({ ...video, seconds: 4 }, 'org-1'),
+      ).resolves.toBe(0);
+      await expect(
+        service.estimateCredits({ ...photo, seconds: 5 }, 'org-1'),
+      ).resolves.toBe(65);
+
+      heygenConnection = { apiKey: 'own', binding: { kind: 'byok' } };
+      await expect(
+        service.estimateCredits({ ...photo, seconds: 5 }, 'org-1'),
+      ).resolves.toBe(0);
+    });
   });
 
   describe('photo animation', () => {

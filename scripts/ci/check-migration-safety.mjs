@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import {
   destructiveOperations,
   validateContract,
+  validateTransactions,
   validateValidation,
 } from './migration-safety.mjs';
 
@@ -56,6 +57,7 @@ export function checkMigrationFiles({ files, read }) {
       destructiveOperations(sql);
       validateContract(sql);
       validateValidation(sql);
+      validateTransactions(sql);
     } catch (error) {
       failures.push({ file, message: error.message });
     }

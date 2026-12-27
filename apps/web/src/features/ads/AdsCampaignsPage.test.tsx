@@ -214,6 +214,21 @@ describe('AdsCampaignsPage', () => {
     expect(winter.getAllByText('—').length).toBeGreaterThan(0);
   });
 
+  it('offers a Facebook login that has no Page and only reads ads', async () => {
+    // The brand context keeps such a login out of its list of channels.
+    state.brand.credentials = [];
+    state.brand.selectedBrand.credentials = [
+      {
+        ...login,
+        externalId: null,
+        externalName: 'Sample Person',
+        id: 'login-ads-only',
+      },
+    ];
+    show();
+    expect(await rowNamed('Summer')).toBeDefined();
+  });
+
   it('reads the ads of the ad set in the URL and names where it sits', async () => {
     show('campaign=c1&adset=s1');
     expect(await screen.findByText('Beach video')).toBeInTheDocument();

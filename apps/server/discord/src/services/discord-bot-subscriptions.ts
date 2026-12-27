@@ -1,6 +1,8 @@
 import { IntegrationPlatform } from '@genfeedai/contracts';
 import {
+  type DiscordSendResult,
   type DiscordSendToChannelEvent,
+  type DiscordSendToChannelResultEvent,
   INTEGRATION_EVENTS,
   type IntegrationEvent,
   isIntegrationEvent,
@@ -16,11 +18,7 @@ interface SubscriptionLogger {
 
 interface DiscordBotSubscriptionHandlers {
   handleIntegrationEvent(event: string, data: IntegrationEvent): Promise<void>;
-  sendToChannel(
-    orgId: string,
-    channelId: string,
-    message: string,
-  ): Promise<unknown>;
+  sendToChannel(event: DiscordSendToChannelEvent): Promise<DiscordSendResult>;
 }
 
 function isDiscordSendToChannelEvent(
@@ -32,9 +30,11 @@ function isDiscordSendToChannelEvent(
     'orgId' in data &&
     'channelId' in data &&
     'message' in data &&
+    'requestId' in data &&
     typeof (data as DiscordSendToChannelEvent).orgId === 'string' &&
     typeof (data as DiscordSendToChannelEvent).channelId === 'string' &&
-    typeof (data as DiscordSendToChannelEvent).message === 'string'
+    typeof (data as DiscordSendToChannelEvent).message === 'string' &&
+    typeof (data as DiscordSendToChannelEvent).requestId === 'string'
   );
 }
 
@@ -88,19 +88,29 @@ export class DiscordBotSubscriptions {
         if (!isDiscordSendToChannelEvent(data)) {
           return;
         }
-        this.handlers
-          .sendToChannel(data.orgId, data.channelId, data.message)
-          .catch((error) =>
-            this.logger.error(
-              'Failed to handle discord:send-to-channel event',
-              error,
-            ),
-          );
+        this.sendAndReport(data).catch((error) =>
+          this.logger.error(
+            'Failed to handle discord:send-to-channel event',
+            error,
+          ),
+        );
       },
     );
 
     this.channelEventSubscribed = true;
     this.logger.log('Subscribed to Discord send-to-channel Redis event');
+  }
+
+  /** Tells the API what became of the message, so it can record it. */
+  private async sendAndReport(event: DiscordSendToChannelEvent): Promise<void> {
+    const result = await this.handlers.sendToChannel(event);
+    await this.redisService.publish(
+      REDIS_EVENTS.DISCORD_SEND_TO_CHANNEL_RESULT,
+      {
+        ...result,
+        requestId: event.requestId,
+      } satisfies DiscordSendToChannelResultEvent,
+    );
   }
 
   private async subscribeToIntegrationEvents(): Promise<void> {

@@ -100,6 +100,8 @@ const STATE = [
   'collections/workflows/services/workflow-execution-progress.service.ts',
   'collections/workflows/services/workflow-node-graph-runner.service.ts',
   'collections/workflows/utils/trend-digest-sent-history.util.ts',
+  // Sends still waiting for the Discord bot service to answer.
+  'endpoints/admin/announcements/discord-announcement-sender.service.ts',
   'endpoints/webhooks/stripe/handlers/stripe-webhook-support.service.ts',
   'helpers/utils/idempotency/idempotency.util.ts',
   'queues/fake-bullmq-queue.ts',

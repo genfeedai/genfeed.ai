@@ -381,11 +381,16 @@ export function projectMediaResponse(
       const clipperMedia = isOrganizationView
         ? clipperMediaReference(input)
         : undefined;
-      const url =
-        clipperMedia && ingredients.get(clipperMedia.ingredientId)?.grant.url;
+      const projection =
+        clipperMedia && ingredients.get(clipperMedia.ingredientId);
+      if (projection?.storageExpiredAt)
+        return {
+          ...(output ?? input),
+          storageExpiredAt: projection.storageExpiredAt,
+        };
       // Without a grant the stored link stays as it is, unsigned.
-      return clipperMedia && url
-        ? clipperMedia.withUrl(output ?? input, url)
+      return clipperMedia && projection?.grant.url
+        ? clipperMedia.withUrl(output ?? input, projection.grant.url)
         : (output ?? input);
     }
 

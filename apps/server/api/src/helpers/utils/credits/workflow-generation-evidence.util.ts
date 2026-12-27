@@ -81,6 +81,27 @@ export function assertWorkflowDispatchOpen(
     throw new WorkflowFundingAdmissionClosedException();
 }
 
+/** Every media step of the run was delivered, so none can be paid for again. */
+export function isWorkflowMediaCompleted(
+  plan: Pick<WorkflowExecutionGenerationBilling, 'operations'>,
+): boolean {
+  return plan.operations.every(({ phase }) => phase === 'completed');
+}
+
+/**
+ * Settled funding a person reopened for the steps that hold their own credits.
+ * A media step stays refused: its operation is already completed.
+ */
+export function isWorkflowResumedAfterMedia(
+  plan: WorkflowExecutionGenerationBilling,
+): boolean {
+  return (
+    plan.dispatchClosed &&
+    Boolean(plan.resumedAt) &&
+    isWorkflowMediaCompleted(plan)
+  );
+}
+
 function terminal(evidence: WorkflowGenerationOperationEvidence): boolean {
   return ['completed', 'failed', 'unsubmitted'].includes(evidence.phase);
 }

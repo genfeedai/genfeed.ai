@@ -1,6 +1,7 @@
 import { getAppSignUpUrl } from '@data/app-links';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { PublicModelDetail } from '@genfeedai/contracts/interfaces';
+import { modelCoverUrl } from '@genfeedai/helpers/media/model-cover/model-cover.helper';
 import type { ModelBenchmarkSummary } from '@public/models/[slug]/model-benchmark-loader';
 import ModelDetailTabs from '@public/models/[slug]/model-detail-tabs';
 import { Badge } from '@ui/primitives/badge';
@@ -9,6 +10,7 @@ import ButtonTracked from '@web-components/buttons/tracked/ButtonTracked';
 import MarketingEntrance from '@web-components/MarketingEntrance';
 import PageLayout from '@web-components/PageLayout';
 import { ArrowLeft, ArrowRight, Share2 } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 
 const WORD_SEPARATOR_PATTERN = /[-_]/;
@@ -41,6 +43,7 @@ export default function ModelDetailContent({
   benchmark,
   model,
 }: ModelDetailContentProps) {
+  const coverUrl = modelCoverUrl(model.key);
   return (
     <MarketingEntrance>
       <PageLayout
@@ -88,6 +91,16 @@ export default function ModelDetailContent({
         }
         heroVisual={
           <div className="flex w-full max-w-md flex-col items-start gap-4 border-l border-border pl-7 sm:pl-10 lg:ml-auto">
+            {coverUrl ? (
+              <Image
+                alt=""
+                className="aspect-video w-full rounded-xl object-cover outline-media"
+                height={540}
+                priority
+                src={coverUrl}
+                width={960}
+              />
+            ) : null}
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="secondary">{titleCase(model.category)}</Badge>
               {model.qualityTier ? (

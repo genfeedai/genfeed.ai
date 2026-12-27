@@ -92,7 +92,11 @@ export interface LinkedInAdsCampaignGroupChanges {
   status?: 'PAUSED';
 }
 
-type LinkedInAdsReportPivot = 'CAMPAIGN_GROUP' | 'CAMPAIGN' | 'CREATIVE';
+type LinkedInAdsReportPivot =
+  | 'ACCOUNT'
+  | 'CAMPAIGN_GROUP'
+  | 'CAMPAIGN'
+  | 'CREATIVE';
 
 export interface LinkedInAdsReportQuery {
   accountId: string;
@@ -103,9 +107,13 @@ export interface LinkedInAdsReportQuery {
   campaignGroupId?: string;
   campaignId?: string;
   creativeId?: string;
+  /** One row per day and entity instead of one per entity. */
+  isDaily?: boolean;
 }
 
 export interface LinkedInAdsReportRow {
+  /** The day of the row, YYYY-MM-DD. Only in a daily report. */
+  date?: string;
   entityId: string;
   clicks: number;
   conversions?: number;
@@ -180,6 +188,7 @@ interface LinkedInAdsCreativeMetadata {
 }
 
 export interface LinkedInAdsAnalyticsElement {
+  dateRange?: { start?: { day: number; month: number; year: number } };
   pivotValues?: string[];
   clicks?: number;
   /** LinkedIn sends money as a decimal string in the account's currency. */

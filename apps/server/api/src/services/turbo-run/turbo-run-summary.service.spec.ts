@@ -14,7 +14,7 @@ import {
 } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-describe('TurboRunSummaryService assignee projection', () => {
+describe('TurboRunSummaryService item projection', () => {
   const prisma = {
     member: { findMany: vi.fn() },
     post: { findMany: vi.fn() },
@@ -144,6 +144,47 @@ describe('TurboRunSummaryService assignee projection', () => {
     });
   });
 
+  it.each([
+    { state: 'published', visibility: 'public', expected: 'public' },
+    { state: 'published', visibility: 'private', expected: 'private' },
+    { state: 'published', visibility: 'unlisted', expected: 'unlisted' },
+    { state: 'scheduled', visibility: 'public', expected: 'scheduled' },
+    { state: 'failed', visibility: 'public', expected: 'failed' },
+    { state: 'publishing', visibility: 'public', expected: 'processing' },
+    { state: 'published', visibility: 'public', held: true, expected: 'draft' },
+  ])(
+    'projects $state / $visibility as $expected despite a stale stored status',
+    async ({ state, visibility, held, expected }) => {
+      const post = {
+        id: 'post-1',
+        externalId: state === 'published' ? 'external-1' : null,
+        publicationDate: state === 'published' && !held ? new Date() : null,
+        publishedAt: null,
+        status: held ? 'public' : 'draft',
+        targetExecutionState: state,
+        visibility,
+      };
+      prisma.post.findMany.mockImplementationOnce(({ select }) => [
+        Object.fromEntries(Object.entries(post).filter(([key]) => select[key])),
+      ]);
+      const summary = await service.toTurboRunSummary({
+        id: 'run-1',
+        organizationId: 'org-1',
+        createdAt: new Date(),
+        status: TurboRunStatus.COMPLETED,
+        items: [
+          {
+            id: 'item-1',
+            postId: 'post-1',
+            format: ContentFormat.IMAGE,
+            status: TurboRunItemStatus.COMPLETED,
+          },
+        ],
+      } as never);
+      expect(summary.items[0]?.postStatus).toBe(expected);
+    },
+  );
+
   const publishedApproval = {
     artifactVersionPinId: 'pin-1',
     id: 'approval-1',
@@ -188,7 +229,9 @@ describe('TurboRunSummaryService assignee projection', () => {
           reviewDecision: PersistedReviewDecision.APPROVED,
           reviewVersionPinId: 'pin-1',
           publishApproval: publishedApproval,
-          status: 'public',
+          status: 'draft',
+          targetExecutionState: 'published',
+          visibility: 'public',
           publishedAt: new Date(),
           externalId: 'tweet-1',
           url: 'https://x.com/genfeed/status/1',
@@ -238,7 +281,9 @@ describe('TurboRunSummaryService assignee projection', () => {
         publishedAt: new Date('2026-08-19T12:00:00.000Z'),
         retryCount: 0,
         reviewVersionPinId: 'pin-1',
-        status: 'PUBLIC',
+        status: 'draft',
+        targetExecutionState: 'published',
+        visibility: 'public',
         url: 'https://x.com/genfeed/status/1',
       },
     ]);
@@ -282,6 +327,7 @@ describe('TurboRunSummaryService assignee projection', () => {
       postExternalId: 'tweet-1',
       postId: 'post-1',
       postPublishedAt: '2026-08-19T12:00:00.000Z',
+      postStatus: 'public',
       postTotalViews: 900,
       postUrl: 'https://x.com/genfeed/status/1',
       reviewDecision: ReviewDecision.APPROVED,

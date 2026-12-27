@@ -53,6 +53,17 @@ const PUBLIC_IMAGE_EXTENSION_BY_MIME_TYPE: Readonly<Record<string, string>> = {
 /** A public article image is a cover or an inline picture, not a download. */
 const PUBLIC_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const IMAGE_SIGNATURE_TIMEOUT_MS = 10_000;
+const STORED_SIZE_TIMEOUT_MS = 10_000;
+/** `Content-Range: bytes 0-0/12345` */
+const CONTENT_RANGE_TOTAL_PATTERN = /\/(\d+)$/;
+
+export interface StoredVideoInput {
+  brandId?: string;
+  contentType: string;
+  durationSeconds?: number;
+  label: string;
+  s3Key: string;
+}
 
 export interface PublicImageUpload {
   ingredient: IngredientDocument;
@@ -186,6 +197,63 @@ export class PresignedUploadService {
       uploadMethod: presigned.uploadMethod ?? 'PUT',
       uploadUrl: presigned.uploadUrl,
     };
+  }
+
+  /**
+   * Records a video that is already in storage as the caller's upload, for
+   * example one a visitor uploaded before they had an account. The file is
+   * neither copied nor deleted, so a failure here never costs the caller it.
+   */
+  async registerStoredVideo(
+    user: User,
+    input: StoredVideoInput,
+  ): Promise<IngredientDocument> {
+    const size = await this.readStoredSize(input.s3Key);
+    const { ingredientData } = await this.sharedService.createMediaDocuments(
+      // Without a brand the record is shared by the organization. The member's
+      // current brand must not be filled in: the caller did not choose it.
+      { ...user, brandId: input.brandId ?? '' },
+      {
+        brandId: input.brandId,
+        category: IngredientCategory.VIDEO,
+        duration: input.durationSeconds,
+        extension: resolveUploadExtension(input.contentType, input.label),
+        label: input.label,
+        origin: IngredientOrigin.UPLOADED,
+        scope: AssetScope.USER,
+        size,
+        status: IngredientStatus.PROCESSING,
+      },
+    );
+    const id = ingredientData.id.toString();
+    try {
+      return await this.ingredientsService.patch(id, {
+        mimeType: input.contentType,
+        s3Key: input.s3Key,
+        status: IngredientStatus.UPLOADED,
+      });
+    } catch (error: unknown) {
+      await this.patchFailed(id);
+      throw error;
+    }
+  }
+
+  /** The upload ceiling counts bytes, so a file of unknown size is refused. */
+  private async readStoredSize(s3Key: string): Promise<number> {
+    const url =
+      await this.filesClientService.getPresignedDownloadUrlForObjectKey(s3Key);
+    const response = await fetch(url, {
+      headers: { Range: 'bytes=0-0' },
+      signal: AbortSignal.timeout(STORED_SIZE_TIMEOUT_MS),
+    });
+    await response.body?.cancel();
+    const total = CONTENT_RANGE_TOTAL_PATTERN.exec(
+      response.headers.get('content-range') ?? '',
+    )?.[1];
+    if (!response.ok || !total) {
+      throw new Error('The size of the stored file could not be read.');
+    }
+    return Number(total);
   }
 
   async confirmUpload(
