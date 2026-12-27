@@ -8,6 +8,8 @@ import { getModelCategoryIcon } from '@genfeedai/helpers/ui/icons/model-category
 import type { McpCardModel } from '@mcp/shared/interfaces/mcp-app.interface';
 import type { GenerationSummaryProps } from '@mcp/shared/interfaces/mcp-preview.interface';
 import { isFollowUpLocked } from '@mcp/ui/card-parts';
+import { ReplyHint, useReplyMode } from '@mcp/ui/card-replies';
+import { replyFor } from '@mcp/ui/card-tool-calls';
 import { mediaUrl } from '@mcp/ui/card-urls';
 import ModelLogo from '@ui/models/ModelLogo';
 import { Badge } from '@ui/primitives/badge';
@@ -87,6 +89,15 @@ function ModelChoices({
   GenerationSummaryProps,
   'bridge' | 'followUpState' | 'isActionPending' | 'onAction'
 >) {
+  if (useReplyMode())
+    return (
+      <ReplyHint
+        lead="To choose a model, reply in the chat:"
+        replies={choices.map(({ label, prompt }) =>
+          replyFor({ kind: 'follow_up', label: `Use ${label}`, prompt }),
+        )}
+      />
+    );
   return (
     <ul className="grid max-h-80 grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-2 overflow-y-auto">
       {choices.map(({ key, label, prompt, type }) => {

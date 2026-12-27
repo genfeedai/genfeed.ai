@@ -6,8 +6,9 @@ import { scopedWhere } from '@api/tenancy/scoped-where';
 import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
-  CONNECTORS_MODAL_PARAM,
   createBrandAppRoute,
+  SETTINGS_MODAL_PARAM,
+  withModalParam,
 } from '@genfeedai/contracts/constants';
 import { formatAccountHandle } from '@helpers/publisher/connected-account.helper';
 import { traced } from '@libs/tracing/traced';
@@ -68,7 +69,11 @@ export const readAlertEmailAccount = traced(
           ? createBrandAppRoute(
               organization.slug,
               brand.slug,
-              `${APP_ROUTES.PUBLISHING.OVERVIEW}?${CONNECTORS_MODAL_PARAM}=socials`,
+              withModalParam(
+                APP_ROUTES.PUBLISHING.OVERVIEW,
+                SETTINGS_MODAL_PARAM,
+                'brand/accounts',
+              ),
             )
           : null,
     };

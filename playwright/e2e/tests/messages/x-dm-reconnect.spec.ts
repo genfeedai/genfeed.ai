@@ -1,15 +1,15 @@
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
-import type { Page, Route } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
-import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
-import { expect, test } from '../../fixtures/auth.fixture';
 import {
-  buildProtectedAppBootstrapPayload,
-  generateMockBrand,
-} from '../../utils/api-interceptor';
+  mockActiveSubscription,
+  mockSelectedBrand,
+} from '../../fixtures/api-mocks.fixture';
+import { expect, test } from '../../fixtures/auth.fixture';
+import { generateMockBrand } from '../../utils/api-interceptor';
 import { brandPath } from '../../utils/app-chrome';
 import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
 
@@ -22,7 +22,9 @@ import { assertNoErrorBoundaryFallback } from '../../utils/route-assertions';
  * CRITICAL: All tests use mocked API responses.
  * No real backend calls occur during tests.
  */
-const CONNECTED_ACCOUNTS_ROUTE = brandPath(getConnectorsLandingPath('socials'));
+const CONNECTED_ACCOUNTS_ROUTE = brandPath(
+  getSettingsLandingPath('brand/accounts'),
+);
 const MESSAGES_ROUTE = brandPath(APP_ROUTES.MESSAGES.ROOT);
 
 const OLD_GRANT_X_ACCOUNT = {
@@ -54,29 +56,7 @@ const brand = generateMockBrand({
 });
 
 async function mockBrandWithXAccounts(page: Page): Promise<void> {
-  const fulfillBrand = async (route: Route): Promise<void> => {
-    if (route.request().method() !== 'GET') {
-      await route.fallback();
-      return;
-    }
-
-    await route.fulfill({
-      body: JSON.stringify({
-        data: { attributes: brand, id: brand.id, type: 'brand' },
-      }),
-      contentType: 'application/json',
-      status: 200,
-    });
-  };
-
-  await page.route(
-    createPlaywrightMockApiRoutePattern('brands/slug'),
-    fulfillBrand,
-  );
-  await page.route(
-    createPlaywrightMockApiRoutePattern('brands/brand-1(?:\\?.*)?$'),
-    fulfillBrand,
-  );
+  await mockSelectedBrand(page, brand);
 
   await page.route(
     createPlaywrightMockApiRoutePattern(
@@ -86,18 +66,6 @@ async function mockBrandWithXAccounts(page: Page): Promise<void> {
       await route.fulfill({ json: { times: [] } });
     },
   );
-
-  // Messages reads connected accounts from the protected bootstrap brands.
-  await page.route(/\/v1\/auth\/bootstrap(?:\?.*)?$/, async (route) => {
-    await route.fulfill({
-      body: JSON.stringify({
-        ...buildProtectedAppBootstrapPayload(),
-        brands: [brand],
-      }),
-      contentType: 'application/json',
-      status: 200,
-    });
-  });
 
   await page.route(
     createPlaywrightMockApiRoutePattern('messages'),
@@ -147,15 +115,13 @@ test.describe('Reconnect X to enable DMs', () => {
       .getByRole('row')
       .filter({ hasText: '@shipshitdev' });
 
-    // Status is icon-only: the DM warning is a button named by its tooltip.
-    await expect(
-      oldGrantRow.getByRole('button', { name: 'DMs need reconnect' }),
-    ).toBeVisible();
-    await expect(
-      dmGrantRow.getByRole('button', { name: 'DMs need reconnect' }),
-    ).toHaveCount(0);
+    await expect(oldGrantRow.getByText('DMs need reconnect')).toBeVisible();
+    await expect(dmGrantRow.getByText('DMs need reconnect')).toHaveCount(0);
 
     await oldGrantRow.getByText('@genfeedai').click();
+    await authenticatedPage
+      .getByRole('button', { name: 'Account settings' })
+      .click();
 
     await expect(
       authenticatedPage.getByText('Reconnect X to enable DMs'),

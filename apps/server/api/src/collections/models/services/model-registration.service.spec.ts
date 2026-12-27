@@ -451,6 +451,35 @@ describe('ModelRegistrationService.listCallableGenerationModels', () => {
     ).resolves.toEqual([]);
   });
 
+  it('never lists an image-reading model as a text model', async () => {
+    const { findMany, orgSettingsService, service } = makeListService();
+    vi.mocked(findUnpriceableModelIds).mockResolvedValue([]);
+    orgSettingsService.resolveEnabledModelIds.mockResolvedValue([
+      'writer',
+      'reader',
+    ]);
+    findMany.mockResolvedValue([
+      {
+        capabilities: [],
+        category: 'text',
+        id: 'writer',
+        key: 'openrouter/text',
+        label: 'Text',
+      },
+      {
+        capabilities: ['brand-ocr'],
+        category: 'text',
+        id: 'reader',
+        key: 'fal-ai/florence-2-large',
+        label: 'Florence-2 Large (Brand OCR)',
+      },
+    ]);
+
+    await expect(
+      service.listCallableTextModels(organizationId),
+    ).resolves.toEqual([{ key: 'openrouter/text', label: 'Text' }]);
+  });
+
   it('returns no text keys and does not query when the allowlist is empty', async () => {
     const { findMany, orgSettingsService, service } = makeListService();
     orgSettingsService.resolveEnabledModelIds.mockResolvedValue([]);

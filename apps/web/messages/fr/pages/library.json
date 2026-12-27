@@ -136,6 +136,7 @@
     "moveSelected": "{count, plural, one {Déplacer # asset sélectionné vers une autre marque} other {Déplacer # assets sélectionnés vers une autre marque}}",
     "moved": "{count, plural, one {# asset déplacé} other {# assets déplacés}} vers {destination}",
     "noMatch": "Aucune marque correspondante.",
+    "noTargets": "Il n’y a aucune marque vers laquelle vous pouvez déplacer des assets.",
     "overLimit": "Sélectionnez jusqu'à {limit} assets pour les déplacer ensemble vers une autre marque",
     "partial": "{moved} déplacés vers {destination}. {refused} sont restés en place : une publication les utilise, ils sont encore en cours, ou vous ne pouvez pas les modifier.",
     "searchLabel": "Rechercher des marques",

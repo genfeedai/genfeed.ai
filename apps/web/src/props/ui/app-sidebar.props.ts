@@ -16,8 +16,6 @@ export interface AppSidebarPage {
   icon: IconComponent;
   id: string;
   isActive?: boolean;
-  /** Shown because it is open, not because the person keeps it. */
-  isTemporary?: boolean;
   /** Spoken reason the page is locked. The row shows a lock while it is set. */
   lockedLabel?: string;
   label: string;
@@ -43,6 +41,8 @@ export interface AppSidebarFrameProps {
   back?: AppSidebarBack;
   /** What fills the rest of the height: the threads, or a page's own menu. */
   children?: ReactNode;
+  /** Shown in place of the pages and More while the person arranges them. */
+  customize?: ReactNode;
   footer?: ReactNode;
   /** Accessible name of the navigation. */
   label: string;
@@ -71,23 +71,23 @@ export interface AccountAdminLink {
 }
 
 export interface AppSidebarMorePage extends AppSidebarPage {
-  /** What the page is for, beside its name. */
-  description: string;
-  /** The route manifest's group: a daily page or an app. */
-  group: string;
   isKept: boolean;
 }
 
 export interface AppSidebarMoreProps {
+  /** Opens the arranging of the pages. Leave out where they are fixed. */
+  onCustomize?: () => void;
   /** Leave out where nothing can be pinned, e.g. signed out. */
   onKeepChange?: (pageId: string, isKept: boolean) => void;
   pages: readonly AppSidebarMorePage[];
 }
 
-export interface AppSidebarCustomizeDialogProps
-  extends Required<AppSidebarMoreProps> {
-  isOpen: boolean;
-  onOpenChange: (isOpen: boolean) => void;
+export interface AppSidebarCustomizeProps {
+  onDone: () => void;
+  onKeepChange: (pageId: string, isKept: boolean) => void;
+  onOrderChange: (pageIds: readonly string[]) => void;
+  /** Every page the person has, in sidebar order. */
+  pages: readonly AppSidebarMorePage[];
 }
 
 export type AppSidebarCommandsProps = Pick<

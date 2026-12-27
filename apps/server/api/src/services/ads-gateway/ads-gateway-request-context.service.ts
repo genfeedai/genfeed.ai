@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { extractRequestContext } from '@api/helpers/utils/auth/auth.util';
 import { mapAdsCredentialPlatform } from '@api/services/ads-gateway/ads-credential-platform.util';
@@ -16,8 +17,11 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
-  UnauthorizedException,
 } from '@nestjs/common';
+
+/** A 401 would tell someone who is signed in to sign in again. */
+export const ADS_LOGIN_NOT_CONNECTED =
+  'This ads login is not connected. Reconnect it and try again.';
 
 export interface AdsGatewayAdapterContextInput {
   adAccountId: string;
@@ -121,9 +125,7 @@ export class AdsGatewayRequestContextService {
     );
 
     if (!credential?.accessToken) {
-      throw new UnauthorizedException(
-        `Credential ${credentialId} not found or missing access token`,
-      );
+      throw new NotFoundException({ message: ADS_LOGIN_NOT_CONNECTED });
     }
 
     if (
@@ -139,9 +141,7 @@ export class AdsGatewayRequestContextService {
     }
 
     if (platform === AdsPlatform.X && !credential.accessTokenSecret) {
-      throw new UnauthorizedException(
-        `Credential ${credentialId} not found or missing access token secret`,
-      );
+      throw new NotFoundException({ message: ADS_LOGIN_NOT_CONNECTED });
     }
 
     return {

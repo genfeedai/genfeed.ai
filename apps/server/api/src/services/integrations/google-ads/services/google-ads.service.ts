@@ -18,6 +18,7 @@ import type {
   GoogleAdsCreateAdGroupInput,
   GoogleAdsCreateResponsiveSearchAdInput,
   GoogleAdsCustomer,
+  GoogleAdsDailyMetrics,
   GoogleAdsEntityMetrics,
   GoogleAdsEntityMetricsParams,
   GoogleAdsEntityMetricsRow,
@@ -55,6 +56,7 @@ import {
 } from './google-ads-creative.util';
 import { normalizeGoogleAdsCustomerId } from './google-ads-customer-id.util';
 import {
+  buildGoogleAdsDailyMetricsQuery,
   buildGoogleAdsEntityMetricsQuery,
   GOOGLE_ADS_METRIC_FIELDS,
   toGoogleAdsEntityMetrics,
@@ -607,11 +609,17 @@ export class GoogleAdsService {
     customerId: string,
     adGroupId?: string,
     loginCustomerId?: string,
+    adIds?: string[],
   ): Promise<GoogleAdsAd[]> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      let query = `SELECT ${GOOGLE_ADS_AD_FIELDS} FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED'`;
+      // An ad named by id may be removed by now and still have results.
+      let query = `SELECT ${GOOGLE_ADS_AD_FIELDS} FROM ad_group_ad WHERE ${
+        adIds
+          ? `ad_group_ad.ad.id IN (${adIds.join(', ')})`
+          : "ad_group_ad.status != 'REMOVED'"
+      }`;
       if (adGroupId) {
         query += ` AND ad_group.id = ${adGroupId}`;
       }
@@ -820,6 +828,36 @@ export class GoogleAdsService {
       );
 
       return results.flatMap(toGoogleAdsEntityMetrics);
+    } catch (error: unknown) {
+      this.loggerService.error(`${caller} failed`, error);
+      throw error;
+    }
+  }
+
+  /** The whole account, one row per day it delivered. */
+  async listDailyMetrics(
+    accessToken: string,
+    customerId: string,
+    dateRange: GoogleAdsMetricsParams['dateRange'],
+    loginCustomerId?: string,
+  ): Promise<GoogleAdsDailyMetrics[]> {
+    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    try {
+      const results = await this.executeGaql<{
+        metrics: GoogleAdsMetricsRow;
+        segments: { date: string };
+      }>(
+        accessToken,
+        customerId,
+        buildGoogleAdsDailyMetricsQuery(dateRange),
+        loginCustomerId,
+      );
+
+      return results.map((row) => ({
+        ...toGoogleAdsMetrics(row.metrics),
+        date: row.segments.date,
+      }));
     } catch (error: unknown) {
       this.loggerService.error(`${caller} failed`, error);
       throw error;

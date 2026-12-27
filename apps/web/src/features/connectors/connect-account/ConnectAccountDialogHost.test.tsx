@@ -75,14 +75,14 @@ describe('ConnectAccountDialogHost', () => {
     expect(screen.queryByTestId('connect-dialog')).toBeNull();
   });
 
-  it('opens the Connect account dialog alone, not the Connectors modal', () => {
+  it('opens the Connect account dialog alone, not the Settings modal', () => {
     render(<ConnectAccountDialogHost />);
 
     expect(screen.getByTestId('connect-dialog')).toHaveAttribute(
       'data-variant',
       'dialog',
     );
-    expect(screen.queryByTestId('connectors-modal')).toBeNull();
+    expect(screen.queryByTestId('settings-modal')).toBeNull();
   });
 
   it('waits for the brand before it shows the dialog', () => {

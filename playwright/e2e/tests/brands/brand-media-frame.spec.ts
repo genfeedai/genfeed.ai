@@ -1,4 +1,5 @@
 import { AssetScope } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   mockActiveSubscription,
   mockBrandWithMedia,
@@ -21,7 +22,7 @@ test.describe('Brand logo and banner frames', () => {
     authenticatedPage,
   }) => {
     await mockBrandWithMedia(authenticatedPage);
-    const route = brandPath('/settings/profile');
+    const route = brandPath(APP_ROUTES.SETTINGS.PROFILE);
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',
@@ -54,7 +55,7 @@ test.describe('Brand logo and banner frames', () => {
       scope === AssetScope.PUBLIC ? publicSave.promise : privateSave.promise,
     );
 
-    const route = brandPath('/settings/profile');
+    const route = brandPath(APP_ROUTES.SETTINGS.PROFILE);
     await authenticatedPage.goto(route, { waitUntil: 'domcontentloaded' });
     await assertNoErrorBoundaryFallback(authenticatedPage, route);
 
@@ -95,7 +96,7 @@ test.describe('Brand logo and banner frames', () => {
     authenticatedPage,
   }) => {
     await mockBrandWithMedia(authenticatedPage);
-    const route = brandPath('/settings/profile');
+    const route = brandPath(APP_ROUTES.WORKSPACE.OVERVIEW);
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',

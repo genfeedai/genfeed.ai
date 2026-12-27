@@ -62,8 +62,10 @@ function buildItem(
 const ITEM_ONE = buildItem({ key: 'trend:one', title: 'First signal' });
 const ITEM_TWO = buildItem({ key: 'trend:two', title: 'Second signal' });
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsHref: () => (path: string) => path.slice(path.indexOf('?')),
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
@@ -387,8 +389,8 @@ describe('DiscoveryDesk', () => {
   });
 
   it.each([
-    ['acme-studio', '?connectors=socials'],
-    ['north-star', '?connectors=socials'],
+    ['acme-studio', '?settings=brand%2Faccounts'],
+    ['north-star', '?settings=brand%2Faccounts'],
   ])(
     'points the connection setup action at the active brand %s',
     (brandSlug, expectedHref) => {
@@ -414,7 +416,7 @@ describe('DiscoveryDesk', () => {
     render(<DiscoveryDesk />);
     expect(screen.getByTestId('desk-empty-state')).toHaveAttribute(
       'data-publishing-href',
-      '/org-1/~/settings/brands',
+      expect.stringContaining('settings=organization%2Fbrands'),
     );
   });
 

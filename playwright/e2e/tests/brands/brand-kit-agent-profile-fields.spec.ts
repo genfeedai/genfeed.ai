@@ -1,3 +1,4 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { mockBrandIdentityDefaults } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { brandPath } from '../../utils/app-chrome';
@@ -21,7 +22,7 @@ test.describe('Brand kit offers, competitors and hashtags', () => {
       }
     });
 
-    const route = brandPath('/settings/brand-kit');
+    const route = brandPath(APP_ROUTES.SETTINGS.BRAND_KIT);
     await authenticatedPage.goto(route, {
       timeout: 60000,
       waitUntil: 'domcontentloaded',

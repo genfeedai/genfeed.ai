@@ -75,4 +75,38 @@ describe('workflow outcome classification', () => {
       }),
     ).not.toHaveProperty('summary');
   });
+
+  it('shows a stand-in’s failed run as the owner’s, in hidden workflows only (#14652)', () => {
+    const outcome = (workflowMetadata: unknown) =>
+      buildWorkflowOutcomeInput(
+        {
+          organizationId: 'org',
+          userId: 'stand-in',
+          workflowId: 'workflow',
+          startedAt: null,
+          estimatedDurationMs: null,
+          retentionPolicy: null,
+          trigger: 'scheduled',
+          workflow: {
+            label: 'Analytics',
+            metadata: workflowMetadata,
+            userId: 'author',
+          },
+        },
+        'run',
+        new Date(),
+        null,
+        'The platform refused',
+        { metadata: { actingForOwnerUserId: 'owner' } },
+      );
+
+    expect(outcome(hidden)).toMatchObject({
+      actorUserId: 'owner',
+      workflowOwnerUserId: 'owner',
+    });
+    expect(outcome({})).toMatchObject({
+      actorUserId: 'stand-in',
+      workflowOwnerUserId: 'author',
+    });
+  });
 });

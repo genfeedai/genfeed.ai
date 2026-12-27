@@ -11,7 +11,10 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/brand${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: 'brand',
+    href: (path: string) => `/acme/brand${path}`,
+  }),
 }));
 
 const partialCoverage: ContextCoverage = {
@@ -94,7 +97,7 @@ describe('AgentContextCoveragePanel', () => {
       screen.getByRole('link', { name: 'Open Pricing page' }),
     ).toHaveAttribute(
       'href',
-      '/acme/brand/settings/knowledge?sourceId=source%201',
+      expect.stringContaining('sourceId=source+1&settings=brand%2Fknowledge'),
     );
 
     expect(

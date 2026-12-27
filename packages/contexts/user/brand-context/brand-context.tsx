@@ -13,6 +13,11 @@ export interface BrandContextType {
   organizationId: string;
   setOrganizationId: (id: string) => void;
   selectedBrand: Brand | undefined;
+  /**
+   * The brand's channels and API logins. A Facebook login that shared no Page
+   * is left out: it only reads ads, and the Ads pages take it from
+   * `selectedBrand.credentials`.
+   */
   credentials: ICredential[];
   credentialsError: Error | null;
   credentialsLoading: boolean;

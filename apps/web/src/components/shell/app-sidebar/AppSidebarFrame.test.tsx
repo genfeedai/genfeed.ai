@@ -54,7 +54,7 @@ describe('AppSidebarFrame', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('offers to unpin a kept page, not one that shows because it is open', () => {
+  it('unpins a page from its row', () => {
     const onUnpinPage = vi.fn();
     render(
       <AppSidebarFrame
@@ -62,20 +62,10 @@ describe('AppSidebarFrame', () => {
         onUnpinPage={onUnpinPage}
         pages={[
           { href: '/lib', icon: Library, id: 'library', label: 'Library' },
-          {
-            href: '/ads',
-            icon: Library,
-            id: 'ads',
-            isTemporary: true,
-            label: 'Ads',
-          },
         ]}
       />,
     );
 
-    expect(
-      screen.queryByRole('button', { name: 'Unpin Ads from sidebar' }),
-    ).toBeNull();
     fireEvent.click(
       screen.getByRole('button', { name: 'Unpin Library from sidebar' }),
     );

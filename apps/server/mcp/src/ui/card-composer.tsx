@@ -11,6 +11,7 @@ import type {
   McpCardComposerChoice,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import type { FollowUpState } from '@mcp/shared/interfaces/mcp-preview.interface';
+import { ReplyHint, useReplyMode } from '@mcp/ui/card-replies';
 import CreativeAppPromptBar from '@ui/layout/creative-app-prompt-bar/CreativeAppPromptBar';
 import PromptBarCompactSelect from '@ui/prompt-bars/components/toolbar/PromptBarCompactSelect';
 import PromptBarSendButton from '@ui/prompt-bars/components/toolbar/PromptBarSendButton';
@@ -48,7 +49,8 @@ function versionChoices(count: number): McpCardComposerChoice[] {
 /**
  * The brief as the web app's prompt bar. A chip only stages a value; the arrow
  * is the one submit, and it sends the same request the brief buttons send, with
- * only what was changed.
+ * only what was changed. Where a card cannot send, the bar has no arrow and
+ * says what to reply, with the same changes in it.
  */
 export function BriefComposer({
   composer,
@@ -61,6 +63,7 @@ export function BriefComposer({
   isActionPending: boolean;
   onAction(action: McpCardAction): void;
 }) {
+  const isReplyMode = useReplyMode();
   const [model, setModel] = useState(AUTO);
   const [aspect, setAspect] = useState(composer.aspect ?? AUTO);
   const [length, setLength] = useState(
@@ -87,6 +90,17 @@ export function BriefComposer({
     count === 1
       ? BRIEF_GENERATE_ONE_LABEL
       : `${BRIEF_GENERATE_VERSIONS_LABEL} (${count})`;
+  const modelLabel = composer.models.find(
+    ({ value }) => value === model,
+  )?.label;
+  const reply = [
+    `Yes, make ${count === 1 ? 'one version' : `${count} versions`} with Genfeed`,
+    overrides.aspect ? `in ${overrides.aspect}` : '',
+    overrides.lengthSeconds ? `${overrides.lengthSeconds} seconds long` : '',
+    modelLabel ? `using ${modelLabel}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
   const isLocked = Boolean(followUpState && followUpState.status !== 'failed');
   return (
     <CreativeAppPromptBar
@@ -152,14 +166,21 @@ export function BriefComposer({
           </>
         }
         trailing={
-          <PromptBarSendButton
-            ariaLabel={label}
-            isDisabled={isActionPending || isLocked || !prompt}
-            onClick={() => onAction({ kind: 'follow_up', label, prompt })}
-            tooltip={label}
-          />
+          isReplyMode ? null : (
+            <PromptBarSendButton
+              ariaLabel={label}
+              isDisabled={isActionPending || isLocked || !prompt}
+              onClick={() => onAction({ kind: 'follow_up', label, prompt })}
+              tooltip={label}
+            />
+          )
         }
       />
+      {isReplyMode ? (
+        <div className="px-3.5 pb-3">
+          <ReplyHint lead="To make it, reply in the chat:" replies={[reply]} />
+        </div>
+      ) : null}
     </CreativeAppPromptBar>
   );
 }

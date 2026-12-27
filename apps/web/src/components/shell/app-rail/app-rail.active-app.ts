@@ -26,7 +26,7 @@ function normalizePath(path?: string): string | undefined {
 /**
  * Strip tenant scope so matching is product-root based, like sidebar menus:
  * `/acme/default/storyboard` → `/storyboard`
- * `/acme/~/settings/brands` → `/settings/brands`
+ * `/acme/~/library/assets` → `/library/assets`
  * `/admin/customers/users` → `/admin/customers/users`
  */
 function extractProductPath(pathname: string): string {
@@ -43,7 +43,6 @@ function extractProductPath(pathname: string): string {
   // Global / personal (no org prefix)
   if (
     parts[0] === 'admin' ||
-    parts[0] === 'settings' ||
     parts[0] === 'connect' ||
     parts[0] === 'login' ||
     parts[0] === 'sign-up' ||

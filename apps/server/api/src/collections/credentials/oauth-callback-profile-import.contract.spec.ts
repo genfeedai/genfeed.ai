@@ -8,7 +8,6 @@ const SPEC_DIR = path.dirname(fileURLToPath(import.meta.url));
 const API_SRC = path.resolve(SPEC_DIR, '../..');
 
 const OAUTH_PROFILE_IMPORT_PROVIDERS = [
-  Platform.FACEBOOK,
   Platform.LINKEDIN,
   Platform.REDDIT,
   Platform.THREADS,
@@ -30,6 +29,21 @@ describe('OAuth callback profile import contract', () => {
     expect(source).toContain('assertUrlNotPrivate(profile.avatarUrl)');
     expect(source).toContain('type: FileInputType.URL');
     expect(source).toContain('url: profile.avatarUrl');
+  });
+
+  // Facebook connects Pages, never the person who signed in, so its verify
+  // hands the Page's profile to the same guarded path through connectAccount.
+  it('routes the Facebook Page profile and avatar through connectAccount', () => {
+    const source = readFileSync(
+      path.join(
+        API_SRC,
+        'services/integrations/facebook/services/facebook-page-connection.service.ts',
+      ),
+      'utf8',
+    );
+
+    expect(source).toContain('credentialsService.connectAccount(');
+    expect(source).toMatch(/\bavatarUrl\b/);
   });
 
   it.each(OAUTH_PROFILE_IMPORT_PROVIDERS)(

@@ -2,7 +2,7 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { useSettingsHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
@@ -16,7 +16,7 @@ import { useTranslations } from 'next-intl';
  */
 export default function ReleaseXPostingBillingCard(): React.JSX.Element {
   const translate = useTranslations('pages.publishing.release.xPostingBilling');
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
 
   return (
     <div className="flex flex-col gap-3">
@@ -26,12 +26,12 @@ export default function ReleaseXPostingBillingCard(): React.JSX.Element {
       </Alert>
       <div className="flex flex-wrap gap-2">
         <Button asChild size={ButtonSize.SM} variant={ButtonVariant.DEFAULT}>
-          <Link href={orgHref(APP_ROUTES.SETTINGS.CREDITS)}>
+          <Link href={settingsHref(APP_ROUTES.SETTINGS.CREDITS)}>
             {translate('creditsAction')}
           </Link>
         </Button>
         <Button asChild size={ButtonSize.SM} variant={ButtonVariant.SECONDARY}>
-          <Link href={orgHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
+          <Link href={settingsHref(APP_ROUTES.SETTINGS.SUBSCRIPTION)}>
             {translate('plansAction')}
           </Link>
         </Button>

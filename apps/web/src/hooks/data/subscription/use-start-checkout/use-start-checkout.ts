@@ -5,6 +5,17 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import { StripeService } from '@services/billing/stripe.service';
 import { useCallback } from 'react';
 
+/**
+ * Where Stripe sends the customer back to: the page they started from, with
+ * the Settings window still open, plus the outcome in `param`.
+ */
+export function getCheckoutReturnUrl(param: string, value: string): string {
+  const url = new URL(window.location.href);
+  url.searchParams.set(param, value);
+
+  return url.toString();
+}
+
 type StartCheckoutInput = Required<
   Pick<CreateCheckoutSessionDto, 'quantity' | 'successUrl'>
 > & {

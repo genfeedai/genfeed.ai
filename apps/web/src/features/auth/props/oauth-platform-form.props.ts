@@ -10,6 +10,8 @@ export type OAuthPlatformFormContentProps = OAuthCallbackLocation;
 export type VerifyResult =
   | { status: 'loading' }
   | { status: 'success'; account?: ConnectionAccount | null }
+  /** Facebook shared no Page: the login was kept for Meta Ads only. */
+  | { status: 'adsOnly' }
   /**
    * The provider token exchange succeeded, but the connected account is
    * ambiguous (Instagram: several eligible professional accounts and no

@@ -28,6 +28,10 @@ export default function AccountStatusBadge({
     return <Badge variant="warning">{translate('needsReconnect')}</Badge>;
   }
 
+  if (status === 'adsOnly') {
+    return <Badge variant="info">{translate('adsOnly')}</Badge>;
+  }
+
   // `healthOverride` is the live-fetched health for the brand (see
   // AccountsTableProps.accountHealth); `connection.accountHealth` is
   // whatever the brand payload itself carried. Prefer the fresher source.

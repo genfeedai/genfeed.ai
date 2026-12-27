@@ -138,7 +138,6 @@ const BREADCRUMB_ROOT_LABELS = Object.freeze({
   playground: APP_DISPLAY_LABELS.playground,
   publishing: APP_DISPLAY_LABELS.publishing,
   discovery: APP_DISPLAY_LABELS.discovery,
-  settings: 'Settings',
   storyboard: APP_DISPLAY_LABELS.storyboard,
   turbo: APP_DISPLAY_LABELS.turbo,
   workspace: APP_DISPLAY_LABELS.workspace,
@@ -172,7 +171,7 @@ function getCanonicalRootSegment(canonicalUrl: string): string {
   }
 
   const segments = canonicalUrl.split('/').filter(Boolean);
-  if (segments[0] === 'admin' || segments[0] === 'settings') {
+  if (segments[0] === 'admin') {
     return segments[0];
   }
 
@@ -484,11 +483,7 @@ function hasRequiredPathScope(
         !hasReservedPrefix && (segments.length === 1 || segments[1] === '~')
       );
     case 'personal':
-      return (
-        pathname === '/' ||
-        pathname.startsWith(`${APP_ROUTES.SUPPORT}/`) ||
-        pathname.startsWith(APP_ROUTES.SETTINGS.ROOT)
-      );
+      return pathname === '/' || pathname.startsWith(`${APP_ROUTES.SUPPORT}/`);
     case 'platform-admin':
       return (
         pathname === APP_ROUTES.ADMIN.ROOT ||

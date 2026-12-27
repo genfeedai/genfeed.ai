@@ -30,9 +30,10 @@ import {
 } from '@api/collections/credentials/utils/connected-handle-match.util';
 import { patchCredentialIfUnchanged } from '@api/collections/credentials/utils/credential-conditional-patch.util';
 import {
+  accountlessConnectionData,
   hashOAuthRequestToken,
-  REAPED_PENDING_CREDENTIAL_DATA,
   requireCredentialRelationId,
+  retireStalePendingCredentials,
 } from '@api/collections/credentials/utils/credential-persistence.util';
 import { emitCredentialConnectionSettled } from '@api/collections/credentials/utils/credential-profile-event.util';
 import { createAndAttachCredentialTag } from '@api/collections/credentials/utils/credential-tag.util';
@@ -66,7 +67,6 @@ import {
   CredentialPlatform,
   FileInputType,
   fromPrismaCredentialPlatform,
-  toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -483,36 +483,18 @@ export class CredentialsService
     } as unknown as CreateCredentialDto);
   }
 
-  /**
-   * Retire the caller's own abandoned connect attempts for this brand and
-   * platform so they cannot accumulate. Only rows that never reached the
-   * provider callback qualify: unidentified, unconnected, and older than the
-   * OAuth state TTL.
-   */
+  /** Retire the caller's own abandoned connect attempts for this platform. */
   private async reapStalePendingCredentials(
     brandId: string,
     organizationId: string,
     userId: string,
     platform: CredentialPlatform,
   ): Promise<void> {
-    const prismaPlatform = toPrismaCredentialPlatform(platform);
-
-    if (!prismaPlatform) {
-      return;
-    }
-
-    await this.prisma.credential.updateMany({
-      data: REAPED_PENDING_CREDENTIAL_DATA,
-      where: {
-        brandId,
-        externalId: null,
-        isConnected: false,
-        isDeleted: false,
-        organizationId,
-        platform: prismaPlatform,
-        updatedAt: { lt: new Date(Date.now() - OAUTH_STATE_TTL_MS) },
-        userId,
-      },
+    await retireStalePendingCredentials(this.prisma, {
+      brandId,
+      organizationId,
+      platform,
+      userId,
     });
   }
 
@@ -851,7 +833,7 @@ export class CredentialsService
    * storage, and reconcile the row against the accounts this brand already
    * holds on the platform.
    *
-   * This is the only place `externalId` is written, which makes it the only
+   * This is the only place an `externalId` is assigned, which makes it the only
    * safe moment to settle account identity: the provider has just told us
    * *which* account was authorized, something connect could not know. A brand
    * may hold many accounts on one platform, so the answer decides whether this
@@ -866,6 +848,25 @@ export class CredentialsService
     profile: ExternalCredentialProfile,
   ): Promise<CredentialDocument> {
     return this.prepareConnectedAccount(credentialId, organizationId, profile);
+  }
+
+  /** Persist a login the provider bound to no account, such as ads only. */
+  async connectWithoutAccount(
+    credentialId: string,
+    organizationId: string,
+    person: { id: string; name: string },
+    connection: Record<string, unknown>,
+  ): Promise<CredentialDocument> {
+    const credential = await this.findOne({ id: credentialId, organizationId });
+
+    if (!credential) {
+      throw new Error(`Credential ${credentialId} not found`);
+    }
+
+    return this.patch(
+      credential.id,
+      accountlessConnectionData(credential, person, connection),
+    );
   }
 
   private async prepareConnectedAccount(

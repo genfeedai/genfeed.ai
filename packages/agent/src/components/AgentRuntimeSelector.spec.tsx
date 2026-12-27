@@ -77,6 +77,22 @@ describe('AgentRuntimeSelector', () => {
     );
   });
 
+  it('draws the logo of each CLI', async () => {
+    render(
+      <AgentRuntimeSelector
+        {...desktop}
+        selectedRuntime={DESKTOP_CODEX_CLI_RUNTIME_OPTION}
+        onRuntimeChange={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Run with Codex' })
+        .querySelector('[data-runtime-logo="codex"]'),
+    ).not.toBeNull();
+  });
+
   it('can restore the empty-key default from an explicit hosted selection', async () => {
     const onRuntimeChange = vi.fn();
     const { rerender } = render(

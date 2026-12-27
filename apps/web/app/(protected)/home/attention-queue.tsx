@@ -11,11 +11,11 @@ import {
 import {
   APP_ROUTES,
   createBrandAppRoute,
-  createOrganizationAppRoute,
   createPublishingApprovalsRoute,
 } from '@genfeedai/contracts/constants';
 import type { IWorkflowExecution } from '@genfeedai/contracts/interfaces';
 import { getWorkflowExecutionLabel } from '@genfeedai/helpers/automation/workflow-execution.helper';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { ListRow } from '@ui/lists/list-row/ListRow';
@@ -29,7 +29,6 @@ import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
 import { getConnectionLabel } from '@/features/brands/components/integrations/account-connection-status.util';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import type {
   AttentionQueueProps,
   FailedWorkflowGroup,
@@ -214,12 +213,13 @@ export default function AttentionQueue({
 }: AttentionQueueProps) {
   const translate = useTranslations('common');
   const [isExpanded, setIsExpanded] = useState(false);
-  const credentialsHref = useConnectorsModalHref()('socials');
+  const settingsModalHref = useSettingsModalHref();
+  const credentialsHref = settingsModalHref('brand/accounts');
 
   const brandHref = (route: string) =>
     brandSlug
       ? createBrandAppRoute(orgSlug, brandSlug, route)
-      : createOrganizationAppRoute(orgSlug, APP_ROUTES.SETTINGS.BRANDS);
+      : settingsModalHref('organization/brands');
   const reviewHref = brandHref(APP_ROUTES.PUBLISHING.APPROVALS);
   const runHref = (executionId: string) =>
     brandHref(

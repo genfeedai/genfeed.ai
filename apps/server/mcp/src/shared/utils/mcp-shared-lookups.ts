@@ -15,4 +15,10 @@ export class McpSharedLookups {
     SHARED_LOOKUP_TTL_MS,
     SHARED_LOOKUP_MAX_ENTRIES,
   );
+
+  /** A thread never moves; the API checks the membership again on each call. */
+  readonly threadOrganizations = new SharedLookup<string>(
+    SHARED_LOOKUP_TTL_MS,
+    SHARED_LOOKUP_MAX_ENTRIES,
+  );
 }

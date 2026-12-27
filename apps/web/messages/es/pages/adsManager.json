@@ -50,6 +50,7 @@
     "budget": "Presupuesto",
     "spend": "Gasto",
     "impressions": "Impresiones",
+    "reach": "Alcance",
     "clicks": "Clics",
     "ctr": "CTR",
     "conversions": "Conversiones",
@@ -157,5 +158,246 @@
     "list": "No se pudo cargar esta lista",
     "results": "No se pudieron cargar los resultados. Tus anuncios siguen en la lista.",
     "retry": "Reintentar"
+  },
+  "creatives": {
+    "title": "Creatividades",
+    "sort": "Ordenar por",
+    "open": "Abrir {name}",
+    "remix": "Remezclar",
+    "video": "Vídeo",
+    "total": "anuncios",
+    "noPreview": "La plataforma publicitaria no devolvió ninguna imagen de este anuncio.",
+    "rankedBy": "Todos los anuncios activos en estas fechas, de mayor a menor {metric}.",
+    "rankedMetrics": {
+      "spend": "gasto",
+      "roas": "ROAS",
+      "conversions": "conversiones",
+      "clicks": "clics"
+    },
+    "rankedByCtr": "Todos los anuncios activos en estas fechas, de mayor a menor CTR. Los anuncios con menos de {minimum} impresiones van al final, porque su tasa se debe sobre todo al azar.",
+    "empty": {
+      "title": "Ningún anuncio estuvo activo en estas fechas",
+      "description": "Elige un periodo más largo u otra cuenta publicitaria."
+    },
+    "errors": {
+      "results": "No se pudieron cargar los resultados de estos anuncios",
+      "previews": "No se pudieron cargar las imágenes de los anuncios. Los resultados siguen abajo."
+    }
+  },
+  "overview": {
+    "title": "Resumen de anuncios",
+    "accounts": "Cuentas publicitarias",
+    "currency": "Moneda",
+    "compared": "Comparado con los {days} días anteriores.",
+    "notCompared": "Sin comparación: no se pudieron leer los resultados del periodo anterior de todas las cuentas.",
+    "nothingBefore": "Ningún anuncio estuvo activo en los {days} días anteriores, así que no hay nada con qué comparar.",
+    "openCampaigns": "Abrir las campañas de {name}",
+    "openCreatives": "Abrir {name} en Creatividades",
+    "perDay": {
+      "spend": "Gasto por día",
+      "clicks": "Clics por día",
+      "empty": "Ningún anuncio estuvo activo en estas fechas"
+    },
+    "highlights": {
+      "strongest": "Mejores anuncios",
+      "weakest": "Peores anuncios",
+      "basis": "Por CTR, entre los anuncios con al menos {minimum} impresiones.",
+      "empty": "No hay suficientes anuncios con tantas impresiones"
+    },
+    "notes": {
+      "failedLogins": "Faltan algunas cuentas publicitarias: no se pudo leer {platforms}.",
+      "failedAccounts": "No se pudieron cargar los resultados de {accounts}, así que los totales no los incluyen.",
+      "tooMany": "Se muestran {shown} de {total} cuentas publicitarias. Elige otras en Filtros.",
+      "currency": "Los totales, las tendencias y los gráficos cubren las cuentas en {currency}. Los importes en otras monedas no se suman.",
+      "withoutDays": "No aparecen en los gráficos, porque la plataforma no da resultados por día aquí: {accounts}.",
+      "failedDays": "No aparecen en los gráficos, porque no se pudieron cargar sus resultados diarios: {accounts}.",
+      "failedAds": "No se pudieron clasificar los anuncios de {accounts}."
+    },
+    "failed": {
+      "title": "No se pudieron cargar los resultados de tus anuncios",
+      "description": "Inténtalo de nuevo. Si sigue fallando, vuelve a conectar la plataforma publicitaria."
+    },
+    "noAccounts": {
+      "title": "No hay cuentas publicitarias en tus conexiones",
+      "description": "Pide acceso a una cuenta en la plataforma publicitaria y actualiza esta página."
+    }
+  },
+  "create": {
+    "title": "Nuevo anuncio",
+    "action": "Nuevo anuncio",
+    "intro": "Un nuevo anuncio de Meta en {account}. Se crea en pausa, así que no se gasta nada hasta que lo actives en Meta.",
+    "role": {
+      "title": "Solo los propietarios y administradores pueden crear anuncios",
+      "description": "Pide a un propietario o administrador de tu organización que cree este anuncio."
+    },
+    "unavailable": {
+      "title": "No se pudo preparar un nuevo anuncio",
+      "description": "Inténtalo de nuevo. Si sigue fallando, vuelve a conectar Facebook."
+    },
+    "sections": {
+      "content": "Lo que ve la gente",
+      "delivery": "Público y presupuesto"
+    },
+    "mediaHelp": "Elige de 1 a 10 imágenes o videos. Cada uno se combina con cada título y cada texto.",
+    "name": "Nombre",
+    "nameHelp": "Solo tú ves este nombre.",
+    "headline": "Título",
+    "body": "Texto",
+    "linkUrl": "Enlace",
+    "linkPlaceholder": "https://",
+    "category": "Categoría especial de anuncios",
+    "categoryPlaceholder": "Elige una",
+    "categoryHelp": "Meta exige indicar si el anuncio trata de uno de estos temas. Si no es así, elige Ninguna.",
+    "categories": {
+      "NONE": "Ninguna",
+      "EMPLOYMENT": "Empleo",
+      "FINANCIAL_PRODUCTS_SERVICES": "Productos y servicios financieros",
+      "HOUSING": "Vivienda",
+      "ISSUES_ELECTIONS_POLITICS": "Temas sociales, elecciones o política"
+    },
+    "dailyBudget": "Presupuesto diario ({currency})",
+    "budgetHelp": "Meta acepta {minimum} al día o más para esta cuenta publicitaria.",
+    "countries": {
+      "label": "Países",
+      "add": "Añadir país",
+      "search": "Buscar países",
+      "empty": "Ningún país coincide",
+      "remove": "Quitar {name}"
+    },
+    "ageMin": "Edad mínima",
+    "ageMax": "Edad máxima",
+    "agesLocked": "Meta muestra los anuncios de esta categoría a todas las personas de 18 a 65+.",
+    "submit": "Revisar anuncio",
+    "incomplete": "Corrige los campos marcados y vuelve a revisar el anuncio.",
+    "refused": "Meta no aceptó este anuncio y no se creó nada. Revisa el formulario e inténtalo de nuevo.",
+    "adCount": "{count, plural, one {# anuncio} other {# anuncios}}",
+    "invalid": {
+      "media": "Elige al menos una imagen o un video.",
+      "name": "Escribe un nombre",
+      "headline": "Escribe un título",
+      "body": "Escribe un texto",
+      "linkUrl": "Escribe un enlace completo que empiece por https://",
+      "category": "Elige una categoría o Ninguna",
+      "budget": "Escribe un importe mayor que cero",
+      "budgetMinimum": "Escribe {minimum} o más",
+      "countries": "Elige de 1 a 25 países",
+      "ages": "La edad máxima no puede ser menor que la mínima",
+      "tooMany": "Se crearían {count} anuncios. El máximo es {maximum}, así que quita algunos archivos, títulos o textos.",
+      "duplicate": "Ya está en la lista"
+    },
+    "review": {
+      "title": "{count, plural, one {¿Crear este anuncio?} other {¿Crear estos # anuncios?}}",
+      "description": "Todo se crea en pausa. No se gasta nada hasta que lo actives en el administrador de anuncios de Meta.",
+      "account": "Cuenta publicitaria",
+      "ads": "Se crea",
+      "budget": "Presupuesto",
+      "budgetValue": "{amount} al día en total, cuando lo actives",
+      "ages": "Edades",
+      "back": "Volver",
+      "confirm": "{count, plural, one {Crear anuncio en pausa} other {Crear # anuncios en pausa}}",
+      "progress": "{count} de {total} anuncios creados. No cierres esta página."
+    },
+    "result": {
+      "complete": {
+        "title": "{count, plural, one {El anuncio está creado y en pausa} other {# anuncios están creados y en pausa}}",
+        "description": "Revísalo en el administrador de anuncios de Meta y actívalo allí cuando quieras."
+      },
+      "partial": {
+        "title": "{count} de {total} anuncios creados hasta ahora",
+        "description": "Meta se detuvo a mitad de camino. Lo que existe está en pausa. Inténtalo de nuevo para terminarlo; nada se crea dos veces."
+      },
+      "review_required": {
+        "title": "Revisa este anuncio en el administrador de anuncios de Meta",
+        "description": "Meta no confirmó con claridad el último paso, así que Genfeed se detuvo para no crearlo dos veces. Lo que existe está en pausa."
+      },
+      "unknown": {
+        "title": "No se pudo confirmar que el anuncio se creó",
+        "description": "Lo que existe está en pausa. Inténtalo de nuevo para terminarlo; nada se crea dos veces."
+      },
+      "retry": "Intentar de nuevo",
+      "view": "Ver campañas",
+      "open": "Abrir en el administrador de anuncios de Meta",
+      "another": "Crear otro anuncio"
+    },
+    "addHeadline": "Añadir título",
+    "addBody": "Añadir texto",
+    "removeText": "Quitar {name}",
+    "makes": "Se crearán {count} anuncios: uno por cada combinación."
+  },
+  "accounts": {
+    "title": "Cuentas publicitarias",
+    "reconnect": "Volver a conectar",
+    "currency": "Moneda",
+    "timezone": "Zona horaria",
+    "table": "Cuentas publicitarias de esta conexión con {platform}",
+    "states": {
+      "checking": {
+        "label": "Comprobando",
+        "description": "Pidiendo a {platform} sus cuentas publicitarias…"
+      },
+      "disconnected": {
+        "label": "Desconectada",
+        "description": "Esta conexión con {platform} ha terminado. Vuelve a conectarla para ver sus cuentas publicitarias."
+      },
+      "failed": {
+        "label": "No funciona",
+        "description": "{platform} no devolvió las cuentas publicitarias. Actualiza para intentarlo de nuevo. Si sigue fallando, vuelve a conectar."
+      },
+      "noAccess": {
+        "label": "Sin acceso a anuncios",
+        "description": "Esta conexión no puede leer anuncios. Vuelve a conectarla y permite el acceso a los anuncios."
+      },
+      "viewOnly": {
+        "label": "Solo lectura",
+        "description": "Puedes ver estos anuncios. Vuelve a conectar y permite gestionarlos para editarlos o pausarlos aquí."
+      },
+      "working": {
+        "label": "Funciona"
+      }
+    },
+    "metaStates": {
+      "disabled": "Inhabilitada",
+      "unsettled": "Pago adeudado",
+      "riskReview": "En revisión",
+      "settlement": "Pago pendiente",
+      "gracePeriod": "Pago atrasado",
+      "closing": "Cerrándose",
+      "closed": "Cerrada"
+    },
+    "connect": "Conectar"
+  },
+  "recommendations": {
+    "title": "Recomendaciones",
+    "error": "No se pudieron calcular las recomendaciones",
+    "basis": "Según los últimos 7 días completos. No se incluyen los anuncios con menos de {minimum} impresiones. Nada cambia hasta que lo confirmes.",
+    "conflict": "El presupuesto de {name} cambió en la plataforma publicitaria, así que no se guardó nada. Revisa la nueva recomendación.",
+    "empty": {
+      "title": "No hay nada que cambiar por ahora",
+      "description": "En los últimos 7 días completos no destacó ningún anuncio activo ni presupuesto. No se incluyen los anuncios con menos de {minimum} impresiones."
+    },
+    "columns": {
+      "action": "Qué hacer",
+      "reason": "Por qué"
+    },
+    "levels": {
+      "ad": "{hasParent, select, true {Anuncio · {parent}} other {Anuncio}}",
+      "adset": "{hasParent, select, true {Conjunto de anuncios · {parent}} other {Conjunto de anuncios}}",
+      "campaign": "Campaña"
+    },
+    "lower": {
+      "action": "Bajar a {amount} al día",
+      "title": "¿Bajar el presupuesto de {name}?",
+      "confirm": "Bajar presupuesto"
+    },
+    "reasons": {
+      "clicks": "Pocas personas hacen clic: {ctr}, menos de la mitad del {account} de todos los anuncios de esta cuenta.",
+      "loss": "Genera menos de lo que cuesta. El ROAS es {roas}.",
+      "strong": "Usa todo su presupuesto y rinde bien. El ROAS es {roas}."
+    },
+    "raise": {
+      "action": "Subir a {amount} al día",
+      "title": "¿Subir el presupuesto de {name}?",
+      "confirm": "Subir presupuesto"
+    }
   }
 }

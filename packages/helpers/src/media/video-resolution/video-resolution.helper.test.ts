@@ -1,6 +1,7 @@
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import {
   getDefaultVideoResolution,
+  getFixedVideoResolution,
   getVideoResolutionsByModel,
   hasResolutionOptions,
   resolveModelDefaultResolution,
@@ -123,6 +124,17 @@ describe('getVideoResolutionsByModel', () => {
         entry.resolutions.map((resolution) => resolution.value),
       ).not.toContain('360p');
     }
+  });
+});
+
+describe('getFixedVideoResolution', () => {
+  it('names the only size of a model that offers no choice', () => {
+    const flash = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
+    expect(getFixedVideoResolution(flash)).toBe('720p');
+    expect(getVideoResolutionsByModel(flash)).toEqual([]);
+    expect(
+      getFixedVideoResolution(MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4),
+    ).toBeUndefined();
   });
 });
 

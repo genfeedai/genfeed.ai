@@ -71,7 +71,7 @@ describe('AdminAnnouncementsService', () => {
       ),
     );
     await expect(
-      service.broadcast({ body: 'New launch', channels: { discord: true } }),
+      service.broadcast({ body: 'New launch', channels: ['discord'] }),
     ).resolves.toMatchObject({
       body: 'New launch',
       createdAt: '2026-03-09',

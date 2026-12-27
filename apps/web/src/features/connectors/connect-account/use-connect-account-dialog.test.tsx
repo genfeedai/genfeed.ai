@@ -36,7 +36,7 @@ describe('useConnectAccountDialog', () => {
     expect(result.current.isOpen).toBe(false);
   });
 
-  it('is open with the parameter and not the Connectors modal', () => {
+  it('is open with the parameter and not the Settings modal', () => {
     history.entries = [`${PAGE}?connect-account=1`];
     const { result } = renderHook(() => useConnectAccountDialog());
 

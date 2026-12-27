@@ -11,6 +11,7 @@ import {
   verifiedOAuthState,
 } from '@api/collections/credentials/utils/oauth-verify-claim.util';
 import { SocialSourceHistoryImportService } from '@api/collections/social-sources/services/social-source-history-import.service';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -48,6 +49,7 @@ import {
 import type { Request } from 'express';
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('services/linkedin')
 export class LinkedInController {
   private readonly constructorName: string = String(this.constructor.name);

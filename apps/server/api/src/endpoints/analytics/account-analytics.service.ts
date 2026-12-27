@@ -25,7 +25,7 @@ import {
   isFleetEvaluationMetric,
   periodMetricGain,
 } from '@genfeedai/contracts/analytics';
-import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
+import { getSettingsLandingPath } from '@genfeedai/contracts/constants';
 import type {
   IAccountAnalytics,
   IAccountAnalyticsDetail,
@@ -497,7 +497,7 @@ export class AccountAnalyticsService {
       firstTrackedAt: credential.createdAt.toISOString(),
       isConnected: credential.isConnected,
       label: credential.label,
-      manageHref: getConnectorsLandingPath('socials'),
+      manageHref: getSettingsLandingPath('brand/accounts'),
       platform,
     };
   }

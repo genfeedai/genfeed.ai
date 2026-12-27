@@ -16,6 +16,7 @@ import { FeatureFlag } from '@api/feature-flag/feature-flag.decorator';
 import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { DesktopKeyActsIn } from '@api/helpers/guards/api-key/desktop-key-organization.decorator';
 import { LocalTurnBudget } from '@api/helpers/guards/api-key/local-turn-budget.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
@@ -53,6 +54,7 @@ const WRITE_ROLES = [
 @FeatureFlag('agent')
 @Controller('agent/threads/:threadId/local-turns')
 @UseGuards(RolesGuard)
+@DesktopKeyActsIn('thread')
 export class AgentLocalTurnsController {
   constructor(
     private readonly claims: AgentTurnClaimsService,

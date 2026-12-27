@@ -566,6 +566,7 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'channels',
     'discordChannelId',
     'discordMessageUrl',
+    'discordStatus',
     'publishedAt',
     'tweetId',
     'tweetText',

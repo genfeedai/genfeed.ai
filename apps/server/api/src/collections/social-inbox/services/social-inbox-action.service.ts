@@ -200,11 +200,7 @@ export class SocialInboxActionService implements OnModuleInit {
       }),
     });
 
-    await this.realtimeService.emit(
-      conversation.organizationId,
-      conversation.id,
-      'message-created',
-    );
+    await this.realtimeService.emit(conversation, 'message-created');
 
     return message;
   }
@@ -246,8 +242,11 @@ export class SocialInboxActionService implements OnModuleInit {
     });
 
     await this.realtimeService.emit(
-      draft.organizationId,
-      conversationId,
+      {
+        brandId: draft.brandId,
+        id: conversationId,
+        organizationId: draft.organizationId,
+      },
       'message-updated',
     );
 
@@ -284,8 +283,11 @@ export class SocialInboxActionService implements OnModuleInit {
     });
 
     await this.realtimeService.emit(
-      draft.organizationId,
-      conversationId,
+      {
+        brandId: draft.brandId,
+        id: conversationId,
+        organizationId: draft.organizationId,
+      },
       'message-updated',
     );
 
@@ -417,11 +419,7 @@ export class SocialInboxActionService implements OnModuleInit {
       );
     }
 
-    await this.realtimeService.emit(
-      updated.organizationId,
-      updated.id,
-      'conversation-updated',
-    );
+    await this.realtimeService.emit(updated, 'conversation-updated');
 
     return updated;
   }
@@ -645,11 +643,7 @@ export class SocialInboxActionService implements OnModuleInit {
     }
     if (state.reservationClaimed !== false) {
       await this.completeOutboundAction(state, conversation);
-      await this.realtimeService.emit(
-        state.organizationId,
-        state.conversationId,
-        'message-created',
-      );
+      await this.realtimeService.emit(conversation, 'message-created');
     }
     return state;
   }

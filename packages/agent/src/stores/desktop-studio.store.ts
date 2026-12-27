@@ -1,7 +1,6 @@
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
 import type {
   DesktopRemoteSessionScope,
-  IDesktopContentSpecialistDefinition,
   IDesktopLocalDelegationRecord,
   IDesktopLocalThreadForkRecord,
   IDesktopLocalThreadForkRequest,
@@ -12,19 +11,16 @@ import type {
 } from '@genfeedai/contracts/desktop';
 import { useCallback, useSyncExternalStore } from 'react';
 
-const EMPTY_SPECIALISTS: IDesktopContentSpecialistDefinition[] = [];
 const EMPTY_DELEGATIONS: IDesktopLocalDelegationRecord[] = [];
 const EMPTY_SESSIONS: IDesktopRemoteSessionRecord[] = [];
 
 interface StudioGlobalSnapshot {
   remoteSessions: IDesktopRemoteSessionRecord[];
-  specialists: IDesktopContentSpecialistDefinition[];
   status: IDesktopStudioStatus | null;
 }
 
 const INITIAL_GLOBAL_SNAPSHOT: StudioGlobalSnapshot = {
   remoteSessions: EMPTY_SESSIONS,
-  specialists: EMPTY_SPECIALISTS,
   status: null,
 };
 
@@ -48,13 +44,11 @@ export function refreshDesktopStudioGlobal(): void {
   }
 
   void Promise.all([
-    studio.listSpecialists().catch(() => globalSnapshot.specialists),
     studio.listRemoteSessions().catch(() => globalSnapshot.remoteSessions),
     studio.getStatus().catch(() => globalSnapshot.status),
-  ]).then(([specialists, remoteSessions, status]) => {
+  ]).then(([remoteSessions, status]) => {
     globalSnapshot = {
       remoteSessions,
-      specialists,
       status,
     };
     emitChange();

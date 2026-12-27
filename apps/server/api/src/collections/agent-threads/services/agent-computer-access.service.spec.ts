@@ -4,6 +4,7 @@ import { AgentLocalTurnsController } from '@api/collections/agent-threads/contro
 import { AgentPermissionRequestsController } from '@api/collections/agent-threads/controllers/agent-permission-requests.controller';
 import { AgentRemoteMessagesController } from '@api/collections/agent-threads/controllers/agent-remote-messages.controller';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { ForbiddenException } from '@nestjs/common';
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { describe, expect, it } from 'vitest';
 import { AgentComputerAccessService } from './agent-computer-access.service';
@@ -34,11 +35,54 @@ const thread = {
   runtimeKey: 'local/claude-cli',
 };
 
+interface IssuedKey {
+  expiresAt: Date | null;
+  issuedOrganizationId: string;
+  metadata: { kind: string };
+  scopes: string[];
+}
+
+const liveKey: IssuedKey = {
+  expiresAt: new Date(Date.now() + 60_000),
+  issuedOrganizationId: 'org',
+  metadata: { kind: 'desktop-session' },
+  scopes: ['posts:draft'],
+};
+
+/** The live key as it is read through the organization that issued it. */
+function issuedKey(key: IssuedKey | null = liveKey) {
+  return async () =>
+    key && {
+      id: key.issuedOrganizationId,
+      apiKeys: [
+        {
+          expiresAt: key.expiresAt,
+          metadata: key.metadata,
+          scopes: key.scopes,
+        },
+      ],
+    };
+}
+
+function signedIn(
+  key: IssuedKey | null,
+  resolve = async () => ({ role: 'owner', where: {} }),
+) {
+  return new AgentComputerAccessService(
+    {
+      agentThread: { findFirst: async () => ({ id: 'thread' }) },
+      organization: { findFirst: issuedKey(key) },
+      session: { findFirst: async () => ({ id: 'session' }) },
+    } as never,
+    { resolve } as never,
+  );
+}
+
 // The credential and hold still match. Only the paired login has ended.
 function expiredLogin() {
   const db = {
     session: { findFirst: async () => null },
-    apiKey: { findFirst: async () => ({ scopes: [] }) },
+    organization: { findFirst: issuedKey() },
     agentThread: { findFirst: async () => thread },
     agentDevice: { findFirst: async () => device },
     agentTurnClaim: {
@@ -91,6 +135,36 @@ describe('computer access at the API boundary', () => {
         computer,
       ),
     ).toMatchObject({ isOn: true });
+  });
+
+  it('lets the login run a thread in another organization of its owner', async () => {
+    const elsewhere = { ...liveKey, issuedOrganizationId: 'org-home' };
+    await expect(
+      signedIn(elsewhere).requireThread(computer, 'thread'),
+    ).resolves.toBe(computer.apiKeyId);
+  });
+
+  it.each([
+    ['revoked', null],
+    ['without an expiry', { ...liveKey, expiresAt: null }],
+    ['of another kind', { ...liveKey, metadata: { kind: 'custom' } }],
+    ['that can only read', { ...liveKey, scopes: ['posts:read'] }],
+  ])('refuses a login %s', async (_name, key) => {
+    await expect(
+      signedIn(key).requireThread(computer, 'thread'),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('refuses the login where its owner is not a member', async () => {
+    const access = signedIn(
+      { ...liveKey, issuedOrganizationId: 'org-home' },
+      async () => {
+        throw new ForbiddenException('Brand access denied');
+      },
+    );
+    await expect(
+      access.requireThread(computer, 'thread'),
+    ).rejects.toMatchObject({ status: 403 });
   });
 
   it('returns a lost hold that already shipped Desktop versions understand', async () => {

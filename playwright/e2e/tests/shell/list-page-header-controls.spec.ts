@@ -28,7 +28,6 @@ const LIST_ROUTES = [
   },
   { name: 'Tasks', route: orgPath(APP_ROUTES.WORKSPACE.TASKS) },
   { name: 'Brands', route: orgPath(APP_ROUTES.SETTINGS.BRANDS) },
-  { name: 'Scenes', route: orgPath(APP_ROUTES.SETTINGS.ELEMENTS_SCENES) },
   { name: 'Programs', route: brandPath(APP_ROUTES.AUTOMATION.CAMPAIGNS) },
   { name: 'Campaigns', route: brandPath(APP_ROUTES.PUBLISHING.CAMPAIGNS) },
   { name: 'Workflows', route: brandPath(APP_ROUTES.AUTOMATION.WORKFLOWS) },

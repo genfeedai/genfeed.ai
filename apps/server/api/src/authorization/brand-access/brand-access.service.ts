@@ -15,8 +15,12 @@ import {
 } from '@genfeedai/contracts/constants';
 import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import type { Prisma } from '@genfeedai/prisma';
+import type { BrandLimit } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable } from '@nestjs/common';
+
+/** What a request returns: how a brand performed or gets published, or content. */
+export type AssignedBrandsSurface = 'analytics' | 'content';
 
 export interface BrandAccessActor {
   userId: string;
@@ -25,6 +29,9 @@ export interface BrandAccessActor {
   apiKeyId?: string;
   scopes?: string[];
 }
+
+/** Members per query when a whole organization is listed, page after page. */
+const MEMBER_PAGE_SIZE = 500;
 
 @Traced()
 @Injectable()
@@ -119,20 +126,7 @@ export class BrandAccessService {
         }
       }
     }
-    const member = await tx.member.findFirst({
-      where: {
-        userId: actor.userId,
-        organizationId: actor.organizationId,
-        isActive: true,
-        isDeleted: false,
-        organization: { is: { isDeleted: false } },
-        role: { is: { isDeleted: false } },
-      },
-      select: {
-        role: { select: { key: true } },
-        brands: { where: base, select: { id: true } },
-      },
-    });
+    const member = await this.readMembership(actor, base, tx);
     const membershipRole = Object.values(MemberRole).find(
       (role) => role === member?.role?.key,
     );
@@ -178,7 +172,33 @@ export class BrandAccessService {
       // Membership decides here, not the role a key's scopes are capped to.
       distributionBrandIds:
         !isCloudDeployment() || isMembershipPrivileged ? keyBrandIds : brandIds,
+      hasNoAssignedBrand: !isMembershipPrivileged && member.brands.length === 0,
+      // A member uses characters and Library elements shared with their brands.
+      // A key limited to some brands sees those brands only.
+      reachesSharedCharacters: keyBrandIds === undefined,
     };
+  }
+
+  /** The live membership behind an actor, with the brands assigned to it. */
+  private readMembership(
+    actor: BrandAccessActor,
+    liveBrands: Prisma.BrandWhereInput,
+    tx: Prisma.TransactionClient,
+  ) {
+    return tx.member.findFirst({
+      where: {
+        userId: actor.userId,
+        organizationId: actor.organizationId,
+        isActive: true,
+        isDeleted: false,
+        organization: { is: { isDeleted: false } },
+        role: { is: { isDeleted: false } },
+      },
+      select: {
+        role: { select: { key: true } },
+        brands: { where: liveBrands, select: { id: true } },
+      },
+    });
   }
 
   /**
@@ -192,6 +212,76 @@ export class BrandAccessService {
     tx: Prisma.TransactionClient = this.prisma,
   ): Promise<string[] | undefined> {
     return (await this.resolve(actor, tx)).distributionBrandIds;
+  }
+
+  /**
+   * The members of an organization who do not see content of one of its brands:
+   * {@link assignedBrandLimit} for content, asked from the brand's side. So a
+   * member without any brand is left as they are; change both together.
+   */
+  async membersOutsideBrand(
+    organizationId: string,
+    brandId: string,
+  ): Promise<string[]> {
+    if (!isCloudDeployment()) return [];
+    const userIds: string[] = [];
+    let afterId = '';
+    for (;;) {
+      const members: { id: string; userId: string }[] =
+        await this.prisma.member.findMany({
+          where: {
+            id: { gt: afterId },
+            organizationId,
+            isActive: true,
+            isDeleted: false,
+            role: {
+              is: { key: { notIn: [MemberRole.OWNER, MemberRole.ADMIN] } },
+            },
+            brands: {
+              some: { organizationId, isDeleted: false },
+              none: { id: brandId },
+            },
+          },
+          orderBy: { id: 'asc' },
+          select: { id: true, userId: true },
+          take: MEMBER_PAGE_SIZE,
+        });
+      userIds.push(...members.map((member) => member.userId));
+      afterId = members[MEMBER_PAGE_SIZE - 1]?.id ?? '';
+      if (!afterId) return userIds;
+    }
+  }
+
+  /**
+   * The brands to hold an actor's request to, undefined for no limit. The one
+   * place that decides what somebody without a brand gets: analytics and
+   * publishing refuse them, content holds them only to their key's own limit. A
+   * member who has brands is refused with a key that shares none of them.
+   */
+  async assignedBrandLimit(
+    actor: BrandAccessActor,
+    surface: AssignedBrandsSurface,
+  ): Promise<BrandLimit | undefined> {
+    const {
+      distributionBrandIds,
+      hasNoAssignedBrand,
+      reachesSharedCharacters,
+    } = await this.resolve(actor);
+    if (!distributionBrandIds) {
+      return undefined;
+    }
+    if (distributionBrandIds.length > 0) {
+      return {
+        brandIds: distributionBrandIds,
+        ...(reachesSharedCharacters
+          ? { sharedCharactersIn: actor.organizationId }
+          : {}),
+      };
+    }
+    if (surface === 'content' && hasNoAssignedBrand) {
+      return undefined;
+    }
+    throw new ForbiddenException('No brand is assigned to you');
   }
 
   /** Refuses publishing to a brand outside {@link distributionBrandIds}. */
@@ -217,14 +307,15 @@ export class BrandAccessService {
     if (!actor.apiKeyId?.trim()) {
       throw new ForbiddenException('Brand access denied');
     }
-    const key = await tx.apiKey.findFirst({
-      where: {
-        id: actor.apiKeyId,
-        organizationId: actor.organizationId,
-        isRevoked: false,
-      },
-      select: { metadata: true },
-    });
+    const key =
+      (await tx.apiKey.findFirst({
+        where: {
+          id: actor.apiKeyId,
+          organizationId: actor.organizationId,
+          isRevoked: false,
+        },
+        select: { metadata: true },
+      })) ?? (await findActorApiKey(tx, actor));
     if (!key) {
       throw new ForbiddenException('Brand access denied');
     }

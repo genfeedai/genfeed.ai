@@ -13,6 +13,7 @@ import {
   runTransitionPatch,
   selectActiveRun,
 } from '@genfeedai/agent/stores/agent-chat.store.run';
+import { serializeAgentError } from '@genfeedai/agent/utils/format-agent-error.util';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -116,6 +117,25 @@ describe('restoreThreadFromSnapshot', () => {
     });
     expect(deps.markStreamLive).toHaveBeenCalledOnce();
     expect(deps.resetStreamState).not.toHaveBeenCalled();
+  });
+
+  it('keeps saying why a message was not sent when the thread reloads', async () => {
+    const unsent = serializeAgentError({
+      message: 'Offline',
+      source: 'unsent',
+    });
+    useAgentChatStore.setState({ error: unsent });
+    const deps = {
+      ...makeDeps(makeSnapshot(null)),
+      setError: useAgentChatStore.getState().setError,
+    };
+
+    await restoreThreadFromSnapshot('thread-1', deps as never);
+    expect(useAgentChatStore.getState().error).toBe(unsent);
+
+    useAgentChatStore.setState({ error: 'The previous run failed' });
+    await restoreThreadFromSnapshot('thread-1', deps as never);
+    expect(useAgentChatStore.getState().error).toBeNull();
   });
 
   it('does not revive a stream for a thread without an active run', async () => {

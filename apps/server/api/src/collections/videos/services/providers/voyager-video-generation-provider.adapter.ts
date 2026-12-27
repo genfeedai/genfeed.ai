@@ -44,7 +44,7 @@ export class VoyagerVideoGenerationProviderAdapter
   ): Promise<VideoGenerationProviderResult> {
     if (!params.apiKeyOverride)
       throw new BadRequestException(
-        'Voyager models run on your own Voyager API key. Add it under Connectors, API keys.',
+        'Voyager models run on your own Voyager API key. Add it under Settings, Integrations.',
       );
     const input: Record<string, unknown> = {
       ...params.promptParams,

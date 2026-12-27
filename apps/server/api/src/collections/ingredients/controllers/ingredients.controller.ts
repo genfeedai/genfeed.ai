@@ -16,11 +16,12 @@ import { patchIngredientWithStatusEdge } from '@api/collections/ingredients/util
 import {
   libraryBrandWhere,
   libraryCacheIdentity,
-  resolveAllBrandsFilter,
+  resolveLibraryBrand,
 } from '@api/collections/ingredients/utils/library-brand-scope.util';
 import { AssetAccessGuard } from '@api/guards/asset-access.guard';
 import { Cache } from '@api/helpers/decorators/cache/cache.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -77,6 +78,7 @@ import type { Request } from 'express';
 const INGREDIENTS_PATH_SUFFIX_PATTERN = /\/ingredients\/?$/;
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('ingredients')
 @UseGuards(RolesGuard)
 export class IngredientsController {
@@ -109,18 +111,10 @@ export class IngredientsController {
     tenant: ReturnType<typeof CollectionFilterUtil.resolveListOrganizationId>,
     user: User,
     request: Request,
-  ) {
-    if (tenant.isOrganizationOverride) {
-      return tenant.brandId;
-    }
+  ): Promise<string | Record<string, unknown> | undefined> {
     const isSuperAdmin = getIsSuperAdmin(user, request);
-    return query.allBrands && !query.brandId
-      ? resolveAllBrandsFilter(this.brandAccess, tenant, user, isSuperAdmin)
-      : CollectionFilterUtil.buildAuthorizedBrandFilter(
-          query.brandId,
-          user,
-          isSuperAdmin,
-        );
+    const { brandAccess } = this;
+    return resolveLibraryBrand(brandAccess, query, tenant, user, isSuperAdmin);
   }
 
   /**
@@ -261,7 +255,9 @@ export class IngredientsController {
       : await listIngredients();
     const evaluated =
       (await this.evaluationProjection?.attachToPage(data, {
-        brandId: tenant.isOrganizationOverride ? tenant.brandId : user.brandId,
+        brandId: tenant.isOrganizationOverride
+          ? tenant.brandId
+          : (query.brandId ?? user.brandId),
       })) ?? data;
     const reviewed =
       (await this.reviewState?.attachToPage(
@@ -383,7 +379,7 @@ export class IngredientsController {
     );
     // The computed `cdnUrl` already covers `s3Key`; resolving here adds the
     // `metadata.result` fallback for provider-hosted and external media.
-    const renderableIngredients = ingredients.map((ingredient) => {
+    const docs = ingredients.map((ingredient) => {
       const resolvedUrl = resolveIngredientMediaUrl(ingredient, cdnOrigin);
       // `findByIds` loads only `metadata.result` to resolve the URL; it is not
       // part of the batch response.
@@ -397,9 +393,7 @@ export class IngredientsController {
       };
     });
 
-    return serializeCollection(request, IngredientSerializer, {
-      docs: renderableIngredients,
-    });
+    return serializeCollection(request, IngredientSerializer, { docs });
   }
 
   @Patch(':ingredientId')

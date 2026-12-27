@@ -558,7 +558,7 @@ export class StripeService {
         allowed_payment_method_types: ['card'],
         success_url:
           successUrl ||
-          `${this.configService.get('GENFEEDAI_APP_URL')}${APP_ROUTES.SETTINGS.CREDITS}?credits=success&session_id={CHECKOUT_SESSION_ID}`,
+          `${this.configService.get('GENFEEDAI_APP_URL')}${APP_ROUTES.SETTINGS.CREDITS}&credits=success&session_id={CHECKOUT_SESSION_ID}`,
         tax_id_collection: {
           enabled: true,
         },

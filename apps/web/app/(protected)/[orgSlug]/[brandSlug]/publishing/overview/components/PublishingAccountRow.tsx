@@ -1,8 +1,8 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { Button } from '@ui/primitives/button';
 import Link from 'next/link';
 import AccountCell from '@/features/brands/components/integrations/AccountCell';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import type { PublishingAccountRowProps } from '@/features/posts/props/publishing-overview.props';
 
 export default function PublishingAccountRow({
@@ -14,7 +14,7 @@ export default function PublishingAccountRow({
   platform,
   reconnectLabel,
 }: PublishingAccountRowProps) {
-  const connectorsHref = useConnectorsModalHref();
+  const settingsModalHref = useSettingsModalHref();
   const connection = connections.find(
     (account) =>
       account.credentialId === credentialId && account.platform === platform,
@@ -43,7 +43,7 @@ export default function PublishingAccountRow({
           withWrapper={false}
           className="self-start shrink-0 sm:self-center"
         >
-          <Link href={connectorsHref('socials')}>
+          <Link href={settingsModalHref('brand/accounts')}>
             {reconnectLabel}
             <span className="sr-only">
               {' '}

@@ -4,11 +4,8 @@ import { useTrainingsContext } from '@contexts/models/trainings-context/training
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { isSelfHostedDeployment } from '@genfeedai/config/deployment';
 import { ButtonVariant, ModalEnum } from '@genfeedai/contracts';
-import {
-  APP_ROUTES,
-  MODEL_TRAINING_FEATURE_FLAG,
-} from '@genfeedai/contracts/constants';
-import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
+import { MODEL_TRAINING_FEATURE_FLAG } from '@genfeedai/contracts/constants';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { hasTrainingAccess } from '@genfeedai/pricing';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { openModal } from '@helpers/ui/modal/modal.helper';
@@ -19,7 +16,7 @@ import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Button } from '@ui/primitives/button';
 import { Cpu, Plus } from 'lucide-react';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { useCallback } from 'react';
@@ -37,8 +34,10 @@ const MODEL_TYPE_OPTIONS = [
 type ModelTypeValue = (typeof MODEL_TYPE_OPTIONS)[number]['value'];
 
 export default function ModelsLayoutContent({
+  activeType,
   children,
 }: {
+  activeType: ModelTypeValue;
   children: ReactNode;
 }) {
   const translate = useTranslations('pages.organizationSettings.modelsLayout');
@@ -47,9 +46,8 @@ export default function ModelsLayoutContent({
     'pages.settings.organizationCustomModels',
   );
   const translateFilters = useTranslations('pages.models');
-  const pathname = usePathname();
   const router = useRouter();
-  const { orgHref } = useOrgUrl();
+  const settingsModalHref = useSettingsModalHref();
   const { settings } = useBrand();
   const toolbar = useModelsToolbar();
   // New trainings are paused while trained models are fixed (#14049).
@@ -62,13 +60,6 @@ export default function ModelsLayoutContent({
     useTrainingsContext();
   const { refreshModels, isRefreshing: isRefreshingModels } =
     useModelsContext();
-
-  // The path names the view: /settings/models is the catalog, trainings and
-  // custom models are /settings/models/trainings and /settings/models/custom.
-  const activeSegment = pathname?.split('/').filter(Boolean).pop();
-  const activeType: ModelTypeValue =
-    MODEL_TYPE_OPTIONS.find((option) => option.value === activeSegment)
-      ?.value ?? 'all';
 
   const isTrainingsTab = activeType === 'trainings';
   const isCustomModelsTab = activeType === 'custom';
@@ -86,22 +77,20 @@ export default function ModelsLayoutContent({
 
   const handleTypeChange = useCallback(
     (value: string) => {
-      if (!MODEL_TYPE_OPTIONS.some((option) => option.value === value)) {
-        return;
-      }
-      if (value === activeType) {
+      const next = MODEL_TYPE_OPTIONS.find((option) => option.value === value);
+      if (!next || next.value === activeType) {
         return;
       }
       router.push(
-        orgHref(
-          value === 'all'
-            ? APP_ROUTES.SETTINGS.MODELS
-            : `${APP_ROUTES.SETTINGS.MODELS}/${value}`,
+        settingsModalHref(
+          next.value === 'all'
+            ? 'organization/models'
+            : `organization/models/${next.value}`,
         ),
         { scroll: false },
       );
     },
-    [activeType, orgHref, router],
+    [activeType, router, settingsModalHref],
   );
 
   const typeFacet: FilterMenuFacet = {

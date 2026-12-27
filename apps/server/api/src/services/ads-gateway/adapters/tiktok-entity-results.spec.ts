@@ -19,6 +19,7 @@ type Day = {
   campaign_id: string;
   clicks: number;
   conversion: number;
+  advertiser_id?: string;
   date: string;
   impressions: number;
   spend: number;
@@ -26,9 +27,13 @@ type Day = {
 
 const METRICS = ['clicks', 'conversion', 'impressions', 'spend'] as const;
 
-const ENTITY_IDS: Record<string, 'ad_id' | 'adgroup_id' | 'campaign_id'> = {
+const ENTITY_IDS: Record<
+  string,
+  'ad_id' | 'adgroup_id' | 'advertiser_id' | 'campaign_id'
+> = {
   AUCTION_AD: 'ad_id',
   AUCTION_ADGROUP: 'adgroup_id',
+  AUCTION_ADVERTISER: 'advertiser_id',
   AUCTION_CAMPAIGN: 'campaign_id',
   ad_ids: 'ad_id',
   adgroup_ids: 'adgroup_id',
@@ -41,6 +46,17 @@ function runReport(days: Day[], params: Query) {
   const filters = JSON.parse(
     String(params.filtering ?? '[]'),
   ) as ReportFilter[];
+  const isDaily = (JSON.parse(String(params.dimensions)) as string[]).includes(
+    'stat_time_day',
+  );
+  if (
+    isDaily &&
+    Date.parse(String(params.end_date)) -
+      Date.parse(String(params.start_date)) >=
+      30 * 24 * 60 * 60 * 1000
+  ) {
+    throw new Error('TikTok accepts at most 30 days');
+  }
   const totals = new Map<string, Day>();
 
   for (const day of days) {
@@ -49,20 +65,24 @@ function runReport(days: Day[], params: Query) {
       day.date <= String(params.end_date) &&
       filters.every((filter) =>
         (JSON.parse(filter.filter_value) as string[]).includes(
-          day[ENTITY_IDS[filter.field_name]],
+          String(day[ENTITY_IDS[filter.field_name]]),
         ),
       );
     if (!isWanted) continue;
 
-    const total = totals.get(day[entity]);
-    if (!total) totals.set(day[entity], { ...day });
+    const key = isDaily ? `${day[entity]} ${day.date}` : String(day[entity]);
+    const total = totals.get(key);
+    if (!total) totals.set(key, { ...day });
     else for (const metric of METRICS) total[metric] += day[metric];
   }
 
   const size = Number(params.page_size);
   const page = Number(params.page);
-  const rows = [...totals].map(([id, total]) => ({
-    dimensions: { [entity]: id },
+  const rows = [...totals.values()].map((total) => ({
+    dimensions: {
+      [entity]: total[entity],
+      ...(isDaily && { stat_time_day: `${total.date} 00:00:00` }),
+    },
     metrics: Object.fromEntries(
       METRICS.map((metric) => [metric, String(total[metric])]),
     ),
@@ -130,6 +150,7 @@ describe('TikTok Ads results per entity', () => {
   const day = (fields: Partial<Day>): Day => ({
     ad_id: '100',
     adgroup_id: '10',
+    advertiser_id: '7000',
     campaign_id: '1',
     clicks: 10,
     conversion: 0,
@@ -188,6 +209,42 @@ describe('TikTok Ads results per entity', () => {
     const results = await list({ level: 'ad', parentId: '10', timeRange });
 
     expect(results.map((row) => row.entityId)).toEqual(['100']);
+  });
+
+  it('reads every ad of the account, whatever its ad group', async () => {
+    days = [day({}), day({ ad_id: '200', adgroup_id: '20' })];
+
+    const results = await list({ level: 'ad', timeRange });
+
+    expect(results.map((row) => row.entityId)).toEqual(['100', '200']);
+  });
+
+  it('adds the account up by day over a range longer than one daily report', async () => {
+    days = [
+      day({ date: '2026-03-07', spend: 9 }),
+      day({ date: '2026-01-10' }),
+      day({ campaign_id: '2', date: '2026-01-10' }),
+      day({ clicks: 0, date: '2026-01-11', impressions: 0, spend: 0 }),
+    ];
+
+    const [results] = await Promise.all([
+      adapter.listDailyResults(ctx, {
+        timeRange: { since: '2026-01-01', until: '2026-03-07' },
+      }),
+      vi.runAllTimersAsync(),
+    ]);
+
+    expect(
+      results.map(({ dateStart, dateStop, impressions, spend }) => [
+        dateStart,
+        dateStop,
+        impressions,
+        spend,
+      ]),
+    ).toEqual([
+      ['2026-01-10', '2026-01-10', 2000, 10],
+      ['2026-03-07', '2026-03-07', 1000, 9],
+    ]);
   });
 
   it('gives one result per campaign for a range longer than one report allows', async () => {

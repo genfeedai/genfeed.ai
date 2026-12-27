@@ -1,8 +1,9 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { ISetting } from '@genfeedai/contracts/interfaces';
 import type { Page, Route } from '@playwright/test';
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
-import { SettingsPage } from '../../pages/settings.page';
+import { brandPath } from '../../utils/app-chrome';
 
 /**
  * E2E Tests for the one-time browser-language suggestion
@@ -11,6 +12,7 @@ import { SettingsPage } from '../../pages/settings.page';
  * has never picked a language, is offered the app in that language once. The
  * notice is written in the language it offers. All API calls are mocked.
  */
+const HOME = brandPath(APP_ROUTES.WORKSPACE.OVERVIEW);
 const ME_SETTINGS_PATTERN = '**/api.genfeed.ai/v1/users/me/settings*';
 
 async function mockMeSettingsPatch(page: Page): Promise<Partial<ISetting>[]> {
@@ -54,10 +56,9 @@ test.describe('Browser language suggestion', () => {
     test('offers French, and saves it when accepted', async ({
       authenticatedPage,
     }) => {
-      const settingsPage = new SettingsPage(authenticatedPage);
       const patches = await mockMeSettingsPatch(authenticatedPage);
 
-      await settingsPage.goto();
+      await authenticatedPage.goto(HOME);
 
       await expect(
         authenticatedPage.getByText('Genfeed est disponible en français'),
@@ -76,10 +77,9 @@ test.describe('Browser language suggestion', () => {
     test('does not come back after "not now"', async ({
       authenticatedPage,
     }) => {
-      const settingsPage = new SettingsPage(authenticatedPage);
       const patches = await mockMeSettingsPatch(authenticatedPage);
 
-      await settingsPage.goto();
+      await authenticatedPage.goto(HOME);
       await authenticatedPage
         .getByRole('button', { name: 'Pas maintenant' })
         .click();
@@ -89,7 +89,7 @@ test.describe('Browser language suggestion', () => {
 
       await authenticatedPage.reload();
 
-      await expect(settingsPage.profileSection).toBeVisible();
+      await expect(authenticatedPage.getByTestId('app-sidebar')).toBeVisible();
       await expect(
         authenticatedPage.getByText('Genfeed est disponible en français'),
       ).toHaveCount(0);
@@ -105,11 +105,10 @@ test.describe('Browser language suggestion', () => {
         credits: 1000,
         plan: 'pro',
       });
-      const settingsPage = new SettingsPage(authenticatedPage);
 
-      await settingsPage.goto();
+      await authenticatedPage.goto(HOME);
 
-      await expect(settingsPage.profileSection).toBeVisible();
+      await expect(authenticatedPage.getByTestId('app-sidebar')).toBeVisible();
       await expect(
         authenticatedPage.getByText(/Genfeed (est disponible|gibt es|también)/),
       ).toHaveCount(0);

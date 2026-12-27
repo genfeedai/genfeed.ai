@@ -34,7 +34,7 @@ vi.mock(
   () => ({ clearClientProtectedBootstrapCache: boundary.clearCache }),
 );
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/genfeed/~/settings/general',
+  usePathname: () => '/genfeed/~/library/assets',
   useRouter: () => ({ replace: boundary.replace }),
 }));
 vi.mock('@services/core/logger.service', () => ({
@@ -185,16 +185,17 @@ describe('OrganizationIdentityCard', () => {
     expect(boundary.replace).not.toHaveBeenCalled();
   });
 
-  it('navigates to the saved handle on the same settings surface', async () => {
+  it('moves to the saved handle on the same page, with Settings still open', async () => {
     boundary.patch.mockResolvedValue({
       label: 'Genfeed.ai',
       slug: 'new-handle',
     });
+    window.history.replaceState({}, '', '?settings=organization%2Fgeneral');
     render(<OrganizationIdentityCard organizationId="org-1" />);
     commitEdit('Edit organization handle', '@New-Handle');
     await waitFor(() =>
       expect(boundary.replace).toHaveBeenCalledWith(
-        '/new-handle/~/settings/general',
+        '/new-handle/~/library/assets?settings=organization%2Fgeneral',
       ),
     );
     expect(boundary.patch).toHaveBeenCalledWith('org-1', {

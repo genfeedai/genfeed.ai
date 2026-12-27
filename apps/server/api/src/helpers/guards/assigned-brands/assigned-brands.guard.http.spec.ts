@@ -15,7 +15,10 @@ import { BrandLimitInterceptor } from '@api/helpers/interceptors/brand-limit/bra
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
-import { getBrandLimit } from '@libs/prisma/brand-limit.context';
+import {
+  getBrandLimit,
+  getFullBrandLimit,
+} from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   type CanActivate,
@@ -40,8 +43,12 @@ const BRAND_1 = 'clh1111111111111111111111';
 const BRAND_2 = 'clh2222222222222222222222';
 const BRAND_3 = 'clh3333333333333333333333';
 const ALL_BRANDS = [BRAND_1, BRAND_2, BRAND_3];
+/** A file of brand 3, attached to a character shared with every brand. */
+const SHARED_PICTURE = 'clh4444444444444444444444';
 
 const membership = { brandIds: [] as string[], role: MemberRole.USER };
+/** The brands the calling API key is limited to; undefined for a browser. */
+const apiKey = { brandIds: undefined as string[] | undefined };
 
 class HeaderAuthGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
@@ -53,6 +60,12 @@ class HeaderAuthGuard implements CanActivate {
       isSuperAdmin: req.headers['x-super-admin'] === 'true',
       organizationId: 'org-1',
       userId: 'user-1',
+      ...(apiKey.brandIds && {
+        allowedBrandIds: apiKey.brandIds,
+        apiKeyId: 'key-1',
+        brandId: apiKey.brandIds[0],
+        isApiKey: true,
+      }),
     };
     return true;
   }
@@ -94,6 +107,22 @@ class RowsController {
     return seen(req);
   }
 
+  @AssignedBrandsOnly('content')
+  @Get('library')
+  library(@Req() req: SeenRequest) {
+    return seen(req);
+  }
+
+  @AssignedBrandsOnly('content')
+  @Post('library')
+  make() {
+    const limit = getFullBrandLimit();
+    return {
+      limit: limit?.brandIds,
+      sharedCharactersIn: limit?.sharedCharactersIn,
+    };
+  }
+
   @Get('content')
   content(@Req() req: SeenRequest) {
     return seen(req);
@@ -107,11 +136,28 @@ describe('assigned brands over HTTP', () => {
   beforeAll(async () => {
     const prisma = asPrismaService({
       brand: { findFirst: async () => null },
-      ingredient: { findFirst: async () => null },
+      ingredient: {
+        findFirst: async ({
+          where,
+        }: {
+          where: { id: { in: string[] }; NOT?: unknown };
+        }) =>
+          where.id.in.includes(SHARED_PICTURE) && !where.NOT
+            ? { id: SHARED_PICTURE }
+            : null,
+      },
       member: {
         findFirst: async () => ({
           brands: membership.brandIds.map((id) => ({ id })),
           role: { key: membership.role },
+        }),
+      },
+      organization: {
+        findFirst: async () => ({
+          apiKeys: [
+            { metadata: { allowedBrandIds: apiKey.brandIds }, scopes: [] },
+          ],
+          id: 'org-1',
         }),
       },
       post: { findFirst: async () => null },
@@ -148,6 +194,7 @@ describe('assigned brands over HTTP', () => {
 
   beforeEach(() => {
     runtime.cloud = true;
+    apiKey.brandIds = undefined;
     store.clear();
   });
 
@@ -188,6 +235,26 @@ describe('assigned brands over HTTP', () => {
         .get('/costs')
         .expect(200);
       expect(costs.body.rows).toEqual(brandIds);
+    });
+
+    it('hosted: is held to assigned brands on content', async () => {
+      membership.brandIds = [BRAND_1];
+
+      const response = await request(app.getHttpServer())
+        .get('/library')
+        .expect(200);
+
+      expect(response.body.rows).toEqual([BRAND_1]);
+    });
+
+    it('hosted: keeps content as it is without an assignment', async () => {
+      membership.brandIds = [];
+
+      const response = await request(app.getHttpServer())
+        .get('/library')
+        .expect(200);
+
+      expect(response.body.rows).toEqual(ALL_BRANDS);
     });
 
     it('hosted: has no brand without an assignment', async () => {
@@ -263,7 +330,87 @@ describe('assigned brands over HTTP', () => {
     expect(response.body.rows).toEqual(ALL_BRANDS);
   });
 
-  it('leaves unmarked routes, such as content, unchanged', async () => {
+  describe('a picture of a shared character in a request', () => {
+    const make = () =>
+      request(app.getHttpServer())
+        .post('/library')
+        .send({ references: [SHARED_PICTURE] });
+
+    beforeEach(() => {
+      membership.role = MemberRole.CREATOR;
+      membership.brandIds = [BRAND_1];
+    });
+
+    it('is something a member can make things from, not open or change', async () => {
+      expect((await make().expect(201)).body).toEqual({
+        limit: [BRAND_1],
+        sharedCharactersIn: 'org-1',
+      });
+      await request(app.getHttpServer())
+        .get(`/library?id=${SHARED_PICTURE}`)
+        .expect(404);
+    });
+
+    it('stays closed to a brand-limited API key', async () => {
+      apiKey.brandIds = [BRAND_1];
+
+      await make().expect(404);
+      const other = await request(app.getHttpServer())
+        .post('/library')
+        .expect(201);
+      expect(other.body).toEqual({ limit: [BRAND_1] });
+    });
+  });
+
+  describe('a brand-limited API key on content', () => {
+    const library = () => request(app.getHttpServer()).get('/library');
+
+    beforeEach(() => {
+      membership.role = MemberRole.CREATOR;
+    });
+
+    it('stays limited when its member has no brand', async () => {
+      membership.brandIds = [];
+      apiKey.brandIds = [BRAND_2];
+
+      const response = await library().expect(200);
+
+      expect(response.body).toEqual({
+        contextBrandId: BRAND_3,
+        defaultBrandId: BRAND_2,
+        rows: [BRAND_2],
+      });
+    });
+
+    it('sees only the brands its member has too', async () => {
+      membership.brandIds = [BRAND_1];
+      apiKey.brandIds = [BRAND_1, BRAND_2];
+
+      const response = await library().expect(200);
+
+      expect(response.body.rows).toEqual([BRAND_1]);
+      await library().query({ brandId: BRAND_2 }).expect(404);
+    });
+
+    it('is refused when its member has none of its brands', async () => {
+      membership.brandIds = [BRAND_1];
+      apiKey.brandIds = [BRAND_2];
+
+      await library().expect(403);
+    });
+
+    it('keeps its own limit for an owner', async () => {
+      membership.role = MemberRole.OWNER;
+      membership.brandIds = [];
+      apiKey.brandIds = [BRAND_2];
+
+      const response = await library().expect(200);
+
+      expect(response.body.rows).toEqual([BRAND_2]);
+    });
+  });
+
+  it('leaves unmarked routes unchanged', async () => {
     membership.role = MemberRole.CREATOR;
     membership.brandIds = [BRAND_1];
 

@@ -6,7 +6,7 @@ const DESTINATIONS = [
   { anchor: 'language', label: 'Language' },
 ];
 
-const HOSTS = ['/settings/help', '/admin/overview'];
+const HOSTS = ['/test-org/~/workspace/overview', '/admin/overview'];
 
 test.describe('Settings command navigation', () => {
   for (const host of HOSTS) {
@@ -31,7 +31,7 @@ test.describe('Settings command navigation', () => {
           .click();
 
         await expect(page).toHaveURL(
-          new RegExp(`/settings/personal#${anchor}$`),
+          new RegExp(`[?&]settings=personal%2Fpersonal#${anchor}$`),
         );
         await expect(search).toBeHidden();
         await expect(page.locator(`#${anchor}`)).toBeInViewport({ ratio: 1 });

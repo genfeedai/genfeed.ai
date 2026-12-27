@@ -1,8 +1,8 @@
 import { expect, test } from '../../fixtures/auth.fixture';
 
 const USAGE_ROUTES = [
-  '/test-org/~/settings/usage',
-  '/test-org/brand-1/settings/usage',
+  '/test-org/~/agent?settings=organization%2Fusage',
+  '/test-org/brand-1/agent?settings=brand%2Fusage',
 ];
 
 test.describe('Usage with the default API fixtures', () => {
@@ -22,12 +22,8 @@ test.describe('Usage with the default API fixtures', () => {
       expect((await summaryResponse).ok()).toBe(true);
 
       await expect(
-        authenticatedPage.getByRole('heading', {
-          name: 'Usage',
-          exact: true,
-          level: 1,
-        }),
-      ).toBeVisible();
+        authenticatedPage.getByTestId('settings-modal-title'),
+      ).toHaveText('Usage');
       // Usage is a share of the period, never a credit total.
       await expect(authenticatedPage.getByText(/\bGEN\b/)).toHaveCount(0);
       await expect(

@@ -1,15 +1,18 @@
 'use client';
 
-import type { UnifiedInsights } from '@genfeedai/contracts/interfaces';
+import {
+  AdsPlatform,
+  type UnifiedInsights,
+} from '@genfeedai/contracts/interfaces';
 import { formatFullNumber } from '@genfeedai/helpers/formatting/format/format.helper';
 import type { TableColumn } from '@props/ui/display/table.props';
 import AppTable from '@ui/display/table/Table';
 import { Badge } from '@ui/primitives/badge';
 import { Skeleton } from '@ui/primitives/skeleton';
 import { Megaphone } from 'lucide-react';
-import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
 import AdsBudget from '@/features/ads/AdsBudget';
+import AdsEntityName from '@/features/ads/AdsEntityName';
 import AdsEntitySummary from '@/features/ads/AdsEntitySummary';
 import {
   formatAdMoney,
@@ -44,7 +47,14 @@ export default function AdsEntityTable({
   const locale = useLocale();
 
   function resultColumn(
-    key: 'spend' | 'impressions' | 'clicks' | 'ctr' | 'conversions' | 'roas',
+    key:
+      | 'spend'
+      | 'impressions'
+      | 'reach'
+      | 'clicks'
+      | 'ctr'
+      | 'conversions'
+      | 'roas',
     format: (value: number) => string,
   ): TableColumn<AdsEntityRow> {
     const read = (insights: UnifiedInsights | undefined) => insights?.[key];
@@ -66,24 +76,7 @@ export default function AdsEntityTable({
       className: 'min-w-48',
       header: translate('columns.name'),
       key: 'name',
-      render: ({ creative, name }) => {
-        const thumbnail = creative?.thumbnailUrl ?? creative?.imageUrl;
-        return thumbnail ? (
-          <span className="flex items-center gap-3">
-            <Image
-              alt=""
-              className="size-10 shrink-0 rounded object-cover"
-              height={40}
-              src={thumbnail}
-              unoptimized
-              width={40}
-            />
-            {name}
-          </span>
-        ) : (
-          name
-        );
-      },
+      render: (row) => <AdsEntityName row={row} />,
       sortValue: (row) => row.name,
     },
     {
@@ -110,11 +103,14 @@ export default function AdsEntityTable({
     resultColumn('spend', (value) =>
       formatAdMoney(value, account.currency, locale),
     ),
+    resultColumn('conversions', formatFullNumber),
+    resultColumn('roas', (value) => formatAdRoas(value, locale)),
     resultColumn('impressions', formatFullNumber),
     resultColumn('clicks', formatFullNumber),
     resultColumn('ctr', (value) => formatAdRate(value, locale)),
-    resultColumn('conversions', formatFullNumber),
-    resultColumn('roas', (value) => formatAdRoas(value, locale)),
+    ...(account.platform === AdsPlatform.META
+      ? [resultColumn('reach', formatFullNumber)]
+      : []),
   ];
 
   return (

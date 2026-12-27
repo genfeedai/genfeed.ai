@@ -1,12 +1,10 @@
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { SettingsPage } from '../../pages/settings.page';
 
 /**
- * E2E Tests for the organization Credits route (the shipped billing surface).
+ * E2E Tests for the organization Credits page (the shipped billing surface).
  *
- * `/settings/billing` is retired. Credits live at SETTINGS.CREDITS under the
- * org settings shell. The e2e app is built in community mode, where credit
+ * Credits opens in the Settings window. The e2e app is built in community mode, where credit
  * reads are gated behind `hasOrganizationBillingHint()`, so the page renders
  * without a wallet balance. Balance, low-credit, cycle and retry states are
  * covered by the Credits page unit tests (`credits/content.test.tsx`) and, on the
@@ -28,15 +26,9 @@ test.describe('Billing Settings', () => {
     await settingsPage.goToBilling();
 
     await expect(authenticatedPage).toHaveURL(
-      new RegExp(`${APP_ROUTES.SETTINGS.CREDITS}`),
+      /[?&]settings=organization%2Fcredits(?:&|$)/,
     );
-    await expect(
-      authenticatedPage.getByTestId('page-header').getByRole('heading', {
-        exact: true,
-        level: 1,
-        name: 'Credits',
-      }),
-    ).toBeVisible();
+    await expect(settingsPage.title).toHaveText('Credits');
     // Community builds never read a wallet balance.
     expect(creditReads).toEqual([]);
   });
@@ -50,7 +42,7 @@ test.describe('Billing Settings', () => {
     await settingsPage.goToBilling();
 
     await expect(authenticatedPage).toHaveURL(
-      new RegExp(`${APP_ROUTES.SETTINGS.CREDITS}`),
+      /[?&]settings=organization%2Fcredits(?:&|$)/,
     );
   });
 });

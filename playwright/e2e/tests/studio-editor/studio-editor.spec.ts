@@ -356,25 +356,25 @@ test.describe('Studio Editor', () => {
     });
   });
 
-  test.describe('Studio Editor Navigation', () => {
-    test('should reach Apps from the Modules settings', async ({
+  test.describe('Organization apps', () => {
+    test.use({ memberRole: 'admin' });
+
+    test('should reach My apps from the retired Modules address', async ({
       authenticatedPage,
     }) => {
-      await assertRouteRenders(
-        authenticatedPage,
-        orgPath(APP_ROUTES.SETTINGS.MODULES),
-      );
+      await assertRouteRenders(authenticatedPage, orgPath('/settings/modules'));
+      await expect(authenticatedPage).toHaveURL(/\/~\/apps\/organization$/);
 
       // Studio tools are separate apps (#5502): members install and pin them
-      // on the Apps page.
-      await authenticatedPage
-        .getByRole('link', { name: 'Manage apps' })
-        .click();
+      // on their own tab.
+      await authenticatedPage.getByRole('link', { name: 'My apps' }).click();
 
-      await expect(authenticatedPage).toHaveURL(/\/apps(?:[/?#]|$)/);
+      await expect(authenticatedPage).toHaveURL(/\/~\/apps$/);
       await expectNoErrorOverlay(authenticatedPage);
     });
+  });
 
+  test.describe('Studio Editor Navigation', () => {
     test('should open a project from its row in the list', async ({
       authenticatedPage,
     }) => {

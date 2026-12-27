@@ -5,10 +5,10 @@ import {
 import { mockActiveSubscription } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
 import { SettingsPage } from '../../pages/settings.page';
-import { orgPath } from '../../utils/app-chrome';
+import { brandPath, orgPath } from '../../utils/app-chrome';
 
 /**
- * Settings opens as a modal over the page, like Connectors: a titled bar, a
+ * Settings opens as a modal over the page: a titled bar, a
  * menu with the scope's name, a search field and its pages, and the open page
  * named in the page title. One gear opens one scope: the organization's gear
  * its organization pages, the avatar menu the account pages. The modal never
@@ -150,5 +150,24 @@ test.describe('Settings modal', () => {
         .getByTestId('settings-modal')
         .getByTestId('scope-switcher-trigger'),
     ).toHaveCount(0);
+  });
+
+  test('keeps the brand Agent settings sections inside the window', async ({
+    authenticatedPage,
+  }) => {
+    await new SettingsPage(authenticatedPage).open(
+      `${brandPath(APP_ROUTES.WORKSPACE.OVERVIEW)}?${SETTINGS_MODAL_PARAM}=brand%2Fagent`,
+    );
+    const page = authenticatedPage.getByTestId('settings-modal-page');
+    await page.getByRole('link', { name: 'Context', exact: true }).click();
+
+    await expect(authenticatedPage).toHaveURL(
+      /workspace\/overview\?.*settings=brand%2Fagent%2Fcontext/,
+    );
+    await expect(authenticatedPage.getByTestId('settings-modal')).toBeVisible();
+
+    await authenticatedPage.goBack();
+    await expect(authenticatedPage).toHaveURL(/settings=brand%2Fagent$/);
+    await expect(authenticatedPage.getByTestId('settings-modal')).toBeVisible();
   });
 });

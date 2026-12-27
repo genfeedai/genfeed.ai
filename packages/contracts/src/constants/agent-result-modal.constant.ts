@@ -1,4 +1,3 @@
-import { CONNECTORS_MODAL_PARAM } from './connectors-modal.constant';
 import { SETTINGS_MODAL_PARAM } from './settings-modal.constant';
 import { WORKFLOW_CANVAS_MODAL_PARAM } from './workflow-canvas-modal.constant';
 
@@ -54,7 +53,6 @@ export function buildAgentResultModalHref(
 ): string {
   const params = new URLSearchParams(searchString);
   if (target) {
-    params.delete(CONNECTORS_MODAL_PARAM);
     params.delete(SETTINGS_MODAL_PARAM);
     params.delete(WORKFLOW_CANVAS_MODAL_PARAM);
     params.set(AGENT_RESULT_MODAL_PARAM, `${target.kind}:${target.id}`);

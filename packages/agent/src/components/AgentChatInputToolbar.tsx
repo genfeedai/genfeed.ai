@@ -155,11 +155,9 @@ function AgentChatInputToolbarInner({
 
   return (
     <PromptBarToolbar
-      leading={isAgentControlsHidden ? null : modelChoices}
       reference={
         isAgentControlsHidden ? null : (
           <PromptBarReferenceControls
-            isChip
             isAttachmentDisabled={disabled}
             isLibraryDisabled={disabled || !hasEditor}
             onAddFiles={onAddFiles}
@@ -169,25 +167,28 @@ function AgentChatInputToolbarInner({
         )
       }
       trailing={
-        <PromptBarSubmitSlot
-          isDisabled={disabled}
-          isEmpty={isEmptyComposer && !pendingInputAction}
-          isListening={isListening}
-          isTranscribing={isTranscribing}
-          isVoiceAvailable={canUseVoiceInput}
-          onStartListening={onStartListening}
-          onStop={
-            onStop
-              ? () => {
-                  void onStop();
-                }
-              : undefined
-          }
-          onStopListening={onStopListening}
-          send={send}
-          showStop={showStop}
-          stopLabel="Stop agent"
-        />
+        <>
+          {isAgentControlsHidden || pendingInputAction ? null : modelChoices}
+          <PromptBarSubmitSlot
+            isDisabled={disabled}
+            isEmpty={isEmptyComposer && !pendingInputAction}
+            isListening={isListening}
+            isTranscribing={isTranscribing}
+            isVoiceAvailable={canUseVoiceInput}
+            onStartListening={onStartListening}
+            onStop={
+              onStop
+                ? () => {
+                    void onStop();
+                  }
+                : undefined
+            }
+            onStopListening={onStopListening}
+            send={send}
+            showStop={showStop}
+            stopLabel="Stop agent"
+          />
+        </>
       }
     />
   );

@@ -33,6 +33,7 @@ import {
 } from '@genfeedai/agent/stores/agent-chat-acp-output.slice';
 import type { AgentPageContextState } from '@genfeedai/agent/utils/agent-page-context.util';
 import { resolveStatusPushPatch } from '@genfeedai/agent/utils/agent-thread-run-summary.util';
+import { isAgentErrorWithoutRun } from '@genfeedai/agent/utils/format-agent-error.util';
 import { isMutationApprovalReplacement } from '@genfeedai/agent/utils/is-mutation-approval-replacement.util';
 import {
   deriveLatestProposedPlan,
@@ -1171,7 +1172,7 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
       set((state) => ({
         error,
         // Credit/limit failures should not leave the composer stuck on Stop.
-        ...(error
+        ...(error && !isAgentErrorWithoutRun(error)
           ? runTransitionPatch(state, state.activeThreadId, { type: 'error' })
           : {}),
       })),

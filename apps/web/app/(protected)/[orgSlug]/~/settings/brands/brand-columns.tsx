@@ -1,4 +1,5 @@
 import type { IBrandWithStats } from '@genfeedai/contracts/interfaces';
+import { isAdsOnlyConnection } from '@genfeedai/helpers/oauth/ads-only-connection.helper';
 import {
   formatCompactNumberIntl,
   formatPercentageSimple,
@@ -60,10 +61,12 @@ export function buildBrandColumns({
       render: (brand: Brand) => (
         <ConnectedAccountStack
           emptyLabel={translateText('none')}
-          items={(brand.credentials ?? []).map((credential) => ({
-            ...toConnectedAccount(credential),
-            id: credential.id,
-          }))}
+          items={(brand.credentials ?? [])
+            .filter((credential) => !isAdsOnlyConnection(credential))
+            .map((credential) => ({
+              ...toConnectedAccount(credential),
+              id: credential.id,
+            }))}
         />
       ),
     },

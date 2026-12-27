@@ -8,7 +8,7 @@ import {
 } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { CreativeAppAgentContext } from '@genfeedai/contracts/interfaces';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import Card from '@ui/card/Card';
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
 import Container from '@ui/layout/container/Container';
@@ -130,7 +130,7 @@ function ClipperProjectWorkspace({ projectId }: { projectId: string }) {
 
 function ClipperProjectDetail(props: ReturnType<typeof useStudioClipperPage>) {
   const t = useTranslations('pages.studioClipper');
-  const { orgHref } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   if (props.isHydrating || !props.project)
     return <ClipperProjectControls {...props} />;
   return (
@@ -151,7 +151,7 @@ function ClipperProjectDetail(props: ReturnType<typeof useStudioClipperPage>) {
           <p className="text-sm text-muted-foreground">
             {t('avatarDefaultsHint')}{' '}
             <Link
-              href={orgHref(APP_ROUTES.SETTINGS.GENERAL)}
+              href={settingsHref(APP_ROUTES.SETTINGS.GENERAL)}
               className="underline"
             >
               {t('configureAvatarDefaults')}

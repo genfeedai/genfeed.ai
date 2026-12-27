@@ -137,7 +137,7 @@ describe('OrganizationPublishingCapsCard', () => {
     ).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: 'Choose a plan' })).toHaveAttribute(
       'href',
-      '/acme/settings/subscription',
+      expect.stringContaining('settings=organization%2Fsubscription'),
     );
   });
 

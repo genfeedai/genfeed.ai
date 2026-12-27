@@ -18,6 +18,7 @@ vi.mock('@libs/utils/caller/caller.util', () => ({
 
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { AdsGatewayController } from '@api/services/ads-gateway/ads-gateway.controller';
 import { AdsGatewayService } from '@api/services/ads-gateway/ads-gateway.service';
@@ -33,7 +34,7 @@ import {
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, NotImplementedException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 const FIXED_NOW = new Date('2026-08-19T12:00:00.000Z');
@@ -60,6 +61,9 @@ describe('AdsGatewayController', () => {
     getTopPerformers: ReturnType<typeof vi.fn>;
     listAdSets: ReturnType<typeof vi.fn>;
     listAds: ReturnType<typeof vi.fn>;
+    listAdsByIds: ReturnType<typeof vi.fn>;
+    listDailyResults?: ReturnType<typeof vi.fn>;
+    listEntityResults: ReturnType<typeof vi.fn>;
     listCampaigns: ReturnType<typeof vi.fn>;
     updateCampaign: ReturnType<typeof vi.fn>;
   };
@@ -67,7 +71,8 @@ describe('AdsGatewayController', () => {
   it.each([
     ['campaign', ''],
     ['campaign', '1'],
-    ['ad', undefined],
+    ['adset', undefined],
+    ['ad', ''],
     ['adset', ' '],
     ['account', undefined],
   ])('rejects invalid results scope %s / %s', async (level, parentId) => {
@@ -104,6 +109,9 @@ describe('AdsGatewayController', () => {
       getTopPerformers: vi.fn(),
       listAdSets: vi.fn(),
       listAds: vi.fn(),
+      listAdsByIds: vi.fn(),
+      listDailyResults: vi.fn(),
+      listEntityResults: vi.fn(),
       listCampaigns: vi.fn(),
       updateCampaign: vi.fn(),
     };
@@ -144,6 +152,98 @@ describe('AdsGatewayController', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('reads the results of every ad in the account without a parent', async () => {
+    mockAdapter.listEntityResults.mockResolvedValue(['ad result']);
+
+    await expect(
+      controller.listEntityResults(
+        mockUser,
+        'meta',
+        validCredentialId,
+        validAdAccountId,
+        'ad',
+        undefined,
+        'last_7d',
+      ),
+    ).resolves.toEqual(['ad result']);
+    expect(mockAdapter.listEntityResults).toHaveBeenCalledWith(
+      expect.objectContaining({ adAccountId: validAdAccountId }),
+      {
+        level: 'ad',
+        parentId: undefined,
+        timeRange: { since: '2026-08-12', until: '2026-08-18' },
+      },
+    );
+  });
+
+  it('reads each ad named by id once', async () => {
+    mockAdapter.listAdsByIds.mockImplementation(
+      async (_ctx: AdsAdapterContext, ids: string[]) => ids,
+    );
+
+    await expect(
+      controller.listAds(
+        mockUser,
+        'meta',
+        validCredentialId,
+        validAdAccountId,
+        undefined,
+        undefined,
+        '1,2abc,1',
+      ),
+    ).resolves.toEqual(['1', '2abc']);
+  });
+
+  it.each([
+    ['no ids', '', undefined],
+    ['an empty id', '1,,2', undefined],
+    ['a query fragment', '1) OR (1=1', undefined],
+    [
+      'too many ids',
+      Array.from({ length: 51 }, (_, id) => id).join(','),
+      undefined,
+    ],
+    ['ids together with an ad set', '1', 'adset-1'],
+  ])('refuses %s before reading a login', async (_case, adIds, adSetId) => {
+    await expect(
+      controller.listAds(
+        mockUser,
+        'meta',
+        validCredentialId,
+        validAdAccountId,
+        adSetId,
+        undefined,
+        adIds,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(credentialsService.findOne).not.toHaveBeenCalled();
+  });
+
+  it('says that a platform cannot report by day before reading a login', async () => {
+    mockAdapter.listDailyResults = undefined;
+
+    await expect(
+      controller.listDailyResults(
+        mockUser,
+        'x',
+        validCredentialId,
+        validAdAccountId,
+      ),
+    ).rejects.toBeInstanceOf(NotImplementedException);
+    expect(credentialsService.findOne).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a login', '', 'act_1', undefined],
+    ['an account', testId('credential'), ' ', undefined],
+    ['a known range', testId('credential'), 'act_1', 'last_quarter'],
+  ])('needs %s for results by day', async (_case, login, account, preset) => {
+    await expect(
+      controller.listDailyResults(mockUser, 'meta', login, account, preset),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(credentialsService.findOne).not.toHaveBeenCalled();
   });
 
   it('should be defined', () => {
@@ -212,15 +312,15 @@ describe('AdsGatewayController', () => {
       },
     );
 
-    it('should throw UnauthorizedException when credential not found', async () => {
+    it('should throw NotFoundException when credential not found', async () => {
       credentialsService.findOne.mockResolvedValue(null);
 
       await expect(
         controller.getAdAccounts(mockUser, 'meta', validCredentialId),
-      ).rejects.toThrow(UnauthorizedException);
+      ).rejects.toThrow(NotFoundException);
     });
 
-    it('should throw UnauthorizedException when credential has no accessToken', async () => {
+    it('should throw NotFoundException when credential has no accessToken', async () => {
       credentialsService.findOne.mockResolvedValue({ accessToken: null });
 
       await expect(
@@ -230,7 +330,7 @@ describe('AdsGatewayController', () => {
           validCredentialId,
           validAdAccountId,
         ),
-      ).rejects.toThrow(UnauthorizedException);
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('decrypts the stored access token before passing it to the adapter', async () => {
@@ -270,7 +370,7 @@ describe('AdsGatewayController', () => {
 
       await expect(
         controller.getAdAccounts(mockUser, 'x', validCredentialId),
-      ).rejects.toThrow(UnauthorizedException);
+      ).rejects.toThrow(NotFoundException);
       expect(mockAdapter.getAdAccounts).not.toHaveBeenCalled();
     });
   });

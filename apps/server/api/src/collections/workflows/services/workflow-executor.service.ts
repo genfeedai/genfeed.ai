@@ -344,9 +344,10 @@ export class WorkflowExecutorService {
       execution.userId,
     );
     if (
-      !(await this.actorMembership.isActiveMember(
+      !(await this.actorMembership.mayContinue(
         event.organizationId,
         actorUserId,
+        execution.result,
       ))
     ) {
       return this.failUnavailablePinnedExecution({
@@ -415,6 +416,13 @@ export class WorkflowExecutorService {
         ...resumeEvent.data,
         variations: execution.inputValues?.variations,
       };
+    }
+    if (status === WorkflowExecutionStatus.FAILED) {
+      await this.generationBilling?.recordResume(
+        executionId,
+        event.organizationId,
+        event.type === 'resume',
+      );
     }
     const continueRun = () =>
       this.executeWorkflowDocumentWithActionOrigin(

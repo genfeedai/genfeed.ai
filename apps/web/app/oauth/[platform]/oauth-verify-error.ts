@@ -1,4 +1,5 @@
 import {
+  FacebookOAuthVerifyErrorCode,
   InstagramOAuthVerifyErrorCode,
   YoutubeOAuthVerifyErrorCode,
 } from '@genfeedai/contracts';
@@ -16,6 +17,20 @@ const GENERIC_VERIFY_FAILURE = {
 const GOOGLE_BUSINESS_PLATFORM = 'google-business';
 const GOOGLE_BUSINESS_NOT_READY_STATUS = 503;
 const GOOGLE_BUSINESS_EXPLAINED_STATUSES = [400, 502, 503];
+
+const FACEBOOK_VERIFY_COPY: Record<
+  string,
+  { messageKey: string; titleKey: string }
+> = {
+  [FacebookOAuthVerifyErrorCode.PAGE_NOT_SHARED]: {
+    messageKey: 'error.facebookPageNotShared',
+    titleKey: 'error.facebookPageNotSharedTitle',
+  },
+  [FacebookOAuthVerifyErrorCode.PAGE_NOT_SHARED_ON_RECONNECT]: {
+    messageKey: 'error.facebookPageNotSharedOnReconnect',
+    titleKey: 'error.facebookPageNotSharedTitle',
+  },
+};
 
 const YOUTUBE_VERIFY_COPY: Record<
   string,
@@ -80,7 +95,8 @@ export function resolveOAuthPlatformVerifyFailure(input: {
     googleBusinessMember?.status === GOOGLE_BUSINESS_NOT_READY_STATUS;
   const canRestart =
     input.callbackSubmitted &&
-    (input.platform === 'instagram' ||
+    (input.platform === 'facebook' ||
+      input.platform === 'instagram' ||
       input.platform === 'youtube' ||
       (input.platform === GOOGLE_BUSINESS_PLATFORM &&
         !isGoogleBusinessNotReady));
@@ -122,9 +138,15 @@ export function resolveOAuthPlatformVerifyFailure(input: {
     };
   }
 
-  if (input.platform === 'youtube') {
+  const verifyCopy =
+    input.platform === 'youtube'
+      ? YOUTUBE_VERIFY_COPY
+      : input.platform === 'facebook'
+        ? FACEBOOK_VERIFY_COPY
+        : undefined;
+  if (verifyCopy) {
     const code = getJsonApiErrorMember(input.error)?.code;
-    const mapped = code ? YOUTUBE_VERIFY_COPY[code] : undefined;
+    const mapped = code ? verifyCopy[code] : undefined;
     if (mapped) {
       return {
         canRestart,

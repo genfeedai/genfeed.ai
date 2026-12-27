@@ -102,6 +102,7 @@ vi.mock('next/dynamic', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/',
   useRouter: () => ({ push: pushMock }),
 }));

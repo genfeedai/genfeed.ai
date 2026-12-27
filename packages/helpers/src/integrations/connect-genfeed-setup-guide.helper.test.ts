@@ -6,7 +6,8 @@ import {
 } from './connect-genfeed-setup-guide.helper';
 
 const URLS = {
-  connectUrl: 'https://app.genfeed.ai/agent?connectors=agents',
+  connectUrl:
+    'https://app.genfeed.ai/agent?settings=organization%2Fagent-connections',
   mcpUrl: 'https://mcp.genfeed.ai/mcp',
 };
 

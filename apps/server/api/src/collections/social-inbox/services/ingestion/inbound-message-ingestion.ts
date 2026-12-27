@@ -296,11 +296,7 @@ export async function ingestInboundSocialMessage(
 
   await ports.queueCommentTrigger(input, message, conversation);
 
-  await ports.realtime.emit(
-    input.organizationId,
-    conversation.id,
-    'message-created',
-  );
+  await ports.realtime.emit(conversation, 'message-created');
 
   return message;
 }

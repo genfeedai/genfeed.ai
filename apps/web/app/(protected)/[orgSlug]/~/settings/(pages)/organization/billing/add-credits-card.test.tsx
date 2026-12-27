@@ -75,7 +75,9 @@ vi.mock('@ui/primitives/input', () => ({
 }));
 
 describe('AddCreditsCard', () => {
-  let locationState: { href: string; origin: string; pathname: string };
+  const PAGE =
+    'http://localhost/acme/~/library/assets?settings=organization%2Fcredits';
+  let locationState: { href: string };
 
   beforeEach(() => {
     createCheckoutSessionMock.mockReset();
@@ -86,9 +88,7 @@ describe('AddCreditsCard', () => {
     });
 
     locationState = {
-      href: 'http://localhost/settings/credits',
-      origin: 'http://localhost',
-      pathname: '/settings/credits',
+      href: PAGE,
     };
     Object.defineProperty(window, 'location', {
       configurable: true,
@@ -110,16 +110,16 @@ describe('AddCreditsCard', () => {
     expect(
       screen.getByText('Choose an amount to continue.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add credit' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add credits' })).toBeDisabled();
     expect(createCheckoutSessionMock).not.toHaveBeenCalled();
   });
 
-  it('updates the credit summary when a preset is selected', () => {
+  it('shows the price to pay when a preset is selected', () => {
     render(<AddCreditsCard />);
 
     fireEvent.click(screen.getByText('$50'));
 
-    expect(screen.getAllByText('5,000 credits').length).toBeGreaterThan(0);
+    expect(screen.getByText('One-time payment of $50')).toBeVisible();
   });
 
   it('blocks a below-minimum custom amount with a min helper line', () => {
@@ -132,7 +132,7 @@ describe('AddCreditsCard', () => {
     );
 
     expect(screen.getByText('The minimum is $10.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add credit' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add credits' })).toBeDisabled();
   });
 
   it('blocks an above-maximum custom amount with a max helper line', () => {
@@ -147,7 +147,7 @@ describe('AddCreditsCard', () => {
     expect(
       screen.getByText('The maximum is $10,000. Contact support for more.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add credit' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add credits' })).toBeDisabled();
     expect(createCheckoutSessionMock).not.toHaveBeenCalled();
   });
 
@@ -159,14 +159,14 @@ describe('AddCreditsCard', () => {
       screen.getByLabelText('Custom credit top-up amount in dollars'),
       { target: { value: '250' } },
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Add credit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add $250' }));
 
     await waitFor(() => {
       expect(createCheckoutSessionMock).toHaveBeenCalledWith({
-        cancelUrl: 'http://localhost/settings/credits',
+        cancelUrl: PAGE,
         quantity: 25_000,
         stripePriceId: 'price_payg_test',
-        successUrl: 'http://localhost/settings/credits?credits=success',
+        successUrl: `${PAGE}&credits=success`,
       });
     });
 
@@ -184,7 +184,7 @@ describe('AddCreditsCard', () => {
 
     render(<AddCreditsCard />);
     fireEvent.click(screen.getByText('$50'));
-    fireEvent.click(screen.getByRole('button', { name: 'Add credit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add $50' }));
 
     await waitFor(() => {
       expect(notificationErrorMock).toHaveBeenCalledWith(

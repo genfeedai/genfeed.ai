@@ -536,7 +536,7 @@
       "loadError": "Your usage could not be loaded.",
       "retryUsage": "Retry",
       "leftNote": "This is what is left of the credits added to your account. It does not reset.",
-      "extraNote": "Extra usage comes from credits you added. It is used after your plan and does not reset.",
+      "extraNote": "You have extra usage from credits you added. It is used after your plan and does not reset.",
       "referralDescription": "Share your affiliate link and earn on referred customers' credit purchases.",
       "referralTitle": "Earn 10% in credits",
       "viewReferrals": "View affiliates"
@@ -568,6 +568,9 @@
         "owner": "{brand} (owner)",
         "save": "Save availability",
         "sharedBadge": "Shared · {brand} · {count, plural, one {# brand} other {# brands}}",
+        "sharedBadgeAllBrands": "Shared by {brand} with all brands",
+        "sharedBadgeAllBrandsUnnamed": "Shared with all brands",
+        "sharedBadgeUnnamed": "Shared · {count, plural, one {# brand} other {# brands}}",
         "success": "Availability updated.",
         "title": "Character availability"
       },
@@ -694,13 +697,12 @@
       }
     },
     "organizationModules": {
-      "adminOnly": "Only owners and admins can change module settings.",
-      "manageApps": "Manage apps",
       "paidPlan": "Paid plan",
       "subscriptionRequired": "Needs a monthly subscription. It stays out of the sidebar until you subscribe.",
       "subscriptionAction": "Subscribe",
-      "shown": "Shown",
-      "hidden": "Hidden",
+      "availableToMembers": "Available to members",
+      "hiddenFromMembers": "Hidden from members",
+      "availabilityToggle": "{app} available to members",
       "loading": "Loading module settings…",
       "saving": "Saving module settings…",
       "saveFailed": "Could not save module settings. Try again.",
@@ -759,8 +761,8 @@
         }
       },
       "disabledTitle": "{module} is hidden for your organization",
-      "disabledHelp": "An owner or admin can show it again in organization settings. Existing projects remain readable and exportable.",
-      "manageModules": "Organization modules",
+      "disabledHelp": "An owner or admin can show it again on the Apps page. Existing projects remain readable and exportable.",
+      "manageModules": "Organization apps",
       "subscriptionTitle": "{module} requires an active paid subscription",
       "subscriptionHelp": "Existing data remains readable and exportable. A paid plan is required to start new work.",
       "manageSubscription": "Manage subscription",
@@ -1014,22 +1016,6 @@
     "updateFailed": "Failed to update. Please try again."
   },
   "home": {
-    "activity": {
-      "empty": "No recent activity yet.",
-      "open": "View activity",
-      "title": "Recent activity",
-      "unavailable": "Recent activity is temporarily unavailable. Approval, publishing, and credential summaries remain available.",
-      "modulesLabel": "Activity modules",
-      "fullHistory": "Full history",
-      "openObject": "Open {title}",
-      "modules": {
-        "all": "All activity",
-        "library": "Library",
-        "publishing": "Publishing",
-        "automation": "Automation",
-        "discovery": "Discovery"
-      }
-    },
     "approvals": {
       "empty": "Nothing is waiting for review.",
       "open": "Open queue",
@@ -1062,36 +1048,7 @@
       "accountNeedsReconnect": "{account} needs reconnecting"
     },
     "credentials": {
-      "addBrand": "Add a brand",
-      "empty": "No accounts are connected yet.",
-      "loading": "Loading credential health…",
-      "manage": "Manage accounts",
-      "reconnect": "Reconnect",
-      "title": "Accounts",
-      "unavailable": "Credential health is temporarily unavailable. Approval, publishing, and activity summaries remain available.",
-      "attentionAbove": "Account problems are listed in the attention queue above."
-    },
-    "publishing": {
-      "empty": "No posts yet. Create a post to start publishing.",
-      "open": "Open publishing",
-      "title": "Publishing",
-      "unavailable": "Publishing state could not be loaded. Credential health and activity remain available.",
-      "addBrand": "Add a brand before opening brand-scoped publishing."
-    },
-    "schedule": {
-      "empty": "Nothing is scheduled for the next 7 days.",
-      "open": "Open calendar",
-      "title": "Next 7 days",
-      "unavailable": "The upcoming schedule is temporarily unavailable. Approval, publishing, and credential summaries remain available.",
-      "retry": "Retry upcoming schedule",
-      "scheduled": "scheduled"
-    },
-    "metrics": {
-      "readyToReview": "Ready to review",
-      "pendingPosts": "Pending posts",
-      "active": "Active",
-      "failedToday": "Failed today",
-      "needAttention": "Need attention"
+      "reconnect": "Reconnect"
     },
     "timeUnavailable": "Time unavailable"
   },
@@ -1783,10 +1740,17 @@
     "loadFailed": "Couldn't load your apps. Reload the page to try again.",
     "loadingApp": "Loading app",
     "organizationDisabled": "Hidden by your organization.",
-    "manageModules": "Organization settings",
+    "manageModules": "Organization apps",
     "subscriptionRequired": "Needs a paid plan.",
     "viewPlans": "View plans",
-    "unavailable": "Unavailable right now."
+    "unavailable": "Unavailable right now.",
+    "tabs": {
+      "label": "Apps sections",
+      "mine": "My apps",
+      "organization": "Organization"
+    },
+    "mineHint": "Choose which apps show in your own sidebar.",
+    "organizationHint": "Turning an app off hides it for everyone in {organization}."
   },
   "appsMenu": {
     "trigger": "CLI and MCP connector",
@@ -1823,11 +1787,8 @@
     "unpinPage": "Unpin {page} from sidebar",
     "back": "Back",
     "customize": "Customize sidebar",
-    "customizeHint": "Pages that are off stay under More.",
-    "groups": {
-      "daily": "Daily",
-      "app": "Apps"
-    }
+    "done": "Done",
+    "reorderPage": "Reorder {page}"
   },
   "appRail": {
     "apps": "Apps",
@@ -1849,10 +1810,8 @@
     "reordered": "{app} moved to position {position} of {total}.",
     "navigation": "App navigation",
     "goTo": "Go to {app}",
-    "connectors": "Connectors",
     "help": "Help",
     "settings": "Settings",
-    "searchConnectors": "Search connectors",
     "searchSettings": "Search settings",
     "noSettingsMatch": "No settings match “{query}”.",
     "organizationSettings": "Organization settings",
@@ -2146,6 +2105,8 @@
     "approvals": "Approvals",
     "calendar": "Calendar",
     "campaigns": "Campaigns",
+    "creatives": "Creatives",
+    "recommendations": "Recommendations",
     "affiliates": "Affiliates",
     "agentSettings": "Agent settings",
     "brandKit": "Brand Kit",
@@ -2157,14 +2118,11 @@
     "members": "Members",
     "memory": "Memory",
     "models": "Models",
-    "modules": "Modules",
+    "apps": "Apps",
     "postingSets": "Posting sets",
     "profile": "Profile",
     "publishing": "Publishing",
-    "readiness": "Readiness",
-    "rssSources": "RSS sources",
     "skills": "Skills",
-    "socials": "Socials",
     "subscription": "Subscription",
     "usage": "Usage",
     "automation": "Automation",
@@ -2183,11 +2141,13 @@
     "library": "Library",
     "messages": "Messages",
     "workspace": "Workspace",
-    "connectors": "Connectors",
     "issues": "Issues",
     "write": "Write",
     "subscribers": "Subscribers",
-    "forYou": "For you"
+    "forYou": "For you",
+    "ai": "AI",
+    "channels": "Channels",
+    "connections": "Connections"
   },
   "forgotPasswordForm": {
     "requestFailed": "Failed to request a reset link. Please try again.",

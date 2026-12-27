@@ -8,6 +8,7 @@ import type { BrandCharacterListItem } from '@genfeedai/contracts/interfaces';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { TableAction, TableColumn } from '@props/ui/display/table.props';
 import CardIcon from '@ui/card/icon/CardIcon';
+import SharedCharacterBadge from '@ui/characters/SharedCharacterBadge';
 import { createSummaryRowSidebar } from '@ui/display/table/summary-row-sidebar';
 import AppTable from '@ui/display/table/Table';
 import { Badge } from '@ui/primitives/badge';
@@ -146,12 +147,7 @@ export default function CharactersTable({
                 })}
               </Badge>
             ) : character.isShared ? (
-              <Badge icon={<Share2 />}>
-                {translate('availability.sharedBadge', {
-                  brand: character.owningBrandName ?? '',
-                  count: character.availableBrandCount ?? 0,
-                })}
-              </Badge>
+              <SharedCharacterBadge character={character} />
             ) : (
               <span className="text-xs text-muted-foreground">
                 {translate('availability.modes.owningBrand.label')}
@@ -217,12 +213,7 @@ export default function CharactersTable({
               })}
             </Badge>
           ) : character.isShared ? (
-            <Badge icon={<Share2 />}>
-              {translate('availability.sharedBadge', {
-                brand: character.owningBrandName ?? '',
-                count: character.availableBrandCount ?? 0,
-              })}
-            </Badge>
+            <SharedCharacterBadge character={character} />
           ) : null,
         getFacts: (character) => [
           {

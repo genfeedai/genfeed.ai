@@ -17,6 +17,8 @@ export const findRecordOutsideBrands = traced(
     organizationId: string,
     allowedBrandIds: readonly string[],
     ids: readonly string[],
+    /** Files of other brands the caller may name all the same. */
+    usableIngredients?: Record<string, unknown>,
   ): Promise<RecordOutsideBrands | null> => {
     for (let start = 0; start < ids.length; start += RECORD_LOOKUP_BATCH_SIZE) {
       const batch = ids.slice(start, start + RECORD_LOOKUP_BATCH_SIZE);
@@ -40,6 +42,7 @@ export const findRecordOutsideBrands = traced(
           where: {
             ...named,
             brandId: { not: null, notIn: [...allowedBrandIds] },
+            NOT: usableIngredients,
           },
         }),
       ]);

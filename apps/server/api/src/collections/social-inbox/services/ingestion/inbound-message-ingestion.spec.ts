@@ -20,14 +20,20 @@ const input: InboundSocialMessageInput = {
   userId: 'user-1',
 };
 
+const conversation = {
+  brandId: 'brand-1',
+  id: 'conversation-1',
+  organizationId: 'org-1',
+};
+
 function createPorts(nowDate = new Date('2026-10-01T10:05:00Z')) {
   return {
     hasWorkflowQueue: vi.fn(() => true),
     now: () => nowDate,
     prisma: {
       socialConversation: {
-        create: vi.fn().mockResolvedValue({ id: 'conversation-1' }),
-        findFirst: vi.fn().mockResolvedValue({ id: 'conversation-1' }),
+        create: vi.fn().mockResolvedValue(conversation),
+        findFirst: vi.fn().mockResolvedValue(conversation),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       socialMessage: {
@@ -72,12 +78,13 @@ describe('ingestInboundSocialMessage', () => {
         platform: 'youtube',
       },
     });
-    expect(ports.queueCommentTrigger).toHaveBeenCalledWith(input, message, {
-      id: 'conversation-1',
-    });
+    expect(ports.queueCommentTrigger).toHaveBeenCalledWith(
+      input,
+      message,
+      conversation,
+    );
     expect(ports.realtime.emit).toHaveBeenCalledWith(
-      'org-1',
-      'conversation-1',
+      conversation,
       'message-created',
     );
     expect(ports.queueCommentTrigger.mock.invocationCallOrder[0]).toBeLessThan(
@@ -159,7 +166,9 @@ describe('ingestInboundSocialMessage', () => {
       },
     });
     expect(ports.queueCommentTrigger).toHaveBeenCalledWith(input, winner, {
+      brandId: 'brand-1',
       id: 'conversation-1',
+      organizationId: 'org-1',
     });
     expect(ports.prisma.socialConversation.updateMany).not.toHaveBeenCalled();
     expect(ports.realtime.emit).not.toHaveBeenCalled();

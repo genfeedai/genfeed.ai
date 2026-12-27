@@ -113,6 +113,45 @@
       "openImage": "Review image",
       "queued": "Draft added to Approvals.",
       "draftError": "The draft could not be created. Click again to retry."
+    },
+    "newsFeeds": {
+      "rssFeeds": "RSS feeds",
+      "pollNow": "Check now",
+      "delete": "Delete",
+      "addFeed": "Add feed",
+      "addFeedTitle": "Add RSS feed",
+      "addFeedDescription": "Turn new items from a feed into posts for your channels.",
+      "feedUrl": "Feed URL",
+      "feedUrlPlaceholder": "https://example.com/feed.xml",
+      "feedName": "Name",
+      "feedNamePlaceholder": "Industry news",
+      "newItems": "New items",
+      "saveDrafts": "Saved as drafts",
+      "publishScheduled": "Publish automatically after 5 min",
+      "publishNow": "Publish automatically",
+      "targetChannels": "Target channels",
+      "connectFirst": "Connect an account before adding a feed.",
+      "brandNotFound": "Brand not found.",
+      "cancel": "Cancel",
+      "channelsColumn": "Channels",
+      "createFailed": "Could not add the feed.",
+      "deleteFailed": "Could not delete the feed.",
+      "deleted": "Feed deleted.",
+      "enableFeed": "Enable {label}",
+      "enabledColumn": "Enabled",
+      "importedCount": "{count, plural, one {# item imported} other {# items imported}}",
+      "invalidBrandId": "Invalid brand ID.",
+      "lastCheckedColumn": "Last checked",
+      "neverChecked": "Never",
+      "emptyDescription": "Add a feed and new items become posts for your channels.",
+      "emptyTitle": "No RSS feeds yet",
+      "pollFailed": "Could not check the feed.",
+      "pollStarted": "Checking the feed for new items.",
+      "saved": "Feed added.",
+      "feedColumn": "Feed",
+      "updateFailed": "Could not update the feed.",
+      "searchFeeds": "Search feeds",
+      "noMatches": "No feeds match your search."
     }
   },
   "platformStatus": {
@@ -700,7 +739,6 @@
     "search": "Search brands and organizations",
     "clearBrand": "Clear brand selection",
     "openSettings": "Open {name} settings",
-    "openConnectors": "Open {name} connectors",
     "openPublicProfile": "Open {name} public profile"
   },
   "agentModelLockNotice": {
@@ -1120,6 +1158,14 @@
     "removed": {
       "label": "Deleted",
       "description": "This post was gone from {platform} on {date}. It is off your public Genfeed pages, and its views still count in your totals. If the post returns on {platform}, it returns here too."
+    },
+    "unreachable": {
+      "label": "Can't check",
+      "description": "Genfeed has not been able to read this post on {platform} for several days. Is it still there?",
+      "open": "Open on {platform}",
+      "deleted": "It's deleted",
+      "live": "It's still live",
+      "unknownPlatform": "the network"
     },
     "tabsLabel": "Post sections",
     "tabs": {
@@ -1599,7 +1645,6 @@
     "autoDescription": "Genfeed matches each request to the right choice.",
     "autoUsesDefault": "Auto uses your default, {choice}.",
     "brandModels": "Brand models",
-    "changeChoices": "Change choices…",
     "choices": {
       "article": {
         "draft": "Fast and cheap, for trying angles.",
@@ -1694,29 +1739,25 @@
     "typesAria": "What to make"
   },
   "creditTopUp": {
-    "amountLabel": "Amount",
     "chooseAmountPrompt": "Choose an amount to continue.",
-    "creditsCount": "{count} credits",
-    "creditsUnit": "credits",
     "customAmountGroup": "Custom amount in dollars",
     "customAmountInput": "Custom credit top-up amount in dollars",
     "customAmountLabel": "Custom amount",
-    "customAmountRange": "Whole dollars from {min} to {max}. $1 buys {rate} credits.",
+    "customAmountRange": "Whole dollars from {min} to {max}.",
     "customErrorMax": "The maximum is {max}. Contact support for more.",
     "customErrorMin": "The minimum is {min}.",
     "customErrorWholeDollars": "Enter a whole-dollar amount.",
     "customTileLabel": "Custom credit amount",
-    "customTileRange": "{min} to {max}",
     "customTileTitle": "Custom",
     "decreaseAmount": "Decrease amount by {amount}",
     "description": "Credits land within a few minutes. They last up to one year.",
     "enterAmountPrompt": "Enter an amount to continue.",
-    "forAmount": "for {amount}",
     "increaseAmount": "Increase amount by {amount}",
+    "oneTimePayment": "One-time payment of {amount}",
     "openingCheckout": "Opening checkout...",
-    "paymentBody": "Checkout opens Stripe securely. Card details are collected there — not stored in Genfeed.",
-    "paymentLabel": "Payment",
-    "submitLabel": "Add credit",
+    "paymentBody": "You pay on Stripe. Genfeed never stores your card.",
+    "submitAmount": "Add {amount}",
+    "submitLabel": "Add credits",
     "title": "Add credits"
   },
   "roleModal": {

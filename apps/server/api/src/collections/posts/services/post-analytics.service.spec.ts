@@ -1116,6 +1116,7 @@ describe('C4 daily upsert, committed physical capture and awaited refresh', () =
         userId: analyticsCollectionAuthorizationFixture.initiatingActor.userId,
         canonicalId: CONTENT_LEARNING_ACTION_IDS.RECONCILE,
         source: 'content-learning-analytics',
+        canStandInForOwner: true,
         inputValues: {
           credentialId: 'credential_1',
           materializationOnly: true,

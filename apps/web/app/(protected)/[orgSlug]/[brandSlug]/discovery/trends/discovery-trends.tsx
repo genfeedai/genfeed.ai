@@ -8,6 +8,7 @@ import {
 } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
 import Container from '@ui/layout/container/Container';
@@ -44,6 +45,7 @@ const LEADING_HASH_PATTERN = /^#/;
 
 export default function DiscoveryTrends() {
   const { href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
   const translate = useTranslations('pages.analytics.trends.page');
   // On a phone source health moves into a "..." menu unless it warns.
   const isDesktopNavigation = useIsDesktopNavigation();
@@ -216,7 +218,7 @@ export default function DiscoveryTrends() {
                   size={ButtonSize.SM}
                   variant={ButtonVariant.SECONDARY}
                 >
-                  <Link href={href(APP_ROUTES.SETTINGS.PROFILE)}>
+                  <Link href={settingsHref(APP_ROUTES.SETTINGS.PROFILE)}>
                     {translate('sharedFallback.setKeywordsAction')}
                   </Link>
                 </Button>

@@ -25,6 +25,10 @@ vi.mock('@/components/desktop/DesktopEditingToolsSettings', () => ({
   default: () => <section>Editing tools card</section>,
 }));
 
+vi.mock('@/components/desktop/DesktopCompanionSettings', () => ({
+  default: () => <section>Companion card</section>,
+}));
+
 describe('Desktop settings page', () => {
   beforeEach(() => {
     surface.value = 'web';
@@ -48,6 +52,7 @@ describe('Desktop settings page', () => {
     render(<DesktopContent />);
 
     expect(screen.getByText('Startup card')).toBeVisible();
+    expect(screen.getByText('Companion card')).toBeVisible();
     expect(screen.getByText('Workspace card')).toBeVisible();
     expect(screen.getByText('Editing tools card')).toBeVisible();
   });

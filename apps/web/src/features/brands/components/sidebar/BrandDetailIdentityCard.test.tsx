@@ -34,8 +34,9 @@ const {
   updateAgentConfigMock: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
@@ -227,7 +228,7 @@ describe('BrandDetailIdentityCard.tsx', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Reconnect HeyGen');
     expect(
       screen.getByRole('link', { name: 'Reconnect HeyGen' }),
-    ).toHaveAttribute('href', '?connectors=providers');
+    ).toHaveAttribute('href', '?settings=organization%2Fintegrations');
   });
 
   it('names an unnamed avatar in the picker and in the summary', () => {

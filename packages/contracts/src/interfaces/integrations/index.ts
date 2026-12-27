@@ -11,6 +11,7 @@ export * from './heygen.interface';
 export * from './instagram.interface';
 export * from './integration.interface';
 export * from './mcp-resource.interface';
+export * from './meta-library-draft.interface';
 export * from './news.interface';
 export * from './research-scan.interface';
 export * from './social-api.interface';

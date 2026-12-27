@@ -64,6 +64,7 @@ vi.mock('next/link', () => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/acme/~/automation',
   useRouter: () => ({ push: mocks.push }),
 }));
@@ -317,7 +318,7 @@ describe('OrganizationAutomationOverviewPage', () => {
     expect(screen.queryByRole('region', { name: 'Brands' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Open Brands' })).toHaveAttribute(
       'href',
-      '/acme/~/settings/brands',
+      expect.stringContaining('settings=organization%2Fbrands'),
     );
   });
 

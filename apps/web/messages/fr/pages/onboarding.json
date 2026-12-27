@@ -330,7 +330,7 @@
       "description": "Pour que votre agent puisse y publier. Vous pourrez en ajouter d’autres plus tard.",
       "seeAll": "Voir tous les canaux",
       "allTitle": "Tous les canaux auxquels Genfeed se connecte",
-      "allDescription": "Connectez ceux que vous utilisez aujourd’hui. D’autres sont à un clic dans Connecteurs."
+      "allDescription": "Connectez ceux que vous utilisez aujourd’hui. D’autres sont à un clic dans les paramètres."
     },
     "trial": {
       "title": "Démarrez votre essai",

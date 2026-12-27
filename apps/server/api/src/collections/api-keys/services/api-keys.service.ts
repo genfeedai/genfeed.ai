@@ -6,6 +6,7 @@ import {
 import { isDesktopSessionKey } from '@api/authorization/brand-access/mcp-session-brand-view.util';
 import { CreateApiKeyDto } from '@api/collections/api-keys/dto/create-api-key.dto';
 import { UpdateApiKeyDto } from '@api/collections/api-keys/dto/update-api-key.dto';
+import type { DesktopKeyTarget } from '@api/collections/api-keys/interfaces/desktop-key-target.interface';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import {
   type LocalLastUsedThrottle,
@@ -30,6 +31,10 @@ import {
   findRecordOutsideBrands,
   type RecordOutsideBrands,
 } from '@api/collections/api-keys/utils/find-record-outside-brands.util';
+import {
+  findDesktopKeyOrganizationId,
+  hasActiveMembership,
+} from '@api/collections/api-keys/utils/key-owner-organization.util';
 import {
   isStandardMcpGrant,
   withoutModuleScopes,
@@ -706,14 +711,17 @@ export class ApiKeysService extends BaseService<
    * The organization this key acts in right now. The key row never moves
    * organizations; a switchable MCP session records the chosen organization in
    * its metadata, and it is honoured only while the user is still an active
-   * member there. Anything else falls back to the organization the key was
-   * issued for.
+   * member there. A Desktop sign-in acts where the route says its owner's
+   * thread is. Anything else falls back to the organization the key was issued
+   * for.
    */
   async resolveEffectiveOrganizationId(
     apiKey: ApiKeyDocument,
     requestedOrganizationId?: string,
+    desktopTarget?: DesktopKeyTarget,
   ): Promise<string> {
-    if (!this.canSwitchOrganizations(apiKey)) {
+    const isDesktop = isDesktopSessionKey(apiKey.metadata);
+    if (!isDesktop && !this.canSwitchOrganizations(apiKey)) {
       if (
         requestedOrganizationId &&
         requestedOrganizationId !== apiKey.organizationId
@@ -733,7 +741,8 @@ export class ApiKeysService extends BaseService<
         return apiKey.organizationId;
       }
       if (
-        !(await this.hasActiveMembership(
+        !(await hasActiveMembership(
+          this.prisma,
           apiKey.userId,
           requestedOrganizationId,
         ))
@@ -743,6 +752,16 @@ export class ApiKeysService extends BaseService<
         );
       }
       return requestedOrganizationId;
+    }
+
+    if (isDesktop) {
+      return (
+        (await findDesktopKeyOrganizationId(
+          this.prisma,
+          apiKey.userId,
+          desktopTarget,
+        )) ?? apiKey.organizationId
+      );
     }
 
     const active = (apiKey.metadata as Record<string, unknown>)[
@@ -756,7 +775,7 @@ export class ApiKeysService extends BaseService<
       return apiKey.organizationId;
     }
 
-    return (await this.hasActiveMembership(apiKey.userId, active))
+    return (await hasActiveMembership(this.prisma, apiKey.userId, active))
       ? active
       : apiKey.organizationId;
   }
@@ -770,25 +789,8 @@ export class ApiKeysService extends BaseService<
     return this.membershipAccessCacheService.isActiveMember(
       userId,
       organizationId,
-      () => this.hasActiveMembership(userId, organizationId),
+      () => hasActiveMembership(this.prisma, userId, organizationId),
     );
-  }
-
-  // Organization is a root model, so this relation-filtered read does not
-  // inherit the request tenant; the member filter is the tenant boundary.
-  private async hasActiveMembership(
-    userId: string,
-    organizationId: string,
-  ): Promise<boolean> {
-    const organization = await this.prisma.organization.findFirst({
-      select: { id: true },
-      where: {
-        id: organizationId,
-        isDeleted: false,
-        members: { some: { userId, isActive: true, isDeleted: false } },
-      },
-    });
-    return organization !== null;
   }
 
   readMcpAccessMode(apiKey: ApiKeyDocument): McpAccessMode {

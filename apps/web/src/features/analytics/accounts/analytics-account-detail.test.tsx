@@ -31,8 +31,9 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push }),
 }));
 
-vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+vi.mock('@genfeedai/hooks/navigation/use-settings-href', () => ({
+  useSettingsModalHref: () => (pageId: string) =>
+    `?settings=${encodeURIComponent(pageId)}`,
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -76,7 +77,7 @@ const getService = async () => ({
               firstTrackedAt: null,
               isConnected: true,
               label: 'Account',
-              manageHref: '/agent?connectors=socials',
+              manageHref: '/agent?settings=brand%2Faccounts',
               platform: 'instagram',
             },
             metrics: requestState.hasMetrics
@@ -165,7 +166,7 @@ describe('AnalyticsAccountDetail', () => {
       await screen.findByRole('button', { name: 'Manage account' }),
     );
 
-    expect(mocks.push).toHaveBeenCalledWith('?connectors=socials');
+    expect(mocks.push).toHaveBeenCalledWith('?settings=brand%2Faccounts');
   });
 
   it('opens a top post in the sidebar from the row and links its name to the post page', async () => {

@@ -16,10 +16,13 @@ and in the phone drawer. There is no app rail and no app switcher.
 
 - The pages the person keeps come first, then More.
 - More lists the pages that are not kept, and a pin moves one into the sidebar.
-  A kept page unpins from its own row, and Customize sidebar, in More, switches
-  every page on or off, also on a phone. The choice is per device. Library,
-  Calendar and Analytics are kept by default; Messages is not. A hidden page
-  shows while it is open, and its URL always works.
+  A kept page unpins from its own row. Customize sidebar, at the end of More,
+  replaces the pages in the sidebar with a list of all of them: a checkbox
+  keeps a page and its handle moves it by drag, touch or the arrow keys. The
+  Apps page pins into the same list. The choice and the order are per device.
+  Library, Calendar and Analytics are kept by default; Messages is not.
+- Opening a page never adds, removes or moves a row. While a page that is not
+  kept is open, More is highlighted. Unpinning the open page does not leave it.
 - Until the organization's settings are read, a kept page that depends on them
   holds its place with a placeholder that opens nothing, so the rows under it
   do not move. A page the organization does not have, or a failed read, closes
@@ -45,7 +48,7 @@ and in the phone drawer. There is no app rail and no app switcher.
 - Search lists the sidebar's pages as "Go to …" at every width, whether the
   phone drawer is open or closed.
 - The account, by name, sits at the foot, with Settings beside it. Its menu holds
-  Connectors, the Mac app, and Admin for superadmins.
+  the Mac app, and Admin for superadmins.
 - Back, the pages and More are the same row. One row is highlighted at a time: in
   the Library an open folder, otherwise its page.
 - Notifications and Chat keep their places in the top bar while the side panel

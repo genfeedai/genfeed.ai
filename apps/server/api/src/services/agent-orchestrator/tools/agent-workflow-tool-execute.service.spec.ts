@@ -987,6 +987,27 @@ describe('AgentWorkflowToolExecuteService listWorkflowRuns / getWorkflowRun', ()
     });
   });
 
+  it("keeps teammates' internal runs from a caller limited to some brands", async () => {
+    workflowExecutionsService.findAll.mockResolvedValue({ docs: [] });
+    workflowExecutionsService.findOne.mockResolvedValue(null);
+
+    await runWithBrandLimit(['brand-1'], async () => {
+      await handler.listWorkflowRuns({}, ctx);
+      await handler.getWorkflowRun({ runId: 'run-1' }, ctx);
+    });
+
+    const ownOrCustomerRun = {
+      OR: expect.arrayContaining([{ userId: ctx.userId }]),
+    };
+    expect(
+      workflowExecutionsService.findAll.mock.lastCall?.[0].where,
+    ).toMatchObject({ AND: [ownOrCustomerRun], organizationId: 'org-1' });
+    expect(workflowExecutionsService.findOne.mock.lastCall?.[0]).toMatchObject({
+      AND: [ownOrCustomerRun],
+      id: 'run-1',
+    });
+  });
+
   it('defaults to page 1 and limit 20 with no filters', async () => {
     workflowExecutionsService.findAll.mockResolvedValue({ docs: [] });
 

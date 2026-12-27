@@ -1,7 +1,7 @@
 {
-  "title": "Connecteurs",
+  "title": "Connexions",
   "sectionErrorTitle": "Cette section n’a pas pu se charger",
-  "sectionErrorDescription": "Vos autres sections de Connecteurs fonctionnent toujours.",
+  "sectionErrorDescription": "Les autres pages des paramètres fonctionnent toujours.",
   "apiKeys": {
     "connected": "Connecté",
     "replaceKey": "Remplacer la clé",

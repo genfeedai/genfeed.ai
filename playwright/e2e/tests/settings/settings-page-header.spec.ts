@@ -1,6 +1,6 @@
 import {
   APP_ROUTES,
-  getConnectorsLandingPath,
+  getSettingsLandingPath,
 } from '@genfeedai/contracts/constants';
 import type { Locator } from '@playwright/test';
 import { expect, test } from '../../fixtures/auth.fixture';
@@ -8,11 +8,8 @@ import { SettingsPage } from '../../pages/settings.page';
 import { brandPath } from '../../utils/app-chrome';
 
 /**
- * The page header on brand settings pages: the title on the left, every button
- * to its right on the same row, then one full-width search row when the page
- * has a search. Pages without a search have no second row. In the Connectors
- * modal the title is a crumb in the window header and the buttons are in the
- * page's toolbar.
+ * The Settings window: the open page is a crumb in the window bar and its
+ * buttons are in the toolbar at the top of the page.
  */
 
 async function top(locator: Locator): Promise<number> {
@@ -30,31 +27,31 @@ async function right(locator: Locator): Promise<number> {
 test.describe('Settings page header', () => {
   test.setTimeout(90_000);
 
-  test('Socials is a crumb in the modal bar, with Connect account in its page', async ({
+  test('Accounts is a crumb in the modal bar, with Connect account in its page', async ({
     authenticatedPage,
   }, testInfo) => {
     const settingsPage = new SettingsPage(authenticatedPage);
-    await settingsPage.open(brandPath(getConnectorsLandingPath('socials')));
+    await settingsPage.open(
+      brandPath(getSettingsLandingPath('brand/accounts')),
+    );
 
     // The modal bar is the breadcrumb; the section's main button sits at the
     // right of the toolbar inside the page.
-    const modal = authenticatedPage.getByTestId('connectors-modal');
-    const bar = modal.getByTestId('connectors-modal-header');
+    const modal = authenticatedPage.getByTestId('settings-modal');
+    const bar = modal.getByTestId('settings-modal-header');
     // The bar's visible name; its screen-reader description repeats it.
-    await expect(
-      bar.getByRole('heading', { name: 'Connectors' }),
-    ).toBeVisible();
+    await expect(bar.getByRole('heading', { name: 'Settings' })).toBeVisible();
     await expect(
       bar.getByRole('button', { name: /^Connect account/i }),
     ).toHaveCount(0);
 
-    await expect(bar.getByTestId('connectors-modal-title')).toHaveText(
-      'Socials',
+    await expect(bar.getByTestId('settings-modal-title')).toHaveText(
+      'Accounts',
     );
     await expect(
       modal
-        .getByTestId('connectors-modal-page')
-        .getByRole('heading', { name: 'Socials' }),
+        .getByTestId('settings-modal-page')
+        .getByRole('heading', { exact: true, name: 'Accounts' }),
     ).toHaveCount(0);
     const row = modal.getByTestId('page-toolbar');
     const button = row
@@ -69,47 +66,40 @@ test.describe('Settings page header', () => {
       .poll(async () => (await right(row)) - (await right(button)))
       .toBeLessThan(64);
     await authenticatedPage.screenshot({
-      path: testInfo.outputPath('socials-controls.png'),
+      path: testInfo.outputPath('accounts-controls.png'),
     });
   });
 
-  test('Knowledge keeps its buttons right of the title and a full-width search under it', async ({
+  test('Knowledge keeps its buttons in the page toolbar and gives its search the width', async ({
     authenticatedPage,
   }) => {
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.KNOWLEDGE));
 
-    const header = authenticatedPage.getByTestId('page-header');
-    const title = header.getByTestId('page-header-title');
-    const addSource = header
-      .getByTestId('page-header-primary')
-      .getByRole('button', { name: /^Add source/i });
-    const refresh = header
-      .getByTestId('page-header-icon-actions')
-      .getByRole('button', { name: /refresh/i });
-    const search = header
-      .getByTestId('page-header-tools')
-      .getByRole('textbox', { name: /^Search/i });
-    await expect(addSource).toBeVisible();
-    await expect(refresh).toBeVisible();
+    await expect(settingsPage.title).toHaveText('Knowledge');
+    const page = settingsPage.modalPage;
+    await expect(
+      page
+        .getByTestId('page-header-primary')
+        .getByRole('button', { name: /^Add source/i }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /refresh/i })).toBeVisible();
+    const search = page.getByRole('textbox', { name: /^Search/i });
     await expect(search).toBeVisible();
+    expect((await search.boundingBox())?.width ?? 0).toBeGreaterThan(
+      ((await page.boundingBox())?.width ?? 0) * 0.5,
+    );
+  });
 
-    // Buttons share the title's row; the search is on the row below it.
-    expect(Math.abs((await top(addSource)) - (await top(title)))).toBeLessThan(
-      24,
-    );
-    expect(Math.abs((await top(refresh)) - (await top(title)))).toBeLessThan(
-      24,
-    );
-    expect(await top(search)).toBeGreaterThan(
-      (await title.boundingBox())?.y ?? 0,
-    );
-    // The search takes the width of the header, not a fixed 20rem.
-    const headerBox = await header.boundingBox();
-    const searchBox = await search.boundingBox();
-    expect(searchBox?.width ?? 0).toBeGreaterThan(
-      (headerBox?.width ?? 0) * 0.6,
-    );
+  test('Credits is named in the window bar on every screen', async ({
+    authenticatedPage,
+  }) => {
+    const settingsPage = new SettingsPage(authenticatedPage);
+    await settingsPage.goToBilling();
+    await expect(settingsPage.title).toHaveText('Credits');
+
+    await authenticatedPage.setViewportSize({ height: 667, width: 375 });
+    await expect(settingsPage.title).toBeInViewport();
   });
 
   test('Publishing is a titled page like the rest of settings', async ({
@@ -118,13 +108,9 @@ test.describe('Settings page header', () => {
     const settingsPage = new SettingsPage(authenticatedPage);
     await settingsPage.open(brandPath(APP_ROUTES.SETTINGS.PUBLISHING));
 
+    await expect(settingsPage.title).toHaveText('Publishing');
     await expect(
-      authenticatedPage
-        .getByTestId('page-header')
-        .getByTestId('page-header-title'),
-    ).toHaveText('Publishing defaults');
-    await expect(
-      settingsPage.canvas.getByLabel('Recurring schedule'),
+      settingsPage.modalPage.getByLabel('Recurring schedule'),
     ).toBeVisible();
   });
 

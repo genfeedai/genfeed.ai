@@ -2,10 +2,6 @@ import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { AgentApiService } from '@genfeedai/agent';
 import { isDesktopClient } from '@genfeedai/config/deployment';
 import {
-  hasOrganizationBillingHint,
-  shouldShowCreditsNav,
-} from '@genfeedai/config/license';
-import {
   APP_ROUTE_PREFIXES,
   APP_ROUTES,
   isReleaseItemVisible,
@@ -13,8 +9,6 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { AppContext } from '@genfeedai/contracts/interfaces';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
-import { useRouteParams } from '@genfeedai/hooks/navigation/use-route-params';
-import { getDesktopCreditsVisibility } from '@genfeedai/services/core/desktop-runtime.service';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import type { ProtectedBootstrapData } from '@props/layout/protected-bootstrap.props';
@@ -26,7 +20,6 @@ import {
   getActiveAppId,
   isAppRailPathEnabled,
 } from '@/components/shell/app-rail/app-rail.registry';
-import { useHasAppsBeyondDashboard } from '@/components/shell/use-available-rail-apps';
 import {
   ADMIN_MENU_ITEMS,
   withCollapsibleAdminGroups,
@@ -44,25 +37,16 @@ import { translateMenuItems } from '@/config/menu-labels';
 import { MESSAGES_MENU_ITEMS } from '@/config/messages-menu-items.config';
 import { PUBLISHING_MENU_ITEMS } from '@/config/publishing-menu-items.config';
 import {
-  buildSettingsMenuItems,
-  type SettingsScope,
-} from '@/config/settings-menu-items.config';
-import {
   getStudioAppForPath,
   STUDIO_APP_MENU_ITEMS,
 } from '@/config/studio-menu-items.config';
 import { useUserRole } from '@/hooks/auth/use-user-role';
 import { useFeatureFlagContext } from '@/hooks/feature-flags/provider';
-import { useDesktopRuntimeContext } from '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context';
 import { useMenuItems } from '@/hooks/ui/use-menu-items';
 import { useOptionalAuth } from '@/hooks/useOptionalAuth';
 import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
 import { resolveWorkspaceShellRoute } from '@/lib/workspace-shell/workspace-shell-registry';
 
-import {
-  isPersonalSettingsPage as computeIsPersonalSettingsPage,
-  resolveSettingsScope,
-} from './app-protected-layout.settings-scope';
 import {
   isProtectedConversationRoute,
   isProtectedEditorCanvasRoute,
@@ -73,17 +57,7 @@ import { useOpenTaskComposer } from './useOpenTaskComposer';
 export function useAppProtectedLayout(
   initialBootstrap?: ProtectedBootstrapData | null,
 ) {
-  const runtime = useDesktopRuntimeContext();
-  const isSubscriptionAvailable =
-    runtime.status === 'web' || runtime.status === 'ready';
-  const showCredits = shouldShowCreditsNav(
-    getDesktopCreditsVisibility(runtime),
-  );
   const rawPathname = usePathname();
-  const routeParams = useRouteParams<{
-    brandSlug?: string;
-    orgSlug?: string;
-  }>();
 
   const pathname = useMemo(
     () => normalizeProtectedPathname(rawPathname),
@@ -108,7 +82,6 @@ export function useAppProtectedLayout(
   const studioApp = getStudioAppForPath(pathname);
   const isStudioRoute = studioApp !== undefined;
   const isPublishingRoute = pathname.startsWith(APP_ROUTE_PREFIXES.PUBLISHING);
-  const isSettingsRoute = pathname.startsWith(APP_ROUTE_PREFIXES.SETTINGS);
   const isEditorCanvasRoute = isProtectedEditorCanvasRoute(pathname);
   const isAutomationRoute = pathname.startsWith(APP_ROUTE_PREFIXES.AUTOMATION);
   const isAnalyticsRoute = pathname.startsWith(APP_ROUTE_PREFIXES.ANALYTICS);
@@ -276,42 +249,6 @@ export function useAppProtectedLayout(
 
   const discoveryMenuItems = DISCOVERY_MENU_ITEMS;
 
-  // The settings sidebar is scope-specific: brand route → brand pages, org
-  // route → org pages, otherwise personal pages. Scope is derived from the route
-  // params (brandSlug/orgSlug), not selected-brand context.
-  const settingsScope: SettingsScope = resolveSettingsScope(routeParams);
-  // Personal-account settings PAGE (Personal/Notifications/Progress/Help/
-  // About), flat or as an org-scoped copy — distinct from `settingsScope`
-  // above, which stays ORGANIZATION for the org-scoped copy on purpose (it
-  // drives the sidebar menu, not switcher visibility). See the helper's doc.
-  const isPersonalSettingsPage = computeIsPersonalSettingsPage(rawPathname);
-
-  const hasAppsBeyondDashboard = useHasAppsBeyondDashboard();
-  const settingsMenuItems = useMemo(
-    () =>
-      buildSettingsMenuItems({
-        scope: settingsScope,
-        showCredits,
-        isDesktop: isDesktopClient(),
-        isEnterprise: hasOrganizationBillingHint(),
-      })
-        .filter(
-          (item) =>
-            isSubscriptionAvailable ||
-            item.href !== APP_ROUTES.SETTINGS.SUBSCRIPTION,
-        )
-        .filter(
-          (item) =>
-            hasAppsBeyondDashboard || item.href !== APP_ROUTES.SETTINGS.MODULES,
-        ),
-    [
-      hasAppsBeyondDashboard,
-      isSubscriptionAvailable,
-      settingsScope,
-      showCredits,
-    ],
-  );
-
   // The rail picks the admin category; the sidebar lists only its pages.
   const adminCategoryId = getActiveAppId(ADMIN_RAIL_CATEGORIES, pathname);
   const adminMenuItems = useMemo(
@@ -345,7 +282,6 @@ export function useAppProtectedLayout(
         translateMenu,
       ),
       secondaryMenuItems: translateMenuItems(secondaryMenuItems, translateMenu),
-      settingsMenuItems: translateMenuItems(settingsMenuItems, translateMenu),
       studioMenuItems: translateMenuItems(studioMenuItems, translateMenu),
     }),
     [
@@ -353,7 +289,6 @@ export function useAppProtectedLayout(
       menuItems,
       publishingMenuItems,
       secondaryMenuItems,
-      settingsMenuItems,
       studioMenuItems,
       translateMenu,
     ],
@@ -374,7 +309,6 @@ export function useAppProtectedLayout(
     isMessagesInboxRoute,
     isPublishingRoute,
     isDiscoveryRoute,
-    isSettingsRoute,
     isStudioRoute,
     isAutomationRoute,
     isWorkspaceRoute,
@@ -386,8 +320,6 @@ export function useAppProtectedLayout(
     brandSlug,
     rawPathname,
     role,
-    settingsScope,
-    isPersonalSettingsPage,
     // agent
     agentApiService,
     // menu items

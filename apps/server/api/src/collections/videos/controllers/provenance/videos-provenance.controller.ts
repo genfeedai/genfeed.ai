@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { VideoProvenanceService } from '@api/collections/videos/services/video-provenance.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -22,6 +23,7 @@ import { Controller, Get, Param, UseGuards } from '@nestjs/common';
  * - JSON manifest with canonical URLs + generation metadata
  */
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @Controller('videos')
 @UseGuards(RolesGuard)
 export class VideosProvenanceController {

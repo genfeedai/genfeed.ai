@@ -15,9 +15,11 @@ import type { NotificationsPublisherService } from '@api/services/notifications/
 import {
   ActivitySource,
   CreditTransactionCategory,
+  CreditTransferKind,
 } from '@genfeedai/contracts';
 import { ArticleStatus, AssetScope, PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import {
   discoverBillingAccountModelNames,
   discoverTenantModels,
@@ -409,6 +411,54 @@ describe.skipIf(!connectionString)(
         `Tip to Brand ${creator.brandId} on "How I plan a week of posts"`,
         `Tip to Brand ${creator.brandId} on "How I plan a week of posts"`,
       ]);
+    });
+
+    it("shows a member held to some brands only those brands' earnings", async () => {
+      const other = {
+        brandId: `tip-other-brand-${suffix}`,
+        handle: `tip-other-${suffix}`,
+      };
+      await database().brand.create({
+        data: {
+          id: other.brandId,
+          label: 'Other brand',
+          organizationId: creator.organizationId,
+          scope: AssetScope.PUBLIC,
+          slug: other.handle,
+          userId: creator.userId,
+        },
+      });
+      const sendTip = (amount: number, to: string) =>
+        asReader(() =>
+          tips.tip(
+            { organizationId: reader.organizationId, userId: reader.userId },
+            { amount, handle: to, idempotencyKey: `${to}-${amount}` },
+          ),
+        );
+      await sendTip(30, handle);
+      await sendTip(12, other.handle);
+
+      const asCreator = () =>
+        runWithTenantContext({ organizationId: creator.organizationId }, () =>
+          earnings.getEarnings(creator.organizationId),
+        );
+      const limited = await runWithBrandLimit([creator.brandId], asCreator);
+      const owner = await asCreator();
+
+      expect(limited).toMatchObject({
+        earnedBalance: null,
+        thisMonth: 30,
+        totalEarned: 30,
+      });
+      expect(limited.received.map((row) => row.netAmount)).toEqual([30]);
+      expect(
+        limited.bySource.find(({ kind }) => kind === CreditTransferKind.TIP),
+      ).toMatchObject({ count: 1, netAmount: 30 });
+      expect(owner).toMatchObject({
+        earnedBalance: 42,
+        thisMonth: 42,
+        totalEarned: 42,
+      });
     });
 
     it('cannot reach a brand that is not public', async () => {

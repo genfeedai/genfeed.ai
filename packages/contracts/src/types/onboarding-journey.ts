@@ -1,4 +1,4 @@
-import { getConnectorsLandingPath } from '../constants/connectors-modal.constant';
+import { getSettingsLandingPath } from '../constants/settings-modal.constant';
 import type { OnboardingAnswerFieldId } from '../interfaces/onboarding/onboarding-answers.interface';
 import type {
   IOnboardingJourneyMissionDefinition,
@@ -34,19 +34,19 @@ export const ONBOARDING_JOURNEY_MISSIONS: IOnboardingJourneyMissionDefinition[] 
         'Better company context gives Genfeed better prompts, voice, and visual direction.',
     },
     {
-      ctaHref: getConnectorsLandingPath('agents'),
+      ctaHref: getSettingsLandingPath('organization/agent-connections'),
       ctaLabel: 'Connect Agent',
       description:
         'Ask your agent for your first image, made from the brand context you just shared.',
       id: 'generate_first_image',
       label: 'Generate your first image',
       rewardCredits: 15,
-      selfHostedCtaHref: getConnectorsLandingPath('api-keys'),
+      selfHostedCtaHref: getSettingsLandingPath('organization/api-keys'),
       whyItMatters:
         'Your first image proves the workflow works and gives the agent a concrete artifact to build on.',
     },
     {
-      ctaHref: getConnectorsLandingPath('socials'),
+      ctaHref: getSettingsLandingPath('brand/accounts'),
       ctaLabel: 'Connect channels',
       description:
         'Connect your first social account so Genfeed can tailor content to real channels.',
@@ -55,31 +55,33 @@ export const ONBOARDING_JOURNEY_MISSIONS: IOnboardingJourneyMissionDefinition[] 
       rewardCredits: 45,
       // Channels follow the brand selected in the top bar, so the flat path
       // canonicalizes onto that brand's agent conversation.
-      selfHostedCtaHref: getConnectorsLandingPath('socials'),
+      selfHostedCtaHref: getSettingsLandingPath('brand/accounts'),
       whyItMatters:
         'Connected channels unlock platform-aware workflows and publishing.',
     },
     {
-      ctaHref: getConnectorsLandingPath('agents'),
+      ctaHref: getSettingsLandingPath('organization/agent-connections'),
       ctaLabel: 'Connect Agent',
       description:
         'Ask your agent for your first video to unlock richer content creation.',
       id: 'generate_first_video',
       label: 'Generate your first video',
       rewardCredits: 20,
-      selfHostedCtaHref: getConnectorsLandingPath('api-keys'),
+      selfHostedCtaHref: getSettingsLandingPath('organization/api-keys'),
       whyItMatters:
         'Video is a higher-value content path and a stronger activation milestone.',
     },
     {
-      ctaHref: getConnectorsLandingPath('agents'),
+      ctaHref: getSettingsLandingPath('organization/agent-connections'),
       ctaLabel: 'Connect Agent',
       description:
         'Publish your first post to complete the journey and claim the final reward.',
       id: 'publish_first_post',
       label: 'Publish your first post',
       rewardCredits: 70,
-      selfHostedCtaHref: getConnectorsLandingPath('agents'),
+      selfHostedCtaHref: getSettingsLandingPath(
+        'organization/agent-connections',
+      ),
       whyItMatters:
         'Publishing closes the loop from setup to real output and proves time-to-value.',
     },

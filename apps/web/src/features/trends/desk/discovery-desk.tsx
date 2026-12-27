@@ -5,7 +5,9 @@ import { useBrandId } from '@contexts/user/brand-context/brand-context';
 import { ButtonVariant, ViewType } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { AdsPlatform } from '@genfeedai/contracts/interfaces';
+import { useSettingsModalHref } from '@genfeedai/hooks/navigation/use-settings-href';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useSettingsHref } from '@hooks/navigation/use-settings-href';
 import type { ViewOption } from '@props/ui/navigation/view-option.props';
 import { NotificationsService } from '@services/core/notifications.service';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
@@ -26,7 +28,6 @@ import { MetaLine } from '@ui/typography/meta-line';
 import { LayoutGrid, TableProperties, TrendingUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useReducer, useState } from 'react';
-import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import AdsCompetitorSuggestions from '@/features/research/ads/AdsCompetitorSuggestions';
 import { DetailSidebar } from '@/features/research/ads/AdsResearchDetailSidebar';
 import { useAdsResearchWatchlist } from '@/features/research/ads/useAdsResearchWatchlist';
@@ -145,8 +146,9 @@ function SignalDesk() {
   const translateAds = useTranslations('pages.adsResearch');
   const brandId = useBrandId();
   const [isFollowOpen, setIsFollowOpen] = useState(false);
-  const { brandSlug, href, orgHref } = useOrgUrl();
-  const connectorsHref = useConnectorsModalHref();
+  const { brandSlug, href } = useOrgUrl();
+  const settingsHref = useSettingsHref();
+  const settingsModalHref = useSettingsModalHref();
   const surface = useOptionalResearchWorkSurface();
   const [search, setSearch] = useResearchQueryState();
   const [view, setView] = useResearchSearchParamState<
@@ -429,8 +431,8 @@ function SignalDesk() {
   });
 
   const publishingHref = brandSlug
-    ? connectorsHref('socials')
-    : orgHref(APP_ROUTES.SETTINGS.BRANDS);
+    ? settingsModalHref('brand/accounts')
+    : settingsHref(APP_ROUTES.SETTINGS.BRANDS);
   const sourceHealthHref = href(APP_ROUTES.DISCOVERY.TRENDS);
 
   const handleRefresh = useCallback(() => {
@@ -558,7 +560,7 @@ function SignalDesk() {
             </span>,
             <a
               className="underline"
-              href={href(APP_ROUTES.SETTINGS.PROFILE)}
+              href={settingsHref(APP_ROUTES.SETTINGS.PROFILE)}
               key="context"
             >
               {translateDesk('editContext')}

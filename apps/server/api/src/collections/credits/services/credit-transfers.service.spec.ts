@@ -65,11 +65,11 @@ describe('CreditTransfersService', () => {
 
     expect(published).toEqual([
       {
-        audience: { organizationId: 'org-payer' },
+        audience: { brandId: null, organizationId: 'org-payer' },
         path: '/credits/org-payer',
       },
       {
-        audience: { organizationId: 'org-payee' },
+        audience: { brandId: null, organizationId: 'org-payee' },
         path: '/credits/org-payee',
       },
     ]);
