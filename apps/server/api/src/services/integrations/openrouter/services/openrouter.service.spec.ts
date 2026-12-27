@@ -1,5 +1,6 @@
 import { Readable } from 'node:stream';
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import type {
   OpenRouterChatCompletionParams,
   OpenRouterChatCompletionResponse,
@@ -15,6 +16,7 @@ import { OpenRouterService } from './openrouter.service';
 
 describe('OpenRouterService', () => {
   let service: OpenRouterService;
+  const outage = new Set<string>();
   let configService: Mocked<ConfigService>;
   let loggerService: Mocked<LoggerService>;
   let httpService: Mocked<HttpService>;
@@ -61,6 +63,13 @@ describe('OpenRouterService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         OpenRouterService,
+        {
+          provide: ProviderCreditReporter,
+          useValue: {
+            refused: (provider: string) => outage.add(provider),
+            recovered: (provider: string) => outage.delete(provider),
+          },
+        },
         { provide: ConfigService, useValue: configService },
         { provide: LoggerService, useValue: loggerService },
         { provide: HttpService, useValue: httpService },
@@ -72,6 +81,22 @@ describe('OpenRouterService', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  it('only a platform refusal opens an outage and only a platform success closes it', async () => {
+    const failure = { response: { status: 402 } };
+    httpService.post.mockReturnValue(throwError(() => failure));
+    await expect(
+      service.chatCompletion(defaultParams, 'customer'),
+    ).rejects.toBe(failure);
+    expect(outage.size).toBe(0);
+    await expect(service.chatCompletion(defaultParams)).rejects.toBe(failure);
+    expect(outage.has('openrouter')).toBe(true);
+    httpService.post.mockReturnValue(of(axiosResponse(mockResponse)));
+    await service.chatCompletion(defaultParams, 'customer');
+    expect(outage.has('openrouter')).toBe(true);
+    await service.chatCompletion(defaultParams);
+    expect(outage.size).toBe(0);
   });
 
   it('should be defined', () => {

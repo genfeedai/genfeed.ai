@@ -205,14 +205,21 @@ export function countNicheTermMatches(
   return matchedNicheTerms(video, terms).length;
 }
 
-/** Whether a trend's topic or hashtags mention at least one of the terms. */
+/** Whether a trend's topic, sample or hashtags mention at least one of the terms. */
 export function trendMatchesNiche(
-  trend: { metadata?: { hashtags?: string[] }; topic: string },
+  trend: {
+    metadata?: { hashtags?: string[]; sampleContent?: string };
+    topic: string;
+  },
   terms: string[],
 ): boolean {
   return (
     countNicheTermMatches(
-      { hashtags: trend.metadata?.hashtags, title: trend.topic },
+      {
+        description: trend.metadata?.sampleContent,
+        hashtags: trend.metadata?.hashtags,
+        title: trend.topic,
+      },
       terms,
     ) > 0
   );

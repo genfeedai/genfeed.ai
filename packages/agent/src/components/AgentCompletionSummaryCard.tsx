@@ -20,6 +20,11 @@ import {
   CardPadding,
   CardVariant,
 } from '@genfeedai/contracts';
+import {
+  APP_ROUTES,
+  DISCOVERY_MARKET_TRENDS_HREF,
+  parseScopedAppPath,
+} from '@genfeedai/contracts/constants';
 import { keyListItems } from '@genfeedai/helpers/ui/list/key-list-items';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
@@ -37,6 +42,7 @@ import {
   Video,
 } from 'lucide-react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useMemo, useState } from 'react';
 
@@ -166,6 +172,16 @@ export function AgentCompletionSummaryCard({
 }: AgentCompletionSummaryCardProps): ReactElement {
   const outputVariants = (action.outputVariants ?? []).slice(0, 4);
   const trendsPlatform = extractTrendsPlatform(action.id);
+  const pathname = usePathname();
+  // See all opens brand topics. Keep a direct link for other sources.
+  const target = action.primaryCta?.href;
+  const filteredTrends =
+    trendsPlatform &&
+    target?.startsWith(`${APP_ROUTES.DISCOVERY.TRENDS}?`) &&
+    (target === DISCOVERY_MARKET_TRENDS_HREF ||
+      new URLSearchParams(target.split('?')[1]).get('source') === 'outliers')
+      ? normalizeAgentAppHref(target, parseScopedAppPath(pathname))
+      : undefined;
   const hasRichBody =
     outputVariants.length > 0 ||
     Boolean(action.summaryText?.trim()) ||
@@ -300,6 +316,13 @@ export function AgentCompletionSummaryCard({
               return <div key={variant.id}>{preview}</div>;
             })}
           </div>
+        ) : null}
+
+        {filteredTrends && action.primaryCta ? (
+          <CompletionActionButton
+            cta={{ ...action.primaryCta, href: filteredTrends }}
+            size="compact"
+          />
         ) : null}
 
         {action.secondaryCtas?.length ? (

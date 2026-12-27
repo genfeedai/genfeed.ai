@@ -11,7 +11,7 @@ describe('DISCOVERY_MENU_ITEMS', () => {
     ]);
   });
 
-  it('owns market trends at /discovery/trends', () => {
+  it('opens the default Trends source at /discovery/trends', () => {
     const trends = DISCOVERY_MENU_ITEMS.find((item) => item.label === 'Trends');
 
     expect(trends?.href).toBe('/discovery/trends');

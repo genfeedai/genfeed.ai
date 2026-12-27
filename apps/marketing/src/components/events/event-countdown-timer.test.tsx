@@ -61,6 +61,16 @@ describe('EventCountdownTimer', () => {
     expect(screen.queryByText('Last chance')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['before the last two weeks', '2026-11-20T09:00:00Z'],
+    ['after the order cutoff', '2026-12-24T09:00:00Z'],
+    ['after Christmas', '2026-12-27T09:00:00Z'],
+  ])('keeps the space of the badge %s', (_, iso) => {
+    renderTimerAt(iso);
+    const reserved = screen.getByText('Only -- days left');
+    expect(reserved.closest('[aria-hidden="true"]')).toHaveClass('invisible');
+  });
+
   it('is hidden on the day', () => {
     const { container } = renderTimerAt('2026-12-25T12:00:00Z');
     expect(container).toBeEmptyDOMElement();

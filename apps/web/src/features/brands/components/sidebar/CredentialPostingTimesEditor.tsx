@@ -95,14 +95,9 @@ export default function CredentialPostingTimesEditor({
 
   return (
     <div className="space-y-4" data-testid="posting-times-editor">
-      <div className="space-y-1">
-        <p className="text-sm font-medium text-foreground">
-          {translate('title')}
-        </p>
-        <p className="max-w-prose text-xs text-muted-foreground">
-          {translate('help')}
-        </p>
-      </div>
+      <p className="max-w-prose text-xs text-muted-foreground">
+        {translate('help')}
+      </p>
       {times.length > 0 ? (
         <ul className="space-y-1">
           {times.map((time) => {

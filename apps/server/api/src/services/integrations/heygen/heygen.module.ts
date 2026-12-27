@@ -1,6 +1,7 @@
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { ApiKeyHelperModule } from '@api/services/api-key/api-key-helper.module';
 import { ByokModule } from '@api/services/byok/byok.module';
+import { ProviderCreditAlertsModule } from '@api/services/integrations/_shared/provider-credit-alerts.module';
 import { HeyGenController } from '@api/services/integrations/heygen/controllers/heygen.controller';
 import { HEYGEN_IDENTITY_SERVICE } from '@api/services/integrations/heygen/heygen.tokens';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
@@ -16,6 +17,7 @@ import { Module } from '@nestjs/common';
 
 const BaseModule = createServiceModule(HeyGenService, {
   additionalImports: [
+    ProviderCreditAlertsModule,
     HttpModule.register({ timeout: DEFAULT_HTTP_TIMEOUT_MS }),
     ApiKeyHelperModule,
     PollUntilModule,

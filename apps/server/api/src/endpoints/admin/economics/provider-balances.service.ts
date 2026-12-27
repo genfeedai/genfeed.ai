@@ -1,8 +1,11 @@
 import { CacheService } from '@api/services/cache/cache.service';
 import {
   ACTIVITY_DAYS,
+  type RefusalMarker,
+  readRefusalMarker,
   refusalKey,
 } from '@api/services/integrations/_shared/provider-balance.util';
+import { ProviderCreditAlerts } from '@api/services/integrations/_shared/provider-credit-alerts.service';
 import {
   isTwitterCreditsDepletedError,
   X_CREDITS_DEPLETED_ERROR,
@@ -14,10 +17,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
-import type { ProviderBalanceFailure } from '@libs/logger/sentry-error-reporter';
 import { mayShareCache } from '@libs/prisma/brand-limit.context';
-import { RedisService } from '@libs/redis/redis.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
 import { ForbiddenException, Injectable } from '@nestjs/common';
@@ -72,10 +72,9 @@ export class ProviderBalancesService {
   constructor(
     private readonly config: ConfigService,
     private readonly http: HttpService,
-    private readonly redis: RedisService,
-    private readonly logger: LoggerService,
     private readonly prisma: PrismaService,
     private readonly cache: CacheService,
+    private readonly creditAlerts: ProviderCreditAlerts,
   ) {}
 
   async getBalances(refresh = false): Promise<IProviderBalanceReport> {
@@ -91,7 +90,11 @@ export class ProviderBalancesService {
     );
     try {
       const report = await this.pending;
-      this.cached = { report, until: Date.now() + CACHE_MS };
+      // A successful submission clears Redis immediately. Do not keep
+      // showing a cleared refusal from the process-local billing cache.
+      this.cached = report.providers.some((row) => row.lastRefusalAt)
+        ? undefined
+        : { report, until: Date.now() + CACHE_MS };
       return report;
     } finally {
       this.pending = undefined;
@@ -104,6 +107,7 @@ export class ProviderBalancesService {
   } = {}): Promise<IProviderBalance[]> {
     if (!mayShareCache())
       throw new ForbiddenException('Super admin session required');
+    if (!includeActivity) await bounded(this.creditAlerts.sweep());
     const activity = includeActivity ? bounded(this.activity()) : null;
     const reads = PLATFORM_PROVIDERS.flatMap((provider) => {
       const key = this.config.get(provider.key);
@@ -119,7 +123,11 @@ export class ProviderBalancesService {
     });
     const rows = await Promise.all(reads);
     const pending = rows
-      .filter((row) => row.status === 'unavailable' && row.lastRefusalAt)
+      .filter(
+        (row) =>
+          (row.status === 'unavailable' || row.status === 'error') &&
+          row.lastRefusalAt,
+      )
       .map((row) => row.provider);
     if (!activity && !pending.length) return rows;
     const evidence = await (activity ?? bounded(this.activity(pending)));
@@ -133,12 +141,23 @@ export class ProviderBalancesService {
         row.lastSuccessAt = recorded?.lastSuccessAt?.toISOString() ?? null;
         if (includeActivity && recorded?.costMicros != null)
           row.estimatedSpendUsd = Number(recorded.costMicros) / 1_000_000;
-        if (row.status !== 'unavailable' || !row.lastRefusalAt) return;
+        if (
+          (row.status !== 'unavailable' && row.status !== 'error') ||
+          !row.lastRefusalAt
+        )
+          return;
         if (!row.lastSuccessAt || row.lastRefusalAt > row.lastSuccessAt) {
+          if (
+            row.lastSuccessAt &&
+            row.refusalSince &&
+            row.lastSuccessAt >= row.refusalSince
+          )
+            row.refusalSince = row.lastRefusalAt;
           row.status = 'out-of-credit';
           row.reason += '. Credit refusal with no later successful job.';
         }
-        await bounded(this.reportLowBalance(row));
+        if (row.status !== 'error')
+          await bounded(this.creditAlerts.reportLowBalance(row));
       }),
     );
     return rows;
@@ -166,10 +185,7 @@ export class ProviderBalancesService {
       row.reason = 'X app bearer token is not configured.';
       return row;
     }
-    const refusal =
-      !provider.read || id === 'fal'
-        ? bounded(this.cache.get<string>(refusalKey(id)))
-        : null;
+    const refusal = bounded(this.cache.get<RefusalMarker>(refusalKey(id)));
     try {
       const account = provider.accountKey
         ? this.config.get(provider.accountKey)
@@ -202,52 +218,21 @@ export class ProviderBalancesService {
       if (id === 'twitter' && isTwitterCreditsDepletedError(response)) {
         row.status = 'out-of-credit';
         row.reason = X_CREDITS_DEPLETED_ERROR;
+        void this.creditAlerts.refused('twitter');
       } else {
         row.status = 'error';
         row.reason = failureReason(error, provider);
       }
     }
     row.checkedAt = new Date().toISOString();
-    const timestamp = await refusal;
-    if (timestamp && Date.parse(timestamp) >= Date.now() - ACTIVITY_MS)
-      row.lastRefusalAt = new Date(timestamp).toISOString();
-    if (row.status !== 'error' && row.status !== 'unavailable')
-      await bounded(this.reportLowBalance(row));
-    return row;
-  }
-
-  /** One alert across API and worker instances until an observed recovery. A cache outage
-   * must not flood Sentry or hold up a balance read. */
-  private async reportLowBalance(row: IProviderBalance) {
-    const redis = this.redis.getPublisher();
-    if (redis?.status !== 'ready') return;
-    const key = `platform:provider:${row.provider}:low`;
-    if (row.status === 'ok' || row.status === 'unavailable') {
-      await redis.del(key);
-      return;
+    const marker = readRefusalMarker(await refusal);
+    if (marker && Date.parse(marker.latest) >= Date.now() - ACTIVITY_MS) {
+      row.lastRefusalAt = new Date(marker.latest).toISOString();
+      row.refusalSince = marker.since;
     }
-    if (row.lastRefusalAt && row.balance === null) {
-      // A success and another refusal can both occur between hourly sweeps.
-      // Atomically remember the refusal until its evidence expires.
-      const previous = await redis.set(
-        key,
-        row.lastRefusalAt,
-        'PXAT',
-        Date.parse(row.lastRefusalAt) + ACTIVITY_MS,
-        'GET',
-      );
-      if (previous && (!row.lastSuccessAt || previous >= row.lastSuccessAt))
-        return;
-    } else if ((await redis.set(key, '1', 'NX')) !== 'OK') return;
-    const providerBalance: ProviderBalanceFailure = {
-      provider: row.provider,
-      failure: row.status === 'low' ? 'low-balance' : 'insufficient-credit',
-    };
-    const message = `Platform provider balance is ${row.status}: ${row.name}`;
-    this.logger.error(
-      message,
-      Object.assign(new Error(message), { providerBalance }),
-    );
+    if (row.status !== 'error' && row.status !== 'unavailable')
+      await bounded(this.creditAlerts.reportLowBalance(row));
+    return row;
   }
 
   private async activity(providers?: string[]): Promise<Activity[]> {

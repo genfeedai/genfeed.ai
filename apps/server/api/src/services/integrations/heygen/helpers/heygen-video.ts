@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 export const HEYGEN_API_ORIGIN = 'https://api.heygen.com';
 const HEYGEN_VIDEO_MODEL_ID = 'heygen-video-1';
 export const HEYGEN_VIDEO_CREATE_PATH = '/v3/models/videos';
@@ -212,4 +213,30 @@ export function readHeyGenVideoStatus(payload: unknown): HeyGenVideoStatus {
       ? { videoUrl: record.video_url }
       : {}),
   };
+}
+
+export function buildModelVideoBody(params: {
+  aspectRatio?: string;
+  duration?: number;
+  imageUrls?: readonly string[];
+  prompt: string;
+  resolution?: string;
+  seed?: number;
+  videoUrls?: readonly string[];
+}): HeyGenVideoCreateBody {
+  try {
+    return buildHeyGenVideoCreateBody({
+      aspectRatio: params.aspectRatio,
+      duration: params.duration,
+      imageUrls: params.imageUrls ?? [],
+      prompt: params.prompt,
+      resolution: params.resolution,
+      seed: params.seed,
+      videoUrls: params.videoUrls ?? [],
+    });
+  } catch (error: unknown) {
+    const message =
+      error instanceof Error ? error.message : 'Invalid HeyGen Video request.';
+    throw new BadRequestException(message);
+  }
 }

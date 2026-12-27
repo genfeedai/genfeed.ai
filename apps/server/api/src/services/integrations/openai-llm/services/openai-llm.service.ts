@@ -1,4 +1,5 @@
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
+import { ProviderCreditReporter } from '@api/services/integrations/_shared/provider-credit-reporter';
 import { buildOpenAiSamplingParams } from '@api/services/integrations/llm/model-sampling.util';
 import type {
   OpenRouterChatCompletionParams,
@@ -11,7 +12,7 @@ import { normalizeMediaResponse } from '@api/services/integrations/openrouter/se
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import type OpenAI from 'openai';
 import type {
   ChatCompletionContentPart,
@@ -32,6 +33,7 @@ export class OpenAiLlmService {
   constructor(
     private readonly configService: ConfigService,
     private readonly loggerService: LoggerService,
+    @Optional() private readonly creditAlerts?: ProviderCreditReporter,
   ) {}
 
   private resolveApiKey(apiKeyOverride?: string): string {
@@ -193,6 +195,7 @@ export class OpenAiLlmService {
         { signal: params.signal },
       );
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openai');
       const choice = response.choices[0];
 
       const toolCalls: OpenRouterToolCallResponse[] | undefined =
@@ -244,6 +247,7 @@ export class OpenAiLlmService {
         },
       };
     } catch (error: unknown) {
+      if (!apiKeyOverride) this.creditAlerts?.llmFailure('openai', error);
       params.signal?.throwIfAborted();
       this.loggerService.error(
         `${this.constructorName}.chatCompletion failed`,
@@ -315,8 +319,10 @@ export class OpenAiLlmService {
         request as unknown as OpenAI.Responses.ResponseCreateParamsNonStreaming,
       );
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openai');
       return normalizeMediaResponse(response);
     } catch (error: unknown) {
+      if (!apiKeyOverride) this.creditAlerts?.llmFailure('openai', error);
       this.loggerService.error(
         `${this.constructorName}.videoCompletion failed`,
         this.getSafeErrorDetails(error),
@@ -371,7 +377,7 @@ export class OpenAiLlmService {
       );
 
       return new ReadableStream<string>({
-        async start(controller) {
+        start: async (controller) => {
           try {
             for await (const chunk of stream) {
               const delta = chunk.choices[0]?.delta;
@@ -379,13 +385,16 @@ export class OpenAiLlmService {
                 controller.enqueue(delta.content);
               }
             }
+            if (!apiKeyOverride) void this.creditAlerts?.recovered('openai');
             controller.close();
           } catch (error) {
+            if (!apiKeyOverride) this.creditAlerts?.llmFailure('openai', error);
             controller.error(error);
           }
         },
       });
     } catch (error: unknown) {
+      if (!apiKeyOverride) this.creditAlerts?.llmFailure('openai', error);
       this.loggerService.error(
         `${this.constructorName}.streamChatCompletion failed`,
         this.getSafeErrorDetails(error),
@@ -429,6 +438,7 @@ export class OpenAiLlmService {
         { signal: params.signal },
       );
 
+      if (!apiKeyOverride) void this.creditAlerts?.recovered('openai');
       let content = '';
       let reasoningContent: string | null = null;
       let finishReason = 'stop';
@@ -530,6 +540,7 @@ export class OpenAiLlmService {
         usage,
       };
     } catch (error: unknown) {
+      if (!apiKeyOverride) this.creditAlerts?.llmFailure('openai', error);
       params.signal?.throwIfAborted();
       this.loggerService.error(
         `${this.constructorName}.streamChatCompletionAggregated failed`,

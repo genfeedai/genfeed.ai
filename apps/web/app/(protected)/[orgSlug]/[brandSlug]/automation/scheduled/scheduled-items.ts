@@ -7,7 +7,7 @@ import type {
   ScheduledStatus,
 } from '@/features/automation/props/scheduled.props';
 import type { WorkflowSummary } from '@/features/workflows/services/workflow-api.types';
-import { isPausedForLowCredits } from '../agents/agent-credit-pause';
+import { isPausedForLowCredits } from '../agents/agent-pause';
 
 export const SCHEDULED_KINDS: readonly ScheduledKind[] = [
   'conversation',

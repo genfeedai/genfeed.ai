@@ -305,6 +305,17 @@ describe('redactTokenShapes', () => {
     );
   });
 
+  it('hides the address of a workflow webhook, in a URL or on its own', () => {
+    const webhookId = `${'wh_'}${'Ab3-_xYz'.repeat(3).slice(0, 22)}`;
+
+    expect(
+      redactTokenShapes(`/v1/webhooks/${webhookId}?a=1 and ${webhookId}`),
+    ).toBe(`/v1/webhooks/wh_${REDACTED_VALUE}?a=1 and wh_${REDACTED_VALUE}`);
+    expect(redactTokenShapes('column wh_retry_count')).toBe(
+      'column wh_retry_count',
+    );
+  });
+
   it('finds a provider key under both the hyphen and the underscore prefix', () => {
     const stripeKey = ['sk', 'live', '1234567890abcdef'].join('_');
     const openAiKey = ['sk', 'proj-1234567890abcdef'].join('-');

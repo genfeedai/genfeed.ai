@@ -115,7 +115,8 @@ export class WorkflowExecutionProcessor extends WorkerHost {
       systemRun?.input.organizationId ??
       triggerEvent?.organizationId ??
       delayResumeData?.organizationId;
-    if (!organizationId) return;
+    // A skipped trigger has no result: nothing ran, so nothing is held.
+    if (!organizationId || !result) return;
 
     const outcome = result as {
       executionId?: string;

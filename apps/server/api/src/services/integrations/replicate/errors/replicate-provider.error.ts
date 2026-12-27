@@ -23,6 +23,7 @@ export class ReplicateProviderError extends Error {
     reason: AgentFailureReason,
     message: string,
     options: {
+      isCustomerKey?: boolean;
       circuitBroken?: boolean;
       isRetryable: boolean;
       retryAfterMs?: number;
@@ -36,6 +37,7 @@ export class ReplicateProviderError extends Error {
     this.statusCode = options.statusCode;
     this.retryAfterMs = options.retryAfterMs;
     this.circuitBroken = options.circuitBroken ?? false;
+    if (options.isCustomerKey) return;
     if (reason === AgentFailureReason.INSUFFICIENT_CREDITS)
       this.providerBalance = {
         failure: 'insufficient-credit',
@@ -50,7 +52,10 @@ export class ReplicateProviderError extends Error {
 // quota errors observed on the prediction creation call.
 export class ReplicateSubmissionRefusedError extends ReplicateProviderError {
   constructor(error: ReplicateProviderError) {
-    super(error.reason, error.message, error);
+    super(error.reason, error.message, {
+      ...error,
+      isCustomerKey: !error.providerBalance,
+    });
     this.cause = error;
   }
 }
@@ -176,8 +181,16 @@ function classifyRejection(
  * connection can follow a prediction that was created, so its outcome stays
  * unknown.
  */
-export function toReplicateProviderError(error: unknown): Error {
+export function toReplicateProviderError(
+  error: unknown,
+  isCustomerKey = false,
+): Error {
   if (error instanceof ReplicateProviderError) {
+    if (isCustomerKey && error.providerBalance)
+      return new ReplicateProviderError(error.reason, error.message, {
+        ...error,
+        isCustomerKey,
+      });
     return error;
   }
 
@@ -189,6 +202,7 @@ export function toReplicateProviderError(error: unknown): Error {
     );
     return new ReplicateProviderError(reason, message, {
       isRetryable,
+      isCustomerKey,
       retryAfterMs:
         statusCode === 429 ? readReplicateRetryAfterMs(error) : undefined,
       statusCode,

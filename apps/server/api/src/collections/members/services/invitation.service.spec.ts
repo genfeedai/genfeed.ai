@@ -7,6 +7,7 @@ import type { ChannelDispatchInput } from '@api/services/activity-recording/acti
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { runWithBrandLimit } from '@libs/prisma/brand-limit.context';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException, GoneException } from '@nestjs/common';
 
@@ -426,6 +427,30 @@ describe('InvitationService', () => {
 
       await expect(create(service)).resolves.toMatchObject({ brandIds: [] });
     });
+
+    it.each([
+      ['also gives another brand', ['brand_a', 'brand_b']],
+      ['gives every brand', []],
+    ])(
+      'is left alone by a caller limited to one brand when it %s',
+      async (_case, brandIds) => {
+        const { prisma, service } = buildHosted();
+        prisma.invitation.findFirst.mockResolvedValue(
+          makeInvitation({ brandIds }),
+        );
+        const limited = <T>(work: () => T) =>
+          runWithBrandLimit(['brand_a'], work);
+
+        await expect(
+          limited(() => service.revokeInvitation('inv_123', orgId)),
+        ).rejects.toThrow('Invitation not found');
+        await expect(limited(() => resend(service))).rejects.toThrow(
+          'Invitation not found',
+        );
+        expect(prisma.invitation.update).not.toHaveBeenCalled();
+        expect(prisma.invitation.updateMany).not.toHaveBeenCalled();
+      },
+    );
 
     it('is not delivered again, and keeps its link', async () => {
       const { notificationsService, prisma, service } = buildHosted();

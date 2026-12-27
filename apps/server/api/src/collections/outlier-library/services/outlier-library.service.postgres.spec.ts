@@ -1205,5 +1205,86 @@ describe.skipIf(!connectionString)(
         await service.listOutlierPage({ platform: Platform.YOUTUBE }, NOW),
       ).toMatchObject({ docs: [], totalDocs: 0 });
     });
+
+    it('ranks the full niche before pagination and summarizes the same evidence on every page', async () => {
+      for (const [handle, caption, age, multiple] of [
+        ['opening-off', 'Why offer free help?', 0, 250],
+        ['opening-old', 'Why use AI?', 23, 100],
+        ['opening-new', 'What is AI?', 7, 4],
+        ['opening-top', 'Which AI tools?', 1, 8],
+        ['opening-expired', 'Why use AI?', 31, 40],
+      ] as const) {
+        const creator = await service.trackCreator({
+          externalId: handle,
+          handle,
+          nicheTags: ['ai'],
+          platform: Platform.TIKTOK,
+        });
+        const read = daysAgo(age);
+        await service.recordRead(
+          creator,
+          [
+            ...ordinaryPosts(handle).map((entry, index) => ({
+              ...entry,
+              publishedAt: daysAgo(age + 6 + index),
+            })),
+            post(handle, age + 3, multiple * 1_000, { caption }),
+          ],
+          read,
+        );
+      }
+      const page = (number: number) =>
+        service.listOutlierPage(
+          {
+            limit: 2,
+            niche: ['ai'],
+            page: number,
+            search: 'opening-',
+          },
+          NOW,
+        );
+      const first = await page(1);
+      const second = await page(2);
+      expect(first.totalDocs).toBe(4);
+      expect(first.docs.map((row) => row.externalId)).toEqual([
+        'opening-top',
+        'opening-new',
+      ]);
+      expect(second.docs).toMatchObject([
+        { externalId: 'opening-old', nicheMatch: 'post' },
+        { externalId: 'opening-off', nicheMatch: 'creator' },
+      ]);
+      expect(first.captionOpenings).toMatchObject({
+        groups: [
+          {
+            creatorCount: 3,
+            medianMultiple: 8,
+            type: 'question',
+            oldestCountsReadAt: daysAgo(23).toISOString(),
+            newestCountsReadAt: daysAgo(1).toISOString(),
+          },
+        ],
+        niche: 'ai',
+      });
+      expect(second.captionOpenings).toEqual(first.captionOpenings);
+      const all = await service.listOutlierPage(
+        { limit: 2, page: 2, search: 'opening-' },
+        NOW,
+      );
+      expect(all.docs.map((row) => row.externalId)).toEqual([
+        'opening-new',
+        'opening-old',
+      ]);
+      expect(all.captionOpenings).toBeNull();
+      const filtered = await service.listOutlierPage(
+        {
+          niche: ['ai'],
+          search: 'opening-',
+          tier: 'outlier',
+        },
+        NOW,
+      );
+      expect(filtered.captionOpenings?.groups).toEqual([]);
+    });
   },
 );

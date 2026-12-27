@@ -1,5 +1,4 @@
 {
-  "accountHandle": "@{handle}",
   "blueprintMissing": "Esta cuenta está inscrita en un plan de calentamiento que ya no se publica. Reconéctala o contacta con soporte si el problema continúa.",
   "checkEmpty": "Aún no se detecta en {platform}. Se actualiza cuando se refrescan las señales.",
   "checkFailed": "La última actualización de {platform} falló. Las pruebas ausentes o desactualizadas se registran por separado.",
