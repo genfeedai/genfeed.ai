@@ -193,7 +193,7 @@ describe('AgentCampaignDetailPage', () => {
       organizationId: 'org-123',
     };
     getByIdMock.mockResolvedValue({
-      agents: ['agent-1', 'agent-2'],
+      agents: ['agent-1', 'agent-2', 'missing'],
       brandId: 'brand-123',
       brief: 'Launch content push',
       contentQuota: null,
@@ -221,7 +221,12 @@ describe('AgentCampaignDetailPage', () => {
     expect(screen.getByText('Agents Running')).toBeInTheDocument();
     expect(screen.getByText('Script Writer')).toBeInTheDocument();
     expect(screen.getByText('Short Creator')).toBeInTheDocument();
-    expect(screen.getByText('agent-1')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Script Writer' })).toHaveAttribute(
+      'href',
+      '/acme/demo/automation/agents/agent-1',
+    );
+    expect(screen.queryByText('agent-1')).toBeNull();
+    expect(screen.getByText('Unavailable agent').closest('a')).toBeNull();
 
     expect(
       screen.queryByRole('button', { name: 'Back to Programs' }),

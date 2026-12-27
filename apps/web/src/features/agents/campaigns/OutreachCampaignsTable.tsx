@@ -16,7 +16,7 @@ import AppTable from '@ui/display/table/Table';
 import { Badge } from '@ui/primitives/badge';
 import { Progress } from '@ui/primitives/progress';
 import { Text } from '@ui/typography/text';
-import { Check, Pause, Play, RefreshCw, Settings, Trash2 } from 'lucide-react';
+import { Check, Pause, Play, Settings, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo } from 'react';
 
@@ -157,15 +157,10 @@ export default function OutreachCampaignsTable({
   const actions = useMemo(
     () => [
       {
-        icon: (campaign: OutreachCampaign) => {
-          if (campaign.status === CampaignStatus.ACTIVE) {
-            return <Pause />;
-          }
-          if (campaign.status === CampaignStatus.COMPLETED) {
-            return <RefreshCw />;
-          }
-          return <Play />;
-        },
+        icon: (campaign: OutreachCampaign) =>
+          campaign.status === CampaignStatus.ACTIVE ? <Pause /> : <Play />,
+        isVisible: (campaign: OutreachCampaign) =>
+          campaign.status !== CampaignStatus.COMPLETED,
         onClick: (campaign: OutreachCampaign) => {
           if (campaign.status === CampaignStatus.ACTIVE) {
             onPause(campaign);
@@ -174,15 +169,8 @@ export default function OutreachCampaignsTable({
           }
         },
         size: ButtonSize.SM,
-        tooltip: (campaign: OutreachCampaign) => {
-          if (campaign.status === CampaignStatus.ACTIVE) {
-            return 'Pause';
-          }
-          if (campaign.status === CampaignStatus.COMPLETED) {
-            return 'Completed';
-          }
-          return 'Start';
-        },
+        tooltip: (campaign: OutreachCampaign) =>
+          campaign.status === CampaignStatus.ACTIVE ? 'Pause' : 'Start',
         variant: ButtonVariant.DEFAULT,
       },
       {

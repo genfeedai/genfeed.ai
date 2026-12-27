@@ -54,6 +54,8 @@
     "managedByBrand": "Valeur par défaut de la marque",
     "roleLabel": "Rôle",
     "title": "Références",
+    "viewAsset": "Voir l’élément {number}",
+    "removeAsset": "Retirer l’élément {number}",
     "addLibraryAsset": "Ajouter un élément de la Bibliothèque",
     "referenceRole": "Rôle de la référence"
   },

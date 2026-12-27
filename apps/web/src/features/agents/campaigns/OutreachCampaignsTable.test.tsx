@@ -37,11 +37,11 @@ const campaign = {
   totalTargets: 10,
 } as OutreachCampaign;
 
-function renderTable() {
+function renderTable(status: CampaignStatus = campaign.status) {
   return render(
     <ContextSidebarProvider>
       <OutreachCampaignsTable
-        campaigns={[campaign]}
+        campaigns={[{ ...campaign, status }]}
         isLoading={false}
         onComplete={vi.fn()}
         onDelete={vi.fn()}
@@ -54,6 +54,15 @@ function renderTable() {
 }
 
 describe('OutreachCampaignsTable', () => {
+  it('keeps the completed badge without offering a start or pause action', () => {
+    renderTable(CampaignStatus.COMPLETED);
+    expect(screen.getByText(CampaignStatus.COMPLETED)).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: /^(Completed|Start|Pause)$/ }),
+    ).toBeNull();
+    expect(screen.getByRole('link', { name: 'Configure' })).toBeInTheDocument();
+  });
+
   it('links the sequence name to its page', () => {
     renderTable();
 
