@@ -31,6 +31,7 @@ import { AnalyticsAggregationService } from '@api/collections/posts/services/ana
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { VideosService } from '@api/collections/videos/services/videos.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -168,6 +169,7 @@ export class BrandsController extends BaseCRUDController<
    * brand-owned records in one transaction (authorized as superadmin, or owner/admin
    * of both orgs). All other updates fall through to the default CRUD patch.
    */
+  @AssignedBrandsOnly('content')
   @Patch(':id')
   @RequiredScopes(ApiKeyScope.BRANDS_WRITE)
   async patch(
@@ -292,6 +294,7 @@ export class BrandsController extends BaseCRUDController<
    * Preview the impact of relocating a brand to another organization: which
    * brand-owned resources move with it, and how many members lose access.
    */
+  @AssignedBrandsOnly('content')
   @Get(':id/relocation-preview')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async previewRelocation(
@@ -307,16 +310,13 @@ export class BrandsController extends BaseCRUDController<
     }
 
     // Counts resources across source and destination tenants; see patch().
-    const preview = await crossOrgUnsafe(
+    const actor = toRelocationActor(user, request);
+    const data = await crossOrgUnsafe(
       async () =>
-        await this.brandsService.previewRelocation(
-          id,
-          organizationId,
-          toRelocationActor(user, request),
-        ),
+        await this.brandsService.previewRelocation(id, organizationId, actor),
     );
 
-    return { data: preview };
+    return { data };
   }
 
   @Post()
@@ -399,10 +399,7 @@ export class BrandsController extends BaseCRUDController<
     const where = await this.brandsService.brandAccessService.predicate(user);
     const data = await this.brandsService.findAll(
       { ...findQuery, where: { AND: [findQuery.where, where] } },
-      {
-        customLabels,
-        ...QueryDefaultsUtil.getPaginationDefaults(query),
-      },
+      { customLabels, ...QueryDefaultsUtil.getPaginationDefaults(query) },
     );
     return serializeCollection(request, BrandSerializer, {
       ...data,
@@ -422,6 +419,7 @@ export class BrandsController extends BaseCRUDController<
   }
 
   @TenantReadPolicy('selected')
+  @AssignedBrandsOnly('content')
   @Get('slug')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async findOneBySlug(
@@ -467,6 +465,7 @@ export class BrandsController extends BaseCRUDController<
   // Not cached: links, credentials, references, logo and banner are resolved
   // from related rows, and a cached payload would go stale.
   @TenantReadPolicy('selected')
+  @AssignedBrandsOnly('content')
   @Get(':brandId')
   @UnclaimedAgentAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -486,6 +485,7 @@ export class BrandsController extends BaseCRUDController<
   }
 
   /** Re-declared only to require `brands:write`; the base handler logs. */
+  @AssignedBrandsOnly('content')
   @Delete(':id')
   @RequiredScopes(ApiKeyScope.BRANDS_WRITE)
   async remove(
