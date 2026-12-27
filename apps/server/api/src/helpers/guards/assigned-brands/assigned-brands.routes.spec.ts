@@ -102,6 +102,7 @@ import { GoogleAdsController } from '@api/services/integrations/google-ads/contr
 import { GoogleSearchConsoleController } from '@api/services/integrations/google-search-console/controllers/google-search-console.controller';
 import { MetaAdsController } from '@api/services/integrations/meta-ads/controllers/meta-ads.controller';
 import { MetaAdsBulkController } from '@api/services/integrations/meta-ads/controllers/meta-ads-bulk.controller';
+import { MetaAdsOptimizationController } from '@api/services/integrations/meta-ads/controllers/meta-ads-optimization.controller';
 import { MemberRole } from '@genfeedai/contracts';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { Type } from '@nestjs/common';
@@ -214,6 +215,9 @@ const ROUTES: ReadonlyArray<[Type, string]> = [
   [ContentEngineController, 'getPlan'],
   [MetaAdsBulkController, 'listJobs'],
   [MetaAdsBulkController, 'getJobStatus'],
+  [MetaAdsOptimizationController, 'listRecommendations'],
+  [MetaAdsOptimizationController, 'getConfig'],
+  [MetaAdsOptimizationController, 'listAuditLogs'],
 ];
 
 const CONTENT_ROUTES: ReadonlyArray<[Type, string]> = [
