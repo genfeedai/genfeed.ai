@@ -122,7 +122,7 @@
     "build": "tsc -p tsconfig.server.json",
     "clean": "rm -rf dist",
     "test": "vitest run --config vitest.config.ts",
-    "test:browser": "vitest --config vitest.browser.config.ts",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
     "test:watch": "vitest --config vitest.config.ts"
   },
   "sideEffects": false,

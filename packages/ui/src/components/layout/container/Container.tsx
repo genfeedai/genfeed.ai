@@ -46,6 +46,7 @@ export default function Container({
   label,
   icon,
   titleVisibility = 'visible',
+  isTitleInBreadcrumb = false,
   tabs,
   headerTabs,
   activeTab: controlledActiveTab,
@@ -217,6 +218,7 @@ export default function Container({
       title={sectionTitle}
       icon={sectionIcon}
       titleVisibility={hasVisibleTitle ? 'visible' : 'sr-only'}
+      isTitleInBreadcrumb={isTitleInBreadcrumb}
       leading={leading}
       actions={right}
       refresh={refresh}

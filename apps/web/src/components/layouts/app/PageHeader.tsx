@@ -81,6 +81,8 @@ export default function PageHeader({
       ref={rootRef}
       className={cn(
         "@container hidden shrink-0 bg-background px-5 pb-1 pt-5 sm:px-6 has-[[data-testid=page-header-title]:not([style*='display:_none'])]:block",
+        // The breadcrumb names this page: the title stays for screen readers.
+        "md:has-[[data-in-breadcrumb]:not([style*='display:_none'])]:sr-only",
         isPinned && 'sticky top-0 z-20',
       )}
       data-testid="page-header"

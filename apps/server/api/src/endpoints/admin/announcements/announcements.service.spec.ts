@@ -2,11 +2,12 @@ import { AnnouncementsService as AnnouncementsCollectionService } from '@api/col
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { ANNOUNCEMENT_BROADCAST_ACTION_IDS } from '@api/endpoints/admin/announcements/announcement-broadcast-workflow-definition';
+import { AdminAnnouncementsModule } from '@api/endpoints/admin/announcements/announcements.module';
 import { AdminAnnouncementsService } from '@api/endpoints/admin/announcements/announcements.service';
+import { DiscordAnnouncementSenderService } from '@api/endpoints/admin/announcements/discord-announcement-sender.service';
 import type { BroadcastAnnouncementDto } from '@api/endpoints/admin/announcements/dto/broadcast-announcement.dto';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { CredentialPlatform } from '@genfeedai/contracts';
-import { REDIS_EVENTS } from '@genfeedai/integrations';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -35,8 +36,7 @@ describe('AdminAnnouncementsService', () => {
   let service: AdminAnnouncementsService;
   let announcementsCollectionService: vi.Mocked<AnnouncementsCollectionService>;
   let credentialsService: vi.Mocked<CredentialsService>;
-  let loggerService: vi.Mocked<LoggerService>;
-  let redisService: vi.Mocked<RedisService>;
+  let discordSender: { send: ReturnType<typeof vi.fn> };
   let workflowActions: Map<string, WorkflowActionHandler>;
   let workflowRunner: {
     registerAction: ReturnType<typeof vi.fn>;
@@ -49,12 +49,23 @@ describe('AdminAnnouncementsService', () => {
 
   const mockAnnouncement = {
     id: testId('announcement'),
+    config: { channels: ['discord'], discordStatus: 'delivered' },
+    content: 'Test announcement',
+    createdAt: new Date('2026-12-01T00:00:00.000Z'),
+  };
+  const mockAnnouncementView = {
     body: 'Test announcement',
     channels: ['discord'],
+    createdAt: mockAnnouncement.createdAt,
+    discordStatus: 'delivered',
+    id: mockAnnouncement.id,
   };
 
   beforeEach(async () => {
     workflowActions = new Map();
+    discordSender = {
+      send: vi.fn().mockResolvedValue({ status: 'delivered' }),
+    };
     workflowRunner = {
       registerAction: vi.fn(
         (actionId: string, handler: WorkflowActionHandler) => {
@@ -102,8 +113,8 @@ describe('AdminAnnouncementsService', () => {
           useValue: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
         },
         {
-          provide: RedisService,
-          useValue: { publish: vi.fn() },
+          provide: DiscordAnnouncementSenderService,
+          useValue: discordSender,
         },
         {
           provide: SystemWorkflowRunnerService,
@@ -115,8 +126,6 @@ describe('AdminAnnouncementsService', () => {
     service = module.get<AdminAnnouncementsService>(AdminAnnouncementsService);
     announcementsCollectionService = module.get(AnnouncementsCollectionService);
     credentialsService = module.get(CredentialsService);
-    loggerService = module.get(LoggerService);
-    redisService = module.get(RedisService);
     service.onModuleInit();
     announcementsCollectionService.findOne.mockResolvedValue(
       mockAnnouncement as never,
@@ -131,6 +140,29 @@ describe('AdminAnnouncementsService', () => {
     expect(service).toBeDefined();
   });
 
+  it('starts with the providers its module registers', async () => {
+    const registered = (
+      Reflect.getMetadata('providers', AdminAnnouncementsModule) as {
+        name: string;
+      }[]
+    ).filter(({ name }) => !name.endsWith('Guard'));
+
+    const module = await Test.createTestingModule({
+      providers: [
+        ...(registered as never[]),
+        { provide: AnnouncementsCollectionService, useValue: {} },
+        { provide: CredentialsService, useValue: {} },
+        { provide: LoggerService, useValue: {} },
+        { provide: RedisService, useValue: {} },
+        { provide: SystemWorkflowRunnerService, useValue: workflowRunner },
+      ],
+    }).compile();
+
+    expect(module.get(AdminAnnouncementsService)).toBeInstanceOf(
+      AdminAnnouncementsService,
+    );
+  });
+
   describe('broadcast', () => {
     it('should broadcast to discord and persist announcement', async () => {
       const dto: BroadcastAnnouncementDto = {
@@ -142,29 +174,21 @@ describe('AdminAnnouncementsService', () => {
       announcementsCollectionService.createAnnouncement.mockResolvedValue(
         mockAnnouncement as never,
       );
-      redisService.publish.mockResolvedValue(undefined);
 
       const result = await service.broadcast(authorId, organizationId, dto);
 
-      expect(redisService.publish).toHaveBeenCalledWith(
-        REDIS_EVENTS.DISCORD_SEND_TO_CHANNEL,
-        expect.objectContaining({
-          channelId: 'channel-123',
-          message: 'Hello world',
-          orgId: organizationId,
-        }),
-      );
-      expect(
-        announcementsCollectionService.createAnnouncement,
-      ).toHaveBeenCalled();
-      expect(result).toBe(mockAnnouncement);
+      expect(discordSender.send).toHaveBeenCalledWith({
+        channelId: 'channel-123',
+        message: 'Hello world',
+        orgId: organizationId,
+      });
+      expect(result).toEqual(mockAnnouncementView);
     });
 
     it('reads the persisted announcement back scoped to the broadcasting organization (CLOUD guard)', async () => {
       announcementsCollectionService.createAnnouncement.mockResolvedValue(
         mockAnnouncement as never,
       );
-      redisService.publish.mockResolvedValue(undefined);
       let wasCrossOrg = true;
       announcementsCollectionService.findOne.mockImplementation(async () => {
         wasCrossOrg = isCrossOrgUnsafe();
@@ -231,7 +255,7 @@ describe('AdminAnnouncementsService', () => {
           }),
         }),
       );
-      expect(result).toBe(mockAnnouncement);
+      expect(result).toEqual(mockAnnouncementView);
     });
 
     it('should use tweetText over body when provided for twitter', async () => {
@@ -270,29 +294,48 @@ describe('AdminAnnouncementsService', () => {
 
       const result = await service.broadcast(authorId, organizationId, dto);
 
-      expect(result).toBe(mockAnnouncement);
+      expect(result).toEqual(mockAnnouncementView);
       const createInput =
         announcementsCollectionService.createAnnouncement.mock.calls[0]?.[0];
       expect(createInput?.config).not.toHaveProperty('tweetId');
     });
 
-    it('should continue and persist if discord publish fails', async () => {
-      const dto: BroadcastAnnouncementDto = {
-        body: 'Discord error',
-        channels: ['discord'],
-        discordChannelId: 'ch-fail',
-      };
+    it.each([
+      {
+        sent: { messageUrl: 'https://discord.test/1', status: 'delivered' },
+        stored: {
+          discordMessageUrl: 'https://discord.test/1',
+          discordStatus: 'delivered',
+        },
+      },
+      {
+        sent: { reason: 'Missing Access', status: 'failed' },
+        stored: { discordStatus: 'failed' },
+      },
+      {
+        sent: { reason: 'no answer', status: 'unknown' },
+        stored: { discordStatus: 'unknown' },
+      },
+    ])(
+      'records $sent.status when that is what Discord did',
+      async ({ sent, stored }) => {
+        discordSender.send.mockResolvedValue(sent);
+        announcementsCollectionService.createAnnouncement.mockResolvedValue(
+          mockAnnouncement as never,
+        );
 
-      redisService.publish.mockRejectedValue(new Error('Redis down'));
-      announcementsCollectionService.createAnnouncement.mockResolvedValue(
-        mockAnnouncement as never,
-      );
+        await service.broadcast(authorId, organizationId, {
+          body: 'Launch day',
+          channels: ['discord'],
+          discordChannelId: 'channel-123',
+        });
 
-      const result = await service.broadcast(authorId, organizationId, dto);
-
-      expect(loggerService.error).toHaveBeenCalled();
-      expect(result).toBe(mockAnnouncement);
-    });
+        const config = announcementsCollectionService.createAnnouncement.mock
+          .calls[0]?.[0].config as Record<string, unknown>;
+        expect(config).toMatchObject(stored);
+        expect(config).not.toHaveProperty('discordDelivered');
+      },
+    );
 
     it('should persist with no channels', async () => {
       const dto: BroadcastAnnouncementDto = {
@@ -306,9 +349,9 @@ describe('AdminAnnouncementsService', () => {
 
       const result = await service.broadcast(authorId, organizationId, dto);
 
-      expect(redisService.publish).not.toHaveBeenCalled();
+      expect(discordSender.send).not.toHaveBeenCalled();
       expect(credentialsService.findOne).not.toHaveBeenCalled();
-      expect(result).toBe(mockAnnouncement);
+      expect(result).toEqual(mockAnnouncementView);
     });
   });
 
@@ -337,8 +380,29 @@ describe('AdminAnnouncementsService', () => {
         10,
         undefined,
       );
-      expect(history).toBe(result);
+      expect(history).toEqual({ ...result, docs: [mockAnnouncementView] });
     });
+
+    it.each([
+      ['said delivered', { discordDelivered: true }, 'unknown'],
+      ['said not delivered', { discordDelivered: false }, 'failed'],
+    ])(
+      'shows an older announcement that %s without claiming more than is known',
+      async (_case, config, discordStatus) => {
+        announcementsCollectionService.getAll.mockResolvedValue(
+          pageOf([
+            {
+              ...mockAnnouncement,
+              config: { channels: ['discord'], ...config },
+            },
+          ]) as never,
+        );
+
+        const { docs } = await service.getHistory({ limit: 10, page: 1 });
+
+        expect(docs).toEqual([{ ...mockAnnouncementView, discordStatus }]);
+      },
+    );
 
     it('hands the search term to the collection read', async () => {
       announcementsCollectionService.getAll.mockResolvedValue(
