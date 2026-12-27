@@ -544,9 +544,8 @@ export class PersonasService extends BaseService<
    * Rejects the request (not-found, before any output or charge) when the
    * character is not available to the active brand, so revoking availability
    * stops new use on the next request. Returns the reference ids the brand
-   * may use across brands plus the character to link the output to. Two indexed
-   * queries per request (own characters, and grants to the organization, run
-   * in parallel); refusals are logged with path, brand and character.
+   * may use across brands, pictures of Library elements included, plus the
+   * character to link the output to. A few indexed queries per request; refusals are logged with path, brand and character.
    */
   async resolveCharacterReferences(params: {
     brandId: string | null | undefined;
@@ -609,24 +608,28 @@ export class PersonasService extends BaseService<
       },
       rows,
     });
-    admitSharedImages([
-      ...admission.availableAvatarIds,
-      ...(await this.findSharedElementImageIds(
-        params.organizationId,
-        params.brandId,
-        ids,
-      )),
-    ]);
+    for (const id of await this.findSharedElementImageIds(
+      params.organizationId,
+      params.brandId,
+      ids,
+    )) {
+      admission.availableAvatarIds.add(id);
+    }
+    admitSharedImages([...admission.availableAvatarIds]);
     return admission;
   }
 
-  /** Which of the files are pictures of a Library element shared with the brand. */
+  /**
+   * Which of the files are pictures of a Library element the brand may use. None
+   * for a key limited to some brands, which works with its brands' own files.
+   */
   private async findSharedElementImageIds(
     organizationId: string,
     brandId: string | null | undefined,
     ingredientIds: readonly string[],
   ): Promise<string[]> {
-    if (!brandId || !getFullBrandLimit()?.sharedCharactersIn) {
+    const limit = getFullBrandLimit();
+    if (!brandId || (limit && !limit.sharedCharactersIn)) {
       return [];
     }
     const references = await this.prisma.libraryElementReference.findMany({

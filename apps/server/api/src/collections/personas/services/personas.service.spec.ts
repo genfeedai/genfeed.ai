@@ -1107,6 +1107,29 @@ describe('PersonasService', () => {
           path: 'video',
         });
 
+      it('admits a picture of a Library element without linking a character', async () => {
+        prisma.libraryElementReference.findMany.mockResolvedValue([
+          { ingredientId: 'img-2' },
+        ]);
+
+        const admission = await admit(['img-2', 'img-3']);
+
+        expect(admission.availableAvatarIds).toEqual(new Set(['img-2']));
+        expect(admission.personaId).toBeNull();
+      });
+
+      it('admits no picture of an element for a key limited to some brands', async () => {
+        prisma.libraryElementReference.findMany.mockResolvedValue([
+          { ingredientId: 'img-2' },
+        ]);
+
+        const admission = await runWithBrandLimit(['brand-a', 'brand-b'], () =>
+          admit(['img-2']),
+        );
+
+        expect(admission.availableAvatarIds).toEqual(new Set());
+      });
+
       it('returns no character for ordinary references with one indexed query', async () => {
         prisma.persona.findMany.mockResolvedValue([]);
 

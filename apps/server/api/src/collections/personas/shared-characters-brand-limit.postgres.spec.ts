@@ -5,7 +5,9 @@ import { findRecordOutsideBrands } from '@api/collections/api-keys/utils/find-re
 import { LibraryElementsService } from '@api/collections/library-elements/services/library-elements.service';
 import { PersonaGrantReadService } from '@api/collections/personas/services/persona-grant-read.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
+import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
+import { resolveWorkflowMediaReference } from '@api/collections/workflows/utils/workflow-media-plan-values.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { AssignedBrandsGuard } from '@api/helpers/guards/assigned-brands/assigned-brands.guard';
@@ -1049,6 +1051,62 @@ describe.skipIf(!connectionString)('characters shared with a brand', () => {
       );
 
       expect(status).toBe(200);
+    });
+  });
+
+  describe('a workflow step that names the picture of an element', () => {
+    const helper = new WorkflowEngineExecutorHelperService(
+      asConfigService({ ingredientsEndpoint: 'https://media.test' }),
+      undefined,
+      undefined,
+      {
+        findOneSelect: async (
+          where: Record<string, unknown>,
+          select: Record<string, boolean>,
+        ) =>
+          await db.ingredient.findFirst({
+            select: { ...select, id: true },
+            where: { ...where, isDeleted: false },
+          }),
+      } as never,
+    );
+    const useInWorkflow = (name: string) => async () => {
+      const { availableAvatarIds } = await admit([image[name]]);
+      return await resolveWorkflowMediaReference(
+        helper,
+        { availableAvatarIds, brandId: brandB, organizationId: org },
+        image[name],
+        IngredientCategory.IMAGE,
+      );
+    };
+
+    it.each(
+      (['owner', 'member'] as const).flatMap((actor) =>
+        ['el-everyone', 'el-selected'].map((name) => ({ actor, name })),
+      ),
+    )('accepts $name from $actor', async ({ actor, name }) => {
+      const { result } = await as(actor, useInWorkflow(name));
+
+      expect(result).toContain(image[name]);
+    });
+
+    it.each(
+      (['owner', 'member'] as const).flatMap((actor) =>
+        ['el-private', 'el-narrowed', 'el-deleted', 'plain'].map((name) => ({
+          actor,
+          name,
+        })),
+      ),
+    )('refuses $name from $actor', async ({ actor, name }) => {
+      const { status } = await as(actor, useInWorkflow(name));
+
+      expect(status).not.toBe(200);
+    });
+
+    it('still refuses it from a key limited to brand B', async () => {
+      const { status } = await as('key', useInWorkflow('el-everyone'));
+
+      expect(status).not.toBe(200);
     });
   });
 
