@@ -34,6 +34,7 @@ import {
   DeferCreditsUntilModelResolution,
 } from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { AssignedBrandsOnly } from '@api/helpers/decorators/scopes/assigned-brands-only.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -87,6 +88,7 @@ import {
 import type { Request } from 'express';
 
 @AutoSwagger()
+@AssignedBrandsOnly('content')
 @OrganizationModule('publishing')
 @RequiredScopes(...API_KEY_POST_DRAFTING_SCOPES)
 @Controller('posts')
@@ -104,6 +106,13 @@ export class PostsGenerationController {
     private readonly seoScorerService: SeoScorerService,
     private readonly textGenerationCreditsService: TextGenerationCreditsService,
   ) {}
+
+  private findSourcePost(postId: string) {
+    return this.postsService.findOne({ id: postId }, [
+      PopulatePatterns.ingredientsMinimal,
+      PopulatePatterns.credentialMinimal,
+    ]);
+  }
 
   /**
    * Generate a strict set of source-aware, brand-contextualized variations.
@@ -283,10 +292,7 @@ export class PostsGenerationController {
     @Param('postId') postId: string,
     @Body() dto: ExpandToThreadDto,
   ): Promise<JsonApiCollectionResponse> {
-    const originalPost = await this.postsService.findOne({ id: postId }, [
-      PopulatePatterns.ingredientsMinimal,
-      PopulatePatterns.credentialMinimal,
-    ]);
+    const originalPost = await this.findSourcePost(postId);
     const existingChildren = originalPost
       ? await this.postsService.count(originalPost.organizationId, {
           parentId: postId,
@@ -368,10 +374,7 @@ export class PostsGenerationController {
     @Body() dto: EnhancePostDto,
     @CurrentUser() user: User,
   ): Promise<JsonApiSingleResponse> {
-    const post = await this.postsService.findOne({ id: postId }, [
-      PopulatePatterns.ingredientsMinimal,
-      PopulatePatterns.credentialMinimal,
-    ]);
+    const post = await this.findSourcePost(postId);
 
     const enhanceAccess = postAccessBlockReason(
       post,
@@ -431,10 +434,7 @@ export class PostsGenerationController {
     @Body() dto: ScoreSeoDto,
     @CurrentUser() user: User,
   ): Promise<JsonApiSingleResponse> {
-    const post = await this.postsService.findOne({ id: postId }, [
-      PopulatePatterns.ingredientsMinimal,
-      PopulatePatterns.credentialMinimal,
-    ]);
+    const post = await this.findSourcePost(postId);
 
     const seoAccess = postAccessBlockReason(post, user.organizationId, postId);
     if (seoAccess) {

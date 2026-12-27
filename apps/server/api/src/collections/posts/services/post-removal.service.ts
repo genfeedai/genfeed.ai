@@ -12,6 +12,7 @@ import { scopedWhere } from '@api/tenancy/scoped-where';
 import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { PostPlatformDeletionStatus } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runAcrossBrands } from '@libs/prisma/brand-limit.context';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 
@@ -208,15 +209,18 @@ export class PostRemovalService {
   /**
    * Deletes a release once its last post is deleted. Lists already skip a
    * release with no live post, but reading it by id still returned it empty.
+   * A live post counts whichever brand it belongs to.
    */
   private async retireEmptyRelease(
     organizationId: string,
     groupId: string,
   ): Promise<void> {
-    const livePost = await this.prisma.post.findFirst({
-      select: { id: true },
-      where: scopedWhere(organizationId, { groupId }),
-    });
+    const livePost = await runAcrossBrands(() =>
+      this.prisma.post.findFirst({
+        select: { id: true },
+        where: scopedWhere(organizationId, { groupId }),
+      }),
+    );
     if (livePost) return;
     await this.prisma.postGroup.updateMany({
       data: { isDeleted: true },
@@ -224,7 +228,10 @@ export class PostRemovalService {
     });
   }
 
-  /** Candidates a live post outside the removed set still links or points at. */
+  /**
+   * Candidates a live post outside the removed set still links or points at,
+   * whichever brand that post belongs to.
+   */
   private async findIdsUsedElsewhere(
     organizationId: string,
     candidateIds: string[],
@@ -233,16 +240,18 @@ export class PostRemovalService {
     const used = new Set<string>();
     // One existence check per candidate: a post has a handful of media.
     for (const ingredientId of candidateIds) {
-      const other = await this.prisma.post.findFirst({
-        select: { id: true },
-        where: scopedWhere(organizationId, {
-          id: { notIn: removedPostIds },
-          OR: [
-            { entityIngredientId: ingredientId },
-            { ingredientLinks: { some: { ingredientId } } },
-          ],
+      const other = await runAcrossBrands(() =>
+        this.prisma.post.findFirst({
+          select: { id: true },
+          where: scopedWhere(organizationId, {
+            id: { notIn: removedPostIds },
+            OR: [
+              { entityIngredientId: ingredientId },
+              { ingredientLinks: { some: { ingredientId } } },
+            ],
+          }),
         }),
-      });
+      );
       if (other) used.add(ingredientId);
     }
     return used;
