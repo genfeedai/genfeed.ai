@@ -1826,6 +1826,21 @@ describe('WorkflowExecutionProcessor', () => {
       expect(mockExecutor.handleTriggerEvent).toHaveBeenCalledTimes(1);
     });
 
+    it('ends a trigger job quietly when its module refused and nothing ran', async () => {
+      mockQueue.runWithQueuedOrganizationModule.mockResolvedValueOnce(
+        undefined,
+      );
+      const { delayedTo, job } = createDelayableJob({
+        triggerEvent,
+        type: 'trigger',
+      });
+
+      await expect(
+        processor.process(job as never, 'token'),
+      ).resolves.toBeUndefined();
+      expect(delayedTo).toEqual([]);
+    });
+
     it('keeps a delay-resume job until the claim expires', async () => {
       const expiry = leaseExpiry();
       mockExecutor.resumeAfterDelay.mockResolvedValueOnce(running);
