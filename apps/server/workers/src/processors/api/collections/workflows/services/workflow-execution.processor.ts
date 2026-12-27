@@ -1,5 +1,5 @@
 import { ScheduledConversationRunnerService } from '@api/collections/scheduled-conversations/services/scheduled-conversation-runner.service';
-import { runUnderQueuedBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
+import { readStoredBrandLimit } from '@api/collections/workflow-executions/services/run-brand-limit.util';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import {
   WorkflowExecutionJobData,
@@ -19,6 +19,7 @@ import { ActionOrigin, WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { WORKFLOW_EXECUTION_QUEUE } from '@genfeedai/contracts/queue';
 import { withLongJobWorkerOptions } from '@libs/jobs/bullmq-worker-lock.options';
 import { LoggerService } from '@libs/logger/logger.service';
+import { runUnderBrandLimit } from '@libs/prisma/brand-limit.context';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { isExpectedPublishRefusal } from '@workers/monitoring/workflow-failure-fingerprint';
 import { agentTurnStopReason } from '@workers/processors/api/collections/workflows/services/agent-turn-stop-reason.util';
@@ -186,9 +187,7 @@ export class WorkflowExecutionProcessor extends WorkerHost {
           return await this.processScheduledConversationFire(job);
 
         case 'system-run':
-          return await runUnderQueuedBrandLimit(data, () =>
-            this.processSystemRun(job),
-          );
+          return await this.processSystemRun(job);
 
         default:
           throw new Error(`Unknown workflow execution job type: ${data.type}`);
@@ -220,7 +219,11 @@ export class WorkflowExecutionProcessor extends WorkerHost {
             systemRun.input,
             () => {
               hasStarted = true;
-              return this.executeSystemRun(job, systemRun);
+              // Only the run: what settles its failure must reach a brand the
+              // person has lost since.
+              return runUnderBrandLimit(readStoredBrandLimit(job.data), () =>
+                this.executeSystemRun(job, systemRun),
+              );
             },
           ),
       );

@@ -472,7 +472,8 @@ export class WorkflowExecutionQueueService {
             : {}),
           ...moduleContext,
         },
-        getFullBrandLimit(),
+        // Upkeep that an owner's stand-in may run covers every brand.
+        input.canStandInForOwner ? undefined : getFullBrandLimit(),
       ),
       {
         attempts: options.attempts ?? 3,

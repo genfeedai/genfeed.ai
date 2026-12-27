@@ -381,21 +381,27 @@ describe('WorkflowExecutionProcessor', () => {
 
   describe('process - system workflow jobs', () => {
     describe('the brands of whoever queued the run', () => {
-      const limitWhileRunning = async (
+      const limits: Record<string, ReturnType<typeof getFullBrandLimit>> = {};
+      const failingRun = (
         limit: Parameters<typeof withStoredBrandLimit>[1],
       ) => {
-        let seen: ReturnType<typeof getFullBrandLimit>;
-        mockSystemWorkflowRunner.runWithRegisteredWorkflowModule.mockImplementationOnce(
-          async (_input: unknown, work: () => Promise<unknown>) => {
-            seen = getFullBrandLimit();
-            return work();
+        mockSystemWorkflowRunner.startWorkflow.mockImplementationOnce(
+          async () => {
+            limits.run = getFullBrandLimit();
+            throw new Error('Brand gone');
           },
         );
-        await processor.process(
+        mockSystemWorkflowRunner.runWorkflow.mockImplementationOnce(
+          async () => {
+            limits.compensation = getFullBrandLimit();
+          },
+        );
+        return processor.process(
           createMockJob(
             withStoredBrandLimit<WorkflowExecutionJobData>(
               {
                 systemRun: {
+                  failureWorkflow: { canonicalId: 'settle' },
                   input: {
                     actionType: 'test',
                     canonicalId: 'test',
@@ -409,23 +415,25 @@ describe('WorkflowExecutionProcessor', () => {
             ),
           ) as never,
         );
-        return seen;
       };
 
-      it('hold the run in the worker', async () => {
-        expect(
-          await limitWhileRunning({
-            brandIds: ['brand-1'],
-            sharedCharactersIn: 'org-1',
-          }),
-        ).toMatchObject({
+      it('hold the run in the worker, not what settles its failure', async () => {
+        const limit = {
           brandIds: ['brand-1'],
+          heldByUserId: 'user-1',
           sharedCharactersIn: 'org-1',
-        });
+        };
+
+        await expect(failingRun(limit)).rejects.toThrow('Brand gone');
+
+        expect(limits.run).toMatchObject(limit);
+        expect(limits.compensation).toBeUndefined();
       });
 
       it('do not limit a run queued by someone with every brand', async () => {
-        expect(await limitWhileRunning(undefined)).toBeUndefined();
+        await expect(failingRun(undefined)).rejects.toThrow('Brand gone');
+
+        expect(limits.run).toBeUndefined();
       });
     });
 

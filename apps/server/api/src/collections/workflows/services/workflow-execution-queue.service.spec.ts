@@ -107,9 +107,10 @@ describe('WorkflowExecutionQueueService', () => {
   });
 
   describe('the brands of whoever queues a system run', () => {
-    const queueRun = () =>
+    const queueRun = (canStandInForOwner?: boolean) =>
       service.queueSystemWorkflow(
         {
+          canStandInForOwner,
           actionType: 'test',
           canonicalId: 'test',
           organizationId: 'org-1',
@@ -120,12 +121,20 @@ describe('WorkflowExecutionQueueService', () => {
       );
 
     it('travel with the job', async () => {
-      await runWithBrandLimit(['brand-1'], queueRun, 'org-1');
+      await runWithBrandLimit(['brand-1'], () => queueRun(), 'org-1');
 
       expect(readStoredBrandLimit(mockQueue.add.mock.calls[0]?.[1])).toEqual({
         brandIds: ['brand-1'],
         sharedCharactersIn: 'org-1',
       });
+    });
+
+    it('are left out of upkeep that covers the organization', async () => {
+      await runWithBrandLimit(['brand-1'], () => queueRun(true));
+
+      expect(
+        readStoredBrandLimit(mockQueue.add.mock.calls[0]?.[1]),
+      ).toBeUndefined();
     });
 
     it('are left out when the caller has every brand', async () => {
