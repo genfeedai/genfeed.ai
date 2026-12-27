@@ -226,6 +226,7 @@ describe('SettingsModal', () => {
     scope.isAllOrganizations = false;
     scope.orgSlug = 'acme';
     scope.setAllOrganizations.mockReset();
+    Element.prototype.scrollIntoView = vi.fn();
     switching.brands = [MOONRISE];
     switching.isSwitching = false;
     switching.openConfirm.mockReset();
