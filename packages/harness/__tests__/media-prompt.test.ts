@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildMediaEnhancerBrief,
   buildMediaPromptFromHarness,
+  buildMusicBrandSound,
   describeHexColor,
   isVisualContentKind,
   selectMediaKnowledgeSources,
@@ -307,58 +308,61 @@ describe('media prompt Knowledge', () => {
       expect.objectContaining({ id: 'knowledge-1' }),
     ]);
   });
-  it('renders bounded music notes as plain prose with explicit user precedence', () => {
-    const result = buildMediaPromptFromHarness(
-      'Instrumental jazz (style: jazz)',
+});
+
+describe('buildMusicBrandSound', () => {
+  const metadata = { contentType: 'music', objective: 'awareness' } as const;
+
+  it('keeps only how the brand sounds', () => {
+    const sound = buildMusicBrandSound(
       brief({
-        metadata: {
-          contentType: 'music',
-          objective: 'awareness',
-          brandName: 'NEVER_SING_BRAND',
-        },
-        systemDirectives: [
-          'Prompt guidelines: Brand: Genfeed.\nOrganization: Genfeed.\nAudience: Creators.\nTone: Minimal.',
-        ],
-        styleDirectives: [' warm ', 'warm', '', 'Tone: Minimal.'],
-        guardrails: ['Never write: cheap'],
+        guardrails: ['Do not sound like: a corporate jingle.'],
+        metadata: { ...metadata, brandName: 'Acme' },
         sources: [
-          ...Array.from({ length: 6 }, (_, index) => ({
-            id: `ex-${index}`,
-            kind: 'brand_example' as const,
-            content: `${index}${'a'.repeat(250)}`,
-          })),
-          ...Array.from({ length: 6 }, (_, index) => ({
-            id: `k-${index}`,
-            kind: 'brand_voice' as const,
-            content: `${index}${'b'.repeat(350)}`,
+          {
+            content: 'Acme was founded in 1999.',
+            id: 'fact',
+            kind: 'brand_voice',
             metadata: { citation: { sourceId: 'knowledge' } },
-          })),
+          },
+          { content: 'Buy now!', id: 'copy', kind: 'performance_winner' },
+        ],
+        styleDirectives: [
+          'Tone: warm and analog.',
+          'Expression style: short punchy sentences.',
+          'Audience: Creators.',
+          'Values: honesty.',
+          'Messaging pillars: speed, trust.',
+          'Tone: Warm and analog.',
+        ],
+        systemDirectives: [
+          'Prompt guidelines: Brand: Acme.\nOrganization: Acme.\nVinyl crackle under soft drums. Write in active verbs. Never use emojis. Avoid synths.',
         ],
       }),
     );
-    const [prompt, preamble, ...lines] = result.split('\n').filter(Boolean);
-    expect(prompt).toBe('Instrumental jazz (style: jazz)');
-    expect(preamble).toBe(
-      "Brand guidance for sound (advisory): the prompt's genre/style, lyrics and instrumental choice take precedence. Do not infer a genre from the brand, and never sing brand names, facts or these notes.",
+
+    expect(sound).toBe(
+      'Tone: warm and analog. Vinyl crackle under soft drums.',
     );
-    expect(result).not.toContain('NEVER_SING_BRAND');
-    expect(result).not.toMatch(/[<>{}]|brand_music_context/);
-    const [sound, avoid, facts, examples] = lines;
-    expect(sound).toBe('Brand sound: Audience: Creators. Tone: Minimal. warm.');
-    expect(avoid).toBe('Avoid: Never write: cheap.');
-    expect(facts?.startsWith('Brand facts: 0bbb')).toBe(true);
-    expect(facts).toContain(' 3bbb');
-    expect(facts).not.toContain(' 4bbb');
-    expect(facts?.length).toBe('Brand facts: '.length + 4 * 301 + 3);
-    expect(examples?.startsWith('Reference examples: 0aaa')).toBe(true);
-    expect(examples).toContain(' 3aaa');
-    expect(examples).not.toContain(' 4aaa');
-    expect(
-      buildMediaPromptFromHarness(
-        '  original  ',
-        brief({ metadata: { contentType: 'music', objective: 'awareness' } }),
-      ),
-    ).toBe('  original  ');
+  });
+
+  it('is empty for a brand that says nothing about sound', () => {
+    expect(buildMusicBrandSound(brief({ metadata }))).toBe('');
+  });
+
+  it('stays short and never cuts a sentence', () => {
+    const sound = buildMusicBrandSound(
+      brief({
+        metadata,
+        styleDirectives: Array.from(
+          { length: 40 },
+          (_, index) => `Layer ${index} of slow tape strings`,
+        ),
+      }),
+    );
+
+    expect(sound.length).toBeLessThanOrEqual(400);
+    expect(sound).toMatch(/^Layer 0 .*strings\.$/);
   });
 });
 

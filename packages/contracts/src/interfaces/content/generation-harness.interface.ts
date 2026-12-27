@@ -56,6 +56,8 @@ export interface GenerationHarnessReceipt {
   slotProvenance?: StructuredPromptSlotProvenance;
   /** Professional image and video terms in the submitted prompt, explained to the user. */
   vocabulary?: ProductionVocabularyReceiptEntry[];
+  /** Music only: the description of the brand's sound sent with the prompt. */
+  brandSound?: string;
   /** Exclusions the enhancer asked for; dispatched only to models with a native negative prompt. */
   negativePrompt?: string;
   /** The media brand brief the enhancer was given, verbatim; absent when the brief had nothing visual. */
