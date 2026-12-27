@@ -24,6 +24,7 @@ import {
   WorkflowActorMembershipVerifier,
 } from '@api/collections/workflows/services/workflow-resume-actor.util';
 import { assertNoRetiredWorkflowModels } from '@api/collections/workflows/utils/assert-no-retired-workflow-models.util';
+import { isKeptActiveBy } from '@api/collections/workflows/utils/keeps-workflow-active.util';
 import type { RenewWorkflowFunding } from '@api/collections/workflows/utils/review-gate-funding.util';
 import { settleWorkflowStatus } from '@api/collections/workflows/utils/settle-workflow-status.util';
 import { readDelayPause } from '@api/collections/workflows/utils/workflow-delay-pause.util';
@@ -50,17 +51,6 @@ import {
 } from '@helpers/generation-eta.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-
-/**
- * A run a schedule or an event started leaves its workflow on, whatever its
- * outcome: only an active workflow answers the next one.
- */
-function isKeptActiveBy(trigger: unknown): boolean {
-  return (
-    trigger === WorkflowExecutionTrigger.SCHEDULED ||
-    trigger === WorkflowExecutionTrigger.EVENT
-  );
-}
 
 /** A failed run may be picked up again; these two may not. */
 function isSettled(status: unknown): boolean {

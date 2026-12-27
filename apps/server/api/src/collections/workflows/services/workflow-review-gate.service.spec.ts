@@ -2,7 +2,12 @@ import { ReviewGateNotificationService } from '@api/collections/workflows/servic
 import { RetiredWorkflowExecutionError } from '@api/collections/workflows/services/workflow-executor-document.service';
 import { buildRevokedWorkflowActorMessage } from '@api/collections/workflows/services/workflow-resume-actor.util';
 import { WorkflowReviewGateService } from '@api/collections/workflows/services/workflow-review-gate.service';
-import { WorkflowExecutionStatus, WorkflowStatus } from '@genfeedai/contracts';
+import {
+  ActivityKey,
+  WorkflowExecutionStatus,
+  WorkflowExecutionTrigger,
+  WorkflowStatus,
+} from '@genfeedai/contracts';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -748,6 +753,141 @@ describe('WorkflowReviewGateService — atomic gate claim', () => {
 
     expect(finalizer.finalizeExecution).toHaveBeenCalledWith(
       expect.objectContaining({ workflowStatus: WorkflowStatus.ACTIVE }),
+    );
+  });
+
+  describe('a workflow that runs on a schedule', () => {
+    const lastStep = () =>
+      new WorkflowReviewGateService(
+        {
+          applyRuntimeInputValues: vi.fn((_doc, workflow) => workflow),
+          convertToExecutableWorkflow: vi.fn((workflow) => ({
+            ...workflow,
+            edges: [],
+            nodes: [],
+          })),
+        } as never,
+        executionsService as never,
+        documentService as never,
+        { collectDownstreamNodeIds: vi.fn().mockReturnValue([]) } as never,
+        {
+          clearEtaPlan: vi.fn(),
+          extractEtaFromMetadata: vi.fn(),
+          publishWorkflowStatus: vi.fn(),
+          publishWorkflowTaskUpdate: vi.fn(),
+        } as never,
+        finalizer as never,
+        actorMembership as never,
+      );
+
+    it.each([
+      ['approved', WorkflowExecutionTrigger.SCHEDULED, WorkflowStatus.ACTIVE],
+      ['refused', WorkflowExecutionTrigger.SCHEDULED, WorkflowStatus.ACTIVE],
+      ['refused', WorkflowExecutionTrigger.EVENT, WorkflowStatus.ACTIVE],
+      ['refused', WorkflowExecutionTrigger.MANUAL, WorkflowStatus.FAILED],
+      ['approved', WorkflowExecutionTrigger.MANUAL, WorkflowStatus.COMPLETED],
+    ])(
+      'after a draft is %s in a %s run, the workflow is %s',
+      async (decision, trigger, workflowStatus) => {
+        executionsService.findOne.mockResolvedValue(
+          buildExecution({ trigger }),
+        );
+
+        await lastStep().submitReviewGateApproval(
+          WORKFLOW_ID,
+          EXECUTION_ID,
+          'user-1',
+          ORGANIZATION_ID,
+          NODE_ID,
+          decision === 'approved',
+        );
+
+        expect(finalizer.finalizeExecution).toHaveBeenCalledWith(
+          expect.objectContaining({ workflowStatus }),
+        );
+      },
+    );
+
+    it('starts again after a review nobody answered', async () => {
+      executionsService.findOne.mockResolvedValue(
+        buildExecution({
+          metadata: {
+            pendingApproval: {
+              autoApproveIfNoResponse: false,
+              nodeId: NODE_ID,
+              notifyChannels: [],
+              requestedAt: new Date().toISOString(),
+              timeoutHours: 1,
+            },
+          },
+          trigger: WorkflowExecutionTrigger.SCHEDULED,
+        }),
+      );
+
+      await lastStep().resolveTimedOutReviewGate(
+        WORKFLOW_ID,
+        EXECUTION_ID,
+        ORGANIZATION_ID,
+        NODE_ID,
+      );
+
+      expect(finalizer.finalizeExecution).toHaveBeenCalledWith(
+        expect.objectContaining({
+          finalStatus: WorkflowExecutionStatus.FAILED,
+          workflowStatus: WorkflowStatus.ACTIVE,
+        }),
+      );
+    });
+  });
+
+  it('tells the owner a review is waiting when the step names no channel', async () => {
+    const record = vi.fn().mockResolvedValue(undefined);
+    const paused = new WorkflowReviewGateService(
+      {} as never,
+      executionsService as never,
+      documentService as never,
+      {} as never,
+      {
+        emitEvent: vi.fn(),
+        trackNodeResult: vi.fn().mockResolvedValue({ progress: 50 }),
+        updateExecutionEta: vi.fn(),
+      } as never,
+      finalizer as never,
+      actorMembership as never,
+      new ReviewGateNotificationService(
+        { error: vi.fn(), warn: vi.fn() } as never,
+        {} as never,
+        { record } as never,
+        {} as never,
+        {} as never,
+      ),
+    );
+
+    await paused.pauseForReviewGate({
+      completedNodes: new Set(),
+      executionId: EXECUTION_ID,
+      inputs: new Map([['caption', 'Draft caption']]),
+      node: { id: NODE_ID, label: 'Review', type: 'reviewGate' },
+      nodeResults: new Map(),
+      options: { workflowLabel: 'Daily post' },
+      skippedNodes: new Set(),
+      startedAt: new Date(),
+      totalCreditsUsed: 0,
+      userId: 'owner-1',
+      workflow: {
+        edges: [],
+        id: WORKFLOW_ID,
+        nodes: [],
+        organizationId: ORGANIZATION_ID,
+      } as never,
+    });
+
+    expect(record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: ActivityKey.WORKFLOW_REVIEW_REQUESTED,
+        userId: 'owner-1',
+        value: 'Daily post',
+      }),
     );
   });
 
