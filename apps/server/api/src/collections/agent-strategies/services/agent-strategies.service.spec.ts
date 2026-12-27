@@ -74,6 +74,8 @@ describe('AgentStrategiesService', () => {
       consecutiveFailures: 0,
       isActive: true,
       nextRunAt: expect.any(Date),
+      pausedAt: null,
+      pauseReason: null,
       requiresManualReactivation: false,
     });
   });

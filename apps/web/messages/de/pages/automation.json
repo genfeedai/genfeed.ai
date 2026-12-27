@@ -53,7 +53,8 @@
       "lastRunFailed": "Letzter Lauf fehlgeschlagen",
       "paused": "Pausiert",
       "pausedAfterFailures": "Pausiert nach {count, plural, one {# fehlgeschlagenem Lauf} other {# fehlgeschlagenen Läufen}}",
-      "pausedLowCredits": "Pausiert: Nutzung fast aufgebraucht"
+      "pausedLowCredits": "Pausiert: Nutzung fast aufgebraucht",
+      "pausedWithoutBrand": "Pausiert: Die zuständige Person hat diese Marke nicht mehr"
     },
     "topUp": "Aufladen"
   },
@@ -210,6 +211,7 @@
     "needsYouFailures": "{count, plural, one {# aufeinanderfolgender Lauf ist fehlgeschlagen} other {# aufeinanderfolgende Läufe sind fehlgeschlagen}}.",
     "needsYouLowCredits": "Pausiert, weil deine Nutzung fast aufgebraucht ist. Der Agent startet bei seinem nächsten Lauf nach dem Aufladen von selbst.",
     "pausedLowCredits": "Pausiert: Nutzung fast aufgebraucht",
+    "pausedWithoutBrand": "Pausiert: Die zuständige Person hat diese Marke nicht mehr",
     "statusActive": "Aktiv",
     "statusInactive": "Inaktiv",
     "topUp": "Aufladen",
