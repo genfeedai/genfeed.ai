@@ -42,6 +42,35 @@ test.describe('Brand Skills settings', () => {
     ).toBeVisible();
   });
 
+  test('covers the whole page with a skill on a phone', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 390 });
+    await page.goto(brandPath(APP_ROUTES.SETTINGS.SKILLS), {
+      waitUntil: 'domcontentloaded',
+    });
+    const filters = filtersTrigger(page.getByTestId('settings-modal-page'));
+    await expect(filters).toBeVisible();
+    const box = await filters.boundingBox();
+    if (!box) {
+      throw new Error('Expected Filters to show before a skill is open');
+    }
+
+    await page.getByText('YouTube Script Setup', { exact: true }).click();
+    const detail = page.getByTestId('settings-modal-sidebar');
+    await expect(detail).toBeVisible();
+    // The control the detail covers must not paint, or take a tap, through it.
+    const isCovered = await detail.evaluate(
+      (node, point) =>
+        node.contains(document.elementFromPoint(point.x, point.y)),
+      { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+    );
+    expect(isCovered).toBe(true);
+
+    await detail.getByTestId('context-sidebar-close').click();
+    await expect(detail).toBeHidden();
+  });
+
   test('search carries the Runs on, Source, Modality and Stage Filters inside its field', async ({
     authenticatedPage,
   }) => {
