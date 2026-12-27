@@ -142,6 +142,18 @@ async function expectAllSections(account: Locator): Promise<void> {
   await expect(account.getByRole('tab')).toHaveCount(0);
 }
 
+async function expectNoSidewaysScroll(panel: Locator): Promise<void> {
+  await expect
+    .poll(() =>
+      panel.evaluate((root) =>
+        [root, ...root.querySelectorAll('.overflow-x-auto')].every(
+          (node) => node.scrollWidth <= node.clientWidth,
+        ),
+      ),
+    )
+    .toBe(true);
+}
+
 test.describe('Accounts in settings', () => {
   test.beforeEach(async ({ authenticatedPage: page }) => {
     await mockActiveSubscription(page, { credits: 1000, plan: 'pro' });
@@ -176,14 +188,20 @@ test.describe('Accounts in settings', () => {
         waitUntil: 'domcontentloaded',
       });
       const window = page.getByTestId('settings-modal');
-      await window.getByRole('row').filter({ hasText: 'Brand 1' }).click();
+      // The edge of the cell: its middle, like the platforms badge, is a link.
+      await window
+        .getByRole('cell')
+        .filter({ hasText: '@brand-1' })
+        .click({ position: { x: 4, y: 4 } });
 
       const accounts = page.getByTestId('brand-accounts-panel');
+      await expect(
+        accounts.getByRole('button', { name: 'Details for Sample Studio' }),
+      ).toBeVisible();
+      await expectNoSidewaysScroll(accounts);
       const account = await openAccount(accounts);
       await expectAllSections(account);
-      expect(
-        await accounts.evaluate((node) => node.scrollWidth <= node.clientWidth),
-      ).toBe(true);
+      await expectNoSidewaysScroll(accounts);
 
       await accounts.getByRole('button', { name: 'Accounts' }).click();
       await expect(account).toHaveCount(0);

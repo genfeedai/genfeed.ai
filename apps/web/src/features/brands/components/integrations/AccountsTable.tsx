@@ -103,6 +103,7 @@ export default function AccountsTable({
 
   const columns: TableColumn<AccountRow>[] = [
     {
+      className: 'w-full max-w-0',
       header: translate('accountsTableAccount'),
       key: 'account',
       render: ({ connection }) => <AccountCell connection={connection} />,
