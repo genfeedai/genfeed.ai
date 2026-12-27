@@ -133,6 +133,32 @@ describe('LivestreamChatBotPage', () => {
     vi.clearAllMocks();
   });
 
+  it('keeps saved credentials editable under Advanced for a legacy brandless bot', async () => {
+    mockPage({
+      isLoading: false,
+      isUnbrandedBot: true,
+      form: {
+        ...DEFAULT_FORM_STATE,
+        youtubeCredentialId: 'legacy-youtube',
+        twitchCredentialId: 'legacy-twitch',
+        restreamCredentialId: 'legacy-restream',
+      },
+    });
+    render(<LivestreamChatBotPage defaultPlatform="youtube" />);
+    expect(
+      screen.queryByRole('textbox', { name: 'YouTube credential ID' }),
+    ).toBeNull();
+    for (const toggle of screen.getAllByRole('button', { name: /Advanced/ }))
+      fireEvent.click(toggle);
+    for (const name of ['YouTube', 'Twitch', 'Restream']) {
+      const input = await screen.findByRole('textbox', {
+        name: `${name} credential ID`,
+      });
+      expect(input).toHaveValue(`legacy-${name.toLowerCase()}`);
+      expect(input).toBeEnabled();
+    }
+  });
+
   it('offers only connected accounts of the current platform and allowed brand, including later Restream accounts', async () => {
     mockPage({
       isLoading: false,
