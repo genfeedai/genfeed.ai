@@ -10,8 +10,10 @@ import { READINESS_CHECKS } from './publishing-readiness.util';
 
 /**
  * The one thing to know about an account, in a few words. A lost connection
- * wins over everything else; an account that can publish is "Ready"; any other
- * names the first check that is not passing, failed checks first.
+ * wins over everything else, then a failed check that blocks publishing, then an
+ * X account without DM access, which is known before any check has run. After
+ * those, an account that can publish is "Ready" and any other names the first
+ * check that is not passing, failed checks first.
  */
 export function getAccountRowStatus({
   connection,
@@ -21,6 +23,10 @@ export function getAccountRowStatus({
   if (getAccountConnectionStatus(connection) === 'needsReconnect') {
     return { label: 'readiness.status.reconnect', tone: 'attention' };
   }
+  const isBlocked = readiness?.state === 'blocked';
+  if (!isBlocked && needsDirectMessageReconnect(connection)) {
+    return { label: 'dmReconnectBadge', tone: 'attention' };
+  }
   if (!readiness) {
     return {
       label: hasReadinessFailed
@@ -29,11 +35,8 @@ export function getAccountRowStatus({
       tone: 'neutral',
     };
   }
-  const isBlocked = readiness.state === 'blocked';
   if (readiness.state === 'publish_capable') {
-    return needsDirectMessageReconnect(connection)
-      ? { label: 'dmReconnectBadge', tone: 'attention' }
-      : { label: 'readiness.status.ready', tone: 'ready' };
+    return { label: 'readiness.status.ready', tone: 'ready' };
   }
 
   const openCheck = (['fail', 'warn', 'unknown'] as const)

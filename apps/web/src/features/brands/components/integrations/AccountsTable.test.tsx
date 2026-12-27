@@ -358,6 +358,61 @@ describe('AccountsTable', () => {
     ).toBeVisible();
   });
 
+  it.each([
+    ['its checks have not come back', undefined],
+    [
+      'a check is unknown',
+      buildContext({ quotaStatus: 'unknown', state: 'connected_only' }),
+    ],
+  ])('flags an X account with no access to DMs while %s', (_case, context) => {
+    renderTable({
+      connections: [buildConnection({ directMessageCapability: 'reconnect' })],
+      readiness: {
+        contexts: context ? { 'cred-1': context } : {},
+        failedCredentialIds: [],
+      },
+    });
+
+    expect(rowOf('Account').getByText('DMs need reconnect')).toBeVisible();
+    expect(screen.getByText('1 account, 1 needs attention')).toBeVisible();
+  });
+
+  it('names the failed check before missing DM access when publishing is blocked', () => {
+    renderTable({
+      connections: [buildConnection({ directMessageCapability: 'reconnect' })],
+      readiness: {
+        contexts: {
+          'cred-1': buildContext({
+            canSchedule: false,
+            permissionScopeStatus: 'fail',
+            state: 'blocked',
+          }),
+        },
+        failedCredentialIds: [],
+      },
+    });
+
+    expect(rowOf('Account').getByText('Check permissions')).toBeVisible();
+    expect(screen.queryByText('DMs need reconnect')).not.toBeInTheDocument();
+  });
+
+  it('says on the row whether its details are open, and what its status is', () => {
+    renderTable({
+      readiness: {
+        contexts: { 'cred-1': buildContext() },
+        failedCredentialIds: [],
+      },
+    });
+    const details = screen.getByRole('button', { name: 'Details for Account' });
+
+    expect(details).toHaveAccessibleDescription('Ready');
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(details);
+    expect(details).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(details);
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('offers Go live on a connected Facebook Page only, once it is offered', () => {
     const page = buildConnection({
       credentialId: 'fb',
