@@ -7,6 +7,7 @@ import {
   type CredentialPlatform,
   toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
+import { traced } from '@libs/tracing/traced';
 
 /**
  * Columns that describe *this connection* rather than *this account*. When a
@@ -51,37 +52,40 @@ const REAPED_PENDING_CREDENTIAL_DATA = {
  * they cannot accumulate. Only rows that never reached the provider callback
  * qualify: unidentified, unconnected, and older than the OAuth state TTL.
  */
-export async function retireStalePendingCredentials(
-  prisma: PrismaService,
-  scope: {
-    brandId: string;
-    organizationId: string;
-    platform: CredentialPlatform;
-    userId: string;
-  },
-): Promise<void> {
-  const platform = toPrismaCredentialPlatform(scope.platform);
-
-  if (!platform) {
-    return;
-  }
-
-  await prisma.credential.updateMany({
-    data: REAPED_PENDING_CREDENTIAL_DATA,
-    where: {
-      brandId: scope.brandId,
-      externalId: null,
-      // A lapsed ads-only Facebook login has a name; an attempt never does.
-      externalName: null,
-      isConnected: false,
-      isDeleted: false,
-      organizationId: scope.organizationId,
-      platform,
-      updatedAt: { lt: new Date(Date.now() - OAUTH_STATE_TTL_MS) },
-      userId: scope.userId,
+export const retireStalePendingCredentials = traced(
+  'retireStalePendingCredentials',
+  async (
+    prisma: PrismaService,
+    scope: {
+      brandId: string;
+      organizationId: string;
+      platform: CredentialPlatform;
+      userId: string;
     },
-  });
-}
+  ): Promise<void> => {
+    const platform = toPrismaCredentialPlatform(scope.platform);
+
+    if (!platform) {
+      return;
+    }
+
+    await prisma.credential.updateMany({
+      data: REAPED_PENDING_CREDENTIAL_DATA,
+      where: {
+        brandId: scope.brandId,
+        externalId: null,
+        // A lapsed ads-only Facebook login has a name; an attempt never does.
+        externalName: null,
+        isConnected: false,
+        isDeleted: false,
+        organizationId: scope.organizationId,
+        platform,
+        updatedAt: { lt: new Date(Date.now() - OAUTH_STATE_TTL_MS) },
+        userId: scope.userId,
+      },
+    });
+  },
+);
 
 export function hashOAuthRequestToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
