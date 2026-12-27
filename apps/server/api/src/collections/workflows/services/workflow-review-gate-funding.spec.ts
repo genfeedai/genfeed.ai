@@ -218,7 +218,7 @@ function createRun(options: { autoApprove?: boolean } = {}) {
       },
       mapRunResultToExecutionStatus: () => WorkflowExecutionStatus.RUNNING,
     } as never,
-    { isActiveMember: async () => true } as never,
+    { findResumeRefusal: async () => undefined } as never,
     undefined,
     async () => {
       for (const nodeId of remaining) await runPaidStep(nodeId);

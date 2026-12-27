@@ -1,5 +1,6 @@
 import { ReviewGateNotificationService } from '@api/collections/workflows/services/review-gate-notification.service';
 import { RetiredWorkflowExecutionError } from '@api/collections/workflows/services/workflow-executor-document.service';
+import { buildRevokedWorkflowActorMessage } from '@api/collections/workflows/services/workflow-resume-actor.util';
 import { WorkflowReviewGateService } from '@api/collections/workflows/services/workflow-review-gate.service';
 import { WorkflowExecutionStatus, WorkflowStatus } from '@genfeedai/contracts';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
@@ -51,11 +52,11 @@ describe('WorkflowReviewGateService — atomic gate claim', () => {
     getWorkflowLabel: ReturnType<typeof vi.fn>;
     normalizeWorkflowDocument: ReturnType<typeof vi.fn>;
   };
-  let actorMembership: { isActiveMember: ReturnType<typeof vi.fn> };
+  let actorMembership: { findResumeRefusal: ReturnType<typeof vi.fn> };
   let service: WorkflowReviewGateService;
 
   beforeEach(() => {
-    actorMembership = { isActiveMember: vi.fn().mockResolvedValue(true) };
+    actorMembership = { findResumeRefusal: vi.fn() };
     executionsService = {
       claimPendingReviewGate: vi.fn().mockResolvedValue(true),
       completePendingReviewGateClaim: vi.fn().mockResolvedValue(true),
@@ -435,7 +436,9 @@ describe('WorkflowReviewGateService — atomic gate claim', () => {
 
   describe('recorded actor removed from the organization (#5892)', () => {
     it('fails the run and denies a human approval without resuming the graph', async () => {
-      actorMembership.isActiveMember.mockResolvedValue(false);
+      actorMembership.findResumeRefusal.mockResolvedValue(
+        buildRevokedWorkflowActorMessage(EXECUTION_ID),
+      );
 
       await expect(
         service.submitReviewGateApproval(
@@ -448,7 +451,8 @@ describe('WorkflowReviewGateService — atomic gate claim', () => {
         ),
       ).rejects.toThrow(ForbiddenException);
 
-      expect(actorMembership.isActiveMember).toHaveBeenCalledWith(
+      expect(actorMembership.findResumeRefusal).toHaveBeenCalledWith(
+        expect.objectContaining({ workflowId: WORKFLOW_ID }),
         ORGANIZATION_ID,
         'execution-user-1',
       );
@@ -474,7 +478,9 @@ describe('WorkflowReviewGateService — atomic gate claim', () => {
     });
 
     it('fails the run instead of auto-approving on timeout', async () => {
-      actorMembership.isActiveMember.mockResolvedValue(false);
+      actorMembership.findResumeRefusal.mockResolvedValue(
+        buildRevokedWorkflowActorMessage(EXECUTION_ID),
+      );
 
       const resolution = await service.resolveTimedOutReviewGate(
         WORKFLOW_ID,
@@ -497,7 +503,9 @@ describe('WorkflowReviewGateService — atomic gate claim', () => {
     });
 
     it('still lets a reviewer reject the paused run', async () => {
-      actorMembership.isActiveMember.mockResolvedValue(false);
+      actorMembership.findResumeRefusal.mockResolvedValue(
+        buildRevokedWorkflowActorMessage(EXECUTION_ID),
+      );
 
       const result = await service.submitReviewGateApproval(
         WORKFLOW_ID,
